@@ -209,10 +209,7 @@ export class SceneFloorPlanService {
 
     return this.slabHoles(model, floor.boardId, false).some(
       (hole) =>
-        point[0] >= hole.x &&
-        point[1] >= hole.y &&
-        point[0] <= hole.x + hole.width &&
-        point[1] <= hole.y + hole.height,
+        point[0] >= hole.x && point[1] >= hole.y && point[0] <= hole.x + hole.width && point[1] <= hole.y + hole.height,
     );
   }
 

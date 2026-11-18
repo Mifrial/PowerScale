@@ -52,9 +52,7 @@ const occupied = computed(() => itemStorageService.occupied(recorded.value, prop
 const manaLimit = computed(() => itemStorageService.manaLimit(volume.value, occupied.value));
 
 /** Мощь целым числом или null, если экземпляр её не задал. */
-const powerValue = computed(() =>
-  props.maxPower ? DimensionalNumber.from(props.maxPower).toNumber() : null,
-);
+const powerValue = computed(() => (props.maxPower ? DimensionalNumber.from(props.maxPower).toNumber() : null));
 
 /** Свободного Объёма не хватит на каст полной мощью за один ход. */
 const manaLow = computed(
@@ -187,9 +185,7 @@ function removeUpgrade(spellCode: string, upgradeCode: string): void {
           <template #item="{ props: itemProps, item }">
             <v-list-item v-bind="itemProps" :disabled="item.raw.hint !== ''">
               <template #append>
-                <span class="text-caption text-medium-emphasis">
-                  {{ item.raw.volume }}{{ item.raw.hint }}
-                </span>
+                <span class="text-caption text-medium-emphasis"> {{ item.raw.volume }}{{ item.raw.hint }} </span>
               </template>
             </v-list-item>
           </template>
@@ -212,9 +208,7 @@ function removeUpgrade(spellCode: string, upgradeCode: string): void {
       <template #item="{ props: itemProps, item }">
         <v-list-item v-bind="itemProps" :disabled="item.raw.hint !== ''">
           <template #append>
-            <span class="text-caption text-medium-emphasis">
-              {{ item.raw.volume }}{{ item.raw.hint }}
-            </span>
+            <span class="text-caption text-medium-emphasis"> {{ item.raw.volume }}{{ item.raw.hint }} </span>
           </template>
         </v-list-item>
       </template>

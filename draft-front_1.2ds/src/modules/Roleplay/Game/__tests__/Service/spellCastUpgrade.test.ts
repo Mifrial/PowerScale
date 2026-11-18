@@ -210,10 +210,7 @@ describe('SpellCastUpgradeService', () => {
 
     expect(
       spellCastUpgradeService
-        .listRecorded(['careful-lightning', 'chain-lightning', 'unknown'], 'lightning-strike', [
-          spellUpgrade,
-          chain,
-        ])
+        .listRecorded(['careful-lightning', 'chain-lightning', 'unknown'], 'lightning-strike', [spellUpgrade, chain])
         .map((item) => item.ruleCode),
     ).toEqual(['careful-lightning', 'chain-lightning']);
     expect(spellCastUpgradeService.listRecorded(['careful-lightning'], 'other-spell', [spellUpgrade])).toEqual([]);
@@ -337,9 +334,7 @@ describe('SpellCastUpgradeService', () => {
       },
       keywordIds: [7],
     };
-    const keywords: Keyword[] = [
-      { id: 7, code: 'nolomancy', name: 'Ноломансия', description: '', active: true },
-    ];
+    const keywords: Keyword[] = [{ id: 7, code: 'nolomancy', name: 'Ноломансия', description: '', active: true }];
     const abilities = [{ ruleCode: 'gaze-curse', level: 1, domainCode: 'arcanist' }];
     const selected = spellCastUpgradeService.selectedOf(
       spellCastUpgradeService.listApplicable(abilities, 'arcanist', 'living-blindness', [range, spell], keywords),
@@ -375,22 +370,10 @@ describe('SpellCastUpgradeService', () => {
       keywordIds: [7],
     };
     expect(
-      spellCastUpgradeService.listApplicable(
-        abilities,
-        'arcanist',
-        'living-blindness',
-        [range, spell],
-        keywords,
-      ),
+      spellCastUpgradeService.listApplicable(abilities, 'arcanist', 'living-blindness', [range, spell], keywords),
     ).toHaveLength(1);
     expect(
-      spellCastUpgradeService.listApplicable(
-        abilities,
-        'arcanist',
-        'discharge',
-        [range, nonTouchSpell],
-        keywords,
-      ),
+      spellCastUpgradeService.listApplicable(abilities, 'arcanist', 'discharge', [range, nonTouchSpell], keywords),
     ).toEqual([]);
   });
 

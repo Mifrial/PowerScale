@@ -34,7 +34,10 @@ export function useSceneFullscreen(options: SceneFullscreenOptions): SceneFullsc
     refit();
     // Не ждём промис: оверлей на весь viewport уже работает.
     try {
-      void options.target()?.requestFullscreen?.().catch(() => undefined);
+      void options
+        .target()
+        ?.requestFullscreen?.()
+        .catch(() => undefined);
     } catch {
       // Браузер запретил нативный fullscreen — остаётся CSS-оверлей.
     }

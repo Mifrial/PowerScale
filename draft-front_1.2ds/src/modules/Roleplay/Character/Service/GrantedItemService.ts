@@ -156,11 +156,7 @@ export class GrantedItemService {
   }
 
   /** Значение параметра: выбранное, automatic-база расы или default spec. */
-  private parameterValue(
-    donor: Donor,
-    spec: AbilitySpecBase,
-    code: string,
-  ): DimensionalNumberValue | null {
+  private parameterValue(donor: Donor, spec: AbilitySpecBase, code: string): DimensionalNumberValue | null {
     const chosen = donor.parameters?.[code];
     if (typeof chosen === 'number') return { base: chosen, size: 0 };
     if (chosen) return chosen;

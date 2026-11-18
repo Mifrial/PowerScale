@@ -1015,7 +1015,8 @@ describe('простейшее волшебство', () => {
     expect(spellCastOptionsService.sourceCapOf(null, null, [], [], '', null)).toBeNull();
   });
 
-  it('путь по умолчанию: включающий раньше собственного', () => {    const path = (code: string, includes: string[]) => ({
+  it('путь по умолчанию: включающий раньше собственного', () => {
+    const path = (code: string, includes: string[]) => ({
       pathCode: code,
       name: code,
       checkCode: null,

@@ -627,7 +627,13 @@ export class SceneWaterService {
     const bed = this.materials.texture('bed');
     const sand = this.materials.texture('sand');
     const geometry = this.geometry(element.shape, zoom, resolution * SCENE_WATER_RIVER.marginIpari, endPads);
-    if (bed === null || sand === null || geometry === null || geometry.along === undefined || geometry.across === undefined) {
+    if (
+      bed === null ||
+      sand === null ||
+      geometry === null ||
+      geometry.along === undefined ||
+      geometry.across === undefined
+    ) {
       return null;
     }
 
@@ -737,12 +743,7 @@ export class SceneWaterService {
       causticsScale: 1 / cellWorld,
       causticsLine: Math.max(0.06, Math.min(0.2, SCENE_WATER_CAUSTICS.linePx / cellPixels)),
       causticsAlpha: SCENE_WATER_RIVER.causticsAlpha,
-      causticsLod: this.cellLod(
-        zoom,
-        cellWorld,
-        SCENE_WATER_RIVER.causticsMinPx,
-        SCENE_WATER_RIVER.causticsFullPx,
-      ),
+      causticsLod: this.cellLod(zoom, cellWorld, SCENE_WATER_RIVER.causticsMinPx, SCENE_WATER_RIVER.causticsFullPx),
       causticsColor: SCENE_WATER_RIVER.causticsColor,
       causticsFlow: [CAUSTICS_SPEED_IPARI * base * (1 / cellWorld), 0],
       causticsShift,
@@ -981,7 +982,12 @@ export class SceneWaterService {
 
   /** Множитель волн от размера тайла на экране: в отдалении рябь гаснет. */
   private noiseLod(resolution: number, zoom: number, periodIpari: number): number {
-    return this.cellLod(zoom, periodIpari * Math.max(1, resolution), SCENE_WATER_SHADER.minTilePx, SCENE_WATER_SHADER.fullTilePx);
+    return this.cellLod(
+      zoom,
+      periodIpari * Math.max(1, resolution),
+      SCENE_WATER_SHADER.minTilePx,
+      SCENE_WATER_SHADER.fullTilePx,
+    );
   }
 
   /** 0…1 по размеру клетки на экране: ниже `min` гаснет, выше `full` в силу. */
@@ -1316,8 +1322,18 @@ export class SceneWaterService {
       const normalX = dy / length;
       const normalY = -dx / length;
       const point = outline[index];
-      const forward = this.depthAt(element, resolution, [point[0] + normalX * step, point[1] + normalY * step], endPads);
-      const backward = this.depthAt(element, resolution, [point[0] - normalX * step, point[1] - normalY * step], endPads);
+      const forward = this.depthAt(
+        element,
+        resolution,
+        [point[0] + normalX * step, point[1] + normalY * step],
+        endPads,
+      );
+      const backward = this.depthAt(
+        element,
+        resolution,
+        [point[0] - normalX * step, point[1] - normalY * step],
+        endPads,
+      );
       score += Math.min(step * 4, forward) - Math.min(step * 4, backward);
     }
 
@@ -1473,11 +1489,7 @@ export class SceneWaterService {
   }
 
   /** Замкнутый контур фигуры: у ленты — левый берег и обратно правый. */
-  private outline(
-    shape: SceneShape,
-    zoom: number,
-    endPads: readonly [number, number] = [0, 0],
-  ): ScenePoint[] | null {
+  private outline(shape: SceneShape, zoom: number, endPads: readonly [number, number] = [0, 0]): ScenePoint[] | null {
     if (shape.type === 'path') {
       // Контур пены и берега тоже не должен быть грубее поля глубины.
       const tolerance = Math.min(sceneCurveService.toleranceFor(zoom), 0.5);

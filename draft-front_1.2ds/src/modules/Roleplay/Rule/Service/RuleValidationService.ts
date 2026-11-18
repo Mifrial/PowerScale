@@ -1784,8 +1784,7 @@ export class RuleValidationService {
       });
     }
     const targeting =
-      spell.targeting ??
-      ('hit_resolution' in spec && spec.hit_resolution?.type === 'auto' ? 'entity' : 'none');
+      spell.targeting ?? ('hit_resolution' in spec && spec.hit_resolution?.type === 'auto' ? 'entity' : 'none');
     if (targeting === 'entity' && spell.resisted_by_magic !== true) {
       errors.push({
         ruleName: rule.name,

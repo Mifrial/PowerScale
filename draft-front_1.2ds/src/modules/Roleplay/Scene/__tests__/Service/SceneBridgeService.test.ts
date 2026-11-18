@@ -80,9 +80,8 @@ describe('SceneBridgeService', () => {
 
   /** Носок ступени: полупрозрачная заливка цвета носка. */
   const noses = (graphics: ReturnType<SceneBridgeService['paint']>): number =>
-    fills(graphics).filter(
-      (fill) => fill.color === SCENE_STAIRS.nosingColor && fill.alpha === SCENE_STAIRS.nosingAlpha,
-    ).length;
+    fills(graphics).filter((fill) => fill.color === SCENE_STAIRS.nosingColor && fill.alpha === SCENE_STAIRS.nosingAlpha)
+      .length;
 
   it('рисует ступени по подъёму: на два ипари — шестнадцать', () => {
     expect(noses(service.paint(stairs(128), 64, 1))).toBe(16);
@@ -119,8 +118,7 @@ describe('SceneBridgeService', () => {
     const high = list.findIndex(
       (fill) => fill.color === SCENE_STAIRS.treadHigh && fill.alpha === SCENE_STAIRS.treadAlpha,
     );
-    const brightness = (color: number): number =>
-      ((color >> 16) & 0xff) + ((color >> 8) & 0xff) + (color & 0xff);
+    const brightness = (color: number): number => ((color >> 16) & 0xff) + ((color >> 8) & 0xff) + (color & 0xff);
 
     expect(low).toBeGreaterThanOrEqual(0);
     expect(high).toBeGreaterThan(low);

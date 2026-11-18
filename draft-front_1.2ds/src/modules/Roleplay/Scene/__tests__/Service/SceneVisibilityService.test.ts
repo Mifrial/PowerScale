@@ -77,13 +77,27 @@ describe('SceneVisibilityService', () => {
         element(
           2,
           'obstacle',
-          { type: 'wall', points: [[0, 128], [256, 128]], width: 16 },
+          {
+            type: 'wall',
+            points: [
+              [0, 128],
+              [256, 128],
+            ],
+            width: 16,
+          },
           { height: 128, blocksMovement: true, blocksVision: true },
         ),
         element(
           3,
           'opening',
-          { type: 'wall', points: [[96, 128], [160, 128]], width: 16 },
+          {
+            type: 'wall',
+            points: [
+              [96, 128],
+              [160, 128],
+            ],
+            width: 16,
+          },
           { kind: 'window', state: 'closed', sill: 32, lintel: 86 },
         ),
       ],

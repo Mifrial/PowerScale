@@ -441,12 +441,18 @@ describe('SceneOverlayService', () => {
         [160, 400],
         [160, 150],
       ]),
-      onBoard(1, 4, 'support', { type: 'rect', x: 240, y: 170, w: 64, h: 200 }, {
-        kind: 'stairs',
-        elevation: 128,
-        height: 16,
-        speed: 100,
-      }),
+      onBoard(
+        1,
+        4,
+        'support',
+        { type: 'rect', x: 240, y: 170, w: 64, h: 200 },
+        {
+          kind: 'stairs',
+          elevation: 128,
+          height: 16,
+          speed: 100,
+        },
+      ),
     ];
     const model: SceneRenderModel = {
       activeBoardId: 2,

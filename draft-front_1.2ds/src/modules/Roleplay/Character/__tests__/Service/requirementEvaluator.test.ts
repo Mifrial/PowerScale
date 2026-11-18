@@ -72,9 +72,9 @@ describe('RequirementEvaluator', () => {
       evaluator.firstFailure([{ type: 'has_knowledge', field_code: 'physiology', min_level: 3 }], withKnowledge),
     ).toBe('требуется знание «Физиология» уровня 3');
     expect(evaluator.evaluate({ type: 'has_knowledge', field_code: 'diseases' }, withKnowledge)).toBe(false);
-    expect(evaluator.unmetAbilities([{ type: 'has_knowledge', field_code: 'physiology' }], snapshot)[0]?.abilityCode).toBe(
-      'znanie',
-    );
+    expect(
+      evaluator.unmetAbilities([{ type: 'has_knowledge', field_code: 'physiology' }], snapshot)[0]?.abilityCode,
+    ).toBe('znanie');
   });
 
   it('has_keyword: признак у персонажа (раса/способности)', () => {
@@ -343,7 +343,9 @@ describe('RequirementEvaluator', () => {
         withKeywords,
       ),
     ).toBe(false);
-    expect(evaluator.evaluate({ type: 'keyword_experience', keyword_codes: ['nolomancy'], min: 7 }, snapshot)).toBe(false);
+    expect(evaluator.evaluate({ type: 'keyword_experience', keyword_codes: ['nolomancy'], min: 7 }, snapshot)).toBe(
+      false,
+    );
   });
 
   it('has_ability в домене пути учитывает includes_path_codes', () => {

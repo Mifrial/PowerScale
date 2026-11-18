@@ -186,12 +186,7 @@ export class SceneSightQuery {
   }
 
   /** Один растр стен: отрезок не задет его стенами. */
-  private clearWall(
-    wall: SceneSightWall,
-    rootX: number,
-    rootY: number,
-    targetHeight: number,
-  ): boolean {
+  private clearWall(wall: SceneSightWall, rootX: number, rootY: number, targetHeight: number): boolean {
     const raster = wall.raster;
     const cell = raster.cell;
     const fromX = this.fromRoot[0];
@@ -257,13 +252,7 @@ export class SceneSightQuery {
   }
 
   /** Клетка растра перекрывает луч на его высоте в параметре `at`. */
-  private wallBlocks(
-    wall: SceneSightWall,
-    column: number,
-    row: number,
-    at: number,
-    targetHeight: number,
-  ): boolean {
+  private wallBlocks(wall: SceneSightWall, column: number, row: number, at: number, targetHeight: number): boolean {
     const raster = wall.raster;
     if (column < 0 || row < 0 || column >= raster.columns || row >= raster.rows) {
       return false;

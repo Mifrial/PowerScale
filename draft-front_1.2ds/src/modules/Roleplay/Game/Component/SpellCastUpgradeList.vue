@@ -101,9 +101,7 @@ function chipLabel(option: SpellCastUpgradeOption): string {
               @update:model-value="toggle(option.ruleCode, $event)"
             />
             <ClampedNumberField
-              v-if="
-                (option.upgrade.resistance_penetration_per_step || option.upgrade.range) && isOn(option.ruleCode)
-              "
+              v-if="(option.upgrade.resistance_penetration_per_step || option.upgrade.range) && isOn(option.ruleCode)"
               :model-value="parameterValue(option.ruleCode)"
               :label="option.upgrade.range ? 'Дальность (макс.), ипари' : 'х'"
               :min="option.upgrade.range ? 1 : 0"

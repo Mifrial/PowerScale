@@ -94,8 +94,7 @@ export class SceneGrassTextureService {
     const width = cell * variants;
     this.rects = Array.from(
       { length: variants },
-      (_, index) =>
-        [(index * cell) / width, 0, ((index + 1) * cell) / width, 1] as const,
+      (_, index) => [(index * cell) / width, 0, ((index + 1) * cell) / width, 1] as const,
     );
   }
 

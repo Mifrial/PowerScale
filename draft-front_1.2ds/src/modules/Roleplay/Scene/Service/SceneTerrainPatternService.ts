@@ -2,16 +2,7 @@ import { FillPattern, Matrix, Texture } from 'pixi.js';
 import { SCENE_GRASS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_GRASS';
 
 /** Шаблоны террейна, для которых есть процедурная текстура. */
-export type SceneTerrainKind =
-  | 'grass'
-  | 'dirt'
-  | 'stone'
-  | 'sand'
-  | 'mud'
-  | 'water'
-  | 'ice'
-  | 'wood'
-  | 'tile';
+export type SceneTerrainKind = 'grass' | 'dirt' | 'stone' | 'sand' | 'mud' | 'water' | 'ice' | 'wood' | 'tile';
 
 /** Сторона процедурного тайла в пикселях. */
 const TEXTURE_SIZE = 256;

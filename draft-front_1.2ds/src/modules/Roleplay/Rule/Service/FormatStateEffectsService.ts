@@ -77,7 +77,13 @@ export class FormatStateEffectsService {
     if (effect.type === 'sense_status') {
       const status = effect.status ?? 'absent';
       const label =
-        status === 'absent' ? 'лишение' : status === 'vague' ? 'смутное' : status === 'imprecise' ? 'неточное' : 'точное';
+        status === 'absent'
+          ? 'лишение'
+          : status === 'vague'
+            ? 'смутное'
+            : status === 'imprecise'
+              ? 'неточное'
+              : 'точное';
 
       return `Чувство ${nameByCode(effect.sense_code)}: ${label}`;
     }

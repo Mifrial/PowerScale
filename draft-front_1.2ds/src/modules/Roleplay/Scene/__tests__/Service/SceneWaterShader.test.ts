@@ -122,7 +122,6 @@ const surfaceOptions = (): SceneWaterSurfaceOptions => ({
   baseAlpha: 0.1,
 });
 
-
 const riverBodyOptions = (): SceneRiverBodyOptions => ({
   field: Texture.WHITE,
   fieldRect: [0, 0, 100, 100],

@@ -39,9 +39,7 @@ const manaCost = computed(() => {
 
 const manaShortage = computed(() => props.mana !== null && props.mana !== undefined && manaCost.value > props.mana);
 
-const stabilityLabel = computed(() =>
-  props.stability ? DimensionalNumber.from(props.stability).toString() : null,
-);
+const stabilityLabel = computed(() => (props.stability ? DimensionalNumber.from(props.stability).toString() : null));
 
 const rangeLabel = computed(() => {
   const min = props.minPower ? DimensionalNumber.from(props.minPower).toString() : null;

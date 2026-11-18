@@ -534,8 +534,7 @@ export class CharacterEditorService {
         }
 
         const delta =
-          new DimensionalNumber(sourceRow.value).toNumber() -
-          new DimensionalNumber(aggregate.reference).toNumber();
+          new DimensionalNumber(sourceRow.value).toNumber() - new DimensionalNumber(aggregate.reference).toNumber();
         contributions.push({ code: source, delta });
         sum += delta;
       }

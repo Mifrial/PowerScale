@@ -226,8 +226,8 @@ export class SceneStairSurfaceService {
       for (let row = 0; row < cells; row += 1) {
         for (let column = 0; column < cells; column += 1) {
           crops.push({
-            x: Math.round(column * (width - size) / (cells - 1)),
-            y: Math.round(row * (height - size) / (cells - 1)),
+            x: Math.round((column * (width - size)) / (cells - 1)),
+            y: Math.round((row * (height - size)) / (cells - 1)),
             w: size,
             h: size,
             source,

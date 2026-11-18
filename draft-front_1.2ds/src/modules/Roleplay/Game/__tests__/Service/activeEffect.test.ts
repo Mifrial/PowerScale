@@ -46,8 +46,6 @@ describe('ActiveEffectService', () => {
 
   it('подписывает эффект названием карточки и остатком ходов', () => {
     expect(service.labelOf(effect, rules)).toBe('Слезоточивость (осталось ходов: 1)');
-    expect(service.labelOf({ ...effect, sourceRuleCode: 'unknown' }, rules)).toBe(
-      'unknown (осталось ходов: 1)',
-    );
+    expect(service.labelOf({ ...effect, sourceRuleCode: 'unknown' }, rules)).toBe('unknown (осталось ходов: 1)');
   });
 });

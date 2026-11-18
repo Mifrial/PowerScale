@@ -58,13 +58,7 @@ export class SceneTerrainPainter {
   ) {}
 
   /** Поверхность террейна: материал плюс крупная вариация. */
-  paintSurface(
-    container: Container,
-    element: SceneElement,
-    resolution: number,
-    zoom: number,
-    spill = true,
-  ): Graphics {
+  paintSurface(container: Container, element: SceneElement, resolution: number, zoom: number, spill = true): Graphics {
     const graphics = new Graphics();
     this.trace(graphics, element.shape, zoom);
     graphics.fill({ fill: this.materialPattern(element.props.kind, element.id, resolution), alpha: 1 });

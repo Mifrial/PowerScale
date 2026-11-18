@@ -338,10 +338,13 @@ describe('SceneWallService', () => {
     });
 
   it('сводит стены в углу в один силуэт', () => {
-    const horizontal = wall([
-      [0, 0],
-      [200, 0],
-    ], 8);
+    const horizontal = wall(
+      [
+        [0, 0],
+        [200, 0],
+      ],
+      8,
+    );
     const vertical = element(2, 'obstacle', {
       type: 'wall',
       points: [
@@ -384,10 +387,13 @@ describe('SceneWallService', () => {
   });
 
   it('сводит Т-стык и нахлёст в один силуэт', () => {
-    const host = wall([
-      [0, 0],
-      [400, 0],
-    ], 8);
+    const host = wall(
+      [
+        [0, 0],
+        [400, 0],
+      ],
+      8,
+    );
     const branch = element(2, 'obstacle', {
       type: 'wall',
       points: [
@@ -404,10 +410,13 @@ describe('SceneWallService', () => {
   });
 
   it('три стены в общем узле дают один силуэт', () => {
-    const left = wall([
-      [0, 100],
-      [100, 100],
-    ], 8);
+    const left = wall(
+      [
+        [0, 100],
+        [100, 100],
+      ],
+      8,
+    );
     const right = element(2, 'obstacle', {
       type: 'wall',
       points: [
@@ -429,13 +438,16 @@ describe('SceneWallService', () => {
   });
 
   it('кольцо стен даёт кольцо с дыркой комнаты', () => {
-    const ring = wall([
-      [0, 0],
-      [200, 0],
-      [200, 200],
-      [0, 200],
-      [0, 0],
-    ], 20);
+    const ring = wall(
+      [
+        [0, 0],
+        [200, 0],
+        [200, 200],
+        [0, 200],
+        [0, 0],
+      ],
+      20,
+    );
 
     const layout = service.layout([ring], []);
 
@@ -478,10 +490,13 @@ describe('SceneWallService', () => {
   });
 
   it('режет стену проёмом на две полосы', () => {
-    const host = wall([
-      [0, 100],
-      [400, 100],
-    ], 8);
+    const host = wall(
+      [
+        [0, 100],
+        [400, 100],
+      ],
+      8,
+    );
     const door = opening(
       [
         [150, 100],
@@ -499,13 +514,16 @@ describe('SceneWallService', () => {
   });
 
   it('тень стены не заходит в комнату и не имеет дырок', () => {
-    const ring = wall([
-      [0, 0],
-      [200, 0],
-      [200, 200],
-      [0, 200],
-      [0, 0],
-    ], 20);
+    const ring = wall(
+      [
+        [0, 0],
+        [200, 0],
+        [200, 200],
+        [0, 200],
+        [0, 0],
+      ],
+      20,
+    );
 
     const layout = service.layout([ring], []);
     const shadow = service.shadow(layout.area, [20, 0]);

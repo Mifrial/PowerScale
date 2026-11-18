@@ -407,9 +407,7 @@ describe('CharacterEditorService.build', () => {
   it('кристалл: мощность и Объём покупаются одним пулом, цена складывается', () => {
     const model = service.build(
       makeBuild({
-        abilities: [
-          { ruleCode: 'magic-crystal-capacity', level: 24, parameters: { x: dim(4), volume: 30 } },
-        ],
+        abilities: [{ ruleCode: 'magic-crystal-capacity', level: 24, parameters: { x: dim(4), volume: 30 } }],
       }),
       rules,
       config,

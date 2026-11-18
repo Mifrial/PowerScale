@@ -114,12 +114,7 @@ export class SceneBridgeService {
    * Перила — необязательные светлые балки по длинным сторонам. Их высота и
    * полоса в навигации те же, что у моста; включаются свойством `railing`.
    */
-  private paintStairs(
-    metrics: DeckMetrics,
-    resolution: number,
-    railed: boolean,
-    surface: Texture | null,
-  ): Graphics {
+  private paintStairs(metrics: DeckMetrics, resolution: number, railed: boolean, surface: Texture | null): Graphics {
     const graphics = new Graphics();
 
     // Ступени занимают всю подложку: внутренний отступ читался тёмной рамкой
@@ -207,11 +202,7 @@ export class SceneBridgeService {
    * Текстура уже собрана на геометрию марша и в локальных координатах, поэтому
    * поворачивается вместе с элементом. Без неё остаётся ровный тон.
    */
-  private paintStairSurface(
-    graphics: Graphics,
-    metrics: DeckMetrics,
-    surface: Texture | null,
-  ): void {
+  private paintStairSurface(graphics: Graphics, metrics: DeckMetrics, surface: Texture | null): void {
     if (surface === null) {
       graphics.rect(metrics.x, metrics.y, metrics.w, metrics.h).fill({ color: SCENE_STAIRS.baseColor });
     } else {
@@ -293,13 +284,7 @@ export class SceneBridgeService {
     const rainbow = 8;
 
     /** Одна балка: `outer` — внешняя кромка, `inner` — внутренняя. */
-    const beam = (
-      horizontal: boolean,
-      outer: number,
-      inner: number,
-      crossStart: number,
-      crossSize: number,
-    ): void => {
+    const beam = (horizontal: boolean, outer: number, inner: number, crossStart: number, crossSize: number): void => {
       const span = inner - outer;
       const sign = span >= 0 ? 1 : -1;
       for (let slice = 0; slice < rainbow; slice += 1) {
@@ -326,7 +311,7 @@ export class SceneBridgeService {
 
       // Мягкая тень на ступенях: три полосы, гаснущие от балки внутрь марша.
       for (let stripe = 0; stripe < 3; stripe += 1) {
-        const fromPart = inner + sign * (shadow * stripe) / 3;
+        const fromPart = inner + (sign * (shadow * stripe)) / 3;
         const size = Math.max(0.5, shadow / 3);
         if (horizontal) {
           graphics.rect(crossStart, Math.min(fromPart, fromPart + sign * size), crossSize, size);
@@ -341,12 +326,16 @@ export class SceneBridgeService {
 
       // Заглушки на торцах балки.
       if (horizontal) {
-        graphics.rect(crossStart, Math.min(outer, inner), cap, width).fill({ color: SCENE_STAIRS.railDark, alpha: 0.9 });
+        graphics
+          .rect(crossStart, Math.min(outer, inner), cap, width)
+          .fill({ color: SCENE_STAIRS.railDark, alpha: 0.9 });
         graphics
           .rect(crossStart + crossSize - cap, Math.min(outer, inner), cap, width)
           .fill({ color: SCENE_STAIRS.railDark, alpha: 0.9 });
       } else {
-        graphics.rect(Math.min(outer, inner), crossStart, width, cap).fill({ color: SCENE_STAIRS.railDark, alpha: 0.9 });
+        graphics
+          .rect(Math.min(outer, inner), crossStart, width, cap)
+          .fill({ color: SCENE_STAIRS.railDark, alpha: 0.9 });
         graphics
           .rect(Math.min(outer, inner), crossStart + crossSize - cap, width, cap)
           .fill({ color: SCENE_STAIRS.railDark, alpha: 0.9 });

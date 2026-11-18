@@ -546,12 +546,7 @@ const upgradeOptions = computed(() => {
           props.rules,
           keywords.value,
         )
-      : spellCastUpgradeService.listRecorded(
-          recordedUpgradeCodes.value,
-          spellCode.value,
-          props.rules,
-          keywords.value,
-        );
+      : spellCastUpgradeService.listRecorded(recordedUpgradeCodes.value, spellCode.value, props.rules, keywords.value);
   }
 
   return gamePhpMode.isEnabled()
@@ -577,9 +572,7 @@ const rangeSelected = computed(() => spellCastUpgradeService.hasRange(selectedUp
 const requiredPowerDelta = computed(() =>
   spellCastUpgradeService.requiredPowerDelta(selectedUpgradeOptions.value, appliedUpgradeValues.value),
 );
-const requiredControlDelta = computed(() =>
-  spellCastUpgradeService.requiredControlDelta(selectedUpgradeOptions.value),
-);
+const requiredControlDelta = computed(() => spellCastUpgradeService.requiredControlDelta(selectedUpgradeOptions.value));
 /** Максимальная дальность выбранного улучшения; null — дальности нет. */
 const rangeLimit = computed(() =>
   spellCastUpgradeService.rangeLimit(selectedUpgradeOptions.value, appliedUpgradeValues.value),
@@ -589,14 +582,10 @@ function exactDistance(value: DimensionalNumberValue | null | undefined): number
   return value === null || value === undefined ? null : value.base * 2 ** value.size;
 }
 const castDistanceExact = computed(() => exactDistance(castDistance.value) ?? 0);
-const rangeOutOfLimit = computed(
-  () => rangeLimit.value !== null && castDistanceExact.value > rangeLimit.value,
-);
+const rangeOutOfLimit = computed(() => rangeLimit.value !== null && castDistanceExact.value > rangeLimit.value);
 /** Заявка несёт размерную дистанцию: `{ type: 'ipari', value: { base, size } }`. */
 const distanceProposal = computed<DistanceValue | null>(() =>
-  castDistance.value === null
-    ? null
-    : { type: 'ipari', value: { type: 'literal', value: castDistance.value } },
+  castDistance.value === null ? null : { type: 'ipari', value: { type: 'literal', value: castDistance.value } },
 );
 const resistancePenetration = computed(() =>
   spellCastUpgradeService.resistancePenetration(selectedUpgradeOptions.value, appliedUpgradeValues.value),
@@ -2485,12 +2474,7 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
               @update:model-value="onSpellTargetChange"
             />
             <template v-if="rangeSelected && hasTarget">
-              <DimensionalNumberInput
-                v-model="castDistance"
-                label="Расстояние до цели, ипари"
-                :min="0"
-                class="mt-2"
-              />
+              <DimensionalNumberInput v-model="castDistance" label="Расстояние до цели, ипари" :min="0" class="mt-2" />
               <div v-if="rangeLimit !== null" class="text-caption text-medium-emphasis mt-1">
                 Дальность улучшения: до {{ rangeLimit }} ипари.
               </div>

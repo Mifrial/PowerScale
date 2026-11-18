@@ -3,9 +3,7 @@ import { parameterLimitName } from '@/modules/Roleplay/Rule/Utils/parameterLimit
 
 describe('parameterLimitName', () => {
   it('скалярный потолок печатается числом', () => {
-    expect(parameterLimitName('Сопротивление магии X', { x: { base: 3, size: 0 } })).toBe(
-      'Сопротивление магии до 3',
-    );
+    expect(parameterLimitName('Сопротивление магии X', { x: { base: 3, size: 0 } })).toBe('Сопротивление магии до 3');
   });
 
   it('размерный потолок печатается парой, а не целым', () => {

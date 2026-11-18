@@ -195,8 +195,17 @@ describe('SceneFloorPlanService', () => {
       element(90, 3, { type: 'rect', x: 0, y: 0, w: 5120, h: 5120 }, { kind: 'grass' }),
       element(91, 4, { type: 'rect', x: 0, y: 0, w: 1408, h: 1216 }, { kind: 'dirt' }),
       // Площадка перехода наверху и колодец за ней: марш лежит на нижнем поле.
-      { ...element(92, 4, { type: 'rect', x: 1048, y: 286, w: 96, h: 190 }), kind: 'opening', props: { kind: 'stairs', state: 'open' }, targetBoardId: 3 },
-      { ...element(93, 4, { type: 'rect', x: 1056, y: 476, w: 88, h: 310 }), kind: 'opening', props: { kind: 'stairs', state: 'closed' } },
+      {
+        ...element(92, 4, { type: 'rect', x: 1048, y: 286, w: 96, h: 190 }),
+        kind: 'opening',
+        props: { kind: 'stairs', state: 'open' },
+        targetBoardId: 3,
+      },
+      {
+        ...element(93, 4, { type: 'rect', x: 1056, y: 476, w: 88, h: 310 }),
+        kind: 'opening',
+        props: { kind: 'stairs', state: 'closed' },
+      },
     ];
 
     // Колодец: видно ступени нижнего этажа, клик принадлежит им.
@@ -214,8 +223,17 @@ describe('SceneFloorPlanService', () => {
     const upper = board(4, 1408, 1216);
     const scene = model([root, upper], [enclosure(3, 4, 128, { x: 1983, y: 1614, w: 1408, h: 1216 })], 4);
     scene.elements = [
-      { ...element(92, 4, { type: 'rect', x: 1048, y: 286, w: 96, h: 190 }), kind: 'opening', props: { kind: 'stairs', state: 'open' }, targetBoardId: 3 },
-      { ...element(93, 4, { type: 'rect', x: 1056, y: 476, w: 88, h: 310 }), kind: 'opening', props: { kind: 'stairs', state: 'closed' } },
+      {
+        ...element(92, 4, { type: 'rect', x: 1048, y: 286, w: 96, h: 190 }),
+        kind: 'opening',
+        props: { kind: 'stairs', state: 'open' },
+        targetBoardId: 3,
+      },
+      {
+        ...element(93, 4, { type: 'rect', x: 1056, y: 476, w: 88, h: 310 }),
+        kind: 'opening',
+        props: { kind: 'stairs', state: 'closed' },
+      },
     ];
 
     expect(service.slabHoles(scene, 4, false)).toEqual([{ x: 1056, y: 476, width: 88, height: 310 }]);

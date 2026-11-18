@@ -609,7 +609,13 @@ export class SceneWallService {
         continue;
       }
 
-      bands.push({ elementId: draft.elementId, material: draft.material, thickness: draft.thickness, center: draft.center, polygon });
+      bands.push({
+        elementId: draft.elementId,
+        material: draft.material,
+        thickness: draft.thickness,
+        center: draft.center,
+        polygon,
+      });
       const key = `${draft.material ?? ''}|${draft.thickness}`;
       let group = groups.get(key);
       if (group === undefined) {
@@ -877,7 +883,10 @@ export class SceneWallService {
         const share = length <= 1e-6 ? 0 : (total / 2 - passed) / length;
         const middle: ScenePoint = [start[0] + (end[0] - start[0]) * share, start[1] + (end[1] - start[1]) * share];
 
-        return [[...clean.slice(0, index + 1), middle], [middle, ...clean.slice(index + 1)]];
+        return [
+          [...clean.slice(0, index + 1), middle],
+          [middle, ...clean.slice(index + 1)],
+        ];
       }
 
       passed += length;

@@ -151,7 +151,11 @@ describe('SceneFloorSightService', () => {
     ).toBe(true);
     // За глухой частью той же стены — по-прежнему скрыто.
     expect(
-      service.seesSurface(waterScene, { boardId: 2, point: [120, 200] }, { boardId: 1, point: [1200, 500], height: 96 }),
+      service.seesSurface(
+        waterScene,
+        { boardId: 2, point: [120, 200] },
+        { boardId: 1, point: [1200, 500], height: 96 },
+      ),
     ).toBe(false);
   });
 
@@ -169,7 +173,14 @@ describe('SceneFloorSightService', () => {
       40,
       1,
       'obstacle',
-      { type: 'wall', width: 16, points: [[700, 800], [1100, 800]] },
+      {
+        type: 'wall',
+        width: 16,
+        points: [
+          [700, 800],
+          [1100, 800],
+        ],
+      },
       { height: 128 },
     );
     const sceneWith = service.scene({ ...model, elements: [...base, wall] });
@@ -204,9 +215,7 @@ describe('SceneFloorSightService', () => {
 
     // Площадка — верхняя ступень марша: в плите под ней вырез, поэтому луч
     // проходит так же, как через колодец без целевого поля.
-    expect(
-      service.sees(landingScene, { boardId: 2, point: [200, 140] }, { boardId: 1, point: [900, 900] }),
-    ).toBe(true);
+    expect(service.sees(landingScene, { boardId: 2, point: [200, 140] }, { boardId: 1, point: [900, 900] })).toBe(true);
   });
 
   it('стены верхнего этажа ограничивают луч с марша', () => {
@@ -274,10 +283,30 @@ describe('SceneFloorSightService', () => {
           50,
           1,
           'obstacle',
-          { type: 'wall', width: 16, points: [[700, 1000], [1300, 1000]] },
+          {
+            type: 'wall',
+            width: 16,
+            points: [
+              [700, 1000],
+              [1300, 1000],
+            ],
+          },
           { height: 128 },
         ),
-        element(51, 1, 'opening', { type: 'wall', width: 16, points: [[900, 1000], [980, 1000]] }, { kind: 'window' }),
+        element(
+          51,
+          1,
+          'opening',
+          {
+            type: 'wall',
+            width: 16,
+            points: [
+              [900, 1000],
+              [980, 1000],
+            ],
+          },
+          { kind: 'window' },
+        ),
       ],
     };
     const windowedScene = service.scene(windowed);

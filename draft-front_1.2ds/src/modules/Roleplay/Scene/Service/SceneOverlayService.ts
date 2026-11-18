@@ -156,8 +156,7 @@ export class SceneOverlayService {
     // Голова под перекрытием верхнего этажа не поднимается выше его пола:
     // иначе марш у самого верха смотрел бы поверх стен своего этажа и открывал
     // двор и чужие комнаты. Ограничение общее для своего и чужих полей.
-    const eyeCap =
-      scene !== null && defaultObserver !== null ? this.observerCeiling(scene, defaultObserver) : null;
+    const eyeCap = scene !== null && defaultObserver !== null ? this.observerCeiling(scene, defaultObserver) : null;
     let query: SceneSightQuery | null = null;
 
     for (const floor of plan.floors) {
@@ -271,7 +270,8 @@ export class SceneOverlayService {
       return surface;
     }
 
-    const eye = sceneSightEyeIpari(observer.height ?? sceneBodyHeight(resolution), resolution) * Math.max(1, resolution);
+    const eye =
+      sceneSightEyeIpari(observer.height ?? sceneBodyHeight(resolution), resolution) * Math.max(1, resolution);
 
     return Math.min(surface, ceiling - eye);
   }

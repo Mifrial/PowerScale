@@ -109,9 +109,7 @@ export class SpellCastUpgradeService {
     rules: Rule[],
     keywords?: Keyword[],
   ): SpellCastUpgradeOption[] {
-    return this.listRecorded(codes, spellCode, rules, keywords).filter((option) =>
-      this.isRuntimeSupported(option),
-    );
+    return this.listRecorded(codes, spellCode, rules, keywords).filter((option) => this.isRuntimeSupported(option));
   }
 
   /** Улучшения, которые понимает серверный runtime и можно отправить в real-каст. */
@@ -282,9 +280,7 @@ export class SpellCastUpgradeService {
 
     const byId = new Map(keywords.map((keyword) => [keyword.id, keyword.code]));
     const present = new Set(
-      (rule.keywordIds ?? [])
-        .map((id) => byId.get(id))
-        .filter((code): code is string => typeof code === 'string'),
+      (rule.keywordIds ?? []).map((id) => byId.get(id)).filter((code): code is string => typeof code === 'string'),
     );
 
     return required.every((code) => present.has(code));

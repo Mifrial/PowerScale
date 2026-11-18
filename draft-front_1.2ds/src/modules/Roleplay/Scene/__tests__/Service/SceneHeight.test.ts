@@ -253,12 +253,7 @@ describe('SceneHeight', () => {
     );
     // Площадка лежит на высоком торце и перекрывает верхние 190 единиц марша.
     const landing = {
-      ...element(
-        3,
-        'opening',
-        { type: 'rect', x: 100, y: 100, w: 96, h: 190 },
-        { kind: 'stairs', state: 'open' },
-      ),
+      ...element(3, 'opening', { type: 'rect', x: 100, y: 100, w: 96, h: 190 }, { kind: 'stairs', state: 'open' }),
       targetBoardId: 2,
     };
     const slope = sceneRampSlope(stairs, [grass, stairs, landing], RESOLUTION);
