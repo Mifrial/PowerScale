@@ -301,19 +301,28 @@ watch(detail, (value) => {
 
       <v-tabs v-model="activeTab" color="primary" class="mb-2" density="compact">
         <v-tab value="overview">Обзор</v-tab>
+        <v-tab v-if="isMember" value="game-chat">Чат игры</v-tab>
         <v-tab value="members">Участники</v-tab>
         <v-tab value="characters">Персонажи</v-tab>
         <v-tab v-if="canModerate" value="moderate">Модерация</v-tab>
         <v-tab value="npcs">НПС</v-tab>
         <v-tab value="loot">Добыча</v-tab>
         <v-tab value="chronicle">Летопись</v-tab>
-        <v-tab v-if="isMember" value="game-chat">Чат игры</v-tab>
         <v-tab value="discussion">Обсуждение</v-tab>
       </v-tabs>
 
       <v-window v-model="activeTab">
         <v-window-item value="overview">
           <OverviewTab :detail="detail" :space-name="spaceName" @open-owner="openOwnerProfile" />
+        </v-window-item>
+        <v-window-item v-if="isMember" value="game-chat">
+          <!-- Живой игровой чат; монтируем только при открытой вкладке (D7) -->
+          <GameChatTab
+            v-if="activeTab === 'game-chat'"
+            :active="activeTab === 'game-chat'"
+            :detail="detail"
+            :can-edit="canManageMembers"
+          />
         </v-window-item>
         <v-window-item value="members">
           <MembersTab
@@ -373,15 +382,6 @@ watch(detail, (value) => {
         </v-window-item>
         <v-window-item value="chronicle">
           <ChronicleTab :active="activeTab === 'chronicle'" :game-id="detail.game.id" :can-manage="canManageMembers" />
-        </v-window-item>
-        <v-window-item v-if="isMember" value="game-chat">
-          <!-- Живой игровой чат; монтируем только при открытой вкладке (D7) -->
-          <GameChatTab
-            v-if="activeTab === 'game-chat'"
-            :active="activeTab === 'game-chat'"
-            :detail="detail"
-            :can-edit="canManageMembers"
-          />
         </v-window-item>
         <v-window-item value="discussion">
           <!-- Чат живёт в глобальном чат-сторе; монтируем вкладку только при открытии, чтобы освобождать чат при уходе (D7) -->
