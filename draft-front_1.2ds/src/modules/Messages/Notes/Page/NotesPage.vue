@@ -188,10 +188,6 @@ onMounted(() => void loadHosts());
   <div class="notes-page">
     <NoteFilterBar v-model="filters" :hosts="hostTypes" :bypass="bypass" />
 
-    <v-alert v-if="bypass" type="info" variant="tonal" density="compact" class="ma-2">
-      Вы читаете чужие заметки: редактирование и удаление доступны только их авторам.
-    </v-alert>
-
     <div v-if="selectedNote" class="notes-page__work">
       <div class="notes-page__note-list">
         <div class="notes-page__back">
@@ -235,9 +231,6 @@ onMounted(() => void loadHosts());
         @retry="loadHosts"
       />
       <div class="notes-page__list">
-        <div class="notes-page__hint text-caption text-medium-emphasis pa-2">
-          Заметки создаются на странице сущности; здесь можно открыть, изменить, закрепить и удалить.
-        </div>
         <NoteList
           :notes="notes"
           :selected-id="selectedNoteId"
@@ -258,7 +251,7 @@ onMounted(() => void loadHosts());
   display: flex;
   flex-direction: column;
   min-height: 0;
-  height: 100%;
+  height: calc(100vh - var(--v-layout-top) - var(--v-layout-bottom, 0px));
 }
 
 .notes-page__work {
@@ -306,5 +299,26 @@ onMounted(() => void loadHosts());
   gap: 4px;
   padding: 4px 8px;
   border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.notes-page__hosts :deep(.note-host-sidebar__header),
+.notes-page :deep(.note-list__header) {
+  padding: 12px;
+  background: rgb(var(--v-theme-primaryLight));
+}
+
+.notes-page__hosts :deep(.note-host-sidebar__item),
+.notes-page :deep(.note-list__item) {
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.notes-page__hosts :deep(.note-host-sidebar__item:last-child),
+.notes-page :deep(.note-list__item:last-child) {
+  border-bottom: 0;
+}
+
+.notes-page :deep(.v-field),
+.notes-page :deep(.rich-text-editor) {
+  background: rgb(var(--v-theme-primaryLight));
 }
 </style>
