@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
 import { debounce } from '@/modules/Core/UI/Utils/debounce';
 import { useCurrentUser } from '@/modules/Core/User/init';
 import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
@@ -11,6 +10,7 @@ import type { GameMember } from '@/modules/Roleplay/Game/Dto/GameMember';
 import NpcCard, { type NpcCardData } from '@/modules/Roleplay/Game/Component/Detail/NpcCard.vue';
 import SheetVisibilityDialog from '@/modules/Roleplay/Game/Component/Detail/SheetVisibilityDialog.vue';
 import NpcMigrationDialog from '@/modules/Roleplay/Game/Component/Detail/NpcMigrationDialog.vue';
+import NpcDetailSlider from '@/modules/Roleplay/Game/Component/Detail/NpcDetailSlider.vue';
 import { needsNpcMigration } from '@/modules/Roleplay/Game/Utils/npcRevision';
 import type { GameRealtimeEvent } from '@/modules/Roleplay/Game/Dto/GameRealtimeEvent';
 
@@ -27,7 +27,6 @@ const props = defineProps<{
 }>();
 
 const { currentUser } = useCurrentUser();
-const router = useRouter();
 
 const npcs = ref<GameRosterNpc[]>([]);
 const nextCursor = ref<string | null>(null);
@@ -51,6 +50,9 @@ const proposalDescription = ref('');
 
 const cardOpen = ref(false);
 const selectedNpc = ref<GameNpc | null>(null);
+
+const npcSliderOpen = ref(false);
+const sliderNpcId = ref<number | null>(null);
 
 const visibilityOpen = ref(false);
 const visibilityTarget = ref<GameNpc | null>(null);
@@ -238,8 +240,9 @@ async function onNpcTranslated(): Promise<void> {
   selectedNpc.value = updated;
 }
 
-function openDetail(npc: GameRosterNpc): void {
-  void router.push({ name: 'NpcDetail', params: { id: String(props.gameId), npcId: String(npc.id) } });
+function openNpcSlider(npc: GameRosterNpc): void {
+  sliderNpcId.value = npc.id;
+  npcSliderOpen.value = true;
 }
 
 async function handleSave(npcId: number, data: NpcCardData): Promise<void> {
@@ -397,14 +400,14 @@ onUnmounted(() => {
         </div>
 
         <v-list v-else density="compact" lines="two">
-          <v-list-item v-for="npc in filteredNpcs" :key="npc.id" @click="openDetail(npc)">
+          <v-list-item v-for="npc in filteredNpcs" :key="npc.id" @click="openCard(npc)">
             <div class="d-flex align-center ga-2 py-1">
               <v-avatar color="primary" size="28" variant="tonal" class="flex-shrink-0">
                 <v-icon size="small">mdi-account-question</v-icon>
               </v-avatar>
               <span class="text-body-2">{{ npc.name }}</span>
-              <v-btn v-if="canManage" icon variant="text" size="x-small" title="Поля НПС" @click.stop="openCard(npc)">
-                <v-icon>mdi-card-text-outline</v-icon>
+              <v-btn icon variant="text" size="x-small" title="Открыть лист НПС" @click.stop="openNpcSlider(npc)">
+                <v-icon>mdi-account-details</v-icon>
               </v-btn>
               <v-btn
                 v-if="canManage"
@@ -462,6 +465,8 @@ onUnmounted(() => {
     :members="members"
     @save="saveVisibility"
   />
+
+  <NpcDetailSlider v-model:open="npcSliderOpen" :game-id="props.gameId" :npc-id="sliderNpcId" />
 </template>
 
 <style scoped>
