@@ -590,7 +590,14 @@ export class GameApi implements IGameApi {
     const choices = data.choices
       ? characterHttpSaveService.documentOf(data.choices, config)
       : data.version
-        ? characterHttpSaveService.documentFromVersion(data.version, unlimited)
+        ? characterHttpSaveService.documentFromVersion(
+            {
+              ...data.version,
+              shortDescription: data.shortDescription ?? '',
+              fullDescription: data.fullDescription ?? '',
+            },
+            unlimited,
+          )
         : characterHttpSaveService.documentOf(
             {
               name: data.name,
