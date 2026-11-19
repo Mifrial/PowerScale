@@ -76,6 +76,8 @@ function selectStage(stageKey: string): void {
   min-height: calc(100dvh - var(--v-layout-top));
   max-height: none;
   min-width: 196px;
+  width: 196px;
+  flex: 0 0 196px;
   padding: 8px;
   border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-right: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
@@ -86,6 +88,8 @@ function selectStage(stageKey: string): void {
 
 .editor-stage-rail--collapsed {
   min-width: 56px;
+  width: 56px;
+  flex-basis: 56px;
   align-items: center;
 }
 

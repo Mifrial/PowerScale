@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, ref, shallowRef, watch } from 'vue';
 import { useCharacterDraftStore } from '@/modules/Roleplay/Character/Store/characterDraft';
 import { useAbortable } from '@/modules/Core/Engine/Composables/useAbortable';
 import { characterEditorService } from '@/modules/Roleplay/Character/Service/Instance/characterEditorService';
@@ -67,19 +67,35 @@ const integrityPromptOpen = ref(false);
 const integrityDismissed = ref(false);
 
 const draft = computed(() => draftStore.draftOf(props.draftKey));
-const unsupportedRuleIds = computed(() => {
-  if (!draft.value || rules.value.length === 0) return [];
+// Имя и описания не влияют на модель листа: не пересчитываем её на каждый ввод.
+const modelBuild = shallowRef<CharacterBuild | null>(null);
+watch(
+  () => draft.value?.build ?? null,
+  (build) => {
+    if (!build) {
+      modelBuild.value = null;
 
-  return characterVersionIntegrityService.invalidBuildRuleIds(draft.value.build, rules.value);
+      return;
+    }
+    const previous = modelBuild.value;
+    if (previous && characterEditorService.isSameMechanicsBuild(previous, build)) return;
+    modelBuild.value = build;
+  },
+  { immediate: true },
+);
+const unsupportedRuleIds = computed(() => {
+  if (!modelBuild.value || rules.value.length === 0) return [];
+
+  return characterVersionIntegrityService.invalidBuildRuleIds(modelBuild.value, rules.value);
 });
 const ruleSlider = useRuleDetailSlider();
 
 const config = computed(() => draft.value?.config ?? { osTotal: null, orTotal: null, moneyBudget: null });
 
 const model = computed(() => {
-  if (!draft.value || rules.value.length === 0) return null;
+  if (!modelBuild.value || rules.value.length === 0) return null;
 
-  return characterEditorService.build(draft.value.build, rules.value, config.value, keywords.value, mechanics.value);
+  return characterEditorService.build(modelBuild.value, rules.value, config.value, keywords.value, mechanics.value);
 });
 
 const saveReady = computed(() => validationIssues.value.length === 0);

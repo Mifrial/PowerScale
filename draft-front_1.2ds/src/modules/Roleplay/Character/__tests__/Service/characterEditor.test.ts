@@ -944,4 +944,34 @@ describe('CharacterEditorService: возраст и деньги (заход C)'
       { code: 'attention', delta: 1 },
     ]);
   });
+
+  describe('isSameMechanicsBuild', () => {
+    it('имя и описания не меняют модель листа', () => {
+      const build = makeBuild();
+
+      expect(
+        service.isSameMechanicsBuild(build, {
+          ...build,
+          name: 'Другое имя',
+          shortDescription: 'Кратко',
+          fullDescription: 'Полностью',
+        }),
+      ).toBe(true);
+    });
+
+    it('изменение выборов требует пересчёта модели', () => {
+      const build = makeBuild();
+
+      expect(service.isSameMechanicsBuild(build, { ...build, raceRuleCode: 'human' })).toBe(false);
+      expect(service.isSameMechanicsBuild(build, { ...build, abilities: [] })).toBe(false);
+      expect(service.isSameMechanicsBuild(build, { ...build, money: 10 })).toBe(false);
+    });
+
+    it('новые необязательные поля требуют пересчёта модели', () => {
+      const build = makeBuild();
+
+      expect(service.isSameMechanicsBuild(build, { ...build, ethnicityCode: 'elf' })).toBe(false);
+      expect(service.isSameMechanicsBuild({ ...build, ethnicityCode: null }, build)).toBe(false);
+    });
+  });
 });

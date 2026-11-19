@@ -72,7 +72,7 @@ onBeforeUnmount(() => {
   resizeObserver = null;
 });
 
-watch([stats, allStats], recalculateVisibleStats, { deep: true });
+watch([stats, allStats], recalculateVisibleStats);
 </script>
 
 <template>

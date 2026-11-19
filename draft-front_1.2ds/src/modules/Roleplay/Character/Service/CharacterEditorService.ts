@@ -112,6 +112,18 @@ export class CharacterEditorService {
     private readonly grantedItems = grantedItemService,
   ) {}
 
+  /** Проверяет, совпадают ли выборы по всем полям, влияющим на модель листа. */
+  isSameMechanicsBuild(build: CharacterBuild, other: CharacterBuild): boolean {
+    const textKeys: ReadonlySet<keyof CharacterBuild> = new Set(['name', 'shortDescription', 'fullDescription']);
+    const keys = new Set([...Object.keys(build), ...Object.keys(other)] as (keyof CharacterBuild)[]);
+    for (const key of keys) {
+      if (textKeys.has(key)) continue;
+      if (!Object.is(build[key], other[key])) return false;
+    }
+
+    return true;
+  }
+
   build(
     build: CharacterBuild,
     rules: Rule[],
