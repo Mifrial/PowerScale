@@ -3,7 +3,7 @@ import type { CharacterStateValue } from '@/modules/Roleplay/Character/Dto/Chara
 import type { CharacterOverview } from '@/modules/Roleplay/Character/Dto/Overview/CharacterOverview';
 import type { DefenseLineOverview } from '@/modules/Roleplay/Character/Dto/Overview/DefenseOverview';
 import type { DamageTypeHook } from '@/modules/Roleplay/Game/Dto/DamageTypeHook';
-import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
+import { makeRule } from '@/modules/Roleplay/Game/__tests__/Utils/ruleFactory';
 import { attackDamageService } from '@/modules/Roleplay/Game/Service/Instance/attackDamageService';
 
 import {
@@ -1041,16 +1041,16 @@ describe('applyAttackDamage', () => {
   });
 
   it('единица повреждений берётся по флагу характеристики', () => {
-    const named = {
+    const named = makeRule({
       code: 'endurance',
       type: 'characteristic',
       spec: { type: 'characteristic' },
-    } as Rule;
-    const flagged = {
+    });
+    const flagged = makeRule({
       code: 'grit',
       type: 'characteristic',
       spec: { type: 'characteristic', damage_endurance: true },
-    } as Rule;
+    });
 
     expect(
       attackDamageService.enduranceValueOf(
@@ -1071,96 +1071,96 @@ describe('applyAttackDamage', () => {
       { stateRuleCode: 'accumulated-damage', dimensionalValue: { base: 1, size: 0 } },
       { stateRuleCode: 'bruise', dimensionalValue: { base: 2, size: 0 } },
     ];
-    const named = {
+    const named = makeRule({
       code: 'accumulated-damage',
       type: 'state',
       spec: { value_type: 'dimensional', aggregation: 'sum', effects: [] },
-    } as Rule;
-    const flagged = {
+    });
+    const flagged = makeRule({
       code: 'bruise',
       type: 'state',
       spec: { value_type: 'dimensional', aggregation: 'sum', damage_remainder: true, effects: [] },
-    } as Rule;
+    });
 
     expect(attackDamageService.accumulatedDamageOf(states, [named])).toEqual({ base: 0, size: 0 });
     expect(attackDamageService.accumulatedDamageOf(states, [flagged])).toEqual({ base: 2, size: 0 });
   });
 
   it('истощение от повреждений ищется по флагу состояния', () => {
-    const named = {
+    const named = makeRule({
       code: 'exhaustion',
       type: 'state',
       spec: { value_type: 'number', aggregation: 'sum', effects: [] },
-    } as Rule;
-    const flagged = {
+    });
+    const flagged = makeRule({
       code: 'fatigue',
       type: 'state',
       spec: { value_type: 'number', aggregation: 'sum', damage_exhaustion: true, effects: [] },
-    } as Rule;
+    });
 
     expect(attackDamageService.exhaustionRule([named])).toBeNull();
     expect(attackDamageService.exhaustionRule([flagged])?.code).toBe('fatigue');
   });
 
   it('воля ищется по флагу характеристики', () => {
-    const named = {
+    const named = makeRule({
       code: 'willpower',
       type: 'characteristic',
       spec: { type: 'characteristic' },
-    } as Rule;
-    const flagged = {
+    });
+    const flagged = makeRule({
       code: 'resolve',
       type: 'characteristic',
       spec: { type: 'characteristic', willpower: true },
-    } as Rule;
+    });
 
     expect(attackDamageService.willpowerRule([named])).toBeNull();
     expect(attackDamageService.willpowerRule([flagged])?.code).toBe('resolve');
   });
 
   it('ловкость неустойчивости ищется по флагу', () => {
-    const named = {
+    const named = makeRule({
       code: 'dexterity',
       type: 'characteristic',
       spec: { type: 'characteristic' },
-    } as Rule;
-    const unstable = {
+    });
+    const unstable = makeRule({
       code: 'agility',
       type: 'characteristic',
       spec: { type: 'characteristic', unstable_roll: true },
-    } as Rule;
+    });
 
     expect(attackDamageService.unstableRollRule([named])).toBeNull();
     expect(attackDamageService.unstableRollRule([unstable])?.code).toBe('agility');
   });
 
   it('увечье ищется по флагу состояния', () => {
-    const named = {
+    const named = makeRule({
       code: 'maim',
       type: 'state',
       spec: { value_type: 'number', aggregation: 'independent', effects: [] },
-    } as Rule;
-    const flagged = {
+    });
+    const flagged = makeRule({
       code: 'crippled',
       type: 'state',
       spec: { value_type: 'number', aggregation: 'independent', maim: true, effects: [] },
-    } as Rule;
+    });
 
     expect(attackDamageService.maimRule([named])).toBeNull();
     expect(attackDamageService.maimRule([flagged])?.code).toBe('crippled');
   });
 
   it('кровопотеря ищется по флагу состояния', () => {
-    const named = {
+    const named = makeRule({
       code: 'blood-loss',
       type: 'state',
       spec: { value_type: 'number', aggregation: 'sum', effects: [] },
-    } as Rule;
-    const flagged = {
+    });
+    const flagged = makeRule({
       code: 'bleed',
       type: 'state',
       spec: { value_type: 'number', aggregation: 'sum', blood_loss: true, effects: [] },
-    } as Rule;
+    });
 
     expect(attackDamageService.bloodLossRule([named])).toBeNull();
     expect(attackDamageService.bloodLossRule([flagged])?.code).toBe('bleed');

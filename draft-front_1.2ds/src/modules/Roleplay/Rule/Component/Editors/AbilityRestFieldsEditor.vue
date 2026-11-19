@@ -31,16 +31,6 @@ const attackModes = [
   { title: 'Широкая', value: 'wide' },
 ];
 
-const pushPools = [
-  { title: 'Сила', value: 'strength' },
-  { title: 'Урон оружия', value: 'weapon_damage' },
-];
-
-const pushDamages = [
-  { title: 'Дробящий от Силы', value: 'crush_from_strength' },
-  { title: 'Урон оружия × РУ', value: 'weapon_times_sr' },
-];
-
 const pushProfiles = [
   { title: 'Руки или щит', value: 'hands_or_shield' },
   { title: 'Рубящий или дробящий удар', value: 'slashing_or_blunt_strike' },
@@ -56,10 +46,11 @@ const pushBlockProfiles = [
 
 function defaultPush(): NonNullable<AbilitySpecDraft['push']> {
   return {
-    pool: 'strength',
-    damage: 'crush_from_strength',
+    check: 'check-push',
     profiles: 'hands_or_shield',
     block_profiles: 'hands_or_shield',
+    damage_modifier: -3,
+    stability_bonus_cap: 6,
   };
 }
 
@@ -393,21 +384,30 @@ function patchDodgePenalty(partial: Partial<NonNullable<AbilitySpecDraft['dodge_
           @update:model-value="setPush($event === true)"
         />
         <template v-if="modelValue.push">
-          <v-select
-            :model-value="modelValue.push.pool"
-            :items="pushPools"
-            label="Пул толчка"
+          <v-text-field
+            :model-value="modelValue.push.check ?? 'check-push'"
+            label="Проверка толчка"
             density="compact"
             hide-details
-            @update:model-value="patchPush({ pool: $event })"
+            @update:model-value="patchPush({ check: String($event || 'check-push') })"
           />
-          <v-select
-            :model-value="modelValue.push.damage"
-            :items="pushDamages"
-            label="Урон толчка"
+          <ClampedNumberField
+            :model-value="modelValue.push.damage_modifier ?? null"
+            label="Сдвиг урона толчка"
+            :min="-20"
+            nullable
             density="compact"
             hide-details
-            @update:model-value="patchPush({ damage: $event })"
+            @update:model-value="patchPush({ damage_modifier: $event ?? -3 })"
+          />
+          <ClampedNumberField
+            :model-value="modelValue.push.stability_bonus_cap ?? null"
+            label="Потолок бонуса Устойчивости"
+            :min="1"
+            nullable
+            density="compact"
+            hide-details
+            @update:model-value="patchPush({ stability_bonus_cap: $event ?? 6 })"
           />
           <v-select
             :model-value="modelValue.push.profiles"

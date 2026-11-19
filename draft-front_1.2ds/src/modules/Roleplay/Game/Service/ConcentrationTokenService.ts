@@ -4,7 +4,7 @@ import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { IGameApi } from '@/modules/Roleplay/Game/Interface/IGameApi';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { AdvantageModifier } from '@/modules/Roleplay/Rule/Dto/AdvantageModifier';
-import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpec';
+import type { AbilitySpecBase } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpecBase';
 import { CONCENTRATION_ABILITY_CODE } from '@/modules/Roleplay/Rule/Constant/Ability/CONCENTRATION_ABILITY_CODE';
 import { CONCENTRATION_ADVANTAGE_LABEL } from '@/modules/Roleplay/Rule/Constant/Ability/CONCENTRATION_ADVANTAGE_LABEL';
 import { CONCENTRATION_DEFAULT_ACTION_TURNS } from '@/modules/Roleplay/Rule/Constant/Ability/CONCENTRATION_DEFAULT_ACTION_TURNS';
@@ -203,7 +203,7 @@ export class ConcentrationTokenService {
   ): number {
     const rule = rules.find((item) => {
       if (item.type !== 'ability') return false;
-      const spec = item.spec as AbilitySpec | undefined;
+      const spec = item.spec as AbilitySpecBase | undefined;
 
       return spec?.[flag] === true;
     });

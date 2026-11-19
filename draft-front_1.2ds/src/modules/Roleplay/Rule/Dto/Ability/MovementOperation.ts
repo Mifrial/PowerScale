@@ -1,12 +1,12 @@
-import type { DimensionalFormula } from '@/modules/Roleplay/Rule/Dto/Ability/DimensionalFormula';
+import type { MovementDistanceExpression } from '@/modules/Roleplay/Rule/Dto/Ability/MovementDistanceExpression';
 
 export type HorizontalMovementDirection = 'front' | 'flank' | 'rear';
 export type VerticalMovementDirection = 'up' | 'down';
 export type MovementDirection = HorizontalMovementDirection | VerticalMovementDirection;
 
 export interface DistanceConstraint {
-  min: DimensionalFormula;
-  max: DimensionalFormula;
+  min: MovementDistanceExpression;
+  max: MovementDistanceExpression;
   minInclusive: boolean;
   maxInclusive: boolean;
 }

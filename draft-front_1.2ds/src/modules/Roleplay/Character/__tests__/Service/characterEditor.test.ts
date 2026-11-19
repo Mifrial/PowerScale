@@ -664,7 +664,6 @@ describe('CharacterEditorService: мощь источника', () => {
       group: 'magic',
     }),
     base(null, 'magic-core', 'item', 'Магическое ядро', {
-      type: 'item',
       category: 'equipment',
       cost_gm: null,
       weight: null,

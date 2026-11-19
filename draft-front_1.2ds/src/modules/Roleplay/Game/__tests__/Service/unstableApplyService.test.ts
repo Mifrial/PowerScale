@@ -15,7 +15,7 @@ function state(code: string, flag: 'lying' | 'unstable'): Rule {
     spaceId: 1,
     mechanics: [],
     createdAt: 0,
-    spec: { type: 'state', value_type: 'number', aggregation: 'sum', effects: [], [flag]: true },
+    spec: { value_type: 'number', aggregation: 'sum', effects: [], [flag]: true },
   };
 }
 

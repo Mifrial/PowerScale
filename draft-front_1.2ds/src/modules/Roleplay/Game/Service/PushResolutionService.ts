@@ -81,7 +81,7 @@ export class PushResolutionService {
     );
     const floor = pushMathService.stabilityFloor(weight);
     const stability = pushMathService.stability(
-      input.hit.reaction,
+      input.hit.reaction ?? 'ignore',
       rating,
       defenderStrength,
       floor,

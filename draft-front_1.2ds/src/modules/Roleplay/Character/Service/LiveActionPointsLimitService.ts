@@ -79,7 +79,7 @@ export class LiveActionPointsLimitService {
   ): { limit: number; bonuses: ResourceLimitOverview[] } | null {
     const rule = rules.find((item) => item.code === resource.ruleCode);
     const spec = rule?.spec as ResourceSpec | undefined;
-    if (!spec?.auto_add || !spec.limit) return null;
+    if (!rule || !spec?.auto_add || !spec.limit) return null;
 
     const context = this.formulaContext(version, rules, characteristicValues);
     const bonuses: ResourceLimitOverview[] = [];

@@ -9,6 +9,7 @@ import {
 } from '@/modules/Roleplay/Rule/Constant/Item/ITEM_MODIFIER_CRAFT_QUALITY';
 import { ITEM_MODIFIER_PRICE_KEYWORD_PRIORITY } from '@/modules/Roleplay/Rule/Constant/Item/ITEM_MODIFIER_PRICE_KEYWORD_PRIORITY';
 import type { Formula } from '@/modules/Roleplay/Rule/Dto/Ability/Formula';
+import type { ScalarFormula } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFormula';
 import type { ItemModifierApplies } from '@/modules/Roleplay/Rule/Dto/Item/ItemModifierApplies';
 import type { ItemModifierPrice } from '@/modules/Roleplay/Rule/Dto/Item/ItemModifierPrice';
 import type { ItemModifierSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemModifierSpec';
@@ -628,7 +629,7 @@ export class ItemModifierService {
       (grant) => grant.type === 'characteristic_modify' && grant.characteristic_code === op.characteristic_code,
     );
     if (op.set !== undefined) {
-      if (op.set === 0) {
+      if (op.set === 0 || op.set === null) {
         if (index >= 0) spec.grants.splice(index, 1);
 
         return;
@@ -639,7 +640,7 @@ export class ItemModifierService {
         characteristic_code: op.characteristic_code,
         source_code: 'item',
         check_codes: [] as string[],
-        amount: op.set,
+        amount: this.fixedAmount(op.set),
         permanent: true,
       };
       if (index >= 0) spec.grants[index] = grant;
@@ -651,10 +652,10 @@ export class ItemModifierService {
     if (op.add === undefined || op.add === 0) return;
     if (index >= 0) {
       const grant = spec.grants[index];
-      if (grant?.type !== 'characteristic_modify' || typeof grant.amount !== 'number') return;
-      const next = grant.amount + op.add;
+      if (grant?.type !== 'characteristic_modify' || grant.amount.type !== 'fixed') return;
+      const next = grant.amount.value + op.add;
       if (next === 0) spec.grants.splice(index, 1);
-      else spec.grants[index] = { ...grant, amount: next };
+      else spec.grants[index] = { ...grant, amount: this.fixedAmount(next) };
 
       return;
     }
@@ -664,9 +665,14 @@ export class ItemModifierService {
       characteristic_code: op.characteristic_code,
       source_code: 'item',
       check_codes: [],
-      amount: op.add,
+      amount: this.fixedAmount(op.add),
       permanent: true,
     });
+  }
+
+  /** Числовой модификатор как формула скалярного поля. */
+  private fixedAmount(value: number): ScalarFormula {
+    return { type: 'fixed', value };
   }
 
   private applyCharacteristicLimit(

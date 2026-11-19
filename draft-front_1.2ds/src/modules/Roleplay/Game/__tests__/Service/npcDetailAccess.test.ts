@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { SHEET_VISIBLE_SECTIONS } from '@/modules/Roleplay/Character/Constant/Sheet/SHEET_SECTIONS';
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
+import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
 import { routes } from '@/modules/Roleplay/Game/routes';
 import { gameDetails } from '@/modules/Roleplay/Game/Mock/mockGames';
 import { gameNpcs } from '@/modules/Roleplay/Game/Mock/mockGameNpcs';
@@ -35,7 +36,8 @@ describe('ленивая деталка NPC', () => {
 });
 
 describe('NpcDetailAccessService', () => {
-  const game = gameDetails.find((detail) => detail.game.id === 1)!;
+  const stored = gameDetails.find((detail) => detail.game.id === 1)!;
+  const game: GameDetail = { ...stored, game: { ...stored.game, sessionRunning: false } };
   const user = (id: number) => realUsers.find((entry) => entry.id === id)!;
 
   it('скрытый лист не открывается и не считается полным', () => {

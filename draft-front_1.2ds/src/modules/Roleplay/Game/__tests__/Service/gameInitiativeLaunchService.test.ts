@@ -1,10 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IGameApi } from '@/modules/Roleplay/Game/Interface/IGameApi';
+import type { GameLifecycleCommand } from '@/modules/Roleplay/Game/Dto/GameLifecycleCommand';
+import type { GameLifecycleResult } from '@/modules/Roleplay/Game/Dto/GameLifecycleResult';
 import { gameInitiativeLaunchService } from '@/modules/Roleplay/Game/Service/Instance/gameInitiativeLaunchService';
 import { gamePhpBattleContext } from '@/modules/Roleplay/Game/Service/Instance/gamePhpBattleContext';
 
 function api(overrides: Partial<IGameApi>): IGameApi {
   return overrides as unknown as IGameApi;
+}
+
+function lifecycleResult(): GameLifecycleResult {
+  return {
+    kind: 'transition',
+    commandId: 'test-command',
+    status: 'created',
+    snapshot: { gameId: 3, session: null, battle: null },
+    transition: {
+      type: 'session_created',
+      sessionId: 'session-1',
+      battleId: null,
+      endedBattleId: null,
+      cleanup: null,
+    },
+  };
 }
 
 describe('gameInitiativeLaunchService', () => {
@@ -28,16 +46,16 @@ describe('gameInitiativeLaunchService', () => {
   });
 
   it('стартует сессию только если её нет, затем бой с порядком', async () => {
-    const startGameSession = vi.fn(async () => {
-      return { kind: 'transition' as const, conflict: undefined };
-    });
-    const startGameBattle = vi.fn(async () => {
+    const startGameSession = vi.fn(async (_command: GameLifecycleCommand): Promise<GameLifecycleResult> =>
+      lifecycleResult(),
+    );
+    const startGameBattle = vi.fn(async (_command: GameLifecycleCommand): Promise<GameLifecycleResult> => {
       gamePhpBattleContext.rememberBattle(4, 2);
       gamePhpBattleContext.rememberOrder([
         { type: 'character', id: 10, difficulty: null, roll: { base: 5, size: 0 }, success: true, rating: 5 },
       ]);
 
-      return { kind: 'transition' as const };
+      return lifecycleResult();
     });
     const rollInitiative = vi.fn();
 

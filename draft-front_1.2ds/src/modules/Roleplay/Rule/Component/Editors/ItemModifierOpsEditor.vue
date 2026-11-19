@@ -72,9 +72,15 @@ function removeOp(index: number): void {
 function changeType(index: number, type: ItemModifierOp['type']): void {
   const current = props.modelValue[index];
   setOps(
-    props.modelValue.map((op, i) =>
-      i === index ? { ...emptyOp(type), when: current?.when ?? emptyWhen(), source_code: current?.source_code } : op,
-    ),
+    props.modelValue.map((op, i): ItemModifierOperation => {
+      if (i !== index) return op;
+      const base = emptyOp(type);
+      const when = current?.when ?? emptyWhen();
+
+      return typeof current?.source_code === 'string'
+        ? { ...base, when, source_code: current.source_code }
+        : { ...base, when };
+    }),
   );
 }
 

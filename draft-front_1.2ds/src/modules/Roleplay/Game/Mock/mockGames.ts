@@ -269,7 +269,7 @@ function chatRoleOf(role: GameMemberRole): string {
  * Нужно для видимости сообщений (forRole: 'gm' → chat.see_all) и корректности в мессенджере.
  * Вызывается при создании/изменении членов игры (включая заявки/приглашения).
  */
-export function syncGameChatRoles(detail: GameDetail): void {
+export function syncGameChatRoles(detail: Pick<GameDetail, 'members' | 'gameChatId' | 'discussionChatId'>): void {
   const members = detail.members.map((memberItem) => ({
     userId: memberItem.userId,
     role: chatRoleOf(memberItem.role),

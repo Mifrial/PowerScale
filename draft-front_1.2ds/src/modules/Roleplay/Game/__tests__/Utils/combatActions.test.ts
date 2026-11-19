@@ -41,7 +41,7 @@ function ability(id: number, code: string, name: string, keywordIds: number[], o
 
 function withRole(rule: Rule, role: CombatActionRole): Rule {
   const spec = rule.spec;
-  if (!spec || spec.type !== 'action') return rule;
+  if (!spec || !('type' in spec) || spec.type !== 'action') return rule;
 
   return { ...rule, spec: { ...spec, combat_action: role } };
 }

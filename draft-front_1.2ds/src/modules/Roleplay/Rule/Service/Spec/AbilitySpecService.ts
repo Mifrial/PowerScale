@@ -48,15 +48,17 @@ export class AbilitySpecService {
     const allowed = new Set<string>(
       type === 'group' ? ['type', ...this.manifest.group] : [...this.sharedKeys, ...this.manifest[type]],
     );
+    const present = new Map<string, unknown>(Object.entries(spec));
     const keys: string[] = [];
-    for (const key of Object.keys(spec)) {
-      if (!allowed.has(key) && this.isPresent(spec[key as keyof typeof spec])) {
+    for (const [key, value] of present) {
+      if (!allowed.has(key) && this.isPresent(value)) {
         keys.push(key);
       }
     }
     for (const key of this.specificFields) {
-      if (!allowed.has(String(key)) && this.isPresent(spec[key])) {
-        keys.push(String(key));
+      const name = String(key);
+      if (!allowed.has(name) && this.isPresent(present.get(name))) {
+        keys.push(name);
       }
     }
 
@@ -319,6 +321,8 @@ export class AbilitySpecService {
         return { type: 'has_ability_keyword', keyword_code: '', min_count: 1 };
       case 'has_keyword':
         return { type: 'has_keyword', keyword_code: '' };
+      case 'has_knowledge':
+        return { type: 'has_knowledge', field_code: '' };
       case 'min_weapon_mastery':
         return { type: 'min_weapon_mastery', keyword_code: '', min_level: 1 };
       case 'min_weapon_mastery_value':

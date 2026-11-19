@@ -64,6 +64,7 @@ function makeRules(): Rule[] {
       type: 'sense',
       status: 'precise',
       radius: dim(30),
+      auto_add: true,
     }),
   ];
 }

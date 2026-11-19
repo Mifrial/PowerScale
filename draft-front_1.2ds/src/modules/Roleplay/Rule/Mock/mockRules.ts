@@ -369,9 +369,10 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
         action_components: [{ type: 'resource', resource_code: 'action-points', amount: 3, label: 'Действие' }],
         parent_ability_code: null,
         push: {
-          pool: 'strength',
-          damage: 'crush_from_strength',
+          check: 'check-push',
           profiles: 'hands_or_shield',
+          damage_modifier: -3,
+          stability_bonus_cap: 6,
         },
       },
       keywordIds: [14, 71, 1],

@@ -150,7 +150,9 @@ export class AbilityParameterSpecService {
     return next;
   }
 
-  private hasParameters(spec: Rule['spec']): spec is AbilitySpec & { parameters: AbilityParameter[] } {
+  private hasParameters(
+    spec: Rule['spec'],
+  ): spec is Exclude<AbilitySpec, { type: 'group' }> & { parameters: AbilityParameter[] } {
     return spec !== null && typeof spec === 'object' && 'parameters' in spec && Array.isArray(spec.parameters);
   }
 

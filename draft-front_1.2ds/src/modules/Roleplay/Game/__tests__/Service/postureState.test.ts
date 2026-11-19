@@ -3,16 +3,17 @@ import { postureStateService } from '@/modules/Roleplay/Game/Service/Instance/po
 import { attackDamageService } from '@/modules/Roleplay/Game/Service/Instance/attackDamageService';
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
+import { makeRule } from '@/modules/Roleplay/Game/__tests__/Utils/ruleFactory';
 
 const version = (codes: string[]): CharacterVersion =>
   ({ states: codes.map((stateRuleCode) => ({ stateRuleCode })) }) as CharacterVersion;
 
 function state(code: string, flag?: 'lying' | 'unstable'): Rule {
-  return {
+  return makeRule({
     code,
     type: 'state',
     spec: { value_type: 'flag', aggregation: 'max', effects: [], ...(flag ? { [flag]: true } : {}) },
-  } as Rule;
+  });
 }
 
 const rules = [state('lying', 'lying'), state('unstable', 'unstable')];
@@ -37,16 +38,25 @@ describe('PostureStateService', () => {
   });
 
   it('восстановление устойчивости только у роли recover-stability', () => {
-    const flagged = {
+    const actionSpec = (combatAction?: 'recover-stability') => ({
+      type: 'action' as const,
+      zones: {},
+      requirements: [],
+      grants: [],
+      parent_ability_code: null,
+      action_components: [],
+      ...(combatAction ? { combat_action: combatAction } : {}),
+    });
+    const flagged = makeRule({
       code: 'stand-firm',
       type: 'ability',
-      spec: { type: 'action', combat_action: 'recover-stability' },
-    } as Rule;
-    const sameCode = {
+      spec: actionSpec('recover-stability'),
+    });
+    const sameCode = makeRule({
       code: 'recover-stability',
       type: 'ability',
-      spec: { type: 'action' },
-    } as Rule;
+      spec: actionSpec(),
+    });
 
     expect(postureStateService.isRecoverStability(flagged)).toBe(true);
     expect(postureStateService.isRecoverStability(sameCode)).toBe(false);

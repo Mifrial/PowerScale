@@ -7,6 +7,7 @@ import type { ItemSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemSpec';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { ItemModifierApplies } from '@/modules/Roleplay/Rule/Dto/Item/ItemModifierApplies';
 import type { ItemModifierPrice } from '@/modules/Roleplay/Rule/Dto/Item/ItemModifierPrice';
+import type { ItemModifierSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemModifierSpec';
 import { itemSpecService } from '@/modules/Roleplay/Rule/Service/Instance/itemSpecService';
 
 const service = new ItemModifierService();
@@ -183,7 +184,7 @@ describe('ItemModifierService', () => {
       const weightedOps: Rule = {
         ...weighted,
         spec: {
-          ...(weighted.spec as object),
+          ...(weighted.spec as ItemModifierSpec),
           operations: [
             { type: 'weight', factor: 1.25, source_code: 'mass' },
             {
@@ -232,7 +233,7 @@ describe('ItemModifierService', () => {
       const modifier: Rule = {
         ...weighted,
         spec: {
-          ...(weighted.spec as object),
+          ...(weighted.spec as ItemModifierSpec),
           operations: [
             {
               type: 'min_strength',
@@ -257,7 +258,7 @@ describe('ItemModifierService', () => {
             {
               ...modifier,
               spec: {
-                ...(modifier.spec as object),
+                ...(modifier.spec as ItemModifierSpec),
                 operations: [
                   {
                     type: 'min_strength',

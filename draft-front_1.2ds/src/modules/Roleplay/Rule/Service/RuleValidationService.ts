@@ -268,18 +268,28 @@ export class RuleValidationService {
             message: 'спека толчка доступна только действию',
           });
         }
-        if (push.pool !== 'strength' && push.pool !== 'weapon_damage') {
+        if (push.check !== undefined && push.check.trim() === '') {
           errors.push({
             ruleName: rule.name,
             ruleCode: rule.code,
-            message: 'пул толчка должен быть «strength» или «weapon_damage»',
+            message: 'код проверки толчка не может быть пустым',
           });
         }
-        if (push.damage !== 'crush_from_strength' && push.damage !== 'weapon_times_sr') {
+        if (push.damage_modifier !== undefined && !Number.isInteger(push.damage_modifier)) {
           errors.push({
             ruleName: rule.name,
             ruleCode: rule.code,
-            message: 'урон толчка должен быть «crush_from_strength» или «weapon_times_sr»',
+            message: 'сдвиг урона толчка должен быть целым числом',
+          });
+        }
+        if (
+          push.stability_bonus_cap !== undefined &&
+          (!Number.isInteger(push.stability_bonus_cap) || push.stability_bonus_cap < 1)
+        ) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'потолок бонуса Устойчивости толчка должен быть целым числом ≥ 1',
           });
         }
         if (push.profiles !== 'hands_or_shield' && push.profiles !== 'slashing_or_blunt_strike') {

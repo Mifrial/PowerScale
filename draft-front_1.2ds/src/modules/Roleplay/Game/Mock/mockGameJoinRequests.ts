@@ -85,7 +85,7 @@ export async function respondJoinRequest(
   if (action === 'accept') {
     const detail = gameDetails.find((d) => d.game.id === gameId);
     if (detail && !detail.members.some((member) => member.userId === userId)) {
-      detail.members.push({ userId, userName: request.userName, role: 'player', permissions: [] });
+      detail.members.push({ userId, userName: request.userName ?? userName(userId), role: 'player', permissions: [] });
       detail.game.memberCount = detail.members.length;
       syncGameChatRoles(detail);
     }

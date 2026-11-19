@@ -97,7 +97,7 @@ describe('PushProfileService', () => {
       profile({ itemRuleCode: 'sword', damageTypeCode: 'slashing' }),
     ];
     const compatible = pushProfileService.compatibleProfiles(
-      pushRule({ pool: 'strength', damage: 'crush_from_strength', profiles: 'hands_or_shield' }),
+      pushRule({ check: 'check-push', profiles: 'hands_or_shield' }),
       attacks,
       rules,
     );
@@ -108,9 +108,9 @@ describe('PushProfileService', () => {
   it('оружейный толчок — только рубящий или дробящий strike', () => {
     const compatible = pushProfileService.compatibleProfiles(
       pushRule({
-        pool: 'weapon_damage',
-        damage: 'weapon_times_sr',
+        check: 'check-push',
         profiles: 'slashing_or_blunt_strike',
+        damage_modifier: -1,
       }),
       [
         profile({ damageTypeCode: 'slashing' }),

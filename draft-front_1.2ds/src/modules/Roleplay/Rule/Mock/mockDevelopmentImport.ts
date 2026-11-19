@@ -4790,9 +4790,10 @@ const mockDevelopmentImportRaw: Rule[] = [
         },
       ],
       push: {
-        pool: 'weapon_damage',
-        damage: 'weapon_times_sr',
+        check: 'check-push',
         profiles: 'slashing_or_blunt_strike',
+        damage_modifier: -1,
+        stability_bonus_cap: 6,
         posture_rating_divisor_by_damage_type: { slashing: 2 },
       },
     },

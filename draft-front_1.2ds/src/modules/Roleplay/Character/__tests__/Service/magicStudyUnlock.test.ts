@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { MagicStudyUnlockService } from '@/modules/Roleplay/Character/Service/MagicStudyUnlockService';
 import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpec';
+import type { AbilitySpecBase } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpecBase';
 import type { Grant } from '@/modules/Roleplay/Rule/Dto/Ability/Grant';
 
 const service = new MagicStudyUnlockService();
 const orCost = (cost: number) => ({ or: { kind: 'array' as const, levels_cost: [cost] } });
 
-function spell(cost: number, study = true): AbilitySpec {
+function spell(cost: number, study = true): Extract<AbilitySpec, { type: 'spell' }> {
   return {
     type: 'spell',
     zones: orCost(cost),
@@ -19,7 +20,11 @@ function spell(cost: number, study = true): AbilitySpec {
   };
 }
 
-function skill(cost: number, grants: { level: number; grants: Grant[] }[] = [], study = false): AbilitySpec {
+function skill(
+  cost: number,
+  grants: { level: number; grants: Grant[] }[] = [],
+  study = false,
+): AbilitySpecBase & { type: 'skill' } {
   return {
     type: 'skill',
     zones: orCost(cost),

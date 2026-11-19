@@ -4,9 +4,10 @@ import type { SpellCastRollOutcome } from '@/modules/Roleplay/Game/Dto/Spell/Spe
 import { SPELL_CAST_SKIP_DIFFICULTY } from '@/modules/Roleplay/Game/Constant/Spell/SPELL_CAST_SKIP_DIFFICULTY';
 import { SPELL_CAST_BASE_DIFFICULTY } from '@/modules/Roleplay/Game/Constant/Spell/SPELL_CAST_BASE_DIFFICULTY';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
+import { makeRule } from '@/modules/Roleplay/Game/__tests__/Utils/ruleFactory';
 
 function deviationRule(code: string, flagged: boolean): Rule {
-  return {
+  return makeRule({
     code,
     type: 'state',
     spec: {
@@ -15,7 +16,7 @@ function deviationRule(code: string, flagged: boolean): Rule {
       effects: [],
       ...(flagged ? { magic_deviation: true } : {}),
     },
-  } as Rule;
+  });
 }
 
 const rules = [deviationRule('core-magic-deviation', true)];

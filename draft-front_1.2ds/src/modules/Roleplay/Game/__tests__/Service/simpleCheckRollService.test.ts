@@ -115,7 +115,15 @@ describe('simpleCheckRoll', () => {
   it('withSimpleCheckZero без ordinary_root не подставляет код проверки', () => {
     const result = rollWithoutCheck();
     const withoutRoot = RULES.map((rule) => {
-      if (rule.code !== CHECK_SIMPLE_CODE || rule.spec?.type !== 'check') return rule;
+      if (
+        rule.code !== CHECK_SIMPLE_CODE ||
+        rule.type !== 'check' ||
+        !rule.spec ||
+        !('type' in rule.spec) ||
+        rule.spec.type !== 'check'
+      ) {
+        return rule;
+      }
       const spec: CheckSpec = { ...rule.spec, ordinary_root: false };
 
       return { ...rule, spec };

@@ -24,9 +24,9 @@ export class GameInitiativeSpecService {
   }
 
   private initiativeCheck(rules: Rule[]): CheckSpec | null {
-    const spec = this.initiativeCheckRule(rules)?.spec;
+    const spec = this.initiativeCheckRule(rules)?.spec as CheckSpec | undefined;
 
-    return spec && spec.type === 'check' ? spec : null;
+    return spec ?? null;
   }
 
   private initiativeCheckRule(rules: Rule[]): Rule | null {

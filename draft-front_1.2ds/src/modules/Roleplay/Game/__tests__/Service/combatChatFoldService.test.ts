@@ -410,7 +410,7 @@ describe('buildCombatChatFolds', () => {
     const children = turn.fold.children.map((child) => (child.type === 'fold' ? child.fold.id : child.message.id));
     expect(children).toEqual([2, 'a1', 'a2', 'a3', 6]);
     const rows = chatFoldService.flattenChatFolds(forest, (id) => id === 't1', null);
-    const visible = rows.flatMap((row) => {
+    const visible = rows.flatMap((row): (string | number)[] => {
       if (row.type === 'message') return [row.message.id];
       if (row.type === 'panel') return [row.foldId];
 

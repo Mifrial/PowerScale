@@ -1054,6 +1054,7 @@ describe('простейшее волшебство', () => {
         cast_check_code: CHECK_SPELL_CAST_CODE,
         power_characteristic_code: 'magic-power',
         control_characteristic_code: 'magic-control',
+        study_cost: null,
         includes_path_codes: includes,
       },
     });

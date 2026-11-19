@@ -407,12 +407,20 @@ export class SpellCastExecutionService {
   }
 
   private abilitySpecOf(ruleCode: string, rules: Rule[]): AbilitySpec | null {
-    const rule = rules.find((entry) => entry.code === ruleCode && entry.type === 'ability');
-    if (!rule?.spec || typeof rule.spec !== 'object' || !('type' in rule.spec) || rule.spec.type === 'group') {
+    const spec = rules.find((entry) => entry.code === ruleCode && entry.type === 'ability')?.spec;
+    if (!spec || typeof spec !== 'object' || !('type' in spec)) return null;
+    if (
+      spec.type !== 'trait' &&
+      spec.type !== 'feature' &&
+      spec.type !== 'skill' &&
+      spec.type !== 'action' &&
+      spec.type !== 'process' &&
+      spec.type !== 'spell'
+    ) {
       return null;
     }
 
-    return rule.spec;
+    return spec;
   }
 
   private spellDamageAmount(
