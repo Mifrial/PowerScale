@@ -3,11 +3,14 @@ import { ref } from 'vue';
 import type { Game } from '@/modules/Roleplay/Game/Dto/Game';
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
 import type { GameMember } from '@/modules/Roleplay/Game/Dto/GameMember';
+import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
 import { getGameApi } from '@/modules/Roleplay/Game/init';
 
 export const useGameStore = defineStore('games', () => {
   const games = ref<Game[]>([]);
   const currentGame = ref<GameDetail | null>(null);
+  // Имя открытого НПС для хлебных крошек: страница кладёт после загрузки, резолвер читает реактивно.
+  const currentNpc = ref<GameNpc | null>(null);
   const loading = ref(false);
   const error = ref<string | null>(null);
   const detailLoading = ref(false);
@@ -50,6 +53,11 @@ export const useGameStore = defineStore('games', () => {
 
   function clearCurrent() {
     currentGame.value = null;
+    currentNpc.value = null;
+  }
+
+  function setCurrentNpc(npc: GameNpc | null): void {
+    currentNpc.value = npc;
   }
 
   // Управление участниками: мутируем открытую карточку локально (роль/права/состав),
@@ -82,6 +90,7 @@ export const useGameStore = defineStore('games', () => {
   return {
     games,
     currentGame,
+    currentNpc,
     loading,
     error,
     detailLoading,
@@ -89,6 +98,7 @@ export const useGameStore = defineStore('games', () => {
     fetchGames,
     fetchGame,
     clearCurrent,
+    setCurrentNpc,
     updateMember,
     addMember,
     removeMember,

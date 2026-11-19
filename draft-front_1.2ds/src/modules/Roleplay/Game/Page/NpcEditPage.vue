@@ -143,6 +143,7 @@ async function load(): Promise<void> {
     }
     const found = await getGameApi().getNpc(gid, nid);
     npcRef.value = found;
+    gameStore.setCurrentNpc(found);
     gameDetailRef.value = gameDetail;
 
     if (
@@ -183,6 +184,7 @@ async function onMigrated(): Promise<void> {
     await initDraft(found, gameDetail);
   }
   npcRef.value = found;
+  gameStore.setCurrentNpc(found);
 }
 
 /** Сохранение листа НПС тем же документом choices, что character.update. */

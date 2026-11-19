@@ -134,6 +134,7 @@ async function load(): Promise<void> {
     }
     gameDetail.value = loadedGame;
     npc.value = loadedNpc;
+    gameStore.setCurrentNpc(loadedNpc);
     await loadRevision();
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') return;

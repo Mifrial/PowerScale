@@ -18,6 +18,18 @@ function gameCrumb(to: RouteLocationNormalizedLoaded, suffix: string | null): Br
   return crumbs;
 }
 
+function npcCrumb(to: RouteLocationNormalizedLoaded, suffix: string | null): BreadcrumbItem[] {
+  const store = useGameStore();
+  const name = store.currentNpc?.name || String(to.params.npcId ?? 'НПС');
+  const crumbs: BreadcrumbItem[] = [
+    ...gameCrumb(to, null),
+    { title: name, to: `/games/${to.params.id}/npcs/${to.params.npcId}` },
+  ];
+  if (suffix) crumbs.push({ title: suffix });
+
+  return crumbs;
+}
+
 export const routes: RouteRecordRaw[] = [
   {
     path: 'games',
@@ -54,14 +66,14 @@ export const routes: RouteRecordRaw[] = [
     name: 'NpcDetail',
     component: () => import('@/modules/Roleplay/Game/Page/NpcDetailPage.vue'),
     // Без route-perm: игра и зоны листа проверяются внутри страницы после загрузки.
-    meta: { title: 'НПС', crumb: (to) => gameCrumb(to, 'НПС') },
+    meta: { title: 'Карточка НПС', crumb: (to) => npcCrumb(to, null) },
   },
   {
     path: 'games/:id/npcs/:npcId/edit',
     name: 'NpcEdit',
     component: () => import('@/modules/Roleplay/Game/Page/NpcEditPage.vue'),
     // Без route-perm: право редактирования НПС (canEditGame) проверяется внутри страницы.
-    meta: { title: 'Лист НПС', crumb: (to) => gameCrumb(to, 'Лист НПС') },
+    meta: { title: 'Редактирование НПС', crumb: (to) => npcCrumb(to, 'Редактирование') },
   },
   {
     path: 'games/:id/characters/new',
