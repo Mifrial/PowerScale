@@ -36,6 +36,7 @@ const emit = defineEmits<{
   save: [npcId: number, data: NpcCardData];
   delete: [npcId: number];
   migrate: [];
+  'tag-click': [code: string];
 }>();
 
 const visibilityOpen = ref(false);
@@ -44,7 +45,7 @@ const confirmDelete = ref(false);
 const name = ref(props.npc.name);
 const shortDescription = ref(props.npc.shortDescription ?? '');
 const fullDescription = ref(props.npc.fullDescription ?? '');
-const tags = ref<string[]>([...props.npc.tags]);
+const tags = ref<string[]>(props.npc.tags.map((tag) => tag.label));
 
 watch(
   () => props.npc,
@@ -52,7 +53,7 @@ watch(
     name.value = npc.name;
     shortDescription.value = npc.shortDescription ?? '';
     fullDescription.value = npc.fullDescription ?? '';
-    tags.value = [...npc.tags];
+    tags.value = npc.tags.map((tag) => tag.label);
     confirmDelete.value = false;
   },
   { immediate: true },
@@ -115,6 +116,18 @@ function confirmDeleteNpc(): void {
           <v-text-field v-model="name" label="Имя" hide-details="auto" class="mb-3" />
           <v-text-field v-model="shortDescription" label="Краткое описание" hide-details="auto" class="mb-3" />
           <v-textarea v-model="fullDescription" label="Полное описание" rows="2" hide-details="auto" class="mb-3" />
+          <div v-if="npc.tags.length" class="d-flex ga-1 flex-wrap mb-2">
+            <v-chip
+              v-for="tag in npc.tags"
+              :key="tag.code"
+              :color="tag.color"
+              size="x-small"
+              variant="tonal"
+              @click="emit('tag-click', tag.code)"
+            >
+              {{ tag.label }}
+            </v-chip>
+          </div>
           <v-combobox
             v-model="tags"
             label="Теги"
@@ -137,7 +150,16 @@ function confirmDeleteNpc(): void {
           <div v-if="npc.tags.length > 0" class="mb-2">
             <div class="text-caption text-medium-emphasis mb-1">Теги</div>
             <div class="d-flex ga-1 flex-wrap">
-              <v-chip v-for="tag in npc.tags" :key="tag" size="x-small" variant="tonal">#{{ tag }}</v-chip>
+              <v-chip
+                v-for="tag in npc.tags"
+                :key="tag.code"
+                :color="tag.color"
+                size="x-small"
+                variant="tonal"
+                @click="emit('tag-click', tag.code)"
+              >
+                {{ tag.label }}
+              </v-chip>
             </div>
           </div>
           <SheetCard

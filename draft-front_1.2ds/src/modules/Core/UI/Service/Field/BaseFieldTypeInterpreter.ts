@@ -8,6 +8,7 @@ export class BaseFieldTypeInterpreter implements IFieldTypeInterpreter {
     if (field.type === 'boolean') return value === true;
     if (value === undefined || value === null) return false;
     if (typeof value === 'string') return value !== '';
+    if (Array.isArray(value)) return value.length > 0;
     if (typeof value === 'object') {
       if (value.mode === 'equals' || value.mode === 'contains') return !!value.value;
       if (value.mode === 'from') return value.from !== undefined && value.from !== null;
@@ -52,7 +53,7 @@ export class BaseFieldTypeInterpreter implements IFieldTypeInterpreter {
 
   format(field: FilterField, value: MaybeFilterValue): string {
     if (field.type === 'boolean') return field.label;
-    if (value !== null && typeof value === 'object') {
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
       const dt = isDateTimeField(field);
       if (value.mode === 'contains') return `${field.label}: содержит "${value.value}"`;
       if (value.mode === 'equals' || value.mode === undefined)
@@ -159,6 +160,7 @@ type ParsedDateTime =
   | { mode: 'interval'; from?: string; to?: string };
 
 function parseStringValue(value: MaybeFilterValue): ParsedString | null {
+  if (Array.isArray(value)) return null;
   if (typeof value === 'string') return value ? { mode: 'contains', value } : null;
   if (
     value !== null &&
@@ -173,6 +175,7 @@ function parseStringValue(value: MaybeFilterValue): ParsedString | null {
 }
 
 function parseNumberValue(value: MaybeFilterValue): ParsedNumber | null {
+  if (Array.isArray(value)) return null;
   if (typeof value === 'number') return { mode: 'equals', value };
   if (typeof value === 'string') return value === '' ? null : { mode: 'equals', value: Number(value) };
   if (value !== null && typeof value === 'object') {
@@ -192,6 +195,7 @@ function parseNumberValue(value: MaybeFilterValue): ParsedNumber | null {
 }
 
 function parseDateTimeValue(value: MaybeFilterValue): ParsedDateTime | null {
+  if (Array.isArray(value)) return null;
   if (typeof value === 'string') return value ? { mode: 'equals', value } : null;
   if (value !== null && typeof value === 'object') {
     if (value.mode === 'equals' && typeof value.value === 'string') return { mode: 'equals', value: value.value };

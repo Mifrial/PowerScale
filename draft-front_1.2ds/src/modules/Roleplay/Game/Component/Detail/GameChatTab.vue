@@ -31,7 +31,7 @@ import type { ChatSpeakerOption } from '@/modules/Messages/Chat/Dto/ChatSpeakerO
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { CharacterModerationProjection } from '@/modules/Roleplay/Game/Dto/CharacterModerationProjection';
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
-import type { GameRosterNpc } from '@/modules/Roleplay/Game/Dto/GameRosterNpc';
+import type { GameNpcListItem } from '@/modules/Roleplay/Game/Dto/GameNpcListItem';
 import type { GameRuntimeEntityProjection } from '@/modules/Roleplay/Game/Dto/GameRuntimeEntityProjection';
 import type { GameRealtimeEvent } from '@/modules/Roleplay/Game/Dto/GameRealtimeEvent';
 import type { ITokenSource } from '@/modules/Messages/Chat/Interface/ITokenSource';
@@ -327,7 +327,7 @@ const tokenSources = computed<ITokenSource[]>(() => [
     label: 'НПС',
     icon: 'mdi-account-cowboy-hat',
     search: async (query) => {
-      const result = await getGameApi().getNpcSummaries({
+      const result = await getGameApi().getNpcList({
         gameId: gameId.value,
         query,
         status: 'active',
@@ -488,7 +488,7 @@ async function load(): Promise<void> {
         ? Promise.resolve({ projections: [] as GameRuntimeEntityProjection[] })
         : getGameApi().getRuntimeEntities(requestGameId, { entityKeys: characterKeys, projectionLevel }),
       getGameApi()
-        .getNpcSummaries({ gameId: requestGameId, status: 'active', limit: 100 })
+        .getNpcList({ gameId: requestGameId, status: 'active', limit: 100 })
         .catch(() => ({ items: [] })),
       gamePhpMode.isEnabled()
         ? Promise.resolve(
@@ -585,14 +585,14 @@ async function load(): Promise<void> {
   }
 }
 
-function toLegacyNpc(summary: GameRosterNpc): GameNpc {
+function toLegacyNpc(summary: GameNpcListItem): GameNpc {
   return {
     id: summary.id,
     gameId: gameId.value,
     name: summary.name,
     shortDescription: null,
     fullDescription: null,
-    tags: [],
+    tags: summary.tags,
     version: null,
     actualVersion: summary.actualVersion,
     status: 'active',
@@ -1621,7 +1621,7 @@ function mergeBattleNpcSheets(
   ];
   for (const row of npcRows) {
     if (!byId.has(row.id)) {
-      byId.set(row.id, toLegacyNpc({ id: row.id, name: row.name, actualVersion: 0 }));
+      byId.set(row.id, toLegacyNpc({ id: row.id, name: row.name, actualVersion: 0, tags: [] }));
     }
   }
 

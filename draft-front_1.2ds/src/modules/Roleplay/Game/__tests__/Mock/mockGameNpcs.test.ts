@@ -7,6 +7,9 @@ import {
   updateNpc,
   moderateNpc,
   deleteNpc,
+  fetchNpc,
+  fetchNpcList,
+  setNpcTagColors,
 } from '@/modules/Roleplay/Game/Mock/mockGameNpcs';
 import { gameDetails } from '@/modules/Roleplay/Game/Mock/mockGames';
 import { users as realUsers } from '@/modules/Core/User/Mock/mockUsers';
@@ -50,7 +53,7 @@ describe('mockGameNpcs: создание, предложение, модерац
     expect(npc.status).toBe('active');
     expect(npc.proposedBy).toBeNull();
     expect(npc.visibility).toEqual([{ audience: 'all', sections: ['shortDescription'] }]);
-    expect(npc.tags).toEqual(['торговец']);
+    expect(npc.tags.map((tag) => tag.label)).toEqual(['торговец']);
   });
 
   it('updateNpc меняет теги', async () => {
@@ -74,7 +77,7 @@ describe('mockGameNpcs: создание, предложение, модерац
       visibility: [{ audience: 'all', sections: ['shortDescription'] }],
       version: null,
     });
-    expect(updated.tags).toEqual(['наёмник', 'антагонист']);
+    expect(updated.tags.map((tag) => tag.label)).toEqual(['наёмник', 'антагонист']);
   });
 
   it('proposeNpc создаёт предложение от текущего пользователя', async () => {
@@ -159,7 +162,7 @@ describe('mockGameNpcs: создание, предложение, модерац
         name: migrated.version.name,
         shortDescription: migrated.version.shortDescription,
         fullDescription: migrated.version.fullDescription,
-        tags: npc!.tags,
+        tags: npc!.tags.map((tag) => tag.label),
         visibility: npc!.visibility,
         version: migrated.version,
       });
@@ -170,7 +173,7 @@ describe('mockGameNpcs: создание, предложение, модерац
         name: npc!.name,
         shortDescription: npc!.shortDescription,
         fullDescription: npc!.fullDescription,
-        tags: npc!.tags,
+        tags: npc!.tags.map((tag) => tag.label),
         visibility: npc!.visibility,
         version: snapshot,
       });
@@ -196,5 +199,38 @@ describe('mockGameNpcs: создание, предложение, модерац
     await deleteNpc(created.id);
     const list = await fetchNpcs(1);
     expect(list.some((npc) => npc.id === created.id)).toBe(false);
+  });
+});
+
+describe('mockGameNpcs: цвета и фильтрация тегов', () => {
+  it('fetchNpcList отдаёт подсказки объектами и фильтрует по коду', async () => {
+    const all = await fetchNpcList({ gameId: 1, withFacets: true });
+    expect(all.facets?.tags.length).toBeGreaterThan(0);
+    for (const tag of all.facets?.tags ?? []) {
+      expect(tag.code).toBeTruthy();
+      expect(tag.label).toBeTruthy();
+      expect(tag.color).toMatch(/^#[0-9A-F]{6}$/);
+    }
+    const filtered = await fetchNpcList({ gameId: 1, tags: ['торговец'] });
+    expect(filtered.items.length).toBeGreaterThan(0);
+    expect(filtered.items.every((npc) => npc.tags.some((tag) => tag.code === 'торговец'))).toBe(true);
+  });
+
+  it('setNpcTagColors меняет цвет тега у всех NPC игры', async () => {
+    const before = await fetchNpcList({ gameId: 1, withFacets: true });
+    const original = before.facets?.tags.find((tag) => tag.code === 'информатор');
+    expect(original).toBeDefined();
+
+    try {
+      await setNpcTagColors(1, [{ code: 'информатор', color: '#ABCDEF' }]);
+      const after = await fetchNpcList({ gameId: 1 });
+      const withTag = after.items.filter((npc) => npc.tags.some((tag) => tag.code === 'информатор'));
+      expect(withTag.length).toBeGreaterThan(1);
+      expect(withTag.every((npc) => npc.tags.find((tag) => tag.code === 'информатор')?.color === '#ABCDEF')).toBe(true);
+      const detail = await fetchNpc(1, 1);
+      expect(detail.tags.find((tag) => tag.code === 'торговец')?.color).toBe('#42B883');
+    } finally {
+      if (original) await setNpcTagColors(1, [{ code: original.code, color: original.color }]);
+    }
   });
 });

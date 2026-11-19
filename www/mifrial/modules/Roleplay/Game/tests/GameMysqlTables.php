@@ -28,6 +28,8 @@ use Mifrial\Roleplay\Game\Table\GameInvitationTable;
 use Mifrial\Roleplay\Game\Table\GameJoinRequestTable;
 use Mifrial\Roleplay\Game\Table\GameMemberTable;
 use Mifrial\Roleplay\Game\Table\GameNpcTable;
+use Mifrial\Roleplay\Game\Table\GameNpcTagColorTable;
+use Mifrial\Roleplay\Game\Table\GameNpcTagTable;
 use Mifrial\Roleplay\Game\Table\GameProcessTable;
 use Mifrial\Roleplay\Game\Table\GameSessionCharacterTable;
 use Mifrial\Roleplay\Game\Table\GameSessionTable;
@@ -73,6 +75,8 @@ final class GameMysqlTables
             GameProcessTable::class,
             GameSessionCharacterTable::class,
             GameSessionTable::class,
+            GameNpcTagColorTable::class,
+            GameNpcTagTable::class,
             GameNpcTable::class,
             GameCharacterTable::class,
             GameJoinRequestTable::class,

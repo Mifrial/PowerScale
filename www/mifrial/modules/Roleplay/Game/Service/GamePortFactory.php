@@ -28,6 +28,8 @@ use Mifrial\Roleplay\Game\Repository\GameInvitationRepository;
 use Mifrial\Roleplay\Game\Repository\GameJoinRequestRepository;
 use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
+use Mifrial\Roleplay\Game\Repository\GameNpcTagColorRepository;
+use Mifrial\Roleplay\Game\Repository\GameNpcTagRepository;
 use Mifrial\Roleplay\Game\Repository\GameRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 use Mifrial\Roleplay\RuleSpace\Interface\Container\IRuleSpaceContainer;
@@ -239,27 +241,45 @@ final class GamePortFactory
     public function createNpcHttp(IServiceLocator $serviceLocator): GameNpcHttp
     {
         $visibility = new GameNpcVisibility();
+        $gateway = $this->smartTableGateway($serviceLocator);
+        $npcRepository = new GameNpcRepository($gateway);
+        $tagRepository = new GameNpcTagRepository($gateway);
+        $normalizer = new GameNpcTagNormalizer();
+        $colorRepository = new GameNpcTagColorRepository($gateway, new GameNpcTagColorPalette(), $normalizer);
+        $games = $this->create($serviceLocator);
 
         return new GameNpcHttp(
             $this->userAccess($serviceLocator),
-            $this->create($serviceLocator),
+            $games,
             new GameNpcs(
-                new GameNpcRepository($this->smartTableGateway($serviceLocator)),
-                $this->create($serviceLocator),
+                $npcRepository,
+                $games,
                 $this->sheetEngines($serviceLocator),
-                $this->smartTableGateway($serviceLocator),
+                $gateway,
+                new GameNpcTagWriter($tagRepository, $colorRepository, $normalizer, $gateway),
+                $visibility,
             ),
-            $visibility,
             new GameNpcView(
                 $visibility,
                 new GameNpcSheetRefresh($this->sheetEngines($serviceLocator)),
                 new GameActiveEffectStates(
-                    new GameSessionRepository($this->smartTableGateway($serviceLocator)),
-                    new GameActiveEffectRepository($this->smartTableGateway($serviceLocator)),
+                    new GameSessionRepository($gateway),
+                    new GameActiveEffectRepository($gateway),
                     new GameStrikeSlices((new GameStrikeCharacterPorts($serviceLocator))->ruleSlices()),
                     $this->sheets($serviceLocator),
                 ),
+                $tagRepository,
+                $colorRepository,
             ),
+            new GameNpcList(
+                $npcRepository,
+                $tagRepository,
+                $colorRepository,
+                new GameProjectionAccess($games, $this->cardAccess($serviceLocator)),
+                $this->userAccess($serviceLocator),
+                $normalizer,
+            ),
+            $colorRepository,
         );
     }
 

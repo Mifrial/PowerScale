@@ -64,6 +64,8 @@ import type { CurrentSpeed } from '@/modules/Roleplay/Game/Dto/CurrentSpeed';
 import type { GameRuntimeEntityBatchRequest } from '@/modules/Roleplay/Game/Dto/GameRuntimeEntityBatchRequest';
 import type { GameRuntimeEntityBatchResult } from '@/modules/Roleplay/Game/Dto/GameRuntimeEntityBatchResult';
 import type { GameRuntimeEntityProjection } from '@/modules/Roleplay/Game/Dto/GameRuntimeEntityProjection';
+import type { GameNpcListItem } from '@/modules/Roleplay/Game/Dto/GameNpcListItem';
+import type { GameNpcTag } from '@/modules/Roleplay/Game/Dto/GameNpcTag';
 import type { GameNpcListQuery } from '@/modules/Roleplay/Game/Dto/GameNpcListQuery';
 import type { GameNpcListResult } from '@/modules/Roleplay/Game/Dto/GameNpcListResult';
 import type { GameRoster } from '@/modules/Roleplay/Game/Dto/GameRoster';
@@ -487,12 +489,26 @@ export class GameApi implements IGameApi {
     return res.data;
   }
 
-  async getNpcSummaries(query: GameNpcListQuery, signal?: AbortSignal): Promise<GameNpcListResult> {
-    const roster = await this.getRoster({ gameId: query.gameId }, signal);
-    const needle = query.query?.trim().toLocaleLowerCase() ?? '';
-    const items = roster.npcs.filter((npc) => needle === '' || npc.name.toLocaleLowerCase().includes(needle));
+  async getNpcList(query: GameNpcListQuery, signal?: AbortSignal): Promise<GameNpcListResult> {
+    const payload: Record<string, unknown> = { gameId: query.gameId };
+    if (query.query) payload.query = query.query;
+    if (query.tags?.length) payload.tags = query.tags;
+    if (query.limit !== undefined) payload.limit = query.limit;
+    if (query.cursor !== undefined) payload.cursor = query.cursor;
+    if (query.withFacets) payload.withFacets = true;
+    const data = await this.requireData<Record<string, unknown>>('game.getNpcList', payload, signal);
+    const rows = Array.isArray(data.items) ? data.items : [];
+    const rawFacets =
+      data.facets && typeof data.facets === 'object' ? (data.facets as Record<string, unknown>).tags : undefined;
+    const result: GameNpcListResult = {
+      items: rows.map((row) => this.npcListItemOf(row)),
+      nextCursor: typeof data.nextCursor === 'string' ? data.nextCursor : null,
+    };
+    if (Array.isArray(rawFacets)) {
+      result.facets = { tags: this.npcTagsOf(rawFacets) };
+    }
 
-    return { items, nextCursor: null };
+    return result;
   }
 
   async getRoster(query: { gameId: number }, signal?: AbortSignal): Promise<GameRoster> {
@@ -571,6 +587,7 @@ export class GameApi implements IGameApi {
         gameId,
         name: data.name,
         visibility: { scope: 'all', userIds: [], sections: [] },
+        tags: data.tags,
       },
       signal,
     );
@@ -625,6 +642,7 @@ export class GameApi implements IGameApi {
       visibility: this.phpNpcVisibilityOf(data.visibility),
       choices,
       expectedNpcActualVersion: data.expectedNpcActualVersion,
+      tags: data.tags,
     };
     if (data.spaceId !== undefined) payload.spaceId = data.spaceId;
     if (data.spaceCode !== undefined) payload.spaceCode = data.spaceCode;
@@ -681,6 +699,15 @@ export class GameApi implements IGameApi {
 
   async deleteNpc(_npcId: number, _signal?: AbortSignal): Promise<void> {
     this.throwPhpUnsupported();
+  }
+
+  async setNpcTagColors(
+    gameId: number,
+    colors: { code: string; color: string }[],
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const res = await this.engine.runAction<unknown>('game.setNpcTagColors', { gameId, colors }, signal);
+    if (res.error) throw GameApiError.fromActionError(res.error);
   }
 
   async getLoot(_gameId: number, _signal?: AbortSignal): Promise<GameLoot[]> {
@@ -1741,6 +1768,38 @@ export class GameApi implements IGameApi {
     };
   }
 
+  /** Строка списка NPC: id, имя, CAS и теги с цветами. */
+  private npcListItemOf(row: unknown): GameNpcListItem {
+    const record = row && typeof row === 'object' ? (row as Record<string, unknown>) : {};
+
+    return {
+      id: Number(record.id),
+      name: typeof record.name === 'string' ? record.name : '',
+      actualVersion: Number(record.actualVersion ?? 0),
+      tags: this.npcTagsOf(record.tags),
+    };
+  }
+
+  /** Разбор массива тегов `{code, label, color}` с отбрасыванием некорректных записей. */
+  private npcTagsOf(raw: unknown): GameNpcTag[] {
+    if (!Array.isArray(raw)) return [];
+
+    return raw.flatMap((entry): GameNpcTag[] => {
+      if (entry === null || typeof entry !== 'object') return [];
+      const record = entry as Record<string, unknown>;
+      if (
+        typeof record.code !== 'string' ||
+        record.code === '' ||
+        typeof record.label !== 'string' ||
+        typeof record.color !== 'string'
+      ) {
+        return [];
+      }
+
+      return [{ code: record.code, label: record.label, color: record.color }];
+    });
+  }
+
   /**
    * Карточка NPC: оболочка игры + тот же PHP-лист, что у персонажа (`choices`/`sheet`).
    */
@@ -1755,7 +1814,7 @@ export class GameApi implements IGameApi {
       name: typeof record.name === 'string' ? record.name : (version?.name ?? ''),
       shortDescription: version?.shortDescription ?? null,
       fullDescription: version?.fullDescription ?? null,
-      tags: Array.isArray(record.tags) ? record.tags.filter((tag): tag is string => typeof tag === 'string') : [],
+      tags: this.npcTagsOf(record.tags),
       version,
       actualVersion: typeof record.actualVersion === 'number' ? record.actualVersion : 1,
       status,

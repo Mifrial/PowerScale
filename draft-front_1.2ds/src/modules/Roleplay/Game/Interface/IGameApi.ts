@@ -158,7 +158,7 @@ export interface IGameApi {
     action: 'accept' | 'decline',
     signal?: AbortSignal,
   ): Promise<GameJoinRequest>;
-  getNpcSummaries(query: GameNpcListQuery, signal?: AbortSignal): Promise<GameNpcListResult>;
+  getNpcList(query: GameNpcListQuery, signal?: AbortSignal): Promise<GameNpcListResult>;
   getParticipantCandidates(
     query: GameParticipantCandidateQuery,
     signal?: AbortSignal,
@@ -172,6 +172,7 @@ export interface IGameApi {
   translateNpc(npcId: number, data: UpdateNpcData, signal?: AbortSignal): Promise<GameNpc>;
   moderateNpc(npcId: number, action: GameModerationAction, signal?: AbortSignal): Promise<GameNpc>;
   deleteNpc(npcId: number, signal?: AbortSignal): Promise<void>;
+  setNpcTagColors(gameId: number, colors: { code: string; color: string }[], signal?: AbortSignal): Promise<void>;
   getLoot(gameId: number, signal?: AbortSignal): Promise<GameLoot[]>;
   addLoot(gameId: number, data: CreateLootData, signal?: AbortSignal): Promise<GameLoot>;
   updateLoot(lootId: number, data: CreateLootData, signal?: AbortSignal): Promise<GameLoot>;

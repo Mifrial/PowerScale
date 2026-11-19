@@ -4,7 +4,7 @@ import { mockLogin, mockLogout } from '@/modules/Core/Auth/Mock/mockAuth';
 import { mockAuthApi } from '@/modules/Core/Auth/Mock/mockAuthApi';
 import { clearMockGameState } from '@/modules/Roleplay/Game/Mock/mockGameState';
 import { MockGameRuntimeProjectionSource } from '@/modules/Roleplay/Game/Mock/MockGameRuntimeProjectionSource';
-import { fetchNpc, fetchNpcSummaries } from '@/modules/Roleplay/Game/Mock/mockGameNpcs';
+import { fetchNpc, fetchNpcList } from '@/modules/Roleplay/Game/Mock/mockGameNpcs';
 import { fetchCharacterModerationProjections } from '@/modules/Roleplay/Game/Mock/mockGameMemberships';
 
 describe('MockGameRuntimeProjectionSource', () => {
@@ -34,7 +34,7 @@ describe('MockGameRuntimeProjectionSource', () => {
   });
 
   it('returns paged NPC summaries without NPC versions', async () => {
-    const result = await fetchNpcSummaries({ gameId: 1, limit: 1 });
+    const result = await fetchNpcList({ gameId: 1, limit: 1 });
 
     expect(result.items).toHaveLength(1);
     expect(result.nextCursor).toBe('1');

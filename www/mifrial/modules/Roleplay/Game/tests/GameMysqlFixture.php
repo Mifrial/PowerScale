@@ -45,6 +45,8 @@ use Mifrial\Roleplay\Game\Schema\GameChronicleSchema;
 use Mifrial\Roleplay\Game\Schema\GameCommandSchema;
 use Mifrial\Roleplay\Game\Schema\GameDeliverySchema;
 use Mifrial\Roleplay\Game\Schema\GameEconomySchema;
+use Mifrial\Roleplay\Game\Schema\GameNpcTagColorSchema;
+use Mifrial\Roleplay\Game\Schema\GameNpcTagSchema;
 use Mifrial\Roleplay\Game\Schema\GameProcessSchema;
 use Mifrial\Roleplay\Game\Schema\GameSchema;
 use Mifrial\Roleplay\Game\Table\GameActionStrikeTable;
@@ -63,6 +65,8 @@ use Mifrial\Roleplay\Game\Table\GameInvitationTable;
 use Mifrial\Roleplay\Game\Table\GameJoinRequestTable;
 use Mifrial\Roleplay\Game\Table\GameMemberTable;
 use Mifrial\Roleplay\Game\Table\GameNpcTable;
+use Mifrial\Roleplay\Game\Table\GameNpcTagColorTable;
+use Mifrial\Roleplay\Game\Table\GameNpcTagTable;
 use Mifrial\Roleplay\Game\Table\GameProcessTable;
 use Mifrial\Roleplay\Game\Table\GameSessionCharacterTable;
 use Mifrial\Roleplay\Game\Table\GameSessionTable;
@@ -361,6 +365,8 @@ trait GameMysqlFixture
             $gateway->open(GameSessionTable::class)->schema(),
             $gateway->open(GameSessionCharacterTable::class)->schema(),
         ))->install();
+        (new GameNpcTagColorSchema($gateway->open(GameNpcTagColorTable::class)->schema()))->install();
+        (new GameNpcTagSchema($gateway->open(GameNpcTagTable::class)->schema()))->install();
         (new GameAdmissionSchema(
             $gateway->open(GameInvitationTable::class)->schema(),
             $gateway->open(GameJoinRequestTable::class)->schema(),

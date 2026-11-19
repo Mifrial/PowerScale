@@ -43,6 +43,7 @@ use Mifrial\Roleplay\Game\Action\GetGameJoinRequestsAction;
 use Mifrial\Roleplay\Game\Action\GetGameListAction;
 use Mifrial\Roleplay\Game\Action\GetGameMemberListAction;
 use Mifrial\Roleplay\Game\Action\GetGameNpcAction;
+use Mifrial\Roleplay\Game\Action\GetGameNpcListAction;
 use Mifrial\Roleplay\Game\Action\GetGameRosterAction;
 use Mifrial\Roleplay\Game\Action\GetGameSheetsAction;
 use Mifrial\Roleplay\Game\Action\GetGameShopAction;
@@ -66,6 +67,7 @@ use Mifrial\Roleplay\Game\Action\RunGameActionAction;
 use Mifrial\Roleplay\Game\Action\SetGameBattleRosterAction;
 use Mifrial\Roleplay\Game\Action\SetGameCharacterBonusAction;
 use Mifrial\Roleplay\Game\Action\SetGameCharacterSectionVisibilityAction;
+use Mifrial\Roleplay\Game\Action\SetGameNpcTagColorsAction;
 use Mifrial\Roleplay\Game\Action\SetGameWhitelistAction;
 use Mifrial\Roleplay\Game\Action\StartGameBattleAction;
 use Mifrial\Roleplay\Game\Action\StartGameSessionAction;
@@ -370,6 +372,9 @@ return [
         GetGameNpcAction::class => static function (IServiceLocator $serviceLocator): GetGameNpcAction {
             return new GetGameNpcAction((new GamePortFactory())->createNpcHttp($serviceLocator));
         },
+        GetGameNpcListAction::class => static function (IServiceLocator $serviceLocator): GetGameNpcListAction {
+            return new GetGameNpcListAction((new GamePortFactory())->createNpcHttp($serviceLocator));
+        },
         FindGameNpcAction::class => static function (IServiceLocator $serviceLocator): FindGameNpcAction {
             return new FindGameNpcAction((new GamePortFactory())->createNpcHttp($serviceLocator));
         },
@@ -378,6 +383,9 @@ return [
         },
         TranslateGameNpcAction::class => static function (IServiceLocator $serviceLocator): TranslateGameNpcAction {
             return new TranslateGameNpcAction((new GamePortFactory())->createNpcHttp($serviceLocator));
+        },
+        SetGameNpcTagColorsAction::class => static function (IServiceLocator $serviceLocator): SetGameNpcTagColorsAction {
+            return new SetGameNpcTagColorsAction((new GamePortFactory())->createNpcHttp($serviceLocator));
         },
     ],
     'routes' => [
@@ -469,6 +477,10 @@ return [
             'handler' => GetGameNpcAction::class,
             'csrf' => true,
         ],
+        'game.getNpcList' => [
+            'handler' => GetGameNpcListAction::class,
+            'csrf' => true,
+        ],
         'game.findNpc' => [
             'handler' => FindGameNpcAction::class,
             'csrf' => true,
@@ -495,6 +507,10 @@ return [
         ],
         'game.translateNpc' => [
             'handler' => TranslateGameNpcAction::class,
+            'csrf' => true,
+        ],
+        'game.setNpcTagColors' => [
+            'handler' => SetGameNpcTagColorsAction::class,
             'csrf' => true,
         ],
         'game.invite' => [

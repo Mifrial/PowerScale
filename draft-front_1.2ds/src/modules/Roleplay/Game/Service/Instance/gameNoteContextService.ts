@@ -4,6 +4,6 @@ import { GameNoteContextService } from '@/modules/Roleplay/Game/Service/GameNote
 
 export const gameNoteContextService = new GameNoteContextService(
   (gameId) => getGameApi().getCharacterList({ gameId }),
-  (query) => getGameApi().getNpcSummaries(query),
+  (query) => getGameApi().getNpcList(query),
   gameChatRulesContextService,
 );

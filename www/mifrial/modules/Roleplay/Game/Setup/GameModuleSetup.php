@@ -18,6 +18,8 @@ use Mifrial\Roleplay\Game\Schema\GameChronicleSchema;
 use Mifrial\Roleplay\Game\Schema\GameCommandSchema;
 use Mifrial\Roleplay\Game\Schema\GameDeliverySchema;
 use Mifrial\Roleplay\Game\Schema\GameEconomySchema;
+use Mifrial\Roleplay\Game\Schema\GameNpcTagColorSchema;
+use Mifrial\Roleplay\Game\Schema\GameNpcTagSchema;
 use Mifrial\Roleplay\Game\Schema\GameProcessSchema;
 use Mifrial\Roleplay\Game\Schema\GameSchema;
 
@@ -58,6 +60,8 @@ final class GameModuleSetup implements IModuleSetup
             GameCheckSchema::getTableClasses(),
             GameCommandSchema::getTableClasses(),
             GameDeliverySchema::getTableClasses(),
+            GameNpcTagSchema::getTableClasses(),
+            GameNpcTagColorSchema::getTableClasses(),
         );
     }
 

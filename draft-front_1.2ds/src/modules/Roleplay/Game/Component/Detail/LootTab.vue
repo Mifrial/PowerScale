@@ -11,7 +11,7 @@ import type { GameLootStatus } from '@/modules/Roleplay/Game/Enum/GameLootStatus
 import type { CreateLootData } from '@/modules/Roleplay/Game/Dto/CreateLootData';
 import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
 import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
-import type { GameRosterNpc } from '@/modules/Roleplay/Game/Dto/GameRosterNpc';
+import type { GameNpcListItem } from '@/modules/Roleplay/Game/Dto/GameNpcListItem';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import LootFormDialog from '@/modules/Roleplay/Game/Component/Detail/LootFormDialog.vue';
@@ -152,7 +152,7 @@ async function load(): Promise<void> {
   try {
     const [lootList, npcSummaryResult, characterList] = await Promise.all([
       getGameApi().getLoot(props.gameId),
-      getGameApi().getNpcSummaries({ gameId: props.gameId, status: 'active', limit: 100 }),
+      getGameApi().getNpcList({ gameId: props.gameId, status: 'active', limit: 100 }),
       getGameApi().getGameCharacters(props.gameId),
     ]);
     loots.value = lootList;
@@ -166,14 +166,14 @@ async function load(): Promise<void> {
   }
 }
 
-function toLegacyNpc(summary: GameRosterNpc): GameNpc {
+function toLegacyNpc(summary: GameNpcListItem): GameNpc {
   return {
     id: summary.id,
     gameId: props.gameId,
     name: summary.name,
     shortDescription: null,
     fullDescription: null,
-    tags: [],
+    tags: summary.tags,
     version: null,
     actualVersion: summary.actualVersion,
     status: 'active',

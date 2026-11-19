@@ -198,7 +198,7 @@ async function handleSave(build: CharacterBuild, preview: CharacterVersion): Pro
       name: preview.name,
       shortDescription: preview.shortDescription,
       fullDescription: preview.fullDescription,
-      tags: npc.tags,
+      tags: npc.tags.map((tag) => tag.label),
       visibility: npc.visibility,
       version: preview,
       choices: build,

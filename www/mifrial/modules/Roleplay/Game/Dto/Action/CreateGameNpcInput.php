@@ -17,6 +17,7 @@ final class CreateGameNpcInput implements IActionInput
      * @param int $gameId Игра.
      * @param string $name Имя.
      * @param array<string, mixed> $visibility Видимость.
+     * @param array<mixed> $tags Теги.
      *
      * @return void
      */
@@ -24,6 +25,7 @@ final class CreateGameNpcInput implements IActionInput
         public readonly int $gameId,
         public readonly string $name,
         public readonly array $visibility,
+        public readonly array $tags = [],
     ) {
     }
 }

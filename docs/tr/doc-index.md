@@ -13,7 +13,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 
 `doc-index.json` — машинный источник для `show.php`; целиком его не читать.
 Карточки `module-map/` — факты из кода; здесь — заявленные статусы документов.
-Документов: 376, планов: 252.
+Документов: 384, планов: 259.
 
 ## Схема статусов
 
@@ -41,7 +41,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | `review` | 63 | 1 | 0 | 0 | 2 | 0 | 0 | 49 | 11 |
 | `rule` | 8 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 6 |
 | `specs` | 22 | 2 | 0 | 0 | 0 | 4 | 0 | 5 | 11 |
-| `tr` | 278 | 10 | 11 | 42 | 174 | 4 | 1 | 9 | 27 |
+| `tr` | 286 | 16 | 11 | 42 | 176 | 4 | 1 | 9 | 27 |
 | `tz` | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 
 ## Модуль × состояние × слой
@@ -61,7 +61,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | [Messages/Chat](module-map/Messages/Chat.md) | 9 | 0 | 0 | 0 | 8 | 1 | 8 | 4 | 1 |
 | [Messages/Notes](module-map/Messages/Notes.md) | 6 | 0 | 0 | 1 | 5 | 0 | 4 | 5 | 2 |
 | [Roleplay/Character](module-map/Roleplay/Character.md) | 18 | 1 | 0 | 3 | 11 | 2 | 14 | 3 | 0 |
-| [Roleplay/Game](module-map/Roleplay/Game.md) | 52 | 0 | 1 | 3 | 42 | 1 | 45 | 12 | 4 |
+| [Roleplay/Game](module-map/Roleplay/Game.md) | 54 | 0 | 1 | 3 | 44 | 1 | 47 | 14 | 6 |
 | [Roleplay/Keyword](module-map/Roleplay/Keyword.md) | 3 | 0 | 0 | 3 | 0 | 0 | 3 | 2 | 0 |
 | [Roleplay/Map](module-map/Roleplay/Map.md) | 3 | 0 | 1 | 0 | 2 | 0 | 3 | 3 | 3 |
 | [Roleplay/Mechanic](module-map/Roleplay/Mechanic.md) | 9 | 0 | 0 | 2 | 6 | 0 | 6 | 4 | 0 |
@@ -69,7 +69,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | [Roleplay/RuleSpace](module-map/Roleplay/RuleSpace.md) | 8 | 0 | 0 | 8 | 0 | 0 | 6 | 3 | 0 |
 | [Roleplay/Scene](module-map/Roleplay/Scene.md) | 11 | 0 | 7 | 0 | 4 | 0 | 9 | 10 | 4 |
 | [Versioning/Space](module-map/Versioning/Space.md) | 2 | 0 | 0 | 0 | 2 | 0 | 2 | 0 | 0 |
-| — | 139 | 6 | 1 | 6 | 16 | 47 | 8 | 14 | 2 |
+| — | 145 | 12 | 1 | 6 | 16 | 47 | 13 | 18 | 6 |
 
 ## Реализация: где есть PHP и где только мок
 

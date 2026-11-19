@@ -306,7 +306,7 @@ async function phpAddCandidates(): Promise<GameParticipantCandidate[]> {
       availability: 'admissible' as const,
     }));
   try {
-    const summaries = await getGameApi().getNpcSummaries({ gameId: props.gameId, limit: 200 });
+    const summaries = await getGameApi().getNpcList({ gameId: props.gameId, limit: 200 });
     if (summaries.items.length > 0) {
       npcs = summaries.items
         .filter((npc) => npc.id > 0)

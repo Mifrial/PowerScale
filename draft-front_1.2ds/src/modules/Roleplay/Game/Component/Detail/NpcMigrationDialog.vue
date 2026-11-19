@@ -96,7 +96,7 @@ async function applyVersion(version: CharacterVersion): Promise<void> {
     name: version.name,
     shortDescription: version.shortDescription,
     fullDescription: version.fullDescription,
-    tags: npc.tags,
+    tags: npc.tags.map((tag) => tag.label),
     visibility: npc.visibility,
     version,
     expectedNpcActualVersion: npc.actualVersion,

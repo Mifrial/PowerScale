@@ -1944,9 +1944,11 @@
                 "Mifrial\\Roleplay\\Game\\Action\\StopGameSessionAction",
                 "Mifrial\\Roleplay\\Game\\Action\\CreateGameNpcAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameNpcAction",
+                "Mifrial\\Roleplay\\Game\\Action\\GetGameNpcListAction",
                 "Mifrial\\Roleplay\\Game\\Action\\FindGameNpcAction",
                 "Mifrial\\Roleplay\\Game\\Action\\UpdateGameNpcAction",
-                "Mifrial\\Roleplay\\Game\\Action\\TranslateGameNpcAction"
+                "Mifrial\\Roleplay\\Game\\Action\\TranslateGameNpcAction",
+                "Mifrial\\Roleplay\\Game\\Action\\SetGameNpcTagColorsAction"
             ],
             "routes": [
                 {
@@ -2060,6 +2062,11 @@
                     "csrf": true
                 },
                 {
+                    "action": "game.getNpcList",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\GetGameNpcListAction",
+                    "csrf": true
+                },
+                {
                     "action": "game.findNpc",
                     "handler": "Mifrial\\Roleplay\\Game\\Action\\FindGameNpcAction",
                     "csrf": true
@@ -2092,6 +2099,11 @@
                 {
                     "action": "game.translateNpc",
                     "handler": "Mifrial\\Roleplay\\Game\\Action\\TranslateGameNpcAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.setNpcTagColors",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\SetGameNpcTagColorsAction",
                     "csrf": true
                 },
                 {
@@ -2761,6 +2773,22 @@
                     "kind": "plan",
                     "state": "СДЕЛАНО",
                     "date": "2026-11-06",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-plan-47-npc-tags.md",
+                    "title": "План 47 — теги NPC и серверный поиск по ним",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": null,
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-plan-48-npc-tag-colors.md",
+                    "title": "План 48 — цвета тегов NPC, фильтр-бар и кликабельные теги",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": null,
                     "hasStatus": true
                 },
                 {

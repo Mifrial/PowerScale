@@ -15,7 +15,7 @@ const emit = defineEmits<{
 }>();
 
 function parse(v: FilterValue | undefined): StringFilterValue {
-  if (v && typeof v === 'object' && (v.mode === 'equals' || v.mode === 'contains')) {
+  if (v && typeof v === 'object' && !Array.isArray(v) && (v.mode === 'equals' || v.mode === 'contains')) {
     return { mode: v.mode, value: typeof v.value === 'string' ? v.value : '' };
   }
   if (typeof v === 'string') {

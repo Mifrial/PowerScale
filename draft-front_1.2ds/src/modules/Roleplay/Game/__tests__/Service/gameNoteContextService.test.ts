@@ -47,8 +47,8 @@ function npcsOf(query: GameNpcListQuery): Promise<GameNpcListResult> {
 
   return Promise.resolve({
     items: [
-      { id: 11, name: 'Торговец', actualVersion: 1 },
-      { id: 12, name: 'Наёмник', actualVersion: 1 },
+      { id: 11, name: 'Торговец', actualVersion: 1, tags: [] },
+      { id: 12, name: 'Наёмник', actualVersion: 1, tags: [] },
     ],
     nextCursor: null,
   });

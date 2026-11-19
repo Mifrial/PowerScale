@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Core\Kernel\Exception\ActionException;
+use Mifrial\Core\Kernel\Value\Optional\OptionalArray;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Roleplay\Character\Exception\CharacterInvalidException;
 use Mifrial\Roleplay\Character\Exception\CharacterNotFoundException;
@@ -31,6 +33,8 @@ final class GameNpcs
      * @param IGames $games Игра.
      * @param ICharacterSheetEngines $sheetEngines Сборка листа.
      * @param ISmartTableGateway $smartTableGateway Транзакции.
+     * @param GameNpcTagWriter $tagWriter Теги NPC.
+     * @param GameNpcVisibility $visibility Нормализация видимости.
      *
      * @return void
      */
@@ -39,31 +43,48 @@ final class GameNpcs
         private readonly IGames $games,
         private readonly ICharacterSheetEngines $sheetEngines,
         private readonly ISmartTableGateway $smartTableGateway,
+        private readonly GameNpcTagWriter $tagWriter,
+        private readonly GameNpcVisibility $visibility,
     ) {
         $this->documents = new GameNpcDocument();
     }
 
     /**
-     * Создаёт NPC на ревизии игры.
+     * Создаёт NPC на ревизии игры вместе с тегами.
      *
      * @param int $gameId Игра.
      * @param string $name Имя.
-     * @param array{scope: string, userIds: array<int, int>, sections: array<int, string>} $visibility Видимость.
+     * @param mixed $visibility Сырый объект видимости.
+     * @param array<mixed> $rawTags Сырой ввод тегов.
      *
      * @return GameNpcRecord Строка.
      *
+     * @throws ActionException INVALID_PARAMS, если видимость некорректна.
      * @throws GameInvalidException Если игра completed или лист не собрался.
      * @throws GameNotFoundException Если игры нет.
      */
-    public function add(int $gameId, string $name, array $visibility): GameNpcRecord
+    public function add(int $gameId, string $name, mixed $visibility, array $rawTags = []): GameNpcRecord
     {
+        $visibility = $this->visibility->normalize($visibility);
         $game = $this->openGame($gameId);
         $report = $this->runBuild($this->seedChoices($name), $game, null);
         if ($report['kind'] !== 'ok') {
             throw new GameInvalidException('NPC sheet was not built');
         }
 
-        return $this->npcRepository->add($gameId, $report['name'], $this->documents->version($game, $report), $visibility);
+        $tags = $this->tagWriter->normalize($rawTags);
+
+        return $this->tagWriter->writeWithTags(
+            fn (): GameNpcRecord => $this->npcRepository->add(
+                $gameId,
+                $report['name'],
+                $this->documents->version($game, $report),
+                $visibility,
+            ),
+            $gameId,
+            $tags,
+            true,
+        );
     }
 
     /**
@@ -88,8 +109,6 @@ final class GameNpcs
             fn (): GameNpcResourceBackfillResult => $this->backfillFresh($record, $game, $expectedActualVersion),
         );
     }
-
-
 
     /**
      * Строка NPC этой игры.
@@ -135,11 +154,13 @@ final class GameNpcs
      * @param string $name Имя.
      * @param array<string, mixed> $choices Документ.
      * @param array<string, mixed>|null $sheet Сверка.
-     * @param array{scope: string, userIds: array<int, int>, sections: array<int, string>} $visibility Видимость.
+     * @param mixed $visibility Сырый объект видимости.
      * @param int $expectedActualVersion CAS.
+     * @param OptionalArray $tags Теги: absent — не менять, present — заменить.
      *
      * @return array{record: GameNpcRecord|null, report: array<string, mixed>} Строка или conflicts.
      *
+     * @throws ActionException INVALID_PARAMS, если видимость некорректна.
      * @throws GameConflictException Если CAS.
      * @throws GameInvalidException Если ревизии нет.
      */
@@ -149,26 +170,30 @@ final class GameNpcs
         string $name,
         array $choices,
         ?array $sheet,
-        array $visibility,
+        mixed $visibility,
         int $expectedActualVersion,
+        ?OptionalArray $tags = null,
     ): array {
+        $visibility = $this->visibility->normalize($visibility);
         $this->assertVersion($record, $expectedActualVersion);
         $report = $this->changedReport($record, $game, $name, $choices, $sheet);
         if ($report['kind'] !== 'ok') {
             return ['record' => null, 'report' => $report];
         }
 
-        $saved = $this->npcRepository->save(
-            $record,
-            $report['name'],
-            $this->documents->version($game, $report, $this->documents->storedRevision($record)),
-            $visibility,
+        $normalizedTags = $tags === null || !$tags->isPresent()
+            ? null
+            : $this->tagWriter->normalize($tags->getValue());
+        $version = $this->documents->version($game, $report, $this->documents->storedRevision($record));
+        $saved = $this->tagWriter->writeWithTags(
+            fn (): GameNpcRecord => $this->npcRepository->save($record, $report['name'], $version, $visibility),
+            $game->getId(),
+            $normalizedTags ?? [],
+            $normalizedTags !== null,
         );
 
         return ['record' => $saved, 'report' => $report];
     }
-
-
 
     /**
      * Переводит лист на ревизию игры.
@@ -404,8 +429,6 @@ final class GameNpcs
         return $this->documents->withSheetCheck($report, $sheet);
     }
 
-
-
     /**
      * Сборка. Ревизия по умолчанию — ревизия игры.
      *
@@ -485,18 +508,4 @@ final class GameNpcs
             'active' => true,
         ];
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 }

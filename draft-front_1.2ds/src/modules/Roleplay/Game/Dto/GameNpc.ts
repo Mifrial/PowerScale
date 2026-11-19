@@ -1,6 +1,7 @@
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { GameNpcStatus } from '@/modules/Roleplay/Game/Enum/GameNpcStatus';
 import type { SheetVisibility } from '@/modules/Roleplay/Character/Dto/SheetVisibility';
+import type { GameNpcTag } from '@/modules/Roleplay/Game/Dto/GameNpcTag';
 
 /**
  * НПС игры (ТР §8). По сути — персонаж игры без владельца-игрока: полный лист
@@ -14,7 +15,7 @@ export interface GameNpc {
   shortDescription: string | null;
   fullDescription: string | null;
   /** Описательные теги НПС (роль/тип: торговец, наёмник...) — для поиска по списку НПС. */
-  tags: string[];
+  tags: GameNpcTag[];
   version: CharacterVersion | null;
   /** Технический CAS-счётчик authoritative NPC sheet; не является второй версией листа. */
   actualVersion: number;

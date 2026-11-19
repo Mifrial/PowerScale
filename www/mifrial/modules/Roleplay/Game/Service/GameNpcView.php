@@ -6,6 +6,8 @@ namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Game\Dto\GameNpcRecord;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
+use Mifrial\Roleplay\Game\Repository\GameNpcTagColorRepository;
+use Mifrial\Roleplay\Game\Repository\GameNpcTagRepository;
 
 /**
  * Карточка NPC: свежий лист, состояния цели и маска секций.
@@ -18,6 +20,8 @@ final class GameNpcView
      * @param GameNpcVisibility $visibility Вырезание секций.
      * @param GameNpcSheetRefresh $refresh Свежий лист.
      * @param GameActiveEffectStates $states Состояния цели из наложенных эффектов.
+     * @param GameNpcTagRepository $tagRepository Теги.
+     * @param GameNpcTagColorRepository $colorRepository Цвета тегов игры.
      *
      * @return void
      */
@@ -25,6 +29,8 @@ final class GameNpcView
         private readonly GameNpcVisibility $visibility,
         private readonly GameNpcSheetRefresh $refresh,
         private readonly GameActiveEffectStates $states,
+        private readonly GameNpcTagRepository $tagRepository,
+        private readonly GameNpcTagColorRepository $colorRepository,
     ) {
     }
 
@@ -39,6 +45,16 @@ final class GameNpcView
      */
     public function detail(?GameRecord $game, GameNpcRecord $record, bool $fullSheet): array
     {
+        $colors = $this->colorRepository->getColorsOfGame($record->getGameId());
+        $tags = array_map(
+            static fn (array $tag): array => [
+                'code' => $tag['code'],
+                'label' => $tag['label'],
+                'color' => $colors[$tag['code']] ?? GameNpcTagColorPalette::FALLBACK_COLOR,
+            ],
+            $this->tagRepository->forNpcIds([$record->getId()])[$record->getId()] ?? [],
+        );
+
         return [
             'npcId' => $record->getId(),
             'gameId' => $record->getGameId(),
@@ -50,6 +66,7 @@ final class GameNpcView
             ),
             'actualVersion' => $record->getActualVersion(),
             'visibility' => $record->getVisibility(),
+            'tags' => $tags,
         ];
     }
 

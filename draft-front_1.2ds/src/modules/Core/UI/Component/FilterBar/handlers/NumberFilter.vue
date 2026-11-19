@@ -38,7 +38,7 @@ const innerValue = computed(() => {
 });
 
 function parse(v: FilterValue | undefined) {
-  if (!v || typeof v !== 'object') {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) {
     if (typeof v === 'number' || typeof v === 'string') {
       mode.value = 'equals';
       singleValue.value = Number(v) || 0;

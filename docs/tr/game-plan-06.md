@@ -37,7 +37,7 @@ NPC — персонаж игры без владельца-игрока. Одн
 - Состав сессии G5, бой, `battleId`, process, offer, initiative.
 - Порт мутации actual игрока (G10). Экономика и выдача в NPC (G11). Боевой состав (G12). Проекции пачкой и краткий roster (G14). Доставка (G15).
 - Видимость секций строки персонажа (G7). Приглашения, летопись, чаты.
-- Список NPC пачкой, поиск по тегам, модерация предложения игрока, удаление NPC.
+- Список NPC пачкой, поиск по тегам, модерация предложения игрока, удаление NPC. Поиск по тегам и пачка закрыты планом [game-plan-47-npc-tags.md](game-plan-47-npc-tags.md) через `game.getNpcList`.
 - Vue поверх этого PHP.
 
 ## Точки кода G1–G5
@@ -119,11 +119,11 @@ NPC — персонаж игры без владельца-игрока. Одн
 
 - `status` `proposed`, `game.proposeNpc`, `game.moderateNpc`, `proposedBy`. У NPC модерации игрока нет.
 - `game.deleteNpc`. Этот шаг удаление не даёт.
-- `game.getNpcSummaries` и пачка листов. Это G14.
+- `game.getNpcSummaries` и пачка листов. Это G14. Пачка закрыта планом [game-plan-47-npc-tags.md](game-plan-47-npc-tags.md) как `game.getNpcList`; имя `getNpcSummaries` в PHP не появляется.
 - `game.updateNpc` только с `npcId`, без `gameId`.
 - Перевод через клиентский `characterMigrationService` и запись результата в `game.updateNpc`. На сервере перевод — `game.translateNpc` и движок по `code`.
 - `SheetVisibility` как список `{ audience, sections }`. Контракт шага — один scope и список из четырёх кодов.
-- Отдельные `tags`, `shortDescription`, `fullDescription` рядом с `version`. Описания живут в `choices`/`sheet`. Имя — колонка и `choices.name`. Видимость режет только четыре секции выше.
+- Отдельные `tags`, `shortDescription`, `fullDescription` рядом с `version`. Описания живут в `choices`/`sheet`. Имя — колонка и `choices.name`. Видимость режет только четыре секции выше. Для `tags` план [game-plan-47-npc-tags.md](game-plan-47-npc-tags.md) сделал исключение: отдельная таблица `game_npc_tag`, не колонка рядом с `version` и не JSON листа; `shortDescription`/`fullDescription` по-прежнему в описаниях.
 - Участие `npc:` в бою, луте и чате из моков. Бой — G12, экономика — G11.
 
 ## Тесты

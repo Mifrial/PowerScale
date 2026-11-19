@@ -243,7 +243,7 @@ async function phpRosterCandidates(query: string): Promise<GameParticipantCandid
   );
   if (needle !== '') {
     try {
-      const summaries = await getGameApi().getNpcSummaries({
+      const summaries = await getGameApi().getNpcList({
         gameId: props.gameId,
         query: query.trim(),
         limit: 50,

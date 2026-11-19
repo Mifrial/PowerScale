@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, watch } from 'vue';
-import { debounce } from '@/modules/Core/UI/Utils/debounce';
+import type { FilterField } from '@/modules/Core/UI/Dto/Filter/Field';
+import type { FilterValue } from '@/modules/Core/UI/Dto/Filter/Values/FilterValue';
+import FilterBar from '@/modules/Core/UI/Component/FilterBar.vue';
 import { useCurrentUser } from '@/modules/Core/User/init';
 import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
 import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
-import type { GameRosterNpc } from '@/modules/Roleplay/Game/Dto/GameRosterNpc';
+import type { GameNpcListItem } from '@/modules/Roleplay/Game/Dto/GameNpcListItem';
+import type { GameNpcTag } from '@/modules/Roleplay/Game/Dto/GameNpcTag';
+import { GameNpcTagFilterService } from '@/modules/Roleplay/Game/Service/GameNpcTagFilterService';
 import type { SheetVisibility } from '@/modules/Roleplay/Character/Dto/SheetVisibility';
 import type { GameMember } from '@/modules/Roleplay/Game/Dto/GameMember';
 import NpcCard, { type NpcCardData } from '@/modules/Roleplay/Game/Component/Detail/NpcCard.vue';
 import SheetVisibilityDialog from '@/modules/Roleplay/Game/Component/Detail/SheetVisibilityDialog.vue';
 import NpcMigrationDialog from '@/modules/Roleplay/Game/Component/Detail/NpcMigrationDialog.vue';
 import NpcDetailSlider from '@/modules/Roleplay/Game/Component/Detail/NpcDetailSlider.vue';
+import NpcTagColorsDialog from '@/modules/Roleplay/Game/Component/Detail/NpcTagColorsDialog.vue';
 import { needsNpcMigration } from '@/modules/Roleplay/Game/Utils/npcRevision';
 import type { GameRealtimeEvent } from '@/modules/Roleplay/Game/Dto/GameRealtimeEvent';
 
@@ -28,7 +33,20 @@ const props = defineProps<{
 
 const { currentUser } = useCurrentUser();
 
-const npcs = ref<GameRosterNpc[]>([]);
+const tagFilter = new GameNpcTagFilterService();
+const npcs = ref<GameNpcListItem[]>([]);
+const facetTags = ref<GameNpcTag[]>([]);
+/** Модель FilterBar — единственный источник фильтра списка. */
+const filters = ref<Record<string, FilterValue>>({});
+const filterFields = computed<FilterField[]>(() => [
+  {
+    key: 'tags',
+    label: 'Теги',
+    type: 'npc-tags',
+    options: facetTags.value.map((tag) => ({ label: tag.label, value: tag.code, color: tag.color })),
+  },
+]);
+const colorsDialogOpen = ref(false);
 const nextCursor = ref<string | null>(null);
 const loading = ref(false);
 const loadingMore = ref(false);
@@ -39,7 +57,6 @@ let realtimeRequestSequence = 0;
 let stopRealtimeSubscription: (() => void) | null = null;
 let realtimeCursor = 0;
 let realtimeApplyChain = Promise.resolve();
-const query = ref('');
 
 const adding = ref(false);
 const newName = ref('');
@@ -60,7 +77,28 @@ const visibilityTarget = ref<GameNpc | null>(null);
 const migrationOpen = ref(false);
 const migrationTarget = ref<GameNpc | null>(null);
 
-const filteredNpcs = computed(() => npcs.value);
+function toggleTag(code: string): void {
+  const selected = filters.value.tags;
+  filters.value = {
+    ...filters.value,
+    tags: tagFilter.toggle(Array.isArray(selected) ? selected : [], code),
+  };
+  void load();
+}
+
+function onFilterChange(model: Record<string, FilterValue>): void {
+  filters.value = model;
+  if (props.active) void load();
+}
+
+async function onTagColorsSave(payload: { gameId: number; colors: { code: string; color: string }[] }): Promise<void> {
+  await run(async () => {
+    await getGameApi().setNpcTagColors(payload.gameId, payload.colors);
+    colorsDialogOpen.value = false;
+    await load();
+    if (selectedNpc.value) selectedNpc.value = await getGameApi().getNpc(props.gameId, selectedNpc.value.id);
+  });
+}
 
 function npcNeedsMigration(npc: GameNpc): boolean {
   return needsNpcMigration(npc, { rulesRevision: props.rulesRevision, spaceCode: props.spaceCode });
@@ -88,15 +126,13 @@ async function load(append = false): Promise<void> {
   else loading.value = true;
   error.value = null;
   try {
-    const result = await getGameApi().getNpcSummaries({
-      gameId: props.gameId,
-      query: query.value.trim() || undefined,
-      limit: 50,
-      cursor: append ? (nextCursor.value ?? undefined) : undefined,
-    });
+    const result = await getGameApi().getNpcList(
+      tagFilter.toListQuery(props.gameId, filters.value, append ? (nextCursor.value ?? undefined) : undefined),
+    );
     if (requestSequence !== loadSequence) return;
     npcs.value = append ? [...npcs.value, ...result.items] : result.items;
     nextCursor.value = result.nextCursor;
+    facetTags.value = tagFilter.facetLabels(result.facets);
     connectRealtime();
   } catch (e) {
     if (requestSequence === loadSequence) error.value = e instanceof Error ? e.message : 'Не удалось загрузить НПС';
@@ -225,7 +261,7 @@ async function propose(): Promise<void> {
   creating.value = false;
 }
 
-async function openCard(npc: GameRosterNpc): Promise<void> {
+async function openCard(npc: GameNpcListItem): Promise<void> {
   await run(async () => {
     selectedNpc.value = await getGameApi().getNpc(props.gameId, npc.id);
     cardOpen.value = true;
@@ -240,7 +276,7 @@ async function onNpcTranslated(): Promise<void> {
   selectedNpc.value = updated;
 }
 
-function openNpcSlider(npc: GameRosterNpc): void {
+function openNpcSlider(npc: GameNpcListItem): void {
   sliderNpcId.value = npc.id;
   npcSliderOpen.value = true;
 }
@@ -269,7 +305,7 @@ async function handleDelete(npcId: number): Promise<void> {
   });
 }
 
-async function openVisibility(npc: GameRosterNpc): Promise<void> {
+async function openVisibility(npc: GameNpcListItem): Promise<void> {
   await run(async () => {
     visibilityTarget.value = await getGameApi().getNpc(props.gameId, npc.id);
     visibilityOpen.value = true;
@@ -286,7 +322,7 @@ async function saveVisibility(visibility: SheetVisibility): Promise<void> {
       name: target.name,
       shortDescription: target.shortDescription,
       fullDescription: target.fullDescription,
-      tags: target.tags,
+      tags: target.tags.map((tag) => tag.label),
       visibility,
       version: current.version,
       expectedNpcActualVersion: current.actualVersion,
@@ -324,12 +360,6 @@ watch(
   },
 );
 
-const reloadDebounced = debounce(() => void load(), 250);
-
-watch(query, () => {
-  if (props.active) reloadDebounced();
-});
-
 onUnmounted(() => {
   stopRealtimeSubscription?.();
   stopRealtimeSubscription = null;
@@ -337,44 +367,44 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <Teleport to="#editor-actions" defer>
+    <template v-if="active">
+      <v-btn v-if="canManage" variant="tonal" size="small" prepend-icon="mdi-palette" @click="colorsDialogOpen = true">
+        Цвета тегов
+      </v-btn>
+      <v-btn
+        v-if="canManage && !adding"
+        variant="tonal"
+        color="primary"
+        size="small"
+        prepend-icon="mdi-plus"
+        @click="openAdd"
+      >
+        Добавить НПС
+      </v-btn>
+      <v-btn
+        v-else-if="isMember && !proposing && !adding"
+        variant="tonal"
+        color="primary"
+        size="small"
+        prepend-icon="mdi-plus"
+        @click="openPropose"
+      >
+        Предложить НПС
+      </v-btn>
+    </template>
+  </Teleport>
+
   <div class="d-flex flex-column ga-4">
     <v-alert v-if="actionError" type="error" variant="tonal" density="compact">{{ actionError }}</v-alert>
 
     <v-card>
-      <v-card-title class="text-subtitle-1 d-flex align-center">
-        <span>НПС</span>
-        <v-text-field
-          v-model="query"
-          class="npc-search"
-          label="Поиск по имени и тегам"
-          density="compact"
-          hide-details
-          clearable
-        />
-        <v-spacer />
-        <v-btn
-          v-if="canManage && !adding"
-          variant="tonal"
-          color="primary"
-          size="small"
-          prepend-icon="mdi-plus"
-          @click="openAdd"
-        >
-          Добавить НПС
-        </v-btn>
-        <v-btn
-          v-else-if="isMember && !proposing && !adding"
-          variant="tonal"
-          color="primary"
-          size="small"
-          prepend-icon="mdi-plus"
-          @click="openPropose"
-        >
-          Предложить НПС
-        </v-btn>
-      </v-card-title>
       <v-card-text class="pa-0">
         <v-alert v-if="error" type="error" variant="tonal" density="compact" class="ma-3">{{ error }}</v-alert>
+
+        <div class="px-3 pt-3 pb-3">
+          <FilterBar :fields="filterFields" :model-value="filters" @update:model-value="onFilterChange" />
+        </div>
 
         <!-- inline-добавление (ведущий) -->
         <div v-if="adding" class="d-flex align-center ga-2 px-3 pb-3">
@@ -400,12 +430,22 @@ onUnmounted(() => {
         </div>
 
         <v-list v-else density="compact" lines="two">
-          <v-list-item v-for="npc in filteredNpcs" :key="npc.id" @click="openCard(npc)">
+          <v-list-item v-for="npc in npcs" :key="npc.id" @click="openCard(npc)">
             <div class="d-flex align-center ga-2 py-1">
               <v-avatar color="primary" size="28" variant="tonal" class="flex-shrink-0">
                 <v-icon size="small">mdi-account-question</v-icon>
               </v-avatar>
               <span class="text-body-2">{{ npc.name }}</span>
+              <v-chip
+                v-for="tag in npc.tags"
+                :key="tag.code"
+                :color="tag.color"
+                size="x-small"
+                variant="tonal"
+                @click.stop="toggleTag(tag.code)"
+              >
+                {{ tag.label }}
+              </v-chip>
               <v-btn icon variant="text" size="x-small" title="Открыть лист НПС" @click.stop="openNpcSlider(npc)">
                 <v-icon>mdi-account-details</v-icon>
               </v-btn>
@@ -426,9 +466,7 @@ onUnmounted(() => {
           <v-btn variant="text" size="small" :loading="loadingMore" @click="loadMore">Загрузить ещё</v-btn>
         </div>
 
-        <div v-if="!loading && filteredNpcs.length === 0" class="text-center text-medium-emphasis pa-6">
-          НПС не найдены
-        </div>
+        <div v-if="!loading && npcs.length === 0" class="text-center text-medium-emphasis pa-6">НПС не найдены</div>
       </v-card-text>
     </v-card>
   </div>
@@ -446,6 +484,7 @@ onUnmounted(() => {
     @save="handleSave"
     @delete="handleDelete"
     @migrate="onCardMigrate"
+    @tag-click="toggleTag"
   />
 
   <NpcMigrationDialog
@@ -467,13 +506,16 @@ onUnmounted(() => {
   />
 
   <NpcDetailSlider v-model:open="npcSliderOpen" :game-id="props.gameId" :npc-id="sliderNpcId" />
+
+  <NpcTagColorsDialog
+    v-model:open="colorsDialogOpen"
+    :game-id="props.gameId"
+    :tags="facetTags"
+    @save="onTagColorsSave"
+  />
 </template>
 
 <style scoped>
-.npc-search {
-  max-width: 260px;
-  margin-left: 12px;
-}
 .npc-brief {
   min-width: 0;
   overflow: hidden;

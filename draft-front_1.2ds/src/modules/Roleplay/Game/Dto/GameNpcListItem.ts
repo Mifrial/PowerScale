@@ -1,0 +1,9 @@
+import type { GameNpcTag } from '@/modules/Roleplay/Game/Dto/GameNpcTag';
+
+/** Строка списка НПС с описательными тегами. */
+export interface GameNpcListItem {
+  id: number;
+  name: string;
+  actualVersion: number;
+  tags: GameNpcTag[];
+}

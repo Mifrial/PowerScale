@@ -23,6 +23,8 @@ import {
 } from '@/modules/Messages/Chat/init';
 import { registerProfileSection, registerPermissionCategory } from '@/modules/Core/User/init';
 import { registerMenuItem } from '@/modules/Core/UI/init';
+import { fieldTypeRegistry } from '@/modules/Core/UI/Service/Instance/fieldTypeRegistry';
+import { NpcTagsFieldTypeInterpreter } from '@/modules/Roleplay/Game/Service/Field/NpcTagsFieldTypeInterpreter';
 import { GAMES_MENU_ITEM } from '@/modules/Roleplay/Game/Constant/Navigation/GAMES_MENU_ITEM';
 import { GAME_PERMISSION_CATEGORY } from '@/modules/Roleplay/Game/Constant/permissions';
 import { gameChatRulesProvider } from '@/modules/Roleplay/Game/Chat/gameChatRulesProvider';
@@ -54,6 +56,7 @@ const DotTickAttachment = defineAsyncComponent(() => import('@/modules/Roleplay/
 const RollFormExtension = defineAsyncComponent(() => import('@/modules/Roleplay/Game/Component/RollFormExtension.vue'));
 const MacroBarExtension = defineAsyncComponent(() => import('@/modules/Roleplay/Game/Component/MacroBarExtension.vue'));
 const MacrosSection = defineAsyncComponent(() => import('@/modules/Roleplay/Game/Component/MacrosSection.vue'));
+const NpcTagsFilter = defineAsyncComponent(() => import('@/modules/Roleplay/Game/Component/Filter/NpcTagsFilter.vue'));
 
 export function registerMacroApi(api: IMacroApi): void {
   serviceLocator.set('Roleplay.Game.Service.MacroApi', api);
@@ -80,6 +83,10 @@ export function getGameRealtimePort(): IGameRealtimePort {
 }
 
 export function registerGameModule(): void {
+  fieldTypeRegistry.register('npc-tags', {
+    interpreter: new NpcTagsFieldTypeInterpreter(),
+    filterWidget: NpcTagsFilter,
+  });
   registerPermissionCategory(GAME_PERMISSION_CATEGORY);
   registerMenuItem(GAMES_MENU_ITEM);
   registerGameSheetRoles();

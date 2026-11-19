@@ -183,6 +183,8 @@ NPC — персонаж игры без владельца-игрока. Лис
 
 HTTP: создать, прочитать, изменить, перевести на ревизию игры. В состав сессии G5 NPC не входит. Участие в бою — G12, не побочный эффект создания NPC.
 
+Поиск по тегам закрыт планом [game-plan-47-npc-tags.md](game-plan-47-npc-tags.md): описательные теги лежат в отдельной `game_npc_tag`, запись идёт в одной транзакции со строкой NPC, список отдаёт новый action `game.getNpcList` (подстрока + точные теги AND, видимость до курсора, `facets` по запросу). `game.getRoster` и `game.findNpc` не изменились. Цвета тегов и Filtering закрыты планом [game-plan-48-npc-tag-colors.md](game-plan-48-npc-tag-colors.md): цвет — свойство `(game_id, code)` в словаре `game_npc_tag_color`, color в ответах `game.getNpc` / `game.getNpcList`, пакетный action `game.setNpcTagColors` только для ведущего, единый `FilterBar` с кастомным полем `npc-tags` (AND) и кликабельные цветные чипы.
+
 ### G7. Видимость секций строки персонажа — `DONE` (`BACKEND_OPEN`)
 
 План: `[game-plan-07.md](game-plan-07.md)`.
@@ -254,6 +256,8 @@ Typed `EconomyOperation`: buy, sell, discard, transfer_item, transfer_money, loo
 Зависимость: G6. Боевой subset опирается на G12. Список NPC от боя не зависит.
 
 `game.getRoster` отдаёт краткие записи. `game.getSheets` отдаёт полный лист по выбранным ключам, не пачкой на всех NPC. Видимость применяется до ответа. Маска NPC та же, что у `game.getNpc`. Список `section_visibility` режет лист только в этом ответе; `game.getCharacter` по-прежнему лист не режет. `game.getBattleSheets` — участники одного `battleId`. Снимок сессии и `game.get` полный roster и листы не содержат.
+
+Список NPC с поиском и тегами — отдельный action `game.getNpcList` из плана [game-plan-47-npc-tags.md](game-plan-47-npc-tags.md); `game.getRoster` кратким остаётся.
 
 ### G15. Доставка — `DONE` (`BACKEND_OPEN`)
 

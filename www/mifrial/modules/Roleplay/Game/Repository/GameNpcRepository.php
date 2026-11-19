@@ -133,6 +133,89 @@ final class GameNpcRepository
     }
 
     /**
+     * Сырые строки игры после курсора с фильтрами по наборам id и имени.
+     *
+     * @param int $gameId Игра.
+     * @param int $cursor id последней просмотренной строки.
+     * @param int $limit Размер шага чтения 1..10000.
+     * @param array<int, int>|null $npcIds Допустимые id NPC или null.
+     * @param string|null $nameLike Экранированный шаблон имени или null.
+     *
+     * @return list<GameNpcRecord> Строки по id ASC.
+     *
+     * @throws GameInvalidException Если строка битая.
+     */
+    public function getListAfter(
+        int $gameId,
+        int $cursor,
+        int $limit,
+        ?array $npcIds = null,
+        ?string $nameLike = null,
+    ): array {
+        $conditions = [
+            new FilterCondition('game_id', '=', $gameId),
+        ];
+        if ($cursor > 0) {
+            $conditions[] = new FilterCondition('id', '>', $cursor);
+        }
+        if ($npcIds !== null && $npcIds !== []) {
+            $conditions[] = new FilterCondition('id', '=', array_values($npcIds));
+        }
+
+        if ($nameLike !== null) {
+            $conditions[] = new FilterCondition('name', '%', $nameLike);
+        }
+
+        $result = $this->npcRecords->getList(new ListQuery(
+            new FilterGroup('AND', $conditions),
+            ['id' => 'ASC'],
+            $limit,
+            0,
+            false,
+            null,
+        ));
+
+        $records = [];
+        foreach ($result->rows() as $row) {
+            $records[] = GameNpcRecord::fromNormalized($row);
+        }
+
+        return $records;
+    }
+
+    /**
+     * id NPC игры, чьё имя содержит подстроку.
+     *
+     * @param int $gameId Игра.
+     * @param string $nameLike Экранированный шаблон имени.
+     *
+     * @return array<int, int> Список id NPC.
+     */
+    public function npcIdsByName(int $gameId, string $nameLike): array
+    {
+        $result = $this->npcRecords->getList(new ListQuery(
+            new FilterGroup('AND', [
+                new FilterCondition('game_id', '=', $gameId),
+                new FilterCondition('name', '%', $nameLike),
+            ]),
+            ['id' => 'ASC'],
+            ListQuery::MAX_LIMIT,
+            0,
+            false,
+            ['id'],
+        ));
+
+        $ids = [];
+        foreach ($result->rows() as $row) {
+            if (is_int($row['id'] ?? null)) {
+                $ids[] = $row['id'];
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
      * Пишет лист и увеличивает CAS.
      *
      * @param GameNpcRecord $record Текущая строка.

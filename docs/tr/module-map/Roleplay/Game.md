@@ -92,9 +92,11 @@
 - `Mifrial\Roleplay\Game\Action\StopGameSessionAction`
 - `Mifrial\Roleplay\Game\Action\CreateGameNpcAction`
 - `Mifrial\Roleplay\Game\Action\GetGameNpcAction`
+- `Mifrial\Roleplay\Game\Action\GetGameNpcListAction`
 - `Mifrial\Roleplay\Game\Action\FindGameNpcAction`
 - `Mifrial\Roleplay\Game\Action\UpdateGameNpcAction`
 - `Mifrial\Roleplay\Game\Action\TranslateGameNpcAction`
+- `Mifrial\Roleplay\Game\Action\SetGameNpcTagColorsAction`
 
 ## Маршруты
 
@@ -122,6 +124,7 @@
 | `game.stopSession` | `StopGameSessionAction` | да |
 | `game.createNpc` | `CreateGameNpcAction` | да |
 | `game.getNpc` | `GetGameNpcAction` | да |
+| `game.getNpcList` | `GetGameNpcListAction` | да |
 | `game.findNpc` | `FindGameNpcAction` | да |
 | `game.getRoster` | `GetGameRosterAction` | да |
 | `game.getSheets` | `GetGameSheetsAction` | да |
@@ -129,6 +132,7 @@
 | `game.getBattleSheets` | `GetGameBattleSheetsAction` | да |
 | `game.updateNpc` | `UpdateGameNpcAction` | да |
 | `game.translateNpc` | `TranslateGameNpcAction` | да |
+| `game.setNpcTagColors` | `SetGameNpcTagColorsAction` | да |
 | `game.invite` | `InviteGameAction` | да |
 | `game.getInvitations` | `GetGameInvitationsAction` | да |
 | `game.getMyInvitations` | `GetMyGameInvitationsAction` | да |
@@ -248,6 +252,8 @@
 | [game-plan-42-push-check.md](../../game-plan-42-push-check.md) | план | `~СДЕЛАНО~` | — |
 | [game-plan-44-checks-real.md](../../game-plan-44-checks-real.md) | план | `~СДЕЛАНО~` | — |
 | [game-plan-45-strike-phases.md](../../game-plan-45-strike-phases.md) | план | `~СДЕЛАНО~` | 2026-11-06 |
+| [game-plan-47-npc-tags.md](../../game-plan-47-npc-tags.md) | план | `~СДЕЛАНО~` | — |
+| [game-plan-48-npc-tag-colors.md](../../game-plan-48-npc-tag-colors.md) | план | `~СДЕЛАНО~` | — |
 | [game-combat-readiness.md](../../game-combat-readiness.md) | канон | `~СНИМОК~` | 2026-11-02 |
 | [game-system.md](../../game-system.md) | канон | ? | 2026-08-30 |
 

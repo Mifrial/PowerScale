@@ -1,6 +1,8 @@
-import type { GameRosterNpc } from '@/modules/Roleplay/Game/Dto/GameRosterNpc';
+import type { GameNpcListItem } from '@/modules/Roleplay/Game/Dto/GameNpcListItem';
+import type { GameNpcTag } from '@/modules/Roleplay/Game/Dto/GameNpcTag';
 
 export interface GameNpcListResult {
-  items: GameRosterNpc[];
+  items: GameNpcListItem[];
   nextCursor: string | null;
+  facets?: { tags: GameNpcTag[] };
 }

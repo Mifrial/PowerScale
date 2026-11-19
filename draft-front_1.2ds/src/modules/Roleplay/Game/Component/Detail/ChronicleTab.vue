@@ -9,7 +9,7 @@ import type { ChronicleRef } from '@/modules/Roleplay/Game/Dto/ChronicleRef';
 import type { CreateChronicleEntryData } from '@/modules/Roleplay/Game/Dto/CreateChronicleEntryData';
 import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
 import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
-import type { GameRosterNpc } from '@/modules/Roleplay/Game/Dto/GameRosterNpc';
+import type { GameNpcListItem } from '@/modules/Roleplay/Game/Dto/GameNpcListItem';
 import ChronicleEntryDialog from '@/modules/Roleplay/Game/Component/Detail/ChronicleEntryDialog.vue';
 import ChronicleEntryContent from '@/modules/Roleplay/Game/Component/Detail/ChronicleEntryContent.vue';
 import GameCharacterDetailSlider from '@/modules/Roleplay/Game/Component/Detail/GameCharacterDetailSlider.vue';
@@ -87,7 +87,7 @@ async function load(): Promise<void> {
       getGameApi().getChronicle(props.gameId),
       getGameApi().getChronicleEntries(props.gameId),
       getGameApi().getGameCharacters(props.gameId),
-      getGameApi().getNpcSummaries({ gameId: props.gameId, status: 'active', limit: 100 }),
+      getGameApi().getNpcList({ gameId: props.gameId, status: 'active', limit: 100 }),
     ]);
     if (requestSequence !== loadSequence) return;
     chronicle.value = chronicleResult;
@@ -122,14 +122,14 @@ function openEdit(entry: ChronicleEntry): void {
   formOpen.value = true;
 }
 
-function toLegacyNpc(summary: GameRosterNpc): GameNpc {
+function toLegacyNpc(summary: GameNpcListItem): GameNpc {
   return {
     id: summary.id,
     gameId: props.gameId,
     name: summary.name,
     shortDescription: null,
     fullDescription: null,
-    tags: [],
+    tags: summary.tags,
     version: null,
     actualVersion: summary.actualVersion,
     status: 'active',

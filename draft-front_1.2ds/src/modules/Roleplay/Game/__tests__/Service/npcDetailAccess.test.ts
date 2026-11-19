@@ -28,9 +28,9 @@ describe('ленивая деталка NPC', () => {
     const gamePage = readFileSync(join(gameRoot, 'Page/GameDetailPage.vue'), 'utf8');
     expect(list).not.toContain('NpcDetailPage');
     expect(gamePage).not.toContain('NpcDetailPage');
-    expect(list).toContain('getNpcSummaries');
+    expect(list).toContain('getNpcList');
     const api = readFileSync(join(gameRoot, 'Service/GameApi.ts'), 'utf8');
-    expect(api).toContain("'game.getRoster'");
+    expect(api).toContain("'game.getNpcList'");
     expect(api).not.toContain('game.getNpcSummaries');
   });
 });

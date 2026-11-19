@@ -3,7 +3,7 @@ import type { FilterOptionValue } from '@/modules/Core/UI/Dto/Filter/Values/Filt
 
 export interface FilterField extends FieldDefinition {
   modes?: ('equals' | 'from' | 'to' | 'interval')[];
-  options?: { label: string; value: FilterOptionValue }[];
+  options?: { label: string; value: FilterOptionValue; color?: string }[];
   treeOptions?: {
     label: string;
     value: FilterOptionValue;

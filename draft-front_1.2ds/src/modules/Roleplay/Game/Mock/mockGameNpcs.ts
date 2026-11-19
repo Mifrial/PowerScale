@@ -2,6 +2,7 @@ import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
 import type { GameNpcRef } from '@/modules/Roleplay/Game/Dto/GameNpcRef';
 import type { GameNpcListQuery } from '@/modules/Roleplay/Game/Dto/GameNpcListQuery';
 import type { GameNpcListResult } from '@/modules/Roleplay/Game/Dto/GameNpcListResult';
+import type { GameNpcTag } from '@/modules/Roleplay/Game/Dto/GameNpcTag';
 import type { CreateNpcData } from '@/modules/Roleplay/Game/Dto/CreateNpcData';
 import type { UpdateNpcData } from '@/modules/Roleplay/Game/Dto/UpdateNpcData';
 import type { GameModerationAction } from '@/modules/Roleplay/Game/Enum/GameModerationAction';
@@ -12,8 +13,40 @@ import { users as realUsers } from '@/modules/Core/User/Mock/mockUsers';
 import { cloneData } from '@/modules/Core/UI/Utils/cloneData';
 import { sheetAccessService } from '@/modules/Roleplay/Character/init';
 import { SHEET_VISIBLE_SECTIONS } from '@/modules/Roleplay/Character/Constant/Sheet/SHEET_SECTIONS';
+import { GameNpcTagColorPaletteService } from '@/modules/Roleplay/Game/Service/GameNpcTagColorPaletteService';
 
 const delay = (ms = 100) => new Promise((r) => setTimeout(r, ms));
+const tagPalette = new GameNpcTagColorPaletteService();
+/** Словарь цветов `(gameId, code)` — один код в игре имеет один цвет у всех NPC. */
+const tagColorByGame = new Map<string, string>();
+
+function tagKey(gameId: number, code: string): string {
+  return `${gameId}:${code.toLocaleLowerCase()}`;
+}
+
+function usedColorsOfGame(gameId: number): string[] {
+  const prefix = `${gameId}:`;
+
+  return [...tagColorByGame.entries()].filter(([key]) => key.startsWith(prefix)).map(([, color]) => color);
+}
+
+function npcTag(gameId: number, label: string, color?: string): GameNpcTag {
+  const code = label.trim().toLocaleLowerCase();
+  const key = tagKey(gameId, code);
+  if (!tagColorByGame.has(key)) {
+    tagColorByGame.set(key, color ?? tagPalette.pickFreeColor(usedColorsOfGame(gameId)));
+  }
+
+  return { code, label, color: tagColorByGame.get(key) ?? '#000000' };
+}
+
+/** Входные DTO несут метки — переводим их в объекты тегов с цветом из словаря игры. */
+function tagsOfLabels(gameId: number, labels: readonly string[]): GameNpcTag[] {
+  return labels
+    .map((label) => label.trim())
+    .filter(Boolean)
+    .map((label) => npcTag(gameId, label));
+}
 
 function userName(userId: number): string {
   const user = realUsers.find((u) => u.id === userId);
@@ -30,7 +63,7 @@ export const gameNpcs: GameNpc[] = [
     name: 'Старый Бородач',
     shortDescription: 'Трактирщик на перекрёстке дорог, знает все сплетни округи.',
     fullDescription: null,
-    tags: ['торговец', 'информатор'],
+    tags: [npcTag(1, 'Торговец', '#42B883'), npcTag(1, 'Информатор', '#3B82F6')],
     version: null,
     actualVersion: 1,
     status: 'active',
@@ -44,7 +77,7 @@ export const gameNpcs: GameNpc[] = [
     name: 'Капитан Ворон',
     shortDescription: 'Главарь наёмников, ищет отряд для дела в руинах.',
     fullDescription: 'Бывший капитан гвардии, знает вход в старую цитадель.',
-    tags: ['наёмник', 'антагонист'],
+    tags: [npcTag(1, 'Наёмник', '#E05260'), npcTag(1, 'Антагонист', '#F59E0B')],
     // Лист на ревизии 6 (игра 1 — actual v12): «Ночное зрение» выведено ≥ 8 — демо перевода НПС.
     version: {
       name: 'Капитан Ворон',
@@ -75,7 +108,7 @@ export const gameNpcs: GameNpc[] = [
     name: 'Призрак Цитадели',
     shortDescription: 'Тень в развалинах, которую видели стражи.',
     fullDescription: null,
-    tags: ['нежить', 'загадка'],
+    tags: [npcTag(1, 'Нежить', '#8B5CF6'), npcTag(1, 'Загадка', '#14B8A6')],
     version: null,
     actualVersion: 1,
     status: 'proposed',
@@ -89,7 +122,7 @@ export const gameNpcs: GameNpc[] = [
     name: 'Осведомитель',
     shortDescription: 'Нервный человечек, знающий цену информации.',
     fullDescription: null,
-    tags: ['информатор'],
+    tags: [npcTag(1, 'Информатор', '#3B82F6')],
     version: null,
     actualVersion: 1,
     status: 'active',
@@ -103,7 +136,7 @@ export const gameNpcs: GameNpc[] = [
     name: 'Профессор Шторм',
     shortDescription: 'Декан факультета стихий, скрытный и язвительный.',
     fullDescription: 'Держит в подвале лабораторию, куда не пускает студентов.',
-    tags: ['маг', 'союзник'],
+    tags: [npcTag(2, 'Маг', '#6366F1'), npcTag(2, 'Союзник', '#84CC16')],
     version: null,
     actualVersion: 1,
     status: 'active',
@@ -140,7 +173,7 @@ export async function fetchNpcCandidatePage(
 
       return (
         normalizedQuery.length === 0 ||
-        [npc.name, npc.shortDescription ?? '', ...npc.tags].some((value) =>
+        [npc.name, npc.shortDescription ?? '', ...npc.tags.flatMap((tag) => [tag.label, tag.code])].some((value) =>
           value.toLocaleLowerCase().includes(normalizedQuery),
         )
       );
@@ -158,16 +191,18 @@ export async function fetchNpcCandidatePage(
   return { items, nextOffset };
 }
 
-export async function fetchNpcSummaries(query: GameNpcListQuery, _signal?: AbortSignal): Promise<GameNpcListResult> {
+export async function fetchNpcList(query: GameNpcListQuery, _signal?: AbortSignal): Promise<GameNpcListResult> {
   await delay(150);
   const normalizedQuery = query.query?.trim().toLocaleLowerCase() ?? '';
+  const selectedCodes = (query.tags ?? []).map((tag) => tag.trim().toLocaleLowerCase()).filter(Boolean);
   const filtered = gameNpcs.filter((npc) => {
     if (npc.gameId !== query.gameId) return false;
     if (!isVisibleToCurrentUser(npc)) return false;
-    if (query.status && npc.status !== query.status) return false;
+    const codes = npc.tags.map((tag) => tag.code.toLocaleLowerCase());
+    if (!selectedCodes.every((code) => codes.includes(code))) return false;
     if (
       normalizedQuery &&
-      ![npc.name, npc.shortDescription ?? '', ...npc.tags].some((value) =>
+      ![npc.name, npc.shortDescription ?? '', ...npc.tags.flatMap((tag) => [tag.label, tag.code])].some((value) =>
         value.toLocaleLowerCase().includes(normalizedQuery),
       )
     ) {
@@ -176,20 +211,33 @@ export async function fetchNpcSummaries(query: GameNpcListQuery, _signal?: Abort
 
     return true;
   });
-  const offset = query.cursor ? Number(query.cursor) : 0;
-  const start = Number.isInteger(offset) && offset >= 0 ? offset : 0;
-  const limit = Math.min(Math.max(query.limit ?? 50, 1), 100);
-  const items = filtered.slice(start, start + limit).map((npc) => ({
-    id: npc.id,
-    name: npc.name,
-    actualVersion: npc.actualVersion,
-  }));
-  const nextOffset = start + items.length;
-
-  return {
-    items,
-    nextCursor: nextOffset < filtered.length ? String(nextOffset) : null,
+  const cursor = query.cursor ? Number(query.cursor) : 0;
+  const after = Number.isInteger(cursor) && cursor >= 0 ? cursor : 0;
+  const limit = Math.min(Math.max(query.limit ?? 50, 1), 200);
+  const page = filtered.filter((npc) => npc.id > after).slice(0, limit);
+  const lastId = page.at(-1)?.id ?? after;
+  const hasMore = filtered.some((npc) => npc.id > lastId);
+  const result: GameNpcListResult = {
+    items: page.map((npc) => ({
+      id: npc.id,
+      name: npc.name,
+      actualVersion: npc.actualVersion,
+      tags: npc.tags,
+    })),
+    nextCursor: hasMore ? String(lastId) : null,
   };
+  if (query.withFacets) {
+    const byCode = new Map<string, GameNpcTag>();
+    for (const npc of gameNpcs) {
+      if (npc.gameId !== query.gameId) continue;
+      for (const tag of npc.tags) byCode.set(tag.code, tag);
+    }
+    result.facets = {
+      tags: [...byCode.values()].sort((left, right) => left.code.localeCompare(right.code, 'ru')),
+    };
+  }
+
+  return result;
 }
 
 export async function fetchNpc(gameId: number, npcId: number, _signal?: AbortSignal): Promise<GameNpc> {
@@ -306,7 +354,7 @@ function buildNpc(gameId: number, data: CreateNpcData, status: GameNpc['status']
     name: data.name,
     shortDescription: data.shortDescription,
     fullDescription: data.fullDescription,
-    tags: [...data.tags],
+    tags: tagsOfLabels(gameId, data.tags),
     version: null,
     actualVersion: 1,
     status,
@@ -351,7 +399,7 @@ export async function updateNpc(npcId: number, data: UpdateNpcData, _signal?: Ab
     name: data.name,
     shortDescription: data.shortDescription,
     fullDescription: data.fullDescription,
-    tags: [...data.tags],
+    tags: tagsOfLabels(gameNpcs[idx].gameId, data.tags),
     visibility: data.visibility.map((rule) => ({ audience: rule.audience, sections: [...rule.sections] })),
     version: data.version,
     actualVersion: gameNpcs[idx].actualVersion + 1,
@@ -392,4 +440,24 @@ export async function deleteNpc(npcId: number, _signal?: AbortSignal): Promise<v
   const idx = gameNpcs.findIndex((npc) => npc.id === npcId);
   if (idx === -1) throw new Error('НПС не найден');
   gameNpcs.splice(idx, 1);
+}
+
+/** Пакетная смена цветов существующих тегов игры: новый цвет виден у всех NPC сразу. */
+export async function setNpcTagColors(
+  gameId: number,
+  colors: { code: string; color: string }[],
+  _signal?: AbortSignal,
+): Promise<void> {
+  await delay(100);
+  const byCode = new Map(colors.map((entry) => [entry.code.toLocaleLowerCase(), entry.color.toUpperCase()]));
+  for (const npc of gameNpcs) {
+    if (npc.gameId !== gameId) continue;
+    npc.tags = npc.tags.map((tag) => {
+      const color = byCode.get(tag.code.toLocaleLowerCase());
+      if (!color) return tag;
+      tagColorByGame.set(tagKey(gameId, tag.code), color);
+
+      return { ...tag, color };
+    });
+  }
 }

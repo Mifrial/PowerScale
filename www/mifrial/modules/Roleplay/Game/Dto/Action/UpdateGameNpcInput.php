@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Dto\Action;
 
 use Mifrial\Core\Kernel\Interface\Action\IActionInput;
+use Mifrial\Core\Kernel\Value\Optional\OptionalArray;
 
 /**
  * Вход game.updateNpc. Ревизию листа не двигает.
@@ -27,6 +28,7 @@ final class UpdateGameNpcInput implements IActionInput
      * @param string|null $spaceCode Сверка кода.
      * @param int|null $rulesRevision Сверка ревизии листа.
      * @param array<string, mixed>|null $sheet Сверка листа, как expectedSheet у персонажа.
+     * @param OptionalArray $tags Теги: absent — не менять, present — заменить.
      *
      * @return void
      */
@@ -41,6 +43,7 @@ final class UpdateGameNpcInput implements IActionInput
         public readonly ?string $spaceCode = null,
         public readonly ?int $rulesRevision = null,
         public readonly ?array $sheet = null,
+        public readonly ?OptionalArray $tags = null,
     ) {
     }
 }

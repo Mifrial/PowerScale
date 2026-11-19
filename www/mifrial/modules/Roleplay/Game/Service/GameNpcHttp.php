@@ -9,6 +9,8 @@ use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Roleplay\Game\Dto\Action\CreateGameNpcInput;
 use Mifrial\Roleplay\Game\Dto\Action\FindGameNpcInput;
 use Mifrial\Roleplay\Game\Dto\Action\GetGameNpcInput;
+use Mifrial\Roleplay\Game\Dto\Action\GetGameNpcListInput;
+use Mifrial\Roleplay\Game\Dto\Action\SetGameNpcTagColorsInput;
 use Mifrial\Roleplay\Game\Dto\Action\TranslateGameNpcInput;
 use Mifrial\Roleplay\Game\Dto\Action\UpdateGameNpcInput;
 use Mifrial\Roleplay\Game\Dto\GameNpcRecord;
@@ -16,6 +18,7 @@ use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
 use Mifrial\Roleplay\Game\Interface\Service\IGames;
+use Mifrial\Roleplay\Game\Repository\GameNpcTagColorRepository;
 
 /**
  * HTTP NPC. Сессию не открывает.
@@ -28,8 +31,9 @@ final class GameNpcHttp
      * @param IUserAccess $userAccess Актор.
      * @param IGames $games Игра и роль.
      * @param GameNpcs $npcs Строка NPC.
-     * @param GameNpcVisibility $npcVisibility Объект видимости.
      * @param GameNpcView $npcView JSON.
+     * @param GameNpcList $npcList Список NPC.
+     * @param GameNpcTagColorRepository $colorRepository Цвета тегов игры.
      *
      * @return void
      */
@@ -37,8 +41,9 @@ final class GameNpcHttp
         private readonly IUserAccess $userAccess,
         private readonly IGames $games,
         private readonly GameNpcs $npcs,
-        private readonly GameNpcVisibility $npcVisibility,
         private readonly GameNpcView $npcView,
+        private readonly GameNpcList $npcList,
+        private readonly GameNpcTagColorRepository $colorRepository,
     ) {
     }
 
@@ -56,9 +61,46 @@ final class GameNpcHttp
     public function create(CreateGameNpcInput $input): array
     {
         $this->assertEditor($input->gameId);
-        $record = $this->npcs->add($input->gameId, $input->name, $this->npcVisibility->normalize($input->visibility));
+        $record = $this->npcs->add(
+            $input->gameId,
+            $input->name,
+            $input->visibility,
+            $input->tags,
+        );
 
         return $this->npcView->detail(null, $record, true);
+    }
+
+    /**
+     * Возвращает страницу списка NPC.
+     *
+     * @param GetGameNpcListInput $input JSON.
+     *
+     * @return array<string, mixed> items, nextCursor и опциональные facets.
+     *
+     * @throws ActionException AUTH_REQUIRED, GAME_NOT_FOUND или INVALID_PARAMS.
+     */
+    public function getList(GetGameNpcListInput $input): array
+    {
+        return $this->npcList->list($input);
+    }
+
+    /**
+     * Пакетно меняет цвета уже существующих тегов игры.
+     *
+     * @param SetGameNpcTagColorsInput $input JSON.
+     *
+     * @return array<string, mixed> Пустой ответ.
+     *
+     * @throws ActionException AUTH_REQUIRED или INVALID_PARAMS.
+     * @throws GameNotFoundException Если права на игру нет.
+     */
+    public function setTagColors(SetGameNpcTagColorsInput $input): array
+    {
+        $this->assertEditor($input->gameId);
+        $this->colorRepository->replaceFromPayload($input->gameId, $input->colors);
+
+        return [];
     }
 
     /**
@@ -128,8 +170,9 @@ final class GameNpcHttp
             $input->name,
             $input->choices,
             $input->sheet,
-            $this->npcVisibility->normalize($input->visibility),
+            $input->visibility,
             $input->expectedNpcActualVersion,
+            $input->tags,
         );
 
         return $this->changed($changed, true, $game);
