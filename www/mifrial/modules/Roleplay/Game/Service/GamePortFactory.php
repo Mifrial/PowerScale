@@ -13,6 +13,7 @@ use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Core\User\Interface\Service\IUserAccounts;
 use Mifrial\Roleplay\Character\Interface\Container\ICharacterContainer;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterActualMutations;
+use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacters;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSessionParticipants;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheetEngines;
@@ -251,13 +252,14 @@ final class GamePortFactory
         return new GameNpcHttp(
             $this->userAccess($serviceLocator),
             $games,
-            new GameNpcs(
+            $this->npcs(
+                $serviceLocator,
                 $npcRepository,
-                $games,
-                $this->sheetEngines($serviceLocator),
-                $gateway,
-                new GameNpcTagWriter($tagRepository, $colorRepository, $normalizer, $gateway),
+                $tagRepository,
+                $colorRepository,
+                $normalizer,
                 $visibility,
+                $games,
             ),
             new GameNpcView(
                 $visibility,
@@ -281,6 +283,108 @@ final class GamePortFactory
             ),
             $colorRepository,
         );
+    }
+
+    /**
+     * Фасад массового перевода NPC.
+     *
+     * @param IServiceLocator $serviceLocator Каталог контейнеров.
+     *
+     * @return GameNpcMassTranslateHttp Сценарий батча.
+     *
+     * @throws KernelException Если нет порта.
+     */
+    public function createNpcMassTranslateHttp(IServiceLocator $serviceLocator): GameNpcMassTranslateHttp
+    {
+        $games = $this->create($serviceLocator);
+
+        return new GameNpcMassTranslateHttp(
+            $this->userAccess($serviceLocator),
+            $games,
+            $this->massTranslate($serviceLocator, $games),
+            new GameSessionRepository($this->smartTableGateway($serviceLocator)),
+        );
+    }
+
+    /**
+     * Строка NPC с общим сценарием перевода.
+     *
+     * @param IServiceLocator $serviceLocator Каталог контейнеров.
+     * @param GameNpcRepository $npcRepository Строки NPC.
+     * @param GameNpcTagRepository $tagRepository Теги.
+     * @param GameNpcTagColorRepository $colorRepository Цвета тегов.
+     * @param GameNpcTagNormalizer $normalizer Нормализация тегов.
+     * @param GameNpcVisibility $visibility Видимость.
+     * @param IGames $games Игра.
+     * @param GameNpcTranslate|null $translator Готовый переводчик или null.
+     *
+     * @return GameNpcs Сценарий NPC.
+     *
+     * @throws KernelException Если нет порта.
+     */
+    private function npcs(
+        IServiceLocator $serviceLocator,
+        GameNpcRepository $npcRepository,
+        GameNpcTagRepository $tagRepository,
+        GameNpcTagColorRepository $colorRepository,
+        GameNpcTagNormalizer $normalizer,
+        GameNpcVisibility $visibility,
+        IGames $games,
+        ?GameNpcTranslate $translator = null,
+    ): GameNpcs {
+        $gateway = $this->smartTableGateway($serviceLocator);
+
+        return new GameNpcs(
+            $npcRepository,
+            $games,
+            $translator ?? new GameNpcTranslate(
+                $this->sheetEngines($serviceLocator),
+                new GameNpcDocument(),
+                $npcRepository,
+                $this->ruleSlices($serviceLocator),
+            ),
+            $gateway,
+            new GameNpcTagWriter($tagRepository, $colorRepository, $normalizer, $gateway),
+            $visibility,
+        );
+    }
+
+    /**
+     * Сценарий массового перевода.
+     *
+     * @param IServiceLocator $serviceLocator Каталог контейнеров.
+     * @param IGames $games Игра.
+     *
+     * @return GameNpcMassTranslate Батч.
+     *
+     * @throws KernelException Если нет порта.
+     */
+    private function massTranslate(IServiceLocator $serviceLocator, IGames $games): GameNpcMassTranslate
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+        $npcRepository = new GameNpcRepository($gateway);
+        $documents = new GameNpcDocument();
+        $translator = new GameNpcTranslate(
+            $this->sheetEngines($serviceLocator),
+            $documents,
+            $npcRepository,
+            $this->ruleSlices($serviceLocator),
+        );
+        $tagRepository = new GameNpcTagRepository($gateway);
+        $normalizer = new GameNpcTagNormalizer();
+        $colorRepository = new GameNpcTagColorRepository($gateway, new GameNpcTagColorPalette(), $normalizer);
+        $npcs = $this->npcs(
+            $serviceLocator,
+            $npcRepository,
+            $tagRepository,
+            $colorRepository,
+            $normalizer,
+            new GameNpcVisibility(),
+            $games,
+            $translator,
+        );
+
+        return new GameNpcMassTranslate($npcs, $translator, $npcRepository, $documents);
     }
 
     /**
@@ -427,6 +531,25 @@ final class GamePortFactory
         }
 
         return $sheetEngines;
+    }
+
+    /**
+     * Срез правил персонажа для имён в объяснениях перевода.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return ICharacterRuleSlices Порт.
+     *
+     * @throws KernelException Если порта нет.
+     */
+    private function ruleSlices(IServiceLocator $serviceLocator): ICharacterRuleSlices
+    {
+        $ruleSlices = $serviceLocator->get(ICharacterContainer::class)->get(ICharacterRuleSlices::class);
+        if (!$ruleSlices instanceof ICharacterRuleSlices) {
+            throw new KernelException('PORT_TYPE', 'Game requires ICharacterRuleSlices');
+        }
+
+        return $ruleSlices;
     }
 
     /**

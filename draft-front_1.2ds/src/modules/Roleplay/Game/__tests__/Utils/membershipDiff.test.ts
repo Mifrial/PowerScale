@@ -190,7 +190,7 @@ describe('membershipDiff: секции списков', () => {
     const resolve = (ruleCode: string) => (ruleCode === 'rule-x' ? 'Источник' : ruleCode);
     const diff = membershipDiff(active, pending, resolve);
     const changes = sectionChanges(diff, 'resources');
-    expect(changes[0]).toMatchObject({ kind: 'changed', before: '6 / 12', after: '10 / 10' });
+    expect(changes[0]).toMatchObject({ kind: 'changed', before: '6 из 12', after: '10 из 10' });
     const detail = (changes[0] as unknown as { detail: ResourceDiffDetail }).detail;
     expect(detail.base).toBe('12');
     expect(detail.limit).toBe('10');
@@ -214,7 +214,7 @@ describe('membershipDiff: секции списков', () => {
     const pending = makeVersion({ resources: [resource('action-points', 1, 1)] });
     const diff = membershipDiff(active, pending, (code) => code, [apRule]);
     const changes = sectionChanges(diff, 'resources');
-    expect(changes[0]).toMatchObject({ kind: 'changed', before: '3 / 6', after: '1 / 6' });
+    expect(changes[0]).toMatchObject({ kind: 'changed', before: '3 из 6', after: '1 из 6' });
   });
 
   it('состояние добавлено, чувство изменено', () => {
@@ -343,5 +343,81 @@ describe('membershipDiff: первая подача', () => {
     expect(diff.scalars).toHaveLength(12);
     expect(sectionChanges(diff, 'characteristics')[0]).toMatchObject({ kind: 'added', before: '—', after: '4' });
     expect(sectionChanges(diff, 'abilities')[0]).toMatchObject({ kind: 'added' });
+  });
+});
+
+describe('membershipDiff: полное сравнение до/после', () => {
+  const modifier = (delta: number): CharacteristicValue['modifiers'][number] => ({
+    sourceRuleCode: 'rule-shock',
+    sourceLabel: null,
+    delta,
+    target: 'rule-str',
+    scope: null,
+  });
+
+  it('includeUnchanged добавляет неизменившиеся строки с деталями обеих колонок', () => {
+    const version = makeVersion({ characteristics: [characteristic('rule-str', 3, [modifier(-2)])] });
+    const diff = membershipDiff(version, version, (code) => code, [], {
+      includeUnchanged: true,
+      sections: ['characteristics', 'resources'],
+    });
+
+    expect(diff.sections.map((section) => section.key)).toEqual(['characteristics']);
+    const change = sectionChanges(diff, 'characteristics')[0];
+    expect(change).toMatchObject({ kind: 'unchanged', label: 'rule-str' });
+    expect(change.before).toBe(change.after);
+    const full = diff.sections[0].changes[0] as unknown as {
+      beforeDetail: CharacteristicDiffDetail;
+      detail: CharacteristicDiffDetail;
+    };
+    expect(full.beforeDetail.modifiers).toEqual([{ name: 'rule-shock', delta: -2, scope: null }]);
+    expect(full.detail.modifiers).toEqual([{ name: 'rule-shock', delta: -2, scope: null }]);
+    expect(isEmptyMembershipDiff(diff)).toBe(true);
+  });
+
+  it('изменённая характеристика несёт модификаторы исходного состояния', () => {
+    const active = makeVersion({ characteristics: [characteristic('rule-str', 3, [modifier(-2)])] });
+    const pending = makeVersion({ characteristics: [characteristic('rule-str', 3)] });
+    const diff = membershipDiff(active, pending);
+    const full = diff.sections[0].changes[0] as unknown as {
+      beforeDetail: CharacteristicDiffDetail;
+      detail: CharacteristicDiffDetail;
+    };
+
+    expect(sectionChanges(diff, 'characteristics')[0].kind).toBe('changed');
+    expect(full.beforeDetail.modifiers).toHaveLength(1);
+    expect(full.detail.modifiers).toHaveLength(0);
+  });
+
+  it('объектные семантические значения не превращаются в сырой JSON', () => {
+    const beforeBonus: ResourceValue['bonuses'] = [{ sourceRuleCode: 'rule-a', sourceLabel: null, delta: 1 }];
+    const afterBonus: ResourceValue['bonuses'] = [{ sourceRuleCode: 'rule-b', sourceLabel: null, delta: 1 }];
+    const active = makeVersion({ resources: [resource('rule-hp', 6, 11, beforeBonus)] });
+    const pending = makeVersion({ resources: [resource('rule-hp', 6, 11, afterBonus)] });
+    const diff = membershipDiff(active, pending);
+    const change = sectionChanges(diff, 'resources')[0];
+
+    expect(change.kind).toBe('changed');
+    expect(change.before).toBe('6 из 12');
+    expect(change.after).toBe('6 из 12');
+    expect(change.before).not.toContain('base');
+  });
+
+  it('sections ограничивает вывод характеристиками и ресурсами', () => {
+    const active = makeVersion({
+      characteristics: [characteristic('rule-str', 3)],
+      resources: [resource('rule-hp', 6, 12)],
+      abilities: [ability('rule-a', 1)],
+    });
+    const pending = makeVersion({
+      characteristics: [characteristic('rule-str', 4)],
+      resources: [resource('rule-hp', 6, 12)],
+      abilities: [ability('rule-a', 2)],
+    });
+    const diff = membershipDiff(active, pending, (code) => code, [], {
+      sections: ['characteristics', 'resources'],
+    });
+
+    expect(diff.sections.map((section) => section.key)).toEqual(['characteristics']);
   });
 });

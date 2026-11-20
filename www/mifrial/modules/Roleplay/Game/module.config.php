@@ -52,6 +52,7 @@ use Mifrial\Roleplay\Game\Action\GetMyGameInvitationsAction;
 use Mifrial\Roleplay\Game\Action\InviteGameAction;
 use Mifrial\Roleplay\Game\Action\JoinGameWhitelistAction;
 use Mifrial\Roleplay\Game\Action\LeaveGameCharacterAction;
+use Mifrial\Roleplay\Game\Action\PreviewGameNpcTranslationAction;
 use Mifrial\Roleplay\Game\Action\ProposeGameCheckAction;
 use Mifrial\Roleplay\Game\Action\RejectGameCharacterAction;
 use Mifrial\Roleplay\Game\Action\RemoveGameMemberAction;
@@ -75,6 +76,7 @@ use Mifrial\Roleplay\Game\Action\StopGameSessionAction;
 use Mifrial\Roleplay\Game\Action\SubmitGameCharacterAction;
 use Mifrial\Roleplay\Game\Action\SustainGameSpellAction;
 use Mifrial\Roleplay\Game\Action\TranslateGameNpcAction;
+use Mifrial\Roleplay\Game\Action\TranslateGameNpcsAction;
 use Mifrial\Roleplay\Game\Action\UpdateGameAction;
 use Mifrial\Roleplay\Game\Action\UpdateGameChronicleEntryAction;
 use Mifrial\Roleplay\Game\Action\UpdateGameMemberAction;
@@ -384,6 +386,14 @@ return [
         TranslateGameNpcAction::class => static function (IServiceLocator $serviceLocator): TranslateGameNpcAction {
             return new TranslateGameNpcAction((new GamePortFactory())->createNpcHttp($serviceLocator));
         },
+        PreviewGameNpcTranslationAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): PreviewGameNpcTranslationAction {
+            return new PreviewGameNpcTranslationAction((new GamePortFactory())->createNpcHttp($serviceLocator));
+        },
+        TranslateGameNpcsAction::class => static function (IServiceLocator $serviceLocator): TranslateGameNpcsAction {
+            return new TranslateGameNpcsAction((new GamePortFactory())->createNpcMassTranslateHttp($serviceLocator));
+        },
         SetGameNpcTagColorsAction::class => static function (IServiceLocator $serviceLocator): SetGameNpcTagColorsAction {
             return new SetGameNpcTagColorsAction((new GamePortFactory())->createNpcHttp($serviceLocator));
         },
@@ -507,6 +517,14 @@ return [
         ],
         'game.translateNpc' => [
             'handler' => TranslateGameNpcAction::class,
+            'csrf' => true,
+        ],
+        'game.previewNpcTranslation' => [
+            'handler' => PreviewGameNpcTranslationAction::class,
+            'csrf' => true,
+        ],
+        'game.translateNpcs' => [
+            'handler' => TranslateGameNpcsAction::class,
             'csrf' => true,
         ],
         'game.setNpcTagColors' => [

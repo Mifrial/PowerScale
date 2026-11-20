@@ -142,6 +142,7 @@ final class GameNpcList
             if ($rows === []) {
                 return ['items' => $items, 'nextCursor' => null];
             }
+
             [$items, $scanned] = $this->takeAdmitted($game, $actorUserId, $items, $rows, $scanned, $limit);
         }
 
@@ -176,6 +177,7 @@ final class GameNpcList
             if ($this->projectionAccess->npcAdmitted($game, $row, $actorUserId)) {
                 $items[] = $row;
             }
+
             if (count($items) >= $limit) {
                 break;
             }
@@ -200,12 +202,20 @@ final class GameNpcList
         ));
 
         return array_map(
-            static fn (GameNpcRecord $record): array => (new GameNpcListItem(
-                $record->getId(),
-                $record->getName(),
-                $record->getActualVersion(),
-                self::withColors($tagsByNpc[$record->getId()] ?? [], $colors),
-            ))->toJson(),
+            static function (GameNpcRecord $record) use ($colors, $tagsByNpc): array {
+                $version = $record->getVersion();
+                $revision = $version['rulesRevision'] ?? null;
+                $spaceCode = $version['spaceCode'] ?? null;
+
+                return (new GameNpcListItem(
+                    $record->getId(),
+                    $record->getName(),
+                    $record->getActualVersion(),
+                    self::withColors($tagsByNpc[$record->getId()] ?? [], $colors),
+                    is_int($revision) ? $revision : null,
+                    is_string($spaceCode) ? $spaceCode : null,
+                ))->toJson();
+            },
             $records,
         );
     }
@@ -262,6 +272,7 @@ final class GameNpcList
         if ($cursor === '') {
             return 0;
         }
+
         if (ctype_digit($cursor)) {
             return (int) $cursor;
         }

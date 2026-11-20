@@ -96,6 +96,8 @@
 - `Mifrial\Roleplay\Game\Action\FindGameNpcAction`
 - `Mifrial\Roleplay\Game\Action\UpdateGameNpcAction`
 - `Mifrial\Roleplay\Game\Action\TranslateGameNpcAction`
+- `Mifrial\Roleplay\Game\Action\PreviewGameNpcTranslationAction`
+- `Mifrial\Roleplay\Game\Action\TranslateGameNpcsAction`
 - `Mifrial\Roleplay\Game\Action\SetGameNpcTagColorsAction`
 
 ## Маршруты
@@ -132,6 +134,8 @@
 | `game.getBattleSheets` | `GetGameBattleSheetsAction` | да |
 | `game.updateNpc` | `UpdateGameNpcAction` | да |
 | `game.translateNpc` | `TranslateGameNpcAction` | да |
+| `game.previewNpcTranslation` | `PreviewGameNpcTranslationAction` | да |
+| `game.translateNpcs` | `TranslateGameNpcsAction` | да |
 | `game.setNpcTagColors` | `SetGameNpcTagColorsAction` | да |
 | `game.invite` | `InviteGameAction` | да |
 | `game.getInvitations` | `GetGameInvitationsAction` | да |
@@ -205,6 +209,7 @@
 
 | Документ | Тип | Состояние | Дата |
 |---|---|---|---|
+| [game-plan-49-mass-npc-translate.md](../../game-plan-49-mass-npc-translate.md) | план | `~В РАБОТЕ~` | 2026-11-20 |
 | [game-roadmap.md](../../game-roadmap.md) | план | `~В РАБОТЕ~` | 2026-10-05 |
 | [game-plan-01.md](../../game-plan-01.md) | план | `~ЧАСТИЧНО~` | 2026-10-04 |
 | [game-plan-43-processes.md](../../game-plan-43-processes.md) | план | `~ЧАСТИЧНО~` | — |

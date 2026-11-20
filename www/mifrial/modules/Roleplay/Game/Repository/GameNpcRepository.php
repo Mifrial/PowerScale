@@ -158,6 +158,7 @@ final class GameNpcRepository
         if ($cursor > 0) {
             $conditions[] = new FilterCondition('id', '>', $cursor);
         }
+
         if ($npcIds !== null && $npcIds !== []) {
             $conditions[] = new FilterCondition('id', '=', array_values($npcIds));
         }
@@ -181,6 +182,25 @@ final class GameNpcRepository
         }
 
         return $records;
+    }
+
+    /**
+     * Число строк NPC игры (COUNT, не размер страницы).
+     *
+     * @param int $gameId Игра.
+     *
+     * @return int Число строк.
+     */
+    public function countByGame(int $gameId): int
+    {
+        $listResult = $this->npcRecords->getList(ListQuery::fromOptions([
+            'filter' => ['game_id' => $gameId],
+            'limit' => 1,
+            'countTotal' => true,
+            'select' => ['id'],
+        ]));
+
+        return (int) $listResult->total();
     }
 
     /**

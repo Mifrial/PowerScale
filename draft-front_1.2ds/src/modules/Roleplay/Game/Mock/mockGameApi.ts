@@ -106,6 +106,8 @@ export const mockGameApi: IGameApi = {
   proposeNpc: mockNpcs.proposeNpc,
   updateNpc: mockNpcs.updateNpc,
   translateNpc: mockNpcs.updateNpc,
+  getNpcTranslationPreview: mockNpcs.previewTranslation,
+  translateNpcs: mockNpcs.translateNpcs,
   moderateNpc: mockNpcs.moderateNpc,
   deleteNpc: mockNpcs.deleteNpc,
   setNpcTagColors: mockNpcs.setNpcTagColors,

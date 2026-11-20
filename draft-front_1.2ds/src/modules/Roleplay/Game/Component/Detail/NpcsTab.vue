@@ -14,6 +14,7 @@ import type { GameMember } from '@/modules/Roleplay/Game/Dto/GameMember';
 import NpcCard, { type NpcCardData } from '@/modules/Roleplay/Game/Component/Detail/NpcCard.vue';
 import SheetVisibilityDialog from '@/modules/Roleplay/Game/Component/Detail/SheetVisibilityDialog.vue';
 import NpcMigrationDialog from '@/modules/Roleplay/Game/Component/Detail/NpcMigrationDialog.vue';
+import NpcMassMigrationDialog from '@/modules/Roleplay/Game/Component/Detail/NpcMassMigrationDialog.vue';
 import NpcDetailSlider from '@/modules/Roleplay/Game/Component/Detail/NpcDetailSlider.vue';
 import NpcTagColorsDialog from '@/modules/Roleplay/Game/Component/Detail/NpcTagColorsDialog.vue';
 import { needsNpcMigration } from '@/modules/Roleplay/Game/Utils/npcRevision';
@@ -76,6 +77,7 @@ const visibilityTarget = ref<GameNpc | null>(null);
 
 const migrationOpen = ref(false);
 const migrationTarget = ref<GameNpc | null>(null);
+const massMigrationOpen = ref(false);
 
 function toggleTag(code: string): void {
   const selected = filters.value.tags;
@@ -104,7 +106,14 @@ function npcNeedsMigration(npc: GameNpc): boolean {
   return needsNpcMigration(npc, { rulesRevision: props.rulesRevision, spaceCode: props.spaceCode });
 }
 
-async function openMigration(npc: GameNpc): Promise<void> {
+function npcListItemNeedsMigration(npc: GameNpcListItem): boolean {
+  if (props.rulesRevision === null || props.spaceCode === null) return false;
+  if (npc.rulesRevision == null || npc.spaceCode == null) return false;
+
+  return npc.rulesRevision !== props.rulesRevision || npc.spaceCode !== props.spaceCode;
+}
+
+async function openMigration(npc: { id: number }): Promise<void> {
   await run(async () => {
     migrationTarget.value = await getGameApi().getNpc(props.gameId, npc.id);
   });
@@ -276,6 +285,13 @@ async function onNpcTranslated(): Promise<void> {
   selectedNpc.value = updated;
 }
 
+async function onMassTranslated(): Promise<void> {
+  await load();
+  const id = selectedNpc.value?.id;
+  if (id === undefined) return;
+  selectedNpc.value = await getGameApi().getNpc(props.gameId, id);
+}
+
 function openNpcSlider(npc: GameNpcListItem): void {
   sliderNpcId.value = npc.id;
   npcSliderOpen.value = true;
@@ -373,6 +389,15 @@ onUnmounted(() => {
         Цвета тегов
       </v-btn>
       <v-btn
+        v-if="canManage && rulesRevision !== null && spaceCode !== null"
+        variant="tonal"
+        size="small"
+        prepend-icon="mdi-arrow-right-bold"
+        @click="massMigrationOpen = true"
+      >
+        Перевести всех
+      </v-btn>
+      <v-btn
         v-if="canManage && !adding"
         variant="tonal"
         color="primary"
@@ -436,6 +461,9 @@ onUnmounted(() => {
                 <v-icon size="small">mdi-account-question</v-icon>
               </v-avatar>
               <span class="text-body-2">{{ npc.name }}</span>
+              <v-chip v-if="canManage && npcListItemNeedsMigration(npc)" color="warning" variant="tonal" size="x-small">
+                Требует перехода
+              </v-chip>
               <v-chip
                 v-for="tag in npc.tags"
                 :key="tag.code"
@@ -446,6 +474,16 @@ onUnmounted(() => {
               >
                 {{ tag.label }}
               </v-chip>
+              <v-btn
+                v-if="canManage && npcListItemNeedsMigration(npc)"
+                size="x-small"
+                variant="tonal"
+                color="warning"
+                class="flex-shrink-0"
+                @click.stop="openMigration(npc)"
+              >
+                Перевести
+              </v-btn>
               <v-btn icon variant="text" size="x-small" title="Открыть лист НПС" @click.stop="openNpcSlider(npc)">
                 <v-icon>mdi-account-details</v-icon>
               </v-btn>
@@ -495,6 +533,15 @@ onUnmounted(() => {
     :game-rules-revision="rulesRevision"
     :npc="migrationTarget"
     @applied="onNpcTranslated"
+  />
+
+  <NpcMassMigrationDialog
+    v-if="spaceCode !== null && rulesRevision !== null"
+    v-model:open="massMigrationOpen"
+    :game-id="gameId"
+    :space-code="spaceCode"
+    :rules-revision="rulesRevision"
+    @finished="onMassTranslated"
   />
 
   <SheetVisibilityDialog

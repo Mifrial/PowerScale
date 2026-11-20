@@ -32,6 +32,8 @@
     "stan": "@php tools/phpcs/preflight.php && phpstan analyse --no-progress",
     "map": "@php tools/module-map/generate.php",
     "map-check": "@php tools/module-map/generate.php --check",
+    "manifest": "@php tools/ability-spec-manifest/generate.php",
+    "manifest-check": "@php tools/ability-spec-manifest/generate.php --check",
     "docs-map": "@php tools/doc-index/generate.php",
     "docs-check": "@php tools/doc-index/generate.php --check",
     "docs:show": "@php tools/doc-index/show.php",

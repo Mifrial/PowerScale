@@ -16,6 +16,8 @@ final class GameNpcListItem
      * @param string $name Имя.
      * @param int $actualVersion CAS.
      * @param array<int, array{code: string, label: string, color: string}> $tags Теги.
+     * @param int|null $rulesRevision Ревизия листа.
+     * @param string|null $spaceCode Код мира листа.
      *
      * @return void
      */
@@ -24,6 +26,8 @@ final class GameNpcListItem
         private readonly string $name,
         private readonly int $actualVersion,
         private readonly array $tags,
+        private readonly ?int $rulesRevision = null,
+        private readonly ?string $spaceCode = null,
     ) {
     }
 
@@ -39,6 +43,8 @@ final class GameNpcListItem
             'name' => $this->name,
             'actualVersion' => $this->actualVersion,
             'tags' => $this->tags,
+            'rulesRevision' => $this->rulesRevision,
+            'spaceCode' => $this->spaceCode,
         ];
     }
 }

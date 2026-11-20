@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import { useAbortable } from '@/modules/Core/Engine/Composables/useAbortable';
 import { useCharacterDraft } from '@/modules/Roleplay/Character/init';
 import { characterBuildService } from '@/modules/Roleplay/Character/init';
+import { characterHttpViewService } from '@/modules/Roleplay/Character/init';
 import { characterMigrationService } from '@/modules/Roleplay/Character/init';
 import { getGameApi } from '@/modules/Roleplay/Game/init';
 import { CharacterSheetEditor } from '@/modules/Roleplay/Character/init';
@@ -13,9 +14,12 @@ import SlidePanel from '@/modules/Core/UI/Component/SlidePanel.vue';
 import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { MigrationResult } from '@/modules/Roleplay/Character/Dto/MigrationResult';
+import type { NpcTranslationPreview } from '@/modules/Roleplay/Game/Dto/NpcTranslationPreview';
 import type { CharacterCreationConfig } from '@/modules/Roleplay/Character/Dto/Editor/CharacterCreationConfig';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import { isEmptyMembershipDiff, membershipDiff } from '@/modules/Roleplay/Game/Utils/membershipDiff';
+import type { MembershipDiff, MembershipDiffOptions } from '@/modules/Roleplay/Game/Utils/membershipDiff';
+import MembershipDiffView from '@/modules/Roleplay/Game/Component/Detail/MembershipDiffView.vue';
 
 const props = defineProps<{
   gameSpaceId: number;
@@ -40,6 +44,8 @@ const loading = ref(false);
 const error = ref<string | null>(null);
 const submitting = ref(false);
 const result = ref<MigrationResult | null>(null);
+const serverPreview = ref<NpcTranslationPreview | null>(null);
+const previewError = ref<string | null>(null);
 const phase = ref<'report' | 'editor'>('report');
 const editorCompareOpen = ref(false);
 
@@ -47,6 +53,12 @@ const names = ref<Record<string, string>>({});
 const targetRules = ref<Rule[]>([]);
 const originalVersion = ref<CharacterVersion | null>(null);
 const oldRules = ref<Rule[]>([]);
+
+/** Имена правил обеих ревизий: удалённые правила тоже должны читаться в попапах. */
+const diffNames = computed<Record<string, string>>(() => ({
+  ...Object.fromEntries(oldRules.value.map((rule) => [rule.code, rule.name])),
+  ...names.value,
+}));
 
 const npcLimits = computed<CharacterCreationConfig>(() => ({
   osTotal: null,
@@ -65,8 +77,43 @@ const sheetUnchanged = computed(() => {
 });
 
 function resolve(ruleCode: string): string {
-  return names.value[ruleCode] ?? ruleCode;
+  return diffNames.value[ruleCode] ?? ruleCode;
 }
+
+const serverVersions = computed(() => {
+  const preview = serverPreview.value;
+  if (!preview?.before || !preview.after) return null;
+
+  return {
+    before: characterHttpViewService.versionFromStored(preview.before),
+    after: characterHttpViewService.versionFromStored(preview.after),
+  };
+});
+
+const diffOptions: MembershipDiffOptions = { sections: ['characteristics', 'resources'] };
+const serverDiff = computed<MembershipDiff | null>(() => {
+  const versions = serverVersions.value;
+  if (!versions?.before || !versions.after) return null;
+
+  // Правила не передаём: лимит берётся из самого сохранённого документа, а не из «живого» авто-ресурса целевой ревизии.
+  return membershipDiff(versions.before, versions.after, resolve, [], diffOptions);
+});
+const fullServerDiff = computed<MembershipDiff | null>(() => {
+  const versions = serverVersions.value;
+  if (!versions?.before || !versions.after) return null;
+
+  return membershipDiff(versions.before, versions.after, resolve, [], {
+    ...diffOptions,
+    includeUnchanged: true,
+  });
+});
+
+const hasServerChanges = computed(
+  () =>
+    (serverPreview.value?.changes.length ?? 0) > 0 ||
+    (serverPreview.value?.problems.length ?? 0) > 0 ||
+    (serverDiff.value?.sections.length ?? 0) > 0,
+);
 
 const compareResult = computed<MigrationResult | null>(() => {
   if (!editorCompareOpen.value) return result.value;
@@ -139,6 +186,13 @@ async function run(): Promise<void> {
       effectiveLimits: npcLimits.value,
       keywords: keywords.value,
     });
+    try {
+      serverPreview.value = await getGameApi().getNpcTranslationPreview(npc.id, signal.value);
+      previewError.value = null;
+    } catch (e) {
+      serverPreview.value = null;
+      previewError.value = e instanceof Error ? e.message : 'Не удалось получить предпросмотр перевода';
+    }
     phase.value = 'report';
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Не удалось запустить миграцию';
@@ -178,6 +232,8 @@ async function handleEditorSave(version: CharacterVersion): Promise<void> {
 watch(open, (value) => {
   if (value) {
     result.value = null;
+    serverPreview.value = null;
+    previewError.value = null;
     phase.value = 'report';
     void run();
   }
@@ -211,11 +267,34 @@ watch(open, (value) => {
         <p class="text-body-2 text-medium-emphasis">
           {{
             sheetUnchanged
-              ? 'Изменений листа нет — перевод применится сразу.'
+              ? 'Введённые данные НПС не меняются: расхождения — только в производном листе ниже.'
               : 'Лист НПС переводится на ревизию игры и сразу сохранится (без модерации).'
           }}
         </p>
-        <MigrationReport :result="result" :resolve="resolve" />
+        <v-alert v-if="previewError" type="warning" variant="tonal" density="compact">{{ previewError }}</v-alert>
+        <div v-if="hasServerChanges" class="server-preview">
+          <div class="text-caption font-weight-medium mb-1">Сохранённый лист → после перевода</div>
+          <MembershipDiffView v-if="serverDiff" :diff="serverDiff" :names="diffNames" hide-legend />
+          <div
+            v-for="(problem, index) in serverPreview?.problems ?? []"
+            :key="`problem-${index}`"
+            class="text-caption text-error mt-1"
+          >
+            {{ problem.message ?? 'Проблема перевода' }}
+          </div>
+          <details v-if="(serverPreview?.changes.length ?? 0) > 0" class="mt-2">
+            <summary class="text-caption text-medium-emphasis">Прочие отличия</summary>
+            <div v-for="(change, index) in serverPreview?.changes ?? []" :key="`change-${index}`" class="text-caption">
+              {{ change }}
+            </div>
+          </details>
+        </div>
+        <MigrationReport
+          :result="result"
+          :resolve="resolve"
+          :ok-label="hasServerChanges ? 'Введённые данные без изменений' : undefined"
+          :hide-empty-message="hasServerChanges"
+        />
       </template>
 
       <template v-if="phase === 'editor' && draftKey">
@@ -249,10 +328,27 @@ watch(open, (value) => {
     </template>
 
     <v-dialog v-model="editorCompareOpen" max-width="720">
-      <v-card v-if="compareResult">
-        <v-card-title class="text-subtitle-1">Сравнение до миграции и после</v-card-title>
+      <v-card v-if="result">
+        <v-card-title class="text-subtitle-1">
+          {{
+            phase === 'report'
+              ? 'Все характеристики и ресурсы: сохранённый лист → после перевода'
+              : 'Сравнение до миграции и после'
+          }}
+        </v-card-title>
         <v-card-text>
-          <MigrationReport :result="compareResult" :resolve="resolve" />
+          <template v-if="phase === 'report'">
+            <MembershipDiffView v-if="fullServerDiff" :diff="fullServerDiff" :names="diffNames" show-column-headers />
+            <div v-else class="text-body-2 text-medium-emphasis">Сервер не вернул структурированное сравнение.</div>
+            <div
+              v-for="(problem, index) in serverPreview?.problems ?? []"
+              :key="`compare-problem-${index}`"
+              class="text-body-2 text-error mt-2"
+            >
+              {{ problem.message ?? 'Проблема перевода' }}
+            </div>
+          </template>
+          <MigrationReport v-else-if="compareResult" :result="compareResult" :resolve="resolve" />
         </v-card-text>
         <v-card-actions>
           <v-spacer />
@@ -265,7 +361,12 @@ watch(open, (value) => {
 
 <style scoped>
 .migration-header {
-  margin: -2px;
+  padding: 10px 12px;
+}
+.server-preview {
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+  border-radius: 8px;
+  padding: 8px 12px;
 }
 </style>
 

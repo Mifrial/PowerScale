@@ -1726,6 +1726,14 @@
                     "hasStatus": true
                 },
                 {
+                    "path": "docs/tr/character-plan-14-single-sheet-compute.md",
+                    "title": "План Character 14 — одна точка сборки и пересчёта листа",
+                    "kind": "plan",
+                    "state": "ПЛАН",
+                    "date": null,
+                    "hasStatus": true
+                },
+                {
                     "path": "docs/tr/character-plan-02.md",
                     "title": "План Character 2 — каркас модуля и actual storage",
                     "kind": "plan",
@@ -1948,6 +1956,8 @@
                 "Mifrial\\Roleplay\\Game\\Action\\FindGameNpcAction",
                 "Mifrial\\Roleplay\\Game\\Action\\UpdateGameNpcAction",
                 "Mifrial\\Roleplay\\Game\\Action\\TranslateGameNpcAction",
+                "Mifrial\\Roleplay\\Game\\Action\\PreviewGameNpcTranslationAction",
+                "Mifrial\\Roleplay\\Game\\Action\\TranslateGameNpcsAction",
                 "Mifrial\\Roleplay\\Game\\Action\\SetGameNpcTagColorsAction"
             ],
             "routes": [
@@ -2099,6 +2109,16 @@
                 {
                     "action": "game.translateNpc",
                     "handler": "Mifrial\\Roleplay\\Game\\Action\\TranslateGameNpcAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.previewNpcTranslation",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\PreviewGameNpcTranslationAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.translateNpcs",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\TranslateGameNpcsAction",
                     "csrf": true
                 },
                 {
@@ -2399,6 +2419,14 @@
             ],
             "dependedOnBy": [],
             "plans": [
+                {
+                    "path": "docs/tr/game-plan-49-mass-npc-translate.md",
+                    "title": "План 49 — массовый перевод НПС на ревизию игры",
+                    "kind": "plan",
+                    "state": "В РАБОТЕ",
+                    "date": "2026-11-20",
+                    "hasStatus": true
+                },
                 {
                     "path": "docs/tr/game-roadmap.md",
                     "title": "Нарезка Roleplay/Game",
@@ -3368,6 +3396,14 @@
                     "hasStatus": true
                 },
                 {
+                    "path": "docs/tr/rule-content-plan-18-poymat-moment-redesign.md",
+                    "title": "План 18 — редизайн «Поймать момент»",
+                    "kind": "plan",
+                    "state": "ПЛАН",
+                    "date": null,
+                    "hasStatus": true
+                },
+                {
                     "path": "docs/tr/spell-real-roadmap.md",
                     "title": "Роудмап магии: реальный runtime",
                     "kind": "plan",
@@ -3653,6 +3689,14 @@
                     "kind": "plan",
                     "state": "СДЕЛАНО",
                     "date": "2026-10-07",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/rule-spec-manifest-plan-01.md",
+                    "title": "План 01 — общий манифест полей спеки и бэк-гард ревизий",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-11-20",
                     "hasStatus": true
                 },
                 {

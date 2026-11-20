@@ -45,6 +45,7 @@
 | [rule-content-plan-04-knowledge.md](../../rule-content-plan-04-knowledge.md) | план | `~ПЛАН~` | 2026-09-13 |
 | [rule-content-plan-09-melee-speed.md](../../rule-content-plan-09-melee-speed.md) | план | `~ПЛАН~` | 2026-09-16 |
 | [rule-content-plan-12-dodge-benefit.md](../../rule-content-plan-12-dodge-benefit.md) | план | `~ПЛАН~` | 2026-09-19 |
+| [rule-content-plan-18-poymat-moment-redesign.md](../../rule-content-plan-18-poymat-moment-redesign.md) | план | `~ПЛАН~` | — |
 | [spell-real-roadmap.md](../../spell-real-roadmap.md) | план | `~ПЛАН~` | 2026-11-09 |
 | [spell-review-01.md](../../spell-review-01.md) | канон | `~ПЛАН~` | 2026-09-07 |
 | [spell-real-plan-10-crystal.md](../../spell-real-plan-10-crystal.md) | план | `~В РАБОТЕ~` | 2026-11-14 |
@@ -81,6 +82,7 @@
 | [rule-plan-08.md](../../rule-plan-08.md) | план | `~СДЕЛАНО~` | 2026-10-06 |
 | [rule-plan-09.md](../../rule-plan-09.md) | план | `~СДЕЛАНО~` | 2026-10-06 |
 | [rule-plan-10.md](../../rule-plan-10.md) | план | `~СДЕЛАНО~` | 2026-10-07 |
+| [rule-spec-manifest-plan-01.md](../../rule-spec-manifest-plan-01.md) | план | `~СДЕЛАНО~` | 2026-11-20 |
 | [spell-nolomancy-design-01.md](../../spell-nolomancy-design-01.md) | канон | `~СДЕЛАНО~` | 2026-11-16 |
 | [spell-plan-01-inventory.md](../../spell-plan-01-inventory.md) | план | `~СДЕЛАНО~` | 2026-09-07 |
 | [spell-plan-02-slice.md](../../spell-plan-02-slice.md) | план | `~СДЕЛАНО~` | — |

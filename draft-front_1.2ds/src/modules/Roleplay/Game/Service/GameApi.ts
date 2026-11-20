@@ -22,6 +22,9 @@ import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
 import type { GameNpcRef } from '@/modules/Roleplay/Game/Dto/GameNpcRef';
 import type { CreateNpcData } from '@/modules/Roleplay/Game/Dto/CreateNpcData';
 import type { UpdateNpcData } from '@/modules/Roleplay/Game/Dto/UpdateNpcData';
+import type { NpcMassTranslateBatch } from '@/modules/Roleplay/Game/Dto/NpcMassTranslateBatch';
+import type { NpcMassTranslateSkip } from '@/modules/Roleplay/Game/Dto/NpcMassTranslateSkip';
+import type { NpcTranslationDocument, NpcTranslationPreview } from '@/modules/Roleplay/Game/Dto/NpcTranslationPreview';
 import type { SheetVisibility } from '@/modules/Roleplay/Character/Dto/SheetVisibility';
 import type { SheetSection } from '@/modules/Roleplay/Character/Enum/SheetSection';
 import type { CharacterGameContext } from '@/modules/Roleplay/Game/Dto/CharacterGameContext';
@@ -691,6 +694,27 @@ export class GameApi implements IGameApi {
     }
 
     return this.npcOfPhp(res.data);
+  }
+
+  async getNpcTranslationPreview(npcId: number, signal?: AbortSignal): Promise<NpcTranslationPreview> {
+    const res = await this.engine.runAction<unknown>('game.previewNpcTranslation', { npcId }, signal);
+    if (res.error) throw GameApiError.fromActionError(res.error);
+    if (!res.data) throw new Error('Preview npc translation failed');
+
+    return this.npcTranslationPreviewOf(res.data);
+  }
+
+  async translateNpcs(
+    gameId: number,
+    cursorNpcId: number,
+    limit: number,
+    signal?: AbortSignal,
+  ): Promise<NpcMassTranslateBatch> {
+    const res = await this.engine.runAction<unknown>('game.translateNpcs', { gameId, cursorNpcId, limit }, signal);
+    if (res.error) throw GameApiError.fromActionError(res.error);
+    if (!res.data) throw new Error('Translate npcs failed');
+
+    return this.npcMassTranslateBatchOf(res.data);
   }
 
   async moderateNpc(_npcId: number, _action: GameModerationAction, _signal?: AbortSignal): Promise<GameNpc> {
@@ -1777,6 +1801,8 @@ export class GameApi implements IGameApi {
       name: typeof record.name === 'string' ? record.name : '',
       actualVersion: Number(record.actualVersion ?? 0),
       tags: this.npcTagsOf(record.tags),
+      rulesRevision: typeof record.rulesRevision === 'number' ? record.rulesRevision : null,
+      spaceCode: typeof record.spaceCode === 'string' ? record.spaceCode : null,
     };
   }
 
@@ -1798,6 +1824,80 @@ export class GameApi implements IGameApi {
 
       return [{ code: record.code, label: record.label, color: record.color }];
     });
+  }
+
+  /** Итог батча массового перевода: явное приведение полей ответа. */
+  private npcMassTranslateBatchOf(raw: unknown): NpcMassTranslateBatch {
+    const record = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+    const intOf = (key: 'processed' | 'translated' | 'unchanged' | 'changed' | 'total' | 'nextCursorNpcId'): number => {
+      const value = record[key];
+
+      return typeof value === 'number' ? value : 0;
+    };
+
+    return {
+      processed: intOf('processed'),
+      translated: intOf('translated'),
+      unchanged: intOf('unchanged'),
+      changed: intOf('changed'),
+      total: intOf('total'),
+      nextCursorNpcId: intOf('nextCursorNpcId'),
+      done: record.done === true,
+      skipped: this.npcMassTranslateSkipsOf(record.skipped),
+    };
+  }
+
+  /** Пропущенные НПС с причиной: явное приведение полей ответа. */
+  private npcMassTranslateSkipsOf(raw: unknown): NpcMassTranslateSkip[] {
+    if (!Array.isArray(raw)) return [];
+
+    return raw.flatMap((row): NpcMassTranslateSkip[] => {
+      if (!row || typeof row !== 'object') return [];
+      const record = row as Record<string, unknown>;
+
+      return [
+        {
+          npcId: typeof record.npcId === 'number' ? record.npcId : 0,
+          name: typeof record.name === 'string' ? record.name : '',
+          reason: typeof record.reason === 'string' ? record.reason : '',
+          details: Array.isArray(record.details)
+            ? record.details.filter((detail): detail is string => typeof detail === 'string')
+            : [],
+        },
+      ];
+    });
+  }
+
+  /** Предпросмотр перевода НПС: явное приведение полей ответа. */
+  private npcTranslationPreviewOf(raw: unknown): NpcTranslationPreview {
+    const record = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+
+    return {
+      kind: typeof record.kind === 'string' ? record.kind : 'ok',
+      problems: Array.isArray(record.problems)
+        ? record.problems.flatMap((problem) => {
+            if (!problem || typeof problem !== 'object') return [];
+            const row = problem as Record<string, unknown>;
+
+            return [{ message: typeof row.message === 'string' ? row.message : undefined }];
+          })
+        : [],
+      changes: Array.isArray(record.changes)
+        ? record.changes.filter((change): change is string => typeof change === 'string')
+        : [],
+      before: this.npcTranslationDocumentOf(record.before),
+      after: this.npcTranslationDocumentOf(record.after),
+    };
+  }
+
+  /** Документ листа из предпросмотра; некорректные записи отбрасываются. */
+  private npcTranslationDocumentOf(raw: unknown): NpcTranslationDocument | null {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const record = raw as Record<string, unknown>;
+    const partOf = (value: unknown): Record<string, unknown> =>
+      value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+
+    return { choices: partOf(record.choices), sheet: partOf(record.sheet) };
   }
 
   /**

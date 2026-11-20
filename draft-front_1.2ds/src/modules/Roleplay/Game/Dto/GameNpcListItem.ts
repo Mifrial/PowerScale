@@ -6,4 +6,7 @@ export interface GameNpcListItem {
   name: string;
   actualVersion: number;
   tags: GameNpcTag[];
+  /** Ревизия и мир сохранённого листа: нужны для признака «требует перехода». */
+  rulesRevision?: number | null;
+  spaceCode?: string | null;
 }

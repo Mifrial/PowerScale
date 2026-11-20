@@ -7,9 +7,6 @@ namespace Mifrial\Roleplay\Game\Service;
 use Mifrial\Core\Kernel\Exception\ActionException;
 use Mifrial\Core\Kernel\Value\Optional\OptionalArray;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
-use Mifrial\Roleplay\Character\Exception\CharacterInvalidException;
-use Mifrial\Roleplay\Character\Exception\CharacterNotFoundException;
-use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheetEngines;
 use Mifrial\Roleplay\Game\Dto\GameNpcRecord;
 use Mifrial\Roleplay\Game\Dto\GameNpcResourceBackfillResult;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
@@ -31,7 +28,7 @@ final class GameNpcs
      *
      * @param GameNpcRepository $npcRepository Строки.
      * @param IGames $games Игра.
-     * @param ICharacterSheetEngines $sheetEngines Сборка листа.
+     * @param GameNpcTranslate $translator Перевод и сборка листа.
      * @param ISmartTableGateway $smartTableGateway Транзакции.
      * @param GameNpcTagWriter $tagWriter Теги NPC.
      * @param GameNpcVisibility $visibility Нормализация видимости.
@@ -41,7 +38,7 @@ final class GameNpcs
     public function __construct(
         private readonly GameNpcRepository $npcRepository,
         private readonly IGames $games,
-        private readonly ICharacterSheetEngines $sheetEngines,
+        private readonly GameNpcTranslate $translator,
         private readonly ISmartTableGateway $smartTableGateway,
         private readonly GameNpcTagWriter $tagWriter,
         private readonly GameNpcVisibility $visibility,
@@ -67,7 +64,7 @@ final class GameNpcs
     {
         $visibility = $this->visibility->normalize($visibility);
         $game = $this->openGame($gameId);
-        $report = $this->runBuild($this->seedChoices($name), $game, null);
+        $report = $this->translator->build($this->seedChoices($name), $game, null);
         if ($report['kind'] !== 'ok') {
             throw new GameInvalidException('NPC sheet was not built');
         }
@@ -175,7 +172,7 @@ final class GameNpcs
         ?OptionalArray $tags = null,
     ): array {
         $visibility = $this->visibility->normalize($visibility);
-        $this->assertVersion($record, $expectedActualVersion);
+        $this->translator->assertVersion($record, $expectedActualVersion);
         $report = $this->changedReport($record, $game, $name, $choices, $sheet);
         if ($report['kind'] !== 'ok') {
             return ['record' => null, 'report' => $report];
@@ -218,27 +215,22 @@ final class GameNpcs
         ?string $name = null,
         ?array $sheet = null,
     ): array {
-        $this->assertVersion($record, $expectedActualVersion);
-        $sourceRevision = $this->documents->storedRevision($record);
-        if ($sourceRevision === $game->getRulesRevision()) {
-            throw new GameInvalidException('NPC sheet is already on the game revision');
-        }
+        return $this->translator->translate($record, $game, $expectedActualVersion, $choices, $name, $sheet);
+    }
 
-        $report = $choices === null || $choices === []
-            ? $this->remapReport($record, $game, $sourceRevision)
-            : $this->translatedReport($choices, $game, $name, $sheet, $record);
-        if ($report['kind'] !== 'ok') {
-            return ['record' => null, 'report' => $report];
-        }
-
-        $saved = $this->npcRepository->save(
-            $record,
-            $report['name'],
-            $this->documents->version($game, $report),
-            $record->getVisibility(),
-        );
-
-        return ['record' => $saved, 'report' => $report];
+    /**
+     * Безопасный предпросмотр перевода NPC на ревизию игры.
+     *
+     * @param GameNpcRecord $record Строка.
+     * @param GameRecord $game Игра.
+     *
+     * @return array<string, mixed> kind, problems и changes.
+     *
+     * @throws GameInvalidException Если ревизии нет или лист битый.
+     */
+    public function preview(GameNpcRecord $record, GameRecord $game): array
+    {
+        return $this->translator->preview($record, $game);
     }
 
     /**
@@ -280,7 +272,7 @@ final class GameNpcs
         int $expectedActualVersion,
     ): GameNpcResourceBackfillResult {
         $fresh = $this->npcRepository->getById($record->getId());
-        $this->assertVersion($fresh, $expectedActualVersion);
+        $this->translator->assertVersion($fresh, $expectedActualVersion);
         $document = $fresh->getVersion();
         $previousSheet = $this->documents->sheetOf($fresh);
         $report = $this->rebuildFresh($fresh, $game, $previousSheet);
@@ -313,7 +305,7 @@ final class GameNpcs
      */
     private function rebuildFresh(GameNpcRecord $fresh, GameRecord $game, array $previousSheet): array
     {
-        $report = $this->runBuild(
+        $report = $this->translator->build(
             $this->documents->choicesOf($fresh),
             $game,
             null,
@@ -348,7 +340,7 @@ final class GameNpcs
         ?array $sheet,
     ): array {
         $choices['name'] = $name;
-        $report = $this->runBuild(
+        $report = $this->translator->build(
             $choices,
             $game,
             null,
@@ -357,134 +349,6 @@ final class GameNpcs
         );
 
         return $this->documents->withSheetCheck($report, $sheet);
-    }
-
-    /**
-     * Серверный remap листа на ревизию игры.
-     *
-     * @param GameNpcRecord $record Строка.
-     * @param GameRecord $game Игра.
-     * @param int $sourceRevision Ревизия листа.
-     *
-     * @return array<string, mixed> Отчёт.
-     *
-     * @throws GameInvalidException Если ревизии нет или лист битый.
-     */
-    private function remapReport(GameNpcRecord $record, GameRecord $game, int $sourceRevision): array
-    {
-        $previousSheet = $this->documents->sheetOf($record);
-        try {
-            $report = $this->sheetEngines->remap(
-                $this->documents->choicesOf($record),
-                $game->getSpaceId(),
-                $sourceRevision,
-                $game->getRulesRevision(),
-                $previousSheet,
-            );
-        } catch (CharacterNotFoundException $exception) {
-            throw new GameInvalidException('NPC revision was not found', $exception);
-        } catch (CharacterInvalidException $exception) {
-            throw new GameInvalidException('NPC sheet is invalid', $exception);
-        }
-
-        if (is_array($report['sheet'] ?? null)) {
-            $report['sheet'] = GameNpcSheetRefresh::mergeRuntime($report['sheet'], $previousSheet);
-        }
-
-        return $report;
-    }
-
-    /**
-     * Сборка присланного перевода на ревизии игры.
-     *
-     * @param array<string, mixed> $choices Документ.
-     * @param GameRecord $game Игра.
-     * @param string|null $name Имя.
-     * @param array<string, mixed>|null $sheet Сверка.
-     * @param GameNpcRecord $record Строка.
-     *
-     * @return array<string, mixed> Отчёт.
-     *
-     * @throws GameInvalidException Если ревизии нет.
-     */
-    private function translatedReport(
-        array $choices,
-        GameRecord $game,
-        ?string $name,
-        ?array $sheet,
-        GameNpcRecord $record,
-    ): array {
-        if (is_string($name) && $name !== '') {
-            $choices['name'] = $name;
-        }
-
-        $report = $this->runBuild(
-            $choices,
-            $game,
-            null,
-            $game->getRulesRevision(),
-            $this->documents->sheetOf($record),
-        );
-
-        return $this->documents->withSheetCheck($report, $sheet);
-    }
-
-    /**
-     * Сборка. Ревизия по умолчанию — ревизия игры.
-     *
-     * @param array<string, mixed> $choices Документ.
-     * @param GameRecord $game Игра.
-     * @param array<string, mixed>|null $sheet Сверка.
-     * @param int|null $revision Ревизия листа.
-     * @param array<string, mixed>|null $previousSheet Server-owned previous sheet.
-     *
-     * @return array<string, mixed> Отчёт.
-     *
-     * @throws GameInvalidException Если ревизии нет.
-     */
-    private function runBuild(
-        array $choices,
-        GameRecord $game,
-        ?array $sheet,
-        ?int $revision = null,
-        ?array $previousSheet = null,
-    ): array {
-        try {
-            $report = $this->sheetEngines->build(
-                $choices,
-                $game->getSpaceId(),
-                $revision ?? $game->getRulesRevision(),
-                $sheet,
-                $previousSheet,
-            );
-        } catch (CharacterNotFoundException $exception) {
-            throw new GameInvalidException('NPC revision was not found', $exception);
-        } catch (CharacterInvalidException $exception) {
-            throw new GameInvalidException('NPC sheet is invalid', $exception);
-        }
-
-        if (is_array($report['sheet'] ?? null)) {
-            $report['sheet'] = GameNpcSheetRefresh::mergeRuntime($report['sheet'], $previousSheet);
-        }
-
-        return $report;
-    }
-
-    /**
-     * CAS до сборки.
-     *
-     * @param GameNpcRecord $record Строка.
-     * @param int $expectedActualVersion Ожидание.
-     *
-     * @return void
-     *
-     * @throws GameConflictException Если счётчик другой.
-     */
-    private function assertVersion(GameNpcRecord $record, int $expectedActualVersion): void
-    {
-        if ($record->getActualVersion() !== $expectedActualVersion) {
-            throw new GameConflictException($record->getActualVersion(), 0);
-        }
     }
 
     /**

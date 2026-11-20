@@ -190,4 +190,145 @@ final class RuleRevisionSpecGuardTest extends TestCase
             self::assertSame(['spec.resistance_slots'], $exception->getErrorDetails()['problems'][0]['messages']);
         }
     }
+
+    /**
+     * Неизвестное поле спеки способности не публикуется.
+     *
+     * @return void
+     */
+    public function testUnknownAbilityFieldRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('junk', new RuleVersionBody(
+                    'ability',
+                    'Junk',
+                    '',
+                    [
+                        'type' => 'skill',
+                        'totally_unknown_field' => true,
+                        'zones' => [],
+                        'requirements' => [],
+                        'grants' => [],
+                        'parent_ability_code' => null,
+                    ],
+                    [],
+                    [],
+                    'needs_work',
+                )),
+            ], null);
+            self::fail('unknown ability field must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            self::assertSame(
+                ['spec.unsupported_field.totally_unknown_field'],
+                $exception->getErrorDetails()['problems'][0]['messages'],
+            );
+        }
+    }
+
+    /**
+     * Действие без оплаты ходового ресурса не публикуется.
+     *
+     * @return void
+     */
+    public function testZeroActionPointCostRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, $this->abilityEntries([
+                'type' => 'action',
+                'action_components' => [
+                    ['type' => 'resource', 'resource_code' => 'action-points', 'amount' => 0],
+                ],
+                'zones' => [],
+                'requirements' => [],
+                'grants' => [],
+                'parent_ability_code' => null,
+            ]), null);
+            self::fail('zero action point cost must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            self::assertSame('strike', $exception->getErrorDetails()['problems'][0]['ruleCode']);
+            self::assertSame(['spec.action_points_cost'], $exception->getErrorDetails()['problems'][0]['messages']);
+        }
+    }
+
+    /**
+     * Поля механик из общего манифеста проходят проверку.
+     *
+     * @return void
+     */
+    public function testManifestAbilityFieldsAreAccepted(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, $this->abilityEntries([
+                'type' => 'action',
+                'action_components' => [
+                    ['type' => 'resource', 'resource_code' => 'action-points', 'amount' => 3],
+                ],
+                'maneuver' => [
+                    'trigger' => 'strike',
+                    'window' => 'after_defense_before_check',
+                    'attack' => 'auto_fail',
+                    'check' => [
+                        'attacker' => [['check' => 'deception', 'characteristic' => 'communication']],
+                        'target' => [['check' => 'check-attention', 'characteristic' => 'attention']],
+                    ],
+                    'outcome' => [
+                        'on_target_passed' => 'may_ignore',
+                        'on_target_failed' => [[
+                            'kind' => 'advantage',
+                            'value' => -2,
+                            'source_code' => 'circumstances',
+                            'scope' => 'defense_against_attacker',
+                            'consumes' => 'first_defense',
+                            'expires' => 'attacker_turn',
+                        ]],
+                    ],
+                ],
+                'token_spend' => [
+                    'resource_code' => 'concentration',
+                    'check' => 'check-hit',
+                    'bonus' => ['target' => 'accuracy', 'amount' => 1],
+                ],
+                'spell_source_power' => [
+                    'scope' => ['kind' => 'any'],
+                    'amount' => ['type' => 'ability_level', 'ability_code' => 'strike'],
+                ],
+                'reaction' => ['trigger' => 'strike', 'window' => 'before_defense', 'performer' => 'third_party'],
+                'support' => ['sides' => ['attacker'], 'advantage' => 1],
+                'zones' => [],
+                'requirements' => [],
+                'grants' => [],
+                'parent_ability_code' => null,
+            ]), null);
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            self::fail(json_encode($exception->getErrorDetails()));
+        }
+        self::assertTrue(true);
+    }
+
+    /**
+     * Состав с ходовым ресурсом и способностью.
+     *
+     * @param array<string, mixed> $spec Спека способности.
+     *
+     * @return array<int, RuleCommitEntry> Состав.
+     */
+    private function abilityEntries(array $spec): array
+    {
+        return [
+            RuleCommitEntry::put('action-points', new RuleVersionBody(
+                'resource',
+                'Очки Действий',
+                '',
+                ['is_dimensional' => false, 'auto_add' => true, 'check_token' => false, 'turn_refill' => true],
+                [],
+                [],
+                'ready',
+            )),
+            RuleCommitEntry::put('strike', new RuleVersionBody('ability', 'Удар', '', $spec, [], [], 'needs_work')),
+        ];
+    }
 }

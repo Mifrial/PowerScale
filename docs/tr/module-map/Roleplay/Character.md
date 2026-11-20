@@ -69,6 +69,7 @@
 | Документ | Тип | Состояние | Дата |
 |---|---|---|---|
 | [character-actual-session-source-plan.md](../../../specs/character-actual-session-source-plan.md) | план | `~ПЛАН~` | — |
+| [character-plan-14-single-sheet-compute.md](../../character-plan-14-single-sheet-compute.md) | план | `~ПЛАН~` | — |
 | [character-plan-02.md](../../character-plan-02.md) | план | `~ЧАСТИЧНО~` | 2026-09-10 |
 | [character-plan-03.md](../../character-plan-03.md) | план | `~ЧАСТИЧНО~` | 2026-09-10 |
 | [character-roadmap.md](../../character-roadmap.md) | план | `~ЧАСТИЧНО~` | 2026-10-05 |

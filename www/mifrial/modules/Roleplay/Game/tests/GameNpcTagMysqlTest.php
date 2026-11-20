@@ -53,7 +53,10 @@ final class GameNpcTagMysqlTest extends TestCase
         $list = $this->npcList($gameId);
         self::assertCount(1, $list['items']);
         self::assertSame($created['tags'], $list['items'][0]['tags']);
-        self::assertSame(['id', 'name', 'actualVersion', 'tags'], array_keys($list['items'][0]));
+        self::assertSame(
+            ['id', 'name', 'actualVersion', 'tags', 'rulesRevision', 'spaceCode'],
+            array_keys($list['items'][0]),
+        );
     }
 
     /**

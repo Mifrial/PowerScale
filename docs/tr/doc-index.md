@@ -13,7 +13,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 
 `doc-index.json` — машинный источник для `show.php`; целиком его не читать.
 Карточки `module-map/` — факты из кода; здесь — заявленные статусы документов.
-Документов: 384, планов: 259.
+Документов: 388, планов: 263.
 
 ## Схема статусов
 
@@ -41,7 +41,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | `review` | 63 | 1 | 0 | 0 | 2 | 0 | 0 | 49 | 11 |
 | `rule` | 8 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 6 |
 | `specs` | 22 | 2 | 0 | 0 | 0 | 4 | 0 | 5 | 11 |
-| `tr` | 286 | 16 | 11 | 42 | 176 | 4 | 1 | 9 | 27 |
+| `tr` | 290 | 18 | 12 | 42 | 177 | 4 | 1 | 9 | 27 |
 | `tz` | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 
 ## Модуль × состояние × слой
@@ -60,12 +60,12 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | [Library/Asset](module-map/Library/Asset.md) | 1 | 0 | 0 | 0 | 1 | 0 | 1 | 1 | 1 |
 | [Messages/Chat](module-map/Messages/Chat.md) | 9 | 0 | 0 | 0 | 8 | 1 | 8 | 4 | 1 |
 | [Messages/Notes](module-map/Messages/Notes.md) | 6 | 0 | 0 | 1 | 5 | 0 | 4 | 5 | 2 |
-| [Roleplay/Character](module-map/Roleplay/Character.md) | 18 | 1 | 0 | 3 | 11 | 2 | 14 | 3 | 0 |
-| [Roleplay/Game](module-map/Roleplay/Game.md) | 54 | 0 | 1 | 3 | 44 | 1 | 47 | 14 | 6 |
+| [Roleplay/Character](module-map/Roleplay/Character.md) | 19 | 2 | 0 | 3 | 11 | 2 | 15 | 3 | 0 |
+| [Roleplay/Game](module-map/Roleplay/Game.md) | 55 | 0 | 2 | 3 | 44 | 1 | 48 | 15 | 7 |
 | [Roleplay/Keyword](module-map/Roleplay/Keyword.md) | 3 | 0 | 0 | 3 | 0 | 0 | 3 | 2 | 0 |
 | [Roleplay/Map](module-map/Roleplay/Map.md) | 3 | 0 | 1 | 0 | 2 | 0 | 3 | 3 | 3 |
 | [Roleplay/Mechanic](module-map/Roleplay/Mechanic.md) | 9 | 0 | 0 | 2 | 6 | 0 | 6 | 4 | 0 |
-| [Roleplay/Rule](module-map/Roleplay/Rule.md) | 65 | 5 | 2 | 15 | 36 | 3 | 29 | 30 | 2 |
+| [Roleplay/Rule](module-map/Roleplay/Rule.md) | 67 | 6 | 2 | 15 | 37 | 3 | 31 | 32 | 4 |
 | [Roleplay/RuleSpace](module-map/Roleplay/RuleSpace.md) | 8 | 0 | 0 | 8 | 0 | 0 | 6 | 3 | 0 |
 | [Roleplay/Scene](module-map/Roleplay/Scene.md) | 11 | 0 | 7 | 0 | 4 | 0 | 9 | 10 | 4 |
 | [Versioning/Space](module-map/Versioning/Space.md) | 2 | 0 | 0 | 0 | 2 | 0 | 2 | 0 | 0 |

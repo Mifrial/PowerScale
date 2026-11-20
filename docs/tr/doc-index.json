@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 384,
-        "plans": 259,
+        "documents": 388,
+        "plans": 263,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 8,
             "specs": 22,
-            "tr": 286,
+            "tr": 290,
             "tz": 2
         },
         "byZoneState": {
@@ -71,13 +71,13 @@
             },
             "tr": {
                 "нет": 27,
-                "СДЕЛАНО": 176,
+                "СДЕЛАНО": 177,
                 "ОТЛОЖЕН": 4,
-                "ПЛАН": 16,
+                "ПЛАН": 18,
                 "ЧАСТИЧНО": 42,
                 "СНИМОК": 9,
                 "ОТМЕНЁН": 1,
-                "В РАБОТЕ": 11
+                "В РАБОТЕ": 12
             },
             "tz": {
                 "нет": 1,
@@ -87,9 +87,9 @@
         "byState": {
             "СНИМОК": 66,
             "нет": 58,
-            "СДЕЛАНО": 178,
-            "ПЛАН": 19,
-            "В РАБОТЕ": 12,
+            "СДЕЛАНО": 179,
+            "ПЛАН": 21,
+            "В РАБОТЕ": 13,
             "ОТЛОЖЕН": 8,
             "ЧАСТИЧНО": 42,
             "ОТМЕНЁН": 1
@@ -225,33 +225,33 @@
             }
         },
         "Roleplay/Character": {
-            "docs": 18,
+            "docs": 19,
             "state": {
-                "ПЛАН": 1,
+                "ПЛАН": 2,
                 "нет": 2,
                 "СНИМОК": 1,
                 "СДЕЛАНО": 11,
                 "ЧАСТИЧНО": 3
             },
             "layer": {
-                "PHP": 14,
+                "PHP": 15,
                 "VUE": 3
             }
         },
         "Roleplay/Game": {
-            "docs": 54,
+            "docs": 55,
             "state": {
                 "СНИМОК": 4,
                 "ЧАСТИЧНО": 3,
                 "СДЕЛАНО": 44,
                 "ОТМЕНЁН": 1,
-                "В РАБОТЕ": 1,
+                "В РАБОТЕ": 2,
                 "нет": 1
             },
             "layer": {
-                "PHP": 47,
-                "VUE": 14,
-                "МОК": 6
+                "PHP": 48,
+                "VUE": 15,
+                "МОК": 7
             }
         },
         "Roleplay/Keyword": {
@@ -289,20 +289,20 @@
             }
         },
         "Roleplay/Rule": {
-            "docs": 65,
+            "docs": 67,
             "state": {
                 "нет": 3,
-                "СДЕЛАНО": 36,
+                "СДЕЛАНО": 37,
                 "ЧАСТИЧНО": 15,
                 "ОТЛОЖЕН": 3,
-                "ПЛАН": 5,
+                "ПЛАН": 6,
                 "СНИМОК": 1,
                 "В РАБОТЕ": 2
             },
             "layer": {
-                "VUE": 30,
-                "МОК": 2,
-                "PHP": 29
+                "VUE": 32,
+                "МОК": 4,
+                "PHP": 31
             }
         },
         "Roleplay/RuleSpace": {
@@ -2589,7 +2589,7 @@
         },
         {
             "path": "docs/tr/bestiary-concept.md",
-            "title": "Концепт «Бестиарий» — шаблоны бойцов",
+            "title": "Концепт «Бестиарий» — существа и экземпляры существа",
             "zone": "tr",
             "kind": "canon",
             "state": "ПЛАН",
@@ -2600,8 +2600,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-19",
-            "bytes": 22830,
-            "lines": 241,
+            "bytes": 25607,
+            "lines": 253,
             "modules": [],
             "linksCount": 16,
             "brokenLinks": [],
@@ -2626,8 +2626,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-19",
-            "bytes": 7863,
-            "lines": 108,
+            "bytes": 8567,
+            "lines": 113,
             "modules": [],
             "linksCount": 1,
             "brokenLinks": [],
@@ -2639,7 +2639,7 @@
         },
         {
             "path": "docs/tr/bestiary-plan-02.md",
-            "title": "План 02 — Редактор шаблона, области и права",
+            "title": "План 02 — Редактор существа, области и права",
             "zone": "tr",
             "kind": "plan",
             "state": "ПЛАН",
@@ -2652,8 +2652,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-19",
-            "bytes": 7794,
-            "lines": 107,
+            "bytes": 8701,
+            "lines": 113,
             "modules": [],
             "linksCount": 3,
             "brokenLinks": [],
@@ -2666,7 +2666,7 @@
         },
         {
             "path": "docs/tr/bestiary-plan-03.md",
-            "title": "План 03 — Спавн пачки из шаблона",
+            "title": "План 03 — Спавн пачки из существа",
             "zone": "tr",
             "kind": "plan",
             "state": "ПЛАН",
@@ -2679,8 +2679,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-19",
-            "bytes": 6664,
-            "lines": 92,
+            "bytes": 9208,
+            "lines": 112,
             "modules": [],
             "linksCount": 3,
             "brokenLinks": [],
@@ -2691,7 +2691,7 @@
         },
         {
             "path": "docs/tr/bestiary-plan-04.md",
-            "title": "План 04 — Перенос шаблона между играми и ревизиями",
+            "title": "План 04 — Перенос существа между играми и ревизиями",
             "zone": "tr",
             "kind": "plan",
             "state": "ПЛАН",
@@ -2704,8 +2704,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-19",
-            "bytes": 5748,
-            "lines": 75,
+            "bytes": 8401,
+            "lines": 99,
             "modules": [],
             "linksCount": 2,
             "brokenLinks": [],
@@ -2715,7 +2715,7 @@
         },
         {
             "path": "docs/tr/bestiary-plan-05.md",
-            "title": "План 05 — Теги, видимость и выбор шаблона в интерфейсе игры",
+            "title": "План 05 — Теги, видимость и выбор существа в интерфейсе игры",
             "zone": "tr",
             "kind": "plan",
             "state": "ПЛАН",
@@ -2728,8 +2728,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-19",
-            "bytes": 5622,
-            "lines": 68,
+            "bytes": 5857,
+            "lines": 71,
             "modules": [],
             "linksCount": 4,
             "brokenLinks": [],
@@ -3116,6 +3116,31 @@
             ]
         },
         {
+            "path": "docs/tr/character-plan-14-single-sheet-compute.md",
+            "title": "План Character 14 — одна точка сборки и пересчёта листа",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~",
+            "layers": [
+                "PHP"
+            ],
+            "basis": "PHP",
+            "date": null,
+            "bytes": 17916,
+            "lines": 205,
+            "modules": [
+                "Roleplay/Character"
+            ],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/character-roadmap.md",
+                "docs/tr/game-plan-49-mass-npc-translate.md"
+            ]
+        },
+        {
             "path": "docs/tr/character-roadmap.md",
             "title": "Нарезка Roleplay/Character",
             "zone": "tr",
@@ -3129,12 +3154,12 @@
             ],
             "basis": null,
             "date": "2026-10-05",
-            "bytes": 14189,
-            "lines": 171,
+            "bytes": 15098,
+            "lines": 182,
             "modules": [
                 "Roleplay/Character"
             ],
-            "linksCount": 20,
+            "linksCount": 22,
             "brokenLinks": [],
             "backlinks": [
                 "docs/review/plan-game-plan-30-immediate-consequences-2026-10-11.md",
@@ -3152,6 +3177,7 @@
                 "docs/tr/character-plan-10.md",
                 "docs/tr/character-plan-11.md",
                 "docs/tr/character-plan-13-path-study.md",
+                "docs/tr/character-plan-14-single-sheet-compute.md",
                 "docs/tr/decisions.md",
                 "docs/tr/game-plan-03.md",
                 "docs/tr/game-plan-04.md",
@@ -3189,6 +3215,7 @@
                 "docs/tr/character-plan-10.md",
                 "docs/tr/character-plan-11.md",
                 "docs/tr/character-plan-13-path-study.md",
+                "docs/tr/character-plan-14-single-sheet-compute.md",
                 "docs/tr/character-roadmap.md",
                 "docs/tr/decisions.md",
                 "docs/tr/game-combat-readiness.md",
@@ -3935,12 +3962,12 @@
             ],
             "basis": null,
             "date": "2026-10-04",
-            "bytes": 28154,
-            "lines": 179,
+            "bytes": 28484,
+            "lines": 181,
             "modules": [
                 "Roleplay/Game"
             ],
-            "linksCount": 8,
+            "linksCount": 9,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/bestiary-concept.md",
@@ -3952,6 +3979,7 @@
                 "docs/tr/game-plan-14.md",
                 "docs/tr/game-plan-47-npc-tags.md",
                 "docs/tr/game-plan-48-npc-tag-colors.md",
+                "docs/tr/game-plan-49-mass-npc-translate.md",
                 "docs/tr/game-roadmap.md"
             ]
         },
@@ -5083,6 +5111,35 @@
             ]
         },
         {
+            "path": "docs/tr/game-plan-49-mass-npc-translate.md",
+            "title": "План 49 — массовый перевод НПС на ревизию игры",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~, 2026-11-20 — PHP, HTTP, API/мок, Vue и диагностика пропусков реализованы; локальная самопроверка зелёная, ручная проверка UI и полный гейт впереди",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-20",
+            "bytes": 62956,
+            "lines": 583,
+            "modules": [
+                "Roleplay/Game"
+            ],
+            "linksCount": 7,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/character-plan-14-single-sheet-compute.md",
+                "docs/tr/character-roadmap.md",
+                "docs/tr/game-plan-06.md",
+                "docs/tr/game-roadmap.md"
+            ]
+        },
+        {
             "path": "docs/tr/game-roadmap.md",
             "title": "Нарезка Roleplay/Game",
             "zone": "tr",
@@ -5093,12 +5150,12 @@
             "layers": [],
             "basis": null,
             "date": "2026-10-05",
-            "bytes": 56051,
-            "lines": 519,
+            "bytes": 56991,
+            "lines": 521,
             "modules": [
                 "Roleplay/Game"
             ],
-            "linksCount": 45,
+            "linksCount": 46,
             "brokenLinks": [],
             "backlinks": [
                 "docs/review/plan-game-plan-29-physical-profiles-2026-10-11.md",
@@ -5144,6 +5201,7 @@
                 "docs/tr/game-plan-46-spell-cast.md",
                 "docs/tr/game-plan-47-npc-tags.md",
                 "docs/tr/game-plan-48-npc-tag-colors.md",
+                "docs/tr/game-plan-49-mass-npc-translate.md",
                 "docs/tr/mechanic-roadmap.md"
             ]
         },
@@ -6647,6 +6705,7 @@
                 "docs/tr/character-plan-10.md",
                 "docs/tr/character-plan-11.md",
                 "docs/tr/character-plan-12.md",
+                "docs/tr/character-plan-14-single-sheet-compute.md",
                 "docs/tr/character-roadmap.md",
                 "docs/tr/chat-plan-01.md",
                 "docs/tr/chat-plan-02.md",
@@ -6693,6 +6752,7 @@
                 "docs/tr/game-plan-37-wide-strike-owner-actions.md",
                 "docs/tr/game-plan-47-npc-tags.md",
                 "docs/tr/game-plan-48-npc-tag-colors.md",
+                "docs/tr/game-plan-49-mass-npc-translate.md",
                 "docs/tr/game-roadmap.md",
                 "docs/tr/image-plan-01.md",
                 "docs/tr/kernel-plan-01-setup.md",
@@ -7320,16 +7380,43 @@
             ],
             "basis": "PHP",
             "date": "2026-11-16",
-            "bytes": 21844,
-            "lines": 250,
+            "bytes": 22226,
+            "lines": 251,
             "modules": [
                 "Roleplay/Rule"
             ],
-            "linksCount": 5,
+            "linksCount": 6,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/rule-content-queue.md",
                 "docs/tr/rule-content-roadmap.md"
+            ]
+        },
+        {
+            "path": "docs/tr/rule-content-plan-18-poymat-moment-redesign.md",
+            "title": "План 18 — редизайн «Поймать момент»",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": null,
+            "bytes": 9472,
+            "lines": 120,
+            "modules": [
+                "Roleplay/Rule"
+            ],
+            "linksCount": 1,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/rule-content-plan-17-melee-maneuvers.md",
+                "docs/tr/rule-spec-manifest-plan-01.md"
             ]
         },
         {
@@ -7727,6 +7814,33 @@
             ]
         },
         {
+            "path": "docs/tr/rule-spec-manifest-plan-01.md",
+            "title": "План 01 — общий манифест полей спеки и бэк-гард ревизий",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~, 2026-11-20 — PHP и фронт реализованы, локальная самопроверка зелёная.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-20",
+            "bytes": 5173,
+            "lines": 80,
+            "modules": [
+                "Roleplay/Rule"
+            ],
+            "linksCount": 1,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/rule-content-plan-18-poymat-moment-redesign.md",
+                "docs/tr/rule-system.md"
+            ]
+        },
+        {
             "path": "docs/tr/rule-system.md",
             "title": "Система правил и пространств",
             "zone": "tr",
@@ -7741,12 +7855,12 @@
             ],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 29250,
-            "lines": 253,
+            "bytes": 29886,
+            "lines": 255,
             "modules": [
                 "Roleplay/Rule"
             ],
-            "linksCount": 6,
+            "linksCount": 7,
             "brokenLinks": [],
             "backlinks": [
                 "docs/review/plan-reliability-capability-2026-10-09.md",

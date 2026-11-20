@@ -18,6 +18,8 @@ import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
 import type { GameNpcRef } from '@/modules/Roleplay/Game/Dto/GameNpcRef';
 import type { CreateNpcData } from '@/modules/Roleplay/Game/Dto/CreateNpcData';
 import type { UpdateNpcData } from '@/modules/Roleplay/Game/Dto/UpdateNpcData';
+import type { NpcMassTranslateBatch } from '@/modules/Roleplay/Game/Dto/NpcMassTranslateBatch';
+import type { NpcTranslationPreview } from '@/modules/Roleplay/Game/Dto/NpcTranslationPreview';
 import type { SheetVisibility } from '@/modules/Roleplay/Character/Dto/SheetVisibility';
 import type { CharacterGameContext } from '@/modules/Roleplay/Game/Dto/CharacterGameContext';
 import type { GameLoot } from '@/modules/Roleplay/Game/Dto/GameLoot';
@@ -170,6 +172,15 @@ export interface IGameApi {
   proposeNpc(gameId: number, data: CreateNpcData, signal?: AbortSignal): Promise<GameNpc>;
   updateNpc(npcId: number, data: UpdateNpcData, signal?: AbortSignal): Promise<GameNpc>;
   translateNpc(npcId: number, data: UpdateNpcData, signal?: AbortSignal): Promise<GameNpc>;
+  /** Предпросмотр перевода НПС без записи: отчёт и отличия листа. */
+  getNpcTranslationPreview(npcId: number, signal?: AbortSignal): Promise<NpcTranslationPreview>;
+  /** Один батч массового перевода: курсор едет в запросе и ответе. */
+  translateNpcs(
+    gameId: number,
+    cursorNpcId: number,
+    limit: number,
+    signal?: AbortSignal,
+  ): Promise<NpcMassTranslateBatch>;
   moderateNpc(npcId: number, action: GameModerationAction, signal?: AbortSignal): Promise<GameNpc>;
   deleteNpc(npcId: number, signal?: AbortSignal): Promise<void>;
   setNpcTagColors(gameId: number, colors: { code: string; color: string }[], signal?: AbortSignal): Promise<void>;

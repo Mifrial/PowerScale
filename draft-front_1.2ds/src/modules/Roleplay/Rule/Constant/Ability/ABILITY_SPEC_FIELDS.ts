@@ -20,6 +20,8 @@ export const ABILITY_SPEC_FIELDS: Record<AbilityType, readonly (keyof AbilitySpe
     'min_weapons',
     'max_weapons',
     'operations',
+    'reaction',
+    'support',
   ],
   process: ['process'],
   spell: [

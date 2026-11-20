@@ -5,6 +5,10 @@ import type { GameNpcListResult } from '@/modules/Roleplay/Game/Dto/GameNpcListR
 import type { GameNpcTag } from '@/modules/Roleplay/Game/Dto/GameNpcTag';
 import type { CreateNpcData } from '@/modules/Roleplay/Game/Dto/CreateNpcData';
 import type { UpdateNpcData } from '@/modules/Roleplay/Game/Dto/UpdateNpcData';
+import type { NpcMassTranslateBatch } from '@/modules/Roleplay/Game/Dto/NpcMassTranslateBatch';
+import type { NpcMassTranslateSkip } from '@/modules/Roleplay/Game/Dto/NpcMassTranslateSkip';
+import type { NpcTranslationDocument, NpcTranslationPreview } from '@/modules/Roleplay/Game/Dto/NpcTranslationPreview';
+import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { GameModerationAction } from '@/modules/Roleplay/Game/Enum/GameModerationAction';
 import type { User } from '@/modules/Core/User/Dto/User';
 import type { SheetAccessContext } from '@/modules/Roleplay/Character/Interface/SheetAccessContext';
@@ -14,6 +18,8 @@ import { cloneData } from '@/modules/Core/UI/Utils/cloneData';
 import { sheetAccessService } from '@/modules/Roleplay/Character/init';
 import { SHEET_VISIBLE_SECTIONS } from '@/modules/Roleplay/Character/Constant/Sheet/SHEET_SECTIONS';
 import { GameNpcTagColorPaletteService } from '@/modules/Roleplay/Game/Service/GameNpcTagColorPaletteService';
+import { needsNpcMigration } from '@/modules/Roleplay/Game/Utils/npcRevision';
+import { fetchGame } from '@/modules/Roleplay/Game/Mock/mockGames';
 
 const delay = (ms = 100) => new Promise((r) => setTimeout(r, ms));
 const tagPalette = new GameNpcTagColorPaletteService();
@@ -223,6 +229,8 @@ export async function fetchNpcList(query: GameNpcListQuery, _signal?: AbortSigna
       name: npc.name,
       actualVersion: npc.actualVersion,
       tags: npc.tags,
+      rulesRevision: npc.version?.rulesRevision ?? null,
+      spaceCode: npc.version?.spaceCode ?? null,
     })),
     nextCursor: hasMore ? String(lastId) : null,
   };
@@ -460,4 +468,116 @@ export async function setNpcTagColors(
       return { ...tag, color };
     });
   }
+}
+
+/** Упрощённый contract-only перевод мока: плоский version без choices/sheet. */
+function mockTranslateOne(
+  npc: GameNpc,
+  game: { rulesRevision: number; spaceCode: string },
+): 'translated' | 'unchanged' | 'changed' {
+  const version = npc.version;
+  if (!version || !needsNpcMigration(npc, game)) return 'unchanged';
+  if (version.rulesRevision === 6 && version.abilities.some((ability) => ability.ruleCode === 'night-vision')) {
+    return 'changed';
+  }
+
+  npc.version = cloneData({ ...version, rulesRevision: game.rulesRevision, spaceCode: game.spaceCode });
+  npc.actualVersion += 1;
+
+  return 'translated';
+}
+
+/** Снимок листа в формате PHP-документа — для структурированного сравнения до/после. */
+function previewDocumentOf(version: CharacterVersion): NpcTranslationDocument {
+  return {
+    choices: {},
+    sheet: {
+      characteristics: version.characteristics.map((characteristic) => ({
+        characteristicCode: characteristic.ruleCode,
+        base: characteristic.base,
+        value: characteristic.value ?? characteristic.base,
+        delta: characteristic.delta ?? 0,
+        modifiers: characteristic.modifiers.map((modifier) => ({
+          sourceRuleCode: modifier.sourceRuleCode,
+          delta: modifier.delta,
+        })),
+      })),
+      resources: version.resources.map((resource) => ({
+        ruleCode: resource.ruleCode,
+        current: resource.current,
+        base: resource.base,
+        bonuses: resource.bonuses.map((bonus) => ({
+          sourceRuleCode: bonus.sourceRuleCode,
+          delta: bonus.delta,
+        })),
+      })),
+      states: version.states,
+    },
+  };
+}
+
+/** Безопасный предпросмотр перевода: демо-причина для изменённого листа. */
+export async function previewTranslation(npcId: number): Promise<NpcTranslationPreview> {
+  await delay(50);
+  const npc = gameNpcs.find((candidate) => candidate.id === npcId);
+  if (!npc?.version || !needsNpcMigration(npc, { rulesRevision: 12, spaceCode: 'actual' })) {
+    const document = npc?.version ? previewDocumentOf(npc.version) : null;
+
+    return { kind: 'unchanged', problems: [], changes: [], before: document, after: document };
+  }
+  const changed = npc.version.rulesRevision === 6 && npc.version.abilities.some((a) => a.ruleCode === 'night-vision');
+  const before = previewDocumentOf(npc.version);
+  const after = previewDocumentOf(npc.version);
+  if (changed) {
+    const first = (after.sheet.characteristics as Record<string, unknown>[])[0];
+    if (first) {
+      first.modifiers = [];
+      first.delta = 0;
+    }
+  }
+
+  return {
+    kind: 'ok',
+    problems: [],
+    changes: changed ? ['sheet: демо-расхождение производного листа'] : [],
+    before,
+    after,
+  };
+}
+
+/** Один батч массового перевода: курсор и счётчики по правилам контракта. */
+export async function translateNpcs(
+  gameId: number,
+  cursorNpcId: number,
+  limit: number,
+  _signal?: AbortSignal,
+): Promise<NpcMassTranslateBatch> {
+  await delay(50);
+  const detail = await fetchGame(gameId);
+  const game = { rulesRevision: detail.game.rulesRevision, spaceCode: detail.game.spaceCode };
+  const page = gameNpcs.filter((npc) => npc.gameId === gameId && npc.id > cursorNpcId).slice(0, limit);
+  const last = page[page.length - 1];
+  const counts = { translated: 0, unchanged: 0, changed: 0 };
+  const skipped: NpcMassTranslateSkip[] = [];
+  for (const npc of page) {
+    const outcome = mockTranslateOne(npc, game);
+    counts[outcome]++;
+    if (outcome === 'changed') {
+      skipped.push({
+        npcId: npc.id,
+        name: npc.name,
+        reason: 'content_changed',
+        details: ['sheet: демо-расхождение производного листа'],
+      });
+    }
+  }
+
+  return {
+    processed: page.length,
+    ...counts,
+    total: gameNpcs.filter((npc) => npc.gameId === gameId).length,
+    nextCursorNpcId: last?.id ?? cursorNpcId,
+    done: page.length < limit,
+    skipped,
+  };
 }

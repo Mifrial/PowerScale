@@ -185,6 +185,8 @@ HTTP: создать, прочитать, изменить, перевести �
 
 Поиск по тегам закрыт планом [game-plan-47-npc-tags.md](game-plan-47-npc-tags.md): описательные теги лежат в отдельной `game_npc_tag`, запись идёт в одной транзакции со строкой NPC, список отдаёт новый action `game.getNpcList` (подстрока + точные теги AND, видимость до курсора, `facets` по запросу). `game.getRoster` и `game.findNpc` не изменились. Цвета тегов и Filtering закрыты планом [game-plan-48-npc-tag-colors.md](game-plan-48-npc-tag-colors.md): цвет — свойство `(game_id, code)` в словаре `game_npc_tag_color`, color в ответах `game.getNpc` / `game.getNpcList`, пакетный action `game.setNpcTagColors` только для ведущего, единый `FilterBar` с кастомным полем `npc-tags` (AND) и кликабельные цветные чипы.
 
+Массовый перевод НПС закрыт планом [game-plan-49-mass-npc-translate.md](game-plan-49-mass-npc-translate.md): отдельный ручной action `game.translateNpcs` переводит НПС батчами по 50 (курсор в запросе/ответе, без таблицы прогресса) и только тех, чья пересборка на новой ревизии не изменила `choices`/`sheet`; `game.update` и поодиночный `game.translateNpc` не меняются. По итогам ручной проверки добавлены список пропущенных с причинами (`skipped`), порядочная кнопка «Перевести» в строке списка, явный старт цикла и read-only action `game.previewNpcTranslation` для честного предпросмотра в одиночном диалоге.
+
 ### G7. Видимость секций строки персонажа — `DONE` (`BACKEND_OPEN`)
 
 План: `[game-plan-07.md](game-plan-07.md)`.

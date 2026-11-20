@@ -572,6 +572,56 @@ describe('validateAbilityStructure', () => {
     expect(ruleValidationService.validateAbilityStructure(rules, keywords)).toEqual([]);
   });
 
+  it('принимает поля маневра, траты жетона и мощи источника как общие', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'skill', 'ability', {
+        type: 'skill',
+        maneuver: {
+          trigger: 'strike',
+          window: 'after_defense_before_check',
+          attack: 'auto_fail',
+          check: { attacker: [], target: [] },
+          outcome: { on_target_passed: 'may_ignore', on_target_failed: [] },
+        },
+        token_spend: { resource_code: 'concentration', check: 'check-hit', bonus: { target: 'accuracy', amount: 1 } },
+        spell_source_power: { scope: { kind: 'any' }, amount: { type: 'ability_level', ability_code: 'skill' } },
+        grants: [],
+        requirements: [],
+        parent_ability_code: null,
+      }),
+    ];
+
+    const messages = ruleValidationService.validateAbilityStructure(rules, keywords).map((error) => error.message);
+    expect(messages.filter((message) => message.includes('не относится к типу способности'))).toEqual([]);
+  });
+
+  it('принимает reaction и support у действия и отвергает неизвестное поле', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'action-points', 'resource', { is_dimensional: false, auto_add: true }),
+      baseRule(null, 'support-in-combat', 'ability', {
+        type: 'action',
+        action_components: [{ type: 'resource', resource_code: 'action-points', amount: 1 }],
+        reaction: { trigger: 'strike', window: 'before_defense', performer: 'third_party' },
+        support: { sides: ['attacker'], advantage: 1 },
+        grants: [],
+        requirements: [],
+        parent_ability_code: null,
+      }),
+      baseRule(null, 'junk', 'ability', {
+        type: 'skill',
+        totally_unknown_field: true,
+        grants: [],
+        requirements: [],
+        parent_ability_code: null,
+      }),
+    ];
+
+    const errors = ruleValidationService.validateAbilityStructure(rules, keywords);
+    const unsupported = errors.filter((error) => error.message.includes('не относится к типу способности'));
+    expect(unsupported.map((error) => error.ruleCode)).toEqual(['junk']);
+    expect(unsupported[0].message).toContain('totally_unknown_field');
+  });
+
   it('отклоняет размерную пару у scalar-параметра', () => {
     const rules: Rule[] = [
       baseRule(null, 'innate-strength', 'ability', {

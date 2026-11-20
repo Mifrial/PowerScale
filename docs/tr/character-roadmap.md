@@ -143,6 +143,17 @@ Battleground и `ISpatialResolver` в этот хвост не входят.
 вынесены отдельными шагами. Это предусловие
 [`game-plan-46-spell-cast.md`](game-plan-46-spell-cast.md), а не сам каст.
 
+### C14. Одна точка сборки и пересчёта листа — `TODO`
+
+План: [`character-plan-14-single-sheet-compute.md`](character-plan-14-single-sheet-compute.md).
+Сборка листа должна переносить runtime-ключи сохранённого снимка **до** расчёта,
+а не после, чтобы сохранение, миграция, чтение, мутация и перевод NPC считали
+состояния одинаково; `mergeRuntime()` в Game удаляется. Character ↛ Game:
+игровые массивы `runtimeSenses` / `runtimeStates`
+остаются параметрами уже существующего фасада `ICharacterSheets::compute()`.
+Шаг закрывает первопричину дрейфа Вторца из
+[`game-plan-49-mass-npc-translate.md`](game-plan-49-mass-npc-translate.md).
+
 ## Порядок
 
 Параллелить: каркас C1 и план PHP Engine в Mechanic после закрытия C0; контент Rule отдельно.

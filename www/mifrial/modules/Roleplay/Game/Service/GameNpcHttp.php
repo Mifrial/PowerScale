@@ -10,6 +10,7 @@ use Mifrial\Roleplay\Game\Dto\Action\CreateGameNpcInput;
 use Mifrial\Roleplay\Game\Dto\Action\FindGameNpcInput;
 use Mifrial\Roleplay\Game\Dto\Action\GetGameNpcInput;
 use Mifrial\Roleplay\Game\Dto\Action\GetGameNpcListInput;
+use Mifrial\Roleplay\Game\Dto\Action\PreviewGameNpcTranslationInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetGameNpcTagColorsInput;
 use Mifrial\Roleplay\Game\Dto\Action\TranslateGameNpcInput;
 use Mifrial\Roleplay\Game\Dto\Action\UpdateGameNpcInput;
@@ -176,6 +177,26 @@ final class GameNpcHttp
         );
 
         return $this->changed($changed, true, $game);
+    }
+
+    /**
+     * Предпросмотр перевода листа на ревизию игры без записи.
+     *
+     * @param PreviewGameNpcTranslationInput $input JSON.
+     *
+     * @return array<string, mixed> kind, problems и changes.
+     *
+     * @throws ActionException AUTH_REQUIRED.
+     * @throws GameNotFoundException Если нет права, игры или строки.
+     * @throws GameInvalidException Если игра завершена или лист битый.
+     */
+    public function preview(PreviewGameNpcTranslationInput $input): array
+    {
+        $record = $this->npcs->find($input->npcId);
+        $this->assertEditor($record->getGameId());
+        $game = $this->npcs->openGame($record->getGameId());
+
+        return $this->npcs->preview($record, $game);
     }
 
     /**

@@ -13,6 +13,8 @@ import type { ManeuverBoost } from '@/modules/Roleplay/Rule/Dto/Ability/Maneuver
 import type { PushSpec } from '@/modules/Roleplay/Rule/Dto/Ability/PushSpec';
 import type { ProcessCloseSpec } from '@/modules/Roleplay/Rule/Dto/Ability/ProcessCloseSpec';
 import type { SpellSourcePowerSpec } from '@/modules/Roleplay/Rule/Dto/Ability/SpellSourcePowerSpec';
+import type { DeceptionManeuver } from '@/modules/Roleplay/Rule/Dto/Ability/DeceptionManeuver';
+import type { TokenSpendSpec } from '@/modules/Roleplay/Rule/Dto/Ability/TokenSpendSpec';
 
 /** Общие поля способности (не типоспецифичные). */
 export interface AbilitySpecBase {
@@ -115,6 +117,10 @@ export interface AbilitySpecBase {
   strike_maneuver?: StrikeManeuver;
   /** Усиление объявленного манёвра при высоком РУ. */
   maneuver_boost?: ManeuverBoost;
+  /** Обманный манёвр: совместная проверка и метки не распознавшим. */
+  maneuver?: DeceptionManeuver;
+  /** Трата жетона ресурса на улучшение проверки атаки. */
+  token_spend?: TokenSpendSpec;
   /** Для способностей владения оружием — код предмета-оружия (напр. «sword»). */
   weapon_item_code?: string | null;
   /** Параметры «X»: подстановка `{code}` в цене/дарах/описании (Дискуссия 2). */

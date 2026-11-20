@@ -14,7 +14,7 @@ import type { CharacterDiff } from '@/modules/Roleplay/Character/Dto/CharacterDi
 import { characterDiffService, characterOverviewService } from '@/modules/Roleplay/Character/init';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 
-export type DiffKind = 'added' | 'removed' | 'changed';
+export type DiffKind = 'added' | 'removed' | 'changed' | 'unchanged';
 
 /** Строка изменения: label — имя элемента/поля, before/after — человекочитаемые значения. */
 export interface DiffChange {
@@ -25,6 +25,16 @@ export interface DiffChange {
   after: string;
   /** Структурированные данные для UI (например, модификаторы характеристики — для попапа). */
   detail?: unknown;
+  /** Модификаторы исходного состояния — для попапа по колонке «до». */
+  beforeDetail?: unknown;
+}
+
+/** Настройки представления diff: полный список и ограничение секциями. */
+export interface MembershipDiffOptions {
+  /** Добавлять строки без изменений (для полного сравнения «до/после»). */
+  includeUnchanged?: boolean;
+  /** Оставить только указанные секции. */
+  sections?: DiffSectionKey[];
 }
 
 /** Детали характеристики для попапа: итог, база, модификаторы (с именами). */
@@ -139,10 +149,10 @@ function resourceRender(
 ): string {
   const live = bars.get(resource.ruleCode);
   if (live) {
-    return `${live.current} / ${live.limit}`;
+    return `${live.current} из ${live.limit}`;
   }
 
-  return `${dim(resource.current)} / ${dim(storedResourceLimit(resource))}`;
+  return `${dim(resource.current)} из ${dim(storedResourceLimit(resource))}`;
 }
 
 function resourceDetail(
@@ -286,6 +296,7 @@ function diffList<T>(
   detailOf?: (item: T) => unknown,
   semanticSection: CharacterDiff['changes'][number]['section'] = 'states',
   semanticChanges: CharacterDiff['changes'] = [],
+  includeUnchanged = false,
 ): DiffChange[] {
   const activeMap = new Map(active.map((item, index) => [keyOf(item, index), item]));
   const pendingMap = new Map(pending.map((item, index) => [keyOf(item, index), item]));
@@ -320,13 +331,26 @@ function diffList<T>(
       const semanticItemChanges = semanticChangesFor(semanticChanges, semanticSection, key);
       if (semanticItemChanges.length > 0) {
         const semanticChange = semanticItemChanges[0];
+        const beforeLabel = before === after ? semanticValueLabel(semanticChange.before, semanticSection) : null;
+        const afterLabel = before === after ? semanticValueLabel(semanticChange.after, semanticSection) : null;
         changes.push({
           key,
           label: labelOf(pendingItem),
           kind: 'changed',
-          before: before === after ? semanticValueLabel(semanticChange.before) : before,
-          after: before === after ? semanticValueLabel(semanticChange.after) : after,
+          before: beforeLabel ?? before,
+          after: afterLabel ?? after,
           detail: detailOf?.(pendingItem),
+          beforeDetail: detailOf?.(activeItem),
+        });
+      } else if (includeUnchanged) {
+        changes.push({
+          key,
+          label: labelOf(pendingItem),
+          kind: 'unchanged',
+          before,
+          after,
+          detail: detailOf?.(pendingItem),
+          beforeDetail: detailOf?.(activeItem),
         });
       }
     }
@@ -370,9 +394,14 @@ function semanticChangesFor(
   );
 }
 
-function semanticValueLabel(value: unknown): string {
+/**
+ * Подпись семантического значения, когда рендер строки не показал отличий.
+ * Для характеристик и ресурсов сырой объект нечитаем — оставляем рендер.
+ */
+function semanticValueLabel(value: unknown, section: CharacterDiff['changes'][number]['section']): string | null {
   if (value === null) return '—';
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (section === 'characteristics' || section === 'resources') return null;
 
   return JSON.stringify(value) ?? '—';
 }
@@ -410,10 +439,12 @@ export function membershipDiff(
   pending: CharacterVersion | null,
   resolve: (ruleCode: string) => string = (ruleCode) => ruleCode,
   rules: Rule[] = [],
+  options: MembershipDiffOptions = {},
 ): MembershipDiff {
   const characterDiff = characterDiffService.getCharacterDiff(active, pending);
   const activeResourceBars = resourceBars(active, rules);
   const pendingResourceBars = resourceBars(pending, rules);
+  const includeUnchanged = options.includeUnchanged === true;
   const sections: DiffSection[] = [
     {
       key: 'characteristics',
@@ -427,6 +458,7 @@ export function membershipDiff(
         (item) => characteristicDetail(item, resolve),
         'characteristics',
         characterDiff.changes,
+        includeUnchanged,
       ),
     },
     {
@@ -442,6 +474,7 @@ export function membershipDiff(
           resourceDetail(item, resolve, pending?.resources.includes(item) ? pendingResourceBars : activeResourceBars),
         'resources',
         characterDiff.changes,
+        includeUnchanged,
       ),
     },
     {
@@ -456,6 +489,7 @@ export function membershipDiff(
         undefined,
         'abilities',
         characterDiff.changes,
+        includeUnchanged,
       ),
     },
     {
@@ -470,6 +504,7 @@ export function membershipDiff(
         undefined,
         'inventory',
         characterDiff.changes,
+        includeUnchanged,
       ),
     },
     {
@@ -484,6 +519,7 @@ export function membershipDiff(
         undefined,
         'states',
         characterDiff.changes,
+        includeUnchanged,
       ),
     },
     {
@@ -498,6 +534,7 @@ export function membershipDiff(
         undefined,
         'senses',
         characterDiff.changes,
+        includeUnchanged,
       ),
     },
     {
@@ -512,14 +549,19 @@ export function membershipDiff(
         undefined,
         'customRules',
         characterDiff.changes,
+        includeUnchanged,
       ),
     },
   ];
 
+  const allowed = options.sections ? new Set(options.sections) : null;
+
   return {
     availability: characterDiff.availability,
     scalars: scalarChanges(active, pending, characterDiff.changes),
-    sections: sections.filter((section) => section.changes.length > 0),
+    sections: sections.filter(
+      (section) => section.changes.length > 0 && (allowed === null || allowed.has(section.key)),
+    ),
   };
 }
 
@@ -527,5 +569,7 @@ export function membershipDiff(
 export function isEmptyMembershipDiff(diff: MembershipDiff): boolean {
   if (diff.availability === 'missingActual' || diff.availability === 'missingBoth') return false;
 
-  return diff.scalars.length === 0 && diff.sections.length === 0;
+  const changed = (changes: DiffChange[]): boolean => changes.some((change) => change.kind !== 'unchanged');
+
+  return !changed(diff.scalars) && diff.sections.some((section) => changed(section.changes)) === false;
 }

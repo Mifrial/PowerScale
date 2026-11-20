@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { MigrationResult } from '@/modules/Roleplay/Character/Dto/MigrationResult';
 
 const props = defineProps<{
   result: MigrationResult;
   /** Разрешение ruleCode → имя правила (из целевой ревизии); fallback — ruleCode. */
   resolve?: (ruleCode: string) => string;
+  /** Подпись чипа при kind === 'ok'; по умолчанию «Без изменений». */
+  okLabel?: string;
+  /** Скрыть «Чистый перенос…», когда сервер показал изменения производного листа. */
+  hideEmptyMessage?: boolean;
 }>();
 
 const KIND_LABEL: Record<MigrationResult['kind'], string> = {
@@ -39,6 +44,10 @@ function abilityKindLabel(kind: string): string {
 
   return 'Пересчитана';
 }
+
+const chipLabel = computed(() =>
+  props.result.kind === 'ok' && props.okLabel ? props.okLabel : KIND_LABEL[props.result.kind],
+);
 </script>
 
 <template>
@@ -115,6 +124,7 @@ function abilityKindLabel(kind: string): string {
 
     <div
       v-if="
+        !hideEmptyMessage &&
         result.problems.length === 0 &&
         result.diffs.length === 0 &&
         result.convertedItems === 0 &&
@@ -127,7 +137,7 @@ function abilityKindLabel(kind: string): string {
 
     <div class="d-flex align-center ga-2">
       <v-chip :color="KIND_COLOR[result.kind]" variant="tonal" size="small">
-        {{ KIND_LABEL[result.kind] }}
+        {{ chipLabel }}
       </v-chip>
     </div>
   </div>

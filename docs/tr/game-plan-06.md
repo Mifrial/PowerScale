@@ -4,6 +4,8 @@
 
 Цель: у игры появляется строка NPC. Лист — один, `npc.version`, в таблице Game. Технический `npc.actual_version` — CAS этой строки. Владельца-игрока, `approvedCharacterVersion`, draft, модерации игрока и второй копии листа нет. Обязательной расы и потолков игрока нет. Смена `rulesRevision` игры лист не переводит. Отдельное действие пишет `npc.version` тем же движком миграции по `code`, с `expectedNpcActualVersion`. Это не `character.migrate` и не approve. Создание NPC не кладёт его в сессию G5 и не открывает бой.
 
+Массовый перевод на текущую ревизию — отдельный ручной вход [`game-plan-49-mass-npc-translate.md`](game-plan-49-mass-npc-translate.md) (`game.translateNpcs`, батчи по 50, без прогресс-таблицы); этот план и `game.update` не меняются.
+
 ## Сверка G1–G5
 
 Код `Roleplay/Game` и `character.migrate` для строки NPC не читается и не пишется: таблицы NPC нет.
