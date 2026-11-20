@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Map\Service;
 
 use Mifrial\Core\Kernel\Dto\RequestActor;
-use Mifrial\Roleplay\Map\Dto\MapAreaRecord;
 use Mifrial\Roleplay\Map\Dto\MapAreaShapeRecord;
 use Mifrial\Roleplay\Map\Dto\MapLineRecord;
 use Mifrial\Roleplay\Map\Dto\MapRoute;

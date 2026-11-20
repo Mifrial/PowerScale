@@ -34,6 +34,7 @@ final class GameStrikeActionCards
         private readonly GameStrikeParticipants $participants,
     ) {
     }
+
     /**
      * Общие поля карточки действия.
      *
@@ -49,6 +50,7 @@ final class GameStrikeActionCards
     {
         return GameStrikeRuleLookup::actionBase($this->slices->slice($spaceId, $rulesRevision), $actionRuleCode);
     }
+
     /**
      * Толчок карточки действия или null.
      *
@@ -64,6 +66,7 @@ final class GameStrikeActionCards
     {
         return $this->actionBaseOf($spaceId, $rulesRevision, $actionRuleCode)?->getPush();
     }
+
     /**
      * Снимает ли навык потолок экземпляров оружия.
      *
@@ -102,6 +105,7 @@ final class GameStrikeActionCards
 
         return false;
     }
+
     /**
      * Последовательные удары: свой бросок и реакция на каждый.
      *
@@ -120,6 +124,7 @@ final class GameStrikeActionCards
 
         return $base !== null && (($base->getStrikeCount() ?? 1) > 1 || $base->isDistinctWeapons());
     }
+
     /**
      * Широкая ли карточка: потолок целей больше одной.
      *
@@ -141,6 +146,7 @@ final class GameStrikeActionCards
 
         return ($base->getMaxTargets() ?? 1) > 1;
     }
+
     /**
      * Карточка реакции с нужным combat action.
      *
@@ -161,6 +167,7 @@ final class GameStrikeActionCards
 
         return null;
     }
+
     /**
      * Первая по коду живая карточка-потомок, закрывающая процесс.
      *
@@ -189,6 +196,7 @@ final class GameStrikeActionCards
 
         return ['code' => (string) $code, 'spec' => $found[$code]];
     }
+
     /**
      * Единственная живая проверка характеристики с заданной сложностью.
      *
@@ -221,6 +229,7 @@ final class GameStrikeActionCards
 
         return $matched[0];
     }
+
     /**
      * Помеха за число целей широкой атаки.
      *
@@ -252,6 +261,7 @@ final class GameStrikeActionCards
             AdvantageSourceLabels::getLabel('circumstances'),
         );
     }
+
     /**
      * Уровни способностей актора.
      *
@@ -272,6 +282,7 @@ final class GameStrikeActionCards
 
         return is_array($sheet['abilityLevels'] ?? null) ? $sheet['abilityLevels'] : [];
     }
+
     /**
      * База купленного потомка карточки.
      *
@@ -290,6 +301,7 @@ final class GameStrikeActionCards
 
         return $base->getParentAbilityCode() === $parentCode ? $base : null;
     }
+
     /**
      * Кандидаты закрытия процесса.
      *
@@ -320,6 +332,7 @@ final class GameStrikeActionCards
 
         return $found;
     }
+
     /**
      * Карточка закрывает процесс в текущих условиях.
      *

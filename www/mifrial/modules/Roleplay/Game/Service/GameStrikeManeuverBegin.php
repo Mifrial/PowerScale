@@ -60,6 +60,7 @@ final class GameStrikeManeuverBegin
         if ($targets === []) {
             return ['active' => false];
         }
+
         $resolution = [
             'maneuver' => $maneuver,
             'attacker' => $attacker,

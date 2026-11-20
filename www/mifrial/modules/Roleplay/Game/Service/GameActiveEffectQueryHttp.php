@@ -53,11 +53,13 @@ final class GameActiveEffectQueryHttp
     {
         $actor = $this->userAccess->requireActor();
         $game = $this->games->get($input->gameId);
-        if (!$this->cardAccess->isVisible(
-            $game,
-            $actor->getUserId(),
-            $actor->hasKey(GamePermissionKeys::VIEW_ALL),
-        )) {
+        if (
+            !$this->cardAccess->isVisible(
+                $game,
+                $actor->getUserId(),
+                $actor->hasKey(GamePermissionKeys::VIEW_ALL),
+            )
+        ) {
             throw new GameNotFoundException('Game was not found');
         }
 

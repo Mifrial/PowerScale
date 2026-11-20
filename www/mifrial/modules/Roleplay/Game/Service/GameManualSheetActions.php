@@ -131,6 +131,7 @@ final class GameManualSheetActions
         if (($body['operation'] ?? null) === 'removeEffect') {
             $this->assertEffectRemover($game, $actorUserId, $editAll);
         }
+
         $sessionId = $this->sessions->findSessionId($gameId);
         $key = $body['idempotencyKey'] ?? null;
         if ($sessionId === null || !is_string($key) || $key === '') {

@@ -443,5 +443,4 @@ final class GameStrikeCover
             $reaction,
         );
     }
-
 }

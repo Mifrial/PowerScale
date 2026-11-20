@@ -60,6 +60,7 @@ final class GameSpellTouchFacts
                 $prepared->sourceKey,
             );
         }
+
         if ($this->durations->isSustained($prepared->spell->getSpell()->getDuration())) {
             $this->guard->assertCasterLimit(
                 $battle->getId(),

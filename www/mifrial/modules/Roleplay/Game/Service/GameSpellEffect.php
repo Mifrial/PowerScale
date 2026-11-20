@@ -148,7 +148,6 @@ final class GameSpellEffect
         return $item->getMax() === null ? $units : min($item->getMax(), $units);
     }
 
-
     /**
      * Строки временных чувств от набора поддерживаемых заклинаний.
      *
@@ -212,8 +211,10 @@ final class GameSpellEffect
         $control = null;
         $radius = $effect->getRadius();
         $value = $effect->getValue();
-        if (($radius !== null && $radius->getFrom() === 'control')
-            || ($value !== null && $value->getFrom() === 'control')) {
+        if (
+            ($radius !== null && $radius->getFrom() === 'control')
+            || ($value !== null && $value->getFrom() === 'control')
+        ) {
             $control = $this->control($slice, $spell, $sheet);
         }
 

@@ -73,7 +73,7 @@ final class AbilityBase
      *
      * @return void
      */
-    public function __construct( // phpcs:ignore MifrialCodingStandard.Metrics.MethodQuality.MethodTooLong -- конструктор перечисляет 46 полей спеки.
+    public function __construct(// phpcs:ignore MifrialCodingStandard.Metrics.MethodQuality.MethodTooLong -- конструктор перечисляет 46 полей спеки.
         private readonly array $zones,
         private readonly array $requirements,
         private readonly array $grantBlocks,

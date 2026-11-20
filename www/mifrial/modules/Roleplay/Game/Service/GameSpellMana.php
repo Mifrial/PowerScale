@@ -146,7 +146,8 @@ final class GameSpellMana
             'kind' => 'spendItemMana',
             'sourceKey' => $sourceKey,
             'amount' => $cost,
-        ]];
+        ],
+        ];
     }
 
     /**

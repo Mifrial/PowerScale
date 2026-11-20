@@ -100,12 +100,6 @@ final class GameActionResourceResolver
         return $this->spends($slice, $components, $chosenAmounts, $sheet, $allowZeroChosen, $minimums);
     }
 
-
-
-
-
-
-
     /**
      * Проверяет current уже resolved spends без mutation.
      *

@@ -129,7 +129,8 @@ final class GameStrikeSingleChecks
         return [[
             'text' => $this->chat->getReactionBit($header['victim'], $reaction, $ruleCode, $ap) . '.',
             'roll' => $roll,
-        ]];
+        ],
+        ];
     }
 
     /**

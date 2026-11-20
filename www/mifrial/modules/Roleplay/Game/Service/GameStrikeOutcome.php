@@ -38,6 +38,7 @@ final class GameStrikeOutcome
         private readonly GameStrikeMastery $mastery,
     ) {
     }
+
     /**
      * Код типа урона профиля или null.
      *
@@ -62,6 +63,7 @@ final class GameStrikeOutcome
 
         return is_string($code) && $code !== '' ? $code : null;
     }
+
     /**
      * Тип урона профиля толчка, включая профили щита.
      *
@@ -94,6 +96,7 @@ final class GameStrikeOutcome
 
         return is_string($code) && $code !== '' ? $code : null;
     }
+
     /**
      * Потолок рейтинга попадания типа урона или null.
      *
@@ -120,6 +123,7 @@ final class GameStrikeOutcome
 
         return $spec->getMaxSuccessRating();
     }
+
     /**
      * Рейтинг бонусных успехов процесса: успехи размера броска.
      *
@@ -147,6 +151,7 @@ final class GameStrikeOutcome
 
         return $successes * $factor;
     }
+
     /**
      * Срез надёжности доспеха с единиц броска попадания.
      *
@@ -193,6 +198,7 @@ final class GameStrikeOutcome
 
         return $oneCount + ($shortExtra && in_array('short', $keywords, true) ? 1 : 0);
     }
+
     /**
      * Операция деления повреждения на стойкость. Лист не пишет.
      *
@@ -233,6 +239,7 @@ final class GameStrikeOutcome
             $injury,
         );
     }
+
     /**
      * Мастерство надетого оружия в выбранном профиле.
      *
@@ -270,6 +277,7 @@ final class GameStrikeOutcome
             $profileType,
         );
     }
+
     /**
      * Контекст фильтра характеристического модификатора атаки.
      *
@@ -314,6 +322,7 @@ final class GameStrikeOutcome
             ),
         ];
     }
+
     /**
      * Семейство поддержки с нужным профилем.
      *
@@ -345,6 +354,7 @@ final class GameStrikeOutcome
 
         return $family;
     }
+
     /**
      * Флаг короткого лишнего из эффекта среза, подходящего к типу урона.
      *
@@ -383,6 +393,7 @@ final class GameStrikeOutcome
 
         return $shortExtra;
     }
+
     /**
      * Эффект среза накрывает компонент, попадание и тип урона.
      *
@@ -407,6 +418,7 @@ final class GameStrikeOutcome
 
         return $types === [] || (is_string($damageType) && in_array($damageType, $types, true));
     }
+
     /**
      * Число единиц на итоговых гранях броска.
      *

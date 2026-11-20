@@ -89,8 +89,4 @@ final class GameMemberRecord
     {
         return $this->role;
     }
-
-
-
-
 }

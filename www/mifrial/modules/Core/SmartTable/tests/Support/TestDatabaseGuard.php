@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Mifrial\Core\SmartTable\Tests\Support;
 
-use Mifrial\Core\SmartTable\Service\Schema\DestructiveDdlGuard;
 use Mifrial\Core\SmartTable\Service\Connection\IlluminateDatabaseConnection;
+use Mifrial\Core\SmartTable\Service\Schema\DestructiveDdlGuard;
 use RuntimeException;
 
 /**

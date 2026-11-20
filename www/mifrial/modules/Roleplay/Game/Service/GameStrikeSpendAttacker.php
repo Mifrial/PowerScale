@@ -81,6 +81,7 @@ final class GameStrikeSpendAttacker
         if ($token !== null && $debt['planned']['open'] !== true) {
             throw new GameInvalidException($subject . ' concentration requires an open strike');
         }
+
         $hold = $this->debt->hold($battle, $debt['key'], $debt['planned']);
         $spends = $this->withToken($debt['planned']['spends'], $token);
         $inventory = $this->inventory->resolve($game, $choice, $choices, $kind, $id, $debt['planned']['open'] === true);
@@ -189,12 +190,14 @@ final class GameStrikeSpendAttacker
         array $snapshot,
         string $subject,
     ): void {
-        if ($spends !== [] && !$this->rules->spends->hasSufficientResources(
-            $game->getSpaceId(),
-            $game->getRulesRevision(),
-            $sheet,
-            $spends,
-        )) {
+        if (
+            $spends !== [] && !$this->rules->spends->hasSufficientResources(
+                $game->getSpaceId(),
+                $game->getRulesRevision(),
+                $sheet,
+                $spends,
+            )
+        ) {
             throw new GameInvalidException($subject . ' attacker resource is insufficient');
         }
 

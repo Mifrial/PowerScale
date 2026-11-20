@@ -374,6 +374,7 @@ final class GameChecks implements IGameChecks
 
         return $offers;
     }
+
     /**
      * Собирает доступ к сторонам проверки.
      *

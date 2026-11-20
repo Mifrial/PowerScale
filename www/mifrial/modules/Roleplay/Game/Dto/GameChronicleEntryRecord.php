@@ -144,10 +144,4 @@ final class GameChronicleEntryRecord
     {
         return $this->updatedAt;
     }
-
-
-
-
-
-
 }

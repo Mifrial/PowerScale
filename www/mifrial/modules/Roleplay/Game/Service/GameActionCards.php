@@ -105,12 +105,6 @@ final class GameActionCards
         return $spec;
     }
 
-
-
-
-
-
-
     /**
      * Нужен ли карточке предыдущий удар.
      *

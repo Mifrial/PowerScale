@@ -289,6 +289,4 @@ final class LoreWorldRepository
 
         return ['LOGIC' => 'AND', ...$clauses];
     }
-
-
 }

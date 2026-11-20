@@ -31,6 +31,7 @@ final class GameNpcTagNormalizer
             if ($normalized === null || isset($seenCodes[$normalized['code']])) {
                 continue;
             }
+
             $seenCodes[$normalized['code']] = true;
             $tags[] = $normalized;
         }
@@ -108,13 +109,16 @@ final class GameNpcTagNormalizer
         if (!is_string($rawTag)) {
             throw new ActionException('INVALID_PARAMS', 'Invalid parameter: tags');
         }
+
         $label = trim($rawTag);
         if ($label === '') {
             return null;
         }
+
         if (mb_strlen($label) > self::MAX_LENGTH) {
             throw new ActionException('INVALID_PARAMS', 'Invalid parameter: tags');
         }
+
         $code = $this->codeOf($label);
 
         return $code === '' ? null : ['code' => $code, 'label' => $label];

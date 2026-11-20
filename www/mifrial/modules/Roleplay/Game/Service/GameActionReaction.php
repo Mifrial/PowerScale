@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Roleplay\Character\Dto\CharacterResolvedRule;
 use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
@@ -226,7 +227,7 @@ final class GameActionReaction
      * @throws GameInvalidException Если эффектов нет или их два.
      */
     private function effect(
-        \Mifrial\Roleplay\Character\Dto\CharacterResolvedRule $rule,
+        CharacterResolvedRule $rule,
         ReactionModifier $reaction,
         string $role,
     ): array {
@@ -490,5 +491,4 @@ final class GameActionReaction
             $this->value->spellParent($target),
         );
     }
-
 }

@@ -144,8 +144,6 @@ final class GameProcessRules
         return $counters;
     }
 
-
-
     /**
      * Цена шага в ресурсах.
      *

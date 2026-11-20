@@ -33,8 +33,6 @@ final class GamePendingActionReduce
         return $kept;
     }
 
-
-
     /**
      * Снимает хвосты прошлого действия: их поглощает текущее действие.
      *
@@ -85,8 +83,6 @@ final class GamePendingActionReduce
         return $type !== 'next_action_attack_accuracy'
             || GamePendingActionScope::applies($effect['scope'] ?? null, $profileType, $hitNumber);
     }
-
-
 
     /**
      * Оставляет хвост смягчения только для атаки, уложившейся в потолок ОД.

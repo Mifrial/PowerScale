@@ -300,5 +300,4 @@ final class GameStrikeTargetClose
 
         return $run;
     }
-
 }

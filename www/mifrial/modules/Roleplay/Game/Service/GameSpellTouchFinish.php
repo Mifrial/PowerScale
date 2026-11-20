@@ -191,6 +191,7 @@ final class GameSpellTouchFinish
                 $turnThread,
             );
         }
+
         if ($activeEffect instanceof GameActiveEffectRecord) {
             $effectThread = GameCombatThread::buildTurn(
                 $run->battle->getId(),
@@ -199,6 +200,7 @@ final class GameSpellTouchFinish
             );
             $this->activeEffectChat->appliedAt($game, $run->scope->actorUserId, $activeEffect, $effectThread);
         }
+
         $this->setResult($run, $check, $damage, $version, null, [
             'type' => $prepared->casterKind,
             'id' => $prepared->casterId,

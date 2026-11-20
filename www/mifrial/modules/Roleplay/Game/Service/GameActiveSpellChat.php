@@ -190,7 +190,8 @@ final class GameActiveSpellChat
             ['type' => 'chat_speaker', 'payload' => $this->tokens->getSpeakerOf(
                 $spell->getCasterKind(),
                 $spell->getCasterId(),
-            )],
+            ),
+            ],
         ];
     }
 

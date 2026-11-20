@@ -7,7 +7,6 @@ namespace Mifrial\Roleplay\Scene\Service;
 use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Core\Kernel\Interface\Service\ITransactionRunner;
 use Mifrial\Roleplay\Scene\Dto\SceneDetail;
-use Mifrial\Roleplay\Scene\Dto\SceneRecord;
 use Mifrial\Roleplay\Scene\Exception\SceneInvalidException;
 use Mifrial\Roleplay\Scene\Exception\SceneVersionConflictException;
 

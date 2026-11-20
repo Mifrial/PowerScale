@@ -55,8 +55,6 @@ final class GameDeliveryListener implements IEventListener
         $events->on(self::EVENT, new self($delivery));
     }
 
-
-
     /**
      * Вставляет строку, если пары ещё нет.
      *

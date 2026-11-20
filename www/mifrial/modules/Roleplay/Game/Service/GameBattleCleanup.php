@@ -60,6 +60,7 @@ final class GameBattleCleanup
                 $activeEffects->deleteForBattle($battleId);
                 $battles->delete($battleId);
             }
+
             $this->sessionRepository->deleteSession($sessionId);
         });
     }

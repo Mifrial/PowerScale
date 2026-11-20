@@ -59,6 +59,7 @@ final class GameNpcTagColorRepository
 
                 continue;
             }
+
             $color = $this->palette->pickFree($code, $usedColors);
             $colors[$code] = $color;
             $usedColors[] = $color;
@@ -80,6 +81,7 @@ final class GameNpcTagColorRepository
         if ($codes === []) {
             return;
         }
+
         $colors = $this->getColorsOfGame($gameId);
         $stored = $this->getStoredColors($gameId);
         $rows = [];
@@ -87,8 +89,10 @@ final class GameNpcTagColorRepository
             if (isset($stored[$code]) || !isset($colors[$code])) {
                 continue;
             }
+
             $rows[] = ['game_id' => $gameId, 'code' => $code, 'color' => $colors[$code]];
         }
+
         if ($rows !== []) {
             $this->colorRecords->addMany($rows);
         }
@@ -126,6 +130,7 @@ final class GameNpcTagColorRepository
                 throw new ActionException('INVALID_PARAMS', 'Invalid parameter: colors');
             }
         }
+
         $this->smartTableGateway->transaction(function () use ($gameId, $colors): void {
             $existing = $this->getColorIds($gameId, array_keys($colors));
             foreach ($colors as $code => $color) {
@@ -134,6 +139,7 @@ final class GameNpcTagColorRepository
 
                     continue;
                 }
+
                 $this->colorRecords->add(['game_id' => $gameId, 'code' => $code, 'color' => $color]);
             }
         });
@@ -155,10 +161,12 @@ final class GameNpcTagColorRepository
             if (!is_array($rawColor)) {
                 throw new ActionException('INVALID_PARAMS', 'Invalid parameter: colors');
             }
+
             $code = $rawColor['code'] ?? null;
             if (!is_string($code) || $code === '' || isset($colors[$code])) {
                 throw new ActionException('INVALID_PARAMS', 'Invalid parameter: colors');
             }
+
             $colors[$code] = $this->normalizer->normalizeColor($rawColor['color'] ?? null);
         }
 
@@ -212,6 +220,7 @@ final class GameNpcTagColorRepository
                 $codes[$code] = $code;
             }
         }
+
         ksort($codes);
 
         return array_values($codes);
@@ -259,6 +268,7 @@ final class GameNpcTagColorRepository
         if ($codes === []) {
             return [];
         }
+
         $result = $this->colorRecords->getList(new ListQuery(
             new FilterGroup('AND', [
                 new FilterCondition('game_id', '=', $gameId),

@@ -91,9 +91,11 @@ final class CharacterItemRecorded
             }
 
             $rule = $slice->findLive($code);
-            if ($recordedKeywords !== []
+            if (
+                $recordedKeywords !== []
                 && $rule !== null
-                && array_intersect($recordedKeywords, $rule->getKeywordCodes()) === []) {
+                && array_intersect($recordedKeywords, $rule->getKeywordCodes()) === []
+            ) {
                 $problems[] = $this->problem(
                     'Item recorded spell is not allowed by the storage',
                     'reference',

@@ -24,10 +24,14 @@ final class GameDeliverySync
 
     private const COMMENT_TICKS = 15;
 
-    /** Потолок жизни одного соединения в секундах. */
+    /**
+     * Потолок жизни одного соединения в секундах.
+     */
     private const MAX_LIFETIME_SECONDS = 30;
 
-    /** Разброс потолка, чтобы вкладки не переподключались синхронно. */
+    /**
+     * Разброс потолка, чтобы вкладки не переподключались синхронно.
+     */
     private const LIFETIME_JITTER_SECONDS = 5;
 
     /**

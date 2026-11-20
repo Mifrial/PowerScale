@@ -213,8 +213,6 @@ final class GameBattleRecord
         return $turnOrder;
     }
 
-
-
     /**
      * Необязательная целочисленная колонка.
      *

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheetEngines;
+use Throwable;
 
 /**
  * Свежий лист NPC из сохранённых choices.
@@ -44,7 +45,7 @@ final class GameNpcSheetRefresh
 
         try {
             $report = $this->sheetEngines->build($choices, $spaceId, $revision, null, $sheet);
-        } catch (\Throwable) {
+        } catch (Throwable) {
             return $version;
         }
 

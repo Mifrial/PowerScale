@@ -153,7 +153,8 @@ final class GameStrikeWindow
             $actorUserId,
             $editAll,
             $viewAll,
-        )];
+        ),
+        ];
     }
 
     /**
@@ -200,7 +201,8 @@ final class GameStrikeWindow
             $actorUserId,
             $editAll,
             $viewAll,
-        )];
+        ),
+        ];
     }
 
     /**
@@ -244,7 +246,8 @@ final class GameStrikeWindow
             $actorUserId,
             $editAll,
             $viewAll,
-        )];
+        ),
+        ];
     }
 
     /**

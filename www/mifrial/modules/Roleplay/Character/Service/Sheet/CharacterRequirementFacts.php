@@ -6,23 +6,23 @@ namespace Mifrial\Roleplay\Character\Service\Sheet;
 
 use Mifrial\Roleplay\Character\Dto\CharacterChoices;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
-use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterAbilityBase;
 use Mifrial\Roleplay\Character\Dto\ResourceLimitBonus;
 use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceArithmetic;
 use Mifrial\Roleplay\Character\Service\Save\CharacterChoiceAssembler;
-use Mifrial\Roleplay\Rule\Dto\Spec\CharacteristicSpec;
-use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MagicPathGrant;
-use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
-use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
-use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
-use Mifrial\Roleplay\Rule\Value\RequirementNumbers;
-use Mifrial\Roleplay\Rule\Value\RequirementKnowledge;
-use Mifrial\Roleplay\Rule\Value\RequirementTraits;
-use Mifrial\Roleplay\Rule\Value\RequirementUnmodelled;
-use Mifrial\Roleplay\Rule\Value\RequirementValues;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterAbilityBase;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterAbilityGrantReader;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDonorGrants;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MagicPathGrant;
+use Mifrial\Roleplay\Rule\Dto\Spec\CharacteristicSpec;
+use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
+use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
+use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
+use Mifrial\Roleplay\Rule\Value\RequirementKnowledge;
+use Mifrial\Roleplay\Rule\Value\RequirementNumbers;
+use Mifrial\Roleplay\Rule\Value\RequirementTraits;
+use Mifrial\Roleplay\Rule\Value\RequirementUnmodelled;
+use Mifrial\Roleplay\Rule\Value\RequirementValues;
 
 /**
  * Собирает факты листа для проверки требований способностей.

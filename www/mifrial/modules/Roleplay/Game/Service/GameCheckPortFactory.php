@@ -141,8 +141,6 @@ final class GameCheckPortFactory
         );
     }
 
-
-
     /**
      * Шлюз.
      *

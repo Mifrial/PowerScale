@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use LogicException;
 use Mifrial\Roleplay\Game\Dto\GameStrikeSingleRun;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\PushSpec;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
@@ -229,6 +230,7 @@ final class GameStrikeSingleHits
         if ($run->contactOnly) {
             $run->result['contactOnly'] = true;
         }
+
         $this->harm($run);
     }
 
@@ -463,7 +465,7 @@ final class GameStrikeSingleHits
      */
     private function pushSpec(GameStrikeSingleRun $run): PushSpec
     {
-        return $run->pushSpec ?? throw new \LogicException('Game push spec is missing');
+        return $run->pushSpec ?? throw new LogicException('Game push spec is missing');
     }
 
     /**

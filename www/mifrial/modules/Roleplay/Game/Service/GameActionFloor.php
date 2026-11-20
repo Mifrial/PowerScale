@@ -57,8 +57,6 @@ final class GameActionFloor
         return $spends;
     }
 
-
-
     /**
      * Поднимает сумму ОД до пола.
      *
@@ -124,6 +122,7 @@ final class GameActionFloor
 
         return null;
     }
+
     /**
      * Индекс траты ресурса.
      *

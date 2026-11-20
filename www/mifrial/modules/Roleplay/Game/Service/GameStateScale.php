@@ -236,7 +236,4 @@ final class GameStateScale
 
         return $rank;
     }
-
-
-
 }

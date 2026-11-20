@@ -112,7 +112,8 @@ final class GameTurnTickBlood
                 'kind' => 'putState',
                 'stateRuleCode' => $this->consequences->singleState($game, 'maim'),
                 'value' => $maim['rating'],
-            ]],
+            ],
+            ],
             'rolls' => [['roll' => $maim, 'text' => 'Увечье крови']],
         ];
     }

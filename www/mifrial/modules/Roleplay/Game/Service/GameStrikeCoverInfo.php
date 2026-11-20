@@ -128,5 +128,4 @@ final class GameStrikeCoverInfo
             'winner' => $winnerKey !== null && $key === $winnerKey,
         ];
     }
-
 }

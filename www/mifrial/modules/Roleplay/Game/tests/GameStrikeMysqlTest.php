@@ -4564,7 +4564,6 @@ final class GameStrikeMysqlTest extends TestCase
         ];
     }
 
-
     /**
      * Улучшение «Проклятие взглядом»: дальность вместо касания.
      *
@@ -5024,8 +5023,7 @@ final class GameStrikeMysqlTest extends TestCase
         bool $innate = false,
         int $volume = 20,
         array $extraRules = [],
-    ): array
-    {
+    ): array {
         $mana ??= $volume - $this->occupiedVolume($recorded);
 
         return $this->spellScene(
@@ -5285,7 +5283,8 @@ final class GameStrikeMysqlTest extends TestCase
      *
      * @return array<string, mixed> Правило.
      */
-    private function fixedGeneratorCard(): array    {
+    private function fixedGeneratorCard(): array
+    {
         return [
             'type' => 'spell',
             'effects' => [],

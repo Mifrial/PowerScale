@@ -203,11 +203,13 @@ final class GameStrikeOpenPreparation
      */
     private function applyInventorySpend(GameRecord $game, array $choice, ?array $npcChoices): void
     {
-        if ($this->rules->cards->pushOf(
-            $game->getSpaceId(),
-            $game->getRulesRevision(),
-            $choice['actionRuleCode'],
-        ) !== null) {
+        if (
+            $this->rules->cards->pushOf(
+                $game->getSpaceId(),
+                $game->getRulesRevision(),
+                $choice['actionRuleCode'],
+            ) !== null
+        ) {
             return;
         }
 

@@ -88,8 +88,7 @@ final class CharacterSheets implements ICharacterSheets
         CharacterRuleSlice $slice,
         CharacterChoices $choices,
         bool $requireRecorded = true,
-    ): CharacterValidation
-    {
+    ): CharacterValidation {
         $problems = new CharacterProblemList();
         $this->inputChecks->check($slice, $choices, $problems, $requireRecorded);
         $this->studyPairs->check($choices, $problems);

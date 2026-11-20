@@ -307,7 +307,8 @@ final class GameStrikeRolls
                 'source_code' => 'distance',
                 'source_label' => AdvantageSourceLabels::getLabel('distance'),
                 'delta' => $penalty->getDelta(),
-            ]],
+            ],
+            ],
         ];
     }
 

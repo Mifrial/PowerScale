@@ -76,8 +76,4 @@ final class NewGameMember
     {
         return $this->role;
     }
-
-
-
-
 }

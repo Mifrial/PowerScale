@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Game\Dto\GameStrikeWideRun;
+use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 
 /**
  * Подготовка строк широкого удара к расчёту.
@@ -291,7 +292,7 @@ final class GameStrikeWidePrepare
     {
         $strikeId = $open['id'] ?? null;
         if (!is_int($strikeId)) {
-            throw new \Mifrial\Roleplay\Game\Exception\GameInvalidException('Game wide strike is not open');
+            throw new GameInvalidException('Game wide strike is not open');
         }
 
         return $strikeId;

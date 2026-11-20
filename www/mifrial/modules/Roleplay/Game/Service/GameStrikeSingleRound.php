@@ -68,11 +68,13 @@ final class GameStrikeSingleRound
             return;
         }
 
-        if ($this->rules->hitCheck->isUnconscious(
-            $game->getSpaceId(),
-            $game->getRulesRevision(),
-            $this->sheets->getTargetSheet($game, $run->target),
-        )) {
+        if (
+            $this->rules->hitCheck->isUnconscious(
+                $game->getSpaceId(),
+                $game->getRulesRevision(),
+                $this->sheets->getTargetSheet($game, $run->target),
+            )
+        ) {
             throw new GameInvalidException('Game strike defender is unconscious');
         }
     }
@@ -177,6 +179,7 @@ final class GameStrikeSingleRound
         if ($run->defenseRolled || $run->choice['reaction'] !== 'block') {
             return;
         }
+
         $game = $run->input->game;
         $run->defenderRoll = $this->resolution->rolls->blockRollOf(
             $game,

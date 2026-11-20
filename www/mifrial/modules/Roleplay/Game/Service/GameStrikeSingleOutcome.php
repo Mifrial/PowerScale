@@ -71,6 +71,7 @@ final class GameStrikeSingleOutcome
             $pre['preRollChecks'],
         );
     }
+
     /**
      * Строка итога: толчок или урон.
      *

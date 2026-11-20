@@ -9,10 +9,10 @@ namespace Mifrial\Roleplay\Lore\Service;
 use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Core\Kernel\Interface\Service\ITransactionRunner;
 use Mifrial\Core\Kernel\Value\DateTime;
+use Mifrial\Roleplay\Lore\Dto\LoreSectionValues;
 use Mifrial\Roleplay\Lore\Dto\LoreWorldDetail;
 use Mifrial\Roleplay\Lore\Dto\LoreWorldPage;
 use Mifrial\Roleplay\Lore\Dto\LoreWorldQuery;
-use Mifrial\Roleplay\Lore\Dto\LoreSectionValues;
 use Mifrial\Roleplay\Lore\Dto\LoreWorldRecord;
 use Mifrial\Roleplay\Lore\Exception\LoreInvalidException;
 use Mifrial\Roleplay\Lore\Repository\LoreArticleRepository;
@@ -247,7 +247,6 @@ final class LoreWorlds
         }
     }
 
-
     /**
      * Все статьи остаются в существующих разделах.
      *
@@ -274,5 +273,4 @@ final class LoreWorlds
             }
         }
     }
-
 }

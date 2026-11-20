@@ -453,7 +453,8 @@ final class GameStrikeConsequenceChat
         $attachments = $calc === [] ? [] : [[
             'type' => 'attack-calc',
             'payload' => $calc,
-        ]];
+        ],
+        ];
         $this->chats->send($chatId, $actorUserId, $result, $this->withThread($attachments, $thread, $speaker), null);
         if ($will !== null) {
             $this->chats->send($chatId, $actorUserId, '', $this->withThread([['type' => 'roll', 'payload' => $will['roll']]], $thread, $speaker), null);

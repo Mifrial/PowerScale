@@ -375,7 +375,6 @@ final class LoreArticles
         }
     }
 
-
     /**
      * Собирает снимок статьи.
      *

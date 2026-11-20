@@ -7,7 +7,6 @@ namespace Mifrial\Roleplay\Scene\Service;
 use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Roleplay\Scene\Dto\SceneBoardRecord;
 use Mifrial\Roleplay\Scene\Dto\SceneDetail;
-use Mifrial\Roleplay\Scene\Dto\SceneRecord;
 use Mifrial\Roleplay\Scene\Repository\SceneBoardRepository;
 use Mifrial\Roleplay\Scene\Repository\SceneElementRepository;
 use Mifrial\Roleplay\Scene\Repository\SceneEnclosureRepository;

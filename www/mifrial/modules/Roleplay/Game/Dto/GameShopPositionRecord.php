@@ -135,8 +135,4 @@ final class GameShopPositionRecord
     {
         return $this->version;
     }
-
-
-
-
 }

@@ -34,6 +34,7 @@ final class GameStrikeChecks
         private readonly GameStrikeActionCards $cards,
     ) {
     }
+
     /**
      * Проверяет выбранный удар.
      *
@@ -82,6 +83,7 @@ final class GameStrikeChecks
         $this->equipment->assertInventoryItem($choices, $itemInventoryId, $itemRuleCode, $spaceId, $rulesRevision, $instanceIndex);
         $this->assertPushProfile($spaceId, $rulesRevision, $actionRuleCode, $itemRuleCode, $profileType, $profileIndex);
     }
+
     /**
      * Проверяет число целей карточки: потолок `max_targets` и режим.
      *
@@ -120,6 +122,7 @@ final class GameStrikeChecks
             throw new GameInvalidException('Game strike target count is invalid');
         }
     }
+
     /**
      * Предмет блока — живой предмет со щитом или оружием.
      *
@@ -139,6 +142,7 @@ final class GameStrikeChecks
             throw new GameInvalidException('Game strike block item is invalid');
         }
     }
+
     /**
      * Предмет годится для блока против толчка.
      *
@@ -170,6 +174,7 @@ final class GameStrikeChecks
 
         throw new GameInvalidException('Game push block item is invalid');
     }
+
     /**
      * Проверяет выбранную строку и профиль блока.
      *
@@ -208,6 +213,7 @@ final class GameStrikeChecks
             throw new GameInvalidException('Game strike block profile is invalid');
         }
     }
+
     /**
      * Текущие проверочные модификаторы карточки действия.
      *
@@ -237,6 +243,7 @@ final class GameStrikeChecks
 
         return $rows;
     }
+
     /**
      * Живое правило.
      *
@@ -256,6 +263,7 @@ final class GameStrikeChecks
             throw new GameInvalidException('Game strike rule is not live');
         }
     }
+
     /**
      * Профиль допустим для толчка.
      *
@@ -300,6 +308,7 @@ final class GameStrikeChecks
             throw new GameInvalidException('Game push profile is invalid');
         }
     }
+
     /**
      * Предмет подходит для толчка руками или щитом.
      *
@@ -315,6 +324,7 @@ final class GameStrikeChecks
             throw new GameInvalidException('Game push profile is invalid');
         }
     }
+
     /**
      * Предмет годится для выбранного толчка.
      *
@@ -334,6 +344,7 @@ final class GameStrikeChecks
             default => false,
         };
     }
+
     /**
      * Предмет закрывает толчок по спеке.
      *
@@ -352,6 +363,7 @@ final class GameStrikeChecks
             default => false,
         };
     }
+
     /**
      * Есть ли у предмета рубящий или дробящий удар.
      *

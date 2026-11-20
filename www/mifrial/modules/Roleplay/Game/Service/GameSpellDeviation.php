@@ -204,7 +204,8 @@ final class GameSpellDeviation
             'stateRuleCode' => $code,
             'value' => $strength,
             'boundSourceKey' => $sourceKey,
-        ]];
+        ],
+        ];
     }
 
     /**

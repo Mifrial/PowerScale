@@ -254,5 +254,4 @@ final class GameStrikeConsequenceStates
 
         return $spec->isMaim();
     }
-
 }

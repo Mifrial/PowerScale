@@ -121,8 +121,4 @@ final class GameNpcRecord
     {
         return $this->visibility;
     }
-
-
-
-
 }

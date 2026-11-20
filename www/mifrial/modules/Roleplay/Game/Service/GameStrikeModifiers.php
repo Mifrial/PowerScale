@@ -52,6 +52,7 @@ final class GameStrikeModifiers
 
         return $rows;
     }
+
     /**
      * Текущий сдвиг характеристики атаки карточки действия.
      *
@@ -87,6 +88,7 @@ final class GameStrikeModifiers
             ),
         );
     }
+
     /**
      * Сдвиг характеристики атаки с бонусом от рейтинга успеха.
      *
@@ -130,6 +132,7 @@ final class GameStrikeModifiers
 
         return $this->netSourceDeltas($entries);
     }
+
     /**
      * Сдвиг характеристики урона от рейтинга успеха карточки действия.
      *
@@ -157,6 +160,7 @@ final class GameStrikeModifiers
             $this->successModifier->entriesFrom($base->getActionEffects(), $profileType, $hitNumber, $success),
         );
     }
+
     /**
      * База пассивной карточки с уровнем ≥ 1.
      *
@@ -233,6 +237,7 @@ final class GameStrikeModifiers
             $abilityLevels,
         );
     }
+
     /**
      * Нетто вкладов: один источник — сильнейший плюс и сильнейший минус.
      *

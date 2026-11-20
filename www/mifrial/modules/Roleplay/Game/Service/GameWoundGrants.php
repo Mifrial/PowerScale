@@ -39,8 +39,6 @@ final class GameWoundGrants
         return $grants;
     }
 
-
-
     /**
      * Есть грант снятия потолка.
      *
@@ -93,6 +91,7 @@ final class GameWoundGrants
 
         return $touched;
     }
+
     /**
      * Гранты одной купленной способности.
      *

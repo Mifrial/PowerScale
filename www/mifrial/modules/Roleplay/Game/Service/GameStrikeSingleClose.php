@@ -74,6 +74,7 @@ final class GameStrikeSingleClose
         if ($early !== null) {
             return $early;
         }
+
         return $this->write->finish($run);
     }
 }

@@ -909,19 +909,20 @@ final class CharacterLiveComputeTest extends TestCase
      * @return CharacterResolvedRule Правило.
      */
     private function spell(string $code, int $cost, bool $upgrade = false): CharacterResolvedRule
-    {        return $this->ability($code, array_merge([
-            'type' => 'spell',
-            'zones' => ['or' => ['kind' => 'array', 'levels_cost' => [$cost]]],
-            'spell' => [
-                'power' => ['base' => 3, 'size' => 0],
-                'control' => ['base' => 3, 'size' => 0],
-                'targeting' => 'none',
-                'duration' => ['type' => 'instant'],
-            ],
-            'parameters' => [],
-            'hit_resolution' => ['type' => 'none'],
-            'action_components' => [],
-        ], $upgrade ? ['spell_upgrade' => []] : []));
+    {
+        return $this->ability($code, array_merge([
+                'type' => 'spell',
+                'zones' => ['or' => ['kind' => 'array', 'levels_cost' => [$cost]]],
+                'spell' => [
+                    'power' => ['base' => 3, 'size' => 0],
+                    'control' => ['base' => 3, 'size' => 0],
+                    'targeting' => 'none',
+                    'duration' => ['type' => 'instant'],
+                ],
+                'parameters' => [],
+                'hit_resolution' => ['type' => 'none'],
+                'action_components' => [],
+            ], $upgrade ? ['spell_upgrade' => []] : []));
     }
 
     /**

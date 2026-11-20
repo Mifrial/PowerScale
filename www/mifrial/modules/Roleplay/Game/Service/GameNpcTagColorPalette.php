@@ -9,10 +9,14 @@ namespace Mifrial\Roleplay\Game\Service;
  */
 final class GameNpcTagColorPalette
 {
-    /** Цвет, который подставляется, если карта games вернула код без оттенка. */
+    /**
+     * Цвет, который подставляется, если карта games вернула код без оттенка.
+     */
     public const FALLBACK_COLOR = '#000000';
 
-    /** @var array<int, string> Заранее подобранные контрастные оттенки. */
+    /**
+     * @var array<int, string> Заранее подобранные контрастные оттенки.
+     */
     private const PALETTE = [
         '#42B883', '#3B82F6', '#F59E0B', '#EF4444', '#8B5CF6', '#14B8A6',
         '#EC4899', '#6366F1', '#84CC16', '#F97316', '#06B6D4', '#A855F7',

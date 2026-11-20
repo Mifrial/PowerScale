@@ -180,6 +180,7 @@ final class GameSpellCastFacts
         if ($rangeLimit !== null && $distance->compare(new DimensionalNumber($rangeLimit, 0)) > 0) {
             throw new GameInvalidException('Game spell target is out of range');
         }
+
         $distanceIpari = $distance->toInteger();
 
         $target = $this->target($game, $slice, $body, $spell, $upgrades->isRange());

@@ -15,26 +15,38 @@ final class GameStrikeCoverRun
 {
     public GameRecord $game;
 
-    /** @var array<string, mixed> */
+    /**
+     * @var array<string, mixed>
+     */
     public array $open;
 
-    /** @var array<string, mixed> */
+    /**
+     * @var array<string, mixed>
+     */
     public array $conditions;
 
-    /** @var array<string, mixed> */
+    /**
+     * @var array<string, mixed>
+     */
     public array $choice;
 
-    /** @var array<string, mixed> */
+    /**
+     * @var array<string, mixed>
+     */
     public array $attackerRoll;
 
     public string $hitCode;
 
     public CharacterRuleSlice $slice;
 
-    /** @var array<string, mixed> */
+    /**
+     * @var array<string, mixed>
+     */
     public array $pending;
 
-    /** @var array<string, mixed> */
+    /**
+     * @var array<string, mixed>
+     */
     public array $targetPending;
 
     public string $profileType;
@@ -45,6 +57,8 @@ final class GameStrikeCoverRun
 
     public int $targetSheetVersion = 0;
 
-    /** @var array<int, array<string, mixed>> */
+    /**
+     * @var array<int, array<string, mixed>>
+     */
     public array $marks = [];
 }

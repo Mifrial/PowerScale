@@ -496,6 +496,7 @@ final class GameSpellCast
                 $prepared->sourceKey,
             );
         }
+
         if ($this->durations->isSustained($prepared->spell->getSpell()->getDuration())) {
             $this->activeGuard->assertCasterLimit(
                 $battle->getId(),
@@ -504,6 +505,7 @@ final class GameSpellCast
                 $prepared->path->getActiveSpellLimit(),
             );
         }
+
         $actorKey = $prepared->casterKind . ':' . $prepared->casterId;
         if ($prepaid) {
             if ($prepared->target !== null) {
@@ -898,6 +900,7 @@ final class GameSpellCast
                 $thread,
             );
         }
+
         if ($activeEffect instanceof GameActiveEffectRecord) {
             $thread = GameCombatThread::buildTurn($battle->getId(), $battle->getRound(), $battle->getActiveIndex());
             $this->activeEffectChat->appliedAt($game, $actorUserId, $activeEffect, $thread);
@@ -1213,6 +1216,7 @@ final class GameSpellCast
                 'id' => (int) $pendingCast['target']['id'],
             ];
         }
+
         $activeEffect = $this->activeEffectCreate->fromCast(
             $game,
             $prepared,

@@ -9,6 +9,7 @@ use Mifrial\Roleplay\Game\Dto\GameProcessRecord;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ProcessSpec;
 
 /**
  * Панель процесса: доступные шаги и закрытие чужой атакой.
@@ -136,7 +137,7 @@ final class GameProcessView
      *
      * @throws GameInvalidException Если спека битая.
      */
-    private function spec(GameRecord $game, GameProcessRecord $row): \Mifrial\Roleplay\Rule\Dto\Spec\Ability\ProcessSpec
+    private function spec(GameRecord $game, GameProcessRecord $row): ProcessSpec
     {
         $slice = $this->strikeRules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
 
@@ -154,7 +155,7 @@ final class GameProcessView
      * @throws GameInvalidException Если шаг чужой.
      */
     private function steps(
-        \Mifrial\Roleplay\Rule\Dto\Spec\Ability\ProcessSpec $spec,
+        ProcessSpec $spec,
         GameProcessRecord $row,
     ): array {
         $available = $this->rules->availableSteps(
@@ -184,7 +185,7 @@ final class GameProcessView
      * @throws GameInvalidException Если шаг чужой.
      */
     private function step(
-        \Mifrial\Roleplay\Rule\Dto\Spec\Ability\ProcessSpec $spec,
+        ProcessSpec $spec,
         string $code,
         array $counters,
     ): array {

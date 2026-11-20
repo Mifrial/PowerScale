@@ -5,14 +5,14 @@ declare(strict_types=1);
 use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
 use Mifrial\Roleplay\Lore\Action\ArchiveLoreArticleAction;
 use Mifrial\Roleplay\Lore\Action\ArchiveLoreWorldAction;
+use Mifrial\Roleplay\Lore\Action\ExportLoreWorldAction;
 use Mifrial\Roleplay\Lore\Action\FindLoreArticlePageAction;
 use Mifrial\Roleplay\Lore\Action\FindLoreReaderCandidatesAction;
-use Mifrial\Roleplay\Lore\Action\ExportLoreWorldAction;
 use Mifrial\Roleplay\Lore\Action\FindLoreWorldPageAction;
 use Mifrial\Roleplay\Lore\Action\GetLoreArticleAction;
 use Mifrial\Roleplay\Lore\Action\GetLoreWorldAction;
-use Mifrial\Roleplay\Lore\Action\SaveLoreArticleAction;
 use Mifrial\Roleplay\Lore\Action\ImportLoreWorldAction;
+use Mifrial\Roleplay\Lore\Action\SaveLoreArticleAction;
 use Mifrial\Roleplay\Lore\Action\SaveLoreTreeAction;
 use Mifrial\Roleplay\Lore\Action\SaveLoreWorldAction;
 use Mifrial\Roleplay\Lore\Container\LoreContainer;
@@ -53,7 +53,7 @@ return [
             return new SaveLoreTreeAction((new LorePortFactory())->fromWorldContainer($serviceLocator));
         },
         FindLoreArticlePageAction::class => static function (
-            IServiceLocator $serviceLocator
+            IServiceLocator $serviceLocator,
         ): FindLoreArticlePageAction {
             return new FindLoreArticlePageAction((new LorePortFactory())->fromArticleContainer($serviceLocator));
         },
@@ -73,7 +73,7 @@ return [
             return new ImportLoreWorldAction((new LorePortFactory())->fromTransferContainer($serviceLocator));
         },
         FindLoreReaderCandidatesAction::class => static function (
-            IServiceLocator $serviceLocator
+            IServiceLocator $serviceLocator,
         ): FindLoreReaderCandidatesAction {
             return new FindLoreReaderCandidatesAction((new LorePortFactory())->fromArticleContainer($serviceLocator));
         },
