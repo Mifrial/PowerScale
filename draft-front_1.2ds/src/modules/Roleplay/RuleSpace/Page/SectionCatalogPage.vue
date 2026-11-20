@@ -8,6 +8,7 @@ import { abilitySectionTreeService } from '@/modules/Roleplay/RuleSpace/Service/
 import SectionTreeEditor from '@/modules/Roleplay/RuleSpace/Component/Section/SectionTreeEditor.vue';
 import SectionEditorDialog from '@/modules/Roleplay/RuleSpace/Component/Section/SectionEditorDialog.vue';
 import PublishDialog from '@/modules/Roleplay/RuleSpace/Component/PublishDialog.vue';
+import ConfirmDialog from '@/modules/Core/UI/Component/ConfirmDialog.vue';
 import type { AbilitySection } from '@/modules/Roleplay/RuleSpace/Dto/AbilitySection';
 import type { SectionDropPlacement } from '@/modules/Roleplay/RuleSpace/Enum/SectionDropPlacement';
 
@@ -41,6 +42,17 @@ const showPublish = ref(false);
 const editorMode = ref<'create' | 'edit'>('create');
 const editorSection = ref<AbilitySection | null>(null);
 const createParentCode = ref<string | null>(null);
+const pendingRemoveCode = ref<string | null>(null);
+
+const removeTargetName = computed(
+  () => sections.value.find((section) => section.code === pendingRemoveCode.value)?.name ?? '',
+);
+const confirmOpen = computed({
+  get: () => pendingRemoveCode.value !== null,
+  set: (value: boolean) => {
+    if (!value) pendingRemoveCode.value = null;
+  },
+});
 
 const parentPath = computed(() => {
   const flat = abilitySectionTreeService.flatten(sections.value);
@@ -135,9 +147,21 @@ function onSave(payload: { code: string; name: string; catalogRootFor: string | 
   if (ok) showEditor.value = false;
 }
 
+function requestRemove(code: string): void {
+  if (!canEdit.value) return;
+  pendingRemoveCode.value = code;
+}
+
+function confirmRemove(): void {
+  const code = pendingRemoveCode.value;
+  if (code !== null) removeSection(code);
+  pendingRemoveCode.value = null;
+}
+
 function onRemove(): void {
   if (!editorSection.value) return;
-  if (removeSection(editorSection.value.code)) showEditor.value = false;
+  requestRemove(editorSection.value.code);
+  showEditor.value = false;
 }
 
 function onDrop(sourceCode: string, targetCode: string, placement: SectionDropPlacement): void {
@@ -211,9 +235,18 @@ function onPublishError(message: string): void {
       v-else
       :sections="sections"
       :readonly="!canEdit"
+      :remove-block-reason="removeBlockReason"
       @edit="openEdit"
       @add-child="openCreate"
+      @remove="requestRemove"
       @drop="onDrop"
+    />
+
+    <ConfirmDialog
+      v-model="confirmOpen"
+      title="Удалить секцию"
+      :text="`Секция «${removeTargetName}» будет удалена из черновика.`"
+      @confirm="confirmRemove"
     />
 
     <SectionEditorDialog

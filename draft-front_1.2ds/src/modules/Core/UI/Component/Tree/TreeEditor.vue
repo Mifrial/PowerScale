@@ -13,6 +13,8 @@ const props = withDefaults(
     selectedId?: string | null;
     editLabel?: string;
     addChildLabel?: string;
+    removeLabel?: string;
+    removeBlockReason?: (id: string) => string | null;
   }>(),
   {
     readonly: false,
@@ -20,12 +22,15 @@ const props = withDefaults(
     selectedId: null,
     editLabel: 'Редактировать',
     addChildLabel: 'Добавить дочерний',
+    removeLabel: 'Удалить',
+    removeBlockReason: () => () => null,
   },
 );
 
 const emit = defineEmits<{
   edit: [id: string];
   addChild: [id: string];
+  remove: [id: string];
   activate: [id: string];
   drop: [sourceId: string, targetId: string, placement: TreeDropPlacement];
 }>();
@@ -36,6 +41,19 @@ const dropId = ref<string | null>(null);
 const dropPlacement = ref<TreeDropPlacement | null>(null);
 
 const treeNodes = computed(() => treeNodeService.nest(props.nodes));
+const removeReasons = computed<Record<string, string>>(() => {
+  const reasons: Record<string, string> = {};
+  for (const node of props.nodes) {
+    const reason = props.removeBlockReason(node.id);
+    if (reason) reasons[node.id] = reason;
+  }
+
+  return reasons;
+});
+
+function removeTitle(id: string): string {
+  return removeReasons.value[id] ?? props.removeLabel;
+}
 
 watch(
   treeNodes,
@@ -116,6 +134,19 @@ function onDrop(targetId: string): void {
       >
         <v-icon size="16">mdi-plus</v-icon>
       </v-btn>
+      <span :title="removeTitle(node.id)">
+        <v-btn
+          icon
+          variant="text"
+          size="x-small"
+          class="tree-editor__icon"
+          :aria-label="props.removeLabel"
+          :disabled="!!removeReasons[node.id]"
+          @click.stop="emit('remove', node.id)"
+        >
+          <v-icon size="16">mdi-delete-outline</v-icon>
+        </v-btn>
+      </span>
     </template>
   </TreeView>
 </template>

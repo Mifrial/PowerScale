@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { TreeNode } from '@/modules/Core/UI/Dto/Tree/TreeNode';
+import type { TreeNodeSlotProps } from '@/modules/Core/UI/Dto/Tree/TreeNodeSlotProps';
 import type { TreeDropPlacement } from '@/modules/Core/UI/Enum/TreeDropPlacement';
 import TreeViewNode from '@/modules/Core/UI/Component/Tree/TreeViewNode.vue';
 
@@ -22,6 +23,10 @@ const emit = defineEmits<{
   dragover: [id: string, placement: TreeDropPlacement];
   drop: [id: string];
   dragend: [];
+}>();
+
+defineSlots<{
+  prepend(props: TreeNodeSlotProps): unknown;
 }>();
 
 const didDrag = ref(false);
@@ -126,7 +131,9 @@ function onDrop(event: DragEvent): void {
         @drop="emit('drop', $event)"
         @dragend="emit('dragend')"
       >
-        <slot name="prepend" :node="child" :has-children="child.children.length > 0" />
+        <template #prepend="{ node, hasChildren }">
+          <slot name="prepend" :node="node" :has-children="hasChildren" />
+        </template>
       </TreeViewNode>
     </div>
   </div>

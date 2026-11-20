@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import type { LoreSectionInput } from '@/modules/Roleplay/Lore/Dto/LoreSectionInput';
 import type { LoreSectionDropPlacement } from '@/modules/Roleplay/Lore/Enum/LoreSectionDropPlacement';
 import TreeEditor from '@/modules/Core/UI/Component/Tree/TreeEditor.vue';
+import ConfirmDialog from '@/modules/Core/UI/Component/ConfirmDialog.vue';
 import LoreSectionDialog from '@/modules/Roleplay/Lore/Component/LoreSectionDialog.vue';
 import { loreSectionTreeService } from '@/modules/Roleplay/Lore/Service/Instance/loreSectionTreeService';
 
@@ -24,6 +25,7 @@ const dialogOpen = ref(false);
 const dialogMode = ref<'create' | 'edit'>('create');
 const editedCode = ref<string | null>(null);
 const dialogParentCode = ref<string | null>(null);
+const pendingRemoveCode = ref<string | null>(null);
 
 const sections = computed(() => loreSectionTreeService.normalize(props.modelValue));
 const nodes = computed(() =>
@@ -48,18 +50,30 @@ const parentOptions = computed(() => {
 
   return items;
 });
-const removeBlocked = computed(() => {
-  const section = editedSection.value;
-  if (!section) return null;
-  if (loreSectionTreeService.hasChildren(sections.value, section.code)) {
+function removeBlockReason(code: string): string | null {
+  if (loreSectionTreeService.hasChildren(sections.value, code)) {
     return 'Сначала перенесите дочерние разделы.';
   }
-  const articleCount = props.articleCounts[section.code] ?? 0;
+  const articleCount = props.articleCounts[code] ?? 0;
   if (articleCount > 0) {
     return `В разделе ${articleCount} статей: сначала перенесите их в другой раздел.`;
   }
 
   return null;
+}
+const removeBlocked = computed(() => {
+  const section = editedSection.value;
+
+  return section ? removeBlockReason(section.code) : null;
+});
+const removeTargetName = computed(
+  () => sections.value.find((section) => section.code === pendingRemoveCode.value)?.name ?? '',
+);
+const confirmOpen = computed({
+  get: () => pendingRemoveCode.value !== null,
+  set: (value: boolean) => {
+    if (!value) pendingRemoveCode.value = null;
+  },
 });
 const dialogParentPath = computed(() => {
   if (editedSection.value) return sectionPath(editedSection.value.code);
@@ -130,9 +144,19 @@ function onSave(payload: {
   dialogOpen.value = false;
 }
 
+function requestRemove(code: string): void {
+  pendingRemoveCode.value = code;
+}
+
+function confirmRemove(): void {
+  const code = pendingRemoveCode.value;
+  if (code !== null) emitValue(loreSectionTreeService.remove(sections.value, code));
+  pendingRemoveCode.value = null;
+}
+
 function onRemove(): void {
   if (editedCode.value === null || removeBlocked.value) return;
-  emitValue(loreSectionTreeService.remove(sections.value, editedCode.value));
+  requestRemove(editedCode.value);
   dialogOpen.value = false;
 }
 
@@ -159,11 +183,21 @@ defineExpose({ openRootCreate });
         empty-text="Разделов пока нет"
         edit-label="Редактировать раздел"
         add-child-label="Добавить подраздел"
+        remove-label="Удалить раздел"
+        :remove-block-reason="removeBlockReason"
         @edit="openEdit"
         @add-child="openCreate"
+        @remove="requestRemove"
         @drop="onDrop"
       />
     </div>
+
+    <ConfirmDialog
+      v-model="confirmOpen"
+      title="Удалить раздел"
+      :text="`Раздел «${removeTargetName}» будет удалён.`"
+      @confirm="confirmRemove"
+    />
 
     <LoreSectionDialog
       v-model="dialogOpen"
