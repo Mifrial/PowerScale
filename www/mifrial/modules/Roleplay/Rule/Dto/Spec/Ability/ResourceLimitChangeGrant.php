@@ -17,7 +17,8 @@ final class ResourceLimitChangeGrant implements AbilityGrant
      * @param string $resourceCode Поле.
      * @param string $sourceCode Поле.
      * @param ScalarFormula $amount Поле.
-     * @param bool $permanent Поле.     *
+     * @param bool $permanent Поле.
+     *
      * @return void
      */
     public function __construct(

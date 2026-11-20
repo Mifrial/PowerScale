@@ -33,7 +33,7 @@ final class GameCharacterHttp
      * @param IGames $games Игра и роль.
      * @param IGameMemberships $memberships Строка персонажа.
      * @param ICharacters $characters Actual уже отобранных строк.
-     * @param GameCharacterReview $review reviewState.
+     * @param GameCharacterReview $review ReviewState.
      * @param GameCharacterViewAssembler $viewAssembler JSON.
      *
      * @return void

@@ -238,7 +238,8 @@ final class GameStrikeAttack
             'itemRuleCode' => $values['itemRuleCode'],
             'profileType' => $values['profileType'],
             'profileIndex' => $values['profileIndex'],
-            ...($values['profileType'] === 'shoot' ? ['ammunitionInventoryId' => $values['ammunitionInventoryId']] : []),
+            ...($values['profileType'] === 'shoot' ? ['ammunitionInventoryId' => $values['ammunitionInventoryId']]
+                : []),
             'instanceIndex' => $values['instanceIndex'],
             'conditions' => $conditions,
             'chosenAmounts' => $values['chosenAmounts'],

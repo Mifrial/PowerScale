@@ -17,7 +17,8 @@ final class StateModifyGrant implements AbilityGrant
      * @param string $stateCode Поле.
      * @param string $sourceCode Поле.
      * @param ScalarFormula $amount Поле.
-     * @param bool $permanent Поле.     *
+     * @param bool $permanent Поле.
+     *
      * @return void
      */
     public function __construct(

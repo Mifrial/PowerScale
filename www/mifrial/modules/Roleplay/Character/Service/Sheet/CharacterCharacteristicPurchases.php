@@ -69,7 +69,12 @@ final class CharacterCharacteristicPurchases
         $level = isset($seen[$code]) ? null : $this->levelOf($slice, $raceCode, $purchase);
         $seen[$code] = true;
         if ($level === null) {
-            $problems->add('CHARACTER_PURCHASE', 'Characteristic purchase is not on the race ladder', 'requirement', 'characteristicPurchases.' . $index);
+            $problems->add(
+                'CHARACTER_PURCHASE',
+                'Characteristic purchase is not on the race ladder',
+                'requirement',
+                'characteristicPurchases.' . $index,
+            );
 
             return null;
         }
@@ -86,8 +91,11 @@ final class CharacterCharacteristicPurchases
      *
      * @return RacePurchaseLevel|null Ступень или null.
      */
-    private function levelOf(CharacterRuleSlice $slice, ?string $raceCode, CharacterCharacteristicPurchase $purchase): ?RacePurchaseLevel
-    {
+    private function levelOf(
+        CharacterRuleSlice $slice,
+        ?string $raceCode,
+        CharacterCharacteristicPurchase $purchase,
+    ): ?RacePurchaseLevel {
         $row = $this->characteristic($slice, $raceCode, $purchase->getCharacteristicCode());
         if ($row === null || $row->getMode() !== 'purchased') {
             return null;
@@ -111,8 +119,11 @@ final class CharacterCharacteristicPurchases
      *
      * @return RaceCharacteristic|null Строка или null.
      */
-    private function characteristic(CharacterRuleSlice $slice, ?string $raceCode, string $characteristicCode): ?RaceCharacteristic
-    {
+    private function characteristic(
+        CharacterRuleSlice $slice,
+        ?string $raceCode,
+        string $characteristicCode,
+    ): ?RaceCharacteristic {
         $spec = $this->raceSpec($slice, $raceCode);
 
         return $spec === null ? null : $this->findCharacteristic($spec, $characteristicCode);

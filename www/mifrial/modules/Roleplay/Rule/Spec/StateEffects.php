@@ -185,7 +185,9 @@ final class StateEffects
 
         return match ($kind) {
             'fixed' => new FixedDecay(SpecShape::int($decay, 'value')),
-            'dimensional' => new DimensionalDecay(new DimensionalNumber(SpecShape::int($decay, 'base'), SpecShape::int($decay, 'size'))),
+            'dimensional' => new DimensionalDecay(
+                new DimensionalNumber(SpecShape::int($decay, 'base'), SpecShape::int($decay, 'size')),
+            ),
             'characteristic' => new CharacteristicDecay(
                 SpecShape::string($decay, 'characteristic_code'),
                 SpecShape::int($decay, 'modifier'),

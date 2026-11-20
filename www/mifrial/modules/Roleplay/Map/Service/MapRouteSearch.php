@@ -90,8 +90,14 @@ final class MapRouteSearch
      *
      * @return void
      */
-    private function expand(array $field, int $key, array $goal, array &$costs, array &$previous, SplPriorityQueue $queue): void
-    {
+    private function expand(
+        array $field,
+        int $key,
+        array $goal,
+        array &$costs,
+        array &$previous,
+        SplPriorityQueue $queue,
+    ): void {
         $columns = $field['columns'];
         $x = $key % $columns;
         $y = intdiv($key, $columns);
@@ -132,7 +138,8 @@ final class MapRouteSearch
 
         if (
             $delta[0] !== 0 && $delta[1] !== 0
-            && (!$this->grid->passable($field, $x + $delta[0], $y) || !$this->grid->passable($field, $x, $y + $delta[1]))
+            && (!$this->grid->passable($field, $x + $delta[0], $y)
+                || !$this->grid->passable($field, $x, $y + $delta[1]))
         ) {
             return null;
         }

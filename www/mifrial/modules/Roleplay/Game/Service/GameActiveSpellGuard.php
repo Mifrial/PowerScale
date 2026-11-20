@@ -27,7 +27,7 @@ final class GameActiveSpellGuard
      * Источник свободен или отказ.
      *
      * @param int $battleId Бой.
-     * @param string $casterKind character или npc.
+     * @param string $casterKind Character или npc.
      * @param int $casterId Id кастера.
      * @param string $sourceKey Ключ источника.
      *
@@ -46,7 +46,7 @@ final class GameActiveSpellGuard
      * Кастер не превысил предел активных волшебств пути.
      *
      * @param int $battleId Бой.
-     * @param string $casterKind character или npc.
+     * @param string $casterKind Character или npc.
      * @param int $casterId Id кастера.
      * @param int|null $limit Предел пути; null — предела нет.
      *
@@ -67,7 +67,7 @@ final class GameActiveSpellGuard
      * Предел активных волшебств выбран.
      *
      * @param int $battleId Бой.
-     * @param string $casterKind character или npc.
+     * @param string $casterKind Character или npc.
      * @param int $casterId Id кастера.
      * @param int|null $limit Предел пути; null — предела нет.
      *
@@ -88,7 +88,7 @@ final class GameActiveSpellGuard
      * Источник свободен.
      *
      * @param int $battleId Бой.
-     * @param string $casterKind character или npc.
+     * @param string $casterKind Character или npc.
      * @param int $casterId Id кастера.
      * @param string $sourceKey Ключ источника.
      *

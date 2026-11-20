@@ -38,7 +38,7 @@ final class CharacterShopBalance
      * @param CharacterRuleSlice $slice Срез.
      * @param array<int, CharacterAbilityChoice> $abilities Выбранные способности.
      * @param array<int, CharacterInventoryChoice> $inventory Инвентарь.
-     * @param int|null $budget limits.money или null, если потолка нет.
+     * @param int|null $budget Limits.money или null, если потолка нет.
      *
      * @return array{money: int, problems: array<int, CharacterProblem>} Остаток и отказы.
      */
@@ -70,7 +70,14 @@ final class CharacterShopBalance
             return [];
         }
 
-        return [new CharacterProblem('CHARACTER_BUDGET', 'Shop cost exceeds the money budget', 'budget', 'limits.money')];
+        return [
+            new CharacterProblem(
+                'CHARACTER_BUDGET',
+                'Shop cost exceeds the money budget',
+                'budget',
+                'limits.money',
+            ),
+        ];
     }
 
     /**

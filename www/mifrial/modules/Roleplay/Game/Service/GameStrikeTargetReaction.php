@@ -139,7 +139,7 @@ final class GameStrikeTargetReaction
             $spends[] = $token['spend'];
         }
 
-        $insufficient = $this->insufficient($game, $target, $sheet, $spends);
+        $insufficient = $this->insufficient($game, $sheet, $spends);
         if (!$insufficient && $token !== null) {
             $this->cycleAfter = $token['cycle'];
             $this->tokenUsed = true;
@@ -233,7 +233,11 @@ final class GameStrikeTargetReaction
         $slice = $this->sliceOf($game, $choice);
         $reactionRuleCode = $slice === null
             ? null
-            : $this->rules->cards->reactionRuleCode($game->getSpaceId(), $game->getRulesRevision(), $choice['reaction']);
+            : $this->rules->cards->reactionRuleCode(
+                $game->getSpaceId(),
+                $game->getRulesRevision(),
+                $choice['reaction'],
+            );
         if ($slice !== null && $reactionRuleCode !== null) {
             [$spends, $pending] = $this->declare($target, $slice, $reactionRuleCode, $targetChoices, $spends, $pending);
         }
@@ -373,13 +377,12 @@ final class GameStrikeTargetReaction
      * Хватает ли ресурсов на траты.
      *
      * @param GameRecord $game Игра.
-     * @param array{type: string, id: int} $target Цель.
      * @param array<string, mixed> $sheet Лист цели.
      * @param array<int, ResourceSpend> $spends Траты.
      *
      * @return bool true, если ресурсов не хватает.
      */
-    private function insufficient(GameRecord $game, array $target, array $sheet, array $spends): bool
+    private function insufficient(GameRecord $game, array $sheet, array $spends): bool
     {
         return $spends !== [] && !$this->rules->spends->hasSufficientResources(
             $game->getSpaceId(),

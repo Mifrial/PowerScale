@@ -186,7 +186,14 @@ final class GameStrikeSingleHits
         $run->damageSr = $run->contactOnly ? 0 : $this->damageSr($run);
         $run->damage = $run->autoFail || $run->contactOnly
             ? $this->amounts->zero()
-            : $this->resolution->damage->damageOf($run->input->game, $run->open, $run->isPush ? $run->damageSr : $run->success, 1, $run->metrics['drop'], $run->isPush ? $this->push->damageModifier($this->pushSpec($run)) : null);
+            : $this->resolution->damage->damageOf(
+                $run->input->game,
+                $run->open,
+                $run->isPush ? $run->damageSr : $run->success,
+                1,
+                $run->metrics['drop'],
+                $run->isPush ? $this->push->damageModifier($this->pushSpec($run)) : null,
+            );
     }
 
     /**
@@ -394,7 +401,16 @@ final class GameStrikeSingleHits
         $packetDamages = [];
         $packetInjuries = [];
         for ($packet = 1; $packet <= $run->packets; ++$packet) {
-            $packetDamage = $run->autoFail ? $this->amounts->zero() : $this->resolution->damage->damageOf($run->input->game, $run->open, $run->isPush ? $run->damageSr : $run->success, $packet, $run->metrics['drop'], $run->isPush ? $this->push->damageModifier($this->pushSpec($run)) : null);
+            $packetDamage = $run->autoFail
+                ? $this->amounts->zero()
+                : $this->resolution->damage->damageOf(
+                    $run->input->game,
+                    $run->open,
+                    $run->isPush ? $run->damageSr : $run->success,
+                    $packet,
+                    $run->metrics['drop'],
+                    $run->isPush ? $this->push->damageModifier($this->pushSpec($run)) : null,
+                );
             $packetDamages[] = $packetDamage;
             $packetInjuries[] = $this->amounts->injury(
                 $run->damageSr === 0 ? $this->amounts->zero() : $packetDamage,

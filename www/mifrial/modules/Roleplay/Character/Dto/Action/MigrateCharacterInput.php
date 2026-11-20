@@ -23,7 +23,7 @@ final class MigrateCharacterInput implements IActionInput
      *
      * @param int $id Персонаж.
      * @param int $revision Целевая ревизия.
-     * @param int|null $expectedVersion actual_version или null, если ключа нет.
+     * @param int|null $expectedVersion Actual_version или null, если ключа нет.
      * @param OptionalString $name Имя.
      * @param OptionalArray $limits Потолки.
      * @param OptionalString $raceCode Раса.

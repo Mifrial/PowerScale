@@ -113,7 +113,8 @@ final class GameSpellSource
         if ($kind === 'grant') {
             $abilityCode = $source['abilityCode'] ?? null;
 
-            return is_string($abilityCode) && $this->hasGrantSource($sheet, $this->model($choices), $abilityCode, $slice);
+            return is_string($abilityCode)
+                && $this->hasGrantSource($sheet, $this->model($choices), $abilityCode, $slice);
         }
 
         return false;

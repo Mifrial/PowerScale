@@ -104,8 +104,11 @@ final class CharacterInputChecks
      *
      * @return void
      */
-    private function checkRace(CharacterRuleSlice $slice, CharacterChoices $choices, CharacterProblemList $problems): void
-    {
+    private function checkRace(
+        CharacterRuleSlice $slice,
+        CharacterChoices $choices,
+        CharacterProblemList $problems,
+    ): void {
         $raceCode = $choices->getRaceCode();
         if ($raceCode === null || $raceCode === '') {
             $problems->add('CHARACTER_RACE', 'Race code is required', 'reference', 'raceCode');
@@ -148,8 +151,11 @@ final class CharacterInputChecks
      *
      * @return void
      */
-    private function checkAbilities(CharacterRuleSlice $slice, CharacterChoices $choices, CharacterProblemList $problems): void
-    {
+    private function checkAbilities(
+        CharacterRuleSlice $slice,
+        CharacterChoices $choices,
+        CharacterProblemList $problems,
+    ): void {
         $allowed = array_fill_keys(
             $this->raceAbilityCodes->getCodes($slice, $choices->getRaceCode()),
             true,
@@ -410,7 +416,12 @@ final class CharacterInputChecks
     {
         foreach ($choices->getCustomRules() as $index => $rule) {
             if (!$this->isCustomRule($rule)) {
-                $problems->add('CHARACTER_CUSTOM_RULE', 'Custom rule shape is invalid', 'input', 'customRules.' . $index);
+                $problems->add(
+                    'CHARACTER_CUSTOM_RULE',
+                    'Custom rule shape is invalid',
+                    'input',
+                    'customRules.' . $index,
+                );
             }
         }
     }

@@ -296,7 +296,12 @@ final class ModuleManager implements IModuleManager
 
         $requestBind = $moduleConfig['request_bind'];
         $portFactories = $moduleConfig['ports'] ?? [];
-        if (!is_string($requestBind) || $requestBind === '' || !is_array($portFactories) || !isset($portFactories[$requestBind])) {
+        if (
+            !is_string($requestBind)
+             || $requestBind === ''
+             || !is_array($portFactories)
+            || !isset($portFactories[$requestBind])
+        ) {
             throw new InvalidModuleConfigException(
                 $moduleGroup,
                 $moduleName,

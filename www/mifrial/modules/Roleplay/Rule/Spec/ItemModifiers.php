@@ -242,12 +242,33 @@ final class ItemModifiers
         return match ($type) {
             'weight' => new WeightOp(self::optionalNumber($row, 'factor'), self::optionalNumber($row, 'add_kg')),
             'min_strength' => new MinStrengthOp(SpecShape::int($row, 'delta')),
-            'durability' => new DurabilityOp(SpecShape::optionalInt($row, 'delta'), SpecShape::optionalInt($row, 'add_size')),
-            'max_agility' => new MaxAgilityOp(SpecShape::optionalInt($row, 'delta'), SpecShape::optionalInt($row, 'add_size')),
-            'block' => new BlockOp(self::optionalNumber($row, 'factor'), SpecShape::optionalInt($row, 'add'), SpecShape::optionalInt($row, 'add_size')),
-            'defense' => new DefenseOp(self::optionalNumber($row, 'factor'), SpecShape::optionalInt($row, 'add'), SpecShape::optionalInt($row, 'add_size'), SpecShape::optionalInt($row, 'min')),
-            'armor_reliability' => new ArmorReliabilityOp(SpecShape::optionalInt($row, 'set'), SpecShape::optionalInt($row, 'add')),
-            'strength_penalty' => new StrengthPenaltyOp(SpecShape::optionalInt($row, 'add'), SpecShape::optionalInt($row, 'set')),
+            'durability' => new DurabilityOp(
+                SpecShape::optionalInt($row, 'delta'),
+                SpecShape::optionalInt($row, 'add_size'),
+            ),
+            'max_agility' => new MaxAgilityOp(
+                SpecShape::optionalInt($row, 'delta'),
+                SpecShape::optionalInt($row, 'add_size'),
+            ),
+            'block' => new BlockOp(
+                self::optionalNumber($row, 'factor'),
+                SpecShape::optionalInt($row, 'add'),
+                SpecShape::optionalInt($row, 'add_size'),
+            ),
+            'defense' => new DefenseOp(
+                self::optionalNumber($row, 'factor'),
+                SpecShape::optionalInt($row, 'add'),
+                SpecShape::optionalInt($row, 'add_size'),
+                SpecShape::optionalInt($row, 'min'),
+            ),
+            'armor_reliability' => new ArmorReliabilityOp(
+                SpecShape::optionalInt($row, 'set'),
+                SpecShape::optionalInt($row, 'add'),
+            ),
+            'strength_penalty' => new StrengthPenaltyOp(
+                SpecShape::optionalInt($row, 'add'),
+                SpecShape::optionalInt($row, 'set'),
+            ),
             default => self::rest($type, $row),
         };
     }

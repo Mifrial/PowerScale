@@ -252,7 +252,11 @@ final class AbilityGrants
      */
     private static function resource(array $row, bool $permanent): ResourceGrant
     {
-        return new ResourceGrant(SpecShape::string($row, 'resource_code'), AbilityGrantValues::intOrNumber($row, 'limit'), $permanent);
+        return new ResourceGrant(
+            SpecShape::string($row, 'resource_code'),
+            AbilityGrantValues::intOrNumber($row, 'limit'),
+            $permanent,
+        );
     }
 
     /**
@@ -488,7 +492,11 @@ final class AbilityGrants
      */
     private static function distance(array $row, bool $permanent): ProcessDistanceGrant
     {
-        return new ProcessDistanceGrant(SpecShape::string($row, 'ability_code'), SpecShape::int($row, 'multiplier'), $permanent);
+        return new ProcessDistanceGrant(
+            SpecShape::string($row, 'ability_code'),
+            SpecShape::int($row, 'multiplier'),
+            $permanent,
+        );
     }
 
     /**

@@ -64,7 +64,17 @@ final class GameStrikeOpen
         $snapshot = $this->view->snapshot($game, $choice);
         $choice['tokenSpendInfo'] = $this->view->tokenInfo($game, $choice, $snapshot);
         $row = $this->rows->action($battle, $sessionId, $choice, $kind);
-        $run = $this->run($game, $sessionId, $battle, $expectedBattleVersion, $choice, $snapshot, $kind, $lane, $subject);
+        $run = $this->run(
+            $game,
+            $sessionId,
+            $battle,
+            $expectedBattleVersion,
+            $choice,
+            $snapshot,
+            $kind,
+            $lane,
+            $subject,
+        );
         $run->action = $row['action'];
         $run->targets = $row['strikes'];
         $opened = $this->open($run);

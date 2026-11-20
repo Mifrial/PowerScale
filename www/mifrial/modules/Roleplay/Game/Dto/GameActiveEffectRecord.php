@@ -26,9 +26,9 @@ final class GameActiveEffectRecord
      * @param int $battleId Бой.
      * @param string $sourceType Вид источника.
      * @param string $sourceRuleCode Код карточки источника.
-     * @param string|null $applierKind character, npc или null.
+     * @param string|null $applierKind Character, npc или null.
      * @param int|null $applierId Id наложившего или null.
-     * @param string $targetKind character или npc.
+     * @param string $targetKind Character или npc.
      * @param int $targetId Id цели.
      * @param string $durationType Вид длительности.
      * @param string|null $durationUnit Единица срока.

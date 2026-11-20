@@ -62,7 +62,14 @@ final class GameStrikeWideClose
         bool $viewAll,
         array $resume = [],
     ): array {
-        $run = new GameStrikeWideRun($game, $battle, $expectedBattleVersion, new GameStrikeWriteScope($actorUserId, $viewAll), $editAll, $resume);
+        $run = new GameStrikeWideRun(
+            $game,
+            $battle,
+            $expectedBattleVersion,
+            new GameStrikeWriteScope($actorUserId, $viewAll),
+            $editAll,
+            $resume,
+        );
         $state = $this->request->accept($run, $requestChoices);
         if ($state['early'] !== null) {
             return $state['early'];

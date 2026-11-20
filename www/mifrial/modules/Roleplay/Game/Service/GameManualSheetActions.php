@@ -239,7 +239,16 @@ final class GameManualSheetActions
             $planned['operations'],
         );
         $subject = $this->subject($target, $before);
-        $this->announceChange($game, $actorUserId, $subject, $operation, $details, $slice, $before['sheet'], $planned['rolls']);
+        $this->announceChange(
+            $game,
+            $actorUserId,
+            $subject,
+            $operation,
+            $details,
+            $slice,
+            $before['sheet'],
+            $planned['rolls'],
+        );
 
         return $this->result($sessionId, $target, $version);
     }
@@ -367,7 +376,11 @@ final class GameManualSheetActions
         array $beforeSheet,
         array $rolls,
     ): void {
-        $this->chat->say($game, $actorUserId, $this->chatText->chatText($operation, $details, $slice, $beforeSheet, $subject));
+        $this->chat->say(
+            $game,
+            $actorUserId,
+            $this->chatText->chatText($operation, $details, $slice, $beforeSheet, $subject),
+        );
         foreach ($rolls as $entry) {
             $this->chat->sayRoll($game, $actorUserId, $subject, $entry);
         }

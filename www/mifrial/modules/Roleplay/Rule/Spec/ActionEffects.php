@@ -98,7 +98,7 @@ final class ActionEffects
         return self::attack($type, $row, $scope)
             ?? self::attackRoll($type, $row, $scope)
             ?? self::follow($type, $row, $scope)
-            ?? self::followAfter($type, $row, $scope)
+            ?? self::followAfter($type, $row)
             ?? self::rest($type, $row, $key);
     }
 
@@ -116,7 +116,10 @@ final class ActionEffects
     private static function attack(string $type, array $row, AttackScope $scope): ?ActionEffect
     {
         return match ($type) {
-            'current_action_attack_accuracy' => new CurrentActionAttackAccuracyEffect(SpecShape::int($row, 'delta'), $scope),
+            'current_action_attack_accuracy' => new CurrentActionAttackAccuracyEffect(
+                SpecShape::int($row, 'delta'),
+                $scope,
+            ),
             'current_action_attack_reach' => new CurrentActionAttackReachEffect(self::fraction($row), $scope),
             'current_action_attack_characteristic_modifier' => new CurrentActionAttackCharacteristicModifierEffect(
                 SpecShape::int($row, 'delta'),
@@ -125,12 +128,13 @@ final class ActionEffects
                 SpecShape::stringList($row, 'damage_type_codes'),
                 SpecShape::optionalString($row, 'source_code'),
             ),
-            'current_action_attack_characteristic_from_success_rating' => new CurrentActionAttackCharacteristicFromSuccessRatingEffect(
-                SpecShape::int($row, 'floor_div'),
-                SpecShape::int($row, 'cap'),
-                $scope,
-                SpecShape::optionalString($row, 'source_code'),
-            ),
+            'current_action_attack_characteristic_from_success_rating'
+                => new CurrentActionAttackCharacteristicFromSuccessRatingEffect(
+                    SpecShape::int($row, 'floor_div'),
+                    SpecShape::int($row, 'cap'),
+                    $scope,
+                    SpecShape::optionalString($row, 'source_code'),
+                ),
             default => null,
         };
     }
@@ -215,13 +219,12 @@ final class ActionEffects
      *
      * @param string $type Тип.
      * @param array<string, mixed> $row Строка.
-     * @param AttackScope $scope Область действия.
      *
      * @return ActionEffect|null Эффект или null.
      *
      * @throws RuleSpecShapeException Если форма чужая.
      */
-    private static function followAfter(string $type, array $row, AttackScope $scope): ?ActionEffect
+    private static function followAfter(string $type, array $row): ?ActionEffect
     {
         return match ($type) {
             'after_action_until_resource_spent_check_modifier' => new AfterActionUntilResourceSpentCheckModifierEffect(

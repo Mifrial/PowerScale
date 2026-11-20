@@ -70,8 +70,25 @@ final class GameStrikeWindow
             return $ready['replay'];
         }
 
-        $outcome = $this->dispatch($ready['game'], $ready['sessionId'], $battleId, $idempotencyKey, $expectedBattleVersion, $window, $actorUserId, $editAll, $viewAll);
-        $this->announce->window($gameId, $ready['sessionId'], $idempotencyKey, $body, $outcome['result'], $outcome['source']);
+        $outcome = $this->dispatch(
+            $ready['game'],
+            $ready['sessionId'],
+            $battleId,
+            $idempotencyKey,
+            $expectedBattleVersion,
+            $window,
+            $actorUserId,
+            $editAll,
+            $viewAll,
+        );
+        $this->announce->window(
+            $gameId,
+            $ready['sessionId'],
+            $idempotencyKey,
+            $body,
+            $outcome['result'],
+            $outcome['source'],
+        );
 
         return $outcome['result'];
     }
@@ -104,14 +121,47 @@ final class GameStrikeWindow
     ): array {
         $opened = $this->lookup->open($battleId);
         if (!$opened['wide'] && $this->lookup->isManeuverOpen($opened['strikes'][0])) {
-            return $this->maneuverOutcome($game, $sessionId, $battleId, $idempotencyKey, $expectedBattleVersion, $opened['strikes'][0], $window, $actorUserId, $editAll, $viewAll);
+            return $this->maneuverOutcome(
+                $game,
+                $sessionId,
+                $battleId,
+                $idempotencyKey,
+                $expectedBattleVersion,
+                $opened['strikes'][0],
+                $window,
+                $actorUserId,
+                $editAll,
+                $viewAll,
+            );
         }
 
         $this->access->assertAttacker($game, $actorUserId, $editAll, $this->attackerOf($opened['open']));
 
         return $opened['wide']
-            ? $this->wideOutcome($game, $sessionId, $battleId, $idempotencyKey, $expectedBattleVersion, $opened['strikes'], $window, $actorUserId, $editAll, $viewAll)
-            : $this->singleOutcome($game, $sessionId, $battleId, $idempotencyKey, $expectedBattleVersion, $opened['strikes'][0], $window, $actorUserId, $editAll, $viewAll);
+            ? $this->wideOutcome(
+                $game,
+                $sessionId,
+                $battleId,
+                $idempotencyKey,
+                $expectedBattleVersion,
+                $opened['strikes'],
+                $window,
+                $actorUserId,
+                $editAll,
+                $viewAll,
+            )
+            : $this->singleOutcome(
+                $game,
+                $sessionId,
+                $battleId,
+                $idempotencyKey,
+                $expectedBattleVersion,
+                $opened['strikes'][0],
+                $window,
+                $actorUserId,
+                $editAll,
+                $viewAll,
+            );
     }
 
     /**

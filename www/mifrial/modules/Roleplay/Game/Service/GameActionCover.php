@@ -92,7 +92,12 @@ final class GameActionCover
             throw new GameInvalidException('Game strike cover reaction is invalid');
         }
 
-        if ($this->value->strikeParticipant($target['row']['target_type'] ?? null, $target['row']['target_id'] ?? null) === null) {
+        if (
+            $this->value->strikeParticipant(
+                $target['row']['target_type'] ?? null,
+                $target['row']['target_id'] ?? null,
+            ) === null
+        ) {
             throw new GameInvalidException('Game strike cover target is invalid');
         }
 

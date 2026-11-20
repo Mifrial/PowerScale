@@ -154,7 +154,11 @@ final class GameStrikeTargetRolls
         );
         $soak = $this->resolution->damage->soakOf($game, $targetOpen, $choice['reaction'], $success, $pending);
         $damageTypeCode = $this->damageTypeCode($game, $open);
-        $srCap = $this->rules->outcome->successRatingCap($game->getSpaceId(), $game->getRulesRevision(), $damageTypeCode);
+        $srCap = $this->rules->outcome->successRatingCap(
+            $game->getSpaceId(),
+            $game->getRulesRevision(),
+            $damageTypeCode,
+        );
         $appliedSr = $this->amounts->appliedSr($success, $srCap);
 
         return [

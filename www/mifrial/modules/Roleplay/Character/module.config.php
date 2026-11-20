@@ -95,7 +95,9 @@ return [
         GetCharacterAction::class => static function (IServiceLocator $serviceLocator): GetCharacterAction {
             return new GetCharacterAction((new CharacterPortFactory())->createRead($serviceLocator));
         },
-        UpdateCharacterVisibilityAction::class => static function (IServiceLocator $serviceLocator): UpdateCharacterVisibilityAction {
+        UpdateCharacterVisibilityAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): UpdateCharacterVisibilityAction {
             return new UpdateCharacterVisibilityAction((new CharacterPortFactory())->createRead($serviceLocator));
         },
     ],

@@ -154,7 +154,11 @@ final class GameSpellCastChat
                 $chatId,
                 $actorUserId,
                 $prepared->chargeSpellCode === null
-                    ? $token . ' сотворяет ' . $spell . ' за ' . $prepared->spent . ' ОД' . $this->manaText($prepared) . '.'
+                    ? $token
+                        . ' сотворяет '
+                        . $spell
+                        . ' за '
+                        . $prepared->spent . ' ОД' . $this->manaText($prepared) . '.'
                     : $this->chargeSpentText($prepared, $token, $spell),
                 $attachments,
             );
@@ -400,7 +404,15 @@ final class GameSpellCastChat
                 [['type' => 'attack-calc', 'payload' => $this->burstCalc($row)], ...$attachments],
             );
             $consequence = is_array($row['consequence'] ?? null) ? $row['consequence'] : [];
-            $this->postConsequence($chatId, $actorUserId, $targetToken, $prepared, $consequence, $attachments, $damageName);
+            $this->postConsequence(
+                $chatId,
+                $actorUserId,
+                $targetToken,
+                $prepared,
+                $consequence,
+                $attachments,
+                $damageName,
+            );
         }
     }
 

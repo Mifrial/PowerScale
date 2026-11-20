@@ -77,10 +77,25 @@ final class GameStrikeSingleChecks
         $defender = $this->view->defenderToken($open);
         $speaker = $this->view->defenderSpeaker($open);
         foreach ($checks as $entry) {
-            $this->consequences->chat->postCheck($game, $actorUserId, $thread['threadId'], $defender . ' ' . $entry['text'], $entry['roll'], $speaker, $thread['parentId']);
+            $this->consequences->chat->postCheck(
+                $game,
+                $actorUserId,
+                $thread['threadId'],
+                $defender . ' ' . $entry['text'],
+                $entry['roll'],
+                $speaker,
+                $thread['parentId'],
+            );
             $verdict = is_string($entry['verdict'] ?? null) ? $entry['verdict'] : '';
             if ($verdict !== '') {
-                $this->consequences->chat->postLines($game, $actorUserId, $thread['threadId'], [$defender . ' ' . $verdict], $speaker, $thread['parentId']);
+                $this->consequences->chat->postLines(
+                    $game,
+                    $actorUserId,
+                    $thread['threadId'],
+                    [$defender . ' ' . $verdict],
+                    $speaker,
+                    $thread['parentId'],
+                );
             }
         }
     }

@@ -64,10 +64,14 @@ return [
             return (new AuthServiceFactory())->createPasswordReset($serviceLocator);
         },
         StartPasswordResetAction::class => static function (IServiceLocator $serviceLocator): StartPasswordResetAction {
-            return new StartPasswordResetAction((new AuthServiceFactory())->passwordResetFromContainer($serviceLocator));
+            return new StartPasswordResetAction(
+                (new AuthServiceFactory())->passwordResetFromContainer($serviceLocator),
+            );
         },
         FinalPasswordResetAction::class => static function (IServiceLocator $serviceLocator): FinalPasswordResetAction {
-            return new FinalPasswordResetAction((new AuthServiceFactory())->passwordResetFromContainer($serviceLocator));
+            return new FinalPasswordResetAction(
+                (new AuthServiceFactory())->passwordResetFromContainer($serviceLocator),
+            );
         },
         SetPasswordService::class => static function (IServiceLocator $serviceLocator): SetPasswordService {
             return (new AuthServiceFactory())->createSetPassword($serviceLocator);

@@ -188,7 +188,16 @@ final class GameRunActionSpellBody
     private function keys(array $context): array
     {
         $allowed = ['expectedSheetVersion', 'pathCode', 'parameters', 'usedPower'];
-        foreach (['target', 'expectedTargetVersion', 'distanceIpari', 'distance', 'upgrades', 'chargeSpellId'] as $key) {
+        foreach (
+            [
+                'target',
+                'expectedTargetVersion',
+                'distanceIpari',
+                'distance',
+                'upgrades',
+                'chargeSpellId',
+            ] as $key
+        ) {
             if (array_key_exists($key, $context)) {
                 $allowed[] = $key;
             }

@@ -61,7 +61,10 @@ final class AbilityZones
                 SpecShape::int($row, 'step'),
             ),
             'automatic' => new AutomaticZone(),
-            'parameter' => new ParameterZone(SpecShape::string($row, 'parameter_code'), SpecShape::int($row, 'per_unit')),
+            'parameter' => new ParameterZone(
+                SpecShape::string($row, 'parameter_code'),
+                SpecShape::int($row, 'per_unit'),
+            ),
             'parameter_table' => new ParameterTableZone(SpecShape::string($row, 'parameter_code'), self::table($row)),
             'parameter_sum_tables' => new ParameterSumTablesZone(SpecShape::int($row, 'max_level'), self::tables($row)),
             default => throw new RuleSpecShapeException('zones'),

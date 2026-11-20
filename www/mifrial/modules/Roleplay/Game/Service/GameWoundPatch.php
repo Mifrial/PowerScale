@@ -30,7 +30,7 @@ final class GameWoundPatch
     /**
      * Правка строки по операции.
      *
-     * @param string $operation hold, release или bandage.
+     * @param string $operation Hold, release или bandage.
      * @param CharacterRuleSlice $slice Срез.
      * @param array{choices: array<string, mixed>, sheet: array<string, mixed>} $actorSheet Лист актора.
      * @param array<string, mixed> $row Строка раны.

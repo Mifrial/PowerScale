@@ -65,7 +65,13 @@ final class GameStrikeWidePrepare
         $scan = $this->scan($run, $open, $rows, $choices, $refusals, $opening);
         $early = $scan['pauses'] === []
             ? null
-            : $this->pause->pause($run, $this->strikeId($open), $opening['attackerRoll'], $scan['pauses'], $this->attacker($open));
+            : $this->pause->pause(
+                $run,
+                $this->strikeId($open),
+                $opening['attackerRoll'],
+                $scan['pauses'],
+                $this->attacker($open),
+            );
 
         return [
             'choices' => $scan['choices'],

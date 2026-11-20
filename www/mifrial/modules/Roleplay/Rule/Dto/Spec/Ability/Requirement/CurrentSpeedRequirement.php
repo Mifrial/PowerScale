@@ -14,7 +14,7 @@ final class CurrentSpeedRequirement implements AbilityRequirement
     /**
      * Создаёт требование.
      *
-     * @param string $axis horizontal или vertical.
+     * @param string $axis Horizontal или vertical.
      * @param string $direction Направление.
      * @param int $minStepsPerActionPoint Шагов на ОД.
      *

@@ -73,7 +73,15 @@ final class CharacterSave
     public function create(CreateCharacterInput $input): array
     {
         $actor = $this->userAccess->requireKey(self::CREATE);
-        $this->assertShape($input->limits, $input->abilities, $input->inventory, $input->characteristicPurchases, $input->customRules, $input->expectedSheet, true);
+        $this->assertShape(
+            $input->limits,
+            $input->abilities,
+            $input->inventory,
+            $input->characteristicPurchases,
+            $input->customRules,
+            $input->expectedSheet,
+            true,
+        );
         $built = $this->assemble($input, $input->spaceId, $input->revision, null, true);
         $this->guard($built['problems']);
         $characterId = $this->characters->add($this->newCharacter($actor->getUserId(), $input, $built));
@@ -135,7 +143,15 @@ final class CharacterSave
      */
     private function builtUpdate(UpdateCharacterInput $input, CharacterRecord $record): array
     {
-        $this->assertShape($input->limits, $input->abilities, $input->inventory, $input->characteristicPurchases, $input->customRules, $input->expectedSheet, false);
+        $this->assertShape(
+            $input->limits,
+            $input->abilities,
+            $input->inventory,
+            $input->characteristicPurchases,
+            $input->customRules,
+            $input->expectedSheet,
+            false,
+        );
         $built = $this->assemble(
             $input,
             $record->getSpaceId(),
@@ -225,7 +241,15 @@ final class CharacterSave
     {
         $this->userAccess->requireKey(self::CREATE);
         $this->rejectCash($input);
-        $this->assertShape($input->limits, $input->abilities, $input->inventory, $input->characteristicPurchases, $input->customRules, $input->expectedSheet, true);
+        $this->assertShape(
+            $input->limits,
+            $input->abilities,
+            $input->inventory,
+            $input->characteristicPurchases,
+            $input->customRules,
+            $input->expectedSheet,
+            true,
+        );
 
         return $this->report($this->assemble($input, $input->spaceId, $input->revision, null, true));
     }
@@ -250,7 +274,15 @@ final class CharacterSave
 
         $record = $this->owned($characterId, $this->userAccess->requireActor()->getUserId());
         $this->assertSameRevision($input->spaceId, $input->revision, $record);
-        $this->assertShape($input->limits, $input->abilities, $input->inventory, $input->characteristicPurchases, $input->customRules, $input->expectedSheet, false);
+        $this->assertShape(
+            $input->limits,
+            $input->abilities,
+            $input->inventory,
+            $input->characteristicPurchases,
+            $input->customRules,
+            $input->expectedSheet,
+            false,
+        );
 
         $built = $this->assemble(
             $input,

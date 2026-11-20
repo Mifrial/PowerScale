@@ -263,7 +263,15 @@ final class GameEconomy implements IGameEconomy
         array $expectedVersions,
     ): array {
         try {
-            return $this->transaction($game, $actorUserId, $editAll, $viewAll, $idempotencyKey, $parts, $expectedVersions);
+            return $this->transaction(
+                $game,
+                $actorUserId,
+                $editAll,
+                $viewAll,
+                $idempotencyKey,
+                $parts,
+                $expectedVersions,
+            );
         } catch (GameEconomyConflictException $exception) {
             throw $this->economyConflict($exception);
         }
@@ -295,19 +303,36 @@ final class GameEconomy implements IGameEconomy
         array $parts,
         array $expectedVersions,
     ): array {
-        return $this->ports->gateway->transaction(function () use ($game, $actorUserId, $editAll, $viewAll, $idempotencyKey, $parts, $expectedVersions): array {
-            $versions = (new GameEconomyApply($this->ports))->run($game, $actorUserId, $editAll, $viewAll, $parts, $expectedVersions);
-            $operation = $this->operations->add($game->getId(), $idempotencyKey, [
-                'parts' => $parts,
-                'expectedVersions' => $expectedVersions,
-            ], $versions);
+        return $this->ports->gateway->transaction(
+            function () use (
+                $game,
+                $actorUserId,
+                $editAll,
+                $viewAll,
+                $idempotencyKey,
+                $parts,
+                $expectedVersions,
+            ): array {
+                $versions = (new GameEconomyApply($this->ports))->run(
+                    $game,
+                    $actorUserId,
+                    $editAll,
+                    $viewAll,
+                    $parts,
+                    $expectedVersions,
+                );
+                $operation = $this->operations->add($game->getId(), $idempotencyKey, [
+                    'parts' => $parts,
+                    'expectedVersions' => $expectedVersions,
+                ], $versions);
 
-            return [
-                'operationId' => $operation->getId(),
-                'idempotencyKey' => $idempotencyKey,
-                'versions' => $versions,
-            ];
-        });
+                return [
+                    'operationId' => $operation->getId(),
+                    'idempotencyKey' => $idempotencyKey,
+                    'versions' => $versions,
+                ];
+            },
+        );
     }
 
     /**

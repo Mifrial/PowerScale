@@ -18,7 +18,8 @@ final class CharacteristicModifyGrant implements AbilityGrant
      * @param string $sourceCode Поле.
      * @param array $checkCodes Поле.
      * @param ScalarFormula $amount Поле.
-     * @param bool $permanent Поле.     *
+     * @param bool $permanent Поле.
+     *
      * @return void
      */
     public function __construct(

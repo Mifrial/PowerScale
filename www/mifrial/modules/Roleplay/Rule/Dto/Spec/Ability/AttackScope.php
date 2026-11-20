@@ -12,7 +12,7 @@ final class AttackScope
     /**
      * Создаёт область.
      *
-     * @param array<int, string> $components strike, throw, shoot.
+     * @param array<int, string> $components Strike, throw, shoot.
      * @param int|string $hitCount Число попаданий или all.
      *
      * @return void

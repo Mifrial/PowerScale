@@ -290,7 +290,16 @@ final class GameBattleRepository
         $this->assertVersion($battleId, $expectedVersion);
         $this->write(
             $battleId,
-            $this->trackedFields($expectedVersion, $pending, $debt, $activeIndex, $round, $cycle, $marks, $pendingSpellCast),
+            $this->trackedFields(
+                $expectedVersion,
+                $pending,
+                $debt,
+                $activeIndex,
+                $round,
+                $cycle,
+                $marks,
+                $pendingSpellCast,
+            ),
         );
 
         return $this->require($battleId);

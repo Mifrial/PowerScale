@@ -150,7 +150,12 @@ final class CharacterPathStudy
         }
 
         if (!$this->allowed($slice, $choices, $ability, $cost, $order, $unlocks, $context)) {
-            $problems->add('CHARACTER_STUDY', 'Study of this card is not opened by the character', 'requirement', $path);
+            $problems->add(
+                'CHARACTER_STUDY',
+                'Study of this card is not opened by the character',
+                'requirement',
+                $path,
+            );
         }
     }
 
@@ -200,7 +205,7 @@ final class CharacterPathStudy
                 return true;
             }
 
-            $used = $this->used($slice, $choices, $grant, $max, $context, $order);
+            $used = $this->used($slice, $choices, $grant, $max, $order);
             if ($used <= $grant->getMaxInstances()) {
                 return true;
             }
@@ -216,7 +221,6 @@ final class CharacterPathStudy
      * @param CharacterChoices $choices Выборы.
      * @param MagicStudyGrant $grant Грант.
      * @param int $max Потолок цены.
-     * @param FormulaContext $context Контекст.
      * @param int $order Позиция текущей карточки.
      *
      * @return int Экземпляры.
@@ -226,7 +230,6 @@ final class CharacterPathStudy
         CharacterChoices $choices,
         MagicStudyGrant $grant,
         int $max,
-        FormulaContext $context,
         int $order,
     ): int {
         $used = 0;

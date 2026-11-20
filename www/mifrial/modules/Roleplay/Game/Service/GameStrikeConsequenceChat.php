@@ -457,12 +457,24 @@ final class GameStrikeConsequenceChat
         ];
         $this->chats->send($chatId, $actorUserId, $result, $this->withThread($attachments, $thread, $speaker), null);
         if ($will !== null) {
-            $this->chats->send($chatId, $actorUserId, '', $this->withThread([['type' => 'roll', 'payload' => $will['roll']]], $thread, $speaker), null);
+            $this->chats->send(
+                $chatId,
+                $actorUserId,
+                '',
+                $this->withThread([['type' => 'roll', 'payload' => $will['roll']]], $thread, $speaker),
+                null,
+            );
             $this->chats->send($chatId, $actorUserId, $will['text'], $this->withThread([], $thread, $speaker), null);
         }
 
         if ($maim !== null) {
-            $this->chats->send($chatId, $actorUserId, '', $this->withThread([['type' => 'roll', 'payload' => $maim['roll']]], $thread, $speaker), null);
+            $this->chats->send(
+                $chatId,
+                $actorUserId,
+                '',
+                $this->withThread([['type' => 'roll', 'payload' => $maim['roll']]], $thread, $speaker),
+                null,
+            );
             $this->chats->send($chatId, $actorUserId, $maim['text'], $this->withThread([[
                 'type' => 'injury-details',
                 'payload' => $maim['details'],

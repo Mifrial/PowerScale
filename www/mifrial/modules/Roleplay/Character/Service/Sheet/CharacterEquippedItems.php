@@ -31,8 +31,11 @@ final class CharacterEquippedItems
      *
      * @return array<int, CharacterEquippedModifier> Снимки.
      */
-    public function getModifiers(CharacterRuleSlice $slice, CharacterChoices $choices, CharacterProblemList $problems): array
-    {
+    public function getModifiers(
+        CharacterRuleSlice $slice,
+        CharacterChoices $choices,
+        CharacterProblemList $problems,
+    ): array {
         $modifiers = [];
         foreach ($choices->getInventory() as $index => $item) {
             if (!$item->isEquipped()) {
@@ -66,7 +69,12 @@ final class CharacterEquippedItems
     ): ?CharacterEquippedModifier {
         $spec = $this->itemSpec($slice, $ruleCode);
         if ($spec === null) {
-            $problems->add('CHARACTER_EQUIPPED', 'Equipped rule is not a live item', 'inventory', 'inventory.' . $index);
+            $problems->add(
+                'CHARACTER_EQUIPPED',
+                'Equipped rule is not a live item',
+                'inventory',
+                'inventory.' . $index,
+            );
 
             return null;
         }

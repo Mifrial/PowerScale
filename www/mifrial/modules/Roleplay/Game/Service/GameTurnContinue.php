@@ -85,7 +85,6 @@ final class GameTurnContinue
                 $battle,
                 $expectedBattle,
                 $sheetVersion,
-                $current,
                 $actorUserId,
                 $editAll,
                 $viewAll,
@@ -226,7 +225,6 @@ final class GameTurnContinue
      * @param GameBattleRecord $battle Бой.
      * @param int $expectedBattle Версия боя.
      * @param int $sheetVersion Версия листа.
-     * @param array{type: string, id: int} $current Текущий.
      * @param int $actorUserId Актор.
      * @param bool $editAll Ключ game.edit_all.
      * @param bool $viewAll Ключ game.view_all.
@@ -244,7 +242,6 @@ final class GameTurnContinue
         GameBattleRecord $battle,
         int $expectedBattle,
         int $sheetVersion,
-        array $current,
         int $actorUserId,
         bool $editAll,
         bool $viewAll,
@@ -357,7 +354,15 @@ final class GameTurnContinue
         array $payload,
     ): array {
         return match ((new GameActionDebt())->kindOf($paid['slot'])) {
-            'action' => $this->action($game, $actorUserId, $editAll, $viewAll, $payload, $expectedBattle, $sheetVersion),
+            'action' => $this->action(
+                $game,
+                $actorUserId,
+                $editAll,
+                $viewAll,
+                $payload,
+                $expectedBattle,
+                $sheetVersion,
+            ),
             'wound' => $this->wound($game, $actorUserId, $payload, $expectedBattle, $sheetVersion),
             'spell' => $this->spells->resumePaid($game, $sessionId, $battle, $sheetVersion, $actorUserId, $payload),
             default => $this->open->openPaidAction(
@@ -464,7 +469,12 @@ final class GameTurnContinue
             null,
             null,
         );
-        $result = ['battleId' => $battle->getId(), 'version' => $saved->getStateVersion(), 'sheetVersion' => $sheetVersion, 'opened' => false];
+        $result = [
+            'battleId' => $battle->getId(),
+            'version' => $saved->getStateVersion(),
+            'sheetVersion' => $sheetVersion,
+            'opened' => false,
+        ];
         if ($exception !== null) {
             $result['refused'] = $exception->getMessage();
 

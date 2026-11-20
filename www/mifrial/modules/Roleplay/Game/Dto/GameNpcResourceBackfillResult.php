@@ -13,7 +13,7 @@ final class GameNpcResourceBackfillResult
      * Создаёт результат backfill.
      *
      * @param GameNpcRecord $record Актуальная строка NPC.
-     * @param string $status initialized, changed или noop.
+     * @param string $status Initialized, changed или noop.
      *
      * @return void
      */

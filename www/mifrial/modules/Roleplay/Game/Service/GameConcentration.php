@@ -121,6 +121,7 @@ final class GameConcentration
      *
      * @return bool Можно.
      */
+    // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- $levels — исторический параметр; проверка по levels больше не производится.
     public function allows(
         CharacterRuleSlice $slice,
         string $checkCode,

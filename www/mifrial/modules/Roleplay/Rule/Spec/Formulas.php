@@ -122,12 +122,17 @@ final class Formulas
 
         return match ($type) {
             'fixed' => new FixedScalar(SpecShape::int($node, 'value')),
-            'parameter' => new ParameterScalar(SpecShape::string($node, 'parameter_code'), SpecShape::int($node, 'per_unit')),
+            'parameter' => new ParameterScalar(
+                SpecShape::string($node, 'parameter_code'),
+                SpecShape::int($node, 'per_unit'),
+            ),
             'parameter_floor_div' => self::floorDiv($node),
             'ability_level' => self::abilityLevel($node),
             'to_scalar' => new ToScalar(self::dimensional($node, 'value')),
             'characteristic_size' => new CharacteristicSizeScalar(SpecShape::string($node, 'characteristic_code')),
-            'characteristic_size_positive' => new CharacteristicSizePositiveScalar(SpecShape::string($node, 'characteristic_code')),
+            'characteristic_size_positive' => new CharacteristicSizePositiveScalar(
+                SpecShape::string($node, 'characteristic_code'),
+            ),
             'characteristic_size_gap' => self::sizeGap($node),
             'characteristic_floor_div' => self::characteristicFloorDiv($node),
             default => throw new RuleSpecShapeException('type'),
@@ -220,7 +225,10 @@ final class Formulas
      */
     private static function characteristicNode(array $node): CharacteristicNode
     {
-        return new CharacteristicNode(SpecShape::string($node, 'characteristic_code'), SpecShape::int($node, 'modifier'));
+        return new CharacteristicNode(
+            SpecShape::string($node, 'characteristic_code'),
+            SpecShape::int($node, 'modifier'),
+        );
     }
 
     /**
@@ -292,7 +300,10 @@ final class Formulas
      */
     private static function floorDiv(array $node): ParameterFloorDivScalar
     {
-        return new ParameterFloorDivScalar(SpecShape::string($node, 'parameter_code'), SpecShape::int($node, 'divisor'));
+        return new ParameterFloorDivScalar(
+            SpecShape::string($node, 'parameter_code'),
+            SpecShape::int($node, 'divisor'),
+        );
     }
 
     /**

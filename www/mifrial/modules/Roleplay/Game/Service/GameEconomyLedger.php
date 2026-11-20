@@ -70,7 +70,7 @@ final class GameEconomyLedger
     /**
      * Меняет количество предмета листа.
      *
-     * @param string $type character, npc или nowhere.
+     * @param string $type Character, npc или nowhere.
      * @param int $id Id.
      * @param string $ruleCode Код.
      * @param int $delta Дельта.
@@ -102,7 +102,7 @@ final class GameEconomyLedger
     /**
      * Меняет деньги листа.
      *
-     * @param string $type character, npc или nowhere.
+     * @param string $type Character, npc или nowhere.
      * @param int $id Id.
      * @param int $delta Дельта.
      *

@@ -46,6 +46,7 @@ final class GameStrikeManeuverBegin
      *
      * @throws GameInvalidException Если строка или манёвр битые.
      */
+    // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- $game — публичная сигнатура; метод работает с $battle и $row.
     public function begin(
         GameRecord $game,
         GameBattleRecord $battle,

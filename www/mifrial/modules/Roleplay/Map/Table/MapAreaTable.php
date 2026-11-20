@@ -58,7 +58,12 @@ final class MapAreaTable extends SmartTableDefinition
                 'cascade',
             ),
             new ReferenceField('node_id', FieldSettings::fromOptions([]), MapNodeTable::class, 'setNull'),
-            new ReferenceField('group_id', FieldSettings::fromOptions(['indexed' => true]), MapAreaGroupTable::class, 'setNull'),
+            new ReferenceField(
+                'group_id',
+                FieldSettings::fromOptions(['indexed' => true]),
+                MapAreaGroupTable::class,
+                'setNull',
+            ),
         ];
     }
 

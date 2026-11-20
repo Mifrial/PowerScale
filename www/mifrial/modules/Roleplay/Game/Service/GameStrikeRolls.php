@@ -182,15 +182,16 @@ final class GameStrikeRolls
      *
      * @param CharacterRuleSlice $slice Срез.
      * @param GameStrikeHitRequest $request Запрос броска.
-     * @param array{sheet: array<string, mixed>, choices: array<string, mixed>, key: string|null} $documents Документы.
      *
      * @return DimensionalNumber Точность.
      *
      * @throws GameInvalidException Если профиль битый.
      * @throws GameNotFoundException Если ревизии нет.
      */
-    private function accuracy(CharacterRuleSlice $slice, GameStrikeHitRequest $request, array $documents): DimensionalNumber
-    {
+    private function accuracy(
+        CharacterRuleSlice $slice,
+        GameStrikeHitRequest $request,
+    ): DimensionalNumber {
         $profile = $request->target->profile;
         $accuracy = $this->slices->profile(
             $profile->spaceId,
@@ -394,7 +395,7 @@ final class GameStrikeRolls
             $request->ruleCode,
             $documents['sheet'],
             $mastery,
-            $this->accuracy($slice, $request, $documents),
+            $this->accuracy($slice, $request),
             ['base' => 0, 'size' => 0],
             $request->advantages,
             $this->adjustment($slice, $request),

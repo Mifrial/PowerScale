@@ -66,7 +66,11 @@ final class GameStrikeSingleLoad
         $open = $resume !== null
             ? $this->rows->requireOpen($run->input->battleId, 'strike')
             : $this->rows->openSingle($run->input->battleId, $game, $run->scope->actorUserId, $run->editAll);
-        $run->battle = $this->rows->battleOf($run->input->sessionId, $run->input->battleId, $run->input->expectedBattleVersion);
+        $run->battle = $this->rows->battleOf(
+            $run->input->sessionId,
+            $run->input->battleId,
+            $run->input->expectedBattleVersion,
+        );
         $strikeId = $open['id'] ?? null;
         if (!is_int($strikeId)) {
             throw new GameInvalidException('Game strike row is invalid');
@@ -304,7 +308,13 @@ final class GameStrikeSingleLoad
         $row = $this->restore($row, $actor, $choice, $candidate);
         $candidates = $resolution['candidates'] ?? [];
         $primaryKey = is_string($resolution['primaryKey'] ?? null) ? $resolution['primaryKey'] : null;
-        $cover = $primaryKey === null ? null : $this->cover->info(is_array($candidates) ? $candidates : [], $primaryKey, is_string($key) ? $key : null);
+        $cover = $primaryKey === null
+            ? null
+            : $this->cover->info(
+                is_array($candidates) ? $candidates : [],
+                $primaryKey,
+                is_string($key) ? $key : null,
+            );
 
         return [
             'row' => $row,

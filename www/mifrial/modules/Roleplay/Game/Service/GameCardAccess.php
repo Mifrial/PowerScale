@@ -49,7 +49,12 @@ final class GameCardAccess
             return false;
         }
 
-        return $this->matches($record, $actorUserId, $this->memberGameIds($actorUserId), $this->invitedGameIds($actorUserId));
+        return $this->matches(
+            $record,
+            $actorUserId,
+            $this->memberGameIds($actorUserId),
+            $this->invitedGameIds($actorUserId),
+        );
     }
 
     /**
@@ -65,7 +70,10 @@ final class GameCardAccess
         $invitedGameIds = $this->invitedGameIds($actorUserId);
         $kept = [];
         foreach ($this->gameRepository->getListForCard() as $record) {
-            if ($record->getOwnerId() === $actorUserId || $this->opened($record, $actorUserId, $memberGameIds, $invitedGameIds)) {
+            if (
+                $record->getOwnerId() === $actorUserId
+                || $this->opened($record, $actorUserId, $memberGameIds, $invitedGameIds)
+            ) {
                 $kept[] = $record;
             }
         }

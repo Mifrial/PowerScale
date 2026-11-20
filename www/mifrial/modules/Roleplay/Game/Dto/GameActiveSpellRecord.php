@@ -24,7 +24,7 @@ final class GameActiveSpellRecord
      * @param int $gameId Игра.
      * @param int $sessionId Сессия.
      * @param int $battleId Бой.
-     * @param string $casterKind character или npc.
+     * @param string $casterKind Character или npc.
      * @param int $casterId Id кастера.
      * @param string $spellCode Код заклинания.
      * @param string $pathCode Код пути.

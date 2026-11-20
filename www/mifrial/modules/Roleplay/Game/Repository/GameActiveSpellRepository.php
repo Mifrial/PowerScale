@@ -138,7 +138,7 @@ final class GameActiveSpellRepository
      * Строки кастера в игре.
      *
      * @param int $gameId Игра.
-     * @param string $casterKind character или npc.
+     * @param string $casterKind Character или npc.
      * @param int $casterId Id кастера.
      *
      * @return array<int, GameActiveSpellRecord> Строки.
@@ -158,7 +158,7 @@ final class GameActiveSpellRepository
      * Строка того же кастера и источника в бою.
      *
      * @param int $battleId Бой.
-     * @param string $casterKind character или npc.
+     * @param string $casterKind Character или npc.
      * @param int $casterId Id кастера.
      * @param string $sourceKey Ключ источника.
      *
@@ -166,8 +166,12 @@ final class GameActiveSpellRepository
      *
      * @throws GameInvalidException Если строка битая.
      */
-    public function findForSource(int $battleId, string $casterKind, int $casterId, string $sourceKey): ?GameActiveSpellRecord
-    {
+    public function findForSource(
+        int $battleId,
+        string $casterKind,
+        int $casterId,
+        string $sourceKey,
+    ): ?GameActiveSpellRecord {
         $rows = $this->rows(new FilterGroup('AND', [
             new FilterCondition('battle_id', '=', $battleId),
             new FilterCondition('caster_kind', '=', $casterKind),
@@ -182,7 +186,7 @@ final class GameActiveSpellRepository
      * Число активных волшебств кастера в бою.
      *
      * @param int $battleId Бой.
-     * @param string $casterKind character или npc.
+     * @param string $casterKind Character или npc.
      * @param int $casterId Id кастера.
      *
      * @return int Строки.
@@ -260,7 +264,7 @@ final class GameActiveSpellRepository
      * Снимает строки выбывшего кастера.
      *
      * @param int $battleId Бой.
-     * @param string $casterKind character или npc.
+     * @param string $casterKind Character или npc.
      * @param int $casterId Id кастера.
      *
      * @return void

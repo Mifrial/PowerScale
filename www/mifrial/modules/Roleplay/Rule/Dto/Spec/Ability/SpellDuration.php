@@ -14,7 +14,7 @@ final class SpellDuration
     /**
      * Создаёт длительность.
      *
-     * @param string $type instant, lingering, refreshable или sustained.
+     * @param string $type Instant, lingering, refreshable или sustained.
      * @param int|DimensionalNumber|null $limit Лимит.
      * @param string|null $unit Единица лимита.
      * @param int|DimensionalNumber|null $actionCost Цена обновления.

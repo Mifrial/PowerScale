@@ -135,7 +135,18 @@ final class GameBattleMutator
             $result['order'] = $turnOrder;
         }
 
-        $this->commands->add($gameId, $sessionId, 'battle', $idempotencyKey, $this->rosterBody($battleId, $participants, $expectedVersion), $result);
+        $this->commands->add(
+            $gameId,
+            $sessionId,
+            'battle',
+            $idempotencyKey,
+            $this->rosterBody(
+                $battleId,
+                $participants,
+                $expectedVersion,
+            ),
+            $result,
+        );
 
         return $result;
     }
@@ -397,7 +408,10 @@ final class GameBattleMutator
         $index = 0;
         if (is_array($previous)) {
             foreach ($turnOrder as $offset => $entry) {
-                if (($entry['type'] ?? null) === ($previous['type'] ?? null) && ($entry['id'] ?? null) === ($previous['id'] ?? null)) {
+                if (
+                    ($entry['type'] ?? null) === ($previous['type'] ?? null)
+                    && ($entry['id'] ?? null) === ($previous['id'] ?? null)
+                ) {
                     $index = $offset;
                     break;
                 }

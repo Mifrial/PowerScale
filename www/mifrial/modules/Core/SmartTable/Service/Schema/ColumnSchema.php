@@ -267,8 +267,11 @@ final class ColumnSchema
      *
      * @throws MapInvalidException Если длина не 1.
      */
-    private function tinyIntegerColumn(Blueprint $blueprint, string $columnName, ColumnMeta $columnMeta): ColumnDefinition
-    {
+    private function tinyIntegerColumn(
+        Blueprint $blueprint,
+        string $columnName,
+        ColumnMeta $columnMeta,
+    ): ColumnDefinition {
         if ($columnMeta->length !== 1) {
             throw new MapInvalidException('TINYINT requires length 1');
         }

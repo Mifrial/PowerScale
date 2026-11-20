@@ -103,8 +103,13 @@ final class GameCheckChat
      *
      * @return void
      */
-    public function postCancelled(GameRecord $game, int $actorUserId, array $thread, array $side, string $ruleCode): void
-    {
+    public function postCancelled(
+        GameRecord $game,
+        int $actorUserId,
+        array $thread,
+        array $side,
+        string $ruleCode,
+    ): void {
         $chatId = $game->getGameChatId();
         if ($chatId === null) {
             return;

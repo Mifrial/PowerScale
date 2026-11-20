@@ -16,7 +16,7 @@ final class RespondGameJoinRequestInput implements IActionInput
      *
      * @param int $gameId Игра.
      * @param int $userId Заявитель.
-     * @param string $action accept или decline.
+     * @param string $action Accept или decline.
      *
      * @return void
      */

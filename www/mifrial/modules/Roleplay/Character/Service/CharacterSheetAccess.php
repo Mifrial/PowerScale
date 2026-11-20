@@ -218,7 +218,10 @@ final class CharacterSheetAccess
     {
         $visible = [];
         foreach ($records as $record) {
-            if ($record->getOwnerId() === $actor->getUserId() || $this->strangerSections($record, $actor->getUserId()) !== []) {
+            if (
+                $record->getOwnerId() === $actor->getUserId()
+                || $this->strangerSections($record, $actor->getUserId()) !== []
+            ) {
                 $visible[] = $record;
             }
         }

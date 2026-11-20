@@ -71,7 +71,10 @@ final class ItemModifierOperationItems
         }
 
         return new WeaponBlock(
-            ItemModifierItemNumbers::characteristicNumber($weapon->getMinStrength(), $collapsed['weapon.min_strength'] ?? null),
+            ItemModifierItemNumbers::characteristicNumber(
+                $weapon->getMinStrength(),
+                $collapsed['weapon.min_strength'] ?? null,
+            ),
             ItemModifierItemProfiles::profiles($weapon->getWeaponProfiles(), $actions, 'weapon'),
             ItemModifierItemNumbers::characteristic($weapon->getDurability(), $collapsed['weapon.durability'] ?? null),
             $weapon->getMinActionCost(),
@@ -95,7 +98,10 @@ final class ItemModifierOperationItems
         }
 
         return new ShieldBlock(
-            ItemModifierItemNumbers::characteristicNumber($shield->getMinStrength(), $collapsed['shield.min_strength'] ?? null),
+            ItemModifierItemNumbers::characteristicNumber(
+                $shield->getMinStrength(),
+                $collapsed['shield.min_strength'] ?? null,
+            ),
             ItemModifierItemNumbers::characteristic($shield->getDurability(), $collapsed['shield.durability'] ?? null),
             ItemModifierItemProfiles::profiles($shield->getWeaponProfiles(), $actions, 'shield'),
             self::limits($shield->getCharacteristicLimits(), $collapsed, 'shield'),

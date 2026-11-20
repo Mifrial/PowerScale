@@ -14,7 +14,8 @@ final class KeywordGrant implements AbilityGrant
      *
      * @param string $keywordCode Поле.
      * @param bool $remove Поле.
-     * @param bool $permanent Поле.     *
+     * @param bool $permanent Поле.
+     *
      * @return void
      */
     public function __construct(

@@ -248,7 +248,12 @@ final class MapGraphSaveValidator
             $shapes[] = [
                 'variantId' => $variantId,
                 'path' => $points,
-                'handles' => $this->geometryFields->handlesValue($shape, 'handles', $shapePath . '.handles', count($points)),
+                'handles' => $this->geometryFields->handlesValue(
+                    $shape,
+                    'handles',
+                    $shapePath . '.handles',
+                    count($points),
+                ),
                 'isPresent' => $this->fields->boolValue($shape, 'isPresent', $shapePath . '.isPresent'),
             ];
         }
@@ -282,7 +287,12 @@ final class MapGraphSaveValidator
             'points' => $points,
             'widths' => $this->geometryFields->widthsValue($row, 'widths', $path . '.widths', count($points)),
             'handles' => $this->geometryFields->handlesValue($row, 'handles', $path . '.handles', count($points)),
-            'segments' => $this->geometryFields->segmentsValue($row, 'segments', $path . '.segments', count($points) - 1),
+            'segments' => $this->geometryFields->segmentsValue(
+                $row,
+                'segments',
+                $path . '.segments',
+                count($points) - 1,
+            ),
             'colorBlend' => array_key_exists('colorBlend', $row)
                 ? $this->fields->intValue($row, 'colorBlend', $path . '.colorBlend', 0, 1000)
                 : 16,

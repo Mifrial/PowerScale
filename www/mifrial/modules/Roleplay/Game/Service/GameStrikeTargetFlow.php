@@ -209,7 +209,17 @@ final class GameStrikeTargetFlow
             $attackerRoll = $resolved['attackerRoll'];
         }
 
-        $defense = $this->defensePart($game, $open, $row, $target, $choice, $attackerRoll, $reaction, $hitCode, $options);
+        $defense = $this->defensePart(
+            $game,
+            $open,
+            $row,
+            $target,
+            $choice,
+            $attackerRoll,
+            $reaction,
+            $hitCode,
+            $options,
+        );
         $success = $this->successOfTarget($game, $open, $target, $defense, $reaction);
         $outcome = $this->rolls->damageOf(
             $game,

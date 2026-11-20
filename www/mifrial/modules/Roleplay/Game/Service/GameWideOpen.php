@@ -65,7 +65,15 @@ final class GameWideOpen
 
         $this->access->assertAttacker($ready['game'], $actorUserId, $editAll, $choice['attacker']);
 
-        return $this->open($ready['game'], $ready['sessionId'], $battleId, $idempotencyKey, $expectedBattleVersion, $body, $choice);
+        return $this->open(
+            $ready['game'],
+            $ready['sessionId'],
+            $battleId,
+            $idempotencyKey,
+            $expectedBattleVersion,
+            $body,
+            $choice,
+        );
     }
 
     /**

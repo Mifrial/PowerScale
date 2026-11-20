@@ -13,7 +13,7 @@ final class ResourceBackfillResult
      * Создаёт результат backfill.
      *
      * @param CharacterRecord $record Актуальная строка.
-     * @param string $status initialized, changed, clamped или noop.
+     * @param string $status Initialized, changed, clamped или noop.
      *
      * @return void
      */

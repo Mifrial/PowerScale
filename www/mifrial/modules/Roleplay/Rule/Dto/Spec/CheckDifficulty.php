@@ -12,7 +12,7 @@ final class CheckDifficulty
     /**
      * Создаёт сложность.
      *
-     * @param string $kind ask, from_state или none.
+     * @param string $kind Ask, from_state или none.
      * @param string $stateCode Код состояния для from_state.
      *
      * @return void

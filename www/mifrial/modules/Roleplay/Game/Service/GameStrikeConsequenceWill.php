@@ -120,8 +120,13 @@ final class GameStrikeConsequenceWill
      *
      * @throws GameInvalidException Если карточка увечья битая.
      */
-    public function maim(GameRecord $game, CharacterRuleSlice $slice, array $sheet, int $difficulty, array $hooks): array
-    {
+    public function maim(
+        GameRecord $game,
+        CharacterRuleSlice $slice,
+        array $sheet,
+        int $difficulty,
+        array $hooks,
+    ): array {
         $code = $this->states->single($slice, 'maim');
         $spec = $this->states->spec($slice, $code);
         $checkCode = $spec->getCheckCode();

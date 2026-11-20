@@ -114,7 +114,14 @@ final class GameStrikeResolutionRolls
         ?DimensionalNumber $shotDistance = null,
     ): array {
         $defender = $this->context->defenderOf($open);
-        $advantages = $this->defenseAdvantages($pending, $defender, $hitCode, $reactionRuleCode, $slice, $extraAdvantages);
+        $advantages = $this->defenseAdvantages(
+            $pending,
+            $defender,
+            $hitCode,
+            $reactionRuleCode,
+            $slice,
+            $extraAdvantages,
+        );
         $roll = $this->rules->rolls->dodge($this->dodgeRequest(
             $game,
             $open,
@@ -170,7 +177,14 @@ final class GameStrikeResolutionRolls
             throw new GameInvalidException('Game strike block item is invalid');
         }
 
-        $advantages = $this->defenseAdvantages($pending, $defender, $hitCode, $reactionRuleCode, $slice, $extraAdvantages);
+        $advantages = $this->defenseAdvantages(
+            $pending,
+            $defender,
+            $hitCode,
+            $reactionRuleCode,
+            $slice,
+            $extraAdvantages,
+        );
         $roll = $this->rules->rolls->block($this->blockRequest(
             $game,
             $open,
@@ -337,7 +351,10 @@ final class GameStrikeResolutionRolls
             'defender',
         );
         if ($reactionRuleCode !== null) {
-            array_push($advantages, ...$this->rules->checks->actionCheckAdvantages($slice, $reactionRuleCode, $hitCode));
+            array_push(
+                $advantages,
+                ...$this->rules->checks->actionCheckAdvantages($slice, $reactionRuleCode, $hitCode),
+            );
         }
 
         array_push($advantages, ...$extraAdvantages);

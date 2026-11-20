@@ -134,7 +134,9 @@ final class GameStrikeSingleWrite
             $run->input->expectedSheetVersion,
             $run->spends,
             $run->target,
-            fn (CharacterConflictException|GameEconomyConflictException $exception): array => $this->conflict($run, $exception),
+            fn (
+                CharacterConflictException|GameEconomyConflictException $exception,
+            ): array => $this->conflict($run, $exception),
         );
     }
 
@@ -154,7 +156,9 @@ final class GameStrikeSingleWrite
             $run->input->expectedSheetVersion,
             $run->prepared['operations'] ?? [],
             $run->target,
-            fn (CharacterConflictException|GameEconomyConflictException $exception): array => $this->conflict($run, $exception),
+            fn (
+                CharacterConflictException|GameEconomyConflictException $exception,
+            ): array => $this->conflict($run, $exception),
             $run->spends,
         );
     }
@@ -167,8 +171,10 @@ final class GameStrikeSingleWrite
      *
      * @return array<string, mixed> Ответ.
      */
-    private function conflict(GameStrikeSingleRun $run, CharacterConflictException|GameEconomyConflictException $exception): array
-    {
+    private function conflict(
+        GameStrikeSingleRun $run,
+        CharacterConflictException|GameEconomyConflictException $exception,
+    ): array {
         return $this->sheets->conflicts->projectWriteConflict(
             $run->input->game,
             $run->target,
@@ -190,7 +196,13 @@ final class GameStrikeSingleWrite
         $targetOpen = $run->targetOpen;
         $targetOpen['conditions'] = $run->conditions;
         $targetOpen['spell_cast'] = $run->row['spell_cast'] ?? null;
-        $maneuver = $run->maneuver !== [] ? ['ruleCode' => is_string($run->maneuver['ruleCode'] ?? null) ? $run->maneuver['ruleCode'] : null] : null;
+        $maneuver = $run->maneuver !== []
+            ? [
+                'ruleCode' => is_string($run->maneuver['ruleCode'] ?? null)
+                    ? $run->maneuver['ruleCode']
+                    : null,
+            ]
+            : null;
         $this->chat->post(
             $run->input->game,
             $run->battle,

@@ -211,7 +211,10 @@ final class CharacterSheetSourcePowers
             $valueSize = $sameBase ? ($rowValue['size'] ?? null) : $baseSize;
 
             try {
-                $value = new CharacteristicNumber(is_int($valueBase) ? $valueBase : $baseValue, is_int($valueSize) ? $valueSize : $baseSize);
+                $value = new CharacteristicNumber(
+                    is_int($valueBase) ? $valueBase : $baseValue,
+                    is_int($valueSize) ? $valueSize : $baseSize,
+                );
                 $value = $value->modify($sameBase ? $bonus : $delta);
             } catch (RuleInvalidException) {
                 continue;

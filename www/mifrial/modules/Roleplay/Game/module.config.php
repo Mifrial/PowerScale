@@ -157,10 +157,14 @@ return [
         GetGameSheetsAction::class => static function (IServiceLocator $serviceLocator): GetGameSheetsAction {
             return new GetGameSheetsAction((new GameProjectionPortFactory())->createHttp($serviceLocator));
         },
-        GetGameBattleSheetsAction::class => static function (IServiceLocator $serviceLocator): GetGameBattleSheetsAction {
+        GetGameBattleSheetsAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameBattleSheetsAction {
             return new GetGameBattleSheetsAction((new GameProjectionPortFactory())->createHttp($serviceLocator));
         },
-        GetGameActionOptionsAction::class => static function (IServiceLocator $serviceLocator): GetGameActionOptionsAction {
+        GetGameActionOptionsAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameActionOptionsAction {
             return new GetGameActionOptionsAction(
                 (new GameStrikeHttpFactory())->createActionOptionsHttp($serviceLocator),
             );
@@ -210,12 +214,16 @@ return [
         DropGameSpellAction::class => static function (IServiceLocator $serviceLocator): DropGameSpellAction {
             return new DropGameSpellAction((new GameStrikeHttpFactory())->createActiveSpellHttp($serviceLocator));
         },
-        GetGameActiveSpellsAction::class => static function (IServiceLocator $serviceLocator): GetGameActiveSpellsAction {
+        GetGameActiveSpellsAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameActiveSpellsAction {
             return new GetGameActiveSpellsAction(
                 (new GameStrikeHttpFactory())->createActiveSpellQueryHttp($serviceLocator),
             );
         },
-        GetGameActiveEffectsAction::class => static function (IServiceLocator $serviceLocator): GetGameActiveEffectsAction {
+        GetGameActiveEffectsAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameActiveEffectsAction {
             return new GetGameActiveEffectsAction(
                 (new GameStrikeHttpFactory())->createActiveEffectQueryHttp($serviceLocator),
             );
@@ -230,7 +238,9 @@ return [
         StartGameBattleAction::class => static function (IServiceLocator $serviceLocator): StartGameBattleAction {
             return new StartGameBattleAction((new GameBattlePortFactory())->createHttp($serviceLocator));
         },
-        SetGameBattleRosterAction::class => static function (IServiceLocator $serviceLocator): SetGameBattleRosterAction {
+        SetGameBattleRosterAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SetGameBattleRosterAction {
             return new SetGameBattleRosterAction((new GameBattlePortFactory())->createHttp($serviceLocator));
         },
         EndGameBattleAction::class => static function (IServiceLocator $serviceLocator): EndGameBattleAction {
@@ -277,19 +287,27 @@ return [
         GetGameInvitationsAction::class => static function (IServiceLocator $serviceLocator): GetGameInvitationsAction {
             return new GetGameInvitationsAction((new GamePortFactory())->createAdmissionHttp($serviceLocator));
         },
-        GetMyGameInvitationsAction::class => static function (IServiceLocator $serviceLocator): GetMyGameInvitationsAction {
+        GetMyGameInvitationsAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetMyGameInvitationsAction {
             return new GetMyGameInvitationsAction((new GamePortFactory())->createAdmissionHttp($serviceLocator));
         },
-        RespondGameInvitationAction::class => static function (IServiceLocator $serviceLocator): RespondGameInvitationAction {
+        RespondGameInvitationAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): RespondGameInvitationAction {
             return new RespondGameInvitationAction((new GamePortFactory())->createAdmissionHttp($serviceLocator));
         },
         RequestGameJoinAction::class => static function (IServiceLocator $serviceLocator): RequestGameJoinAction {
             return new RequestGameJoinAction((new GamePortFactory())->createAdmissionHttp($serviceLocator));
         },
-        GetGameJoinRequestsAction::class => static function (IServiceLocator $serviceLocator): GetGameJoinRequestsAction {
+        GetGameJoinRequestsAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameJoinRequestsAction {
             return new GetGameJoinRequestsAction((new GamePortFactory())->createAdmissionHttp($serviceLocator));
         },
-        RespondGameJoinRequestAction::class => static function (IServiceLocator $serviceLocator): RespondGameJoinRequestAction {
+        RespondGameJoinRequestAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): RespondGameJoinRequestAction {
             return new RespondGameJoinRequestAction((new GamePortFactory())->createAdmissionHttp($serviceLocator));
         },
         GetGameWhitelistAction::class => static function (IServiceLocator $serviceLocator): GetGameWhitelistAction {
@@ -325,34 +343,52 @@ return [
         GetGameMemberListAction::class => static function (IServiceLocator $serviceLocator): GetGameMemberListAction {
             return new GetGameMemberListAction((new GamePortFactory())->createHttp($serviceLocator));
         },
-        SubmitGameCharacterAction::class => static function (IServiceLocator $serviceLocator): SubmitGameCharacterAction {
+        SubmitGameCharacterAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SubmitGameCharacterAction {
             return new SubmitGameCharacterAction((new GamePortFactory())->createCharacterHttp($serviceLocator));
         },
-        ApproveGameCharacterAction::class => static function (IServiceLocator $serviceLocator): ApproveGameCharacterAction {
+        ApproveGameCharacterAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): ApproveGameCharacterAction {
             return new ApproveGameCharacterAction((new GamePortFactory())->createCharacterHttp($serviceLocator));
         },
-        ReturnGameCharacterAction::class => static function (IServiceLocator $serviceLocator): ReturnGameCharacterAction {
+        ReturnGameCharacterAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): ReturnGameCharacterAction {
             return new ReturnGameCharacterAction((new GamePortFactory())->createCharacterHttp($serviceLocator));
         },
-        RejectGameCharacterAction::class => static function (IServiceLocator $serviceLocator): RejectGameCharacterAction {
+        RejectGameCharacterAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): RejectGameCharacterAction {
             return new RejectGameCharacterAction((new GamePortFactory())->createCharacterHttp($serviceLocator));
         },
         LeaveGameCharacterAction::class => static function (IServiceLocator $serviceLocator): LeaveGameCharacterAction {
             return new LeaveGameCharacterAction((new GamePortFactory())->createCharacterHttp($serviceLocator));
         },
-        SetGameCharacterBonusAction::class => static function (IServiceLocator $serviceLocator): SetGameCharacterBonusAction {
+        SetGameCharacterBonusAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SetGameCharacterBonusAction {
             return new SetGameCharacterBonusAction((new GamePortFactory())->createCharacterHttp($serviceLocator));
         },
-        SetGameCharacterSectionVisibilityAction::class => static function (IServiceLocator $serviceLocator): SetGameCharacterSectionVisibilityAction {
-            return new SetGameCharacterSectionVisibilityAction((new GamePortFactory())->createCharacterSectionHttp($serviceLocator));
+        SetGameCharacterSectionVisibilityAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SetGameCharacterSectionVisibilityAction {
+            return new SetGameCharacterSectionVisibilityAction(
+                (new GamePortFactory())->createCharacterSectionHttp($serviceLocator),
+            );
         },
         GetGameCharacterAction::class => static function (IServiceLocator $serviceLocator): GetGameCharacterAction {
             return new GetGameCharacterAction((new GamePortFactory())->createCharacterHttp($serviceLocator));
         },
-        GetGameCharacterListAction::class => static function (IServiceLocator $serviceLocator): GetGameCharacterListAction {
+        GetGameCharacterListAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameCharacterListAction {
             return new GetGameCharacterListAction((new GamePortFactory())->createCharacterHttp($serviceLocator));
         },
-        ICharacterSessionParticipants::class => static function (IServiceLocator $serviceLocator): ICharacterSessionParticipants {
+        ICharacterSessionParticipants::class => static function (
+            IServiceLocator $serviceLocator,
+        ): ICharacterSessionParticipants {
             return (new GamePortFactory())->createSessionParticipants($serviceLocator);
         },
         MigrateCharacterAction::class => static function (IServiceLocator $serviceLocator): MigrateCharacterAction {
@@ -394,7 +430,9 @@ return [
         TranslateGameNpcsAction::class => static function (IServiceLocator $serviceLocator): TranslateGameNpcsAction {
             return new TranslateGameNpcsAction((new GamePortFactory())->createNpcMassTranslateHttp($serviceLocator));
         },
-        SetGameNpcTagColorsAction::class => static function (IServiceLocator $serviceLocator): SetGameNpcTagColorsAction {
+        SetGameNpcTagColorsAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SetGameNpcTagColorsAction {
             return new SetGameNpcTagColorsAction((new GamePortFactory())->createNpcHttp($serviceLocator));
         },
     ],

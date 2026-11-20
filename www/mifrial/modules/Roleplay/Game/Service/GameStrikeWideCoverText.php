@@ -147,7 +147,12 @@ final class GameStrikeWideCoverText
             $game,
             $actorUserId,
             $threadId,
-            $this->chat->getReactionBit($victim, $part['reaction'], $code, $this->spend->getActionAp($slice, $code ?? '')) . '.',
+            $this->chat->getReactionBit(
+                $victim,
+                $part['reaction'],
+                $code,
+                $this->spend->getActionAp($slice, $code ?? ''),
+            ) . '.',
             $part['roll'],
             $speaker,
             $parentId,

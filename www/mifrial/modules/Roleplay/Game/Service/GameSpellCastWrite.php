@@ -28,7 +28,7 @@ final class GameSpellCastWrite
      * Пишет только операции листа без трат.
      *
      * @param GameRecord $game Игра.
-     * @param string $kind character или npc.
+     * @param string $kind Character или npc.
      * @param int $id Лист.
      * @param int $expected Версия листа.
      * @param list<array<string, mixed>> $operations Операции.
@@ -54,13 +54,8 @@ final class GameSpellCastWrite
      * @param GameRecord $game Игра.
      * @param GameSpellCastPrepared $prepared Подготовка.
      * @param array<string, mixed> $body Тело команды.
-     * @param array{
-     *     spellSr: int|null,
-     *     spellDamage: mixed,
-     *     injury: mixed,
-     *     operations: list<array<string, mixed>>,
-     *     consequence: array<string, mixed>
-     * } $damage Урон и операции.
+     * @param array{spellSr:int|null,spellDamage:mixed,injury:mixed,operations:list<array<string,mixed>>,consequence:array<string,mixed>} $damage
+     *     Урон и операции.
      * @param int|null $expectedCasterVersion Версия листа кастера или null.
      * @param list<array<string, mixed>> $casterOperations Операции кастера.
      * @param list<\Mifrial\Roleplay\Character\Dto\ResourceSpend>|null $spends Траты или null для трат подготовки.

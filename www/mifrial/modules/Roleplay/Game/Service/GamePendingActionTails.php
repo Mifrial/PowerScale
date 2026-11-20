@@ -245,7 +245,12 @@ final class GamePendingActionTails
     private function tailOf(string $actionRuleCode, mixed $effect, array $targetKeys): array
     {
         if ($effect instanceof NextActionAttackAccuracyEffect) {
-            return $this->tailRows($actionRuleCode, $this->accuracyStored($effect), $effect->isSameTarget(), $targetKeys);
+            return $this->tailRows(
+                $actionRuleCode,
+                $this->accuracyStored($effect),
+                $effect->isSameTarget(),
+                $targetKeys,
+            );
         }
 
         if ($effect instanceof NextActionAttackScoreAdjustEffect) {

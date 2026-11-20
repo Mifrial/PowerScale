@@ -51,7 +51,12 @@ final class AgeSpecs
             $effects[] = self::ageEffect($effect);
         }
 
-        return new AgeStep(SpecShape::string($row, 'name'), SpecShape::int($row, 'ol'), SpecShape::int($row, 'featureLimit'), $effects);
+        return new AgeStep(
+            SpecShape::string($row, 'name'),
+            SpecShape::int($row, 'ol'),
+            SpecShape::int($row, 'featureLimit'),
+            $effects,
+        );
     }
 
     /**

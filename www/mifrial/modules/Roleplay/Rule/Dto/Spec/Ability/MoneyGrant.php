@@ -15,7 +15,8 @@ final class MoneyGrant implements AbilityGrant
      * @param int $fixed Поле.
      * @param int $percent Поле.
      * @param string $apply Поле.
-     * @param bool $permanent Поле.     *
+     * @param bool $permanent Поле.
+     *
      * @return void
      */
     public function __construct(

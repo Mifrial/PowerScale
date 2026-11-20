@@ -91,7 +91,10 @@ final class CharacterSheetItems
             }
 
             $key = 'inventory:' . $id;
-            $occupied = $this->recorded->occupied($slice, $this->payloadOf($row)[$storage->getRecordedParameter()] ?? [])['volume'];
+            $occupied = $this->recorded->occupied(
+                $slice,
+                $this->payloadOf($row)[$storage->getRecordedParameter()] ?? [],
+            )['volume'];
             $limit = $this->recorded->manaLimit($volume, $occupied);
             $items[$key] = [
                 'ruleCode' => $ruleCode,

@@ -128,7 +128,10 @@ final class RaceSpecs
     {
         $level = SpecShape::requireMap($level, 'purchase');
 
-        return new RacePurchaseLevel(SpecShape::int($level, 'cost'), DimensionalNumbers::characteristic($level, 'value'));
+        return new RacePurchaseLevel(
+            SpecShape::int($level, 'cost'),
+            DimensionalNumbers::characteristic($level, 'value'),
+        );
     }
 
     /**
@@ -222,6 +225,10 @@ final class RaceSpecs
     {
         $row = SpecShape::requireMap($row, 'age_years');
 
-        return new AgeRange(SpecShape::string($row, 'age'), SpecShape::int($row, 'ageStart'), SpecShape::int($row, 'ageEnd'));
+        return new AgeRange(
+            SpecShape::string($row, 'age'),
+            SpecShape::int($row, 'ageStart'),
+            SpecShape::int($row, 'ageEnd'),
+        );
     }
 }

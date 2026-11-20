@@ -56,12 +56,33 @@ final class GameStrikeCloseRunner
         array $defense,
     ): array {
         $choice = $this->body->defense($defense);
-        $ready = $this->ready($gameId, $actorUserId, $editAll, $viewAll, $battleId, $idempotencyKey, $expectedBattleVersion, $expectedSheetVersion, $choice);
+        $ready = $this->ready(
+            $gameId,
+            $actorUserId,
+            $editAll,
+            $viewAll,
+            $battleId,
+            $idempotencyKey,
+            $expectedBattleVersion,
+            $expectedSheetVersion,
+            $choice,
+        );
         if ($ready['replay'] !== null) {
             return $ready['replay'];
         }
 
-        return $this->close($ready['game'], $ready['sessionId'], $battleId, $idempotencyKey, $expectedBattleVersion, $expectedSheetVersion, $choice, $actorUserId, $editAll, $viewAll);
+        return $this->close(
+            $ready['game'],
+            $ready['sessionId'],
+            $battleId,
+            $idempotencyKey,
+            $expectedBattleVersion,
+            $expectedSheetVersion,
+            $choice,
+            $actorUserId,
+            $editAll,
+            $viewAll,
+        );
     }
 
     /**

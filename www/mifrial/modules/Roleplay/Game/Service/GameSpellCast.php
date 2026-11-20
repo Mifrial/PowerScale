@@ -51,12 +51,18 @@ final class GameSpellCast
      * @param GameStrikeSheetWrites $sheets Запись листа касания.
      * @param GameSpellDeviation $deviation Отклонение.
      * @param GameSpellDeviationBurst $burst Взрыв отклонения.
+     * @param GameActiveSpellGuard $activeGuard Защита активного заклинания.
+     * @param GameActiveSpellCreate $activeCreate Создание активного заклинания.
+     * @param GameActiveSpellChat $activeChat Чат активного заклинания.
      * @param GameActiveSpellCharge $activeCharge Заряд поддержания.
      * @param GameActiveEffectCreate $activeEffectCreate Создание длительного эффекта.
      * @param GameActiveEffectChat $activeEffectChat Чат длительного эффекта.
      * @param GameSpellChainPending $chainPending Состояние цепи.
      * @param GameSpellChainDamage $chainDamage Урон прыжка цепи.
      * @param GameSpellChainHop $chainHop Правила прыжка.
+     * @param GameSpellMana $mana Мана.
+     * @param GameSpellStability $stability Стабильность.
+     * @param GameSpellDurationRules $durations Правила длительности.
      *
      * @return void
      */
@@ -1040,7 +1046,10 @@ final class GameSpellCast
      */
     private function burstTargetsOf(array $body, GameSpellCastPrepared $prepared, GameBattleRecord $battle): array
     {
-        $radius = (new DimensionalNumber($prepared->usedPower->getBase(), $prepared->usedPower->getSize()))->toInteger();
+        $radius = (new DimensionalNumber(
+            $prepared->usedPower->getBase(),
+            $prepared->usedPower->getSize(),
+        ))->toInteger();
         $raw = $body['burstTargets'] ?? null;
         if ($raw === null) {
             $raw = [];

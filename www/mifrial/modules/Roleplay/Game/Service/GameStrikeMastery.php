@@ -263,7 +263,10 @@ final class GameStrikeMastery
         $matched = null;
         foreach ($slice->getLiveRules() as $rule) {
             $spec = $rule->isSpecBroken() ? null : $rule->getSpec();
-            if ($spec instanceof CharacteristicSpec && in_array($profileType, $spec->getWeaponMasteryProfiles(), true)) {
+            if (
+                $spec instanceof CharacteristicSpec
+                && in_array($profileType, $spec->getWeaponMasteryProfiles(), true)
+            ) {
                 if ($matched !== null) {
                     throw new GameInvalidException('Game strike characteristic is ambiguous');
                 }

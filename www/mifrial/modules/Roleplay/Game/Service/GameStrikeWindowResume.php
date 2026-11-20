@@ -115,7 +115,17 @@ final class GameStrikeWindowResume
             throw new GameInvalidException('Game strike window target is invalid');
         }
 
-        return $this->resumeWide($game, $sessionId, $battleId, $idempotencyKey, $expectedBattleVersion, $resume, $actorUserId, $editAll, $viewAll);
+        return $this->resumeWide(
+            $game,
+            $sessionId,
+            $battleId,
+            $idempotencyKey,
+            $expectedBattleVersion,
+            $resume,
+            $actorUserId,
+            $editAll,
+            $viewAll,
+        );
     }
 
     /**

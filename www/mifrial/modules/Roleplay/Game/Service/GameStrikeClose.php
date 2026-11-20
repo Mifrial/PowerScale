@@ -70,7 +70,15 @@ final class GameStrikeClose
             'wide_strike',
             $idempotencyKey,
             $body,
-            fn (): array => $this->wide->close($game, $battle, $expectedBattleVersion, $choices, $actorUserId, $editAll, $viewAll),
+            fn (): array => $this->wide->close(
+                $game,
+                $battle,
+                $expectedBattleVersion,
+                $choices,
+                $actorUserId,
+                $editAll,
+                $viewAll,
+            ),
         );
     }
 
@@ -112,7 +120,18 @@ final class GameStrikeClose
             'strike_window',
             $idempotencyKey,
             $body,
-            fn (): array => $this->single->close($game, $sessionId, $battleId, $expectedBattleVersion, 0, [], $actorUserId, $editAll, $viewAll, $resume),
+            fn (): array => $this->single->close(
+                $game,
+                $sessionId,
+                $battleId,
+                $expectedBattleVersion,
+                0,
+                [],
+                $actorUserId,
+                $editAll,
+                $viewAll,
+                $resume,
+            ),
         );
     }
 
@@ -154,7 +173,16 @@ final class GameStrikeClose
             'wide_window',
             $idempotencyKey,
             $body,
-            fn (): array => $this->wide->close($game, $battle, $expectedBattleVersion, [], $actorUserId, $editAll, $viewAll, $resume),
+            fn (): array => $this->wide->close(
+                $game,
+                $battle,
+                $expectedBattleVersion,
+                [],
+                $actorUserId,
+                $editAll,
+                $viewAll,
+                $resume,
+            ),
         );
     }
 
@@ -199,7 +227,17 @@ final class GameStrikeClose
             'strike',
             $idempotencyKey,
             $body,
-            fn (): array => $this->single->close($game, $sessionId, $battleId, $expectedBattleVersion, $expectedSheetVersion, $choice, $actorUserId, $editAll, $viewAll),
+            fn (): array => $this->single->close(
+                $game,
+                $sessionId,
+                $battleId,
+                $expectedBattleVersion,
+                $expectedSheetVersion,
+                $choice,
+                $actorUserId,
+                $editAll,
+                $viewAll,
+            ),
         );
     }
 

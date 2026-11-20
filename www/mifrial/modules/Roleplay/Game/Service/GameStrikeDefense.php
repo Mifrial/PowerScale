@@ -443,7 +443,12 @@ final class GameStrikeDefense
     ): int {
         $slice = $this->slices->slice($spaceId, $rulesRevision);
         $documents = $this->participants->attackerDocuments($actorKind, $actorId, $npcSheet, $npcChoices, $npcVersion);
-        $value = $this->participants->formulaContext($slice, $documents['sheet'], $documents['choices'], $documents['key'])
+        $value = $this->participants->formulaContext(
+            $slice,
+            $documents['sheet'],
+            $documents['choices'],
+            $documents['key'],
+        )
             ->findCharacteristic(self::REACTION_CHARACTERISTIC);
         if ($value === null) {
             throw new GameInvalidException('Game strike reaction characteristic is invalid');

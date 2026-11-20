@@ -66,7 +66,14 @@ final class CharacterSheetDocument
             return [];
         }
 
-        return [new CharacterProblem('CHARACTER_SHEET', 'Expected sheet does not match the server sheet', 'derived', 'expectedSheet')];
+        return [
+            new CharacterProblem(
+                'CHARACTER_SHEET',
+                'Expected sheet does not match the server sheet',
+                'derived',
+                'expectedSheet',
+            ),
+        ];
     }
 
     /**

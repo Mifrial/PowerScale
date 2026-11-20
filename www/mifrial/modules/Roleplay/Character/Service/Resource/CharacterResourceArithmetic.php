@@ -103,10 +103,11 @@ final class CharacterResourceArithmetic
             $current instanceof ScalarResourceValue && is_int($limit) => new ScalarResourceValue(
                 min($current->getValue(), $limit),
             ),
-            $current instanceof DimensionalResourceValue && $limit instanceof DimensionalNumber => $this->clampDimensional(
-                $current,
-                $limit,
-            ),
+            $current instanceof DimensionalResourceValue
+                && $limit instanceof DimensionalNumber => $this->clampDimensional(
+                    $current,
+                    $limit,
+                ),
             default => throw new CharacterInvalidException('Resource current and limit variants differ'),
         };
     }

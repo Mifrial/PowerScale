@@ -136,7 +136,7 @@ final class GameNpcRepository
      * Сырые строки игры после курсора с фильтрами по наборам id и имени.
      *
      * @param int $gameId Игра.
-     * @param int $cursor id последней просмотренной строки.
+     * @param int $cursor Id последней просмотренной строки.
      * @param int $limit Размер шага чтения 1..10000.
      * @param array<int, int>|null $npcIds Допустимые id NPC или null.
      * @param string|null $nameLike Экранированный шаблон имени или null.

@@ -169,7 +169,10 @@ final class ItemModifierOperationWhen
         }
 
         if ($op instanceof CharacteristicLimitOp) {
-            return self::namedTargets(self::parts($operation->getWhen()), 'characteristic_limit.' . $op->getCharacteristicCode());
+            return self::namedTargets(
+                self::parts($operation->getWhen()),
+                'characteristic_limit.' . $op->getCharacteristicCode(),
+            );
         }
 
         return in_array($type, ['weight', 'block', 'action_strength'], true) ? self::itemTarget($type) : null;

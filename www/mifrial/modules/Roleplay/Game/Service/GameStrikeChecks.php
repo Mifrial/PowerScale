@@ -80,7 +80,14 @@ final class GameStrikeChecks
             throw new GameInvalidException('Game strike attacker choices are invalid');
         }
 
-        $this->equipment->assertInventoryItem($choices, $itemInventoryId, $itemRuleCode, $spaceId, $rulesRevision, $instanceIndex);
+        $this->equipment->assertInventoryItem(
+            $choices,
+            $itemInventoryId,
+            $itemRuleCode,
+            $spaceId,
+            $rulesRevision,
+            $instanceIndex,
+        );
         $this->assertPushProfile($spaceId, $rulesRevision, $actionRuleCode, $itemRuleCode, $profileType, $profileIndex);
     }
 
@@ -190,6 +197,7 @@ final class GameStrikeChecks
      * @throws GameInvalidException Если выбор невалиден.
      * @throws GameNotFoundException Если ревизия отсутствует.
      */
+    // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- $blockItemRuleCode — код правила берётся из $choices через blockRow().
     public function assertBlockSelection(
         int $spaceId,
         int $rulesRevision,

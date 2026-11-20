@@ -151,8 +151,11 @@ final class GameSpellCastCheck
      *
      * @return CharacteristicNumber Сложность.
      */
-    private function difficulty(GameRecord $game, GameSpellCastPrepared $prepared, int $trainingDelta = 0): CharacteristicNumber
-    {
+    private function difficulty(
+        GameRecord $game,
+        GameSpellCastPrepared $prepared,
+        int $trainingDelta = 0,
+    ): CharacteristicNumber {
         $requiredPower = new CharacteristicNumber(
             $prepared->requiredPower->getBase(),
             $prepared->requiredPower->getSize(),

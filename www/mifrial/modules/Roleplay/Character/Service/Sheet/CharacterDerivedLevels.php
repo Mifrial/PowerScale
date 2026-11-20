@@ -64,8 +64,11 @@ final class CharacterDerivedLevels
      *
      * @return int Уровень.
      */
-    private function aggregateLevel(CharacterRuleSlice $slice, CharacterChoices $choices, CharacterResolvedRule $rule): int
-    {
+    private function aggregateLevel(
+        CharacterRuleSlice $slice,
+        CharacterChoices $choices,
+        CharacterResolvedRule $rule,
+    ): int {
         $base = CharacterAbilityBase::of($rule->isSpecBroken() ? null : $rule->getSpec());
         $aggregate = $base?->getAggregate();
         if ($aggregate === null) {

@@ -53,7 +53,14 @@ final class GameStrikeWidePause
             $awaitings[] = $this->pauseRow($run, $rowId, $pause, $attackerRoll, $attacker);
         }
 
-        $saved = $this->battles->replaceTracked($run->battle->getId(), $run->expectedBattleVersion, null, null, null, null);
+        $saved = $this->battles->replaceTracked(
+            $run->battle->getId(),
+            $run->expectedBattleVersion,
+            null,
+            null,
+            null,
+            null,
+        );
 
         return [
             'battleId' => $run->battle->getId(),

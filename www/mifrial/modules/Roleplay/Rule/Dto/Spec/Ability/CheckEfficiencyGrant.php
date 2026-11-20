@@ -15,7 +15,8 @@ final class CheckEfficiencyGrant implements AbilityGrant
      * @param int $amount Поле.
      * @param array $checkCodes Поле.
      * @param ?string $sourceCode Поле.
-     * @param bool $permanent Поле.     *
+     * @param bool $permanent Поле.
+     *
      * @return void
      */
     public function __construct(

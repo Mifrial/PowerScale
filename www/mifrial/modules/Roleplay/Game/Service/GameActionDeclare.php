@@ -246,7 +246,9 @@ final class GameActionDeclare
             return $key;
         }
 
-        throw new GameInvalidException($kind === 'action' ? 'Game action is invalid' : 'Game strike reaction is invalid');
+        throw new GameInvalidException(
+            $kind === 'action' ? 'Game action is invalid' : 'Game strike reaction is invalid',
+        );
     }
 
     /**

@@ -229,7 +229,14 @@ final class GameEconomySheets
         }
 
         try {
-            $saved = $this->ports->npcs->replaceVersion($npcId, $this->patchedDocument($holder, $operations), $expected);
+            $saved = $this->ports->npcs->replaceVersion(
+                $npcId,
+                $this->patchedDocument(
+                    $holder,
+                    $operations,
+                ),
+                $expected,
+            );
         } catch (GameEconomyConflictException $exception) {
             $this->conflicts->npc($npcId, $exception);
         }

@@ -61,7 +61,17 @@ final class GameWideResolve
         }
 
         $battle = $this->battles->of($ready['sessionId'], $battleId, $expectedBattleVersion);
-        $result = $this->close($ready['game'], $ready['sessionId'], $battle, $idempotencyKey, $expectedBattleVersion, $choices, $actorUserId, $editAll, $viewAll);
+        $result = $this->close(
+            $ready['game'],
+            $ready['sessionId'],
+            $battle,
+            $idempotencyKey,
+            $expectedBattleVersion,
+            $choices,
+            $actorUserId,
+            $editAll,
+            $viewAll,
+        );
         $this->announce->recorded($ready['game']->getId(), $idempotencyKey, 'wide_strike');
 
         return $result;

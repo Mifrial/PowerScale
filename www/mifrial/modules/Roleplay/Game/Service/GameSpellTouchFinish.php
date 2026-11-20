@@ -39,6 +39,7 @@ final class GameSpellTouchFinish
      * @param GameActiveSpellCharge $activeCharge Заряд поддержания.
      * @param GameActiveEffectCreate $activeEffectCreate Создание длительного эффекта.
      * @param GameActiveEffectChat $activeEffectChat Чат длительного эффекта.
+     * @param GameSpellMana $mana Мана.
      *
      * @return void
      */
@@ -92,7 +93,17 @@ final class GameSpellTouchFinish
         $plan = $this->saturation->plan($prepared->saturationSource, $check);
         $deviation = $this->deviation->afterCheck($prepared, $check);
         if ($plan->hasChoice() || $this->deviation->needsPause($deviation)) {
-            $this->defer($run, $prepared, $payload, $check, $trainingDelta, $attackSr, $targetVersion, $plan, $deviation);
+            $this->defer(
+                $run,
+                $prepared,
+                $payload,
+                $check,
+                $trainingDelta,
+                $attackSr,
+                $targetVersion,
+                $plan,
+                $deviation,
+            );
 
             return;
         }

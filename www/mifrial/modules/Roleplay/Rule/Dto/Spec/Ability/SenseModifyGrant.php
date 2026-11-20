@@ -19,7 +19,8 @@ final class SenseModifyGrant implements AbilityGrant
      * @param ?string $status Поле.
      * @param ?string $treatAsGoodDownTo Поле.
      * @param ScalarFormula $amount Поле.
-     * @param bool $permanent Поле.     *
+     * @param bool $permanent Поле.
+     *
      * @return void
      */
     public function __construct(

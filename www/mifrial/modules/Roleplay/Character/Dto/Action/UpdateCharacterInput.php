@@ -25,7 +25,7 @@ final class UpdateCharacterInput implements IActionInput
      * @param array $limits Потолки без money.
      * @param string $raceCode Раса.
      * @param OptionalInt $money Наличные.
-     * @param int|null $expectedVersion actual_version или null, если ключа нет.
+     * @param int|null $expectedVersion Actual_version или null, если ключа нет.
      * @param string $shortDescription Кратко.
      * @param string $fullDescription Текст.
      * @param int|null $ageYears Возраст.

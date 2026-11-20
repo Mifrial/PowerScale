@@ -359,10 +359,20 @@ final class GameStrikeHttpFactory
         return new GameTurns(
             $this->turnEnvelope($serviceLocator, $gateway, $access),
             new GameTurnScenario(new GameBattleLookup($battles), $access, $cursor),
-            $this->turnEnd($serviceLocator, $rules, $write, $gateway, $access, $snapshot, $battles, $cursor, $active->turnStart, $effects->tick),
+            $this->turnEnd(
+                $serviceLocator,
+                $rules,
+                $write,
+                $gateway,
+                $snapshot,
+                $battles,
+                $cursor,
+                $active->turnStart,
+                $effects->tick,
+            ),
             $this->turnContinue($serviceLocator, $rules, $write, $snapshot, $battles, $spellChat),
             new GameTurnAbort($battles, $spellChat),
-            $this->turnProcessAbort($serviceLocator, $rules, $write, $gateway, $access, $battles),
+            $this->turnProcessAbort($rules, $write, $gateway, $access, $battles),
             $active->sustain,
             $active->drop,
         );
@@ -416,7 +426,6 @@ final class GameStrikeHttpFactory
      * @param GameStrikeRules $rules Правила.
      * @param GameStrikeWriteWiring $write Запись.
      * @param ISmartTableGateway $gateway Шлюз.
-     * @param GameTurnAccess $access Проверки.
      * @param GameTurnSnapshot $snapshot Снимок.
      * @param GameBattleRepository $battles Бои.
      * @param GameTurnCursor $cursor Курсор.
@@ -430,7 +439,6 @@ final class GameStrikeHttpFactory
         GameStrikeRules $rules,
         GameStrikeWriteWiring $write,
         ISmartTableGateway $gateway,
-        GameTurnAccess $access,
         GameTurnSnapshot $snapshot,
         GameBattleRepository $battles,
         GameTurnCursor $cursor,
@@ -445,7 +453,12 @@ final class GameStrikeHttpFactory
         );
 
         return new GameTurnEnd(
-            new GameTurnWait(new GameActionRepository($gateway), $rules, new GameActionCards(), $write->perform($rules)),
+            new GameTurnWait(
+                new GameActionRepository($gateway),
+                $rules,
+                new GameActionCards(),
+                $write->perform($rules),
+            ),
             new GameTurnEndSheet($snapshot, $this->ticks($serviceLocator, $rules), $write->writes()),
             $battles,
             new GameBattleMarks(),
@@ -491,7 +504,6 @@ final class GameStrikeHttpFactory
     /**
      * Сценарий прерывания процесса.
      *
-     * @param IServiceLocator $serviceLocator Каталог.
      * @param GameStrikeRules $rules Правила.
      * @param GameStrikeWriteWiring $write Запись.
      * @param ISmartTableGateway $gateway Шлюз.
@@ -501,7 +513,6 @@ final class GameStrikeHttpFactory
      * @return GameTurnProcessAbort Сценарий.
      */
     private function turnProcessAbort(
-        IServiceLocator $serviceLocator,
         GameStrikeRules $rules,
         GameStrikeWriteWiring $write,
         ISmartTableGateway $gateway,

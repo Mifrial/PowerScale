@@ -15,7 +15,8 @@ final class CharacteristicParameterGrant implements AbilityGrant
      * @param string $characteristicCode Поле.
      * @param string $parameterCode Поле.
      * @param int $perUnit Поле.
-     * @param bool $permanent Поле.     *
+     * @param bool $permanent Поле.
+     *
      * @return void
      */
     public function __construct(

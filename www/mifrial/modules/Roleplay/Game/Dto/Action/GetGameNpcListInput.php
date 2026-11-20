@@ -17,7 +17,7 @@ final class GetGameNpcListInput implements IActionInput
      * @param int $gameId Игра.
      * @param string $query Подстрока по имени и тегам.
      * @param array<mixed> $tags Точные теги (AND).
-     * @param string $cursor id последней просмотренной сырой строки.
+     * @param string $cursor Id последней просмотренной сырой строки.
      * @param int $limit Размер страницы 1..200.
      * @param bool $withFacets Запросить подсказки тегов.
      *

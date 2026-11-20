@@ -98,7 +98,13 @@ final class GameStrikeOpenPaid
             return;
         }
 
-        $this->store->writeInventory($game, $run->attackerKind, $run->attackerId, $snapshot['actualVersion'], $inventory);
+        $this->store->writeInventory(
+            $game,
+            $run->attackerKind,
+            $run->attackerId,
+            $snapshot['actualVersion'],
+            $inventory,
+        );
     }
 
     /**

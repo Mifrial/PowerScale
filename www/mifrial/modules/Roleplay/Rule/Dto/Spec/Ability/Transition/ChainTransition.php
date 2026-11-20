@@ -13,7 +13,7 @@ final class ChainTransition implements ProcessTransition
      * Создаёт переход.
      *
      * @param int $maxShift Максимальный сдвиг.
-     * @param string|null $direction forward или both.
+     * @param string|null $direction Forward или both.
      *
      * @return void
      */

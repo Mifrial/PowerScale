@@ -108,7 +108,17 @@ final class GameCheckRoll
     ): array {
         $slice = $this->slices->get($spaceId, $rulesRevision);
 
-        return $this->thrown($slice, $this->chains->checkOf($slice, $ruleCode), $ruleCode, $flow, $sheet, $asked, null, null, $override);
+        return $this->thrown(
+            $slice,
+            $this->chains->checkOf($slice, $ruleCode),
+            $ruleCode,
+            $flow,
+            $sheet,
+            $asked,
+            null,
+            null,
+            $override,
+        );
     }
 
     /**
@@ -280,7 +290,18 @@ final class GameCheckRoll
         $slice = $this->slices->get($spaceId, $rulesRevision);
         $check = $this->chains->checkOf($slice, $ruleCode, true);
 
-        return $this->thrown($slice, $check, $ruleCode, 'solo', $sheet, null, null, $difficulty, $override, $includeEfficiency);
+        return $this->thrown(
+            $slice,
+            $check,
+            $ruleCode,
+            'solo',
+            $sheet,
+            null,
+            null,
+            $difficulty,
+            $override,
+            $includeEfficiency,
+        );
     }
 
     /**
@@ -978,7 +999,10 @@ final class GameCheckRoll
         ?string $characteristicCode,
         bool $hit,
     ): ?RollAdvantage {
-        if (!$effect instanceof CheckAdvantageEffect || !$this->advantageMatches($slice, $effect, $characteristicCode, $hit)) {
+        if (
+            !$effect instanceof CheckAdvantageEffect
+            || !$this->advantageMatches($slice, $effect, $characteristicCode, $hit)
+        ) {
             return null;
         }
 
@@ -1057,7 +1081,10 @@ final class GameCheckRoll
         $seen[$code] = true;
         $spec = $slice->findLive($code)?->getSpec();
         $formula = $spec instanceof CharacteristicSpec ? $spec->getFormula() : null;
-        if (!is_string($formula) || preg_match('/^(?:min|max)\(\s*([^,]+)\s*,\s*([^)]+)\)$/i', trim($formula), $match) !== 1) {
+        if (
+            !is_string($formula)
+            || preg_match('/^(?:min|max)\(\s*([^,]+)\s*,\s*([^)]+)\)$/i', trim($formula), $match) !== 1
+        ) {
             return false;
         }
 

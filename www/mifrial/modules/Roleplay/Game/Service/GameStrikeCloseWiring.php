@@ -78,7 +78,13 @@ final class GameStrikeCloseWiring
         $this->choices = new GameStrikeTargetChoices($rules, $shared->sheets);
         $this->support = new GameStrikeSupport();
         $this->cover = new GameStrikeCover($rules, $this->rows, $this->resolution);
-        $this->declaredSpend = new GameStrikeDeclaredSpend($rules, $shared->repos->actions, $shared->sheets, $shared->sheetWrites, $shared->spend);
+        $this->declaredSpend = new GameStrikeDeclaredSpend(
+            $rules,
+            $shared->repos->actions,
+            $shared->sheets,
+            $shared->sheetWrites,
+            $shared->spend,
+        );
         $this->targets = $this->targets();
         $this->runner = $this->runner();
         $this->singleChat = $this->singleChat();

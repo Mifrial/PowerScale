@@ -127,8 +127,12 @@ final class CharacterSaveKeys
      *
      * @throws ActionException INVALID_PARAMS.
      */
-    public function assertLists(array $abilities, array $inventory, array $characteristicPurchases, array $customRules): void
-    {
+    public function assertLists(
+        array $abilities,
+        array $inventory,
+        array $characteristicPurchases,
+        array $customRules,
+    ): void {
         $this->assertRows($abilities, self::ABILITY, 'abilities');
         $this->assertRows($inventory, self::INVENTORY, 'inventory');
         $this->assertRows($characteristicPurchases, self::PURCHASE, 'characteristicPurchases');

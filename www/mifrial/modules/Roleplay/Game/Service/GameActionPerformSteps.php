@@ -251,7 +251,14 @@ final class GameActionPerformSteps
             $call->chosenAmounts,
             $call->step,
         );
-        $priced = $this->priceFor($prepared, $call->actionRuleCode, $call->actorKind, $call->actorId, $call->pending, $call->step);
+        $priced = $this->priceFor(
+            $prepared,
+            $call->actionRuleCode,
+            $call->actorKind,
+            $call->actorId,
+            $call->pending,
+            $call->step,
+        );
         if (!$call->paid) {
             $this->assertResources($call->game, $prepared['document']['sheet'], $priced['spends']);
         }

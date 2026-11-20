@@ -113,8 +113,12 @@ final class CharacterGrantCoverage
      *
      * @return void
      */
-    private function checkSkill(array $donors, CharacterAbilityChoice $ability, int $index, CharacterProblemList $problems): void
-    {
+    private function checkSkill(
+        array $donors,
+        CharacterAbilityChoice $ability,
+        int $index,
+        CharacterProblemList $problems,
+    ): void {
         if ($this->pointerMisses($this->skillDonors($donors, $ability), $ability->getGrantedByRuleCode())) {
             $problems->add('CHARACTER_GRANT', 'Skill study grant is ambiguous', 'requirement', 'abilities.' . $index);
         }
@@ -251,7 +255,10 @@ final class CharacterGrantCoverage
         $matched = [];
         foreach ($donors as $row) {
             $grant = $row->getGrant();
-            if ($grant instanceof SkillStudyGrant && in_array($ability->getRuleCode(), $grant->getAbilityCodes(), true)) {
+            if (
+                $grant instanceof SkillStudyGrant
+                && in_array($ability->getRuleCode(), $grant->getAbilityCodes(), true)
+            ) {
                 $matched[] = $row->getDonorCode();
             }
         }

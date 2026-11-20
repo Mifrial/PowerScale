@@ -279,7 +279,10 @@ final class ProcessSpecs
 
         return match ($mode) {
             'free' => new FreeTransition(),
-            'chain' => new ChainTransition(SpecShape::int($transition, 'max_shift'), SpecShape::optionalString($transition, 'direction')),
+            'chain' => new ChainTransition(
+                SpecShape::int($transition, 'max_shift'),
+                SpecShape::optionalString($transition, 'direction'),
+            ),
             'custom' => new CustomTransition(self::edges($transition), SpecShape::stringList($transition, 'exits')),
             default => throw new RuleSpecShapeException('transition'),
         };

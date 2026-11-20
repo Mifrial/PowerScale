@@ -218,7 +218,10 @@ final class CharacterItemInstances
                 $item['parameters'] = $binding['parameters'];
                 $item['grantedBy'] = ['ruleCode' => $donorCode];
                 if ($binding['payload'] !== []) {
-                    $item['payload'] = [...(is_array($item['payload'] ?? null) ? $item['payload'] : []), ...$binding['payload']];
+                    $item['payload'] = [
+                        ...(is_array($item['payload'] ?? null) ? $item['payload'] : []),
+                        ...$binding['payload'],
+                    ];
                 }
 
                 $kept[$index] = $item;

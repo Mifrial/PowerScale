@@ -93,6 +93,7 @@ final class GamePendingActionCosts
      *
      * @return array{amounts: array<string, int>, pending: array<string, mixed>, touched: array<string, bool>} Итог.
      */
+    // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- $choices — публичная сигнатура; расчёт идёт по $pending и $amounts.
     public function declare(
         CharacterRuleSlice $slice,
         array $choices,
@@ -221,7 +222,10 @@ final class GamePendingActionCosts
         $rows = [];
         foreach ($waiting as $entry) {
             $effect = is_array($entry) ? ($entry['effect'] ?? null) : null;
-            if (!is_array($effect) || ($effect['type'] ?? null) !== 'after_action_until_resource_spent_check_modifier') {
+            if (
+                !is_array($effect)
+                || ($effect['type'] ?? null) !== 'after_action_until_resource_spent_check_modifier'
+            ) {
                 continue;
             }
 
@@ -341,7 +345,7 @@ final class GamePendingActionCosts
         $touched = [];
         foreach ($waiting as $entry) {
             $effect = is_array($entry) ? ($entry['effect'] ?? null) : null;
-            if (!$this->consumes($slice, $actionRuleCode, $effect, $forAttack)) {
+            if (!$this->consumes($slice, $actionRuleCode, $effect)) {
                 $kept[] = $entry;
                 continue;
             }
@@ -377,7 +381,6 @@ final class GamePendingActionCosts
      * @param CharacterRuleSlice $slice Срез.
      * @param string $actionRuleCode Карточка.
      * @param mixed $effect Эффект записи.
-     * @param bool $forAttack Команда — атака.
      *
      * @return bool Истина, если запись снимается.
      */
@@ -385,7 +388,6 @@ final class GamePendingActionCosts
         CharacterRuleSlice $slice,
         string $actionRuleCode,
         mixed $effect,
-        bool $forAttack,
     ): bool {
         if (!is_array($effect)) {
             return false;

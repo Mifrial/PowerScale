@@ -75,8 +75,13 @@ final class GameTurnAbort
      *
      * @throws GameInvalidException Если чата нет или отправитель не участник.
      */
-    private function notify(GameRecord $game, int $actorUserId, GameBattleRecord $battle, array $current, mixed $slot): void
-    {
+    private function notify(
+        GameRecord $game,
+        int $actorUserId,
+        GameBattleRecord $battle,
+        array $current,
+        mixed $slot,
+    ): void {
         if (!is_array($slot)) {
             return;
         }

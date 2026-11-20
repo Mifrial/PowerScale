@@ -13,7 +13,7 @@ final class RuleSpecRead
      * Создаёт итог.
      *
      * @param RuleSpec|null $spec Контракт или null.
-     * @param bool $broken true, если форма известного типа чужая.
+     * @param bool $broken True, если форма известного типа чужая.
      * @param string $shapeKey Ключ формы при отказе.
      *
      * @return void

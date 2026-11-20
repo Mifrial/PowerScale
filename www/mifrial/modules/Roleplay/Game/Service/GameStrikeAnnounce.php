@@ -104,6 +104,7 @@ final class GameStrikeAnnounce
     ): ?array {
         try {
             $this->commands->add($gameId, $sessionId, $source, $idempotencyKey, $body, $result);
+            // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- параллельная запись уже обработана, комментарий ниже объясняет намерение.
         } catch (GameBattleConflictException) {
             // Параллельный запрос уже записал команду.
         }

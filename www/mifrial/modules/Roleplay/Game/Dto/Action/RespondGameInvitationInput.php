@@ -15,7 +15,7 @@ final class RespondGameInvitationInput implements IActionInput
      * Собирает вход.
      *
      * @param int $invitationId Приглашение.
-     * @param string $action accept или decline.
+     * @param string $action Accept или decline.
      *
      * @return void
      */

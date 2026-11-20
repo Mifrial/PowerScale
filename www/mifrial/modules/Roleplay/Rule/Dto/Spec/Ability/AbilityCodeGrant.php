@@ -14,7 +14,8 @@ final class AbilityCodeGrant implements AbilityGrant
      *
      * @param string $abilityCode Поле.
      * @param int $level Поле.
-     * @param bool $permanent Поле.     *
+     * @param bool $permanent Поле.
+     *
      * @return void
      */
     public function __construct(

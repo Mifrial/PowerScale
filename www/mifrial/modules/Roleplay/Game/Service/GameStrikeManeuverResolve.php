@@ -63,7 +63,17 @@ final class GameStrikeManeuverResolve
         $phase = $this->phase($resolution, $targets);
         $key = $this->key($targets, $window['actor'] ?? null);
         if ($phase === 'check') {
-            $early = $this->checks($game, $resolution, $targets, $key, $window, $checkRoll, $battle, $row, $expectedBattleVersion);
+            $early = $this->checks(
+                $game,
+                $resolution,
+                $targets,
+                $key,
+                $window,
+                $checkRoll,
+                $battle,
+                $row,
+                $expectedBattleVersion,
+            );
             if ($early !== null) {
                 return $early;
             }

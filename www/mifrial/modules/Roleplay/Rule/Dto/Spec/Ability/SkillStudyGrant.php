@@ -16,7 +16,8 @@ final class SkillStudyGrant implements AbilityGrant
      * @param int $maxLevel Поле.
      * @param int $paidCost Поле.
      * @param ?int $maxInstances Поле.
-     * @param bool $permanent Поле.     *
+     * @param bool $permanent Поле.
+     *
      * @return void
      */
     public function __construct(

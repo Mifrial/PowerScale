@@ -279,7 +279,11 @@ final class AbilityCombat
             );
         }
 
-        return new StrikeUpgrade(SpecShape::string($row, 'exclusive_group'), $modes, SpecShape::bool($row, 'requires_physiology'));
+        return new StrikeUpgrade(
+            SpecShape::string($row, 'exclusive_group'),
+            $modes,
+            SpecShape::bool($row, 'requires_physiology'),
+        );
     }
 
     /**
@@ -333,7 +337,11 @@ final class AbilityCombat
             );
         }
 
-        return new SpellChargeCap(SpecShape::int($cap, 'base'), SpecShape::string($cap, 'experience_keyword_code'), $steps);
+        return new SpellChargeCap(
+            SpecShape::int($cap, 'base'),
+            SpecShape::string($cap, 'experience_keyword_code'),
+            $steps,
+        );
     }
 
     /**

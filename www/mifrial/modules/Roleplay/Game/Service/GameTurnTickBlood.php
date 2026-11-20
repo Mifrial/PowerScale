@@ -163,7 +163,8 @@ final class GameTurnTickBlood
                 continue;
             }
 
-            $hit = ($flag === 'blood' && $spec->isBloodLoss()) || ($flag === 'exhaustion' && $spec->isDamageExhaustion());
+            $hit = ($flag === 'blood' && $spec->isBloodLoss()) || ($flag === 'exhaustion'
+                && $spec->isDamageExhaustion());
             if ($hit) {
                 $matched[] = $rule->getCode();
             }

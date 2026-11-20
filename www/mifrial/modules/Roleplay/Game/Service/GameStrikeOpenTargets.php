@@ -41,6 +41,7 @@ final class GameStrikeOpenTargets
      *
      * @throws GameInvalidException Если строка битая.
      */
+    // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- $choice — публичная сигнатура; контекст строится из $snapshot и $targets.
     public function assert(
         GameRecord $game,
         array $choice,
@@ -129,8 +130,12 @@ final class GameStrikeOpenTargets
      *
      * @throws GameInvalidException Если строка битая.
      */
-    private function openRow(array $target, string $actionCode, string $attackerKind, int $attackerId): GameStrikeOpenRow
-    {
+    private function openRow(
+        array $target,
+        string $actionCode,
+        string $attackerKind,
+        int $attackerId,
+    ): GameStrikeOpenRow {
         $profileType = $target['profile_type'] ?? null;
         $profileIndex = $target['profile_index'] ?? null;
         $itemInventoryId = $target['item_inventory_id'] ?? null;

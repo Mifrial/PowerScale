@@ -80,7 +80,18 @@ final class GameProcessPrepare
         $actionCode = $this->actionCode($execution, $kind, $processRuleCode);
         $this->assertAvailable($game, $actor, $processRuleCode, $actionCode);
 
-        return $this->context($game, $slice, $spec, $step, $execution, $actionCode, $isStart, $open, $processRuleCode, $kind);
+        return $this->context(
+            $game,
+            $slice,
+            $spec,
+            $step,
+            $execution,
+            $actionCode,
+            $isStart,
+            $open,
+            $processRuleCode,
+            $kind,
+        );
     }
 
     /**

@@ -159,7 +159,7 @@ final class GameChecks implements IGameChecks
         array $check,
     ): array {
         $choice = $this->choice($check, false);
-        $ready = $this->ready($gameId, $actorUserId, $editAll, $viewAll, $idempotencyKey, [
+        $ready = $this->ready($gameId, $actorUserId, $viewAll, $idempotencyKey, [
             'battleId' => $battleId,
             'check' => $choice,
             'expectedSheetVersion' => $expectedSheetVersion,
@@ -169,9 +169,28 @@ final class GameChecks implements IGameChecks
         }
 
         $this->assertSide($ready['game'], $actorUserId, $editAll, $choice['participant']);
-        $this->roll->specs->assertRule($ready['game']->getSpaceId(), $ready['game']->getRulesRevision(), $choice['ruleCode'], 'solo', $choice['asked']);
-        $sheet = $this->sheet($ready['game']->getId(), $choice['participant']['type'], $choice['participant']['id'], $expectedSheetVersion);
-        $result = $this->commitSolo($ready['game'], $battleId, $idempotencyKey, $expectedSheetVersion, $choice, $sheet, $actorUserId);
+        $this->roll->specs->assertRule(
+            $ready['game']->getSpaceId(),
+            $ready['game']->getRulesRevision(),
+            $choice['ruleCode'],
+            'solo',
+            $choice['asked'],
+        );
+        $sheet = $this->sheet(
+            $ready['game']->getId(),
+            $choice['participant']['type'],
+            $choice['participant']['id'],
+            $expectedSheetVersion,
+        );
+        $result = $this->commitSolo(
+            $ready['game'],
+            $battleId,
+            $idempotencyKey,
+            $expectedSheetVersion,
+            $choice,
+            $sheet,
+            $actorUserId,
+        );
         $this->announce($ready['game']->getId(), $idempotencyKey);
 
         return $result;
@@ -207,14 +226,37 @@ final class GameChecks implements IGameChecks
         array $proposal,
     ): array {
         $choice = $this->choice($proposal, true);
-        $ready = $this->proposalReady($gameId, $actorUserId, $editAll, $viewAll, $battleId, $idempotencyKey, $expectedSheetVersion, $choice);
+        $ready = $this->proposalReady(
+            $gameId,
+            $actorUserId,
+            $viewAll,
+            $battleId,
+            $idempotencyKey,
+            $expectedSheetVersion,
+            $choice,
+        );
         if ($ready['replay'] !== null) {
             return $ready['replay'];
         }
 
-        $checkBattleId = $this->prepareProposal($ready['game'], $battleId, $choice, $expectedSheetVersion, $actorUserId, $editAll);
+        $checkBattleId = $this->prepareProposal(
+            $ready['game'],
+            $battleId,
+            $choice,
+            $expectedSheetVersion,
+            $actorUserId,
+            $editAll,
+        );
 
-        return $this->proposeCommit($ready['game'], $battleId, $checkBattleId, $idempotencyKey, $expectedSheetVersion, $choice, $actorUserId);
+        return $this->proposeCommit(
+            $ready['game'],
+            $battleId,
+            $checkBattleId,
+            $idempotencyKey,
+            $expectedSheetVersion,
+            $choice,
+            $actorUserId,
+        );
     }
 
     /**
@@ -247,7 +289,7 @@ final class GameChecks implements IGameChecks
         array $answer,
     ): array {
         $decision = $this->decision($answer);
-        $ready = $this->ready($gameId, $actorUserId, $editAll, $viewAll, $idempotencyKey, [
+        $ready = $this->ready($gameId, $actorUserId, $viewAll, $idempotencyKey, [
             'processId' => $processId, 'answer' => $decision, 'proposal' => $answer['proposal'] ?? null,
             'expectedSheetVersion' => $expectedSheetVersion,
         ]);
@@ -255,7 +297,16 @@ final class GameChecks implements IGameChecks
             return $ready['replay'];
         }
 
-        $result = $this->answer($ready['game'], $processId, $idempotencyKey, $expectedSheetVersion, $decision, $answer, $actorUserId, $editAll);
+        $result = $this->answer(
+            $ready['game'],
+            $processId,
+            $idempotencyKey,
+            $expectedSheetVersion,
+            $decision,
+            $answer,
+            $actorUserId,
+            $editAll,
+        );
         $this->announce($ready['game']->getId(), $idempotencyKey);
 
         return $result;
@@ -290,7 +341,7 @@ final class GameChecks implements IGameChecks
         int $expectedSheetVersion,
         array $proposal,
     ): array {
-        $ready = $this->ready($gameId, $actorUserId, $editAll, $viewAll, $idempotencyKey, [
+        $ready = $this->ready($gameId, $actorUserId, $viewAll, $idempotencyKey, [
             'processId' => $processId,
             'proposal' => $proposal,
             'expectedSheetVersion' => $expectedSheetVersion,
@@ -299,9 +350,23 @@ final class GameChecks implements IGameChecks
             return $ready['replay'];
         }
 
-        $context = $this->reviseContext($ready['game'], $processId, $proposal, $expectedSheetVersion, $actorUserId, $editAll);
+        $context = $this->reviseContext(
+            $ready['game'],
+            $processId,
+            $proposal,
+            $expectedSheetVersion,
+            $actorUserId,
+            $editAll,
+        );
 
-        return $this->reviseResult($ready['game'], $context, $processId, $idempotencyKey, $expectedSheetVersion, $proposal);
+        return $this->reviseResult(
+            $ready['game'],
+            $context,
+            $processId,
+            $idempotencyKey,
+            $expectedSheetVersion,
+            $proposal,
+        );
     }
 
     /**
@@ -330,7 +395,7 @@ final class GameChecks implements IGameChecks
         string $idempotencyKey,
         array $proposal,
     ): array {
-        $ready = $this->ready($gameId, $actorUserId, $editAll, $viewAll, $idempotencyKey, [
+        $ready = $this->ready($gameId, $actorUserId, $viewAll, $idempotencyKey, [
             'processId' => $processId,
             'cancel' => true,
         ]);
@@ -340,7 +405,14 @@ final class GameChecks implements IGameChecks
 
         $context = $this->cancelContext($ready['game'], $processId, $proposal, $actorUserId, $editAll);
 
-        return $this->cancelResult($ready['game'], $context['open'], $processId, $idempotencyKey, $context['actor'], $actorUserId);
+        return $this->cancelResult(
+            $ready['game'],
+            $context['open'],
+            $processId,
+            $idempotencyKey,
+            $context['actor'],
+            $actorUserId,
+        );
     }
 
     /**
@@ -397,7 +469,6 @@ final class GameChecks implements IGameChecks
      *
      * @param int $gameId Игра.
      * @param int $actorUserId Актор.
-     * @param bool $editAll Ключ.
      * @param bool $viewAll Ключ.
      * @param int|null $battleId Бой.
      * @param string $idempotencyKey Ключ.
@@ -409,14 +480,13 @@ final class GameChecks implements IGameChecks
     private function proposalReady(
         int $gameId,
         int $actorUserId,
-        bool $editAll,
         bool $viewAll,
         ?int $battleId,
         string $idempotencyKey,
         int $expectedSheetVersion,
         array $choice,
     ): array {
-        return $this->ready($gameId, $actorUserId, $editAll, $viewAll, $idempotencyKey, [
+        return $this->ready($gameId, $actorUserId, $viewAll, $idempotencyKey, [
             'battleId' => $battleId,
             'proposal' => $choice,
             'expectedSheetVersion' => $expectedSheetVersion,
@@ -1131,7 +1201,6 @@ final class GameChecks implements IGameChecks
      *
      * @param int $gameId Игра.
      * @param int $_actorUserId Актор.
-     * @param bool $_editAll Ключ.
      * @param bool $viewAll Ключ.
      * @param string $idempotencyKey Ключ.
      * @param array<string, mixed> $body Тело.
@@ -1146,7 +1215,6 @@ final class GameChecks implements IGameChecks
     private function ready(
         int $gameId,
         int $_actorUserId,
-        bool $_editAll,
         bool $viewAll,
         string $idempotencyKey,
         array $body,
@@ -1201,7 +1269,15 @@ final class GameChecks implements IGameChecks
             $actorUserId,
             &$result,
         ): void {
-            $result = $this->applySolo($game, $battleId, $idempotencyKey, $expectedSheetVersion, $choice, $sheet, $actorUserId);
+            $result = $this->applySolo(
+                $game,
+                $battleId,
+                $idempotencyKey,
+                $expectedSheetVersion,
+                $choice,
+                $sheet,
+                $actorUserId,
+            );
         });
 
         return $result;
@@ -1423,7 +1499,12 @@ final class GameChecks implements IGameChecks
         array $sheet,
         int $actorUserId,
     ): array {
-        $opened = $this->processes->open($game->getId(), $battleId, $choice['participant']['type'], $choice['participant']['id']);
+        $opened = $this->processes->open(
+            $game->getId(),
+            $battleId,
+            $choice['participant']['type'],
+            $choice['participant']['id'],
+        );
         $spent = $this->spendConcentration(
             $game,
             $choice['participant'],
@@ -1434,11 +1515,27 @@ final class GameChecks implements IGameChecks
             is_int($choice['concentration'] ?? null) ? $choice['concentration'] : 0,
         );
         $thrown = $this->soloThrow($game, $choice, $sheet, $spent);
-        $written = $this->writeSheet($game, $choice['participant']['type'], $choice['participant']['id'], $spent['version']);
+        $written = $this->writeSheet(
+            $game,
+            $choice['participant']['type'],
+            $choice['participant']['id'],
+            $spent['version'],
+        );
         $sheetVersion = $spent['resource'] === null ? $written : ($written ?? $spent['version']);
         $this->processes->resolve($opened['processId']);
         $result = $this->soloView($opened['processId'], $battleId, $thrown, $sheetVersion, $spent);
-        $this->soloStore($game, $opened, $battleId, $idempotencyKey, $expectedSheetVersion, $choice, $thrown, $spent, $actorUserId, $result);
+        $this->soloStore(
+            $game,
+            $opened,
+            $battleId,
+            $idempotencyKey,
+            $expectedSheetVersion,
+            $choice,
+            $thrown,
+            $spent,
+            $actorUserId,
+            $result,
+        );
 
         return $result;
     }
@@ -1606,7 +1703,12 @@ final class GameChecks implements IGameChecks
         array $choice,
         int $actorUserId,
     ): array {
-        $opened = $this->processes->open($game->getId(), $checkBattleId, $choice['participant']['type'], $choice['participant']['id']);
+        $opened = $this->processes->open(
+            $game->getId(),
+            $checkBattleId,
+            $choice['participant']['type'],
+            $choice['participant']['id'],
+        );
         $document = $this->proposalDocument($choice, $expectedSheetVersion);
         $proposal = $document['proposal'];
         $choice = $document['choice'];
@@ -1802,7 +1904,17 @@ final class GameChecks implements IGameChecks
         string $side,
         int $actorUserId,
     ): array {
-        $result = $this->applyAnswer($game, $processId, $decision, $open, $initiatorSheet, $opponentSheet, $versions, $side, $actorUserId);
+        $result = $this->applyAnswer(
+            $game,
+            $processId,
+            $decision,
+            $open,
+            $initiatorSheet,
+            $opponentSheet,
+            $versions,
+            $side,
+            $actorUserId,
+        );
         $this->commands->add($game->getId(), $open['sessionId'], 'check', $idempotencyKey, [
             'processId' => $processId, 'answer' => $decision, 'side' => $side,
             'expectedSheetVersion' => $expectedSheetVersion,
@@ -1965,7 +2077,13 @@ final class GameChecks implements IGameChecks
         array $opponentSheet,
         array $versions,
     ): array {
-        $initiator = $this->answerSideSpend($game, $open, $proposal['initiator'], $initiatorSheet, $versions['initiator']);
+        $initiator = $this->answerSideSpend(
+            $game,
+            $open,
+            $proposal['initiator'],
+            $initiatorSheet,
+            $versions['initiator'],
+        );
         $opponent = $this->answerSideSpend($game, $open, $proposal['opponent'], $opponentSheet, $versions['opponent']);
         $versions['initiator'] = $initiator['version'];
         $versions['opponent'] = $opponent['version'];
@@ -2200,7 +2318,11 @@ final class GameChecks implements IGameChecks
                 ? $this->writeCharacter($id, $expected, $operations)
                 : $this->writeNpc($game, $id, $expected, $operations);
         } catch (CharacterConflictException $exception) {
-            throw new GameBattleConflictException($exception->getCurrentVersion(), 'Game check sheet version conflict', $exception);
+            throw new GameBattleConflictException(
+                $exception->getCurrentVersion(),
+                'Game check sheet version conflict',
+                $exception,
+            );
         } catch (CharacterInvalidException $exception) {
             throw new GameInvalidException('Game check sheet is invalid', $exception);
         } catch (CharacterNotFoundException $exception) {
@@ -2662,7 +2784,12 @@ final class GameChecks implements IGameChecks
      */
     private function party(mixed $value): array
     {
-        if (!is_array($value) || !in_array($value['type'] ?? null, ['character', 'npc'], true) || !is_int($value['id'] ?? null) || $value['id'] < 1) {
+        if (
+            !is_array($value)
+             || !in_array($value['type'] ?? null, ['character', 'npc'], true)
+             || !is_int($value['id'] ?? null)
+            || $value['id'] < 1
+        ) {
             throw new GameInvalidException('Game check participant is invalid');
         }
 

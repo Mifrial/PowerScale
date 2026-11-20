@@ -117,7 +117,7 @@ final class GameNpcTagColorRepository
      * Пакетно меняет цвета существующих кодов в одной транзакции.
      *
      * @param int $gameId Игра.
-     * @param array<string, string> $colors code → color уже нормализованный цвет.
+     * @param array<string, string> $colors Code → color уже нормализованный цвет.
      *
      * @return void
      *

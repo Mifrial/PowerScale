@@ -148,8 +148,12 @@ final class GameActionModifiers
      *
      * @return list<array<string, mixed>> Строки.
      */
-    private function effectRows(CharacterRuleSlice $slice, CharacterResolvedRule $rule, string $parent, array $effects): array
-    {
+    private function effectRows(
+        CharacterRuleSlice $slice,
+        CharacterResolvedRule $rule,
+        string $parent,
+        array $effects,
+    ): array {
         $rows = [];
         foreach ($effects as $effect) {
             if (!$effect instanceof ActionModifierEffect) {

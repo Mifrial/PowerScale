@@ -162,8 +162,11 @@ final class GameSpellCastDamage
      *
      * @throws GameInvalidException Если опыт или мощь битые.
      */
-    private function amount(GameSpellCastPrepared $prepared, SpellDamage $damage, int $powerDelta = 0): ?DimensionalNumber
-    {
+    private function amount(
+        GameSpellCastPrepared $prepared,
+        SpellDamage $damage,
+        int $powerDelta = 0,
+    ): ?DimensionalNumber {
         $levels = $prepared->casterSheet['abilityLevels'] ?? [];
         $known = [];
         foreach (is_array($levels) ? $levels : [] as $code => $level) {

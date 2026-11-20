@@ -48,7 +48,10 @@ final class EthnicitySpecs
         foreach (SpecShape::list($document, 'usages') as $row) {
             $row = SpecShape::requireMap($row, 'usages');
 
-            $usages[] = new EthnicityUsage(SpecShape::string($row, 'language_code'), SpecShape::stringList($row, 'script_codes'));
+            $usages[] = new EthnicityUsage(
+                SpecShape::string($row, 'language_code'),
+                SpecShape::stringList($row, 'script_codes'),
+            );
         }
 
         return $usages;

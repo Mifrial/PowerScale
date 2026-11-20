@@ -14,7 +14,8 @@ final class ProcessDistanceGrant implements AbilityGrant
      *
      * @param string $abilityCode Поле.
      * @param int $multiplier Поле.
-     * @param bool $permanent Поле.     *
+     * @param bool $permanent Поле.
+     *
      * @return void
      */
     public function __construct(

@@ -102,11 +102,21 @@ final class GameCheckPortFactory
     private function checkRoll(IServiceLocator $serviceLocator, ICharacters $characters): GameCheckRoll
     {
         return new GameCheckRoll(
-            $this->port($serviceLocator, ICharacterContainer::class, ICharacterRuleSlices::class, 'ICharacterRuleSlices'),
+            $this->port(
+                $serviceLocator,
+                ICharacterContainer::class,
+                ICharacterRuleSlices::class,
+                'ICharacterRuleSlices',
+            ),
             $characters,
             $this->port($serviceLocator, IMechanicContainer::class, IMechanics::class, 'IMechanics'),
             $this->port($serviceLocator, IMechanicContainer::class, IMechanicRolls::class, 'IMechanicRolls'),
-            $this->port($serviceLocator, ICharacterContainer::class, ICharacterFormulaContexts::class, 'ICharacterFormulaContexts'),
+            $this->port(
+                $serviceLocator,
+                ICharacterContainer::class,
+                ICharacterFormulaContexts::class,
+                'ICharacterFormulaContexts',
+            ),
             $this->port($serviceLocator, ICharacterContainer::class, ICharacterSheets::class, 'ICharacterSheets'),
         );
     }
@@ -130,7 +140,12 @@ final class GameCheckPortFactory
         IEventManager $events,
     ): GameCheckWrite {
         return new GameCheckWrite(
-            $this->port($serviceLocator, ICharacterContainer::class, ICharacterActualMutations::class, 'ICharacterActualMutations'),
+            $this->port(
+                $serviceLocator,
+                ICharacterContainer::class,
+                ICharacterActualMutations::class,
+                'ICharacterActualMutations',
+            ),
             new GameCheckChat(
                 $this->chats($serviceLocator),
                 new GameCheckSpeakers($characters, new GameNpcRepository($gateway)),

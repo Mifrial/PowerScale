@@ -76,7 +76,12 @@
     <rule ref="PSR1.Classes.ClassDeclaration.MissingNamespace"/>
     <rule ref="PSR1.Methods.CamelCapsMethodName.NotCamelCaps"/>
     <rule ref="Generic.WhiteSpace.ScopeIndent.Incorrect"/>
-    <rule ref="Generic.Files.LineLength.TooLong"/>
+    <rule ref="Generic.Files.LineLength">
+        <!-- PHPStan array-shape в PHPDoc не переносится: Squiz требует имя параметра на строке @param. -->
+        <properties>
+            <property name="ignoreComments" value="true"/>
+        </properties>
+    </rule>
     <rule ref="Squiz.Commenting.DocCommentAlignment"/>
     <rule ref="Squiz.Commenting.FunctionComment">
         <properties>
@@ -87,6 +92,8 @@
         <exclude name="Squiz.Commenting.FunctionComment.MissingParamComment"/>
         <exclude name="Squiz.Commenting.FunctionComment.IncorrectParamVarName"/>
         <exclude name="Squiz.Commenting.FunctionComment.InvalidReturn"/>
+        <!-- Старый снифф не понимает PHPStan-generics (list<T>, array{K: V}) и требует такой же native hint. Типы проверяет PHPStan. -->
+        <exclude name="Squiz.Commenting.FunctionComment.IncorrectTypeHint"/>
         <exclude name="Squiz.Commenting.FunctionComment.SpacingAfterParamName"/>
         <exclude name="Squiz.Commenting.FunctionComment.SpacingAfterParamType"/>
     </rule>

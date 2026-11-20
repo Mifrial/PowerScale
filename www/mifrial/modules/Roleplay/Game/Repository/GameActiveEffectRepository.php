@@ -138,7 +138,7 @@ final class GameActiveEffectRepository
      * Строки эффектов на цели в бою.
      *
      * @param int $battleId Бой.
-     * @param string $targetKind character или npc.
+     * @param string $targetKind Character или npc.
      * @param int $targetId Id цели.
      *
      * @return array<int, GameActiveEffectRecord> Строки.
@@ -232,7 +232,7 @@ final class GameActiveEffectRepository
      * Снимает эффекты на цели в бою.
      *
      * @param int $battleId Бой.
-     * @param string $targetKind character или npc.
+     * @param string $targetKind Character или npc.
      * @param int $targetId Id цели.
      *
      * @return void

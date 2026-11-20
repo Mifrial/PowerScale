@@ -759,7 +759,13 @@ final class CharacterActualMutations implements ICharacterActualMutations
         $next = [];
         foreach ($this->resourceStorage->parseRows($rows, $slice) as $row) {
             $limit = $limits[$row->getRuleCode()] ?? null;
-            $next[] = $this->refilledRow($slice, $arithmetic, $row, $sheet, is_int($limit) || is_array($limit) ? $limit : null);
+            $next[] = $this->refilledRow(
+                $slice,
+                $arithmetic,
+                $row,
+                $sheet,
+                is_int($limit) || is_array($limit) ? $limit : null,
+            );
         }
 
         return [...$sheet, 'resources' => $this->resourceStorage->serializeRows($next)];

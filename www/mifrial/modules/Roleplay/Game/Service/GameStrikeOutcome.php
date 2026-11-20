@@ -231,7 +231,13 @@ final class GameStrikeOutcome
         }
 
         $slice = $this->slices->slice($spaceId, $rulesRevision);
-        $documents = $this->participants->defenderDocuments($defenderKind, $defenderId, $npcSheet, $npcChoices, $sheetVersion);
+        $documents = $this->participants->defenderDocuments(
+            $defenderKind,
+            $defenderId,
+            $npcSheet,
+            $npcChoices,
+            $sheetVersion,
+        );
 
         return $this->splits->operation(
             $slice,

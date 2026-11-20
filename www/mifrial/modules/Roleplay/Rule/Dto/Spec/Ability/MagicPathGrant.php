@@ -13,7 +13,8 @@ final class MagicPathGrant implements AbilityGrant
      * Создаёт грант.
      *
      * @param string $pathCode Поле.
-     * @param bool $permanent Поле.     *
+     * @param bool $permanent Поле.
+     *
      * @return void
      */
     public function __construct(

@@ -86,7 +86,7 @@ final class GameStrikeWideNarrative
         $failed = [];
         foreach ($shown as $item) {
             $rowId = is_int($item['row']['id'] ?? null) ? $item['row']['id'] : 0;
-            $part = $this->part($game, $item, $covers[$rowId] ?? null, $view, $slice);
+            $part = $this->part($game, $item, $covers[$rowId] ?? null, $slice);
             $targets[] = $part['target'];
             if ($part['reaction'] !== null) {
                 $reactions[] = $part['reaction'];
@@ -161,12 +161,11 @@ final class GameStrikeWideNarrative
      * @param GameRecord $game Игра.
      * @param array<string, mixed> $item Показанная строка.
      * @param array<string, mixed>|null $cover Прикрытие.
-     * @param array{attacker: string, attackerName: string, actionCode: string, action: string, kind: string, typeBit: string, itemRuleCode: string} $view Подписи.
      * @param CharacterRuleSlice $slice Срез.
      *
      * @return array{target: string, reaction: string|null, failed: string|null} Часть.
      */
-    private function part(GameRecord $game, array $item, ?array $cover, array $view, CharacterRuleSlice $slice): array
+    private function part(GameRecord $game, array $item, ?array $cover, CharacterRuleSlice $slice): array
     {
         $target = is_array($cover['target'] ?? null) ? $cover['target'] : null;
         if ($target === null) {
@@ -187,7 +186,7 @@ final class GameStrikeWideNarrative
             ];
         }
 
-        return ['target' => $name, 'reaction' => $this->reaction($game, $item, $name, $view, $slice), 'failed' => null];
+        return ['target' => $name, 'reaction' => $this->reaction($game, $item, $name, $slice), 'failed' => null];
     }
 
     /**
@@ -196,13 +195,16 @@ final class GameStrikeWideNarrative
      * @param GameRecord $game Игра.
      * @param array<string, mixed> $item Показанная строка.
      * @param string $name Имя цели.
-     * @param array{attacker: string, attackerName: string, actionCode: string, action: string, kind: string, typeBit: string, itemRuleCode: string} $view Подписи.
      * @param CharacterRuleSlice $slice Срез.
      *
      * @return string Текст реакции.
      */
-    private function reaction(GameRecord $game, array $item, string $name, array $view, CharacterRuleSlice $slice): string
-    {
+    private function reaction(
+        GameRecord $game,
+        array $item,
+        string $name,
+        CharacterRuleSlice $slice,
+    ): string {
         $reaction = is_string($item['choice']['reaction'] ?? null) ? $item['choice']['reaction'] : 'ignore';
         $reactionCode = $reaction === 'ignore'
             ? null

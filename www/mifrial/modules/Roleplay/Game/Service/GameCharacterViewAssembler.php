@@ -68,7 +68,12 @@ final class GameCharacterViewAssembler
         ?bool $canStartSession,
         ?bool $isActiveSessionParticipant,
     ): void {
-        if ($reviewState === null || $needsModeration === null || $canStartSession === null || $isActiveSessionParticipant === null) {
+        if (
+            $reviewState === null
+             || $needsModeration === null
+             || $canStartSession === null
+            || $isActiveSessionParticipant === null
+        ) {
             throw new GameInvalidException('Game character review is missing');
         }
     }

@@ -16,7 +16,8 @@ final class ResourceGrant implements AbilityGrant
      *
      * @param string $resourceCode Поле.
      * @param int|DimensionalNumber $limit Поле.
-     * @param bool $permanent Поле.     *
+     * @param bool $permanent Поле.
+     *
      * @return void
      */
     public function __construct(

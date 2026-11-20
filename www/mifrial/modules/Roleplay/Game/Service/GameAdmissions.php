@@ -108,7 +108,7 @@ final class GameAdmissions implements IGameAdmissions // phpcs:ignore MifrialCod
      *
      * @param int $actorUserId Актор.
      * @param int $invitationId Приглашение.
-     * @param string $action accept или decline.
+     * @param string $action Accept или decline.
      *
      * @return GameInvitationRecord Строка.
      *
@@ -199,7 +199,7 @@ final class GameAdmissions implements IGameAdmissions // phpcs:ignore MifrialCod
      * @param bool $editAll Ключ game.edit_all.
      * @param int $gameId Игра.
      * @param int $userId Заявитель.
-     * @param string $action accept или decline.
+     * @param string $action Accept или decline.
      *
      * @return GameJoinRequestRecord Строка.
      *

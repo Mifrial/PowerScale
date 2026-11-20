@@ -15,7 +15,7 @@ final class TranslateGameNpcsInput implements IActionInput
      * Собирает вход. Валидация — в HTTP-фасаде.
      *
      * @param int $gameId Игра.
-     * @param int $cursorNpcId id последней просмотренной строки.
+     * @param int $cursorNpcId Id последней просмотренной строки.
      * @param int $limit Размер батча.
      *
      * @return void
