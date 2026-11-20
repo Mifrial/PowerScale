@@ -193,6 +193,138 @@ trait GameMysqlFixture
     }
 
     /**
+     * Добавляет недостающую оплату ходового ресурса способностям состава.
+     *
+     * @param array<int, RuleCommitEntry> $entries Состав.
+     *
+     * @return array<int, RuleCommitEntry> Состав с оплатой.
+     */
+    protected function withTurnResourceCosts(array $entries): array
+    {
+        $turnResourceCode = $this->turnResourceCodeOf($entries);
+        if ($turnResourceCode === null) {
+            return $entries;
+        }
+
+        $result = [];
+        foreach ($entries as $entry) {
+            $result[] = $this->withTurnResourceCost($entry, $turnResourceCode);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Находит код ходового ресурса в составе.
+     *
+     * @param array<int, RuleCommitEntry> $entries Состав.
+     *
+     * @return string|null Код или null.
+     */
+    private function turnResourceCodeOf(array $entries): ?string
+    {
+        foreach ($entries as $entry) {
+            $body = $entry->getBody();
+            if ($body === null || $body->getType() !== 'resource') {
+                continue;
+            }
+
+            if (($body->getSpec()['auto_add'] ?? false) === true) {
+                return (string) $entry->getCode();
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Добавляет оплату ходового ресурса одной способности.
+     *
+     * @param RuleCommitEntry $entry Пункт.
+     * @param string $turnResourceCode Код ходового ресурса.
+     *
+     * @return RuleCommitEntry Пункт с оплатой.
+     */
+    private function withTurnResourceCost(RuleCommitEntry $entry, string $turnResourceCode): RuleCommitEntry
+    {
+        $body = $entry->getBody();
+        if ($body === null || $body->getType() !== 'ability') {
+            return $entry;
+        }
+
+        $spec = $body->getSpec();
+        $type = $spec['type'] ?? null;
+        if ($type !== 'action' && $type !== 'spell') {
+            return $entry;
+        }
+
+        $components = $spec['action_components'] ?? [];
+        if (!is_array($components)) {
+            $components = [];
+        }
+
+        foreach ($components as $component) {
+            if (is_array($component) && $this->hasEnoughTurnCost($component, $turnResourceCode)) {
+                return $entry;
+            }
+        }
+
+        $components[] = [
+            'type' => 'resource',
+            'resource_code' => $turnResourceCode,
+            'amount' => 1,
+        ];
+        $spec['action_components'] = $components;
+        $code = (string) $entry->getCode();
+
+        return RuleCommitEntry::put($code, new RuleVersionBody(
+            $body->getType(),
+            $body->getName(),
+            $body->getDescription(),
+            $spec,
+            $body->getKeywordIds(),
+            $body->getMechanics(),
+            $body->getContentStatus(),
+            $body->getContentNote(),
+        ), $entry->isActive());
+    }
+
+    /**
+     * Хватает ли оплаты ходового ресурса в компоненте.
+     *
+     * @param array<string|int, mixed> $component Компонент.
+     * @param string $turnResourceCode Код ходового ресурса.
+     *
+     * @return bool true, если оплата не меньше одного.
+     */
+    private function hasEnoughTurnCost(array $component, string $turnResourceCode): bool
+    {
+        if (($component['resource_code'] ?? null) !== $turnResourceCode) {
+            return false;
+        }
+
+        $amount = $component['amount'] ?? null;
+        if (is_int($amount) || is_float($amount)) {
+            return $amount >= 1;
+        }
+
+        if (!is_array($amount)) {
+            return false;
+        }
+
+        if (isset($amount['base']) && is_numeric($amount['base'])) {
+            return (float) $amount['base'] >= 1;
+        }
+
+        if (($amount['type'] ?? null) === 'chosen') {
+            return true;
+        }
+
+        return ($amount['type'] ?? null) === 'turn' && is_numeric($amount['count'] ?? null)
+            && (float) $amount['count'] >= 1;
+    }
+
+    /**
      * Фасад игр.
      *
      * @return IGames Фасад.

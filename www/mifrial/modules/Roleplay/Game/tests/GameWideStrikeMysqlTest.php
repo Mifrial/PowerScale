@@ -3628,7 +3628,8 @@ final class GameWideStrikeMysqlTest extends TestCase
             ], [], [], 'needs_work')),
             ...$extraEntries,
         ];
-        $this->worldRevision = $this->gameRuleSpaces()->commit($world->getId(), $entries)->getRevision();
+        $this->worldRevision = $this->gameRuleSpaces()
+            ->commit($world->getId(), $this->withTurnResourceCosts($entries))->getRevision();
 
         return $world;
     }

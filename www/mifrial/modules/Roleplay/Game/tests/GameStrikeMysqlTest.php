@@ -6512,7 +6512,9 @@ final class GameStrikeMysqlTest extends TestCase
         $attackerId = $this->admit($world->getId(), $gameId, 'Quick', [], [
             'resources' => [['ruleCode' => 'action-points', 'current' => 10]],
         ]);
-        $defenderId = $this->admit($world->getId(), $gameId, 'Dodger');
+        $defenderId = $this->admit($world->getId(), $gameId, 'Dodger', [], [
+            'resources' => [['ruleCode' => 'action-points', 'current' => 10]],
+        ]);
         $this->setActor($this->ownerUserId, [GamePermissionKeys::CREATE]);
         self::assertTrue($this->dispatch('game.startSession', ['gameId' => $gameId])['success']);
         $battle = $this->dispatch('game.startBattle', [
@@ -11465,7 +11467,7 @@ final class GameStrikeMysqlTest extends TestCase
             $gameId,
             'Defender',
             [],
-            [],
+            ['resources' => [['ruleCode' => 'action-points', 'current' => 10]]],
             [],
             null,
             [
@@ -12849,9 +12851,9 @@ final class GameStrikeMysqlTest extends TestCase
                         'steps' => [[
                             'code' => 'rest-only',
                             'name' => 'Отдых',
-                            'costs' => [],
+                            'costs' => [['amount' => 1, 'resource_code' => 'action-points']],
                             'operations' => [],
-                            'description' => 'Шаг без цены.',
+                            'description' => 'Шаг без исполнения.',
                         ]],
                         'start_step_code' => 'rest-only',
                         'exit_step_codes' => ['rest-only'],
@@ -12956,11 +12958,11 @@ final class GameStrikeMysqlTest extends TestCase
     }
 
     /**
-     * Описательный шаг с нулевой ценой не пишет лист и закрывает процесс.
+     * Описательный шаг без исполнения списывает ОД, пишет лист и закрывает процесс.
      *
      * @return void
      */
-    public function testDescriptiveStepWithoutCostKeepsSheet(): void
+    public function testDescriptiveStepWithoutExecutionClosesProcess(): void
     {
         $world = $this->worldWithWeapon(extraRules: $this->processDescriptiveRules());
         $gameId = $this->addGame($world->getId(), $this->worldRevision());
@@ -12990,9 +12992,9 @@ final class GameStrikeMysqlTest extends TestCase
             ]),
         ]);
         self::assertTrue($result['success'], json_encode($result));
-        self::assertSame(0, $result['data']['spent']);
-        self::assertSame(5, $this->actionPointsOf($heroId));
-        self::assertSame($sheetVersion, $this->characterFacade()->get($heroId)->getActualVersion());
+        self::assertSame(1, $result['data']['spent']);
+        self::assertSame(4, $this->actionPointsOf($heroId));
+        self::assertGreaterThan($sheetVersion, $this->characterFacade()->get($heroId)->getActualVersion());
         $gateway = $this->smartTableGateway;
         self::assertInstanceOf(ISmartTableGateway::class, $gateway);
         self::assertNull((new GameProcessRepository($gateway))->findOpenForActor($battleId, 'character', $heroId));
@@ -15436,7 +15438,8 @@ final class GameStrikeMysqlTest extends TestCase
             ));
         }
 
-        $this->worldRevision = $this->gameRuleSpaces()->commit($world->getId(), $entries)->getRevision();
+        $this->worldRevision = $this->gameRuleSpaces()
+            ->commit($world->getId(), $this->withTurnResourceCosts($entries))->getRevision();
 
         return $world;
     }
