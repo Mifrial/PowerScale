@@ -47,7 +47,7 @@ import { sceneRoofHatches } from '@/modules/Roleplay/Scene/Service/SceneRoofHatc
 import { SceneTerrainBlendService } from '@/modules/Roleplay/Scene/Service/SceneTerrainBlendService';
 import { SceneTerrainPainter } from '@/modules/Roleplay/Scene/Service/SceneTerrainPainter';
 import { SceneFurnitureService } from '@/modules/Roleplay/Scene/Service/SceneFurnitureService';
-import { SCENE_ZOOM_REBUILD_MS, sceneZoomNeedsRebuild } from '@/modules/Roleplay/Scene/Service/SceneZoom';
+import { SCENE_DRAW_ZOOM } from '@/modules/Roleplay/Scene/Service/SceneZoom';
 import { SceneTerrainPatternService } from '@/modules/Roleplay/Scene/Service/SceneTerrainPatternService';
 import { SceneTerrainTextureService } from '@/modules/Roleplay/Scene/Service/SceneTerrainTextureService';
 import { SceneStairSurfaceService } from '@/modules/Roleplay/Scene/Service/SceneStairSurface';
@@ -207,6 +207,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   private readonly actorNodes = new Map<number, SceneActorPaint>();
 
+  /** Маркеры-точки: узел -> масштаб поля; масштабируются обратно зума. */
+  private readonly pointNodes = new Map<Graphics, number>();
+
   private readonly propY = new Map<Container, number>();
 
   /** Готовые оверлеи по полям; их считает сервис, рендерер только рисует. */
@@ -243,7 +246,6 @@ export class PixiSceneRenderer implements ISceneRenderer {
   private waterTickerActive = false;
 
   private readonly handleWaterTick = (ticker: { deltaMS: number }): void => {
-    this.flushPendingRebuild();
     // Долгий кадр не должен разом прокручивать воду: иначе после подвисания
     // картинка дёргается. Ограничиваем шаг времени, вода просто чуть
     // отстаёт от реального времени.
@@ -261,7 +263,6 @@ export class PixiSceneRenderer implements ISceneRenderer {
   private trailTickerActive = false;
 
   private readonly handleTrailTick = (ticker: { deltaMS: number }): void => {
-    this.flushPendingRebuild();
     // След гаснет по времени: стоящий актор не оставляет круга, а прошедший —
     // полосу, которая распрямляется за trailRelaxMs.
     const alive = this.grassTrail.advance(Math.min(ticker.deltaMS, 50));
@@ -277,18 +278,6 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   /** Запрошенный через rAF кадр, пока тикер не запущен. */
   private frameHandle: number | null = null;
-
-  /** Зум, под который собраны текущие слои. */
-  private builtZoom = 1;
-
-  /** Слои надо пересобрать под новый зум до следующего кадра. */
-  private rebuildPending = false;
-
-  /** Отложенная пересборка: колесо присылает смены чаще, чем стоит собирать. */
-  private rebuildTimer: number | null = null;
-
-  /** Когда слои собраны: по нему считается пауза между пересборками. */
-  private builtAt = 0;
 
   private contextLost = false;
 
@@ -383,16 +372,17 @@ export class PixiSceneRenderer implements ISceneRenderer {
   setViewport(viewport: SceneViewport): void {
     const previous = this.viewport;
     this.viewport = viewport;
+    // Зум меняет только масштаб контейнера: сцена собрана в координатах поля,
+    // и пересобирать траву, воду и стены ради толщины линий слишком дорого.
     this.applyViewport();
-    // Толщины линий, фаски, тени и пороги считаются от зума при сборке.
-    // Пересобираем не сразу и не чаще паузы: колесо присылает пачку смен,
-    // а полная сборка сцены на каждое событие — это заметный лаг.
-    if (previous !== null && Math.abs(previous.zoom - viewport.zoom) > 0.0001 && this.zoomNeedsRebuild(viewport.zoom)) {
-      this.rebuildPending = true;
-      this.scheduleRebuild();
-    }
 
     if (previous !== null && Math.abs(previous.zoom - viewport.zoom) > 0.0001) {
+      // Точки спавна и маркеры рисуются фиксированным радиусом, но их узел
+      // масштабируется обратно зума: на экране метка остаётся той же.
+      for (const [marker, scale] of this.pointNodes) {
+        marker.scale.set(1 / Math.max(0.0001, viewport.zoom * scale));
+      }
+
       for (const actor of this.actors) {
         const painted = this.actorNodes.get(actor.id);
         if (painted === undefined) {
@@ -651,14 +641,14 @@ export class PixiSceneRenderer implements ISceneRenderer {
       graphics
         .rect(portal.shape.x, portal.shape.y, portal.shape.w, portal.shape.h)
         .fill({ color: 0xfacc15, alpha: 0.1 })
-        .stroke({ color: 0xfacc15, width: Math.max(1, 2.5 / this.zoom()), alpha: 0.85 });
+        .stroke({ color: 0xfacc15, width: Math.max(1, 2.5 / SCENE_DRAW_ZOOM), alpha: 0.85 });
     } else {
       this.painter.paint(
         graphics,
         portal.shape,
         undefined,
-        { color: 0xfacc15, width: Math.max(1, 6 / this.zoom()), alpha: 0.95 },
-        this.zoom(),
+        { color: 0xfacc15, width: Math.max(1, 6 / SCENE_DRAW_ZOOM), alpha: 0.95 },
+        SCENE_DRAW_ZOOM,
       );
     }
 
@@ -672,7 +662,6 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
-    this.flushPendingRebuild();
     this.app.render();
   }
 
@@ -800,7 +789,6 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.grassTrail.reset();
     this.waterNodes = [];
     this.textures.destroy();
-    this.cancelRebuild();
     this.patterns.destroy();
     this.materials.destroy();
     this.stairSurfaces.destroy();
@@ -822,65 +810,6 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.draftGraphics = null;
     this.vertexFocus = null;
     this.host = null;
-  }
-
-  /**
-   * Нужно ли пересобрать слои под новый зум.
-   *
-   * Сравниваем с зумом, под который они уже собраны, а не с предыдущим
-   * событием колеса: при плавном приближении старые толщины линий и тени
-   * видны сразу, и ждать двукратного шага нельзя. Порог в один процент
-   * отсекает дрожание, но не даёт картинке «поплыть».
-   */
-  private zoomNeedsRebuild(zoom: number): boolean {
-    return this.model !== null && sceneZoomNeedsRebuild(this.builtZoom, zoom);
-  }
-
-  /** Пересобирает слои видимых этажей, если зум успел измениться. */
-  private flushPendingRebuild(): void {
-    if (!this.rebuildPending || this.model === null || this.world === null) {
-      return;
-    }
-
-    // Пауза считается от последней сборки: непрерывный зум не должен
-    // запускать полную пересборку на каждый кадр тикера.
-    if (performance.now() - this.builtAt < SCENE_ZOOM_REBUILD_MS) {
-      this.scheduleRebuild();
-
-      return;
-    }
-
-    this.rebuildPending = false;
-    this.rebuild();
-  }
-
-  /**
-   * Откладывает пересборку на паузу.
-   *
-   * Тикер воды и следа может быть остановлен, поэтому одного кадра мало:
-   * таймер гарантирует, что собранная под старый зум картинка не останется
-   * до следующего действия пользователя.
-   */
-  private scheduleRebuild(): void {
-    if (this.rebuildTimer !== null) {
-      return;
-    }
-
-    this.rebuildTimer = window.setTimeout(() => {
-      this.rebuildTimer = null;
-      this.flushPendingRebuild();
-      this.requestFrame();
-    }, SCENE_ZOOM_REBUILD_MS);
-  }
-
-  /** Снимает отложенную пересборку при destroy. */
-  private cancelRebuild(): void {
-    if (this.rebuildTimer === null) {
-      return;
-    }
-
-    window.clearTimeout(this.rebuildTimer);
-    this.rebuildTimer = null;
   }
 
   private createWorld(): void {
@@ -959,7 +888,6 @@ export class PixiSceneRenderer implements ISceneRenderer {
    */
   private rebuild(): void {
     this.clearAll();
-    this.rebuildPending = false;
     this.waterNodes = [];
     const model = this.model;
     if (model === null || this.world === null) {
@@ -980,8 +908,6 @@ export class PixiSceneRenderer implements ISceneRenderer {
     const activeBoard = model.boards.find((board) => board.id === model.activeBoardId);
     this.layers = this.activeField?.layers ?? {};
     this.fieldScale = this.activeField?.scale ?? 1;
-    this.builtZoom = this.zoom();
-    this.builtAt = performance.now();
     this.boardBounds =
       activeBoard === undefined ? null : { x: 0, y: 0, width: activeBoard.boundWidth, height: activeBoard.boundHeight };
 
@@ -1065,7 +991,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
           sceneTerrainRank(left) - sceneTerrainRank(right) || left.sortOrder - right.sortOrder || left.id - right.id,
       );
     const resolution = model.resolution;
-    const zoom = this.zoom();
+    const zoom = SCENE_DRAW_ZOOM;
     const waterElements = terrainElements.filter((element) => element.props.kind === 'water');
     const islandElements = terrainElements.filter((element) => element.props.overWater === true);
     // Острова — дырки воды: контур суши уходит в поле глубины до того, как
@@ -1413,7 +1339,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
         element.props.kind === 'stairs' && element.shape.type === 'rect'
           ? this.stairSurfaces.surface(element.props.material, element.shape, element.props.elevation ?? 0, resolution)
           : null;
-      const painted = this.bridge.paint(element, resolution, this.zoom(), blockedShare, surface);
+      const painted = this.bridge.paint(element, resolution, SCENE_DRAW_ZOOM, blockedShare, surface);
       if (painted !== null) {
         ground.addChild(painted);
       }
@@ -1809,6 +1735,30 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.carpet.apply(this.grassTrail.pack(this.model.resolution));
   }
 
+  /**
+   * Графика элемента с учётом точечных маркеров.
+   *
+   * Точка рисуется фиксированным радиусом в координатах поля, а в экранных
+   * пикселях её держит масштаб узла: при зуме меняется только он, а не
+   * геометрия. Так метки спавна не перерисовываются вместе со сценой.
+   */
+  private paintElementNode(element: SceneElement): Graphics {
+    const graphics = this.painter.paintElement(element, SCENE_DRAW_ZOOM);
+    if (element.shape.type !== 'point') {
+      return graphics;
+    }
+
+    const x = element.shape.x;
+    const y = element.shape.y;
+    graphics.pivot.set(x, y);
+    graphics.position.set(x, y);
+    const scale = this.fieldScale;
+    this.pointNodes.set(graphics, scale);
+    graphics.scale.set(1 / Math.max(0.0001, (this.viewport?.zoom ?? 1) * scale));
+
+    return graphics;
+  }
+
   /** Группа декора: тень, спрайт и погружение — один ребёнок слоя. */
   private decorGroup(
     element: SceneElement,
@@ -1819,7 +1769,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     const group = new Container();
     const painted = this.decor.paint(group, element, resolution);
     if (painted === null) {
-      group.addChild(this.painter.paintElement(element, this.zoom()));
+      group.addChild(this.paintElementNode(element));
     } else {
       this.paintSubmersion(group, element, painted, waterElements, dryElements, resolution);
     }
@@ -1933,6 +1883,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.carpet = null;
     this.propY.clear();
     this.actorNodes.clear();
+    this.pointNodes.clear();
     this.draftGraphics = null;
     this.hoverGraphics = null;
     this.releaseFogSprites();
@@ -2097,7 +2048,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     graphics
       .rect(0, 0, board.boundWidth, board.boundHeight)
       .fill({ color: 0x1f2937, alpha: 0.05 })
-      .stroke({ color: 0x94a3b8, width: 2 / this.zoom(), alpha: 0.5 });
+      .stroke({ color: 0x94a3b8, width: 2 / SCENE_DRAW_ZOOM, alpha: 0.5 });
     layer.addChild(graphics);
   }
 
@@ -2129,7 +2080,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
   }
 
   private paintGrid(layer: Container, board: SceneBoard, alphaFactor: number, color: number): void {
-    const zoom = this.zoom();
+    const zoom = SCENE_DRAW_ZOOM;
     const minor = board.gridStep;
     const major = minor * 2;
     const minorVisible = minor * zoom >= 4;
@@ -2187,8 +2138,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
         graphics,
         enclosure.footprint,
         undefined,
-        { color: 0x0ea5e9, width: 2 / this.zoom(), alpha: 0.75 },
-        this.zoom(),
+        { color: 0x0ea5e9, width: 2 / SCENE_DRAW_ZOOM, alpha: 0.75 },
+        SCENE_DRAW_ZOOM,
       );
       layer.addChild(graphics);
     }
@@ -2204,7 +2155,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
-    const zoom = this.zoom();
+    const zoom = SCENE_DRAW_ZOOM;
     const resolution = this.model?.resolution ?? 64;
     const endPads = this.openEndPads(element, resolution);
     // У шейдерной воды мокрый берег и кромка считаются в шейдере тела:
@@ -2323,7 +2274,6 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
-    const zoom = this.zoom();
     for (const element of this.model.elements) {
       // Колодец в разрезанной плите не закрашивается: дыра настоящая, и
       // заливка «шахты» закрыла бы то, что видно сквозь неё.
@@ -2338,7 +2288,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       }
 
       if (element.boardId === boardId && this.isFloorOpening(element)) {
-        layer.addChild(this.painter.paintElement(element, zoom));
+        layer.addChild(this.paintElementNode(element));
       }
     }
   }
@@ -2371,7 +2321,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     // Мебель рисуется процедурно по подтипу; остальные препятствия — как
     // раньше, фигурой с заливкой и обводкой.
     const furniture = element.kind === 'obstacle' ? this.furniture.paint(sized) : null;
-    layer.addChild(furniture ?? this.painter.paintElement(sized, this.zoom()));
+    layer.addChild(furniture ?? this.paintElementNode(sized));
   }
 
   /**
@@ -2448,7 +2398,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
 
     const resolution = this.model?.resolution ?? 64;
-    const zoom = this.zoom();
+    const zoom = SCENE_DRAW_ZOOM;
     for (const opening of openings) {
       if (opening.shape.type !== 'wall' || opening.shape.points.length < 2) {
         continue;
@@ -2567,7 +2517,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
 
     const resolution = this.model?.resolution ?? 64;
-    const zoom = this.zoom();
+    const zoom = SCENE_DRAW_ZOOM;
     const thickness = layout.outlines.reduce((max, outline) => Math.max(max, outline.thickness), 1);
     const shift = this.wallShadowDirection(thickness);
     for (const pass of SCENE_WALL_MATERIAL.shadow.layers) {
@@ -2670,7 +2620,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     sprite.height = bounds.height;
 
     const mask = new Graphics();
-    this.painter.paint(mask, element.shape, undefined, undefined, this.zoom());
+    this.painter.paint(mask, element.shape, undefined, undefined, SCENE_DRAW_ZOOM);
     mask.fill({ color: 0xffffff });
     sprite.mask = mask;
     layer.addChild(mask);
@@ -2715,9 +2665,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
         element.shape,
         undefined,
         group
-          ? { color: 0xfacc15, width: 1.5 / this.zoom(), alpha: 0.45 }
-          : { color: 0xfacc15, width: 3 / this.zoom(), alpha: 1 },
-        this.zoom(),
+          ? { color: 0xfacc15, width: 1.5 / SCENE_DRAW_ZOOM, alpha: 0.45 }
+          : { color: 0xfacc15, width: 3 / SCENE_DRAW_ZOOM, alpha: 1 },
+        SCENE_DRAW_ZOOM,
         sceneRotation(element),
       );
       layer.addChild(graphics);
@@ -2774,7 +2724,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
-    const zoom = this.zoom();
+    const zoom = SCENE_DRAW_ZOOM;
     const dash = 6 / zoom;
     const gap = 4 / zoom;
     const graphics = new Graphics();
@@ -2829,7 +2779,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
-    const zoom = this.zoom();
+    const zoom = SCENE_DRAW_ZOOM;
     const size = 8 / zoom;
     const rotation = sceneRotation(element);
     const graphics = new Graphics();
@@ -2891,7 +2841,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   /** Обводит мировую форму основания. */
   private paintFootprint(graphics: Graphics, area: SceneWorldFootprint, color: number, alpha: number): void {
-    const width = 2 / this.zoom();
+    const width = 2 / SCENE_DRAW_ZOOM;
     if (area.shape === 'circle') {
       graphics.circle(area.center[0], area.center[1], area.radius).stroke({ color, width, alpha });
 
@@ -2912,7 +2862,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
-    const zoom = this.zoom();
+    const zoom = SCENE_DRAW_ZOOM;
     const size = 8 / zoom;
     const focus = this.vertexFocus;
     const focused = focus !== null && focus.elementId === elementId && (focus.part ?? 'shape') === part;
@@ -2984,7 +2934,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
-    const zoom = this.zoom();
+    const zoom = SCENE_DRAW_ZOOM;
     const graphics = new Graphics();
     graphics.rect(0, 0, board.boundWidth, board.boundHeight).stroke({ color: 0xe2e8f0, width: 2 / zoom, alpha: 0.85 });
 
@@ -3024,14 +2974,11 @@ export class PixiSceneRenderer implements ISceneRenderer {
       graphics,
       this.draftShape,
       { color: 0x38bdf8, alpha: 0.2 },
-      { color: 0x7dd3fc, width: 2 / this.zoom(), alpha: 1 },
-      this.zoom(),
+      { color: 0x7dd3fc, width: 2 / SCENE_DRAW_ZOOM, alpha: 1 },
+      SCENE_DRAW_ZOOM,
     );
     this.draftGraphics = graphics;
     layer.addChild(graphics);
   }
 
-  private zoom(): number {
-    return (this.viewport?.zoom ?? 1) * this.fieldScale;
-  }
 }
