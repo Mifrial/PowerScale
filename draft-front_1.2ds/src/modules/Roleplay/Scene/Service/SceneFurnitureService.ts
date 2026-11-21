@@ -17,6 +17,25 @@ const LINEN = 0xe4d6bf;
 const BLANKET = 0x8a4b3a;
 const METAL = 0x8b8f94;
 const EMBER = 0xd97724;
+const EMBER_LIGHT = 0xffc45c;
+const SOOT = 0x3a332c;
+const PAGE = 0xe4d6bf;
+const PAGE_LIGHT = 0xf2eadc;
+const PAGE_EDGE = 0xc4b399;
+
+/** Обложки книг: цвет корешка и цвет обложки. */
+const BOOK_COLORS = [
+  { cover: 0x6b7f9a, spine: 0x4a5b73 },
+  { cover: 0x8a4b3a, spine: 0x633226 },
+  { cover: 0x7d5a3a, spine: 0x5a3f27 },
+  { cover: 0x5a7a5a, spine: 0x3d563f },
+] as const;
+
+/** Метка детей-пламён: по ней их позже найдёт тикер анимации. */
+export const SCENE_FIRE_LABEL = 'fire-flame';
+
+/** Проекция локальных координат рисунка в координаты сцены. */
+type FurnitureProjector = (a: number, b: number) => [number, number];
 
 /** Прямоугольник мебели в координатах сцены. */
 interface FurnitureBox {
@@ -131,6 +150,118 @@ export class SceneFurnitureService {
     graphics.pivot.set(box.cx, box.cy);
     graphics.position.set(box.cx, box.cy);
     graphics.rotation = (rotation * Math.PI) / 180;
+  }
+
+  /**
+   * Проекция «поперёк / вдоль»: `a` — короткая сторона, `b` — длинная.
+   * Передняя грань (где дверцы или корешки) лежит при `a = short`.
+   */
+  private frontProjector(box: FurnitureBox): FurnitureProjector {
+    return box.horizontal
+      ? (a, b) => [box.x + box.w - b, box.y + a]
+      : (a, b) => [box.x + a, box.y + b];
+  }
+
+  /**
+   * Проекция рисунка камина: `a` идёт вдоль длинной стороны, `b` — поперёк.
+   * Площадка перед камином лежит при `b = short`.
+   */
+  private designProjector(box: FurnitureBox): FurnitureProjector {
+    return box.horizontal
+      ? (a, b) => [box.x + a, box.y + b]
+      : (a, b) => [box.x + b, box.y + box.long - a];
+  }
+
+  /** Прямоугольник в локальных координатах проекции. */
+  private rectOf(p: FurnitureProjector, a: number, b: number, w: number, h: number) {
+    const [x1, y1] = p(a, b);
+    const [x2, y2] = p(a + w, b + h);
+
+    return {
+      x: Math.min(x1, x2),
+      y: Math.min(y1, y2),
+      w: Math.abs(x2 - x1),
+      h: Math.abs(y2 - y1),
+    };
+  }
+
+  /** Отрезок в локальных координатах проекции. */
+  private lineP(
+    graphics: Graphics,
+    p: FurnitureProjector,
+    a1: number,
+    b1: number,
+    a2: number,
+    b2: number,
+    color: number,
+    width: number,
+    alpha: number,
+  ): void {
+    const [x1, y1] = p(a1, b1);
+    const [x2, y2] = p(a2, b2);
+    this.line(graphics, x1, y1, x2, y2, color, width, alpha);
+  }
+
+  /** Тонкая линия без нижнего ограничения толщины. */
+  private hairline(
+    graphics: Graphics,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    color: number,
+    width: number,
+    alpha: number,
+  ): void {
+    graphics.moveTo(x1, y1).lineTo(x2, y2).stroke({ color, width, alpha });
+  }
+
+  /** Локальные точки многоугольника относительно заданного центра. */
+  private polyLocal(p: FurnitureProjector, origin: [number, number], points: readonly (readonly [number, number])[]): number[] {
+    const result: number[] = [];
+    for (const [a, b] of points) {
+      const [x, y] = p(a, b);
+      result.push(x - origin[0], y - origin[1]);
+    }
+
+    return result;
+  }
+
+  /** Залитый многоугольник в локальных координатах проекции. */
+  private fillPoly(
+    graphics: Graphics,
+    p: FurnitureProjector,
+    points: readonly (readonly [number, number])[],
+    color: number,
+    alpha = 1,
+  ): void {
+    const flat: number[] = [];
+    for (const [a, b] of points) {
+      flat.push(...p(a, b));
+    }
+    graphics.poly(flat).closePath().fill({ color, alpha });
+  }
+
+  /** Точки полуэллипса: плоская сторона по `b = flat`, выпуклость вниз. */
+  private halfEllipse(cx: number, flat: number, rx: number, ry: number, segments = 14): [number, number][] {
+    const points: [number, number][] = [];
+    for (let index = 0; index <= segments; index += 1) {
+      const t = Math.PI - (Math.PI * index) / segments;
+      points.push([cx + Math.cos(t) * rx, flat + Math.sin(t) * ry]);
+    }
+
+    return points;
+  }
+
+  /** Замкнутый эллипс многоугольником — для пятен сажи. */
+  private ellipsePoints(cx: number, cy: number, rx: number, ry: number, segments = 14): [number, number][] {
+    const points: [number, number][] = [];
+    for (let index = 0; index < segments; index += 1) {
+      const t = (Math.PI * 2 * index) / segments;
+      points.push([cx + Math.cos(t) * rx, cy + Math.sin(t) * ry]);
+    }
+
+    return points;
   }
 
   /** Тень под предметом: сдвиг в сторону, противоположную свету. */
@@ -278,21 +409,46 @@ export class SceneFurnitureService {
     box: FurnitureBox,
     palette: (typeof SCENE_FURNITURE_PALETTE)[keyof typeof SCENE_FURNITURE_PALETTE],
   ): void {
-    const r = box.short * 0.06;
+    const p = this.frontProjector(box);
+    const short = box.short;
+    const long = box.long;
+    const r = short * 0.05;
     this.shadow(graphics, box, r * 1.6);
-    graphics.roundRect(box.x, box.y, box.w, box.h, r).fill({ color: palette.base });
-    const inset = box.short * 0.08;
-    graphics
-      .rect(box.x + inset, box.y + inset, box.w / 2 - inset * 1.5, box.h - inset * 2)
-      .fill({ color: palette.light, alpha: 0.28 });
-    graphics
-      .rect(box.x + box.w / 2 + inset / 2, box.y + inset, box.w / 2 - inset * 1.5, box.h - inset * 2)
-      .fill({ color: palette.dark, alpha: 0.18 });
-    this.line(graphics, box.cx, box.y + inset, box.cx, box.y + box.h - inset, palette.edge, box.short * 0.02, 0.7);
-    for (const x of [box.cx - box.w * 0.08, box.cx + box.w * 0.08]) {
-      graphics.circle(x, box.cy, box.short * 0.035).fill({ color: METAL });
+
+    // Две тонкие полоски — верха двероц. Они идут по длинной стороне.
+    const doorWidth = short * 0.09;
+    for (const [from, to] of [
+      [0.025, 0.49],
+      [0.51, 0.975],
+    ]) {
+      const strip = this.rectOf(p, short - doorWidth, long * from, doorWidth, long * (to - from));
+      graphics.roundRect(strip.x, strip.y, strip.w, strip.h, r * 0.4).fill({ color: palette.base });
+      graphics
+        .roundRect(strip.x, strip.y, strip.w, strip.h, r * 0.4)
+        .stroke({ color: palette.edge, width: Math.max(0.5, short * 0.012), alpha: 0.8 });
     }
-    this.outline(graphics, box, r, palette.edge);
+
+    // Основная доска верха.
+    const board = this.rectOf(p, short * 0.03, long * 0.02, short * 0.86, long * 0.96);
+    graphics.roundRect(board.x, board.y, board.w, board.h, r).fill({ color: palette.light });
+    graphics
+      .roundRect(board.x, board.y, board.w, board.h, r)
+      .stroke({ color: palette.edge, width: Math.max(1, short * 0.022), alpha: 0.75 });
+
+    // Направление древесины вдоль длинной стороны.
+    for (const share of [0.24, 0.5, 0.76]) {
+      this.lineP(
+        graphics,
+        p,
+        short * share,
+        long * 0.05,
+        short * share,
+        long * 0.95,
+        palette.dark,
+        short * 0.012,
+        0.25,
+      );
+    }
   }
 
   private paintShelf(
@@ -300,28 +456,56 @@ export class SceneFurnitureService {
     box: FurnitureBox,
     palette: (typeof SCENE_FURNITURE_PALETTE)[keyof typeof SCENE_FURNITURE_PALETTE],
   ): void {
-    const r = box.short * 0.08;
-    this.shadow(graphics, box, r);
-    // Полка — узкая полоса у стены. Книги и банки стоят рядами.
-    graphics.roundRect(box.x, box.y, box.w, box.h, r).fill({ color: palette.dark });
-    const count = Math.max(4, Math.floor(box.long / Math.max(6, box.short * 0.22)));
-    const step = box.long / count;
-    const horizontal = box.horizontal;
-    for (let index = 0; index < count; index += 1) {
-      const at = (horizontal ? box.x : box.y) + step * (index + 0.5);
-      const height = box.short * (0.35 + (index % 3) * 0.12);
-      const width = step * 0.48;
-      if (horizontal) {
-        graphics
-          .rect(at - width / 2, box.y + box.h * 0.34, width, height * 0.5)
-          .fill({ color: index % 2 === 0 ? 0x7d5a3a : 0x6b7f9a, alpha: 0.95 });
-      } else {
-        graphics
-          .rect(box.x + box.w * 0.34, at - width / 2, height * 0.5, width)
-          .fill({ color: index % 2 === 0 ? 0x7d5a3a : 0x6b7f9a, alpha: 0.95 });
-      }
+    const p = this.frontProjector(box);
+    const short = box.short;
+    const long = box.long;
+    this.shadow(graphics, box, short * 0.08);
+
+    // Открытый книжный шкаф: задняя стенка, верх, низ и полка.
+    // Передней стенки нет — корешки и страницы видны сверху.
+    for (const wall of [
+      this.rectOf(p, 0, 0, short * 0.08, long),
+      this.rectOf(p, 0, 0, short, long * 0.035),
+      this.rectOf(p, 0, long * 0.965, short, long * 0.035),
+    ]) {
+      graphics.rect(wall.x, wall.y, wall.w, wall.h).fill({ color: palette.dark });
     }
-    this.outline(graphics, box, r, palette.edge);
+    const shelf = this.rectOf(p, short * 0.08, long * 0.035, short * 0.92, long * 0.93);
+    graphics.roundRect(shelf.x, shelf.y, shelf.w, shelf.h, short * 0.02).fill({ color: palette.base });
+    for (const share of [0.16, 0.83]) {
+      this.lineP(graphics, p, short * share, long * 0.08, short * share, long * 0.92, palette.dark, short * 0.012, 0.4);
+    }
+
+    // Книги разной толщины, от стенки к переду.
+    const books = [
+      { v: 0.054, h: 0.071 },
+      { v: 0.146, h: 0.143 },
+      { v: 0.311, h: 0.054 },
+      { v: 0.386, h: 0.161 },
+      { v: 0.568, h: 0.089 },
+      { v: 0.679, h: 0.107 },
+      { v: 0.807, h: 0.107 },
+    ];
+    books.forEach((book, index) => {
+      const color = BOOK_COLORS[index % BOOK_COLORS.length];
+      const cover = this.rectOf(p, short * 0.139, long * book.v, short * 0.833, long * book.h);
+      graphics.rect(cover.x, cover.y, cover.w, cover.h).fill({ color: color.cover });
+      const spine = this.rectOf(p, short * 0.139, long * book.v, short * 0.083, long * book.h);
+      graphics.rect(spine.x, spine.y, spine.w, spine.h).fill({ color: color.spine });
+      const pageV = long * (book.v + 0.009);
+      const pageH = long * (book.h - 0.018);
+      const pages = this.rectOf(p, short * 0.222, pageV, short * 0.739, pageH);
+      graphics.rect(pages.x, pages.y, pages.w, pages.h).fill({ color: PAGE });
+      const upper = this.rectOf(p, short * 0.222, pageV, short * 0.739, pageH * 0.45);
+      graphics.rect(upper.x, upper.y, upper.w, upper.h).fill({ color: PAGE_LIGHT, alpha: 0.5 });
+
+      const step = long * 0.018;
+      for (let at = pageV + step * 1.4; at < pageV + pageH - step * 0.8; at += step) {
+        const [x1, y1] = p(short * 0.228, at);
+        const [x2, y2] = p(short * 0.955, at);
+        this.hairline(graphics, x1, y1, x2, y2, PAGE_EDGE, short * 0.01, 0.9);
+      }
+    });
   }
 
   private paintBarrel(
@@ -412,27 +596,127 @@ export class SceneFurnitureService {
     box: FurnitureBox,
     palette: (typeof SCENE_FURNITURE_PALETTE)[keyof typeof SCENE_FURNITURE_PALETTE],
   ): void {
-    const r = box.short * 0.08;
-    this.shadow(graphics, box, r * 1.4);
-    // Каменная обкладка, тёмная топка с южной стороны и полка очага.
-    graphics.roundRect(box.x, box.y, box.w, box.h, r).fill({ color: palette.base });
-    for (let index = 1; index < 4; index += 1) {
-      const at = box.y + (box.h * index) / 4;
-      this.line(graphics, box.x + r, at, box.x + box.w - r, at, palette.dark, box.short * 0.02, 0.45);
+    const p = this.designProjector(box);
+    const short = box.short;
+    const long = box.long;
+    this.shadow(graphics, box, short * 0.06);
+
+    // Глубокий каменный массив с кладкой.
+    const mass = this.rectOf(p, long * 0.083, 0, long * 0.833, short * 0.607);
+    graphics.roundRect(mass.x, mass.y, mass.w, mass.h, short * 0.05).fill({ color: palette.base });
+    for (const b of [0.204, 0.404]) {
+      this.lineP(graphics, p, long * 0.11, short * b, long * 0.89, short * b, palette.dark, short * 0.018, 0.45);
     }
-    const fireX = box.x + box.w * 0.2;
-    const fireY = box.y + box.h * 0.38;
-    const fireW = box.w * 0.6;
-    const fireH = box.h * 0.48;
-    graphics.roundRect(fireX, fireY, fireW, fireH, r * 0.6).fill({ color: 0x1b1410 });
-    for (const [x, y, size] of [
-      [0.35, 0.68, 0.08],
-      [0.52, 0.78, 0.11],
-      [0.68, 0.7, 0.07],
+    for (const [a, from, to] of [
+      [0.278, 0, 0.204],
+      [0.556, 0, 0.204],
+      [0.417, 0.204, 0.404],
+      [0.722, 0.204, 0.404],
+      [0.278, 0.404, 0.607],
+      [0.556, 0.404, 0.607],
     ]) {
-      graphics.circle(box.x + box.w * x, box.y + box.h * y, box.short * size).fill({ color: EMBER, alpha: 0.9 });
+      this.lineP(graphics, p, long * a, short * from, long * a, short * to, palette.dark, short * 0.018, 0.45);
     }
-    this.outline(graphics, box, r, palette.edge);
+    graphics.roundRect(mass.x, mass.y, mass.w, mass.h, short * 0.05).stroke({
+      color: palette.edge,
+      width: Math.max(1, short * 0.022),
+      alpha: 0.75,
+    });
+
+    // Видимая южная грань массива: она и читается как толщина.
+    const face = this.rectOf(p, long * 0.083, short * 0.607, long * 0.833, short * 0.107);
+    graphics.rect(face.x, face.y, face.w, face.h).fill({ color: 0x6f6b63 });
+    this.lineP(graphics, p, long * 0.083, short * 0.607, long * 0.916, short * 0.607, palette.edge, short * 0.014, 0.5);
+
+    // Сплошной дымоход, уходящий вверх: без проёма и свечения внутри.
+    const stack = this.rectOf(p, long * 0.306, short * 0.054, long * 0.389, short * 0.393);
+    graphics.roundRect(stack.x, stack.y, stack.w, stack.h, short * 0.036).fill({ color: palette.light });
+    graphics.roundRect(stack.x, stack.y, stack.w, stack.h, short * 0.036).stroke({
+      color: palette.dark,
+      width: Math.max(0.5, short * 0.018),
+      alpha: 0.8,
+    });
+    for (const b of [0.196, 0.339]) {
+      this.lineP(graphics, p, long * 0.333, short * b, long * 0.667, short * b, palette.dark, short * 0.014, 0.5);
+    }
+    for (const [a, from, to] of [
+      [0.486, 0.054, 0.196],
+      [0.403, 0.196, 0.339],
+      [0.569, 0.196, 0.339],
+      [0.486, 0.339, 0.447],
+    ]) {
+      this.lineP(graphics, p, long * a, short * from, long * a, short * to, palette.dark, short * 0.014, 0.5);
+    }
+    const stackFace = this.rectOf(p, long * 0.306, short * 0.447, long * 0.389, short * 0.071);
+    graphics.rect(stackFace.x, stackFace.y, stackFace.w, stackFace.h).fill({ color: palette.dark });
+
+    // Площадка перед камином: плоская дуга, прежней ширины.
+    const flat = short * 0.732;
+    const cx = long * 0.5;
+    this.fillPoly(graphics, p, this.halfEllipse(cx, flat, long * 0.139, short * 0.143), palette.light);
+    const inner = this.halfEllipse(cx, short * 0.757, long * 0.118, short * 0.107);
+    const innerFlat = p(inner[0][0], inner[0][1]);
+    graphics.moveTo(innerFlat[0], innerFlat[1]);
+    for (const point of inner.slice(1)) {
+      const [x, y] = p(point[0], point[1]);
+      graphics.lineTo(x, y);
+    }
+    graphics.stroke({ color: palette.base, width: Math.max(0.5, short * 0.014), alpha: 0.8 });
+    const shadowArc = this.halfEllipse(cx, short * 0.857, long * 0.09, short * 0.036);
+    const shadowStart = p(shadowArc[0][0], shadowArc[0][1]);
+    graphics.moveTo(shadowStart[0], shadowStart[1]);
+    for (const point of shadowArc.slice(1)) {
+      const [x, y] = p(point[0], point[1]);
+      graphics.lineTo(x, y);
+    }
+    graphics.stroke({ color: palette.edge, width: Math.max(0.5, short * 0.014), alpha: 0.3 });
+
+    // Чаша с огнём: растянута вдоль камина.
+    const bowlB = short * 0.796;
+    this.fillPoly(graphics, p, this.ellipsePoints(cx, bowlB, long * 0.085, short * 0.046), SOOT, 0.28);
+
+    // Пламя — отдельные Graphics с меткой: тикер будет качать их масштаб.
+    const origin = p(cx, bowlB);
+    const flames: { points: [number, number][]; color: number; alpha: number }[] = [
+      {
+        points: [
+          [-3.5, 0.9], [-4.5, -0.6], [-2.5, -1.7], [-1, -0.4],
+          [-0.5, -2.1], [1.5, -0.4], [0, 0.9],
+        ],
+        color: EMBER,
+        alpha: 0.95,
+      },
+      {
+        points: [[1.5, 0.9], [1, -0.4], [3, -1.1], [4, -0.1], [4, 0.9]],
+        color: EMBER,
+        alpha: 0.9,
+      },
+      {
+        points: [[-2, 0.9], [-2.5, 0.1], [-1, -0.7], [-0.2, 0.1], [-0.5, 0.9]],
+        color: EMBER_LIGHT,
+        alpha: 1,
+      },
+    ];
+    for (const flame of flames) {
+      const local = this.polyLocal(
+        p,
+        origin,
+        flame.points.map(([dx, dy]) => [cx + dx, bowlB + dy] as [number, number]),
+      );
+      const node = new Graphics();
+      node.poly(local).closePath().fill({ color: flame.color, alpha: flame.alpha });
+      node.position.set(origin[0], origin[1]);
+      node.label = SCENE_FIRE_LABEL;
+      graphics.addChild(node);
+    }
+
+    for (const [a, b, size] of [
+      [0.458, 0.843, 0.021],
+      [0.549, 0.843, 0.018],
+    ]) {
+      const [x, y] = p(long * a, short * b);
+      graphics.circle(x, y, short * size).fill({ color: EMBER, alpha: 0.85 });
+    }
   }
 
   /** Обводка прямоугольника по краю. */

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import { SCENE_FURNITURE_OPTIONS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FURNITURE';
-import { SceneFurnitureService } from '@/modules/Roleplay/Scene/Service/SceneFurnitureService';
+import {
+  SCENE_FIRE_LABEL,
+  SceneFurnitureService,
+} from '@/modules/Roleplay/Scene/Service/SceneFurnitureService';
 
 const furniture = (kind: string, rotation = 0): SceneElement => ({
   id: 1,
@@ -23,6 +26,16 @@ describe('SceneFurnitureService', () => {
 
       expect(graphics, option.value).not.toBeNull();
       expect(graphics?.context.instructions.length, option.value).toBeGreaterThan(0);
+    }
+  });
+
+  it('камин держит пламя в отдельных графиках', () => {
+    const graphics = service.paint(furniture('fireplace'));
+
+    const flames = graphics?.children.filter((child) => child.label === SCENE_FIRE_LABEL) ?? [];
+    expect(flames.length, 'три языка пламени').toBe(3);
+    for (const flame of flames) {
+      expect(flame).not.toBe(graphics);
     }
   });
 

@@ -81,7 +81,7 @@ export const SCENE_FURNITURE_OPTIONS: readonly SceneFurnitureOption[] = [
   },
   {
     value: 'shelf',
-    title: 'Полка',
+    title: 'Книжный шкаф',
     icon: 'mdi-bookshelf',
     height: 115,
     material: 'wood',
