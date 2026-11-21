@@ -7,6 +7,7 @@ import { GAME_STATUS_OPTIONS } from '@/modules/Roleplay/Game/Constant/GameStatus
 import { GAME_VISIBILITY_OPTIONS } from '@/modules/Roleplay/Game/Constant/GameVisibility/GAME_VISIBILITY_OPTIONS';
 import { GAME_JOIN_POLICY_OPTIONS } from '@/modules/Roleplay/Game/Constant/GameJoinPolicy/GAME_JOIN_POLICY_OPTIONS';
 import type { CreateGameData } from '@/modules/Roleplay/Game/Dto/CreateGameData';
+import type { CreateGameWithSpaceData } from '@/modules/Roleplay/Game/Dto/CreateGameWithSpaceData';
 import type { GameStatus } from '@/modules/Roleplay/Game/Enum/GameStatus';
 import type { GameVisibility } from '@/modules/Roleplay/Game/Enum/GameVisibility';
 import type { GameJoinPolicy } from '@/modules/Roleplay/Game/Enum/GameJoinPolicy';
@@ -16,6 +17,7 @@ const props = withDefaults(
   defineProps<{
     initial?: CreateGameData | null;
     spaceReadonly?: boolean;
+    forkMode?: boolean;
     submitLabel: string;
     submitLoading?: boolean;
     submitError?: string | null;
@@ -23,6 +25,7 @@ const props = withDefaults(
   {
     initial: null,
     spaceReadonly: false,
+    forkMode: false,
     submitLoading: false,
     submitError: null,
   },
@@ -30,6 +33,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   submit: [data: CreateGameData];
+  submitWithSpace: [data: CreateGameWithSpaceData];
   cancel: [];
 }>();
 
@@ -97,6 +101,24 @@ function setLimit(field: 'os' | 'or' | 'money', value: number | null): void {
 function submit(): void {
   const space = selectedSpace.value;
   if (!space || revision.value === null || !canSubmit.value) return;
+  if (props.forkMode) {
+    emit('submitWithSpace', {
+      name: name.value.trim(),
+      shortDescription: shortDescription.value.trim() || null,
+      description: description.value.trim() || null,
+      inheritFromSpaceId: space.id,
+      inheritRevision: revision.value,
+      status: status.value,
+      visibility: visibility.value,
+      joinPolicy: joinPolicy.value,
+      osPointsLimit: osPointsLimit.value,
+      olPointsLimit: null,
+      orPointsLimit: orPointsLimit.value,
+      moneyLimit: moneyLimit.value,
+    });
+
+    return;
+  }
   emit('submit', {
     name: name.value.trim(),
     shortDescription: shortDescription.value.trim() || null,
@@ -158,7 +180,7 @@ onMounted(async () => {
 
       <v-select
         v-model="selectedSpaceId"
-        label="Пространство правил"
+        :label="forkMode ? 'Основное пространство правил' : 'Пространство правил'"
         :items="spaces"
         item-title="name"
         item-value="id"
@@ -175,8 +197,12 @@ onMounted(async () => {
         :items="revisionItems"
         item-title="title"
         item-value="value"
-        :disabled="spaceReadonly"
-        hint="При смене ревизии/пространства персонажи игры потребуют перевода на новую версию правил"
+        :disabled="spaceReadonly || forkMode"
+        :hint="
+          forkMode
+            ? 'Игра получит копию текущей головы выбранного пространства'
+            : 'При смене ревизии/пространства персонажи игры потребуют перевода на новую версию правил'
+        "
         persistent-hint
         class="mb-3"
       />

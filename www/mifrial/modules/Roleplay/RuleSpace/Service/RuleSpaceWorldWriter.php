@@ -57,7 +57,14 @@ final class RuleSpaceWorldWriter
         ?int $inheritFromSpaceId,
     ): int {
         $spaceId = $this->rules->addSpace($name);
-        $this->ruleSpaceRepository->add($spaceId, $code, $name, $ownerUserId, $description);
+        $this->ruleSpaceRepository->add(
+            $spaceId,
+            $code,
+            $name,
+            $ownerUserId,
+            $description,
+            ...$this->provenance($sourceSlice, $inheritFromSpaceId),
+        );
         if ($sourceSlice instanceof RuleRevisionSlice && $inheritFromSpaceId !== null) {
             $this->specGuard->assertRecords($sourceSlice->getItems());
             $revisionRecord = $this->rules->commit($spaceId, $this->keepEntries($sourceSlice));
@@ -198,5 +205,24 @@ final class RuleSpaceWorldWriter
         }
 
         return $entries;
+    }
+
+    /**
+     * Происхождение наследника: все поля или ни одного.
+     *
+     * @param RuleRevisionSlice|null $sourceSlice Состав родителя.
+     * @param int|null $inheritFromSpaceId Родитель.
+     *
+     * @return array{0: int|null, 1: int|null, 2: int|null} Родитель и две ревизии.
+     */
+    private function provenance(?RuleRevisionSlice $sourceSlice, ?int $inheritFromSpaceId): array
+    {
+        if ($sourceSlice === null) {
+            return [null, null, null];
+        }
+
+        $revision = $sourceSlice->getRevision()->getRevision();
+
+        return [$inheritFromSpaceId, $revision, $revision];
     }
 }

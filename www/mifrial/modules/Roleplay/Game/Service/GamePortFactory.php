@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+// phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.TooManyPublicMethods
+// Фабрика собирает порты и сценарии одного модуля; каждый публичный метод — отдельная точка входа.
+
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Core\Kernel\Exception\KernelException;
@@ -87,6 +90,25 @@ final class GamePortFactory
                 $this->sessionRoster($serviceLocator),
                 new GameActionRepository($this->smartTableGateway($serviceLocator)),
             ),
+        );
+    }
+
+    /**
+     * Сценарий создания игры с форком пространства правил.
+     *
+     * @param IServiceLocator $serviceLocator Каталог контейнеров.
+     *
+     * @return GameSpaceFork Сценарий.
+     *
+     * @throws KernelException Если нет порта.
+     */
+    public function createSpaceFork(IServiceLocator $serviceLocator): GameSpaceFork
+    {
+        return new GameSpaceFork(
+            $this->userAccess($serviceLocator),
+            $this->ruleSpaces($serviceLocator),
+            $this->createHttp($serviceLocator),
+            $this->smartTableGateway($serviceLocator),
         );
     }
 
@@ -650,11 +672,25 @@ final class GamePortFactory
      */
     private function worldGate(IServiceLocator $serviceLocator): GameWorldGate
     {
+        return new GameWorldGate($this->ruleSpaces($serviceLocator));
+    }
+
+    /**
+     * Оператор миров правил.
+     *
+     * @param IServiceLocator $serviceLocator Каталог контейнеров.
+     *
+     * @return IRuleSpaces Оператор.
+     *
+     * @throws KernelException Если порта нет.
+     */
+    private function ruleSpaces(IServiceLocator $serviceLocator): IRuleSpaces
+    {
         $ruleSpaces = $serviceLocator->get(IRuleSpaceContainer::class)->get(IRuleSpaces::class);
         if (!$ruleSpaces instanceof IRuleSpaces) {
             throw new KernelException('PORT_TYPE', 'Game requires IRuleSpaces');
         }
 
-        return new GameWorldGate($ruleSpaces);
+        return $ruleSpaces;
     }
 }

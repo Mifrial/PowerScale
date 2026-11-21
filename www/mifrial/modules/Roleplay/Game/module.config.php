@@ -21,6 +21,7 @@ use Mifrial\Roleplay\Game\Action\ContinueGameAction;
 use Mifrial\Roleplay\Game\Action\CreateGameAction;
 use Mifrial\Roleplay\Game\Action\CreateGameChronicleEntryAction;
 use Mifrial\Roleplay\Game\Action\CreateGameNpcAction;
+use Mifrial\Roleplay\Game\Action\CreateGameWithSpaceAction;
 use Mifrial\Roleplay\Game\Action\DeclareGameCheckAction;
 use Mifrial\Roleplay\Game\Action\DeleteGameChronicleEntryAction;
 use Mifrial\Roleplay\Game\Action\DropGameSpellAction;
@@ -322,6 +323,11 @@ return [
         CreateGameAction::class => static function (IServiceLocator $serviceLocator): CreateGameAction {
             return new CreateGameAction((new GamePortFactory())->createHttp($serviceLocator));
         },
+        CreateGameWithSpaceAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): CreateGameWithSpaceAction {
+            return new CreateGameWithSpaceAction((new GamePortFactory())->createSpaceFork($serviceLocator));
+        },
         GetGameAction::class => static function (IServiceLocator $serviceLocator): GetGameAction {
             return new GetGameAction((new GamePortFactory())->createHttp($serviceLocator));
         },
@@ -439,6 +445,10 @@ return [
     'routes' => [
         'game.create' => [
             'handler' => CreateGameAction::class,
+            'csrf' => true,
+        ],
+        'game.createWithSpace' => [
+            'handler' => CreateGameWithSpaceAction::class,
             'csrf' => true,
         ],
         'game.get' => [

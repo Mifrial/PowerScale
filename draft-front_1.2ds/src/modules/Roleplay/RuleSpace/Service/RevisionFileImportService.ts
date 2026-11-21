@@ -39,7 +39,7 @@ export class RevisionFileImportService {
 
   async loadLatest(spaceId: number, signal?: AbortSignal): Promise<SpaceRevision<Rule>> {
     const meta = await this.getRevisions(spaceId, signal);
-    const revision = meta.length > 0 ? meta[meta.length - 1].revision : 0;
+    const revision = meta.length > 0 ? meta[0].revision : 0;
     if (revision < 1) {
       return this.emptySlice();
     }

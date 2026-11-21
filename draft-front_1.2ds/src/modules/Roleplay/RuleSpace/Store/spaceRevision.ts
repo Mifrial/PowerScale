@@ -105,10 +105,10 @@ export const useSpaceRevisionStore = defineStore('spaceRevision', () => {
 
   async function resolveLatestRevision(spaceId: number, signal?: AbortSignal): Promise<number> {
     const meta = revisionsMeta.value.get(spaceId);
-    if (meta && meta.length > 0) return meta[meta.length - 1].revision;
+    if (meta && meta.length > 0) return meta[0].revision;
     const fresh = await fetchRevisionsMeta(spaceId, signal);
 
-    return fresh.length > 0 ? fresh[fresh.length - 1].revision : 0;
+    return fresh.length > 0 ? fresh[0].revision : 0;
   }
 
   async function syncFromContext(

@@ -40,13 +40,24 @@ final class RuleSpaceRepository
      * @param string $name Уже trim.
      * @param int $ownerUserId Владелец.
      * @param string $description Текст.
+     * @param int|null $inheritedFromSpaceId Родитель или null.
+     * @param int|null $inheritedRevision Ревизия родителя при форке или null.
+     * @param int|null $mergeBaseRevision Ревизия базы мерджа или null.
      *
      * @return void
      *
      * @throws RuleSpaceInvalidException Если unique, FK или поле.
      */
-    public function add(int $spaceId, string $code, string $name, int $ownerUserId, string $description): void
-    {
+    public function add(
+        int $spaceId,
+        string $code,
+        string $name,
+        int $ownerUserId,
+        string $description,
+        ?int $inheritedFromSpaceId = null,
+        ?int $inheritedRevision = null,
+        ?int $mergeBaseRevision = null,
+    ): void {
         try {
             $this->ruleSpaceRecords->add([
                 'space_id' => $spaceId,
@@ -54,6 +65,9 @@ final class RuleSpaceRepository
                 'name' => $name,
                 'owner_id' => $ownerUserId,
                 'description' => $description,
+                'inherited_from_space_id' => $inheritedFromSpaceId,
+                'inherited_revision' => $inheritedRevision,
+                'merge_base_revision' => $mergeBaseRevision,
             ]);
         } catch (UniqueConstraintException $exception) {
             throw new RuleSpaceInvalidException('Rule space unique is violated', $exception);

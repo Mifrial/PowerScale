@@ -8,6 +8,7 @@ import type { GameAuthoritativeCommandResult } from '@/modules/Roleplay/Game/Dto
 import type { GameRuntimeMutationCommand } from '@/modules/Roleplay/Game/Dto/GameRuntimeMutationCommand';
 import type { GameMember } from '@/modules/Roleplay/Game/Dto/GameMember';
 import type { CreateGameData } from '@/modules/Roleplay/Game/Dto/CreateGameData';
+import type { CreateGameWithSpaceData } from '@/modules/Roleplay/Game/Dto/CreateGameWithSpaceData';
 import type { UpdateGameMemberData } from '@/modules/Roleplay/Game/Dto/UpdateGameMemberData';
 import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
 import type { GameInvitation } from '@/modules/Roleplay/Game/Dto/GameInvitation';
@@ -79,6 +80,7 @@ export interface IGameApi {
   getGames(signal?: AbortSignal): Promise<Game[]>;
   getGame(id: number, signal?: AbortSignal): Promise<GameDetail>;
   createGame(data: CreateGameData, signal?: AbortSignal): Promise<GameDetail>;
+  createGameWithSpace(data: CreateGameWithSpaceData, signal?: AbortSignal): Promise<GameDetail>;
   updateGame(id: number, data: CreateGameData, signal?: AbortSignal): Promise<GameDetail>;
   startGameSession(command: GameLifecycleCommand, signal?: AbortSignal): Promise<GameLifecycleResult>;
   startGameBattle(command: GameLifecycleCommand, signal?: AbortSignal): Promise<GameLifecycleResult>;

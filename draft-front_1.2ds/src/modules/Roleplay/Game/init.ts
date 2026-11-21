@@ -11,6 +11,7 @@ import { simpleCheckRollService } from '@/modules/Roleplay/Game/Service/Instance
 import { aggregateSourceDeltasService } from '@/modules/Roleplay/Rule/init';
 
 export { rollEngine } from '@/modules/Roleplay/Game/Service/Roll/Instance/rollEngine';
+export { toCreateGameData } from '@/modules/Roleplay/Game/Utils/toCreateGameData';
 import {
   registerCommandHandler,
   registerContentRenderer,

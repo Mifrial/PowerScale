@@ -36,6 +36,26 @@ describe('GamePhpCardService', () => {
     expect(updated.olPointsLimit).toBeNull();
   });
 
+  it('createWithSpaceBody шлёт родителя и ожидаемую голову без spaceCode', () => {
+    const body = gamePhpCardService.createWithSpaceBody({
+      name: 'Tale',
+      shortDescription: null,
+      description: null,
+      inheritFromSpaceId: 7,
+      inheritRevision: 3,
+      status: 'draft',
+      visibility: 'all',
+      joinPolicy: 'anyone',
+      osPointsLimit: null,
+      olPointsLimit: null,
+      orPointsLimit: null,
+      moneyLimit: null,
+    });
+    expect(body).toMatchObject({ inheritFromSpaceId: 7, inheritRevision: 3, olPointsLimit: null });
+    expect(body).not.toHaveProperty('spaceCode');
+    expect(body).not.toHaveProperty('spaceId');
+  });
+
   it('плоская PHP-карточка даёт game.id и пустые теги', () => {
     const detail = gamePhpCardService.detailOf({
       id: 7,

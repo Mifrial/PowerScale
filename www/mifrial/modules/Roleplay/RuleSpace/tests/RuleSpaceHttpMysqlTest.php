@@ -523,6 +523,68 @@ final class RuleSpaceHttpMysqlTest extends TestCase
     }
 
     /**
+     * Контекст мерджа читает родителя по праву на наследника и продвигает базу.
+     *
+     * @return void
+     */
+    public function testMergeContextAndSetMergeBase(): void
+    {
+        $this->setActor($this->addUser('alice'), $this->editorKeys());
+        $parentId = $this->dispatch('ruleSpace.create', ['name' => 'Main', 'code' => 'main'])['data']['id'];
+        $this->dispatch('ruleSpace.commitDraft', [
+            'spaceId' => $parentId,
+            'rules' => [['code' => 'human', 'type' => 'ability', 'name' => 'Human']],
+            'expectedRevision' => 0,
+        ]);
+        $gameId = $this->dispatch('ruleSpace.create', [
+            'name' => 'Game',
+            'code' => 'game-space',
+            'inheritFrom' => $parentId,
+        ])['data']['id'];
+
+        $context = $this->dispatch('ruleSpace.getMergeContext', ['spaceId' => $gameId]);
+        self::assertTrue($context['success']);
+        self::assertSame($parentId, $context['data']['inheritedFromSpaceId']);
+        self::assertSame(1, $context['data']['inheritedRevision']);
+        self::assertSame(1, $context['data']['mergeBaseRevision']);
+        self::assertSame(1, $context['data']['sourceRevision']);
+        self::assertSame(1, $context['data']['base']['revision']);
+        self::assertSame(1, $context['data']['target']['revision']);
+
+        $this->dispatch('ruleSpace.commitDraft', [
+            'spaceId' => $parentId,
+            'rules' => [
+                ['code' => 'human', 'type' => 'ability', 'name' => 'Human'],
+                ['code' => 'orc', 'type' => 'ability', 'name' => 'Orc'],
+            ],
+            'expectedRevision' => 1,
+        ]);
+        $advanced = $this->dispatch('ruleSpace.getMergeContext', ['spaceId' => $gameId]);
+        self::assertSame(2, $advanced['data']['sourceRevision']);
+        self::assertSame(1, $advanced['data']['mergeBaseRevision']);
+
+        $set = $this->dispatch('ruleSpace.setMergeBase', [
+            'spaceId' => $gameId,
+            'revision' => 2,
+            'expectedMergeBase' => 1,
+        ]);
+        self::assertTrue($set['success']);
+        self::assertSame(2, $set['data']['mergeBaseRevision']);
+
+        $stale = $this->dispatch('ruleSpace.setMergeBase', [
+            'spaceId' => $gameId,
+            'revision' => 2,
+            'expectedMergeBase' => 1,
+        ]);
+        self::assertFalse($stale['success']);
+        self::assertSame('RULESPACE_CONFLICT', $stale['error']['code']);
+
+        $nonDescendant = $this->dispatch('ruleSpace.getMergeContext', ['spaceId' => $parentId]);
+        self::assertFalse($nonDescendant['success']);
+        self::assertSame('RULESPACE_INVALID', $nonDescendant['error']['code']);
+    }
+
+    /**
      * Учётка.
      *
      * @param string $login Логин.

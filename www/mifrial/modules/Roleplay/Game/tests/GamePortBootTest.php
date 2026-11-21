@@ -24,6 +24,7 @@ final class GamePortBootTest extends TestCase
         self::assertInstanceOf(IGames::class, $games);
         $routes = $application->getModuleManager()->getRoutes();
         self::assertArrayHasKey('game.create', $routes);
+        self::assertArrayHasKey('game.createWithSpace', $routes);
         self::assertArrayHasKey('game.get', $routes);
         self::assertArrayHasKey('game.getList', $routes);
         self::assertArrayHasKey('game.update', $routes);

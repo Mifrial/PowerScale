@@ -39,6 +39,9 @@ final class RuleSpaceViewAssembler
             'active' => $ruleSpaceRecord->isActive(),
             'createdAt' => $ruleSpaceRecord->getCreatedAt()->toUnix(),
             'rulesCount' => $latest instanceof RuleRevisionSummary ? $latest->getRuleCount() : 0,
+            'inheritedFromSpaceId' => $ruleSpaceRecord->getInheritedFromSpaceId(),
+            'inheritedRevision' => $ruleSpaceRecord->getInheritedRevision(),
+            'mergeBaseRevision' => $ruleSpaceRecord->getMergeBaseRevision(),
         ];
     }
 

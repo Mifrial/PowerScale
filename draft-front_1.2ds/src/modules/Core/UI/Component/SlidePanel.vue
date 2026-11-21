@@ -9,6 +9,8 @@ withDefaults(
     maxWidth?: string;
     bodyFlex?: boolean;
     closeOnBackdrop?: boolean;
+    /** Поверх диалогов Vuetify: их overlay поднимает свой z-index через useStack. */
+    zIndex?: number;
     /** Страница сущности слайдера: под кнопкой закрытия появляется кнопка перехода. */
     pageTo?: RouteLocationRaw | null;
     pageLabel?: string;
@@ -17,6 +19,7 @@ withDefaults(
     width: '520px',
     bodyFlex: false,
     closeOnBackdrop: true,
+    zIndex: 2000,
     pageTo: null,
     pageLabel: 'Открыть страницу',
   },
@@ -78,7 +81,7 @@ onUnmounted(() => {
   <!-- Внутри .v-application: иначе оверлеи Vuetify (v-menu) снаружи VApp ломают patch. -->
   <Teleport to=".v-application" defer>
     <Transition name="slide">
-      <div v-if="open" class="slide-wrapper" @keydown.esc="close">
+      <div v-if="open" class="slide-wrapper" :style="{ zIndex }" @keydown.esc="close">
         <div
           class="slide-backdrop"
           :class="{ 'slide-backdrop--closable': closeOnBackdrop }"

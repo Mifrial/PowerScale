@@ -12,6 +12,7 @@ import type { GameMember } from '@/modules/Roleplay/Game/Dto/GameMember';
 import type { GameManualSheetRequest } from '@/modules/Roleplay/Game/Dto/GameManualSheetRequest';
 import type { GameManualSheetResult } from '@/modules/Roleplay/Game/Dto/GameManualSheetResult';
 import type { CreateGameData } from '@/modules/Roleplay/Game/Dto/CreateGameData';
+import type { CreateGameWithSpaceData } from '@/modules/Roleplay/Game/Dto/CreateGameWithSpaceData';
 import type { UpdateGameMemberData } from '@/modules/Roleplay/Game/Dto/UpdateGameMemberData';
 import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
 import type { GameInvitation } from '@/modules/Roleplay/Game/Dto/GameInvitation';
@@ -119,6 +120,16 @@ export class GameApi implements IGameApi {
 
   async createGame(data: CreateGameData, signal?: AbortSignal): Promise<GameDetail> {
     const row = await this.requireData<unknown>('game.create', gamePhpCardService.createBody(data), signal);
+
+    return this.detailWithMembers(gamePhpCardService.detailOf(row), signal);
+  }
+
+  async createGameWithSpace(data: CreateGameWithSpaceData, signal?: AbortSignal): Promise<GameDetail> {
+    const row = await this.requireData<unknown>(
+      'game.createWithSpace',
+      gamePhpCardService.createWithSpaceBody(data),
+      signal,
+    );
 
     return this.detailWithMembers(gamePhpCardService.detailOf(row), signal);
   }

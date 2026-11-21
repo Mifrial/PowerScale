@@ -3,6 +3,7 @@ import type { SpaceCreateData } from '@/modules/Roleplay/RuleSpace/Dto/SpaceCrea
 import type { SpaceUpdateData } from '@/modules/Roleplay/RuleSpace/Dto/SpaceUpdateData';
 import type { SpaceRevisionMeta } from '@/modules/Roleplay/RuleSpace/Dto/SpaceRevisionMeta';
 import type { SpaceRevision } from '@/modules/Roleplay/RuleSpace/Dto/SpaceRevision';
+import type { RuleSpaceMergeContext } from '@/modules/Roleplay/RuleSpace/Dto/RuleSpaceMergeContext';
 import type { AbilitySection } from '@/modules/Roleplay/RuleSpace/Dto/AbilitySection';
 import { abilitySectionTreeService } from '@/modules/Roleplay/RuleSpace/Service/Instance/abilitySectionTreeService';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
@@ -268,7 +269,7 @@ function buildRevisionsMeta(space: Space): SpaceRevisionMeta[] {
   if (cached) return cached;
 
   const items: SpaceRevisionMeta[] = [];
-  for (let r = 1; r <= space.revision; r++) {
+  for (let r = space.revision; r >= 1; r--) {
     items.push({
       revision: r,
       publishedAt: Math.floor(new Date(2026, 0, 10 + r * 5).getTime() / 1000),
@@ -327,6 +328,49 @@ export async function fetchRevision(
   revisionRulesCache.set(key, result);
 
   return result;
+}
+
+export async function fetchMergeContext(spaceId: number, signal?: AbortSignal): Promise<RuleSpaceMergeContext> {
+  await delay(200);
+  const space = spaces.find((item) => item.id === spaceId);
+  if (!space?.inheritedFromSpaceId || !space.mergeBaseRevision) {
+    throw new Error(`Space ${spaceId} is not a merge descendant`);
+  }
+  const parentId = space.inheritedFromSpaceId;
+  const [baseSlice, sourceSlice, targetSlice] = await Promise.all([
+    fetchRevision(parentId, space.mergeBaseRevision, signal),
+    fetchRevision(parentId, space.revision, signal),
+    fetchRevision(spaceId, space.revision, signal),
+  ]);
+
+  return {
+    base: { revision: baseSlice.revision, rules: baseSlice.rules, sections: baseSlice.sections },
+    source: { revision: sourceSlice.revision, rules: sourceSlice.rules, sections: sourceSlice.sections },
+    target: { revision: targetSlice.revision, rules: targetSlice.rules, sections: targetSlice.sections },
+    inheritedFromSpaceId: parentId,
+    inheritedRevision: space.inheritedRevision ?? 1,
+    mergeBaseRevision: space.mergeBaseRevision,
+    sourceRevision: sourceSlice.revision,
+  };
+}
+
+export async function setMergeBase(
+  spaceId: number,
+  revision: number,
+  expectedMergeBase: number,
+): Promise<{ mergeBaseRevision: number }> {
+  await delay(100);
+  const space = spaces.find((item) => item.id === spaceId);
+  if (!space) throw new Error(`Space ${spaceId} not found`);
+  if (space.mergeBaseRevision !== expectedMergeBase) {
+    throw new ActionFailure('RULESPACE_CONFLICT', 'База обновления изменилась', {
+      expectedRevision: expectedMergeBase,
+      actualRevision: space.mergeBaseRevision ?? 0,
+    });
+  }
+  space.mergeBaseRevision = revision;
+
+  return { mergeBaseRevision: revision };
 }
 
 export async function commitDraft(

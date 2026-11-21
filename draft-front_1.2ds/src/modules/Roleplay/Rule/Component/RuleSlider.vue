@@ -21,6 +21,8 @@ const props = defineProps<{
   /** Готовый срез правил (редактор/карточка персонажа) — без повторной загрузки ревизии. */
   rules?: Rule[];
   keywords?: Keyword[];
+  /** Поверх открытого диалога, из которого показываем правило. */
+  zIndex?: number;
 }>();
 
 const open = defineModel<boolean>('open', { default: false });
@@ -99,7 +101,7 @@ watch(
 </script>
 
 <template>
-  <SlidePanel v-model="open" width="640px" :page-to="pageTo" page-label="Открыть страницу правила">
+  <SlidePanel v-model="open" width="640px" :page-to="pageTo" page-label="Открыть страницу правила" :z-index="zIndex">
     <div v-if="ruleData" class="pa-6">
       <div class="rule-slider__title">
         <div class="rule-slider__title-main">
@@ -132,6 +134,7 @@ watch(
       :ctx="pageCtx"
       :rules="sliceRules"
       :keywords="resolvedKeywords"
+      :z-index="(zIndex ?? 2000) + 10"
     />
   </SlidePanel>
 </template>

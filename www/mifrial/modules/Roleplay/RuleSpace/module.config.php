@@ -6,11 +6,13 @@ use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
 use Mifrial\Roleplay\RuleSpace\Action\CommitSpaceDraftAction;
 use Mifrial\Roleplay\RuleSpace\Action\CreateSpaceAction;
 use Mifrial\Roleplay\RuleSpace\Action\DeactivateSpaceAction;
+use Mifrial\Roleplay\RuleSpace\Action\GetMergeContextAction;
 use Mifrial\Roleplay\RuleSpace\Action\GetSpaceAction;
 use Mifrial\Roleplay\RuleSpace\Action\GetSpaceByCodeAction;
 use Mifrial\Roleplay\RuleSpace\Action\GetSpaceListAction;
 use Mifrial\Roleplay\RuleSpace\Action\GetSpaceRevisionAction;
 use Mifrial\Roleplay\RuleSpace\Action\GetSpaceRevisionsAction;
+use Mifrial\Roleplay\RuleSpace\Action\SetMergeBaseAction;
 use Mifrial\Roleplay\RuleSpace\Action\UpdateSpaceAction;
 use Mifrial\Roleplay\RuleSpace\Container\RuleSpaceContainer;
 use Mifrial\Roleplay\RuleSpace\Interface\Container\IRuleSpaceContainer;
@@ -57,6 +59,12 @@ return [
         CommitSpaceDraftAction::class => static function (IServiceLocator $serviceLocator): CommitSpaceDraftAction {
             return new CommitSpaceDraftAction((new RuleSpacePortFactory())->fromContainer($serviceLocator));
         },
+        GetMergeContextAction::class => static function (IServiceLocator $serviceLocator): GetMergeContextAction {
+            return new GetMergeContextAction((new RuleSpacePortFactory())->createMergeContext($serviceLocator));
+        },
+        SetMergeBaseAction::class => static function (IServiceLocator $serviceLocator): SetMergeBaseAction {
+            return new SetMergeBaseAction((new RuleSpacePortFactory())->createMergeContext($serviceLocator));
+        },
     ],
     'routes' => [
         'ruleSpace.getList' => [
@@ -93,6 +101,14 @@ return [
         ],
         'ruleSpace.commitDraft' => [
             'handler' => CommitSpaceDraftAction::class,
+            'csrf' => true,
+        ],
+        'ruleSpace.getMergeContext' => [
+            'handler' => GetMergeContextAction::class,
+            'csrf' => true,
+        ],
+        'ruleSpace.setMergeBase' => [
+            'handler' => SetMergeBaseAction::class,
             'csrf' => true,
         ],
     ],

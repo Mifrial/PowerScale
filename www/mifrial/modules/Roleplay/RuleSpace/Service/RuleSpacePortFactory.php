@@ -80,6 +80,25 @@ final class RuleSpacePortFactory
     }
 
     /**
+     * Сценарий контекста мерджа.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return RuleSpaceMergeContextService Сценарий.
+     *
+     * @throws KernelException Если порт неверного типа.
+     */
+    public function createMergeContext(IServiceLocator $serviceLocator): RuleSpaceMergeContextService
+    {
+        return new RuleSpaceMergeContextService(
+            $this->userAccess($serviceLocator),
+            $this->ruleSpaces($serviceLocator),
+            $this->ruleSpaceRepository($serviceLocator),
+            new RuleSpaceViewAssembler(),
+        );
+    }
+
+    /**
      * HTTP из контейнера RuleSpace.
      *
      * @param IServiceLocator $serviceLocator Каталог.

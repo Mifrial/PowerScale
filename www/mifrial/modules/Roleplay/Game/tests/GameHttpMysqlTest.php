@@ -229,6 +229,70 @@ final class GameHttpMysqlTest extends TestCase
     }
 
     /**
+     * Игра создаётся в форке родителя с его текущей головой.
+     *
+     * @return void
+     */
+    public function testCreateWithSpaceForksAtWorldHead(): void
+    {
+        $parent = $this->addWorldWithRevision('main-world');
+        $this->gameRuleSpaces()->commit($parent->getId(), [
+            RuleCommitEntry::put('human', new RuleVersionBody('ability', 'Human', '', [], [], [], 'needs_work')),
+            RuleCommitEntry::put('orc', new RuleVersionBody('ability', 'Orc', '', [], [], [], 'needs_work')),
+        ]);
+
+        $denied = $this->dispatch('game.createWithSpace', $this->forkPayload($parent->getId(), 2));
+        self::assertSame('AUTH_REQUIRED', $denied['error']['code']);
+
+        $this->setActor($this->ownerUserId, [GamePermissionKeys::CREATE]);
+        $stale = $this->dispatch('game.createWithSpace', $this->forkPayload($parent->getId(), 1));
+        self::assertSame('GAME_INVALID', $stale['error']['code']);
+
+        $created = $this->dispatch('game.createWithSpace', $this->forkPayload($parent->getId(), 2));
+        self::assertTrue($created['success']);
+        $game = $this->gameFacade()->get($created['data']['id']);
+        self::assertNotSame($parent->getId(), $game->getSpaceId());
+        self::assertSame(1, $game->getRulesRevision());
+        $space = $this->gameRuleSpaces()->get($game->getSpaceId());
+        self::assertSame($parent->getId(), $space->getInheritedFromSpaceId());
+        self::assertSame(2, $space->getInheritedRevision());
+        self::assertSame(2, $space->getMergeBaseRevision());
+        self::assertCount(2, $this->gameRuleSpaces()->getRevision($game->getSpaceId(), 1)->getItems());
+
+        $otherUserId = $this->gameUserAccounts()->addFromInput(['login' => 'bob', 'name' => 'Bob']);
+        $foreign = $this->gameRuleSpaces()->add('foreign-world', 'Foreign', $otherUserId, '');
+        $this->gameRuleSpaces()->commit($foreign->getId(), [
+            RuleCommitEntry::put('human', new RuleVersionBody('ability', 'Human', '', [], [], [], 'needs_work')),
+        ]);
+        $foreignDenied = $this->dispatch('game.createWithSpace', $this->forkPayload($foreign->getId(), 1));
+        self::assertSame('AUTH_DENIED', $foreignDenied['error']['code']);
+    }
+
+    /**
+     * Тело createWithSpace.
+     *
+     * @param int $parentId Родитель.
+     * @param int $revision Ожидаемая голова.
+     *
+     * @return array<string, mixed> JSON.
+     */
+    private function forkPayload(int $parentId, int $revision): array
+    {
+        return [
+            'name' => 'Tale',
+            'status' => 'draft',
+            'visibility' => 'all',
+            'joinPolicy' => 'anyone',
+            'inheritFromSpaceId' => $parentId,
+            'inheritRevision' => $revision,
+            'osPointsLimit' => null,
+            'olPointsLimit' => null,
+            'orPointsLimit' => null,
+            'moneyLimit' => null,
+        ];
+    }
+
+    /**
      * Тело create/update.
      *
      * @param int $spaceId Мир.

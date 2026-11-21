@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 // phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.TooManyConstructorDependencies
 // Поля sidecar — смысл Record, не порты.
+// phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.TooManyPublicMethods
+// Геттеры Record — контракт чтения строки, а не сценарий.
 
 namespace Mifrial\Roleplay\RuleSpace\Dto;
 
@@ -40,6 +42,9 @@ final class RuleSpaceRecord
      * @param string $publishedRead Кто читает опубликованный срез: owner или all.
      * @param bool $active Включён.
      * @param DateTime $createdAt Создание.
+     * @param int|null $inheritedFromSpaceId Родитель при форке или null.
+     * @param int|null $inheritedRevision Ревизия родителя при форке или null.
+     * @param int|null $mergeBaseRevision Ревизия базы мерджа или null.
      *
      * @return void
      */
@@ -52,6 +57,9 @@ final class RuleSpaceRecord
         private readonly string $publishedRead,
         private readonly bool $active,
         private readonly DateTime $createdAt,
+        private readonly ?int $inheritedFromSpaceId = null,
+        private readonly ?int $inheritedRevision = null,
+        private readonly ?int $mergeBaseRevision = null,
     ) {
     }
 
@@ -81,6 +89,9 @@ final class RuleSpaceRecord
             self::requireString($fields['published_read']),
             self::requireBool($fields['active']),
             self::requireDateTime($fields['created_at']),
+            self::requireNullableInt($fields['inherited_from_space_id'] ?? null),
+            self::requireNullableInt($fields['inherited_revision'] ?? null),
+            self::requireNullableInt($fields['merge_base_revision'] ?? null),
         );
     }
 
@@ -162,6 +173,54 @@ final class RuleSpaceRecord
     public function getCreatedAt(): DateTime
     {
         return $this->createdAt;
+    }
+
+    /**
+     * Мир, от которого сделан форк.
+     *
+     * @return int|null Id или null, если наследования не было.
+     */
+    public function getInheritedFromSpaceId(): ?int
+    {
+        return $this->inheritedFromSpaceId;
+    }
+
+    /**
+     * Ревизия родителя на момент форка.
+     *
+     * @return int|null Номер или null.
+     */
+    public function getInheritedRevision(): ?int
+    {
+        return $this->inheritedRevision;
+    }
+
+    /**
+     * Ревизия основного пространства, принятая за базу мерджа.
+     *
+     * @return int|null Номер или null.
+     */
+    public function getMergeBaseRevision(): ?int
+    {
+        return $this->mergeBaseRevision;
+    }
+
+    /**
+     * Целое или null, иначе неполный Record.
+     *
+     * @param mixed $value Значение.
+     *
+     * @return int|null Целое или null.
+     *
+     * @throws RuleSpaceInvalidException Если не int и не null.
+     */
+    private static function requireNullableInt(mixed $value): ?int
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        return self::requireInt($value);
     }
 
     /**

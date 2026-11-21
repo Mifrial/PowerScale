@@ -10,6 +10,7 @@ import type { SpaceRevisionMeta } from '@/modules/Roleplay/RuleSpace/Dto/SpaceRe
 import type { SpaceRevision } from '@/modules/Roleplay/RuleSpace/Dto/SpaceRevision';
 import type { AbilitySection } from '@/modules/Roleplay/RuleSpace/Dto/AbilitySection';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
+import type { RuleSpaceMergeContext } from '@/modules/Roleplay/RuleSpace/Dto/RuleSpaceMergeContext';
 
 /**
  * HTTP-клиент мира правил (`ruleSpace.*`).
@@ -97,6 +98,39 @@ export class RuleSpaceApi implements IRuleSpaceApi {
         error?.code ?? 'RULESPACE_INVALID',
         error?.message ?? 'Не удалось опубликовать черновик',
         error?.details ?? this.conflictDetails(error),
+      );
+    }
+
+    return res.data;
+  }
+
+  async getMergeContext(spaceId: number, signal?: AbortSignal): Promise<RuleSpaceMergeContext> {
+    const res = await this.engine.runAction<RuleSpaceMergeContext>('ruleSpace.getMergeContext', { spaceId }, signal);
+    if (!res.success || res.data === null) {
+      throw new ActionFailure(
+        res.error?.code ?? 'RULESPACE_INVALID',
+        res.error?.message ?? 'Не удалось прочитать контекст обновления',
+      );
+    }
+
+    return res.data;
+  }
+
+  async setMergeBase(
+    spaceId: number,
+    revision: number,
+    expectedMergeBase: number,
+    signal?: AbortSignal,
+  ): Promise<{ mergeBaseRevision: number }> {
+    const res = await this.engine.runAction<{ mergeBaseRevision: number }>(
+      'ruleSpace.setMergeBase',
+      { spaceId, revision, expectedMergeBase },
+      signal,
+    );
+    if (!res.success || res.data === null) {
+      throw new ActionFailure(
+        res.error?.code ?? 'RULESPACE_INVALID',
+        res.error?.message ?? 'Не удалось сохранить базу обновления',
       );
     }
 

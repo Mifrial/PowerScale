@@ -1,4 +1,5 @@
 import type { CreateGameData } from '@/modules/Roleplay/Game/Dto/CreateGameData';
+import type { CreateGameWithSpaceData } from '@/modules/Roleplay/Game/Dto/CreateGameWithSpaceData';
 import type { Game } from '@/modules/Roleplay/Game/Dto/Game';
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
 import type { GameJoinPolicy } from '@/modules/Roleplay/Game/Enum/GameJoinPolicy';
@@ -41,6 +42,36 @@ export class GamePhpCardService {
       shortDescription: data.shortDescription,
       description: data.description,
       spaceCode: data.spaceCode,
+    };
+  }
+
+  createWithSpaceBody(data: CreateGameWithSpaceData): {
+    name: string;
+    status: GameStatus;
+    visibility: GameVisibility;
+    joinPolicy: GameJoinPolicy;
+    inheritFromSpaceId: number;
+    inheritRevision: number;
+    osPointsLimit: number | null;
+    olPointsLimit: null;
+    orPointsLimit: number | null;
+    moneyLimit: number | null;
+    shortDescription: string | null;
+    description: string | null;
+  } {
+    return {
+      name: data.name,
+      status: data.status,
+      visibility: data.visibility,
+      joinPolicy: data.joinPolicy,
+      inheritFromSpaceId: data.inheritFromSpaceId,
+      inheritRevision: data.inheritRevision,
+      osPointsLimit: data.osPointsLimit,
+      olPointsLimit: null,
+      orPointsLimit: data.orPointsLimit,
+      moneyLimit: data.moneyLimit,
+      shortDescription: data.shortDescription,
+      description: data.description,
     };
   }
 

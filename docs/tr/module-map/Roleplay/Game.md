@@ -70,6 +70,7 @@
 - `Mifrial\Roleplay\Game\Action\SetGameWhitelistAction`
 - `Mifrial\Roleplay\Game\Action\JoinGameWhitelistAction`
 - `Mifrial\Roleplay\Game\Action\CreateGameAction`
+- `Mifrial\Roleplay\Game\Action\CreateGameWithSpaceAction`
 - `Mifrial\Roleplay\Game\Action\GetGameAction`
 - `Mifrial\Roleplay\Game\Action\GetGameListAction`
 - `Mifrial\Roleplay\Game\Action\UpdateGameAction`
@@ -105,6 +106,7 @@
 | Action | Handler | CSRF |
 |---|---|---|
 | `game.create` | `CreateGameAction` | да |
+| `game.createWithSpace` | `CreateGameWithSpaceAction` | да |
 | `game.get` | `GetGameAction` | да |
 | `game.getList` | `GetGameListAction` | да |
 | `game.update` | `UpdateGameAction` | да |
@@ -211,6 +213,7 @@
 |---|---|---|---|
 | [game-plan-49-mass-npc-translate.md](../../game-plan-49-mass-npc-translate.md) | план | `~В РАБОТЕ~` | 2026-11-20 |
 | [game-roadmap.md](../../game-roadmap.md) | план | `~В РАБОТЕ~` | 2026-10-05 |
+| [game-space-fork-plan-01.md](../../game-space-fork-plan-01.md) | план | `~В РАБОТЕ~` | 2026-11-20 |
 | [game-plan-01.md](../../game-plan-01.md) | план | `~ЧАСТИЧНО~` | 2026-10-04 |
 | [game-plan-43-processes.md](../../game-plan-43-processes.md) | план | `~ЧАСТИЧНО~` | — |
 | [game-plan-46-spell-cast.md](../../game-plan-46-spell-cast.md) | план | `~ЧАСТИЧНО~` | 2026-11-09 |

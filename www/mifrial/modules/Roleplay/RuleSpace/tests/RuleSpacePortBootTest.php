@@ -19,7 +19,10 @@ final class RuleSpacePortBootTest extends TestCase
     public function testBootResolvesRuleSpaces(): void
     {
         $application = (new ApplicationFactory())->boot(dirname(__DIR__, 4));
-        self::assertArrayHasKey('ruleSpace.getList', $application->getModuleManager()->getRoutes());
+        $routes = $application->getModuleManager()->getRoutes();
+        self::assertArrayHasKey('ruleSpace.getList', $routes);
+        self::assertArrayHasKey('ruleSpace.getMergeContext', $routes);
+        self::assertArrayHasKey('ruleSpace.setMergeBase', $routes);
         $ruleSpaces = $application->getLocator()->get(IRuleSpaceContainer::class)->get(IRuleSpaces::class);
         self::assertInstanceOf(IRuleSpaces::class, $ruleSpaces);
     }

@@ -5,6 +5,7 @@ import type { SpaceRevisionMeta } from '@/modules/Roleplay/RuleSpace/Dto/SpaceRe
 import type { SpaceRevision } from '@/modules/Roleplay/RuleSpace/Dto/SpaceRevision';
 import type { AbilitySection } from '@/modules/Roleplay/RuleSpace/Dto/AbilitySection';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
+import type { RuleSpaceMergeContext } from '@/modules/Roleplay/RuleSpace/Dto/RuleSpaceMergeContext';
 
 export interface IRuleSpaceApi {
   getSpaces(signal?: AbortSignal): Promise<Space[]>;
@@ -24,4 +25,12 @@ export interface IRuleSpaceApi {
     removedCodes?: string[],
     sections?: AbilitySection[],
   ): Promise<SpaceRevision<Rule>>;
+
+  getMergeContext(spaceId: number, signal?: AbortSignal): Promise<RuleSpaceMergeContext>;
+  setMergeBase(
+    spaceId: number,
+    revision: number,
+    expectedMergeBase: number,
+    signal?: AbortSignal,
+  ): Promise<{ mergeBaseRevision: number }>;
 }

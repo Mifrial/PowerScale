@@ -25,6 +25,8 @@
 - `Mifrial\Roleplay\RuleSpace\Action\GetSpaceRevisionsAction`
 - `Mifrial\Roleplay\RuleSpace\Action\GetSpaceRevisionAction`
 - `Mifrial\Roleplay\RuleSpace\Action\CommitSpaceDraftAction`
+- `Mifrial\Roleplay\RuleSpace\Action\GetMergeContextAction`
+- `Mifrial\Roleplay\RuleSpace\Action\SetMergeBaseAction`
 
 ## Маршруты
 
@@ -39,6 +41,8 @@
 | `ruleSpace.getRevisions` | `GetSpaceRevisionsAction` | да |
 | `ruleSpace.getRevision` | `GetSpaceRevisionAction` | да |
 | `ruleSpace.commitDraft` | `CommitSpaceDraftAction` | да |
+| `ruleSpace.getMergeContext` | `GetMergeContextAction` | да |
+| `ruleSpace.setMergeBase` | `SetMergeBaseAction` | да |
 
 ## Контракты `Interface/`
 

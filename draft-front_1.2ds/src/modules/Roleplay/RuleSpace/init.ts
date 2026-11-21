@@ -22,6 +22,7 @@ export { useSpaceCatalog } from '@/modules/Roleplay/RuleSpace/Composables/useSpa
 export { useSpaceRevision } from '@/modules/Roleplay/RuleSpace/Composables/useSpaceRevision';
 export type { ISpaceContext } from '@/modules/Roleplay/RuleSpace/Interface/ISpaceContext';
 export { abilitySectionTreeService } from '@/modules/Roleplay/RuleSpace/Service/Instance/abilitySectionTreeService';
+export { ruleSpaceMergeService } from '@/modules/Roleplay/RuleSpace/Service/Instance/ruleSpaceMergeService';
 
 export function registerRuleSpaceModule(): void {
   registerPermissionCategory(SPACE_PERMISSION_CATEGORY);

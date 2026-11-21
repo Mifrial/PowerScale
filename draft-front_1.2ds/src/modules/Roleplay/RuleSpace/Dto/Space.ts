@@ -11,4 +11,7 @@ export interface Space {
   active: boolean;
   createdAt: number;
   rulesCount: number;
+  inheritedFromSpaceId?: number | null;
+  inheritedRevision?: number | null;
+  mergeBaseRevision?: number | null;
 }

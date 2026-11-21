@@ -5,6 +5,9 @@ import { useSpaceStore } from '@/modules/Roleplay/RuleSpace/Store/spaces';
 import { useSpaceRevisionStore } from '@/modules/Roleplay/RuleSpace/Store/spaceRevision';
 import { useSectionCatalogStore } from '@/modules/Roleplay/RuleSpace/Store/sectionCatalog';
 import { useRuleDrafts } from '@/modules/Roleplay/Rule/init';
+import { getRuleSpaceApi } from '@/modules/Roleplay/RuleSpace/init';
+import { getGameApi, toCreateGameData } from '@/modules/Roleplay/Game/init';
+import SpaceMergeDialog from '@/modules/Roleplay/RuleSpace/Component/SpaceMergeDialog.vue';
 import { useAbortable } from '@/modules/Core/Engine/Composables/useAbortable';
 import { useSpaceContext } from '@/modules/Roleplay/RuleSpace/Composables/useSpaceContext';
 import { useSpaceDraftDiff } from '@/modules/Roleplay/RuleSpace/Composables/useSpaceDraftDiff';
@@ -38,6 +41,8 @@ const { draftDiff, addedRuleCodes, changedRuleCodes, hasRuleChanges } = useSpace
   () => space.value?.id ?? null,
 );
 const showPublishDialog = ref(false);
+const showMergeDialog = ref(false);
+const pendingMerge = ref<{ sourceRevision: number; mergeBaseRevision: number } | null>(null);
 const showImportDialog = ref(false);
 const showDiscardDialog = ref(false);
 const ruleToDiscard = ref<Rule | null>(null);
@@ -56,6 +61,7 @@ onMounted(() => {
 
 const ctx = computed(() => route.params.ctx as string | undefined);
 const isDraftContext = computed(() => ctx.value === 'draft');
+const canMerge = computed(() => space.value?.inheritedFromSpaceId != null);
 
 const hasLocalDraft = computed(() => {
   const spaceId = space.value?.id ?? 0;
@@ -208,11 +214,35 @@ function openPublishDialog() {
   showPublishDialog.value = true;
 }
 
-function onPublished(revision: number) {
+async function onPublished(revision: number): Promise<void> {
   const s = space.value;
   if (!s) return;
+  const pending = pendingMerge.value;
+  if (pending) {
+    try {
+      await getRuleSpaceApi().setMergeBase(s.id, pending.sourceRevision, pending.mergeBaseRevision);
+      const games = await getGameApi().getGames(signal.value);
+      const game = games.find((entry) => entry.spaceId === s.id);
+      if (game) {
+        const detail = await getGameApi().getGame(game.id, signal.value);
+        await getGameApi().updateGame(game.id, { ...toCreateGameData(detail), rulesRevision: revision });
+      }
+    } catch (error) {
+      snackbar.value = {
+        show: true,
+        text: error instanceof Error ? error.message : 'Не удалось завершить обновление игры',
+        color: 'error',
+      };
+    }
+    pendingMerge.value = null;
+  }
   if (spaceStore.currentSpace) spaceStore.currentSpace = { ...spaceStore.currentSpace, revision };
   router.push(`/space/${s.code}/${revision}`);
+}
+
+function onMergeApplied(payload: { sourceRevision: number; mergeBaseRevision: number }): void {
+  pendingMerge.value = payload;
+  showPublishDialog.value = true;
 }
 
 function showDiscardRuleDialog(rule: Rule) {
@@ -280,6 +310,16 @@ function discardRule() {
           Экспорт
         </v-btn>
         <v-btn variant="tonal" size="small" prepend-icon="mdi-upload" @click="showImportDialog = true"> Импорт </v-btn>
+        <v-btn
+          v-if="canMerge"
+          variant="tonal"
+          color="primary"
+          size="small"
+          prepend-icon="mdi-source-branch-sync"
+          @click="showMergeDialog = true"
+        >
+          Обновить из основного
+        </v-btn>
 
         <template v-if="hasLocalDraft && isDraftContext">
           <v-btn
@@ -310,6 +350,13 @@ function discardRule() {
         v-model="showPublishDialog"
         :space="space"
         @published="onPublished"
+        @error="(m) => (snackbar = { show: true, text: m, color: 'error' })"
+      />
+
+      <SpaceMergeDialog
+        v-model="showMergeDialog"
+        :space="space"
+        @applied="onMergeApplied"
         @error="(m) => (snackbar = { show: true, text: m, color: 'error' })"
       />
 

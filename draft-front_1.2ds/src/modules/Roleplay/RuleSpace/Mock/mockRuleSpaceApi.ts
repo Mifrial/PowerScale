@@ -11,4 +11,6 @@ export const mockRuleSpaceApi: IRuleSpaceApi = {
   getRevisions: mock.fetchRevisions,
   getRevision: mock.fetchRevision,
   commitDraft: mock.commitDraft,
+  getMergeContext: mock.fetchMergeContext,
+  setMergeBase: mock.setMergeBase,
 };

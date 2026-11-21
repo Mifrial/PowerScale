@@ -49,6 +49,7 @@ use Mifrial\Roleplay\RuleSpace\Exception\RuleSpaceInvalidException;
 use Mifrial\Roleplay\RuleSpace\Exception\RuleSpaceNotFoundException;
 use Mifrial\Roleplay\RuleSpace\Interface\Container\IRuleSpaceContainer;
 use Mifrial\Roleplay\RuleSpace\Interface\Service\IRuleSpaces;
+use Mifrial\Roleplay\RuleSpace\Repository\RuleSpaceRepository;
 use Mifrial\Roleplay\RuleSpace\Schema\RuleSpaceSchema;
 use Mifrial\Roleplay\RuleSpace\Table\RuleSpaceCatalogItemTable;
 use Mifrial\Roleplay\RuleSpace\Table\RuleSpaceCatalogSectionTable;
@@ -325,6 +326,35 @@ final class RuleSpaceMysqlTest extends TestCase
         ], null, 1);
         self::assertSame('Human', $ruleSpaces->getRevision($child->getId(), 1)->getItems()[0]->getName());
         self::assertSame('Human 2', $ruleSpaces->getRevision($parent->getId(), 2)->getItems()[0]->getName());
+    }
+
+    /**
+     * Форк пишет происхождение; база мерджа меняется отдельно.
+     *
+     * @return void
+     */
+    public function testInheritWritesProvenanceAndMergeBase(): void
+    {
+        $ruleSpaces = $this->ruleSpaces();
+        $parent = $this->addWorld('parent-prov', 'Parent Prov');
+        $ruleSpaces->commit($parent->getId(), [RuleCommitEntry::put('human', $this->body('Human'))]);
+        $child = $this->addWorld('child-prov', 'Child Prov', '', $parent->getId());
+        self::assertSame($parent->getId(), $child->getInheritedFromSpaceId());
+        self::assertSame(1, $child->getInheritedRevision());
+        self::assertSame(1, $child->getMergeBaseRevision());
+
+        $plain = $this->addWorld('plain-prov', 'Plain Prov');
+        self::assertNull($plain->getInheritedFromSpaceId());
+        self::assertNull($plain->getInheritedRevision());
+        self::assertNull($plain->getMergeBaseRevision());
+
+        $repository = new RuleSpaceRepository(
+            $this->smartTableGateway()->open(RuleSpaceMetaTable::class)->records(),
+        );
+        $repository->updateBySpaceId($child->getId(), ['merge_base_revision' => 2]);
+        $updated = $ruleSpaces->get($child->getId());
+        self::assertSame(2, $updated->getMergeBaseRevision());
+        self::assertSame(1, $updated->getInheritedRevision());
     }
 
     /**

@@ -1930,6 +1930,7 @@
                 "Mifrial\\Roleplay\\Game\\Action\\SetGameWhitelistAction",
                 "Mifrial\\Roleplay\\Game\\Action\\JoinGameWhitelistAction",
                 "Mifrial\\Roleplay\\Game\\Action\\CreateGameAction",
+                "Mifrial\\Roleplay\\Game\\Action\\CreateGameWithSpaceAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameListAction",
                 "Mifrial\\Roleplay\\Game\\Action\\UpdateGameAction",
@@ -1964,6 +1965,11 @@
                 {
                     "action": "game.create",
                     "handler": "Mifrial\\Roleplay\\Game\\Action\\CreateGameAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.createWithSpace",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\CreateGameWithSpaceAction",
                     "csrf": true
                 },
                 {
@@ -2433,6 +2439,14 @@
                     "kind": "plan",
                     "state": "В РАБОТЕ",
                     "date": "2026-10-05",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-space-fork-plan-01.md",
+                    "title": "План 01 — Игровое пространство правил через наследника",
+                    "kind": "plan",
+                    "state": "В РАБОТЕ",
+                    "date": "2026-11-20",
                     "hasStatus": true
                 },
                 {
@@ -3922,7 +3936,9 @@
                 "Mifrial\\Roleplay\\RuleSpace\\Action\\DeactivateSpaceAction",
                 "Mifrial\\Roleplay\\RuleSpace\\Action\\GetSpaceRevisionsAction",
                 "Mifrial\\Roleplay\\RuleSpace\\Action\\GetSpaceRevisionAction",
-                "Mifrial\\Roleplay\\RuleSpace\\Action\\CommitSpaceDraftAction"
+                "Mifrial\\Roleplay\\RuleSpace\\Action\\CommitSpaceDraftAction",
+                "Mifrial\\Roleplay\\RuleSpace\\Action\\GetMergeContextAction",
+                "Mifrial\\Roleplay\\RuleSpace\\Action\\SetMergeBaseAction"
             ],
             "routes": [
                 {
@@ -3968,6 +3984,16 @@
                 {
                     "action": "ruleSpace.commitDraft",
                     "handler": "Mifrial\\Roleplay\\RuleSpace\\Action\\CommitSpaceDraftAction",
+                    "csrf": true
+                },
+                {
+                    "action": "ruleSpace.getMergeContext",
+                    "handler": "Mifrial\\Roleplay\\RuleSpace\\Action\\GetMergeContextAction",
+                    "csrf": true
+                },
+                {
+                    "action": "ruleSpace.setMergeBase",
+                    "handler": "Mifrial\\Roleplay\\RuleSpace\\Action\\SetMergeBaseAction",
                     "csrf": true
                 }
             ],

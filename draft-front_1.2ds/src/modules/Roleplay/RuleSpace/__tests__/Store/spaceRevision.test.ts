@@ -92,8 +92,8 @@ describe('resolveLatestRevision', () => {
   it('берёт последнюю ревизию из закэшированной meta', async () => {
     const store = useSpaceRevisionStore();
     store.revisionsMeta.set(2, [
-      { revision: 3, publishedAt: 1767225600, ruleCount: 1 },
       { revision: 4, publishedAt: 1767312000, ruleCount: 1 },
+      { revision: 3, publishedAt: 1767225600, ruleCount: 1 },
     ]);
 
     await expect(store.resolveLatestRevision(2)).resolves.toBe(4);
@@ -166,7 +166,7 @@ describe('commitDraft', () => {
 
     const meta = store.revisionsMeta.get(1) ?? [];
     expect(meta.length).toBeGreaterThan(0);
-    expect(meta[meta.length - 1].revision).toBe(6);
+    expect(meta[0].revision).toBe(6);
   });
 });
 
