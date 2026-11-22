@@ -3,6 +3,7 @@ import type { SceneNavMesh, SceneNavRoute, SceneNavSegment } from '@/modules/Rol
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
 import { SceneFloorPlanService } from '@/modules/Roleplay/Scene/Service/SceneFloorPlanService';
+import { sceneRampSlope } from '@/modules/Roleplay/Scene/Service/SceneHeight';
 import { SceneNavigationService } from '@/modules/Roleplay/Scene/Service/SceneNavigationService';
 
 /** Конечная точка маршрута: поле, локальная точка и уровень поверхности. */
@@ -30,13 +31,20 @@ interface SceneLanding {
   world: ScenePoint;
   /** Парная площадка на целевом поле; без пары перехода нет. */
   pair: SceneLanding | null;
-  /** Точка перехода в мире корня: кромка площадки у колодца, а не центр. */
+  /**
+   * Точка перехода в мире корня.
+   *
+   * У ручных порталов — кромка площадки у колодца, а не центр. У площадок,
+   * созданных лестницей, — верхний торец самого марша: актор сходит с
+   * последней ступени сразу на пол, не проходя по невидимой площадке.
+   */
   crossing: ScenePoint | null;
   /**
    * Точка, где маршрут подходит к площадке и продолжается после перехода.
    *
-   * Это кромка площадки у лестничного колодца: актор выходит из колодца на
-   * пол, а не идёт под настилом верхнего этажа до середины площадки.
+   * У ручных порталов — кромка площадки у колодца: актор выходит из колодца
+   * на пол, а не идёт под настилом верхнего этажа до середины площадки. У
+   * сгенерированной площадки — верх марша на нижнем поле и пол на верхнем.
    */
   entry: ScenePoint;
   /**
@@ -415,6 +423,29 @@ export class SceneRouteService {
     for (const landing of result) {
       const hole = this.landingExit(model, landing);
       landing.crossing = hole === null ? null : this.floors.toRoot(this.floors.transform(model, landing.boardId), hole);
+    }
+
+    // Площадки, созданные лестницей, не должны участвовать в маршруте как
+    // отдельная поверхность: переносим переход на верхний торец марша. Обе
+    // площадки пары получают одну и ту же точку мира, поэтому переход между
+    // ними остаётся нулевым, а актор сходит с последней ступени на твёрдый пол.
+    for (const landing of result) {
+      const stairsId = landing.element.props.generatedByStairs;
+      if (stairsId === undefined) {
+        continue;
+      }
+
+      const stairs = model.elements.find((element) => element.id === stairsId);
+      if (stairs === undefined) {
+        continue;
+      }
+
+      const slope = sceneRampSlope(stairs, model.elements, model.resolution);
+      if (slope === null) {
+        continue;
+      }
+
+      landing.crossing = this.floors.toRoot(this.floors.transform(model, stairs.boardId), slope.to);
     }
 
     for (const landing of result) {

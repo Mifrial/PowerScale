@@ -341,6 +341,13 @@ function landingEdge(
       continue;
     }
 
+    // Технические площадки, созданные лестницей, — не верхняя ступень: они
+    // нарисованы поверх марша и только мешают ему дойти до своего торца.
+    // Такой проём не обрезает наклон, и марш остаётся видимым целиком.
+    if (element.props.generatedByStairs !== undefined) {
+      continue;
+    }
+
     const bounds = sceneGeometryService.bounds(element.shape, sceneRotation(element));
     if (
       bounds.x >= stairBounds.x + stairBounds.width ||

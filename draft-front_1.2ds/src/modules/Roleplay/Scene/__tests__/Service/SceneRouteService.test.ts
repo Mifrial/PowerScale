@@ -72,6 +72,21 @@ function landing(
   };
 }
 
+/** Площадка, созданная лестницей: техническая, не задаёт верх марша. */
+function generatedLanding(
+  id: number,
+  boardId: number,
+  targetBoardId: number,
+  x: number,
+  y: number,
+  stairsId: number,
+): SceneElement {
+  return {
+    ...landing(id, boardId, targetBoardId, x, y, 100, 100),
+    props: { kind: 'stairs', state: 'open', generatedByStairs: stairsId },
+  };
+}
+
 function hole(id: number, boardId: number, x: number, y: number, w = 60, h = 60): SceneElement {
   return {
     id,
@@ -322,6 +337,45 @@ describe('SceneRouteService', () => {
     const upperWorld = sceneFloorPlanService.toRoot(sceneFloorPlanService.transform(stack, 2), upper.points[0]);
     expect(lowerWorld[1]).toBeCloseTo(300, 0);
     expect(upperWorld[1]).toBeCloseTo(300, 0);
+  });
+
+  it('по сгенерированным площадкам выходит на верхний торец марша, а не идёт по невидимой плите', () => {
+    const stack: SceneRenderModel = {
+      activeBoardId: 1,
+      resolution: 64,
+      boards: [board(1, 1000, 800), board(2, 400, 400)],
+      enclosures: [enclosure(1, 2, { x: 200, y: 200, w: 400, h: 400 })],
+      elements: [
+        grass(1, 1, 1000, 800),
+        grass(2, 2, 400, 400),
+        stairs(40, 1, 400, 300, 100, 400),
+        // Площадка лежит поверх марша, но она техническая: наклон доходит
+        // до своего торца, а не обрезается у её ближней кромки.
+        generatedLanding(41, 1, 2, 400, 300, 40),
+        generatedLanding(42, 2, 1, 200, 100, 40),
+        hole(43, 2, 200, 200, 100, 100),
+      ],
+      selection: [],
+      mode: 'preview',
+    };
+
+    const route = service.route(
+      stack,
+      { boardId: 1, point: [50, 50], level: 0 },
+      { boardId: 2, point: [350, 300], level: 0 },
+      { agentRadius: 16 },
+    );
+
+    expect(route).not.toBeNull();
+    const lower = route!.segments.filter((segment) => segment.boardId === 1).at(-1)!;
+    expect(lower.level).toBeGreaterThan(0);
+    // Верх марша — y = 300, а не кромка невидимой площадки на y = 400.
+    expect(lower.points[lower.points.length - 1][1]).toBeCloseTo(300, 0);
+
+    const upper = route!.segments.find((segment) => segment.boardId === 2)!;
+    expect(upper.level).toBe(0);
+    expect(upper.points[0][0]).toBeCloseTo(250, 0);
+    expect(upper.points[0][1]).toBeCloseTo(100, 0);
   });
 
   it('при клике по площадке спускается на верх марша, а не к подножию', () => {
