@@ -89,17 +89,28 @@ final class SceneElementValidator
     private const FURNITURE_KINDS = [
         'bed',
         'table',
+        'desk',
         'chair',
+        'armchair',
+        'sofa',
+        'stool',
         'bench',
         'chest',
+        'dresser',
         'wardrobe',
         'shelf',
         'barrel',
+        'basket',
         'rug',
         'fireplace',
     ];
 
     private const FURNITURE_MATERIALS = ['wood', 'dark', 'stone', 'fabric'];
+
+    /**
+     * Узоры ковра; набор совпадает с `SCENE_RUG_PATTERNS` на фронте.
+     */
+    private const RUG_PATTERNS = ['diamond', 'stripes', 'checker', 'border', 'solid'];
 
     /**
      * Умолчания мебели: высота в единицах сцены, материал, обзор.
@@ -109,12 +120,18 @@ final class SceneElementValidator
     private const FURNITURE_DEFAULTS = [
         'bed' => ['height' => 48, 'material' => 'dark', 'vision' => false],
         'table' => ['height' => 51, 'material' => 'wood', 'vision' => false],
+        'desk' => ['height' => 58, 'material' => 'wood', 'vision' => false],
         'chair' => ['height' => 58, 'material' => 'wood', 'vision' => false],
+        'armchair' => ['height' => 58, 'material' => 'fabric', 'vision' => false],
+        'sofa' => ['height' => 62, 'material' => 'fabric', 'vision' => false],
+        'stool' => ['height' => 52, 'material' => 'wood', 'vision' => false],
         'bench' => ['height' => 58, 'material' => 'wood', 'vision' => false],
         'chest' => ['height' => 45, 'material' => 'dark', 'vision' => false],
+        'dresser' => ['height' => 76, 'material' => 'wood', 'vision' => false],
         'wardrobe' => ['height' => 128, 'material' => 'dark', 'vision' => true],
         'shelf' => ['height' => 115, 'material' => 'wood', 'vision' => true],
         'barrel' => ['height' => 58, 'material' => 'wood', 'vision' => false],
+        'basket' => ['height' => 30, 'material' => 'wood', 'vision' => false],
         'rug' => ['height' => 0, 'material' => 'fabric', 'vision' => false],
         'fireplace' => ['height' => 96, 'material' => 'stone', 'vision' => true],
     ];
@@ -739,6 +756,27 @@ final class SceneElementValidator
             }
 
             $normalized['material'] = $material;
+
+            $color = $this->fields->optionalStringValue($props, 'color', $path . '.color');
+            if ($color !== null) {
+                $normalized['color'] = $this->normalizeHexColor($color, $path . '.color');
+            }
+
+            if ($furniture === 'rug') {
+                $accentColor = $this->fields->optionalStringValue($props, 'accentColor', $path . '.accentColor');
+                if ($accentColor !== null) {
+                    $normalized['accentColor'] = $this->normalizeHexColor($accentColor, $path . '.accentColor');
+                }
+
+                $pattern = $this->fields->optionalStringValue($props, 'pattern', $path . '.pattern');
+                if ($pattern !== null) {
+                    if (!in_array($pattern, self::RUG_PATTERNS, true)) {
+                        throw new SceneInvalidException($path . '.pattern is unknown');
+                    }
+
+                    $normalized['pattern'] = $pattern;
+                }
+            }
         }
 
         // Материал — только у стены-ленты: у стены сверху видна её полоса, и
@@ -1153,6 +1191,25 @@ final class SceneElementValidator
         $value = $this->fields->optionalStringValue($props, $key, $path);
 
         return $value ?? $default;
+    }
+
+    /**
+     * Проверяет цвет мебели и приводит его к `#RRGGBB` верхнего регистра.
+     *
+     * @param string $color Проверяемое значение.
+     * @param string $path Путь до поля для сообщения об ошибке.
+     *
+     * @return string Нормализованный цвет.
+     *
+     * @throws SceneInvalidException Если значение не HEX.
+     */
+    private function normalizeHexColor(string $color, string $path): string
+    {
+        if (preg_match('/^#[0-9a-fA-F]{6}$/', $color) !== 1) {
+            throw new SceneInvalidException($path . ' is not a hex color');
+        }
+
+        return strtoupper($color);
     }
 
     /**

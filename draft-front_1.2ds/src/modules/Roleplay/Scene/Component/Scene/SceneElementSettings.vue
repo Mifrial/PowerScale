@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent } from 'vue';
 import type { AssetItem } from '@/modules/Library/Asset/Dto/AssetItem';
 import type { ImageContentBox } from '@/modules/Core/File/Dto/ImageContentBox';
+import ColorField from '@/modules/Core/UI/Component/Input/ColorField.vue';
 import type { SceneElementProps } from '@/modules/Roleplay/Scene/Dto/SceneElementProps';
 import type { SceneSaveBoard } from '@/modules/Roleplay/Scene/Dto/SceneSaveBoard';
 import type { SceneDraftElement } from '@/modules/Roleplay/Scene/Dto/SceneDraftElement';
@@ -13,6 +14,8 @@ import { SCENE_FLOOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FLOOR
 import {
   SCENE_FURNITURE_MATERIALS,
   SCENE_FURNITURE_OPTIONS,
+  SCENE_RUG_PATTERNS,
+  sceneFurnitureColor,
 } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FURNITURE';
 import { SCENE_NAVIGATION } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_NAVIGATION';
 import { SCENE_STAIRS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_STAIRS';
@@ -124,6 +127,9 @@ const isFurniture = computed(
     props.element.kind === 'obstacle' &&
     SCENE_FURNITURE_OPTIONS.some((option) => option.value === props.element.props.kind),
 );
+
+/** Цветная деталь выбранного предмета: подписи и умолчания берём из константы. */
+const furnitureColor = computed(() => sceneFurnitureColor(props.element.props.kind));
 
 /** Пол из досок или плитки: у него есть потолок. */
 const isFloorElement = computed(
@@ -510,7 +516,10 @@ function patchNumber(
   patch({ [key]: Math.round(parsed) });
 }
 
-function patchText(key: 'label' | 'kind' | 'state' | 'role' | 'material', value: string | null): void {
+function patchText(
+  key: 'label' | 'kind' | 'state' | 'role' | 'material' | 'color' | 'accentColor' | 'pattern',
+  value: string | null,
+): void {
   patch({ [key]: value ?? '' });
 }
 
@@ -999,6 +1008,32 @@ function onAssetCleared(publicId: string | null): void {
         variant="outlined"
         hide-details
         @update:model-value="(value) => patchText('material', value)"
+      />
+      <ColorField
+        v-if="furnitureColor"
+        :model-value="props.element.props.color ?? furnitureColor.defaultColor"
+        :label="furnitureColor.label"
+        :random="false"
+        @update:model-value="(value) => patchText('color', value)"
+      />
+      <ColorField
+        v-if="furnitureColor?.accentLabel"
+        :model-value="props.element.props.accentColor ?? furnitureColor.defaultAccentColor ?? ''"
+        :label="furnitureColor.accentLabel"
+        :random="false"
+        @update:model-value="(value) => patchText('accentColor', value)"
+      />
+      <v-select
+        v-if="furnitureColor?.pattern"
+        :model-value="props.element.props.pattern ?? 'diamond'"
+        :items="SCENE_RUG_PATTERNS"
+        item-title="title"
+        item-value="value"
+        label="Узор"
+        density="compact"
+        variant="outlined"
+        hide-details
+        @update:model-value="(value) => patchText('pattern', value)"
       />
       <v-switch
         :model-value="props.element.props.blocksMovement ?? true"

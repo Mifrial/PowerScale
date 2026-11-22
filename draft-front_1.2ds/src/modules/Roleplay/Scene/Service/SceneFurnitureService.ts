@@ -1,7 +1,10 @@
 import { Graphics } from 'pixi.js';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
+import type { SceneFurnitureFabric } from '@/modules/Roleplay/Scene/Dto/SceneFurnitureFabric';
+import type { SceneRugPattern } from '@/modules/Roleplay/Scene/Enum/SceneRugPattern';
 import { SCENE_WALL_MATERIAL } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WALL_MATERIAL';
 import {
+  SCENE_FURNITURE_COLORS,
   SCENE_FURNITURE_PALETTE,
   sceneFurnitureKind,
   sceneFurnitureMaterial,
@@ -71,22 +74,40 @@ export class SceneFurnitureService {
     const graphics = new Graphics();
     const material = sceneFurnitureMaterial(kind, element.props.material);
     const palette = SCENE_FURNITURE_PALETTE[material];
+    const colorOption = SCENE_FURNITURE_COLORS[kind];
+    const fabric = this.fabricOf(this.parseHex(element.props.color, this.parseHex(colorOption?.defaultColor, BLANKET)));
+    const accent = this.parseHex(element.props.accentColor, this.parseHex(colorOption?.defaultAccentColor, LINEN));
 
     switch (kind) {
       case 'bed':
-        this.paintBed(graphics, box, palette);
+        this.paintBed(graphics, box, palette, fabric);
         break;
       case 'table':
         this.paintTable(graphics, box, palette);
         break;
+      case 'desk':
+        this.paintDesk(graphics, box, palette);
+        break;
       case 'chair':
         this.paintChair(graphics, box, palette);
+        break;
+      case 'armchair':
+        this.paintArmchair(graphics, box, palette, fabric);
+        break;
+      case 'sofa':
+        this.paintSofa(graphics, box, palette, fabric);
+        break;
+      case 'stool':
+        this.paintStool(graphics, box, palette);
         break;
       case 'bench':
         this.paintBench(graphics, box, palette);
         break;
       case 'chest':
         this.paintChest(graphics, box, palette);
+        break;
+      case 'dresser':
+        this.paintDresser(graphics, box, palette);
         break;
       case 'wardrobe':
         this.paintWardrobe(graphics, box, palette);
@@ -97,8 +118,11 @@ export class SceneFurnitureService {
       case 'barrel':
         this.paintBarrel(graphics, box, palette);
         break;
+      case 'basket':
+        this.paintBasket(graphics, box, palette);
+        break;
       case 'rug':
-        this.paintRug(graphics, box, palette);
+        this.paintRug(graphics, box, fabric, accent, element.props.pattern);
         break;
       case 'fireplace':
         this.paintFireplace(graphics, box, palette);
@@ -158,9 +182,7 @@ export class SceneFurnitureService {
    * Передняя грань (где дверцы или корешки) лежит при `a = short`.
    */
   private frontProjector(box: FurnitureBox): FurnitureProjector {
-    return box.horizontal
-      ? (a, b) => [box.x + box.w - b, box.y + a]
-      : (a, b) => [box.x + a, box.y + b];
+    return box.horizontal ? (a, b) => [box.x + box.w - b, box.y + a] : (a, b) => [box.x + a, box.y + b];
   }
 
   /**
@@ -168,9 +190,7 @@ export class SceneFurnitureService {
    * Площадка перед камином лежит при `b = short`.
    */
   private designProjector(box: FurnitureBox): FurnitureProjector {
-    return box.horizontal
-      ? (a, b) => [box.x + a, box.y + b]
-      : (a, b) => [box.x + b, box.y + box.long - a];
+    return box.horizontal ? (a, b) => [box.x + a, box.y + b] : (a, b) => [box.x + b, box.y + box.long - a];
   }
 
   /** Прямоугольник в локальных координатах проекции. */
@@ -218,7 +238,11 @@ export class SceneFurnitureService {
   }
 
   /** Локальные точки многоугольника относительно заданного центра. */
-  private polyLocal(p: FurnitureProjector, origin: [number, number], points: readonly (readonly [number, number])[]): number[] {
+  private polyLocal(
+    p: FurnitureProjector,
+    origin: [number, number],
+    points: readonly (readonly [number, number])[],
+  ): number[] {
     const result: number[] = [];
     for (const [a, b] of points) {
       const [x, y] = p(a, b);
@@ -274,10 +298,42 @@ export class SceneFurnitureService {
       .fill({ color: SHADOW_COLOR, alpha: SHADOW_ALPHA });
   }
 
+  /** Разбирает `#RRGGBB` в число для Pixi; неверное значение заменяется умолчанием. */
+  private parseHex(value: string | undefined, fallback: number): number {
+    if (value === undefined) return fallback;
+    const match = /^#?([0-9a-fA-F]{6})$/.exec(value.trim());
+
+    return match === null ? fallback : Number.parseInt(match[1] ?? '000000', 16);
+  }
+
+  /** Смешивает два цвета в долях канала. */
+  private mixColor(from: number, to: number, share: number): number {
+    const part = Math.min(1, Math.max(0, share));
+    const channel = (shift: number): number => {
+      const left = (from >> shift) & 0xff;
+      const right = (to >> shift) & 0xff;
+
+      return Math.round(left + (right - left) * part);
+    };
+
+    return (channel(16) << 16) | (channel(8) << 8) | channel(0);
+  }
+
+  /** Выводит светлый, тёмный тон и обводку из одного цвета ткани. */
+  private fabricOf(base: number): SceneFurnitureFabric {
+    return {
+      base,
+      light: this.mixColor(base, 0xffffff, 0.22),
+      dark: this.mixColor(base, 0x000000, 0.22),
+      edge: this.mixColor(base, 0x000000, 0.58),
+    };
+  }
+
   private paintBed(
     graphics: Graphics,
     box: FurnitureBox,
     palette: (typeof SCENE_FURNITURE_PALETTE)[keyof typeof SCENE_FURNITURE_PALETTE],
+    fabric: SceneFurnitureFabric,
   ): void {
     const r = box.short * 0.06;
     this.shadow(graphics, box, r * 1.4);
@@ -294,10 +350,10 @@ export class SceneFurnitureService {
       .fill({ color: LINEN });
     graphics
       .roundRect(box.x + box.short * 0.06, box.y + box.h * 0.42, box.w - box.short * 0.12, box.h * 0.5, r)
-      .fill({ color: BLANKET });
+      .fill({ color: fabric.base });
     graphics
       .rect(box.x + box.short * 0.06, box.y + box.h * 0.42, box.w - box.short * 0.12, box.short * 0.06)
-      .fill({ color: 0x6e3228, alpha: 0.7 });
+      .fill({ color: fabric.dark, alpha: 0.7 });
     const pillow = Math.min(box.w * 0.3, box.short * 0.48);
     for (const offset of [0.16, 0.54]) {
       graphics
@@ -546,50 +602,301 @@ export class SceneFurnitureService {
     });
   }
 
-  private paintRug(
+  private paintDesk(
     graphics: Graphics,
     box: FurnitureBox,
     palette: (typeof SCENE_FURNITURE_PALETTE)[keyof typeof SCENE_FURNITURE_PALETTE],
   ): void {
+    const r = box.short * 0.06;
+    this.shadow(graphics, box, r * 1.2);
+    graphics.roundRect(box.x, box.y, box.w, box.h, r).fill({ color: palette.base });
+    graphics
+      .roundRect(box.x + r * 0.5, box.y + r * 0.5, box.w - r, box.h - r, r * 0.7)
+      .fill({ color: palette.light, alpha: 0.18 });
+    for (const [x, y] of [
+      [box.x + box.short * 0.08, box.y + box.short * 0.08],
+      [box.x + box.w - box.short * 0.08, box.y + box.short * 0.08],
+      [box.x + box.short * 0.08, box.y + box.h - box.short * 0.08],
+      [box.x + box.w - box.short * 0.08, box.y + box.h - box.short * 0.08],
+    ]) {
+      graphics.circle(x, y, box.short * 0.04).fill({ color: palette.edge, alpha: 0.75 });
+    }
+    const cabinetShort = Math.min(box.w * 0.3, box.h * 0.3, box.short * 0.95);
+    const cabinet = box.horizontal
+      ? { x: box.x + box.w - cabinetShort, y: box.y, w: cabinetShort, h: box.h }
+      : { x: box.x, y: box.y + box.h - cabinetShort, w: box.w, h: cabinetShort };
+    graphics.roundRect(cabinet.x, cabinet.y, cabinet.w, cabinet.h, r * 0.7).fill({ color: palette.dark });
+    for (const share of [0.3, 0.7]) {
+      if (box.horizontal) {
+        const at = cabinet.y + cabinet.h * share;
+        this.line(graphics, cabinet.x + r, at, cabinet.x + cabinet.w - r, at, palette.edge, box.short * 0.012, 0.7);
+      } else {
+        const at = cabinet.x + cabinet.w * share;
+        this.line(graphics, at, cabinet.y + r, at, cabinet.y + cabinet.h - r, palette.edge, box.short * 0.012, 0.7);
+      }
+    }
+    const paperX = box.horizontal ? box.x + box.short * 0.18 : box.cx - box.short * 0.16;
+    const paperY = box.horizontal ? box.cy - box.short * 0.12 : box.y + box.short * 0.18;
+    graphics
+      .roundRect(paperX, paperY, box.short * 0.32, box.short * 0.24, r * 0.4)
+      .fill({ color: PAGE_LIGHT, alpha: 0.9 });
+    this.outline(graphics, box, r, palette.edge);
+  }
+
+  private paintArmchair(
+    graphics: Graphics,
+    box: FurnitureBox,
+    palette: (typeof SCENE_FURNITURE_PALETTE)[keyof typeof SCENE_FURNITURE_PALETTE],
+    fabric: SceneFurnitureFabric,
+  ): void {
+    const r = box.short * 0.12;
+    this.shadow(graphics, box, r * 1.3);
+    graphics.roundRect(box.x, box.y, box.w, box.h, r).fill({ color: palette.dark });
+    graphics
+      .roundRect(box.x + box.short * 0.14, box.y + box.short * 0.1, box.w - box.short * 0.28, box.short * 0.34, r * 0.7)
+      .fill({ color: fabric.dark });
+    graphics
+      .roundRect(
+        box.x + box.short * 0.16,
+        box.y + box.short * 0.44,
+        box.w - box.short * 0.32,
+        box.h - box.short * 0.54,
+        r * 0.7,
+      )
+      .fill({ color: fabric.base });
+    for (const x of [box.x + box.short * 0.04, box.x + box.w - box.short * 0.2]) {
+      graphics
+        .roundRect(x, box.y + box.short * 0.12, box.short * 0.16, box.h - box.short * 0.24, r * 0.6)
+        .fill({ color: fabric.light });
+    }
+    this.outline(graphics, box, r, palette.edge, 0.7);
+  }
+
+  private paintSofa(
+    graphics: Graphics,
+    box: FurnitureBox,
+    palette: (typeof SCENE_FURNITURE_PALETTE)[keyof typeof SCENE_FURNITURE_PALETTE],
+    fabric: SceneFurnitureFabric,
+  ): void {
+    const r = box.short * 0.1;
+    this.shadow(graphics, box, r * 1.3);
+    graphics.roundRect(box.x, box.y, box.w, box.h, r).fill({ color: palette.dark });
+    graphics
+      .roundRect(
+        box.x + box.short * 0.12,
+        box.y + box.short * 0.08,
+        box.w - box.short * 0.24,
+        box.short * 0.28,
+        r * 0.6,
+      )
+      .fill({ color: fabric.dark });
+    graphics
+      .roundRect(
+        box.x + box.short * 0.12,
+        box.y + box.short * 0.38,
+        box.w - box.short * 0.24,
+        box.h - box.short * 0.48,
+        r * 0.6,
+      )
+      .fill({ color: fabric.base });
+    for (const x of [box.x + box.short * 0.03, box.x + box.w - box.short * 0.17]) {
+      graphics
+        .roundRect(x, box.y + box.short * 0.1, box.short * 0.14, box.h - box.short * 0.2, r * 0.5)
+        .fill({ color: fabric.light });
+    }
+    const seats = Math.max(2, Math.round(box.long / box.short));
+    for (let index = 1; index < seats; index += 1) {
+      if (box.horizontal) {
+        const at = box.x + (box.w * index) / seats;
+        this.line(
+          graphics,
+          at,
+          box.y + box.short * 0.4,
+          at,
+          box.y + box.h - box.short * 0.12,
+          fabric.dark,
+          box.short * 0.014,
+          0.6,
+        );
+      } else {
+        const at = box.y + (box.h * index) / seats;
+        this.line(
+          graphics,
+          box.x + box.short * 0.4,
+          at,
+          box.x + box.w - box.short * 0.12,
+          at,
+          fabric.dark,
+          box.short * 0.014,
+          0.6,
+        );
+      }
+    }
+    this.outline(graphics, box, r, palette.edge, 0.7);
+  }
+
+  private paintStool(
+    graphics: Graphics,
+    box: FurnitureBox,
+    palette: (typeof SCENE_FURNITURE_PALETTE)[keyof typeof SCENE_FURNITURE_PALETTE],
+  ): void {
+    const radius = box.short * 0.44;
+    this.shadow(graphics, box, radius * 0.9);
+    for (let index = 0; index < 4; index += 1) {
+      const angle = (Math.PI * index) / 2 + Math.PI / 4;
+      graphics
+        .circle(box.cx + Math.cos(angle) * radius * 0.68, box.cy + Math.sin(angle) * radius * 0.68, radius * 0.12)
+        .fill({ color: palette.dark });
+    }
+    graphics.circle(box.cx, box.cy, radius).fill({ color: palette.base });
+    graphics.circle(box.cx, box.cy, radius * 0.8).fill({ color: palette.light, alpha: 0.55 });
+    graphics.circle(box.cx, box.cy, radius).stroke({
+      color: palette.edge,
+      width: Math.max(1, radius * 0.06),
+      alpha: 0.8,
+    });
+  }
+
+  private paintDresser(
+    graphics: Graphics,
+    box: FurnitureBox,
+    palette: (typeof SCENE_FURNITURE_PALETTE)[keyof typeof SCENE_FURNITURE_PALETTE],
+  ): void {
+    const p = this.frontProjector(box);
+    const short = box.short;
+    const long = box.long;
+    const r = short * 0.05;
+    this.shadow(graphics, box, r * 1.5);
+    const body = this.rectOf(p, short * 0.03, long * 0.02, short * 0.86, long * 0.96);
+    graphics.roundRect(body.x, body.y, body.w, body.h, r).fill({ color: palette.base });
+    graphics.roundRect(body.x, body.y, body.w, body.h, r).stroke({
+      color: palette.edge,
+      width: Math.max(1, short * 0.022),
+      alpha: 0.75,
+    });
+    for (let index = 0; index < 3; index += 1) {
+      const from = 0.05 + index * 0.31;
+      const to = from + 0.28;
+      const drawer = this.rectOf(p, short * 0.08, long * from, short * 0.76, long * (to - from));
+      graphics.roundRect(drawer.x, drawer.y, drawer.w, drawer.h, r * 0.6).fill({ color: palette.light, alpha: 0.8 });
+      graphics.roundRect(drawer.x, drawer.y, drawer.w, drawer.h, r * 0.6).stroke({
+        color: palette.edge,
+        width: Math.max(0.5, short * 0.012),
+        alpha: 0.6,
+      });
+      const handle = this.rectOf(p, short * 0.71, long * (from + (to - from) / 2), short * 0.09, long * 0.018);
+      graphics.rect(handle.x, handle.y, handle.w, handle.h).fill({ color: METAL, alpha: 0.9 });
+    }
+  }
+
+  private paintBasket(
+    graphics: Graphics,
+    box: FurnitureBox,
+    palette: (typeof SCENE_FURNITURE_PALETTE)[keyof typeof SCENE_FURNITURE_PALETTE],
+  ): void {
+    const radius = box.short / 2;
+    this.shadow(graphics, box, radius * 0.9);
+    graphics.circle(box.cx, box.cy, radius).fill({ color: palette.base });
+    for (let index = 0; index < 8; index += 1) {
+      const angle = (Math.PI * index) / 4;
+      this.line(
+        graphics,
+        box.cx + Math.cos(angle) * radius * 0.22,
+        box.cy + Math.sin(angle) * radius * 0.22,
+        box.cx + Math.cos(angle) * radius * 0.92,
+        box.cy + Math.sin(angle) * radius * 0.92,
+        palette.dark,
+        radius * 0.025,
+        0.45,
+      );
+    }
+    graphics.circle(box.cx, box.cy, radius * 0.58).stroke({
+      color: palette.dark,
+      width: Math.max(1, radius * 0.04),
+      alpha: 0.5,
+    });
+    graphics.circle(box.cx, box.cy, radius * 0.2).fill({ color: palette.dark, alpha: 0.45 });
+    graphics.circle(box.cx, box.cy, radius).stroke({
+      color: palette.edge,
+      width: Math.max(1, radius * 0.06),
+      alpha: 0.8,
+    });
+  }
+
+  private paintRug(
+    graphics: Graphics,
+    box: FurnitureBox,
+    fabric: SceneFurnitureFabric,
+    accent: number,
+    pattern: SceneRugPattern | undefined,
+  ): void {
     const r = box.short * 0.03;
-    graphics.roundRect(box.x, box.y, box.w, box.h, r).fill({ color: palette.base, alpha: 0.9 });
+    graphics.roundRect(box.x, box.y, box.w, box.h, r).fill({ color: fabric.base, alpha: 0.9 });
     const inset = box.short * 0.08;
     graphics
       .rect(box.x + inset, box.y + inset, box.w - inset * 2, box.h - inset * 2)
-      .stroke({ color: 0xe4d6bf, width: Math.max(1, box.short * 0.018), alpha: 0.75 });
-    // Простой ромбовый узор: две диагонали и центр.
-    this.line(
-      graphics,
-      box.cx,
-      box.y + inset * 1.4,
-      box.x + box.w - inset * 1.4,
-      box.cy,
-      0xe4d6bf,
-      box.short * 0.014,
-      0.55,
-    );
-    this.line(graphics, box.cx, box.y + inset * 1.4, box.x + inset * 1.4, box.cy, 0xe4d6bf, box.short * 0.014, 0.55);
-    this.line(
-      graphics,
-      box.cx,
-      box.y + box.h - inset * 1.4,
-      box.x + box.w - inset * 1.4,
-      box.cy,
-      0xe4d6bf,
-      box.short * 0.014,
-      0.55,
-    );
-    this.line(
-      graphics,
-      box.cx,
-      box.y + box.h - inset * 1.4,
-      box.x + inset * 1.4,
-      box.cy,
-      0xe4d6bf,
-      box.short * 0.014,
-      0.55,
-    );
-    graphics.circle(box.cx, box.cy, box.short * 0.05).fill({ color: 0xe4d6bf, alpha: 0.55 });
+      .stroke({ color: accent, width: Math.max(1, box.short * 0.018), alpha: 0.75 });
+    const width = Math.max(1, box.short * 0.014);
+
+    switch (pattern ?? 'diamond') {
+      case 'diamond':
+        this.line(graphics, box.cx, box.y + inset * 1.4, box.x + box.w - inset * 1.4, box.cy, accent, width, 0.55);
+        this.line(graphics, box.cx, box.y + inset * 1.4, box.x + inset * 1.4, box.cy, accent, width, 0.55);
+        this.line(
+          graphics,
+          box.cx,
+          box.y + box.h - inset * 1.4,
+          box.x + box.w - inset * 1.4,
+          box.cy,
+          accent,
+          width,
+          0.55,
+        );
+        this.line(graphics, box.cx, box.y + box.h - inset * 1.4, box.x + inset * 1.4, box.cy, accent, width, 0.55);
+        graphics.circle(box.cx, box.cy, box.short * 0.05).fill({ color: accent, alpha: 0.55 });
+        break;
+      case 'stripes': {
+        const count = 6;
+        for (let index = 1; index < count; index += 1) {
+          if (box.horizontal) {
+            const at = box.y + (box.h * index) / count;
+            this.line(graphics, box.x + inset, at, box.x + box.w - inset, at, accent, width, 0.5);
+          } else {
+            const at = box.x + (box.w * index) / count;
+            this.line(graphics, at, box.y + inset, at, box.y + box.h - inset, accent, width, 0.5);
+          }
+        }
+        break;
+      }
+      case 'checker': {
+        const areaX = box.x + inset;
+        const areaY = box.y + inset;
+        const areaW = box.w - inset * 2;
+        const areaH = box.h - inset * 2;
+        const columns = 6;
+        const rows = Math.max(2, Math.round((areaH / areaW) * columns));
+        const cellW = areaW / columns;
+        const cellH = areaH / rows;
+        for (let column = 0; column < columns; column += 1) {
+          for (let row = 0; row < rows; row += 1) {
+            if ((column + row) % 2 !== 0) continue;
+            graphics
+              .rect(areaX + column * cellW, areaY + row * cellH, cellW, cellH)
+              .fill({ color: accent, alpha: 0.45 });
+          }
+        }
+        break;
+      }
+      case 'border': {
+        const second = inset * 2.2;
+        graphics
+          .rect(box.x + second, box.y + second, box.w - second * 2, box.h - second * 2)
+          .stroke({ color: accent, width, alpha: 0.55 });
+        break;
+      }
+      case 'solid':
+        break;
+    }
   }
 
   private paintFireplace(
@@ -685,19 +992,36 @@ export class SceneFurnitureService {
     const flames: { points: [number, number][]; color: number; alpha: number }[] = [
       {
         points: [
-          [-3.5, 0.9], [-4.5, -0.6], [-2.5, -1.7], [-1, -0.4],
-          [-0.5, -2.1], [1.5, -0.4], [0, 0.9],
+          [-3.5, 0.9],
+          [-4.5, -0.6],
+          [-2.5, -1.7],
+          [-1, -0.4],
+          [-0.5, -2.1],
+          [1.5, -0.4],
+          [0, 0.9],
         ],
         color: EMBER,
         alpha: 0.95,
       },
       {
-        points: [[1.5, 0.9], [1, -0.4], [3, -1.1], [4, -0.1], [4, 0.9]],
+        points: [
+          [1.5, 0.9],
+          [1, -0.4],
+          [3, -1.1],
+          [4, -0.1],
+          [4, 0.9],
+        ],
         color: EMBER,
         alpha: 0.9,
       },
       {
-        points: [[-2, 0.9], [-2.5, 0.1], [-1, -0.7], [-0.2, 0.1], [-0.5, 0.9]],
+        points: [
+          [-2, 0.9],
+          [-2.5, 0.1],
+          [-1, -0.7],
+          [-0.2, 0.1],
+          [-0.5, 0.9],
+        ],
         color: EMBER_LIGHT,
         alpha: 1,
       },

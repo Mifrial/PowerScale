@@ -1,4 +1,5 @@
 import type { SceneFootprint, SceneSilhouette } from '@/modules/Roleplay/Scene/Dto/SceneFootprint';
+import type { SceneRugPattern } from '@/modules/Roleplay/Scene/Enum/SceneRugPattern';
 
 /** Свойства элемента; набор зависит от kind. */
 export interface SceneElementProps {
@@ -36,6 +37,16 @@ export interface SceneElementProps {
    * проступи. У прочих элементов поле отбрасывается при сохранении.
    */
   material?: string;
+  /**
+   * Цвет тканевой детали мебели в формате `#RRGGBB`: у ковра — полотно, у
+   * кровати — одеяло, у дивана и кресла — обивка. Нет значения — цвет рисунка
+   * по умолчанию, как в старых сценах.
+   */
+  color?: string;
+  /** Цвет узора ковра в формате `#RRGGBB`. */
+  accentColor?: string;
+  /** Узор ковра; без значения рисуется ромб, как раньше. */
+  pattern?: SceneRugPattern;
   shoreKind?: string;
   shoreWidth?: number;
   /**

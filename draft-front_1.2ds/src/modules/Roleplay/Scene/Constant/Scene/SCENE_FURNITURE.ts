@@ -1,6 +1,21 @@
 /** Мебель: подтипы препятствия с процедурным рисунком сверху. */
 export type SceneFurnitureKind =
-  'bed' | 'table' | 'chair' | 'bench' | 'chest' | 'wardrobe' | 'shelf' | 'barrel' | 'rug' | 'fireplace';
+  | 'bed'
+  | 'table'
+  | 'desk'
+  | 'chair'
+  | 'armchair'
+  | 'sofa'
+  | 'stool'
+  | 'bench'
+  | 'chest'
+  | 'dresser'
+  | 'wardrobe'
+  | 'shelf'
+  | 'barrel'
+  | 'basket'
+  | 'rug'
+  | 'fireplace';
 
 /** Свойства мебели по подтипу: высота и поведение по умолчанию. */
 export interface SceneFurnitureOption {
@@ -44,10 +59,46 @@ export const SCENE_FURNITURE_OPTIONS: readonly SceneFurnitureOption[] = [
     blocksVision: false,
   },
   {
+    value: 'desk',
+    title: 'Письменный стол',
+    icon: 'mdi-desk',
+    height: 58,
+    material: 'wood',
+    blocksMovement: true,
+    blocksVision: false,
+  },
+  {
     value: 'chair',
     title: 'Стул',
     icon: 'mdi-seat',
     height: 58,
+    material: 'wood',
+    blocksMovement: true,
+    blocksVision: false,
+  },
+  {
+    value: 'armchair',
+    title: 'Кресло',
+    icon: 'mdi-armchair',
+    height: 58,
+    material: 'fabric',
+    blocksMovement: true,
+    blocksVision: false,
+  },
+  {
+    value: 'sofa',
+    title: 'Диван',
+    icon: 'mdi-sofa',
+    height: 62,
+    material: 'fabric',
+    blocksMovement: true,
+    blocksVision: false,
+  },
+  {
+    value: 'stool',
+    title: 'Табурет',
+    icon: 'mdi-stool',
+    height: 52,
     material: 'wood',
     blocksMovement: true,
     blocksVision: false,
@@ -67,6 +118,15 @@ export const SCENE_FURNITURE_OPTIONS: readonly SceneFurnitureOption[] = [
     icon: 'mdi-treasure-chest',
     height: 45,
     material: 'dark',
+    blocksMovement: true,
+    blocksVision: false,
+  },
+  {
+    value: 'dresser',
+    title: 'Комод',
+    icon: 'mdi-file-cabinet',
+    height: 76,
+    material: 'wood',
     blocksMovement: true,
     blocksVision: false,
   },
@@ -93,6 +153,15 @@ export const SCENE_FURNITURE_OPTIONS: readonly SceneFurnitureOption[] = [
     title: 'Бочка',
     icon: 'mdi-barrel',
     height: 58,
+    material: 'wood',
+    blocksMovement: true,
+    blocksVision: false,
+  },
+  {
+    value: 'basket',
+    title: 'Корзина',
+    icon: 'mdi-basket',
+    height: 30,
     material: 'wood',
     blocksMovement: true,
     blocksVision: false,
@@ -125,6 +194,46 @@ export const SCENE_FURNITURE_MATERIALS = [
   { value: 'fabric', title: 'Ткань' },
 ] as const;
 
+/** Узоры ковра: порядок в списке выбора и в карточке элемента. */
+export const SCENE_RUG_PATTERNS = [
+  { value: 'diamond', title: 'Ромбы' },
+  { value: 'stripes', title: 'Полосы' },
+  { value: 'checker', title: 'Клетка' },
+  { value: 'border', title: 'Рамка' },
+  { value: 'solid', title: 'Без узора' },
+] as const;
+
+/**
+ * Тканевая деталь подтипа и её цвет по умолчанию.
+ *
+ * У ковра полотно и узор красятся отдельно; у кровати — одеяло, у дивана и
+ * кресла — обивка. У остальной мебели цвет не настраивается. Умолчания совпадают
+ * с прежними константами рисунка, поэтому старые сцены не меняют вид.
+ */
+export const SCENE_FURNITURE_COLORS: Partial<
+  Record<
+    SceneFurnitureKind,
+    {
+      label: string;
+      defaultColor: string;
+      accentLabel?: string;
+      defaultAccentColor?: string;
+      pattern?: boolean;
+    }
+  >
+> = {
+  bed: { label: 'Цвет одеяла', defaultColor: '#8A4B3A' },
+  rug: {
+    label: 'Цвет ковра',
+    defaultColor: '#9A4B3A',
+    accentLabel: 'Цвет узора',
+    defaultAccentColor: '#E4D6BF',
+    pattern: true,
+  },
+  sofa: { label: 'Цвет обивки', defaultColor: '#8A4B3A' },
+  armchair: { label: 'Цвет обивки', defaultColor: '#9A4B3A' },
+};
+
 /** Палитра материала: база, светлая грань, тень и обводка. */
 export const SCENE_FURNITURE_PALETTE = {
   wood: { base: 0xb98552, light: 0xd0a06a, dark: 0x8a5a35, edge: 0x3b2414 },
@@ -150,4 +259,11 @@ export function sceneFurnitureMaterial(
 /** Подтип мебели по строке; `null` — это не мебель. */
 export function sceneFurnitureKind(kind: string | undefined): SceneFurnitureKind | null {
   return SCENE_FURNITURE_OPTIONS.find((item) => item.value === kind)?.value ?? null;
+}
+
+/** Настройка цвета подтипа; `null` — у этого предмета нет цветной детали. */
+export function sceneFurnitureColor(
+  kind: string | undefined,
+): NonNullable<(typeof SCENE_FURNITURE_COLORS)[SceneFurnitureKind]> | null {
+  return SCENE_FURNITURE_COLORS[kind as SceneFurnitureKind] ?? null;
 }

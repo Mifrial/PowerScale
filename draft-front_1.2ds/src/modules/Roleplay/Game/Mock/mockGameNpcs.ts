@@ -17,12 +17,12 @@ import { users as realUsers } from '@/modules/Core/User/Mock/mockUsers';
 import { cloneData } from '@/modules/Core/UI/Utils/cloneData';
 import { sheetAccessService } from '@/modules/Roleplay/Character/init';
 import { SHEET_VISIBLE_SECTIONS } from '@/modules/Roleplay/Character/Constant/Sheet/SHEET_SECTIONS';
-import { GameNpcTagColorPaletteService } from '@/modules/Roleplay/Game/Service/GameNpcTagColorPaletteService';
+import { ColorPaletteService } from '@/modules/Core/UI/Service/ColorPaletteService';
 import { needsNpcMigration } from '@/modules/Roleplay/Game/Utils/npcRevision';
 import { fetchGame } from '@/modules/Roleplay/Game/Mock/mockGames';
 
 const delay = (ms = 100) => new Promise((r) => setTimeout(r, ms));
-const tagPalette = new GameNpcTagColorPaletteService();
+const tagPalette = new ColorPaletteService();
 /** Словарь цветов `(gameId, code)` — один код в игре имеет один цвет у всех NPC. */
 const tagColorByGame = new Map<string, string>();
 

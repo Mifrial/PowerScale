@@ -543,6 +543,105 @@ final class SceneElementValidatorTest extends TestCase
     }
 
     /**
+     * Новые предметы дома принимаются со своими умолчаниями.
+     *
+     * @return void
+     */
+    public function testHomeFurnitureKindsAccepted(): void
+    {
+        $sofa = $this->validate([
+            'id' => -1,
+            'boardId' => 10,
+            'kind' => 'obstacle',
+            'shape' => ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 100, 'h' => 50],
+            'props' => ['kind' => 'sofa'],
+            'sortOrder' => 0,
+            'targetBoardId' => null,
+        ]);
+        $dresser = $this->validate([
+            'id' => -2,
+            'boardId' => 10,
+            'kind' => 'obstacle',
+            'shape' => ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 100, 'h' => 50],
+            'props' => ['kind' => 'dresser'],
+            'sortOrder' => 0,
+            'targetBoardId' => null,
+        ]);
+
+        self::assertSame(62, $sofa['props']['height']);
+        self::assertSame('fabric', $sofa['props']['material']);
+        self::assertFalse($sofa['props']['blocksVision']);
+        self::assertSame(76, $dresser['props']['height']);
+    }
+
+    /**
+     * Цвета ковра и узор сохраняются в верхнем регистре.
+     *
+     * @return void
+     */
+    public function testRugColorsAndPatternAreKept(): void
+    {
+        $element = $this->validate([
+            'id' => -1,
+            'boardId' => 10,
+            'kind' => 'obstacle',
+            'shape' => ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 154, 'h' => 102],
+            'props' => [
+                'kind' => 'rug',
+                'color' => '#aabbcc',
+                'accentColor' => '#123456',
+                'pattern' => 'checker',
+            ],
+            'sortOrder' => 0,
+            'targetBoardId' => null,
+        ]);
+
+        self::assertSame('#AABBCC', $element['props']['color']);
+        self::assertSame('#123456', $element['props']['accentColor']);
+        self::assertSame('checker', $element['props']['pattern']);
+    }
+
+    /**
+     * Неверный HEX цвет мебели отвергается.
+     *
+     * @return void
+     */
+    public function testFurnitureColorMustBeHex(): void
+    {
+        $this->expectException(SceneInvalidException::class);
+
+        $this->validate([
+            'id' => -1,
+            'boardId' => 10,
+            'kind' => 'obstacle',
+            'shape' => ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 100, 'h' => 50],
+            'props' => ['kind' => 'bed', 'color' => 'red'],
+            'sortOrder' => 0,
+            'targetBoardId' => null,
+        ]);
+    }
+
+    /**
+     * Неизвестный узор ковра отвергается.
+     *
+     * @return void
+     */
+    public function testRugPatternMustBeKnown(): void
+    {
+        $this->expectException(SceneInvalidException::class);
+
+        $this->validate([
+            'id' => -1,
+            'boardId' => 10,
+            'kind' => 'obstacle',
+            'shape' => ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 100, 'h' => 50],
+            'props' => ['kind' => 'rug', 'pattern' => 'stars'],
+            'sortOrder' => 0,
+            'targetBoardId' => null,
+        ]);
+    }
+
+    /**
      * Неизвестный предмет мебели — ошибка, а не молчаливое препятствие.
      *
      * @return void
