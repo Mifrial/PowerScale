@@ -16,14 +16,6 @@ export const SCENE_TOOLS: SceneToolDefinition[] = [
     variant: 'Объект',
   },
   {
-    id: 'obstacle',
-    label: 'Препятствие',
-    icon: 'mdi-wall',
-    kind: 'obstacle',
-    shapeType: 'rect',
-    props: { blocksMovement: true, blocksVision: true, height: 64 },
-  },
-  {
     id: 'wall',
     label: 'Стена',
     icon: 'mdi-dots-horizontal',
@@ -63,6 +55,16 @@ export const SCENE_TOOLS: SceneToolDefinition[] = [
     variant: 'Забор',
   },
   {
+    id: 'obstacle',
+    label: 'Препятствие',
+    icon: 'mdi-wall',
+    kind: 'obstacle',
+    shapeType: 'rect',
+    props: { blocksMovement: true, blocksVision: true, height: 64 },
+    group: 'wall',
+    variant: 'Прямоугольник',
+  },
+  {
     id: 'room',
     label: 'Комната',
     icon: 'mdi-vector-square',
@@ -97,6 +99,8 @@ export const SCENE_TOOLS: SceneToolDefinition[] = [
     kind: 'support',
     shapeType: 'rect',
     props: { kind: 'deck', height: 32, elevation: 0, speed: 100 },
+    group: 'structure',
+    variant: 'Опора',
   },
   {
     id: 'bridge',
@@ -105,6 +109,8 @@ export const SCENE_TOOLS: SceneToolDefinition[] = [
     kind: 'support',
     shapeType: 'rect',
     props: { kind: 'bridge', height: 16, elevation: 0, speed: 150 },
+    group: 'structure',
+    variant: 'Мост',
   },
   {
     id: 'ramp',
@@ -113,6 +119,8 @@ export const SCENE_TOOLS: SceneToolDefinition[] = [
     kind: 'support',
     shapeType: 'rect',
     props: { kind: 'ramp', height: 16, elevation: 48, speed: 150 },
+    group: 'structure',
+    variant: 'Съезд',
   },
   {
     id: 'stairs',
@@ -122,6 +130,8 @@ export const SCENE_TOOLS: SceneToolDefinition[] = [
     shapeType: 'rect',
     // Марш на два ипари: высота дома. Длина и ширина — протяжкой.
     props: { kind: 'stairs', height: 16, elevation: 128, speed: 100, railing: false },
+    group: 'structure',
+    variant: 'Лестница',
   },
   {
     id: 'roof',
@@ -132,6 +142,8 @@ export const SCENE_TOOLS: SceneToolDefinition[] = [
     // Единицы сцены при точности 64: накрытие на два ипари над землёй,
     // толщиной в четверть ипари.
     props: { kind: 'roof', height: 16, elevation: 128, speed: 100 },
+    group: 'structure',
+    variant: 'Крыша',
   },
   {
     id: 'terrain',
@@ -287,6 +299,8 @@ export const SCENE_TOOLS: SceneToolDefinition[] = [
     kind: 'decor',
     shapeType: 'point',
     props: { rotation: 0, scale: 100, label: '' },
+    group: 'annotation',
+    variant: 'Декор',
   },
   {
     id: 'marker',
@@ -295,5 +309,7 @@ export const SCENE_TOOLS: SceneToolDefinition[] = [
     kind: 'marker',
     shapeType: 'point',
     props: { role: 'entrance', label: '' },
+    group: 'annotation',
+    variant: 'Маркер',
   },
 ];

@@ -20,6 +20,8 @@ const GROUP_LABELS: Record<string, string> = {
   opening: 'Проём',
   wall: 'Стена',
   furniture: 'Мебель',
+  structure: 'Конструкции',
+  annotation: 'Декор и метки',
 };
 
 /** Группы, у которых на кнопке виден активный вариант, а не имя группы. */
@@ -119,18 +121,13 @@ function isGroupActive(entry: { tools: SceneToolDefinition[] }): boolean {
       </template>
     </div>
 
-    <v-divider vertical class="mx-1" />
+    <template v-if="props.hasSelection">
+      <v-divider vertical class="mx-1" />
 
-    <v-btn
-      variant="tonal"
-      color="error"
-      prepend-icon="mdi-delete"
-      size="small"
-      :disabled="!props.hasSelection"
-      @click="emit('remove')"
-    >
-      Удалить
-    </v-btn>
+      <v-btn variant="tonal" color="error" prepend-icon="mdi-delete" size="small" @click="emit('remove')">
+        Удалить
+      </v-btn>
+    </template>
   </div>
 </template>
 

@@ -1478,13 +1478,6 @@ function messageOf(exception: unknown): string {
       </v-btn>
     </Teleport>
 
-    <div class="scene-editor__header">
-      <v-btn icon="mdi-magnify-minus" variant="tonal" size="small" title="Уменьшить" @click="canvas?.zoomBy(0.9)" />
-      <v-btn icon="mdi-magnify-plus" variant="tonal" size="small" title="Увеличить" @click="canvas?.zoomBy(1.1)" />
-      <v-btn icon="mdi-fit-to-screen" variant="tonal" size="small" title="Вписать" @click="canvas?.fit()" />
-      <v-chip size="small" variant="outlined">{{ zoomLabel }}</v-chip>
-    </div>
-
     <v-alert
       v-if="error"
       type="error"
@@ -1547,7 +1540,7 @@ function messageOf(exception: unknown): string {
       :model-value="draft.activeBoardId"
       :boards="draft.boards"
       :enclosures="draft.enclosures"
-      class="my-3"
+      class="mb-2"
       @update:model-value="state.setActiveBoard"
       @add="addBoard"
     />
@@ -1604,6 +1597,31 @@ function messageOf(exception: unknown): string {
           @sight="setPreviewSightRadius"
         />
         <div class="scene-editor__view-bar">
+          <v-btn
+            icon="mdi-magnify-minus"
+            size="small"
+            variant="flat"
+            color="surface-variant"
+            title="Уменьшить"
+            @click="canvas?.zoomBy(0.9)"
+          />
+          <v-btn
+            icon="mdi-magnify-plus"
+            size="small"
+            variant="flat"
+            color="surface-variant"
+            title="Увеличить"
+            @click="canvas?.zoomBy(1.1)"
+          />
+          <v-btn
+            icon="mdi-fit-to-screen"
+            size="small"
+            variant="flat"
+            color="surface-variant"
+            title="Вписать"
+            @click="canvas?.fit()"
+          />
+          <v-chip size="small" variant="outlined" class="scene-editor__zoom-label">{{ zoomLabel }}</v-chip>
           <v-tooltip location="bottom" :text="preview ? 'Вернуться к редактированию (Esc)' : 'Предпросмотр'">
             <template #activator="{ props: tooltipProps }">
               <v-btn
@@ -1916,17 +1934,8 @@ function messageOf(exception: unknown): string {
   background: #0b1220;
 }
 
-.scene-editor--full .scene-editor__header,
 .scene-editor--full .scene-board-tabs {
   display: none;
-}
-
-.scene-editor__header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
 }
 
 .scene-editor__workspace {
@@ -1953,12 +1962,20 @@ function messageOf(exception: unknown): string {
   z-index: 3;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
+  max-width: calc(100% - 24px);
   pointer-events: none;
 }
 
 .scene-editor__view-bar > * {
   pointer-events: auto;
+}
+
+.scene-editor__zoom-label {
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.78);
 }
 
 .scene-editor__water-switch {
