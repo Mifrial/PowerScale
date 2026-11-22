@@ -462,6 +462,53 @@ final class SceneElementValidatorTest extends TestCase
     }
 
     /**
+     * Марш ведёт на другое поле: целевое поле разрешено и у опоры-лестницы.
+     *
+     * @return void
+     */
+    public function testStairsTargetBoardIsAllowed(): void
+    {
+        $element = $this->validate([
+            'id' => -1,
+            'boardId' => 10,
+            'kind' => 'support',
+            'shape' => ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 200, 'h' => 100],
+            'props' => ['kind' => 'stairs'],
+            'sortOrder' => 0,
+            'targetBoardId' => 11,
+        ], [
+            ['id' => 10, 'boundWidth' => 1000, 'boundHeight' => 800],
+            ['id' => 11, 'boundWidth' => 1000, 'boundHeight' => 800],
+        ]);
+
+        self::assertSame(11, $element['targetBoardId']);
+    }
+
+    /**
+     * Прочие опоры не получают целевое поле: это не проём и не марш.
+     *
+     * @return void
+     */
+    public function testOtherSupportTargetBoardIsRejected(): void
+    {
+        $this->expectException(SceneInvalidException::class);
+        $this->expectExceptionMessage('targetBoardId is only allowed for opening or stairs');
+
+        $this->validate([
+            'id' => -1,
+            'boardId' => 10,
+            'kind' => 'support',
+            'shape' => ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 200, 'h' => 100],
+            'props' => ['kind' => 'ground'],
+            'sortOrder' => 0,
+            'targetBoardId' => 11,
+        ], [
+            ['id' => 10, 'boundWidth' => 1000, 'boundHeight' => 800],
+            ['id' => 11, 'boundWidth' => 1000, 'boundHeight' => 800],
+        ]);
+    }
+
+    /**
      * Мебель — подтип препятствия со своими умолчаниями.
      *
      * @return void
@@ -870,6 +917,57 @@ final class SceneElementValidatorTest extends TestCase
     }
 
     /**
+     * Метки площадки перехода переживают запись сцены: генератор узнаёт свой
+     * элемент по ним и не создаёт дубликаты.
+     *
+     * @return void
+     */
+    public function testGeneratedLandingPropsAreKept(): void
+    {
+        $element = $this->validate([
+            'id' => -3,
+            'boardId' => 11,
+            'kind' => 'opening',
+            'shape' => ['type' => 'rect', 'x' => 100, 'y' => 100, 'w' => 72, 'h' => 128],
+            'props' => [
+                'kind' => 'stairs',
+                'state' => 'open',
+                'generatedByStairs' => -1,
+                'stairsTransitionRole' => 'upper',
+            ],
+            'sortOrder' => 1,
+            'targetBoardId' => 10,
+        ], [
+            ['id' => 10, 'boundWidth' => 1000, 'boundHeight' => 800],
+            ['id' => 11, 'boundWidth' => 1000, 'boundHeight' => 800],
+        ]);
+
+        self::assertSame(-1, $element['props']['generatedByStairs']);
+        self::assertSame('upper', $element['props']['stairsTransitionRole']);
+    }
+
+    /**
+     * Неизвестная роль технического элемента — ошибка, а не молчаливый пропуск.
+     *
+     * @return void
+     */
+    public function testGeneratedLandingRoleMustBeKnown(): void
+    {
+        $this->expectException(SceneInvalidException::class);
+        $this->expectExceptionMessage('stairsTransitionRole is invalid');
+
+        $this->validate([
+            'id' => -3,
+            'boardId' => 10,
+            'kind' => 'opening',
+            'shape' => ['type' => 'rect', 'x' => 100, 'y' => 100, 'w' => 72, 'h' => 128],
+            'props' => ['kind' => 'stairs', 'stairsTransitionRole' => 'roof'],
+            'sortOrder' => 1,
+            'targetBoardId' => null,
+        ]);
+    }
+
+    /**
      * Стена по умолчанию получает штукатурку.
      *
      * @return void
@@ -976,10 +1074,11 @@ final class SceneElementValidatorTest extends TestCase
      * Проверяет один элемент на поле 1000×800.
      *
      * @param array<string|int, mixed> $row Элемент.
+     * @param array<int, array<string, mixed>>|null $boards Поля сцены.
      *
      * @return array<string, mixed> Нормализованный элемент.
      */
-    private function validate(array $row): array
+    private function validate(array $row, ?array $boards = null): array
     {
         $validator = new SceneElementValidator(
             new SceneSaveFields(),
@@ -987,7 +1086,7 @@ final class SceneElementValidatorTest extends TestCase
             new SceneBoardBounds(),
         );
 
-        $elements = $validator->validate([$row], [
+        $elements = $validator->validate([$row], $boards ?? [
             ['id' => 10, 'boundWidth' => 1000, 'boundHeight' => 800],
         ]);
 

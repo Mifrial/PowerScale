@@ -198,7 +198,7 @@ final class SceneElementValidator
             $path . '.shape',
             self::SHAPES[$kind],
         );
-        $props = $this->props(
+        $props = $this->normalizeProps(
             $kind,
             $shape,
             $this->fields->optionalArrayValue($row, 'props', $path . '.props'),
@@ -212,16 +212,20 @@ final class SceneElementValidator
             'shape' => $shape,
             'props' => $props['props'],
             'sortOrder' => $this->fields->intValue($row, 'sortOrder', $path . '.sortOrder', 0, 1000000),
-            'targetBoardId' => $this->targetBoardId($row, $kind, $boardId, $boundsById, $path),
+            'targetBoardId' => $this->resolveTargetBoardId($row, $kind, $props['props'], $boardId, $boundsById, $path),
             'assetFileId' => $props['assetFileId'],
         ];
     }
 
     /**
-     * Целевое поле проёма.
+     * Целевое поле проёма или марша.
+     *
+     * Марш — опора с `props.kind = stairs`: через неё редактор задаёт поле, на
+     * которое ведёт лестница, а генератор строит площадки и колодец.
      *
      * @param array<string|int, mixed> $row Строка.
      * @param string $kind Тип элемента.
+     * @param array<string, mixed> $props Нормализованные свойства.
      * @param int $boardId Поле элемента.
      * @param array<int, array{width: int, height: int}> $boundsById Границы полей.
      * @param string $path Путь.
@@ -230,15 +234,23 @@ final class SceneElementValidator
      *
      * @throws SceneInvalidException Если ссылка недопустима.
      */
-    private function targetBoardId(array $row, string $kind, int $boardId, array $boundsById, string $path): ?int
-    {
+    private function resolveTargetBoardId(
+        array $row,
+        string $kind,
+        array $props,
+        int $boardId,
+        array $boundsById,
+        string $path,
+    ): ?int {
         $targetBoardId = $this->fields->optionalIdentifier($row, 'targetBoardId', $path . '.targetBoardId');
         if ($targetBoardId === null) {
             return null;
         }
 
-        if ($kind !== 'opening') {
-            throw new SceneInvalidException($path . '.targetBoardId is only allowed for opening');
+        $isOpening = $kind === 'opening';
+        $isStairs = $kind === 'support' && ($props['kind'] ?? null) === 'stairs';
+        if (!$isOpening && !$isStairs) {
+            throw new SceneInvalidException($path . '.targetBoardId is only allowed for opening or stairs');
         }
 
         if ($targetBoardId === $boardId || !isset($boundsById[$targetBoardId])) {
@@ -600,15 +612,15 @@ final class SceneElementValidator
      *
      * @throws SceneInvalidException Если свойства недопустимы.
      */
-    private function props(string $kind, array $shape, array $props, string $path): array
+    private function normalizeProps(string $kind, array $shape, array $props, string $path): array
     {
         return match ($kind) {
-            'support' => $this->supportProps($props, $path),
-            'obstacle' => $this->obstacleProps($props, $path, (string) ($shape['type'] ?? '')),
-            'opening' => $this->openingProps($props, $path),
-            'terrain' => $this->terrainProps($props, $path),
-            'decor' => $this->decorProps($props, $path),
-            'marker' => $this->markerProps($props, $path),
+            'support' => $this->normalizeSupportProps($props, $path),
+            'obstacle' => $this->normalizeObstacleProps($props, $path, (string) ($shape['type'] ?? '')),
+            'opening' => $this->normalizeOpeningProps($props, $path),
+            'terrain' => $this->normalizeTerrainProps($props, $path),
+            'decor' => $this->normalizeDecorProps($props, $path),
+            'marker' => $this->normalizeMarkerProps($props, $path),
             default => throw new SceneInvalidException($path . ' kind is not allowed'),
         };
     }
@@ -623,7 +635,7 @@ final class SceneElementValidator
      *
      * @throws SceneInvalidException Если свойства недопустимы.
      */
-    private function supportProps(array $props, string $path): array
+    private function normalizeSupportProps(array $props, string $path): array
     {
         $supportKind = $this->stringOrDefault($props, 'kind', $path . '.kind', 'ground');
         if (!in_array($supportKind, self::SUPPORT_KINDS, true)) {
@@ -683,7 +695,7 @@ final class SceneElementValidator
      *
      * @throws SceneInvalidException Если свойства недопустимы.
      */
-    private function obstacleProps(array $props, string $path, string $shapeType): array
+    private function normalizeObstacleProps(array $props, string $path, string $shapeType): array
     {
         $furniture = $this->fields->optionalStringValue($props, 'kind', $path . '.kind');
         if ($furniture !== null && !in_array($furniture, self::FURNITURE_KINDS, true)) {
@@ -757,7 +769,7 @@ final class SceneElementValidator
      *
      * @throws SceneInvalidException Если свойства недопустимы.
      */
-    private function openingProps(array $props, string $path): array
+    private function normalizeOpeningProps(array $props, string $path): array
     {
         $openingKind = $this->stringOrDefault($props, 'kind', $path . '.kind', 'door');
         if (!in_array($openingKind, self::OPENING_KINDS, true)) {
@@ -772,21 +784,63 @@ final class SceneElementValidator
         // Дверь закрыта — глухая стена, окно — видно выше подоконника.
         $blocksVisionDefault = $openingKind !== 'window';
 
+        $normalized = [
+            'kind' => $openingKind,
+            'state' => $state,
+            'blocksVision' => $this->boolOrDefault(
+                $props,
+                'blocksVision',
+                $path . '.blocksVision',
+                $blocksVisionDefault,
+            ),
+            'sill' => $this->intOrDefault($props, 'sill', $path . '.sill', 0, 0, 100000),
+            'lintel' => $this->intOrDefault($props, 'lintel', $path . '.lintel', 0, 0, 100000),
+        ];
+
+        // Метки технического перехода лестницы живут в props проёма: без них
+        // после записи генератор не найдёт свои площадки и создаст дубликаты.
+        if ($openingKind === 'stairs') {
+            $normalized = array_merge($normalized, $this->stairsTransitionProps($props, $path));
+        }
+
         return [
-            'props' => [
-                'kind' => $openingKind,
-                'state' => $state,
-                'blocksVision' => $this->boolOrDefault(
-                    $props,
-                    'blocksVision',
-                    $path . '.blocksVision',
-                    $blocksVisionDefault,
-                ),
-                'sill' => $this->intOrDefault($props, 'sill', $path . '.sill', 0, 0, 100000),
-                'lintel' => $this->intOrDefault($props, 'lintel', $path . '.lintel', 0, 0, 100000),
-            ],
+            'props' => $normalized,
             'assetFileId' => null,
         ];
+    }
+
+    /**
+     * Метки технического перехода лестницы: id марша и роль элемента.
+     *
+     * @param array<string|int, mixed> $props Свойства.
+     * @param string $path Путь.
+     *
+     * @return array<string, mixed> Метки.
+     *
+     * @throws SceneInvalidException Если роль неизвестна.
+     */
+    private function stairsTransitionProps(array $props, string $path): array
+    {
+        $generatedByStairs = $this->fields->optionalIdentifier(
+            $props,
+            'generatedByStairs',
+            $path . '.generatedByStairs',
+        );
+        $role = $this->stringOrDefault($props, 'stairsTransitionRole', $path . '.stairsTransitionRole', '');
+        if ($role !== '' && !in_array($role, ['lower', 'upper', 'well'], true)) {
+            throw new SceneInvalidException($path . '.stairsTransitionRole is invalid');
+        }
+
+        $transition = [];
+        if ($generatedByStairs !== null) {
+            $transition['generatedByStairs'] = $generatedByStairs;
+        }
+
+        if ($role !== '') {
+            $transition['stairsTransitionRole'] = $role;
+        }
+
+        return $transition;
     }
 
     /**
@@ -799,7 +853,7 @@ final class SceneElementValidator
      *
      * @throws SceneInvalidException Если свойства недопустимы.
      */
-    private function terrainProps(array $props, string $path): array
+    private function normalizeTerrainProps(array $props, string $path): array
     {
         $terrainKind = $this->stringOrDefault($props, 'kind', $path . '.kind', 'grass');
         if (!in_array($terrainKind, self::TERRAIN_KINDS, true)) {
@@ -868,7 +922,7 @@ final class SceneElementValidator
      *
      * @throws SceneInvalidException Если свойства недопустимы.
      */
-    private function decorProps(array $props, string $path): array
+    private function normalizeDecorProps(array $props, string $path): array
     {
         $assetPublicId = $this->fields->optionalStringValue($props, 'assetPublicId', $path . '.assetPublicId');
         $fileRecord = $this->files->resolve($assetPublicId, $path . '.assetPublicId');
@@ -1043,7 +1097,7 @@ final class SceneElementValidator
      *
      * @throws SceneInvalidException Если свойства недопустимы.
      */
-    private function markerProps(array $props, string $path): array
+    private function normalizeMarkerProps(array $props, string $path): array
     {
         $role = $this->stringOrDefault($props, 'role', $path . '.role', 'entrance');
         if (!in_array($role, self::MARKER_ROLES, true)) {

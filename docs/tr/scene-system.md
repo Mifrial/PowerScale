@@ -142,7 +142,7 @@ kind            StringField 32, required, indexed
 shape           JsonField, required
 props           JsonField, required, default {}
 sort_order      IntField, required, default 0, min 0
-target_board_id IntField, nullable, indexed
+target_board_id IntField, nullable, indexed  # проём или марш (`support`/`stairs`)
 created_at      DateTimeField, required, default now
 ```
 
@@ -154,7 +154,7 @@ created_at      DateTimeField, required, default now
 
 | `kind` | Назначение | `props` первого среза |
 |---|---|---|
-| `support` | Земля, настил, крыша, стойка, мост, съезд, лестница. | `kind`, `height`, `elevation`, `rotation`, `speed`; у крыши — `walkable`, у лестницы — `railing` и `material` подложки (`wood`, `stone`, `tile`) |
+| `support` | Земля, настил, крыша, стойка, мост, съезд, лестница. | `kind`, `height`, `elevation`, `rotation`, `speed`; у крыши — `walkable`, у лестницы — `railing` и `material` подложки (`wood`, `stone`, `tile`) и `target_board_id` — поле, на которое ведёт марш |
 | `obstacle` | Стена, ствол, мебель, непроходимый объём. | `blocksMovement`, `blocksVision`, `height`; у стены толщина — `shape.width` и материал — `material`; у мебели — `kind` (кровать, стол, стул, лавка, сундук, шкаф, полка, бочка, ковёр, камин) и `material` |
 | `opening` | Дверь, окно, ворота, лестница, телепорт. | `kind`, `state`, `blocksVision`, у окна `sill` и `lintel`; цель — колонка `target_board_id` |
 | `terrain` | Грязь, лёд, вода, высокая трава, пол из досок и плитки. | `kind`, `shoreKind`, `shoreWidth`, `speed`, `label`, `overWater`, опционально `assetPublicId`; у воды — `depth`, у пола из досок и плитки — `ceiling` |
@@ -474,9 +474,13 @@ Game — для runtime-движения. `assetPublicId` — необязате
 наблюдателя; актор чужого этажа либо виден, либо скрыт (`hidden`), но остаётся
 в списке акторов.
 
-`target_board_id` используется `opening`; для остальных `kind` он `null`.
-Валидатор проверяет, что целевое поле принадлежит той же локации, а не самому
-элементу.
+`target_board_id` несут проёмы и марш — опора с `props.kind = stairs`; для
+остальных `kind` он `null`. Валидатор проверяет, что целевое поле принадлежит
+той же локации, а не самому элементу. Через марш редактор задаёт направление
+перехода; технические площадки и колодец он создаёт сам и помечает в `props`
+проёмов полями `generatedByStairs` и `stairsTransitionRole`. Валидатор
+сохраняет эти метки при записи, иначе спутники теряют связь с маршом и
+дублируются при следующей правке.
 
 Будущие `kind` без изменения таблицы: `water`, `instance_layer` (лес), другие
 объекты. Добавление `kind` сопровождается правилами валидации и рендера.
