@@ -16,6 +16,8 @@ const unreadCount = computed(() => notificationStore.unreadCount);
 
     <AppBreadcrumbs />
 
+    <div id="editor-status" class="d-flex align-center ga-2 ml-2"></div>
+
     <v-spacer />
 
     <div id="editor-actions" class="d-flex align-center ga-2 mr-2"></div>

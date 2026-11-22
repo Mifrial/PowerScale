@@ -55,6 +55,7 @@ function cancelResolution(): void {
 
 <template>
   <div class="scene-location-settings">
+    <div class="text-caption text-medium-emphasis">Версия {{ props.draft.version }}</div>
     <v-text-field
       :model-value="props.draft.name"
       label="Название"

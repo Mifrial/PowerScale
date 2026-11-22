@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
+import SceneArchiveDialog from '@/modules/Roleplay/Scene/Component/Scene/SceneArchiveDialog.vue';
 import SceneBoardSettings from '@/modules/Roleplay/Scene/Component/Scene/SceneBoardSettings.vue';
 import SceneBoardTabs from '@/modules/Roleplay/Scene/Component/Scene/SceneBoardTabs.vue';
 import SceneConflictDialog from '@/modules/Roleplay/Scene/Component/Scene/SceneConflictDialog.vue';
@@ -42,6 +43,7 @@ import { useSceneDraft } from '@/modules/Roleplay/Scene/Composables/useSceneDraf
 import { useSceneFullscreen } from '@/modules/Roleplay/Scene/Composables/useSceneFullscreen';
 import { useScenePreviewActors } from '@/modules/Roleplay/Scene/Composables/useScenePreviewActors';
 import { getSceneApi } from '@/modules/Roleplay/Scene/init';
+import { useSceneStore } from '@/modules/Roleplay/Scene/Store/scenes';
 import { getAssetApi } from '@/modules/Library/Asset/init';
 import { SceneApiError } from '@/modules/Roleplay/Scene/Service/SceneApiError';
 import { SceneDraftMapper } from '@/modules/Roleplay/Scene/Service/SceneDraftMapper';
@@ -65,6 +67,7 @@ const AssetLibraryDialog = defineAsyncComponent(
 
 const route = useRoute();
 const router = useRouter();
+const sceneStore = useSceneStore();
 const sceneId = Number(route.params.id);
 const mapper = new SceneDraftMapper();
 const state = useSceneDraft(SCENE_EMPTY_DETAIL);
@@ -86,6 +89,8 @@ const objectListLoading = ref(false);
 const objectListError = ref<string | null>(null);
 const pendingObject = ref<AssetItem | null>(null);
 const conflict = ref<SceneConflict | null>(null);
+const archiveOpen = ref(false);
+const archiving = ref(false);
 const viewport = ref<SceneViewport | null>(null);
 const boardPanelKey = ref(0);
 const openPanels = ref<string[]>(['board']);
@@ -203,33 +208,6 @@ const pathWidth = computed(() =>
 const wallWidth = computed(() =>
   Math.max(1, Math.round(draft.value.resolution * (toolDefinition.value.wallWidthIpari ?? SCENE_WALL.thicknessIpari))),
 );
-const toolHint = computed<string | null>(() => {
-  if (tool.value === 'wall') {
-    return 'Клик — точка, Enter — конец, клик по первой точке — замкнуть';
-  }
-
-  if (tool.value === 'wall-ring') {
-    return 'Протяжка от центра к радиусу';
-  }
-
-  if (tool.value === 'room') {
-    return 'Клик внутри контура выбирает комнату; протяжка двигает её';
-  }
-
-  if (tool.value === 'building') {
-    return 'Клик внутри контура выбирает строение; протяжка двигает его';
-  }
-
-  if (tool.value === 'select') {
-    return 'Клик по полу внутри стен тянет всё строение';
-  }
-
-  if (tool.value === 'floor') {
-    return 'Протяни план этажа: поле получит поля обзора вокруг, из окна будет видна поляна';
-  }
-
-  return null;
-});
 const rooms = computed<SceneRoom[]>(() => {
   const board = activeBoard.value;
   if (board === null) {
@@ -449,6 +427,7 @@ async function load(): Promise<void> {
     }
 
     state.reset(detail);
+    sceneStore.setCurrentSceneName(detail.name);
     tool.value = 'select';
     floorHeight.value = Math.round(Math.max(1, detail.resolution) * SCENE_FLOOR.storeyIpari);
   } catch (exception) {
@@ -471,6 +450,7 @@ async function save(expectedVersion = draft.value.version): Promise<void> {
       scene: state.snapshot(),
     });
     state.reset(detail);
+    sceneStore.setCurrentSceneName(detail.name);
     notice.value = 'Локация сохранена';
   } catch (exception) {
     const found = exception instanceof SceneApiError ? conflictOf(exception) : null;
@@ -497,6 +477,20 @@ function overwrite(): void {
 function reload(): void {
   conflict.value = null;
   void load();
+}
+
+async function archive(): Promise<void> {
+  archiving.value = true;
+  error.value = null;
+  try {
+    await getSceneApi().archive(sceneId);
+    archiveOpen.value = false;
+    await router.push({ name: 'Scenes' });
+  } catch (exception) {
+    error.value = messageOf(exception);
+  } finally {
+    archiving.value = false;
+  }
 }
 
 function onDraw(from: ScenePoint, to: ScenePoint): void {
@@ -1454,19 +1448,27 @@ function messageOf(exception: unknown): string {
   <v-container fluid class="scene-editor" :class="{ 'scene-editor--full': previewFull }">
     <v-progress-linear v-if="loading" indeterminate />
 
-    <div class="scene-editor__header">
+    <Teleport to="#editor-status" defer>
+      <v-chip v-if="isDirty" size="small" color="warning" variant="tonal" prepend-icon="mdi-alert-circle-outline">
+        Есть несохранённые изменения
+      </v-chip>
+    </Teleport>
+
+    <Teleport to="#editor-actions" defer>
+      <v-btn icon="mdi-undo" variant="tonal" size="small" title="Отменить" :disabled="!canUndo" @click="undo" />
+      <v-btn icon="mdi-redo" variant="tonal" size="small" title="Вернуть" :disabled="!canRedo" @click="redo" />
       <v-btn
-        variant="text"
-        prepend-icon="mdi-arrow-left"
-        @click="router.push({ name: 'SceneDetail', params: { id: sceneId } })"
+        variant="tonal"
+        color="error"
+        size="small"
+        prepend-icon="mdi-trash-can-outline"
+        @click="archiveOpen = true"
       >
-        К локации
+        Удалить локацию
       </v-btn>
-      <h1 class="text-h6">{{ draft.name || 'Локация' }}</h1>
-      <v-chip size="small" variant="tonal">Версия {{ draft.version }}</v-chip>
-      <v-chip v-if="isDirty" size="small" color="warning" variant="tonal">Есть изменения</v-chip>
       <v-btn
         color="primary"
+        size="small"
         prepend-icon="mdi-content-save"
         :loading="saving"
         :disabled="!canSave || saving"
@@ -1474,7 +1476,9 @@ function messageOf(exception: unknown): string {
       >
         Сохранить
       </v-btn>
-      <v-spacer />
+    </Teleport>
+
+    <div class="scene-editor__header">
       <v-btn icon="mdi-magnify-minus" variant="tonal" size="small" title="Уменьшить" @click="canvas?.zoomBy(0.9)" />
       <v-btn icon="mdi-magnify-plus" variant="tonal" size="small" title="Увеличить" @click="canvas?.zoomBy(1.1)" />
       <v-btn icon="mdi-fit-to-screen" variant="tonal" size="small" title="Вписать" @click="canvas?.fit()" />
@@ -1504,17 +1508,7 @@ function messageOf(exception: unknown): string {
       {{ notice }}
     </v-alert>
 
-    <SceneToolbar
-      v-if="!preview"
-      v-model:tool="tool"
-      :has-selection="selection.length > 0"
-      :can-undo="canUndo"
-      :can-redo="canRedo"
-      @remove="removeSelected"
-      @undo="undo"
-      @redo="redo"
-    />
-    <div v-if="!preview && toolHint !== null" class="text-caption text-medium-emphasis mt-1">{{ toolHint }}</div>
+    <SceneToolbar v-if="!preview" v-model:tool="tool" :has-selection="selection.length > 0" @remove="removeSelected" />
 
     <v-card v-if="!preview && tool === 'floor'" variant="outlined" class="scene-editor__floor-tool mt-2">
       <div class="scene-editor__floor-tool-row">
@@ -1896,6 +1890,7 @@ function messageOf(exception: unknown): string {
       @reload="reload"
       @overwrite="overwrite"
     />
+    <SceneArchiveDialog v-model="archiveOpen" :name="draft.name" :loading="archiving" @confirm="archive" />
   </v-container>
 </template>
 

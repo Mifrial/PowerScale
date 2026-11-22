@@ -1,4 +1,20 @@
-import type { RouteRecordRaw } from 'vue-router';
+import type { RouteLocationNormalizedLoaded, RouteRecordRaw } from 'vue-router';
+import type { BreadcrumbItem } from '@/router/BreadcrumbItem';
+import { useSceneStore } from '@/modules/Roleplay/Scene/Store/scenes';
+
+function sceneCrumb(to: RouteLocationNormalizedLoaded, suffix: string | null): BreadcrumbItem[] {
+  const store = useSceneStore();
+  const id = String(to.params.id ?? '');
+  const crumbs: BreadcrumbItem[] = [
+    { title: 'Локации', to: '/scenes' },
+    { title: store.currentSceneName ?? `Локация #${id}`, to: `/scenes/${id}` },
+  ];
+  if (suffix !== null) {
+    crumbs.push({ title: suffix });
+  }
+
+  return crumbs;
+}
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -16,11 +32,7 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/modules/Roleplay/Scene/Page/SceneEditorPage.vue'),
     meta: {
       title: 'Редактор локации',
-      crumb: (to) => [
-        { title: 'Локации', to: '/scenes' },
-        { title: `Локация #${to.params.id ?? ''}`, to: `/scenes/${to.params.id ?? ''}` },
-        { title: 'Редактор' },
-      ],
+      crumb: (to) => sceneCrumb(to, 'Редактор'),
     },
   },
   {
@@ -29,7 +41,7 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('@/modules/Roleplay/Scene/Page/SceneDetailPage.vue'),
     meta: {
       title: 'Локация',
-      crumb: (to) => [{ title: 'Локации', to: '/scenes' }, { title: `Локация #${to.params.id ?? ''}` }],
+      crumb: (to) => sceneCrumb(to, null),
     },
   },
 ];

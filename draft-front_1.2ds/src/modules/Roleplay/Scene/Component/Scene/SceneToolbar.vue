@@ -6,15 +6,11 @@ import { SCENE_TOOLS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_TOOLS
 const props = defineProps<{
   tool: SceneTool;
   hasSelection: boolean;
-  canUndo: boolean;
-  canRedo: boolean;
 }>();
 
 const emit = defineEmits<{
   'update:tool': [tool: SceneTool];
   remove: [];
-  undo: [];
-  redo: [];
 }>();
 
 /** Подписи групп инструментов с общей кнопкой. */
@@ -122,25 +118,6 @@ function isGroupActive(entry: { tools: SceneToolDefinition[] }): boolean {
         </v-btn-group>
       </template>
     </div>
-
-    <v-divider vertical class="mx-1" />
-
-    <v-btn
-      icon="mdi-undo"
-      variant="tonal"
-      size="small"
-      title="Отменить"
-      :disabled="!props.canUndo"
-      @click="emit('undo')"
-    />
-    <v-btn
-      icon="mdi-redo"
-      variant="tonal"
-      size="small"
-      title="Вернуть"
-      :disabled="!props.canRedo"
-      @click="emit('redo')"
-    />
 
     <v-divider vertical class="mx-1" />
 

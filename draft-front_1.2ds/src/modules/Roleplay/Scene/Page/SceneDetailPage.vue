@@ -14,11 +14,13 @@ import type { SceneViewport } from '@/modules/Roleplay/Scene/Dto/SceneViewport';
 import { useSceneFullscreen } from '@/modules/Roleplay/Scene/Composables/useSceneFullscreen';
 import { useScenePreviewActors } from '@/modules/Roleplay/Scene/Composables/useScenePreviewActors';
 import { getSceneApi } from '@/modules/Roleplay/Scene/init';
+import { useSceneStore } from '@/modules/Roleplay/Scene/Store/scenes';
 import { SceneApiError } from '@/modules/Roleplay/Scene/Service/SceneApiError';
 import { sceneUnits } from '@/modules/Roleplay/Scene/Service/Instance/sceneUnits';
 
 const route = useRoute();
 const router = useRouter();
+const sceneStore = useSceneStore();
 const sceneId = Number(route.params.id);
 const scene = ref<SceneDetail | null>(null);
 const loading = ref(false);
@@ -126,6 +128,7 @@ async function load(): Promise<void> {
     const detail = await getSceneApi().get(sceneId);
     if (current !== requestId) return;
     scene.value = detail;
+    sceneStore.setCurrentSceneName(detail.name);
     activeBoardId.value = detail.boards[0]?.id ?? null;
     selection.value = [];
   } catch (exception) {
