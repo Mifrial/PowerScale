@@ -8,6 +8,7 @@ import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
 import type { SceneWaterObstacle } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacle';
+import type { SceneWaterObstacleField } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacleField';
 import { patternOffset } from '@/modules/Roleplay/Scene/Service/SceneTerrainPatternService';
 import type { SceneTerrainTextureService } from '@/modules/Roleplay/Scene/Service/SceneTerrainTextureService';
 import { SceneWaterBodyShader } from '@/modules/Roleplay/Scene/Service/SceneWaterBodyShader';
@@ -225,7 +226,7 @@ export class SceneWaterService {
    */
   private readonly islands = new Map<number, readonly ScenePoint[][]>();
 
-  /** Круги предметов в воде: контактная пена и рябь у их оснований. */
+  /** Основания предметов в воде: контактная пена и рябь по их форме. */
   private readonly obstacles = new Map<number, readonly SceneWaterObstacle[]>();
 
   constructor(private readonly materials: SceneTerrainTextureService) {}
@@ -257,6 +258,21 @@ export class SceneWaterService {
 
   private obstaclesOf(elementId: number): readonly SceneWaterObstacle[] {
     return this.obstacles.get(elementId) ?? NO_OBSTACLES;
+  }
+
+  /** Общие для тела и поверхности параметры SDF оснований. */
+  private obstacleOptions(
+    element: SceneElement,
+    resolution: number,
+    endPads: readonly [number, number],
+  ): { obstacleField: SceneWaterObstacleField; obstacleScale: number; obstacleEnabled: boolean } {
+    const obstacles = this.obstaclesOf(element.id);
+
+    return {
+      obstacleField: this.depths.obstacleField(element, resolution, endPads, obstacles),
+      obstacleScale: Math.max(1, resolution),
+      obstacleEnabled: obstacles.length > 0,
+    };
   }
 
   /** Толща: градиент глубины и каустика по дну. */
@@ -621,8 +637,7 @@ export class SceneWaterService {
       toneScale: 1 / (base * SCENE_WATER_SHADER.toneIpari),
       toneSpeed: SCENE_WATER_SHADER.toneSpeed,
       toneMix: SCENE_WATER_SHADER.toneMix,
-      obstacles: this.obstaclesOf(element.id),
-      obstacleScale: base,
+      ...this.obstacleOptions(element, resolution, endPads),
     });
 
     const waterMesh = new Mesh({
@@ -793,8 +808,7 @@ export class SceneWaterService {
       toneScale: 1 / (base * SCENE_WATER_RIVER.toneIpari),
       toneSpeed: SCENE_WATER_RIVER.toneSpeed,
       toneMix: SCENE_WATER_RIVER.toneMix,
-      obstacles: this.obstaclesOf(element.id),
-      obstacleScale: base,
+      ...this.obstacleOptions(element, resolution, endPads),
     });
 
     const mesh = new Mesh({
@@ -907,8 +921,7 @@ export class SceneWaterService {
       skyColor: SCENE_WATER_LIGHT.skyColor,
       skyIntensity: SCENE_WATER_RIVER.skyIntensity,
       baseAlpha: SCENE_WATER_RIVER.surfaceAlpha,
-      obstacles: this.obstaclesOf(element.id),
-      obstacleScale: base,
+      ...this.obstacleOptions(element, resolution, endPads),
     });
 
     const mesh = new Mesh({
@@ -996,8 +1009,7 @@ export class SceneWaterService {
       skyColor: SCENE_WATER_LIGHT.skyColor,
       skyIntensity: SCENE_WATER_LIGHT.skyIntensity,
       baseAlpha: SCENE_WATER_SHADER.surfaceAlpha,
-      obstacles: this.obstaclesOf(element.id),
-      obstacleScale: base,
+      ...this.obstacleOptions(element, resolution, endPads),
     });
 
     const waterMesh = new Mesh({

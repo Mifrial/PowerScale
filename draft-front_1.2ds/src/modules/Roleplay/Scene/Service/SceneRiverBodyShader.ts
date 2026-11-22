@@ -1,9 +1,7 @@
 import { Shader, UniformGroup, compileHighShaderGlProgram, localUniformBitGl, roundPixelsBitGl } from 'pixi.js';
 import type { Texture } from 'pixi.js';
-import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_OBSTACLES';
-import type { SceneWaterObstacle } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacle';
+import type { SceneWaterObstacleField } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacleField';
 import { waterObstacleGlsl } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleShaderSource';
-import { waterObstacleUniforms } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleUniforms';
 import { WATER_CAUSTICS_GLSL, WATER_NOISE_GLSL } from '@/modules/Roleplay/Scene/Service/SceneWaterShaderSource';
 
 /**
@@ -144,8 +142,7 @@ const BODY_BIT = {
       float wet = wetBand * (1.0 - waterMask) * 0.85;
       if (waterMask < 0.004 && wet < 0.004) discard;
 
-      vec4 rock = waterObstacleAt(vWorld);
-      float rockContact = waterObstacleContact(rock.x);
+      float rockContact = waterObstacleContact(vWorld);
 
       float depth = max(edgeDist, 0.0);
       // Профиль течения: у берега медленнее, в центре быстрее. Расстояние до
@@ -162,7 +159,7 @@ const BODY_BIT = {
       gradient += waterNoiseGradient(
         vChannel, uSeed + 17.3, uTime, flow, uNoiseScaleB, uNoiseStretchB, uNoiseSpeedB
       ) * uNoiseWeightB * uWaveLod;
-      gradient += waterObstacleSlope(rock, uTime) * rockContact;
+      gradient += waterObstacleSlope(vWorld, uTime);
       float shade = waterFbm(
         vec2(vChannel.x, vChannel.y * 1.4) * uShadeScale - vec2(uTime * uShadeSpeed, 0.0) + uSeed * 4.7
       ) - 0.5;
@@ -402,10 +399,12 @@ export interface SceneRiverBodyOptions {
   toneSpeed: number;
   /** Амплитуда зон тона. */
   toneMix: number;
-  /** Круги предметов в воде: мокрый мениск и рябь у оснований. */
-  obstacles: readonly SceneWaterObstacle[];
+  /** SDF оснований предметов: мокрый мениск и рябь по форме площадки. */
+  obstacleField: SceneWaterObstacleField;
   /** Единиц сцены на ипари. */
   obstacleScale: number;
+  /** Есть ли хоть одно основание. */
+  obstacleEnabled: boolean;
 }
 
 /** Шейдер тела реки. */
@@ -492,13 +491,18 @@ export class SceneRiverBodyShader {
       uToneScale: { value: options.toneScale, type: 'f32' },
       uToneSpeed: { value: options.toneSpeed, type: 'f32' },
       uToneMix: { value: options.toneMix, type: 'f32' },
-      uObstacles: {
-        value: waterObstacleUniforms(options.obstacles),
+      uObstacleRect: {
+        value: new Float32Array([
+          options.obstacleField.bounds.x,
+          options.obstacleField.bounds.y,
+          options.obstacleField.bounds.width,
+          options.obstacleField.bounds.height,
+        ]),
         type: 'vec4<f32>',
-        size: SCENE_WATER_OBSTACLES.limit,
       },
-      uObstacleCount: { value: Math.min(options.obstacles.length, SCENE_WATER_OBSTACLES.limit), type: 'f32' },
+      uObstacleDistanceScale: { value: options.obstacleField.distanceScale, type: 'f32' },
       uObstacleScale: { value: options.obstacleScale, type: 'f32' },
+      uObstacleEnabled: { value: options.obstacleEnabled ? 1 : 0, type: 'f32' },
     });
     const shader = new Shader({
       glProgram: this.program,
@@ -507,6 +511,7 @@ export class SceneRiverBodyShader {
         uField: options.field.source,
         uBed: options.bed.source,
         uSand: options.sand.source,
+        uObstacleField: options.obstacleField.data.source,
       },
     });
 

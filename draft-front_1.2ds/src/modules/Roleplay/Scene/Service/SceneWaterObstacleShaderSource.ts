@@ -3,56 +3,53 @@ import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/S
 /**
  * Общий GLSL для предметов в воде.
  *
- * Круги заданы в мировых координатах сцены, поэтому тело и поверхность
- * считают контакт по одним и тем же числам. Юниформы фиксированного размера
- * повторяют паттерн следа травы: неиспользуемые слоты отсекаются счётчиком.
+ * Основания запекаются в SDF-текстуру на сетке поля глубины: один запрос даёт
+ * точное расстояние до полигона и направление его кромки. Так пена идёт по
+ * реальной непроходимой площадке, а не по описанной окружности.
  */
 export function waterObstacleGlsl(): string {
   const settings = SCENE_WATER_OBSTACLES;
   const literal = (value: number): string => (Number.isInteger(value) ? `${value}.0` : `${value}`);
 
   return `
-    uniform vec4 uObstacles[${settings.limit}];
-    uniform float uObstacleCount;
-    /** Единиц сцены на ипари: переводит настройки из ипари в координаты поля. */
+    uniform sampler2D uObstacleField;
+    uniform vec4 uObstacleRect;
+    uniform float uObstacleDistanceScale;
     uniform float uObstacleScale;
+    uniform float uObstacleEnabled;
 
-    /** Ближайшая кромка: x — расстояние, y — фаза, zw — направление от центра. */
-    vec4 waterObstacleAt(vec2 world) {
-      float nearest = 1.0e6;
-      float phase = 0.0;
-      vec2 direction = vec2(1.0, 0.0);
-      for (int i = 0; i < ${settings.limit}; i++) {
-        if (float(i) >= uObstacleCount) break;
-        vec4 rock = uObstacles[i];
-        vec2 delta = world - rock.xy;
-        float span = length(delta);
-        float edgeDistance = span - rock.z;
-        if (edgeDistance < nearest) {
-          nearest = edgeDistance;
-          phase = rock.w;
-          direction = span > 0.001 ? delta / span : vec2(1.0, 0.0);
-        }
-      }
-      return vec4(nearest, phase, direction);
+    vec2 waterObstacleUv(vec2 world) {
+      return (world - uObstacleRect.xy) / uObstacleRect.zw;
     }
 
-    /** Полоса у кромки предмета: снаружи, без пятна внутри силуэта. */
-    float waterObstacleContact(float edgeDistance) {
+    /** Знаковое расстояние до ближайшего основания; вне поля — глубокий минус. */
+    float waterObstacleDistance(vec2 world) {
+      if (uObstacleEnabled < 0.5) return -1.0e3;
+      vec2 uv = waterObstacleUv(world);
+      if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return -1.0e3;
+      return (texture2D(uObstacleField, uv).r - 0.5) * 2.0 * uObstacleDistanceScale;
+    }
+
+    /** Полоса у кромки основания: снаружи, без пятна внутри силуэта. */
+    float waterObstacleContact(vec2 world) {
       float width = uObstacleScale * ${literal(settings.foamWidthIpari)};
+      float edgeDistance = waterObstacleDistance(world);
       return smoothstep(-width, 0.4 * width, edgeDistance) * (1.0 - smoothstep(0.0, width, edgeDistance));
     }
 
-    /** Расходящаяся рябь: затухает от предмета и идёт по фазе наката. */
-    float waterObstacleRipple(float edgeDistance, float phase, float time) {
+    /** Расходящаяся рябь: затухает от основания и идёт по своей фазе. */
+    vec2 waterObstacleSlope(vec2 world, float time) {
+      if (uObstacleEnabled < 0.5) return vec2(0.0);
+      vec2 uv = waterObstacleUv(world);
+      if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec2(0.0);
+      vec3 sample = texture2D(uObstacleField, uv).rgb;
+      float edgeDistance = (sample.r - 0.5) * 2.0 * uObstacleDistanceScale;
+      vec2 direction = (sample.gb - 0.5) * 2.0;
+      float phase = hash21(floor(world * 0.02)) * 6.2831853;
       float fall = exp(-max(edgeDistance, 0.0) / (uObstacleScale * ${literal(settings.rippleDecayIpari)}));
       float frequency = ${literal(settings.rippleFreqIpari)} / uObstacleScale;
-      return sin(edgeDistance * frequency - time * ${literal(settings.rippleSpeed)} + phase) * fall;
-    }
-
-    /** Наклон нормали от расходящейся ряби у предмета. */
-    vec2 waterObstacleSlope(vec4 rock, float time) {
-      return rock.zw * waterObstacleRipple(rock.x, rock.y, time) * ${literal(settings.rippleSlope)};
+      float ripple = sin(edgeDistance * frequency - time * ${literal(settings.rippleSpeed)} + phase) * fall;
+      return direction * ripple * ${literal(settings.rippleSlope)};
     }
 
     /** Мокрый мениск у основания: дно под водой чуть темнее. */

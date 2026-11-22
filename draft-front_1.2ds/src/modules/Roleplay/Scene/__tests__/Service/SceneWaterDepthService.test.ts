@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
+import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_OBSTACLES';
+import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
+import { SceneWaterDepthService } from '@/modules/Roleplay/Scene/Service/SceneWaterDepthService';
 import { signedDistanceField } from '@/modules/Roleplay/Scene/Service/SceneSurfaceDistance';
+
+const waterElement: SceneElement = {
+  id: 3,
+  boardId: 1,
+  kind: 'terrain',
+  shape: { type: 'rect', x: 0, y: 0, w: 300, h: 200 },
+  props: { kind: 'water' },
+  sortOrder: 0,
+  targetBoardId: null,
+  asset: null,
+};
 
 /** Маска из строк: `#` — вода, `.` — берег. */
 const maskOf = (rows: string[]): { mask: Float32Array; cols: number; rows: number } => {
@@ -75,5 +89,45 @@ describe('signedDistanceField', () => {
     expect(signed[3 * cols + 2]).toBeCloseTo(0.5);
     expect(signed[2 * cols + 4]).toBeCloseTo(0.5);
     expect(signed[1 * cols + 1]).toBeGreaterThan(1);
+  });
+
+  it('поле оснований использует сетку воды и шкалу из константы', () => {
+    const service = new SceneWaterDepthService();
+    const depth = service.field(waterElement, 64);
+    const field = service.obstacleField(
+      waterElement,
+      64,
+      [0, 0],
+      [
+        {
+          points: [
+            [100, 100],
+            [130, 100],
+            [130, 130],
+          ],
+        },
+      ],
+    );
+
+    expect(field.bounds).toEqual(depth.bounds);
+    expect(field.distanceScale).toBe(64 * SCENE_WATER_OBSTACLES.distanceIpari);
+    // Повторный вызов отдаёт закэшированную текстуру.
+    expect(
+      service.obstacleField(
+        waterElement,
+        64,
+        [0, 0],
+        [
+          {
+            points: [
+              [100, 100],
+              [130, 100],
+              [130, 130],
+            ],
+          },
+        ],
+      ).data,
+    ).toBe(field.data);
+    service.destroy();
   });
 });

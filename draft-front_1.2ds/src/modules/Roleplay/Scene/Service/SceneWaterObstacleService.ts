@@ -5,18 +5,21 @@ import type { SceneWaterObstacle } from '@/modules/Roleplay/Scene/Dto/SceneWater
 import { sceneDecorFootprint, type SceneWorldFootprint } from '@/modules/Roleplay/Scene/Service/SceneDecorFootprint';
 import { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/sceneGeometryService';
 
+/** Число вершин для кругового основания: в SDF он идёт тем же полигоном. */
+const CIRCLE_SIDES = 16;
+
 /**
- * Круги предметов, которые вода должна обтекать.
+ * Основания предметов, которые вода должна обтекать.
  *
- * Источник — основание декора, а не размер спрайта: непроходимая площадка и
- * контактная пена обязаны совпадать. Полигон сводится к описанной окружности —
- * шейдеру нужен один круг на предмет, а форма основания видна в навмеше.
+ * Источник — `props.footprint` декора, а не размер спрайта: непроходимая
+ * площадка и контактная пена обязаны совпадать. Полигон уходит в шейдер как
+ * есть; круг из старых сцен аппроксимируется 16 вершинами.
  */
 export class SceneWaterObstacleService {
-  /** Круги у заданного водоёма, в мировых координатах сцены. */
+  /** Основания у заданного водоёма, в мировых координатах сцены. */
   collect(elements: readonly SceneElement[], water: SceneElement, resolution: number): SceneWaterObstacle[] {
     const bounds = sceneGeometryService.bounds(water.shape);
-    // Пена живёт снаружи предмета, поэтому запас должен быть шире её полосы.
+    // Пена живёт снаружи предмета, поэтому запас шире её полосы.
     const margin = resolution * 1.5;
     const result: SceneWaterObstacle[] = [];
 
@@ -30,13 +33,12 @@ export class SceneWaterObstacleService {
         continue;
       }
 
-      const circle = this.circleOf(footprint);
-      if (circle === null || !this.overlaps(circle, bounds, margin)) {
+      const points = this.polygonOf(footprint);
+      if (points === null || !this.overlaps(points, bounds, margin)) {
         continue;
       }
 
-      const phase = (((element.id % 17) + 17) % 17) * 0.37;
-      result.push({ center: circle.center, radius: circle.radius, phase });
+      result.push({ points });
       if (result.length >= SCENE_WATER_OBSTACLES.limit) {
         break;
       }
@@ -45,38 +47,48 @@ export class SceneWaterObstacleService {
     return result;
   }
 
-  /** Описанная окружность основания: у круга она точная, у полигона — по вершинам. */
-  private circleOf(footprint: SceneWorldFootprint): { center: ScenePoint; radius: number } | null {
-    if (footprint.shape === 'circle') {
-      return footprint.radius > 0 ? { center: footprint.center, radius: footprint.radius } : null;
+  /** Мировые вершины основания: полигон как есть, круг — набором точек. */
+  private polygonOf(footprint: SceneWorldFootprint): ScenePoint[] | null {
+    if (footprint.shape === 'polygon') {
+      return footprint.points.length >= 3 ? [...footprint.points] : null;
     }
 
-    if (footprint.points.length < 3) {
+    if (footprint.radius <= 0) {
       return null;
     }
 
-    const center: ScenePoint = [
-      footprint.points.reduce((sum, point) => sum + point[0], 0) / footprint.points.length,
-      footprint.points.reduce((sum, point) => sum + point[1], 0) / footprint.points.length,
-    ];
-    const radius = Math.max(...footprint.points.map((point) => Math.hypot(point[0] - center[0], point[1] - center[1])));
+    return Array.from({ length: CIRCLE_SIDES }, (_, index): ScenePoint => {
+      const angle = (index / CIRCLE_SIDES) * Math.PI * 2;
 
-    return radius > 0 ? { center, radius } : null;
+      return [
+        footprint.center[0] + Math.cos(angle) * footprint.radius,
+        footprint.center[1] + Math.sin(angle) * footprint.radius,
+      ];
+    });
   }
 
-  /** Круг задевает границы воды с запасом. */
+  /** Полигон задевает границы воды с запасом. */
   private overlaps(
-    circle: { center: ScenePoint; radius: number },
+    points: readonly ScenePoint[],
     bounds: { x: number; y: number; width: number; height: number },
     margin: number,
   ): boolean {
-    const reach = circle.radius + margin;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const point of points) {
+      minX = Math.min(minX, point[0]);
+      minY = Math.min(minY, point[1]);
+      maxX = Math.max(maxX, point[0]);
+      maxY = Math.max(maxY, point[1]);
+    }
 
     return (
-      circle.center[0] + reach >= bounds.x &&
-      circle.center[0] - reach <= bounds.x + bounds.width &&
-      circle.center[1] + reach >= bounds.y &&
-      circle.center[1] - reach <= bounds.y + bounds.height
+      maxX + margin >= bounds.x &&
+      minX - margin <= bounds.x + bounds.width &&
+      maxY + margin >= bounds.y &&
+      minY - margin <= bounds.y + bounds.height
     );
   }
 }

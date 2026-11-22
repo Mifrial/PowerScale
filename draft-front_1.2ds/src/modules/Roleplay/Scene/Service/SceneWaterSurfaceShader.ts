@@ -1,9 +1,7 @@
 import { Shader, UniformGroup, compileHighShaderGlProgram, localUniformBitGl, roundPixelsBitGl } from 'pixi.js';
 import type { Texture } from 'pixi.js';
-import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_OBSTACLES';
-import type { SceneWaterObstacle } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacle';
+import type { SceneWaterObstacleField } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacleField';
 import { waterObstacleGlsl } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleShaderSource';
-import { waterObstacleUniforms } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleUniforms';
 import { WATER_NOISE_GLSL } from '@/modules/Roleplay/Scene/Service/SceneWaterShaderSource';
 
 /**
@@ -105,8 +103,7 @@ const SURFACE_BIT = {
 
       // Камень в русле: контактная пена и расходящаяся рябь идут от его
       // основания, а не от берега, поэтому они следуют за масштабом спрайта.
-      vec4 rock = waterObstacleAt(vWorld);
-      float rockContact = waterObstacleContact(rock.x);
+      float rockContact = waterObstacleContact(vWorld);
 
       // uLod гасит волны, когда их тайл становится мельче пикселя: иначе
       // в отдалении блики превращаются в звёздную пыль.
@@ -115,7 +112,7 @@ const SURFACE_BIT = {
         + waterSlope(vChannel, uSeed + 31.7, uTime, uSwellScale, uNoiseStretch, uSwellSpeed) * uSwellLod
         + rippleSlope;
       // Мелкая рябь наклоняет нормали сильнее: именно она даёт быстрые искры.
-      slope += waterObstacleSlope(rock, uTime) * rockContact;
+      slope += waterObstacleSlope(vWorld, uTime);
       vec3 normal = normalize(vec3(-slope * (uBump + uRippleBump * uRippleLod), 1.0));
 
       vec3 halfDir = normalize(normalize(uSun) + vec3(0.0, 0.0, 1.0));
@@ -258,10 +255,12 @@ export interface SceneWaterSurfaceOptions {
   skyIntensity: number;
   /** Базовая прозрачность плёнки воды. */
   baseAlpha: number;
-  /** Круги предметов в воде: пена и рябь у их оснований. */
-  obstacles: readonly SceneWaterObstacle[];
+  /** SDF оснований предметов: пена и рябь по форме их непроходимой площадки. */
+  obstacleField: SceneWaterObstacleField;
   /** Единиц сцены на ипари. */
   obstacleScale: number;
+  /** Есть ли хоть одно основание: пустая текстура не должна давать пену. */
+  obstacleEnabled: boolean;
 }
 
 /**
@@ -320,17 +319,26 @@ export class SceneWaterSurfaceShader {
       uSkyColor: { value: new Float32Array(options.skyColor), type: 'vec3<f32>' },
       uSkyIntensity: { value: options.skyIntensity, type: 'f32' },
       uBaseAlpha: { value: options.baseAlpha, type: 'f32' },
-      uObstacles: {
-        value: waterObstacleUniforms(options.obstacles),
+      uObstacleRect: {
+        value: new Float32Array([
+          options.obstacleField.bounds.x,
+          options.obstacleField.bounds.y,
+          options.obstacleField.bounds.width,
+          options.obstacleField.bounds.height,
+        ]),
         type: 'vec4<f32>',
-        size: SCENE_WATER_OBSTACLES.limit,
       },
-      uObstacleCount: { value: Math.min(options.obstacles.length, SCENE_WATER_OBSTACLES.limit), type: 'f32' },
+      uObstacleDistanceScale: { value: options.obstacleField.distanceScale, type: 'f32' },
       uObstacleScale: { value: options.obstacleScale, type: 'f32' },
+      uObstacleEnabled: { value: options.obstacleEnabled ? 1 : 0, type: 'f32' },
     });
     const shader = new Shader({
       glProgram: this.program,
-      resources: { surfaceUniforms: uniforms, uField: options.field.source },
+      resources: {
+        surfaceUniforms: uniforms,
+        uField: options.field.source,
+        uObstacleField: options.obstacleField.data.source,
+      },
     });
 
     return {

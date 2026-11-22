@@ -1105,8 +1105,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
       this.water.setIslands(waterId, holes);
     }
 
-    // Круги оснований декора должны быть известны до первого кадра воды:
-    // контактная пена и рябь считаются в шейдере по тем же кругам, что и
+    // Основания декора должны быть известны до первого кадра воды:
+    // контактная пена и рябь считаются по тем же полигонам, что и
     // непроходимая площадка в навмеше.
     this.water.clearObstacles();
     for (const water of waterElements) {

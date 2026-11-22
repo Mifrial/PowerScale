@@ -1,7 +1,10 @@
 import { Texture } from 'pixi.js';
+import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_OBSTACLES';
 import type { SceneBounds } from '@/modules/Roleplay/Scene/Dto/SceneBounds';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
+import type { SceneWaterObstacle } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacle';
+import type { SceneWaterObstacleField } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacleField';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
 import { signedDistanceField } from '@/modules/Roleplay/Scene/Service/SceneSurfaceDistance';
 import { sceneCurveService } from '@/modules/Roleplay/Scene/Service/Instance/sceneCurveService';
@@ -42,6 +45,9 @@ const NOISE_IPARI = 0.4;
 /** Пустой список островов: общий экземпляр, чтобы не аллоцировать на каждый вызов. */
 const NO_HOLES: readonly ScenePoint[][] = [];
 
+/** Пустой набор оснований: общий экземпляр для воды без предметов. */
+const NO_OBSTACLES: readonly SceneWaterObstacle[] = [];
+
 /** Поле глубины водоёма: сетка расстояний, текстура данных и готовая рампа. */
 export interface SceneWaterDepth {
   /** Границы поля: силуэт воды плюс запас под накат. */
@@ -77,8 +83,17 @@ export interface SceneWaterDepth {
  * иначе вода не сможет наехать на берег. Знаковая дистанция пишется в
  * текстуру данных — по ней шейдеры строят поглощение, кромку и преломление.
  */
+/** Заглушка для воды без предметов: шейдер отсекает её флагом. */
+const EMPTY_OBSTACLE_FIELD: SceneWaterObstacleField = {
+  bounds: { x: 0, y: 0, width: 1, height: 1 },
+  distanceScale: 1,
+  data: Texture.WHITE,
+};
+
 export class SceneWaterDepthService {
   private readonly cache = new Map<number, { key: string; field: SceneWaterDepth }>();
+
+  private readonly obstacleCache = new Map<number, { key: string; field: SceneWaterObstacleField }>();
 
   /** Ключ дырок по массиву контуров: контуры те же между вызовами, хэш — один раз. */
   private readonly holeKeys = new WeakMap<readonly ScenePoint[][], string>();
@@ -115,6 +130,40 @@ export class SceneWaterDepthService {
     this.cache.set(element.id, { key, field });
 
     return field;
+  }
+
+  /**
+   * SDF оснований предметов на сетке поля глубины.
+   *
+   * Расстояние до реального полигона даёт пену по форме непроходимой
+   * площадки. Текстура кэшируется вместе с водой: пока не изменилась
+   * геометрия или основания, перепекать нечего.
+   */
+  obstacleField(
+    element: SceneElement,
+    resolution: number,
+    endPads: readonly [number, number] = [0, 0],
+    obstacles: readonly SceneWaterObstacle[] = NO_OBSTACLES,
+  ): SceneWaterObstacleField {
+    if (obstacles.length === 0) {
+      return EMPTY_OBSTACLE_FIELD;
+    }
+
+    const field = this.field(element, resolution, endPads);
+    const key = `${Math.max(1, resolution)}|${endPads[0]},${endPads[1]}|${JSON.stringify(obstacles)}`;
+    const cached = this.obstacleCache.get(element.id);
+    if (cached !== undefined && cached.key === key) {
+      return cached.field;
+    }
+
+    if (cached !== undefined && cached.field.data !== Texture.WHITE) {
+      cached.field.data.destroy(true);
+    }
+
+    const baked = this.bakeObstacles(field, resolution, obstacles);
+    this.obstacleCache.set(element.id, { key, field: baked });
+
+    return baked;
   }
 
   /** Глубина в точке в единицах сцены; вне водоёма — ноль. */
@@ -168,6 +217,12 @@ export class SceneWaterDepthService {
       }
     });
     this.cache.clear();
+    this.obstacleCache.forEach(({ field }) => {
+      if (field.data !== Texture.WHITE) {
+        field.data.destroy(true);
+      }
+    });
+    this.obstacleCache.clear();
   }
 
   private bake(
@@ -278,6 +333,61 @@ export class SceneWaterDepthService {
     }
 
     return { bounds, water, cell, cols, rows, depth, scale, data: dataTexture, texture };
+  }
+
+  /** Запекает знаковую дистанцию до оснований и направление её градиента. */
+  private bakeObstacles(
+    field: SceneWaterDepth,
+    resolution: number,
+    obstacles: readonly SceneWaterObstacle[],
+  ): SceneWaterObstacleField {
+    const { cols, rows, cell, bounds } = field;
+    const mask = new Float32Array(cols * rows);
+    const polygons = obstacles.map((obstacle) => [...obstacle.points]);
+
+    for (let row = 0; row < rows; row += 1) {
+      for (let column = 0; column < cols; column += 1) {
+        const point: ScenePoint = [bounds.x + (column + 0.5) * cell, bounds.y + (row + 0.5) * cell];
+        mask[row * cols + column] = polygons.some((polygon) => sceneGeometryService.pointInPolygon(point, polygon))
+          ? 1
+          : 0;
+      }
+    }
+
+    const signed = signedDistanceField(mask, cols, rows);
+    const distanceScale = Math.max(1, resolution * SCENE_WATER_OBSTACLES.distanceIpari);
+    const canvas = document.createElement('canvas');
+    canvas.width = cols;
+    canvas.height = rows;
+    const context = canvas.getContext('2d');
+    const image = context?.createImageData(cols, rows);
+
+    if (context !== null && image !== undefined) {
+      const data = image.data;
+      for (let row = 0; row < rows; row += 1) {
+        for (let column = 0; column < cols; column += 1) {
+          const index = row * cols + column;
+          const distance = signed[index] * cell;
+          const gradientX =
+            signed[row * cols + Math.min(cols - 1, column + 1)] - signed[row * cols + Math.max(0, column - 1)];
+          const gradientY =
+            signed[Math.min(rows - 1, row + 1) * cols + column] - signed[Math.max(0, row - 1) * cols + column];
+          const length = Math.hypot(gradientX, gradientY) || 1;
+          const offset = index * 4;
+          data[offset] = Math.round(Math.min(1, Math.max(0, (distance / distanceScale) * 0.5 + 0.5)) * 255);
+          data[offset + 1] = Math.round(((gradientX / length) * 0.5 + 0.5) * 255);
+          data[offset + 2] = Math.round(((gradientY / length) * 0.5 + 0.5) * 255);
+          data[offset + 3] = 255;
+        }
+      }
+      context.putImageData(image, 0, 0);
+      const dataTexture = Texture.from(canvas);
+      dataTexture.source.scaleMode = 'linear';
+
+      return { bounds, distanceScale, data: dataTexture };
+    }
+
+    return { bounds, distanceScale, data: Texture.WHITE };
   }
 
   /** Растровая маска силуэта: 1 внутри, 0 снаружи, с мягким краем. */

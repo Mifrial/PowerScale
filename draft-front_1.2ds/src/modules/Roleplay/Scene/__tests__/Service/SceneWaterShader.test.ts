@@ -8,6 +8,13 @@ import type { SceneRiverBodyOptions } from '@/modules/Roleplay/Scene/Service/Sce
 import { SceneRiverSurfaceShader } from '@/modules/Roleplay/Scene/Service/SceneRiverSurfaceShader';
 import type { SceneRiverSurfaceOptions } from '@/modules/Roleplay/Scene/Service/SceneRiverSurfaceShader';
 import type { SceneWaterSurfaceOptions } from '@/modules/Roleplay/Scene/Service/SceneWaterSurfaceShader';
+import type { SceneWaterObstacleField } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacleField';
+
+const obstacleField = (): SceneWaterObstacleField => ({
+  bounds: { x: 0, y: 0, width: 1, height: 1 },
+  distanceScale: 1,
+  data: Texture.WHITE,
+});
 
 const bodyOptions = (): SceneWaterBodyOptions => ({
   field: Texture.WHITE,
@@ -75,8 +82,9 @@ const bodyOptions = (): SceneWaterBodyOptions => ({
   toneScale: 0.01,
   toneSpeed: 0.02,
   toneMix: 0.06,
-  obstacles: [],
+  obstacleField: obstacleField(),
   obstacleScale: 64,
+  obstacleEnabled: false,
 });
 
 const surfaceOptions = (): SceneWaterSurfaceOptions => ({
@@ -122,8 +130,9 @@ const surfaceOptions = (): SceneWaterSurfaceOptions => ({
   skyColor: [1, 1, 1],
   skyIntensity: 0.5,
   baseAlpha: 0.1,
-  obstacles: [],
+  obstacleField: obstacleField(),
   obstacleScale: 64,
+  obstacleEnabled: false,
 });
 
 const riverBodyOptions = (): SceneRiverBodyOptions => ({
@@ -203,8 +212,9 @@ const riverBodyOptions = (): SceneRiverBodyOptions => ({
   toneScale: 0.01,
   toneSpeed: 0.02,
   toneMix: 0.06,
-  obstacles: [],
+  obstacleField: obstacleField(),
   obstacleScale: 64,
+  obstacleEnabled: false,
 });
 
 const riverSurfaceOptions = (): SceneRiverSurfaceOptions => ({
@@ -254,8 +264,9 @@ const riverSurfaceOptions = (): SceneRiverSurfaceOptions => ({
   skyColor: [1, 1, 1],
   skyIntensity: 0.2,
   baseAlpha: 0.04,
-  obstacles: [],
+  obstacleField: obstacleField(),
   obstacleScale: 64,
+  obstacleEnabled: false,
 });
 
 describe('шейдеры воды', () => {

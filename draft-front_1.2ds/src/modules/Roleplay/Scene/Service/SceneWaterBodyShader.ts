@@ -1,9 +1,7 @@
 import { Shader, UniformGroup, compileHighShaderGlProgram, localUniformBitGl, roundPixelsBitGl } from 'pixi.js';
 import type { Texture } from 'pixi.js';
-import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_OBSTACLES';
-import type { SceneWaterObstacle } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacle';
+import type { SceneWaterObstacleField } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacleField';
 import { waterObstacleGlsl } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleShaderSource';
-import { waterObstacleUniforms } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleUniforms';
 import { WATER_CAUSTICS_GLSL, WATER_NOISE_GLSL } from '@/modules/Roleplay/Scene/Service/SceneWaterShaderSource';
 
 /**
@@ -143,8 +141,7 @@ const BODY_BIT = {
       wet *= smoothstep(0.3, 0.6, wetPatch + 0.3);
       if (waterMask < 0.004 && wet < 0.004) discard;
 
-      vec4 rock = waterObstacleAt(vWorld);
-      float rockContact = waterObstacleContact(rock.x);
+      float rockContact = waterObstacleContact(vWorld);
 
       float depth = max(edgeDist, 0.0);
       // uLod гасит волны, когда их тайл становится мельче пикселя: иначе
@@ -154,8 +151,7 @@ const BODY_BIT = {
       // Мелкая рябь двигает и дно: поверхность не читается ровной, даже когда
       // сама плёнка почти прозрачна.
       vec2 rippleSlope = waterSlope(vChannel, uSeed + 71.3, uTime, uRippleScale, 1.0, uRippleSpeed) * uRippleLod;
-      vec2 slope = slopeFine + slopeSwell + rippleSlope
-        + waterObstacleSlope(rock, uTime) * rockContact;
+      vec2 slope = slopeFine + slopeSwell + rippleSlope + waterObstacleSlope(vWorld, uTime);
 
       // У уреза преломление гаснет: иначе дно на кромке вылезает на берег.
       float shoal = smoothstep(0.0, uRefraction * 2.0, depth);
@@ -385,10 +381,12 @@ export interface SceneWaterBodyOptions {
   toneSpeed: number;
   /** Амплитуда зон тона: доля, на которую гуляет оттенок. */
   toneMix: number;
-  /** Круги предметов в воде: мокрый мениск и рябь у оснований. */
-  obstacles: readonly SceneWaterObstacle[];
+  /** SDF оснований предметов: мокрый мениск и рябь по форме площадки. */
+  obstacleField: SceneWaterObstacleField;
   /** Единиц сцены на ипари. */
   obstacleScale: number;
+  /** Есть ли хоть одно основание. */
+  obstacleEnabled: boolean;
 }
 
 /**
@@ -468,13 +466,18 @@ export class SceneWaterBodyShader {
       uToneScale: { value: options.toneScale, type: 'f32' },
       uToneSpeed: { value: options.toneSpeed, type: 'f32' },
       uToneMix: { value: options.toneMix, type: 'f32' },
-      uObstacles: {
-        value: waterObstacleUniforms(options.obstacles),
+      uObstacleRect: {
+        value: new Float32Array([
+          options.obstacleField.bounds.x,
+          options.obstacleField.bounds.y,
+          options.obstacleField.bounds.width,
+          options.obstacleField.bounds.height,
+        ]),
         type: 'vec4<f32>',
-        size: SCENE_WATER_OBSTACLES.limit,
       },
-      uObstacleCount: { value: Math.min(options.obstacles.length, SCENE_WATER_OBSTACLES.limit), type: 'f32' },
+      uObstacleDistanceScale: { value: options.obstacleField.distanceScale, type: 'f32' },
       uObstacleScale: { value: options.obstacleScale, type: 'f32' },
+      uObstacleEnabled: { value: options.obstacleEnabled ? 1 : 0, type: 'f32' },
     });
     const shader = new Shader({
       glProgram: this.program,
@@ -485,6 +488,7 @@ export class SceneWaterBodyShader {
         uField: options.field.source,
         uBed: options.bed.source,
         uSand: options.sand.source,
+        uObstacleField: options.obstacleField.data.source,
       },
     });
 
