@@ -5,12 +5,10 @@ import { SCENE_TOOLS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_TOOLS
 
 const props = defineProps<{
   tool: SceneTool;
-  hasSelection: boolean;
 }>();
 
 const emit = defineEmits<{
   'update:tool': [tool: SceneTool];
-  remove: [];
 }>();
 
 /** Подписи групп инструментов с общей кнопкой. */
@@ -120,14 +118,6 @@ function isGroupActive(entry: { tools: SceneToolDefinition[] }): boolean {
         </v-btn-group>
       </template>
     </div>
-
-    <template v-if="props.hasSelection">
-      <v-divider vertical class="mx-1" />
-
-      <v-btn variant="tonal" color="error" prepend-icon="mdi-delete" size="small" @click="emit('remove')">
-        Удалить
-      </v-btn>
-    </template>
   </div>
 </template>
 

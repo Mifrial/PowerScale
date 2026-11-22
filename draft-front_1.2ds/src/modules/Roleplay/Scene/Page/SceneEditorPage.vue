@@ -1500,7 +1500,7 @@ function messageOf(exception: unknown): string {
       {{ notice }}
     </v-alert>
 
-    <SceneToolbar v-if="!preview" v-model:tool="tool" :has-selection="selection.length > 0" @remove="removeSelected" />
+    <SceneToolbar v-if="!preview" v-model:tool="tool" />
 
     <v-card v-if="!preview && tool === 'floor'" variant="outlined" class="scene-editor__floor-tool mt-2">
       <div class="scene-editor__floor-tool-row">
