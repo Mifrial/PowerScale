@@ -162,7 +162,7 @@ const SURFACE_BIT = {
       float foam = foamTex * foamBand * (0.15 + 0.85 * foamMask) * uFoamAlpha
         + foamLine * uFoamLineAlpha;
       foam = clamp(foam, 0.0, 1.0);
-      float rockFoam = rockContact * (0.45 + 0.55 * foamMask) * uFoamAlpha;
+      float rockFoam = waterObstacleFoam(vWorld, rockContact) * (0.6 + 0.4 * foamMask) * uFoamAlpha;
       foam = clamp(foam + rockFoam, 0.0, 1.0);
 
       // Фейковое небо: слабое, чтобы река не превращалась в морскую гладь.
