@@ -9,4 +9,8 @@ export interface GameNpcListItem {
   /** Ревизия и мир сохранённого листа: нужны для признака «требует перехода». */
   rulesRevision?: number | null;
   spaceCode?: string | null;
+  /** Пачка спавна: строки с одним id сворачиваются в списке. */
+  batchId?: number | null;
+  /** Существо-источник экземпляра. */
+  creatureId?: number | null;
 }

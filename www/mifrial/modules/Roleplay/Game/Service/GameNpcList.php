@@ -214,6 +214,8 @@ final class GameNpcList
                     self::withColors($tagsByNpc[$record->getId()] ?? [], $colors),
                     is_int($revision) ? $revision : null,
                     is_string($spaceCode) ? $spaceCode : null,
+                    $record->getBatchId(),
+                    $record->getCreatureId(),
                 ))->toJson();
             },
             $records,

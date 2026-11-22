@@ -1,3 +1,4 @@
+import type { BestiaryPackAttachment } from '@/modules/Roleplay/Game/Dto/BestiaryPackAttachment';
 import type { Game } from '@/modules/Roleplay/Game/Dto/Game';
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
 import type { GameStateSnapshot } from '@/modules/Roleplay/Game/Dto/GameStateSnapshot';
@@ -56,6 +57,8 @@ import type { GameRuntimeEntityBatchResult } from '@/modules/Roleplay/Game/Dto/G
 import type { GameRuntimeEntityProjection } from '@/modules/Roleplay/Game/Dto/GameRuntimeEntityProjection';
 import type { GameNpcListQuery } from '@/modules/Roleplay/Game/Dto/GameNpcListQuery';
 import type { GameNpcListResult } from '@/modules/Roleplay/Game/Dto/GameNpcListResult';
+import type { SpawnBestiaryData } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryData';
+import type { SpawnBestiaryResult } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryResult';
 import type { GameRoster } from '@/modules/Roleplay/Game/Dto/GameRoster';
 import type { GameSheets } from '@/modules/Roleplay/Game/Dto/GameSheets';
 import type { GameParticipantCandidateQuery } from '@/modules/Roleplay/Game/Dto/GameParticipantCandidateQuery';
@@ -171,6 +174,12 @@ export interface IGameApi {
   /** NPC по одному id: игру отдаёт сервер, если актору она видна. */
   findNpc(npcId: number, signal?: AbortSignal): Promise<GameNpcRef>;
   createNpc(gameId: number, data: CreateNpcData, signal?: AbortSignal): Promise<GameNpc>;
+  /** Спавн пачки существ как обычных NPC; повтор ключа возвращает тот же результат. */
+  spawnBestiary(gameId: number, data: SpawnBestiaryData, signal?: AbortSignal): Promise<SpawnBestiaryResult>;
+  /** Подключает вариацию пака бестиария; несовпадение ревизии — GameApiError.code. */
+  attachBestiaryPack(gameId: number, variationId: number, signal?: AbortSignal): Promise<BestiaryPackAttachment>;
+  detachBestiaryPack(gameId: number, variationId: number, signal?: AbortSignal): Promise<void>;
+  getBestiaryPacks(gameId: number, signal?: AbortSignal): Promise<BestiaryPackAttachment[]>;
   proposeNpc(gameId: number, data: CreateNpcData, signal?: AbortSignal): Promise<GameNpc>;
   updateNpc(npcId: number, data: UpdateNpcData, signal?: AbortSignal): Promise<GameNpc>;
   translateNpc(npcId: number, data: UpdateNpcData, signal?: AbortSignal): Promise<GameNpc>;

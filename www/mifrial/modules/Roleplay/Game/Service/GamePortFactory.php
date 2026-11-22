@@ -14,6 +14,10 @@ use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Core\User\Interface\Container\IUserContainer;
 use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Core\User\Interface\Service\IUserAccounts;
+use Mifrial\Roleplay\Bestiary\Interface\Container\IBestiaryContainer;
+use Mifrial\Roleplay\Bestiary\Interface\Service\IBestiaryCreatures;
+use Mifrial\Roleplay\Bestiary\Interface\Service\IBestiaryGameScope;
+use Mifrial\Roleplay\Bestiary\Interface\Service\IBestiaryPacks;
 use Mifrial\Roleplay\Character\Interface\Container\ICharacterContainer;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterActualMutations;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
@@ -27,7 +31,9 @@ use Mifrial\Roleplay\Game\Interface\Service\IGames;
 use Mifrial\Roleplay\Game\Repository\GameActionRepository;
 use Mifrial\Roleplay\Game\Repository\GameActiveEffectRepository;
 use Mifrial\Roleplay\Game\Repository\GameBattleRepository;
+use Mifrial\Roleplay\Game\Repository\GameBestiaryPackRepository;
 use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
+use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
 use Mifrial\Roleplay\Game\Repository\GameInvitationRepository;
 use Mifrial\Roleplay\Game\Repository\GameJoinRequestRepository;
 use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
@@ -36,6 +42,7 @@ use Mifrial\Roleplay\Game\Repository\GameNpcTagColorRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcTagRepository;
 use Mifrial\Roleplay\Game\Repository\GameRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
+use Mifrial\Roleplay\Game\Table\GameBestiaryPackTable;
 use Mifrial\Roleplay\RuleSpace\Interface\Container\IRuleSpaceContainer;
 use Mifrial\Roleplay\RuleSpace\Interface\Service\IRuleSpaces;
 
@@ -175,6 +182,25 @@ final class GamePortFactory
     }
 
     /**
+     * Игровая область бестиария; реализация порта объявлена в Bestiary.
+     *
+     * @param IServiceLocator $serviceLocator Каталог контейнеров.
+     *
+     * @return IBestiaryGameScope Порт.
+     *
+     * @throws KernelException Если нет шлюза.
+     */
+    public function createBestiaryScope(IServiceLocator $serviceLocator): IBestiaryGameScope
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+
+        return new GameBestiaryScope(
+            $this->create($serviceLocator),
+            new GameMemberRepository($gateway),
+        );
+    }
+
+    /**
      * HTTP секций строки персонажа.
      *
      * @param IServiceLocator $serviceLocator Каталог контейнеров.
@@ -305,6 +331,75 @@ final class GamePortFactory
             ),
             $colorRepository,
         );
+    }
+
+    /**
+     * HTTP сценарий спавна пачки существ.
+     *
+     * @param IServiceLocator $serviceLocator Каталог контейнеров.
+     *
+     * @return GameBestiarySpawnHttp Сценарий.
+     *
+     * @throws KernelException Если нет порта.
+     */
+    public function createSpawnBestiaryHttp(IServiceLocator $serviceLocator): GameBestiarySpawnHttp
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+        $games = $this->create($serviceLocator);
+        $npcRepository = new GameNpcRepository($gateway);
+        $documents = new GameNpcDocument();
+        $translator = new GameNpcTranslate(
+            $this->sheetEngines($serviceLocator),
+            $documents,
+            $npcRepository,
+            $this->ruleSlices($serviceLocator),
+        );
+        $spawner = new GameBestiarySpawner(
+            $games,
+            $npcRepository,
+            $translator,
+            $documents,
+            $this->bestiaryCreatures($serviceLocator),
+            new GameCommandRepository($gateway),
+            new GameReplayTransaction($gateway),
+        );
+
+        $bestiaryPacks = new GameBestiaryPacks(
+            new GameBestiaryPackRepository($gateway->open(GameBestiaryPackTable::class)->records()),
+            $this->createBestiaryScope($serviceLocator),
+            $this->bestiaryPacks($serviceLocator),
+            new GameWorldGate($this->ruleSpaces($serviceLocator)),
+        );
+
+        return new GameBestiarySpawnHttp(
+            $this->userAccess($serviceLocator),
+            $games,
+            $spawner,
+            new GameNpcVisibility(),
+            $bestiaryPacks,
+        );
+    }
+
+    /**
+     * HTTP-сценарий подключения паков бестиария.
+     *
+     * @param IServiceLocator $serviceLocator Каталог контейнеров.
+     *
+     * @return GameBestiaryPackHttp Сценарий.
+     *
+     * @throws KernelException Если порт отсутствует.
+     */
+    public function createBestiaryPackHttp(IServiceLocator $serviceLocator): GameBestiaryPackHttp
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+        $packs = new GameBestiaryPacks(
+            new GameBestiaryPackRepository($gateway->open(GameBestiaryPackTable::class)->records()),
+            $this->createBestiaryScope($serviceLocator),
+            $this->bestiaryPacks($serviceLocator),
+            new GameWorldGate($this->ruleSpaces($serviceLocator)),
+        );
+
+        return new GameBestiaryPackHttp($this->userAccess($serviceLocator), $packs);
     }
 
     /**
@@ -620,6 +715,44 @@ final class GamePortFactory
         }
 
         return $characters;
+    }
+
+    /**
+     * Публичный порт бестиария с проверкой прав.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return IBestiaryCreatures Порт.
+     *
+     * @throws KernelException Если порта нет.
+     */
+    private function bestiaryCreatures(IServiceLocator $serviceLocator): IBestiaryCreatures
+    {
+        $creatures = $serviceLocator->get(IBestiaryContainer::class)->get(IBestiaryCreatures::class);
+        if (!$creatures instanceof IBestiaryCreatures) {
+            throw new KernelException('PORT_TYPE', 'Game requires IBestiaryCreatures');
+        }
+
+        return $creatures;
+    }
+
+    /**
+     * Порт паков бестиария.
+     *
+     * @param IServiceLocator $serviceLocator Каталог контейнеров.
+     *
+     * @return IBestiaryPacks Порт.
+     *
+     * @throws KernelException Если порт отсутствует.
+     */
+    private function bestiaryPacks(IServiceLocator $serviceLocator): IBestiaryPacks
+    {
+        $packs = $serviceLocator->get(IBestiaryContainer::class)->get(IBestiaryPacks::class);
+        if (!$packs instanceof IBestiaryPacks) {
+            throw new KernelException('PORT_TYPE', 'Game requires IBestiaryPacks');
+        }
+
+        return $packs;
     }
 
     /**

@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 391,
-        "plans": 264,
+        "documents": 394,
+        "plans": 267,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 8,
             "specs": 22,
-            "tr": 293,
+            "tr": 296,
             "tz": 2
         },
         "byZoneState": {
@@ -71,13 +71,13 @@
             },
             "tr": {
                 "нет": 27,
-                "СДЕЛАНО": 178,
+                "СДЕЛАНО": 186,
                 "ОТЛОЖЕН": 4,
-                "ПЛАН": 20,
+                "В РАБОТЕ": 13,
                 "ЧАСТИЧНО": 42,
+                "ПЛАН": 14,
                 "СНИМОК": 9,
-                "ОТМЕНЁН": 1,
-                "В РАБОТЕ": 12
+                "ОТМЕНЁН": 1
             },
             "tz": {
                 "нет": 1,
@@ -87,9 +87,9 @@
         "byState": {
             "СНИМОК": 66,
             "нет": 58,
-            "СДЕЛАНО": 180,
-            "ПЛАН": 23,
-            "В РАБОТЕ": 13,
+            "СДЕЛАНО": 188,
+            "ПЛАН": 17,
+            "В РАБОТЕ": 14,
             "ОТЛОЖЕН": 8,
             "ЧАСТИЧНО": 42,
             "ОТМЕНЁН": 1
@@ -337,21 +337,21 @@
             }
         },
         "—": {
-            "docs": 147,
+            "docs": 150,
             "state": {
                 "СНИМОК": 58,
                 "нет": 47,
-                "СДЕЛАНО": 16,
-                "ПЛАН": 14,
-                "В РАБОТЕ": 1,
+                "СДЕЛАНО": 24,
+                "ПЛАН": 8,
+                "В РАБОТЕ": 2,
                 "ОТЛОЖЕН": 5,
                 "ЧАСТИЧНО": 6
             },
             "layer": {
-                "PHP": 13,
-                "НИГДЕ": 8,
-                "VUE": 18,
-                "МОК": 6
+                "PHP": 17,
+                "НИГДЕ": 7,
+                "VUE": 22,
+                "МОК": 10
             }
         }
     },
@@ -2273,10 +2273,10 @@
             "layers": [],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 33708,
-            "lines": 298,
+            "bytes": 35061,
+            "lines": 300,
             "modules": [],
-            "linksCount": 37,
+            "linksCount": 40,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/TR.md",
@@ -2288,6 +2288,8 @@
                 "docs/tr/battleground-system.md",
                 "docs/tr/bestiary-concept.md",
                 "docs/tr/bestiary-plan-02.md",
+                "docs/tr/bestiary-plan-06.md",
+                "docs/tr/bestiary-plan-07.md",
                 "docs/tr/cache-plan-01.md",
                 "docs/tr/character-plan-01.md",
                 "docs/tr/character-plan-03.md",
@@ -2592,59 +2594,9 @@
             "title": "Концепт «Бестиарий» — существа и экземпляры существа",
             "zone": "tr",
             "kind": "canon",
-            "state": "ПЛАН",
+            "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~ПЛАН~ — концепт согласован 2026-11-19; реализации нет.",
-            "layers": [
-                "НИГДЕ"
-            ],
-            "basis": "PHP",
-            "date": "2026-11-19",
-            "bytes": 25607,
-            "lines": 253,
-            "modules": [],
-            "linksCount": 16,
-            "brokenLinks": [],
-            "backlinks": [
-                "docs/tr/bestiary-plan-01.md",
-                "docs/tr/bestiary-plan-02.md",
-                "docs/tr/bestiary-plan-03.md",
-                "docs/tr/bestiary-plan-04.md",
-                "docs/tr/bestiary-plan-05.md"
-            ]
-        },
-        {
-            "path": "docs/tr/bestiary-plan-01.md",
-            "title": "План 01 — Каркас `Roleplay/Bestiary`: хранилище, схема, порт",
-            "zone": "tr",
-            "kind": "plan",
-            "state": "ПЛАН",
-            "stateSource": "token",
-            "statusRaw": "~ПЛАН~, 2026-11-19",
-            "layers": [
-                "PHP"
-            ],
-            "basis": "PHP",
-            "date": "2026-11-19",
-            "bytes": 8567,
-            "lines": 113,
-            "modules": [],
-            "linksCount": 1,
-            "brokenLinks": [],
-            "backlinks": [
-                "docs/tr/bestiary-concept.md",
-                "docs/tr/bestiary-plan-02.md",
-                "docs/tr/bestiary-plan-03.md"
-            ]
-        },
-        {
-            "path": "docs/tr/bestiary-plan-02.md",
-            "title": "План 02 — Редактор существа, области и права",
-            "zone": "tr",
-            "kind": "plan",
-            "state": "ПЛАН",
-            "stateSource": "token",
-            "statusRaw": "~ПЛАН~, 2026-11-19",
+            "statusRaw": "~В РАБОТЕ~ — концепт согласован 2026-11-19; B1–B5 реализованы 2026-11-21,",
             "layers": [
                 "PHP",
                 "VUE",
@@ -2652,8 +2604,63 @@
             ],
             "basis": "PHP",
             "date": "2026-11-19",
-            "bytes": 8701,
-            "lines": 113,
+            "bytes": 40870,
+            "lines": 327,
+            "modules": [],
+            "linksCount": 18,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/architecture.md",
+                "docs/tr/bestiary-plan-01.md",
+                "docs/tr/bestiary-plan-02.md",
+                "docs/tr/bestiary-plan-03.md",
+                "docs/tr/bestiary-plan-04.md",
+                "docs/tr/bestiary-plan-05.md",
+                "docs/tr/bestiary-plan-06.md"
+            ]
+        },
+        {
+            "path": "docs/tr/bestiary-plan-01.md",
+            "title": "План 01 — Каркас `Roleplay/Bestiary`: хранилище, схема, порт",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~, 2026-11-21",
+            "layers": [
+                "PHP"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-21",
+            "bytes": 9404,
+            "lines": 120,
+            "modules": [],
+            "linksCount": 1,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/bestiary-concept.md",
+                "docs/tr/bestiary-plan-02.md",
+                "docs/tr/bestiary-plan-03.md",
+                "docs/tr/bestiary-plan-04.md"
+            ]
+        },
+        {
+            "path": "docs/tr/bestiary-plan-02.md",
+            "title": "План 02 — Редактор существа, области и права",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~, 2026-11-21",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-21",
+            "bytes": 11830,
+            "lines": 140,
             "modules": [],
             "linksCount": 3,
             "brokenLinks": [],
@@ -2669,24 +2676,25 @@
             "title": "План 03 — Спавн пачки из существа",
             "zone": "tr",
             "kind": "plan",
-            "state": "ПЛАН",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~ПЛАН~, 2026-11-19",
+            "statusRaw": "~СДЕЛАНО~, 2026-11-21",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-11-19",
-            "bytes": 9208,
-            "lines": 112,
+            "date": "2026-11-21",
+            "bytes": 13702,
+            "lines": 151,
             "modules": [],
             "linksCount": 3,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/bestiary-concept.md",
-                "docs/tr/bestiary-plan-05.md"
+                "docs/tr/bestiary-plan-05.md",
+                "docs/tr/bestiary-plan-07.md"
             ]
         },
         {
@@ -2694,23 +2702,24 @@
             "title": "План 04 — Перенос существа между играми и ревизиями",
             "zone": "tr",
             "kind": "plan",
-            "state": "ПЛАН",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~ПЛАН~, 2026-11-19",
+            "statusRaw": "~СДЕЛАНО~, 2026-11-21",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-11-19",
-            "bytes": 8401,
-            "lines": 99,
+            "date": "2026-11-21",
+            "bytes": 11637,
+            "lines": 127,
             "modules": [],
-            "linksCount": 2,
+            "linksCount": 3,
             "brokenLinks": [],
             "backlinks": [
-                "docs/tr/bestiary-concept.md"
+                "docs/tr/bestiary-concept.md",
+                "docs/tr/bestiary-plan-06.md"
             ]
         },
         {
@@ -2718,23 +2727,100 @@
             "title": "План 05 — Теги, видимость и выбор существа в интерфейсе игры",
             "zone": "tr",
             "kind": "plan",
-            "state": "ПЛАН",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~ПЛАН~, 2026-11-19",
+            "statusRaw": "~СДЕЛАНО~, 2026-11-21",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-11-19",
-            "bytes": 5857,
-            "lines": 71,
+            "date": "2026-11-21",
+            "bytes": 9149,
+            "lines": 99,
             "modules": [],
             "linksCount": 4,
             "brokenLinks": [],
             "backlinks": [
+                "docs/tr/bestiary-concept.md",
+                "docs/tr/bestiary-plan-06.md"
+            ]
+        },
+        {
+            "path": "docs/tr/bestiary-plan-06.md",
+            "title": "План 06 — Паки существ: разделы и вариации под ревизии",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": null,
+            "bytes": 36191,
+            "lines": 310,
+            "modules": [],
+            "linksCount": 6,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/architecture.md",
+                "docs/tr/bestiary-concept.md",
+                "docs/tr/bestiary-plan-07.md",
+                "docs/tr/bestiary-plan-08.md"
+            ]
+        },
+        {
+            "path": "docs/tr/bestiary-plan-07.md",
+            "title": "План 07 — Подключение паков бестиария к игре",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": null,
+            "bytes": 22740,
+            "lines": 207,
+            "modules": [],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/architecture.md",
                 "docs/tr/bestiary-concept.md"
+            ]
+        },
+        {
+            "path": "docs/tr/bestiary-plan-08.md",
+            "title": "План 08 — Папки и файлы во вкладке «Наборы»",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~, 2026-11-22",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-22",
+            "bytes": 5324,
+            "lines": 66,
+            "modules": [],
+            "linksCount": 1,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/bestiary-plan-06.md"
             ]
         },
         {
@@ -3973,6 +4059,7 @@
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/bestiary-concept.md",
+                "docs/tr/bestiary-plan-07.md",
                 "docs/tr/game-plan-07.md",
                 "docs/tr/game-plan-10.md",
                 "docs/tr/game-plan-11.md",
@@ -6719,6 +6806,7 @@
                 "docs/tr/auth-plan-03-mail-reset.md",
                 "docs/tr/auth-plan-04-guest.md",
                 "docs/tr/bestiary-concept.md",
+                "docs/tr/bestiary-plan-06.md",
                 "docs/tr/cache-plan-01.md",
                 "docs/tr/character-plan-02.md",
                 "docs/tr/character-plan-03.md",
@@ -8457,8 +8545,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-17",
-            "bytes": 77295,
-            "lines": 819,
+            "bytes": 77955,
+            "lines": 823,
             "modules": [
                 "Roleplay/Scene"
             ],

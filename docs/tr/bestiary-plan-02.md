@@ -1,6 +1,6 @@
 # План 02 — Редактор существа, области и права
 
-**Статус:** ~ПЛАН~, 2026-11-19
+**Статус:** ~СДЕЛАНО~, 2026-11-21
 **Реализация:** ~PHP~, ~VUE~, ~МОК~.
 **Опираться на:** ~PHP~ (`Library/Asset` — `AssetScope`, `AssetHttpService`, action/DTO/routes как
 образец HTTP-слоя; `Game` — `GamePortFactory`, `module.config.php:352` как образец порта;
@@ -42,6 +42,11 @@
    собрать `sheet` на целевой ревизии. Смена ревизии — только через B4 (`copyTo()`), здесь
    ревизия та же.
 
+Для `scope='game'` `spaceId`/`revision` **не берутся из входа**: их возвращает
+`IBestiaryGameScope::gameRules($gameId)` (вместе с `spaceCode`). Иначе клиент подменит метку
+и лист существа будет собран не на ревизии игры. Для `personal`/`shared` метки приходят из
+входа и проверяются через `ICharacterRuleSlices::get()`.
+
 Кастомизация пишется **только в `choices`**: `characteristicPurchases`, `abilities`
 («фиты» = `abilities` типов `feature`/`trait`; отдельной rule-сущности «фит» нет), `customRules`
 («свои правила» автора). `sheet` пересобирается и хранится как снимок для CAS/`expectedSheet`.
@@ -53,15 +58,24 @@
   `BestiaryDeniedException`, `BestiaryConflictException`.
 - `Service/BestiaryAccess.php` — центральная проверка чтения/записи по области; для `game`
   вызывает порт `IBestiaryGameScope`.
+- Публичный порт для B3: `getForActor(int $creatureId, int $userId, ?int $gameId)` читает
+  существо с той же проверкой прав; Game вызывает его, а не HTTP-экшен `bestiary.get`.
+  Третий аргумент сверяет контекст вызова: если существо игровое и `gameId` из вызова
+  отличается от `game_id` строки, доступ запрещён.
 - `Service/BestiaryEditor.php` — `createFromRace()`, `createFromCreature()`, `update()` (CAS),
   `publish(scope)`; сборка `version` через `ICharacterSheetEngines::build()`.
 - `Action/`: `CreateBestiaryCreatureAction`, `UpdateBestiaryCreatureAction`,
   `GetBestiaryCreatureAction`, `FindBestiaryCreaturePageAction`, `PublishBestiaryCreatureAction`.
-- `Dto/Action/`: `CreateBestiaryCreatureInput` (`scope`, `baseRaceCode`?, `sourceCreatureId`?,
-  `choices`, `spaceId`, `revision`), `UpdateBestiaryCreatureInput` (`id`, `expectedVersion`,
-  `choices`), `PublishBestiaryCreatureInput` (`id`, `targetScope`), `GetBestiaryCreatureInput`.
-- `Dto/`: `BestiaryCreatureView` (без `sheet`, только `choices`+мета+`version` для CAS),
-  `BestiaryCreaturePage`.
+- `Dto/Action/`: `CreateBestiaryCreatureInput` (`name`, `scope`, `choices`, `baseRaceCode`?,
+  `sourceCreatureId`?, `spaceId?`, `revision?`, `gameId?`; для `game` метки берутся из `gameRules()`),
+  `UpdateBestiaryCreatureInput` (`id`, `expectedVersion`, `choices`, `meta?`),
+  `PublishBestiaryCreatureInput` (`id`, `targetScope`), `GetBestiaryCreatureInput` (`id`, `gameId?`),
+  `FindBestiaryCreatureInput` (`scope?`, `tags?`, `query?`, `cursor?`, `limit?`, `gameId?`).
+  Уточнение реализации: `scope` в `findPage` обязателен (без него нельзя безопасно исключить
+  игровую область), а для `scope='game'` обязателен `gameId`; `tags` принимается, но фильтрация
+  по тегам появится в B5 вместе с самими тегами. `cursor` — последний виденный id.
+- `Dto/`: `BestiaryCreatureView` (без отдельного поля `sheet`; `version` вместе с `sheet`
+  хранится для CAS/`expectedSheet`), `BestiaryCreaturePage`.
 - `Game/Service/GameBestiaryScope.php` — реализация `IBestiaryGameScope`: `isGameEditor()` через
   `IGameMemberships`/`IGameAdmissions` (роль ведущего), `isGameOpen()` — `IGames` (не `completed`),
   `gameRules()` — `spaceId`+`spaceCode`+`revision` игры.
@@ -75,7 +89,7 @@
 | `bestiary.create` | Создать из расы или из существа. |
 | `bestiary.update` | Правки `choices`, CAS по `actual_version`. |
 | `bestiary.get` | Прочитать существо (проверка области). |
-| `bestiary.findPage` | Список доступных существ с фильтром по области. |
+| `bestiary.findPage` | Список доступных существ с фильтром по области и по тегам (`tags`, используется B5). |
 | `bestiary.publish` | Копировать в `personal`/`shared` — единственная точка публикации. |
 
 CSRF `true`, как у `asset.*`. `routes` и `ports` правятся в `module.config.php` Бестиария.
@@ -92,6 +106,19 @@ CSRF `true`, как у `asset.*`. `routes` и `ports` правятся в `modul
   существа»), заспавненный NPC — **экземпляр существа**. Варианты «заготовка/прототип» и
   просто «экземпляр» отвергнуты. В коде: `creatureId`, `sourceCreatureId`, `bestiary_creature`;
   «маска имён» — не сущность, а формат имён.
+
+**Фактическая реализация Vue (2026-11-21):** транспорт `IBestiaryApi`, `BestiaryApi`,
+`mockBestiaryApi`, фасады `registerBestiaryApi`/`getBestiaryApi` и компонент
+`Component/BestiaryCreatureEditor.vue` (выбор расы/существа-основы, области, `choices` как JSON,
+кнопки создания и публикации). Встроить редакторы `Roleplay/Character` напрямую не удалось:
+`CharacteristicsTab.vue`/`RaceTab.vue` требуют `characterDraft` store и загруженный `build`,
+то есть не являются автономными. Поэтому в B2 редактор правит `choices` сам; подключение
+чужих редакторов через динамический `import()` остаётся отдельной задачей интеграции и не
+меняет PHP-контракт. Мок игровой области определяет ведущего по `mockGames.gameDetails`.
+
+**Позже (B6):** интеграция выполнена — `BestiaryCreatureSheetDialog.vue` открывает публичный
+`CharacterSheetEditor` с настройками NPC; JSON-форма `BestiaryCreatureEditor.vue` удалена. Бэкенд
+`bestiary.update` тоже выровнен с `game.updateNpc`: имя берётся из `choices['name']`.
 
 ## 7. Тесты
 

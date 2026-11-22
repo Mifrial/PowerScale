@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+// phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.TooManyConstructorDependencies
+// Плоская строка: каждое поле — отдельная колонка, а не зависимость.
+
 namespace Mifrial\Roleplay\Game\Dto;
 
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
@@ -22,6 +25,8 @@ final class GameNpcRecord
      * @param array<string, mixed> $version Лист.
      * @param int $actualVersion CAS.
      * @param array<string, mixed> $visibility Видимость.
+     * @param int|null $creatureId Существо-источник или null.
+     * @param int|null $batchId Пачка спавна или null.
      *
      * @return void
      */
@@ -32,6 +37,8 @@ final class GameNpcRecord
         private readonly array $version,
         private readonly int $actualVersion,
         private readonly array $visibility,
+        private readonly ?int $creatureId,
+        private readonly ?int $batchId,
     ) {
     }
 
@@ -59,6 +66,8 @@ final class GameNpcRecord
             $version,
             GameRowFields::int($fields, 'actual_version', self::INVALID),
             $visibility,
+            GameRowFields::nullableInt($fields, 'creature_id', self::INVALID),
+            GameRowFields::nullableInt($fields, 'batch_id', self::INVALID),
         );
     }
 
@@ -120,5 +129,25 @@ final class GameNpcRecord
     public function getVisibility(): array
     {
         return $this->visibility;
+    }
+
+    /**
+     * Существо-источник экземпляра или null для обычного NPC.
+     *
+     * @return int|null Id существа.
+     */
+    public function getCreatureId(): ?int
+    {
+        return $this->creatureId;
+    }
+
+    /**
+     * Пачка спавна или null для одиночного NPC.
+     *
+     * @return int|null Id reservation.
+     */
+    public function getBatchId(): ?int
+    {
+        return $this->batchId;
     }
 }

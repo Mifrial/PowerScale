@@ -13,6 +13,7 @@ use Mifrial\Roleplay\Game\Schema\GameActiveEffectSchema;
 use Mifrial\Roleplay\Game\Schema\GameActiveSpellSchema;
 use Mifrial\Roleplay\Game\Schema\GameAdmissionSchema;
 use Mifrial\Roleplay\Game\Schema\GameBattleSchema;
+use Mifrial\Roleplay\Game\Schema\GameBestiaryPackSchema;
 use Mifrial\Roleplay\Game\Schema\GameCheckSchema;
 use Mifrial\Roleplay\Game\Schema\GameChronicleSchema;
 use Mifrial\Roleplay\Game\Schema\GameCommandSchema;
@@ -62,6 +63,7 @@ final class GameModuleSetup implements IModuleSetup
             GameDeliverySchema::getTableClasses(),
             GameNpcTagSchema::getTableClasses(),
             GameNpcTagColorSchema::getTableClasses(),
+            GameBestiaryPackSchema::getTableClasses(),
         );
     }
 

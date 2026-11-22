@@ -77,6 +77,9 @@
         <testsuite name="character">
             <directory>modules/Roleplay/Character/tests</directory>
         </testsuite>
+        <testsuite name="bestiary">
+            <directory>modules/Roleplay/Bestiary/tests</directory>
+        </testsuite>
         <testsuite name="game">
             <directory>modules/Roleplay/Game/tests</directory>
         </testsuite>

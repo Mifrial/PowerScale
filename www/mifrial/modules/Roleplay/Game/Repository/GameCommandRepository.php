@@ -122,7 +122,7 @@ final class GameCommandRepository
      * Резервирует ключ до записи итогового результата.
      *
      * @param int $gameId Игра.
-     * @param int $sessionId Сессия.
+     * @param int|null $sessionId Сессия или null для команды уровня игры.
      * @param string $source Источник.
      * @param string $idempotencyKey Ключ.
      * @param array<string, mixed> $body Тело.
@@ -135,7 +135,7 @@ final class GameCommandRepository
      */
     public function reserve(
         int $gameId,
-        int $sessionId,
+        ?int $sessionId,
         string $source,
         string $idempotencyKey,
         array $body,
@@ -167,7 +167,7 @@ final class GameCommandRepository
      * Пишет готовую команду одним insert.
      *
      * @param int $gameId Игра.
-     * @param int $sessionId Сессия.
+     * @param int|null $sessionId Сессия или null для команды уровня игры.
      * @param string $source Источник.
      * @param string $idempotencyKey Ключ.
      * @param array<string, mixed> $body Тело.
@@ -181,7 +181,7 @@ final class GameCommandRepository
      */
     public function add(
         int $gameId,
-        int $sessionId,
+        ?int $sessionId,
         string $source,
         string $idempotencyKey,
         array $body,

@@ -42,6 +42,7 @@ interface ICharacterSheetEngines
      * @param int $sourceRevision Исходная ревизия.
      * @param int $targetRevision Целевая ревизия.
      * @param array<string, mixed>|null $previousSheet Server-owned previous sheet.
+     * @param int|null $sourceSpaceId Мир исходной ревизии; по умолчанию совпадает с $spaceId.
      *
      * @return array<string, mixed> kind, problems, revision, choices, sheet, name.
      *
@@ -54,5 +55,6 @@ interface ICharacterSheetEngines
         int $sourceRevision,
         int $targetRevision,
         ?array $previousSheet = null,
+        ?int $sourceSpaceId = null,
     ): array;
 }

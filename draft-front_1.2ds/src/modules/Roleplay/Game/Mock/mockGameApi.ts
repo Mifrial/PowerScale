@@ -4,6 +4,7 @@ import * as mockMemberships from '@/modules/Roleplay/Game/Mock/mockGameMembershi
 import * as mockInvitations from '@/modules/Roleplay/Game/Mock/mockGameInvitations';
 import * as mockJoinRequests from '@/modules/Roleplay/Game/Mock/mockGameJoinRequests';
 import * as mockNpcs from '@/modules/Roleplay/Game/Mock/mockGameNpcs';
+import * as mockBestiaryPacks from '@/modules/Roleplay/Game/Mock/mockGameBestiaryPacks';
 import * as mockLoot from '@/modules/Roleplay/Game/Mock/mockGameLoot';
 import * as mockCombatOverlays from '@/modules/Roleplay/Game/Mock/mockGameCombatOverlays';
 import * as mockManualSheet from '@/modules/Roleplay/Game/Mock/mockGameManualSheet';
@@ -124,6 +125,10 @@ export const mockGameApi: IGameApi = {
   getNpc: mockNpcs.fetchNpc,
   findNpc: mockNpcs.findNpc,
   createNpc: mockNpcs.createNpc,
+  spawnBestiary: mockNpcs.spawnBestiary,
+  attachBestiaryPack: mockBestiaryPacks.attachBestiaryPack,
+  detachBestiaryPack: mockBestiaryPacks.detachBestiaryPack,
+  getBestiaryPacks: mockBestiaryPacks.getBestiaryPacks,
   proposeNpc: mockNpcs.proposeNpc,
   updateNpc: mockNpcs.updateNpc,
   translateNpc: mockNpcs.updateNpc,

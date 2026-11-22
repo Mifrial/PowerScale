@@ -88,10 +88,16 @@
 - `Mifrial\Roleplay\Game\Action\GetGameCharacterAction`
 - `Mifrial\Roleplay\Game\Action\GetGameCharacterListAction`
 - `Mifrial\Roleplay\Character\Interface\Service\ICharacterSessionParticipants`
+- `Mifrial\Roleplay\Bestiary\Interface\Service\IBestiaryGameScope`
+- `Mifrial\Roleplay\Game\Service\GameBestiaryPackHttp`
 - `Mifrial\Roleplay\Character\Action\MigrateCharacterAction`
 - `Mifrial\Roleplay\Game\Action\StartGameSessionAction`
 - `Mifrial\Roleplay\Game\Action\StopGameSessionAction`
 - `Mifrial\Roleplay\Game\Action\CreateGameNpcAction`
+- `Mifrial\Roleplay\Game\Action\SpawnBestiaryBatchAction`
+- `Mifrial\Roleplay\Game\Action\AttachBestiaryPackAction`
+- `Mifrial\Roleplay\Game\Action\DetachBestiaryPackAction`
+- `Mifrial\Roleplay\Game\Action\GetBestiaryPacksAction`
 - `Mifrial\Roleplay\Game\Action\GetGameNpcAction`
 - `Mifrial\Roleplay\Game\Action\GetGameNpcListAction`
 - `Mifrial\Roleplay\Game\Action\FindGameNpcAction`
@@ -127,6 +133,10 @@
 | `game.startSession` | `StartGameSessionAction` | да |
 | `game.stopSession` | `StopGameSessionAction` | да |
 | `game.createNpc` | `CreateGameNpcAction` | да |
+| `game.spawnBestiary` | `SpawnBestiaryBatchAction` | да |
+| `game.attachBestiaryPack` | `AttachBestiaryPackAction` | да |
+| `game.detachBestiaryPack` | `DetachBestiaryPackAction` | да |
+| `game.getBestiaryPacks` | `GetBestiaryPacksAction` | да |
 | `game.getNpc` | `GetGameNpcAction` | да |
 | `game.getNpcList` | `GetGameNpcListAction` | да |
 | `game.findNpc` | `FindGameNpcAction` | да |
@@ -200,8 +210,8 @@
 
 ## Зависимости
 
-- **Зависит от:** [Core/Event](../Core/Event.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md), [Messages/Chat](../Messages/Chat.md), [Roleplay/Character](Character.md), [Roleplay/Mechanic](Mechanic.md), [Roleplay/Rule](Rule.md), [Roleplay/RuleSpace](RuleSpace.md)
-- **От него зависят:** —
+- **Зависит от:** [Core/Event](../Core/Event.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md), [Messages/Chat](../Messages/Chat.md), [Roleplay/Bestiary](Bestiary.md), [Roleplay/Character](Character.md), [Roleplay/Mechanic](Mechanic.md), [Roleplay/Rule](Rule.md), [Roleplay/RuleSpace](RuleSpace.md)
+- **От него зависят:** [Roleplay/Bestiary](Bestiary.md)
 
 ## События
 

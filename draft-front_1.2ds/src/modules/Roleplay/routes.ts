@@ -4,6 +4,7 @@ import { routes as gameRoutes } from '@/modules/Roleplay/Game/routes';
 import { routes as mapRoutes } from '@/modules/Roleplay/Map/routes';
 import { routes as sceneRoutes } from '@/modules/Roleplay/Scene/routes';
 import { routes as loreRoutes } from '@/modules/Roleplay/Lore/routes';
+import { routes as bestiaryRoutes } from '@/modules/Roleplay/Bestiary/routes';
 import { createRuleSpaceRoutes } from '@/modules/Roleplay/RuleSpace/routes';
 import { adminChildren as keywordAdminChildren } from '@/modules/Roleplay/Keyword/routes';
 import { adminChildren as mechanicAdminChildren } from '@/modules/Roleplay/Mechanic/routes';
@@ -15,6 +16,7 @@ export const roleplayRoutes: RouteRecordRaw[] = [
   ...mapRoutes,
   ...sceneRoutes,
   ...loreRoutes,
+  ...bestiaryRoutes,
   ...createRuleSpaceRoutes(ruleCtxChildren),
 ];
 

@@ -10,6 +10,7 @@ use Mifrial\Core\User\Tests\UserMysqlTables;
 use Mifrial\Messages\Chat\Table\ChatMemberTable;
 use Mifrial\Messages\Chat\Table\ChatMessageTable;
 use Mifrial\Messages\Chat\Table\ChatTable;
+use Mifrial\Roleplay\Bestiary\Tests\BestiaryMysqlTables;
 use Mifrial\Roleplay\Character\Table\CharacterTable;
 use Mifrial\Roleplay\Character\Table\CharacterViewerTable;
 use Mifrial\Roleplay\Game\Table\GameActionStrikeTable;
@@ -18,6 +19,7 @@ use Mifrial\Roleplay\Game\Table\GameActiveEffectTable;
 use Mifrial\Roleplay\Game\Table\GameActiveSpellTable;
 use Mifrial\Roleplay\Game\Table\GameBattleParticipantTable;
 use Mifrial\Roleplay\Game\Table\GameBattleTable;
+use Mifrial\Roleplay\Game\Table\GameBestiaryPackTable;
 use Mifrial\Roleplay\Game\Table\GameCharacterTable;
 use Mifrial\Roleplay\Game\Table\GameCheckTable;
 use Mifrial\Roleplay\Game\Table\GameChronicleEntryTable;
@@ -53,7 +55,7 @@ use Mifrial\Roleplay\RuleSpace\Table\RuleSpaceRevisionCatalogTable;
 final class GameMysqlTables
 {
     /**
-     * Удаляет таблицы Game, Character, Rule, Chat и User, если есть.
+     * Удаляет таблицы Game, Character, Rule, Chat, Bestiary и User, если есть.
      *
      * @param ISmartTableGateway $smartTableGateway Шлюз.
      *
@@ -77,6 +79,7 @@ final class GameMysqlTables
             GameSessionTable::class,
             GameNpcTagColorTable::class,
             GameNpcTagTable::class,
+            GameBestiaryPackTable::class,
             GameNpcTable::class,
             GameCharacterTable::class,
             GameJoinRequestTable::class,
@@ -110,6 +113,7 @@ final class GameMysqlTables
             }
         }
 
+        BestiaryMysqlTables::drop($smartTableGateway);
         UserMysqlTables::drop($smartTableGateway);
     }
 }

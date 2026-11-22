@@ -53,14 +53,22 @@ final class GameNpcRepository
      * @param string $name Имя.
      * @param array<string, mixed> $version Лист.
      * @param array<string, mixed> $visibility Видимость.
+     * @param int|null $creatureId Существо-источник или null.
+     * @param int|null $batchId Пачка спавна или null.
      *
      * @return GameNpcRecord Строка.
      *
      * @throws GameNotFoundException Если игры нет.
      * @throws GameInvalidException Если поле.
      */
-    public function add(int $gameId, string $name, array $version, array $visibility): GameNpcRecord
-    {
+    public function add(
+        int $gameId,
+        string $name,
+        array $version,
+        array $visibility,
+        ?int $creatureId = null,
+        ?int $batchId = null,
+    ): GameNpcRecord {
         try {
             $npcId = $this->npcRecords->add([
                 'game_id' => $gameId,
@@ -68,6 +76,8 @@ final class GameNpcRepository
                 'version' => $version,
                 'actual_version' => 1,
                 'visibility' => $visibility,
+                'creature_id' => $creatureId,
+                'batch_id' => $batchId,
             ]);
         } catch (ReferenceConstraintException $exception) {
             throw new GameNotFoundException('Game was not found', $exception);

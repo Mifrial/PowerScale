@@ -529,6 +529,7 @@
                 "Library/Asset",
                 "Messages/Chat",
                 "Messages/Notes",
+                "Roleplay/Bestiary",
                 "Roleplay/Character",
                 "Roleplay/Game",
                 "Roleplay/Keyword",
@@ -782,6 +783,7 @@
                 "Library/Asset",
                 "Messages/Chat",
                 "Messages/Notes",
+                "Roleplay/Bestiary",
                 "Roleplay/Character",
                 "Roleplay/Game",
                 "Roleplay/Keyword",
@@ -1118,6 +1120,7 @@
                 "Library/Asset",
                 "Messages/Chat",
                 "Messages/Notes",
+                "Roleplay/Bestiary",
                 "Roleplay/Character",
                 "Roleplay/Game",
                 "Roleplay/Keyword",
@@ -1587,6 +1590,180 @@
             ]
         },
         {
+            "key": "Roleplay/Bestiary",
+            "group": "Roleplay",
+            "name": "Bestiary",
+            "path": "modules/Roleplay/Bestiary",
+            "namespace": "Mifrial\\Roleplay\\Bestiary",
+            "container": "Mifrial\\Roleplay\\Bestiary\\Container\\BestiaryContainer",
+            "locator": "Mifrial\\Roleplay\\Bestiary\\Interface\\Container\\IBestiaryContainer",
+            "setup": "Mifrial\\Roleplay\\Bestiary\\Setup\\BestiaryModuleSetup",
+            "requestBind": null,
+            "ports": [
+                "Mifrial\\Roleplay\\Bestiary\\Interface\\Service\\IBestiaryCreatures",
+                "Mifrial\\Roleplay\\Bestiary\\Interface\\Service\\IBestiaryPacks",
+                "Mifrial\\Roleplay\\Bestiary\\Service\\BestiaryEditor",
+                "Mifrial\\Roleplay\\Bestiary\\Service\\BestiaryCopier",
+                "Mifrial\\Roleplay\\Bestiary\\Service\\BestiaryCopyHttp",
+                "Mifrial\\Roleplay\\Bestiary\\Service\\BestiaryHttpService",
+                "Mifrial\\Roleplay\\Bestiary\\Service\\BestiaryPackHttp",
+                "Mifrial\\Roleplay\\Bestiary\\Service\\BestiaryPackVariationHttp",
+                "Mifrial\\Roleplay\\Bestiary\\Service\\BestiaryPackPickerHttp",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\CreateBestiaryCreatureAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\UpdateBestiaryCreatureAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\GetBestiaryCreatureAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\FindBestiaryCreaturePageAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\PublishBestiaryCreatureAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\CopyBestiaryCreatureAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\CreateBestiaryPackAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\UpdateBestiaryPackAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\SetBestiaryPackActiveAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\GetBestiaryPackAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\FindBestiaryPackPageAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\SaveBestiaryPackTreeAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\CreateBestiaryPackVariationAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\SetBestiaryPackVariationActiveAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\SetBestiaryPackCreatureAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\MoveBestiaryPackCreatureAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\RemoveBestiaryPackCreatureAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\FindBestiaryPackCreaturesAction",
+                "Mifrial\\Roleplay\\Bestiary\\Action\\FindBestiaryVariationCandidatesAction"
+            ],
+            "routes": [
+                {
+                    "action": "bestiary.create",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\CreateBestiaryCreatureAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.update",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\UpdateBestiaryCreatureAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.get",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\GetBestiaryCreatureAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.findPage",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\FindBestiaryCreaturePageAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.publish",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\PublishBestiaryCreatureAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.copyTo",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\CopyBestiaryCreatureAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.createPack",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\CreateBestiaryPackAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.updatePack",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\UpdateBestiaryPackAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.setPackActive",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\SetBestiaryPackActiveAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.getPack",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\GetBestiaryPackAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.findPackPage",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\FindBestiaryPackPageAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.savePackTree",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\SaveBestiaryPackTreeAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.createPackVariation",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\CreateBestiaryPackVariationAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.setPackActiveVariation",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\SetBestiaryPackVariationActiveAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.setPackCreature",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\SetBestiaryPackCreatureAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.movePackCreature",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\MoveBestiaryPackCreatureAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.removePackCreature",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\RemoveBestiaryPackCreatureAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.findPackCreatures",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\FindBestiaryPackCreaturesAction",
+                    "csrf": true
+                },
+                {
+                    "action": "bestiary.findVariationCandidates",
+                    "handler": "Mifrial\\Roleplay\\Bestiary\\Action\\FindBestiaryVariationCandidatesAction",
+                    "csrf": true
+                }
+            ],
+            "events": [],
+            "contracts": [
+                {
+                    "name": "IBestiaryContainer",
+                    "path": "Interface/Container/IBestiaryContainer.php",
+                    "summary": "Публичный контейнер модуля Roleplay/Bestiary."
+                },
+                {
+                    "name": "IBestiaryCreatures",
+                    "path": "Interface/Service/IBestiaryCreatures.php",
+                    "summary": "Низкоуровневый порт хранения существ без прав и HTTP."
+                },
+                {
+                    "name": "IBestiaryGameScope",
+                    "path": "Interface/Service/IBestiaryGameScope.php",
+                    "summary": "Игровая область бестиария. Реализацию даёт Game (инверсия зависимостей)."
+                },
+                {
+                    "name": "IBestiaryPacks",
+                    "path": "Interface/Service/IBestiaryPacks.php",
+                    "summary": "Публичная поверхность паков для Game (B7). Только чтение."
+                }
+            ],
+            "readme": false,
+            "dependsOn": [
+                "Core/Kernel",
+                "Core/SmartTable",
+                "Core/User",
+                "Roleplay/Character",
+                "Roleplay/Game",
+                "Roleplay/RuleSpace"
+            ],
+            "dependedOnBy": [
+                "Roleplay/Game"
+            ],
+            "plans": []
+        },
+        {
             "key": "Roleplay/Character",
             "group": "Roleplay",
             "name": "Character",
@@ -1714,6 +1891,7 @@
                 "Roleplay/RuleSpace"
             ],
             "dependedOnBy": [
+                "Roleplay/Bestiary",
                 "Roleplay/Game"
             ],
             "plans": [
@@ -1948,10 +2126,16 @@
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameCharacterAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameCharacterListAction",
                 "Mifrial\\Roleplay\\Character\\Interface\\Service\\ICharacterSessionParticipants",
+                "Mifrial\\Roleplay\\Bestiary\\Interface\\Service\\IBestiaryGameScope",
+                "Mifrial\\Roleplay\\Game\\Service\\GameBestiaryPackHttp",
                 "Mifrial\\Roleplay\\Character\\Action\\MigrateCharacterAction",
                 "Mifrial\\Roleplay\\Game\\Action\\StartGameSessionAction",
                 "Mifrial\\Roleplay\\Game\\Action\\StopGameSessionAction",
                 "Mifrial\\Roleplay\\Game\\Action\\CreateGameNpcAction",
+                "Mifrial\\Roleplay\\Game\\Action\\SpawnBestiaryBatchAction",
+                "Mifrial\\Roleplay\\Game\\Action\\AttachBestiaryPackAction",
+                "Mifrial\\Roleplay\\Game\\Action\\DetachBestiaryPackAction",
+                "Mifrial\\Roleplay\\Game\\Action\\GetBestiaryPacksAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameNpcAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameNpcListAction",
                 "Mifrial\\Roleplay\\Game\\Action\\FindGameNpcAction",
@@ -2070,6 +2254,26 @@
                 {
                     "action": "game.createNpc",
                     "handler": "Mifrial\\Roleplay\\Game\\Action\\CreateGameNpcAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.spawnBestiary",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\SpawnBestiaryBatchAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.attachBestiaryPack",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\AttachBestiaryPackAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.detachBestiaryPack",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\DetachBestiaryPackAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.getBestiaryPacks",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\GetBestiaryPacksAction",
                     "csrf": true
                 },
                 {
@@ -2418,12 +2622,15 @@
                 "Core/SmartTable",
                 "Core/User",
                 "Messages/Chat",
+                "Roleplay/Bestiary",
                 "Roleplay/Character",
                 "Roleplay/Mechanic",
                 "Roleplay/Rule",
                 "Roleplay/RuleSpace"
             ],
-            "dependedOnBy": [],
+            "dependedOnBy": [
+                "Roleplay/Bestiary"
+            ],
             "plans": [
                 {
                     "path": "docs/tr/game-plan-49-mass-npc-translate.md",
@@ -4018,6 +4225,7 @@
                 "Roleplay/Rule"
             ],
             "dependedOnBy": [
+                "Roleplay/Bestiary",
                 "Roleplay/Character",
                 "Roleplay/Game"
             ],

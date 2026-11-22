@@ -1,6 +1,6 @@
 # План 01 — Каркас `Roleplay/Bestiary`: хранилище, схема, порт
 
-**Статус:** ~ПЛАН~, 2026-11-19
+**Статус:** ~СДЕЛАНО~, 2026-11-21
 **Реализация:** ~PHP~.
 **Опираться на:** ~PHP~ (`Library/Asset` — устройство lazy-модуля, `AssetItemTable` как образец
 владельца/области, `AssetSchema`/`AssetModuleSetup` как регистрация таблиц; `Roleplay/Character` —
@@ -29,8 +29,11 @@
   `BoolField('is_shared')`, `DateTimeField('created_at', default DateTimeNow)`.
 - `modules/Roleplay/Game/Table/GameNpcTable.php` — `JsonField('version')`, `IntField('actual_version')`.
 - `modules/Roleplay/Character/Interface/Service/ICharacterSheetEngines.php:29,51` — `build()`, `remap()`.
-  Планируемое расширение `remap()` необязательным `$sourceSpaceId` описано в B4; оно не меняет
-  существующие вызовы, но требует обновить реализацию и мок интерфейса в Character-тестах.
+  **В B1 входит** расширение `remap()` необязательным `?int $sourceSpaceId = null` (по умолчанию
+  `$spaceId`; источник грузится из него, target — из `$spaceId`). Меняются интерфейс,
+  `CharacterSheetEngine::remap()` и единственный мок — в
+  `Roleplay/Game/tests/GameNpcSheetRefreshTest.php`. Существующие вызовы не ломаются.
+  Подробности переноса — B4 §2; спавн из B3 пользуется тем же расширением.
 - `modules/Roleplay/Character/Interface/Service/ICharacterRuleSlices.php` — доступ к срезам правил.
 
 ## 3. Хранение
@@ -83,8 +86,8 @@ Bestiary не импортирует Game и не знает его таблиц
 - `Schema/BestiarySchema::getTableClasses()` → `[BestiaryCreatureTable::class]`.
 - `Setup/BestiaryModuleSetup`: `getTableClasses()` из схемы, `getDataSteps()` — пустой.
 - `architecture.md`: дерево модулей; строка `Bestiary → Engine, UI, User, Character (публично).
-  PHP: SmartTable, Kernel, User, Character. Не Game` в «Разрешённые рёбра»; строка Game дополнена
-  `Bestiary (публично)`.
+  PHP: SmartTable, Kernel, User, Character. Не Game` в «Разрешённые рёбра»; строка Character
+  дополнена `Не Bestiary`, строка Game — `Bestiary (публично)`.
 - `composer maps` и `composer maps-check` — новая карточка `module-map/Roleplay/Bestiary.md`.
 
 ## 6. Сервис и репозиторий
@@ -95,6 +98,8 @@ Bestiary не импортирует Game и не знает его таблиц
 - `Service/BestiaryCreatures`: `create(...)` — сборка `version` через `ICharacterSheetEngines::build()`
   на заданных `spaceId`/`revision`, `get(...)`, `save(...)` с CAS. Проверка прав — в B2.
 - `Dto/BestiaryCreatureRecord` — проекция строки для сервисов и B2.
+- Публичный метод чтения с проверкой прав (`getForActor(...)`) добавляется в B2 вместе с
+  `BestiaryAccess`; B3 вызывает его, а не HTTP-экшен `bestiary.get`.
 
 ## 7. Тесты
 
@@ -104,6 +109,8 @@ Bestiary не импортирует Game и не знает его таблиц
   области/игре, lineage как самоссылка.
 - `BestiaryCreaturesTest.php` — сборка `version` через мок `ICharacterSheetEngines`, сохраняются
   и `choices`, и `sheet`; `build()` получает те же `spaceId`/`revision`.
+- Character: тест `remap()` с разными `$sourceSpaceId` и `$spaceId` (срезы из разных пространств)
+  и регрессия старого вызова без 6-го аргумента; мок в `GameNpcSheetRefreshTest` обновлён.
 
 ## 8. Критерии готовности B1
 

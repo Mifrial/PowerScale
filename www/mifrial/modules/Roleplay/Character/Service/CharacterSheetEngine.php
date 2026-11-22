@@ -70,6 +70,7 @@ final class CharacterSheetEngine implements ICharacterSheetEngines
      * @param int $sourceRevision Исходная ревизия.
      * @param int $targetRevision Целевая ревизия.
      * @param array<string, mixed>|null $previousSheet Server-owned previous sheet.
+     * @param int|null $sourceSpaceId Мир исходной ревизии; по умолчанию совпадает с $spaceId.
      *
      * @return array<string, mixed> kind, problems, revision, choices, sheet, name.
      *
@@ -82,8 +83,9 @@ final class CharacterSheetEngine implements ICharacterSheetEngines
         int $sourceRevision,
         int $targetRevision,
         ?array $previousSheet = null,
+        ?int $sourceSpaceId = null,
     ): array {
-        $source = $this->ruleSlices->get($spaceId, $sourceRevision);
+        $source = $this->ruleSlices->get($sourceSpaceId ?? $spaceId, $sourceRevision);
         $target = $this->ruleSlices->get($spaceId, $targetRevision);
         $remapped = $this->remap->remap($choices, $source, $target);
 

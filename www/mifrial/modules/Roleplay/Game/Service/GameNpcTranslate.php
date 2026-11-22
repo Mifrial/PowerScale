@@ -142,6 +142,40 @@ final class GameNpcTranslate
     }
 
     /**
+     * Ремапит choices существа с его мира и ревизии на ревизию игры.
+     *
+     * @param array<string, mixed> $choices Choices существа.
+     * @param GameRecord $game Игра с целевой ревизией.
+     * @param int $sourceSpaceId Мир существа.
+     * @param int $sourceRevision Ревизия существа.
+     *
+     * @return array<string, mixed> Отчёт сборки.
+     *
+     * @throws GameInvalidException Если ревизии нет или choices биты.
+     */
+    public function remapCreature(
+        array $choices,
+        GameRecord $game,
+        int $sourceSpaceId,
+        int $sourceRevision,
+    ): array {
+        try {
+            return $this->sheetEngines->remap(
+                $choices,
+                $game->getSpaceId(),
+                $sourceRevision,
+                $game->getRulesRevision(),
+                null,
+                $sourceSpaceId,
+            );
+        } catch (CharacterNotFoundException $exception) {
+            throw new GameInvalidException('Creature revision was not found', $exception);
+        } catch (CharacterInvalidException $exception) {
+            throw new GameInvalidException('Creature sheet is invalid', $exception);
+        }
+    }
+
+    /**
      * Безопасный предпросмотр перевода строки: отчёт и отличия без записи.
      *
      * @param GameNpcRecord $record Строка.

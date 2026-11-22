@@ -23,4 +23,7 @@ export interface GameNpc {
   proposedBy: { userId: number; userName: string } | null;
   visibility: SheetVisibility;
   updatedAt: string;
+  /** Происхождение экземпляра существа; обычные NPC оставляют поля пустыми. */
+  batchId?: number | null;
+  creatureId?: number | null;
 }

@@ -11,6 +11,7 @@ import { registerKeywordApi, registerKeywordModule } from '@/modules/Roleplay/Ke
 import { registerLoggerApi, registerLoggerModule } from '@/modules/Core/Logger/init';
 import { registerFileApi, registerFileModule } from '@/modules/Core/File/init';
 import { registerAssetApi } from '@/modules/Library/Asset/init';
+import { registerBestiaryApi, registerBestiaryModule, registerBestiaryPackApi } from '@/modules/Roleplay/Bestiary/init';
 import { registerMechanicApi, registerMechanicModule } from '@/modules/Roleplay/Mechanic/init';
 import { registerTemplateApi } from '@/modules/Messages/Notifications/init';
 import { registerRuleSpaceApi } from '@/modules/Roleplay/RuleSpace/init';
@@ -53,6 +54,8 @@ async function registerApiLayer(): Promise<void> {
     const { mockLoggerApi } = await import('@/modules/Core/Logger/Mock/mockLoggerApi');
     const { mockFileApi } = await import('@/modules/Core/File/Mock/mockFileApi');
     const { mockAssetApi } = await import('@/modules/Library/Asset/Mock/mockAssetApi');
+    const { mockBestiaryApi } = await import('@/modules/Roleplay/Bestiary/Mock/mockBestiaryApi');
+    const { mockBestiaryPackApi } = await import('@/modules/Roleplay/Bestiary/Mock/mockBestiaryPackApi');
     const { mockMechanicApi } = await import('@/modules/Roleplay/Mechanic/Mock/mockMechanicApi');
     const { mockTemplateApi } = await import('@/modules/Messages/Notifications/Mock/mockTemplateApi');
     const { mockRuleSpaceApi } = await import('@/modules/Roleplay/RuleSpace/Mock/mockRuleSpaceApi');
@@ -75,6 +78,8 @@ async function registerApiLayer(): Promise<void> {
     registerLoggerApi(mockLoggerApi);
     registerFileApi(mockFileApi);
     registerAssetApi(mockAssetApi);
+    registerBestiaryApi(mockBestiaryApi);
+    registerBestiaryPackApi(mockBestiaryPackApi);
     registerMechanicApi(mockMechanicApi);
     registerTemplateApi(mockTemplateApi);
     registerRuleSpaceApi(mockRuleSpaceApi);
@@ -100,6 +105,8 @@ async function registerApiLayer(): Promise<void> {
     const { LoggerApi } = await import('@/modules/Core/Logger/Service/LoggerApi');
     const { FileApi } = await import('@/modules/Core/File/Service/FileApi');
     const { AssetApi } = await import('@/modules/Library/Asset/Service/AssetApi');
+    const { BestiaryApi } = await import('@/modules/Roleplay/Bestiary/Service/BestiaryApi');
+    const { BestiaryPackApi } = await import('@/modules/Roleplay/Bestiary/Service/BestiaryPackApi');
     const { MechanicApi } = await import('@/modules/Roleplay/Mechanic/Service/MechanicApi');
     const { NotificationTemplateApi } =
       await import('@/modules/Messages/Notifications/Service/NotificationTemplateApi');
@@ -130,6 +137,8 @@ async function registerApiLayer(): Promise<void> {
     registerLoggerApi(new LoggerApi(engine));
     registerFileApi(new FileApi(engine));
     registerAssetApi(new AssetApi(engine));
+    registerBestiaryApi(new BestiaryApi(engine));
+    registerBestiaryPackApi(new BestiaryPackApi(engine));
     registerMechanicApi(new MechanicApi(engine));
     registerTemplateApi(new NotificationTemplateApi(engine));
     registerRuleSpaceApi(new RuleSpaceApi(engine));
@@ -167,6 +176,7 @@ async function bootstrap(): Promise<void> {
   registerMapModule();
   registerSceneModule();
   registerLoreModule();
+  registerBestiaryModule();
   registerCharacterModule();
   registerNotificationModule();
   assertMenuTree();

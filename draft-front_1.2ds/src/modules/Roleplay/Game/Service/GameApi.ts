@@ -72,6 +72,9 @@ import type { GameNpcListItem } from '@/modules/Roleplay/Game/Dto/GameNpcListIte
 import type { GameNpcTag } from '@/modules/Roleplay/Game/Dto/GameNpcTag';
 import type { GameNpcListQuery } from '@/modules/Roleplay/Game/Dto/GameNpcListQuery';
 import type { GameNpcListResult } from '@/modules/Roleplay/Game/Dto/GameNpcListResult';
+import type { BestiaryPackAttachment } from '@/modules/Roleplay/Game/Dto/BestiaryPackAttachment';
+import type { SpawnBestiaryData } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryData';
+import type { SpawnBestiaryResult } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryResult';
 import type { GameRoster } from '@/modules/Roleplay/Game/Dto/GameRoster';
 import type { GameSheets } from '@/modules/Roleplay/Game/Dto/GameSheets';
 import type { GameParticipantCandidateQuery } from '@/modules/Roleplay/Game/Dto/GameParticipantCandidateQuery';
@@ -609,6 +612,56 @@ export class GameApi implements IGameApi {
     if (!res.data) throw new Error('Create npc failed');
 
     return this.npcOfPhp(res.data);
+  }
+
+  async spawnBestiary(gameId: number, data: SpawnBestiaryData, signal?: AbortSignal): Promise<SpawnBestiaryResult> {
+    const payload: Record<string, unknown> = {
+      gameId,
+      creatureId: data.creatureId,
+      count: data.count,
+      names: data.names,
+      idempotencyKey: data.idempotencyKey,
+    };
+    if (data.sessionId !== undefined) payload.sessionId = data.sessionId;
+    if (data.variationId !== undefined) payload.variationId = data.variationId;
+    const res = await this.engine.runAction<SpawnBestiaryResult>('game.spawnBestiary', payload, signal);
+    if (res.error) throw GameApiError.fromActionError(res.error);
+    if (!res.data) throw new Error('Spawn bestiary failed');
+    if (!Array.isArray(res.data.npcIds)) throw new Error('Spawn bestiary returned no npcIds');
+
+    return {
+      npcIds: res.data.npcIds,
+      creatureId: Number(res.data.creatureId),
+      batchId: Number(res.data.batchId),
+    };
+  }
+
+  async attachBestiaryPack(gameId: number, variationId: number, signal?: AbortSignal): Promise<BestiaryPackAttachment> {
+    const res = await this.engine.runAction<BestiaryPackAttachment>(
+      'game.attachBestiaryPack',
+      { gameId, variationId },
+      signal,
+    );
+    if (res.error) throw GameApiError.fromActionError(res.error);
+    if (!res.data) throw new Error('Attach bestiary pack failed');
+
+    return res.data;
+  }
+
+  async detachBestiaryPack(gameId: number, variationId: number, signal?: AbortSignal): Promise<void> {
+    const res = await this.engine.runAction('game.detachBestiaryPack', { gameId, variationId }, signal);
+    if (res.error) throw GameApiError.fromActionError(res.error);
+  }
+
+  async getBestiaryPacks(gameId: number, signal?: AbortSignal): Promise<BestiaryPackAttachment[]> {
+    const res = await this.engine.runAction<{ items: BestiaryPackAttachment[] }>(
+      'game.getBestiaryPacks',
+      { gameId },
+      signal,
+    );
+    if (res.error) throw GameApiError.fromActionError(res.error);
+
+    return res.data?.items ?? [];
   }
 
   async proposeNpc(_gameId: number, _data: CreateNpcData, _signal?: AbortSignal): Promise<GameNpc> {
@@ -1814,6 +1867,8 @@ export class GameApi implements IGameApi {
       tags: this.npcTagsOf(record.tags),
       rulesRevision: typeof record.rulesRevision === 'number' ? record.rulesRevision : null,
       spaceCode: typeof record.spaceCode === 'string' ? record.spaceCode : null,
+      batchId: typeof record.batchId === 'number' ? record.batchId : null,
+      creatureId: typeof record.creatureId === 'number' ? record.creatureId : null,
     };
   }
 

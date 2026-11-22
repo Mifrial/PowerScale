@@ -105,6 +105,7 @@ final class GameNpcSheetRefreshTest extends TestCase
                 int $sourceRevision,
                 int $targetRevision,
                 ?array $previousSheet = null,
+                ?int $sourceSpaceId = null,
             ): array {
                 return ['kind' => 'ok'] + $this->report;
             }

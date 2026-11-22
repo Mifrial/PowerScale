@@ -6,6 +6,7 @@ use Mifrial\Core\Kernel\Exception\KernelException;
 use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
 use Mifrial\Core\SmartTable\Interface\Container\ISmartTableContainer;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
+use Mifrial\Roleplay\Bestiary\Interface\Service\IBestiaryGameScope;
 use Mifrial\Roleplay\Character\Action\MigrateCharacterAction;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSessionParticipants;
 use Mifrial\Roleplay\Character\Service\CharacterPortFactory;
@@ -15,6 +16,7 @@ use Mifrial\Roleplay\Game\Action\AddGameMemberAction;
 use Mifrial\Roleplay\Game\Action\AnswerGameCheckAction;
 use Mifrial\Roleplay\Game\Action\ApplyGameEconomyAction;
 use Mifrial\Roleplay\Game\Action\ApproveGameCharacterAction;
+use Mifrial\Roleplay\Game\Action\AttachBestiaryPackAction;
 use Mifrial\Roleplay\Game\Action\CancelGameCheckAction;
 use Mifrial\Roleplay\Game\Action\CastGameSpellAction;
 use Mifrial\Roleplay\Game\Action\ContinueGameAction;
@@ -24,11 +26,13 @@ use Mifrial\Roleplay\Game\Action\CreateGameNpcAction;
 use Mifrial\Roleplay\Game\Action\CreateGameWithSpaceAction;
 use Mifrial\Roleplay\Game\Action\DeclareGameCheckAction;
 use Mifrial\Roleplay\Game\Action\DeleteGameChronicleEntryAction;
+use Mifrial\Roleplay\Game\Action\DetachBestiaryPackAction;
 use Mifrial\Roleplay\Game\Action\DropGameSpellAction;
 use Mifrial\Roleplay\Game\Action\EndGameBattleAction;
 use Mifrial\Roleplay\Game\Action\EndGameTurnAction;
 use Mifrial\Roleplay\Game\Action\FindGameNpcAction;
 use Mifrial\Roleplay\Game\Action\GameManualSheetAction;
+use Mifrial\Roleplay\Game\Action\GetBestiaryPacksAction;
 use Mifrial\Roleplay\Game\Action\GetGameAction;
 use Mifrial\Roleplay\Game\Action\GetGameActionOptionsAction;
 use Mifrial\Roleplay\Game\Action\GetGameActiveEffectsAction;
@@ -71,6 +75,7 @@ use Mifrial\Roleplay\Game\Action\SetGameCharacterBonusAction;
 use Mifrial\Roleplay\Game\Action\SetGameCharacterSectionVisibilityAction;
 use Mifrial\Roleplay\Game\Action\SetGameNpcTagColorsAction;
 use Mifrial\Roleplay\Game\Action\SetGameWhitelistAction;
+use Mifrial\Roleplay\Game\Action\SpawnBestiaryBatchAction;
 use Mifrial\Roleplay\Game\Action\StartGameBattleAction;
 use Mifrial\Roleplay\Game\Action\StartGameSessionAction;
 use Mifrial\Roleplay\Game\Action\StopGameSessionAction;
@@ -96,6 +101,7 @@ use Mifrial\Roleplay\Game\Interface\Service\IGames;
 use Mifrial\Roleplay\Game\Interface\Service\IGameStrikes;
 use Mifrial\Roleplay\Game\Interface\Service\IGameWideStrikes;
 use Mifrial\Roleplay\Game\Service\GameBattlePortFactory;
+use Mifrial\Roleplay\Game\Service\GameBestiaryPackHttp;
 use Mifrial\Roleplay\Game\Service\GameCheckPortFactory;
 use Mifrial\Roleplay\Game\Service\GameChroniclePortFactory;
 use Mifrial\Roleplay\Game\Service\GameEconomyPortFactory;
@@ -397,6 +403,12 @@ return [
         ): ICharacterSessionParticipants {
             return (new GamePortFactory())->createSessionParticipants($serviceLocator);
         },
+        IBestiaryGameScope::class => static function (IServiceLocator $serviceLocator): IBestiaryGameScope {
+            return (new GamePortFactory())->createBestiaryScope($serviceLocator);
+        },
+        GameBestiaryPackHttp::class => static function (IServiceLocator $serviceLocator): GameBestiaryPackHttp {
+            return (new GamePortFactory())->createBestiaryPackHttp($serviceLocator);
+        },
         MigrateCharacterAction::class => static function (IServiceLocator $serviceLocator): MigrateCharacterAction {
             $sessionParticipants = (new GamePortFactory())->createSessionParticipants($serviceLocator);
 
@@ -412,6 +424,41 @@ return [
         },
         CreateGameNpcAction::class => static function (IServiceLocator $serviceLocator): CreateGameNpcAction {
             return new CreateGameNpcAction((new GamePortFactory())->createNpcHttp($serviceLocator));
+        },
+        SpawnBestiaryBatchAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SpawnBestiaryBatchAction {
+            return new SpawnBestiaryBatchAction((new GamePortFactory())->createSpawnBestiaryHttp($serviceLocator));
+        },
+        AttachBestiaryPackAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): AttachBestiaryPackAction {
+            $service = $serviceLocator->get(IGameContainer::class)->get(GameBestiaryPackHttp::class);
+            if (!$service instanceof GameBestiaryPackHttp) {
+                throw new KernelException('PORT_TYPE', 'Game bestiary pack HTTP has a wrong type');
+            }
+
+            return new AttachBestiaryPackAction($service);
+        },
+        DetachBestiaryPackAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): DetachBestiaryPackAction {
+            $service = $serviceLocator->get(IGameContainer::class)->get(GameBestiaryPackHttp::class);
+            if (!$service instanceof GameBestiaryPackHttp) {
+                throw new KernelException('PORT_TYPE', 'Game bestiary pack HTTP has a wrong type');
+            }
+
+            return new DetachBestiaryPackAction($service);
+        },
+        GetBestiaryPacksAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetBestiaryPacksAction {
+            $service = $serviceLocator->get(IGameContainer::class)->get(GameBestiaryPackHttp::class);
+            if (!$service instanceof GameBestiaryPackHttp) {
+                throw new KernelException('PORT_TYPE', 'Game bestiary pack HTTP has a wrong type');
+            }
+
+            return new GetBestiaryPacksAction($service);
         },
         GetGameNpcAction::class => static function (IServiceLocator $serviceLocator): GetGameNpcAction {
             return new GetGameNpcAction((new GamePortFactory())->createNpcHttp($serviceLocator));
@@ -529,6 +576,22 @@ return [
         ],
         'game.createNpc' => [
             'handler' => CreateGameNpcAction::class,
+            'csrf' => true,
+        ],
+        'game.spawnBestiary' => [
+            'handler' => SpawnBestiaryBatchAction::class,
+            'csrf' => true,
+        ],
+        'game.attachBestiaryPack' => [
+            'handler' => AttachBestiaryPackAction::class,
+            'csrf' => true,
+        ],
+        'game.detachBestiaryPack' => [
+            'handler' => DetachBestiaryPackAction::class,
+            'csrf' => true,
+        ],
+        'game.getBestiaryPacks' => [
+            'handler' => GetBestiaryPacksAction::class,
             'csrf' => true,
         ],
         'game.getNpc' => [

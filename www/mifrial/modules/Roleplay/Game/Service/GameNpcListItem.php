@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+// phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.TooManyConstructorDependencies
+// Плоский элемент списка: поля копируются в JSON без зависимостей.
+
 namespace Mifrial\Roleplay\Game\Service;
 
 /**
@@ -18,6 +21,8 @@ final class GameNpcListItem
      * @param array<int, array{code: string, label: string, color: string}> $tags Теги.
      * @param int|null $rulesRevision Ревизия листа.
      * @param string|null $spaceCode Код мира листа.
+     * @param int|null $batchId Пачка спавна или null.
+     * @param int|null $creatureId Существо-источник или null.
      *
      * @return void
      */
@@ -28,6 +33,8 @@ final class GameNpcListItem
         private readonly array $tags,
         private readonly ?int $rulesRevision = null,
         private readonly ?string $spaceCode = null,
+        private readonly ?int $batchId = null,
+        private readonly ?int $creatureId = null,
     ) {
     }
 
@@ -45,6 +52,8 @@ final class GameNpcListItem
             'tags' => $this->tags,
             'rulesRevision' => $this->rulesRevision,
             'spaceCode' => $this->spaceCode,
+            'batchId' => $this->batchId,
+            'creatureId' => $this->creatureId,
         ];
     }
 }

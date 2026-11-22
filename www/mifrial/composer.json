@@ -67,6 +67,7 @@
       "Mifrial\\Roleplay\\Rule\\": "modules/Roleplay/Rule/",
       "Mifrial\\Roleplay\\RuleSpace\\": "modules/Roleplay/RuleSpace/",
       "Mifrial\\Roleplay\\Character\\": "modules/Roleplay/Character/",
+      "Mifrial\\Roleplay\\Bestiary\\": "modules/Roleplay/Bestiary/",
       "Mifrial\\Roleplay\\Game\\": "modules/Roleplay/Game/",
       "Mifrial\\Roleplay\\Lore\\": "modules/Roleplay/Lore/"
     },
@@ -123,6 +124,7 @@
       "Mifrial\\Roleplay\\Rule\\Tests\\": "modules/Roleplay/Rule/tests/",
       "Mifrial\\Roleplay\\RuleSpace\\Tests\\": "modules/Roleplay/RuleSpace/tests/",
       "Mifrial\\Roleplay\\Character\\Tests\\": "modules/Roleplay/Character/tests/",
+      "Mifrial\\Roleplay\\Bestiary\\Tests\\": "modules/Roleplay/Bestiary/tests/",
       "Mifrial\\Roleplay\\Game\\Tests\\": "modules/Roleplay/Game/tests/"
     }
   },

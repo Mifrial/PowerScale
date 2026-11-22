@@ -50,6 +50,8 @@ final class GameNpcTable extends SmartTableDefinition
                 null,
             ),
             new JsonField('visibility', FieldSettings::fromOptions(['required' => true])),
+            new IntField('creature_id', FieldSettings::fromOptions([]), 1, null),
+            new IntField('batch_id', FieldSettings::fromOptions([]), 1, null),
         ];
     }
 }

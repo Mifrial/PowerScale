@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, nextTick, onUnmounted, ref, watch } from 'vue';
 import { useChatChannel } from '@/modules/Messages/Chat/init';
 import { useCombatChatThread } from '@/modules/Roleplay/Game/Composables/useCombatChatThread';
 import { getGameApi } from '@/modules/Roleplay/Game/init';
@@ -38,6 +38,16 @@ import { gameInitiativeSpecService } from '@/modules/Roleplay/Game/Service/Insta
 import { gameInitiativeLaunchService } from '@/modules/Roleplay/Game/Service/Instance/gameInitiativeLaunchService';
 import { gameInitiativeSheetPreviewService } from '@/modules/Roleplay/Game/Service/Instance/gameInitiativeSheetPreviewService';
 import { characterHttpViewService } from '@/modules/Roleplay/Character/init';
+import type { SpawnBestiaryData } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryData';
+import type { SpawnBestiaryResult } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryResult';
+import type { BestiaryScope } from '@/modules/Roleplay/Bestiary/Enum/BestiaryScope';
+import GameBestiaryPackDialog from '@/modules/Roleplay/Game/Component/GameBestiaryPackDialog.vue';
+
+/** Динамический импорт: Game не тянет Component бестиария статически. */
+const BestiaryPicker = defineAsyncComponent(() => import('@/modules/Roleplay/Bestiary/Component/BestiaryPicker.vue'));
+const BestiaryPackVariationDialog = defineAsyncComponent(
+  () => import('@/modules/Roleplay/Bestiary/Component/BestiaryPackVariationDialog.vue'),
+);
 
 /**
  * Окно проверки на инициативу (ТР §8 «Чат игры»): выбор участников (персонажи + НПС),
@@ -106,6 +116,50 @@ let searchTimer: ReturnType<typeof setTimeout> | null = null;
 let projectionRequest: Promise<void> | null = null;
 const rolling = ref(false);
 const error = ref<string | null>(null);
+const pickerOpen = ref(false);
+const variationIds = ref<number[]>([]);
+const packScope = ref<BestiaryScope | undefined>(undefined);
+const packDialogOpen = ref(false);
+const mismatchRevision = ref<number | null>(null);
+const mismatchSpaceId = ref<number | null>(null);
+const revisionDialogOpen = ref(false);
+const mismatchPackId = ref<number | null>(null);
+const mismatchSourceId = ref<number | null>(null);
+
+async function loadPacks(): Promise<void> {
+  try {
+    const attachments = await getGameApi().getBestiaryPacks(props.gameId);
+    const active = attachments.filter((item) => item.active && item.packActive);
+    variationIds.value = active.map((item) => item.id);
+    packScope.value = active[0]?.packScope;
+  } catch {
+    variationIds.value = [];
+    packScope.value = undefined;
+  }
+}
+
+async function onSpawnError(error: { code: string; message: string; details?: unknown }): Promise<void> {
+  if (error.code !== 'BESTIARY_REVISION_MISMATCH') return;
+  const attachments = await getGameApi().getBestiaryPacks(props.gameId);
+  const first = attachments.find((item) => item.packActive);
+  if (!first) return;
+  mismatchPackId.value = first.packId;
+  mismatchSourceId.value = first.id;
+  const details = error.details as { gameSpaceId?: number; gameRevision?: number } | undefined;
+  mismatchSpaceId.value = details?.gameSpaceId ?? props.spaceId ?? 3;
+  mismatchRevision.value =
+    details?.gameRevision ?? (props as unknown as { rulesRevision?: number | null }).rulesRevision ?? 1;
+  revisionDialogOpen.value = true;
+}
+
+async function spawnFromBestiary(data: SpawnBestiaryData): Promise<SpawnBestiaryResult> {
+  return getGameApi().spawnBestiary(props.gameId, data);
+}
+
+async function onCreaturesSpawned(): Promise<void> {
+  pickerOpen.value = false;
+  await loadCandidates(candidateQuery.value);
+}
 
 const poolDefaults = computed(() => rollPoolDefaults(props.rules));
 const defaultCharacteristicCode = computed(() => gameInitiativeSpecService.defaultCharacteristicCode(props.rules));
@@ -731,6 +785,26 @@ async function roll(): Promise<void> {
           </template>
         </v-autocomplete>
         <v-btn
+          size="small"
+          variant="tonal"
+          prepend-icon="mdi-account-group"
+          class="mb-2 mr-2"
+          @click="pickerOpen = true"
+        >
+          Заспавнить существо
+        </v-btn>
+        <v-btn
+          variant="tonal"
+          size="small"
+          prepend-icon="mdi-puzzle-plus"
+          @click="
+            packDialogOpen = true;
+            void loadPacks();
+          "
+        >
+          Подключить пак
+        </v-btn>
+        <v-btn
           v-if="candidateNextCursor"
           size="small"
           variant="text"
@@ -867,6 +941,39 @@ async function roll(): Promise<void> {
         <v-btn variant="text" @click="emit('update:open', false)">Отмена</v-btn>
       </v-card-actions>
     </v-card>
+  </v-dialog>
+
+  <v-dialog v-model="pickerOpen" max-width="720">
+    <BestiaryPicker
+      v-if="pickerOpen"
+      :game-id="props.gameId"
+      :spawn-creature="spawnFromBestiary"
+      :variation-ids="variationIds"
+      :pack-scope="packScope"
+      @close="pickerOpen = false"
+      @spawn-error="onSpawnError"
+      @spawned="onCreaturesSpawned"
+    />
+  </v-dialog>
+  <GameBestiaryPackDialog
+    :game-id="props.gameId"
+    :open="packDialogOpen"
+    @close="packDialogOpen = false"
+    @attached="loadPacks"
+  />
+  <v-dialog v-model="revisionDialogOpen" max-width="520">
+    <BestiaryPackVariationDialog
+      v-if="revisionDialogOpen && mismatchPackId !== null && mismatchRevision !== null"
+      :pack-id="mismatchPackId"
+      :source-variation-id="mismatchSourceId"
+      :space-id="mismatchSpaceId ?? props.spaceId ?? 3"
+      :revision="mismatchRevision"
+      @close="revisionDialogOpen = false"
+      @created="
+        revisionDialogOpen = false;
+        loadPacks();
+      "
+    />
   </v-dialog>
 </template>
 

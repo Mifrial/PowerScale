@@ -42,7 +42,7 @@ final class GameCommandTable extends SmartTableDefinition
             ),
             new ReferenceField(
                 'session_id',
-                FieldSettings::fromOptions(['required' => true]),
+                FieldSettings::fromOptions([]),
                 GameSessionTable::class,
             ),
             new StringField('source', FieldSettings::fromOptions(['required' => true]), 16),

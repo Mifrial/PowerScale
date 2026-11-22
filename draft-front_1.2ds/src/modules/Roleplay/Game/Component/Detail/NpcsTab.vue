@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onUnmounted, ref, watch } from 'vue';
 import type { FilterField } from '@/modules/Core/UI/Dto/Filter/Field';
 import type { FilterValue } from '@/modules/Core/UI/Dto/Filter/Values/FilterValue';
 import FilterBar from '@/modules/Core/UI/Component/FilterBar.vue';
@@ -18,6 +18,17 @@ import NpcMassMigrationDialog from '@/modules/Roleplay/Game/Component/Detail/Npc
 import NpcDetailSlider from '@/modules/Roleplay/Game/Component/Detail/NpcDetailSlider.vue';
 import NpcTagColorsDialog from '@/modules/Roleplay/Game/Component/Detail/NpcTagColorsDialog.vue';
 import { needsNpcMigration } from '@/modules/Roleplay/Game/Utils/npcRevision';
+import { buildNpcRows } from '@/modules/Roleplay/Game/Utils/npcBatchRows';
+import type { SpawnBestiaryData } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryData';
+import type { SpawnBestiaryResult } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryResult';
+import type { BestiaryScope } from '@/modules/Roleplay/Bestiary/Enum/BestiaryScope';
+import GameBestiaryPackDialog from '@/modules/Roleplay/Game/Component/GameBestiaryPackDialog.vue';
+
+/** Динамический импорт: Game не может статически импортировать Component бестиария. */
+const BestiaryPicker = defineAsyncComponent(() => import('@/modules/Roleplay/Bestiary/Component/BestiaryPicker.vue'));
+const BestiaryPackVariationDialog = defineAsyncComponent(
+  () => import('@/modules/Roleplay/Bestiary/Component/BestiaryPackVariationDialog.vue'),
+);
 import type { GameRealtimeEvent } from '@/modules/Roleplay/Game/Dto/GameRealtimeEvent';
 
 const props = defineProps<{
@@ -36,6 +47,52 @@ const { currentUser } = useCurrentUser();
 
 const tagFilter = new GameNpcTagFilterService();
 const npcs = ref<GameNpcListItem[]>([]);
+const expandedBatches = ref<Set<number>>(new Set());
+const rows = computed(() => buildNpcRows(npcs.value, expandedBatches.value));
+const pickerOpen = ref(false);
+const variationIds = ref<number[]>([]);
+const packScope = ref<BestiaryScope | undefined>(undefined);
+const packDialogOpen = ref(false);
+const mismatchRevision = ref<number | null>(null);
+const mismatchSpaceId = ref<number | null>(null);
+const revisionDialogOpen = ref(false);
+const mismatchPackId = ref<number | null>(null);
+const mismatchSourceId = ref<number | null>(null);
+
+async function loadPacks(): Promise<void> {
+  try {
+    const attachments = await getGameApi().getBestiaryPacks(props.gameId);
+    const active = attachments.filter((item) => item.active && item.packActive);
+    variationIds.value = active.map((item) => item.id);
+    packScope.value = active[0]?.packScope;
+  } catch {
+    variationIds.value = [];
+    packScope.value = undefined;
+  }
+}
+
+async function onSpawnError(error: { code: string; message: string; details?: unknown }): Promise<void> {
+  if (error.code !== 'BESTIARY_REVISION_MISMATCH') return;
+  const attachments = await getGameApi().getBestiaryPacks(props.gameId);
+  const first = attachments.find((item) => item.packActive);
+  if (!first) return;
+  mismatchPackId.value = first.packId;
+  mismatchSourceId.value = first.id;
+  const details = error.details as { gameSpaceId?: number; gameRevision?: number } | undefined;
+  mismatchSpaceId.value = details?.gameSpaceId ?? props.spaceId ?? 3;
+  mismatchRevision.value =
+    details?.gameRevision ?? (props as unknown as { rulesRevision?: number | null }).rulesRevision ?? 1;
+  revisionDialogOpen.value = true;
+}
+
+async function spawnFromBestiary(data: SpawnBestiaryData): Promise<SpawnBestiaryResult> {
+  return getGameApi().spawnBestiary(props.gameId, data);
+}
+
+async function onCreaturesSpawned(): Promise<void> {
+  pickerOpen.value = false;
+  await load();
+}
 const facetTags = ref<GameNpcTag[]>([]);
 /** Модель FilterBar — единственный источник фильтра списка. */
 const filters = ref<Record<string, FilterValue>>({});
@@ -78,6 +135,13 @@ const visibilityTarget = ref<GameNpc | null>(null);
 const migrationOpen = ref(false);
 const migrationTarget = ref<GameNpc | null>(null);
 const massMigrationOpen = ref(false);
+
+function toggleBatch(batchId: number): void {
+  const next = new Set(expandedBatches.value);
+  if (next.has(batchId)) next.delete(batchId);
+  else next.add(batchId);
+  expandedBatches.value = next;
+}
 
 function toggleTag(code: string): void {
   const selected = filters.value.tags;
@@ -357,6 +421,7 @@ watch(
   (value) => {
     if (value) {
       void load();
+      void loadPacks();
     } else {
       stopRealtimeSubscription?.();
       stopRealtimeSubscription = null;
@@ -408,6 +473,27 @@ onUnmounted(() => {
         Добавить НПС
       </v-btn>
       <v-btn
+        v-if="canManage && !adding"
+        variant="tonal"
+        size="small"
+        prepend-icon="mdi-account-group"
+        @click="pickerOpen = true"
+      >
+        Из бестиария
+      </v-btn>
+      <v-btn
+        v-if="canManage"
+        variant="tonal"
+        size="small"
+        prepend-icon="mdi-puzzle-plus"
+        @click="
+          packDialogOpen = true;
+          void loadPacks();
+        "
+      >
+        Подключить пак
+      </v-btn>
+      <v-btn
         v-else-if="isMember && !proposing && !adding"
         variant="tonal"
         color="primary"
@@ -455,50 +541,74 @@ onUnmounted(() => {
         </div>
 
         <v-list v-else density="compact" lines="two">
-          <v-list-item v-for="npc in npcs" :key="npc.id" @click="openCard(npc)">
-            <div class="d-flex align-center ga-2 py-1">
-              <v-avatar color="primary" size="28" variant="tonal" class="flex-shrink-0">
-                <v-icon size="small">mdi-account-question</v-icon>
-              </v-avatar>
-              <span class="text-body-2">{{ npc.name }}</span>
-              <v-chip v-if="canManage && npcListItemNeedsMigration(npc)" color="warning" variant="tonal" size="x-small">
-                Требует перехода
-              </v-chip>
-              <v-chip
-                v-for="tag in npc.tags"
-                :key="tag.code"
-                :color="tag.color"
-                size="x-small"
-                variant="tonal"
-                @click.stop="toggleTag(tag.code)"
-              >
-                {{ tag.label }}
-              </v-chip>
-              <v-btn
-                v-if="canManage && npcListItemNeedsMigration(npc)"
-                size="x-small"
-                variant="tonal"
-                color="warning"
-                class="flex-shrink-0"
-                @click.stop="openMigration(npc)"
-              >
-                Перевести
-              </v-btn>
-              <v-btn icon variant="text" size="x-small" title="Открыть лист НПС" @click.stop="openNpcSlider(npc)">
-                <v-icon>mdi-account-details</v-icon>
-              </v-btn>
-              <v-btn
-                v-if="canManage"
-                icon
-                variant="text"
-                size="x-small"
-                title="Видимость НПС"
-                @click.stop="openVisibility(npc)"
-              >
-                <v-icon>mdi-eye-settings-outline</v-icon>
-              </v-btn>
-            </div>
-          </v-list-item>
+          <template v-for="row in rows" :key="row.kind === 'batch' ? `batch-${row.batchId}` : `npc-${row.npc.id}`">
+            <v-list-item v-if="row.kind === 'batch'" @click="toggleBatch(row.batchId)">
+              <div class="d-flex align-center ga-2 py-1">
+                <v-avatar color="secondary" size="28" variant="tonal" class="flex-shrink-0">
+                  <v-icon size="small">mdi-account-group</v-icon>
+                </v-avatar>
+                <span class="text-body-2">{{ row.name }} ×{{ row.count }}</span>
+                <v-spacer />
+                <v-icon size="small">
+                  {{ expandedBatches.has(row.batchId) ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
+                </v-icon>
+              </div>
+            </v-list-item>
+            <v-list-item
+              v-for="npc in row.kind === 'batch' ? row.items : [row.npc]"
+              :key="npc.id"
+              :class="row.kind === 'batch' ? 'pl-6' : ''"
+              @click="openCard(npc)"
+            >
+              <div class="d-flex align-center ga-2 py-1">
+                <v-avatar color="primary" size="28" variant="tonal" class="flex-shrink-0">
+                  <v-icon size="small">mdi-account-question</v-icon>
+                </v-avatar>
+                <span class="text-body-2">{{ npc.name }}</span>
+                <v-chip
+                  v-if="canManage && npcListItemNeedsMigration(npc)"
+                  color="warning"
+                  variant="tonal"
+                  size="x-small"
+                >
+                  Требует перехода
+                </v-chip>
+                <v-chip
+                  v-for="tag in npc.tags"
+                  :key="tag.code"
+                  :color="tag.color"
+                  size="x-small"
+                  variant="tonal"
+                  @click.stop="toggleTag(tag.code)"
+                >
+                  {{ tag.label }}
+                </v-chip>
+                <v-btn
+                  v-if="canManage && npcListItemNeedsMigration(npc)"
+                  size="x-small"
+                  variant="tonal"
+                  color="warning"
+                  class="flex-shrink-0"
+                  @click.stop="openMigration(npc)"
+                >
+                  Перевести
+                </v-btn>
+                <v-btn icon variant="text" size="x-small" title="Открыть лист НПС" @click.stop="openNpcSlider(npc)">
+                  <v-icon>mdi-account-details</v-icon>
+                </v-btn>
+                <v-btn
+                  v-if="canManage"
+                  icon
+                  variant="text"
+                  size="x-small"
+                  title="Видимость НПС"
+                  @click.stop="openVisibility(npc)"
+                >
+                  <v-icon>mdi-eye-settings-outline</v-icon>
+                </v-btn>
+              </div>
+            </v-list-item>
+          </template>
         </v-list>
         <div v-if="nextCursor && !loading" class="d-flex justify-center pa-3">
           <v-btn variant="text" size="small" :loading="loadingMore" @click="loadMore">Загрузить ещё</v-btn>
@@ -560,6 +670,39 @@ onUnmounted(() => {
     :tags="facetTags"
     @save="onTagColorsSave"
   />
+
+  <v-dialog v-model="pickerOpen" max-width="720">
+    <BestiaryPicker
+      v-if="pickerOpen"
+      :game-id="props.gameId"
+      :spawn-creature="spawnFromBestiary"
+      :variation-ids="variationIds"
+      :pack-scope="packScope"
+      @close="pickerOpen = false"
+      @spawn-error="onSpawnError"
+      @spawned="onCreaturesSpawned"
+    />
+  </v-dialog>
+  <GameBestiaryPackDialog
+    :game-id="props.gameId"
+    :open="packDialogOpen"
+    @close="packDialogOpen = false"
+    @attached="loadPacks"
+  />
+  <v-dialog v-model="revisionDialogOpen" max-width="520">
+    <BestiaryPackVariationDialog
+      v-if="revisionDialogOpen && mismatchPackId !== null && mismatchRevision !== null"
+      :pack-id="mismatchPackId"
+      :source-variation-id="mismatchSourceId"
+      :space-id="mismatchSpaceId ?? props.spaceId ?? 3"
+      :revision="mismatchRevision"
+      @close="revisionDialogOpen = false"
+      @created="
+        revisionDialogOpen = false;
+        loadPacks();
+      "
+    />
+  </v-dialog>
 </template>
 
 <style scoped>

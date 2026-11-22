@@ -2,6 +2,8 @@ import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
 import type { GameNpcRef } from '@/modules/Roleplay/Game/Dto/GameNpcRef';
 import type { GameNpcListQuery } from '@/modules/Roleplay/Game/Dto/GameNpcListQuery';
 import type { GameNpcListResult } from '@/modules/Roleplay/Game/Dto/GameNpcListResult';
+import type { SpawnBestiaryData } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryData';
+import type { SpawnBestiaryResult } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryResult';
 import type { GameNpcTag } from '@/modules/Roleplay/Game/Dto/GameNpcTag';
 import type { CreateNpcData } from '@/modules/Roleplay/Game/Dto/CreateNpcData';
 import type { UpdateNpcData } from '@/modules/Roleplay/Game/Dto/UpdateNpcData';
@@ -23,6 +25,8 @@ import { fetchGame } from '@/modules/Roleplay/Game/Mock/mockGames';
 
 const delay = (ms = 100) => new Promise((r) => setTimeout(r, ms));
 const tagPalette = new ColorPaletteService();
+/** Повтор ключа возвращает ту же пачку, не создавая строки второй раз. */
+const spawnByIdempotencyKey = new Map<string, SpawnBestiaryResult>();
 /** Словарь цветов `(gameId, code)` — один код в игре имеет один цвет у всех NPC. */
 const tagColorByGame = new Map<string, string>();
 
@@ -231,6 +235,8 @@ export async function fetchNpcList(query: GameNpcListQuery, _signal?: AbortSigna
       tags: npc.tags,
       rulesRevision: npc.version?.rulesRevision ?? null,
       spaceCode: npc.version?.spaceCode ?? null,
+      batchId: npc.batchId ?? null,
+      creatureId: npc.creatureId ?? null,
     })),
     nextCursor: hasMore ? String(lastId) : null,
   };
@@ -379,6 +385,45 @@ export async function createNpc(gameId: number, data: CreateNpcData, _signal?: A
   gameNpcs.push(npc);
 
   return { ...npc };
+}
+
+/** Спавн пачки существ: результат фиксируется по ключу, как game_command в PHP. */
+export async function spawnBestiary(
+  gameId: number,
+  data: SpawnBestiaryData,
+  _signal?: AbortSignal,
+): Promise<SpawnBestiaryResult> {
+  await delay(200);
+  const key = `${gameId}:${data.idempotencyKey}`;
+  const stored = spawnByIdempotencyKey.get(key);
+  if (stored) return { ...stored, npcIds: [...stored.npcIds] };
+  if (data.count < 1 || data.count > 50) throw new Error('Неверное число экземпляров');
+
+  const batchId = nextNpcId + 1000;
+  const npcIds: number[] = [];
+  for (let index = 0; index < data.count; index++) {
+    const name = data.names[index] ?? `Существо #${index + 1}`;
+    const npc = buildNpc(
+      gameId,
+      {
+        name,
+        shortDescription: null,
+        fullDescription: null,
+        tags: [],
+        visibility: [{ audience: 'all', sections: ['shortDescription'] }],
+      },
+      'active',
+    );
+    npc.batchId = batchId;
+    npc.creatureId = data.creatureId;
+    gameNpcs.push(npc);
+    npcIds.push(npc.id);
+  }
+
+  const result: SpawnBestiaryResult = { npcIds, creatureId: data.creatureId, batchId };
+  spawnByIdempotencyKey.set(key, result);
+
+  return { ...result, npcIds: [...result.npcIds] };
 }
 
 /** Предложение НПС игроком (status 'proposed', proposedBy — текущий пользователь). */
