@@ -1237,6 +1237,11 @@ function updateElementProps(elementProps: SceneElementProps): void {
   state.updateElementProps(selectedElement.value.id, elementProps);
 }
 
+function updateElementScale(value: number): void {
+  if (selectedElement.value === null) return;
+  state.setScale(selectedElement.value.id, value);
+}
+
 function rescaleResolution(next: number): void {
   if (state.setResolution(next)) {
     notice.value = 'Точность изменена: координаты пересчитаны';
@@ -1809,6 +1814,7 @@ function messageOf(exception: unknown): string {
                 :elements="draft.elements"
                 :resolution="draft.resolution"
                 @update="updateElementProps"
+                @scale="updateElementScale"
                 @target="updateElementTarget"
                 @asset="updateElementAsset"
                 @stretch="stretchTerrain"

@@ -1,5 +1,9 @@
 import { Shader, UniformGroup, compileHighShaderGlProgram, localUniformBitGl, roundPixelsBitGl } from 'pixi.js';
 import type { Texture } from 'pixi.js';
+import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_OBSTACLES';
+import type { SceneWaterObstacle } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacle';
+import { waterObstacleGlsl } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleShaderSource';
+import { waterObstacleUniforms } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleUniforms';
 import { WATER_NOISE_GLSL } from '@/modules/Roleplay/Scene/Service/SceneWaterShaderSource';
 
 /**
@@ -82,6 +86,7 @@ const SURFACE_BIT = {
       uniform float uBaseAlpha;
 
       ${WATER_NOISE_GLSL}
+      ${waterObstacleGlsl()}
     `,
     main: `
       vec2 fieldUv = (vWorld - uFieldRect.xy) / uFieldRect.zw;
@@ -98,6 +103,11 @@ const SURFACE_BIT = {
       float waterMask = smoothstep(-uEdgeSoft, uEdgeSoft, edgeDist);
       if (waterMask < 0.004) discard;
 
+      // Камень в русле: контактная пена и расходящаяся рябь идут от его
+      // основания, а не от берега, поэтому они следуют за масштабом спрайта.
+      vec4 rock = waterObstacleAt(vWorld);
+      float rockContact = waterObstacleContact(rock.x);
+
       // uLod гасит волны, когда их тайл становится мельче пикселя: иначе
       // в отдалении блики превращаются в звёздную пыль.
       vec2 rippleSlope = waterSlope(vChannel, uSeed + 71.3, uTime, uRippleScale, 1.0, uRippleSpeed) * uRippleLod;
@@ -105,6 +115,7 @@ const SURFACE_BIT = {
         + waterSlope(vChannel, uSeed + 31.7, uTime, uSwellScale, uNoiseStretch, uSwellSpeed) * uSwellLod
         + rippleSlope;
       // Мелкая рябь наклоняет нормали сильнее: именно она даёт быстрые искры.
+      slope += waterObstacleSlope(rock, uTime) * rockContact;
       vec3 normal = normalize(vec3(-slope * (uBump + uRippleBump * uRippleLod), 1.0));
 
       vec3 halfDir = normalize(normalize(uSun) + vec3(0.0, 0.0, 1.0));
@@ -141,6 +152,8 @@ const SURFACE_BIT = {
       float foam = foamPatch * foamBand * foamEnergy * 0.9
         + foamLine * (0.2 + 0.8 * foamPatch) * (0.1 + 0.9 * foamEnergy) * uFoamLineAlpha;
       foam = clamp(foam * uFoamAlpha * (0.7 + 0.6 * wash), 0.0, 1.0);
+      float rockFoam = rockContact * (0.55 + 0.45 * wash) * (0.45 + 0.55 * foamPatch) * uFoamAlpha;
+      foam = clamp(foam + rockFoam, 0.0, 1.0);
 
       // Фейковое небо: чем круче наклон, тем больше неба в отражении.
       float fresnel = pow(1.0 - normal.z, 3.0);
@@ -245,6 +258,10 @@ export interface SceneWaterSurfaceOptions {
   skyIntensity: number;
   /** Базовая прозрачность плёнки воды. */
   baseAlpha: number;
+  /** Круги предметов в воде: пена и рябь у их оснований. */
+  obstacles: readonly SceneWaterObstacle[];
+  /** Единиц сцены на ипари. */
+  obstacleScale: number;
 }
 
 /**
@@ -303,6 +320,13 @@ export class SceneWaterSurfaceShader {
       uSkyColor: { value: new Float32Array(options.skyColor), type: 'vec3<f32>' },
       uSkyIntensity: { value: options.skyIntensity, type: 'f32' },
       uBaseAlpha: { value: options.baseAlpha, type: 'f32' },
+      uObstacles: {
+        value: waterObstacleUniforms(options.obstacles),
+        type: 'vec4<f32>',
+        size: SCENE_WATER_OBSTACLES.limit,
+      },
+      uObstacleCount: { value: Math.min(options.obstacles.length, SCENE_WATER_OBSTACLES.limit), type: 'f32' },
+      uObstacleScale: { value: options.obstacleScale, type: 'f32' },
     });
     const shader = new Shader({
       glProgram: this.program,

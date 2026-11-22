@@ -805,6 +805,42 @@ export class SceneDraftService {
     };
   }
 
+  /**
+   * Масштаб декора: явные основание и силуэт следуют за размером спрайта.
+   *
+   * Они хранятся в единицах сцены, а не в процентах ширины, поэтому без этой
+   * правки уменьшение спрайта оставляло старую непроходимую площадку.
+   */
+  setScale(draft: SceneDraft, elementId: number, scale: number): void {
+    const element = draft.elements.find((item) => item.id === elementId);
+    if (element === undefined || element.shape.type !== 'point' || !Number.isFinite(scale) || scale <= 0) {
+      return;
+    }
+
+    const current = element.props.scale ?? 100;
+    const next = Math.max(1, Math.round(scale));
+    if (next === current) {
+      return;
+    }
+
+    const factor = next / current;
+    const { footprint, silhouette } = element.props;
+    element.props = {
+      ...element.props,
+      scale: next,
+      ...(footprint === undefined ? {} : { footprint: this.scaleFootprint(footprint, factor) }),
+      ...(silhouette === undefined
+        ? {}
+        : {
+            silhouette: {
+              ...this.scaleFootprint(silhouette, factor),
+              bottom: this.scaleLength(silhouette.bottom, factor),
+              ...(silhouette.top === undefined ? {} : { top: this.scaleLength(silhouette.top, factor) }),
+            },
+          }),
+    };
+  }
+
   /** Сдвигает вершину стены вместе со всеми совпавшими вершинами её сети. */
   setVertexShared(draft: SceneDraft, elementId: number, index: number, point: ScenePoint): void {
     const element = draft.elements.find((item) => item.id === elementId);

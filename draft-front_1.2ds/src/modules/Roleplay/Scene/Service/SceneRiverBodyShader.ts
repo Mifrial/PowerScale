@@ -1,5 +1,9 @@
 import { Shader, UniformGroup, compileHighShaderGlProgram, localUniformBitGl, roundPixelsBitGl } from 'pixi.js';
 import type { Texture } from 'pixi.js';
+import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_OBSTACLES';
+import type { SceneWaterObstacle } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacle';
+import { waterObstacleGlsl } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleShaderSource';
+import { waterObstacleUniforms } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleUniforms';
 import { WATER_CAUSTICS_GLSL, WATER_NOISE_GLSL } from '@/modules/Roleplay/Scene/Service/SceneWaterShaderSource';
 
 /**
@@ -121,6 +125,7 @@ const BODY_BIT = {
 
       ${WATER_NOISE_GLSL}
       ${WATER_CAUSTICS_GLSL}
+      ${waterObstacleGlsl()}
     `,
     main: `
       vec2 fieldUv = (vWorld - uFieldRect.xy) / uFieldRect.zw;
@@ -139,6 +144,9 @@ const BODY_BIT = {
       float wet = wetBand * (1.0 - waterMask) * 0.85;
       if (waterMask < 0.004 && wet < 0.004) discard;
 
+      vec4 rock = waterObstacleAt(vWorld);
+      float rockContact = waterObstacleContact(rock.x);
+
       float depth = max(edgeDist, 0.0);
       // Профиль течения: у берега медленнее, в центре быстрее. Расстояние до
       // осевой плюс расстояние до берега дают локальную полуширину русла.
@@ -154,6 +162,7 @@ const BODY_BIT = {
       gradient += waterNoiseGradient(
         vChannel, uSeed + 17.3, uTime, flow, uNoiseScaleB, uNoiseStretchB, uNoiseSpeedB
       ) * uNoiseWeightB * uWaveLod;
+      gradient += waterObstacleSlope(rock, uTime) * rockContact;
       float shade = waterFbm(
         vec2(vChannel.x, vChannel.y * 1.4) * uShadeScale - vec2(uTime * uShadeSpeed, 0.0) + uSeed * 4.7
       ) - 0.5;
@@ -194,6 +203,7 @@ const BODY_BIT = {
       float toneB = waterFbm(tonePoint * 1.7 + vec2(7.1, 3.3) - vec2(uTime * uToneSpeed * 0.6, 0.0));
       float tone = smoothstep(0.3, 0.65, toneA * 0.6 + toneB * 0.4);
       water *= 1.0 + (tone - 0.5) * uToneMix;
+      water = waterObstacleShade(water, rockContact);
 
       // Пятна на непрозрачном теле: обычный снос вниз по течению.
       float flicker = 0.55 + 0.45 * waterFbm(
@@ -228,6 +238,7 @@ const BODY_BIT = {
       ) * uCausticsLod2;
       float caustics = causticsFine * uCausticsAlpha + causticsCoarse * uCausticsAlpha2;
       caustics *= 1.0 - 0.3 * tone;
+      caustics *= 1.0 - 0.6 * rockContact;
       water += uCausticsColor * caustics * mix(0.6, 1.0, 1.0 - absorb);
 
       // Выплеск последним: за силуэтом нет ни гальки, ни каустики. Иначе
@@ -391,6 +402,10 @@ export interface SceneRiverBodyOptions {
   toneSpeed: number;
   /** Амплитуда зон тона. */
   toneMix: number;
+  /** Круги предметов в воде: мокрый мениск и рябь у оснований. */
+  obstacles: readonly SceneWaterObstacle[];
+  /** Единиц сцены на ипари. */
+  obstacleScale: number;
 }
 
 /** Шейдер тела реки. */
@@ -477,6 +492,13 @@ export class SceneRiverBodyShader {
       uToneScale: { value: options.toneScale, type: 'f32' },
       uToneSpeed: { value: options.toneSpeed, type: 'f32' },
       uToneMix: { value: options.toneMix, type: 'f32' },
+      uObstacles: {
+        value: waterObstacleUniforms(options.obstacles),
+        type: 'vec4<f32>',
+        size: SCENE_WATER_OBSTACLES.limit,
+      },
+      uObstacleCount: { value: Math.min(options.obstacles.length, SCENE_WATER_OBSTACLES.limit), type: 'f32' },
+      uObstacleScale: { value: options.obstacleScale, type: 'f32' },
     });
     const shader = new Shader({
       glProgram: this.program,

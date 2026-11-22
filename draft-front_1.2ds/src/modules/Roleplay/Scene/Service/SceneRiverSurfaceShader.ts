@@ -1,5 +1,9 @@
 import { Shader, UniformGroup, compileHighShaderGlProgram, localUniformBitGl, roundPixelsBitGl } from 'pixi.js';
 import type { Texture } from 'pixi.js';
+import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_OBSTACLES';
+import type { SceneWaterObstacle } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacle';
+import { waterObstacleGlsl } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleShaderSource';
+import { waterObstacleUniforms } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleUniforms';
 import { WATER_NOISE_GLSL } from '@/modules/Roleplay/Scene/Service/SceneWaterShaderSource';
 
 /**
@@ -85,6 +89,7 @@ const SURFACE_BIT = {
       uniform float uBaseAlpha;
 
       ${WATER_NOISE_GLSL}
+      ${waterObstacleGlsl()}
     `,
     main: `
       vec2 fieldUv = (vWorld - uFieldRect.xy) / uFieldRect.zw;
@@ -96,6 +101,9 @@ const SURFACE_BIT = {
       float edgeDist = shore + wobble;
       float waterMask = smoothstep(-uEdgeSoft, uEdgeSoft, edgeDist);
       if (waterMask < 0.004) discard;
+
+      vec4 rock = waterObstacleAt(vWorld);
+      float rockContact = waterObstacleContact(rock.x);
 
       float depth = max(edgeDist, 0.0);
       float acrossNorm = abs(vChannel.y) / max(0.0001, abs(vChannel.y) + depth);
@@ -109,6 +117,7 @@ const SURFACE_BIT = {
       gradient += waterNoiseGradient(
         vChannel, uSeed + 17.3, uTime, flow, uNoiseScaleB, uNoiseStretchB, uNoiseSpeedB
       ) * uNoiseWeightB * uWaveLod;
+      gradient += waterObstacleSlope(rock, uTime) * rockContact;
       vec3 normal = normalize(vec3(-gradient, 1.0));
 
       vec3 halfDir = normalize(normalize(uSun) + vec3(0.0, 0.0, 1.0));
@@ -156,6 +165,8 @@ const SURFACE_BIT = {
       float foam = foamTex * foamBand * (0.15 + 0.85 * foamMask) * uFoamAlpha
         + foamLine * uFoamLineAlpha;
       foam = clamp(foam, 0.0, 1.0);
+      float rockFoam = rockContact * (0.45 + 0.55 * foamMask) * uFoamAlpha;
+      foam = clamp(foam + rockFoam, 0.0, 1.0);
 
       // Фейковое небо: слабое, чтобы река не превращалась в морскую гладь.
       float fresnel = pow(1.0 - normal.z, 3.0);
@@ -258,6 +269,10 @@ export interface SceneRiverSurfaceOptions {
   skyIntensity: number;
   /** Базовая прозрачность плёнки воды. */
   baseAlpha: number;
+  /** Круги предметов в воде: пена и рябь у их оснований. */
+  obstacles: readonly SceneWaterObstacle[];
+  /** Единиц сцены на ипари. */
+  obstacleScale: number;
 }
 
 /** Шейдер поверхности реки. */
@@ -315,6 +330,13 @@ export class SceneRiverSurfaceShader {
       uSkyColor: { value: new Float32Array(options.skyColor), type: 'vec3<f32>' },
       uSkyIntensity: { value: options.skyIntensity, type: 'f32' },
       uBaseAlpha: { value: options.baseAlpha, type: 'f32' },
+      uObstacles: {
+        value: waterObstacleUniforms(options.obstacles),
+        type: 'vec4<f32>',
+        size: SCENE_WATER_OBSTACLES.limit,
+      },
+      uObstacleCount: { value: Math.min(options.obstacles.length, SCENE_WATER_OBSTACLES.limit), type: 'f32' },
+      uObstacleScale: { value: options.obstacleScale, type: 'f32' },
     });
     const shader = new Shader({
       glProgram: this.program,

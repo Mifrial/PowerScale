@@ -75,6 +75,8 @@ const bodyOptions = (): SceneWaterBodyOptions => ({
   toneScale: 0.01,
   toneSpeed: 0.02,
   toneMix: 0.06,
+  obstacles: [],
+  obstacleScale: 64,
 });
 
 const surfaceOptions = (): SceneWaterSurfaceOptions => ({
@@ -120,6 +122,8 @@ const surfaceOptions = (): SceneWaterSurfaceOptions => ({
   skyColor: [1, 1, 1],
   skyIntensity: 0.5,
   baseAlpha: 0.1,
+  obstacles: [],
+  obstacleScale: 64,
 });
 
 const riverBodyOptions = (): SceneRiverBodyOptions => ({
@@ -199,6 +203,8 @@ const riverBodyOptions = (): SceneRiverBodyOptions => ({
   toneScale: 0.01,
   toneSpeed: 0.02,
   toneMix: 0.06,
+  obstacles: [],
+  obstacleScale: 64,
 });
 
 const riverSurfaceOptions = (): SceneRiverSurfaceOptions => ({
@@ -248,6 +254,8 @@ const riverSurfaceOptions = (): SceneRiverSurfaceOptions => ({
   skyColor: [1, 1, 1],
   skyIntensity: 0.2,
   baseAlpha: 0.04,
+  obstacles: [],
+  obstacleScale: 64,
 });
 
 describe('шейдеры воды', () => {

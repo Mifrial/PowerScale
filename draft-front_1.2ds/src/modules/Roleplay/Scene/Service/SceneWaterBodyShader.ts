@@ -1,5 +1,9 @@
 import { Shader, UniformGroup, compileHighShaderGlProgram, localUniformBitGl, roundPixelsBitGl } from 'pixi.js';
 import type { Texture } from 'pixi.js';
+import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_OBSTACLES';
+import type { SceneWaterObstacle } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacle';
+import { waterObstacleGlsl } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleShaderSource';
+import { waterObstacleUniforms } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleUniforms';
 import { WATER_CAUSTICS_GLSL, WATER_NOISE_GLSL } from '@/modules/Roleplay/Scene/Service/SceneWaterShaderSource';
 
 /**
@@ -111,6 +115,7 @@ const BODY_BIT = {
 
       ${WATER_NOISE_GLSL}
       ${WATER_CAUSTICS_GLSL}
+      ${waterObstacleGlsl()}
     `,
     main: `
       vec2 fieldUv = (vWorld - uFieldRect.xy) / uFieldRect.zw;
@@ -138,6 +143,9 @@ const BODY_BIT = {
       wet *= smoothstep(0.3, 0.6, wetPatch + 0.3);
       if (waterMask < 0.004 && wet < 0.004) discard;
 
+      vec4 rock = waterObstacleAt(vWorld);
+      float rockContact = waterObstacleContact(rock.x);
+
       float depth = max(edgeDist, 0.0);
       // uLod гасит волны, когда их тайл становится мельче пикселя: иначе
       // в отдалении рябь превращается в звёздную пыль из бликов.
@@ -146,7 +154,8 @@ const BODY_BIT = {
       // Мелкая рябь двигает и дно: поверхность не читается ровной, даже когда
       // сама плёнка почти прозрачна.
       vec2 rippleSlope = waterSlope(vChannel, uSeed + 71.3, uTime, uRippleScale, 1.0, uRippleSpeed) * uRippleLod;
-      vec2 slope = slopeFine + slopeSwell + rippleSlope;
+      vec2 slope = slopeFine + slopeSwell + rippleSlope
+        + waterObstacleSlope(rock, uTime) * rockContact;
 
       // У уреза преломление гаснет: иначе дно на кромке вылезает на берег.
       float shoal = smoothstep(0.0, uRefraction * 2.0, depth);
@@ -188,6 +197,7 @@ const BODY_BIT = {
       float toneB = waterFbm(tonePoint * 1.7 + vec2(7.1, 3.3) - vec2(uTime * uToneSpeed * 0.6, 0.0));
       float tone = smoothstep(0.3, 0.65, toneA * 0.6 + toneB * 0.4);
       water *= 1.0 + (tone - 0.5) * uToneMix;
+      water = waterObstacleShade(water, rockContact);
 
       // Две сетки каустики. Наклон воды сдвигает и растягивает обе — это
       // преломление; крупная идёт под своим углом и с другой скоростью,
@@ -222,6 +232,7 @@ const BODY_BIT = {
       // тона она гаснет: взвесь не пропускает свет.
       float caustics = causticsFine * uCausticsAlpha + causticsCoarse * uCausticsAlpha2;
       caustics *= 1.0 - 0.3 * tone;
+      caustics *= 1.0 - 0.6 * rockContact;
       water += uCausticsColor * caustics * mix(0.6, 1.0, 1.0 - absorb);
 
       // Выплеск последним: за силуэтом нет ни гальки, ни каустики. Иначе
@@ -374,6 +385,10 @@ export interface SceneWaterBodyOptions {
   toneSpeed: number;
   /** Амплитуда зон тона: доля, на которую гуляет оттенок. */
   toneMix: number;
+  /** Круги предметов в воде: мокрый мениск и рябь у оснований. */
+  obstacles: readonly SceneWaterObstacle[];
+  /** Единиц сцены на ипари. */
+  obstacleScale: number;
 }
 
 /**
@@ -453,6 +468,13 @@ export class SceneWaterBodyShader {
       uToneScale: { value: options.toneScale, type: 'f32' },
       uToneSpeed: { value: options.toneSpeed, type: 'f32' },
       uToneMix: { value: options.toneMix, type: 'f32' },
+      uObstacles: {
+        value: waterObstacleUniforms(options.obstacles),
+        type: 'vec4<f32>',
+        size: SCENE_WATER_OBSTACLES.limit,
+      },
+      uObstacleCount: { value: Math.min(options.obstacles.length, SCENE_WATER_OBSTACLES.limit), type: 'f32' },
+      uObstacleScale: { value: options.obstacleScale, type: 'f32' },
     });
     const shader = new Shader({
       glProgram: this.program,

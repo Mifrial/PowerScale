@@ -58,6 +58,7 @@ import { sceneIslandShores } from '@/modules/Roleplay/Scene/Service/SceneIslandS
 import type { SceneIslandShore } from '@/modules/Roleplay/Scene/Service/SceneIslandShoreService';
 import { SCENE_WALL_MATERIAL } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WALL_MATERIAL';
 import { sceneWallService } from '@/modules/Roleplay/Scene/Service/Instance/sceneWallService';
+import { SceneWaterObstacleService } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleService';
 import { SceneWaterService, isShaderWater } from '@/modules/Roleplay/Scene/Service/SceneWaterService';
 import { SCENE_RENDERER_PREFERENCE } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_RENDERER_PREFERENCE';
 import { SCENE_FLOOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FLOOR';
@@ -234,6 +235,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
   private editing = false;
 
   private readonly water = new SceneWaterService(this.materials);
+
+  private readonly waterObstacles = new SceneWaterObstacleService();
 
   private waterNodes: WaterEntry[] = [];
 
@@ -1100,6 +1103,14 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.water.clearIslands();
     for (const [waterId, holes] of holesByWater) {
       this.water.setIslands(waterId, holes);
+    }
+
+    // Круги оснований декора должны быть известны до первого кадра воды:
+    // контактная пена и рябь считаются в шейдере по тем же кругам, что и
+    // непроходимая площадка в навмеше.
+    this.water.clearObstacles();
+    for (const water of waterElements) {
+      this.water.setObstacles(water.id, this.waterObstacles.collect(elements, water, resolution));
     }
 
     for (const element of terrainElements) {

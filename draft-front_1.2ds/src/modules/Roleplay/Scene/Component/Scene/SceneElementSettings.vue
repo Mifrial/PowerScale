@@ -59,6 +59,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   update: [elementProps: SceneElementProps];
+  scale: [value: number];
   target: [boardId: number | null];
   asset: [publicId: string | null, contentBox: ImageContentBox | null, preset: SceneElementProps | null];
   stretch: [];
@@ -1401,7 +1402,7 @@ function onAssetCleared(publicId: string | null): void {
         density="compact"
         variant="outlined"
         hide-details
-        @update:model-value="(value) => patchNumber('scale', value)"
+        @update:model-value="(value) => emit('scale', Number(value))"
       />
       <v-select
         :model-value="footprintKind"

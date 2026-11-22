@@ -701,4 +701,29 @@ describe('SceneDraftService', () => {
 
     expect(sofa.props.rotation).toBe(90);
   });
+
+  it('масштаб декора тянет за собой явные основание и силуэт', () => {
+    const service = new SceneDraftService();
+    const state = draft();
+    const decor = service.addElement(
+      state,
+      10,
+      'decor',
+      { type: 'point', x: 100, y: 200 },
+      {
+        scale: 100,
+        footprint: { shape: 'circle', radius: 40, offset: [8, -4] },
+        silhouette: { shape: 'circle', radius: 60, bottom: 20, top: 80 },
+      },
+    );
+
+    service.setScale(state, decor.id, 50);
+
+    expect(decor.props.scale).toBe(50);
+    expect(decor.props.footprint).toEqual({ shape: 'circle', radius: 20, offset: [4, -2] });
+    expect(decor.props.silhouette).toEqual({ shape: 'circle', radius: 30, bottom: 10, top: 40 });
+
+    service.setScale(state, decor.id, 100);
+    expect(decor.props.footprint).toEqual({ shape: 'circle', radius: 40, offset: [8, -4] });
+  });
 });

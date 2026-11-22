@@ -549,6 +549,13 @@ export function useSceneDraft(initial: SceneDetail) {
     markDirty();
   }
 
+  /** Масштаб декора вместе с его основанием и силуэтом. */
+  function setScale(elementId: number, scale: number): void {
+    service.setScale(draft.value, elementId, scale);
+    draft.value.elements = [...draft.value.elements];
+    markDirty();
+  }
+
   function moveVertex(elementId: number, index: number, point: ScenePoint): void {
     const element = draft.value.elements.find((item) => item.id === elementId);
     if (
@@ -1085,6 +1092,7 @@ export function useSceneDraft(initial: SceneDetail) {
     setRectSize,
     resizeRect,
     setRotation,
+    setScale,
     createElement,
     createFromDrag,
     createPath,
