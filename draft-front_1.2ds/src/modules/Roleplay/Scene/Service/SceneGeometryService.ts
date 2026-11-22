@@ -286,18 +286,23 @@ export class SceneGeometryService {
     return result;
   }
 
-  /** Расстояние до отрезка. */
-  distanceToSegment(point: ScenePoint, start: ScenePoint, end: ScenePoint): number {
+  /** Ближайшая точка на отрезке: проекция с отсечением по концам. */
+  closestPointOnSegment(point: ScenePoint, start: ScenePoint, end: ScenePoint): ScenePoint {
     const dx = end[0] - start[0];
     const dy = end[1] - start[1];
     const lengthSquared = dx * dx + dy * dy;
     if (lengthSquared === 0) {
-      return this.distance(point, start);
+      return [start[0], start[1]];
     }
 
     const t = Math.max(0, Math.min(1, ((point[0] - start[0]) * dx + (point[1] - start[1]) * dy) / lengthSquared));
 
-    return this.distance(point, [start[0] + t * dx, start[1] + t * dy]);
+    return [start[0] + t * dx, start[1] + t * dy];
+  }
+
+  /** Расстояние до отрезка. */
+  distanceToSegment(point: ScenePoint, start: ScenePoint, end: ScenePoint): number {
+    return this.distance(point, this.closestPointOnSegment(point, start, end));
   }
 
   /**

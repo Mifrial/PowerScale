@@ -242,8 +242,15 @@ export class SceneNavigationService {
 
     const startTriangle = mesh.triangles[start];
     const goalTriangle = mesh.triangles[goal];
-    const startPoint = this.speedAt(mesh, from, startTriangle.level) > 0 ? from : startTriangle.centroid;
-    const goalPoint = this.speedAt(mesh, to, goalTriangle.level) > 0 ? to : goalTriangle.centroid;
+    // Непроходимая точка клика заменяется ближайшей точкой треугольника, а не
+    // его центроидом: центроид квантует цель ячейкой триангуляции, из-за чего
+    // манекен встаёт на ощутимом расстоянии и не поддвигается повторным кликом.
+    const startPoint =
+      this.speedAt(mesh, from, startTriangle.level) > 0
+        ? from
+        : this.closestPointOnTriangle(from, startTriangle.points);
+    const goalPoint =
+      this.speedAt(mesh, to, goalTriangle.level) > 0 ? to : this.closestPointOnTriangle(to, goalTriangle.points);
     const chain = this.findChain(mesh, start, goal, startPoint, goalPoint);
     if (chain === null) {
       return null;
@@ -1946,6 +1953,26 @@ export class SceneNavigationService {
     }
 
     return distance;
+  }
+
+  /** Ближайшая точка треугольника: внутри — сама точка, снаружи — проекция на рёбра. */
+  private closestPointOnTriangle(point: ScenePoint, triangle: [ScenePoint, ScenePoint, ScenePoint]): ScenePoint {
+    if (this.inTriangle(point, triangle)) {
+      return point;
+    }
+
+    let best = triangle[0];
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (let index = 0; index < 3; index += 1) {
+      const candidate = this.geometry.closestPointOnSegment(point, triangle[index], triangle[(index + 1) % 3]);
+      const distance = this.distance(point, candidate);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = candidate;
+      }
+    }
+
+    return best;
   }
 
   /** Полигон элемента для булевых операций; точка — не полигон. */

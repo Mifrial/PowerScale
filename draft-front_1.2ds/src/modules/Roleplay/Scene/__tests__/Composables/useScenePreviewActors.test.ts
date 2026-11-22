@@ -95,7 +95,12 @@ describe('useScenePreviewActors', () => {
       label: null,
       sortOrder: 0,
     };
-    const landing = (id: number, boardId: number, shape: SceneShape, targetBoardId: number): SceneElement => ({
+    const landing = (
+      id: number,
+      boardId: number,
+      shape: SceneShape,
+      targetBoardId: number,
+    ): SceneElement => ({
       ...element(id, boardId, 'opening', shape, { kind: 'stairs', state: 'open' }),
       targetBoardId,
     });
@@ -103,43 +108,25 @@ describe('useScenePreviewActors', () => {
       element(20, 1, 'terrain', { type: 'rect', x: 0, y: 0, w: 1024, h: 1024 }, { kind: 'grass' }),
       element(21, 2, 'terrain', { type: 'rect', x: 0, y: 0, w: 512, h: 512 }, { kind: 'dirt' }),
       element(22, 1, 'marker', { type: 'point', x: 332, y: 320 }, { role: 'player_start', label: 'Манекен' }),
-      element(
-        23,
-        1,
-        'support',
-        { type: 'rect', x: 300, y: 300, w: 64, h: 400 },
-        {
-          kind: 'stairs',
-          elevation: 128,
-          height: 16,
-          speed: 100,
-        },
-      ),
+      element(23, 1, 'support', { type: 'rect', x: 300, y: 300, w: 64, h: 400 }, {
+        kind: 'stairs',
+        elevation: 128,
+        height: 16,
+        speed: 100,
+      }),
       // Площадка на высоком торце и колодец за ней: пара для перехода.
       landing(24, 1, { type: 'rect', x: 300, y: 600, w: 64, h: 100 }, 2),
-      element(
-        25,
-        1,
-        'opening',
-        { type: 'rect', x: 300, y: 700, w: 64, h: 68 },
-        {
-          kind: 'stairs',
-          state: 'closed',
-          blocksMovement: true,
-        },
-      ),
+      element(25, 1, 'opening', { type: 'rect', x: 300, y: 700, w: 64, h: 68 }, {
+        kind: 'stairs',
+        state: 'closed',
+        blocksMovement: true,
+      }),
       landing(26, 2, { type: 'rect', x: 44, y: 344, w: 64, h: 100 }, 1),
-      element(
-        27,
-        2,
-        'opening',
-        { type: 'rect', x: 44, y: 444, w: 64, h: 68 },
-        {
-          kind: 'stairs',
-          state: 'closed',
-          blocksMovement: true,
-        },
-      ),
+      element(27, 2, 'opening', { type: 'rect', x: 44, y: 444, w: 64, h: 68 }, {
+        kind: 'stairs',
+        state: 'closed',
+        blocksMovement: true,
+      }),
     ];
 
     return useScenePreviewActors({
@@ -194,33 +181,21 @@ describe('useScenePreviewActors', () => {
       element(30, 3, 'terrain', { type: 'rect', x: 0, y: 0, w: 1024, h: 1024 }, { kind: 'grass' }),
       element(31, 4, 'terrain', { type: 'rect', x: 0, y: 0, w: 512, h: 512 }, { kind: 'dirt' }),
       // Марш с высоким торцом наверху (поворот 180°) — как в сцене 3.
-      element(
-        32,
-        3,
-        'support',
-        { type: 'rect', x: 380, y: 300, w: 88, h: 400 },
-        {
-          kind: 'stairs',
-          elevation: 128,
-          height: 16,
-          speed: 100,
-          rotation: 180,
-        },
-      ),
+      element(32, 3, 'support', { type: 'rect', x: 380, y: 300, w: 88, h: 400 }, {
+        kind: 'stairs',
+        elevation: 128,
+        height: 16,
+        speed: 100,
+        rotation: 180,
+      }),
       landing(33, 3, { type: 'rect', x: 376, y: 300, w: 96, h: 120 }, 4),
       landing(34, 4, { type: 'rect', x: 120, y: 44, w: 96, h: 120 }, 3),
       // Колодец верхнего этажа: сквозь него видны и доступны ступени.
-      element(
-        35,
-        4,
-        'opening',
-        { type: 'rect', x: 120, y: 164, w: 88, h: 280 },
-        {
-          kind: 'stairs',
-          state: 'closed',
-          blocksMovement: true,
-        },
-      ),
+      element(35, 4, 'opening', { type: 'rect', x: 120, y: 164, w: 88, h: 280 }, {
+        kind: 'stairs',
+        state: 'closed',
+        blocksMovement: true,
+      }),
       element(36, 4, 'marker', { type: 'point', x: 300, y: 100 }, { role: 'player_start', label: 'Сверху' }),
     ];
 
@@ -281,6 +256,43 @@ describe('useScenePreviewActors', () => {
     expect(last.boardId).toBe(3);
     // Конец — верх марша: его высокий торец и площадка, а не низ у y = 700.
     expect(last.points[last.points.length - 1][1]).toBeLessThan(450);
+  });
+
+  /** Предпросмотр с непроходимой зоной рядом с манекеном. */
+  function previewObstacle() {
+    const plain = board(5, 1024, 1024);
+    const obstacleElements: SceneElement[] = [
+      element(40, 5, 'terrain', { type: 'rect', x: 0, y: 0, w: 1024, h: 1024 }, { kind: 'grass' }),
+      element(41, 5, 'obstacle', { type: 'rect', x: 500, y: 400, w: 200, h: 200 }, { blocksMovement: true }),
+      element(42, 5, 'marker', { type: 'point', x: 200, y: 500 }, { role: 'player_start', label: 'Манекен' }),
+    ];
+
+    return useScenePreviewActors({
+      enabled: () => true,
+      board: () => plain,
+      elements: () => obstacleElements,
+      resolution: () => 64,
+      boards: () => [plain],
+      enclosures: () => [],
+      slabCutaway: () => true,
+    });
+  }
+
+  it('повторный клик чуть выше поддвигает манекен вдоль непроходимой зоны', () => {
+    const actors = previewObstacle();
+    actors.select(42);
+    actors.onMapClick([505, 500], false, [505, 500], 5);
+    const first = actors.route.value;
+    expect(first).not.toBeNull();
+    const firstEnd = first!.points[first!.points.length - 1];
+
+    actors.onMapClick([505, 550], false, [505, 550], 5);
+    const shifted = actors.route.value;
+    expect(shifted).not.toBeNull();
+    const shiftedEnd = shifted!.points[shifted!.points.length - 1];
+
+    expect(shiftedEnd[0]).toBeCloseTo(firstEnd[0], 0);
+    expect(shiftedEnd[1] - firstEnd[1]).toBeCloseTo(50, 0);
   });
 
   it('прячет актора верхнего этажа от наблюдателя снизу', () => {

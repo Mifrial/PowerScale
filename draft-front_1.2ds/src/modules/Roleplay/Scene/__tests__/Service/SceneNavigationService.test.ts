@@ -836,6 +836,29 @@ describe('SceneNavigationService', () => {
     expect(crossesRect(route?.points ?? [], 492, 120, 16, 560)).toBe(false);
   });
 
+  it('клик в непроходимую зону ведёт к ближайшей кромке, а не в центроид', () => {
+    const obstacle = rect(2, 'obstacle', 400, 300, 200, 200, { blocksMovement: true });
+    const route = service.route(board, [grass(), obstacle], 64, [200, 400], [405, 400], options);
+
+    expect(route).not.toBeNull();
+    const end = route!.points[route!.points.length - 1];
+    expect(end[0]).toBeCloseTo(400 - options.agentRadius, 0);
+    expect(end[1]).toBeCloseTo(400, 0);
+  });
+
+  it('сдвиг клика вдоль непроходимой зоны сдвигает конец маршрута', () => {
+    const elements = [grass(), rect(2, 'obstacle', 400, 300, 200, 200, { blocksMovement: true })];
+    const first = service.route(board, elements, 64, [200, 400], [405, 400], options);
+    const shifted = service.route(board, elements, 64, [200, 400], [405, 450], options);
+
+    expect(first).not.toBeNull();
+    expect(shifted).not.toBeNull();
+    const firstEnd = first!.points[first!.points.length - 1];
+    const shiftedEnd = shifted!.points[shifted!.points.length - 1];
+    expect(shiftedEnd[0]).toBeCloseTo(firstEnd[0], 0);
+    expect(shiftedEnd[1] - firstEnd[1]).toBeCloseTo(50, 0);
+  });
+
   it('проходит щель шириной 1 ипари телом 0.3 и не проходит 0.4', () => {
     // Шахматные стены: верхняя заканчивается на y=400, нижняя начинается там
     // же; единственный проход — щель между ними по x.
