@@ -16,6 +16,7 @@ import type { SceneHandleSide } from '@/modules/Roleplay/Scene/Enum/SceneHandleS
 import type { SceneDecorZone } from '@/modules/Roleplay/Scene/Dto/SceneVertexTarget';
 import { SceneDraftMapper } from '@/modules/Roleplay/Scene/Service/SceneDraftMapper';
 import { SceneDraftService } from '@/modules/Roleplay/Scene/Service/SceneDraftService';
+import { SceneStairsTransitionService } from '@/modules/Roleplay/Scene/Service/SceneStairsTransitionService';
 import { SceneToolShape } from '@/modules/Roleplay/Scene/Service/SceneToolShape';
 import { sceneUnits } from '@/modules/Roleplay/Scene/Service/Instance/sceneUnits';
 import { sceneVertexService } from '@/modules/Roleplay/Scene/Service/Instance/sceneVertexService';
@@ -44,6 +45,7 @@ const HISTORY_BYTES_LIMIT = 8 * 1024 * 1024;
 export function useSceneDraft(initial: SceneDetail) {
   const mapper = new SceneDraftMapper();
   const service = new SceneDraftService();
+  const stairsTransitions = new SceneStairsTransitionService();
   const shapeBuilder = new SceneToolShape();
   const draft = ref<SceneDraft>(mapper.fromDetail(initial));
   const isDirty = ref(false);
@@ -157,6 +159,12 @@ export function useSceneDraft(initial: SceneDetail) {
     pushHistory(history.value, currentJson);
     currentJson = serialize(draft.value);
     future.value = [];
+  }
+
+  /** Пересчитывает площадки и колодец у лестниц после правки геометрии. */
+  function syncStairsTransitions(): void {
+    stairsTransitions.sync(draft.value, () => service.allocateId());
+    draft.value.elements = [...draft.value.elements];
   }
 
   /** Имя и описание локации. */
@@ -378,6 +386,7 @@ export function useSceneDraft(initial: SceneDetail) {
     const y = Math.max(0, Math.min(board.boundHeight - h, Math.round(cy - h / 2)));
 
     element.shape = { ...element.shape, x, y, w, h };
+    syncStairsTransitions();
     draft.value.elements = [...draft.value.elements];
     markDirty();
   }
@@ -493,6 +502,7 @@ export function useSceneDraft(initial: SceneDetail) {
     }
 
     element.targetBoardId = boardId;
+    syncStairsTransitions();
     draft.value.elements = [...draft.value.elements];
     markDirty();
   }
@@ -517,6 +527,7 @@ export function useSceneDraft(initial: SceneDetail) {
   /** Меняет геометрию элемента. */
   function updateElementShape(elementId: number, shape: SceneShape): void {
     service.updateElementShape(draft.value, elementId, shape);
+    syncStairsTransitions();
     draft.value.elements = [...draft.value.elements];
     markDirty();
   }
@@ -525,6 +536,7 @@ export function useSceneDraft(initial: SceneDetail) {
   /** Меняет размер прямоугольника от ручки; противоположный угол стоит. */
   function resizeRect(elementId: number, handle: SceneRectHandle, point: ScenePoint): void {
     service.resizeRect(draft.value, elementId, handle, point);
+    syncStairsTransitions();
     draft.value.elements = [...draft.value.elements];
     markDirty();
   }
@@ -532,6 +544,7 @@ export function useSceneDraft(initial: SceneDetail) {
   /** Поворот прямоугольной опоры. */
   function setRotation(elementId: number, angle: number): void {
     service.setRotation(draft.value, elementId, angle);
+    syncStairsTransitions();
     draft.value.elements = [...draft.value.elements];
     markDirty();
   }
@@ -913,6 +926,7 @@ export function useSceneDraft(initial: SceneDetail) {
       }
     }
 
+    syncStairsTransitions();
     draft.value.elements = [...draft.value.elements];
     markDirty();
   }
@@ -939,6 +953,7 @@ export function useSceneDraft(initial: SceneDetail) {
       service.removeElement(draft.value, elementId);
     }
 
+    syncStairsTransitions();
     draft.value.elements = [...draft.value.elements];
     selection.value = [];
     markDirty();
@@ -982,6 +997,7 @@ export function useSceneDraft(initial: SceneDetail) {
       }
     }
 
+    syncStairsTransitions();
     draft.value.elements = [...draft.value.elements];
     selection.value = copies.map((element) => element.id);
     markDirty();

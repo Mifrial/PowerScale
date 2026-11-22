@@ -931,6 +931,18 @@ function onAssetCleared(publicId: string | null): void {
         variant="outlined"
         @update:model-value="(value) => patchText('material', value)"
       />
+      <v-select
+        v-if="isStairs"
+        :model-value="props.element.targetBoardId"
+        :items="targetOptions"
+        label="Ведёт на поле"
+        hint="Верх марша: площадки и колодец создадутся сами и будут следовать за лестницей."
+        persistent-hint
+        density="compact"
+        variant="outlined"
+        clearable
+        @update:model-value="(value) => emit('target', value === null ? null : Number(value))"
+      />
       <v-text-field
         :model-value="props.element.props.rotation ?? 0"
         label="Поворот"
