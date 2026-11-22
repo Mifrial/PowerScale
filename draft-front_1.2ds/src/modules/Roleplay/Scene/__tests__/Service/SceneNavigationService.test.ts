@@ -680,6 +680,50 @@ describe('SceneNavigationService', () => {
     expect(onWardrobe.some((level) => level.surface === 'furniture')).toBe(false);
   });
 
+  it('обходим диван по полу, а не срезаем по его верху', () => {
+    const sofa = rect(2, 'obstacle', 450, 300, 200, 60, {
+      kind: 'sofa',
+      height: 62,
+      blocksMovement: true,
+      blocksVision: false,
+    });
+    const route = service.route(board, [grass(), sofa], 64, [400, 330], [700, 330], options);
+
+    expect(route).not.toBeNull();
+    expect(route!.segments.every((segment) => segment.level === 0)).toBe(true);
+  });
+
+  it('ходьба по дивану дороже ходьбы по полу', () => {
+    const sofa = rect(2, 'obstacle', 450, 300, 200, 60, {
+      kind: 'sofa',
+      height: 62,
+      blocksMovement: true,
+      blocksVision: false,
+    });
+    const onSofa = service.route(board, [grass(), sofa], 64, [480, 330], [620, 330], options);
+    const onGround = service.route(board, [grass()], 64, [480, 500], [620, 500], options);
+
+    expect(onSofa).not.toBeNull();
+    expect(onGround).not.toBeNull();
+    expect(onSofa!.segments.some((segment) => segment.level > 0)).toBe(true);
+    expect(onSofa!.cost).toBeGreaterThan(onGround!.cost * 2);
+  });
+
+  it('ковёр не меняет стоимость маршрута', () => {
+    const rug = rect(2, 'obstacle', 400, 300, 200, 100, {
+      kind: 'rug',
+      height: 0,
+      blocksMovement: false,
+      blocksVision: false,
+    });
+    const plain = service.route(board, [grass()], 64, [300, 350], [700, 350], options);
+    const withRug = service.route(board, [grass(), rug], 64, [300, 350], [700, 350], options);
+
+    expect(plain).not.toBeNull();
+    expect(withRug).not.toBeNull();
+    expect(withRug!.cost).toBeCloseTo(plain!.cost, 6);
+  });
+
   it('не сходит с лестницы или её перил через стену', () => {
     // Стена стоит вплотную к маршу: раньше маршрут поднимался на перила и
     // «спрыгивал» с них наружу, потому что уровни настила и перил не резались

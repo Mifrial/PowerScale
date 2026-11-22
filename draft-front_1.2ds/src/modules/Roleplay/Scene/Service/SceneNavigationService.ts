@@ -33,7 +33,7 @@ import {
 import { SceneGeometryService } from '@/modules/Roleplay/Scene/Service/SceneGeometryService';
 import { sceneRoofHatches } from '@/modules/Roleplay/Scene/Service/SceneRoofHatch';
 import { sceneObstacleTop, sceneWallTop } from '@/modules/Roleplay/Scene/Service/SceneCeiling';
-import { sceneFurnitureKind } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FURNITURE';
+import { SCENE_FURNITURE_OPTIONS, sceneFurnitureKind } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FURNITURE';
 import type { SceneRampSlope } from '@/modules/Roleplay/Scene/Dto/SceneRampSlope';
 import {
   isSceneDeck,
@@ -545,7 +545,7 @@ export class SceneNavigationService {
               furnitureTops.push({
                 element,
                 top: sceneSurfaceElevation(element) + height,
-                speed: SCENE_SURFACE.speeds.furniture,
+                speed: this.furnitureSpeed(furniture),
               });
             }
           }
@@ -2022,6 +2022,11 @@ export class SceneNavigationService {
     const ring = this.normalizeRing(offset ?? area.points);
 
     return ring.length >= 3 ? [ring] : null;
+  }
+
+  /** Скорость хождения по верху мебели: мягкая мебель дороже пола. */
+  private furnitureSpeed(kind: string): number {
+    return SCENE_FURNITURE_OPTIONS.find((option) => option.value === kind)?.navSpeed ?? SCENE_SURFACE.speeds.furniture;
   }
 
   /** Скорость декора: явная или непроходимость по умолчанию. */
