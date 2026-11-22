@@ -239,12 +239,12 @@ describe('SceneRouteService', () => {
     );
     const upperWorld = sceneFloorPlanService.toRoot(sceneFloorPlanService.transform(withHole, 2), upper.points[0]);
 
-    // Выходная кромка площадки 11 — y = 100 на поле 2, то есть
-    // (330, 300) в мире корня.
+    // Нижнее поле выходит на кромку площадки — (330, 300) в мире корня,
+    // верхнее начинает путь на радиус тела дальше, на твёрдом полу (330, 284).
     expect(lowerWorld[0]).toBeCloseTo(330, 3);
     expect(lowerWorld[1]).toBeCloseTo(300, 3);
     expect(upperWorld[0]).toBeCloseTo(330, 3);
-    expect(upperWorld[1]).toBeCloseTo(300, 3);
+    expect(upperWorld[1]).toBeCloseTo(284, 3);
   });
 
   it('ведёт на второй этаж по маршу, а не под ним', () => {
@@ -321,7 +321,9 @@ describe('SceneRouteService', () => {
     );
     const upperWorld = sceneFloorPlanService.toRoot(sceneFloorPlanService.transform(stack, 2), upper.points[0]);
     expect(lowerWorld[1]).toBeCloseTo(300, 0);
-    expect(upperWorld[1]).toBeCloseTo(300, 0);
+    // Верхний сегмент стартует за кромкой люка (y = 84), а не внутри него.
+    expect(upperWorld[1]).toBeCloseTo(284, 0);
+    expect(upper.points[0][1]).toBeLessThan(100);
   });
 
   it('при клике по площадке спускается на верх марша, а не к подножию', () => {

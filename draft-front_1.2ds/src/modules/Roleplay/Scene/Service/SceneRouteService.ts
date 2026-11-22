@@ -30,13 +30,15 @@ interface SceneLanding {
   world: ScenePoint;
   /** Парная площадка на целевом поле; без пары перехода нет. */
   pair: SceneLanding | null;
-  /** Точка перехода в мире корня: кромка площадки у колодца, а не центр. */
+  /** Выходная кромка площадки в мире корня: верх марша на нижнем поле. */
   crossing: ScenePoint | null;
+  /** Точка выхода на пол в мире корня: кромка, отступленная на радиус тела. */
+  exit: ScenePoint | null;
   /**
    * Точка, где маршрут подходит к площадке и продолжается после перехода.
    *
-   * Это кромка площадки у лестничного колодца: актор выходит из колодца на
-   * пол, а не идёт под настилом верхнего этажа до середины площадки.
+   * На нижнем поле это верхняя ступень марша, на верхнем — твёрдый пол за
+   * кромкой люка: актор не должен первые шаги делать по дыре в плите.
    */
   entry: ScenePoint;
   /**
@@ -91,7 +93,7 @@ export class SceneRouteService {
       return direct;
     }
 
-    const landings = this.landings(model);
+    const landings = this.landings(model, options.agentRadius);
     if (landings.length === 0) {
       return null;
     }
@@ -260,7 +262,7 @@ export class SceneRouteService {
   ): { boardId: number; point: ScenePoint; level: number } | null {
     let source: SceneLanding | null = null;
     let best = Number.POSITIVE_INFINITY;
-    for (const landing of this.landings(model)) {
+    for (const landing of this.landings(model, options.agentRadius)) {
       if (landing.boardId !== boardId || landing.targetBoardId !== targetBoardId || landing.pair === null) {
         continue;
       }
@@ -369,7 +371,7 @@ export class SceneRouteService {
    *
    * @returns Площадки с парами.
    */
-  private landings(model: SceneRenderModel): SceneLanding[] {
+  private landings(model: SceneRenderModel, agentRadius: number): SceneLanding[] {
     const result: SceneLanding[] = [];
     const elevations = this.floors.elevations(model);
     for (const element of model.elements) {
@@ -389,6 +391,7 @@ export class SceneRouteService {
         world: this.floors.toRoot(transform, center),
         pair: null,
         crossing: null,
+        exit: null,
         entry: center,
         elevation: Math.max(boardElevation, targetElevation) - boardElevation,
       });
@@ -413,47 +416,62 @@ export class SceneRouteService {
     }
 
     for (const landing of result) {
-      const hole = this.landingExit(model, landing);
-      landing.crossing = hole === null ? null : this.floors.toRoot(this.floors.transform(model, landing.boardId), hole);
+      const transform = this.floors.transform(model, landing.boardId);
+      const hole = this.landingExit(model, landing, agentRadius);
+      landing.crossing = hole === null ? null : this.floors.toRoot(transform, hole.edge);
+      landing.exit = hole === null ? null : this.floors.toRoot(transform, hole.exit);
     }
 
     for (const landing of result) {
       const pair = landing.pair;
-      // Пару обрабатываем один раз: точка перехода у неё общая.
+      // Пару обрабатываем один раз: точки перехода у неё общие.
       if (pair === null || pair.pair !== landing || landing.element.id > pair.element.id) {
         continue;
       }
 
-      // Колодец обычно у верхнего этажа: его кромка и есть точка перехода.
-      // Если колодца нет ни у одной площадки, остаётся центр пары.
+      // Колодец обычно у верхнего этажа: у площадки с ним есть и кромка, и
+      // точка выхода на пол. Если колодца нет, остаётся центр пары.
       const ownAbove = (elevations.get(landing.boardId) ?? 0) >= (elevations.get(pair.boardId) ?? 0);
       const crossing = (ownAbove ? landing.crossing : pair.crossing) ?? landing.crossing ?? pair.crossing ?? pair.world;
-      landing.entry = this.floors.toLocal(this.floors.transform(model, landing.boardId), crossing);
-      pair.entry = this.floors.toLocal(this.floors.transform(model, pair.boardId), crossing);
+      const exit = (ownAbove ? landing.exit : pair.exit) ?? crossing;
+      // Нижнее поле заканчивает марш на верхней ступени; верхнее начинает
+      // путь уже на твёрдом полу за кромкой люка.
+      landing.entry = this.floors.toLocal(this.floors.transform(model, landing.boardId), ownAbove ? exit : crossing);
+      pair.entry = this.floors.toLocal(this.floors.transform(model, pair.boardId), ownAbove ? crossing : exit);
     }
 
     return result;
   }
 
   /**
-   * Выходная кромка площадки — сторона, противоположная лестничному колодцу.
+   * Выход из площадки на твёрдый пол за кромкой лестничного колодца.
    *
    * Колодец — проём `stairs` без целевого поля, стоящий вплотную к площадке.
    * Общая с ним кромка лежит у подножия площадки: у длинной площадки на нижнем
    * поле она попадает в середину марша, и актор сворачивает с лестницы на пол
    * верхнего этажа, не дойдя до верха. Переход идёт через противоположную
-   * кромку — ту, с которой площадка выходит на свою поверхность.
+   * кромку, отступленную наружу на радиус тела: иначе актор выходит из шахты
+   * прямо на дыру в плите и первые шаги делает по воздуху.
    *
    * @param model Модель рендера.
    * @param landing Площадка.
+   * @param agentRadius Радиус тела актора в единицах сцены.
    *
-   * @returns Середина выходной кромки в координатах поля или null.
+   * @returns Кромка и точка выхода в координатах поля или null.
    */
-  private landingExit(model: SceneRenderModel, landing: SceneLanding): ScenePoint | null {
+  private landingExit(
+    model: SceneRenderModel,
+    landing: SceneLanding,
+    agentRadius: number,
+  ): { edge: ScenePoint; exit: ScenePoint } | null {
     const shape = landing.element.shape;
     if (shape.type !== 'rect') {
       return null;
     }
+
+    // Не отступать дальше середины площадки: на короткой площадке точка
+    // вышла бы за пределы смежной поверхности.
+    const shift = Math.min(agentRadius, Math.min(shape.w, shape.h) / 2);
 
     for (const element of model.elements) {
       if (
@@ -475,18 +493,21 @@ export class SceneRouteService {
 
       // Колодец под площадкой или над ней: выход идёт поперёк x.
       if (xTo - xFrom > 0 && Math.abs(shape.y + shape.h - hole.y) <= touch) {
-        return [(xFrom + xTo) / 2, shape.y];
+        return { edge: [(xFrom + xTo) / 2, shape.y], exit: [(xFrom + xTo) / 2, shape.y - shift] };
       }
       if (xTo - xFrom > 0 && Math.abs(shape.y - (hole.y + hole.h)) <= touch) {
-        return [(xFrom + xTo) / 2, shape.y + shape.h];
+        return {
+          edge: [(xFrom + xTo) / 2, shape.y + shape.h],
+          exit: [(xFrom + xTo) / 2, shape.y + shape.h + shift],
+        };
       }
 
       // Колодец сбоку: выход идёт поперёк y.
       if (yTo - yFrom > 0 && Math.abs(shape.x + shape.w - hole.x) <= touch) {
-        return [shape.x, (yFrom + yTo) / 2];
+        return { edge: [shape.x, (yFrom + yTo) / 2], exit: [shape.x - shift, (yFrom + yTo) / 2] };
       }
       if (yTo - yFrom > 0 && Math.abs(shape.x - (hole.x + hole.w)) <= touch) {
-        return [shape.x + shape.w, (yFrom + yTo) / 2];
+        return { edge: [shape.x + shape.w, (yFrom + yTo) / 2], exit: [shape.x + shape.w + shift, (yFrom + yTo) / 2] };
       }
     }
 
