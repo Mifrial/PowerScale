@@ -30,11 +30,17 @@ export function waterObstacleGlsl(): string {
       return (texture2D(uObstacleField, uv).r - 0.5) * 2.0 * uObstacleDistanceScale;
     }
 
-    /** Полоса у кромки основания: снаружи, без пятна внутри силуэта. */
+    /**
+     * Полоса пены снаружи основания.
+     *
+     * Дистанция плюс сдвиг: пик полосы лежит за кромкой полигона, куда край
+     * спрайта часто заходит. Без отступа пена остаётся под предметом.
+     */
     float waterObstacleContact(vec2 world) {
       float width = uObstacleScale * ${literal(settings.foamWidthIpari)};
-      float edgeDistance = waterObstacleDistance(world);
-      return smoothstep(-width, 0.4 * width, edgeDistance) * (1.0 - smoothstep(0.0, width, edgeDistance));
+      float gap = uObstacleScale * ${literal(settings.foamGapIpari)};
+      float edgeDistance = waterObstacleDistance(world) + gap;
+      return smoothstep(-width, 0.35 * width, edgeDistance) * (1.0 - smoothstep(0.0, width, edgeDistance));
     }
 
     /** Расходящаяся рябь: затухает от основания и идёт по своей фазе. */
@@ -45,7 +51,10 @@ export function waterObstacleGlsl(): string {
       vec3 sample = texture2D(uObstacleField, uv).rgb;
       float edgeDistance = (sample.r - 0.5) * 2.0 * uObstacleDistanceScale;
       vec2 direction = (sample.gb - 0.5) * 2.0;
-      float phase = hash21(floor(world * 0.02)) * 6.2831853;
+      // Непрерывный шум вместо hash(floor(world)): квантование фазы давало
+      // ровные мерцающие квадраты на границах ячеек.
+      vec2 phasePoint = world / uObstacleScale * ${literal(settings.phaseFreqIpari)};
+      float phase = waterFbm(phasePoint) * 6.2831853;
       float fall = exp(-max(edgeDistance, 0.0) / (uObstacleScale * ${literal(settings.rippleDecayIpari)}));
       float frequency = ${literal(settings.rippleFreqIpari)} / uObstacleScale;
       float ripple = sin(edgeDistance * frequency - time * ${literal(settings.rippleSpeed)} + phase) * fall;
