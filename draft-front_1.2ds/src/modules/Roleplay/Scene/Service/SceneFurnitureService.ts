@@ -266,9 +266,9 @@ export class SceneFurnitureService {
   }
 
   /** Тень под предметом: сдвиг в сторону, противоположную свету. */
-  private shadow(graphics: Graphics, box: FurnitureBox, radius: number): void {
+  private shadow(graphics: Graphics, box: FurnitureBox, radius: number, shiftFactor = 0.12): void {
     const [lightX, lightY] = SCENE_WALL_MATERIAL.light;
-    const shift = box.short * 0.12;
+    const shift = box.short * shiftFactor;
     graphics
       .roundRect(box.x - lightX * shift, box.y - lightY * shift, box.w, box.h, radius)
       .fill({ color: SHADOW_COLOR, alpha: SHADOW_ALPHA });
@@ -600,21 +600,25 @@ export class SceneFurnitureService {
     const p = this.designProjector(box);
     const short = box.short;
     const long = box.long;
-    this.shadow(graphics, box, short * 0.06);
 
-    // Глубокий каменный массив с кладкой.
-    const mass = this.rectOf(p, long * 0.083, 0, long * 0.833, short * 0.607);
+    // Тень показывает пятно препятствия, но не расползается за него:
+    // большой сдвинутый прямоугольник читался как лишняя непроходимая зона.
+    this.shadow(graphics, box, short * 0.05, 0.05);
+
+    // Каменный массив почти заполняет пятно: иначе камин выглядит мельче
+    // соседней лавки, хотя его короткая сторона больше.
+    const mass = this.rectOf(p, long * 0.02, 0, long * 0.96, short * 0.78);
     graphics.roundRect(mass.x, mass.y, mass.w, mass.h, short * 0.05).fill({ color: palette.base });
-    for (const b of [0.204, 0.404]) {
-      this.lineP(graphics, p, long * 0.11, short * b, long * 0.89, short * b, palette.dark, short * 0.018, 0.45);
+    for (const b of [0.26, 0.52]) {
+      this.lineP(graphics, p, long * 0.04, short * b, long * 0.96, short * b, palette.dark, short * 0.018, 0.45);
     }
     for (const [a, from, to] of [
-      [0.278, 0, 0.204],
-      [0.556, 0, 0.204],
-      [0.417, 0.204, 0.404],
-      [0.722, 0.204, 0.404],
-      [0.278, 0.404, 0.607],
-      [0.556, 0.404, 0.607],
+      [0.32, 0, 0.26],
+      [0.64, 0, 0.26],
+      [0.48, 0.26, 0.52],
+      [0.83, 0.26, 0.52],
+      [0.32, 0.52, 0.78],
+      [0.64, 0.52, 0.78],
     ]) {
       this.lineP(graphics, p, long * a, short * from, long * a, short * to, palette.dark, short * 0.018, 0.45);
     }
@@ -625,37 +629,37 @@ export class SceneFurnitureService {
     });
 
     // Видимая южная грань массива: она и читается как толщина.
-    const face = this.rectOf(p, long * 0.083, short * 0.607, long * 0.833, short * 0.107);
+    const face = this.rectOf(p, long * 0.02, short * 0.78, long * 0.96, short * 0.1);
     graphics.rect(face.x, face.y, face.w, face.h).fill({ color: 0x6f6b63 });
-    this.lineP(graphics, p, long * 0.083, short * 0.607, long * 0.916, short * 0.607, palette.edge, short * 0.014, 0.5);
+    this.lineP(graphics, p, long * 0.02, short * 0.78, long * 0.98, short * 0.78, palette.edge, short * 0.014, 0.5);
 
     // Сплошной дымоход, уходящий вверх: без проёма и свечения внутри.
-    const stack = this.rectOf(p, long * 0.306, short * 0.054, long * 0.389, short * 0.393);
+    const stack = this.rectOf(p, long * 0.33, short * 0.06, long * 0.34, short * 0.5);
     graphics.roundRect(stack.x, stack.y, stack.w, stack.h, short * 0.036).fill({ color: palette.light });
     graphics.roundRect(stack.x, stack.y, stack.w, stack.h, short * 0.036).stroke({
       color: palette.dark,
       width: Math.max(0.5, short * 0.018),
       alpha: 0.8,
     });
-    for (const b of [0.196, 0.339]) {
-      this.lineP(graphics, p, long * 0.333, short * b, long * 0.667, short * b, palette.dark, short * 0.014, 0.5);
+    for (const b of [0.25, 0.43]) {
+      this.lineP(graphics, p, long * 0.36, short * b, long * 0.64, short * b, palette.dark, short * 0.014, 0.5);
     }
     for (const [a, from, to] of [
-      [0.486, 0.054, 0.196],
-      [0.403, 0.196, 0.339],
-      [0.569, 0.196, 0.339],
-      [0.486, 0.339, 0.447],
+      [0.5, 0.06, 0.25],
+      [0.41, 0.25, 0.43],
+      [0.59, 0.25, 0.43],
+      [0.5, 0.43, 0.56],
     ]) {
       this.lineP(graphics, p, long * a, short * from, long * a, short * to, palette.dark, short * 0.014, 0.5);
     }
-    const stackFace = this.rectOf(p, long * 0.306, short * 0.447, long * 0.389, short * 0.071);
+    const stackFace = this.rectOf(p, long * 0.33, short * 0.56, long * 0.34, short * 0.07);
     graphics.rect(stackFace.x, stackFace.y, stackFace.w, stackFace.h).fill({ color: palette.dark });
 
-    // Площадка перед камином: плоская дуга, прежней ширины.
-    const flat = short * 0.732;
+    // Площадка перед камином: плоская дуга на всю ширину массива.
+    const flat = short * 0.88;
     const cx = long * 0.5;
-    this.fillPoly(graphics, p, this.halfEllipse(cx, flat, long * 0.139, short * 0.143), palette.light);
-    const inner = this.halfEllipse(cx, short * 0.757, long * 0.118, short * 0.107);
+    this.fillPoly(graphics, p, this.halfEllipse(cx, flat, long * 0.16, short * 0.1), palette.light);
+    const inner = this.halfEllipse(cx, short * 0.9, long * 0.135, short * 0.075);
     const innerFlat = p(inner[0][0], inner[0][1]);
     graphics.moveTo(innerFlat[0], innerFlat[1]);
     for (const point of inner.slice(1)) {
@@ -663,7 +667,7 @@ export class SceneFurnitureService {
       graphics.lineTo(x, y);
     }
     graphics.stroke({ color: palette.base, width: Math.max(0.5, short * 0.014), alpha: 0.8 });
-    const shadowArc = this.halfEllipse(cx, short * 0.857, long * 0.09, short * 0.036);
+    const shadowArc = this.halfEllipse(cx, short * 0.985, long * 0.105, short * 0.015);
     const shadowStart = p(shadowArc[0][0], shadowArc[0][1]);
     graphics.moveTo(shadowStart[0], shadowStart[1]);
     for (const point of shadowArc.slice(1)) {
@@ -673,8 +677,8 @@ export class SceneFurnitureService {
     graphics.stroke({ color: palette.edge, width: Math.max(0.5, short * 0.014), alpha: 0.3 });
 
     // Чаша с огнём: растянута вдоль камина.
-    const bowlB = short * 0.796;
-    this.fillPoly(graphics, p, this.ellipsePoints(cx, bowlB, long * 0.085, short * 0.046), SOOT, 0.28);
+    const bowlB = short * 0.94;
+    this.fillPoly(graphics, p, this.ellipsePoints(cx, bowlB, long * 0.1, short * 0.03), SOOT, 0.28);
 
     // Пламя — отдельные Graphics с меткой: тикер будет качать их масштаб.
     const origin = p(cx, bowlB);
@@ -711,8 +715,8 @@ export class SceneFurnitureService {
     }
 
     for (const [a, b, size] of [
-      [0.458, 0.843, 0.021],
-      [0.549, 0.843, 0.018],
+      [0.458, 0.965, 0.021],
+      [0.549, 0.965, 0.018],
     ]) {
       const [x, y] = p(long * a, short * b);
       graphics.circle(x, y, short * size).fill({ color: EMBER, alpha: 0.85 });
