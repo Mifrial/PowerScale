@@ -461,32 +461,26 @@ export function useScenePreviewActors(options: ScenePreviewActorOptions) {
       return;
     }
 
-    // Площадка лестницы — дверь на другой этаж. Клик по ней ведёт через
-    // переход на парную площадку: иначе, чтобы спуститься, пришлось бы ещё
-    // раз кликать пол на другом этаже. Если пары или пути нет, остаётся
-    // подход к самой площадке на её полу. Сам марш — не дверь: клик по
-    // ступеням ставит на них, иначе лестницу нельзя пройти по шагам.
+    // Дверь (проём с целевым полем) — переход на другой этаж. Клик по ней ведёт
+    // через переход на парную площадку. Сгенерированные площадки лестницы — не
+    // двери, а часть пола: клик по ним ставит манекена точно в точку клика, а
+    // переход на другое поле строится обычным межполевым маршрутом. Сам марш
+    // тоже не дверь: клик по ступеням ставит на них.
     if (selected !== null) {
       const tolerance = Math.max(1, options.resolution() * 0.1);
       const portal = portals.portalAt(options.elements(), targetId, point, tolerance);
-      if (portal !== null && (actor === null || actor.id === selected.id)) {
+      if (
+        portal !== null &&
+        portal.opening.props.generatedByStairs === undefined &&
+        (actor === null || actor.id === selected.id)
+      ) {
         const optionsOfRoute = { agentRadius: selected.radius };
         const pair = routes.pairLanding(routeModel(), targetId, portal.targetBoardId, portal.center, optionsOfRoute);
         if (pair !== null && moveTo(pair.boardId, pair.point, pair.level)) {
           return;
         }
 
-        const level = routes.levelFor(
-          routeModel(),
-          targetId,
-          portal.targetBoardId,
-          portal.center,
-          optionsOfRoute,
-          portal.opening.props.generatedByStairs !== undefined,
-        );
-        if (level === undefined && portal.opening.props.generatedByStairs !== undefined) {
-          return;
-        }
+        const level = routes.levelFor(routeModel(), targetId, portal.targetBoardId, portal.center, optionsOfRoute);
         moveTo(targetId, portal.center, level ?? 0);
 
         return;

@@ -394,4 +394,16 @@ describe('useScenePreviewActors', () => {
     expect(route).not.toBeNull();
     expect(route!.segments.every((segment) => segment.boardId === 1)).toBe(true);
   });
+
+  it('клик по сгенерированной площадке ставит манекена в точку клика, а не в её центр', () => {
+    const actors = previewStairsToRoof();
+    actors.select(22);
+    // Точка внутри площадки (300..364, 600..700), но не в её центре [332, 650].
+    actors.onMapClick([340, 685], false, [340, 685], 1);
+
+    const route = actors.route.value;
+    expect(route).not.toBeNull();
+    expect(route!.segments.every((segment) => segment.boardId === 1)).toBe(true);
+    expect(route!.points[route!.points.length - 1]).toEqual([340, 685]);
+  });
 });

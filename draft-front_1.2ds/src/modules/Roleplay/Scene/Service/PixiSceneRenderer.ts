@@ -651,7 +651,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
    *
    * Площадка — проём с целевым полем. Наведение мыши делает её заметной:
    * рамка и заливка в цвет выделения. Это подсказка, а не выбор: клик по
-   * площадке по-прежнему отправляет актора к ней.
+   * площадке по-прежнему отправляет актора к ней. Технические площадки
+   * лестницы — не двери, а часть пола: они не подсвечиваются, иначе рамка
+   * сбивает с толку и рисуется поверх стен.
    */
   private drawPortalHover(): void {
     if (this.hoverGraphics !== null) {
@@ -675,6 +677,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
         element.boardId === this.model?.activeBoardId &&
         element.kind === 'opening' &&
         element.targetBoardId !== null &&
+        element.props.generatedByStairs === undefined &&
         sceneGeometryService.contains(element.shape, point, 0, 0),
     );
     if (portal === undefined) {
