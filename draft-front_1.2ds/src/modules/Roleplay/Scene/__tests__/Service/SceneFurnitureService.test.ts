@@ -5,6 +5,7 @@ import {
   SCENE_FIRE_LABEL,
   SceneFurnitureService,
 } from '@/modules/Roleplay/Scene/Service/SceneFurnitureService';
+import { SceneFireFlame } from '@/modules/Roleplay/Scene/Service/SceneFireAnimation';
 
 const furniture = (kind: string, rotation = 0): SceneElement => ({
   id: 1,
@@ -35,7 +36,7 @@ describe('SceneFurnitureService', () => {
     const flames = graphics?.children.filter((child) => child.label === SCENE_FIRE_LABEL) ?? [];
     expect(flames.length, 'три языка пламени').toBe(3);
     for (const flame of flames) {
-      expect(flame).not.toBe(graphics);
+      expect(flame).toBeInstanceOf(SceneFireFlame);
     }
   });
 

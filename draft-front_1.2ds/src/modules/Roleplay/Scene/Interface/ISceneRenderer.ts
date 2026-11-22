@@ -29,7 +29,9 @@ export interface ISceneRenderer {
   setVertexFocus(target: SceneVertexTarget | null): void;
   /** Предварительная фигура во время протяжки; null — убрать превью. */
   setDraft(shape: SceneShape | null): void;
-  /** Анимация воды: пользовательская настройка, работает в preview/play. */
+  /** Общая анимация сцены: огонь, вода и след; работает в preview/play. */
+  setSceneAnimation(enabled: boolean): void;
+  /** Анимация воды: специализированная настройка поверх общей. */
   setWaterAnimation(enabled: boolean): void;
   /** Крыши скрыты: тумблер обзора в редакторе и на карте. */
   setRoofsHidden(hidden: boolean): void;

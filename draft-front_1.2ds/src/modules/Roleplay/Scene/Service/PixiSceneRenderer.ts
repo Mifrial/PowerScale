@@ -47,6 +47,7 @@ import { sceneRoofHatches } from '@/modules/Roleplay/Scene/Service/SceneRoofHatc
 import { SceneTerrainBlendService } from '@/modules/Roleplay/Scene/Service/SceneTerrainBlendService';
 import { SceneTerrainPainter } from '@/modules/Roleplay/Scene/Service/SceneTerrainPainter';
 import { SceneFurnitureService } from '@/modules/Roleplay/Scene/Service/SceneFurnitureService';
+import { SceneFireFlame } from '@/modules/Roleplay/Scene/Service/SceneFireAnimation';
 import { SCENE_DRAW_ZOOM } from '@/modules/Roleplay/Scene/Service/SceneZoom';
 import { SceneTerrainPatternService } from '@/modules/Roleplay/Scene/Service/SceneTerrainPatternService';
 import { SceneTerrainTextureService } from '@/modules/Roleplay/Scene/Service/SceneTerrainTextureService';
@@ -236,7 +237,17 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   private waterNodes: WaterEntry[] = [];
 
+  /** Специализированный выключатель тяжёлой анимации воды. */
   private waterAnimationEnabled = true;
+
+  /** Общий выключатель анимаций сцены: вода, огонь и след. */
+  private animationEnabled = true;
+
+  private fireNodes: SceneFireFlame[] = [];
+
+  private fireElapsed = 0;
+
+  private fireTickerActive = false;
 
   /** Крыши скрыты: тумблер обзора, а не свойство локации. */
   private roofsHidden = false;
@@ -255,8 +266,18 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
   };
 
+  private readonly handleFireTick = (ticker: { deltaMS: number }): void => {
+    // Ограничение шага то же, что у воды: после долгого кадра пламя чуть
+    // отстанет, но не дёрнется разом на всю паузу.
+    this.fireElapsed += Math.min(ticker.deltaMS, 50) / 1000;
+    for (const flame of this.fireNodes) {
+      flame.update(this.fireElapsed);
+    }
+  };
+
   private readonly handleVisibilityChange = (): void => {
     this.syncWaterAnimation();
+    this.syncFireTicker();
     this.syncTrailTicker();
   };
 
@@ -395,6 +416,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
 
     this.syncWaterAnimation();
+    this.syncFireTicker();
     this.requestFrame();
   }
 
@@ -446,6 +468,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.applyViewport();
     this.requestFrame();
     this.syncWaterAnimation();
+    this.syncFireTicker();
   }
 
   /**
@@ -566,7 +589,29 @@ export class PixiSceneRenderer implements ISceneRenderer {
     return texture === null ? null : texture.height / Math.max(1, texture.width);
   }
 
-  /** Анимация воды — пользовательская настройка, а не свойство локации. */
+  /**
+   * Общий выключатель анимаций сцены: пользовательская настройка, а не
+   * свойство локации. Вода может быть отключена отдельно как тяжёлый случай;
+   * огонь и след подчиняются только этому флагу.
+   */
+  setSceneAnimation(enabled: boolean): void {
+    if (this.animationEnabled === enabled) {
+      return;
+    }
+
+    this.animationEnabled = enabled;
+    if (!enabled) {
+      // Иначе след застынет пятном: тикер больше не гасит его.
+      this.grassTrail.reset();
+      this.applyTrail();
+      this.requestFrame();
+    }
+    this.syncWaterAnimation();
+    this.syncFireTicker();
+    this.syncTrailTicker();
+  }
+
+  /** Анимация воды — специализированная настройка поверх общей. */
   setWaterAnimation(enabled: boolean): void {
     if (this.waterAnimationEnabled === enabled) {
       return;
@@ -700,7 +745,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.frameHandle = null;
   }
 
-  /** Тикер воды: только preview/play, включённая настройка и видимая вкладка. */
+  /** Тикер воды: preview/play, общая и специализированная настройки, видимая вкладка. */
   private syncWaterAnimation(): void {
     if (this.app === null) {
       return;
@@ -708,7 +753,11 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
     const hidden = typeof document !== 'undefined' && document.hidden;
     const shouldRun =
-      this.waterAnimationEnabled && this.model?.mode !== 'edit' && this.waterNodes.length > 0 && !hidden;
+      this.animationEnabled &&
+      this.waterAnimationEnabled &&
+      this.model?.mode !== 'edit' &&
+      this.waterNodes.length > 0 &&
+      !hidden;
     if (shouldRun && !this.waterTickerActive) {
       this.app.ticker.add(this.handleWaterTick, this);
       this.waterTickerActive = true;
@@ -720,14 +769,34 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.syncTicker(hidden);
   }
 
-  /** Тикер следа: пока есть точки, они гаснут и ковёр перерисовывается. */
+  /** Тикер огня: общая настройка, preview/play, видимая вкладка, есть камин. */
+  private syncFireTicker(): void {
+    if (this.app === null) {
+      return;
+    }
+
+    const hidden = typeof document !== 'undefined' && document.hidden;
+    const shouldRun =
+      this.animationEnabled && this.model?.mode !== 'edit' && this.fireNodes.length > 0 && !hidden;
+    if (shouldRun && !this.fireTickerActive) {
+      this.app.ticker.add(this.handleFireTick, this);
+      this.fireTickerActive = true;
+    } else if (!shouldRun && this.fireTickerActive) {
+      this.app.ticker.remove(this.handleFireTick, this);
+      this.fireTickerActive = false;
+    }
+
+    this.syncTicker(hidden);
+  }
+
+  /** Тикер следа: общая настройка, пока есть точки, они гаснут. */
   private syncTrailTicker(): void {
     if (this.app === null) {
       return;
     }
 
     const hidden = typeof document !== 'undefined' && document.hidden;
-    const shouldRun = !hidden && this.grassTrail.hasPoints();
+    const shouldRun = this.animationEnabled && !hidden && this.grassTrail.hasPoints();
     if (shouldRun && !this.trailTickerActive) {
       this.app.ticker.add(this.handleTrailTick, this);
       this.trailTickerActive = true;
@@ -739,13 +808,13 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.syncTicker(hidden);
   }
 
-  /** Общий тикер кадра: вода и затухающий след травы делят один цикл. */
+  /** Общий тикер кадра: вода, огонь и затухающий след делят один цикл. */
   private syncTicker(hidden: boolean): void {
     if (this.app === null) {
       return;
     }
 
-    if (!hidden && (this.waterTickerActive || this.trailTickerActive)) {
+    if (!hidden && (this.waterTickerActive || this.fireTickerActive || this.trailTickerActive)) {
       // Тикер отрисует кадр сам; запрошенный rAF больше не нужен.
       this.cancelFrame();
       this.app.ticker.start();
@@ -772,6 +841,11 @@ export class PixiSceneRenderer implements ISceneRenderer {
       this.waterTickerActive = false;
     }
 
+    if (this.fireTickerActive) {
+      this.app.ticker.remove(this.handleFireTick, this);
+      this.fireTickerActive = false;
+    }
+
     if (this.trailTickerActive) {
       this.app.ticker.remove(this.handleTrailTick, this);
       this.trailTickerActive = false;
@@ -788,6 +862,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.costPaints.clear();
     this.grassTrail.reset();
     this.waterNodes = [];
+    this.fireNodes = [];
     this.textures.destroy();
     this.patterns.destroy();
     this.materials.destroy();
@@ -889,6 +964,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
   private rebuild(): void {
     this.clearAll();
     this.waterNodes = [];
+    this.fireNodes = [];
     const model = this.model;
     if (model === null || this.world === null) {
       return;
@@ -1899,6 +1975,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.layers = {};
     this.fieldScale = 1;
     this.waterNodes = [];
+    this.fireNodes = [];
   }
 
   private clearLayer(name: SceneLayerName): void {
@@ -2321,6 +2398,13 @@ export class PixiSceneRenderer implements ISceneRenderer {
     // Мебель рисуется процедурно по подтипу; остальные препятствия — как
     // раньше, фигурой с заливкой и обводкой.
     const furniture = element.kind === 'obstacle' ? this.furniture.paint(sized) : null;
+    if (furniture !== null) {
+      for (const child of furniture.children) {
+        if (child instanceof SceneFireFlame) {
+          this.fireNodes.push(child);
+        }
+      }
+    }
     layer.addChild(furniture ?? this.paintElementNode(sized));
   }
 

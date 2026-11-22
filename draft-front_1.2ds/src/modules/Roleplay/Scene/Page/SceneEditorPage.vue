@@ -107,6 +107,7 @@ const overlay = computed<SceneOverlay | null>(() =>
     ? { costs: overlayCosts.value, visibility: overlayVisibility.value, observer: null, radius: null }
     : null,
 );
+const sceneAnimation = ref(readSceneAnimation());
 const waterAnimation = ref(readWaterAnimation());
 const roofsHidden = ref(readRoofsHidden());
 /** Инструмент «Этаж»: вверх или вниз, высота и подпись нового этажа. */
@@ -1345,6 +1346,30 @@ function onKeydown(event: KeyboardEvent): void {
   }
 }
 
+const SCENE_ANIMATION_KEY = 'scene.animation';
+
+function readSceneAnimation(): boolean {
+  if (typeof window === 'undefined') {
+    return true;
+  }
+
+  const stored = window.localStorage.getItem(SCENE_ANIMATION_KEY);
+  if (stored === '0') {
+    return false;
+  }
+
+  if (stored === '1') {
+    return true;
+  }
+
+  return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function setSceneAnimation(value: boolean | null): void {
+  sceneAnimation.value = value === true;
+  window.localStorage.setItem(SCENE_ANIMATION_KEY, sceneAnimation.value ? '1' : '0');
+}
+
 const WATER_ANIMATION_KEY = 'scene.waterAnimation';
 
 function readWaterAnimation(): boolean {
@@ -1542,6 +1567,7 @@ function messageOf(exception: unknown): string {
           :tool="tool"
           :path-width="pathWidth"
           :wall-width="wallWidth"
+          :scene-animation="sceneAnimation"
           :water-animation="waterAnimation"
           :roofs-hidden="effectiveRoofsHidden"
           :interactive="!preview"
@@ -1642,12 +1668,23 @@ function messageOf(exception: unknown): string {
           </v-tooltip>
           <v-switch
             v-if="preview"
+            :model-value="sceneAnimation"
+            label="Анимация сцены"
+            density="compact"
+            hide-details
+            color="primary"
+            class="scene-editor__animation-switch"
+            @update:model-value="setSceneAnimation"
+          />
+          <v-switch
+            v-if="preview"
             :model-value="waterAnimation"
             label="Анимация воды"
             density="compact"
             hide-details
             color="primary"
             class="scene-editor__water-switch"
+            :disabled="!sceneAnimation"
             @update:model-value="setWaterAnimation"
           />
         </div>

@@ -44,7 +44,9 @@ const props = withDefaults(
     pathWidth?: number;
     /** Толщина стены для превью, единицы сцены. */
     wallWidth?: number;
-    /** Пользовательская настройка анимации воды. */
+    /** Общая пользовательская настройка анимаций сцены. */
+    sceneAnimation?: boolean;
+    /** Специализированная настройка тяжёлой анимации воды. */
     waterAnimation?: boolean;
     /** Крыши скрыты: тумблер обзора в редакторе и на карте. */
     roofsHidden?: boolean;
@@ -72,6 +74,7 @@ const props = withDefaults(
     interactive: false,
     pathWidth: 256,
     wallWidth: 16,
+    sceneAnimation: true,
     waterAnimation: true,
     roofsHidden: false,
     preview: false,
@@ -324,6 +327,7 @@ onMounted(async () => {
   sceneRenderer.resize(size.width, size.height, window.devicePixelRatio || 1);
   sceneRenderer.setViewport(viewport);
   await sceneRenderer.setScene(props.model);
+  sceneRenderer.setSceneAnimation(props.sceneAnimation);
   sceneRenderer.setWaterAnimation(props.waterAnimation);
   sceneRenderer.setRoofsHidden(props.roofsHidden);
   sceneRenderer.setSelection(props.model.selection);
@@ -427,6 +431,13 @@ watch(
     if (vertexTarget !== null && !ids.includes(vertexTarget.elementId)) {
       setFocus(null);
     }
+  },
+);
+
+watch(
+  () => props.sceneAnimation,
+  (enabled) => {
+    renderer?.setSceneAnimation(enabled);
   },
 );
 

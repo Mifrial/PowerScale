@@ -7,6 +7,7 @@ import {
   sceneFurnitureMaterial,
 } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FURNITURE';
 import { sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
+import { SceneFireFlame } from '@/modules/Roleplay/Scene/Service/SceneFireAnimation';
 
 /** Мягкая тень под мебелью. */
 const SHADOW_COLOR = 0x1d1008;
@@ -697,15 +698,14 @@ export class SceneFurnitureService {
         alpha: 1,
       },
     ];
-    for (const flame of flames) {
+    for (const [index, flame] of flames.entries()) {
       const local = this.polyLocal(
         p,
         origin,
         flame.points.map(([dx, dy]) => [cx + dx, bowlB + dy] as [number, number]),
       );
-      const node = new Graphics();
-      node.poly(local).closePath().fill({ color: flame.color, alpha: flame.alpha });
-      node.position.set(origin[0], origin[1]);
+      const node = new SceneFireFlame(origin[0], origin[1], index, flame.alpha);
+      node.poly(local).closePath().fill({ color: flame.color });
       node.label = SCENE_FIRE_LABEL;
       graphics.addChild(node);
     }
