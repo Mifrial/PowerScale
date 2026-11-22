@@ -27,7 +27,7 @@ import { createPixiSceneRenderer } from '@/modules/Roleplay/Scene/Service/Instan
 import { sceneCurveService } from '@/modules/Roleplay/Scene/Service/Instance/sceneCurveService';
 import { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/sceneGeometryService';
 import { sceneHitTestService } from '@/modules/Roleplay/Scene/Service/Instance/sceneHitTestService';
-import { sceneCanRotate, sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
+import { sceneCanRotate, sceneRotateGrip, sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
 import { sceneVertexService } from '@/modules/Roleplay/Scene/Service/Instance/sceneVertexService';
 import { sceneViewportService } from '@/modules/Roleplay/Scene/Service/Instance/sceneViewportService';
 import { sceneFloorPlanService } from '@/modules/Roleplay/Scene/Service/Instance/sceneFloorPlanService';
@@ -757,6 +757,15 @@ function rectHandleAt(
     return null;
   }
 
+  // У группы рендер рисует общий габарит вместо ручек — хит-тест должен
+  // вести себя так же, иначе невидимая ручка перехватывает клик по объекту.
+  const selectedOnBoard = props.model.elements.filter(
+    (item) => item.boardId === props.model.activeBoardId && selection.value.includes(item.id),
+  );
+  if (selectedOnBoard.length > 1) {
+    return null;
+  }
+
   for (const element of props.model.elements) {
     if (
       element.boardId !== props.model.activeBoardId ||
@@ -767,35 +776,21 @@ function rectHandleAt(
     }
 
     const rotation = sceneRotation(element);
+    if (sceneCanRotate(element)) {
+      const grip = sceneRotateGrip(element.shape, rotation, localZoom());
+      if (Math.hypot(grip[0] - point[0], grip[1] - point[1]) <= tolerance) {
+        return { elementId: element.id, handle: 'rotate' };
+      }
+    }
+
     for (const handle of sceneGeometryService.rectHandles(element.shape, rotation)) {
       if (Math.hypot(handle.point[0] - point[0], handle.point[1] - point[1]) <= tolerance) {
         return { elementId: element.id, handle: handle.handle };
       }
     }
-
-    if (!sceneCanRotate(element)) {
-      continue;
-    }
-
-    const center: ScenePoint = [element.shape.x + element.shape.w / 2, element.shape.y + element.shape.h / 2];
-    const grip = rotatePoint([center[0], element.shape.y - 24 / localZoom()], center, rotation);
-    if (Math.hypot(grip[0] - point[0], grip[1] - point[1]) <= tolerance) {
-      return { elementId: element.id, handle: 'rotate' };
-    }
   }
 
   return null;
-}
-
-/** Поворот точки вокруг центра на угол в градусах. */
-function rotatePoint(point: ScenePoint, center: ScenePoint, degrees: number): ScenePoint {
-  const radians = (degrees * Math.PI) / 180;
-  const cosine = Math.cos(radians);
-  const sine = Math.sin(radians);
-  const dx = point[0] - center[0];
-  const dy = point[1] - center[1];
-
-  return [center[0] + dx * cosine - dy * sine, center[1] + dx * sine + dy * cosine];
 }
 
 /** Ручка Безье под точкой у активной вершины. */

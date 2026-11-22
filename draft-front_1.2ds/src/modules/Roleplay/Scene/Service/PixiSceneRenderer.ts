@@ -66,7 +66,7 @@ import { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/
 import { sceneCurveService } from '@/modules/Roleplay/Scene/Service/Instance/sceneCurveService';
 import { sceneRibbonService } from '@/modules/Roleplay/Scene/Service/Instance/sceneRibbonService';
 import { sceneFloorPlanService } from '@/modules/Roleplay/Scene/Service/Instance/sceneFloorPlanService';
-import { sceneCanRotate, sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
+import { sceneCanRotate, sceneRotateGrip, sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
 import type { SceneFloor, SceneFloorPlan } from '@/modules/Roleplay/Scene/Service/SceneFloorPlanService';
 
 /** Вода и её анимация на видимом этаже. */
@@ -2870,7 +2870,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
-    const zoom = SCENE_DRAW_ZOOM;
+    // Руки рисуются в экранных пикселях: на вложенном поле масштаб меньше
+    // единицы, и фиксированные 24 единицы поля прижали бы ручку к объекту.
+    const zoom = Math.max(0.001, (this.viewport?.zoom ?? 1) * this.fieldScale);
     const size = 8 / zoom;
     const rotation = sceneRotation(element);
     const graphics = new Graphics();
@@ -2884,7 +2886,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     if (sceneCanRotate(element)) {
       const center: ScenePoint = [element.shape.x + element.shape.w / 2, element.shape.y + element.shape.h / 2];
       const top = this.rotateAround([center[0], element.shape.y], center, rotation);
-      const grip = this.rotateAround([center[0], element.shape.y - 24 / zoom], center, rotation);
+      const grip = sceneRotateGrip(element.shape, rotation, zoom);
       graphics
         .moveTo(top[0], top[1])
         .lineTo(grip[0], grip[1])
