@@ -50,8 +50,8 @@ describe('SceneWaterObstacleService', () => {
     ]);
   });
 
-  it('без явного основания аппроксимирует круг из масштаба и baseRadius', () => {
-    const boulder = element(7, { type: 'point', x: 120, y: 140 }, { scale: 50, baseRadius: 40 });
+  it('без явного основания аппроксимирует видимый круг из масштаба и sightRadius', () => {
+    const boulder = element(7, { type: 'point', x: 120, y: 140 }, { scale: 50, sightRadius: 40 });
     const points = service.collect([water(), boulder], water(), 64)[0]?.points ?? [];
     const distances = points.map((point) => Math.hypot(point[0] - 120, point[1] - 140));
 

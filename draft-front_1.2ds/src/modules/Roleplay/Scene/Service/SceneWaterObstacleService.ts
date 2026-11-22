@@ -2,7 +2,7 @@ import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/S
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneWaterObstacle } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacle';
-import { sceneDecorFootprint, type SceneWorldFootprint } from '@/modules/Roleplay/Scene/Service/SceneDecorFootprint';
+import { sceneDecorSilhouette, type SceneWorldFootprint } from '@/modules/Roleplay/Scene/Service/SceneDecorFootprint';
 import { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/sceneGeometryService';
 
 /** Число вершин для кругового основания: в SDF он идёт тем же полигоном. */
@@ -11,9 +11,10 @@ const CIRCLE_SIDES = 16;
 /**
  * Основания предметов, которые вода должна обтекать.
  *
- * Источник — `props.footprint` декора, а не размер спрайта: непроходимая
- * площадка и контактная пена обязаны совпадать. Полигон уходит в шейдер как
- * есть; круг из старых сцен аппроксимируется 16 вершинами.
+ * Источник — видимый силуэт декора (`props.silhouette`, иначе `props.footprint`),
+ * а не размер спрайта: пена живёт у видимой кромки предмета, и полоса по
+ * невидимому основанию целиком пряталась под спрайтом. Полигон уходит в шейдер
+ * как есть; круг из старых сцен аппроксимируется 16 вершинами.
  */
 export class SceneWaterObstacleService {
   /** Основания у заданного водоёма, в мировых координатах сцены. */
@@ -28,12 +29,12 @@ export class SceneWaterObstacleService {
         continue;
       }
 
-      const footprint = sceneDecorFootprint(element, resolution);
-      if (footprint === null) {
+      const silhouette = sceneDecorSilhouette(element, resolution);
+      if (silhouette === null) {
         continue;
       }
 
-      const points = this.polygonOf(footprint);
+      const points = this.polygonOf(silhouette.area);
       if (points === null || !this.overlaps(points, bounds, margin)) {
         continue;
       }

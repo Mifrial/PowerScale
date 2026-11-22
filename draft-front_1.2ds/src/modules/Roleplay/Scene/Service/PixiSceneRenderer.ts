@@ -2673,20 +2673,29 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
+    // Глубину берём не в одной точке-якоре: камень у воды часто стоит так,
+    // что якорь оказывается на берегу, а основание уже заходит в воду.
+    const samples: ScenePoint[] = [
+      point,
+      [anchor.x - painted.width * 0.35, anchor.y],
+      [anchor.x + painted.width * 0.35, anchor.y],
+      [anchor.x, anchor.y - painted.height * 0.12],
+    ];
     let depth = 0;
     for (const waterElement of waterElements) {
-      depth = Math.max(
-        depth,
-        this.water.depthAt(waterElement, resolution, point, this.openEndPads(waterElement, resolution)),
-      );
+      const endPads = this.openEndPads(waterElement, resolution);
+      for (const sample of samples) {
+        depth = Math.max(depth, this.water.depthAt(waterElement, resolution, sample, endPads));
+      }
     }
 
-    // Дерево не должно утонуть наполовину: даже в самой глубокой точке мокрый
-    // низ ограничен долей высоты спрайта.
-    const submerged = Math.min(painted.height * 0.3, depth * 0.6);
-    if (submerged < Math.max(1, painted.height * 0.04)) {
+    if (depth < Math.max(1, resolution * 0.02)) {
       return;
     }
+
+    // Камень должен стоять на дне, а не парить над плёнкой: даже на мели низ
+    // уходит под воду заметной полосой, в глубине — до трети спрайта.
+    const submerged = Math.min(painted.height * 0.45, Math.max(painted.height * 0.08, depth * 0.8));
 
     const tint = new Sprite(painted.sprite.texture);
     tint.anchor.copyFrom(painted.sprite.anchor);

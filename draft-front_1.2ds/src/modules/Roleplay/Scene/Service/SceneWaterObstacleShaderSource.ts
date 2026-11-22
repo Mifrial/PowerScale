@@ -4,8 +4,9 @@ import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/S
  * Общий GLSL для предметов в воде.
  *
  * Основания запекаются в SDF-текстуру на сетке поля глубины: один запрос даёт
- * точное расстояние до полигона. Пена идёт по реальной непроходимой площадке,
- * а возмущение воды — хаотичным шумом, без концентрических колец от дистанции.
+ * точное расстояние до полигона и направление его кромки. Пена идёт по
+ * реальной непроходимой площадке, а рябь — расходящимися кольцами. Фаза колец
+ * берётся гладким шумом, чтобы не было ступенчатых мерцающих квадратов.
  */
 export function waterObstacleGlsl(): string {
   const settings = SCENE_WATER_OBSTACLES;
@@ -31,7 +32,7 @@ export function waterObstacleGlsl(): string {
     }
 
     /**
-     * Полоса пены снаружи основания.
+     * Полоса у кромки основания: снаружи, без пятна внутри силуэта.
      *
      * Дистанция плюс сдвиг: пик полосы лежит за кромкой полигона, куда край
      * спрайта часто заходит. Без отступа пена остаётся под предметом.
@@ -40,47 +41,37 @@ export function waterObstacleGlsl(): string {
       float width = uObstacleScale * ${literal(settings.foamWidthIpari)};
       float gap = uObstacleScale * ${literal(settings.foamGapIpari)};
       float edgeDistance = waterObstacleDistance(world) + gap;
-      return smoothstep(-width, 0.35 * width, edgeDistance) * (1.0 - smoothstep(0.0, width, edgeDistance));
+      return smoothstep(-width, 0.4 * width, edgeDistance) * (1.0 - smoothstep(0.0, width, edgeDistance));
     }
 
     /**
-     * Пена у основания: хлопья пузырей, а не гладкий градиент.
-     *
-     * Без зерна полоса читается туманом; крупные хлопья и мелкая крупа
-     * рвут её на клочья, как у берега.
+     * Пена у основания: у кромки всегда есть светлое ядро, а зерно рвёт
+     * полосу на хлопья. Без ядра получается туман, без зерна — гладкий ободок.
      */
     float waterObstacleFoam(vec2 world, float contact) {
       if (contact <= 0.001) return 0.0;
       vec2 point = world / uObstacleScale * ${literal(settings.foamFreqIpari)};
-      float flakes = smoothstep(0.34, 0.58, waterFbm(point));
-      float grit = smoothstep(0.38, 0.62, waterFbm(point * 2.6 + 11.1));
-      float grain = flakes * 0.65 + grit * 0.35;
-      float torn = smoothstep(0.18, 0.72, waterFbm(point * 0.55 + 4.3));
-      return contact * (0.3 + 0.7 * grain) * (0.35 + 0.65 * torn);
+      float flakes = smoothstep(0.3, 0.55, waterFbm(point));
+      float grit = smoothstep(0.35, 0.6, waterFbm(point * 2.6 + 11.1));
+      float grain = flakes * 0.6 + grit * 0.4;
+      return contact * (0.45 + 0.55 * grain);
     }
 
-    /**
-     * Хаотичное возмущение воды у основания.
-     *
-     * Производная шума, а не синус от дистанции: концентрические кольца
-     * ловили блики в одних и тех же местах и вскрывали швы поля.
-     */
+    /** Расходящаяся рябь: затухает от основания и идёт по своей фазе. */
     vec2 waterObstacleSlope(vec2 world, float time) {
       if (uObstacleEnabled < 0.5) return vec2(0.0);
       vec2 uv = waterObstacleUv(world);
       if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec2(0.0);
-      float edgeDistance = (texture2D(uObstacleField, uv).r - 0.5) * 2.0 * uObstacleDistanceScale;
-      float fall = exp(-max(edgeDistance, 0.0) / (uObstacleScale * ${literal(settings.churnDecayIpari)}));
-      if (fall < 0.02) return vec2(0.0);
-      vec2 point = world / uObstacleScale * ${literal(settings.churnFreqIpari)}
-        + vec2(time * ${literal(settings.churnDrift)}, time * ${literal(settings.churnDrift)} * 0.6);
-      float delta = 0.4;
-      float base = waterFbm(point);
-      vec2 slope = vec2(
-        waterFbm(point + vec2(delta, 0.0)) - base,
-        waterFbm(point + vec2(0.0, delta)) - base
-      ) / delta;
-      return slope * fall * ${literal(settings.churnAmp)};
+      vec3 sample = texture2D(uObstacleField, uv).rgb;
+      float edgeDistance = (sample.r - 0.5) * 2.0 * uObstacleDistanceScale;
+      vec2 direction = (sample.gb - 0.5) * 2.0;
+      // Плавный шум вместо hash(floor): та же нерегулярность фазы, но без
+      // ступенек на границах ячеек, которые давали мерцающие квадраты.
+      float phase = waterFbm(world / uObstacleScale * ${literal(settings.phaseIpari)}) * 6.2831853;
+      float fall = exp(-max(edgeDistance, 0.0) / (uObstacleScale * ${literal(settings.rippleDecayIpari)}));
+      float frequency = ${literal(settings.rippleFreqIpari)} / uObstacleScale;
+      float ripple = sin(edgeDistance * frequency - time * ${literal(settings.rippleSpeed)} + phase) * fall;
+      return direction * ripple * ${literal(settings.rippleSlope)};
     }
 
     /** Мокрый мениск у основания: дно под водой чуть темнее. */
