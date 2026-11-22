@@ -117,7 +117,17 @@ export class SceneRouteService {
 
     for (let index = 0; index < landings.length; index += 1) {
       const landing = landings[index];
-      const landingLevel = this.levelAt(model, landing.boardId, landing.entry, landing.elevation, options);
+      const landingLevel = this.levelAt(
+        model,
+        landing.boardId,
+        landing.entry,
+        landing.elevation,
+        options,
+        this.isGeneratedLanding(landing.element),
+      );
+      if (landingLevel === undefined && this.isGeneratedLanding(landing.element)) {
+        continue;
+      }
       if (landing.pair !== null) {
         add(index, { to: landings.indexOf(landing.pair), cost: 0, route: null });
       }
@@ -147,7 +157,17 @@ export class SceneRouteService {
         continue;
       }
 
-      const landingLevel = this.levelAt(model, landing.boardId, landing.entry, landing.elevation, options);
+      const landingLevel = this.levelAt(
+        model,
+        landing.boardId,
+        landing.entry,
+        landing.elevation,
+        options,
+        this.isGeneratedLanding(landing.element),
+      );
+      if (landingLevel === undefined && this.isGeneratedLanding(landing.element)) {
+        continue;
+      }
       const route = this.walk(model, from.boardId, from.point, landing.entry, options, landingLevel, from.level);
       if (route !== null) {
         add(start, { to: index, cost: route.cost, route });
@@ -191,6 +211,7 @@ export class SceneRouteService {
    * @param targetBoardId Поле, куда ведёт площадка.
    * @param point Точка на поле площадки.
    * @param options Настройки маршрута.
+   * @param stairsLanding Площадка создана лестницей: нужен только её этаж.
    *
    * @returns Уровень навигации или undefined, если сетки нет.
    */
@@ -200,22 +221,30 @@ export class SceneRouteService {
     targetBoardId: number,
     point: ScenePoint,
     options: SceneRouteOptions,
+    stairsLanding = false,
   ): number | undefined {
     const elevations = this.floors.elevations(model);
     const boardElevation = elevations.get(boardId) ?? 0;
     const targetElevation = elevations.get(targetBoardId) ?? boardElevation;
     const elevation = Math.max(boardElevation, targetElevation) - boardElevation;
 
-    return this.levelAt(model, boardId, point, elevation, options);
+    return this.levelAt(model, boardId, point, elevation, options, stairsLanding);
   }
 
-  /** Ближайший к отметке уровень на поле; крыша проигрывает настилу и полу. */
+  /**
+   * Ближайший к отметке уровень на поле; крыша проигрывает настилу и полу.
+   *
+   * Для площадки лестницы ближайший уровень не годится: она соединяет ровно
+   * два поля, а крыша — следующий этаж. Берём только уровень с её отметкой;
+   * если в точке его нет, перехода нет.
+   */
   private levelAt(
     model: SceneRenderModel,
     boardId: number,
     point: ScenePoint,
     elevation: number,
     options: SceneRouteOptions,
+    stairsLanding = false,
   ): number | undefined {
     const board = model.boards.find((item) => item.id === boardId);
     if (board === undefined) {
@@ -232,6 +261,10 @@ export class SceneRouteService {
     let best: number | undefined;
     let bestScore = Number.POSITIVE_INFINITY;
     for (const level of this.navigation.levelsAt(mesh, point)) {
+      if (stairsLanding && (level.surface === 'roof' || Math.abs(level.elevation - elevation) > 0.5)) {
+        continue;
+      }
+
       // Крыша и лестница могут стоять на одной отметке; площадка — не крыша.
       const score = Math.abs(level.elevation - elevation) + (level.surface === 'roof' ? 0.5 : 0);
       if (score < bestScore) {
@@ -288,7 +321,14 @@ export class SceneRouteService {
     // марша, то есть на верхней ступени. Подъём так же заканчивается на
     // площадке верхнего этажа: спуск не должен уводить к подножию лестницы,
     // далеко от точки клика.
-    const level = this.levelAt(model, pair.boardId, pair.center, pair.elevation, options);
+    const level = this.levelAt(
+      model,
+      pair.boardId,
+      pair.center,
+      pair.elevation,
+      options,
+      this.isGeneratedLanding(pair.element),
+    );
     if (level === undefined) {
       return null;
     }
@@ -365,6 +405,11 @@ export class SceneRouteService {
     }
 
     return level;
+  }
+
+  /** Площадка создана генератором лестницы: её уровень фиксирован парой полей. */
+  private isGeneratedLanding(element: SceneElement): boolean {
+    return element.props.generatedByStairs !== undefined;
   }
 
   /**

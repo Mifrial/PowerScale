@@ -476,7 +476,17 @@ export function useScenePreviewActors(options: ScenePreviewActorOptions) {
           return;
         }
 
-        const level = routes.levelFor(routeModel(), targetId, portal.targetBoardId, portal.center, optionsOfRoute);
+        const level = routes.levelFor(
+          routeModel(),
+          targetId,
+          portal.targetBoardId,
+          portal.center,
+          optionsOfRoute,
+          portal.opening.props.generatedByStairs !== undefined,
+        );
+        if (level === undefined && portal.opening.props.generatedByStairs !== undefined) {
+          return;
+        }
         moveTo(targetId, portal.center, level ?? 0);
 
         return;

@@ -319,4 +319,79 @@ describe('useScenePreviewActors', () => {
 
     expect(actors.actors.value.find((actor) => actor.id === 10)?.hidden).toBe(true);
   });
+
+  /** Сгенерированные площадки: верхняя висит над краем пола, под ней крыша. */
+  function previewStairsToRoof() {
+    const stairRoot = board(1, 1024, 1024);
+    const stairUpper = board(2, 512, 512);
+    const stairEnclosure: SceneEnclosure = {
+      id: 5,
+      parentBoardId: 1,
+      childBoardId: 2,
+      footprint: { type: 'rect', x: 256, y: 256, w: 512, h: 512 },
+      elevation: 128,
+      label: null,
+      sortOrder: 0,
+    };
+    const stairElements: SceneElement[] = [
+      element(20, 1, 'terrain', { type: 'rect', x: 0, y: 0, w: 1024, h: 1024 }, { kind: 'grass' }),
+      // Пол верхнего поля начинается ниже площадки: под ней только крыша.
+      element(21, 2, 'terrain', { type: 'rect', x: 0, y: 500, w: 512, h: 12 }, { kind: 'dirt' }),
+      element(22, 1, 'marker', { type: 'point', x: 332, y: 320 }, { role: 'player_start', label: 'Манекен' }),
+      element(
+        23,
+        1,
+        'support',
+        { type: 'rect', x: 300, y: 300, w: 64, h: 400 },
+        { kind: 'stairs', elevation: 128, height: 16, speed: 100 },
+      ),
+      {
+        ...element(
+          24,
+          1,
+          'opening',
+          { type: 'rect', x: 300, y: 600, w: 64, h: 100 },
+          { kind: 'stairs', state: 'open', generatedByStairs: 23 },
+        ),
+        targetBoardId: 2,
+      },
+      {
+        ...element(
+          26,
+          2,
+          'opening',
+          { type: 'rect', x: 44, y: 344, w: 64, h: 100 },
+          { kind: 'stairs', state: 'open', generatedByStairs: 23 },
+        ),
+        targetBoardId: 1,
+      },
+      element(
+        28,
+        2,
+        'support',
+        { type: 'rect', x: 0, y: 0, w: 512, h: 512 },
+        { kind: 'roof', elevation: 128, height: 16, speed: 100, walkable: true },
+      ),
+    ];
+
+    return useScenePreviewActors({
+      enabled: () => true,
+      board: () => stairRoot,
+      elements: () => stairElements,
+      resolution: () => 64,
+      boards: () => [stairRoot, stairUpper],
+      enclosures: () => [stairEnclosure],
+      slabCutaway: () => true,
+    });
+  }
+
+  it('клик по площадке лестницы без пола не уводит манекена на крышу', () => {
+    const actors = previewStairsToRoof();
+    actors.select(22);
+    actors.onMapClick([332, 650], false, [332, 650], 1);
+
+    const route = actors.route.value;
+    expect(route).not.toBeNull();
+    expect(route!.segments.every((segment) => segment.boardId === 1)).toBe(true);
+  });
 });

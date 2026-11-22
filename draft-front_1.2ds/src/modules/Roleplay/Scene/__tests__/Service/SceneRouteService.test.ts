@@ -418,4 +418,36 @@ describe('SceneRouteService', () => {
     expect(last.level).toBe(exit!.level);
     expect(last.points[last.points.length - 1][1]).toBeCloseTo(300, 0);
   });
+
+  it('площадка лестницы без пола в точке выхода не уводит на крышу', () => {
+    const stack: SceneRenderModel = {
+      activeBoardId: 1,
+      resolution: 64,
+      boards: [board(1, 1000, 800), board(2, 400, 400)],
+      enclosures: [enclosure(1, 2, { x: 200, y: 200, w: 400, h: 400 })],
+      elements: [
+        grass(1, 1, 1000, 800),
+        // Пол верхнего поля начинается ниже точки выхода площадки.
+        { ...grass(2, 2, 400, 400), shape: { type: 'rect', x: 0, y: 150, w: 400, h: 250 } },
+        stairs(40, 1, 400, 300, 100, 400),
+        generatedLanding(41, 1, 2, 400, 300, 40),
+        generatedLanding(42, 2, 1, 200, 100, 40),
+        // Единственная поверхность в точке выхода — проходимая крыша.
+        roof(44, 2, 400, 400),
+      ],
+      selection: [],
+      mode: 'preview',
+    };
+
+    const route = service.route(
+      stack,
+      { boardId: 1, point: [50, 50], level: 0 },
+      { boardId: 2, point: [350, 300], level: 0 },
+      { agentRadius: 16 },
+    );
+
+    // Крыша — другой этаж: лестница туда не ведёт, маршрута нет.
+    expect(route).toBeNull();
+    expect(service.levelFor(stack, 2, 1, [250, 100], { agentRadius: 16 }, true)).toBeUndefined();
+  });
 });
