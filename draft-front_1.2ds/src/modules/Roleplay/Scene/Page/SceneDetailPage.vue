@@ -10,7 +10,6 @@ import type { SceneDetail } from '@/modules/Roleplay/Scene/Dto/SceneDetail';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { SceneOverlay } from '@/modules/Roleplay/Scene/Dto/SceneOverlay';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
-import type { SceneViewport } from '@/modules/Roleplay/Scene/Dto/SceneViewport';
 import { useSceneFullscreen } from '@/modules/Roleplay/Scene/Composables/useSceneFullscreen';
 import { useScenePreviewActors } from '@/modules/Roleplay/Scene/Composables/useScenePreviewActors';
 import { getSceneApi } from '@/modules/Roleplay/Scene/init';
@@ -27,7 +26,6 @@ const loading = ref(false);
 const error = ref<string | null>(null);
 const activeBoardId = ref<number | null>(null);
 const selection = ref<number[]>([]);
-const viewport = ref<SceneViewport | null>(null);
 const archiveOpen = ref(false);
 const archiving = ref(false);
 const canvas = ref<InstanceType<typeof SceneCanvas> | null>(null);
@@ -191,10 +189,6 @@ function toggleRoofs(): void {
   setRoofsShown(roofsHidden.value);
 }
 
-function onViewport(next: SceneViewport): void {
-  viewport.value = next;
-}
-
 /** Esc выходит из полноэкранного просмотра, не уводя со страницы. */
 function onKeydown(event: KeyboardEvent): void {
   if (event.key !== 'Escape' || !fullscreen.value) return;
@@ -205,10 +199,6 @@ function onKeydown(event: KeyboardEvent): void {
 
 function messageOf(exception: unknown): string {
   return exception instanceof SceneApiError ? exception.message : 'Не удалось загрузить локацию';
-}
-
-function zoomLabel(): string {
-  return viewport.value === null ? '—' : `${Math.round(viewport.value.zoom * 100)}%`;
 }
 </script>
 
@@ -222,53 +212,12 @@ function zoomLabel(): string {
     </v-alert>
 
     <template v-if="scene !== null">
-      <div class="d-flex align-center ga-3 pa-4 flex-wrap">
-        <v-btn icon="mdi-arrow-left" variant="text" @click="router.push({ name: 'Scenes' })" />
-        <div>
-          <h1 class="text-h6">{{ scene.name }}</h1>
-          <div class="text-caption text-medium-emphasis">
-            Версия {{ scene.version }} · {{ scene.isArchived ? 'архив' : 'активна' }}
-          </div>
-        </div>
-        <v-chip size="small" variant="tonal">локация</v-chip>
-        <v-spacer />
-        <v-btn variant="tonal" prepend-icon="mdi-magnify-minus" @click="canvas?.zoomBy(0.9)"> − </v-btn>
-        <v-btn variant="tonal" prepend-icon="mdi-magnify-plus" @click="canvas?.zoomBy(1.1)"> + </v-btn>
-        <v-btn variant="tonal" prepend-icon="mdi-fit-to-screen" @click="canvas?.fit()"> Вписать </v-btn>
-        <v-tooltip location="bottom" :text="roofsHidden ? 'Показать крыши' : 'Скрыть крыши'">
-          <template #activator="{ props: tooltipProps }">
-            <v-btn
-              v-bind="tooltipProps"
-              variant="tonal"
-              :icon="roofsHidden ? 'mdi-home-outline' : 'mdi-home-roof'"
-              :color="roofsHidden ? undefined : 'primary'"
-              @click="toggleRoofs"
-            />
-          </template>
-        </v-tooltip>
-        <v-tooltip location="bottom" :text="slabCutaway ? 'Скрыть нижний этаж' : 'Показать нижний этаж'">
-          <template #activator="{ props: tooltipProps }">
-            <v-btn
-              v-bind="tooltipProps"
-              variant="tonal"
-              :icon="slabCutaway ? 'mdi-layers' : 'mdi-layers-off'"
-              :color="slabCutaway ? 'primary' : undefined"
-              @click="slabCutaway = !slabCutaway"
-            />
-          </template>
-        </v-tooltip>
-        <v-btn
-          variant="tonal"
-          :prepend-icon="fullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
-          @click="toggleFullscreen"
-        >
-          {{ fullscreen ? 'Выйти' : 'На весь экран' }}
-        </v-btn>
-        <v-chip size="small" variant="outlined">{{ zoomLabel() }}</v-chip>
+      <Teleport to="#editor-actions" defer>
         <v-btn
           v-if="scene.canEdit"
+          variant="tonal"
           color="primary"
-          variant="flat"
+          size="small"
           prepend-icon="mdi-pencil"
           @click="router.push({ name: 'SceneEditor', params: { id: scene.id } })"
         >
@@ -276,14 +225,15 @@ function zoomLabel(): string {
         </v-btn>
         <v-btn
           v-if="scene.canEdit"
-          color="error"
           variant="tonal"
+          color="error"
+          size="small"
           prepend-icon="mdi-archive"
           @click="archiveOpen = true"
         >
           В архив
         </v-btn>
-      </div>
+      </Teleport>
 
       <SceneBoardTabs
         v-if="scene.boards.length > 1"
@@ -291,7 +241,7 @@ function zoomLabel(): string {
         :boards="scene.boards"
         :enclosures="scene.enclosures"
         :show-add="false"
-        class="px-4"
+        class="px-4 mb-2"
         @update:model-value="activeBoardId = $event"
       />
 
@@ -313,7 +263,6 @@ function zoomLabel(): string {
             @point="onPreviewClick"
             @level="previewChooseLevel"
             @selection="onSelection"
-            @viewport="onViewport"
           />
           <SceneOverlayControls v-model:costs="overlayCosts" v-model:visibility="overlayVisibility" />
           <ScenePreviewActorPanel
@@ -323,9 +272,83 @@ function zoomLabel(): string {
             @select="selectPreviewActor"
             @sight="setPreviewSightRadius"
           />
+          <div class="scene-detail__view-bar">
+            <v-btn
+              icon="mdi-magnify-minus"
+              size="small"
+              variant="flat"
+              color="surface-variant"
+              title="Уменьшить"
+              @click="canvas?.zoomBy(0.9)"
+            />
+            <v-btn
+              icon="mdi-magnify-plus"
+              size="small"
+              variant="flat"
+              color="surface-variant"
+              title="Увеличить"
+              @click="canvas?.zoomBy(1.1)"
+            />
+            <v-btn
+              icon="mdi-fit-to-screen"
+              size="small"
+              variant="flat"
+              color="surface-variant"
+              title="Вписать"
+              @click="canvas?.fit()"
+            />
+            <v-tooltip location="bottom" :text="roofsHidden ? 'Показать крыши' : 'Скрыть крыши'">
+              <template #activator="{ props: tooltipProps }">
+                <v-btn
+                  v-bind="tooltipProps"
+                  :icon="roofsHidden ? 'mdi-home-outline' : 'mdi-home-roof'"
+                  size="small"
+                  variant="flat"
+                  :color="roofsHidden ? 'surface-variant' : 'primary'"
+                  @click="toggleRoofs"
+                />
+              </template>
+            </v-tooltip>
+            <v-tooltip location="bottom" :text="slabCutaway ? 'Скрыть нижний этаж' : 'Показать нижний этаж'">
+              <template #activator="{ props: tooltipProps }">
+                <v-btn
+                  v-bind="tooltipProps"
+                  :icon="slabCutaway ? 'mdi-layers' : 'mdi-layers-off'"
+                  size="small"
+                  variant="flat"
+                  :color="slabCutaway ? 'primary' : 'surface-variant'"
+                  @click="slabCutaway = !slabCutaway"
+                />
+              </template>
+            </v-tooltip>
+            <v-tooltip location="bottom" :text="fullscreen ? 'Выйти из полноэкранного режима' : 'На весь экран'">
+              <template #activator="{ props: tooltipProps }">
+                <v-btn
+                  v-bind="tooltipProps"
+                  :icon="fullscreen ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
+                  size="small"
+                  variant="flat"
+                  color="surface-variant"
+                  @click="toggleFullscreen"
+                />
+              </template>
+            </v-tooltip>
+          </div>
         </div>
 
         <aside class="scene-panel">
+          <v-card variant="outlined" class="mb-4">
+            <v-card-title class="text-subtitle-2">Локация</v-card-title>
+            <v-card-text class="text-body-2 pt-0">
+              <div class="d-flex justify-space-between">
+                <span>Версия</span><strong>{{ scene.version }}</strong>
+              </div>
+              <div class="d-flex justify-space-between">
+                <span>Статус</span><strong>{{ scene.isArchived ? 'архив' : 'активна' }}</strong>
+              </div>
+            </v-card-text>
+          </v-card>
+
           <v-card variant="outlined" class="mb-4">
             <v-card-title class="text-subtitle-2">Поле</v-card-title>
             <v-card-text v-if="board !== null" class="text-body-2">
@@ -368,17 +391,6 @@ function zoomLabel(): string {
       </div>
     </template>
 
-    <v-btn
-      v-if="fullscreen"
-      class="scene-detail__exit"
-      icon="mdi-fullscreen-exit"
-      size="small"
-      variant="flat"
-      color="surface-variant"
-      title="Выйти из полноэкранного режима (Esc)"
-      @click="closeFullscreen"
-    />
-
     <v-dialog v-model="archiveOpen" max-width="440">
       <v-card>
         <v-card-title>Архивировать локацию?</v-card-title>
@@ -411,7 +423,6 @@ function zoomLabel(): string {
   background: #0b1220;
 }
 
-.scene-detail--full > .d-flex,
 .scene-detail--full > .v-tabs,
 .scene-detail--full .scene-panel {
   display: none !important;
@@ -428,11 +439,22 @@ function zoomLabel(): string {
   border-radius: 0;
 }
 
-.scene-detail__exit {
-  position: fixed;
+.scene-detail__view-bar {
+  position: absolute;
   top: 12px;
   right: 12px;
-  z-index: 4100;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  pointer-events: none;
+}
+
+.scene-detail__view-bar > * {
+  pointer-events: auto;
 }
 
 .scene-workspace {
@@ -445,7 +467,7 @@ function zoomLabel(): string {
 .scene-viewer {
   position: relative;
   flex: 1 1 auto;
-  height: calc(100vh - 230px);
+  height: calc(100vh - 150px);
   min-height: 420px;
   border-radius: 12px;
   overflow: hidden;
