@@ -607,39 +607,105 @@ export class SceneFurnitureService {
     box: FurnitureBox,
     palette: (typeof SCENE_FURNITURE_PALETTE)[keyof typeof SCENE_FURNITURE_PALETTE],
   ): void {
-    const r = box.short * 0.06;
+    /** `a` идёт вдоль длинной стороны стола, `b` — поперёк. */
+    const p = this.designProjector(box);
+    const short = box.short;
+    const long = box.long;
+    const r = short * 0.06;
     this.shadow(graphics, box, r * 1.2);
-    graphics.roundRect(box.x, box.y, box.w, box.h, r).fill({ color: palette.base });
-    graphics
-      .roundRect(box.x + r * 0.5, box.y + r * 0.5, box.w - r, box.h - r, r * 0.7)
-      .fill({ color: palette.light, alpha: 0.18 });
-    for (const [x, y] of [
-      [box.x + box.short * 0.08, box.y + box.short * 0.08],
-      [box.x + box.w - box.short * 0.08, box.y + box.short * 0.08],
-      [box.x + box.short * 0.08, box.y + box.h - box.short * 0.08],
-      [box.x + box.w - box.short * 0.08, box.y + box.h - box.short * 0.08],
+
+    // Ножки выглядывают из-под столешницы тёмными точками по углам.
+    for (const [a, b] of [
+      [short * 0.1, short * 0.1],
+      [long - short * 0.1, short * 0.1],
+      [short * 0.1, short * 0.9],
+      [long - short * 0.1, short * 0.9],
     ]) {
-      graphics.circle(x, y, box.short * 0.04).fill({ color: palette.edge, alpha: 0.75 });
+      const [x, y] = p(a, b);
+      graphics.circle(x, y, short * 0.055).fill({ color: palette.edge, alpha: 0.85 });
     }
-    const cabinetShort = Math.min(box.w * 0.3, box.h * 0.3, box.short * 0.95);
-    const cabinet = box.horizontal
-      ? { x: box.x + box.w - cabinetShort, y: box.y, w: cabinetShort, h: box.h }
-      : { x: box.x, y: box.y + box.h - cabinetShort, w: box.w, h: cabinetShort };
-    graphics.roundRect(cabinet.x, cabinet.y, cabinet.w, cabinet.h, r * 0.7).fill({ color: palette.dark });
-    for (const share of [0.3, 0.7]) {
-      if (box.horizontal) {
-        const at = cabinet.y + cabinet.h * share;
-        this.line(graphics, cabinet.x + r, at, cabinet.x + cabinet.w - r, at, palette.edge, box.short * 0.012, 0.7);
-      } else {
-        const at = cabinet.x + cabinet.w * share;
-        this.line(graphics, at, cabinet.y + r, at, cabinet.y + cabinet.h - r, palette.edge, box.short * 0.012, 0.7);
-      }
+
+    const top = this.rectOf(p, 0, 0, long, short);
+    graphics.roundRect(top.x, top.y, top.w, top.h, r).fill({ color: palette.base });
+    graphics.roundRect(top.x + r * 0.5, top.y + r * 0.5, top.w - r, top.h - r, r * 0.7).fill({
+      color: palette.light,
+      alpha: 0.18,
+    });
+    // Швы досок вдоль длинной стороны.
+    for (let index = 1; index < 4; index += 1) {
+      const b = (short * index) / 4;
+      this.lineP(graphics, p, short * 0.05, b, long - short * 0.05, b, palette.dark, short * 0.012, 0.5);
     }
-    const paperX = box.horizontal ? box.x + box.short * 0.18 : box.cx - box.short * 0.16;
-    const paperY = box.horizontal ? box.cy - box.short * 0.12 : box.y + box.short * 0.18;
-    graphics
-      .roundRect(paperX, paperY, box.short * 0.32, box.short * 0.24, r * 0.4)
-      .fill({ color: PAGE_LIGHT, alpha: 0.9 });
+
+    // Откидная доска письменного стола и ящики у торца.
+    const drawerWidth = Math.min(long * 0.26, short * 0.5);
+    const drawerStart = long - drawerWidth - short * 0.06;
+    const panelStart = short * 0.1;
+    const panelLength = drawerStart - short * 0.06 - panelStart;
+    const panel = this.rectOf(p, panelStart, short * 0.1, panelLength, short * 0.8);
+    graphics.roundRect(panel.x, panel.y, panel.w, panel.h, r * 0.8).fill({ color: palette.light, alpha: 0.3 });
+    graphics.roundRect(panel.x, panel.y, panel.w, panel.h, r * 0.8).stroke({
+      color: palette.edge,
+      width: Math.max(1, short * 0.018),
+      alpha: 0.75,
+    });
+
+    // Лист пергамента с тремя строками текста.
+    const paper = this.rectOf(p, panelStart + panelLength * 0.06, short * 0.22, panelLength * 0.45, short * 0.52);
+    graphics.roundRect(paper.x, paper.y, paper.w, paper.h, r * 0.4).fill({ color: PAGE_LIGHT, alpha: 0.95 });
+    graphics.roundRect(paper.x, paper.y, paper.w, paper.h, r * 0.4).stroke({
+      color: PAGE_EDGE,
+      width: Math.max(0.5, short * 0.01),
+      alpha: 0.8,
+    });
+    for (let index = 1; index <= 3; index += 1) {
+      const b = short * (0.3 + index * 0.11);
+      this.lineP(
+        graphics,
+        p,
+        panelStart + panelLength * 0.1,
+        b,
+        panelStart + panelLength * 0.45,
+        b,
+        PAGE_EDGE,
+        short * 0.012,
+        0.65,
+      );
+    }
+
+    // Чернильница, перо и сургучная печать — по ним стол читается как письменный.
+    const [inkX, inkY] = p(panelStart + panelLength * 0.68, short * 0.3);
+    graphics.circle(inkX, inkY, short * 0.1).fill({ color: palette.edge, alpha: 0.9 });
+    graphics.circle(inkX, inkY, short * 0.055).fill({ color: SOOT });
+    const [quillX, quillY] = p(panelStart + panelLength * 0.62, short * 0.66);
+    const [tipX, tipY] = p(panelStart + panelLength * 0.86, short * 0.28);
+    this.line(graphics, quillX, quillY, tipX, tipY, PAGE_LIGHT, short * 0.025, 0.95);
+    graphics.circle(tipX, tipY, short * 0.03).fill({ color: PAGE_LIGHT, alpha: 0.9 });
+    const [sealX, sealY] = p(panelStart + panelLength * 0.78, short * 0.62);
+    graphics.circle(sealX, sealY, short * 0.05).fill({ color: 0x9b2c2c, alpha: 0.9 });
+
+    // Три выдвижных ящика с металлическими ручками.
+    const drawers = this.rectOf(p, drawerStart, short * 0.06, drawerWidth, short * 0.88);
+    graphics.roundRect(drawers.x, drawers.y, drawers.w, drawers.h, r * 0.7).fill({ color: palette.dark });
+    graphics.roundRect(drawers.x, drawers.y, drawers.w, drawers.h, r * 0.7).stroke({
+      color: palette.edge,
+      width: Math.max(1, short * 0.018),
+      alpha: 0.8,
+    });
+    for (let index = 0; index < 3; index += 1) {
+      const from = drawerStart + (drawerWidth * index) / 3 + short * 0.012;
+      const to = drawerStart + (drawerWidth * (index + 1)) / 3 - short * 0.012;
+      const front = this.rectOf(p, from, short * 0.1, to - from, short * 0.8);
+      graphics.roundRect(front.x, front.y, front.w, front.h, r * 0.5).fill({ color: palette.light, alpha: 0.75 });
+      graphics.roundRect(front.x, front.y, front.w, front.h, r * 0.5).stroke({
+        color: palette.edge,
+        width: Math.max(0.5, short * 0.01),
+        alpha: 0.6,
+      });
+      const handle = this.rectOf(p, from, short * 0.44, to - from, short * 0.1);
+      graphics.rect(handle.x, handle.y, handle.w, handle.h).fill({ color: METAL, alpha: 0.95 });
+    }
+
     this.outline(graphics, box, r, palette.edge);
   }
 

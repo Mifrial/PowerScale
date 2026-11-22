@@ -17,4 +17,11 @@ describe('ColorPaletteService', () => {
       expect(used).not.toContain(service.pickFreeColor(used));
     }
   });
+
+  it('палитра содержит кожу и землистые оттенки для сцены', () => {
+    expect(UI_COLOR_PALETTE).toContain('#6B4423');
+    expect(UI_COLOR_PALETTE).toContain('#795548');
+    expect(UI_COLOR_PALETTE).toContain('#E4D6BF');
+    expect(service.normalizeColor('#6B4423')).toBe('#6B4423');
+  });
 });

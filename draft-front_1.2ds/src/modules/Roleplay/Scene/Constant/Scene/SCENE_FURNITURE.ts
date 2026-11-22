@@ -231,7 +231,7 @@ export const SCENE_FURNITURE_COLORS: Partial<
     pattern: true,
   },
   sofa: { label: 'Цвет обивки', defaultColor: '#8A4B3A' },
-  armchair: { label: 'Цвет обивки', defaultColor: '#9A4B3A' },
+  armchair: { label: 'Цвет обивки', defaultColor: '#6B4423' },
 };
 
 /** Палитра материала: база, светлая грань, тень и обводка. */

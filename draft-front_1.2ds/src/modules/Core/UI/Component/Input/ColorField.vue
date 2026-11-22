@@ -1,7 +1,33 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import colors from 'vuetify/util/colors';
 import { UI_COLOR_PALETTE } from '@/modules/Core/UI/Constant/Color/UI_COLOR_PALETTE';
 import { ColorPaletteService } from '@/modules/Core/UI/Service/ColorPaletteService';
+
+/** Строки стандартных свачей Vuetify — как у пикера до выноса поля в Core. */
+function vuetifySwatchRows(): string[][] {
+  const shades = [
+    'base',
+    'darken4',
+    'darken3',
+    'darken2',
+    'darken1',
+    'lighten1',
+    'lighten2',
+    'lighten3',
+    'lighten4',
+    'lighten5',
+  ];
+
+  return Object.values(colors).map((group) => {
+    const entry = group as unknown as Record<string, string>;
+    const row = entry.base ? shades.map((shade) => entry[shade]) : [entry.black, entry.white, entry.transparent];
+
+    return row.filter((value): value is string => typeof value === 'string');
+  });
+}
+
+const defaultSwatches = vuetifySwatchRows();
 
 const props = withDefaults(
   defineProps<{
@@ -26,7 +52,7 @@ const emit = defineEmits<{
 }>();
 
 const palette = computed(() => props.palette ?? UI_COLOR_PALETTE);
-const swatches = computed(() => [palette.value]);
+const swatches = computed(() => [palette.value, ...defaultSwatches]);
 const service = computed(() => new ColorPaletteService(palette.value));
 const draft = ref(props.modelValue);
 const isValid = computed(() => service.value.normalizeColor(draft.value) !== null);

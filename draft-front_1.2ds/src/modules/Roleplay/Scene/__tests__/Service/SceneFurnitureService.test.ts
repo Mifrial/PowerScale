@@ -91,4 +91,17 @@ describe('SceneFurnitureService', () => {
   it('неверный HEX цвет не ломает рисунок', () => {
     expect(fillColors(furniture('bed', 0, { color: 'red' }))).toEqual(fillColors(furniture('bed')));
   });
+
+  it('письменный стол читается как рабочее место, а не как простой стол', () => {
+    const desk = fillColors(furniture('desk'));
+    const table = fillColors(furniture('table'));
+
+    expect(desk).toContain(0xf2eadc); // лист пергамента и перо
+    expect(desk).toContain(0x3a332c); // чернильница
+    expect(desk.length).toBeGreaterThan(table.length);
+  });
+
+  it('кресло по умолчанию обито кожей', () => {
+    expect(fillColors(furniture('armchair'))).toContain(0x6b4423);
+  });
 });
