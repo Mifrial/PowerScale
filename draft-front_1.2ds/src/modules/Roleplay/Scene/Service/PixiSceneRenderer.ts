@@ -66,7 +66,7 @@ import { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/
 import { sceneCurveService } from '@/modules/Roleplay/Scene/Service/Instance/sceneCurveService';
 import { sceneRibbonService } from '@/modules/Roleplay/Scene/Service/Instance/sceneRibbonService';
 import { sceneFloorPlanService } from '@/modules/Roleplay/Scene/Service/Instance/sceneFloorPlanService';
-import { sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
+import { sceneCanRotate, sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
 import type { SceneFloor, SceneFloorPlan } from '@/modules/Roleplay/Scene/Service/SceneFloorPlanService';
 
 /** Вода и её анимация на видимом этаже. */
@@ -2881,7 +2881,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
         .stroke({ color: 0x1f2937, width: 1.5 / zoom, alpha: 1 });
     }
 
-    if (element.kind === 'support') {
+    if (sceneCanRotate(element)) {
       const center: ScenePoint = [element.shape.x + element.shape.w / 2, element.shape.y + element.shape.h / 2];
       const top = this.rotateAround([center[0], element.shape.y], center, rotation);
       const grip = this.rotateAround([center[0], element.shape.y - 24 / zoom], center, rotation);

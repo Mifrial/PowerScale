@@ -27,7 +27,7 @@ import { createPixiSceneRenderer } from '@/modules/Roleplay/Scene/Service/Instan
 import { sceneCurveService } from '@/modules/Roleplay/Scene/Service/Instance/sceneCurveService';
 import { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/sceneGeometryService';
 import { sceneHitTestService } from '@/modules/Roleplay/Scene/Service/Instance/sceneHitTestService';
-import { sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
+import { sceneCanRotate, sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
 import { sceneVertexService } from '@/modules/Roleplay/Scene/Service/Instance/sceneVertexService';
 import { sceneViewportService } from '@/modules/Roleplay/Scene/Service/Instance/sceneViewportService';
 import { sceneFloorPlanService } from '@/modules/Roleplay/Scene/Service/Instance/sceneFloorPlanService';
@@ -773,7 +773,7 @@ function rectHandleAt(
       }
     }
 
-    if (element.kind !== 'support') {
+    if (!sceneCanRotate(element)) {
       continue;
     }
 

@@ -1035,6 +1035,17 @@ function onAssetCleared(publicId: string | null): void {
         hide-details
         @update:model-value="(value) => patchText('pattern', value)"
       />
+      <v-text-field
+        v-if="isFurniture"
+        :model-value="props.element.props.rotation ?? 0"
+        label="Поворот"
+        type="number"
+        suffix="°"
+        density="compact"
+        variant="outlined"
+        hide-details
+        @update:model-value="(value) => patchNumber('rotation', value)"
+      />
       <v-switch
         :model-value="props.element.props.blocksMovement ?? true"
         label="Блокирует движение"
