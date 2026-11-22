@@ -199,6 +199,18 @@ const boardTerrainKind = computed<string | null>(() => {
 const boardIndex = computed(() =>
   activeBoard.value === null ? -1 : draft.value.boards.findIndex((board) => board.id === activeBoard.value?.id),
 );
+const errorVisible = computed({
+  get: () => error.value !== null,
+  set: (value: boolean) => {
+    if (!value) error.value = null;
+  },
+});
+const noticeVisible = computed({
+  get: () => notice.value !== null,
+  set: (value: boolean) => {
+    if (!value) notice.value = null;
+  },
+});
 const canSave = computed(() => draft.value.id !== null && !loading.value);
 const canUndo = state.canUndo;
 const canRedo = state.canRedo;
@@ -1477,28 +1489,25 @@ function messageOf(exception: unknown): string {
       </v-btn>
     </Teleport>
 
-    <v-alert
-      v-if="error"
-      type="error"
-      variant="tonal"
-      density="compact"
-      class="mb-3"
-      closable
-      @click:close="error = null"
-    >
-      {{ error }}
-    </v-alert>
-    <v-alert
-      v-if="notice"
-      type="success"
-      variant="tonal"
-      density="compact"
-      class="mb-3"
-      closable
-      @click:close="notice = null"
-    >
-      {{ notice }}
-    </v-alert>
+    <v-snackbar v-model="errorVisible" :timeout="-1" color="error" location="top right">
+      <div class="d-flex align-center ga-2">
+        <v-icon icon="mdi-alert-circle-outline" size="20" />
+        <span class="text-body-2">{{ error }}</span>
+      </div>
+      <template #actions>
+        <v-btn icon="mdi-close" variant="text" size="small" aria-label="Закрыть" @click="error = null" />
+      </template>
+    </v-snackbar>
+
+    <v-snackbar v-model="noticeVisible" :timeout="4000" color="success" location="top right">
+      <div class="d-flex align-center ga-2">
+        <v-icon icon="mdi-check-circle-outline" size="20" />
+        <span class="text-body-2">{{ notice }}</span>
+      </div>
+      <template #actions>
+        <v-btn icon="mdi-close" variant="text" size="small" aria-label="Закрыть" @click="notice = null" />
+      </template>
+    </v-snackbar>
 
     <SceneToolbar v-if="!preview" v-model:tool="tool" />
 
