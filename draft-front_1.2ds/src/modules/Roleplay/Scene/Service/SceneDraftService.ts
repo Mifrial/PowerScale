@@ -18,7 +18,7 @@ import { sceneCurveService } from '@/modules/Roleplay/Scene/Service/Instance/sce
 import { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/sceneGeometryService';
 import { sceneVertexService } from '@/modules/Roleplay/Scene/Service/Instance/sceneVertexService';
 import { sceneWallService } from '@/modules/Roleplay/Scene/Service/Instance/sceneWallService';
-import { sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
+import { sceneCanRotate, sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
 import { scaleSceneFootprint } from '@/modules/Roleplay/Scene/Service/SceneDecorFootprint';
 
 /**
@@ -792,10 +792,10 @@ export class SceneDraftService {
     };
   }
 
-  /** Поворот прямоугольной опоры; угол нормализуется в 0–359. */
+  /** Поворот прямоугольной опоры или мебели; угол нормализуется в 0–359. */
   setRotation(draft: SceneDraft, elementId: number, angle: number): void {
     const element = draft.elements.find((item) => item.id === elementId);
-    if (element === undefined || element.kind !== 'support' || element.shape.type !== 'rect') {
+    if (element === undefined || !sceneCanRotate(element)) {
       return;
     }
 

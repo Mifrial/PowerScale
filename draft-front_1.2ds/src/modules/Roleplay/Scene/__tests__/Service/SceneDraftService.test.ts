@@ -685,4 +685,20 @@ describe('SceneDraftService', () => {
 
     expect(bridge.props.rotation).toBe(10);
   });
+
+  it('поворачивает мебель', () => {
+    const service = new SceneDraftService();
+    const state = draft();
+    const sofa = service.addElement(
+      state,
+      10,
+      'obstacle',
+      { type: 'rect', x: 100, y: 100, w: 120, h: 50 },
+      { kind: 'sofa', rotation: 0 },
+    );
+
+    service.setRotation(state, sofa.id, 90);
+
+    expect(sofa.props.rotation).toBe(90);
+  });
 });

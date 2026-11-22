@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent } from 'vue';
 import type { AssetItem } from '@/modules/Library/Asset/Dto/AssetItem';
 import type { ImageContentBox } from '@/modules/Core/File/Dto/ImageContentBox';
+import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 import ColorField from '@/modules/Core/UI/Component/Input/ColorField.vue';
 import type { SceneElementProps } from '@/modules/Roleplay/Scene/Dto/SceneElementProps';
 import type { SceneSaveBoard } from '@/modules/Roleplay/Scene/Dto/SceneSaveBoard';
@@ -952,10 +953,11 @@ function onAssetCleared(publicId: string | null): void {
         clearable
         @update:model-value="(value) => emit('target', value === null ? null : Number(value))"
       />
-      <v-text-field
+      <ClampedNumberField
         :model-value="props.element.props.rotation ?? 0"
+        :min="0"
+        :max="359"
         label="Поворот"
-        type="number"
         suffix="°"
         density="compact"
         variant="outlined"
@@ -1035,11 +1037,12 @@ function onAssetCleared(publicId: string | null): void {
         hide-details
         @update:model-value="(value) => patchText('pattern', value)"
       />
-      <v-text-field
+      <ClampedNumberField
         v-if="isFurniture"
         :model-value="props.element.props.rotation ?? 0"
+        :min="0"
+        :max="359"
         label="Поворот"
-        type="number"
         suffix="°"
         density="compact"
         variant="outlined"
@@ -1379,10 +1382,11 @@ function onAssetCleared(publicId: string | null): void {
           {{ preset.label }}
         </v-chip>
       </div>
-      <v-text-field
+      <ClampedNumberField
         :model-value="props.element.props.rotation ?? 0"
+        :min="0"
+        :max="359"
         label="Поворот"
-        type="number"
         suffix="°"
         density="compact"
         variant="outlined"
