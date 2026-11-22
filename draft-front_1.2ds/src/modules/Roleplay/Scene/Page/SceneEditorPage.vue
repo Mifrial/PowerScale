@@ -367,7 +367,6 @@ const floorOwner = computed<{ kind: 'room' | 'building'; elementIds: number[] } 
 const elementTitle = computed(() =>
   selectedElement.value === null ? 'Элемент' : `Элемент · ${SCENE_ELEMENT_KIND_LABELS[selectedElement.value.kind]}`,
 );
-const zoomLabel = computed(() => (viewport.value === null ? '—' : `${Math.round(viewport.value.zoom * 100)}%`));
 
 watch(
   () => selectedElement.value?.id ?? null,
@@ -1621,7 +1620,6 @@ function messageOf(exception: unknown): string {
             title="Вписать"
             @click="canvas?.fit()"
           />
-          <v-chip size="small" variant="outlined" class="scene-editor__zoom-label">{{ zoomLabel }}</v-chip>
           <v-tooltip location="bottom" :text="preview ? 'Вернуться к редактированию (Esc)' : 'Предпросмотр'">
             <template #activator="{ props: tooltipProps }">
               <v-btn
@@ -1971,11 +1969,6 @@ function messageOf(exception: unknown): string {
 
 .scene-editor__view-bar > * {
   pointer-events: auto;
-}
-
-.scene-editor__zoom-label {
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.78);
 }
 
 .scene-editor__water-switch {
