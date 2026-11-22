@@ -128,6 +128,15 @@ describe('SceneNavigationService', () => {
     expect(withBridge?.cost).toBeLessThan(withoutBridge?.cost ?? Number.POSITIVE_INFINITY);
   });
 
+  it('пол поверх воды считается своей поверхностью, а не водой', () => {
+    const water = rect(2, 'terrain', 0, 0, 1000, 800, { kind: 'water', speed: 20, depth: 96 }, 10);
+    const floor = rect(3, 'terrain', 300, 300, 400, 200, { kind: 'wood', speed: 120, overWater: true }, 20);
+    const route = service.route(board, [water, floor], 64, [350, 400], [650, 400], options);
+
+    expect(route).not.toBeNull();
+    expect(route!.cost).toBeLessThan(route!.distance * 1.1);
+  });
+
   it('не срезает через воду, если мост дешевле', () => {
     const water = rect(2, 'terrain', 450, 0, 100, 800, { kind: 'water', speed: 20 }, 10);
     // Мост поперёк реки: короткие стороны лежат на берегах, перила — вдоль

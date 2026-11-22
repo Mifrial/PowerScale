@@ -2075,12 +2075,13 @@ export class SceneNavigationService {
     }
   }
 
-  /** Порядок наложения: опоры, вода, остальной террейн. */
+  /** Порядок наложения: опоры, поверх воды, вода, остальной террейн. */
   private priority(element: SceneElement): number {
     if (element.kind === 'support') return 0;
-    if (element.props.kind === 'water') return 1;
+    if (element.props.overWater === true) return 1;
+    if (element.props.kind === 'water') return 2;
 
-    return 2;
+    return 3;
   }
 
   /** Прямоугольник как полигон. */
