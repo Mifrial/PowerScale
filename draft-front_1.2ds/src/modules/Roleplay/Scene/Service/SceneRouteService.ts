@@ -413,7 +413,7 @@ export class SceneRouteService {
     }
 
     for (const landing of result) {
-      const hole = this.holeEdge(model, landing);
+      const hole = this.landingExit(model, landing);
       landing.crossing = hole === null ? null : this.floors.toRoot(this.floors.transform(model, landing.boardId), hole);
     }
 
@@ -436,18 +436,20 @@ export class SceneRouteService {
   }
 
   /**
-   * Кромка площадки у лестничного колодца.
+   * Выходная кромка площадки — сторона, противоположная лестничному колодцу.
    *
    * Колодец — проём `stairs` без целевого поля, стоящий вплотную к площадке.
-   * Актор выходит из колодца на кромку, а не в центр площадки: иначе он шёл
-   * бы под настилом верхнего этажа и «выныривал» из него уже в середине.
+   * Общая с ним кромка лежит у подножия площадки: у длинной площадки на нижнем
+   * поле она попадает в середину марша, и актор сворачивает с лестницы на пол
+   * верхнего этажа, не дойдя до верха. Переход идёт через противоположную
+   * кромку — ту, с которой площадка выходит на свою поверхность.
    *
    * @param model Модель рендера.
    * @param landing Площадка.
    *
-   * @returns Середина общей кромки в координатах поля или null.
+   * @returns Середина выходной кромки в координатах поля или null.
    */
-  private holeEdge(model: SceneRenderModel, landing: SceneLanding): ScenePoint | null {
+  private landingExit(model: SceneRenderModel, landing: SceneLanding): ScenePoint | null {
     const shape = landing.element.shape;
     if (shape.type !== 'rect') {
       return null;
@@ -471,20 +473,20 @@ export class SceneRouteService {
       const yTo = Math.min(shape.y + shape.h, hole.y + hole.h);
       const touch = 0.5;
 
-      // Колодец под площадкой или над ней: общая кромка идёт поперёк x.
+      // Колодец под площадкой или над ней: выход идёт поперёк x.
       if (xTo - xFrom > 0 && Math.abs(shape.y + shape.h - hole.y) <= touch) {
-        return [(xFrom + xTo) / 2, shape.y + shape.h];
-      }
-      if (xTo - xFrom > 0 && Math.abs(shape.y - (hole.y + hole.h)) <= touch) {
         return [(xFrom + xTo) / 2, shape.y];
       }
+      if (xTo - xFrom > 0 && Math.abs(shape.y - (hole.y + hole.h)) <= touch) {
+        return [(xFrom + xTo) / 2, shape.y + shape.h];
+      }
 
-      // Колодец сбоку: общая кромка идёт поперёк y.
+      // Колодец сбоку: выход идёт поперёк y.
       if (yTo - yFrom > 0 && Math.abs(shape.x + shape.w - hole.x) <= touch) {
-        return [shape.x + shape.w, (yFrom + yTo) / 2];
+        return [shape.x, (yFrom + yTo) / 2];
       }
       if (yTo - yFrom > 0 && Math.abs(shape.x - (hole.x + hole.w)) <= touch) {
-        return [shape.x, (yFrom + yTo) / 2];
+        return [shape.x + shape.w, (yFrom + yTo) / 2];
       }
     }
 

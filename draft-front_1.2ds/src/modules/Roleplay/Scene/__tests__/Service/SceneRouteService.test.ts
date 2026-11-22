@@ -216,9 +216,9 @@ describe('SceneRouteService', () => {
     expect(upper.level).toBe(0);
   });
 
-  it('переходит на кромке колодца, а не в центре площадки', () => {
-    // Колодец вплотную под верхней площадкой: актор выходит из него на пол,
-    // а не идёт под настилом до середины площадки.
+  it('переходит на выходной кромке площадки, а не у колодца', () => {
+    // Колодец вплотную под верхней площадкой: актор выходит на пол с той
+    // стороны площадки, которая ведёт к его поверхности, а не к шахте.
     const withHole: SceneRenderModel = {
       ...model,
       elements: [...elements, hole(20, 2, 100, 160)],
@@ -239,12 +239,12 @@ describe('SceneRouteService', () => {
     );
     const upperWorld = sceneFloorPlanService.toRoot(sceneFloorPlanService.transform(withHole, 2), upper.points[0]);
 
-    // Общая кромка площадки 11 и колодца — y = 160 на поле 2, то есть
-    // (330, 360) в мире корня.
+    // Выходная кромка площадки 11 — y = 100 на поле 2, то есть
+    // (330, 300) в мире корня.
     expect(lowerWorld[0]).toBeCloseTo(330, 3);
-    expect(lowerWorld[1]).toBeCloseTo(360, 3);
+    expect(lowerWorld[1]).toBeCloseTo(300, 3);
     expect(upperWorld[0]).toBeCloseTo(330, 3);
-    expect(upperWorld[1]).toBeCloseTo(360, 3);
+    expect(upperWorld[1]).toBeCloseTo(300, 3);
   });
 
   it('ведёт на второй этаж по маршу, а не под ним', () => {
@@ -279,6 +279,49 @@ describe('SceneRouteService', () => {
     expect(climb).toBeDefined();
     expect(climb!.points[0][1]).toBeCloseTo(700, 0);
     expect(climb!.points[climb!.points.length - 1][1]).toBeCloseTo(300, 0);
+  });
+
+  it('при длинной площадке поднимается до верха марша, а не сходит с него в середине', () => {
+    const stack: SceneRenderModel = {
+      activeBoardId: 1,
+      resolution: 64,
+      boards: [board(1, 1000, 800), board(2, 400, 400)],
+      enclosures: [enclosure(1, 2, { x: 200, y: 200, w: 400, h: 400 })],
+      elements: [
+        grass(1, 1, 1000, 800),
+        grass(2, 2, 400, 400),
+        stairs(40, 1, 400, 300, 100, 400),
+        // Площадка занимает верх марша, колодец наверху — ниже неё.
+        landing(41, 1, 2, 400, 300, 100, 100),
+        landing(42, 2, 1, 200, 100, 100, 100),
+        hole(43, 2, 200, 200, 100, 100),
+      ],
+      selection: [],
+      mode: 'preview',
+    };
+
+    const route = service.route(
+      stack,
+      { boardId: 1, point: [50, 50], level: 0 },
+      { boardId: 2, point: [350, 300], level: 0 },
+      { agentRadius: 16 },
+    );
+
+    expect(route).not.toBeNull();
+    const lower = route!.segments.filter((segment) => segment.boardId === 1).at(-1)!;
+    expect(lower.level).toBeGreaterThan(0);
+    // Нижний участок доходит до самого верха марша (y = 300), а не до кромки
+    // колодца посредине (y = 400).
+    expect(lower.points[lower.points.length - 1][1]).toBeCloseTo(300, 0);
+
+    const upper = route!.segments.find((segment) => segment.boardId === 2)!;
+    const lowerWorld = sceneFloorPlanService.toRoot(
+      sceneFloorPlanService.transform(stack, 1),
+      lower.points[lower.points.length - 1],
+    );
+    const upperWorld = sceneFloorPlanService.toRoot(sceneFloorPlanService.transform(stack, 2), upper.points[0]);
+    expect(lowerWorld[1]).toBeCloseTo(300, 0);
+    expect(upperWorld[1]).toBeCloseTo(300, 0);
   });
 
   it('при клике по площадке спускается на верх марша, а не к подножию', () => {
