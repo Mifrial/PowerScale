@@ -100,8 +100,10 @@ export class SceneStairsTransitionService {
   /**
    * Прямоугольники площадок и колодца в координатах своих полей.
    *
-   * Высокий торец марша задаёт площадку; колодец занимает остаток шахты до
-   * низкого торца. Обе площадки строятся из одного мирового прямоугольника,
+   * Верхняя площадка ставится на твёрдом полу ЗА верхним торцом марша, а не
+   * над ступенями: над маршем остаётся только колодец, и актор сходит с
+   * последней ступени сразу на пол. Нижняя площадка — техническая пара на
+   * нижнем поле. Обе площадки строятся из одного мирового прямоугольника,
    * поэтому их центры совпадают и пары находятся без подгонки вручную.
    */
   private rectsOf(draft: SceneDraft, model: SceneRenderModel, stairs: SceneDraftElement): TransitionRect[] | null {
@@ -137,11 +139,15 @@ export class SceneStairsTransitionService {
     const low: ScenePoint = [center[0] - axis[0] * halfLong, center[1] - axis[1] * halfLong];
 
     const padNear: ScenePoint = [high[0] - axis[0] * pad, high[1] - axis[1] * pad];
-    const upperInset = Math.round(resolution * SCENE_STAIRS.transitionUpperInsetIpari);
-    const upperFar: ScenePoint = [high[0] - axis[0] * upperInset, high[1] - axis[1] * upperInset];
-    const padCorners = this.corners(high, padNear, perpendicular, Math.max(1, (width - inset * 2) / 2));
-    const upperCorners = this.corners(upperFar, padNear, perpendicular, Math.max(1, (width - inset * 2) / 2));
-    const wellCorners = this.corners(padNear, low, perpendicular, width / 2);
+    // Верхняя площадка лежит на полу выше торца марша: ось направлена к верху,
+    // поэтому отступаем вдоль неё, а не назад к ступеням.
+    const upperFar: ScenePoint = [high[0] + axis[0] * pad, high[1] + axis[1] * pad];
+    const padHalfWidth = Math.max(1, (width - inset * 2) / 2);
+    const padCorners = this.corners(high, padNear, perpendicular, padHalfWidth);
+    const upperCorners = this.corners(upperFar, high, perpendicular, padHalfWidth);
+    // Колодец начинается прямо у верхнего торца: над маршем не остаётся
+    // проходимой плиты, по которой актор мог бы пройти по воздуху.
+    const wellCorners = this.corners(high, low, perpendicular, width / 2);
 
     const lower = this.localRect(model, stairs.boardId, padCorners, 'lower');
     const upper = this.localRect(model, targetBoardId, upperCorners, 'upper');

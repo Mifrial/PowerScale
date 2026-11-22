@@ -97,10 +97,12 @@ describe('SceneStairsTransitionService', () => {
     expect(lower.shape).toEqual({ type: 'rect', x: 3047, y: 1878, w: 72, h: 128 });
     expect(lower.targetBoardId).toBe(4);
     expect(upper.boardId).toBe(4);
-    expect(upper.shape).toEqual({ type: 'rect', x: 1064, y: 286, w: 72, h: 106 });
+    // Верхняя площадка стоит на полу выше торца марша, а не над ступенями.
+    expect(upper.shape).toEqual({ type: 'rect', x: 1064, y: 136, w: 72, h: 128 });
     expect(upper.targetBoardId).toBe(3);
     expect(well.boardId).toBe(4);
-    expect(well.shape).toEqual({ type: 'rect', x: 1056, y: 392, w: 88, h: 394 });
+    // Колодец начинается у самого верха марша: над маршем нет проходимой плиты.
+    expect(well.shape).toEqual({ type: 'rect', x: 1056, y: 264, w: 88, h: 522 });
     expect(well.targetBoardId).toBeNull();
     expect(well.props.state).toBe('closed');
   });

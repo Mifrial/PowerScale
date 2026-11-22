@@ -1172,7 +1172,10 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
     this.drawProps(board, bridgeElements, decorElements, terrainElements, waterElements, resolution, insets);
     this.drawRoofHatchRims(board);
-    this.applyContentClip(board, this.slabHoles(floor), cut);
+    // Площадки перехода стоят на твёрдом полу: вырезать их из заливки пола
+    // нельзя, иначе под актором на стыке этажей снова появится дыра. Настоящие
+    // вырезы — только колодцы.
+    this.applyContentClip(board, this.slabHoles(floor, false), cut);
 
     // Плита выбранного этажа полупрозрачна: сквозь неё виден этаж ниже. Стены,
     // декор и акторы остаются непрозрачными — прозрачность только у пола.
@@ -1197,10 +1200,11 @@ export class PixiSceneRenderer implements ISceneRenderer {
    * в перекрытии. Настил площадки уже даёт сам марш на его отметке.
    *
    * @param floor Этаж.
+   * @param doors Учитывать площадки перехода; для заливки пола они не вырезы.
    *
    * @returns Прямоугольники вырезов в координатах поля.
    */
-  private slabHoles(floor: SceneFloor): SceneBounds[] {
+  private slabHoles(floor: SceneFloor, doors = true): SceneBounds[] {
     if (this.model === null || !this.slabCutaway) {
       return [];
     }
@@ -1214,7 +1218,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return [];
     }
 
-    return sceneFloorPlanService.slabHoles(this.model, floor.boardId);
+    return sceneFloorPlanService.slabHoles(this.model, floor.boardId, doors);
   }
 
   /**
