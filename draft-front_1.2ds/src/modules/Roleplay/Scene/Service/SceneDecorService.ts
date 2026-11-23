@@ -168,11 +168,11 @@ export class SceneDecorService {
         const line = options.lineAt(x);
         for (let row = 0; row < rows; row += 1) {
           const y = options.top + ((row + 0.5) / rows) * options.height;
-          // До линии камень плотный, ниже — гаснет полосой `soft`: у кромки
-          // он полупрозрачный, а глубже его прячет сама вода. Отдельной
-          // подкрашенной копии под водой нет — она и давала чёрный силуэт.
-          const below = y - line;
-          const alpha = below <= 0 ? 1 : Math.max(0, 1 - below / soft);
+          // Камень плотный до полосы `soft` над линией и гаснет в ноль ровно
+          // на линии: полупрозрачная кромка сверху, у самой воды. Ниже линии
+          // камня нет вовсе — его прячет вода. Полоса под линией давала бы
+          // полупрозрачный хвост в самом низу, поверх пены у основания.
+          const alpha = Math.max(0, Math.min(1, (line - y) / soft));
           const index = (row * columns + column) * 4;
           image.data[index] = 255;
           image.data[index + 1] = 255;

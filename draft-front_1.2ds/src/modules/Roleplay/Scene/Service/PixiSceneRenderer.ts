@@ -2706,8 +2706,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
     const share = 0.12 + 0.38 * Math.min(measured.coverage, depthShare);
     const submerged = Math.min(painted.height * 0.55, Math.max(painted.height * 0.12, painted.height * share));
     const waterline = anchor.y - submerged;
-    // Кромка у воды не режется: полоса `soft` гасит нижний край спрайта, и
-    // сквозь него видна вода. Волна намеренно маленькая — крупный изгиб и
+    // Кромка у воды не режется: спрайт гаснет полосой `soft` к линии воды и
+    // ниже её не рисуется вовсе. Волна намеренно маленькая — крупный изгиб и
     // два языка; высокая волна выгрызала в камне заметный тёмный клин.
     const soft = Math.max(2, Math.min(painted.height * 0.14, resolution * 0.2));
     const amplitude = Math.max(1, Math.min(painted.height * 0.07, resolution * 0.12));
