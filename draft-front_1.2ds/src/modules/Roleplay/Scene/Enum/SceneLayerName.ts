@@ -3,6 +3,10 @@ export type SceneLayerName =
   | 'backdrop'
   | 'grid'
   | 'terrain'
+  /** Толща воды: под затопленной частью декора, но над дном. */
+  | 'waterBody'
+  /** Затопленная часть декора: под плёнкой и бликами, над толщей. */
+  | 'underwater'
   | 'waterPlane'
   | 'islands'
   | 'supports'

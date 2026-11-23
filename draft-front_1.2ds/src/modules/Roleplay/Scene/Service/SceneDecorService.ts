@@ -26,6 +26,8 @@ export class SceneDecorService {
 
   private gradient: Texture | null = null;
 
+  private gradientTop: Texture | null = null;
+
   constructor(private readonly textures: SceneTextureCache) {}
 
   /**
@@ -91,12 +93,29 @@ export class SceneDecorService {
     return sprite;
   }
 
+  /**
+   * Маска надводной части: плотная сверху, гаснет книзу.
+   *
+   * Полоса перехода короткая и задаётся высотой спрайта: она должна совпасть
+   * с линией воды, а не растянуться на всю высоту камня.
+   */
+  surfaceMask(width: number, height: number): Sprite {
+    const sprite = new Sprite(this.topGradientTexture());
+    sprite.position.set(0, 0);
+    sprite.width = Math.max(1, width);
+    sprite.height = Math.max(1, height);
+
+    return sprite;
+  }
+
   /** Освобождает процедурные ресурсы. */
   destroy(): void {
     this.shadow?.destroy(true);
     this.shadow = null;
     this.gradient?.destroy(true);
     this.gradient = null;
+    this.gradientTop?.destroy(true);
+    this.gradientTop = null;
   }
 
   private gradientTexture(): Texture {
@@ -130,6 +149,37 @@ export class SceneDecorService {
     this.gradient = Texture.from(canvas);
 
     return this.gradient;
+  }
+
+  /** Обратный градиент: сверху плотно, снизу прозрачно. */
+  private topGradientTexture(): Texture {
+    if (this.gradientTop !== null) {
+      return this.gradientTop;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 4;
+    canvas.height = 64;
+    const context = canvas.getContext('2d');
+    if (context !== null) {
+      const image = context.createImageData(4, 64);
+      for (let row = 0; row < 64; row += 1) {
+        const alpha = Math.round(255 * (1 - row / 63));
+        for (let column = 0; column < 4; column += 1) {
+          const index = (row * 4 + column) * 4;
+          image.data[index] = 255;
+          image.data[index + 1] = 255;
+          image.data[index + 2] = 255;
+          image.data[index + 3] = alpha;
+        }
+      }
+
+      context.putImageData(image, 0, 0);
+    }
+
+    this.gradientTop = Texture.from(canvas);
+
+    return this.gradientTop;
   }
 
   private shadowTexture(): Texture {

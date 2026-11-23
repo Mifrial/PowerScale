@@ -917,6 +917,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
       'backdrop',
       'grid',
       'terrain',
+      'waterBody',
+      'underwater',
       'waterPlane',
       'islands',
       'supports',
@@ -2035,6 +2037,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
     const names: SceneLayerName[] = [
       'backdrop',
       'terrain',
+      'waterBody',
+      'underwater',
       'waterPlane',
       'islands',
       'supports',
@@ -2271,7 +2275,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
       if (!shaderWater) {
         this.terrain.paintWaterBed(layer, element, resolution, zoom);
       }
-      this.drawWaterBody(layer, element, resolution, zoom, endPads);
+      // Толща уходит в отдельный слой: затопленная часть декора должна
+      // оказаться между ней и плёнкой, иначе вода не накроет низ предмета.
+      this.drawWaterBody(this.layers.waterBody ?? layer, element, resolution, zoom, endPads);
 
       return;
     }
@@ -2645,13 +2651,17 @@ export class PixiSceneRenderer implements ISceneRenderer {
     return [(-lightX / length) * thickness, (-lightY / length) * thickness];
   }
 
-  /** Декор-спрайт; без ассета — прежний маркер. */
   /**
-   * Погружение объекта в воду по его нижней точке.
+   * Погружение объекта в воду.
    *
-   * Глубина берётся из поля воды; если точка вне водоёма — объект сухой, даже
-   * когда его спрайт наложился на воду. Тонируется только низ силуэта, высота
-   * зависит от глубины: у берега меньше, к середине больше.
+   * Спрайт делится по линии воды. Верхняя часть остаётся в слое декора,
+   * нижняя уходит в слой `underwater` — под плёнку с бликами и волнами — и
+   * тонируется цветом толщи. Раньше тонированная копия лежала поверх
+   * оригинала в том же слое: непрозрачный спрайт перекрывал её, и камень
+   * выглядел парящим над водой.
+   *
+   * Глубина берётся не в одной точке-якоре, а сеткой по нижней части силуэта:
+   * у воды якорь часто оказывается на берегу, а часть объекта уже над водой.
    */
   private paintSubmersion(
     layer: Container,
@@ -2673,44 +2683,103 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
-    // Глубину берём не в одной точке-якоре: камень у воды часто стоит так,
-    // что якорь оказывается на берегу, а основание уже заходит в воду.
-    const samples: ScenePoint[] = [
-      point,
-      [anchor.x - painted.width * 0.35, anchor.y],
-      [anchor.x + painted.width * 0.35, anchor.y],
-      [anchor.x, anchor.y - painted.height * 0.12],
-    ];
-    let depth = 0;
-    for (const waterElement of waterElements) {
-      const endPads = this.openEndPads(waterElement, resolution);
-      for (const sample of samples) {
-        depth = Math.max(depth, this.water.depthAt(waterElement, resolution, sample, endPads));
-      }
-    }
-
-    if (depth < Math.max(1, resolution * 0.02)) {
+    const measured = this.submersionDepth(anchor, painted, waterElements, resolution);
+    if (measured.depth < Math.max(1, resolution * 0.015) || measured.coverage < 0.15) {
       return;
     }
 
-    // Камень должен стоять на дне, а не парить над плёнкой: даже на мели низ
-    // уходит под воду заметной полосой, в глубине — до трети спрайта.
-    const submerged = Math.min(painted.height * 0.45, Math.max(painted.height * 0.08, depth * 0.8));
+    // Доля погружения: на мели низ уходит под воду заметной полосой, в
+    // глубокой воде — почти половина видимой высоты. Так камень стоит на дне,
+    // а не парит над плёнкой.
+    const depthShare = Math.min(1, measured.depth / Math.max(1, painted.height * 0.35));
+    const share = 0.12 + 0.38 * Math.min(measured.coverage, depthShare);
+    const submerged = Math.min(painted.height * 0.55, Math.max(painted.height * 0.12, painted.height * share));
+    const waterline = anchor.y - submerged;
+    // Полоса перехода у линии воды: короткая, чтобы не растянуть мокрый низ
+    // на весь камень.
+    const fade = Math.max(2, Math.min(painted.height * 0.08, resolution * 0.14));
 
-    const tint = new Sprite(painted.sprite.texture);
-    tint.anchor.copyFrom(painted.sprite.anchor);
-    tint.position.copyFrom(painted.sprite.position);
-    tint.width = painted.sprite.width;
-    tint.height = painted.sprite.height;
-    tint.rotation = painted.sprite.rotation;
-    tint.tint = 0x2f6480;
-    tint.alpha = 0.72;
+    // Надводная часть: обрезаем спрайт по линии воды с мягким переходом.
+    const dryMask = new Container();
+    const top = anchor.y - painted.height * 3;
+    const solid = new Graphics()
+      .rect(anchor.x - painted.width * 2, top, painted.width * 4, Math.max(0, waterline - fade - top))
+      .fill({ color: 0xffffff });
+    dryMask.addChild(solid);
+    const soft = this.decor.surfaceMask(painted.width * 2, fade);
+    soft.position.set(anchor.x - painted.width, waterline - fade);
+    dryMask.addChild(soft);
+    layer.addChild(dryMask);
+    painted.sprite.mask = dryMask;
 
-    const mask = this.decor.submersionMask(painted.width * 2, submerged);
-    mask.position.set(anchor.x - painted.width, anchor.y - submerged);
-    layer.addChild(mask);
-    tint.mask = mask;
-    layer.addChild(tint);
+    const wet = new Sprite(painted.sprite.texture);
+    wet.anchor.copyFrom(painted.sprite.anchor);
+    wet.position.copyFrom(painted.sprite.position);
+    wet.width = painted.sprite.width;
+    wet.height = painted.sprite.height;
+    wet.rotation = painted.sprite.rotation;
+    wet.tint = 0x2f6480;
+    wet.alpha = 0.9;
+
+    const underwater = this.layers.underwater;
+    if (underwater === undefined) {
+      // Без слоя воды остаётся прежнее тонирование: пусть лучше будет
+      // тёмный низ, чем спрайт без погружения.
+      const mask = this.decor.submersionMask(painted.width * 2, submerged + fade);
+      mask.position.set(anchor.x - painted.width, waterline - fade);
+      layer.addChild(mask);
+      wet.mask = mask;
+      layer.addChild(wet);
+
+      return;
+    }
+
+    const mask = this.decor.submersionMask(painted.width * 2, submerged + fade);
+    mask.position.set(anchor.x - painted.width, waterline - fade);
+    underwater.addChild(mask);
+    wet.mask = mask;
+    underwater.addChild(wet);
+  }
+
+  /**
+   * Глубина и покрытие водой по нижней части видимого силуэта.
+   *
+   * Покрытие — доля точек нижней полосы, оказавшихся в воде. По нему видно,
+   * стоит предмет у самой кромки или действительно в воде: без этого камень
+   * на берегу получал бы мокрый низ от одного задевшего воду угла.
+   */
+  private submersionDepth(
+    anchor: { x: number; y: number },
+    painted: SceneDecorPaint,
+    waterElements: SceneElement[],
+    resolution: number,
+  ): { depth: number; coverage: number } {
+    const rows = 4;
+    const columns = 5;
+    const band = painted.height * 0.45;
+    let depth = 0;
+    let wet = 0;
+    let total = 0;
+    const pads = waterElements.map((water) => this.openEndPads(water, resolution));
+    for (let row = 0; row < rows; row += 1) {
+      const y = anchor.y - (row / (rows - 1)) * band;
+      for (let column = 0; column < columns; column += 1) {
+        const x = anchor.x - painted.width / 2 + (column / (columns - 1)) * painted.width;
+        const sample: ScenePoint = [x, y];
+        let value = 0;
+        for (const [index, water] of waterElements.entries()) {
+          value = Math.max(value, this.water.depthAt(water, resolution, sample, pads[index]));
+        }
+
+        total += 1;
+        if (value > 0) {
+          wet += 1;
+        }
+        depth = Math.max(depth, value);
+      }
+    }
+
+    return { depth, coverage: total === 0 ? 0 : wet / total };
   }
 
   /** Спрайт террейна, обрезанный по фигуре. */
