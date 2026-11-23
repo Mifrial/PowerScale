@@ -2724,7 +2724,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       );
     };
 
-    const dryMask = this.decor.waterlineMask({
+    const maskOptions = {
       left,
       top: anchor.y - painted.height * 3,
       width,
@@ -2732,23 +2732,14 @@ export class PixiSceneRenderer implements ISceneRenderer {
       soft,
       lineAt,
       seed: element.id,
-    });
+    };
+    const dryMask = this.decor.waterlineMask(maskOptions);
     layer.addChild(dryMask);
     painted.sprite.mask = dryMask;
-
-    // Кромка дышит: маска чуть ходит по вертикали, и линия воды не выглядит
-    // статичной. Амплитуда меньше полосы гашения — это покачивание, а не
-    // прилив.
-    const maskY = dryMask.y;
-    const breathe = soft * 0.35;
-    this.waterlineNodes.push({
-      elementId: element.id,
-      node: {
-        update: (seconds: number): void => {
-          dryMask.y = maskY + Math.sin(seconds * 0.9 + element.id) * breathe;
-        },
-      },
-    });
+    // Подводная копия гаснет по той же волнистой линии, а не по ровному верху
+    // прямоугольной маски: иначе под надводной частью начиналась тёмная полоса
+    // с прямым краем — тот самый ровный переход.
+    const wetMask = this.decor.depthMask({ ...maskOptions, depth: submerged });
 
     const wet = new Sprite(painted.sprite.texture);
     wet.anchor.copyFrom(painted.sprite.anchor);
@@ -2769,23 +2760,33 @@ export class PixiSceneRenderer implements ISceneRenderer {
     if (underwater === undefined) {
       // Без слоя воды остаётся прежнее тонирование: пусть лучше будет
       // тёмный низ, чем спрайт без погружения.
-      const mask = this.decor.submersionMask(painted.width * 2, submerged + soft);
-      mask.position.set(anchor.x - painted.width, waterline - soft);
-      layer.addChild(mask);
-      wet.mask = mask;
+      layer.addChild(wetMask);
+      wet.mask = wetMask;
       layer.addChild(wet);
-
-      return;
+    } else {
+      // Плотность падает вглубь: у линии воды камень ещё читается, а у дна
+      // почти растворяется в толще. Без этого низ спрайта «посвечивал»
+      // сильнее надводной части.
+      underwater.addChild(wetMask);
+      wet.mask = wetMask;
+      underwater.addChild(wet);
     }
 
-    // Плотность падает вглубь: у линии воды камень ещё читается, а у дна
-    // почти растворяется в толще. Без этого низ спрайта «посвечивал» сильнее
-    // надводной части.
-    const mask = this.decor.surfaceMask(painted.width * 2, submerged + soft);
-    mask.position.set(anchor.x - painted.width, waterline - soft);
-    underwater.addChild(mask);
-    wet.mask = mask;
-    underwater.addChild(wet);
+    // Кромка дышит: обе маски ходят по вертикали вместе, и линия воды не
+    // выглядит статичной. Амплитуда меньше полосы гашения — это покачивание,
+    // а не прилив.
+    const maskY = dryMask.y;
+    const breathe = soft * 0.35;
+    this.waterlineNodes.push({
+      elementId: element.id,
+      node: {
+        update: (seconds: number): void => {
+          const offset = Math.sin(seconds * 0.9 + element.id) * breathe;
+          dryMask.y = maskY + offset;
+          wetMask.y = maskY + offset;
+        },
+      },
+    });
   }
 
   /**

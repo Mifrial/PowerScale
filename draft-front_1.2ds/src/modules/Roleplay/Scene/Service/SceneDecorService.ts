@@ -12,7 +12,7 @@ export interface SceneDecorPaint {
   height: number;
 }
 
-/** Маска надводной части по линии воды, в мировых координатах. */
+/** Маска по линии воды, в мировых координатах. */
 export interface SceneWaterlineMask {
   /** Левый край маски в мире. */
   left: number;
@@ -29,6 +29,12 @@ export interface SceneWaterlineMask {
   seed: number;
 }
 
+/** Маска подводной части: плотная у линии, гаснет вглубь. */
+export interface SceneDepthMask extends SceneWaterlineMask {
+  /** Сколько гаснет подводная часть от линии до низа спрайта, единицы сцены. */
+  depth: number;
+}
+
 /** Мягкая тень декора: 128×64, радиальный градиент. */
 const SHADOW_WIDTH = 128;
 const SHADOW_HEIGHT = 64;
@@ -40,10 +46,6 @@ const SHADOW_HEIGHT = 64;
  */
 export class SceneDecorService {
   private shadow: Texture | null = null;
-
-  private gradient: Texture | null = null;
-
-  private gradientTop: Texture | null = null;
 
   /** Маски линий воды: волна у каждого предмета своя, текстуры переиспользуются. */
   private readonly waterlines = new Map<string, Texture>();
@@ -104,36 +106,6 @@ export class SceneDecorService {
   }
 
   /**
-   * Мягкая маска погружения: белая полоса с прозрачным верхом.
-   *
-   * Градиент вместо жёсткой границы: вода замутняет низ объекта постепенно,
-   * и линия уровня не режет спрайт пополам.
-   */
-  submersionMask(width: number, height: number): Sprite {
-    const sprite = new Sprite(this.gradientTexture());
-    sprite.position.set(0, 0);
-    sprite.width = Math.max(1, width);
-    sprite.height = Math.max(1, height);
-
-    return sprite;
-  }
-
-  /**
-   * Маска надводной части: плотная сверху, гаснет книзу.
-   *
-   * Полоса перехода короткая и задаётся высотой спрайта: она должна совпасть
-   * с линией воды, а не растянуться на всю высоту камня.
-   */
-  surfaceMask(width: number, height: number): Sprite {
-    const sprite = new Sprite(this.topGradientTexture());
-    sprite.position.set(0, 0);
-    sprite.width = Math.max(1, width);
-    sprite.height = Math.max(1, height);
-
-    return sprite;
-  }
-
-  /**
    * Маска надводной части по волнистой линии воды.
    *
    * Верх маски плотный, у линии альфа гаснет полосой `soft`: камень у самой
@@ -142,22 +114,25 @@ export class SceneDecorService {
    * хранит собственной формы.
    */
   waterlineMask(options: SceneWaterlineMask): Sprite {
-    const sprite = new Sprite(this.waterlineTexture(options));
-    sprite.position.set(options.left, options.top);
-    sprite.width = Math.max(1, options.width);
-    sprite.height = Math.max(1, options.height);
+    return this.lineSprite(options, false);
+  }
 
-    return sprite;
+  /**
+   * Маска подводной части: плотная у линии, гаснет вглубь.
+   *
+   * Верх маски повторяет ту же волну, что и надводная, поэтому шва между
+   * надводной и подводной частью нет. Без этого верх подводной копии был
+   * ровной горизонтальной полосой: спрайт гас, а под ним начиналась тёмная
+   * вода — тот самый «ровный переход».
+   */
+  depthMask(options: SceneDepthMask): Sprite {
+    return this.lineSprite(options, true);
   }
 
   /** Освобождает процедурные ресурсы. */
   destroy(): void {
     this.shadow?.destroy(true);
     this.shadow = null;
-    this.gradient?.destroy(true);
-    this.gradient = null;
-    this.gradientTop?.destroy(true);
-    this.gradientTop = null;
     for (const texture of this.waterlines.values()) {
       texture.destroy(true);
     }
@@ -165,68 +140,14 @@ export class SceneDecorService {
     this.waterlines.clear();
   }
 
-  private gradientTexture(): Texture {
-    if (this.gradient !== null) {
-      return this.gradient;
-    }
+  /** Спрайт маски линии: одна геометрия для надводной и подводной части. */
+  private lineSprite(options: SceneWaterlineMask, wet: boolean): Sprite {
+    const sprite = new Sprite(this.lineTexture(options, wet));
+    sprite.position.set(options.left, options.top);
+    sprite.width = Math.max(1, options.width);
+    sprite.height = Math.max(1, options.height);
 
-    const canvas = document.createElement('canvas');
-    canvas.width = 4;
-    canvas.height = 64;
-    const context = canvas.getContext('2d');
-    if (context !== null) {
-      const image = context.createImageData(4, 64);
-      for (let row = 0; row < 64; row += 1) {
-        // Сверху прозрачно, снизу плотно: погружение нарастает книзу и
-        // доходит до полной силы уже на середине полосы — иначе низ объекта
-        // выглядит просто чуть темнее, а не мокрым.
-        const alpha = Math.round(255 * Math.min(1, (row / 63) * 1.8));
-        for (let column = 0; column < 4; column += 1) {
-          const index = (row * 4 + column) * 4;
-          image.data[index] = 255;
-          image.data[index + 1] = 255;
-          image.data[index + 2] = 255;
-          image.data[index + 3] = alpha;
-        }
-      }
-
-      context.putImageData(image, 0, 0);
-    }
-
-    this.gradient = Texture.from(canvas);
-
-    return this.gradient;
-  }
-
-  /** Обратный градиент: сверху плотно, снизу прозрачно. */
-  private topGradientTexture(): Texture {
-    if (this.gradientTop !== null) {
-      return this.gradientTop;
-    }
-
-    const canvas = document.createElement('canvas');
-    canvas.width = 4;
-    canvas.height = 64;
-    const context = canvas.getContext('2d');
-    if (context !== null) {
-      const image = context.createImageData(4, 64);
-      for (let row = 0; row < 64; row += 1) {
-        const alpha = Math.round(255 * (1 - row / 63));
-        for (let column = 0; column < 4; column += 1) {
-          const index = (row * 4 + column) * 4;
-          image.data[index] = 255;
-          image.data[index + 1] = 255;
-          image.data[index + 2] = 255;
-          image.data[index + 3] = alpha;
-        }
-      }
-
-      context.putImageData(image, 0, 0);
-    }
-
-    this.gradientTop = Texture.from(canvas);
-
-    return this.gradientTop;
+    return sprite;
   }
 
   /**
@@ -236,16 +157,19 @@ export class SceneDecorService {
    * получается волнистым, а не горизонтальным. Текстура кэшируется по форме,
    * иначе каждое перерисовывание плодило бы ресурсы.
    */
-  private waterlineTexture(options: SceneWaterlineMask): Texture {
+  private lineTexture(options: SceneWaterlineMask | SceneDepthMask, wet: boolean): Texture {
     const columns = SceneDecorService.WATERLINE_COLUMNS;
     const rows = SceneDecorService.WATERLINE_ROWS;
     const soft = Math.max(1, options.soft);
+    const depth = Math.max(1, 'depth' in options ? options.depth : 1);
     const key = [
       options.seed,
+      wet ? 'wet' : 'dry',
       Math.round(options.width),
       Math.round(options.height),
       Math.round(soft),
       Math.round(options.top),
+      Math.round(depth),
     ].join(':');
     const cached = this.waterlines.get(key);
     if (cached !== undefined) {
@@ -263,7 +187,13 @@ export class SceneDecorService {
         const line = options.lineAt(x);
         for (let row = 0; row < rows; row += 1) {
           const y = options.top + ((row + 0.5) / rows) * options.height;
-          const alpha = Math.max(0, Math.min(1, (line - y) / soft));
+          // Над линией маска надводной части гаснет полосой `soft`; подводная
+          // начинается у той же линии и гаснет вглубь: шва между копиями нет.
+          const alpha = wet
+            ? y <= line
+              ? Math.min(1, (line - y) / soft)
+              : Math.min(1, (y - line) / depth)
+            : Math.max(0, Math.min(1, (line - y) / soft));
           const index = (row * columns + column) * 4;
           image.data[index] = 255;
           image.data[index + 1] = 255;
