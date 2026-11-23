@@ -2709,7 +2709,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     // Кромка у воды не режется: полоса `soft` гасит нижний край спрайта, и
     // сквозь него видна вода. Волна намеренно маленькая — крупный изгиб и
     // два языка; высокая волна выгрызала в камне заметный тёмный клин.
-    const soft = Math.max(2, Math.min(painted.height * 0.1, resolution * 0.16));
+    const soft = Math.max(2, Math.min(painted.height * 0.14, resolution * 0.2));
     const amplitude = Math.max(1, Math.min(painted.height * 0.07, resolution * 0.12));
     const left = anchor.x - painted.width * 2;
     const width = painted.width * 4;
@@ -2736,57 +2736,20 @@ export class PixiSceneRenderer implements ISceneRenderer {
     const dryMask = this.decor.waterlineMask(maskOptions);
     layer.addChild(dryMask);
     painted.sprite.mask = dryMask;
-    // Подводная копия гаснет по той же волнистой линии, а не по ровному верху
-    // прямоугольной маски: иначе под надводной частью начиналась тёмная полоса
-    // с прямым краем — тот самый ровный переход.
-    const wetMask = this.decor.depthMask({ ...maskOptions, depth: submerged });
+    // Тень под камнем осталась бы висеть на воде: камень стоит в воде, а не на
+    // земле, и его низ и так уходит под плёнку.
+    painted.shadow.alpha = 0;
 
-    const wet = new Sprite(painted.sprite.texture);
-    wet.anchor.copyFrom(painted.sprite.anchor);
-    wet.position.copyFrom(painted.sprite.position);
-    wet.width = painted.sprite.width;
-    wet.height = painted.sprite.height;
-    wet.rotation = painted.sprite.rotation;
-    // Сдвиг и лёгкое растяжение: под водой край не совпадает с надводным
-    // один в один, свет преломляется. Сдвиг детерминирован по id, чтобы
-    // камень не дрожал на каждом перерисовывании, и небольшой: полоса гашения
-    // уже размывает шов, а крупный сдвиг торчал бы из силуэта тёмным клином.
-    wet.x += Math.sin(element.id * 1.9) * resolution * 0.02;
-    wet.scale.x *= 1.015;
-    // Вода над камнем — полупрозрачная синька, а не тёмная заливка: тёмный
-    // тон, умноженный на камень, давал чёрный силуэт вместо камня под водой.
-    // Светлый синий оставляет видимым и цвет, и рисунок камня.
-    wet.tint = 0x86aec2;
-    wet.alpha = 0.55;
-
-    const underwater = this.layers.underwater;
-    if (underwater === undefined) {
-      // Без слоя воды остаётся прежнее тонирование: пусть лучше будет
-      // тёмный низ, чем спрайт без погружения.
-      layer.addChild(wetMask);
-      wet.mask = wetMask;
-      layer.addChild(wet);
-    } else {
-      // Плотность падает вглубь: у линии воды камень ещё читается, а у дна
-      // почти растворяется в толще. Без этого низ спрайта «посвечивал»
-      // сильнее надводной части.
-      underwater.addChild(wetMask);
-      wet.mask = wetMask;
-      underwater.addChild(wet);
-    }
-
-    // Кромка дышит: обе маски ходят по вертикали вместе, и линия воды не
-    // выглядит статичной. Амплитуда меньше полосы гашения — это покачивание,
-    // а не прилив.
+    // Кромка дышит: маска чуть ходит по вертикали, и линия воды не выглядит
+    // статичной. Амплитуда меньше полосы гашения — это покачивание, а не
+    // прилив.
     const maskY = dryMask.y;
     const breathe = soft * 0.35;
     this.waterlineNodes.push({
       elementId: element.id,
       node: {
         update: (seconds: number): void => {
-          const offset = Math.sin(seconds * 0.9 + element.id) * breathe;
-          dryMask.y = maskY + offset;
-          wetMask.y = maskY + offset;
+          dryMask.y = maskY + Math.sin(seconds * 0.9 + element.id) * breathe;
         },
       },
     });
