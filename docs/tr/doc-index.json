@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 394,
-        "plans": 267,
+        "documents": 401,
+        "plans": 271,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 8,
             "specs": 22,
-            "tr": 296,
+            "tr": 303,
             "tz": 2
         },
         "byZoneState": {
@@ -71,12 +71,12 @@
             },
             "tr": {
                 "нет": 27,
-                "СДЕЛАНО": 186,
+                "СДЕЛАНО": 187,
                 "ОТЛОЖЕН": 4,
-                "В РАБОТЕ": 13,
+                "В РАБОТЕ": 14,
                 "ЧАСТИЧНО": 42,
-                "ПЛАН": 14,
-                "СНИМОК": 9,
+                "ПЛАН": 15,
+                "СНИМОК": 13,
                 "ОТМЕНЁН": 1
             },
             "tz": {
@@ -85,11 +85,11 @@
             }
         },
         "byState": {
-            "СНИМОК": 66,
+            "СНИМОК": 70,
             "нет": 58,
-            "СДЕЛАНО": 188,
-            "ПЛАН": 17,
-            "В РАБОТЕ": 14,
+            "СДЕЛАНО": 189,
+            "ПЛАН": 18,
+            "В РАБОТЕ": 15,
             "ОТЛОЖЕН": 8,
             "ЧАСТИЧНО": 42,
             "ОТМЕНЁН": 1
@@ -337,21 +337,21 @@
             }
         },
         "—": {
-            "docs": 150,
+            "docs": 157,
             "state": {
-                "СНИМОК": 58,
+                "СНИМОК": 62,
                 "нет": 47,
-                "СДЕЛАНО": 24,
-                "ПЛАН": 8,
-                "В РАБОТЕ": 2,
+                "СДЕЛАНО": 25,
+                "ПЛАН": 9,
+                "В РАБОТЕ": 3,
                 "ОТЛОЖЕН": 5,
                 "ЧАСТИЧНО": 6
             },
             "layer": {
-                "PHP": 17,
-                "НИГДЕ": 7,
-                "VUE": 22,
-                "МОК": 10
+                "PHP": 21,
+                "НИГДЕ": 10,
+                "VUE": 26,
+                "МОК": 13
             }
         }
     },
@@ -2182,10 +2182,10 @@
             "layers": [],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 22266,
-            "lines": 176,
+            "bytes": 22542,
+            "lines": 177,
             "modules": [],
-            "linksCount": 134,
+            "linksCount": 135,
             "brokenLinks": [],
             "backlinks": [
                 "docs/review/prompts/campaign.md",
@@ -8017,6 +8017,10 @@
                 "docs/tr/spell-roadmap.md",
                 "docs/tr/teron-concept-01-fea.md",
                 "docs/tr/teron-concept-02-trance.md",
+                "docs/tr/teron-concept-03-woody-flesh.md",
+                "docs/tr/teron-concept-04-bark-and-armor.md",
+                "docs/tr/teron-concept.md",
+                "docs/tr/teron-plan-02-generic-primitives.md",
                 "docs/tr/versioning-roadmap.md"
             ]
         },
@@ -10180,30 +10184,128 @@
             ]
         },
         {
+            "path": "docs/tr/state-model-plan-01-universal-states.md",
+            "title": "План 01 — универсальная модель состояний (StateSpec как конструктор)",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~",
+            "layers": [
+                "PHP",
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": null,
+            "bytes": 222770,
+            "lines": 2630,
+            "modules": [],
+            "linksCount": 3,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/TR.md"
+            ]
+        },
+        {
             "path": "docs/tr/teron-concept-01-fea.md",
             "title": "Концепт «Терон» 01 — Фэа",
             "zone": "tr",
             "kind": "canon",
-            "state": "ПЛАН",
+            "state": "СНИМОК",
             "stateSource": "token",
-            "statusRaw": "~ПЛАН~ — концепт согласован 2026-11-20; реализации нет.",
+            "statusRaw": "~СНИМОК~ — детализированный разбор; канон — [teron-concept.md](teron-concept.md).",
             "layers": [
                 "НИГДЕ"
             ],
             "basis": "МОК",
-            "date": "2026-11-20",
-            "bytes": 5713,
-            "lines": 52,
+            "date": null,
+            "bytes": 6257,
+            "lines": 54,
             "modules": [],
-            "linksCount": 1,
+            "linksCount": 3,
             "brokenLinks": [],
             "backlinks": [
-                "docs/tr/teron-concept-02-trance.md"
+                "docs/tr/teron-concept-02-trance.md",
+                "docs/tr/teron-concept-03-woody-flesh.md",
+                "docs/tr/teron-concept-04-bark-and-armor.md",
+                "docs/tr/teron-concept.md"
             ]
         },
         {
             "path": "docs/tr/teron-concept-02-trance.md",
             "title": "Концепт «Терон» 02 — Эльфийский транс",
+            "zone": "tr",
+            "kind": "canon",
+            "state": "СНИМОК",
+            "stateSource": "token",
+            "statusRaw": "~СНИМОК~ — детализированный разбор; канон — [teron-concept.md](teron-concept.md).",
+            "layers": [
+                "НИГДЕ"
+            ],
+            "basis": "МОК",
+            "date": null,
+            "bytes": 5758,
+            "lines": 49,
+            "modules": [],
+            "linksCount": 3,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/state-model-plan-01-universal-states.md",
+                "docs/tr/teron-concept-03-woody-flesh.md",
+                "docs/tr/teron-concept-04-bark-and-armor.md",
+                "docs/tr/teron-concept.md"
+            ]
+        },
+        {
+            "path": "docs/tr/teron-concept-03-woody-flesh.md",
+            "title": "Концепт «Терон» 03 — Древесная плоть",
+            "zone": "tr",
+            "kind": "canon",
+            "state": "СНИМОК",
+            "stateSource": "token",
+            "statusRaw": "~СНИМОК~ — детализированный разбор; канон — [teron-concept.md](teron-concept.md).",
+            "layers": [
+                "НИГДЕ"
+            ],
+            "basis": "МОК",
+            "date": null,
+            "bytes": 4901,
+            "lines": 47,
+            "modules": [],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/state-model-plan-01-universal-states.md",
+                "docs/tr/teron-concept-04-bark-and-armor.md",
+                "docs/tr/teron-concept.md",
+                "docs/tr/teron-plan-02-generic-primitives.md"
+            ]
+        },
+        {
+            "path": "docs/tr/teron-concept-04-bark-and-armor.md",
+            "title": "Концепт «Терон» 04 — Кора и доспех",
+            "zone": "tr",
+            "kind": "canon",
+            "state": "СНИМОК",
+            "stateSource": "token",
+            "statusRaw": "~СНИМОК~ — детализированный разбор; канон — [teron-concept.md](teron-concept.md).",
+            "layers": [
+                "НИГДЕ"
+            ],
+            "basis": "МОК",
+            "date": null,
+            "bytes": 7153,
+            "lines": 73,
+            "modules": [],
+            "linksCount": 5,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/teron-concept.md"
+            ]
+        },
+        {
+            "path": "docs/tr/teron-concept.md",
+            "title": "Концепт расы «Терон»",
             "zone": "tr",
             "kind": "canon",
             "state": "ПЛАН",
@@ -10214,12 +10316,96 @@
             ],
             "basis": "МОК",
             "date": "2026-11-21",
-            "bytes": 5731,
-            "lines": 49,
+            "bytes": 14445,
+            "lines": 125,
+            "modules": [],
+            "linksCount": 5,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/teron-concept-01-fea.md",
+                "docs/tr/teron-concept-02-trance.md",
+                "docs/tr/teron-concept-03-woody-flesh.md",
+                "docs/tr/teron-concept-04-bark-and-armor.md",
+                "docs/tr/teron-plan-01-tree-and-fea.md",
+                "docs/tr/teron-plan-02-generic-primitives.md",
+                "docs/tr/teron-roadmap.md"
+            ]
+        },
+        {
+            "path": "docs/tr/teron-plan-01-tree-and-fea.md",
+            "title": "T0 — Дерево рас и Фэа",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~ — 2026-11-22: T0 закрыт пользователем; PHP-контракт и ревизия 79 (с исправленной механикой Фэа) опубликованы, игра 1 переведена на 79, проверка в редакторе пройдена. Q1–Q29 закрыты (решения в §10).",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "МОК",
+            "date": "2026-11-22",
+            "bytes": 80075,
+            "lines": 328,
             "modules": [],
             "linksCount": 2,
             "brokenLinks": [],
-            "backlinks": []
+            "backlinks": [
+                "docs/tr/teron-concept-01-fea.md",
+                "docs/tr/teron-plan-02-generic-primitives.md",
+                "docs/tr/teron-roadmap.md"
+            ]
+        },
+        {
+            "path": "docs/tr/teron-plan-02-generic-primitives.md",
+            "title": "T1 — Общие примитивы для способностей Терона",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~ — план открыт 2026-11-22 после закрытия T0. Q36 принят; Q37 уточнён (без потолка 3); Q38 отвергнут и пересматривается.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-22",
+            "bytes": 13033,
+            "lines": 148,
+            "modules": [],
+            "linksCount": 5,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/state-model-plan-01-universal-states.md",
+                "docs/tr/teron-roadmap.md"
+            ]
+        },
+        {
+            "path": "docs/tr/teron-roadmap.md",
+            "title": "Нарезка расы «Терон»",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~ — T0 закрыт 2026-11-22; открыт T1 (общие примитивы).",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "МОК",
+            "date": "2026-11-22",
+            "bytes": 9523,
+            "lines": 71,
+            "modules": [],
+            "linksCount": 3,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/teron-plan-01-tree-and-fea.md",
+                "docs/tr/teron-plan-02-generic-primitives.md"
+            ]
         },
         {
             "path": "docs/tr/ui-system.md",

@@ -115,6 +115,7 @@
 - [План Character 2: каркас](character-plan-02.md) — actual storage, `ICharacters` без save; видимость JSON+`is_public`; `BACKEND_OPEN`.
 - [План Character 3: срез ревизии](character-plan-03.md) — `ICharacterRuleSlices` через `IRuleSpaces`; keyword codes; `BACKEND_OPEN`.
 - [Система игр](game-system.md) — игра, бой, абстрактное движение, overlay, инвентарь и экономика.
+- [План состояний 1: универсальная модель](state-model-plan-01-universal-states.md) — тиковый конвейер, параметры экземпляра, `state_modify`, формульный контекст; без фоллбэков.
 - [План Game 34](game-plan-34.md) — ручная правка листа в сессии (`game.manualSheet`).
 - [План Game 35](game-plan-35.md) — один журнал `game_command`.
 - [Система локаций сцен](scene-system.md) — authoring-слой `SceneLocation`/`SceneBoard`, снимок и контракт копирования в Game.
