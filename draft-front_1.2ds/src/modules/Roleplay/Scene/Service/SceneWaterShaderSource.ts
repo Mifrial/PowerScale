@@ -110,8 +110,11 @@ export const WATER_NOISE_GLSL = `
   float riverWave(vec2 point, float time, vec4 wave, vec2 seed) {
     vec2 direction = vec2(cos(wave.z), sin(wave.z));
     float phase = dot(point, direction) * wave.x - time * wave.y;
+    // Двухмасштабное искажение фазы: один слой ломает гребень, второй уводит
+    // его целиком. Без этого три синуса дают ровную «расчёску» поперёк русла.
     float warp = waterFbm(point * (wave.x * 0.35) + seed - vec2(time * 0.03, 0.0)) - 0.5;
-    return sin(phase + warp * 4.5) * wave.w;
+    float drift = waterFbm(point * (wave.x * 0.12) + seed * 1.7 + 7.3) - 0.5;
+    return sin(phase + warp * 6.0 + drift * 3.0) * wave.w;
   }
 
   /** Высота суммы трёх волн реки. */

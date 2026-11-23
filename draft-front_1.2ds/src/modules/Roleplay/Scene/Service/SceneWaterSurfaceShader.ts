@@ -149,7 +149,7 @@ const SURFACE_BIT = {
       float foam = foamPatch * foamBand * foamEnergy * 0.9
         + foamLine * (0.2 + 0.8 * foamPatch) * (0.1 + 0.9 * foamEnergy) * uFoamLineAlpha;
       foam = clamp(foam * uFoamAlpha * (0.7 + 0.6 * wash), 0.0, 1.0);
-      float rockFoam = waterObstacleFoam(vWorld, rockContact) * (0.7 + 0.3 * wash) * uFoamAlpha;
+      float rockFoam = waterObstacleFoam(vWorld, rockContact, uTime) * (0.7 + 0.3 * wash) * uFoamAlpha;
       foam = clamp(foam + rockFoam, 0.0, 1.0);
 
       // Фейковое небо: чем круче наклон, тем больше неба в отражении.

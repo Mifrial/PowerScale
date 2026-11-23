@@ -679,7 +679,7 @@ export class SceneWaterService {
     const base = Math.max(1, resolution);
     // Пятна живут в той же координате, что и маска, которую красили
     // красным на поверхности.
-    const flickerScale = 0.6 / (base * SCENE_WATER_RIVER.sparkleIpari);
+    const flickerScale = 1 / (base * SCENE_WATER_RIVER.flickerIpari);
     const causticsCellIpari = Math.max(
       SCENE_WATER_CAUSTICS.minCellIpari,
       Math.min(SCENE_WATER_CAUSTICS.maxCellIpari, SCENE_WATER_CAUSTICS.cellIpari),

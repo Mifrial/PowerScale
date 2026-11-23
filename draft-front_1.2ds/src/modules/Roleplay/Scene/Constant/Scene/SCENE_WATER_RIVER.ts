@@ -113,17 +113,17 @@ export const SCENE_WATER_RIVER = {
   waveAIpari: 4,
   waveASpeedIpari: 4.0,
   waveAAngle: 0.15,
-  waveAAmp: 0.6,
+  waveAAmp: 0.38,
 
   waveBIpari: 1.6,
   waveBSpeedIpari: 8.0,
   waveBAngle: -0.25,
-  waveBAmp: 0.4,
+  waveBAmp: 0.26,
 
   waveCIpari: 0.5,
   waveCSpeedIpari: 12.0,
   waveCAngle: 0.4,
-  waveCAmp: 0.25,
+  waveCAmp: 0.18,
 
   /** Шаг конечных разностей для градиента волн, ипари. */
   waveEpsIpari: 0.02,
@@ -136,12 +136,12 @@ export const SCENE_WATER_RIVER = {
   noiseAIpari: 1.6,
   noiseASpeedIpari: 3.0,
   noiseAStretch: 1.8,
-  noiseAWeight: 0.55,
+  noiseAWeight: 0.7,
 
   noiseBIpari: 0.6,
   noiseBSpeedIpari: 5.0,
   noiseBStretch: 1.4,
-  noiseBWeight: 0.4,
+  noiseBWeight: 0.55,
 
   /** Период медленной модуляции цвета толщи, ипари. */
   shadeIpari: 0.8,
@@ -165,19 +165,27 @@ export const SCENE_WATER_RIVER = {
   sparkleIpari: 0.15,
 
   /** Снос маски искр, ипари в секунду. */
-  sparkleSpeedIpari: 4.0,
+  sparkleSpeedIpari: 11.0,
 
   /** Частота вспышек ячеек искр, герц. */
-  sparklePulse: 2.5,
+  sparklePulse: 3.2,
 
   /** Яркость мелких искр. */
   sparkleIntensity: 0.3,
 
+  /**
+   * Период широких пятен на теле реки, ипари.
+   *
+   * Пятна не должны совпадать по масштабу с искрами: иначе одни и те же
+   * куски воды вспыхивают снова и снова.
+   */
+  flickerIpari: 2.2,
+
   /** Снос широких пятен в центре русла, ипари в секунду. */
-  flickerSpeedIpari: 14.0,
+  flickerSpeedIpari: 7.0,
 
   /** Амплитуда широких пятен на теле реки. */
-  flickerMix: 0.6,
+  flickerMix: 0.35,
 
   /** Ширина пенной полосы от уреза, ипари. */
   foamWidthIpari: 0.5,

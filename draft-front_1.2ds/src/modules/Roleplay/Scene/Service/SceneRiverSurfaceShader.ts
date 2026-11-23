@@ -132,16 +132,17 @@ const SURFACE_BIT = {
         0.6,
         waterFbm(vChannel * uSparkleScale * 1.7 + uSeed - vec2(uTime * uSparkleSpeed * 1.6, 7.1))
       );
-      // Широкая маска пятен: модулирует яркость плёнки. Снос — вниз по
-      // течению, чтобы не спорить с волнами и пеной.
+      // Широкая маска пятен: модулирует яркость плёнки. Масштаб и скорость
+      // намеренно не совпадают с искрами, иначе блики вспыхивают в одних и
+      // тех же кусках воды.
       float flicker = 0.55 + 0.45 * waterFbm(
-        vChannel * uSparkleScale * 0.6 + uSeed - vec2(uTime * uSparkleSpeed * 2.0, 0.0) + vec2(0.0, 3.7)
+        vChannel * uSparkleScale * 0.22 + uSeed - vec2(uTime * uSparkleSpeed * 0.35, 0.0) + vec2(0.0, 3.7)
       );
       float glint = pow(facing, uGlintShine) * uGlintIntensity * max(sparkleA, sparkleB) * flicker;
 
-      // Мелкие искры: независимые вспышки в ячейках. Они не зависят от
-      // нормалей, поэтому видны и на среднем зуме, где волна уже сглажена.
-      vec2 sparklePoint = vChannel * uSparkleScale;
+      // Мелкие искры: независимые вспышки в ячейках. Сетку сносит течением,
+      // поэтому искра не мигает на одном и том же месте.
+      vec2 sparklePoint = vChannel * uSparkleScale - vec2(uTime * uSparkleSpeed, 0.0);
       float sparkleFine = sparkleCells(sparklePoint, uTime, uSparklePulse, 0.982);
       float sparks = sparkleFine * uSparkleIntensity;
 
@@ -162,7 +163,7 @@ const SURFACE_BIT = {
       float foam = foamTex * foamBand * (0.15 + 0.85 * foamMask) * uFoamAlpha
         + foamLine * uFoamLineAlpha;
       foam = clamp(foam, 0.0, 1.0);
-      float rockFoam = waterObstacleFoam(vWorld, rockContact) * (0.6 + 0.4 * foamMask) * uFoamAlpha;
+      float rockFoam = waterObstacleFoam(vWorld, rockContact, uTime) * (0.6 + 0.4 * foamMask) * uFoamAlpha;
       foam = clamp(foam + rockFoam, 0.0, 1.0);
 
       // Фейковое небо: слабое, чтобы река не превращалась в морскую гладь.
