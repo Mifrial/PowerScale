@@ -254,6 +254,10 @@ export class SceneWaterDepthService {
 
     const mask = this.rasterize(element.shape, contour, bounds, cell, cols, rows, holes);
     const signed = signedDistanceField(mask, cols, rows);
+    // Поле печётся по клеткам: без сглаживания на границах клеток видны
+    // прямые швы, а при приближении — квадратная сетка. Мягкий фильтр
+    // оставляет урез на месте, но убирает ступеньки производной.
+    const smooth = smoothGrid(signed, cols, rows);
     const noise = this.noiseOf(element.id);
     // Цвет уходит в глубину уже в пределах мелководной полосы: иначе узкая
     // река остаётся бледной, а глубина читается только в одной точке.
@@ -264,9 +268,9 @@ export class SceneWaterDepthService {
     // широкий водоём отдаёт весь 8-битный диапазон на глубину, которая
     // всё равно утонула в цвете толщи, и градиент у берега идёт ступенями.
     let deepest = 0;
-    for (let index = 0; index < signed.length; index += 1) {
-      if (signed[index] > deepest) {
-        deepest = signed[index];
+    for (let index = 0; index < smooth.length; index += 1) {
+      if (smooth[index] > deepest) {
+        deepest = smooth[index];
       }
     }
     const scale = Math.max(limit, Math.min(deepest * cell, MAX_DEPTH_IPARI * Math.max(1, resolution)));
@@ -288,7 +292,7 @@ export class SceneWaterDepthService {
     for (let row = 0; row < rows; row += 1) {
       for (let column = 0; column < cols; column += 1) {
         const index = row * cols + column;
-        const edge = signed[index] * cell;
+        const edge = smooth[index] * cell;
         const worldX = bounds.x + (column + 0.5) * cell;
         const worldY = bounds.y + (row + 0.5) * cell;
         const value = edge > 0 ? Math.max(0, edge + noise(worldX, worldY) * amplitude) : 0;
@@ -354,7 +358,7 @@ export class SceneWaterDepthService {
       }
     }
 
-    const signed = signedDistanceField(mask, cols, rows);
+    const signed = smoothGrid(signedDistanceField(mask, cols, rows), cols, rows);
     const distanceScale = Math.max(1, resolution * SCENE_WATER_OBSTACLES.distanceIpari);
     const canvas = document.createElement('canvas');
     canvas.width = cols;
@@ -533,6 +537,37 @@ export class SceneWaterDepthService {
 
     return clamped * clamped * (3 - 2 * clamped);
   }
+}
+
+/**
+ * Мягкое сглаживание поля по 3×3: убирает ступеньки на границах клеток.
+ *
+ * Поле дистанции считается по клеткам, поэтому производная меняется скачком
+ * на каждой границе. При приближении это читалось квадратной сеткой поверх
+ * воды. Фильтр сдвигает урез меньше чем на клетку — на глаз незаметно.
+ */
+function smoothGrid(values: Float32Array, cols: number, rows: number): Float32Array {
+  const result = new Float32Array(values.length);
+  const weights = [1, 2, 1];
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < cols; column += 1) {
+      let sum = 0;
+      let total = 0;
+      for (let offsetY = -1; offsetY <= 1; offsetY += 1) {
+        const y = Math.min(rows - 1, Math.max(0, row + offsetY));
+        for (let offsetX = -1; offsetX <= 1; offsetX += 1) {
+          const x = Math.min(cols - 1, Math.max(0, column + offsetX));
+          const weight = weights[offsetX + 1] * weights[offsetY + 1];
+          sum += values[y * cols + x] * weight;
+          total += weight;
+        }
+      }
+
+      result[row * cols + column] = sum / total;
+    }
+  }
+
+  return result;
 }
 
 /**

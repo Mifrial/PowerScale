@@ -2699,16 +2699,22 @@ export class PixiSceneRenderer implements ISceneRenderer {
     // на весь камень.
     const fade = Math.max(2, Math.min(painted.height * 0.08, resolution * 0.14));
 
-    // Надводная часть: обрезаем спрайт по линии воды с мягким переходом.
-    const dryMask = new Container();
+    // Надводная часть: обрезаем спрайт по волнистой линии воды. Ровный рез
+    // читался полосой, будто камень разрезали ножом; вода должна обтекать
+    // силуэт неровно.
+    const left = anchor.x - painted.width * 2;
+    const right = anchor.x + painted.width * 2;
     const top = anchor.y - painted.height * 3;
-    const solid = new Graphics()
-      .rect(anchor.x - painted.width * 2, top, painted.width * 4, Math.max(0, waterline - fade - top))
-      .fill({ color: 0xffffff });
-    dryMask.addChild(solid);
-    const soft = this.decor.surfaceMask(painted.width * 2, fade);
-    soft.position.set(anchor.x - painted.width, waterline - fade);
-    dryMask.addChild(soft);
+    const outline = [left, top, right, top];
+    const steps = 24;
+    for (let step = steps; step >= 0; step -= 1) {
+      const x = left + ((right - left) * step) / steps;
+      const wave =
+        Math.sin(step * 0.8 + element.id * 0.6) * fade * 0.5 + Math.sin(step * 2.1 + element.id * 1.1) * fade * 0.25;
+      outline.push(x, waterline + wave);
+    }
+
+    const dryMask = new Graphics().poly(outline).fill({ color: 0xffffff });
     layer.addChild(dryMask);
     painted.sprite.mask = dryMask;
 
@@ -2718,8 +2724,13 @@ export class PixiSceneRenderer implements ISceneRenderer {
     wet.width = painted.sprite.width;
     wet.height = painted.sprite.height;
     wet.rotation = painted.sprite.rotation;
-    wet.tint = 0x2f6480;
-    wet.alpha = 0.9;
+    // Сдвиг и лёгкое растяжение: под водой край не совпадает с надводным
+    // один в один, свет преломляется. Сдвиг детерминирован по id, чтобы
+    // камень не дрожал на каждом перерисовывании.
+    wet.x += Math.sin(element.id * 1.9) * resolution * 0.05;
+    wet.scale.x *= 1.03;
+    wet.tint = 0x24546f;
+    wet.alpha = 0.75;
 
     const underwater = this.layers.underwater;
     if (underwater === undefined) {
@@ -2734,7 +2745,10 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
-    const mask = this.decor.submersionMask(painted.width * 2, submerged + fade);
+    // Плотность падает вглубь: у линии воды камень ещё читается, а у дна
+    // почти растворяется в толще. Без этого низ спрайта «посвечивал» сильнее
+    // надводной части.
+    const mask = this.decor.surfaceMask(painted.width * 2, submerged + fade);
     mask.position.set(anchor.x - painted.width, waterline - fade);
     underwater.addChild(mask);
     wet.mask = mask;
