@@ -68,6 +68,9 @@ const SURFACE_BIT = {
       uniform float uSparkleIntensity;
       uniform float uGlintShine;
       uniform float uGlintIntensity;
+      uniform float uGlintAltScale;
+      uniform float uGlintAltSpeed;
+      uniform float uGlintCycle;
 
       uniform sampler2D uFoam;
       uniform float uFoamPeriod;
@@ -138,7 +141,37 @@ const SURFACE_BIT = {
       float flicker = 0.55 + 0.45 * waterFbm(
         vChannel * uSparkleScale * 0.22 + uSeed - vec2(uTime * uSparkleSpeed * 0.35, 0.0) + vec2(0.0, 3.7)
       );
-      float glint = pow(facing, uGlintShine) * uGlintIntensity * max(sparkleA, sparkleB) * flicker;
+      float patchesA = max(sparkleA, sparkleB) * flicker;
+
+      // Вторая генерация тех же пятен: другой сид, масштаб и скорость. Пока
+      // одна разгорается, другая гаснет, поэтому рисунок живёт и не ползёт
+      // одной волной. Перекрёстный вес по квадратам держит контраст ровным:
+      // линейное смешение на середине перехода гасило бы воду до плёнки.
+      float sparkleAltA = smoothstep(
+        0.4,
+        0.6,
+        waterFbm(
+          vChannel * uSparkleScale * uGlintAltScale + uSeed * 1.9
+            - vec2(uTime * uSparkleSpeed * uGlintAltSpeed, 23.7)
+        )
+      );
+      float sparkleAltB = smoothstep(
+        0.4,
+        0.6,
+        waterFbm(
+          vChannel * uSparkleScale * uGlintAltScale * 1.7 + uSeed * 1.9
+            - vec2(uTime * uSparkleSpeed * uGlintAltSpeed * 1.4, 41.3)
+        )
+      );
+      float flickerAlt = 0.55 + 0.45 * waterFbm(
+        vChannel * uSparkleScale * uGlintAltScale * 0.22 + uSeed * 1.9
+          - vec2(uTime * uSparkleSpeed * uGlintAltSpeed * 0.35, 17.9)
+      );
+      float patchesB = max(sparkleAltA, sparkleAltB) * flickerAlt;
+      float patchesCross = 0.5 - 0.5 * cos(uTime * uGlintCycle + uSeed.x * 6.2831853);
+      float patches = sqrt(mix(patchesA * patchesA, patchesB * patchesB, patchesCross));
+
+      float glint = pow(facing, uGlintShine) * uGlintIntensity * patches;
 
       // Мелкие искры: независимые вспышки в ячейках. Сетку сносит течением,
       // поэтому искра не мигает на одном и том же месте.
@@ -237,6 +270,12 @@ export interface SceneRiverSurfaceOptions {
   glintShine: number;
   /** Яркость солнечного блика. */
   glintIntensity: number;
+  /** Масштаб второй генерации пятен блика относительно первой. */
+  glintAltScale: number;
+  /** Скорость второй генерации пятен блика относительно первой. */
+  glintAltSpeed: number;
+  /** Угловая скорость смены поколений пятен, радиан в секунду. */
+  glintCycle: number;
   /** Текстура пены. */
   foam: Texture;
   /** Тайл пены вдоль русла, единицы сцены. */
@@ -316,6 +355,9 @@ export class SceneRiverSurfaceShader {
       uSparkleIntensity: { value: options.sparkleIntensity, type: 'f32' },
       uGlintShine: { value: options.glintShine, type: 'f32' },
       uGlintIntensity: { value: options.glintIntensity, type: 'f32' },
+      uGlintAltScale: { value: options.glintAltScale, type: 'f32' },
+      uGlintAltSpeed: { value: options.glintAltSpeed, type: 'f32' },
+      uGlintCycle: { value: options.glintCycle, type: 'f32' },
       uFoamPeriod: { value: options.foamPeriod, type: 'f32' },
       uFoamDrift: { value: options.foamDrift, type: 'f32' },
       uFoamMaskScale: { value: options.foamMaskScale, type: 'f32' },

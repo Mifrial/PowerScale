@@ -192,11 +192,7 @@ const BODY_BIT = {
         vChannel * uShadeScale * 2.5 + uSeed - vec2(uTime * uShadeSpeed * 3.0, 5.1)
       );
       float shadeValue = shade * shadeFlicker;
-      // ДИАГНОСТИКА: раз в восемь секунд мелкая тень гаснет на четыре
-      // секунды. Убрать после ответа.
-      float diagPhase = mod(uTime, 8.0);
-      float diagMaskOff = smoothstep(3.6, 4.0, diagPhase) * (1.0 - smoothstep(7.6, 8.0, diagPhase));
-      vec3 water = color * (1.0 + shadeValue * uWaveShade * (1.0 - diagMaskOff));
+      vec3 water = color * (1.0 + shadeValue * uWaveShade);
 
       // Мягкие зоны тона: не плывут по реке, а появляются и исчезают на месте.
       vec2 tonePoint = vec2(vChannel.x, vChannel.y * 0.8) * uToneScale + uSeed * 4.3;
