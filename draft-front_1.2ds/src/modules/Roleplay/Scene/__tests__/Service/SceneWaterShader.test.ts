@@ -249,12 +249,7 @@ const riverSurfaceOptions = (): SceneRiverSurfaceOptions => ({
   sparkleIntensity: 1.2,
   glintShine: 48,
   glintIntensity: 0.8,
-  glintSpan: 2000,
-  glintLife: 7,
-  glintAlong: 140,
-  glintAcross: 70,
-  glintSpeed: 8,
-  glintWarp: 0.01,
+  glintLife: 5,
   foam: Texture.WHITE,
   foamPeriod: 160,
   foamDrift: 0.06,
@@ -304,10 +299,9 @@ describe('шейдеры воды', () => {
     const program = (surface.shader as unknown as { glProgram: { fragment: unknown } }).glProgram;
     const source = String(program.fragment);
 
-    // Не больше двух пятен сразу: одно рождается, другое гаснет. Веса по
+    // Не больше двух генераций сразу: одна рождается, другая гаснет. Веса по
     // синусу в квадрате дают в сумме единицу, поэтому вода не мигает.
-    expect(source).toContain('glintPatch');
-    expect(source).toContain('uGlintSpan');
+    expect(source).toContain('glintGeneration');
     expect(source).toContain('uGlintLife');
     expect(source).toContain('patchRise');
     expect(source).toContain('patchFall');

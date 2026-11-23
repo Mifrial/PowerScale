@@ -867,15 +867,6 @@ export class SceneWaterService {
       return [scale, speedIpari / periodIpari, angle, amp];
     };
     const sparkleScale = 1 / (base * SCENE_WATER_RIVER.sparkleIpari);
-    // Пятна блика рождаются по всей длине русла: длину ленты берём из
-    // координаты вдоль русла, а не константой — иначе на короткой воде они
-    // появлялись бы за её концом.
-    let glintSpan = 0;
-    for (let index = 0; index < geometry.along.length; index += 1) {
-      if (geometry.along[index] > glintSpan) {
-        glintSpan = geometry.along[index];
-      }
-    }
     const foamPeriod = base * SCENE_WATER_RIVER.foamPeriodIpari;
     const foamMaskScale = 1 / (base * SCENE_WATER_RIVER.foamMaskIpari);
     const node = this.riverSurface.create({
@@ -925,12 +916,7 @@ export class SceneWaterService {
       sparkleIntensity: SCENE_WATER_RIVER.sparkleIntensity,
       glintShine: SCENE_WATER_RIVER.glintShine,
       glintIntensity: SCENE_WATER_RIVER.glintIntensity,
-      glintSpan,
-      glintLife: SCENE_WATER_RIVER.glintPatchLifeSeconds,
-      glintAlong: base * SCENE_WATER_RIVER.glintPatchAlongIpari,
-      glintAcross: base * SCENE_WATER_RIVER.glintPatchAcrossIpari,
-      glintSpeed: base * SCENE_WATER_RIVER.glintPatchSpeedIpari,
-      glintWarp: 1 / (base * SCENE_WATER_RIVER.glintPatchWarpIpari),
+      glintLife: SCENE_WATER_RIVER.glintLifeSeconds,
       foam,
       foamPeriod,
       foamDrift: SCENE_WATER_RIVER.foamDriftIpari / SCENE_WATER_RIVER.foamPeriodIpari,
