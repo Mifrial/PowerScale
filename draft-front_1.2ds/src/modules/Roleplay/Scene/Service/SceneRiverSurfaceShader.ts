@@ -173,11 +173,6 @@ const SURFACE_BIT = {
       // пятна не ползут ровной волной. Модуляция внутри альфы — иначе у уреза
       // появился бы светящийся ореол.
       vec3 film = uSkyColor * sky * (0.3 + 0.9 * flicker);
-      // ДИАГНОСТИКА: раз в восемь секунд плёнка поверхности гаснет на четыре
-      // секунды. Убрать после ответа.
-      float diagPhase = mod(uTime, 8.0);
-      float diagFilmOff = smoothstep(3.6, 4.0, diagPhase) * (1.0 - smoothstep(7.6, 8.0, diagPhase));
-      film *= 1.0 - diagFilmOff;
       float alpha = clamp(uBaseAlpha + fresnel * 0.1, 0.0, 1.0) * waterMask;
       vec3 foamColor = uFoamColor * foam;
       outColor = vec4(

@@ -206,7 +206,11 @@ const BODY_BIT = {
       float flicker = 0.55 + 0.45 * waterFbm(
         vChannel * uFlickerScale + uSeed - vec2(uTime * uFlickerSpeed, 0.0)
       );
-      water *= 1.0 + (flicker - 0.775) * uFlickerMix;
+      // ДИАГНОСТИКА: раз в восемь секунд маска пятен тела гаснет на четыре
+      // секунды. Убрать после ответа.
+      float diagPhase = mod(uTime, 8.0);
+      float diagMaskOff = smoothstep(3.6, 4.0, diagPhase) * (1.0 - smoothstep(7.6, 8.0, diagPhase));
+      water *= 1.0 + (flicker - 0.775) * uFlickerMix * (1.0 - diagMaskOff);
 
       // Каустика: оба слоя еле заметны и растянуты вдоль течения. Это не
       // главный рисунок дна, а слабый свет на песке.
