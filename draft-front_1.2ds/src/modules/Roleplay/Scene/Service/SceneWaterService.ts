@@ -90,6 +90,16 @@ interface FoamLayer {
 /** Движение слоя: снос вдоль русла или вихрь вокруг центра. */
 type WaterMotion = { kind: 'flow'; drift: ScenePoint } | { kind: 'swirl'; center: ScenePoint; rate: number };
 
+/**
+ * Сколько колонок поперёк русла у меша воды.
+ *
+ * Полоса из двух вершин на ряд — это квады шириной во всю реку. Диагональ
+ * такого квада идёт через всё русло, и на ней читается перелом узора
+ * (полосы, сходящиеся к берегу, «тигровая» вода). Колонки режут полосу на
+ * компактные ячейки, где интерполяция координаты русла уже не заметна.
+ */
+const RIBBON_COLUMNS = 8;
+
 /** Каустика по дну: подсвечивает, а не закрашивает. */
 const CAUSTICS_ALPHA = 0.2;
 
@@ -1494,15 +1504,14 @@ export class SceneWaterService {
       return null;
     }
 
-    const positions = new Float32Array(count * 4);
-    const along = new Float32Array(count * 2);
-    const across = new Float32Array(count * 2);
-    const indices = new Uint32Array((count - 1) * 6);
+    const positions = new Float32Array(count * (RIBBON_COLUMNS + 1) * 2);
+    const along = new Float32Array(count * (RIBBON_COLUMNS + 1));
+    const across = new Float32Array(count * (RIBBON_COLUMNS + 1));
+    const indices = new Uint32Array((count - 1) * RIBBON_COLUMNS * 6);
     for (let index = 0; index < count; index += 1) {
       const left = geometry.left[index];
       const right = geometry.right[index];
       const center = geometry.center[index];
-      const vertex = index * 2;
       // Нормаль наружу от осевой: по ней полоса расширяется на запас под накат.
       // Нормируем её, а не делим на полуширину: на изгибе внутренний край
       // подрезан кривизной, и деление ослабило бы запас и на внешнем краю.
@@ -1511,29 +1520,37 @@ export class SceneWaterService {
       const reach = Math.hypot(leftDx, leftDy);
       const outwardX = reach === 0 ? 0 : leftDx / reach;
       const outwardY = reach === 0 ? 0 : leftDy / reach;
-      positions[vertex * 2] = left[0] + outwardX * expand;
-      positions[vertex * 2 + 1] = left[1] + outwardY * expand;
-      positions[vertex * 2 + 2] = right[0] - outwardX * expand;
-      positions[vertex * 2 + 3] = right[1] - outwardY * expand;
+      const leftX = left[0] + outwardX * expand;
+      const leftY = left[1] + outwardY * expand;
+      const rightX = right[0] - outwardX * expand;
+      const rightY = right[1] - outwardY * expand;
       // Длина вдоль русла — по осевой. Отдельная длина каждого берега
       // сдвигала узор поперёк полосы на изгибе: внешний берег длиннее
       // внутреннего, и текстурные ряды шли косой, а не поперёк течения.
-      along[vertex] = geometry.lengths[index];
-      along[vertex + 1] = geometry.lengths[index];
+      const rowAlong = geometry.lengths[index];
       // Поперёк — фактический вынос кромки, а не половина ширины. На изгибе
       // внутренний край ограничен радиусом кривизны, и подставлять сюда
       // полную полуширину нельзя: масштаб узора менялся рывком от ряда к
       // ряду, и поперёк русла проступали полосы.
-      across[vertex] = Math.hypot(positions[vertex * 2] - center[0], positions[vertex * 2 + 1] - center[1]);
-      across[vertex + 1] = -Math.hypot(positions[vertex * 2 + 2] - center[0], positions[vertex * 2 + 3] - center[1]);
-      if (index < count - 1) {
-        const triangle = index * 6;
-        indices[triangle] = vertex;
-        indices[triangle + 1] = vertex + 1;
-        indices[triangle + 2] = vertex + 2;
-        indices[triangle + 3] = vertex + 1;
-        indices[triangle + 4] = vertex + 3;
-        indices[triangle + 5] = vertex + 2;
+      const leftAcross = Math.hypot(leftX - center[0], leftY - center[1]);
+      const rightAcross = -Math.hypot(rightX - center[0], rightY - center[1]);
+      for (let column = 0; column <= RIBBON_COLUMNS; column += 1) {
+        const share = column / RIBBON_COLUMNS;
+        const vertex = index * (RIBBON_COLUMNS + 1) + column;
+        positions[vertex * 2] = leftX + (rightX - leftX) * share;
+        positions[vertex * 2 + 1] = leftY + (rightY - leftY) * share;
+        along[vertex] = rowAlong;
+        across[vertex] = leftAcross + (rightAcross - leftAcross) * share;
+        if (index < count - 1 && column < RIBBON_COLUMNS) {
+          const next = vertex + RIBBON_COLUMNS + 1;
+          const triangle = (index * RIBBON_COLUMNS + column) * 6;
+          indices[triangle] = vertex;
+          indices[triangle + 1] = vertex + 1;
+          indices[triangle + 2] = next;
+          indices[triangle + 3] = vertex + 1;
+          indices[triangle + 4] = next + 1;
+          indices[triangle + 5] = next;
+        }
       }
     }
 

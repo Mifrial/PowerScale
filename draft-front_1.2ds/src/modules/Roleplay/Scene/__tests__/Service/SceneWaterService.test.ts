@@ -21,32 +21,53 @@ const geometryOf = (
   }
 ).ribbonGeometry.bind(water);
 
+/** Дуга окружности: ровная кривизна заданного радиуса. */
+function arc(radius: number, width: number, steps = 64): { points: ScenePoint[]; widths: number[] } {
+  const points: ScenePoint[] = [];
+  const widths: number[] = [];
+  for (let index = 0; index <= steps; index += 1) {
+    const angle = (Math.PI / 2) * (index / steps);
+    points.push([radius * Math.cos(angle), radius * Math.sin(angle)]);
+    widths.push(width);
+  }
+
+  return { points, widths };
+}
+
 describe('SceneWaterService ribbon geometry', () => {
+  it('делит полосу на колонки поперёк русла', () => {
+    const { points, widths } = arc(50, 150);
+    const shape: SceneShape = { type: 'path', points, widths };
+    const geometry = geometryOf(shape, 0.8, 0, [0, 0]);
+    const ribbon = ribbons.geometry(points, [], widths, 0.5);
+    const stride = geometry.across.length / ribbon.center.length;
+
+    // Полоса из двух вершин на ряд даёт квады шириной во всю реку: их
+    // диагонали идут через всё русло и читаются переломом узора.
+    expect(stride).toBeGreaterThan(4);
+    expect(geometry.positions.length).toBe(ribbon.center.length * stride * 2);
+    expect(geometry.indices.length).toBe((ribbon.center.length - 1) * (stride - 1) * 6);
+  });
+
   it('берёт поперечную координату по фактическому выносу кромки, а не по полуширине', () => {
     // Дуга радиусом 50 при полуширине 75: внутренний край ограничен
     // кривизной, и полная полуширина к нему уже не относится.
     const radius = 50;
     const width = 150;
     const expand = 25;
-    const points: ScenePoint[] = [];
-    const widths: number[] = [];
-    const steps = 64;
-    for (let index = 0; index <= steps; index += 1) {
-      const angle = (Math.PI / 2) * (index / steps);
-      points.push([radius * Math.cos(angle), radius * Math.sin(angle)]);
-      widths.push(width);
-    }
+    const { points, widths } = arc(radius, width);
     const shape: SceneShape = { type: 'path', points, widths };
     const geometry = geometryOf(shape, 0.8, expand, [0, 0]);
     const ribbon = ribbons.geometry(points, [], widths, 0.5);
+    const stride = geometry.across.length / ribbon.center.length;
 
-    // Инвариант: `across` — это расстояние от кромки до осевой в мире.
+    // Инвариант: `across` — это расстояние от точки до осевой в мире.
     // Совпадение масштаба важно шейдеру: по этой координате считаются волны,
     // каустика и профиль течения, и ошибка на изгибе даёт поперечные полосы.
-    for (let index = 0; index < ribbon.center.length; index += 1) {
-      const center = ribbon.center[index];
-      for (const side of [0, 1]) {
-        const vertex = index * 2 + side;
+    for (let row = 0; row < ribbon.center.length; row += 1) {
+      const center = ribbon.center[row];
+      for (let column = 0; column < stride; column += 1) {
+        const vertex = row * stride + column;
         const offset = Math.hypot(
           geometry.positions[vertex * 2] - center[0],
           geometry.positions[vertex * 2 + 1] - center[1],
@@ -55,9 +76,9 @@ describe('SceneWaterService ribbon geometry', () => {
       }
     }
 
-    const middle = Math.floor(ribbon.center.length / 2);
-    const inner = Math.abs(geometry.across[middle * 2]);
-    const outer = Math.abs(geometry.across[middle * 2 + 1]);
+    const middle = Math.floor(ribbon.center.length / 2) * stride;
+    const inner = Math.abs(geometry.across[middle]);
+    const outer = Math.abs(geometry.across[middle + stride - 1]);
     // Полуширина плюс запас — 100. Внутренний край ближе: иначе узор воды
     // сжимался бы вдвое на внутренней половине поворота.
     expect(outer).toBeGreaterThan(width / 2 + expand - 1);
@@ -72,9 +93,14 @@ describe('SceneWaterService ribbon geometry', () => {
     ];
     const widths = [200, 200, 200];
     const geometry = geometryOf({ type: 'path', points, widths }, 0.8, 0, [0, 0]);
+    const ribbon = ribbons.geometry(points, [], widths, 0.5);
+    const stride = geometry.along.length / ribbon.center.length;
 
-    for (let index = 0; index < geometry.along.length; index += 2) {
-      expect(geometry.along[index]).toBeCloseTo(geometry.along[index + 1], 6);
+    for (let row = 0; row < ribbon.center.length; row += 1) {
+      const first = geometry.along[row * stride];
+      for (let column = 1; column < stride; column += 1) {
+        expect(geometry.along[row * stride + column]).toBeCloseTo(first, 6);
+      }
     }
   });
 });
