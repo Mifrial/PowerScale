@@ -149,16 +149,22 @@ const BODY_BIT = {
       // осевой плюс расстояние до берега дают локальную полуширину русла.
       float acrossNorm = abs(vChannel.y) / max(0.0001, abs(vChannel.y) + depth);
       float flow = mix(uFlowBank, uFlowCenter, 1.0 - acrossNorm);
-      vec2 gradient = riverGradient(vChannel, uTime, uSeed, flow, uWaveA, uWaveB, uWaveC, uWaveEps)
-        * uWaveLod * uWaveBump;
-      // Шумовая рябь ломает ровные полосы направленных волн: без неё русло
-      // читается полосатым, как расчёска.
-      gradient += waterNoiseGradient(
-        vChannel, uSeed + 3.1, uTime, flow, uNoiseScaleA, uNoiseStretchA, uNoiseSpeedA
-      ) * uNoiseWeightA * uWaveLod;
-      gradient += waterNoiseGradient(
-        vChannel, uSeed + 17.3, uTime, flow, uNoiseScaleB, uNoiseStretchB, uNoiseSpeedB
-      ) * uNoiseWeightB * uWaveLod;
+      // В бурной воде волны выключены (uWaveLod 0), и весь этот наклон —
+      // девять fbm на пиксель — умножался бы на ноль. Ветка по юниформе
+      // однородна для всех пикселей и дешевле самих выборок шума.
+      vec2 gradient = vec2(0.0);
+      if (uWaveLod > 0.001) {
+        gradient = riverGradient(vChannel, uTime, uSeed, flow, uWaveA, uWaveB, uWaveC, uWaveEps)
+          * uWaveLod * uWaveBump;
+        // Шумовая рябь ломает ровные полосы направленных волн: без неё русло
+        // читается полосатым, как расчёска.
+        gradient += waterNoiseGradient(
+          vChannel, uSeed + 3.1, uTime, flow, uNoiseScaleA, uNoiseStretchA, uNoiseSpeedA
+        ) * uNoiseWeightA * uWaveLod;
+        gradient += waterNoiseGradient(
+          vChannel, uSeed + 17.3, uTime, flow, uNoiseScaleB, uNoiseStretchB, uNoiseSpeedB
+        ) * uNoiseWeightB * uWaveLod;
+      }
       gradient += waterObstacleSlope(vWorld, uTime);
       float shade = waterFbm(
         vec2(vChannel.x, vChannel.y * 1.4) * uShadeScale - vec2(uTime * uShadeSpeed, 0.0) + uSeed * 4.7

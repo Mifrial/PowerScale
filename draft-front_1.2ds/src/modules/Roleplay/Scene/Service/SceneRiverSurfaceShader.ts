@@ -96,9 +96,19 @@ const SURFACE_BIT = {
       ${WATER_NOISE_GLSL}
       ${waterObstacleGlsl()}
 
-      /** Псевдослучайное число из номера генерации. */
+      /**
+       * Псевдослучайное число из номера генерации.
+       *
+       * Номер сначала заворачивается по модулю: синус от больших аргументов
+       * теряет точность, и через час работы генерации становились почти
+       * одинаковыми — их наложение давало длинные полосы.
+       */
       float glintHash(float value) {
-        return fract(sin(value * 127.1 + 311.7) * 43758.5453);
+        float x = fract(mod(value, 4096.0) * 0.1031);
+        x *= x + 33.33;
+        x *= x + x;
+
+        return fract(x);
       }
 
       /**
@@ -108,7 +118,7 @@ const SURFACE_BIT = {
        * Масштаб, скорость и сид берутся из номера генерации, поэтому каждый
        * раз рисунок новый, а не повтор одного узора.
        */
-      float patchGeneration(float slot, vec2 channel, float time) {
+      float patchGeneration(float slot, vec2 channel, float age) {
         float place = glintHash(slot);
         float lift = glintHash(slot + 7.31);
         float turn = glintHash(slot + 13.7);
@@ -117,14 +127,17 @@ const SURFACE_BIT = {
         vec2 shift = vec2(place * 31.0, lift * 23.0);
         // Узор вытянут вдоль русла: пятна на воде длиннее, чем шире.
         vec2 flow = vec2(channel.x * uPatchStretch, channel.y);
-        float sparkleA = smoothstep(0.4, 0.6, waterFbm(flow * scale + shift - vec2(time * speed, 0.0)));
+        // Снос считается от рождения генерации, а не от начала сцены: смещение
+        // остаётся маленьким, и через час работы точность не разъезжается.
+        float drift = age * speed;
+        float sparkleA = smoothstep(0.4, 0.6, waterFbm(flow * scale + shift - vec2(drift, 0.0)));
         float sparkleB = smoothstep(
           0.4,
           0.6,
-          waterFbm(flow * scale * 1.7 + shift - vec2(time * speed * 1.6, 7.1))
+          waterFbm(flow * scale * 1.7 + shift - vec2(drift * 1.6, 7.1))
         );
         float wide = 0.55 + 0.45 * waterFbm(
-          flow * scale * 0.22 + shift + vec2(turn * 11.0, 3.7) - vec2(time * speed * 0.35, 0.0)
+          flow * scale * 0.22 + shift + vec2(turn * 11.0, 3.7) - vec2(drift * 0.35, 0.0)
         );
 
         return max(sparkleA, sparkleB) * wide;
@@ -146,15 +159,21 @@ const SURFACE_BIT = {
       float depth = max(edgeDist, 0.0);
       float acrossNorm = abs(vChannel.y) / max(0.0001, abs(vChannel.y) + depth);
       float flow = mix(uFlowBank, uFlowCenter, 1.0 - acrossNorm);
-      // Нормаль поверхности из суммы направленных волн.
-      vec2 gradient = riverGradient(vChannel, uTime, uSeed, flow, uWaveA, uWaveB, uWaveC, uWaveEps)
-        * uWaveLod * uWaveBump;
-      gradient += waterNoiseGradient(
-        vChannel, uSeed + 3.1, uTime, flow, uNoiseScaleA, uNoiseStretchA, uNoiseSpeedA
-      ) * uNoiseWeightA * uWaveLod;
-      gradient += waterNoiseGradient(
-        vChannel, uSeed + 17.3, uTime, flow, uNoiseScaleB, uNoiseStretchB, uNoiseSpeedB
-      ) * uNoiseWeightB * uWaveLod;
+      // Нормаль поверхности из суммы направленных волн. В бурной воде волны
+      // выключены (uWaveLod 0), и вся эта арифметика — девять fbm на пиксель —
+      // умножалась бы на ноль. Ветка по юниформе однородна для всех пикселей,
+      // поэтому стоит дешевле, чем сами выборки шума.
+      vec2 gradient = vec2(0.0);
+      if (uWaveLod > 0.001) {
+        gradient = riverGradient(vChannel, uTime, uSeed, flow, uWaveA, uWaveB, uWaveC, uWaveEps)
+          * uWaveLod * uWaveBump;
+        gradient += waterNoiseGradient(
+          vChannel, uSeed + 3.1, uTime, flow, uNoiseScaleA, uNoiseStretchA, uNoiseSpeedA
+        ) * uNoiseWeightA * uWaveLod;
+        gradient += waterNoiseGradient(
+          vChannel, uSeed + 17.3, uTime, flow, uNoiseScaleB, uNoiseStretchB, uNoiseSpeedB
+        ) * uNoiseWeightB * uWaveLod;
+      }
       gradient += waterObstacleSlope(vWorld, uTime);
       vec3 normal = normalize(vec3(-gradient, 1.0));
 
@@ -162,17 +181,23 @@ const SURFACE_BIT = {
       // следующая разгорается, а предыдущая гаснет. Берём ярчайшее из трёх, а
       // не среднее: среднее двух независимых рисунков мельче и бледнее
       // каждого, и река синхронно тускнеет на каждом переходе.
-      float patchStep = max(0.001, uPatchLife / 3.0);
-      float patchSlot = floor(uTime / patchStep);
-      float patchRise = (uTime - patchSlot * patchStep) / patchStep;
-      float patchFall = 1.0 - patchRise;
-      float patches = max(
-        max(
-          patchGeneration(patchSlot, vChannel, uTime) * patchRise,
-          patchGeneration(patchSlot - 1.0, vChannel, uTime)
-        ),
-        patchGeneration(patchSlot - 2.0, vChannel, uTime) * patchFall
-      );
+      // В спокойной воде пятен нет (uPatchShare 0): три генерации по три fbm
+      // на пиксель — самая дорогая часть шейдера, и считать её незачем.
+      float patches = 1.0;
+      if (uPatchShare > 0.001) {
+        float patchStep = max(0.001, uPatchLife / 3.0);
+        float patchSlot = floor(uTime / patchStep);
+        float patchAge = uTime - patchSlot * patchStep;
+        float patchRise = patchAge / patchStep;
+        float patchFall = 1.0 - patchRise;
+        patches = max(
+          max(
+            patchGeneration(patchSlot, vChannel, patchAge) * patchRise,
+            patchGeneration(patchSlot - 1.0, vChannel, patchAge + patchStep)
+          ),
+          patchGeneration(patchSlot - 2.0, vChannel, patchAge + 2.0 * patchStep) * patchFall
+        );
+      }
       // Пятна работают в две стороны: где узор в силе — солнечный блик, где
       // узор слабый — мягкая тень. Так контраст есть, а перебора ярких слоёв,
       // который засвечивал реку, нет: тень гасит то, что блик добавил.
@@ -180,7 +205,6 @@ const SURFACE_BIT = {
       float facing = max(dot(normal, halfDir), 0.0);
       // В спокойной воде узор пятен выключен: блик живёт только наклонами
       // волн, как было до пятен.
-      patches = mix(1.0, patches, uPatchShare);
       float glint = pow(facing, uGlintShine) * uGlintIntensity * patches;
       float patchAlpha = (1.0 - patches) * uPatchMix;
       vec3 patchShade = uPatchColor * patchAlpha;
@@ -188,12 +212,15 @@ const SURFACE_BIT = {
       // Широкая маска пятен плёнки: масштаб и скорость намеренно не совпадают
       // с бликом, иначе пятна вспыхивают в одних и тех же кусках воды.
       float flicker = 0.55 + 0.45 * waterFbm(
-        vChannel * uSparkleScale * 0.22 + uSeed - vec2(uTime * uSparkleSpeed * 0.35, 0.0) + vec2(0.0, 3.7)
+        vChannel * uSparkleScale * 0.22
+          + uSeed
+          - vec2(mod(uTime * uSparkleSpeed, 4096.0) * 0.35, 0.0)
+          + vec2(0.0, 3.7)
       );
 
       // Мелкие искры: независимые вспышки в ячейках. Сетку сносит течением,
       // поэтому искра не мигает на одном и том же месте.
-      vec2 sparklePoint = vChannel * uSparkleScale - vec2(uTime * uSparkleSpeed, 0.0);
+      vec2 sparklePoint = vChannel * uSparkleScale - vec2(mod(uTime * uSparkleSpeed, 4096.0), 0.0);
       float sparkleFine = sparkleCells(sparklePoint, uTime, uSparklePulse, 0.982);
       float sparks = sparkleFine * uSparkleIntensity;
 
@@ -214,7 +241,11 @@ const SURFACE_BIT = {
       float foam = foamTex * foamBand * (0.15 + 0.85 * foamMask) * uFoamAlpha
         + foamLine * uFoamLineAlpha;
       foam = clamp(foam, 0.0, 1.0);
-      float rockFoam = waterObstacleFoam(vWorld, rockContact, uTime) * (0.6 + 0.4 * foamMask) * uFoamAlpha;
+      // Ядро у камня постоянно, поэтому прибрежная маска его почти не гасит:
+      // иначе кромка рвалась там, где у уреза случайно слабая пена. Общая
+      // альфа пены сюда не множится: у камня пена плотная, иначе она читается
+      // серой полосой, а не пеной.
+      float rockFoam = waterObstacleFoam(vWorld, rockContact, uTime) * (0.82 + 0.18 * foamMask);
       foam = clamp(foam + rockFoam, 0.0, 1.0);
 
       // Фейковое небо: слабое, чтобы река не превращалась в морскую гладь.

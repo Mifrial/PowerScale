@@ -316,4 +316,25 @@ describe('шейдеры воды', () => {
     expect(source).toContain('glint');
     expect(source.match(/max\(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
   });
+
+  it('не деградирует на длинной дистанции: хеш по модулю и снос от рождения генерации', () => {
+    const surface = new SceneRiverSurfaceShader().create(riverSurfaceOptions());
+    const body = new SceneRiverBodyShader().create(riverBodyOptions());
+    const surfaceSource = String(
+      (surface.shader as unknown as { glProgram: { fragment: unknown } }).glProgram.fragment,
+    );
+    const bodySource = String((body.shader as unknown as { glProgram: { fragment: unknown } }).glProgram.fragment);
+
+    // Синус от больших аргументов через час работы терял точность: генерации
+    // становились почти одинаковыми и наложением давали длинные полосы.
+    expect(surfaceSource).toContain('mod(value, 4096.0)');
+    // Снос пятен считается от возраста генерации, а не от начала сцены.
+    expect(surfaceSource).toContain('float drift = age * speed;');
+    expect(surfaceSource).toContain('patchGeneration(patchSlot, vChannel, patchAge)');
+    // Плёнка и искры тоже не тянут смещение от t=0.
+    expect(surfaceSource).toContain('mod(uTime * uSparkleSpeed, 4096.0)');
+    // Волны в бурной воде выключены: наклон не считается на каждом пикселе.
+    expect(bodySource).toContain('if (uWaveLod > 0.001) {');
+    expect(surfaceSource).toContain('if (uWaveLod > 0.001) {');
+  });
 });
