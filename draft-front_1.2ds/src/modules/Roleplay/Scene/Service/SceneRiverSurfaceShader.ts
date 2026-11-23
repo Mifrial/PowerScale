@@ -68,9 +68,12 @@ const SURFACE_BIT = {
       uniform float uSparkleIntensity;
       uniform float uGlintShine;
       uniform float uGlintIntensity;
-      uniform float uGlintScaleStep;
-      uniform float uGlintSpeedStep;
-      uniform float uGlintCycle;
+      uniform float uGlintSpan;
+      uniform float uGlintLife;
+      uniform float uGlintAlong;
+      uniform float uGlintAcross;
+      uniform float uGlintSpeed;
+      uniform float uGlintWarp;
 
 
       uniform sampler2D uFoam;
@@ -93,22 +96,30 @@ const SURFACE_BIT = {
       ${WATER_NOISE_GLSL}
       ${waterObstacleGlsl()}
 
+      /** Псевдослучайное число из номера пятна: место, размер и наклон. */
+      float glintHash(float value) {
+        return fract(sin(value * 127.1 + 311.7) * 43758.5453);
+      }
+
       /**
-       * Пятна блика одной генерации.
+       * Одно светлое пятно блика.
        *
-       * Масштаб, скорость и сид задаются снаружи: наборы должны быть
-       * независимыми, иначе смена поколений читается как повтор одного узора.
+       * Место, размер и рыхлость берутся из номера пятна, поэтому каждое
+       * следующее появляется в новом месте и смена читается. Пятно едет
+       * вдоль русла, а его край рвёт шум: ровный эллипс выглядел бы наклейкой.
        */
-      float glintPatches(vec2 channel, vec2 seed, float time, float scaleMul, float speedMul, float seedShift) {
-        vec2 point = channel * uSparkleScale * scaleMul;
-        vec2 shift = seed * seedShift + vec2(seedShift * 7.3, seedShift * 3.1);
-        float speed = time * uSparkleSpeed * speedMul;
-        float sparkleA = smoothstep(0.4, 0.6, waterFbm(point + shift - vec2(speed, 0.0)));
-        float sparkleB = smoothstep(0.4, 0.6, waterFbm(point * 1.7 + shift - vec2(speed * 1.6, 7.1)));
-        float wide = 0.55 + 0.45 * waterFbm(
-          point * 0.22 + shift - vec2(speed * 0.35, 0.0) + vec2(0.0, 3.7)
-        );
-        return max(sparkleA, sparkleB) * wide;
+      float glintPatch(float slot, vec2 channel, float age) {
+        float place = glintHash(slot);
+        float lift = glintHash(slot + 7.31) - 0.5;
+        float size = 0.7 + 0.6 * glintHash(slot + 13.7);
+        float alongCenter = mix(0.12, 0.88, place) * uGlintSpan + uGlintSpeed * age;
+        vec2 delta = channel - vec2(alongCenter, lift * uGlintAcross * 0.8);
+        vec2 point = delta / vec2(uGlintAlong * size, uGlintAcross);
+        float warp = waterFbm(
+          channel * uGlintWarp + vec2(place * 37.0, lift * 41.0) - vec2(age * 0.4, 0.0)
+        ) - 0.5;
+
+        return 1.0 - smoothstep(0.6, 1.0, length(point) + warp * 0.7);
       }
     `,
     main: `
@@ -141,34 +152,19 @@ const SURFACE_BIT = {
 
       vec3 halfDir = normalize(normalize(uSun) + vec3(0.0, 0.0, 1.0));
       float facing = max(dot(normal, halfDir), 0.0);
-      // Пятна блика: четыре независимых набора со своим сидом, масштабом и
-      // скоростью. Вес идёт по кругу — пара соседних наборов перетекает друг
-      // в друга, поэтому рисунок быстро меняется, а не ползёт одной волной.
-      float glintSlot = mod(uTime * uGlintCycle, 4.0);
-      float glintIndex = floor(glintSlot);
-      float glintBlend = glintSlot - glintIndex;
-      float glintNext = mod(glintIndex + 1.0, 4.0);
-      float glintFirst = glintPatches(
-        vChannel,
-        uSeed,
-        uTime,
-        1.0 + uGlintScaleStep * glintIndex,
-        1.0 - uGlintSpeedStep * glintIndex,
-        1.0 + 1.7 * glintIndex
-      );
-      float glintSecond = glintPatches(
-        vChannel,
-        uSeed,
-        uTime,
-        1.0 + uGlintScaleStep * glintNext,
-        1.0 - uGlintSpeedStep * glintNext,
-        1.0 + 1.7 * glintNext
-      );
-      // Смешивание по квадратам: линейное на середине перехода гасит воду до
-      // ровной плёнки, а так контраст держится постоянным.
-      float patches = sqrt(
-        mix(glintFirst * glintFirst, glintSecond * glintSecond, glintBlend)
-      );
+      // Не больше двух пятен сразу: одно рождается, другое в это время гаснет.
+      // Новое берёт новое место и форму из своего номера, поэтому смена видна,
+      // а вода не забивается узором. Веса по синусу в квадрате дают в сумме
+      // единицу: пока одно разгорается, другое ровно на столько же гаснет.
+      float patchStep = max(0.001, uGlintLife * 0.5);
+      float patchSlot = floor(uTime / patchStep);
+      float patchAge = uTime - patchSlot * patchStep;
+      float patchAgePrev = patchAge + patchStep;
+      float patchRise = sin(3.14159265 * patchAge / max(0.001, uGlintLife));
+      float patchFall = sin(3.14159265 * patchAgePrev / max(0.001, uGlintLife));
+      float patches =
+        glintPatch(patchSlot, vChannel, patchAge) * patchRise * patchRise
+        + glintPatch(patchSlot - 1.0, vChannel, patchAgePrev) * patchFall * patchFall;
       float glint = pow(facing, uGlintShine) * uGlintIntensity * patches;
 
       // Широкая маска пятен плёнки: масштаб и скорость намеренно не совпадают
@@ -274,12 +270,18 @@ export interface SceneRiverSurfaceOptions {
   glintShine: number;
   /** Яркость солнечного блика. */
   glintIntensity: number;
-  /** Шаг масштаба между генерациями пятен блика. */
-  glintScaleStep: number;
-  /** Шаг скорости между генерациями пятен блика. */
-  glintSpeedStep: number;
-  /** Сколько генераций пятен проходит за секунду. */
-  glintCycle: number;
+  /** Участок русла, по которому рождаются пятна блика, единицы сцены. */
+  glintSpan: number;
+  /** Сколько живёт одно пятно блика, секунды. */
+  glintLife: number;
+  /** Длина пятна вдоль русла, единицы сцены. */
+  glintAlong: number;
+  /** Полуширина пятна поперёк русла, единицы сцены. */
+  glintAcross: number;
+  /** Снос пятна вдоль русла, единицы сцены в секунду. */
+  glintSpeed: number;
+  /** Масштаб шума, рвущего край пятна. */
+  glintWarp: number;
   /** Текстура пены. */
   foam: Texture;
   /** Тайл пены вдоль русла, единицы сцены. */
@@ -359,9 +361,12 @@ export class SceneRiverSurfaceShader {
       uSparkleIntensity: { value: options.sparkleIntensity, type: 'f32' },
       uGlintShine: { value: options.glintShine, type: 'f32' },
       uGlintIntensity: { value: options.glintIntensity, type: 'f32' },
-      uGlintScaleStep: { value: options.glintScaleStep, type: 'f32' },
-      uGlintSpeedStep: { value: options.glintSpeedStep, type: 'f32' },
-      uGlintCycle: { value: options.glintCycle, type: 'f32' },
+      uGlintSpan: { value: options.glintSpan, type: 'f32' },
+      uGlintLife: { value: options.glintLife, type: 'f32' },
+      uGlintAlong: { value: options.glintAlong, type: 'f32' },
+      uGlintAcross: { value: options.glintAcross, type: 'f32' },
+      uGlintSpeed: { value: options.glintSpeed, type: 'f32' },
+      uGlintWarp: { value: options.glintWarp, type: 'f32' },
       uFoamPeriod: { value: options.foamPeriod, type: 'f32' },
       uFoamDrift: { value: options.foamDrift, type: 'f32' },
       uFoamMaskScale: { value: options.foamMaskScale, type: 'f32' },

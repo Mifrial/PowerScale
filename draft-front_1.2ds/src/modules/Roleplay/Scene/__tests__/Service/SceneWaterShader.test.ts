@@ -249,9 +249,12 @@ const riverSurfaceOptions = (): SceneRiverSurfaceOptions => ({
   sparkleIntensity: 1.2,
   glintShine: 48,
   glintIntensity: 0.8,
-  glintScaleStep: 0.18,
-  glintSpeedStep: 0.22,
-  glintCycle: 0.67,
+  glintSpan: 2000,
+  glintLife: 7,
+  glintAlong: 140,
+  glintAcross: 70,
+  glintSpeed: 8,
+  glintWarp: 0.01,
   foam: Texture.WHITE,
   foamPeriod: 160,
   foamDrift: 0.06,
@@ -301,12 +304,12 @@ describe('шейдеры воды', () => {
     const program = (surface.shader as unknown as { glProgram: { fragment: unknown } }).glProgram;
     const source = String(program.fragment);
 
-    // Одна маска пятен ползла бы ровной волной и читалась наклейкой: нужен
-    // набор генераций с разными масштабом и скоростью и перекрёстный вес.
-    expect(source).toContain('glintPatches');
-    expect(source).toContain('uGlintScaleStep');
-    expect(source).toContain('uGlintSpeedStep');
-    expect(source).toContain('uGlintCycle');
-    expect(source).toContain('glintBlend');
+    // Не больше двух пятен сразу: одно рождается, другое гаснет. Веса по
+    // синусу в квадрате дают в сумме единицу, поэтому вода не мигает.
+    expect(source).toContain('glintPatch');
+    expect(source).toContain('uGlintSpan');
+    expect(source).toContain('uGlintLife');
+    expect(source).toContain('patchRise');
+    expect(source).toContain('patchFall');
   });
 });
