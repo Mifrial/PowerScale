@@ -249,9 +249,9 @@ const riverSurfaceOptions = (): SceneRiverSurfaceOptions => ({
   sparkleIntensity: 1.2,
   glintShine: 48,
   glintIntensity: 0.8,
-  glintAltScale: 1.35,
-  glintAltSpeed: 0.62,
-  glintCycle: 0.57,
+  glintScaleStep: 0.18,
+  glintSpeedStep: 0.22,
+  glintCycle: 0.67,
   foam: Texture.WHITE,
   foamPeriod: 160,
   foamDrift: 0.06,
@@ -301,11 +301,12 @@ describe('шейдеры воды', () => {
     const program = (surface.shader as unknown as { glProgram: { fragment: unknown } }).glProgram;
     const source = String(program.fragment);
 
-    // Одна маска пятен ползла бы ровной волной и читалась наклейкой: нужны
-    // вторая генерация с другим масштабом/скоростью и перекрёстный вес.
-    expect(source).toContain('uGlintAltScale');
-    expect(source).toContain('uGlintAltSpeed');
+    // Одна маска пятен ползла бы ровной волной и читалась наклейкой: нужен
+    // набор генераций с разными масштабом и скоростью и перекрёстный вес.
+    expect(source).toContain('glintPatches');
+    expect(source).toContain('uGlintScaleStep');
+    expect(source).toContain('uGlintSpeedStep');
     expect(source).toContain('uGlintCycle');
-    expect(source).toContain('patchesCross');
+    expect(source).toContain('glintBlend');
   });
 });

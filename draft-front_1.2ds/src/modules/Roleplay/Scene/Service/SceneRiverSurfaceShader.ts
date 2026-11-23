@@ -68,9 +68,10 @@ const SURFACE_BIT = {
       uniform float uSparkleIntensity;
       uniform float uGlintShine;
       uniform float uGlintIntensity;
-      uniform float uGlintAltScale;
-      uniform float uGlintAltSpeed;
+      uniform float uGlintScaleStep;
+      uniform float uGlintSpeedStep;
       uniform float uGlintCycle;
+
 
       uniform sampler2D uFoam;
       uniform float uFoamPeriod;
@@ -91,6 +92,24 @@ const SURFACE_BIT = {
 
       ${WATER_NOISE_GLSL}
       ${waterObstacleGlsl()}
+
+      /**
+       * Пятна блика одной генерации.
+       *
+       * Масштаб, скорость и сид задаются снаружи: наборы должны быть
+       * независимыми, иначе смена поколений читается как повтор одного узора.
+       */
+      float glintPatches(vec2 channel, vec2 seed, float time, float scaleMul, float speedMul, float seedShift) {
+        vec2 point = channel * uSparkleScale * scaleMul;
+        vec2 shift = seed * seedShift + vec2(seedShift * 7.3, seedShift * 3.1);
+        float speed = time * uSparkleSpeed * speedMul;
+        float sparkleA = smoothstep(0.4, 0.6, waterFbm(point + shift - vec2(speed, 0.0)));
+        float sparkleB = smoothstep(0.4, 0.6, waterFbm(point * 1.7 + shift - vec2(speed * 1.6, 7.1)));
+        float wide = 0.55 + 0.45 * waterFbm(
+          point * 0.22 + shift - vec2(speed * 0.35, 0.0) + vec2(0.0, 3.7)
+        );
+        return max(sparkleA, sparkleB) * wide;
+      }
     `,
     main: `
       vec2 fieldUv = (vWorld - uFieldRect.xy) / uFieldRect.zw;
@@ -122,56 +141,41 @@ const SURFACE_BIT = {
 
       vec3 halfDir = normalize(normalize(uSun) + vec3(0.0, 0.0, 1.0));
       float facing = max(dot(normal, halfDir), 0.0);
-      // Высокая степень делает блики мелкими и живыми, а не белой плёнкой.
-      // Две маски искр разного масштаба: блики вспыхивают и гаснут, а не
-      // плывут одной светлой лентой.
-      float sparkleA = smoothstep(
-        0.4,
-        0.6,
-        waterFbm(vChannel * uSparkleScale + uSeed - vec2(uTime * uSparkleSpeed, 0.0))
+      // Пятна блика: четыре независимых набора со своим сидом, масштабом и
+      // скоростью. Вес идёт по кругу — пара соседних наборов перетекает друг
+      // в друга, поэтому рисунок быстро меняется, а не ползёт одной волной.
+      float glintSlot = mod(uTime * uGlintCycle, 4.0);
+      float glintIndex = floor(glintSlot);
+      float glintBlend = glintSlot - glintIndex;
+      float glintNext = mod(glintIndex + 1.0, 4.0);
+      float glintFirst = glintPatches(
+        vChannel,
+        uSeed,
+        uTime,
+        1.0 + uGlintScaleStep * glintIndex,
+        1.0 - uGlintSpeedStep * glintIndex,
+        1.0 + 1.7 * glintIndex
       );
-      float sparkleB = smoothstep(
-        0.4,
-        0.6,
-        waterFbm(vChannel * uSparkleScale * 1.7 + uSeed - vec2(uTime * uSparkleSpeed * 1.6, 7.1))
+      float glintSecond = glintPatches(
+        vChannel,
+        uSeed,
+        uTime,
+        1.0 + uGlintScaleStep * glintNext,
+        1.0 - uGlintSpeedStep * glintNext,
+        1.0 + 1.7 * glintNext
       );
-      // Широкая маска пятен: модулирует яркость плёнки. Масштаб и скорость
-      // намеренно не совпадают с искрами, иначе блики вспыхивают в одних и
-      // тех же кусках воды.
+      // Смешивание по квадратам: линейное на середине перехода гасит воду до
+      // ровной плёнки, а так контраст держится постоянным.
+      float patches = sqrt(
+        mix(glintFirst * glintFirst, glintSecond * glintSecond, glintBlend)
+      );
+      float glint = pow(facing, uGlintShine) * uGlintIntensity * patches;
+
+      // Широкая маска пятен плёнки: масштаб и скорость намеренно не совпадают
+      // с бликом, иначе пятна вспыхивают в одних и тех же кусках воды.
       float flicker = 0.55 + 0.45 * waterFbm(
         vChannel * uSparkleScale * 0.22 + uSeed - vec2(uTime * uSparkleSpeed * 0.35, 0.0) + vec2(0.0, 3.7)
       );
-      float patchesA = max(sparkleA, sparkleB) * flicker;
-
-      // Вторая генерация тех же пятен: другой сид, масштаб и скорость. Пока
-      // одна разгорается, другая гаснет, поэтому рисунок живёт и не ползёт
-      // одной волной. Перекрёстный вес по квадратам держит контраст ровным:
-      // линейное смешение на середине перехода гасило бы воду до плёнки.
-      float sparkleAltA = smoothstep(
-        0.4,
-        0.6,
-        waterFbm(
-          vChannel * uSparkleScale * uGlintAltScale + uSeed * 1.9
-            - vec2(uTime * uSparkleSpeed * uGlintAltSpeed, 23.7)
-        )
-      );
-      float sparkleAltB = smoothstep(
-        0.4,
-        0.6,
-        waterFbm(
-          vChannel * uSparkleScale * uGlintAltScale * 1.7 + uSeed * 1.9
-            - vec2(uTime * uSparkleSpeed * uGlintAltSpeed * 1.4, 41.3)
-        )
-      );
-      float flickerAlt = 0.55 + 0.45 * waterFbm(
-        vChannel * uSparkleScale * uGlintAltScale * 0.22 + uSeed * 1.9
-          - vec2(uTime * uSparkleSpeed * uGlintAltSpeed * 0.35, 17.9)
-      );
-      float patchesB = max(sparkleAltA, sparkleAltB) * flickerAlt;
-      float patchesCross = 0.5 - 0.5 * cos(uTime * uGlintCycle + uSeed.x * 6.2831853);
-      float patches = sqrt(mix(patchesA * patchesA, patchesB * patchesB, patchesCross));
-
-      float glint = pow(facing, uGlintShine) * uGlintIntensity * patches;
 
       // Мелкие искры: независимые вспышки в ячейках. Сетку сносит течением,
       // поэтому искра не мигает на одном и том же месте.
@@ -270,11 +274,11 @@ export interface SceneRiverSurfaceOptions {
   glintShine: number;
   /** Яркость солнечного блика. */
   glintIntensity: number;
-  /** Масштаб второй генерации пятен блика относительно первой. */
-  glintAltScale: number;
-  /** Скорость второй генерации пятен блика относительно первой. */
-  glintAltSpeed: number;
-  /** Угловая скорость смены поколений пятен, радиан в секунду. */
+  /** Шаг масштаба между генерациями пятен блика. */
+  glintScaleStep: number;
+  /** Шаг скорости между генерациями пятен блика. */
+  glintSpeedStep: number;
+  /** Сколько генераций пятен проходит за секунду. */
   glintCycle: number;
   /** Текстура пены. */
   foam: Texture;
@@ -355,8 +359,8 @@ export class SceneRiverSurfaceShader {
       uSparkleIntensity: { value: options.sparkleIntensity, type: 'f32' },
       uGlintShine: { value: options.glintShine, type: 'f32' },
       uGlintIntensity: { value: options.glintIntensity, type: 'f32' },
-      uGlintAltScale: { value: options.glintAltScale, type: 'f32' },
-      uGlintAltSpeed: { value: options.glintAltSpeed, type: 'f32' },
+      uGlintScaleStep: { value: options.glintScaleStep, type: 'f32' },
+      uGlintSpeedStep: { value: options.glintSpeedStep, type: 'f32' },
       uGlintCycle: { value: options.glintCycle, type: 'f32' },
       uFoamPeriod: { value: options.foamPeriod, type: 'f32' },
       uFoamDrift: { value: options.foamDrift, type: 'f32' },
