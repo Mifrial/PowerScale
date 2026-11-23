@@ -70,6 +70,10 @@ export class SceneRibbonService {
 
     const left: ScenePoint[] = [];
     const right: ScenePoint[] = [];
+    // Радиус кривизны у соседних рядов может отличаться в разы: жёсткий
+    // предел тогда включается на одном ряду, и внутренняя кромка делает
+    // ступеньку. Сглаживаем пределы вдоль ленты, оставаясь под радиусом.
+    const limits = this.smoothLimits(center.map((_, index) => this.innerLimit(center, index)));
     for (let index = 0; index < center.length; index += 1) {
       const half = flatWidths[index] / 2 + pad;
       const normal = this.edgeNormal(center, index);
@@ -77,16 +81,27 @@ export class SceneRibbonService {
       // кривизны: иначе он складывается петлёй, и полоса рисует веер
       // перекрывающихся треугольников. Внешний край не ограничиваем.
       const side = this.innerSide(center, index);
-      const limit = this.innerLimit(center, index);
-      const leftHalf = side < 0 ? Math.min(half, limit) : half;
-      const rightHalf = side > 0 ? Math.min(half, limit) : half;
+      const limit = limits[index];
+      const leftHalf = side < 0 ? this.softLimit(half, limit) : half;
+      const rightHalf = side > 0 ? this.softLimit(half, limit) : half;
       left.push([center[index][0] + normal[0] * leftHalf, center[index][1] + normal[1] * leftHalf]);
       right.push([center[index][0] - normal[0] * rightHalf, center[index][1] - normal[1] * rightHalf]);
     }
 
     if (samples.length > 0) {
-      this.extendEnd(samples[0], center, flatWidths, lengths, left, right, pad, -startPad, true);
-      this.extendEnd(samples[samples.length - 1], center, flatWidths, lengths, left, right, pad, endPad, false);
+      this.extendEnd(samples[0], center, flatWidths, lengths, left, right, pad, -startPad, true, limits[0]);
+      this.extendEnd(
+        samples[samples.length - 1],
+        center,
+        flatWidths,
+        lengths,
+        left,
+        right,
+        pad,
+        endPad,
+        false,
+        limits[limits.length - 1],
+      );
     }
 
     return { center, widths: flatWidths, lengths, left, right };
@@ -145,16 +160,21 @@ export class SceneRibbonService {
 
   /**
    * Сторона поворота: `-1` — внутренний край слева, `1` — справа, `0` —
-   * прямая или конец ленты.
+   * прямая.
+   *
+   * На концах берётся знак ближайшего внутреннего ряда: иначе у торца предел
+   * кривизны не применялся бы вовсе, и кромка на стыке с лентой делала бы
+   * ступеньку.
    */
   private innerSide(center: readonly ScenePoint[], index: number): -1 | 0 | 1 {
-    if (index <= 0 || index >= center.length - 1) {
+    if (center.length < 3) {
       return 0;
     }
 
-    const previous = center[index - 1];
-    const point = center[index];
-    const next = center[index + 1];
+    const middle = Math.max(1, Math.min(center.length - 2, index));
+    const previous = center[middle - 1];
+    const point = center[middle];
+    const next = center[middle + 1];
     const cross = (point[0] - previous[0]) * (next[1] - point[1]) - (point[1] - previous[1]) * (next[0] - point[0]);
     if (cross > 1e-9) {
       return -1;
@@ -168,6 +188,65 @@ export class SceneRibbonService {
     const radius = this.curvatureRadius(center, index);
 
     return Number.isFinite(radius) ? radius * 0.82 : Number.POSITIVE_INFINITY;
+  }
+
+  /**
+   * Мягкий предел полуширины.
+   *
+   * Жёсткий `min` давал на внутреннем краю линию перелома: ширина перестаёт
+   * расти рывком, и узор, привязанный к поперечной координате, менял масштаб
+   * скачком. В воде это читалось поперечной полосой на повороте.
+   */
+  private softLimit(half: number, limit: number): number {
+    if (!Number.isFinite(limit)) {
+      return half;
+    }
+
+    const blend = Math.max(1e-6, limit * 0.08);
+    const weight = Math.max(0, Math.min(1, 0.5 + ((limit - half) * 0.5) / blend));
+
+    return limit + (half - limit) * weight - blend * weight * (1 - weight);
+  }
+
+  /**
+   * Пределы по рядам без ступенек: сначала нижняя огибающая по соседям,
+   * потом среднее.
+   *
+   * Огибающая не даёт среднему выйти за радиус кривизны: каждый усредняемый
+   * предел не больше радиуса своего ряда. Так предел включается на несколько
+   * рядов раньше, зато без скачка.
+   */
+  private smoothLimits(limits: readonly number[]): number[] {
+    const radius = 2;
+    const lower = limits.map((value, index) => {
+      let bound = value;
+      for (let offset = 1; offset <= radius; offset += 1) {
+        const before = limits[index - offset];
+        const after = limits[index + offset];
+        if (before !== undefined) {
+          bound = Math.min(bound, before);
+        }
+        if (after !== undefined) {
+          bound = Math.min(bound, after);
+        }
+      }
+
+      return bound;
+    });
+
+    return lower.map((_, index) => {
+      let sum = 0;
+      let items = 0;
+      for (let offset = -radius; offset <= radius; offset += 1) {
+        const value = lower[index + offset];
+        if (value !== undefined && Number.isFinite(value)) {
+          sum += value;
+          items += 1;
+        }
+      }
+
+      return items === 0 ? Number.POSITIVE_INFINITY : sum / items;
+    });
   }
 
   /** Радиус кривизны по трём соседним точкам; на прямой — бесконечность. */
@@ -216,6 +295,7 @@ export class SceneRibbonService {
     pad: number,
     shift: number,
     atStart: boolean,
+    limit: number,
   ): void {
     if (shift === 0) {
       return;
@@ -229,8 +309,14 @@ export class SceneRibbonService {
       sample.point[1] + sample.tangent[1] * shift,
     ];
     const length = (atStart ? lengths[0] : lengths[lengths.length - 1]) + shift;
-    const leftPoint: ScenePoint = [point[0] + normal[0] * half, point[1] + normal[1] * half];
-    const rightPoint: ScenePoint = [point[0] - normal[0] * half, point[1] - normal[1] * half];
+    // Продление подчиняется тому же пределу кривизны, что и лента. Иначе на
+    // стыке с первым рядом внутренняя кромка прыгает на десятки единиц и
+    // силуэт воды у торца режется ступенькой.
+    const side = center.length >= 2 ? this.innerSide(center, atStart ? 0 : center.length - 1) : 0;
+    const leftHalf = side < 0 ? this.softLimit(half, limit) : half;
+    const rightHalf = side > 0 ? this.softLimit(half, limit) : half;
+    const leftPoint: ScenePoint = [point[0] + normal[0] * leftHalf, point[1] + normal[1] * leftHalf];
+    const rightPoint: ScenePoint = [point[0] - normal[0] * rightHalf, point[1] - normal[1] * rightHalf];
     if (atStart) {
       center.unshift(point);
       widths.unshift(width);

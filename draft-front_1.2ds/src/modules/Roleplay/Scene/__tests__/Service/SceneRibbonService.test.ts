@@ -140,6 +140,32 @@ describe('SceneRibbonService', () => {
     expect(Number.isFinite(offset)).toBe(true);
   });
 
+  it('reaches the bend limit softly, without a kink in the inner edge', () => {
+    // Дуга окружности радиусом 100: предел — 0.82 R, то есть 82.
+    const radius = 100;
+    const width = radius * 0.82 * 2;
+    const points: ScenePoint[] = [];
+    const widths: number[] = [];
+    const steps = 40;
+    for (let index = 0; index <= steps; index += 1) {
+      const angle = (Math.PI / 2) * (index / steps);
+      points.push([radius * Math.cos(angle), radius * Math.sin(angle)]);
+      widths.push(width);
+    }
+
+    const geometry = service.geometry(points, curves.normalizeHandles([]), widths);
+    const middle = Math.floor(geometry.center.length / 2);
+    const center = geometry.center[middle];
+    const left = geometry.left[middle];
+    const offset = Math.hypot(left[0] - center[0], left[1] - center[1]);
+
+    // Жёсткий min встал бы ровно в предел и дал излом производной: ширина
+    // перестаёт расти рывком, а вместе с ней прыгает масштаб узора воды.
+    // Мягкий предел заходит под ограничение плавно.
+    expect(offset).toBeLessThan(radius * 0.82);
+    expect(offset).toBeGreaterThan(radius * 0.78);
+  });
+
   it('extends open ends along the axis, not across', () => {
     const geometry = service.geometry(
       [
