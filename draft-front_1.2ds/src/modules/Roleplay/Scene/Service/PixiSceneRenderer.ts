@@ -2015,7 +2015,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       this.hoverGraphics = null;
     }
 
-    if (name === 'terrain' || name === 'waterPlane') {
+    if (name === 'terrain' || name === 'waterBody' || name === 'waterPlane') {
       this.waterNodes = [];
     }
   }
