@@ -782,8 +782,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
 
     const hidden = typeof document !== 'undefined' && document.hidden;
-    const shouldRun =
-      this.animationEnabled && this.model?.mode !== 'edit' && this.fireNodes.length > 0 && !hidden;
+    const shouldRun = this.animationEnabled && this.model?.mode !== 'edit' && this.fireNodes.length > 0 && !hidden;
     if (shouldRun && !this.fireTickerActive) {
       this.app.ticker.add(this.handleFireTick, this);
       this.fireTickerActive = true;
@@ -2696,8 +2695,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
     const submerged = Math.min(painted.height * 0.55, Math.max(painted.height * 0.12, painted.height * share));
     const waterline = anchor.y - submerged;
     // Полоса перехода у линии воды: короткая, чтобы не растянуть мокрый низ
-    // на весь камень.
-    const fade = Math.max(2, Math.min(painted.height * 0.08, resolution * 0.14));
+    // на весь камень, но заметно неровная. Слабая волна давала почти ровный
+    // рез, и камень выглядел разрезанным ножом.
+    const fade = Math.max(2, Math.min(painted.height * 0.14, resolution * 0.24));
 
     // Надводная часть: обрезаем спрайт по волнистой линии воды. Ровный рез
     // читался полосой, будто камень разрезали ножом; вода должна обтекать
@@ -2709,8 +2709,12 @@ export class PixiSceneRenderer implements ISceneRenderer {
     const steps = 24;
     for (let step = steps; step >= 0; step -= 1) {
       const x = left + ((right - left) * step) / steps;
+      // Три масштаба волны: крупный изгиб кромки, средние языки и мелкая
+      // рябь. Один синус читался плавной дугой, а не водой.
       const wave =
-        Math.sin(step * 0.8 + element.id * 0.6) * fade * 0.5 + Math.sin(step * 2.1 + element.id * 1.1) * fade * 0.25;
+        Math.sin(step * 0.45 + element.id * 0.6) * fade * 0.9 +
+        Math.sin(step * 1.3 + element.id * 1.1) * fade * 0.45 +
+        Math.sin(step * 2.7 + element.id * 1.7) * fade * 0.2;
       outline.push(x, waterline + wave);
     }
 
@@ -3176,5 +3180,4 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.draftGraphics = graphics;
     layer.addChild(graphics);
   }
-
 }
