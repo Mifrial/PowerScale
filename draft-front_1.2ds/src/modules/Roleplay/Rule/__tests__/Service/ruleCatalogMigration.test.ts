@@ -26,7 +26,7 @@ describe('RuleCatalogMigrationService', () => {
         rule({ id: null, code: 'elves', type: 'species', spec: { parent_race_code: null, abilities: [] } }),
         rule({
           id: null,
-          code: 'wood-elves',
+          code: 'forest-elves', // локальная абстрактная фикстура, не код каталога
           type: 'race',
           spec: { parent_race_code: 'elves', cost_os: 2, characteristics: [], abilities: [] },
         }),

@@ -12,6 +12,7 @@ import type {
 import type { EditorAbilityZone } from '@/modules/Roleplay/Character/Dto/Editor/EditorAbilityZone';
 import type { EditorBudget } from '@/modules/Roleplay/Character/Dto/Editor/EditorBudget';
 import type { EditorBudgets } from '@/modules/Roleplay/Character/Dto/Editor/EditorBudgets';
+import type { EditorExtraBudget } from '@/modules/Roleplay/Character/Dto/Editor/EditorExtraBudget';
 import type { EditorCharacteristic } from '@/modules/Roleplay/Character/Dto/Editor/EditorCharacteristic';
 import type { EditorRace } from '@/modules/Roleplay/Character/Dto/Editor/EditorRace';
 import type { CharacteristicModifier } from '@/modules/Roleplay/Character/Dto/CharacteristicModifier';
@@ -87,6 +88,25 @@ import type { CharacterMechanicContext } from '@/modules/Roleplay/Mechanic/Dto/C
 import type { MechanicBinding } from '@/modules/Roleplay/Mechanic/Dto/MechanicBinding';
 import { MechanicBindingList } from '@/modules/Roleplay/Mechanic/Dto/MechanicBindingList';
 
+interface PurchaseExtensionInfo {
+  abilityCode: string;
+  parameterCode: string;
+  zoneCode: string;
+  /** Предел уровней продления; отсутствует — потолок из карточки правила. */
+  extraLevels?: number;
+  perUnit: number;
+  ruleCode: string;
+}
+
+type PurchaseExtensionMap = Map<string, PurchaseExtensionInfo>;
+
+interface BudgetComputation {
+  budgets: EditorBudgets;
+  /** ruleCode → zoneCode → фактически списанная сумма (для model abilities и доплаты). */
+  spentByAbility: Map<string, Record<string, number>>;
+  extensions: PurchaseExtensionMap;
+}
+
 /**
  * Расчётное ядро редактора персонажа: из выборов (CharacterBuild) и правил ревизии строит
  * view-model (характеристики, бюджеты, доступность способностей) и выводит CharacterVersion
@@ -111,6 +131,24 @@ export class CharacterEditorService {
     private readonly sourceDeltas = aggregateSourceDeltasService,
     private readonly grantedItems = grantedItemService,
   ) {}
+
+  /** Активный грант purchase_extension, ключ — ability|parameter|zone|source. */
+  private purchaseExtensionsOf(build: CharacterBuild, reference: CharacterReferenceService): PurchaseExtensionMap {
+    const result: PurchaseExtensionMap = new Map();
+    this.forEachActiveGrant(build, reference, (grant, rule) => {
+      if (grant.type !== 'purchase_extension') return;
+      result.set(`${grant.ability_code}|${grant.parameter_code}|${grant.zone_code}|${rule.code}`, {
+        abilityCode: grant.ability_code,
+        parameterCode: grant.parameter_code,
+        zoneCode: grant.zone_code,
+        extraLevels: grant.extra_levels,
+        perUnit: grant.per_unit,
+        ruleCode: rule.code,
+      });
+    });
+
+    return result;
+  }
 
   /** Проверяет, совпадают ли выборы по всем полям, влияющим на модель листа. */
   isSameMechanicsBuild(build: CharacterBuild, other: CharacterBuild): boolean {
@@ -145,8 +183,18 @@ export class CharacterEditorService {
     const senses = this.buildSenses(synced, reference);
     const characteristics = this.buildCharacteristics(synced, reference, senses, keywords);
     const resources = this.buildResources(synced, reference, characteristics, keywords);
-    const budgets = this.buildBudgets(synced, config, race, reference, keywords, mechanics);
-    const abilities = this.buildAbilities(synced, race, characteristics, resources, reference, keywords, rules);
+    const computed = this.buildBudgets(synced, config, race, reference, keywords, mechanics);
+    const abilities = this.buildAbilities(
+      synced,
+      race,
+      characteristics,
+      resources,
+      reference,
+      keywords,
+      rules,
+      computed.spentByAbility,
+      computed.extensions,
+    );
 
     return {
       race,
@@ -155,7 +203,7 @@ export class CharacterEditorService {
       resources,
       abilities,
       groups: this.buildGroups(rules, abilities),
-      budgets,
+      budgets: computed.budgets,
       personality: this.buildPersonality(synced, reference, keywords),
     };
   }
@@ -182,7 +230,7 @@ export class CharacterEditorService {
     const senses = this.buildSenses(synced, reference);
     const characteristics = this.buildCharacteristics(synced, reference, senses, keywords);
     const resources = this.buildResources(synced, reference, characteristics, keywords);
-    const budgets = this.buildBudgets(synced, config, race, reference, keywords, mechanics);
+    const { budgets } = this.buildBudgets(synced, config, race, reference, keywords, mechanics);
 
     return {
       name: synced.name,
@@ -893,6 +941,80 @@ export class CharacterEditorService {
     return parameter?.type === 'characteristic_parameter' ? parameter.characteristic_code : null;
   }
 
+  /** Дополнительные бюджеты выбранной расы: только из `granted_budget` её способностей. */
+  private extraBudgetsOf(
+    build: CharacterBuild,
+    reference: CharacterReferenceService,
+    rules: Rule[],
+  ): Record<string, EditorExtraBudget> {
+    const result: Record<string, EditorExtraBudget> = {};
+    for (const ref of this.racialAbilityRefs(build, reference, rules)) {
+      const rule = reference.ruleByCode(ref.ability_code);
+      if (rule?.type !== 'ability') continue;
+      const spec = rule.spec as AbilitySpec | undefined;
+      if (!spec || spec.type === 'group') continue;
+      const budget = spec.granted_budget;
+      if (!budget) continue;
+
+      const label =
+        rules.find((entry) => entry.code === budget.zone_code && entry.type === 'points')?.name ?? budget.zone_code;
+      const entry = result[budget.zone_code] ?? {
+        total: 0,
+        spent: 0,
+        exceeded: false,
+        label,
+        sources: [],
+        access: [],
+      };
+      entry.total = (entry.total ?? 0) + budget.total;
+      if (!entry.sources.includes(rule.code)) entry.sources.push(rule.code);
+      for (const code of budget.access) {
+        if (!entry.access.includes(code)) entry.access.push(code);
+      }
+      result[budget.zone_code] = entry;
+    }
+
+    return result;
+  }
+
+  /** Сумма активной доли покупки из дополнительного бюджета (ноль — доля не активна). */
+  private extraShareAmount(
+    ability: CharacterAbility,
+    spec: AbilitySpec,
+    share: { zoneCode: string; ruleCode?: string },
+    paid: number,
+    extra: EditorExtraBudget | undefined,
+    extensions: PurchaseExtensionMap,
+    caps: Map<string, Record<string, DimensionalNumberValue>>,
+    cappedAbilities: ReadonlySet<string>,
+  ): number {
+    if (!share.ruleCode || !extra || spec.type === 'group') return 0;
+    if (!extra.sources.includes(share.ruleCode) || !extra.access.includes(ability.ruleCode)) return 0;
+    if (!cappedAbilities.has(ability.ruleCode)) return paid; // целая карточка без расового капа
+
+    const cost = Object.values(spec.zones).find((entry): entry is Extract<typeof entry, { kind: 'parameter' }> =>
+      Boolean(entry && entry.kind === 'parameter'),
+    );
+    const parameterCode = cost?.kind === 'parameter' ? cost.parameter_code : undefined;
+    if (!parameterCode) return paid;
+
+    const grant = extensions.get(`${ability.ruleCode}|${parameterCode}|${share.zoneCode}|${share.ruleCode}`);
+    if (!grant) return 0; // без маркера действуют обычные расовые ограничения
+
+    const cap = caps.get(ability.ruleCode)?.[parameterCode];
+    const chosen = ability.parameters?.[parameterCode];
+    if (cap === undefined || chosen === undefined) return 0;
+
+    const aboveCap = Math.max(0, this.toNumber(chosen) - this.toNumber(cap));
+    // Ниже капа вся покупка оплачивается зоной; выше — только ступени сверху, остальное идёт в базу.
+    if (aboveCap === 0) return paid;
+
+    const levels = Math.min(aboveCap, grant.extraLevels ?? aboveCap);
+
+    return Math.min(paid, Math.max(0, grant.perUnit * levels));
+  }
+
+  /** Бюджеты и разложенная оплата покупок за один проход пересборки. */
   private buildBudgets(
     build: CharacterBuild,
     config: CharacterCreationConfig,
@@ -900,9 +1022,18 @@ export class CharacterEditorService {
     reference: CharacterReferenceService,
     keywords: Keyword[] = [],
     mechanics: Mechanic[] = [],
-  ): EditorBudgets {
+  ): BudgetComputation {
     const spentByZone = new Map<string, number>();
     const rules = this.rulesOf(reference);
+    const extensions = this.purchaseExtensionsOf(build, reference);
+    const extraBudgets = this.extraBudgetsOf(build, reference, rules);
+    const spentByAbility = new Map<string, Record<string, number>>();
+    const caps = this.racialParameterCaps(build, reference, rules);
+    const cappedAbilities = new Set(
+      this.racialAbilityRefs(build, reference, rules)
+        .filter((ref) => ref.parameters && Object.keys(ref.parameters).length > 0)
+        .map((ref) => ref.ability_code),
+    );
     const parameterAutoValues = this.racialAutomaticValues(build, reference, rules);
     const raceFixedBases = this.raceFixedBases(build, reference);
     // Уровни даров-навыков (D100): за подаренные уровни ОР не списываются, при апгрейде
@@ -965,13 +1096,47 @@ export class CharacterEditorService {
             this.skipGrantPaid(build, rules, studyUnlocks, learnedStudy),
           );
       }
-      const spent = (spentByZone.get(zoneCode) ?? 0) + paid;
-      spentByZone.set(zoneCode, spent);
+      // Разкладываем оплату: базовая зона получает остаток, активные взносы — extra-зоны.
+      let extraPaid = 0;
+      const perAbility = spentByAbility.get(ability.ruleCode) ?? {};
+      for (const share of ability.costShares ?? []) {
+        if (!share.ruleCode) continue;
+        const amount = this.extraShareAmount(
+          ability,
+          spec,
+          share,
+          paid - extraPaid,
+          extraBudgets[share.zoneCode],
+          extensions,
+          caps,
+          cappedAbilities,
+        );
+        if (amount <= 0) continue;
+        extraPaid += amount;
+        spentByZone.set(share.zoneCode, (spentByZone.get(share.zoneCode) ?? 0) + amount);
+        perAbility[share.zoneCode] = (perAbility[share.zoneCode] ?? 0) + amount;
+      }
+      // Отрицательная цена (возврат очков) должна дойти до бюджета без обнуления.
+      const basePaid = paid - extraPaid;
+      spentByZone.set(zoneCode, (spentByZone.get(zoneCode) ?? 0) + basePaid);
+      perAbility[zoneCode] = (perAbility[zoneCode] ?? 0) + basePaid;
+      spentByAbility.set(ability.ruleCode, perAbility);
+    }
+
+    for (const [zoneCode, entry] of Object.entries(extraBudgets)) {
+      entry.spent = spentByZone.get(zoneCode) ?? 0;
+      entry.exceeded = entry.total !== null && entry.spent > entry.total;
     }
 
     // Пассивные механики на пересборе шага «Основа»: события движка механик пишут
     // доплату и ui-аннотации (за общие черты) в аккумуляторы контекста шага.
-    const mechanicState = this.mechanicStateOf(build, reference, keywords);
+    const mechanicState = this.mechanicStateOf(
+      build,
+      reference,
+      keywords,
+      spentByAbility,
+      new Set(Object.keys(extraBudgets)),
+    );
     const mechanicContext: CharacterMechanicContext = {
       ...mechanicState,
       osSurchargeTotal: 0,
@@ -992,7 +1157,7 @@ export class CharacterEditorService {
     const moneySpent = effectiveMoney === null ? 0 : Math.max(0, effectiveMoney - build.money);
     const age = this.ageContextOf(build, reference)?.age ?? null;
 
-    return {
+    const budgets: EditorBudgets = {
       os: this.budget(
         config.osTotal,
         race.costOs + characteristicPurchases + (spentByZone.get('os') ?? 0) + mechanicDelta,
@@ -1000,8 +1165,11 @@ export class CharacterEditorService {
       ol: this.budget(age?.ol ?? null, spentByZone.get('ol') ?? 0),
       or: this.budget(config.orTotal, spentByZone.get('or') ?? 0),
       money: this.budget(effectiveMoney, moneySpent),
+      extra: Object.keys(extraBudgets).length > 0 ? extraBudgets : undefined,
       osSurcharge,
     };
+
+    return { budgets, spentByAbility, extensions };
   }
 
   /** Активные дары «стартовый капитал» (деньги): из выбранных особенностей богатства. */
@@ -1178,6 +1346,8 @@ export class CharacterEditorService {
     build: CharacterBuild,
     reference: CharacterReferenceService,
     keywords: Keyword[],
+    spentByAbility: Map<string, Record<string, number>> = new Map(),
+    extraZones: ReadonlySet<string> = new Set(),
   ): MechanicState {
     const abilityLevels = new Map<string, number>();
     const abilityKeywords = new Map<string, Set<string>>();
@@ -1186,6 +1356,15 @@ export class CharacterEditorService {
     for (const ability of build.abilities) {
       const rule = reference.ruleByCode(ability.ruleCode);
       if (!rule) continue;
+      // Полностью оплаченная из дополнительного бюджета покупка не считается общей чертой.
+      const shares = spentByAbility.get(rule.code);
+      if (
+        shares &&
+        Object.entries(shares).some(([zone, amount]) => amount > 0 && extraZones.has(zone)) &&
+        Object.entries(shares).every(([zone, amount]) => amount <= 0 || extraZones.has(zone))
+      ) {
+        continue;
+      }
       // У множественного навыка несколько экземпляров (записей) — уровень для механик = max.
       const current = abilityLevels.get(rule.code) ?? 0;
       if (ability.level > current) abilityLevels.set(rule.code, ability.level);
@@ -1223,8 +1402,11 @@ export class CharacterEditorService {
     reference: CharacterReferenceService,
     keywords: Keyword[],
     rules: Rule[],
+    spentByAbility: Map<string, Record<string, number>> = new Map(),
+    extensions: PurchaseExtensionMap = new Map(),
   ): EditorAbility[] {
     const snapshot = this.buildSnapshot(build, race, characteristics, resources, reference, keywords);
+    const extraBudgets = this.extraBudgetsOf(build, reference, rules);
     const evaluator = new RequirementEvaluator();
     const racialCodes = this.racialAbilityCodes(build, reference, rules);
     const racialAutomaticCodes = this.racialAutomaticCodes(build, reference, rules);
@@ -1259,6 +1441,20 @@ export class CharacterEditorService {
           levelCosts: this.levelCosts(cost, (code) =>
             this.parameterCostValue(build, rule, spec, code, parameterAutoValues, raceFixedBases),
           ),
+        });
+      }
+      // Синтетические зоны дополнительных бюджетов: цена уровня остаётся полной,
+      // а фактическое списание лежит в spentByZone. Базовая зона не искажается.
+      for (const zoneCode of Object.keys(extraBudgets)) {
+        if (!extraBudgets[zoneCode].access.includes(rule.code)) continue;
+        if (zones.some((zone) => zone.zoneCode === zoneCode)) continue;
+        const baseZone = zones.find((zone) => zone.kind !== 'automatic');
+        if (!baseZone) continue;
+        zones.push({
+          zoneCode,
+          kind: baseZone.kind,
+          maxLevel: 1,
+          levelCosts: [baseZone.levelCosts[0] ?? 0],
         });
       }
       const maxLevel = Math.max(1, ...zones.map((zone) => zone.maxLevel));
@@ -1397,6 +1593,7 @@ export class CharacterEditorService {
         processSteps: spec.type === 'process' ? spec.process.steps : [],
         keywordIds: rule.keywordIds ?? [],
         zones,
+        spentByZone: spentByAbility.get(rule.code),
         // Уровень: у множественного навыка — max по экземплярам; иначе выбранный,
         // либо от дара-навыка (D100), либо производный (D109/D108).
         level: multiple
@@ -1497,6 +1694,7 @@ export class CharacterEditorService {
           parameterAutoValues,
           chosenParameters,
           raceFixedBases,
+          extensions,
         ),
       });
     }
@@ -1560,6 +1758,7 @@ export class CharacterEditorService {
     autoValues: Map<string, Record<string, DimensionalNumberValue>>,
     chosenParameters: Map<string, Record<string, number>> = new Map(),
     raceFixedBases: Map<string, DimensionalNumberValue> = new Map(),
+    extensions: PurchaseExtensionMap = new Map(),
   ): EditorAbilityParameter[] {
     if (spec.type === 'group') return [];
     const zoneCode = this.purchasableZoneOf(spec);
@@ -1594,7 +1793,12 @@ export class CharacterEditorService {
 
       const specMin = this.dimOf(parameter, 'min', 1);
       const specMax = this.dimOf(parameter, 'max', parameter.default);
-      const cap = caps.get(rule.code)?.[parameter.code];
+      const raceCap = caps.get(rule.code)?.[parameter.code];
+      const grants = [...extensions.values()].filter(
+        (grant) => grant.abilityCode === rule.code && grant.parameterCode === parameter.code,
+      );
+      const hasExtension = grants.length > 0;
+      const cap = raceCap;
       const autoValue = autoValues.get(rule.code)?.[parameter.code];
       let min = specMin;
       let max = cap !== undefined && this.dimLessThan(cap, specMax) ? cap : specMax;
@@ -1634,6 +1838,7 @@ export class CharacterEditorService {
         const remaining = purchaseCost.max_level - (poolUsed - current);
         max = this.dimMax(parameter, max, remaining);
       }
+      const unrestrictedMax = hasExtension ? specMax : max;
 
       let value: DimensionalNumberValue;
       const chosenValue = chosen?.parameters?.[parameter.code];
@@ -1656,9 +1861,12 @@ export class CharacterEditorService {
         value,
         min,
         max,
+        unrestrictedMax,
         perUnit: purchaseCost.kind === 'parameter' ? purchaseCost.per_unit : 0,
+        extensionUnitCost: grants[0]?.perUnit,
         costs: tableCosts,
         steps,
+        raceCap,
         cappedByRace: cap !== undefined,
         freeValue:
           raceFixed !== null

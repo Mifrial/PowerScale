@@ -35,6 +35,10 @@ const props = defineProps<{
   zoneLabel?: string;
   /** Доплата механики «Общие черты» за эту способность (ОС); 0/undefined — доплаты нет. */
   surchargeAmount?: number;
+  /** Цена шага параметра из гранта purchase_extension; иначе — perUnit из зоны. */
+  unitCost?: number;
+  /** Причина блокировки шага вверх (показывается как подсказка). */
+  stepUpDisabledReason?: string;
   /** Раскрыта ли панель (управляемое состояние — переживает ремаунты виртуализации). */
   open?: boolean;
   /** Каталог или экземпляр заклинания (отдельные строки списка). */
@@ -68,11 +72,16 @@ function zoneOf(ability: EditorAbility): EditorAbilityZone | null {
 }
 
 function zoneLabelOf(): string {
-  return props.zoneLabel ?? 'ОС';
+  if (props.zoneLabel) return props.zoneLabel;
+  const labels: Record<string, string> = { os: 'ОС', ol: 'ОЛ', or: 'ОР' };
+
+  return labels[props.zoneCode ?? 'os'] ?? props.zoneCode ?? 'ОС';
 }
 
 function spentOf(ability: EditorAbility): number {
-  return characterEditorService.spentInZone(ability, props.zoneCode ?? 'os');
+  const zoneCode = props.zoneCode ?? 'os';
+
+  return ability.spentByZone?.[zoneCode] ?? characterEditorService.spentInZone(ability, zoneCode);
 }
 
 function costKind(ability: EditorAbility): EditorAbilityZone['kind'] | null {
@@ -458,6 +467,7 @@ function paramFloor(ability: EditorAbility, param: EditorAbilityParameter): numb
 }
 
 function canStepUp(ability: EditorAbility, param: EditorAbilityParameter): boolean {
+  if (props.stepUpDisabledReason) return false;
   if (param.steps.length) {
     const index = param.steps.findIndex((step) => sameStep(step.value, param.value));
 
@@ -522,7 +532,7 @@ function stepPrice(param: EditorAbilityParameter, from: number, to: number): num
     return (toCost ?? param.costs[String(to)] ?? 0) - (fromCost ?? param.costs[String(from)] ?? 0);
   }
 
-  return param.perUnit;
+  return props.unitCost ?? param.perUnit;
 }
 
 function stepDownCost(param: EditorAbilityParameter): number {
@@ -569,17 +579,17 @@ function stepUpTitle(ability: EditorAbility, param: EditorAbilityParameter): str
   if (v > 0) {
     const paid = stepPrice(param, v, v + 1);
     if (param.freeValue > 0 && ability.automatic && v >= param.freeValue) {
-      return `Докупка до X+1: ${paid} ОС`;
+      return `Докупка до X+1: ${paid} ${zoneLabelOf()}`;
     }
 
-    return `Уровень X+1: ${paid} ОС`;
+    return `Уровень X+1: ${paid} ${zoneLabelOf()}`;
   }
 
-  if (v < 0) return `Увеличить X: ${stepPrice(param, v, v + 1)} ОС`;
+  if (v < 0) return `Увеличить X: ${stepPrice(param, v, v + 1)} ${zoneLabelOf()}`;
 
-  if (param.costs) return `Взять: ${param.costs[String(paramMin(param))] ?? 0} ОС`;
+  if (param.costs) return `Взять: ${param.costs[String(paramMin(param))] ?? 0} ${zoneLabelOf()}`;
 
-  return `Взять: ${paramMin(param) * param.perUnit} ОС`;
+  return `Взять: ${paramMin(param) * (props.unitCost ?? param.perUnit)} ${zoneLabelOf()}`;
 }
 
 function levelChipLabel(ability: EditorAbility): string {
@@ -738,13 +748,20 @@ function stepLabel(param: EditorAbilityParameter): string {
             <span class="text-caption text-medium-emphasis">
               {{ paramLabel(ability, paramOf(ability)!) }}
             </span>
-            <LightButton
-              :disabled="!canStepUp(ability, paramOf(ability)!)"
-              :title="stepUpTitle(ability, paramOf(ability)!)"
-              @click.stop="stepUp(ability, paramOf(ability)!)"
-            >
-              <i class="mdi mdi-plus" aria-hidden="true" />
-            </LightButton>
+            <v-tooltip :disabled="!props.stepUpDisabledReason" location="top" max-width="360">
+              <template #activator="{ props: tipProps }">
+                <span v-bind="tipProps">
+                  <LightButton
+                    :disabled="!canStepUp(ability, paramOf(ability)!)"
+                    :title="props.stepUpDisabledReason ?? stepUpTitle(ability, paramOf(ability)!)"
+                    @click.stop="stepUp(ability, paramOf(ability)!)"
+                  >
+                    <i class="mdi mdi-plus" aria-hidden="true" />
+                  </LightButton>
+                </span>
+              </template>
+              {{ props.stepUpDisabledReason }}
+            </v-tooltip>
           </template>
           <span v-else class="text-caption text-medium-emphasis">—</span>
         </div>
@@ -885,7 +902,7 @@ function stepLabel(param: EditorAbilityParameter): string {
             </LightButton>
             <LightButton
               :disabled="!canStepUp(ability, param)"
-              :title="stepUpTitle(ability, param)"
+              :title="props.stepUpDisabledReason ?? stepUpTitle(ability, param)"
               @click.stop="stepUp(ability, param)"
             >
               + {{ stepUpCost(param) }} {{ zoneLabelOf() }}

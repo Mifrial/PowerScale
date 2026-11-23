@@ -47,7 +47,7 @@ const stages = computed(() => {
   const or = budgets.value?.or;
   const hasAgeRule = props.model?.personality.hasAgeRule ?? false;
 
-  const list = [
+  const list: { key: string; title: string; subtitle: string; warned?: boolean }[] = [
     {
       key: 'race',
       title: race?.name ?? 'Раса',
@@ -85,6 +85,20 @@ const stages = computed(() => {
       subtitle: props.build.name || 'Имя, внешность, история',
     },
   ];
+
+  const extra = budgets.value?.extra;
+  const extraEntries = extra ? Object.entries(extra) : [];
+  const inventoryIndex = list.findIndex((stage) => stage.key === 'inventory');
+  list.splice(
+    inventoryIndex,
+    0,
+    ...extraEntries.map(([zoneCode, budget]) => ({
+      key: extraEntries.length === 1 ? 'extra' : `extra:${zoneCode}`,
+      title: budget.label,
+      subtitle: budget.total === null ? String(budget.spent) : `${budget.spent} / ${budget.total}`,
+      warned: budget.exceeded,
+    })),
+  );
 
   return list.filter((stage) => stage.key !== 'personality' || hasAgeRule);
 });

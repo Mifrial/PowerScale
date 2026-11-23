@@ -19,6 +19,16 @@ import type { TokenSpendSpec } from '@/modules/Roleplay/Rule/Dto/Ability/TokenSp
 /** Общие поля способности (не типоспецифичные). */
 export interface AbilitySpecBase {
   zones: Partial<Record<ZoneId, AbilityCost>>;
+  /**
+   * Дополнительный бюджет, который даёт способность (напр. Фэа): зона, объём и список
+   * карточек, доступных покупке из этой зоны. Механика читает только форму,
+   * а не коды конкретных правил.
+   */
+  granted_budget?: {
+    zone_code: string;
+    total: number;
+    access: string[];
+  };
   requirements: { level: number; requirements: Requirement[] }[];
   grants: { level: number; grants: Grant[] }[];
   /** Временные эффекты действия, исполняемые боевым движком. */

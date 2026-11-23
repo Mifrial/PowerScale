@@ -23,6 +23,7 @@ final class CharacterSaveKeys
         'ruleCode',
         'level',
         'zone',
+        'costShares',
         'parameters',
         'domain',
         'domainCode',
@@ -38,6 +39,11 @@ final class CharacterSaveKeys
      * @var array<int, string>
      */
     private const GRANT = ['ruleCode', 'instanceKey'];
+
+    /**
+     * @var array<int, string>
+     */
+    private const COST_SHARE = ['zoneCode', 'ruleCode'];
 
     /**
      * @var array<int, string>
@@ -134,6 +140,7 @@ final class CharacterSaveKeys
         array $customRules,
     ): void {
         $this->assertRows($abilities, self::ABILITY, 'abilities');
+        $this->assertCostShares($abilities, 'abilities');
         $this->assertRows($inventory, self::INVENTORY, 'inventory');
         $this->assertRows($characteristicPurchases, self::PURCHASE, 'characteristicPurchases');
         $this->assertRows($customRules, self::CUSTOM, 'customRules');
@@ -210,6 +217,75 @@ final class CharacterSaveKeys
         }
 
         $this->assertMap($row['grantedBy'], self::GRANT, $path . '.grantedBy');
+    }
+
+    /**
+     * Проверяет намерения оплаты из дополнительных бюджетов у способностей.
+     *
+     * @param array<mixed> $abilities Способности.
+     * @param string $path Путь.
+     *
+     * @return void
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function assertCostShares(array $abilities, string $path): void
+    {
+        foreach ($abilities as $index => $ability) {
+            if (!is_array($ability) || !isset($ability['costShares'])) {
+                continue;
+            }
+
+            $this->assertShareRows($ability['costShares'], $path . '.' . $index . '.costShares');
+        }
+    }
+
+    /**
+     * Список долей оплаты.
+     *
+     * @param mixed $shares Сырой список.
+     * @param string $path Путь.
+     *
+     * @return void
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function assertShareRows(mixed $shares, string $path): void
+    {
+        if (!is_array($shares) || !array_is_list($shares)) {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: ' . $path);
+        }
+
+        foreach ($shares as $index => $share) {
+            $this->assertShareRow($share, $path . '.' . $index);
+        }
+    }
+
+    /**
+     * Одна доля оплаты: зона и необязательный источник.
+     *
+     * @param mixed $share Сырая строка.
+     * @param string $path Путь.
+     *
+     * @return void
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function assertShareRow(mixed $share, string $path): void
+    {
+        if (!is_array($share)) {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: ' . $path);
+        }
+
+        $this->assertMap($share, self::COST_SHARE, $path);
+        $zoneCode = $share['zoneCode'] ?? null;
+        if (!is_string($zoneCode) || $zoneCode === '') {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: ' . $path . '.zoneCode');
+        }
+
+        if (isset($share['ruleCode']) && !is_string($share['ruleCode'])) {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: ' . $path . '.ruleCode');
+        }
     }
 
     /**

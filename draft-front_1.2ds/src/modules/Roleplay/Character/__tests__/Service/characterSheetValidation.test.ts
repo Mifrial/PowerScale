@@ -77,6 +77,15 @@ describe('characterSheetValidationIssues', () => {
     ).toEqual(['Превышен лимит ОС', 'Превышен бюджет денег']);
   });
 
+  it('превышение дополнительного бюджета называет подпись зоны', () => {
+    const extra = {
+      spirit: { total: 2, spent: 3, exceeded: true, label: 'Фэа', sources: ['fea'], access: ['magic-resistance'] },
+    };
+    expect(characterSheetValidationService.characterSheetValidationIssues(build(), model({ extra }), true)).toEqual([
+      'Превышен лимит «Фэа»',
+    ]);
+  });
+
   it('валидный лист — без проблем', () => {
     expect(characterSheetValidationService.characterSheetValidationIssues(build(), model(), true)).toEqual([]);
   });

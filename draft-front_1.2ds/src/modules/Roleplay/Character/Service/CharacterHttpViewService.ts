@@ -358,6 +358,8 @@ export class CharacterHttpViewService {
       const slots = this.knowledgeSlotsOf(record.slots);
       if (slots) ability.slots = slots;
       if (typeof record.zone === 'string') ability.zone = record.zone;
+      const costShares = this.costSharesOf(record.costShares);
+      if (costShares) ability.costShares = costShares;
       if (record.gifted === true) ability.gifted = true;
       const parameters = this.parametersOf(record.parameters);
       if (parameters) ability.parameters = parameters;
@@ -366,6 +368,20 @@ export class CharacterHttpViewService {
 
       return [ability];
     });
+  }
+
+  private costSharesOf(raw: unknown): CharacterAbility['costShares'] | undefined {
+    if (!Array.isArray(raw)) return undefined;
+    const shares = raw.flatMap((row) => {
+      const record = this.recordOf(row);
+      const zoneCode = this.stringOf(record.zoneCode);
+      if (!zoneCode) return [];
+      const ruleCode = this.stringOf(record.ruleCode);
+
+      return [{ zoneCode, ...(ruleCode ? { ruleCode } : {}) }];
+    });
+
+    return shares.length > 0 ? shares : undefined;
   }
 
   private knowledgeSlotsOf(raw: unknown): Record<string, CharacterKnowledgeSlot> | null {

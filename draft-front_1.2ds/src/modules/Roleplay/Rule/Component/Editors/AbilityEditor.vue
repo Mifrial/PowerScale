@@ -236,6 +236,24 @@ function patchSpec(key: string, value: unknown) {
   innerSpec.value = { ...innerSpec.value, [key]: value };
 }
 
+const grantedBudget = computed(() => innerSpec.value.granted_budget);
+
+function setHasGrantedBudget(enabled: boolean) {
+  if (enabled) {
+    patchSpec('granted_budget', { zone_code: '', total: 1, access: [] });
+
+    return;
+  }
+  const next = { ...innerSpec.value };
+  delete next.granted_budget;
+  innerSpec.value = next;
+}
+
+function patchGrantedBudget(patch: Partial<NonNullable<AbilitySpecDraft['granted_budget']>>) {
+  const current = innerSpec.value.granted_budget ?? { zone_code: '', total: 1, access: [] };
+  patchSpec('granted_budget', { ...current, ...patch });
+}
+
 function setHasSpellUpgrade(enabled: boolean) {
   innerSpec.value = abilitySpecService.setSpellUpgrade(
     innerSpec.value,
@@ -504,6 +522,53 @@ function hasActionPointCost(): boolean {
         </v-expansion-panel-text>
       </v-expansion-panel>
 
+      <v-expansion-panel v-if="!isGroup" value="granted_budget">
+        <v-expansion-panel-title>Дополнительный бюджет</v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <v-checkbox
+            :model-value="!!grantedBudget"
+            @update:model-value="(v) => setHasGrantedBudget(!!v)"
+            label="Способность даёт дополнительный бюджет"
+            density="compact"
+            hide-details
+          />
+          <template v-if="grantedBudget">
+            <v-select
+              :model-value="grantedBudget.zone_code || null"
+              @update:model-value="(v) => patchGrantedBudget({ zone_code: v ?? '' })"
+              :items="zoneOptions"
+              item-title="label"
+              item-value="value"
+              label="Зона бюджета"
+              density="compact"
+              hide-details
+              clearable
+            />
+            <ClampedNumberField
+              :model-value="grantedBudget.total"
+              @update:model-value="(v) => patchGrantedBudget({ total: v ?? 1 })"
+              label="Объём бюджета"
+              :min="1"
+              density="compact"
+              hide-details
+            />
+            <v-autocomplete
+              :model-value="grantedBudget.access"
+              @update:model-value="(v) => patchGrantedBudget({ access: v ?? [] })"
+              :items="abilities"
+              item-title="name"
+              item-value="code"
+              label="Доступные карточки"
+              density="compact"
+              multiple
+              chips
+              closable-chips
+              hide-details
+            />
+          </template>
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+
       <v-expansion-panel v-if="!isGroup" value="requirements">
         <v-expansion-panel-title>Требования</v-expansion-panel-title>
         <v-expansion-panel-text>
@@ -600,6 +665,7 @@ function hasActionPointCost(): boolean {
                   :senses="senses"
                   :states="states"
                   :parameters="innerSpec.parameters ?? []"
+                  :zones="zoneOptions"
                   @update:model-value="(v) => updateGrant(levelIndex, grantIndex, v)"
                   @remove="removeGrant(levelIndex, grantIndex)"
                 />

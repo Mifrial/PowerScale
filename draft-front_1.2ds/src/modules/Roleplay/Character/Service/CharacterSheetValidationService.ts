@@ -20,6 +20,9 @@ export class CharacterSheetValidationService {
     if (ol.exceeded) issues.push('Превышен лимит ОЛ');
     if (or.exceeded) issues.push('Превышен лимит ОР');
     if (money.exceeded) issues.push('Превышен бюджет денег');
+    for (const extra of Object.values(model.budgets.extra ?? {})) {
+      if (extra.exceeded) issues.push(`Превышен лимит «${extra.label}»`);
+    }
     for (const unmet of this.unmetAbilityRequirements(model)) {
       issues.push(`Не выполнены требования «${unmet.name}»: ${unmet.reason ?? 'условия не соблюдены'}`);
     }

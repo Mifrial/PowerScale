@@ -310,6 +310,45 @@ final class RuleRevisionSpecGuardTest extends TestCase
     }
 
     /**
+     * Дополнительный бюджет и продление покупки проходят проверку спеки.
+     *
+     * @return void
+     */
+    public function testGrantedBudgetAndPurchaseExtensionAreAccepted(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, $this->abilityEntries([
+                'type' => 'trait',
+                'zones' => [],
+                'granted_budget' => [
+                    'zone_code' => 'spirit',
+                    'total' => 2,
+                    'access' => ['strike'],
+                ],
+                'requirements' => [],
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [[
+                        'type' => 'purchase_extension',
+                        'ability_code' => 'strike',
+                        'parameter_code' => 'x',
+                        'zone_code' => 'spirit',
+                        'extra_levels' => 1,
+                        'per_unit' => 2,
+                        'permanent' => true,
+                    ]],
+                ]],
+                'parent_ability_code' => null,
+            ]), null);
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            self::fail(json_encode($exception->getErrorDetails()));
+        }
+
+        self::assertTrue(true);
+    }
+
+    /**
      * Состав с ходовым ресурсом и способностью.
      *
      * @param array<string, mixed> $spec Спека способности.

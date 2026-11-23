@@ -10,6 +10,7 @@ import type { Keyword } from '@/modules/Roleplay/Keyword/Dto/Keyword';
 import type { ItemSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemSpec';
 import type { ItemModifierSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemModifierSpec';
 import type { RaceSpec } from '@/modules/Roleplay/Rule/Dto/Race/RaceSpec';
+import type { RaceAbilityRef } from '@/modules/Roleplay/Rule/Dto/Race/RaceAbilityRef';
 import type { AbilityCost } from '@/modules/Roleplay/Rule/Dto/Ability/AbilityCost';
 import type { CharacterAbility } from '@/modules/Roleplay/Character/Dto/CharacterAbility';
 import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpec';
@@ -75,6 +76,7 @@ export class CharacterBuildService {
       wealthLocked?: boolean;
       wealthRuleIds?: ReadonlySet<string>;
       zone?: string;
+      costShares?: CharacterAbility['costShares'];
     } = {},
   ): CharacterBuild {
     if (this.isMultipleRule(rules, ruleCode)) return build;
@@ -116,6 +118,9 @@ export class CharacterBuildService {
               level,
               ...(existing?.parameters ? { parameters: existing.parameters } : {}),
               ...((options.zone ?? existing?.zone) ? { zone: options.zone ?? existing?.zone } : {}),
+              ...((options.costShares ?? existing?.costShares)
+                ? { costShares: options.costShares ?? existing?.costShares }
+                : {}),
             },
           ]
         : others;
@@ -548,9 +553,17 @@ export class CharacterBuildService {
     code: string,
     value: number | DimensionalNumberValue,
     rules: Rule[],
+    options: { zone?: string; costShares?: CharacterAbility['costShares'] } = {},
   ): CharacterBuild {
     const others = build.abilities.filter((ability) => ability.ruleCode !== ruleCode);
     const existing = build.abilities.find((ability) => ability.ruleCode === ruleCode);
+    // Сохраняем зону и намерение оплаты во всех ветках (включая parameter_sum_tables).
+    const shareFields = (): { zone?: string; costShares?: CharacterAbility['costShares'] } => ({
+      ...((options.zone ?? existing?.zone) ? { zone: options.zone ?? existing?.zone } : {}),
+      ...((options.costShares ?? existing?.costShares)
+        ? { costShares: options.costShares ?? existing?.costShares }
+        : {}),
+    });
     const nextValue = typeof value === 'number' ? { base: value, size: 0 } : { ...value };
     const parameters = {
       ...existing?.parameters,
@@ -576,7 +589,7 @@ export class CharacterBuildService {
         );
         if (rest <= 0) return { ...build, abilities: others };
 
-        return { ...build, abilities: [...others, { ruleCode, level: rest, parameters: without }] };
+        return { ...build, abilities: [...others, { ruleCode, level: rest, parameters: without, ...shareFields() }] };
       }
 
       const parameter =
@@ -600,7 +613,7 @@ export class CharacterBuildService {
       );
       if (level <= 0) return { ...build, abilities: others };
 
-      const abilities = [...others, { ruleCode, level, parameters }];
+      const abilities = [...others, { ruleCode, level, parameters, ...shareFields() }];
 
       return { ...build, abilities: this.applyGroupSelectLimit(abilities, ruleCode, 1, rules, build.abilities) };
     }
@@ -608,7 +621,7 @@ export class CharacterBuildService {
     const numeric = typeof value === 'number' ? value : value.base;
     if (numeric === 0) return { ...build, abilities: others };
 
-    const abilities = [...others, { ruleCode, level: 1, parameters }];
+    const abilities = [...others, { ruleCode, level: 1, parameters, ...shareFields() }];
 
     return { ...build, abilities: this.applyGroupSelectLimit(abilities, ruleCode, 1, rules, build.abilities) };
   }
@@ -914,11 +927,99 @@ export class CharacterBuildService {
   }
 
   /**
+   * Активные источники дополнительных бюджетов для расы. Вычисляются только из правил:
+   * `config`/`keywords` не нужны ни при смене расы, ни при загрузке версии.
+   */
+  private activeExtraShares(
+    raceRuleCode: string | null,
+    rules: Rule[],
+  ): {
+    sources: Map<string, Set<string>>;
+    access: Map<string, Set<string>>;
+    extensions: Set<string>;
+    capped: Set<string>;
+  } {
+    const sources = new Map<string, Set<string>>();
+    const access = new Map<string, Set<string>>();
+    const extensions = new Set<string>();
+    const capped = new Set<string>();
+    if (!raceRuleCode) return { sources, access, extensions, capped };
+
+    const rule = rules.find((entry) => entry.code === raceRuleCode);
+    if (!rule) return { sources, access, extensions, capped };
+    const spec =
+      rule.type === 'race' || rule.type === 'species'
+        ? (rule.spec as { abilities?: RaceAbilityRef[]; parent_race_code?: string | null } | undefined)
+        : undefined;
+    if (!spec) return { sources, access, extensions, capped };
+
+    const byCode = new Map(rules.map((entry) => [entry.code, entry]));
+    const start = rule.type === 'species' ? raceRuleCode : (spec.parent_race_code ?? null);
+    const refs: RaceAbilityRef[] = [
+      ...(rule.type === 'race' ? (spec.abilities ?? []) : []),
+      ...raceSpecService.collectInheritedAbilities(start, byCode),
+    ];
+
+    for (const ref of refs) {
+      if (ref.parameters && Object.keys(ref.parameters).length > 0) capped.add(ref.ability_code);
+      const abilityRule = byCode.get(ref.ability_code);
+      if (abilityRule?.type !== 'ability') continue;
+      const abilitySpec = abilityRule.spec as AbilitySpec | undefined;
+      if (!abilitySpec || abilitySpec.type === 'group') continue;
+
+      const budget = abilitySpec.granted_budget;
+      if (budget) {
+        const zoneSources = sources.get(budget.zone_code) ?? new Set<string>();
+        zoneSources.add(abilityRule.code);
+        sources.set(budget.zone_code, zoneSources);
+        const zoneAccess = access.get(budget.zone_code) ?? new Set<string>();
+        for (const code of budget.access) zoneAccess.add(code);
+        access.set(budget.zone_code, zoneAccess);
+      }
+      for (const entry of abilitySpec.grants ?? []) {
+        for (const grant of entry.grants) {
+          if (grant.type !== 'purchase_extension') continue;
+          extensions.add(`${grant.ability_code}|${grant.parameter_code}|${grant.zone_code}|${abilityRule.code}`);
+        }
+      }
+    }
+
+    return { sources, access, extensions, capped };
+  }
+
+  /** Покупка с неактивным взносом дополнительного бюджета не переносится на новую расу/версию. */
+  private sharesAreActive(
+    ability: CharacterAbility,
+    active: ReturnType<CharacterBuildService['activeExtraShares']>,
+    rules: Rule[],
+  ): boolean {
+    for (const share of ability.costShares ?? []) {
+      if (!share.ruleCode) continue;
+      if (!active.sources.get(share.zoneCode)?.has(share.ruleCode)) return false;
+      if (!active.access.get(share.zoneCode)?.has(ability.ruleCode)) return false;
+      if (!active.capped.has(ability.ruleCode)) continue;
+
+      const abilitySpec = this.abilitySpecOf(rules, ability.ruleCode);
+      const purchaseCost =
+        abilitySpec && abilitySpec.type !== 'group'
+          ? Object.values(abilitySpec.zones).find((cost) => cost && cost.kind === 'parameter')
+          : undefined;
+      const parameterCode = purchaseCost?.kind === 'parameter' ? purchaseCost.parameter_code : undefined;
+      if (!parameterCode) continue;
+      if (!active.extensions.has(`${ability.ruleCode}|${parameterCode}|${share.zoneCode}|${share.ruleCode}`))
+        return false;
+    }
+
+    return true;
+  }
+
+  /**
    * Смена расы (ТР §7: изменение ранее сделанного выбора). Сбрасывает покупки характеристик
    * (привязаны к расовому профилю) и способности, ставшие недоступными (не расовые и не
    * удовлетворяют требования уровня). Дар (`gift` — «Ядро X»/«Кристалл X») без ссылки новой
    * расы снимается, даже если правило живое: без ссылки расы он нелегален. Выданный даром
-   * предмет уходит следом — у него не остаётся донора.
+   * предмет уходит следом — у него не остаётся донора. Покупки с неактивным взносом
+   * дополнительного бюджета тоже снимаются.
    */
   applyRace(
     build: CharacterBuild,
@@ -933,6 +1034,7 @@ export class CharacterBuildService {
       characteristicPurchases: this.purchasesOf(build, raceRuleCode, rules),
     };
     const model = this.editor.build(withNewRace, rules, config, keywords);
+    const active = this.activeExtraShares(raceRuleCode, rules);
     const abilityByRuleId = new Map(model.abilities.map((ability) => [ability.ruleCode, ability]));
     const byCode = new Map(rules.map((rule) => [rule.code, rule]));
     const keywordCodes = new Map(keywords.map((keyword) => [keyword.id, keyword.code]));
@@ -947,8 +1049,10 @@ export class CharacterBuildService {
     };
 
     // Способность остаётся, если доступна в новой расе (automatic или требования выполнены) и
-    // каждое выбранное значение параметра «X» лежит в её диапазоне [min, max] (потолок/минимум).
+    // каждое выбранное значение параметра «X» лежит в её диапазоне. Активный взнос с продлением
+    // снимает расовый потолок: в этом случае предел берётся из карточки правила.
     const compatible = (ability: CharacterBuild['abilities'][number]): boolean => {
+      if (!this.sharesAreActive(ability, active, rules)) return false;
       if (unavailableGift(ability.ruleCode)) return false;
       const editor = abilityByRuleId.get(ability.ruleCode);
       if (!editor || !(editor.automatic || editor.levels[0]?.met)) return false;
@@ -957,9 +1061,17 @@ export class CharacterBuildService {
         const raw = ability.parameters?.[parameter.code];
         if (raw === undefined) continue;
         const value = new DimensionalNumber(typeof raw === 'number' ? { base: raw, size: 0 } : raw);
+        const extended = (ability.costShares ?? []).some(
+          (share) =>
+            share.ruleCode !== undefined &&
+            active.sources.get(share.zoneCode)?.has(share.ruleCode) === true &&
+            active.access.get(share.zoneCode)?.has(ability.ruleCode) === true &&
+            active.extensions.has(`${ability.ruleCode}|${parameter.code}|${share.zoneCode}|${share.ruleCode}`),
+        );
+        const limit = extended ? parameter.unrestrictedMax : parameter.max;
 
         if (value.compare(new DimensionalNumber(parameter.min)) < 0) return false;
-        if (value.compare(new DimensionalNumber(parameter.max)) > 0) return false;
+        if (value.compare(new DimensionalNumber(limit)) > 0) return false;
       }
 
       return true;
@@ -973,6 +1085,8 @@ export class CharacterBuildService {
    * по совпадению базы с лестницей расы; несовпавшая база откатывается к минимуму (прототип).
    */
   fromVersion(version: CharacterVersion, spaceId: number, rules: Rule[]): CharacterBuild {
+    const active = this.activeExtraShares(version.raceRuleCode, rules);
+
     return this.applyInnateGear(
       {
         name: version.name,
@@ -983,7 +1097,9 @@ export class CharacterBuildService {
         rulesRevision: version.rulesRevision,
         raceRuleCode: version.raceRuleCode,
         characteristicPurchases: version.characteristicPurchases ?? this.purchasesFromVersion(version, rules),
-        abilities: version.abilities.map((ability) => ({ ...ability })),
+        abilities: version.abilities
+          .filter((ability) => this.sharesAreActive(ability, active, rules))
+          .map((ability) => ({ ...ability })),
         resources: version.resources,
         inventory: version.inventory.map((item) => ({
           ...item,

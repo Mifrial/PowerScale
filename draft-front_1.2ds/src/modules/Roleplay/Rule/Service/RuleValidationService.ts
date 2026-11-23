@@ -203,6 +203,7 @@ export class RuleValidationService {
       }
 
       errors.push(...this.validateParameterBounds(rule, spec));
+      errors.push(...this.validateGrantedBudget(rule, spec, rules));
       for (const key of this.abilitySpec.unsupportedKeys(spec, type)) {
         errors.push({
           ruleName: rule.name,
@@ -1218,6 +1219,14 @@ export class RuleValidationService {
         for (const zone of Object.keys(ability.zones ?? {})) {
           if (zone) collect({ code: zone, type: 'points' });
         }
+        if (ability.granted_budget) {
+          if (ability.granted_budget.zone_code) {
+            collect({ code: ability.granted_budget.zone_code, type: 'points' });
+          }
+          for (const code of ability.granted_budget.access) {
+            collect({ code, type: 'ability' });
+          }
+        }
         for (const entry of ability.requirements ?? []) {
           for (const req of entry.requirements ?? []) {
             this.walkRequirements(req, collect);
@@ -1588,6 +1597,10 @@ export class RuleValidationService {
     }
     if (grant.type === 'process_distance_multiplier' && grant.ability_code) {
       collect({ code: grant.ability_code, type: 'ability' });
+    }
+    if (grant.type === 'purchase_extension') {
+      if (grant.ability_code) collect({ code: grant.ability_code, type: 'ability' });
+      if (grant.zone_code) collect({ code: grant.zone_code, type: 'points' });
     }
     if (grant.type === 'resource' && grant.resource_code) {
       collect({ code: grant.resource_code, type: 'resource' });
@@ -2269,6 +2282,74 @@ export class RuleValidationService {
     }
 
     return [];
+  }
+
+  /**
+   * Проверяет дополнительный бюджет и грант продления покупки: положительные
+   * значения, существование параметра и доступность карточек с положительной ценой.
+   */
+  private validateGrantedBudget(rule: Rule, spec: AbilitySpec, rules: Rule[]): AbilityStructureError[] {
+    const errors: AbilityStructureError[] = [];
+    if (spec.type === 'group') return errors;
+    const byCode = new Map(rules.map((entry) => [entry.code, entry]));
+    const push = (message: string) =>
+      errors.push({
+        ruleName: rule.name,
+        ruleCode: rule.code,
+        message,
+      });
+
+    const budget = spec.granted_budget;
+    if (budget) {
+      if (!budget.zone_code) push('дополнительный бюджет должен указывать зону');
+      if (!(budget.total > 0)) push('объём дополнительного бюджета должен быть положительным');
+      for (const code of budget.access) {
+        const target = byCode.get(code);
+        if (target?.type !== 'ability') {
+          push(`доступная из дополнительного бюджета карточка «${code}» не является способностью`);
+          continue;
+        }
+        if (!this.hasPositiveBasePrice(target.spec as AbilitySpec | undefined)) {
+          push(`доступная из дополнительного бюджета карточка «${code}» должна иметь положительную базовую цену`);
+        }
+      }
+    }
+
+    for (const entry of spec.grants ?? []) {
+      for (const grant of entry.grants ?? []) {
+        if (grant.type !== 'purchase_extension') continue;
+        if (!grant.ability_code) push('продление покупки должно указывать способность');
+        if (!grant.zone_code) push('продление покупки должно указывать зону');
+        if (grant.extra_levels !== undefined && !(grant.extra_levels > 0)) {
+          push('число уровней продления должно быть положительным');
+        }
+        if (!(grant.per_unit > 0)) push('цена уровня продления должна быть положительной');
+        const target = byCode.get(grant.ability_code);
+        if (target?.type === 'ability') {
+          const targetSpec = target.spec as AbilitySpec | undefined;
+          const parameters = targetSpec && targetSpec.type !== 'group' ? targetSpec.parameters : undefined;
+          if (!parameters?.some((parameter) => parameter.code === grant.parameter_code)) {
+            push(`параметр «${grant.parameter_code}» отсутствует у способности «${grant.ability_code}»`);
+          }
+        }
+      }
+    }
+
+    return errors;
+  }
+
+  private hasPositiveBasePrice(spec: AbilitySpec | undefined): boolean {
+    if (!spec || spec.type === 'group') return false;
+
+    return Object.values(spec.zones ?? {}).some((cost) => {
+      if (!cost || cost.kind === 'automatic') return false;
+      if (cost.kind === 'array') return cost.levels_cost.some((value) => value > 0);
+      if (cost.kind === 'progression') return cost.base_cost > 0 || cost.step > 0;
+      if (cost.kind === 'parameter') return cost.per_unit > 0;
+      if (cost.kind === 'parameter_table') return Object.values(cost.costs).some((value) => value > 0);
+
+      return Object.values(cost.tables).some((values) => Object.values(values).some((value) => value > 0));
+    });
   }
 
   private validateParameterBounds(rule: Rule, spec: AbilitySpec): AbilityStructureError[] {

@@ -281,6 +281,14 @@ export class AbilitySpecService {
         };
       case 'process_distance_multiplier':
         return { type: 'process_distance_multiplier', ability_code: '', multiplier: 2 };
+      case 'purchase_extension':
+        return {
+          type: 'purchase_extension',
+          ability_code: '',
+          parameter_code: 'x',
+          zone_code: '',
+          per_unit: 1,
+        };
       case 'state_modify':
         return {
           type: 'state_modify',

@@ -127,6 +127,19 @@ export type Grant =
     }
   | {
       /**
+       * Продление покупки способности за счёт дополнительного бюджета: разрешает зоне
+       * платить вне расового потолка. Без `extra_levels` потолок из карточки правила.
+       */
+      type: 'purchase_extension';
+      ability_code: string;
+      parameter_code: string;
+      zone_code: string;
+      extra_levels?: number;
+      per_unit: number;
+      permanent?: boolean;
+    }
+  | {
+      /**
        * Стартовый капитал от особенности богатства: значение = apply(fixed, percent% от лимита денег игры).
        * max — берётся больший из двух (Обеспеченный/Преуспевающий/Богатый), min — меньший (Нищий).
        * При отсутствии лимита денег (moneyBudget = null) учитывается только fixed.

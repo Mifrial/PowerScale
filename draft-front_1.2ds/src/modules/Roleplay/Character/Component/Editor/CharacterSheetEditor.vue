@@ -15,6 +15,7 @@ import EditorStageNav from '@/modules/Roleplay/Character/Component/Editor/Editor
 import RaceTab from '@/modules/Roleplay/Character/Component/Editor/RaceTab.vue';
 import CharacteristicsTab from '@/modules/Roleplay/Character/Component/Editor/CharacteristicsTab.vue';
 import BaseTab from '@/modules/Roleplay/Character/Component/Editor/BaseTab.vue';
+import ExtraBudgetTab from '@/modules/Roleplay/Character/Component/Editor/ExtraBudgetTab.vue';
 import PersonalityTab from '@/modules/Roleplay/Character/Component/Editor/PersonalityTab.vue';
 import DevelopmentTab from '@/modules/Roleplay/Character/Component/Editor/DevelopmentTab.vue';
 import EditorDescriptionTab from '@/modules/Roleplay/Character/Component/Editor/EditorDescriptionTab.vue';
@@ -54,6 +55,7 @@ const spaceRevision = useSpaceRevision();
 const { signal } = useAbortable();
 
 const activeTab = ref('race');
+const isExtraTab = computed(() => activeTab.value === 'extra' || activeTab.value.startsWith('extra:'));
 const rules = ref<Rule[]>([]);
 const sections = ref<AbilitySection[]>([]);
 const mechanics = ref<Mechanic[]>([]);
@@ -381,6 +383,14 @@ onMounted(() => {
             :keywords="keywords"
             :rules="rules"
             :sections="sections"
+          />
+          <ExtraBudgetTab
+            v-else-if="isExtraTab"
+            :build="draft.build"
+            :model="model"
+            :draft-key="draftKey"
+            :keywords="keywords"
+            :rules="rules"
           />
           <InventoryTab
             v-else-if="activeTab === 'inventory'"

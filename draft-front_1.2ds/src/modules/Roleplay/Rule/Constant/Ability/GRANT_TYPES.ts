@@ -14,6 +14,7 @@ export const GRANT_TYPES: { label: string; value: Grant['type'] }[] = [
   { label: 'Изучение навыка (знание/письменность)', value: 'skill_study' },
   { label: 'Сопротивление урону', value: 'resistance' },
   { label: 'Модификатор чувства', value: 'sense_modify' },
+  { label: 'Продление покупки из дополнительного бюджета', value: 'purchase_extension' },
   { label: 'Множитель дистанции процесса', value: 'process_distance_multiplier' },
   { label: 'Модификатор состояния', value: 'state_modify' },
   { label: 'Преимущество на проверку', value: 'check_advantage' },

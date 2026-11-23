@@ -77,12 +77,12 @@ describe('mockCharacterApi: create/update', () => {
 
   it('updateCharacter применяет переданный статус листа', async () => {
     const created = await createCharacter({ ...createData, status: 'ready' });
-    const updatedVersion: CharacterVersion = { ...version, name: 'Новичок II', raceRuleCode: 'arilet' };
+    const updatedVersion: CharacterVersion = { ...version, name: 'Новичок II', raceRuleCode: 'teron' };
 
     const detail = await updateCharacter(created.character.id, { version: updatedVersion, status: 'ready' });
     expect(detail.character.status).toBe('ready');
     expect(detail.character.name).toBe('Новичок II');
-    expect(detail.character.raceLabel).toBe('Арилет');
+    expect(detail.character.raceLabel).toBe('Терон');
     expect(detail.character.currentPoints.or).toBe(12);
 
     const fetched = await fetchCharacter(created.character.id);

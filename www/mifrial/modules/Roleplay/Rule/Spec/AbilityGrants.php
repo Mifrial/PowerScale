@@ -18,6 +18,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MagicPathGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MagicStudyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MoneyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ProcessDistanceGrant;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\PurchaseExtensionGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ResistanceGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ResourceGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ResourceLimitChangeGrant;
@@ -148,6 +149,7 @@ final class AbilityGrants
             'sense_modify' => self::sense($row, $permanent),
             'state_modify' => self::state($row, $permanent),
             'ability' => self::ability($row, $permanent),
+            'purchase_extension' => self::purchaseExtension($row, $permanent),
             'keyword' => self::keyword($row, $permanent),
             'item' => self::item($row, $permanent),
             'magic_path' => new MagicPathGrant(SpecShape::string($row, 'path_code'), $permanent),
@@ -355,6 +357,28 @@ final class AbilityGrants
     private static function ability(array $row, bool $permanent): AbilityCodeGrant
     {
         return new AbilityCodeGrant(SpecShape::string($row, 'ability_code'), SpecShape::int($row, 'level'), $permanent);
+    }
+
+    /**
+     * Продление покупки из дополнительного бюджета.
+     *
+     * @param array<string, mixed> $row Объект.
+     * @param bool $permanent Постоянный.
+     *
+     * @return PurchaseExtensionGrant Грант.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function purchaseExtension(array $row, bool $permanent): PurchaseExtensionGrant
+    {
+        return new PurchaseExtensionGrant(
+            SpecShape::string($row, 'ability_code'),
+            SpecShape::string($row, 'parameter_code'),
+            SpecShape::string($row, 'zone_code'),
+            SpecShape::optionalInt($row, 'extra_levels'),
+            SpecShape::int($row, 'per_unit'),
+            $permanent,
+        );
     }
 
     /**

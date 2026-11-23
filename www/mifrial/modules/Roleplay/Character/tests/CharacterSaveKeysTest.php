@@ -35,6 +35,48 @@ final class CharacterSaveKeysTest extends TestCase
     }
 
     /**
+     * Доли оплаты из дополнительного бюджета допустимы в строке способности.
+     *
+     * @return void
+     */
+    public function testCostSharesAreAllowed(): void
+    {
+        $keys = new CharacterSaveKeys();
+
+        $keys->assertLists([
+            [
+                'ruleCode' => 'magic-resistance',
+                'level' => 1,
+                'costShares' => [
+                    ['zoneCode' => 'os'],
+                    ['zoneCode' => 'spirit', 'ruleCode' => 'fea'],
+                ],
+            ],
+        ], [], [], []);
+
+        self::assertTrue(true);
+    }
+
+    /**
+     * Доля без зоны отклоняется.
+     *
+     * @return void
+     */
+    public function testCostShareWithoutZoneIsRejected(): void
+    {
+        $keys = new CharacterSaveKeys();
+
+        $this->expectException(ActionException::class);
+        $keys->assertLists([
+            [
+                'ruleCode' => 'magic-resistance',
+                'level' => 1,
+                'costShares' => [['ruleCode' => 'fea']],
+            ],
+        ], [], [], []);
+    }
+
+    /**
      * Неизвестный ключ строки способности отклоняется.
      *
      * @return void

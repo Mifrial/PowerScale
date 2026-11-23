@@ -191,6 +191,11 @@ export class RuleViewLabelService {
       }
       case 'process_distance_multiplier':
         return `Дистанция процесса «${this.ruleName(rules, grant.ability_code)}» ×${grant.multiplier}`;
+      case 'purchase_extension': {
+        const limit = grant.extra_levels === undefined ? 'без потолка' : `+${grant.extra_levels}`;
+
+        return `Продление «${this.ruleName(rules, grant.ability_code)}» (${grant.parameter_code}) из зоны ${this.ruleName(rules, grant.zone_code)}: ${limit}, ${grant.per_unit}/ур.`;
+      }
       case 'state_modify':
         return `Состояние «${this.ruleName(rules, grant.state_code)}»: ${this.formula(grant.amount, rules)} (${this.ruleName(rules, grant.source_code)})`;
       case 'check_advantage':

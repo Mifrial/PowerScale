@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { ruleCatalog } from '@/modules/Roleplay/Rule/Mock/mockRules';
 import { damageTypeSpecService } from '@/modules/Roleplay/Rule/Service/Instance/damageTypeSpecService';
+import { mockAbilitySectionTree } from '@/modules/Roleplay/RuleSpace/Mock/mockAbilitySectionTree';
 
 describe('ruleCatalog', () => {
   it('id уникальны (глобальная идентичность правила)', () => {
@@ -75,6 +76,25 @@ describe('ruleCatalog', () => {
     expect(ruleCatalog.some((r) => r.code === 'flanking-attack' && r.type === 'simple')).toBe(true);
     expect(ruleCatalog.some((r) => r.code === 'turn' && r.type === 'ability')).toBe(true);
     expect(ruleCatalog.some((r) => r.code === 'deception' && r.type === 'check')).toBe(true);
+  });
+
+  it('каталог эльфийской ветви: species-секции и явная species-teron', () => {
+    const sectionOf = (code: string) => ruleCatalog.find((rule) => rule.code === code)?.catalogSection;
+    expect(sectionOf('elves')).toBe('species-elves');
+    expect(sectionOf('aedo')).toBe('species-aedo');
+    expect(sectionOf('feador')).toBe('species-feador');
+    // Раса наследует секцию родителя, поэтому teron задаёт её явно.
+    expect(sectionOf('teron')).toBe('species-teron');
+    expect(ruleCatalog.find((rule) => rule.code === 'aedo')?.name).toBe('Аэдо');
+    expect(ruleCatalog.find((rule) => rule.code === 'feador')?.name).toBe('Фэадор');
+    expect(mockAbilitySectionTree.find((section) => section.code === 'species-aedo')?.name).toBe('Аэдо');
+    expect(mockAbilitySectionTree.find((section) => section.code === 'species-feador')?.name).toBe('Фэадор');
+    for (const code of ['species-elves', 'species-aedo', 'species-feador', 'species-teron']) {
+      expect(mockAbilitySectionTree.some((section) => section.code === code)).toBe(true);
+    }
+    expect(mockAbilitySectionTree.find((section) => section.code === 'species-teron')?.parentCode).toBe(
+      'species-feador',
+    );
   });
 
   it('содержит версионируемое действие ожидания с выбираемой стоимостью', () => {

@@ -4,6 +4,7 @@ import type { AbilitySpecDraft } from '@/modules/Roleplay/Rule/Dto/Ability/Abili
 export const ABILITY_SHARED_SPEC_KEYS: readonly (keyof AbilitySpecDraft)[] = [
   'type',
   'zones',
+  'granted_budget',
   'requirements',
   'grants',
   'action_effects',

@@ -134,6 +134,7 @@ const raceRule = (
   overrides: Record<string, { base: number; size?: number }> = {},
   keywordIds: number[],
   abilities: RaceAbilityRef[] = [],
+  catalogSection?: string,
 ): Rule => {
   const spec: RaceSpec = {
     parent_race_code: parent,
@@ -153,6 +154,7 @@ const raceRule = (
     keywordIds,
     mechanics: [],
     createdAt: 1786096800,
+    ...(catalogSection ? { catalogSection } : {}),
   };
 };
 
@@ -263,50 +265,22 @@ export const mockRaceImport: Rule[] = [
   ),
 
   // --- Эльфы (вид elves уже есть в ruleCatalog) ---
-  // Верто — подвид лесных эльфов; его раса — Арилет (громовое древо).
-  speciesRule('verto', 'Верто', 'Вековые эльфы.', 'wood-elves', [17, 18, 19]),
+  // Фэадор — подвид лесных эльфов; его раса — Терон.
+  speciesRule('feador', 'Фэадор', 'Вековые эльфы.', 'aedo', [17, 18, 6, 39], undefined, [
+    { ability_code: 'magic-resistance', automatic: true, parameters: x(1) },
+    { ability_code: 'magic-resistance', automatic: false, parameters: x(3) },
+  ]),
   raceRule(
-    'arilet',
-    'Арилет',
-    'Эльф громового древа: Сила 5↓, Стойкость 5↓, Выносливость 5, доступно врождённое магическое ядро.',
-    'verto',
+    'teron',
+    'Терон',
+    'Эльфийский род Терон ведёт свою историю от великого древа Терондил, ' +
+      'унаследовав от него стойкость и магические способности.',
+    'feador',
     2,
-    { endurance: { base: 5 }, strength: { base: 5, size: -1 } },
-    [17, 18, 19, 39],
-    [
-      { ability_code: 'magic-resistance', automatic: true, parameters: x(1) },
-      { ability_code: 'magic-resistance', automatic: false, parameters: x(3) },
-      { ability_code: 'magic-core-capacity', automatic: false, parameters: x(4) },
-    ],
-  ),
-  // Литен и Труул — расы лесных эльфов (parent wood-elves).
-  raceRule(
-    'liten',
-    'Литен',
-    'Эльф резинового древа: Сила 5↓, Стойкость 5↓, Выносливость 4, Ловкость 4, доступно врождённое магическое ядро.',
-    'wood-elves',
-    2,
-    { endurance: { base: 4 }, dexterity: { base: 4 }, strength: { base: 5, size: -1 } },
-    [17, 18, 19, 40],
-    [
-      { ability_code: 'magic-resistance', automatic: true, parameters: x(1) },
-      { ability_code: 'magic-resistance', automatic: false, parameters: x(3) },
-      { ability_code: 'magic-core-capacity', automatic: false, parameters: x(4) },
-    ],
-  ),
-  raceRule(
-    'truul',
-    'Труул',
-    'Торфяной эльф: Сила 5↓, Стойкость 5↓, Выносливость 5, доступно врождённое магическое ядро.',
-    'wood-elves',
-    2,
-    { endurance: { base: 5 }, strength: { base: 5, size: -1 } },
-    [17, 18, 19, 41],
-    [
-      { ability_code: 'magic-resistance', automatic: true, parameters: x(1) },
-      { ability_code: 'magic-resistance', automatic: false, parameters: x(3) },
-      { ability_code: 'magic-core-capacity', automatic: false, parameters: x(4) },
-    ],
+    { endurance: { base: 4 } },
+    [17, 18, 6, 39, 40],
+    [{ ability_code: 'magic-core-capacity', automatic: false, parameters: x(4) }],
+    'species-teron',
   ),
 
   // --- Дворфы (вид) ---

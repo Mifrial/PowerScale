@@ -214,13 +214,16 @@ describe('CharacterEditorService с каталогом правил (интег�
     expect(intellect?.modifiers.length).toBe(0);
   });
 
-  it('раса arilet: наследуемые способности вида (keen-hearing) — расовые', () => {
-    const model = service.build(makeBuild({ raceRuleCode: 'arilet' }), ruleCatalog, config);
+  it('раса teron: Фэа наследуется от elves, keen-hearing больше не расовая', () => {
+    const model = service.build(makeBuild({ raceRuleCode: 'teron' }), ruleCatalog, config);
 
     expect(model.race.costOs).toBe(2);
     expect(model.budgets.os.spent).toBe(2);
+    expect(model.budgets.extra?.spirit).toMatchObject({ total: 2, sources: ['fea'] });
+    // keen-hearing осталась автоматической способностью (глобальная инъекция в версию),
+    // но ссылка elves на неё снята — расовой чертой она больше не считается.
     const keen = model.abilities.find((a) => a.code === 'keen-hearing');
-    expect(keen?.racial).toBe(true);
+    expect(keen?.racial).toBe(false);
     expect(keen?.automatic).toBe(true);
   });
 
@@ -247,12 +250,13 @@ describe('CharacterEditorService с каталогом правил (интег�
     expect(intimidating?.levels[0].reason).toBe('нужна одна из способностей: «Омерзительная», «Уродливая»');
   });
 
-  it('toVersion: arilet + покупка способности даёт корректные очки', () => {
-    const build = makeBuild({ raceRuleCode: 'arilet', abilities: [{ ruleCode: 'keen-hearing', level: 1 }] });
+  it('toVersion: teron + покупка способности даёт корректные очки', () => {
+    const build = makeBuild({ raceRuleCode: 'teron', abilities: [{ ruleCode: 'keen-hearing', level: 1 }] });
     const version = service.toVersion(build, ruleCatalog, config);
 
     expect(version.points.osSpent).toBe(2);
-    expect(version.raceRuleCode).toBe('arilet');
+    expect(version.raceRuleCode).toBe('teron');
+    expect(version.abilities.some((ability) => ability.ruleCode === 'fea')).toBe(false);
   });
 
   it('видимость черт: общие видны всем, уникальные только от расы, старые скрыты', () => {
@@ -276,31 +280,37 @@ describe('CharacterEditorService с каталогом правил (интег�
     expect(chosen.abilities.find((a) => a.code === 'borba')?.visible).toBe(true);
   });
 
-  it('наследование способностей по дереву вид→подвид→раса (Арилет)', () => {
-    const arilet = ruleCatalog.find((r) => r.code === 'arilet');
-    const model = service.build(makeBuild({ raceRuleCode: arilet?.code ?? '' }), ruleCatalog, config, keywords);
+  it('наследование способностей по дереву вид→подвид→подвид→раса (Терон)', () => {
+    const teron = ruleCatalog.find((r) => r.code === 'teron');
+    const model = service.build(makeBuild({ raceRuleCode: teron?.code ?? '' }), ruleCatalog, config, keywords);
 
     expect(model.race).toMatchObject({ costOs: 2 });
     expect(model.budgets.os.spent).toBe(2);
-    // keen-hearing наследуется от elves через цепочку verto → wood-elves → elves.
+    // Фэа доступна расе через elves → aedo → feador; keen-hearing снята с elves.
+    expect(model.budgets.extra?.spirit.sources).toEqual(['fea']);
     const keen = model.abilities.find((a) => a.code === 'keen-hearing');
-    expect(keen?.racial).toBe(true);
-    expect(keen?.visible).toBe(true);
-    // Характеристики: Выносливость 5, остальные 3.
-    expect(model.characteristics.find((c) => c.code === 'endurance')?.base).toEqual({ base: 5, size: 0 });
-    expect(model.characteristics.find((c) => c.code === 'strength')?.base).toEqual({ base: 5, size: -1 });
+    expect(keen?.racial).toBe(false);
+    expect(keen?.visible).toBe(false);
+    // Характеристики: Стойкость 4 из профиля teron, остальные — база человека 3.
+    expect(model.characteristics.find((c) => c.code === 'endurance')?.base).toEqual({ base: 4, size: 0 });
+    expect(model.characteristics.find((c) => c.code === 'strength')?.base).toEqual({ base: 3, size: 0 });
   });
 
-  it('дерево рас: вид→подвид→раса (Эльфы→Лесной→Верто→Арилет)', () => {
+  it('дерево рас: вид→подвид→подвид→раса (Эльфы→Аэдо→Фэадор→Терон)', () => {
     const tree = ruleCatalog.filter((r) =>
-      ['elves', 'wood-elves', 'verto', 'arilet', 'dwarves', 'turim', 'orcs'].includes(r.code),
+      ['elves', 'aedo', 'feador', 'teron', 'dwarves', 'turim', 'orcs'].includes(r.code),
     );
-    const specOf = (code: string) =>
-      tree.find((r) => r.code === code)?.spec as { parent_race_code?: string | null } | undefined;
+    const ruleOf = (code: string) => tree.find((r) => r.code === code);
+    const specOf = (code: string) => ruleOf(code)?.spec as { parent_race_code?: string | null } | undefined;
 
-    expect(specOf('wood-elves')?.parent_race_code).toBe('elves');
-    expect(specOf('verto')?.parent_race_code).toBe('wood-elves');
-    expect(specOf('arilet')?.parent_race_code).toBe('verto');
+    expect(ruleOf('elves')?.type).toBe('species');
+    expect(ruleOf('aedo')?.type).toBe('species');
+    expect(ruleOf('feador')?.type).toBe('species');
+    expect(ruleOf('teron')?.type).toBe('race');
+    expect(specOf('aedo')?.parent_race_code).toBe('elves');
+    expect(specOf('feador')?.parent_race_code).toBe('aedo');
+    expect(specOf('teron')?.parent_race_code).toBe('feador');
+    expect(ruleOf('teron')?.catalogSection).toBe('species-teron');
     expect(specOf('dwarves')?.parent_race_code).toBeNull();
     expect(specOf('turim')?.parent_race_code).toBe('dwarves');
     expect(specOf('orcs')?.parent_race_code).toBeNull();
@@ -349,11 +359,16 @@ describe('CharacterEditorService с каталогом правил (интег�
         value: { base: 0, size: 0 },
         min: { base: 0, size: 0 },
         max: { base: 2, size: 0 },
+        unrestrictedMax: { base: 2, size: 0 },
         perUnit: 2,
         steps: [],
         cappedByRace: true,
         freeValue: 0,
         freeStepCost: 0,
+        raceCap: { base: 2, size: 0 },
+        extensionUnitCost: undefined,
+        costs: undefined,
+        description: undefined,
       },
     ]);
 
@@ -384,7 +399,7 @@ describe('CharacterEditorService с каталогом правил (интег�
   it('Невероятное зрение: чувство Зрение +3 → Внимательность {3|1}', () => {
     const vision = ruleCatalog.find((r) => r.code === 'incredible-vision');
     const model = service.build(
-      makeBuild({ raceRuleCode: 'arilet', abilities: [{ ruleCode: vision?.code ?? '', level: 1 }] }),
+      makeBuild({ raceRuleCode: 'teron', abilities: [{ ruleCode: vision?.code ?? '', level: 1 }] }),
       ruleCatalog,
       config,
       keywords,
@@ -409,7 +424,7 @@ describe('CharacterEditorService с каталогом правил (интег�
     const vision = ruleCatalog.find((r) => r.code === 'incredible-vision');
     const model = service.build(
       makeBuild({
-        raceRuleCode: 'arilet',
+        raceRuleCode: 'teron',
         abilities: [
           { ruleCode: hearing?.code ?? '', level: 1 },
           { ruleCode: vision?.code ?? '', level: 1 },
@@ -428,7 +443,7 @@ describe('CharacterEditorService с каталогом правил (интег�
   it('чувства: -6 слух + нормальное зрение (не взято) → 0 к Внимательности', () => {
     const hearing = ruleCatalog.find((r) => r.code === 'terrible-hearing');
     const model = service.build(
-      makeBuild({ raceRuleCode: 'arilet', abilities: [{ ruleCode: hearing?.code ?? '', level: 1 }] }),
+      makeBuild({ raceRuleCode: 'teron', abilities: [{ ruleCode: hearing?.code ?? '', level: 1 }] }),
       ruleCatalog,
       config,
       keywords,
@@ -445,7 +460,7 @@ describe('CharacterEditorService с каталогом правил (интег�
     const weakHearing = ruleCatalog.find((r) => r.code === 'weak-hearing');
     const model = service.build(
       makeBuild({
-        raceRuleCode: 'arilet',
+        raceRuleCode: 'teron',
         abilities: [
           { ruleCode: terribleHearing?.code ?? '', level: 1 },
           { ruleCode: weakHearing?.code ?? '', level: 1 },
@@ -469,7 +484,7 @@ describe('CharacterEditorService с каталогом правил (интег�
     const deaf = ruleCatalog.find((r) => r.code === 'deaf');
     const model = service.build(
       makeBuild({
-        raceRuleCode: 'arilet',
+        raceRuleCode: 'teron',
         abilities: [{ ruleCode: deaf?.code ?? '', level: 1 }],
       }),
       ruleCatalog,
@@ -485,7 +500,7 @@ describe('CharacterEditorService с каталогом правил (интег�
     const blind = ruleCatalog.find((r) => r.code === 'blind');
     const model = service.build(
       makeBuild({
-        raceRuleCode: 'arilet',
+        raceRuleCode: 'teron',
         abilities: [{ ruleCode: blind?.code ?? '', level: 1 }],
       }),
       ruleCatalog,
@@ -533,13 +548,20 @@ describe('CharacterEditorService с каталогом правил (интег�
     expect(potential?.parameters[0]).toMatchObject({ max: { base: 3, size: 0 }, cappedByRace: true, freeValue: 0 });
   });
 
-  it('эльфы (Арилет): бесплатно Сопротивление магии 1, доступна Магия 4 и Сопротивление магии до 3', () => {
-    const race = ruleCatalog.find((r) => r.code === 'arilet');
+  it('эльфы (Терон): бесплатно Сопротивление магии 1, в Основе до 3, в Фэа до 10 из карточки', () => {
+    const race = ruleCatalog.find((r) => r.code === 'teron');
     const model = service.build(makeBuild({ raceRuleCode: race?.code ?? '' }), ruleCatalog, config, keywords);
 
     const res = model.abilities.find((a) => a.code === 'magic-resistance');
     expect(res?.automatic).toBe(true);
-    expect(res?.parameters[0]).toMatchObject({ value: { base: 1, size: 0 }, max: { base: 3, size: 0 }, freeValue: 1 });
+    expect(res?.parameters[0]).toMatchObject({
+      value: { base: 1, size: 0 },
+      max: { base: 3, size: 0 }, // расовый потолок действует только в Основе
+      unrestrictedMax: { base: 10, size: 0 }, // в Фэа — предел из карточки правила
+      raceCap: { base: 3, size: 0 },
+      extensionUnitCost: 2,
+      freeValue: 1,
+    });
 
     const potential = model.abilities.find((a) => a.code === 'magic-core-capacity');
     expect(potential?.parameters[0]).toMatchObject({ max: { base: 4, size: 0 }, cappedByRace: true });
@@ -931,8 +953,8 @@ describe('CharacterEditorService с каталогом правил (интег�
     expect(model.budgets.or.spent).toBe(2);
   });
 
-  it('автоматические характеристики: у нелюдской расы (эльф arilet) base-характеристики = 3 средних', () => {
-    const rule = ruleCatalog.find((r) => r.code === 'arilet');
+  it('автоматические характеристики: у нелюдской расы (эльф teron) base-характеристики = 3 средних', () => {
+    const rule = ruleCatalog.find((r) => r.code === 'teron');
     const model = service.build(makeBuild({ raceRuleCode: rule?.code ?? '' }), ruleCatalog, config, keywords);
 
     for (const code of ['attention', 'reaction', 'memory', 'reasoning', 'communication', 'willpower']) {
@@ -940,8 +962,8 @@ describe('CharacterEditorService с каталогом правил (интег�
     }
     // «Мастерство боя» — автополучение со своей базой 3 маленьких ({3|-1}).
     expect(model.characteristics.find((c) => c.code === 'melee-combat')?.base).toEqual({ base: 3, size: -1 });
-    // Раса переопределяет базу автоматической характеристики (Выносливость 5) — её значение приоритетнее.
-    expect(model.characteristics.find((c) => c.code === 'endurance')?.base).toEqual({ base: 5, size: 0 });
+    // Раса переопределяет базу автоматической характеристики (Стойкость 4) — её значение приоритетнее.
+    expect(model.characteristics.find((c) => c.code === 'endurance')?.base).toEqual({ base: 4, size: 0 });
   });
 
   it('«Тренировка воли»: +{уровень} к Силе воли от тренировки', () => {
@@ -1497,14 +1519,14 @@ describe('«Владение оружием» — мастерство оруж�
     });
 
     it('щит ограничивает Ловкость формулой [Сила] (значение и формула в модификаторе)', () => {
-      const liten = ruleCatalog.find((r) => r.code === 'liten');
+      const aneit = ruleCatalog.find((r) => r.code === 'aneit');
       const shield = ruleCatalog.find((r) => r.name === 'Маленький щит');
-      expect(liten).toBeDefined();
+      expect(aneit).toBeDefined();
       expect(shield).toBeDefined();
 
       const model = service.build(
         makeBuild({
-          raceRuleCode: liten!.code,
+          raceRuleCode: aneit!.code,
           inventory: [{ id: 1, ruleCode: shield!.code, quantity: 1, equipped: true }],
         }),
         ruleCatalog,
@@ -1512,7 +1534,7 @@ describe('«Владение оружием» — мастерство оруж�
       );
 
       const dexterity = model.characteristics.find((c) => c.code === 'dexterity');
-      // Ловкость 4 (база) > потолок [Сила] = Сила 5↓ (значение 2) → зажата до 5↓
+      // Ловкость 3 (база) > потолок [Сила] = Сила 5↓ (значение 2) → зажата до 5↓
       expect(dexterity?.value).toEqual({ base: 5, size: -1 });
       const capMod = dexterity?.modifiers.find((m) => m.limit != null);
       expect(capMod?.limit).toEqual({ base: 5, size: -1 });

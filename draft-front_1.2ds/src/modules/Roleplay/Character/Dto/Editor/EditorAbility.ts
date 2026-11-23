@@ -16,6 +16,8 @@ export interface EditorAbility {
   processSteps: ProcessStep[];
   keywordIds: number[];
   zones: EditorAbilityZone[];
+  /** Фактические списания по зонам (из долей покупки); цена уровней в `zones` остаётся полной. */
+  spentByZone?: Record<string, number>;
   /** Текущий уровень на персонаже (0 = не взята). */
   level: number;
   /** Требования по уровням (для +/− в UI). */

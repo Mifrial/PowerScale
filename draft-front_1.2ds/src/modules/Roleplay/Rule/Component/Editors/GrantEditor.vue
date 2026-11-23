@@ -31,6 +31,7 @@ const props = defineProps<{
   senses: { code: string; name: string }[];
   states: { code: string; name: string }[];
   parameters?: AbilityParameter[];
+  zones?: { label: string; value: string }[];
 }>();
 
 const emit = defineEmits<{
@@ -495,6 +496,63 @@ function patch(key: string, value: unknown) {
           :model-value="inner.multiplier"
           @update:model-value="patch('multiplier', $event)"
           label="Множитель"
+          :min="1"
+          density="compact"
+          hide-details
+        />
+      </template>
+
+      <template v-else-if="inner.type === 'purchase_extension'">
+        <v-autocomplete
+          :model-value="inner.ability_code"
+          @update:model-value="patch('ability_code', $event)"
+          :items="abilities"
+          item-title="name"
+          item-value="code"
+          label="Способность"
+          density="compact"
+          hide-details
+          clearable
+        />
+        <v-text-field
+          :model-value="inner.parameter_code"
+          @update:model-value="patch('parameter_code', $event)"
+          label="Код параметра"
+          density="compact"
+          hide-details
+        />
+        <v-select
+          v-if="zones?.length"
+          :model-value="inner.zone_code || null"
+          @update:model-value="patch('zone_code', $event)"
+          :items="zones"
+          item-title="label"
+          item-value="value"
+          label="Зона бюджета"
+          density="compact"
+          hide-details
+          clearable
+        />
+        <v-text-field
+          v-else
+          :model-value="inner.zone_code"
+          @update:model-value="patch('zone_code', $event)"
+          label="Код зоны бюджета"
+          density="compact"
+          hide-details
+        />
+        <ClampedNumberField
+          :model-value="inner.extra_levels ?? null"
+          @update:model-value="patch('extra_levels', $event ?? undefined)"
+          label="Дополнительных уровней (пусто — без потолка)"
+          :min="1"
+          density="compact"
+          hide-details
+        />
+        <ClampedNumberField
+          :model-value="inner.per_unit"
+          @update:model-value="patch('per_unit', $event)"
+          label="Цена за уровень"
           :min="1"
           density="compact"
           hide-details

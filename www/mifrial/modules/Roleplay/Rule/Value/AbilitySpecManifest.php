@@ -21,6 +21,7 @@ final class AbilitySpecManifest
         return [
             'type',
             'zones',
+            'granted_budget',
             'requirements',
             'grants',
             'action_effects',

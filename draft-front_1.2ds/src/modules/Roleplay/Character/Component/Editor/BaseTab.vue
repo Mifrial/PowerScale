@@ -159,12 +159,17 @@ function itemKey(item: CatalogItem): string {
 }
 
 function setLevel(ruleCode: string, level: number): void {
-  const next = characterBuildService.setAbilityLevel(props.build, ruleCode, level, props.rules, { zone: 'os' });
+  const next = characterBuildService.setAbilityLevel(props.build, ruleCode, level, props.rules, {
+    zone: 'os',
+    costShares: [],
+  });
   draftStore.patchBuild(props.draftKey, { abilities: next.abilities });
 }
 
 function setParameter(ruleCode: string, code: string, value: number | { base: number; size: number }): void {
-  const next = characterBuildService.setAbilityParameter(props.build, ruleCode, code, value, props.rules);
+  const next = characterBuildService.setAbilityParameter(props.build, ruleCode, code, value, props.rules, {
+    costShares: [],
+  });
   draftStore.patchBuild(props.draftKey, { abilities: next.abilities });
 }
 

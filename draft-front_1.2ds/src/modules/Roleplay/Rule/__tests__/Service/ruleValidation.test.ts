@@ -332,7 +332,8 @@ describe('validateRuleReferences', () => {
     const rules: Rule[] = [
       baseRule(null, 'elves', 'species', { parent_race_code: null, abilities: [] }),
       baseRule(null, 'keen-hearing', 'ability'),
-      baseRule(null, 'wood-elves', 'species', {
+      // Локальная абстрактная фикстура, не код каталога.
+      baseRule(null, 'forest-elves', 'species', {
         parent_race_code: 'elves',
         abilities: [{ ability_code: 'keen-hearing', automatic: true }],
       }),
@@ -1457,16 +1458,21 @@ describe('collectInheritedAbilities', () => {
         parent_race_code: null,
         abilities: [{ ability_code: 'keen-hearing', automatic: true }],
       }),
-      baseRule(null, 'wood-elves', 'species', {
+      baseRule(null, 'forest-elves', 'species', {
         parent_race_code: 'elves',
         abilities: [{ ability_code: 'night-vision', automatic: false }],
       }),
-      baseRule(null, 'elf', 'race', { parent_race_code: 'wood-elves', cost_os: 8, characteristics: [], abilities: [] }),
+      baseRule(null, 'elf', 'race', {
+        parent_race_code: 'forest-elves',
+        cost_os: 8,
+        characteristics: [],
+        abilities: [],
+      }),
     ];
     const byCode = new Map(rules.map((r) => [r.code, r]));
-    const inherited = raceSpecService.collectInheritedAbilities('wood-elves', byCode);
+    const inherited = raceSpecService.collectInheritedAbilities('forest-elves', byCode);
     expect(inherited).toHaveLength(2);
-    expect(inherited[0]).toMatchObject({ ability_code: 'night-vision', fromName: 'wood-elves' });
+    expect(inherited[0]).toMatchObject({ ability_code: 'night-vision', fromName: 'forest-elves' });
     expect(inherited[1]).toMatchObject({ ability_code: 'keen-hearing', fromName: 'elves' });
   });
 

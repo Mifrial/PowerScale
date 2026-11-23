@@ -680,4 +680,53 @@ describe('CharacterBuildService', () => {
       true,
     );
   });
+
+  it('setAbilityLevel/setAbilityParameter сохраняют zone и costShares, пустой массив взносов снимает их', () => {
+    const shares = [{ zoneCode: 'os' }, { zoneCode: 'spirit', ruleCode: 'fea' }];
+    let build = service.setAbilityLevel(makeBuild(), 'magic-resistance', 1, rules, { zone: 'os', costShares: shares });
+    expect(build.abilities).toEqual([{ ruleCode: 'magic-resistance', level: 1, zone: 'os', costShares: shares }]);
+
+    build = service.setAbilityParameter(build, 'magic-resistance', 'x', 4, rules);
+    expect(build.abilities).toEqual([
+      { ruleCode: 'magic-resistance', level: 1, parameters: { x: dim(4) }, zone: 'os', costShares: shares },
+    ]);
+
+    build = service.setAbilityParameter(build, 'magic-resistance', 'x', 3, rules, { costShares: [] });
+    expect(build.abilities).toEqual([
+      { ruleCode: 'magic-resistance', level: 1, parameters: { x: dim(3) }, zone: 'os', costShares: [] },
+    ]);
+  });
+
+  it('setAbilityParameter сохраняет zone/costShares в ветке parameter_sum_tables', () => {
+    const crystal = base(null, 'magic-crystal-capacity', 'ability', 'Кристалл X', {
+      type: 'trait',
+      zones: {
+        os: {
+          kind: 'parameter_sum_tables',
+          max_level: 205,
+          tables: { x: { '3': 4, '4': 6 }, volume: { '20': 0, '30': 1 } },
+        },
+      },
+      requirements: [],
+      grants: [],
+      parent_ability_code: null,
+      parameters: [
+        { code: 'x', label: 'Мощь', kind: 'scalar', resolution: 'purchase', default: 3, min: 3, max: 5 },
+        { code: 'volume', label: 'Объём', kind: 'scalar', resolution: 'purchase', default: 20, min: 20, max: 200 },
+      ],
+    });
+    const local = [...rules, crystal];
+    const shares = [{ zoneCode: 'os' }, { zoneCode: 'spirit', ruleCode: 'fea' }];
+
+    let build = service.setAbilityLevel(makeBuild(), 'magic-crystal-capacity', 1, local, {
+      zone: 'os',
+      costShares: shares,
+    });
+    build = service.setAbilityParameter(build, 'magic-crystal-capacity', 'x', 4, local);
+    expect(build.abilities[0]).toMatchObject({ zone: 'os', costShares: shares, level: 4 });
+
+    build = service.setAbilityParameter(build, 'magic-crystal-capacity', 'volume', 0, local);
+    expect(build.abilities[0]).toMatchObject({ zone: 'os', costShares: shares });
+    expect(build.abilities[0].parameters).toEqual({ x: dim(4) });
+  });
 });
