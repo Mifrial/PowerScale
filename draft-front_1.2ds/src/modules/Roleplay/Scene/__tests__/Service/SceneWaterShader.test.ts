@@ -299,11 +299,13 @@ describe('шейдеры воды', () => {
     const program = (surface.shader as unknown as { glProgram: { fragment: unknown } }).glProgram;
     const source = String(program.fragment);
 
-    // Не больше двух генераций сразу: одна рождается, другая гаснет. Веса по
-    // синусу в квадрате дают в сумме единицу, поэтому вода не мигает.
+    // Не больше двух генераций сразу. Смешивать их по амплитуде нельзя:
+    // среднее двух рисунков бледнее каждого, и река мерцает. Берём ярчайшее,
+    // а вес генерации — присутствие: яркое пятно есть всегда.
     expect(source).toContain('glintGeneration');
     expect(source).toContain('uGlintLife');
     expect(source).toContain('patchRise');
     expect(source).toContain('patchFall');
+    expect(source).toContain('max(');
   });
 });

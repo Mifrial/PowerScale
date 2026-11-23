@@ -154,18 +154,21 @@ const SURFACE_BIT = {
       vec3 halfDir = normalize(normalize(uSun) + vec3(0.0, 0.0, 1.0));
       float facing = max(dot(normal, halfDir), 0.0);
       // Не больше двух генераций сразу: одна рождается, другая в это время
-      // гаснет. Параметры каждой берутся из её номера, поэтому узор каждый раз
-      // новый, а смена читается. Веса по синусу в квадрате дают в сумме
-      // единицу: пока одно разгорается, другое ровно на столько же гаснет.
+      // уходит. Смешивать их по амплитуде нельзя: среднее двух независимых
+      // рисунков мельче и бледнее каждого, и вся река синхронно тускнеет на
+      // каждом переходе. Поэтому берём ярчайшее из двух, а вес генерации —
+      // присутствие: пока новое не набрало силу, старое держится на полной, и
+      // яркое пятно есть всегда.
       float patchStep = max(0.001, uGlintLife * 0.5);
       float patchSlot = floor(uTime / patchStep);
       float patchAge = uTime - patchSlot * patchStep;
       float patchAgePrev = patchAge + patchStep;
-      float patchRise = sin(3.14159265 * patchAge / max(0.001, uGlintLife));
-      float patchFall = sin(3.14159265 * patchAgePrev / max(0.001, uGlintLife));
-      float patches =
-        glintGeneration(patchSlot, vChannel, uTime) * patchRise * patchRise
-        + glintGeneration(patchSlot - 1.0, vChannel, uTime) * patchFall * patchFall;
+      float patchRise = smoothstep(0.0, 0.2 * uGlintLife, patchAge);
+      float patchFall = 1.0 - smoothstep(0.6 * uGlintLife, 0.9 * uGlintLife, patchAgePrev);
+      float patches = max(
+        glintGeneration(patchSlot, vChannel, uTime) * patchRise,
+        glintGeneration(patchSlot - 1.0, vChannel, uTime) * patchFall
+      );
       float glint = pow(facing, uGlintShine) * uGlintIntensity * patches;
 
       // Широкая маска пятен плёнки: масштаб и скорость намеренно не совпадают
