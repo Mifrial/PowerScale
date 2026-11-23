@@ -69,36 +69,6 @@ export function waterObstacleGlsl(): string {
       return surge * fall;
     }
 
-    /**
-     * Пена у основания: у кромки всегда есть светлое ядро, барашки наката
-     * проходят поверх, а зерно рвёт полосу на хлопья. Без ядра получается
-     * туман, без зерна — гладкий ободок.
-     */
-    float waterObstacleFoam(vec2 world, float contact, float time) {
-      float distance = waterObstacleDistance(world);
-      float outside = max(-distance, 0.0);
-      float reach = uObstacleScale * ${literal(settings.washReachIpari)};
-      // Большая часть реки далеко от предмета: не считаем хлопья и накат,
-      // если ни контакта, ни волны здесь быть не может.
-      if (contact <= 0.001 && outside > reach) return 0.0;
-
-      // Внутри силуэта плёнка воды лежит поверх затопленной копии декора:
-      // сплошная пена там закрывает сам камень, и он читается синим пятном
-      // глубочайшего дна. Наружу накат идёт как раньше, внутрь — только на
-      // ширину смыкания с кромкой спрайта.
-      float interior = 1.0 - smoothstep(0.0, uObstacleScale * ${literal(settings.foamInsideIpari)}, max(distance, 0.0));
-
-      vec2 point = world / uObstacleScale * ${literal(settings.foamFreqIpari)};
-      float flakes = smoothstep(0.3, 0.55, waterFbm(point));
-      float grit = smoothstep(0.35, 0.6, waterFbm(point * 2.6 + 11.1));
-      float grain = flakes * 0.6 + grit * 0.4;
-      float base = contact > 0.001 ? contact * (0.45 + 0.55 * grain) * interior : 0.0;
-      float wash =
-        waterObstacleWash(world, outside, time) * (0.35 + 0.65 * flakes) * ${literal(settings.washFoam)} * interior;
-
-      return clamp(base + wash, 0.0, 1.0);
-    }
-
     /** Расходящиеся волны: мелкая рябь у кромки и крупный накат дальше. */
     vec2 waterObstacleSlope(vec2 world, float time) {
       if (uObstacleEnabled < 0.5) return vec2(0.0);

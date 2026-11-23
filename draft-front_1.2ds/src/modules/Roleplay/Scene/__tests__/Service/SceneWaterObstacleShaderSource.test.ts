@@ -27,31 +27,21 @@ describe('GLSL предметов в воде', () => {
     expect(glsl).toContain('waterObstacleDistance(world) + gap');
   });
 
-  it('оставляет у пены светлое ядро и зерно, а не гладкий градиент', () => {
+  it('не рисует пену по силуэту основания: она читалась светящимся контуром', () => {
     const glsl = waterObstacleGlsl();
 
-    expect(glsl).toContain('float waterObstacleFoam(vec2 world, float contact, float time)');
-    expect(glsl).toContain('contact * (0.45 + 0.55 * grain)');
-    expect(glsl).toContain('waterObstacleWash(world, outside, time)');
+    // Пена шла по непроходимому полигону основания, а он шире видимой кромки
+    // спрайта: вокруг камня светился его контур, а не вода у линии.
+    expect(glsl).not.toContain('waterObstacleFoam');
   });
 
-  it('гасит пену внутри силуэта, чтобы плёнка не закрывала камень', () => {
-    const glsl = waterObstacleGlsl();
-
-    // Пена рисуется поверх затопленной копии декора: сплошная пена внутри
-    // силуэта закрывала камень, и он читался синим пятном дна.
-    expect(glsl).toContain(`uObstacleScale * ${SCENE_WATER_OBSTACLES.foamInsideIpari}`);
-    expect(glsl).toContain('float interior = 1.0 - smoothstep(');
-    expect(glsl).toContain('* interior');
-  });
-
-  it('добавляет крупный накат с барашками, как у берега', () => {
+  it('оставляет крупный накат, который родится у предмета и уходит наружу', () => {
     const glsl = waterObstacleGlsl();
 
     expect(glsl).toContain('float waterObstacleWash(vec2 world, float outside, float time)');
     expect(glsl).toContain('surge * fall');
-    expect(glsl).toContain(`${SCENE_WATER_OBSTACLES.washFoam}`);
-    // Хлопья и накат не считаются на всей реке: только у предмета.
-    expect(glsl).toContain('if (contact <= 0.001 && outside > reach) return 0.0;');
+    expect(glsl).toContain(`uObstacleScale * ${SCENE_WATER_OBSTACLES.washReachIpari}`);
+    // Дальше своей дальности накат не считается вовсе.
+    expect(glsl).toContain('if (outside > reach) return 0.0;');
   });
 });

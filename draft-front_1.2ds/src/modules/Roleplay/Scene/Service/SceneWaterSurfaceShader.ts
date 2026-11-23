@@ -101,10 +101,6 @@ const SURFACE_BIT = {
       float waterMask = smoothstep(-uEdgeSoft, uEdgeSoft, edgeDist);
       if (waterMask < 0.004) discard;
 
-      // Камень в русле: контактная пена и расходящаяся рябь идут от его
-      // основания, а не от берега, поэтому они следуют за масштабом спрайта.
-      float rockContact = waterObstacleContact(vWorld);
-
       // uLod гасит волны, когда их тайл становится мельче пикселя: иначе
       // в отдалении блики превращаются в звёздную пыль.
       vec2 rippleSlope = waterSlope(vChannel, uSeed + 71.3, uTime, uRippleScale, 1.0, uRippleSpeed) * uRippleLod;
@@ -149,8 +145,6 @@ const SURFACE_BIT = {
       float foam = foamPatch * foamBand * foamEnergy * 0.9
         + foamLine * (0.2 + 0.8 * foamPatch) * (0.1 + 0.9 * foamEnergy) * uFoamLineAlpha;
       foam = clamp(foam * uFoamAlpha * (0.7 + 0.6 * wash), 0.0, 1.0);
-      float rockFoam = waterObstacleFoam(vWorld, rockContact, uTime) * (0.7 + 0.3 * wash) * uFoamAlpha;
-      foam = clamp(foam + rockFoam, 0.0, 1.0);
 
       // Фейковое небо: чем круче наклон, тем больше неба в отражении.
       float fresnel = pow(1.0 - normal.z, 3.0);

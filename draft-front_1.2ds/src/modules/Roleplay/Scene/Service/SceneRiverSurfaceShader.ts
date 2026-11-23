@@ -154,8 +154,6 @@ const SURFACE_BIT = {
       float waterMask = smoothstep(-uEdgeSoft, uEdgeSoft, edgeDist);
       if (waterMask < 0.004) discard;
 
-      float rockContact = waterObstacleContact(vWorld);
-
       float depth = max(edgeDist, 0.0);
       float acrossNorm = abs(vChannel.y) / max(0.0001, abs(vChannel.y) + depth);
       float flow = mix(uFlowBank, uFlowCenter, 1.0 - acrossNorm);
@@ -241,8 +239,6 @@ const SURFACE_BIT = {
       float foam = foamTex * foamBand * (0.15 + 0.85 * foamMask) * uFoamAlpha
         + foamLine * uFoamLineAlpha;
       foam = clamp(foam, 0.0, 1.0);
-      float rockFoam = waterObstacleFoam(vWorld, rockContact, uTime) * (0.6 + 0.4 * foamMask) * uFoamAlpha;
-      foam = clamp(foam + rockFoam, 0.0, 1.0);
 
       // Фейковое небо: слабое, чтобы река не превращалась в морскую гладь.
       float fresnel = pow(1.0 - normal.z, 3.0);
