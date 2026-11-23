@@ -782,7 +782,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
 
     const hidden = typeof document !== 'undefined' && document.hidden;
-    const shouldRun = this.animationEnabled && this.model?.mode !== 'edit' && this.fireNodes.length > 0 && !hidden;
+    const shouldRun =
+      this.animationEnabled && this.model?.mode !== 'edit' && this.fireNodes.length > 0 && !hidden;
     if (shouldRun && !this.fireTickerActive) {
       this.app.ticker.add(this.handleFireTick, this);
       this.fireTickerActive = true;
@@ -926,7 +927,6 @@ export class PixiSceneRenderer implements ISceneRenderer {
       'ground',
       'deckRoofs',
       'decor',
-      'waterSplash',
       'roofs',
       'overlay',
       'fog',
@@ -1125,7 +1125,6 @@ export class PixiSceneRenderer implements ISceneRenderer {
     for (const element of waterElements) {
       this.drawWaterPlane(element, resolution, zoom);
       this.drawWaterFoam(element, resolution, zoom);
-      this.drawWaterSplash(element, resolution, zoom);
     }
 
     // Остров лежит поверх воды и её плёнки, но под стенами, настилами и декором.
@@ -2016,7 +2015,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       this.hoverGraphics = null;
     }
 
-    if (name === 'terrain' || name === 'waterBody' || name === 'waterPlane' || name === 'waterSplash') {
+    if (name === 'terrain' || name === 'waterBody' || name === 'waterPlane') {
       this.waterNodes = [];
     }
   }
@@ -2048,7 +2047,6 @@ export class PixiSceneRenderer implements ISceneRenderer {
       'ground',
       'deckRoofs',
       'decor',
-      'waterSplash',
       'roofs',
       'overlay',
       'fog',
@@ -2350,29 +2348,6 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
     const endPads = this.openEndPads(element, resolution);
     const node = this.water.paintFoam(layer, element, resolution, zoom, endPads);
-    if (node === null) {
-      return;
-    }
-
-    this.waterNodes.push({ elementId: element.id, node });
-    node.update(this.waterElapsed);
-  }
-
-  /**
-   * Плеск у оснований: пена поверх декора.
-   *
-   * Плоскость воды лежит под декором, и сплошной край спрайта режет камень
-   * ровной линией. Слой плеска рисует ту же пену выше декора, только на
-   * ближней к камере стороне кромки.
-   */
-  private drawWaterSplash(element: SceneElement, resolution: number, zoom: number): void {
-    const layer = this.layers.waterSplash;
-    if (layer === undefined) {
-      return;
-    }
-
-    const endPads = this.openEndPads(element, resolution);
-    const node = this.water.paintSplash(layer, element, resolution, zoom, endPads);
     if (node === null) {
       return;
     }
@@ -3201,4 +3176,5 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.draftGraphics = graphics;
     layer.addChild(graphics);
   }
+
 }
