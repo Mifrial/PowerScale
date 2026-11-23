@@ -2,6 +2,7 @@ import { Mesh, MeshGeometry, Sprite, earcut } from 'pixi.js';
 import type { Container, Shader, Texture } from 'pixi.js';
 import { SCENE_WATER_CAUSTICS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_CAUSTICS';
 import { SCENE_WATER_LIGHT } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_LIGHT';
+import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_OBSTACLES';
 import { RIVER_WATER_MOODS, SCENE_WATER_RIVER } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_RIVER';
 import { SCENE_WATER_SHADER } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_SHADER';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
@@ -18,7 +19,10 @@ import type { SceneWaterDepth } from '@/modules/Roleplay/Scene/Service/SceneWate
 import { SceneWaterMeshService } from '@/modules/Roleplay/Scene/Service/SceneWaterMeshService';
 import type { WaterStrip } from '@/modules/Roleplay/Scene/Service/SceneWaterMeshService';
 import { SceneRiverBodyShader } from '@/modules/Roleplay/Scene/Service/SceneRiverBodyShader';
-import { SceneRiverSurfaceShader } from '@/modules/Roleplay/Scene/Service/SceneRiverSurfaceShader';
+import {
+  SceneRiverSurfaceShader,
+  type SceneRiverSurfaceOptions,
+} from '@/modules/Roleplay/Scene/Service/SceneRiverSurfaceShader';
 import { SceneWaterSurfaceShader } from '@/modules/Roleplay/Scene/Service/SceneWaterSurfaceShader';
 import { sceneCurveService } from '@/modules/Roleplay/Scene/Service/Instance/sceneCurveService';
 import { sceneRibbonService } from '@/modules/Roleplay/Scene/Service/Instance/sceneRibbonService';
@@ -850,11 +854,140 @@ export class SceneWaterService {
     zoom: number,
     endPads: readonly [number, number],
   ): SceneWaterNode | null {
-    // Настроение реки: волны, блик и пятна берутся одним пресетом.
-    const mood = RIVER_WATER_MOODS[SCENE_WATER_RIVER.mood];
     const foam = this.materials.texture('foam');
     const geometry = this.geometry(element.shape, zoom, resolution * SCENE_WATER_RIVER.surfaceMarginIpari, endPads);
     if (foam === null || geometry === null || geometry.along === undefined || geometry.across === undefined) {
+      return null;
+    }
+
+    const options = this.riverSurfaceOptions(element, resolution, zoom, endPads);
+    if (options === null) {
+      return null;
+    }
+
+    const node = this.riverSurface.create(options);
+    const mesh = new Mesh({
+      geometry: new MeshGeometry({
+        positions: geometry.positions,
+        uvs: this.meshes.channelUvs(geometry.along, geometry.across, 1, 0),
+        indices: geometry.indices,
+      }),
+      shader: node.shader,
+    });
+    layer.addChild(mesh);
+
+    return { update: node.update };
+  }
+
+  /**
+   * Плеск поверх декора: пена у оснований ложится и на нижнюю часть спрайта.
+   *
+   * Плоскость воды лежит под декором, поэтому сплошной край спрайта режет
+   * камень ровной статичной линией. Здесь та же пена считается ещё раз, но
+   * отдельным слоем выше декора и только на ближней к камере стороне кромки —
+   * и у линии воды появляется настоящая пена, а не обрез спрайта.
+   */
+  paintSplash(
+    layer: Container,
+    element: SceneElement,
+    resolution: number,
+    zoom: number,
+    endPads: readonly [number, number],
+  ): SceneWaterNode | null {
+    const obstacles = this.obstaclesOf(element.id);
+    if (obstacles.length === 0) {
+      return null;
+    }
+
+    const base = Math.max(1, resolution);
+    const options = this.riverSurfaceOptions(element, resolution, zoom, endPads);
+    if (options === null) {
+      return null;
+    }
+
+    const node = this.riverSurface.create({
+      ...options,
+      // Слой плеска — только пена: плёнка, блик, искры и пятна выключены.
+      splash: 1,
+      glintIntensity: 0,
+      sparkleIntensity: 0,
+      patchShare: 0,
+      patchMix: 0,
+      skyIntensity: 0,
+      baseAlpha: 0,
+      foamAlpha: 1,
+      foamLineAlpha: 0,
+      // Плеск поверх спрайта чуть холоднее и темнее белого: чистый белый
+      // читается краской на камне.
+      foamColor: [0.82, 0.89, 0.91],
+    });
+
+    const margin = base * SCENE_WATER_OBSTACLES.splashMarginIpari;
+    for (const obstacle of obstacles) {
+      const quad = this.splashQuad(obstacle.points, margin);
+      if (quad === null) {
+        continue;
+      }
+
+      const mesh = new Mesh({
+        geometry: new MeshGeometry({
+          positions: quad.positions,
+          uvs: quad.uvs,
+          indices: quad.indices,
+        }),
+        shader: node.shader,
+      });
+      layer.addChild(mesh);
+    }
+
+    return { update: node.update };
+  }
+
+  /** Квадрат вокруг основания: мировые координаты и постоянные UV. */
+  private splashQuad(
+    points: readonly ScenePoint[],
+    margin: number,
+  ): { positions: Float32Array; uvs: Float32Array; indices: Uint32Array } | null {
+    if (points.length < 3) {
+      return null;
+    }
+
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const point of points) {
+      minX = Math.min(minX, point[0]);
+      minY = Math.min(minY, point[1]);
+      maxX = Math.max(maxX, point[0]);
+      maxY = Math.max(maxY, point[1]);
+    }
+
+    const x0 = minX - margin;
+    const y0 = minY - margin;
+    const x1 = maxX + margin;
+    const y1 = maxY + margin;
+
+    return {
+      // UV постоянные: у плеска не считается береговая пена, а канал вдоль
+      // русла здесь не нужен — плитка пены живёт в мировых координатах.
+      positions: new Float32Array([x0, y0, x1, y0, x1, y1, x0, y1]),
+      uvs: new Float32Array([0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]),
+      indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+    };
+  }
+
+  /** Параметры поверхности реки: одна сборка для воды и для слоя плеска. */
+  private riverSurfaceOptions(
+    element: SceneElement,
+    resolution: number,
+    zoom: number,
+    endPads: readonly [number, number],
+  ): SceneRiverSurfaceOptions | null {
+    // Настроение реки: волны, блик и пятна берутся одним пресетом.
+    const mood = RIVER_WATER_MOODS[SCENE_WATER_RIVER.mood];
+    const foam = this.materials.texture('foam');
+    if (foam === null) {
       return null;
     }
 
@@ -873,7 +1006,8 @@ export class SceneWaterService {
     const sparkleScale = 1 / (base * SCENE_WATER_RIVER.sparkleIpari);
     const foamPeriod = base * SCENE_WATER_RIVER.foamPeriodIpari;
     const foamMaskScale = 1 / (base * SCENE_WATER_RIVER.foamMaskIpari);
-    const node = this.riverSurface.create({
+
+    return {
       field: field.data,
       fieldRect: [field.bounds.x, field.bounds.y, field.bounds.width, field.bounds.height],
       depthScale: field.scale,
@@ -942,19 +1076,7 @@ export class SceneWaterService {
       skyIntensity: SCENE_WATER_RIVER.skyIntensity,
       baseAlpha: SCENE_WATER_RIVER.surfaceAlpha,
       ...this.obstacleOptions(element, resolution, endPads),
-    });
-
-    const mesh = new Mesh({
-      geometry: new MeshGeometry({
-        positions: geometry.positions,
-        uvs: this.meshes.channelUvs(geometry.along, geometry.across, 1, 0),
-        indices: geometry.indices,
-      }),
-      shader: node.shader,
-    });
-    layer.addChild(mesh);
-
-    return { update: node.update };
+    };
   }
 
   /**

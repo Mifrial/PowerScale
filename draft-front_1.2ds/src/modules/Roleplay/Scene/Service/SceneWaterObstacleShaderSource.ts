@@ -34,6 +34,15 @@ export function waterObstacleGlsl(): string {
       return (texture2D(uObstacleField, uv).r - 0.5) * 2.0 * uObstacleDistanceScale;
     }
 
+    /** Направление наружу от ближайшего основания; вне поля — ноль. */
+    vec2 waterObstacleOutward(vec2 world) {
+      if (uObstacleEnabled < 0.5) return vec2(0.0);
+      vec2 uv = waterObstacleUv(world);
+      if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return vec2(0.0);
+
+      return (texture2D(uObstacleField, uv).gb - 0.5) * 2.0;
+    }
+
     /**
      * Полоса у кромки основания: снаружи, без пятна внутри силуэта.
      *

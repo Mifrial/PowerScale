@@ -69,6 +69,8 @@ const SURFACE_BIT = {
       uniform float uGlintShine;
       uniform float uGlintIntensity;
       uniform float uPatchShare;
+      /** 1 — слой плеска поверх декора: только пена у оснований, без плёнки. */
+      uniform float uSplash;
       uniform float uPatchLife;
       uniform float uPatchStretch;
       uniform float uPatchSpeedScale;
@@ -241,8 +243,27 @@ const SURFACE_BIT = {
       float foam = foamTex * foamBand * (0.15 + 0.85 * foamMask) * uFoamAlpha
         + foamLine * uFoamLineAlpha;
       foam = clamp(foam, 0.0, 1.0);
-      float rockFoam = waterObstacleFoam(vWorld, rockContact, uTime) * (0.6 + 0.4 * foamMask) * uFoamAlpha;
+      // Пена у камня: в слое плеска береговая маска не участвует, и полоса
+      // остаётся только на ближней к камере (верхней на экране) стороне кромки.
+      // Иначе плеск лёг бы вторым слоем на уже видимую пену в воде.
+      float rockShare = mix(0.6 + 0.4 * foamMask, 1.0, uSplash);
+      float northSide = 1.0;
+      if (uSplash > 0.5) {
+        // Только верхняя на экране сторона кромки и только вплотную к ней:
+        // плеск должен лечь на обрез спрайта, а не залить полкамня.
+        float edge = waterObstacleDistance(vWorld);
+        northSide =
+          smoothstep(-0.1, 0.5, waterObstacleOutward(vWorld).y) *
+          (1.0 - smoothstep(0.06 * uObstacleScale, 0.3 * uObstacleScale, edge));
+      }
+      // В слое плеска пена приглушена: поверх спрайта она не должна читаться
+      // наклеенной белой полосой, ей хватает зерна и всплесков наката.
+      float splashDamp = mix(1.0, 0.72, uSplash);
+      float rockFoam =
+        waterObstacleFoam(vWorld, rockContact, uTime) * rockShare * uFoamAlpha * northSide * splashDamp;
       foam = clamp(foam + rockFoam, 0.0, 1.0);
+      // Слой плеска не рисует ни урез, ни плёнку: он лежит поверх декора.
+      foam = mix(foam, clamp(rockFoam, 0.0, 1.0), uSplash);
 
       // Фейковое небо: слабое, чтобы река не превращалась в морскую гладь.
       float fresnel = pow(1.0 - normal.z, 3.0);
@@ -252,6 +273,8 @@ const SURFACE_BIT = {
       // появился бы светящийся ореол.
       vec3 film = uSkyColor * sky * (0.3 + 0.9 * flicker);
       float alpha = clamp(uBaseAlpha + fresnel * 0.1, 0.0, 1.0) * waterMask;
+      // В слое плеска плёнки воды нет: иначе поверх камня легло бы затемнение.
+      alpha = mix(alpha, 0.0, uSplash);
       vec3 foamColor = uFoamColor * foam;
       outColor = vec4(
         film * alpha + uSunColor * (glint + sparks) + foamColor + patchShade,
@@ -324,6 +347,14 @@ export interface SceneRiverSurfaceOptions {
   patchShare: number;
   /** Сколько живёт одна генерация пятен, секунды. */
   patchLife: number;
+  /**
+   * Слой плеска поверх декора: только пена у оснований, без плёнки воды.
+   *
+   * Пена у кромки камня должна лежать и на его нижней части: спрайт выше
+   * плоскости воды, поэтому сплошной край спрайта иначе режет камень ровной
+   * линией. В слое плеска вода и отражения не рисуются вовсе.
+   */
+  splash?: number;
   /** Растяжение узора вдоль русла: меньше единицы — пятна длиннее. */
   patchStretch: number;
   /** Во сколько раз быстрее узор едет вдоль русла. */
@@ -412,6 +443,7 @@ export class SceneRiverSurfaceShader {
       uGlintShine: { value: options.glintShine, type: 'f32' },
       uGlintIntensity: { value: options.glintIntensity, type: 'f32' },
       uPatchShare: { value: options.patchShare, type: 'f32' },
+      uSplash: { value: options.splash ?? 0, type: 'f32' },
       uPatchLife: { value: options.patchLife, type: 'f32' },
       uPatchStretch: { value: options.patchStretch, type: 'f32' },
       uPatchSpeedScale: { value: options.patchSpeedScale, type: 'f32' },

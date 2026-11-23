@@ -317,6 +317,19 @@ describe('шейдеры воды', () => {
     expect(source.match(/max\(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
   });
 
+  it('слой плеска рисует только пену у оснований и только у ближней кромки', () => {
+    const surface = new SceneRiverSurfaceShader().create({ ...riverSurfaceOptions(), splash: 1 });
+    const source = String((surface.shader as unknown as { glProgram: { fragment: unknown } }).glProgram.fragment);
+
+    // Плеск лежит поверх декора: плёнки воды и отражений в нём быть не должно.
+    expect(source).toContain('alpha = mix(alpha, 0.0, uSplash);');
+    expect(source).toContain('foam = mix(foam, clamp(rockFoam, 0.0, 1.0), uSplash);');
+    expect(source).toContain('uniform float uSplash;');
+    // Верхняя на экране сторона кромки: иначе плеск лёг бы вторым слоем на
+    // уже видимую пену в воде.
+    expect(source).toContain('waterObstacleOutward(vWorld).y');
+  });
+
   it('не деградирует на длинной дистанции: хеш по модулю и снос от рождения генерации', () => {
     const surface = new SceneRiverSurfaceShader().create(riverSurfaceOptions());
     const body = new SceneRiverBodyShader().create(riverBodyOptions());
