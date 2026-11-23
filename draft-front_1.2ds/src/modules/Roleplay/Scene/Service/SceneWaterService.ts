@@ -839,7 +839,15 @@ export class SceneWaterService {
     endPads: readonly [number, number],
   ): SceneWaterNode | null {
     const foam = this.materials.texture('foam');
-    const geometry = this.geometry(element.shape, zoom, resolution * SCENE_WATER_RIVER.marginIpari, endPads);
+    // Поверхность — заливка контура, а не полоса: у полосы на изгибе рёбра
+    // сходятся веером в точку за водой и читаются стыками.
+    const geometry = this.geometry(
+      element.shape,
+      zoom,
+      resolution * SCENE_WATER_RIVER.surfaceMarginIpari,
+      endPads,
+      true,
+    );
     if (foam === null || geometry === null || geometry.along === undefined || geometry.across === undefined) {
       return null;
     }
@@ -1452,9 +1460,10 @@ export class SceneWaterService {
     zoom: number,
     expand = 0,
     endPads: readonly [number, number] = [0, 0],
+    fill = false,
   ): WaterGeometry | null {
     if (shape.type === 'path') {
-      return this.ribbonGeometry(shape, zoom, expand, endPads);
+      return this.ribbonGeometry(shape, zoom, expand, endPads, fill);
     }
 
     const contour = this.contour(shape, zoom);
@@ -1476,6 +1485,7 @@ export class SceneWaterService {
     zoom: number,
     expand = 0,
     endPads: readonly [number, number] = [0, 0],
+    fill = false,
   ): WaterGeometry | null {
     // Сетка воды не должна быть грубее поля глубины: иначе на поворотах
     // читаются грани квадов, а не плавная кромка.
@@ -1485,13 +1495,43 @@ export class SceneWaterService {
       shape.handles ?? [],
       shape.widths,
       tolerance,
-      0,
+      fill ? expand : 0,
       endPads[0],
       endPads[1],
     );
     const count = geometry.center.length;
     if (count < 2) {
       return null;
+    }
+
+    if (fill) {
+      // Заливка полигона вместо полосы: на изгибе полоса даёт веер длинных
+      // треугольников с общим центром за водой, и их рёбра читаются стыками.
+      // Триангуляция контура держит рёбра внутри воды.
+      const outline: ScenePoint[] = [...geometry.left, ...[...geometry.right].reverse()];
+      const flat = outline.flat();
+      const triangles = earcut(flat);
+      if (triangles.length < 3) {
+        return null;
+      }
+
+      const along = new Float32Array(outline.length);
+      const across = new Float32Array(outline.length);
+      for (let index = 0; index < count; index += 1) {
+        const half = geometry.widths[index] / 2 + expand;
+        along[index] = geometry.lengths[index];
+        across[index] = half;
+        const mirror = outline.length - 1 - index;
+        along[mirror] = geometry.lengths[index];
+        across[mirror] = -half;
+      }
+
+      return {
+        positions: new Float32Array(flat),
+        indices: new Uint32Array(triangles),
+        along,
+        across,
+      };
     }
 
     const positions = new Float32Array(count * 4);

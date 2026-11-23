@@ -62,7 +62,9 @@ export function waterObstacleGlsl(): string {
       if (outside > reach) return 0.0;
 
       float frequency = ${literal(settings.washFreqIpari)} / uObstacleScale;
-      float phase = waterFbm(world / uObstacleScale * ${literal(settings.washPhaseIpari)}) * 6.2831853;
+      // Фаза наката — одна октава: двухоктавный fbm здесь не виден, а стоит
+      // вдвое дороже на каждом пикселе воды.
+      float phase = valueNoise(world / uObstacleScale * ${literal(settings.washPhaseIpari)} + 13.7) * 6.2831853;
       float crest = 0.5 + 0.5 * sin(time * ${literal(settings.washRate)} - outside * frequency + phase);
       float surge = smoothstep(0.55, 0.95, crest);
       float fall = exp(-outside / (uObstacleScale * ${literal(settings.washDecayIpari)}));
