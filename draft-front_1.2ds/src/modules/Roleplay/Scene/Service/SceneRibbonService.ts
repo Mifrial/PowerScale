@@ -39,15 +39,18 @@ export class SceneRibbonService {
     endPad = 0,
   ): RibbonGeometry {
     const samples = this.curves.flattenSamples(points, handles, tolerance);
-    // У полилинии без ручек на изломе остаются две точки с одной позицией и
-    // разными касательными. Сводим их в одну вершину, иначе лента получает
-    // нулевой по длине веер и внутренний край складывается в петлю.
+    // На изломе без ручек остаются две точки с одной позицией и разными
+    // касательными. Сводим их в одну вершину, иначе лента получает нулевой по
+    // длине веер. Порог привязан к ширине: на узком ручье пара близких точек
+    // ещё различима, на широкой реке это уже шум, который даёт тонкие
+    // треугольники у поворота.
     const center: ScenePoint[] = [];
     const flatWidths: number[] = [];
     for (const sample of samples) {
       const width = Math.max(1, this.widthAt(widths, sample.segment, sample.t));
       const previous = center[center.length - 1];
-      if (previous !== undefined && this.curves.distance(previous, sample.point) <= 1e-6) {
+      const merge = Math.max(1e-6, width * 0.01);
+      if (previous !== undefined && this.curves.distance(previous, sample.point) <= merge) {
         flatWidths[flatWidths.length - 1] = Math.max(flatWidths[flatWidths.length - 1] ?? width, width);
         continue;
       }
@@ -70,8 +73,15 @@ export class SceneRibbonService {
     for (let index = 0; index < center.length; index += 1) {
       const half = flatWidths[index] / 2 + pad;
       const normal = this.edgeNormal(center, index);
-      left.push([center[index][0] + normal[0] * half, center[index][1] + normal[1] * half]);
-      right.push([center[index][0] - normal[0] * half, center[index][1] - normal[1] * half]);
+      // Внутренний край поворота не может отойти от осевой дальше радиуса
+      // кривизны: иначе он складывается петлёй, и полоса рисует веер
+      // перекрывающихся треугольников. Внешний край не ограничиваем.
+      const side = this.innerSide(center, index);
+      const limit = this.innerLimit(center, index);
+      const leftHalf = side < 0 ? Math.min(half, limit) : half;
+      const rightHalf = side > 0 ? Math.min(half, limit) : half;
+      left.push([center[index][0] + normal[0] * leftHalf, center[index][1] + normal[1] * leftHalf]);
+      right.push([center[index][0] - normal[0] * rightHalf, center[index][1] - normal[1] * rightHalf]);
     }
 
     if (samples.length > 0) {
@@ -131,6 +141,56 @@ export class SceneRibbonService {
     const scale = dot > 1 / MITER_LIMIT ? Math.min(MITER_LIMIT, 1 / dot) : 1;
 
     return [miter[0] * scale, miter[1] * scale];
+  }
+
+  /**
+   * Сторона поворота: `-1` — внутренний край слева, `1` — справа, `0` —
+   * прямая или конец ленты.
+   */
+  private innerSide(center: readonly ScenePoint[], index: number): -1 | 0 | 1 {
+    if (index <= 0 || index >= center.length - 1) {
+      return 0;
+    }
+
+    const previous = center[index - 1];
+    const point = center[index];
+    const next = center[index + 1];
+    const cross = (point[0] - previous[0]) * (next[1] - point[1]) - (point[1] - previous[1]) * (next[0] - point[0]);
+    if (cross > 1e-9) {
+      return -1;
+    }
+
+    return cross < -1e-9 ? 1 : 0;
+  }
+
+  /** Предел выноса внутреннего края: чуть меньше радиуса кривизны. */
+  private innerLimit(center: readonly ScenePoint[], index: number): number {
+    const radius = this.curvatureRadius(center, index);
+
+    return Number.isFinite(radius) ? radius * 0.82 : Number.POSITIVE_INFINITY;
+  }
+
+  /** Радиус кривизны по трём соседним точкам; на прямой — бесконечность. */
+  private curvatureRadius(center: readonly ScenePoint[], index: number): number {
+    if (index <= 0 || index >= center.length - 1) {
+      return Number.POSITIVE_INFINITY;
+    }
+
+    const previous = center[index - 1];
+    const point = center[index];
+    const next = center[index + 1];
+    const first = this.curves.distance(previous, point);
+    const second = this.curves.distance(point, next);
+    const third = this.curves.distance(previous, next);
+    const area =
+      Math.abs(
+        (point[0] - previous[0]) * (next[1] - previous[1]) - (point[1] - previous[1]) * (next[0] - previous[0]),
+      ) / 2;
+    if (area < 1e-9) {
+      return Number.POSITIVE_INFINITY;
+    }
+
+    return (first * second * third) / (4 * area);
   }
 
   /** Единичная нормаль сегмента влево от направления движения. */

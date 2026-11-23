@@ -120,6 +120,26 @@ describe('SceneRibbonService', () => {
     }
   });
 
+  it('clamps the inner edge to the bend radius, so the ribbon cannot fold', () => {
+    const geometry = service.geometry(
+      [
+        [0, 0],
+        [40, 0],
+        [0, 20],
+      ],
+      curves.normalizeHandles([]),
+      [200, 200, 200],
+    );
+
+    // Полуширина 100 больше радиуса поворота: без предела внутренний край
+    // ушёл бы за центр кривизны и сложился петлёй.
+    const center = geometry.center[1];
+    const left = geometry.left[1];
+    const offset = Math.hypot(left[0] - center[0], left[1] - center[1]);
+    expect(offset).toBeLessThan(100);
+    expect(Number.isFinite(offset)).toBe(true);
+  });
+
   it('extends open ends along the axis, not across', () => {
     const geometry = service.geometry(
       [

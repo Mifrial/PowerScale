@@ -1498,23 +1498,12 @@ export class SceneWaterService {
     const along = new Float32Array(count * 2);
     const across = new Float32Array(count * 2);
     const indices = new Uint32Array((count - 1) * 6);
-    // Длину вдоль русла считаем отдельно для каждого берега. На осевой она
-    // одна на оба края; на изгибе внешний берег длиннее внутреннего, и общая
-    // длина смазывала узор в полосы поперёк русла.
-    let leftLength = 0;
-    let rightLength = 0;
     for (let index = 0; index < count; index += 1) {
       const left = geometry.left[index];
       const right = geometry.right[index];
       const center = geometry.center[index];
       const vertex = index * 2;
       const half = geometry.widths[index] / 2;
-      if (index > 0) {
-        const previousLeft = geometry.left[index - 1];
-        const previousRight = geometry.right[index - 1];
-        leftLength += Math.hypot(left[0] - previousLeft[0], left[1] - previousLeft[1]);
-        rightLength += Math.hypot(right[0] - previousRight[0], right[1] - previousRight[1]);
-      }
       // Нормаль наружу от осевой: по ней полоса расширяется на запас под накат.
       const outwardX = half === 0 ? 0 : (left[0] - center[0]) / half;
       const outwardY = half === 0 ? 0 : (left[1] - center[1]) / half;
@@ -1522,8 +1511,11 @@ export class SceneWaterService {
       positions[vertex * 2 + 1] = left[1] + outwardY * expand;
       positions[vertex * 2 + 2] = right[0] - outwardX * expand;
       positions[vertex * 2 + 3] = right[1] - outwardY * expand;
-      along[vertex] = leftLength;
-      along[vertex + 1] = rightLength;
+      // Длина вдоль русла — по осевой. Отдельная длина каждого берега
+      // сдвигала узор поперёк полосы на изгибе: внешний берег длиннее
+      // внутреннего, и текстурные ряды шли косой, а не поперёк течения.
+      along[vertex] = geometry.lengths[index];
+      along[vertex + 1] = geometry.lengths[index];
       across[vertex] = half + expand;
       across[vertex + 1] = -(half + expand);
       if (index < count - 1) {
