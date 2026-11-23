@@ -32,14 +32,16 @@ describe('GLSL предметов в воде', () => {
 
     expect(glsl).toContain('float waterObstacleFoam(vec2 world, float contact, float time)');
     expect(glsl).toContain('contact * (0.45 + 0.55 * grain)');
-    expect(glsl).toContain('waterObstacleWash(world, time)');
+    expect(glsl).toContain('waterObstacleWash(world, outside, time)');
   });
 
   it('добавляет крупный накат с барашками, как у берега', () => {
     const glsl = waterObstacleGlsl();
 
-    expect(glsl).toContain('float waterObstacleWash(vec2 world, float time)');
+    expect(glsl).toContain('float waterObstacleWash(vec2 world, float outside, float time)');
     expect(glsl).toContain('surge * fall');
     expect(glsl).toContain(`${SCENE_WATER_OBSTACLES.washFoam}`);
+    // Хлопья и накат не считаются на всей реке: только у предмета.
+    expect(glsl).toContain('if (contact <= 0.001 && outside > reach) return 0.0;');
   });
 });

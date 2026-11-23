@@ -53,11 +53,8 @@ export function waterObstacleGlsl(): string {
      * Возвращает высоту гребня 0…1. Без наката у предмета была только мелкая
      * рябь, и он читался стоящим в луже, а не в текущей воде.
      */
-    float waterObstacleWash(vec2 world, float time) {
+    float waterObstacleWash(vec2 world, float outside, float time) {
       if (uObstacleEnabled < 0.5) return 0.0;
-      vec2 uv = waterObstacleUv(world);
-      if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
-      float outside = max(-waterObstacleDistance(world), 0.0);
       float reach = uObstacleScale * ${literal(settings.washReachIpari)};
       if (outside > reach) return 0.0;
 
@@ -78,12 +75,18 @@ export function waterObstacleGlsl(): string {
      * туман, без зерна — гладкий ободок.
      */
     float waterObstacleFoam(vec2 world, float contact, float time) {
+      float outside = max(-waterObstacleDistance(world), 0.0);
+      float reach = uObstacleScale * ${literal(settings.washReachIpari)};
+      // Большая часть реки далеко от предмета: не считаем хлопья и накат,
+      // если ни контакта, ни волны здесь быть не может.
+      if (contact <= 0.001 && outside > reach) return 0.0;
+
       vec2 point = world / uObstacleScale * ${literal(settings.foamFreqIpari)};
       float flakes = smoothstep(0.3, 0.55, waterFbm(point));
       float grit = smoothstep(0.35, 0.6, waterFbm(point * 2.6 + 11.1));
       float grain = flakes * 0.6 + grit * 0.4;
       float base = contact > 0.001 ? contact * (0.45 + 0.55 * grain) : 0.0;
-      float wash = waterObstacleWash(world, time) * (0.35 + 0.65 * flakes) * ${literal(settings.washFoam)};
+      float wash = waterObstacleWash(world, outside, time) * (0.35 + 0.65 * flakes) * ${literal(settings.washFoam)};
 
       return clamp(base + wash, 0.0, 1.0);
     }
@@ -105,7 +108,7 @@ export function waterObstacleGlsl(): string {
       float fall = exp(-outside / (uObstacleScale * ${literal(settings.rippleDecayIpari)}));
       float frequency = ${literal(settings.rippleFreqIpari)} / uObstacleScale;
       float ripple = sin(outside * frequency - time * ${literal(settings.rippleSpeed)} + phase) * fall;
-      float wash = waterObstacleWash(world, time);
+      float wash = waterObstacleWash(world, outside, time);
       return direction * (ripple * ${literal(settings.rippleSlope)} + wash * ${literal(settings.washSlope)});
     }
 
