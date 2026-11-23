@@ -68,7 +68,11 @@ const SURFACE_BIT = {
       uniform float uSparkleIntensity;
       uniform float uGlintShine;
       uniform float uGlintIntensity;
-      uniform float uGlintLife;
+      uniform float uPatchLife;
+      uniform float uPatchStretch;
+      uniform float uPatchSpeedScale;
+      uniform float uPatchMix;
+      uniform vec3 uPatchColor;
 
 
       uniform sampler2D uFoam;
@@ -97,27 +101,29 @@ const SURFACE_BIT = {
       }
 
       /**
-       * Пятна блика одной генерации: две маски искр и широкая модуляция.
+       * Узор одной генерации пятен: две маски разного масштаба и широкая
+       * модуляция.
        *
        * Масштаб, скорость и сид берутся из номера генерации, поэтому каждый
-       * раз рисунок новый, а не повтор одного узора. Вода остаётся живой по
-       * всей поверхности, но одновременно видны не больше двух генераций.
+       * раз рисунок новый, а не повтор одного узора.
        */
-      float glintGeneration(float slot, vec2 channel, float time) {
+      float patchGeneration(float slot, vec2 channel, float time) {
         float place = glintHash(slot);
         float lift = glintHash(slot + 7.31);
         float turn = glintHash(slot + 13.7);
         float scale = uSparkleScale * (0.75 + 0.6 * place);
-        float speed = uSparkleSpeed * (0.5 + 0.7 * lift);
+        float speed = uSparkleSpeed * (0.5 + 0.7 * lift) * uPatchSpeedScale;
         vec2 shift = vec2(place * 31.0, lift * 23.0);
-        float sparkleA = smoothstep(0.4, 0.6, waterFbm(channel * scale + shift - vec2(time * speed, 0.0)));
+        // Узор вытянут вдоль русла: пятна на воде длиннее, чем шире.
+        vec2 flow = vec2(channel.x * uPatchStretch, channel.y);
+        float sparkleA = smoothstep(0.4, 0.6, waterFbm(flow * scale + shift - vec2(time * speed, 0.0)));
         float sparkleB = smoothstep(
           0.4,
           0.6,
-          waterFbm(channel * scale * 1.7 + shift - vec2(time * speed * 1.6, 7.1))
+          waterFbm(flow * scale * 1.7 + shift - vec2(time * speed * 1.6, 7.1))
         );
         float wide = 0.55 + 0.45 * waterFbm(
-          channel * scale * 0.22 + shift + vec2(turn * 11.0, 3.7) - vec2(time * speed * 0.35, 0.0)
+          flow * scale * 0.22 + shift + vec2(turn * 11.0, 3.7) - vec2(time * speed * 0.35, 0.0)
         );
 
         return max(sparkleA, sparkleB) * wide;
@@ -151,25 +157,29 @@ const SURFACE_BIT = {
       gradient += waterObstacleSlope(vWorld, uTime);
       vec3 normal = normalize(vec3(-gradient, 1.0));
 
+      // Три генерации со сдвигом в треть жизни: пока одна держится яркой,
+      // следующая разгорается, а предыдущая гаснет. Берём ярчайшее из трёх, а
+      // не среднее: среднее двух независимых рисунков мельче и бледнее
+      // каждого, и река синхронно тускнеет на каждом переходе.
+      float patchStep = max(0.001, uPatchLife / 3.0);
+      float patchSlot = floor(uTime / patchStep);
+      float patchRise = (uTime - patchSlot * patchStep) / patchStep;
+      float patchFall = 1.0 - patchRise;
+      float patches = max(
+        max(
+          patchGeneration(patchSlot, vChannel, uTime) * patchRise,
+          patchGeneration(patchSlot - 1.0, vChannel, uTime)
+        ),
+        patchGeneration(patchSlot - 2.0, vChannel, uTime) * patchFall
+      );
+      // Пятна работают в две стороны: где узор в силе — солнечный блик, где
+      // узор слабый — мягкая тень. Так контраст есть, а перебора ярких слоёв,
+      // который засвечивал реку, нет: тень гасит то, что блик добавил.
       vec3 halfDir = normalize(normalize(uSun) + vec3(0.0, 0.0, 1.0));
       float facing = max(dot(normal, halfDir), 0.0);
-      // Не больше двух генераций сразу: одна рождается, другая в это время
-      // уходит. Смешивать их по амплитуде нельзя: среднее двух независимых
-      // рисунков мельче и бледнее каждого, и вся река синхронно тускнеет на
-      // каждом переходе. Поэтому берём ярчайшее из двух, а вес генерации —
-      // присутствие: пока новое не набрало силу, старое держится на полной, и
-      // яркое пятно есть всегда.
-      float patchStep = max(0.001, uGlintLife * 0.5);
-      float patchSlot = floor(uTime / patchStep);
-      float patchAge = uTime - patchSlot * patchStep;
-      float patchAgePrev = patchAge + patchStep;
-      float patchRise = smoothstep(0.0, 0.2 * uGlintLife, patchAge);
-      float patchFall = 1.0 - smoothstep(0.6 * uGlintLife, 0.9 * uGlintLife, patchAgePrev);
-      float patches = max(
-        glintGeneration(patchSlot, vChannel, uTime) * patchRise,
-        glintGeneration(patchSlot - 1.0, vChannel, uTime) * patchFall
-      );
       float glint = pow(facing, uGlintShine) * uGlintIntensity * patches;
+      float patchAlpha = (1.0 - patches) * uPatchMix;
+      vec3 patchShade = uPatchColor * patchAlpha;
 
       // Широкая маска пятен плёнки: масштаб и скорость намеренно не совпадают
       // с бликом, иначе пятна вспыхивают в одних и тех же кусках воды.
@@ -213,8 +223,8 @@ const SURFACE_BIT = {
       float alpha = clamp(uBaseAlpha + fresnel * 0.1, 0.0, 1.0) * waterMask;
       vec3 foamColor = uFoamColor * foam;
       outColor = vec4(
-        film * alpha + uSunColor * (glint + sparks) + foamColor,
-        clamp(alpha + foam, 0.0, 1.0)
+        film * alpha + uSunColor * (glint + sparks) + foamColor + patchShade,
+        clamp(alpha + foam + patchAlpha, 0.0, 1.0)
       );
     `,
   },
@@ -274,8 +284,16 @@ export interface SceneRiverSurfaceOptions {
   glintShine: number;
   /** Яркость солнечного блика. */
   glintIntensity: number;
-  /** Сколько живёт одна генерация пятен блика, секунды. */
-  glintLife: number;
+  /** Сколько живёт одна генерация пятен, секунды. */
+  patchLife: number;
+  /** Растяжение узора вдоль русла: меньше единицы — пятна длиннее. */
+  patchStretch: number;
+  /** Во сколько раз быстрее узор едет вдоль русла. */
+  patchSpeedScale: number;
+  /** Плотность тёмного пятна: доля тени в самой тёмной точке. */
+  patchMix: number;
+  /** Цвет тени пятна. */
+  patchColor: readonly [number, number, number];
   /** Текстура пены. */
   foam: Texture;
   /** Тайл пены вдоль русла, единицы сцены. */
@@ -355,7 +373,11 @@ export class SceneRiverSurfaceShader {
       uSparkleIntensity: { value: options.sparkleIntensity, type: 'f32' },
       uGlintShine: { value: options.glintShine, type: 'f32' },
       uGlintIntensity: { value: options.glintIntensity, type: 'f32' },
-      uGlintLife: { value: options.glintLife, type: 'f32' },
+      uPatchLife: { value: options.patchLife, type: 'f32' },
+      uPatchStretch: { value: options.patchStretch, type: 'f32' },
+      uPatchSpeedScale: { value: options.patchSpeedScale, type: 'f32' },
+      uPatchMix: { value: options.patchMix, type: 'f32' },
+      uPatchColor: { value: new Float32Array(options.patchColor), type: 'vec3<f32>' },
       uFoamPeriod: { value: options.foamPeriod, type: 'f32' },
       uFoamDrift: { value: options.foamDrift, type: 'f32' },
       uFoamMaskScale: { value: options.foamMaskScale, type: 'f32' },

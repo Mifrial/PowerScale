@@ -247,9 +247,13 @@ const riverSurfaceOptions = (): SceneRiverSurfaceOptions => ({
   sparkleSpeed: 0.1,
   sparklePulse: 6,
   sparkleIntensity: 1.2,
-  glintShine: 48,
-  glintIntensity: 0.8,
-  glintLife: 5,
+  glintShine: 44,
+  glintIntensity: 0.55,
+  patchLife: 1.5,
+  patchStretch: 0.72,
+  patchSpeedScale: 5,
+  patchMix: 0.22,
+  patchColor: [0.05, 0.2, 0.28],
   foam: Texture.WHITE,
   foamPeriod: 160,
   foamDrift: 0.06,
@@ -294,18 +298,21 @@ describe('шейдеры воды', () => {
     expect(surface.shader.resources.uFoam).toBeInstanceOf(TextureSource);
   });
 
-  it('пятна блика реки идут двумя генерациями с перекрёстным весом', () => {
+  it('пятна реки затемняют воду и сменяются тремя генерациями', () => {
     const surface = new SceneRiverSurfaceShader().create(riverSurfaceOptions());
     const program = (surface.shader as unknown as { glProgram: { fragment: unknown } }).glProgram;
     const source = String(program.fragment);
 
-    // Не больше двух генераций сразу. Смешивать их по амплитуде нельзя:
-    // среднее двух рисунков бледнее каждого, и река мерцает. Берём ярчайшее,
-    // а вес генерации — присутствие: яркое пятно есть всегда.
-    expect(source).toContain('glintGeneration');
-    expect(source).toContain('uGlintLife');
+    // Три генерации со сдвигом в треть жизни: одно пятно в силе, одно
+    // набирает, одно уходит. Смешивать по амплитуде нельзя — среднее рисунков
+    // бледнее каждого, и река мерцает; берём ярчайшее из трёх. Узор работает в
+    // две стороны: сильные места дают блик, слабые — мягкую тень.
+    expect(source).toContain('patchGeneration');
+    expect(source).toContain('uPatchLife');
     expect(source).toContain('patchRise');
     expect(source).toContain('patchFall');
-    expect(source).toContain('max(');
+    expect(source).toContain('patchAlpha');
+    expect(source).toContain('glint');
+    expect(source.match(/max\(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
   });
 });
