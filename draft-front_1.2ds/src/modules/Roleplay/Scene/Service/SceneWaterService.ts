@@ -547,24 +547,29 @@ export class SceneWaterService {
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext('2d');
-    if (context !== null) {
-      try {
-        context.drawImage(foam.source.resource as CanvasImageSource, 0, 0, width, height);
-        const gradient = context.createLinearGradient(0, 0, 0, height);
-        gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
-        gradient.addColorStop(0.45, 'rgba(255, 255, 255, 0.85)');
-        gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        context.globalCompositeOperation = 'destination-in';
-        context.fillStyle = gradient;
-        context.fillRect(0, 0, width, height);
-      } catch {
-        // Текстура не рисуется в canvas (например, в тестах без canvas):
-        // полоса остаётся исходной пеной.
-        this.edgeFoam = foam;
-        this.edgeFoamOwned = false;
+    if (context === null) {
+      // Без canvas (тесты, урезанное окружение) остаётся исходная пена.
+      this.edgeFoam = foam;
+      this.edgeFoamOwned = false;
 
-        return this.edgeFoam;
-      }
+      return this.edgeFoam;
+    }
+
+    try {
+      context.drawImage(foam.source.resource as CanvasImageSource, 0, 0, width, height);
+      const gradient = context.createLinearGradient(0, 0, 0, height);
+      gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      gradient.addColorStop(0.45, 'rgba(255, 255, 255, 0.85)');
+      gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      context.globalCompositeOperation = 'destination-in';
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, width, height);
+    } catch {
+      // Текстура не рисуется в canvas: полоса остаётся исходной пеной.
+      this.edgeFoam = foam;
+      this.edgeFoamOwned = false;
+
+      return this.edgeFoam;
     }
 
     this.edgeFoam = Texture.from(canvas);
