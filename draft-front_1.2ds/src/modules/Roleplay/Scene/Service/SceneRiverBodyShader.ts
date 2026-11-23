@@ -238,6 +238,18 @@ const BODY_BIT = {
       caustics *= 1.0 - 0.6 * rockContact;
       water += uCausticsColor * caustics * mix(0.6, 1.0, 1.0 - absorb);
 
+      // ДИАГНОСТИКА: разные слои — разными цветами, чтобы назвать нужный.
+      // Красный — тон (tone), зелёный — пятна тела (flicker), синий — мелкая
+      // тень (shade), жёлтый — каустика. Убрать после ответа.
+      water = mix(water, vec3(1.0, 0.0, 0.0), smoothstep(0.55, 0.8, tone));
+      water = mix(water, vec3(0.0, 1.0, 0.0), smoothstep(0.82, 0.96, flicker));
+      water = mix(water, vec3(0.0, 0.25, 1.0), smoothstep(0.1, 0.3, shadeValue));
+      water = mix(
+        water,
+        vec3(1.0, 0.9, 0.0),
+        smoothstep(0.1, 0.4, caustics / max(0.0001, uCausticsAlpha + uCausticsAlpha2))
+      );
+
       // Выплеск последним: за силуэтом нет ни гальки, ни каустики. Иначе
       // вода, растекаясь на берег, тащила бы за собой камни.
       float land = 1.0 - smoothstep(-uEdgeSoft, uEdgeSoft, shore);
