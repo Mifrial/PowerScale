@@ -192,7 +192,11 @@ const BODY_BIT = {
         vChannel * uShadeScale * 2.5 + uSeed - vec2(uTime * uShadeSpeed * 3.0, 5.1)
       );
       float shadeValue = shade * shadeFlicker;
-      vec3 water = color * (1.0 + shadeValue * uWaveShade);
+      // ДИАГНОСТИКА: раз в восемь секунд мелкая тень гаснет на четыре
+      // секунды. Убрать после ответа.
+      float diagPhase = mod(uTime, 8.0);
+      float diagMaskOff = smoothstep(3.6, 4.0, diagPhase) * (1.0 - smoothstep(7.6, 8.0, diagPhase));
+      vec3 water = color * (1.0 + shadeValue * uWaveShade * (1.0 - diagMaskOff));
 
       // Мягкие зоны тона: не плывут по реке, а появляются и исчезают на месте.
       vec2 tonePoint = vec2(vChannel.x, vChannel.y * 0.8) * uToneScale + uSeed * 4.3;
@@ -206,11 +210,7 @@ const BODY_BIT = {
       float flicker = 0.55 + 0.45 * waterFbm(
         vChannel * uFlickerScale + uSeed - vec2(uTime * uFlickerSpeed, 0.0)
       );
-      // ДИАГНОСТИКА: раз в восемь секунд маска пятен тела гаснет на четыре
-      // секунды. Убрать после ответа.
-      float diagPhase = mod(uTime, 8.0);
-      float diagMaskOff = smoothstep(3.6, 4.0, diagPhase) * (1.0 - smoothstep(7.6, 8.0, diagPhase));
-      water *= 1.0 + (flicker - 0.775) * uFlickerMix * (1.0 - diagMaskOff);
+      water *= 1.0 + (flicker - 0.775) * uFlickerMix;
 
       // Каустика: оба слоя еле заметны и растянуты вдоль течения. Это не
       // главный рисунок дна, а слабый свет на песке.
