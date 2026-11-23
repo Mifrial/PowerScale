@@ -193,9 +193,6 @@ const BODY_BIT = {
       );
       float shadeValue = shade * shadeFlicker;
       vec3 water = color * (1.0 + shadeValue * uWaveShade);
-      // ДИАГНОСТИКА: светлые места мелкой модуляции тона тела — красным.
-      // Убрать после ответа.
-      water = mix(water, vec3(1.0, 0.0, 0.0), smoothstep(0.02, 0.14, shadeValue));
 
       // Мягкие зоны тона: не плывут по реке, а появляются и исчезают на месте.
       vec2 tonePoint = vec2(vChannel.x, vChannel.y * 0.8) * uToneScale + uSeed * 4.3;
@@ -210,6 +207,9 @@ const BODY_BIT = {
         vChannel * uFlickerScale + uSeed - vec2(uTime * uFlickerSpeed, 0.0)
       );
       water *= 1.0 + (flicker - 0.775) * uFlickerMix;
+      // ДИАГНОСТИКА: маска пятен тела показана целиком красной текстурой —
+      // видно её форму и масштаб. Убрать после ответа.
+      water = vec3(0.2 + 0.8 * (flicker - 0.55) / 0.45, 0.0, 0.0);
 
       // Каустика: оба слоя еле заметны и растянуты вдоль течения. Это не
       // главный рисунок дна, а слабый свет на песке.
