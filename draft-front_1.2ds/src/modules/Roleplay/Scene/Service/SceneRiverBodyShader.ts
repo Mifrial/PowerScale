@@ -206,7 +206,6 @@ const BODY_BIT = {
       float toneB = waterFbm(tonePoint * 1.7 + vec2(7.1, 3.3) - vec2(uTime * uToneSpeed * 0.6, 0.0));
       float tone = smoothstep(0.3, 0.65, toneA * 0.6 + toneB * 0.4);
       water *= 1.0 + (tone - 0.5) * uToneMix;
-      water = waterObstacleShade(water, rockContact);
 
       // Пятна на непрозрачном теле: обычный снос вниз по течению.
       float flicker = 0.55 + 0.45 * waterFbm(
@@ -241,7 +240,7 @@ const BODY_BIT = {
       ) * uCausticsLod2;
       float caustics = causticsFine * uCausticsAlpha + causticsCoarse * uCausticsAlpha2;
       caustics *= 1.0 - 0.3 * tone;
-      caustics *= 1.0 - 0.6 * rockContact;
+      caustics *= 1.0 - 0.2 * rockContact;
       water += uCausticsColor * caustics * mix(0.6, 1.0, 1.0 - absorb);
 
       // Выплеск последним: за силуэтом нет ни гальки, ни каустики. Иначе

@@ -124,10 +124,5 @@ export function waterObstacleGlsl(): string {
       float wash = waterObstacleWash(world, outside, time);
       return direction * (ripple * ${literal(settings.rippleSlope)} + wash * ${literal(settings.washSlope)});
     }
-
-    /** Мокрый мениск у основания: дно под водой чуть темнее. */
-    vec3 waterObstacleShade(vec3 color, float contact) {
-      return color * (1.0 - contact * ${literal(settings.wetShade)});
-    }
   `;
 }

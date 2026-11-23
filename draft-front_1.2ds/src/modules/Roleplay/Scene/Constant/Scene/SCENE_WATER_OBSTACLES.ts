@@ -86,9 +86,6 @@ export const SCENE_WATER_OBSTACLES = {
    */
   phaseIpari: 1.3,
 
-  /** Затемнение дна у предмета в теле воды. */
-  wetShade: 0.28,
-
   /** Дальность, которую кодирует SDF оснований, ипари. */
   distanceIpari: 2.5,
 } as const;
