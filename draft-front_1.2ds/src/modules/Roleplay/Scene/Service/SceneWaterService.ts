@@ -2,7 +2,7 @@ import { Mesh, MeshGeometry, Sprite, earcut } from 'pixi.js';
 import type { Container, Shader, Texture } from 'pixi.js';
 import { SCENE_WATER_CAUSTICS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_CAUSTICS';
 import { SCENE_WATER_LIGHT } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_LIGHT';
-import { SCENE_WATER_RIVER } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_RIVER';
+import { RIVER_WATER_MOODS, SCENE_WATER_RIVER } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_RIVER';
 import { SCENE_WATER_SHADER } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_SHADER';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
@@ -672,6 +672,8 @@ export class SceneWaterService {
     zoom: number,
     endPads: readonly [number, number],
   ): SceneWaterNode | null {
+    // Настроение реки: волны, блик и пятна берутся одним пресетом.
+    const mood = RIVER_WATER_MOODS[SCENE_WATER_RIVER.mood];
     const bed = this.materials.texture('bed');
     const sand = this.materials.texture('sand');
     const geometry = this.geometry(element.shape, zoom, resolution * SCENE_WATER_RIVER.marginIpari, endPads);
@@ -773,7 +775,7 @@ export class SceneWaterService {
       waveEps: base * SCENE_WATER_RIVER.waveEpsIpari,
       waveBump: SCENE_WATER_RIVER.waveBump,
       waveShade: SCENE_WATER_RIVER.waveShade,
-      waveLod: this.noiseLod(resolution, zoom, SCENE_WATER_RIVER.waveCIpari) * SCENE_WATER_RIVER.rippleShare,
+      waveLod: this.noiseLod(resolution, zoom, SCENE_WATER_RIVER.waveCIpari) * mood.rippleShare,
       noiseScaleA: 1 / (base * SCENE_WATER_RIVER.noiseAIpari),
       noiseSpeedA: SCENE_WATER_RIVER.noiseASpeedIpari / SCENE_WATER_RIVER.noiseAIpari,
       noiseStretchA: SCENE_WATER_RIVER.noiseAStretch,
@@ -848,6 +850,8 @@ export class SceneWaterService {
     zoom: number,
     endPads: readonly [number, number],
   ): SceneWaterNode | null {
+    // Настроение реки: волны, блик и пятна берутся одним пресетом.
+    const mood = RIVER_WATER_MOODS[SCENE_WATER_RIVER.mood];
     const foam = this.materials.texture('foam');
     const geometry = this.geometry(element.shape, zoom, resolution * SCENE_WATER_RIVER.surfaceMarginIpari, endPads);
     if (foam === null || geometry === null || geometry.along === undefined || geometry.across === undefined) {
@@ -901,7 +905,7 @@ export class SceneWaterService {
       ),
       waveEps: base * SCENE_WATER_RIVER.waveEpsIpari,
       waveBump: SCENE_WATER_RIVER.waveBump,
-      waveLod: this.noiseLod(resolution, zoom, SCENE_WATER_RIVER.waveCIpari) * SCENE_WATER_RIVER.rippleShare,
+      waveLod: this.noiseLod(resolution, zoom, SCENE_WATER_RIVER.waveCIpari) * mood.rippleShare,
       noiseScaleA: 1 / (base * SCENE_WATER_RIVER.noiseAIpari),
       noiseSpeedA: SCENE_WATER_RIVER.noiseASpeedIpari / SCENE_WATER_RIVER.noiseAIpari,
       noiseStretchA: SCENE_WATER_RIVER.noiseAStretch,
@@ -915,11 +919,12 @@ export class SceneWaterService {
       sparklePulse: SCENE_WATER_RIVER.sparklePulse,
       sparkleIntensity: SCENE_WATER_RIVER.sparkleIntensity,
       glintShine: SCENE_WATER_RIVER.glintShine,
-      glintIntensity: SCENE_WATER_RIVER.glintIntensity,
+      glintIntensity: mood.glintIntensity,
+      patchShare: mood.patchShare,
       patchLife: SCENE_WATER_RIVER.patchLifeSeconds,
       patchStretch: SCENE_WATER_RIVER.patchAlongStretch,
-      patchSpeedScale: SCENE_WATER_RIVER.patchSpeedScale,
-      patchMix: SCENE_WATER_RIVER.patchMix,
+      patchSpeedScale: mood.patchSpeedScale,
+      patchMix: mood.patchMix,
       patchColor: SCENE_WATER_RIVER.patchColor,
       foam,
       foamPeriod,

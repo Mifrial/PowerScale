@@ -249,6 +249,7 @@ const riverSurfaceOptions = (): SceneRiverSurfaceOptions => ({
   sparkleIntensity: 1.2,
   glintShine: 44,
   glintIntensity: 0.55,
+  patchShare: 1,
   patchLife: 1.5,
   patchStretch: 0.72,
   patchSpeedScale: 5,

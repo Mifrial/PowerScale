@@ -68,6 +68,7 @@ const SURFACE_BIT = {
       uniform float uSparkleIntensity;
       uniform float uGlintShine;
       uniform float uGlintIntensity;
+      uniform float uPatchShare;
       uniform float uPatchLife;
       uniform float uPatchStretch;
       uniform float uPatchSpeedScale;
@@ -177,6 +178,9 @@ const SURFACE_BIT = {
       // который засвечивал реку, нет: тень гасит то, что блик добавил.
       vec3 halfDir = normalize(normalize(uSun) + vec3(0.0, 0.0, 1.0));
       float facing = max(dot(normal, halfDir), 0.0);
+      // В спокойной воде узор пятен выключен: блик живёт только наклонами
+      // волн, как было до пятен.
+      patches = mix(1.0, patches, uPatchShare);
       float glint = pow(facing, uGlintShine) * uGlintIntensity * patches;
       float patchAlpha = (1.0 - patches) * uPatchMix;
       vec3 patchShade = uPatchColor * patchAlpha;
@@ -284,6 +288,13 @@ export interface SceneRiverSurfaceOptions {
   glintShine: number;
   /** Яркость солнечного блика. */
   glintIntensity: number;
+  /**
+   * Доля пятен в блике: 1 — узор пятен, 0 — блик по нормалям волн.
+   *
+   * Спокойная вода живёт волнами и солнечным бликом без пятен, бурная —
+   * пятнами при выключенных волнах.
+   */
+  patchShare: number;
   /** Сколько живёт одна генерация пятен, секунды. */
   patchLife: number;
   /** Растяжение узора вдоль русла: меньше единицы — пятна длиннее. */
@@ -373,6 +384,7 @@ export class SceneRiverSurfaceShader {
       uSparkleIntensity: { value: options.sparkleIntensity, type: 'f32' },
       uGlintShine: { value: options.glintShine, type: 'f32' },
       uGlintIntensity: { value: options.glintIntensity, type: 'f32' },
+      uPatchShare: { value: options.patchShare, type: 'f32' },
       uPatchLife: { value: options.patchLife, type: 'f32' },
       uPatchStretch: { value: options.patchStretch, type: 'f32' },
       uPatchSpeedScale: { value: options.patchSpeedScale, type: 'f32' },
