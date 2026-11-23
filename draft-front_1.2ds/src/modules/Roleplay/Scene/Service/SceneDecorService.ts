@@ -188,11 +188,13 @@ export class SceneDecorService {
         for (let row = 0; row < rows; row += 1) {
           const y = options.top + ((row + 0.5) / rows) * options.height;
           // Над линией маска надводной части гаснет полосой `soft`; подводная
-          // начинается у той же линии и гаснет вглубь: шва между копиями нет.
+          // плотная у той же линии и гаснет вглубь: шва между копиями нет.
+          // Направление важно: у дна копия почти растворяется в воде, а внизу
+          // спрайта не просвечивает чёрной полосой.
           const alpha = wet
             ? y <= line
               ? Math.min(1, (line - y) / soft)
-              : Math.min(1, (y - line) / depth)
+              : Math.max(0, Math.min(1, 1 - (y - line) / depth))
             : Math.max(0, Math.min(1, (line - y) / soft));
           const index = (row * columns + column) * 4;
           image.data[index] = 255;

@@ -34,7 +34,7 @@ export const SCENE_WATER_OBSTACLES = {
    * а не камнем под водой. Внутрь пена идёт коротко — только чтобы сомкнуться
    * с кромкой спрайта.
    */
-  foamInsideIpari: 0.15,
+  foamInsideIpari: 0.08,
 
   /** Частота пузырей пены, октав на ипари. */
   foamFreqIpari: 4.5,

@@ -2756,8 +2756,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
     // Вода над камнем должна быть полупрозрачной: при плотной тёмной копии
     // затопленная часть читалась ровным синим пятном глубочайшего дна, а не
     // камнем под водой.
-    wet.tint = 0x3f6b84;
-    wet.alpha = 0.62;
+    wet.tint = 0x4a7690;
+    wet.alpha = 0.58;
 
     const underwater = this.layers.underwater;
     if (underwater === undefined) {
