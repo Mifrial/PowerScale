@@ -35,6 +35,16 @@ describe('GLSL предметов в воде', () => {
     expect(glsl).toContain('waterObstacleWash(world, outside, time)');
   });
 
+  it('гасит пену внутри силуэта, чтобы плёнка не закрывала камень', () => {
+    const glsl = waterObstacleGlsl();
+
+    // Пена рисуется поверх затопленной копии декора: сплошная пена внутри
+    // силуэта закрывала камень, и он читался синим пятном дна.
+    expect(glsl).toContain(`uObstacleScale * ${SCENE_WATER_OBSTACLES.foamInsideIpari}`);
+    expect(glsl).toContain('float interior = 1.0 - smoothstep(');
+    expect(glsl).toContain('* interior');
+  });
+
   it('добавляет крупный накат с барашками, как у берега', () => {
     const glsl = waterObstacleGlsl();
 

@@ -2753,8 +2753,11 @@ export class PixiSceneRenderer implements ISceneRenderer {
     // уже размывает шов, а крупный сдвиг торчал бы из силуэта тёмным клином.
     wet.x += Math.sin(element.id * 1.9) * resolution * 0.02;
     wet.scale.x *= 1.015;
-    wet.tint = 0x24546f;
-    wet.alpha = 0.75;
+    // Вода над камнем должна быть полупрозрачной: при плотной тёмной копии
+    // затопленная часть читалась ровным синим пятном глубочайшего дна, а не
+    // камнем под водой.
+    wet.tint = 0x3f6b84;
+    wet.alpha = 0.62;
 
     const underwater = this.layers.underwater;
     if (underwater === undefined) {
