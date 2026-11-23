@@ -2740,6 +2740,19 @@ export class PixiSceneRenderer implements ISceneRenderer {
     // земле, и его низ и так уходит под плёнку.
     painted.shadow.alpha = 0;
 
+    // Кипение вдоль самой кромки: полоса пены идёт по линии воды в слое воды,
+    // поэтому лишнее скрывает спрайт, а видно ровно у края картинки камня.
+    const edgeFoam = this.water.paintEdgeFoam(this.layers.waterPlane, {
+      left: anchor.x - painted.width * 0.8,
+      right: anchor.x + painted.width * 0.8,
+      lineAt,
+      seed: element.id,
+      resolution,
+    });
+    if (edgeFoam !== null) {
+      this.waterNodes.push({ elementId: element.id, node: edgeFoam });
+    }
+
     // Кромка дышит: маска чуть ходит по вертикали, и линия воды не выглядит
     // статичной. Амплитуда меньше полосы гашения — это покачивание, а не
     // прилив.

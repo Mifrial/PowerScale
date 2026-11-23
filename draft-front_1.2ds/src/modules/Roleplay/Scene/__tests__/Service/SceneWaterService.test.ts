@@ -1,3 +1,4 @@
+import { Container, Mesh } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
@@ -102,5 +103,61 @@ describe('SceneWaterService ribbon geometry', () => {
         expect(geometry.along[row * stride + column]).toBeCloseTo(first, 6);
       }
     }
+  });
+});
+
+describe('SceneWaterService: кипение у кромки', () => {
+  const foam = { width: 64, height: 64, source: { resource: {} } } as never;
+
+  it('без слоя воды полосы нет', () => {
+    const service = new SceneWaterService({ texture: () => foam } as never);
+
+    expect(
+      service.paintEdgeFoam(undefined, { left: -10, right: 10, lineAt: () => 0, seed: 1, resolution: 64 }),
+    ).toBeNull();
+  });
+
+  it('идёт по линии воды и сужается к бокам камня', () => {
+    const service = new SceneWaterService({ texture: () => foam } as never);
+    const layer = new Container();
+    const node = service.paintEdgeFoam(layer, {
+      left: -20,
+      right: 20,
+      lineAt: (x) => Math.sin(x * 0.4) * 2,
+      seed: 7,
+      resolution: 64,
+    });
+
+    expect(node).not.toBeNull();
+    const mesh = layer.children[0] as Mesh;
+    const positions = mesh.geometry.positions;
+    const steps = positions.length / 4;
+    // Верх полосы лежит на волнистой линии, низ — ниже неё.
+    const middle = Math.floor(steps / 2);
+    expect(positions[1]).toBeCloseTo(Math.sin(-20 * 0.4) * 2, 4);
+    expect(positions[middle * 4 + 1]).toBeCloseTo(Math.sin(positions[middle * 4] * 0.4) * 2, 4);
+    expect(positions[middle * 4 + 3]).toBeGreaterThan(positions[middle * 4 + 1]);
+    // У краёв полоса сходит на нет: кипение не обрывается ровной стенкой.
+    const lastTop = positions[(steps - 1) * 4 + 1];
+    const lastBottom = positions[(steps - 1) * 4 + 3];
+    expect(Math.abs(lastBottom - lastTop)).toBeLessThan(0.01);
+  });
+
+  it('сдвигает узор вдоль кромки со временем', () => {
+    const service = new SceneWaterService({ texture: () => foam } as never);
+    const layer = new Container();
+    const node = service.paintEdgeFoam(layer, {
+      left: -20,
+      right: 20,
+      lineAt: () => 0,
+      seed: 7,
+      resolution: 64,
+    });
+    const mesh = layer.children[0] as Mesh;
+    const before = mesh.geometry.uvs[0];
+
+    node?.update(1.5);
+
+    expect(mesh.geometry.uvs[0]).not.toBeCloseTo(before, 4);
   });
 });

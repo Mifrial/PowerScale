@@ -1,7 +1,8 @@
-import { Mesh, MeshGeometry, Sprite, earcut } from 'pixi.js';
-import type { Container, Shader, Texture } from 'pixi.js';
+import { Mesh, MeshGeometry, Sprite, Texture, earcut } from 'pixi.js';
+import type { Container, Shader } from 'pixi.js';
 import { SCENE_WATER_CAUSTICS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_CAUSTICS';
 import { SCENE_WATER_LIGHT } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_LIGHT';
+import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_OBSTACLES';
 import { RIVER_WATER_MOODS, SCENE_WATER_RIVER } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_RIVER';
 import { SCENE_WATER_SHADER } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_SHADER';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
@@ -216,6 +217,12 @@ export class SceneWaterService {
   private readonly depths = new SceneWaterDepthService();
 
   private readonly meshes = new SceneWaterMeshService();
+
+  /** Пена с гашением по краям: полоса кипения не обрывается ровной линией. */
+  private edgeFoam: Texture | null = null;
+
+  /** Своя ли текстура кипения: общую пену сервис не освобождает. */
+  private edgeFoamOwned = false;
 
   private readonly caustics = new SceneWaterCausticsShader();
 
@@ -436,6 +443,134 @@ export class SceneWaterService {
         }
       },
     };
+  }
+
+  /**
+   * Кипение у видимой линии воды: узкая полоса пены вдоль кромки декора.
+   *
+   * Полоса строится по той же волнистой линии, что и маска погружения, а не
+   * по непроходимому полигону основания: полигон шире спрайта и лежит под
+   * водой, и пена по нему читалась светящимся контуром камня. Края полосы
+   * сужаются, поэтому у боков она сходит на нет, а узор сносит вдоль кромки.
+   */
+  paintEdgeFoam(
+    layer: Container | undefined,
+    options: {
+      left: number;
+      right: number;
+      lineAt: (x: number) => number;
+      seed: number;
+      resolution: number;
+    },
+  ): SceneWaterNode | null {
+    const foam = this.materials.texture('foam');
+    if (layer === undefined || foam === null) {
+      return null;
+    }
+
+    const base = Math.max(1, options.resolution);
+    const band = base * SCENE_WATER_OBSTACLES.edgeFoamIpari;
+    const period = base * SCENE_WATER_OBSTACLES.edgeFoamPeriodIpari;
+    const steps = 28;
+    const width = Math.max(1, options.right - options.left);
+    const positions = new Float32Array(steps * 4);
+    const uvs = new Float32Array(steps * 4);
+    const baseUvs = new Float32Array(steps * 4);
+    const indices = new Uint32Array((steps - 1) * 6);
+    for (let index = 0; index < steps; index += 1) {
+      const t = index / (steps - 1);
+      const x = options.left + width * t;
+      const line = options.lineAt(x);
+      // Края полосы сужаются: у боков камня кипение сходит на нет, а вдоль
+      // кромки ширина гуляет, чтобы полоса не читалась лентой.
+      const taper = Math.pow(Math.sin(Math.PI * t), 0.6);
+      const wobble =
+        0.7 + 0.3 * Math.sin(t * 11.0 + options.seed * 1.7) + 0.15 * Math.sin(t * 27.0 + options.seed * 0.9);
+      const depth = band * Math.max(0.25, wobble) * taper;
+      const vertex = index * 2;
+      positions[vertex * 2] = x;
+      positions[vertex * 2 + 1] = line;
+      positions[vertex * 2 + 2] = x;
+      positions[vertex * 2 + 3] = line + depth;
+      const u = (x - options.left) / period;
+      baseUvs[vertex * 2] = u;
+      baseUvs[vertex * 2 + 1] = 0;
+      baseUvs[vertex * 2 + 2] = u;
+      baseUvs[vertex * 2 + 3] = 1;
+    }
+
+    for (let index = 0; index < steps - 1; index += 1) {
+      const a = index * 2;
+      indices[index * 6] = a;
+      indices[index * 6 + 1] = a + 2;
+      indices[index * 6 + 2] = a + 1;
+      indices[index * 6 + 3] = a + 1;
+      indices[index * 6 + 4] = a + 2;
+      indices[index * 6 + 5] = a + 3;
+    }
+
+    uvs.set(baseUvs);
+    const mesh = new Mesh({
+      geometry: new MeshGeometry({ positions, uvs, indices }),
+      texture: this.edgeFoamTexture(foam),
+    });
+    mesh.alpha = SCENE_WATER_OBSTACLES.edgeFoamAlpha;
+    layer.addChild(mesh);
+
+    const drift = (SCENE_WATER_OBSTACLES.edgeFoamDriftIpari * base) / period;
+
+    return {
+      update: (seconds: number): void => {
+        const shift = drift * seconds;
+        for (let index = 0; index < steps; index += 1) {
+          uvs[index * 4] = baseUvs[index * 4] + shift;
+          uvs[index * 4 + 2] = baseUvs[index * 4 + 2] + shift;
+        }
+
+        mesh.geometry.uvs = uvs;
+      },
+    };
+  }
+
+  /**
+   * Пена для полосы кипения: верх плотный, край гаснет, чтобы полоса не
+   * обрывалась ровной линией. Без canvas остаётся исходная текстура.
+   */
+  private edgeFoamTexture(foam: Texture): Texture {
+    if (this.edgeFoam !== null) {
+      return this.edgeFoam;
+    }
+
+    const width = Math.min(256, foam.width);
+    const height = Math.min(128, foam.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (context !== null) {
+      try {
+        context.drawImage(foam.source.resource as CanvasImageSource, 0, 0, width, height);
+        const gradient = context.createLinearGradient(0, 0, 0, height);
+        gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        gradient.addColorStop(0.45, 'rgba(255, 255, 255, 0.85)');
+        gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        context.globalCompositeOperation = 'destination-in';
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, width, height);
+      } catch {
+        // Текстура не рисуется в canvas (например, в тестах без canvas):
+        // полоса остаётся исходной пеной.
+        this.edgeFoam = foam;
+        this.edgeFoamOwned = false;
+
+        return this.edgeFoam;
+      }
+    }
+
+    this.edgeFoam = Texture.from(canvas);
+    this.edgeFoamOwned = true;
+
+    return this.edgeFoam;
   }
 
   /** Урез: пена, которая накатывает на берег и уносится течением. */
@@ -1067,6 +1202,12 @@ export class SceneWaterService {
   destroy(): void {
     this.islands.clear();
     this.depths.destroy();
+    if (this.edgeFoamOwned) {
+      this.edgeFoam?.destroy(true);
+    }
+
+    this.edgeFoam = null;
+    this.edgeFoamOwned = false;
   }
 
   /**
