@@ -175,10 +175,10 @@ const SURFACE_BIT = {
       vec3 film = uSkyColor * sky * (0.3 + 0.9 * flicker);
       float alpha = clamp(uBaseAlpha + fresnel * 0.1, 0.0, 1.0) * waterMask;
       vec3 foamColor = uFoamColor * foam;
-      // ДИАГНОСТИКА: пятна плёнки — малиновым. Убрать после ответа.
-      vec3 baseColor = film * alpha + uSunColor * (glint + sparks) + foamColor;
-      baseColor = mix(baseColor, vec3(1.0, 0.0, 1.0), smoothstep(0.78, 0.95, flicker));
-      outColor = vec4(baseColor, clamp(alpha + foam, 0.0, 1.0));
+      outColor = vec4(
+        film * alpha + uSunColor * (glint + sparks) + foamColor,
+        clamp(alpha + foam, 0.0, 1.0)
+      );
     `,
   },
 };
