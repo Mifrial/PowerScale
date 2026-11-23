@@ -241,11 +241,7 @@ const SURFACE_BIT = {
       float foam = foamTex * foamBand * (0.15 + 0.85 * foamMask) * uFoamAlpha
         + foamLine * uFoamLineAlpha;
       foam = clamp(foam, 0.0, 1.0);
-      // Ядро у камня постоянно, поэтому прибрежная маска его почти не гасит:
-      // иначе кромка рвалась там, где у уреза случайно слабая пена. Общая
-      // альфа пены сюда не множится: у камня пена плотная, иначе она читается
-      // серой полосой, а не пеной.
-      float rockFoam = waterObstacleFoam(vWorld, rockContact, uTime) * (0.82 + 0.18 * foamMask);
+      float rockFoam = waterObstacleFoam(vWorld, rockContact, uTime) * (0.6 + 0.4 * foamMask) * uFoamAlpha;
       foam = clamp(foam + rockFoam, 0.0, 1.0);
 
       // Фейковое небо: слабое, чтобы река не превращалась в морскую гладь.

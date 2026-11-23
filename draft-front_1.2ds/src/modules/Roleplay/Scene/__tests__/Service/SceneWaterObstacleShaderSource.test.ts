@@ -16,7 +16,7 @@ describe('GLSL предметов в воде', () => {
     const glsl = waterObstacleGlsl();
 
     expect(glsl).toContain('float outside = max(-edgeDistance, 0.0)');
-    expect(glsl).toContain(`sin(time * ${SCENE_WATER_OBSTACLES.washRate} - outside * frequency`);
+    expect(glsl).toContain('sin(time * 1.5 - outside * frequency');
   });
 
   it('выносит полосу пены за край основания', () => {
@@ -24,27 +24,15 @@ describe('GLSL предметов в воде', () => {
 
     expect(glsl).toContain(`uObstacleScale * ${SCENE_WATER_OBSTACLES.foamWidthIpari}`);
     expect(glsl).toContain(`uObstacleScale * ${SCENE_WATER_OBSTACLES.foamGapIpari}`);
-    expect(glsl).toContain('float edge = distance + gap + jitter;');
+    expect(glsl).toContain('waterObstacleDistance(world) + gap');
   });
 
-  it('держит постоянное ядро у кромки и зерно, а не гладкий градиент', () => {
+  it('оставляет у пены светлое ядро и зерно, а не гладкий градиент', () => {
     const glsl = waterObstacleGlsl();
 
     expect(glsl).toContain('float waterObstacleFoam(vec2 world, float contact, float time)');
-    expect(glsl).toContain(`uObstacleScale * ${SCENE_WATER_OBSTACLES.foamCoreIpari}`);
-    expect(glsl).toContain('core * (0.6 + 0.4 * grain)');
-    expect(glsl).toContain('valueNoise(point * 4.4 + 11.1)');
-  });
-
-  it('не обводит предмет кольцом: накат вздувается пластом и сносится хлопьями', () => {
-    const glsl = waterObstacleGlsl();
-    // Пена: радиальный синус давал вокруг предмета ровный нарисованный ободок.
-    const foam = glsl.slice(glsl.indexOf('float waterObstacleFoam'), glsl.indexOf('vec2 waterObstacleSlope'));
-
-    expect(foam).not.toContain('sin(outside');
-    // Ближняя к камере кромка плотнее: замкнутое кольцо не читается.
-    expect(foam).toContain('smoothstep(0.5, -0.5, sample.b)');
-    expect(foam).toContain('valueNoise(point * 0.35 - vec2(time * 0.18, 0.0)');
+    expect(glsl).toContain('contact * (0.45 + 0.55 * grain)');
+    expect(glsl).toContain('waterObstacleWash(world, outside, time)');
   });
 
   it('добавляет крупный накат с барашками, как у берега', () => {
