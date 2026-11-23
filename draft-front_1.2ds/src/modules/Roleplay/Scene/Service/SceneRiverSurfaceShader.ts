@@ -145,6 +145,10 @@ const SURFACE_BIT = {
       vec2 sparklePoint = vChannel * uSparkleScale - vec2(uTime * uSparkleSpeed, 0.0);
       float sparkleFine = sparkleCells(sparklePoint, uTime, uSparklePulse, 0.982);
       float sparks = sparkleFine * uSparkleIntensity;
+      // ДИАГНОСТИКА: искры — красным, светлая половина маски пятен плёнки —
+      // синим. Убрать после ответа.
+      float diagSpark = smoothstep(0.05, 0.5, sparkleFine);
+      float diagFilm = smoothstep(0.72, 0.95, flicker);
 
       // Пена: текстура вдоль уреза. Маска рвёт полосу на пятна, поэтому она
       // не читается приклеенной «мочалкой».
@@ -175,10 +179,10 @@ const SURFACE_BIT = {
       vec3 film = uSkyColor * sky * (0.3 + 0.9 * flicker);
       float alpha = clamp(uBaseAlpha + fresnel * 0.1, 0.0, 1.0) * waterMask;
       vec3 foamColor = uFoamColor * foam;
-      outColor = vec4(
-        film * alpha + uSunColor * (glint + sparks) + foamColor,
-        clamp(alpha + foam, 0.0, 1.0)
-      );
+      vec3 base = film * alpha + uSunColor * (glint + sparks) + foamColor;
+      vec3 diag = mix(vec3(0.0, 0.0, 1.0), vec3(1.0, 0.0, 0.0), diagSpark);
+      float diagWeight = max(diagFilm * 0.8, diagSpark);
+      outColor = vec4(mix(base, diag, diagWeight), clamp(alpha + foam, 0.0, 1.0));
     `,
   },
 };

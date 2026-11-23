@@ -193,6 +193,9 @@ const BODY_BIT = {
       );
       float shadeValue = shade * shadeFlicker;
       vec3 water = color * (1.0 + shadeValue * uWaveShade);
+      // ДИАГНОСТИКА: светлые места мелкой модуляции тона тела — красным.
+      // Убрать после ответа.
+      water = mix(water, vec3(1.0, 0.0, 0.0), smoothstep(0.02, 0.14, shadeValue));
 
       // Мягкие зоны тона: не плывут по реке, а появляются и исчезают на месте.
       vec2 tonePoint = vec2(vChannel.x, vChannel.y * 0.8) * uToneScale + uSeed * 4.3;
@@ -234,10 +237,6 @@ const BODY_BIT = {
         0.0
       ) * uCausticsLod2;
       float caustics = causticsFine * uCausticsAlpha + causticsCoarse * uCausticsAlpha2;
-      // ДИАГНОСТИКА: мелкий рваный свет каустики на дне помечен красным.
-      // Убрать после ответа.
-      float diagCaustics = caustics / max(0.0001, uCausticsAlpha + uCausticsAlpha2);
-      water = mix(water, vec3(1.0, 0.0, 0.0), smoothstep(0.02, 0.35, diagCaustics));
       caustics *= 1.0 - 0.3 * tone;
       caustics *= 1.0 - 0.6 * rockContact;
       water += uCausticsColor * caustics * mix(0.6, 1.0, 1.0 - absorb);
