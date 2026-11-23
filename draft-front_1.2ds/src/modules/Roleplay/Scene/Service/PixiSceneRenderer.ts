@@ -240,6 +240,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   private waterNodes: WaterEntry[] = [];
 
+  /** Кромки декора у воды: маска качается, чтобы линия не была статичной. */
+  private waterlineNodes: WaterEntry[] = [];
+
   /** Специализированный выключатель тяжёлой анимации воды. */
   private waterAnimationEnabled = true;
 
@@ -265,6 +268,10 @@ export class PixiSceneRenderer implements ISceneRenderer {
     // отстаёт от реального времени.
     this.waterElapsed += Math.min(ticker.deltaMS, 50) / 1000;
     for (const entry of this.waterNodes) {
+      entry.node.update(this.waterElapsed);
+    }
+
+    for (const entry of this.waterlineNodes) {
       entry.node.update(this.waterElapsed);
     }
   };
@@ -1994,6 +2001,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.layers = {};
     this.fieldScale = 1;
     this.waterNodes = [];
+    this.waterlineNodes = [];
     this.fireNodes = [];
   }
 
@@ -2016,6 +2024,10 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
     if (name === 'terrain' || name === 'waterBody' || name === 'waterPlane') {
       this.waterNodes = [];
+    }
+
+    if (name === 'decor' || name === 'underwater') {
+      this.waterlineNodes = [];
     }
   }
 
@@ -2694,33 +2706,49 @@ export class PixiSceneRenderer implements ISceneRenderer {
     const share = 0.12 + 0.38 * Math.min(measured.coverage, depthShare);
     const submerged = Math.min(painted.height * 0.55, Math.max(painted.height * 0.12, painted.height * share));
     const waterline = anchor.y - submerged;
-    // Полоса перехода у линии воды: короткая, чтобы не растянуть мокрый низ
-    // на весь камень, но заметно неровная. Слабая волна давала почти ровный
-    // рез, и камень выглядел разрезанным ножом.
-    const fade = Math.max(2, Math.min(painted.height * 0.14, resolution * 0.24));
-
-    // Надводная часть: обрезаем спрайт по волнистой линии воды. Ровный рез
-    // читался полосой, будто камень разрезали ножом; вода должна обтекать
-    // силуэт неровно.
+    // Кромка у воды не режется: полоса `soft` гасит нижний край спрайта, и
+    // сквозь него видна вода. Волна намеренно маленькая — крупный изгиб и
+    // два языка; высокая волна выгрызала в камне заметный тёмный клин.
+    const soft = Math.max(2, Math.min(painted.height * 0.1, resolution * 0.16));
+    const amplitude = Math.max(1, Math.min(painted.height * 0.07, resolution * 0.12));
     const left = anchor.x - painted.width * 2;
-    const right = anchor.x + painted.width * 2;
-    const top = anchor.y - painted.height * 3;
-    const outline = [left, top, right, top];
-    const steps = 24;
-    for (let step = steps; step >= 0; step -= 1) {
-      const x = left + ((right - left) * step) / steps;
-      // Три масштаба волны: крупный изгиб кромки, средние языки и мелкая
-      // рябь. Один синус читался плавной дугой, а не водой.
-      const wave =
-        Math.sin(step * 0.45 + element.id * 0.6) * fade * 0.9 +
-        Math.sin(step * 1.3 + element.id * 1.1) * fade * 0.45 +
-        Math.sin(step * 2.7 + element.id * 1.7) * fade * 0.2;
-      outline.push(x, waterline + wave);
-    }
+    const width = painted.width * 4;
+    const lineAt = (x: number): number => {
+      const step = ((x - left) / Math.max(1, width)) * 24;
 
-    const dryMask = new Graphics().poly(outline).fill({ color: 0xffffff });
+      return (
+        waterline +
+        Math.sin(step * 0.45 + element.id * 0.6) * amplitude * 0.7 +
+        Math.sin(step * 1.3 + element.id * 1.1) * amplitude * 0.35 +
+        Math.sin(step * 2.7 + element.id * 1.7) * amplitude * 0.15
+      );
+    };
+
+    const dryMask = this.decor.waterlineMask({
+      left,
+      top: anchor.y - painted.height * 3,
+      width,
+      height: painted.height * 3.5,
+      soft,
+      lineAt,
+      seed: element.id,
+    });
     layer.addChild(dryMask);
     painted.sprite.mask = dryMask;
+
+    // Кромка дышит: маска чуть ходит по вертикали, и линия воды не выглядит
+    // статичной. Амплитуда меньше полосы гашения — это покачивание, а не
+    // прилив.
+    const maskY = dryMask.y;
+    const breathe = soft * 0.35;
+    this.waterlineNodes.push({
+      elementId: element.id,
+      node: {
+        update: (seconds: number): void => {
+          dryMask.y = maskY + Math.sin(seconds * 0.9 + element.id) * breathe;
+        },
+      },
+    });
 
     const wet = new Sprite(painted.sprite.texture);
     wet.anchor.copyFrom(painted.sprite.anchor);
@@ -2730,9 +2758,10 @@ export class PixiSceneRenderer implements ISceneRenderer {
     wet.rotation = painted.sprite.rotation;
     // Сдвиг и лёгкое растяжение: под водой край не совпадает с надводным
     // один в один, свет преломляется. Сдвиг детерминирован по id, чтобы
-    // камень не дрожал на каждом перерисовывании.
-    wet.x += Math.sin(element.id * 1.9) * resolution * 0.05;
-    wet.scale.x *= 1.03;
+    // камень не дрожал на каждом перерисовывании, и небольшой: полоса гашения
+    // уже размывает шов, а крупный сдвиг торчал бы из силуэта тёмным клином.
+    wet.x += Math.sin(element.id * 1.9) * resolution * 0.02;
+    wet.scale.x *= 1.015;
     wet.tint = 0x24546f;
     wet.alpha = 0.75;
 
@@ -2740,8 +2769,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
     if (underwater === undefined) {
       // Без слоя воды остаётся прежнее тонирование: пусть лучше будет
       // тёмный низ, чем спрайт без погружения.
-      const mask = this.decor.submersionMask(painted.width * 2, submerged + fade);
-      mask.position.set(anchor.x - painted.width, waterline - fade);
+      const mask = this.decor.submersionMask(painted.width * 2, submerged + soft);
+      mask.position.set(anchor.x - painted.width, waterline - soft);
       layer.addChild(mask);
       wet.mask = mask;
       layer.addChild(wet);
@@ -2752,8 +2781,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
     // Плотность падает вглубь: у линии воды камень ещё читается, а у дна
     // почти растворяется в толще. Без этого низ спрайта «посвечивал» сильнее
     // надводной части.
-    const mask = this.decor.surfaceMask(painted.width * 2, submerged + fade);
-    mask.position.set(anchor.x - painted.width, waterline - fade);
+    const mask = this.decor.surfaceMask(painted.width * 2, submerged + soft);
+    mask.position.set(anchor.x - painted.width, waterline - soft);
     underwater.addChild(mask);
     wet.mask = mask;
     underwater.addChild(wet);

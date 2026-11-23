@@ -12,6 +12,23 @@ export interface SceneDecorPaint {
   height: number;
 }
 
+/** Маска надводной части по линии воды, в мировых координатах. */
+export interface SceneWaterlineMask {
+  /** Левый край маски в мире. */
+  left: number;
+  /** Верхний край маски в мире. */
+  top: number;
+  /** Ширина и высота маски в единицах сцены. */
+  width: number;
+  height: number;
+  /** Полоса гашения у линии воды, единицы сцены. */
+  soft: number;
+  /** Форма линии: мировой Y воды в точке X. */
+  lineAt: (x: number) => number;
+  /** Ключ формы: у каждого предмета своя волна. */
+  seed: number;
+}
+
 /** Мягкая тень декора: 128×64, радиальный градиент. */
 const SHADOW_WIDTH = 128;
 const SHADOW_HEIGHT = 64;
@@ -27,6 +44,14 @@ export class SceneDecorService {
   private gradient: Texture | null = null;
 
   private gradientTop: Texture | null = null;
+
+  /** Маски линий воды: волна у каждого предмета своя, текстуры переиспользуются. */
+  private readonly waterlines = new Map<string, Texture>();
+
+  /** Разрешение маски линии: волна мелкая, края широкие. */
+  private static readonly WATERLINE_COLUMNS = 160;
+
+  private static readonly WATERLINE_ROWS = 256;
 
   constructor(private readonly textures: SceneTextureCache) {}
 
@@ -108,6 +133,23 @@ export class SceneDecorService {
     return sprite;
   }
 
+  /**
+   * Маска надводной части по волнистой линии воды.
+   *
+   * Верх маски плотный, у линии альфа гаснет полосой `soft`: камень у самой
+   * воды полупрозрачен, и кромка не режет спрайт ровной статичной линией.
+   * Линию задаёт снаружи та же волна, что и линия воды в сцене, — маска не
+   * хранит собственной формы.
+   */
+  waterlineMask(options: SceneWaterlineMask): Sprite {
+    const sprite = new Sprite(this.waterlineTexture(options));
+    sprite.position.set(options.left, options.top);
+    sprite.width = Math.max(1, options.width);
+    sprite.height = Math.max(1, options.height);
+
+    return sprite;
+  }
+
   /** Освобождает процедурные ресурсы. */
   destroy(): void {
     this.shadow?.destroy(true);
@@ -116,6 +158,11 @@ export class SceneDecorService {
     this.gradient = null;
     this.gradientTop?.destroy(true);
     this.gradientTop = null;
+    for (const texture of this.waterlines.values()) {
+      texture.destroy(true);
+    }
+
+    this.waterlines.clear();
   }
 
   private gradientTexture(): Texture {
@@ -180,6 +227,68 @@ export class SceneDecorService {
     this.gradientTop = Texture.from(canvas);
 
     return this.gradientTop;
+  }
+
+  /**
+   * Текстура маски линии воды: сверху плотно, книзу гаснет по волне.
+   *
+   * Альфа считается по колонкам: линия у каждого столбца своя, поэтому край
+   * получается волнистым, а не горизонтальным. Текстура кэшируется по форме,
+   * иначе каждое перерисовывание плодило бы ресурсы.
+   */
+  private waterlineTexture(options: SceneWaterlineMask): Texture {
+    const columns = SceneDecorService.WATERLINE_COLUMNS;
+    const rows = SceneDecorService.WATERLINE_ROWS;
+    const soft = Math.max(1, options.soft);
+    const key = [
+      options.seed,
+      Math.round(options.width),
+      Math.round(options.height),
+      Math.round(soft),
+      Math.round(options.top),
+    ].join(':');
+    const cached = this.waterlines.get(key);
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    const canvas = document.createElement('canvas');
+    canvas.width = columns;
+    canvas.height = rows;
+    const context = canvas.getContext('2d');
+    if (context !== null) {
+      const image = context.createImageData(columns, rows);
+      for (let column = 0; column < columns; column += 1) {
+        const x = options.left + ((column + 0.5) / columns) * options.width;
+        const line = options.lineAt(x);
+        for (let row = 0; row < rows; row += 1) {
+          const y = options.top + ((row + 0.5) / rows) * options.height;
+          const alpha = Math.max(0, Math.min(1, (line - y) / soft));
+          const index = (row * columns + column) * 4;
+          image.data[index] = 255;
+          image.data[index + 1] = 255;
+          image.data[index + 2] = 255;
+          image.data[index + 3] = Math.round(alpha * 255);
+        }
+      }
+
+      context.putImageData(image, 0, 0);
+    }
+
+    const texture = Texture.from(canvas);
+    // Кэш не должен расти бесконечно: предметов с кромкой немного, но зум и
+    // масштаб меняют ключ. Самые старые формы освобождаются.
+    if (this.waterlines.size >= 32) {
+      const oldest = this.waterlines.keys().next();
+      if (!oldest.done) {
+        this.waterlines.get(oldest.value)?.destroy(true);
+        this.waterlines.delete(oldest.value);
+      }
+    }
+
+    this.waterlines.set(key, texture);
+
+    return texture;
   }
 
   private shadowTexture(): Texture {
