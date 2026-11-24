@@ -31,6 +31,7 @@ final class AssetHttpService
      * @param AssetCollectionRepository $collectionRepository Строки коллекций.
      * @param AssetItemRepository $itemRepository Строки ассетов.
      * @param AssetFileResolver $fileResolver Файлы ассетов.
+     * @param AssetPreviewService $previewService Превью ассетов.
      * @param AssetViewAssembler $viewAssembler JSON-вид.
      * @param AssetInputValidator $inputValidator Проверка полей.
      *
@@ -41,6 +42,7 @@ final class AssetHttpService
         private readonly AssetCollectionRepository $collectionRepository,
         private readonly AssetItemRepository $itemRepository,
         private readonly AssetFileResolver $fileResolver,
+        private readonly AssetPreviewService $previewService,
         private readonly AssetViewAssembler $viewAssembler,
         private readonly AssetInputValidator $inputValidator,
     ) {
@@ -75,15 +77,20 @@ final class AssetHttpService
         $fileIds = [];
         foreach ($page->getItems() as $assetRecord) {
             $fileIds[] = $assetRecord->getFileId();
+            if ($assetRecord->getPreviewFileId() !== null) {
+                $fileIds[] = $assetRecord->getPreviewFileId();
+            }
         }
 
         $fileRecords = $this->fileResolver->findPageFiles($fileIds);
         $items = [];
         foreach ($page->getItems() as $assetRecord) {
+            $previewFileId = $assetRecord->getPreviewFileId();
             $items[] = $this->viewAssembler->assemble(
                 $assetRecord,
                 $collectionRecord,
                 $fileRecords[$assetRecord->getFileId()] ?? null,
+                $previewFileId !== null ? ($fileRecords[$previewFileId] ?? null) : null,
             );
         }
 
@@ -117,6 +124,7 @@ final class AssetHttpService
         $meta = $input->meta->isPresent()
             ? $this->inputValidator->normalizeMeta($input->meta->getValue())
             : null;
+        $previewRecord = $this->previewService->derive($fileRecord);
         $assetId = $this->itemRepository->add(
             $collectionRecord->getId(),
             $fileRecord->getId(),
@@ -124,12 +132,14 @@ final class AssetHttpService
             $isShared ? null : $actor->getUserId(),
             $name,
             $meta,
+            $previewRecord?->getId(),
         );
 
         return $this->viewAssembler->assemble(
             $this->itemRepository->getById($assetId),
             $collectionRecord,
             $fileRecord,
+            $previewRecord,
         );
     }
 
@@ -158,12 +168,19 @@ final class AssetHttpService
 
         $assetRecord = $this->itemRepository->getById($input->id);
         $collectionRecord = $this->collectionRepository->getById($assetRecord->getCollectionId());
-        $fileRecords = $this->fileResolver->findPageFiles([$assetRecord->getFileId()]);
+        $previewFileId = $assetRecord->getPreviewFileId();
+        $fileIds = [$assetRecord->getFileId()];
+        if ($previewFileId !== null) {
+            $fileIds[] = $previewFileId;
+        }
+
+        $fileRecords = $this->fileResolver->findPageFiles($fileIds);
 
         return $this->viewAssembler->assemble(
             $assetRecord,
             $collectionRecord,
             $fileRecords[$assetRecord->getFileId()] ?? null,
+            $previewFileId !== null ? ($fileRecords[$previewFileId] ?? null) : null,
         );
     }
 

@@ -19,6 +19,7 @@ final class AssetViewAssembler
      * @param AssetRecord $assetRecord Ассет.
      * @param AssetCollectionRecord $collectionRecord Назначение.
      * @param FileRecord|null $fileRecord Файл; null, если строка файла пропала.
+     * @param FileRecord|null $previewRecord Производная-превью или null.
      *
      * @return array<string, mixed> JSON-вид.
      */
@@ -26,6 +27,7 @@ final class AssetViewAssembler
         AssetRecord $assetRecord,
         AssetCollectionRecord $collectionRecord,
         ?FileRecord $fileRecord,
+        ?FileRecord $previewRecord = null,
     ): array {
         return [
             'id' => $assetRecord->getId(),
@@ -33,6 +35,7 @@ final class AssetViewAssembler
             'collectionCode' => $collectionRecord->getCode(),
             'collectionTitle' => $collectionRecord->getTitle(),
             'filePublicId' => $fileRecord?->getPublicId(),
+            'previewPublicId' => $previewRecord?->getPublicId(),
             'originalName' => $fileRecord?->getOriginalName(),
             'name' => $assetRecord->getName(),
             'meta' => $assetRecord->getMeta(),

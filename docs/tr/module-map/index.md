@@ -14,14 +14,14 @@
 | Core | [Auth](Core/Auth.md) | `IAuthContainer` | 15 | 10 | Core/Kernel, Core/Mail, Core/SmartTable, Core/User | 5 |
 | Core | [Cache](Core/Cache.md) | `ICacheContainer` | 1 | 0 | Core/Kernel | 0 |
 | Core | [Event](Core/Event.md) | `IEventContainer` | 1 | 0 | Core/Kernel | 0 |
-| Core | [File](Core/File.md) | `IFileContainer` | 5 | 3 | Core/Image, Core/Kernel, Core/SmartTable, Core/User | 1 |
+| Core | [File](Core/File.md) | `IFileContainer` | 6 | 3 | Core/Image, Core/Kernel, Core/SmartTable, Core/User | 1 |
 | Core | [Image](Core/Image.md) | `IImageContainer` | 2 | 0 | Core/Kernel | 0 |
 | Core | [Kernel](Core/Kernel.md) | `IKernelContainer` | 1 | 1 | Core/SmartTable | 2 |
 | Core | [Logger](Core/Logger.md) | `ILoggerContainer` | 4 | 2 | Core/Kernel, Core/SmartTable, Core/User | 5 |
 | Core | [Mail](Core/Mail.md) | `IMailContainer` | 2 | 0 | Core/Agent, Core/Kernel, Core/SmartTable | 2 |
 | Core | [SmartTable](Core/SmartTable.md) | `ISmartTableContainer` | 4 | 0 | Core/Cache, Core/Kernel | 22 |
 | Core | [User](Core/User.md) | `IUserContainer` | 20 | 13 | Core/File, Core/Image, Core/Kernel, Core/SmartTable | 10 |
-| Library | [Asset](Library/Asset.md) | `IAssetContainer` | 6 | 4 | Core/File, Core/Kernel, Core/SmartTable, Core/User | 1 |
+| Library | [Asset](Library/Asset.md) | `IAssetContainer` | 6 | 4 | Core/File, Core/Image, Core/Kernel, Core/SmartTable, Core/User | 2 |
 | Messages | [Chat](Messages/Chat.md) | `IChatContainer` | 11 | 7 | Core/Kernel, Core/SmartTable, Core/User | 9 |
 | Messages | [Notes](Messages/Notes.md) | `INotesContainer` | 10 | 8 | Core/Kernel, Core/SmartTable, Core/User | 6 |
 | Roleplay | [Bestiary](Roleplay/Bestiary.md) | `IBestiaryContainer` | 28 | 19 | Core/Kernel, Core/SmartTable, Core/User, Roleplay/Character, Roleplay/Game, Roleplay/RuleSpace | 0 |

@@ -16,6 +16,7 @@
 ## Порты
 
 - `Mifrial\Core\File\Interface\Service\IFiles`
+- `Mifrial\Core\File\Interface\Service\IFileDerivedStore`
 - `Mifrial\Core\File\Service\FileHttpService`
 - `Mifrial\Core\File\Action\FindFilePageAction`
 - `Mifrial\Core\File\Action\FindOwnImagesAction`
@@ -32,6 +33,7 @@
 ## Контракты `Interface/`
 
 - `Interface/Container/IFileContainer.php` — Публичный контейнер модуля File.
+- `Interface/Service/IFileDerivedStore.php` — Привилегированный вход File для setup/data-шагов: без текущего актора.
 - `Interface/Service/IFileStorage.php` — Хранение байтов: диск за интерфейсом, чтобы сервисы тестировались без ФС.
 - `Interface/Service/IFiles.php` — Публичный порт метаданных файла для соседей.
 

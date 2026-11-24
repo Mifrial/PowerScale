@@ -17,7 +17,9 @@ use Mifrial\Library\Asset\Setup\AssetModuleSetup;
 return [
     'container' => AssetContainer::class,
     'locator' => IAssetContainer::class,
-    'setup' => AssetModuleSetup::class,
+    'setup' => static function (IServiceLocator $serviceLocator): AssetModuleSetup {
+        return (new AssetPortFactory())->createSetup($serviceLocator);
+    },
     'ports' => [
         IAssetCollections::class => static function (IServiceLocator $serviceLocator): IAssetCollections {
             return (new AssetPortFactory())->createCollections($serviceLocator);

@@ -32,7 +32,7 @@
 ## Зависимости
 
 - **Зависит от:** [Core/Kernel](Kernel.md)
-- **От него зависят:** [Core/File](File.md), [Core/User](User.md)
+- **От него зависят:** [Core/File](File.md), [Core/User](User.md), [Library/Asset](../Library/Asset.md)
 
 ## События
 

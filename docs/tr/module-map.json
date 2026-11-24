@@ -301,6 +301,7 @@
             "requestBind": null,
             "ports": [
                 "Mifrial\\Core\\File\\Interface\\Service\\IFiles",
+                "Mifrial\\Core\\File\\Interface\\Service\\IFileDerivedStore",
                 "Mifrial\\Core\\File\\Service\\FileHttpService",
                 "Mifrial\\Core\\File\\Action\\FindFilePageAction",
                 "Mifrial\\Core\\File\\Action\\FindOwnImagesAction",
@@ -329,6 +330,11 @@
                     "name": "IFileContainer",
                     "path": "Interface/Container/IFileContainer.php",
                     "summary": "Публичный контейнер модуля File."
+                },
+                {
+                    "name": "IFileDerivedStore",
+                    "path": "Interface/Service/IFileDerivedStore.php",
+                    "summary": "Привилегированный вход File для setup/data-шагов: без текущего актора."
                 },
                 {
                     "name": "IFileStorage",
@@ -404,7 +410,8 @@
             ],
             "dependedOnBy": [
                 "Core/File",
-                "Core/User"
+                "Core/User",
+                "Library/Asset"
             ],
             "plans": []
         },
@@ -1221,7 +1228,7 @@
             "namespace": "Mifrial\\Library\\Asset",
             "container": "Mifrial\\Library\\Asset\\Container\\AssetContainer",
             "locator": "Mifrial\\Library\\Asset\\Interface\\Container\\IAssetContainer",
-            "setup": "Mifrial\\Library\\Asset\\Setup\\AssetModuleSetup",
+            "setup": "Closure(IServiceLocator)",
             "requestBind": null,
             "ports": [
                 "Mifrial\\Library\\Asset\\Interface\\Service\\IAssetCollections",
@@ -1269,6 +1276,7 @@
             "readme": false,
             "dependsOn": [
                 "Core/File",
+                "Core/Image",
                 "Core/Kernel",
                 "Core/SmartTable",
                 "Core/User"
@@ -1283,6 +1291,14 @@
                     "kind": "plan",
                     "state": "СДЕЛАНО",
                     "date": "2026-11-13",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/asset-library-plan-02-previews.md",
+                    "title": "План Asset Library 2 — превью ассетов через Core/Image",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-11-24",
                     "hasStatus": true
                 }
             ]

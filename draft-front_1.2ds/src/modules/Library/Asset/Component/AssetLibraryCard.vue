@@ -26,6 +26,9 @@ const dimensions = computed(() =>
     : 'размер неизвестен',
 );
 
+// Превью — оптимизация: старые и маленькие ассеты его не имеют.
+const thumbPublicId = computed(() => props.item.previewPublicId ?? props.item.filePublicId);
+
 function onCardClick(): void {
   if (isEditing.value) return;
 
@@ -58,8 +61,8 @@ function commitRename(): void {
   >
     <div class="asset-card__thumb">
       <FileImage
-        v-if="props.item.filePublicId"
-        :public-id="props.item.filePublicId"
+        v-if="thumbPublicId"
+        :public-id="thumbPublicId"
         :alt="props.item.name"
         :archived="props.item.isArchived"
         width="100%"

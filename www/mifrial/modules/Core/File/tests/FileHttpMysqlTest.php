@@ -14,6 +14,7 @@ use Mifrial\Core\File\Interface\Service\IFiles;
 use Mifrial\Core\File\Repository\FileRepository;
 use Mifrial\Core\File\Schema\FileSchema;
 use Mifrial\Core\File\Service\FileByteService;
+use Mifrial\Core\File\Service\FileDerivedService;
 use Mifrial\Core\File\Service\FileIntake;
 use Mifrial\Core\File\Service\FileReadService;
 use Mifrial\Core\File\Service\FilesService;
@@ -443,6 +444,53 @@ final class FileHttpMysqlTest extends TestCase
     }
 
     /**
+     * Системный вход производных: владелец, архив и производная.
+     *
+     * @return void
+     */
+    public function testDerivedStoreRequiresExplicitOwner(): void
+    {
+        $alice = $this->addUser('alice');
+        $bob = $this->addUser('bob');
+        $section = ['path' => $this->storageRoot, 'max_size' => 1000, 'mime' => ['image/png']];
+        $png = (string) base64_decode(self::PNG_BASE64, true);
+
+        $this->setActor($alice);
+        $view = $this->uploadService($section)->upload($this->incoming($png, 'cover.png'));
+        $publicId = (string) $view['publicId'];
+        $store = $this->derivedStore($section);
+
+        $copyPath = $this->temporaryPath('opencode-derived-copy-');
+        $sourceRecord = $store->copyForOwner($alice, $publicId, $copyPath);
+        self::assertSame($publicId, $sourceRecord->getPublicId());
+        self::assertFileExists($copyPath);
+
+        try {
+            $store->copyForOwner($bob, $publicId, $copyPath);
+            self::fail('foreign owner must be denied');
+        } catch (FileDeniedException $exception) {
+            self::assertSame('FILE_DENIED', $exception->getErrorCode());
+        }
+
+        $derivedPath = $this->temporaryPath('opencode-derived-src-');
+        file_put_contents($derivedPath, $png);
+        $derived = $store->storeDerivedForOwner($alice, $publicId, $derivedPath, 'preview.png');
+        self::assertTrue($derived->isDerived());
+        self::assertSame($alice, $derived->getOwnerId());
+        self::assertSame('preview.png', $derived->getOriginalName());
+
+        $this->filesService($section)->archive($publicId);
+        $archivedPath = $this->temporaryPath('opencode-derived-archived-');
+        file_put_contents($archivedPath, $png);
+        try {
+            $store->storeDerivedForOwner($alice, $publicId, $archivedPath, 'preview-2.png');
+            self::fail('archived source must be denied');
+        } catch (FileDeniedException $exception) {
+            self::assertSame('FILE_DENIED', $exception->getErrorCode());
+        }
+    }
+
+    /**
      * Порт файлов на временном корне теста.
      *
      * @param array<string, mixed> $section Срез files.
@@ -462,6 +510,26 @@ final class FileHttpMysqlTest extends TestCase
             $storage,
             new FileIntake($repository, $storage, $settings, (new ImagePortFactory())->createFrame()),
             $userAccess,
+        );
+    }
+
+    /**
+     * Системный вход производных на временном корне.
+     *
+     * @param array<string, mixed> $section Срез files.
+     *
+     * @return FileDerivedService Сервис.
+     */
+    private function derivedStore(array $section): FileDerivedService
+    {
+        $settings = FileSettings::fromSection($section, $this->storageRoot);
+        $repository = new FileRepository($this->smartTableGateway()->open(FileTable::class)->records());
+        $storage = (new FileStorageFactory())->create($settings);
+
+        return new FileDerivedService(
+            $repository,
+            $storage,
+            new FileIntake($repository, $storage, $settings, (new ImagePortFactory())->createFrame()),
         );
     }
 

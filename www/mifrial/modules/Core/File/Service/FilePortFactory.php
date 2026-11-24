@@ -6,6 +6,7 @@ namespace Mifrial\Core\File\Service;
 
 use Mifrial\Core\File\Dto\FileSettings;
 use Mifrial\Core\File\Interface\Container\IFileContainer;
+use Mifrial\Core\File\Interface\Service\IFileDerivedStore;
 use Mifrial\Core\File\Interface\Service\IFiles;
 use Mifrial\Core\File\Repository\FileRepository;
 use Mifrial\Core\File\Setup\FileModuleSetup;
@@ -46,6 +47,28 @@ final class FilePortFactory
             $fileStorage,
             new FileIntake($fileRepository, $fileStorage, $fileSettings, $this->imageFrame()),
             $userAccess,
+        );
+    }
+
+    /**
+     * Привилегированный вход производных без актора.
+     *
+     * Нужен setup/data-шагам, у которых нет RequestActor.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return IFileDerivedStore Порт.
+     */
+    public function createDerivedStore(IServiceLocator $serviceLocator): IFileDerivedStore
+    {
+        $fileSettings = $this->fileSettings($serviceLocator);
+        $fileRepository = $this->fileRepository($serviceLocator);
+        $fileStorage = (new FileStorageFactory())->create($fileSettings);
+
+        return new FileDerivedService(
+            $fileRepository,
+            $fileStorage,
+            new FileIntake($fileRepository, $fileStorage, $fileSettings, $this->imageFrame()),
         );
     }
 

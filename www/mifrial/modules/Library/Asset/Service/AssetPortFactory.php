@@ -5,8 +5,13 @@ declare(strict_types=1);
 namespace Mifrial\Library\Asset\Service;
 
 use Mifrial\Core\File\Interface\Container\IFileContainer;
+use Mifrial\Core\File\Interface\Service\IFileDerivedStore;
 use Mifrial\Core\File\Interface\Service\IFiles;
+use Mifrial\Core\Image\Interface\Container\IImageContainer;
+use Mifrial\Core\Image\Interface\Service\IImageTransform;
 use Mifrial\Core\Kernel\Exception\KernelException;
+use Mifrial\Core\Kernel\Interface\Container\IKernelContainer;
+use Mifrial\Core\Kernel\Interface\Service\ILogger;
 use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
 use Mifrial\Core\SmartTable\Interface\Container\ISmartTableContainer;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
@@ -15,6 +20,7 @@ use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Library\Asset\Interface\Container\IAssetContainer;
 use Mifrial\Library\Asset\Repository\AssetCollectionRepository;
 use Mifrial\Library\Asset\Repository\AssetItemRepository;
+use Mifrial\Library\Asset\Setup\AssetModuleSetup;
 use Mifrial\Library\Asset\Table\AssetCollectionTable;
 use Mifrial\Library\Asset\Table\AssetItemTable;
 
@@ -52,8 +58,26 @@ final class AssetPortFactory
             $this->collectionRepository($serviceLocator),
             $this->itemRepository($serviceLocator),
             new AssetFileResolver($this->files($serviceLocator)),
+            $this->previewService($serviceLocator),
             new AssetViewAssembler(),
             new AssetInputValidator(),
+        );
+    }
+
+    /**
+     * Setup модуля: таблицы и досчёт превью старых ассетов.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return AssetModuleSetup Setup.
+     */
+    public function createSetup(IServiceLocator $serviceLocator): AssetModuleSetup
+    {
+        return new AssetModuleSetup(
+            $this->itemRepository($serviceLocator),
+            $this->previewService($serviceLocator),
+            $this->files($serviceLocator),
+            $this->logger($serviceLocator),
         );
     }
 
@@ -142,6 +166,80 @@ final class AssetPortFactory
         }
 
         return $files;
+    }
+
+    /**
+     * Привилегированный вход производных File.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return IFileDerivedStore Порт.
+     *
+     * @throws KernelException Если порт неверного типа.
+     */
+    private function derivedStore(IServiceLocator $serviceLocator): IFileDerivedStore
+    {
+        $derivedStore = $serviceLocator->get(IFileContainer::class)->get(IFileDerivedStore::class);
+        if (!$derivedStore instanceof IFileDerivedStore) {
+            throw new KernelException('PORT_TYPE', 'Asset requires IFileDerivedStore');
+        }
+
+        return $derivedStore;
+    }
+
+    /**
+     * Производные картинки.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return IImageTransform Порт.
+     *
+     * @throws KernelException Если порт неверного типа.
+     */
+    private function imageTransform(IServiceLocator $serviceLocator): IImageTransform
+    {
+        $imageTransform = $serviceLocator->get(IImageContainer::class)->get(IImageTransform::class);
+        if (!$imageTransform instanceof IImageTransform) {
+            throw new KernelException('PORT_TYPE', 'Asset requires IImageTransform');
+        }
+
+        return $imageTransform;
+    }
+
+    /**
+     * Журнал ядра.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return ILogger Журнал.
+     *
+     * @throws KernelException Если порт неверного типа.
+     */
+    private function logger(IServiceLocator $serviceLocator): ILogger
+    {
+        $logger = $serviceLocator->get(IKernelContainer::class)->get(ILogger::class);
+        if (!$logger instanceof ILogger) {
+            throw new KernelException('PORT_TYPE', 'Asset requires ILogger');
+        }
+
+        return $logger;
+    }
+
+    /**
+     * Сборка превью ассетов.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return AssetPreviewService Сервис.
+     */
+    private function previewService(IServiceLocator $serviceLocator): AssetPreviewService
+    {
+        return new AssetPreviewService(
+            $this->files($serviceLocator),
+            $this->derivedStore($serviceLocator),
+            $this->imageTransform($serviceLocator),
+            $this->logger($serviceLocator),
+        );
     }
 
     /**

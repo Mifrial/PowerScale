@@ -4,13 +4,26 @@ declare(strict_types=1);
 
 namespace Mifrial\Library\Asset\Tests;
 
+use Imagick;
+use ImagickPixel;
+use Mifrial\Core\File\Dto\FileRecord;
+use Mifrial\Core\File\Dto\FileSettings;
+use Mifrial\Core\File\Repository\FileRepository;
 use Mifrial\Core\File\Schema\FileSchema;
+use Mifrial\Core\File\Service\FileDerivedService;
+use Mifrial\Core\File\Service\FileIntake;
+use Mifrial\Core\File\Service\FileReadService;
+use Mifrial\Core\File\Service\FileStorageFactory;
+use Mifrial\Core\File\Service\FilesService;
 use Mifrial\Core\File\Table\FileTable;
+use Mifrial\Core\Image\Service\ImagePortFactory;
 use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Core\Kernel\Interface\Container\IKernelContainer;
 use Mifrial\Core\Kernel\Interface\Http\IRequestContext;
 use Mifrial\Core\Kernel\Interface\Service\IApplication;
 use Mifrial\Core\Kernel\Service\ApplicationFactory;
+use Mifrial\Core\Kernel\Value\Optional\OptionalArray;
+use Mifrial\Core\Kernel\Value\Optional\OptionalString;
 use Mifrial\Core\SmartTable\Dto\ListQuery;
 use Mifrial\Core\SmartTable\Exception\Database\DatabaseException;
 use Mifrial\Core\SmartTable\Interface\Container\ISmartTableContainer;
@@ -21,15 +34,31 @@ use Mifrial\Core\SmartTable\Service\Connection\IlluminateDatabaseConnection;
 use Mifrial\Core\User\Interface\Container\IUserContainer;
 use Mifrial\Core\User\Interface\Service\IUserAccounts;
 use Mifrial\Core\User\Schema\UserSchema;
+use Mifrial\Core\User\Service\UserAccess;
 use Mifrial\Core\User\Table\UserAvatarTable;
 use Mifrial\Core\User\Table\UserGroupMemberTable;
 use Mifrial\Core\User\Table\UserGroupTable;
 use Mifrial\Core\User\Table\UserTable;
+use Mifrial\Library\Asset\Dto\Action\CreateAssetInput;
+use Mifrial\Library\Asset\Exception\AssetFileInvalidException;
 use Mifrial\Library\Asset\Interface\Container\IAssetContainer;
 use Mifrial\Library\Asset\Interface\Service\IAssetCollections;
+use Mifrial\Library\Asset\Repository\AssetCollectionRepository;
+use Mifrial\Library\Asset\Repository\AssetItemRepository;
 use Mifrial\Library\Asset\Schema\AssetSchema;
+use Mifrial\Library\Asset\Service\AssetFileResolver;
+use Mifrial\Library\Asset\Service\AssetHttpService;
+use Mifrial\Library\Asset\Service\AssetInputValidator;
+use Mifrial\Library\Asset\Service\AssetPreviewService;
+use Mifrial\Library\Asset\Service\AssetRowErrors;
+use Mifrial\Library\Asset\Service\AssetViewAssembler;
+use Mifrial\Library\Asset\Setup\BackfillAssetPreviewsStep;
 use Mifrial\Library\Asset\Table\AssetCollectionTable;
+use Mifrial\Library\Asset\Table\AssetItemTable;
+use Mifrial\Library\Asset\Tests\Fixture\PreviewLogger;
 use PHPUnit\Framework\TestCase;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 
 final class AssetHttpMysqlTest extends TestCase
 {
@@ -44,6 +73,8 @@ final class AssetHttpMysqlTest extends TestCase
     private ?IUserAccounts $userAccounts = null;
 
     private ?ISmartTableGateway $smartTableGateway = null;
+
+    private string $storageRoot = '';
 
     /**
      * MySQL или skip.
@@ -60,6 +91,8 @@ final class AssetHttpMysqlTest extends TestCase
 
         $this->dropTables();
         $this->installSchemas();
+        $this->storageRoot = sys_get_temp_dir() . '/opencode-asset-preview-' . bin2hex(random_bytes(6));
+        mkdir($this->storageRoot, 0770, true);
     }
 
     /**
@@ -70,6 +103,7 @@ final class AssetHttpMysqlTest extends TestCase
     protected function tearDown(): void
     {
         $this->dropTables();
+        $this->removeDirectory($this->storageRoot);
     }
 
     /**
@@ -118,6 +152,8 @@ final class AssetHttpMysqlTest extends TestCase
         self::assertFalse($personal['data']['isShared']);
         self::assertSame($alice, $personal['data']['ownerId']);
         self::assertSame($aliceFile, $personal['data']['filePublicId']);
+        // Байтов на диске нет: soft-fail оставляет превью пустым.
+        self::assertNull($personal['data']['previewPublicId']);
         self::assertSame('tree.png', $personal['data']['originalName']);
         self::assertSame(256, $personal['data']['width']);
         self::assertSame(340, $personal['data']['height']);
@@ -145,6 +181,7 @@ final class AssetHttpMysqlTest extends TestCase
         $bobShared = $this->dispatch('asset.findPage', $this->pagePayload('shared'));
         self::assertSame(1, $bobShared['data']['total']);
         self::assertSame('Дерево', $bobShared['data']['items'][0]['name']);
+        self::assertNull($bobShared['data']['items'][0]['previewPublicId']);
 
         $deniedUpdate = $this->dispatch('asset.update', ['id' => $shared['data']['id'], 'name' => 'Куст']);
         self::assertFalse($deniedUpdate['success']);
@@ -339,7 +376,157 @@ final class AssetHttpMysqlTest extends TestCase
     }
 
     /**
-     * Вход страницы.
+     * Создание строит webp-превью, страница его отдаёт, архив не трогает.
+     *
+     * @return void
+     */
+    public function testCreateBuildsPreviewAndPageExposesIt(): void
+    {
+        $alice = $this->addUser('alice');
+        $this->setActor($alice);
+        $this->collections()->ensure(self::MODULE, self::COLLECTION, 'Декор');
+
+        $filePublicId = $this->insertRealImage($alice, 640, 480);
+        $created = $this->assetHttpService()->create(new CreateAssetInput(
+            self::MODULE,
+            self::COLLECTION,
+            $filePublicId,
+            'personal',
+            OptionalString::absent(),
+            OptionalArray::absent(),
+        ));
+
+        self::assertSame($filePublicId, $created['filePublicId']);
+        self::assertIsString($created['previewPublicId']);
+        $previewPublicId = $created['previewPublicId'];
+
+        $previewRecord = $this->fileRepository()->findByPublicId($previewPublicId);
+        self::assertInstanceOf(FileRecord::class, $previewRecord);
+        self::assertTrue($previewRecord->isDerived());
+        self::assertFalse($previewRecord->isArchived());
+        self::assertSame($alice, $previewRecord->getOwnerId());
+        self::assertSame(320, $previewRecord->getWidth());
+        self::assertSame(240, $previewRecord->getHeight());
+        self::assertSame('image/webp', $previewRecord->getMime());
+
+        $sourceRecord = $this->fileRepository()->findByPublicId($filePublicId);
+        self::assertInstanceOf(FileRecord::class, $sourceRecord);
+        self::assertFalse($sourceRecord->isArchived());
+
+        $page = $this->dispatch('asset.findPage', $this->pagePayload('personal'));
+        self::assertTrue($page['success']);
+        self::assertSame(1, $page['data']['total']);
+        self::assertSame($previewPublicId, $page['data']['items'][0]['previewPublicId']);
+
+        $archived = $this->dispatch('asset.archive', ['id' => $created['id']]);
+        self::assertTrue($archived['success']);
+        self::assertTrue($this->hasFileRow($previewPublicId));
+        self::assertFalse($this->fileRepository()->findByPublicId($previewPublicId)?->isArchived() ?? true);
+    }
+
+    /**
+     * Чужой и производный источник ассетом не становятся.
+     *
+     * @return void
+     */
+    public function testCreateRejectsForeignAndDerivedSources(): void
+    {
+        $alice = $this->addUser('alice');
+        $bob = $this->addUser('bob');
+        $this->collections()->ensure(self::MODULE, self::COLLECTION, 'Декор');
+
+        $this->setActor($bob);
+        $bobFile = $this->insertRealImage($bob, 640, 480);
+
+        $this->setActor($alice);
+        $this->assertInvalidAssetFile($bobFile);
+        $this->assertInvalidAssetFile(str_repeat('a', 32));
+
+        $aliceFile = $this->insertRealImage($alice, 640, 480);
+        $created = $this->assetHttpService()->create(new CreateAssetInput(
+            self::MODULE,
+            self::COLLECTION,
+            $aliceFile,
+            'personal',
+            OptionalString::absent(),
+            OptionalArray::absent(),
+        ));
+        self::assertIsString($created['previewPublicId']);
+        $this->assertInvalidAssetFile($created['previewPublicId']);
+    }
+
+    /**
+     * Маленькая картинка остаётся без превью.
+     *
+     * @return void
+     */
+    public function testSmallImageHasNoPreview(): void
+    {
+        $alice = $this->addUser('alice');
+        $this->setActor($alice);
+        $this->collections()->ensure(self::MODULE, self::COLLECTION, 'Декор');
+
+        $filePublicId = $this->insertRealImage($alice, 200, 120);
+        $created = $this->assetHttpService()->create(new CreateAssetInput(
+            self::MODULE,
+            self::COLLECTION,
+            $filePublicId,
+            'personal',
+            OptionalString::absent(),
+            OptionalArray::absent(),
+        ));
+
+        self::assertNull($created['previewPublicId']);
+    }
+
+    /**
+     * Backfill берёт владельца исходника и не дублирует производную.
+     *
+     * @return void
+     */
+    public function testBackfillFillsPreviewForSharedAsset(): void
+    {
+        $admin = $this->addUser('admin');
+        $this->setActor($admin, [], true);
+        $this->collections()->ensure(self::MODULE, self::COLLECTION, 'Декор');
+
+        $filePublicId = $this->insertRealImage($admin, 640, 480);
+        $sourceRecord = $this->fileRepository()->findByPublicId($filePublicId);
+        self::assertInstanceOf(FileRecord::class, $sourceRecord);
+
+        $collectionRecord = $this->collectionRepository()->getActiveByModuleAndCode(self::MODULE, self::COLLECTION);
+        $itemRepository = $this->itemRepository();
+        $assetId = $itemRepository->add(
+            $collectionRecord->getId(),
+            $sourceRecord->getId(),
+            true,
+            null,
+            'Дерево',
+        );
+
+        $step = new BackfillAssetPreviewsStep(
+            $itemRepository,
+            $this->previewService(),
+            $this->filesService(),
+            new PreviewLogger(),
+        );
+        $step->run();
+
+        $assetRecord = $itemRepository->getById($assetId);
+        self::assertNotNull($assetRecord->getPreviewFileId());
+        $previewRecord = $this->fileRepository()->findById($assetRecord->getPreviewFileId());
+        self::assertInstanceOf(FileRecord::class, $previewRecord);
+        self::assertTrue($previewRecord->isDerived());
+        self::assertSame($admin, $previewRecord->getOwnerId());
+
+        $fileCount = $this->countFiles();
+        $step->run();
+        self::assertSame($fileCount, $this->countFiles());
+        self::assertSame($assetRecord->getPreviewFileId(), $itemRepository->getById($assetId)->getPreviewFileId());
+    }
+
+    /**
+     * Страница ассетов и части библиотеки.
      *
      * @param string $scope Часть библиотеки.
      *
@@ -663,5 +850,235 @@ final class AssetHttpMysqlTest extends TestCase
         self::assertInstanceOf(ISmartTableGateway::class, $this->smartTableGateway);
 
         return $this->smartTableGateway;
+    }
+
+    /**
+     * Настройки файлов на временном корне теста.
+     *
+     * @return FileSettings Настройки.
+     */
+    private function fileSettings(): FileSettings
+    {
+        return FileSettings::fromSection([
+            'path' => $this->storageRoot,
+            'max_size' => 33554432,
+            'mime' => ['image/png', 'image/jpeg', 'image/webp'],
+        ], $this->storageRoot);
+    }
+
+    /**
+     * Строки файлов.
+     *
+     * @return FileRepository Репозиторий.
+     */
+    private function fileRepository(): FileRepository
+    {
+        return new FileRepository($this->smartTableGateway()->open(FileTable::class)->records());
+    }
+
+    /**
+     * Приём файлов во временный корень.
+     *
+     * @return FileIntake Приём.
+     */
+    private function fileIntake(): FileIntake
+    {
+        $settings = $this->fileSettings();
+        $repository = $this->fileRepository();
+
+        return new FileIntake(
+            $repository,
+            (new FileStorageFactory())->create($settings),
+            $settings,
+            (new ImagePortFactory())->createFrame(),
+        );
+    }
+
+    /**
+     * Порт файлов на временном корне.
+     *
+     * @return FilesService Порт.
+     */
+    private function filesService(): FilesService
+    {
+        $settings = $this->fileSettings();
+        $repository = $this->fileRepository();
+        $storage = (new FileStorageFactory())->create($settings);
+        $userAccess = new UserAccess($this->requestContext());
+
+        return new FilesService(
+            new FileReadService($userAccess, $repository),
+            $repository,
+            $storage,
+            new FileIntake($repository, $storage, $settings, (new ImagePortFactory())->createFrame()),
+            $userAccess,
+        );
+    }
+
+    /**
+     * Системный вход производных.
+     *
+     * @return FileDerivedService Сервис.
+     */
+    private function derivedStore(): FileDerivedService
+    {
+        $settings = $this->fileSettings();
+        $repository = $this->fileRepository();
+        $storage = (new FileStorageFactory())->create($settings);
+
+        return new FileDerivedService(
+            $repository,
+            $storage,
+            new FileIntake($repository, $storage, $settings, (new ImagePortFactory())->createFrame()),
+        );
+    }
+
+    /**
+     * Превью на временном корне.
+     *
+     * @return AssetPreviewService Сервис.
+     */
+    private function previewService(): AssetPreviewService
+    {
+        return new AssetPreviewService(
+            $this->filesService(),
+            $this->derivedStore(),
+            (new ImagePortFactory())->create(),
+            new PreviewLogger(),
+        );
+    }
+
+    /**
+     * Строки ассетов.
+     *
+     * @return AssetItemRepository Репозиторий.
+     */
+    private function itemRepository(): AssetItemRepository
+    {
+        return new AssetItemRepository(
+            $this->smartTableGateway()->open(AssetItemTable::class)->records(),
+            new AssetRowErrors(),
+        );
+    }
+
+    /**
+     * Строки коллекций.
+     *
+     * @return AssetCollectionRepository Репозиторий.
+     */
+    private function collectionRepository(): AssetCollectionRepository
+    {
+        return new AssetCollectionRepository(
+            $this->smartTableGateway()->open(AssetCollectionTable::class)->records(),
+            new AssetRowErrors(),
+        );
+    }
+
+    /**
+     * HTTP-сценарий на временном корне.
+     *
+     * @return AssetHttpService Сценарий.
+     */
+    private function assetHttpService(): AssetHttpService
+    {
+        return new AssetHttpService(
+            new UserAccess($this->requestContext()),
+            $this->collectionRepository(),
+            $this->itemRepository(),
+            new AssetFileResolver($this->filesService()),
+            $this->previewService(),
+            new AssetViewAssembler(),
+            new AssetInputValidator(),
+        );
+    }
+
+    /**
+     * Кладёт настоящий png в хранилище и отдаёт public_id.
+     *
+     * @param int $ownerId Владелец.
+     * @param int $width Ширина.
+     * @param int $height Высота.
+     *
+     * @return string Внешний id.
+     */
+    private function insertRealImage(int $ownerId, int $width, int $height): string
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'opencode-asset-source-');
+        $image = new Imagick();
+        $image->newImage($width, $height, new ImagickPixel('white'));
+        $image->setImageFormat('png');
+        $image->writeImage('png:' . $path);
+        $image->clear();
+
+        return $this->fileIntake()->insert($ownerId, $path, 'tree.png')->getPublicId();
+    }
+
+    /**
+     * Проверяет отказ `asset.create` на файле.
+     *
+     * @param string $publicId Внешний id.
+     *
+     * @return void
+     */
+    private function assertInvalidAssetFile(string $publicId): void
+    {
+        try {
+            $this->assetHttpService()->create(new CreateAssetInput(
+                self::MODULE,
+                self::COLLECTION,
+                $publicId,
+                'personal',
+                OptionalString::absent(),
+                OptionalArray::absent(),
+            ));
+        } catch (AssetFileInvalidException $exception) {
+            self::assertSame('ASSET_FILE_INVALID', $exception->getErrorCode());
+
+            return;
+        }
+
+        self::fail('Asset file must be rejected');
+    }
+
+    /**
+     * Число строк файлов.
+     *
+     * @return int Всего.
+     */
+    private function countFiles(): int
+    {
+        return (int) $this->smartTableGateway()
+            ->open(FileTable::class)
+            ->records()
+            ->getList(ListQuery::fromOptions(['limit' => 1, 'countTotal' => true]))
+            ->total();
+    }
+
+    /**
+     * Удаляет временный каталог.
+     *
+     * @param string $path Каталог.
+     *
+     * @return void
+     */
+    private function removeDirectory(string $path): void
+    {
+        if ($path === '' || !is_dir($path)) {
+            return;
+        }
+
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($path, RecursiveDirectoryIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST,
+        );
+        foreach ($iterator as $item) {
+            if ($item->isDir()) {
+                rmdir($item->getPathname());
+            } else {
+                unlink($item->getPathname());
+            }
+        }
+
+        rmdir($path);
     }
 }

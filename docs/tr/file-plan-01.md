@@ -402,6 +402,9 @@ interface IFiles
 
     /** Проекция id → public_id живых строк; без актора, только для проекций. */
     public function activePublicIds(array $fileIds): array;
+
+    /** Живые строки по id (включая content_box); без актора, только для проекций. */
+    public function activeFiles(array $fileIds): array;
 }
 ```
 
@@ -432,7 +435,33 @@ upload-политику `files.mime` / `files.max_size`: байты сгенер
 использовать в CLI. `requireOwned` — для потребителя, который прикрепляет
 файл к своей сущности и не должен принимать чужой файл. Архивная строка
 читается обоими методами (метаданные живы), но байты по ней не отдаются.
-CLI-сценарии работают через репозиторий модуля.
+CLI-сценарии работают через `IFileDerivedStore` (ниже) или репозиторий
+модуля.
+
+Для data-шагов, у которых нет `RequestActor`, есть отдельный
+привилегированный порт `Interface/Service/IFileDerivedStore.php`
+(`FileDerivedService`):
+
+```php
+interface IFileDerivedStore
+{
+    /** Копия байтов активного файла указанного владельца. */
+    public function copyForOwner(int $ownerId, string $publicId, string $targetPath): FileRecord;
+
+    /** Готовые байты новой строкой от имени указанного владельца. */
+    public function storeDerivedForOwner(
+        int $ownerId,
+        string $sourcePublicId,
+        string $sourcePath,
+        string $originalName,
+    ): FileRecord;
+}
+```
+
+Владелец задан явно и сверяется с исходником; чужой или архивный исходник —
+`FILE_DENIED`. Порт не выходит в HTTP и нужен backfill-шагам: аватар и
+превью ассетов строят производную от имени владельца файла, а не текущего
+процесса.
 
 `FileRecord` (`Dto/FileRecord.php`) — Record с геттерами по `DEC-079`:
 `getId`, `getPublicId`, `getOwnerId`, `getOriginalName`, `getMime`,

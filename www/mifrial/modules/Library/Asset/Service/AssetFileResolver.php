@@ -40,18 +40,23 @@ final class AssetFileResolver
      *
      * @return FileRecord Активная картинка допустимого типа.
      *
-     * @throws AssetFileInvalidException Если файла нет, он архивный или не картинка.
+     * @throws AssetFileInvalidException Если файла нет, он чужой, архивный,
+     *                                   производный или не картинка.
      */
     public function requireImage(string $publicId): FileRecord
     {
         try {
-            $fileRecord = $this->files->requireReadable($publicId);
+            $fileRecord = $this->files->requireOwned($publicId);
         } catch (FileException $exception) {
             throw new AssetFileInvalidException('Asset file is not readable', $exception);
         }
 
-        if ($fileRecord->isArchived() || !in_array($fileRecord->getMime(), self::IMAGE_MIMES, true)) {
-            throw new AssetFileInvalidException('Asset file must be an active png, jpeg or webp image');
+        if (
+            $fileRecord->isArchived()
+            || $fileRecord->isDerived()
+            || !in_array($fileRecord->getMime(), self::IMAGE_MIMES, true)
+        ) {
+            throw new AssetFileInvalidException('Asset file must be an active original png, jpeg or webp image');
         }
 
         return $fileRecord;
@@ -60,7 +65,8 @@ final class AssetFileResolver
     /**
      * Собирает живые файлы страницы по внутренним id.
      *
-     * Архивные и пропавшие файлы в карту не попадают.
+     * Архивные и пропавшие файлы в карту не попадают. Один запрос на
+     * страницу вместо N чтений по public_id.
      *
      * @param array<int, int> $fileIds Внутренние id файлов.
      *
@@ -68,16 +74,6 @@ final class AssetFileResolver
      */
     public function findPageFiles(array $fileIds): array
     {
-        $publicIds = $this->files->activePublicIds($fileIds);
-        $records = [];
-        foreach ($publicIds as $fileId => $publicId) {
-            try {
-                $records[$fileId] = $this->files->requireReadable($publicId);
-            } catch (FileException) {
-                continue;
-            }
-        }
-
-        return $records;
+        return $this->files->activeFiles($fileIds);
     }
 }

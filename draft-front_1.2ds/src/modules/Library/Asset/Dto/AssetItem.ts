@@ -7,6 +7,8 @@ export interface AssetItem {
   collectionCode: string;
   collectionTitle: string;
   filePublicId: string | null;
+  /** Производная-превью из Core/Image; null — показывать оригинал. */
+  previewPublicId?: string | null;
   /** Имя загруженного файла: стабильный ключ пресетов потребителя. */
   originalName?: string | null;
   name: string;

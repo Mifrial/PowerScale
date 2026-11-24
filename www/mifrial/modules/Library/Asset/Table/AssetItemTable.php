@@ -9,6 +9,7 @@ use Mifrial\Core\SmartTable\Dto\FieldSettings;
 use Mifrial\Core\SmartTable\Field\BoolField;
 use Mifrial\Core\SmartTable\Field\DateTimeField;
 use Mifrial\Core\SmartTable\Field\IdField;
+use Mifrial\Core\SmartTable\Field\IntField;
 use Mifrial\Core\SmartTable\Field\JsonField;
 use Mifrial\Core\SmartTable\Field\ReferenceField;
 use Mifrial\Core\SmartTable\Field\StringField;
@@ -46,6 +47,9 @@ final class AssetItemTable extends SmartTableDefinition
                 AssetCollectionTable::class,
             ),
             new FileReferenceField('file_id', FieldSettings::fromOptions(['required' => true])),
+            // Производная Core/File с уменьшенной копией. Без FK: Asset не тянет
+            // схему File, а строки файлов не удаляются, только архивируются.
+            new IntField('preview_file_id', FieldSettings::fromOptions([]), 1),
             new BoolField('is_shared', FieldSettings::fromOptions([
                 'required' => true,
                 'default' => false,

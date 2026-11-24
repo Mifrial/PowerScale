@@ -5,17 +5,19 @@
 
 **Роль:** хранение файла — байты на диске, метаданные строкой в SmartTable,
 доступ к байтам отдельным HTTP-entrypoint'ом. Модуль не решает, что файл
-значит (аватарка, подложка), и не хранит превью. План и решения —
+значит (аватарка, подложка, превью), и не строит производные. План и решения —
 [`file-plan-01.md`](../../../../../docs/tr/file-plan-01.md).
 
-**Сверено по коду:** 2026-11-04.
+**Сверено по коду:** 2026-11-24.
 
 ## Ключевые типы
 
 | Тип | Путь | Зачем |
 |---|---|---|
-| `IFiles` | `Interface/Service/IFiles.php` | Порт соседа: `requireReadable`, `requireOwned`, `archive` по `publicId`, проекции `activePublicIds`/`activeFiles` |
-| `FileReadService` | `Service/FileReadService.php` | Реализация `IFiles` (актор, владелец, архив) |
+| `IFiles` | `Interface/Service/IFiles.php` | Порт соседа: `requireReadable`, `requireOwned`, `archive` по `publicId`, производные `copyOwnedTo`/`storeDerived`, проекции `activePublicIds`/`activeFiles` |
+| `IFileDerivedStore` | `Interface/Service/IFileDerivedStore.php` | Привилегированный вход data-шагов: `copyForOwner`/`storeDerivedForOwner` с явным владельцем, без актора |
+| `FileDerivedService` | `Service/FileDerivedService.php` | Реализация `IFileDerivedStore`: сверяет владельца и архив, зовёт `FileIntake` |
+| `FileReadService` | `Service/FileReadService.php` | Чтение и архив от имени актора (внутри `FilesService`) |
 | `IFileStorage` / `LocalFileStorage` | `Interface/Service/IFileStorage.php`, `Service/LocalFileStorage.php` | Диск: `hash`, `mimeType`, `imageSize`, `store`, `chunks`, `delete` |
 | `FileUploadService` | `Service/FileUploadService.php` | Проверка multipart, путь, строка, JSON-вид |
 | `FileByteEmitter` / `FileByteService` | `Service/FileByteEmitter.php`, `Service/FileByteService.php` | Заголовки, ETag, 304, ошибки и байты |
@@ -53,6 +55,18 @@ $files->archive($publicId);                               // только вла
 `requireReadable` пускает любого аутентифицированного актора, знающего
 `publicId` (capability URL). Архивная строка читается как метаданные; байты
 по ней дают `404`.
+
+### Производная от владельца файла (data-шаг)
+
+```php
+/** @var IFileDerivedStore $store */
+$store = $serviceLocator->get(IFileContainer::class)->get(IFileDerivedStore::class);
+$store->copyForOwner($ownerId, $sourcePublicId, $tmpPath);   // копия байтов
+$derived = $store->storeDerivedForOwner($ownerId, $sourcePublicId, $tmpDerived, 'preview.webp');
+```
+
+Порт не требует актора и нужен CLI: backfill-шаг берёт владельца из строки
+файла. В HTTP-сценариях используется `IFiles`, где владелец — текущий актор.
 
 ### Загрузить
 
@@ -109,12 +123,13 @@ $view = $http->upload(IncomingUpload::fromRequest($httpRequest));
 - `tests/FileViewAssemblerTest.php` — JSON без `storagePath`.
 - `tests/FileReferenceFieldTest.php` — цель `file`, `onDelete`.
 - `tests/FileMysqlTest.php` — insert/find/unique/archive/findPage (MySQL).
-- `tests/FileHttpMysqlTest.php` — `file.view`, upload, `IFiles`, архивные байты
-  `404` (MySQL).
+- `tests/FileHttpMysqlTest.php` — `file.view`, upload, `IFiles`,
+  `IFileDerivedStore` (владелец/архив), архивные байты `404` (MySQL).
 
 ## Не описано / OPEN
 
-- Нет серверных превью и конвертации; хранятся исходные байты.
+- Нет серверных превью и конвертации внутри File: производные байты
+  приходят от соседей через `storeDerived`.
 - Нет личного экрана «Мои файлы»: только админская страница.
 - Нет отдельной таблицы прав на файл: доступ — аутентификация + знание
   `publicId`.

@@ -20,6 +20,7 @@ final class AssetRecord
      * @param int $id Id.
      * @param int $collectionId Назначение.
      * @param int $fileId Файл в Core/File.
+     * @param int|null $previewFileId Производная-превью или null.
      * @param bool $isShared Общая часть.
      * @param int|null $ownerId Владелец личной части.
      * @param string $name Подпись в библиотеке.
@@ -33,6 +34,7 @@ final class AssetRecord
         private readonly int $id,
         private readonly int $collectionId,
         private readonly int $fileId,
+        private readonly ?int $previewFileId,
         private readonly bool $isShared,
         private readonly ?int $ownerId,
         private readonly string $name,
@@ -57,6 +59,7 @@ final class AssetRecord
             AssetValues::requireInt($fields, 'id'),
             AssetValues::requireInt($fields, 'collection_id'),
             AssetValues::requireInt($fields, 'file_id'),
+            AssetValues::optionalInt($fields, 'preview_file_id'),
             AssetValues::requireBool($fields, 'is_shared'),
             AssetValues::optionalInt($fields, 'owner_id'),
             AssetValues::requireString($fields, 'name'),
@@ -94,6 +97,16 @@ final class AssetRecord
     public function getFileId(): int
     {
         return $this->fileId;
+    }
+
+    /**
+     * Производная-превью.
+     *
+     * @return int|null Внутренний id файла или null.
+     */
+    public function getPreviewFileId(): ?int
+    {
+        return $this->previewFileId;
     }
 
     /**

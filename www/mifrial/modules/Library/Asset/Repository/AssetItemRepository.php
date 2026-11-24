@@ -42,6 +42,7 @@ final class AssetItemRepository
      * @param int|null $ownerId Владелец личной части.
      * @param string $name Подпись.
      * @param array<string, mixed>|null $meta Данные потребителя.
+     * @param int|null $previewFileId Производная-превью или null.
      *
      * @return int Id.
      *
@@ -54,12 +55,14 @@ final class AssetItemRepository
         ?int $ownerId,
         string $name,
         ?array $meta = null,
+        ?int $previewFileId = null,
     ): int {
         return $this->errors->insert(
             $this->itemRecords,
             [
                 'collection_id' => $collectionId,
                 'file_id' => $fileId,
+                'preview_file_id' => $previewFileId,
                 'is_shared' => $isShared,
                 'owner_id' => $ownerId,
                 'name' => $name,
@@ -160,6 +163,67 @@ final class AssetItemRepository
             ['meta' => $meta],
             'Asset meta is invalid',
         );
+    }
+
+    /**
+     * Пишет ссылку на превью.
+     *
+     * Нужен data-шагу: превью строится после того, как строка уже существует.
+     *
+     * @param int $assetId Id.
+     * @param int $previewFileId Производная-превью.
+     *
+     * @return void
+     *
+     * @throws AssetNotFoundException Если строки нет.
+     * @throws AssetInvalidException Если поле недопустимо.
+     */
+    public function updatePreview(int $assetId, int $previewFileId): void
+    {
+        $this->errors->updateById(
+            $this->itemRecords,
+            $assetId,
+            ['preview_file_id' => $previewFileId],
+            'Asset preview is invalid',
+        );
+    }
+
+    /**
+     * Активные ассеты без превью после курсора.
+     *
+     * Курсор по id, а не offset: строки, получившие превью, выпадают из
+     * фильтра и не сдвигают следующую страницу.
+     *
+     * @param int $afterId Последний обработанный id.
+     * @param int $limit Размер страницы.
+     *
+     * @return array<int, AssetRecord> Записи по возрастанию id.
+     *
+     * @throws AssetInvalidException Если выборка недопустима.
+     */
+    public function findWithoutPreviewAfter(int $afterId, int $limit): array
+    {
+        $listResult = $this->errors->list(
+            $this->itemRecords,
+            ListQuery::fromOptions([
+                'filter' => [
+                    'LOGIC' => 'AND',
+                    ['=is_archived' => false],
+                    // `id` начинается с 1: фильтр `> 0` не проходит валидацию поля.
+                    ['>=id' => $afterId + 1],
+                    ['=preview_file_id' => null],
+                ],
+                'sort' => ['id' => 'asc'],
+                'limit' => $limit,
+            ]),
+            'Asset preview query is invalid',
+        );
+        $records = [];
+        foreach ($listResult->rows() as $row) {
+            $records[] = AssetRecord::fromNormalized($row);
+        }
+
+        return $records;
     }
 
     /**

@@ -13,6 +13,7 @@ const item: AssetItem = {
   collectionCode: 'decor',
   collectionTitle: 'Декор',
   filePublicId: 'a'.repeat(32),
+  previewPublicId: 'p'.repeat(32),
   name: 'Дерево',
   width: 256,
   height: 340,
@@ -55,6 +56,7 @@ describe('AssetApi', () => {
 
     expect(page.total).toBe(1);
     expect(page.items[0]?.filePublicId).toBe(item.filePublicId);
+    expect(page.items[0]?.previewPublicId).toBe(item.previewPublicId);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('/api/run?action=asset.findPage');
     expect(JSON.parse(init.body)).toEqual({

@@ -9,7 +9,7 @@
 - **Неймспейс:** `Mifrial\Library\Asset`
 - **Контейнер:** `Mifrial\Library\Asset\Container\AssetContainer`
 - **Локатор:** `Mifrial\Library\Asset\Interface\Container\IAssetContainer`
-- **Setup:** `Mifrial\Library\Asset\Setup\AssetModuleSetup`
+- **Setup:** `Closure(IServiceLocator)`
 - **Канон:** не зафиксирован
 
 ## Порты
@@ -37,7 +37,7 @@
 
 ## Зависимости
 
-- **Зависит от:** [Core/File](../Core/File.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md)
+- **Зависит от:** [Core/File](../Core/File.md), [Core/Image](../Core/Image.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md)
 - **От него зависят:** [Roleplay/Scene](../Roleplay/Scene.md)
 
 ## События
@@ -49,4 +49,5 @@
 | Документ | Тип | Состояние | Дата |
 |---|---|---|---|
 | [asset-library-plan-01.md](../../asset-library-plan-01.md) | план | `~СДЕЛАНО~` | 2026-11-13 |
+| [asset-library-plan-02-previews.md](../../asset-library-plan-02-previews.md) | план | `~СДЕЛАНО~` | 2026-11-24 |
 

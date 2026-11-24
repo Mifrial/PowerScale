@@ -20,6 +20,8 @@ describe('mockAssetApi', () => {
     const shared = await mockAssetApi.findPage(sharedQuery);
     expect(shared.total).toBe(3);
     expect(shared.items.map((item) => item.name)).toEqual(['Дерево', 'Камень', 'Куст']);
+    expect(shared.items.find((item) => item.name === 'Дерево')?.previewPublicId).toBe('p'.repeat(32));
+    expect(shared.items.find((item) => item.name === 'Куст')?.previewPublicId).toBeNull();
 
     const personal = await mockAssetApi.findPage(personalQuery);
     expect(personal.total).toBe(1);
@@ -44,6 +46,7 @@ describe('mockAssetApi', () => {
     });
     expect(created.ownerId).toBe(1);
     expect(created.isShared).toBe(false);
+    expect(created.previewPublicId).toBeNull();
 
     await expect(
       mockAssetApi.create({

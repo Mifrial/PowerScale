@@ -7,6 +7,7 @@ use Mifrial\Core\File\Action\FindOwnImagesAction;
 use Mifrial\Core\File\Action\GetFileAction;
 use Mifrial\Core\File\Container\FileContainer;
 use Mifrial\Core\File\Interface\Container\IFileContainer;
+use Mifrial\Core\File\Interface\Service\IFileDerivedStore;
 use Mifrial\Core\File\Interface\Service\IFiles;
 use Mifrial\Core\File\Service\FileHttpService;
 use Mifrial\Core\File\Service\FilePortFactory;
@@ -22,6 +23,9 @@ return [
     'ports' => [
         IFiles::class => static function (IServiceLocator $serviceLocator): IFiles {
             return (new FilePortFactory())->create($serviceLocator);
+        },
+        IFileDerivedStore::class => static function (IServiceLocator $serviceLocator): IFileDerivedStore {
+            return (new FilePortFactory())->createDerivedStore($serviceLocator);
         },
         FileHttpService::class => static function (IServiceLocator $serviceLocator): FileHttpService {
             return (new FilePortFactory())->createHttp($serviceLocator);
