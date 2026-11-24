@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Mifrial\Library\Asset\Tests;
 
-use Mifrial\Core\File\Dto\FileRecord;
 use Mifrial\Core\Image\Enum\FitMode;
 use Mifrial\Core\Image\Enum\OutputFormat;
 use Mifrial\Core\Image\Exception\ImageTransformException;

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mockAssetApi, resetMockAssetApi } from '@/modules/Library/Asset/Mock/mockAssetApi';
+import { mockLogout } from '@/modules/Core/Auth/Mock/mockAuth';
 
 const sharedQuery = {
   collectionModule: 'Roleplay/Scene',
@@ -11,7 +12,9 @@ const sharedQuery = {
 
 const personalQuery = { ...sharedQuery, scope: 'personal' as const };
 
-beforeEach(() => {
+beforeEach(async () => {
+  // Сессия общая для воркера (isolate: false): возвращаем дефолтного пользователя.
+  await mockLogout();
   resetMockAssetApi();
 });
 

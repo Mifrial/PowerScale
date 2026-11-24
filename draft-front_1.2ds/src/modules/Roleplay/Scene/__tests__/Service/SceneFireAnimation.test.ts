@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  SceneFireFlame,
-  fireFlamePose,
-} from '@/modules/Roleplay/Scene/Service/SceneFireAnimation';
+import { SceneFireFlame, fireFlamePose } from '@/modules/Roleplay/Scene/Service/SceneFireAnimation';
 
 describe('fireFlamePose', () => {
   it('держит мерцание в узких границах', () => {
