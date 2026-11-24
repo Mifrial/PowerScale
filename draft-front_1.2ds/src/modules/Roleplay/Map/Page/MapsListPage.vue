@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import type { FilterValue } from '@/modules/Core/UI/Dto/Filter/Values/FilterValue';
+import FilterBar from '@/modules/Core/UI/Component/FilterBar.vue';
 import { accessService, useCurrentUser } from '@/modules/Core/User/init';
 import { useMapList } from '@/modules/Roleplay/Map/Composables/useMapList';
 import type { MapSummary } from '@/modules/Roleplay/Map/Dto/MapSummary';
 import type { MapMeta } from '@/modules/Roleplay/Map/Dto/MapMeta';
 import MapCreateDialog from '@/modules/Roleplay/Map/Component/Map/MapCreateDialog.vue';
 import { MAP_VISIBILITY_OPTIONS } from '@/modules/Roleplay/Map/Constant/Map/MAP_VISIBILITY_OPTIONS';
+import { mapFilterFields } from '@/modules/Roleplay/Map/Constant/Grid/maps/filterFields';
 
 const router = useRouter();
 const { currentUser } = useCurrentUser();
@@ -14,8 +17,6 @@ const {
   items,
   page,
   pageCount,
-  searchQuery,
-  isArchived,
   loading,
   error,
   load,
@@ -27,6 +28,7 @@ const {
 } = useMapList();
 
 const canCreate = computed(() => accessService.hasAnyPermission(currentUser.value, ['map.edit']));
+const filters = ref<Record<string, FilterValue>>({});
 const createOpen = ref(false);
 const creating = ref(false);
 const createError = ref<string | null>(null);
@@ -47,9 +49,10 @@ function openMap(map: MapSummary): void {
   void router.push({ name: 'MapDetail', params: { id: map.id } });
 }
 
-function applySearch(): void {
-  setSearch(searchQuery.value);
-  void load();
+function onFilterChange(value: Record<string, FilterValue>): void {
+  filters.value = value;
+  setSearch(typeof value.q === 'string' ? value.q.trim() : '');
+  setArchived(value.isArchived === true);
 }
 
 async function submitCreate(meta: MapMeta): Promise<void> {
@@ -77,91 +80,81 @@ onMounted(load);
 </script>
 
 <template>
-  <v-container fluid>
-    <div class="d-flex flex-wrap align-center ga-3 mb-4">
-      <h1 class="text-h6">Карты</h1>
-      <v-spacer />
-      <v-text-field
-        v-model="searchQuery"
-        density="compact"
-        variant="outlined"
-        label="Поиск"
-        prepend-inner-icon="mdi-magnify"
-        hide-details
-        clearable
-        style="max-width: 280px"
-        @keyup.enter="applySearch"
-        @click:clear="applySearch"
-      />
-      <v-switch
-        :model-value="isArchived"
-        label="Архив"
-        color="primary"
-        density="compact"
-        hide-details
-        @update:model-value="setArchived($event === true)"
-      />
-      <v-btn v-if="canCreate" color="primary" variant="tonal" prepend-icon="mdi-plus" @click="createOpen = true">
+  <v-container>
+    <Teleport to="#editor-actions" defer>
+      <v-btn v-if="canCreate" color="primary" size="small" prepend-icon="mdi-plus" @click="createOpen = true">
         Новая карта
       </v-btn>
-    </div>
+      <v-btn variant="tonal" size="small" prepend-icon="mdi-refresh" :loading="loading" @click="load">Обновить</v-btn>
+    </Teleport>
 
-    <v-alert v-if="error" type="error" variant="tonal" class="mb-3">
-      {{ error }}
-      <template #append>
-        <v-btn size="small" variant="tonal" @click="load">Повторить</v-btn>
-      </template>
-    </v-alert>
+    <v-card>
+      <v-card-text>
+        <FilterBar
+          :fields="mapFilterFields"
+          :model-value="filters"
+          placeholder="Поиск карт"
+          @update:model-value="onFilterChange"
+        />
 
-    <v-table hover>
-      <thead>
-        <tr>
-          <th
-            v-for="header in headers"
-            :key="header.key"
-            :style="{ width: header.width ? `${header.width}px` : undefined }"
-          >
-            {{ header.title }}
-          </th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="map in items" :key="map.id">
-          <td>
-            <a class="text-primary" href="#" @click.prevent="openMap(map)">{{ map.name }}</a>
-            <div class="text-caption text-medium-emphasis">{{ map.description }}</div>
-          </td>
-          <td>{{ visibilityLabel(map.visibility) }}</td>
-          <td>{{ formatDate(map.updatedAt) }}</td>
-          <td class="text-right">
-            <v-btn size="small" variant="text" @click="openMap(map)">Открыть</v-btn>
-            <v-btn
-              v-if="canCreate && !map.isArchived"
-              size="small"
-              variant="text"
-              color="error"
-              @click="archiveTarget = map"
-            >
-              В архив
-            </v-btn>
-          </td>
-        </tr>
-        <tr v-if="!loading && items.length === 0">
-          <td :colspan="headers.length + 1" class="text-center text-medium-emphasis py-6">Карт пока нет</td>
-        </tr>
-      </tbody>
-    </v-table>
+        <v-alert v-if="error" type="error" variant="tonal" class="mt-4">
+          {{ error }}
+          <template #append>
+            <v-btn size="small" variant="tonal" @click="load">Повторить</v-btn>
+          </template>
+        </v-alert>
 
-    <div class="d-flex justify-center mt-4">
-      <v-pagination
-        v-model="page"
-        :length="pageCount"
-        :total-visible="7"
-        density="comfortable"
-        @update:model-value="setPage($event)"
-      />
-    </div>
+        <v-table hover class="mt-4">
+          <thead>
+            <tr>
+              <th
+                v-for="header in headers"
+                :key="header.key"
+                :style="{ width: header.width ? `${header.width}px` : undefined }"
+              >
+                {{ header.title }}
+              </th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="map in items" :key="map.id">
+              <td>
+                <a class="text-primary" href="#" @click.prevent="openMap(map)">{{ map.name }}</a>
+                <div class="text-caption text-medium-emphasis">{{ map.description }}</div>
+              </td>
+              <td>{{ visibilityLabel(map.visibility) }}</td>
+              <td>{{ formatDate(map.updatedAt) }}</td>
+              <td class="text-right">
+                <v-btn size="small" variant="text" @click="openMap(map)">Открыть</v-btn>
+                <v-btn
+                  v-if="canCreate && !map.isArchived"
+                  size="small"
+                  variant="text"
+                  color="error"
+                  @click="archiveTarget = map"
+                >
+                  В архив
+                </v-btn>
+              </td>
+            </tr>
+            <tr v-if="!loading && items.length === 0">
+              <td :colspan="headers.length + 1" class="text-center text-medium-emphasis py-6">Карт пока нет</td>
+            </tr>
+          </tbody>
+        </v-table>
+
+        <div class="d-flex justify-center mt-4">
+          <v-pagination
+            v-model="page"
+            :length="pageCount"
+            :total-visible="7"
+            density="comfortable"
+            @update:model-value="setPage($event)"
+          />
+        </div>
+      </v-card-text>
+    </v-card>
 
     <MapCreateDialog v-model:open="createOpen" :submitting="creating" @submit="submitCreate" />
 

@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import type { FilterValue } from '@/modules/Core/UI/Dto/Filter/Values/FilterValue';
+import FilterBar from '@/modules/Core/UI/Component/FilterBar.vue';
 import { accessService, useCurrentUser } from '@/modules/Core/User/init';
 import type { LoreWorld } from '@/modules/Roleplay/Lore/Dto/LoreWorld';
 import type { LoreWorldState } from '@/modules/Roleplay/Lore/Enum/LoreWorldState';
 import { LORE_VISIBILITY_LABELS } from '@/modules/Roleplay/Lore/Constant/LORE_STATUS_LABELS';
+import { worldFilterFields } from '@/modules/Roleplay/Lore/Constant/Grid/worlds/filterFields';
 import { getLoreApi } from '@/modules/Roleplay/Lore/init';
 import { LoreApiError } from '@/modules/Roleplay/Lore/Service/LoreApiError';
 import LoreWorldCreateDialog from '@/modules/Roleplay/Lore/Component/LoreWorldCreateDialog.vue';
@@ -15,12 +18,17 @@ const worlds = ref<LoreWorld[]>([]);
 const total = ref(0);
 const loading = ref(false);
 const error = ref<string | null>(null);
-const q = ref('');
-const state = ref<LoreWorldState>('active');
+const filters = ref<Record<string, FilterValue>>({});
 const createOpen = ref(false);
 let requestId = 0;
 
 const canCreate = computed(() => accessService.hasAnyPermission(currentUser.value, ['lore.create']));
+const query = computed(() => (typeof filters.value.q === 'string' ? filters.value.q.trim() : ''));
+const worldState = computed<LoreWorldState | undefined>(() => {
+  const value = filters.value.state;
+
+  return value === 'active' || value === 'archived' || value === 'all' ? value : undefined;
+});
 
 onMounted(load);
 
@@ -32,8 +40,8 @@ async function load(): Promise<void> {
     const page = await getLoreApi().findWorldPage({
       limit: 50,
       offset: 0,
-      q: q.value.trim() === '' ? undefined : q.value.trim(),
-      state: state.value,
+      q: query.value || undefined,
+      state: worldState.value ?? 'active',
     });
     if (current !== requestId) return;
     worlds.value = page.items;
@@ -44,6 +52,11 @@ async function load(): Promise<void> {
   } finally {
     if (current === requestId) loading.value = false;
   }
+}
+
+function onFilterChange(value: Record<string, FilterValue>): void {
+  filters.value = value;
+  void load();
 }
 
 function open(world: LoreWorld): void {
@@ -65,45 +78,26 @@ function formatDate(unix: number): string {
       <v-btn v-if="canCreate" color="primary" size="small" prepend-icon="mdi-plus" @click="createOpen = true">
         Новый мир
       </v-btn>
+      <v-btn variant="tonal" size="small" prepend-icon="mdi-refresh" :loading="loading" @click="load">Обновить</v-btn>
     </Teleport>
 
     <v-card>
       <v-card-text>
-        <div class="d-flex align-center ga-3 mb-4 flex-wrap">
-          <v-text-field
-            v-model="q"
-            label="Поиск мира"
-            prepend-inner-icon="mdi-magnify"
-            density="compact"
-            hide-details
-            class="flex-grow-1"
-            @keyup.enter="load"
-          />
-          <v-select
-            v-model="state"
-            :items="[
-              { value: 'active', title: 'Активные' },
-              { value: 'archived', title: 'Архив' },
-              { value: 'all', title: 'Все' },
-            ]"
-            item-title="title"
-            item-value="value"
-            density="compact"
-            hide-details
-            style="max-width: 180px"
-            @update:model-value="load"
-          />
-          <v-btn variant="tonal" prepend-icon="mdi-refresh" @click="load">Обновить</v-btn>
-        </div>
+        <FilterBar
+          :fields="worldFilterFields"
+          :model-value="filters"
+          placeholder="Поиск миров"
+          @update:model-value="onFilterChange"
+        />
 
-        <v-alert v-if="error" type="error" variant="tonal" class="mb-4">
+        <v-alert v-if="error" type="error" variant="tonal" class="mt-4">
           {{ error }}
           <v-btn variant="text" size="small" @click="load">Повторить</v-btn>
         </v-alert>
 
-        <v-progress-linear v-if="loading" indeterminate class="mb-4" />
+        <v-progress-linear v-if="loading" indeterminate class="mt-4" />
 
-        <v-table v-if="worlds.length > 0">
+        <v-table v-if="worlds.length > 0" class="mt-4">
           <thead>
             <tr>
               <th>Мир</th>
@@ -133,7 +127,7 @@ function formatDate(unix: number): string {
           </tbody>
         </v-table>
 
-        <v-alert v-else-if="!loading" type="info" variant="tonal">
+        <v-alert v-else-if="!loading" type="info" variant="tonal" class="mt-4">
           Миров пока нет. Создайте первый мир кодекса.
         </v-alert>
 
