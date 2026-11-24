@@ -180,7 +180,7 @@ onUnmounted(() => {
         prepend-icon="mdi-folder-plus"
         @click="emit('requestCreateFolder')"
       >
-        Новая папка
+        Новый раздел
       </v-btn>
     </div>
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent } from 'vue';
+import { computed, defineAsyncComponent, ref } from 'vue';
 import type { BestiaryPackVariation } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiaryPackVariation';
 import { getBestiaryPackApi } from '@/modules/Roleplay/Bestiary/init';
 
@@ -16,6 +16,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   created: [variationId: number];
+  changed: [];
   'update:createOpen': [value: boolean];
 }>();
 
@@ -24,16 +25,33 @@ const createOpen = computed({
   set: (value: boolean) => emit('update:createOpen', value),
 });
 
+const error = ref<string | null>(null);
+const savingId = ref<number | null>(null);
+
 function onCreated(variationId: number): void {
   createOpen.value = false;
   emit('created', variationId);
+}
+
+async function toggleActive(variation: BestiaryPackVariation): Promise<void> {
+  if (savingId.value !== null) return;
+  error.value = null;
+  savingId.value = variation.id;
+  try {
+    await getBestiaryPackApi().setVariationActive(variation.id, !variation.active);
+    emit('changed');
+  } catch (exception) {
+    error.value = exception instanceof Error ? exception.message : 'Не удалось изменить активность вариации';
+  } finally {
+    savingId.value = null;
+  }
 }
 </script>
 
 <template>
   <v-card>
-    <v-card-title>Вариации</v-card-title>
     <v-card-text>
+      <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-2">{{ error }}</v-alert>
       <v-alert v-if="packActive === false" type="warning" variant="tonal" class="mb-3"> Пак деактивирован </v-alert>
       <v-list>
         <v-list-item
@@ -48,7 +66,10 @@ function onCreated(variationId: number): void {
               :icon="variation.active ? 'mdi-eye-off' : 'mdi-eye'"
               size="small"
               variant="text"
-              @click="getBestiaryPackApi().setVariationActive(variation.id, !variation.active)"
+              :loading="savingId === variation.id"
+              :disabled="savingId !== null"
+              :title="variation.active ? 'Деактивировать вариацию' : 'Активировать вариацию'"
+              @click="toggleActive(variation)"
             />
           </template>
         </v-list-item>

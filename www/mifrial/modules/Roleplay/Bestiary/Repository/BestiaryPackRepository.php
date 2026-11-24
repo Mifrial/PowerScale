@@ -307,10 +307,11 @@ final class BestiaryPackRepository
             $conditions[] = new FilterCondition('owner_id', '=', $query->ownerId);
         }
 
-        if ($query->query !== null && $query->query !== '') {
+        $queryLike = $query->queryLike();
+        if ($queryLike !== null) {
             $conditions[] = new FilterGroup('OR', [
-                new FilterCondition('name', '%', $query->query),
-                new FilterCondition('code', '%', $query->query),
+                new FilterCondition('name', '%', $queryLike),
+                new FilterCondition('code', '%', $queryLike),
             ]);
         }
 

@@ -166,8 +166,12 @@ export const mockBestiaryPackApi: IBestiaryPackApi & IBestiaryPackPickerApi = {
   },
 
   async findPackPage(query: BestiaryPackQuery): Promise<BestiaryPackPage> {
+    const needle = (query.query ?? '').trim().toLocaleLowerCase();
     const items = state.packs.filter(
-      (pack) => pack.scope === query.scope && pack.active && pack.name.includes(query.query ?? ''),
+      (pack) =>
+        pack.scope === query.scope &&
+        pack.active &&
+        (pack.name.toLocaleLowerCase().includes(needle) || pack.code.toLocaleLowerCase().includes(needle)),
     );
 
     return { items, total: items.length };

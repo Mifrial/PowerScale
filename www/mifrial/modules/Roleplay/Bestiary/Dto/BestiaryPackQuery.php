@@ -28,4 +28,19 @@ final class BestiaryPackQuery
         public readonly int $limit,
     ) {
     }
+
+    /**
+     * LIKE-шаблон поиска по имени/коду или null.
+     *
+     * @return string|null Шаблон.
+     */
+    public function queryLike(): ?string
+    {
+        $query = $this->query;
+        if ($query === null || trim($query) === '') {
+            return null;
+        }
+
+        return '%' . trim($query) . '%';
+    }
 }

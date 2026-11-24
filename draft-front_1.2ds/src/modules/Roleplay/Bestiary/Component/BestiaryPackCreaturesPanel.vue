@@ -19,7 +19,6 @@ const props = defineProps<{
   canWrite: boolean;
 }>();
 const emit = defineEmits<{
-  'update:activeVariationId': [value: number | null];
   'update:activeSectionCode': [value: string | null];
   changed: [];
   openEditor: [creatureId: number | null, variation: BestiaryPackVariation];
@@ -29,10 +28,6 @@ const error = ref<string | null>(null);
 const moveEntry = ref<BestiaryPackCreature | null>(null);
 const folderOpen = ref(false);
 
-const activeVariationId = computed({
-  get: () => props.activeVariationId,
-  set: (value: number | null) => emit('update:activeVariationId', value),
-});
 const activeSectionCode = computed({
   get: () => props.activeSectionCode,
   set: (value: string | null) => emit('update:activeSectionCode', value),
@@ -139,19 +134,7 @@ async function createFolder(payload: {
 
 <template>
   <v-card>
-    <v-card-title>Существа набора</v-card-title>
     <v-card-text>
-      <v-select
-        v-model="activeVariationId"
-        :items="
-          variations.map((variation) => ({
-            title: `${variation.spaceName || variation.spaceCode} · ревизия ${variation.revision}`,
-            value: variation.id,
-          }))
-        "
-        label="Вариация"
-        class="mb-3"
-      />
       <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-2">{{ error }}</v-alert>
       <v-alert v-if="activeVariation && !activeVariation.active" type="warning" variant="tonal" class="mb-2">
         Вариация деактивирована
@@ -162,7 +145,7 @@ async function createFolder(payload: {
         v-model:active-section-code="activeSectionCode"
         :sections="sections"
         :creatures="creatures"
-        :active-variation-id="activeVariationId"
+        :active-variation-id="props.activeVariationId"
         :can-write="canEdit"
         @open-creature="edit"
         @remove-creature="remove"

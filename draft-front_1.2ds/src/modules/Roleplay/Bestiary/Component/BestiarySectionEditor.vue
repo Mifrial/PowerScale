@@ -13,6 +13,7 @@ const props = defineProps<{
   sections: BestiarySection[];
   canWrite: boolean;
   createOpen: boolean;
+  active: boolean;
 }>();
 const emit = defineEmits<{
   saved: [sections: BestiarySection[]];
@@ -168,9 +169,22 @@ async function save(): Promise<void> {
 </script>
 
 <template>
+  <Teleport to="#editor-actions" defer>
+    <v-btn
+      v-if="active"
+      color="primary"
+      variant="tonal"
+      size="small"
+      prepend-icon="mdi-content-save"
+      :disabled="!canWrite || !dirty"
+      @click="save"
+    >
+      Сохранить дерево
+    </v-btn>
+  </Teleport>
   <v-card>
-    <v-card-title>Разделы</v-card-title>
     <v-card-text>
+      <div v-if="dirty" class="text-caption text-medium-emphasis mb-2">Есть несохранённые правки</div>
       <v-alert v-if="error" type="error" variant="tonal" class="mb-2">{{ error }}</v-alert>
       <TreeEditor
         :nodes="nodes"
@@ -186,11 +200,6 @@ async function save(): Promise<void> {
         @drop="onDrop"
       />
     </v-card-text>
-    <v-card-actions>
-      <span v-if="dirty" class="text-caption text-medium-emphasis">Есть несохранённые правки</span>
-      <v-spacer />
-      <v-btn color="primary" :disabled="!canWrite || !dirty" @click="save">Сохранить дерево</v-btn>
-    </v-card-actions>
     <ConfirmDialog
       v-model="confirmOpen"
       title="Удалить раздел"

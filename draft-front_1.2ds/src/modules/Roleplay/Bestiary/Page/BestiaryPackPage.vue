@@ -34,6 +34,12 @@ const canWrite = computed(() => view.value?.pack.canWrite ?? false);
 const activeVariation = computed(
   () => view.value?.variations.find((variation) => variation.id === activeVariationId.value) ?? null,
 );
+const variationItems = computed(() =>
+  (view.value?.variations ?? []).map((variation) => ({
+    title: `${variation.spaceName || variation.spaceCode} · ревизия ${variation.revision}`,
+    value: variation.id,
+  })),
+);
 
 watch(
   () => view.value?.variations,
@@ -164,16 +170,31 @@ async function onCreatureSaved(): Promise<void> {
         </v-btn>
       </Teleport>
 
-      <v-tabs v-model="activeTab" color="primary" class="mb-2" density="compact">
-        <v-tab value="creatures">Наборы</v-tab>
-        <v-tab value="sections">Разделы</v-tab>
-        <v-tab value="variations">Вариации</v-tab>
-      </v-tabs>
+      <div class="d-flex align-center justify-space-between flex-wrap ga-2 mb-2">
+        <v-tabs v-model="activeTab" color="primary" density="compact">
+          <v-tab value="creatures">Наборы</v-tab>
+          <v-tab value="sections">Разделы</v-tab>
+          <v-tab value="variations">Вариации</v-tab>
+        </v-tabs>
+        <v-select
+          v-if="variationItems.length > 0"
+          v-model="activeVariationId"
+          :items="variationItems"
+          label="Вариация"
+          density="compact"
+          variant="solo"
+          bg-color="surface"
+          flat
+          hide-details
+          single-line
+          class="pack-variation-select"
+        />
+      </div>
       <v-window v-model="activeTab">
         <v-window-item value="creatures">
           <BestiaryPackCreaturesPanel
-            v-model:active-variation-id="activeVariationId"
             v-model:active-section-code="activeSectionCode"
+            :active-variation-id="activeVariationId"
             :pack-id="packId"
             :variations="view.variations"
             :creatures="view.creatures"
@@ -186,6 +207,7 @@ async function onCreatureSaved(): Promise<void> {
         <v-window-item value="sections">
           <BestiarySectionEditor
             v-model:create-open="sectionCreateOpen"
+            :active="activeTab === 'sections'"
             :pack-id="packId"
             :sections="view.sections"
             :can-write="canWrite"
@@ -200,6 +222,7 @@ async function onCreatureSaved(): Promise<void> {
             :can-write="canWrite"
             :pack-active="view.pack.active"
             @created="load"
+            @changed="load"
           />
         </v-window-item>
       </v-window>
@@ -227,3 +250,10 @@ async function onCreatureSaved(): Promise<void> {
     </template>
   </v-container>
 </template>
+
+<style scoped>
+.pack-variation-select {
+  flex: 0 1 360px;
+  max-width: 360px;
+}
+</style>

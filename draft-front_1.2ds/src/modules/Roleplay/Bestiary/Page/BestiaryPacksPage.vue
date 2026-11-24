@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import type { FilterValue } from '@/modules/Core/UI/Dto/Filter/Values/FilterValue';
+import FilterBar from '@/modules/Core/UI/Component/FilterBar.vue';
 import { slugify } from '@/modules/Roleplay/Rule/init';
 import type { BestiaryScope } from '@/modules/Roleplay/Bestiary/Enum/BestiaryScope';
 import type { BestiaryPack } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiaryPack';
+import { packFilterFields } from '@/modules/Roleplay/Bestiary/Constant/Grid/packs/filterFields';
 import { getBestiaryPackApi } from '@/modules/Roleplay/Bestiary/init';
 import { useBestiaryCrumbStore } from '@/modules/Roleplay/Bestiary/Store/crumbs';
 import { BestiaryApiError } from '@/modules/Roleplay/Bestiary/Dto/BestiaryApiError';
@@ -15,8 +18,7 @@ const nameRules = [(value: string) => value.trim().length >= MIN_NAME_LENGTH || 
 const codeRules = [(value: string) => value.trim().length >= MIN_CODE_LENGTH || 'Минимум 4 символа'];
 
 const router = useRouter();
-const scope = ref<BestiaryScope>('shared');
-const query = ref('');
+const filters = ref<Record<string, FilterValue>>({ scope: 'shared' });
 const packs = ref<BestiaryPack[]>([]);
 const loading = ref(false);
 const error = ref<string | null>(null);
@@ -25,6 +27,8 @@ const newCode = ref('');
 const newName = ref('');
 let requestId = 0;
 
+const scope = computed<BestiaryScope>(() => (filters.value.scope === 'personal' ? 'personal' : 'shared'));
+const query = computed(() => (typeof filters.value.q === 'string' ? filters.value.q.trim() : ''));
 const nameValid = computed(() => newName.value.trim().length >= MIN_NAME_LENGTH);
 const codeValid = computed(() => newCode.value.trim().length >= MIN_CODE_LENGTH);
 const canCreate = computed(() => nameValid.value && codeValid.value);
@@ -42,7 +46,7 @@ async function load(): Promise<void> {
   try {
     const page = await getBestiaryPackApi().findPackPage({
       scope: scope.value,
-      query: query.value.trim() || undefined,
+      query: query.value || undefined,
       limit: 100,
     });
     if (current !== requestId) return;
@@ -53,6 +57,11 @@ async function load(): Promise<void> {
   } finally {
     if (current === requestId) loading.value = false;
   }
+}
+
+function onFilterChange(value: Record<string, FilterValue>): void {
+  filters.value = value;
+  void load();
 }
 
 async function create(): Promise<void> {
@@ -84,27 +93,16 @@ function open(pack: BestiaryPack): void {
     </Teleport>
 
     <v-card>
-      <v-card-title>Бестиарий</v-card-title>
       <v-card-text>
-        <v-row>
-          <v-col cols="12" md="4">
-            <v-select
-              v-model="scope"
-              :items="[
-                { title: 'Общие', value: 'shared' },
-                { title: 'Личные', value: 'personal' },
-              ]"
-              label="Область"
-              @update:model-value="load"
-            />
-          </v-col>
-          <v-col cols="12" md="8">
-            <v-text-field v-model="query" label="Поиск" prepend-inner-icon="mdi-magnify" @keyup.enter="load" />
-          </v-col>
-        </v-row>
-        <v-alert v-if="error" type="error" variant="tonal">{{ error }}</v-alert>
-        <v-progress-linear v-if="loading" indeterminate />
-        <v-list v-else>
+        <FilterBar
+          :fields="packFilterFields"
+          :model-value="filters"
+          placeholder="Поиск паков"
+          @update:model-value="onFilterChange"
+        />
+        <v-alert v-if="error" type="error" variant="tonal" class="mt-4">{{ error }}</v-alert>
+        <v-progress-linear v-if="loading" class="mt-4" indeterminate />
+        <v-list v-else class="mt-4">
           <v-list-item
             v-for="pack in packs"
             :key="pack.id"
