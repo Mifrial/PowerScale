@@ -86,7 +86,9 @@ final class GameTurnAnnounce
         try {
             foreach ($rolls as $roll) {
                 $payload = $roll['roll'];
-                $attachment = isset($payload['roll']) ? [['type' => 'roll', 'payload' => $payload['roll']]] : [];
+                $attachment = isset($payload['roll']) && is_array($payload['roll'])
+                    ? [['type' => 'roll', 'payload' => $payload]]
+                    : [];
                 $this->chats->send($chatId, $game->getOwnerId(), $roll['text'], $attachment, null);
             }
         } catch (ChatNotFoundException | ChatInvalidException $exception) {

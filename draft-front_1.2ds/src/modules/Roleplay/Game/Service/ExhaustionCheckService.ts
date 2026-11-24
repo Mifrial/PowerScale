@@ -1,7 +1,7 @@
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
-import type { CheckSpec } from '@/modules/Roleplay/Rule/Dto/Check/CheckSpec';
+import type { CheckOutcomeRole, CheckSpec } from '@/modules/Roleplay/Rule/Dto/Check/CheckSpec';
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import { ROLL_ATTACHMENT_TYPE } from '@/modules/Roleplay/Game/Constant/Roll/ROLL_ATTACHMENT_TYPE';
 import { checkRollService } from '@/modules/Roleplay/Game/Service/Instance/checkRollService';
@@ -19,7 +19,6 @@ import {
   removeStatesByCodes,
 } from '@/modules/Roleplay/Game/Utils/combatStateWrite';
 import {
-  declineOutcomeFromRating,
   formatExhaustionCheckMessage,
   shouldSkipExhaustionCheck,
   type DeclineOutcome,
@@ -37,89 +36,59 @@ export class ExhaustionCheckService {
     return stateRuntimeEffectsService.effectiveCharacteristicValues(version, rules).get(code) ?? { base: 1, size: 0 };
   }
 
-  declineRule(rules: Rule[], outcome: DeclineOutcome): Rule | null {
-    const flag =
-      outcome === 'weakness'
-        ? 'decline_weakness'
-        : outcome === 'disabled'
-          ? 'decline_disabled'
-          : outcome === 'unconscious'
-            ? 'decline_unconscious'
-            : null;
-    if (!flag) return null;
-
-    return (
-      rules.find((candidate) => {
-        const spec = candidate.spec as StateSpec | undefined;
-
-        return candidate.type === 'state' && spec?.[flag] === true;
-      }) ?? null
-    );
-  }
-
-  /** Исход проверки: сначала outcomes из спеки, для старых ревизий — флаги decline_*. */
+  /** Исход проверки: роль исхода задаёт вид упадка, а не позиция. */
   outcomeForRating(
     check: CheckSpec | null,
     rules: Rule[],
     rating: number,
   ): { outcome: DeclineOutcome; code: string | null } {
-    const outcomes = check?.outcomes ?? [];
-    if (outcomes.length > 0) {
-      const matched = checkSpecService.matchOutcome(outcomes, rating);
-      const code = matched?.outcome.state_rule_code ?? null;
-      if (matched === null || code === null) return { outcome: 'clear', code: null };
+    const matched = checkSpecService.matchOutcome(check?.outcomes, rating);
+    const code = matched?.outcome.state_rule_code ?? null;
+    if (matched === null || code === null) return { outcome: 'clear', code: null };
 
-      return {
-        outcome: this.outcomeKind(checkSpecService.outcomeRank(outcomes, matched.index)),
-        code,
-      };
-    }
-
-    const outcome = declineOutcomeFromRating(rating);
-
-    return { outcome, code: this.declineRule(rules, outcome)?.code ?? null };
+    return { outcome: this.outcomeKind(matched.outcome.role ?? null), code };
   }
 
-  /** Коды состояний, которые снимает проверка истощения. */
+  /** Коды состояний с ролью упадка: их снимает проверка истощения. */
   declineCodes(rules: Rule[], check: CheckSpec | null): string[] {
-    const outcomeCodes = checkSpecService.outcomeStateCodes(check?.outcomes);
-    if (outcomeCodes.length > 0) return outcomeCodes;
+    void rules;
 
-    return rules
-      .filter((candidate) => {
-        const spec = candidate.spec as StateSpec | undefined;
+    const codes = (check?.outcomes ?? [])
+      .filter((outcome) => outcome.role != null && outcome.state_rule_code != null)
+      .map((outcome) => outcome.state_rule_code as string);
 
-        return candidate.type === 'state' && spec !== undefined && this.declineRank(spec) !== null;
-      })
-      .map((candidate) => candidate.code);
+    return [...new Set(codes)];
   }
 
   private hasUnconscious(version: CharacterVersion, rules: Rule[], check: CheckSpec | null): boolean {
-    const codes = this.unconsciousCodes(rules, check);
+    const codes = this.roleCodes(rules, check, 'unconscious');
 
     return version.states.some((state) => codes.has(state.stateRuleCode));
   }
 
-  private unconsciousCodes(rules: Rule[], check: CheckSpec | null): Set<string> {
-    const flagged = new Set(
-      rules
-        .filter((candidate) => {
-          const spec = candidate.spec as StateSpec | undefined;
+  /** Коды исходов с этой ролью; при пустой проверке — по всем карточкам ревизии. */
+  private roleCodes(rules: Rule[], check: CheckSpec | null, role: DeclineOutcome): Set<string> {
+    const own = (check?.outcomes ?? [])
+      .filter((outcome) => outcome.role === role && outcome.state_rule_code != null)
+      .map((outcome) => outcome.state_rule_code as string);
+    if (own.length > 0) return new Set(own);
 
-          return candidate.type === 'state' && spec?.decline_unconscious === true;
-        })
-        .map((candidate) => candidate.code),
-    );
-    const inOutcomes = checkSpecService.outcomeStateCodes(check?.outcomes).filter((code) => flagged.has(code));
-    if (inOutcomes.length > 0) return new Set(inOutcomes);
+    const codes = new Set<string>();
+    for (const rule of rules) {
+      if (rule.type !== 'check') continue;
+      const spec = rule.spec as CheckSpec | undefined;
+      for (const outcome of spec?.outcomes ?? []) {
+        if (outcome.role === role && outcome.state_rule_code != null) codes.add(outcome.state_rule_code);
+      }
+    }
 
-    return flagged;
+    return codes;
   }
 
   private checkCodeOf(rules: Rule[]): string | null {
     const rule = attackDamageService.exhaustionRule(rules);
     const spec = rule?.spec as StateSpec | undefined;
-    const code = spec?.increase_check_code ?? spec?.check_code;
+    const code = spec?.increase_check_code;
 
     return code ? code : null;
   }
@@ -128,21 +97,10 @@ export class ExhaustionCheckService {
     return checkResolutionService.asCheckSpec(rules.find((item) => item.code === code && item.type === 'check'));
   }
 
-  private declineRank(spec: StateSpec): number | null {
-    const flags = [spec.decline_weakness, spec.decline_disabled, spec.decline_unconscious].filter(
-      (flag) => flag === true,
-    );
-    if (flags.length !== 1) return null;
-    if (spec.decline_weakness === true) return 1;
-    if (spec.decline_disabled === true) return 2;
-
-    return 3;
-  }
-
-  private outcomeKind(rank: number): DeclineOutcome {
-    if (rank === 1) return 'weakness';
-    if (rank === 2) return 'disabled';
-    if (rank === 3) return 'unconscious';
+  private outcomeKind(role: CheckOutcomeRole | null): DeclineOutcome {
+    if (role === 'weakness') return 'weakness';
+    if (role === 'disabled') return 'disabled';
+    if (role === 'unconscious') return 'unconscious';
 
     return 'clear';
   }

@@ -53,6 +53,34 @@ final class CharacterFormulaContextTest extends TestCase
     }
 
     /**
+     * stateFields попадает в контекст как строки и итоги.
+     *
+     * @return void
+     */
+    public function testStateFieldsAreExposed(): void
+    {
+        $context = $this->contexts()->build([
+            'abilityLevels' => [],
+            'characteristicPurchases' => [],
+            'stateFields' => [
+                'wound' => [
+                    'total' => 2,
+                    'rows' => [[
+                        'stateRuleCode' => 'wound',
+                        'value' => 2,
+                        'parameters' => ['bandage' => 1],
+                    ]],
+                ],
+            ],
+        ]);
+
+        self::assertSame(2, $context->findStateTotal('wound'));
+        self::assertSame(2, $context->findStateValue('wound'));
+        self::assertSame(1, $context->findStateField('parameters.bandage', 'wound'));
+        self::assertSame(0, $context->findStateTotal('missing'));
+    }
+
+    /**
      * Пустые карты — пустой контекст.
      *
      * @return void

@@ -62,14 +62,45 @@ final class GameStateIncreaseChecks
         array $operations,
         ?array $onlyCodes = null,
     ): array {
-        $slice = $this->rules->data->ruleSlice($game->getSpaceId(), $rulesRevision);
+        return $this->planOnSlice(
+            $sheet,
+            $this->rules->data->ruleSlice($game->getSpaceId(), $rulesRevision),
+            $states,
+            $operations,
+            $onlyCodes,
+        );
+    }
+
+    /**
+     * План на уже загруженном срезе листа.
+     *
+     * @param array<string, mixed> $sheet Лист.
+     * @param CharacterRuleSlice $slice Срез листа.
+     * @param array<string, array{before: int, after: int, check_code: string|null}> $states Отчёт Character.
+     * @param list<array<string, mixed>> $operations Операции.
+     * @param list<string>|null $onlyCodes Только эти состояния или null.
+     *
+     * @return array{
+     *     operations: list<array<string, mixed>>,
+     *     rolls: list<array{roll: array<string, mixed>, text: string, verdict: string|null}>
+     * } Операции и броски.
+     *
+     * @throws GameInvalidException Если связка битая.
+     */
+    public function planOnSlice(
+        array $sheet,
+        CharacterRuleSlice $slice,
+        array $states,
+        array $operations,
+        ?array $onlyCodes = null,
+    ): array {
         $rolls = [];
         foreach ($states as $code => $change) {
             if ($onlyCodes !== null && !in_array($code, $onlyCodes, true)) {
                 continue;
             }
 
-            $planned = $this->planOne($game, $sheet, $slice, $code, $change);
+            $planned = $this->planOne($sheet, $slice, $code, $change);
             if ($planned === null) {
                 continue;
             }
@@ -87,7 +118,6 @@ final class GameStateIncreaseChecks
     /**
      * Один прирост: отсев, бросок и исход.
      *
-     * @param GameRecord $game Игра.
      * @param array<string, mixed> $sheet Лист.
      * @param CharacterRuleSlice $slice Срез.
      * @param string $code Код состояния.
@@ -99,7 +129,6 @@ final class GameStateIncreaseChecks
      * @throws GameNotFoundException Если ревизии нет.
      */
     private function planOne(
-        GameRecord $game,
         array $sheet,
         CharacterRuleSlice $slice,
         string $code,
@@ -111,7 +140,7 @@ final class GameStateIncreaseChecks
         }
 
         $after = $change['after'];
-        $rolled = $this->check->roll($game, $sheet, $slice, $code, $context['checkCode'], $after);
+        $rolled = $this->check->rollOnSlice($sheet, $slice, $code, $context['checkCode'], $after);
         [$applied, $added] = $this->applyOutcome(
             $sheet,
             $slice,
@@ -177,10 +206,10 @@ final class GameStateIncreaseChecks
         }
 
         $check = $this->check->check($slice, $code, $checkCode);
-        $codes = $this->decline->codes($slice, $check);
-        $decline = $this->isDecline($slice, $codes);
-        $current = $decline ? $this->decline->current($slice, $sheet, $check) : null;
-        if ($decline && $codes !== [] && ($current ?? 0) >= count($codes)) {
+        $codes = $this->decline->codes($check);
+        $decline = $this->isDecline($check);
+        $current = $decline ? $this->decline->current($sheet, $check) : null;
+        if ($decline && $codes !== [] && ($current ?? 0) >= $this->decline->topRank($check)) {
             return null;
         }
 
@@ -256,15 +285,14 @@ final class GameStateIncreaseChecks
     /**
      * Исходы проверки двигают шкалу decline.
      *
-     * @param CharacterRuleSlice $slice Срез.
-     * @param list<string> $codes Коды исходов.
+     * @param CheckSpec $check Проверка.
      *
-     * @return bool true, если хотя бы один исход — decline.
+     * @return bool true, если хотя бы один исход имеет роль упадка.
      */
-    private function isDecline(CharacterRuleSlice $slice, array $codes): bool
+    private function isDecline(CheckSpec $check): bool
     {
-        foreach ($codes as $code) {
-            if ($this->decline->rankOf($slice, $code) !== null) {
+        foreach ($check->getOutcomes() as $outcome) {
+            if ($outcome->getRole() !== null) {
                 return true;
             }
         }

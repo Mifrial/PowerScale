@@ -35,7 +35,6 @@
 ## Контракты `Interface/`
 
 - `Interface/Container/IMechanicContainer.php` — Публичный контейнер модуля Roleplay/Mechanic.
-- `Interface/IBloodClotting.php` — Маркер свёртывания на карточке состояния. runEvent его не зовёт.
 - `Interface/IBluntUnconscious.php` — Потеря сознания при пороге успеха и повреждении не ниже стойкости.
 - `Interface/IDamageAsWounds.php` — Повреждения этого удара пишутся раной, а не остатком.
 - `Interface/IExhaustionAmount.php` — Истощение этого удара пишется в состояние той же силы.

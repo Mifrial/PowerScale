@@ -7,6 +7,7 @@ namespace Mifrial\Roleplay\Character\Service\Save;
 use Mifrial\Roleplay\Character\Dto\CharacterEquippedModifier;
 use Mifrial\Roleplay\Character\Dto\CharacterProblem;
 use Mifrial\Roleplay\Character\Dto\CharacterValidation;
+use Mifrial\Roleplay\Character\Service\Sheet\StateEffectiveFields;
 
 /**
  * JSON снимка, который пишется в sheet и с которым сравнивается expectedSheet.
@@ -20,6 +21,7 @@ final class CharacterSheetDocument
      * @param int $money Наличные.
      * @param array<int, array{ruleCode: string, current: int|array{base: int, size: int}}>|null $resources Typed resource rows.
      * @param array<string, mixed>|null $items Рантайм предметов-хранилищ или null.
+     * @param array<int, array<string, mixed>>|null $states Stored-строки состояний или null.
      *
      * @return array<string, mixed> Sheet.
      */
@@ -28,6 +30,7 @@ final class CharacterSheetDocument
         int $money,
         ?array $resources = null,
         ?array $items = null,
+        ?array $states = null,
     ): array {
         $sheet = [
             'abilityLevels' => $validation->getAbilityLevels(),
@@ -49,6 +52,10 @@ final class CharacterSheetDocument
             $sheet['items'] = $items;
         }
 
+        if ($states !== null) {
+            $sheet['states'] = $states;
+        }
+
         return $sheet;
     }
 
@@ -62,7 +69,14 @@ final class CharacterSheetDocument
      */
     public function findMismatch(array $sheet, ?array $expectedSheet): array
     {
-        if ($expectedSheet === null || $expectedSheet === $sheet) {
+        if ($expectedSheet === null) {
+            return [];
+        }
+
+        if (
+            StateEffectiveFields::withoutProjection($sheet)
+            === StateEffectiveFields::withoutProjection($expectedSheet)
+        ) {
             return [];
         }
 

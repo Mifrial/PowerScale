@@ -216,6 +216,44 @@ final class SpecShape
     }
 
     /**
+     * Bool с явным дефолтом. Нет ключа — дефолт.
+     *
+     * @param array<string|int, mixed>|JsonObject $document Документ.
+     * @param string $key Ключ.
+     * @param bool $default Значение без ключа.
+     *
+     * @return bool Значение.
+     *
+     * @throws RuleSpecShapeException Если ключ не bool.
+     */
+    public static function boolOr(array|JsonObject $document, string $key, bool $default): bool
+    {
+        if (!self::present($document, $key)) {
+            return $default;
+        }
+
+        $value = $document[$key];
+        if (!is_bool($value)) {
+            throw new RuleSpecShapeException($key);
+        }
+
+        return $value;
+    }
+
+    /**
+     * Ключ есть и значение не null.
+     *
+     * @param array<string|int, mixed>|JsonObject $document Документ.
+     * @param string $key Ключ.
+     *
+     * @return bool true, если значение задано.
+     */
+    public static function has(array|JsonObject $document, string $key): bool
+    {
+        return self::present($document, $key);
+    }
+
+    /**
      * Число int или float. Нет ключа — 0.
      *
      * @param array<string|int, mixed> $document Документ.

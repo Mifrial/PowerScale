@@ -1851,3 +1851,123 @@ describe('validateSenseStructure', () => {
     expect(errors.some((error) => error.ruleCode === 'negative-sense')).toBe(true);
   });
 });
+
+describe('validateStateStructure', () => {
+  it('отклоняет старые флаги и damage_over_time в effects', () => {
+    const errors = ruleValidationService.validateStateStructure([
+      baseRule(null, 'burning', 'state', {
+        value_type: 'number',
+        aggregation: 'sum',
+        burning: true,
+        effects: [{ type: 'damage_over_time', damage: { kind: 'value' }, damage_type_code: 'fire' }],
+      }),
+    ]);
+
+    expect(errors.some((error) => error.message.includes('устаревшее поле «burning»'))).toBe(true);
+    expect(errors.some((error) => error.message.includes('damage_over_time задаётся только в тиках'))).toBe(true);
+  });
+
+  it('требует объявленный параметр у parameter_check и один DOT', () => {
+    const errors = ruleValidationService.validateStateStructure([
+      baseRule(null, 'poison', 'state', {
+        value_type: 'flag',
+        aggregation: 'independent',
+        ticks: [
+          {
+            type: 'parameter_check',
+            check_code: 'check-x',
+            parameter: 'strength',
+            on_success: 'add_rating',
+            clamp_max: 3,
+          },
+          { type: 'damage_over_time', damage: { kind: 'parameter', parameter: 'strength' } },
+          { type: 'damage_over_time', damage: { kind: 'fixed', amount: 1 } },
+        ],
+      }),
+    ]);
+
+    expect(errors.some((error) => error.message.includes('не объявлен'))).toBe(true);
+    expect(errors.some((error) => error.message.includes('только один damage_over_time'))).toBe(true);
+  });
+
+  it('проверяет параметры: duration, дубли и required вместе с default', () => {
+    const errors = ruleValidationService.validateStateStructure([
+      baseRule(null, 'poison', 'state', {
+        value_type: 'flag',
+        aggregation: 'independent',
+        parameters: [
+          { code: 'duration', type: 'int', default: 1 },
+          { code: 'strength', type: 'int', default: 0 },
+          { code: 'strength', type: 'int' },
+          { code: 'value', type: 'int', default: 0 },
+        ],
+      }),
+    ]);
+
+    expect(errors.some((error) => error.message.includes('код «duration» обязан иметь тип duration'))).toBe(true);
+    expect(errors.some((error) => error.message.includes('объявлен дважды'))).toBe(true);
+    expect(errors.some((error) => error.message.includes('код «value» зарезервирован'))).toBe(true);
+  });
+
+  it('принимает канон: параметры, тики и state_modify', () => {
+    const errors = ruleValidationService.validateStateStructure([
+      baseRule(null, 'wound', 'state', {
+        value_type: 'number',
+        aggregation: 'independent',
+        parameters: [{ code: 'bandage', type: 'int', default: 0, min: 0 }],
+        ticks: [
+          {
+            type: 'state_add',
+            target_state_code: 'blood-loss',
+            amount: { type: 'subtract', items: [{ type: 'state_field', field: 'value' }] },
+          },
+        ],
+        effects: [
+          {
+            type: 'state_modify',
+            target_state_code: 'blood-loss',
+            target: 'value',
+            operation: 'add',
+            value: { type: 'fixed', value: 1 },
+          },
+        ],
+      }),
+      baseRule(null, 'blood-loss', 'state', { value_type: 'number', aggregation: 'sum' }),
+    ]);
+
+    expect(errors).toEqual([]);
+  });
+});
+
+describe('validateCheckStructure: пул и роли', () => {
+  it('свой пул несовместим с характеристикой', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'willpower', 'characteristic'),
+      baseRule(null, 'check-pool', 'check', {
+        type: 'check',
+        characteristic_code: 'willpower',
+        difficulty_input: { kind: 'ask' },
+        allowed_modes: 'both',
+        roll_pool: { dice_count: 2, die_faces: 6 },
+      }),
+    ];
+    const errors = ruleValidationService.validateCheckStructure(rules);
+    expect(errors.some((error) => error.message.includes('только без характеристики'))).toBe(true);
+  });
+
+  it('один код не может иметь две роли упадка', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'check-exhaustion', 'check', {
+        type: 'check',
+        difficulty_input: { kind: 'ask' },
+        allowed_modes: 'both',
+        outcomes: [
+          { rating: -1, state_rule_code: 'weakness', role: 'weakness' },
+          { rating: -2, state_rule_code: 'weakness', role: 'disabled' },
+        ],
+      }),
+    ];
+    const errors = ruleValidationService.validateCheckStructure(rules);
+    expect(errors.some((error) => error.message.includes('разные роли упадка'))).toBe(true);
+  });
+});

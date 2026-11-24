@@ -30,6 +30,7 @@ use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceArithmetic;
 use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceStorage;
 use Mifrial\Roleplay\Character\Service\Runtime\Character;
 use Mifrial\Roleplay\Character\Service\Save\CharacterChoiceAssembler;
+use Mifrial\Roleplay\Character\Service\Sheet\StateEffectiveFields;
 use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\ResourceSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
@@ -1316,7 +1317,10 @@ final class CharacterActualMutations implements ICharacterActualMutations
      */
     private function backfillStatus(array $previous, array $next): string
     {
-        if ($this->normalizeForComparison($previous) === $this->normalizeForComparison($next)) {
+        if (
+            $this->normalizeForComparison(StateEffectiveFields::withoutProjection($previous))
+            === $this->normalizeForComparison(StateEffectiveFields::withoutProjection($next))
+        ) {
             return 'noop';
         }
 

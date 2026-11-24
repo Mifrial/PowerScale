@@ -15,6 +15,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ResourceGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ResourceLimitChangeGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\ResourceLimit;
 use Mifrial\Roleplay\Rule\Dto\Spec\ResourceSpec;
+use Mifrial\Roleplay\Rule\Service\SourceDeltas;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
@@ -79,12 +80,15 @@ final class CharacterResourceArithmetic
      */
     public function effective(int|DimensionalNumber $base, array $bonuses): int|DimensionalNumber
     {
-        $delta = 0;
+        $entries = [];
         foreach ($bonuses as $bonus) {
-            $delta += $bonus->getDelta();
+            $entries[] = [
+                'source' => $bonus->getSourceRuleCode(),
+                'delta' => $bonus->getDelta(),
+            ];
         }
 
-        return $this->applyDelta($base, $delta);
+        return $this->applyDelta($base, SourceDeltas::net($entries));
     }
 
     /**

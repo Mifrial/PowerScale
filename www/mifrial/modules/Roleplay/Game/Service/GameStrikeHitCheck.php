@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
-use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
-use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
 
 /**
  * Состояние проверки попадания: код, auto-fail, переоценка и сознание.
@@ -17,13 +16,13 @@ final class GameStrikeHitCheck
      * Принимает бросок и срезы.
      *
      * @param GameCheckRoll $hitRoll Бросок попадания.
-     * @param GameStrikeSlices $slices Срезы ревизии.
+     * @param GameStateScale $scale Шкала упадка.
      *
      * @return void
      */
     public function __construct(
         private readonly GameCheckRoll $hitRoll,
-        private readonly GameStrikeSlices $slices,
+        private readonly GameStateScale $scale,
     ) {
     }
 
@@ -81,34 +80,13 @@ final class GameStrikeHitCheck
     /**
      * Проверяет, потерял ли персонаж сознание.
      *
-     * @param int $spaceId Мир.
-     * @param int $rulesRevision Ревизия.
+     * @param CharacterRuleSlice $slice Срез листа участника.
      * @param array<string, mixed> $sheet Лист.
      *
      * @return bool true, если потерял.
-     *
-     * @throws GameNotFoundException Если ревизии нет.
      */
-    public function isUnconscious(int $spaceId, int $rulesRevision, array $sheet): bool
+    public function isUnconscious(CharacterRuleSlice $slice, array $sheet): bool
     {
-        $slice = $this->slices->slice($spaceId, $rulesRevision);
-        $states = $sheet['states'] ?? [];
-        if (!is_array($states)) {
-            return false;
-        }
-
-        foreach ($states as $row) {
-            if (!is_array($row) || !is_string($row['stateRuleCode'] ?? null)) {
-                continue;
-            }
-
-            $rule = $slice->findLive($row['stateRuleCode']);
-            $spec = $rule === null || $rule->isSpecBroken() ? null : $rule->getSpec();
-            if ($spec instanceof StateSpec && $spec->isDeclineUnconscious()) {
-                return true;
-            }
-        }
-
-        return false;
+        return $this->scale->hasRole($slice, $sheet, 'unconscious');
     }
 }

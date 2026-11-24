@@ -8,7 +8,7 @@ import type { SpellDeviationOutcome } from '@/modules/Roleplay/Game/Dto/Spell/Sp
 import { SPELL_DEVIATION_NEUTRAL_SUM } from '@/modules/Roleplay/Game/Constant/Spell/SPELL_DEVIATION_NEUTRAL_SUM';
 import { MAGIC_POWER_SMALL_SIZE } from '@/modules/Roleplay/Game/Constant/Spell/MAGIC_POWER_SMALL_SIZE';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
-import { attackDamageService } from '@/modules/Roleplay/Game/Service/Instance/attackDamageService';
+import { stateSpecQueryService } from '@/modules/Roleplay/Rule/init';
 import { CharacteristicNumber } from '@/modules/Roleplay/Rule/Value/CharacteristicNumber';
 
 /** 2d6 после провала check, состояние на ядре и урон арканного взрыва. */
@@ -55,7 +55,7 @@ export class SpellDeviationService {
   }
 
   boundIndex(states: CharacterStateValue[], sourceKey: string, rules: Rule[]): number {
-    const code = attackDamageService.magicDeviationRule(rules)?.code;
+    const code = stateSpecQueryService.deviationStateCode(rules);
     if (!sourceKey || !code) {
       return -1;
     }
@@ -64,7 +64,7 @@ export class SpellDeviationService {
   }
 
   strengthOnSource(states: CharacterStateValue[], sourceKey: string, rules: Rule[]): number {
-    const code = attackDamageService.magicDeviationRule(rules)?.code;
+    const code = stateSpecQueryService.deviationStateCode(rules);
     if (!sourceKey || !code) {
       return 0;
     }
@@ -79,7 +79,7 @@ export class SpellDeviationService {
   }
 
   grant(states: CharacterStateValue[], sourceKey: string, strength: number, rules: Rule[]): CharacterStateValue | null {
-    const code = attackDamageService.magicDeviationRule(rules)?.code;
+    const code = stateSpecQueryService.deviationStateCode(rules);
     if (!sourceKey || strength <= 0 || !code) {
       return null;
     }
@@ -94,7 +94,7 @@ export class SpellDeviationService {
   }
 
   decay(state: CharacterStateValue, rules: Rule[]): CharacterStateValue | null {
-    const code = attackDamageService.magicDeviationRule(rules)?.code;
+    const code = stateSpecQueryService.deviationStateCode(rules);
     if (!code || state.stateRuleCode !== code) {
       return state;
     }
@@ -107,7 +107,7 @@ export class SpellDeviationService {
   }
 
   decayPatches(states: CharacterStateValue[], rules: Rule[]): { index: number; next: CharacterStateValue | null }[] {
-    const code = attackDamageService.magicDeviationRule(rules)?.code;
+    const code = stateSpecQueryService.deviationStateCode(rules);
     if (!code) return [];
     const patches: { index: number; next: CharacterStateValue | null }[] = [];
     for (const [index, state] of states.entries()) {

@@ -4,6 +4,7 @@ import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpe
 import type { AbilityType } from '@/modules/Roleplay/Rule/Enum/Ability/AbilityType';
 import type { ActionComponent } from '@/modules/Roleplay/Rule/Dto/Ability/ActionComponent';
 import type { Formula } from '@/modules/Roleplay/Rule/Dto/Ability/Formula';
+import type { ScalarCondition } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFormula';
 import type { Requirement } from '@/modules/Roleplay/Rule/Dto/Ability/Requirement';
 import type { Grant } from '@/modules/Roleplay/Rule/Dto/Ability/Grant';
 import type { ItemSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemSpec';
@@ -75,6 +76,7 @@ export class RuleValidationService {
       ...this.validateItemModifierStructure(effective),
       ...this.validateWeaponDodgeBenefit(effective),
       ...this.validateCheckStructure(effective),
+      ...this.validateStateStructure(effective),
       ...this.validateDamageTypeStructure(effective),
       ...this.validateAgeStructure(effective),
       ...this.validateSenseStructure(effective),
@@ -562,6 +564,132 @@ export class RuleValidationService {
     return errors;
   }
 
+  /**
+   * Структура состояния: тики, параметры и `state_modify` в новой форме.
+   * Старые флаги и `damage_over_time` в `effects` новая публикация не принимает.
+   */
+  validateStateStructure(rules: Rule[]): { ruleCode: string; ruleName: string; message: string }[] {
+    const errors: { ruleCode: string; ruleName: string; message: string }[] = [];
+    const byCode = new Map(rules.map((rule) => [rule.code, rule]));
+    const serverChecks = new Set<string>();
+    const legacy = [
+      'blood_loss',
+      'decline_weakness',
+      'decline_disabled',
+      'decline_unconscious',
+      'burning',
+      'poisoning',
+      'magic_deviation',
+    ];
+    for (const rule of rules) {
+      if (rule.type !== 'state') continue;
+      const spec = rule.spec as StateSpec | undefined;
+      if (!spec) continue;
+      const fail = (message: string) => errors.push({ ruleCode: rule.code, ruleName: rule.name, message });
+
+      for (const flag of legacy) {
+        if ((spec as unknown as Record<string, unknown>)[flag] !== undefined) {
+          fail(`устаревшее поле «${flag}»: поведение задаётся тиками и параметрами`);
+        }
+      }
+      if (spec.value_type !== 'number' && (spec.value_min != null || spec.value_max != null)) {
+        fail('диапазон значения допустим только для number');
+      }
+      if (typeof spec.value_min === 'number' && typeof spec.value_max === 'number' && spec.value_min > spec.value_max) {
+        fail('минимум значения больше максимума');
+      }
+
+      const parameterCodes = new Set<string>();
+      for (const parameter of spec.parameters ?? []) {
+        if (!parameter.code) fail('параметр без кода');
+        if (parameter.code === 'value') fail('код «value» зарезервирован под значение строки');
+        if (parameterCodes.has(parameter.code)) fail(`параметр «${parameter.code}» объявлен дважды`);
+        parameterCodes.add(parameter.code);
+        if (parameter.code === 'duration' && parameter.type !== 'duration') {
+          fail('код «duration» обязан иметь тип duration');
+        }
+        if (parameter.required === true && parameter.default !== undefined) {
+          fail(`параметр «${parameter.code}»: обязательный не задаёт default`);
+        }
+        if (typeof parameter.min === 'number' && typeof parameter.max === 'number' && parameter.min > parameter.max) {
+          fail(`параметр «${parameter.code}»: минимум больше максимума`);
+        }
+      }
+
+      const effects = spec.effects ?? [];
+      if (effects.some((effect) => effect.type === 'damage_over_time')) {
+        fail('damage_over_time задаётся только в тиках');
+      }
+      const setTargets = new Set<string>();
+      for (const effect of effects) {
+        if (effect.type !== 'state_modify') continue;
+        const key = `${effect.target_state_code}:${effect.target}`;
+        if (!effect.target_state_code) fail('state_modify без целевого состояния');
+        if (effect.target === 'decay') {
+          if (effect.operation !== 'set') fail('цель decay принимает только операцию set');
+          if (!effect.decay) fail('цель decay с set требует новое затухание');
+        } else if (!effect.value) {
+          fail(`state_modify цели ${effect.target} требует формулу value`);
+        }
+        if (effect.operation === 'set') {
+          if (setTargets.has(key)) fail(`второй set на «${key}»`);
+          setTargets.add(key);
+        }
+      }
+
+      let dots = 0;
+      for (const tick of spec.ticks ?? []) {
+        if (tick.type === 'damage_over_time') dots += 1;
+        if (tick.type === 'state_add' && !tick.target_state_code) fail('state_add без целевого состояния');
+        if (tick.type === 'state_raise') {
+          if (!tick.target_state_code) fail('state_raise без целевого состояния');
+          if (!(tick.every > 0)) fail('state_raise: шаг должен быть положительным');
+        }
+        if (tick.type === 'state_value_step' && !(tick.amount as { type?: string } | undefined)) {
+          fail('state_value_step без формулы шага');
+        }
+        if (tick.type === 'parameter_check') {
+          if (!tick.parameter) fail('parameter_check без параметра');
+          else if (!parameterCodes.has(tick.parameter)) {
+            fail(`parameter_check: параметр «${tick.parameter}» не объявлен`);
+          }
+          if (!tick.check_code) fail('parameter_check без проверки');
+        }
+        if (tick.type === 'state_check') {
+          if (!tick.target_state_code) fail('state_check без целевого состояния');
+          if (!tick.check_code) fail('state_check без проверки');
+          if (!(tick.step > 0)) fail('state_check: шаг должен быть положительным');
+        }
+      }
+      if (dots > 1) fail('у состояния допустим только один damage_over_time');
+
+      if (spec.increase_check_code) serverChecks.add(spec.increase_check_code);
+      if (spec.maim === true && spec.check_code) serverChecks.add(spec.check_code);
+      for (const tick of spec.ticks ?? []) {
+        if (tick.type === 'parameter_check' || tick.type === 'state_check') serverChecks.add(tick.check_code);
+      }
+    }
+
+    for (const code of serverChecks) {
+      const check = byCode.get(code);
+      const checkSpec = check ? checkResolutionService.asCheckSpec(check) : null;
+      if (!checkSpec) {
+        errors.push({ ruleCode: code, ruleName: check?.name ?? code, message: 'серверная проверка не найдена' });
+        continue;
+      }
+      const characteristic = checkResolutionService.resolveCheckCharacteristicCode(code, rules, null);
+      if (!characteristic && !checkSpec.roll_pool) {
+        errors.push({
+          ruleCode: code,
+          ruleName: check?.name ?? code,
+          message: 'серверная проверка без характеристики обязана задать roll_pool',
+        });
+      }
+    }
+
+    return errors;
+  }
+
   /** Цикл наследования и обязательные поля проверки. */
   validateCheckStructure(rules: Rule[]): { ruleCode: string; ruleName: string; message: string }[] {
     const errors: { ruleCode: string; ruleName: string; message: string }[] = [];
@@ -584,6 +712,40 @@ export class RuleValidationService {
           ruleName: rule.name,
           message: 'сложность из состояния требует state_code',
         });
+      }
+      if (spec.roll_pool) {
+        if (!(spec.roll_pool.dice_count > 0)) {
+          errors.push({ ruleCode: rule.code, ruleName: rule.name, message: 'пул проверки: число кубов больше нуля' });
+        }
+        if (spec.roll_pool.die_faces != null && !(spec.roll_pool.die_faces >= 2)) {
+          errors.push({ ruleCode: rule.code, ruleName: rule.name, message: 'пул проверки: граней не меньше двух' });
+        }
+        const chain = checkResolutionService.resolveCheckCharacteristicCode(rule.code, rules, null);
+        if (chain) {
+          errors.push({
+            ruleCode: rule.code,
+            ruleName: rule.name,
+            message: 'свой пул допустим только без характеристики',
+          });
+        }
+      }
+      const roleByCode = new Map<string, string>();
+      for (const outcome of spec.outcomes ?? []) {
+        if (!outcome.role) continue;
+        if (!outcome.state_rule_code) {
+          errors.push({ ruleCode: rule.code, ruleName: rule.name, message: 'роль исхода без состояния' });
+          continue;
+        }
+        const previous = roleByCode.get(outcome.state_rule_code);
+        if (previous && previous !== outcome.role) {
+          errors.push({
+            ruleCode: rule.code,
+            ruleName: rule.name,
+            message: `состояние «${outcome.state_rule_code}» имеет разные роли упадка`,
+          });
+          continue;
+        }
+        roleByCode.set(outcome.state_rule_code, outcome.role);
       }
       if (spec.attached_rule_codes) {
         const byAnyCode = new Map(rules.map((entry) => [entry.code, entry]));
@@ -1378,6 +1540,28 @@ export class RuleValidationService {
               collect({ code: decay.characteristic_code, type: 'characteristic' });
             }
           }
+          if (effect.type === 'state_modify') {
+            collect({ code: effect.target_state_code, type: 'state' });
+            if (effect.value) this.walkFormula(effect.value, 'state', collect);
+            if (effect.source_code) collect({ code: effect.source_code, type: 'source' });
+          }
+        }
+        for (const tick of state.ticks ?? []) {
+          if (tick.type === 'state_add' || tick.type === 'state_raise' || tick.type === 'state_check') {
+            collect({ code: tick.target_state_code, type: 'state' });
+          }
+          if (tick.type === 'parameter_check' || tick.type === 'state_check') {
+            collect({ code: tick.check_code, type: 'check' });
+          }
+          if (tick.type === 'state_add' || tick.type === 'state_value_step') {
+            this.walkFormula(tick.amount, 'state', collect);
+          }
+          if (tick.type === 'parameter_check' && tick.difficulty) {
+            this.walkFormula(tick.difficulty, 'state', collect);
+          }
+          if (tick.type === 'damage_over_time' && tick.damage_type_code) {
+            collect({ code: tick.damage_type_code, type: 'damage_type' });
+          }
         }
         break;
       }
@@ -1497,28 +1681,73 @@ export class RuleValidationService {
     collect: (ref: RefExpectation) => void,
   ): void {
     if (!node || typeof node !== 'object') return;
-    if (node.type === 'characteristic' && node.characteristic_code) {
-      collect({ code: node.characteristic_code, type: 'characteristic' });
+    switch (node.type) {
+      case 'characteristic':
+        if (node.characteristic_code) collect({ code: node.characteristic_code, type: 'characteristic' });
+        break;
+      case 'to_scalar':
+        this.walkFormula(node.value, _expected, collect);
+        break;
+      case 'characteristic_size':
+      case 'characteristic_size_positive':
+      case 'characteristic_floor_div':
+        if (node.characteristic_code) collect({ code: node.characteristic_code, type: 'characteristic' });
+        break;
+      case 'characteristic_size_gap':
+        if (node.characteristic_code_from) collect({ code: node.characteristic_code_from, type: 'characteristic' });
+        if (node.characteristic_code_to) collect({ code: node.characteristic_code_to, type: 'characteristic' });
+        break;
+      case 'ability_level':
+        if (node.ability_code) collect({ code: node.ability_code, type: 'ability' });
+        break;
+      case 'actionCharacteristic':
+        if (node.characteristic) collect({ code: node.characteristic, type: 'characteristic' });
+        break;
+      case 'state_field':
+        if (node.state_code) collect({ code: node.state_code, type: 'state' });
+        break;
+      case 'state_total':
+        if (node.state_code) collect({ code: node.state_code, type: 'state' });
+        break;
+      case 'add':
+        if ('items' in node) {
+          for (const item of node.items) this.walkFormula(item, _expected, collect);
+        } else {
+          for (const item of node.expressions) this.walkFormula(item, _expected, collect);
+        }
+        break;
+      case 'subtract':
+      case 'multiply':
+      case 'min':
+      case 'max':
+        for (const item of node.items) this.walkFormula(item, _expected, collect);
+        break;
+      case 'floor_div':
+        this.walkFormula(node.dividend, _expected, collect);
+        this.walkFormula(node.divisor, _expected, collect);
+        break;
+      case 'clamp':
+        this.walkFormula(node.value, _expected, collect);
+        if (node.min) this.walkFormula(node.min, _expected, collect);
+        if (node.max) this.walkFormula(node.max, _expected, collect);
+        break;
+      case 'if':
+        this.walkFormulaCondition(node.condition, collect);
+        this.walkFormula(node.then, _expected, collect);
+        this.walkFormula(node.else, _expected, collect);
+        break;
+      default:
+        break;
     }
-    if (node.type === 'to_scalar') this.walkFormula(node.value, _expected, collect);
-    if (node.type === 'characteristic_size' && node.characteristic_code) {
-      collect({ code: node.characteristic_code, type: 'characteristic' });
+  }
+
+  private walkFormulaCondition(condition: ScalarCondition, collect: (ref: RefExpectation) => void): void {
+    if (condition.type === 'gte') {
+      this.walkFormula(condition.left, 'characteristic', collect);
+      this.walkFormula(condition.right, 'characteristic', collect);
     }
-    if (node.type === 'characteristic_size_positive' && node.characteristic_code) {
-      collect({ code: node.characteristic_code, type: 'characteristic' });
-    }
-    if (node.type === 'characteristic_size_gap') {
-      if (node.characteristic_code_from) collect({ code: node.characteristic_code_from, type: 'characteristic' });
-      if (node.characteristic_code_to) collect({ code: node.characteristic_code_to, type: 'characteristic' });
-    }
-    if (node.type === 'characteristic_floor_div' && node.characteristic_code) {
-      collect({ code: node.characteristic_code, type: 'characteristic' });
-    }
-    if (node.type === 'ability_level' && node.ability_code) {
-      collect({ code: node.ability_code, type: 'ability' });
-    }
-    if (node.type === 'actionCharacteristic' && node.characteristic) {
-      collect({ code: node.characteristic, type: 'characteristic' });
+    if (condition.type === 'state_present') {
+      collect({ code: condition.state_code, type: 'state' });
     }
   }
 
@@ -1650,9 +1879,10 @@ export class RuleValidationService {
         collect({ code: grant.source_code, type: 'source' });
       }
     }
-    if (grant.type === 'state_modify' && grant.state_code) {
-      collect({ code: grant.state_code, type: 'state' });
-      this.walkFormula(grant.amount, 'characteristic', collect);
+    if (grant.type === 'state_modify') {
+      collect({ code: grant.target_state_code, type: 'state' });
+      const formula = grant.value;
+      if (formula) this.walkFormula(formula, 'characteristic', collect);
       if (grant.source_code) {
         collect({ code: grant.source_code, type: 'source' });
       }

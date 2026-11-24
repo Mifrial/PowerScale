@@ -836,6 +836,54 @@ describe('sourceCapOf', () => {
       size: 0,
     });
   });
+
+  it('штраф магического отклонения снижает потолок мощи своего источника', () => {
+    const deviation: Rule = {
+      mechanics: [],
+      id: null,
+      code: 'core-magic-deviation',
+      type: 'state',
+      name: 'Магическое отклонение',
+      description: '',
+      spaceId: 1,
+      spec: {
+        value_type: 'number',
+        aggregation: 'independent',
+        effects: [],
+        ticks: [
+          {
+            type: 'state_value_step',
+            field: 'value',
+            amount: { type: 'fixed', value: -1 },
+            remove_at_zero: true,
+          },
+        ],
+      },
+      createdAt: 1,
+    };
+    const v = version(3, { base: 5, size: 0 });
+    v.inventory.push({
+      id: 4,
+      ruleCode: 'magic-core',
+      quantity: 1,
+      equipped: true,
+      parameters: { power: { base: 5, size: 0 } },
+    });
+    v.states = [{ stateRuleCode: 'core-magic-deviation', value: 2, boundSourceKey: 'inventory:3' }];
+
+    expect(
+      spellCastOptionsService.sourceCapOf(v, overview, [core, deviation], [], 'inventory:3', 'magic-power'),
+    ).toEqual({
+      base: 3,
+      size: 0,
+    });
+    expect(
+      spellCastOptionsService.sourceCapOf(v, overview, [core, deviation], [], 'inventory:4', 'magic-power'),
+    ).toEqual({
+      base: 5,
+      size: 0,
+    });
+  });
 });
 
 describe('clampToAtMost', () => {

@@ -117,7 +117,11 @@ Wide attack requires at least one target and a defender key for every target. Ea
 
 `ActionEffect` is a partial runtime contract for resource changes, states, damage and process transitions. Effects may be immediate or remain for a defined turn/session lifetime. State aggregation follows the rule (`sum`, `max`, `independent`); DOT consumes turns and, when it applies an authoritative effect, updates actual Character/NPC state. Only process/turn markers remain in Game state.
 
-Потеря сознания может возникать не только из `check-exhaustion.outcomes`: дробящий урон вправе напрямую записать `unconscious` через mechanic payload (`blunt_unconscious`) при своих порогах. Это разрешённый второй producer; прямые записи состояний из типов урона/механик не отменяют исходы проверки и фиксируются как явные исключения.
+Конец хода идёт одним тиковым конвейером `GameTurnTickStates` по `StateSpec.ticks`: `state_add`, `state_raise`, `state_value_step`, `parameter_check`, `state_check`, затем `damage_over_time`. Тики работают по рабочей копии листа, после каждой операции пересобирая `stateFields` по зафиксированному плану `state_modify`; в базовый лист пишутся только накопленные persistable-операции. Отдельных тиковых путей крови, горения и яда больше нет: кровопотеря, истощение, свёртывание, увечье, яд и отклонение — строки и тики своих карточек. Урон DOT идёт через `GameStrikeConsequences` (стойкость, хуки типа урона, остаток повреждений), без броска попадания и без защиты.
+
+Лист владельца считается срезом его ревизии (`snapshot.rulesRevision`/`spaceId`): персонаж или NPC может жить на другой ревизии, чем игра. Карточка действия/заклинания, цена и хуки остаются на ревизии игры.
+
+Потеря сознания может возникать не только из `check-exhaustion.outcomes`: дробящий урон вправе напрямую записать `unconscious` через mechanic payload (`blunt_unconscious`) при своих порогах. Это разрешённый второй producer; прямые записи состояний из типов урона/механик не отменяют исходы проверки и фиксируются как явные исключения. «Без сознания» читается как роль `unconscious` верхнего исхода `StateDeclineGroup` по effective-строкам, а не по флагу спеки.
 
 ### Movement
 

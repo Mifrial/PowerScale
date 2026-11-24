@@ -94,6 +94,7 @@ final class GameSpellCastDamage
         }
 
         $target = $prepared->damageTarget;
+        $owner = $target['owner'];
         $resistance = $this->rules->defense->resistanceByType(
             $game,
             $damage->getDamageTypeCode(),
@@ -121,6 +122,7 @@ final class GameSpellCastDamage
             $injury,
             $target['type'] === 'npc' ? $target['choices'] : null,
             $target['type'] === 'npc' ? $target['version'] : null,
+            $owner,
         );
         $endurance = $this->rules->data->enduranceOf(
             $game->getSpaceId(),
@@ -130,6 +132,7 @@ final class GameSpellCastDamage
             $target['type'] === 'npc' ? $target['sheet'] : null,
             $target['type'] === 'npc' ? $target['choices'] : null,
             $target['type'] === 'npc' ? $target['version'] : null,
+            $owner,
         );
         $effects = $this->consequences->effects(
             $game,
@@ -140,6 +143,8 @@ final class GameSpellCastDamage
             $damage->getDamageTypeCode(),
             true,
             $endurance,
+            false,
+            $owner,
         );
 
         return [

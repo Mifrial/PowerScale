@@ -11,7 +11,10 @@ namespace Mifrial\Roleplay\Character\Service;
 use Mifrial\Roleplay\Character\Dto\CharacterResolvedRule;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Character\Exception\CharacterInvalidException;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\DamageOverTimeTick;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\StateParameter;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
+use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
  * Пишет sheet.states: putState дописывает строку, putDamageSplit заменяет остаток и прибавляет истощение.
@@ -46,10 +49,12 @@ final class CharacterActualStateRows
                 'bandage',
                 'boundSourceKey',
                 'clotting',
+                'dotTurnsLeft',
                 'heldBy',
                 'internal',
                 'kind',
                 'maim',
+                'parameters',
                 'stateRuleCode',
                 'value',
             ];
@@ -84,7 +89,17 @@ final class CharacterActualStateRows
                 continue;
             }
 
-            $allowed = ['aided', 'bandage', 'clotting', 'dotTurnsLeft', 'heldBy', 'internal', 'maim', 'value'];
+            $allowed = [
+                'aided',
+                'bandage',
+                'clotting',
+                'dotTurnsLeft',
+                'heldBy',
+                'internal',
+                'maim',
+                'parameters',
+                'value',
+            ];
             if (!in_array($key, $allowed, true)) {
                 throw new CharacterInvalidException('Character patch operation is invalid');
             }
@@ -229,15 +244,6 @@ final class CharacterActualStateRows
             return $sheet;
         }
 
-        if ($this->isDecline($spec)) {
-            $rows = $this->withoutDecline($rows, $slice);
-        }
-
-        $suppressed = $spec->getSuppressedStateCodes();
-        if ($suppressed !== []) {
-            $rows = $this->withoutCodes($rows, $suppressed);
-        }
-
         $row = $this->row($code, $operation, $spec);
         $aggregation = $spec->getAggregation();
         $index = ($aggregation === 'sum' || $aggregation === 'max') ? $this->firstRow($rows, $code) : null;
@@ -246,32 +252,37 @@ final class CharacterActualStateRows
             $existingId = is_array($existing) ? ($existing['id'] ?? null) : null;
             $row['id'] = is_int($existingId) && $existingId >= 1 ? $existingId : $this->nextId($rows);
             if (isset($existing['value'], $row['value'])) {
-                $row['value'] = $this->mergedValue($existing['value'], $row['value'], $aggregation);
+                $row['value'] = $this->clampValue(
+                    $this->mergedValue($existing['value'], $row['value'], $aggregation),
+                    $spec,
+                );
             }
 
+            $row = $this->withParameters(
+                $row,
+                $operation['parameters'] ?? null,
+                $spec,
+                is_array($existing['parameters'] ?? null) ? $existing['parameters'] : [],
+                false,
+            );
             $rows[$index] = $row;
             $sheet['states'] = $rows;
 
             return $sheet;
         }
 
+        $row = $this->withParameters(
+            $row,
+            $operation['parameters'] ?? null,
+            $spec,
+            [],
+            true,
+        );
         $row['id'] = $this->nextId($rows);
         $rows[] = $row;
         $sheet['states'] = $rows;
 
         return $sheet;
-    }
-
-    /**
-     * Упадок сил: на листе остаётся одно такое состояние.
-     *
-     * @param StateSpec $spec Карточка.
-     *
-     * @return bool true, если карточка из группы упадка.
-     */
-    private function isDecline(StateSpec $spec): bool
-    {
-        return $spec->isDeclineWeakness() || $spec->isDeclineDisabled() || $spec->isDeclineUnconscious();
     }
 
     /**
@@ -294,53 +305,6 @@ final class CharacterActualStateRows
         }
 
         return false;
-    }
-
-    /**
-     * Убирает строки перечисленных кодов.
-     *
-     * @param array<int, mixed> $rows Строки.
-     * @param array $codes Коды.
-     *
-     * @return array<int, mixed> Строки.
-     */
-    private function withoutCodes(array $rows, array $codes): array
-    {
-        $kept = [];
-        foreach ($rows as $row) {
-            $code = is_array($row) ? ($row['stateRuleCode'] ?? null) : null;
-            if (is_string($code) && in_array($code, $codes, true)) {
-                continue;
-            }
-
-            $kept[] = $row;
-        }
-
-        return $kept;
-    }
-
-    /**
-     * Снимает другие состояния упадка.
-     *
-     * @param array<int, mixed> $rows Строки.
-     * @param CharacterRuleSlice $slice Срез.
-     *
-     * @return array<int, mixed> Строки.
-     */
-    private function withoutDecline(array $rows, CharacterRuleSlice $slice): array
-    {
-        $kept = [];
-        foreach ($rows as $row) {
-            $code = is_array($row) ? ($row['stateRuleCode'] ?? null) : null;
-            $spec = is_string($code) ? $slice->findLive($code)?->getSpec() : null;
-            if ($spec instanceof StateSpec && $this->isDecline($spec)) {
-                continue;
-            }
-
-            $kept[] = $row;
-        }
-
-        return $kept;
     }
 
     /**
@@ -421,7 +385,10 @@ final class CharacterActualStateRows
         }
 
         if ($valueType === 'number') {
-            return $this->numberRow($code, $operation);
+            $row = $this->numberRow($code, $operation);
+            $row['value'] = $this->clampValue($row['value'], $spec);
+
+            return $row;
         }
 
         if ($valueType === 'dimensional') {
@@ -749,6 +716,319 @@ final class CharacterActualStateRows
     }
 
     /**
+     * Параметры экземпляра: входящие поверх лежащих, затем дефолты схемы.
+     *
+     * @param array<string, mixed> $row Строка.
+     * @param mixed $incoming Параметры операции или null.
+     * @param StateSpec $spec Карточка.
+     * @param array<string, mixed> $existing Лежащие параметры.
+     * @param bool $creating Новая строка.
+     *
+     * @return array<string, mixed> Строка.
+     *
+     * @throws CharacterInvalidException Если код, тип или граница неверны.
+     */
+    private function withParameters(
+        array $row,
+        mixed $incoming,
+        StateSpec $spec,
+        array $existing,
+        bool $creating,
+    ): array {
+        $parameters = $existing;
+        foreach ($this->incomingParameters($incoming) as $code => $value) {
+            $parameter = $this->parameterOf($spec, $code);
+            if ($parameter === null && !($code === 'period_left' && $this->hasDamageOverTime($spec))) {
+                throw new CharacterInvalidException('Character state parameter is invalid');
+            }
+
+            if ($parameter !== null) {
+                $this->assertParameter($parameter, $value, $creating);
+            }
+
+            if ($code === 'period_left' && !$this->hasDamageOverTime($spec)) {
+                throw new CharacterInvalidException('Character state parameter is invalid');
+            }
+
+            if ($code === 'period_left' && (!is_int($value) || $value < 0)) {
+                throw new CharacterInvalidException('Character state parameter is invalid');
+            }
+
+            $parameters[$code] = $value;
+        }
+
+        foreach ($spec->getParameters() as $parameter) {
+            $code = $parameter->getCode();
+            if (array_key_exists($code, $parameters)) {
+                $this->assertParameter($parameter, $parameters[$code], $creating);
+                continue;
+            }
+
+            if ($parameter->isRequired() && !$parameter->hasDefault()) {
+                throw new CharacterInvalidException('Character state parameter is required');
+            }
+
+            if ($parameter->hasDefault()) {
+                $parameters[$code] = $parameter->getDefault();
+            }
+        }
+
+        if ($parameters !== []) {
+            $row['parameters'] = $parameters;
+        }
+
+        return $row;
+    }
+
+    /**
+     * Входящие параметры как map.
+     *
+     * @param mixed $incoming Значение.
+     *
+     * @return array<string, mixed> Параметры.
+     *
+     * @throws CharacterInvalidException Если форма чужая.
+     */
+    private function incomingParameters(mixed $incoming): array
+    {
+        if ($incoming === null) {
+            return [];
+        }
+
+        if (!is_array($incoming) || ($incoming !== [] && array_is_list($incoming))) {
+            throw new CharacterInvalidException('Character state parameters are invalid');
+        }
+
+        return $incoming;
+    }
+
+    /**
+     * Параметр схемы по коду.
+     *
+     * @param StateSpec $spec Карточка.
+     * @param string $code Код.
+     *
+     * @return StateParameter|null Параметр.
+     */
+    private function parameterOf(StateSpec $spec, string $code): ?StateParameter
+    {
+        foreach ($spec->getParameters() as $parameter) {
+            if ($parameter->getCode() === $code) {
+                return $parameter;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Проверка типа и границ параметра.
+     *
+     * @param StateParameter $parameter Параметр.
+     * @param mixed $value Значение.
+     * @param bool $creating Новая строка.
+     *
+     * @return void
+     *
+     * @throws CharacterInvalidException Если тип или граница неверны.
+     */
+    private function assertParameter(StateParameter $parameter, mixed $value, bool $creating): void
+    {
+        $type = $parameter->getType();
+        if ($type === 'int') {
+            if (!is_int($value)) {
+                throw new CharacterInvalidException('Character state parameter is invalid');
+            }
+
+            $this->assertBounds($parameter, $value);
+
+            return;
+        }
+
+        if ($type === 'duration') {
+            if ($value !== null && (!is_int($value) || ($creating && $value < 1) || (!$creating && $value < 0))) {
+                throw new CharacterInvalidException('Character state parameter is invalid');
+            }
+
+            return;
+        }
+
+        if ($type === 'bool') {
+            if (!is_bool($value)) {
+                throw new CharacterInvalidException('Character state parameter is invalid');
+            }
+
+            return;
+        }
+
+        if ($type === 'string' || $type === 'damage_type') {
+            if (!is_string($value)) {
+                throw new CharacterInvalidException('Character state parameter is invalid');
+            }
+
+            return;
+        }
+
+        if ($type === 'holder') {
+            $this->assertHolder($value);
+
+            return;
+        }
+
+        if ($type === 'periodicity' || $type === 'decay' || $type === 'dimensional') {
+            $this->assertStructured($type, $value);
+
+            return;
+        }
+
+        throw new CharacterInvalidException('Character state parameter is invalid');
+    }
+
+    /**
+     * Границы числа.
+     *
+     * @param StateParameter $parameter Параметр.
+     * @param int $value Значение.
+     *
+     * @return void
+     *
+     * @throws CharacterInvalidException Если выход за границы.
+     */
+    private function assertBounds(StateParameter $parameter, int $value): void
+    {
+        if (
+            ($parameter->getMin() !== null && $value < $parameter->getMin())
+            || ($parameter->getMax() !== null && $value > $parameter->getMax())
+        ) {
+            throw new CharacterInvalidException('Character state parameter is invalid');
+        }
+    }
+
+    /**
+     * Держатель: null, строка или пара kind/id.
+     *
+     * @param mixed $value Значение.
+     *
+     * @return void
+     *
+     * @throws CharacterInvalidException Если форма чужая.
+     */
+    private function assertHolder(mixed $value): void
+    {
+        if ($value === null || is_string($value)) {
+            return;
+        }
+
+        if (!is_array($value) || array_is_list($value)) {
+            throw new CharacterInvalidException('Character state parameter is invalid');
+        }
+
+        $kind = $value['kind'] ?? null;
+        $id = $value['id'] ?? null;
+        if (!is_string($kind) || $kind === '' || !is_int($id) || $id < 1) {
+            throw new CharacterInvalidException('Character state parameter is invalid');
+        }
+    }
+
+    /**
+     * Структурные параметры periodicity/decay/dimensional.
+     *
+     * @param string $type Тип.
+     * @param mixed $value Значение.
+     *
+     * @return void
+     *
+     * @throws CharacterInvalidException Если форма чужая.
+     */
+    private function assertStructured(string $type, mixed $value): void
+    {
+        if ($type === 'dimensional' && $value instanceof DimensionalNumber) {
+            return;
+        }
+
+        if (!is_array($value) || array_is_list($value)) {
+            throw new CharacterInvalidException('Character state parameter is invalid');
+        }
+
+        if ($type === 'dimensional') {
+            if (!is_int($value['base'] ?? null) || !is_int($value['size'] ?? null)) {
+                throw new CharacterInvalidException('Character state parameter is invalid');
+            }
+
+            return;
+        }
+
+        if ($type === 'periodicity') {
+            $step = $value['step'] ?? null;
+            if (
+                ($value['kind'] ?? null) !== 'literal' || !is_int($value['value'] ?? null)
+                || !is_string($step) || $step === ''
+            ) {
+                throw new CharacterInvalidException('Character state parameter is invalid');
+            }
+
+            return;
+        }
+
+        $kind = $value['kind'] ?? null;
+        if (!in_array($kind, ['fixed', 'dimensional'], true)) {
+            throw new CharacterInvalidException('Character state parameter is invalid');
+        }
+
+        if ($kind === 'fixed' && !is_int($value['value'] ?? null)) {
+            throw new CharacterInvalidException('Character state parameter is invalid');
+        }
+
+        if (
+            $kind === 'dimensional'
+            && (!is_array($value['value'] ?? null)
+                || !is_int($value['value']['base'] ?? null)
+                || !is_int($value['value']['size'] ?? null))
+        ) {
+            throw new CharacterInvalidException('Character state parameter is invalid');
+        }
+    }
+
+    /**
+     * Есть тик периодического урона.
+     *
+     * @param StateSpec $spec Карточка.
+     *
+     * @return bool Значение.
+     */
+    private function hasDamageOverTime(StateSpec $spec): bool
+    {
+        foreach ($spec->getTicks() as $tick) {
+            if ($tick instanceof DamageOverTimeTick) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Clamp числа карточки.
+     *
+     * @param int $value Значение.
+     * @param StateSpec $spec Карточка.
+     *
+     * @return int Число.
+     */
+    private function clampValue(int $value, StateSpec $spec): int
+    {
+        if ($spec->getValueMin() !== null) {
+            $value = max($value, $spec->getValueMin());
+        }
+
+        if ($spec->getValueMax() !== null) {
+            $value = min($value, $spec->getValueMax());
+        }
+
+        return $value;
+    }
+
+    /**
      * Sidecar раны, если поля переданы.
      *
      * @param array<string, mixed> $operation Операция.
@@ -852,17 +1132,66 @@ final class CharacterActualStateRows
             throw new CharacterInvalidException('Character state was not found');
         }
 
-        $this->assertMaimKey($operation, $this->specOf($slice, $code));
+        $spec = $this->specOf($slice, $code);
+        $this->assertMaimKey($operation, $spec);
 
-        foreach (['value', 'bandage', 'clotting', 'internal', 'aided', 'heldBy', 'dotTurnsLeft', 'maim'] as $field) {
+        foreach (['bandage', 'clotting', 'internal', 'aided', 'heldBy', 'dotTurnsLeft', 'maim'] as $field) {
             if (array_key_exists($field, $operation)) {
                 $rows[$index][$field] = $operation[$field];
             }
         }
 
+        if (array_key_exists('value', $operation)) {
+            $rows[$index]['value'] = $this->patchValue($operation['value'], $spec);
+        }
+
+        $existingParameters = is_array($rows[$index]['parameters'] ?? null) ? $rows[$index]['parameters'] : [];
+        $rows[$index] = $this->withParameters(
+            $rows[$index],
+            $operation['parameters'] ?? null,
+            $spec,
+            $existingParameters,
+            false,
+        );
+
         $sheet['states'] = $rows;
 
         return $sheet;
+    }
+
+    /**
+     * Значение патча по типу карточки.
+     *
+     * @param mixed $value Значение.
+     * @param StateSpec $spec Карточка.
+     *
+     * @return int|array{base: int, size: int} Значение.
+     *
+     * @throws CharacterInvalidException Если тип или форма чужие.
+     */
+    private function patchValue(mixed $value, StateSpec $spec): int|array
+    {
+        if ($spec->getValueType() === 'number') {
+            if (!is_int($value)) {
+                throw new CharacterInvalidException('Character state value is invalid');
+            }
+
+            return $this->clampValue($value, $spec);
+        }
+
+        if ($spec->getValueType() === 'dimensional') {
+            $keys = is_array($value) ? array_keys($value) : [];
+            sort($keys);
+            $base = is_array($value) ? ($value['base'] ?? null) : null;
+            $size = is_array($value) ? ($value['size'] ?? null) : null;
+            if ($keys !== ['base', 'size'] || !is_int($base) || !is_int($size)) {
+                throw new CharacterInvalidException('Character state value is invalid');
+            }
+
+            return ['base' => $base, 'size' => $size];
+        }
+
+        throw new CharacterInvalidException('Character state value is invalid');
     }
 
     /**

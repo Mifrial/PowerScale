@@ -30,7 +30,14 @@ describe('CharacterHttpViewService.statesFromSheet', () => {
           sourceRuleCode: 'heightened-senses',
         },
       ]),
-    ).toEqual([{ stateRuleCode: 'sharpened-senses', runtime: true, runtimeId: '12:sharpened-senses' }]);
+    ).toEqual([
+      {
+        stateRuleCode: 'sharpened-senses',
+        runtime: true,
+        runtimeId: '12:sharpened-senses',
+        sourceRuleCode: 'heightened-senses',
+      },
+    ]);
   });
 });
 

@@ -61,6 +61,7 @@ final class GameStrikeParticipants
      * @return array{
      *     actualVersion: int,
      *     rulesRevision: int,
+     *     spaceId: int,
      *     choices: array<string, mixed>,
      *     sheet: array<string, mixed>
      * } Снимок.
@@ -78,6 +79,7 @@ final class GameStrikeParticipants
         return [
             'actualVersion' => $record->getActualVersion(),
             'rulesRevision' => $record->getRulesRevision(),
+            'spaceId' => $record->getSpaceId(),
             'choices' => $record->getChoices(),
             'sheet' => $this->liveSheet($record, $runtimeStates),
         ];
@@ -119,6 +121,7 @@ final class GameStrikeParticipants
      * @param array<string, mixed>|null $npcSheet Лист NPC.
      * @param array<string, mixed>|null $npcChoices Выборы NPC.
      * @param int|null $sheetVersion Версия листа.
+     * @param CharacterRuleSlice|null $owner Срез владельца листа или null — ревизия игры.
      *
      * @return DimensionalNumber Стойкость.
      *
@@ -133,8 +136,9 @@ final class GameStrikeParticipants
         ?array $npcSheet,
         ?array $npcChoices,
         ?int $sheetVersion = null,
+        ?CharacterRuleSlice $owner = null,
     ): DimensionalNumber {
-        $slice = $this->slices->slice($spaceId, $rulesRevision);
+        $slice = $owner ?? $this->slices->slice($spaceId, $rulesRevision);
         $documents = $this->defenderDocuments($defenderKind, $defenderId, $npcSheet, $npcChoices, $sheetVersion);
         $value = $this->formulaContext($slice, $documents['sheet'], $documents['choices'], $documents['key'])
             ->findCharacteristic(GameStrikeCharacteristicCodes::enduranceCode($slice));

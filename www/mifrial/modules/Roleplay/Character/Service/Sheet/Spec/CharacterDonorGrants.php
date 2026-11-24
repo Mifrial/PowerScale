@@ -45,6 +45,28 @@ final class CharacterDonorGrants
     }
 
     /**
+     * Гранты блоков, активные на уровне: блок не выше купленного, но грант
+     * нижнего блока применяется только при `permanent`.
+     *
+     * @param CharacterResolvedRule $rule Способность.
+     * @param string $donorCode Код донора.
+     * @param int $level Купленный уровень.
+     *
+     * @return array<int, CharacterDonorGrant> Гранты.
+     */
+    public function activeForLevel(CharacterResolvedRule $rule, string $donorCode, int $level): array
+    {
+        $rows = [];
+        foreach ($this->getForLevel($rule, $donorCode, $level) as $donorGrant) {
+            if ($donorGrant->getBlockLevel() === $level || $donorGrant->getGrant()->isPermanent()) {
+                $rows[] = $donorGrant;
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
      * Плоский список. $level null — без фильтра.
      *
      * @param CharacterResolvedRule $rule Правило.

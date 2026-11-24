@@ -1,4 +1,5 @@
 import type { Formula } from '@/modules/Roleplay/Rule/Dto/Ability/Formula';
+import type { ScalarCondition } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFormula';
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
 
 /**
@@ -77,7 +78,57 @@ export function formulaLabel(
 
       return `${formulaLabel(formula.expression, resolveName, withActionSuffix)} ${sign}${Math.abs(formula.size_delta)} размера`;
     }
+    case 'state_field': {
+      const code = formula.state_code ? (resolveName(formula.state_code) ?? formula.state_code) : 'строка';
+      const field = formula.field.startsWith('parameters.') ? formula.field.slice('parameters.'.length) : formula.field;
+
+      return `${code}.${field}`;
+    }
+    case 'target_field':
+      return `цель.${formula.field.startsWith('parameters.') ? formula.field.slice('parameters.'.length) : formula.field}`;
+    case 'state_total': {
+      const name = resolveName(formula.state_code) ?? formula.state_code;
+
+      return `сумма ${name}`;
+    }
+    case 'subtract':
+      return formula.items.map((entry) => formulaLabel(entry, resolveName, withActionSuffix)).join(' − ');
+    case 'multiply':
+      return formula.items.map((entry) => formulaLabel(entry, resolveName, withActionSuffix)).join(' × ');
+    case 'floor_div':
+      return `⌊${formulaLabel(formula.dividend, resolveName, withActionSuffix)} / ${formulaLabel(formula.divisor, resolveName, withActionSuffix)}⌋`;
+    case 'min':
+      return `min(${formula.items.map((entry) => formulaLabel(entry, resolveName, withActionSuffix)).join(', ')})`;
+    case 'max':
+      return `max(${formula.items.map((entry) => formulaLabel(entry, resolveName, withActionSuffix)).join(', ')})`;
+    case 'clamp': {
+      const bounds = [
+        formula.min ? formulaLabel(formula.min, resolveName, withActionSuffix) : null,
+        formula.max ? formulaLabel(formula.max, resolveName, withActionSuffix) : null,
+      ].filter((entry): entry is string => entry !== null);
+
+      return `clamp(${formulaLabel(formula.value, resolveName, withActionSuffix)}${bounds.length ? `, ${bounds.join(', ')}` : ''})`;
+    }
+    case 'if':
+      return `if(${conditionLabel(formula.condition, resolveName)}, ${formulaLabel(formula.then, resolveName, withActionSuffix)}, ${formulaLabel(formula.else, resolveName, withActionSuffix)})`;
     case 'add':
+      if ('items' in formula) {
+        return formula.items.map((entry) => formulaLabel(entry, resolveName, withActionSuffix)).join(' + ');
+      }
+
       return formula.expressions.map((entry) => formulaLabel(entry, resolveName, withActionSuffix)).join(' + ');
+  }
+}
+
+function conditionLabel(condition: ScalarCondition, resolveName: (code: string) => string | null): string {
+  switch (condition.type) {
+    case 'state_present':
+      return `есть ${resolveName(condition.state_code) ?? condition.state_code}`;
+    case 'is_set':
+      return `задан ${condition.field}`;
+    case 'is_true':
+      return condition.field;
+    case 'gte':
+      return `${formulaLabel(condition.left, resolveName)} >= ${formulaLabel(condition.right, resolveName)}`;
   }
 }

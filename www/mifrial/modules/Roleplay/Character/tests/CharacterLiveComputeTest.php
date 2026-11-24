@@ -755,6 +755,35 @@ final class CharacterLiveComputeTest extends TestCase
     }
 
     /**
+     * Проекция состояний считается в живом листе, производная строка не пишется в states.
+     *
+     * @return void
+     */
+    public function testStateFieldsAreComputedOnLiveSheet(): void
+    {
+        $slice = $this->slice([
+            $this->rule('attractiveness', 'state', ['value_type' => 'number', 'aggregation' => 'sum']),
+            $this->rule('scar', 'state', [
+                'value_type' => 'flag',
+                'effects' => [[
+                    'type' => 'state_modify',
+                    'target_state_code' => 'attractiveness',
+                    'target' => 'value',
+                    'operation' => 'add',
+                    'value' => ['type' => 'fixed', 'value' => 2],
+                ]],
+            ]),
+        ]);
+        $sheet = Character::fromDocument($slice, ['money' => 0], [
+            'states' => [['stateRuleCode' => 'scar', 'id' => 1]],
+        ], $this->sheets())->getSheet();
+
+        self::assertSame(2, $sheet['stateFields']['attractiveness']['total']);
+        self::assertTrue($sheet['stateFields']['attractiveness']['rows'][0]['derived'] ?? false);
+        self::assertSame([['stateRuleCode' => 'scar', 'id' => 1]], $sheet['states']);
+    }
+
+    /**
      * Мана кристалла живёт в листе и переживает пересчёт.
      *
      * @return void

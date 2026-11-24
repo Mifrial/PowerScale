@@ -255,6 +255,8 @@ final class SpellSpecs
             $stateCode,
             self::effectSource($row, 'value'),
             SpecShape::optionalInt($row, 'max'),
+            SpecShape::object($row, 'parameters') ?? [],
+            SpecShape::optionalString($row, 'source_rule_code'),
         );
     }
 

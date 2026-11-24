@@ -95,4 +95,27 @@ describe('PhpChatRollService', () => {
 
     expect(result?.processBonus).toEqual({ successes: 1, rating: 2 });
   });
+
+  it('битый payload без spec и проверки не притворяется броском', () => {
+    expect(new PhpChatRollService().displayOf({ base: 0, size: 0 })).toBeNull();
+  });
+
+  it('показывает бросок тика конца хода как обычную проверку', () => {
+    const result = new PhpChatRollService().displayOf({
+      success: true,
+      rating: 2,
+      label: 'Свёртывание крови',
+      difficulty: { base: 2, size: 0 },
+      roll: { base: 1, size: 0 },
+      faces: [4, 2, 6],
+      adjustedRolls: [4, 2, 6],
+      successes: [1, 0, 2],
+      dieFaces: 6,
+    });
+
+    expect(result?.spec.label).toBe('Свёртывание крови');
+    expect(result?.spec.dieFaces).toBe(6);
+    expect(result?.rolls).toEqual([4, 2, 6]);
+    expect(result?.check?.passed).toBe(true);
+  });
 });

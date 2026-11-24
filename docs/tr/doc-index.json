@@ -5361,8 +5361,8 @@
             ],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 27937,
-            "lines": 246,
+            "bytes": 29512,
+            "lines": 250,
             "modules": [
                 "Roleplay/Game"
             ],
@@ -8003,8 +8003,8 @@
             ],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 29886,
-            "lines": 255,
+            "bytes": 33632,
+            "lines": 266,
             "modules": [
                 "Roleplay/Rule"
             ],
@@ -10080,7 +10080,7 @@
             ],
             "basis": "PHP",
             "date": "2026-11-18",
-            "bytes": 10552,
+            "bytes": 10555,
             "lines": 116,
             "modules": [
                 "Roleplay/Rule"
@@ -10229,8 +10229,8 @@
             ],
             "basis": "PHP",
             "date": null,
-            "bytes": 232850,
-            "lines": 2637,
+            "bytes": 239892,
+            "lines": 2650,
             "modules": [],
             "linksCount": 3,
             "brokenLinks": [],

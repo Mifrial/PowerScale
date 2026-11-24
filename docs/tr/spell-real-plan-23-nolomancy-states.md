@@ -9,7 +9,7 @@
 **Реализация:** ~PHP~, контент ревизии 70.
 
 **Опираться на:** ~PHP~ (`GameTurnSnapshot`, `GameTurnEndSheet`,
-`GameTurnTicks`, `GameTurnTickDot`, `GameStrikeSheets`, `GameStrikeSheetWrites`,
+`GameTurnTicks`, `GameTurnTickStates`, `GameStrikeSheets`, `GameStrikeSheetWrites`,
 `CharacterActualMutations`, `CharacterSheetLive`, `CharacterRuntimeStates`,
 `CharacterStateDeltas`, `GameSpellEffect`, `GameActiveEffectStates`,
 `GameActiveEffectTick`).

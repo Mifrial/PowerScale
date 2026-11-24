@@ -143,7 +143,7 @@ final class GameSpellCastFacts
             throw new GameInvalidException('Game spell card is invalid');
         }
 
-        $caster = $this->participant($game, $slice, $actor['type'], $actor['id']);
+        $caster = $this->participant($game, $actor['type'], $actor['id']);
         $model = $this->model($caster['choices']);
         $power = $this->usedPower($body, $path, $caster, $model, $slice);
         $this->assertCastingSource($path, $power['key'], $spellCode, $caster);
@@ -183,7 +183,7 @@ final class GameSpellCastFacts
 
         $distanceIpari = $distance->toInteger();
 
-        $target = $this->target($game, $slice, $body, $spell, $upgrades->isRange());
+        $target = $this->target($game, $body, $spell, $upgrades->isRange());
         $damageTarget = $target ?? $touchTarget;
         $parameters = $this->parameterMap($body, $spell);
         $spellPower = $this->value($spell->getSpell()->getPower(), $parameters);
@@ -443,12 +443,17 @@ final class GameSpellCastFacts
      * @param GameRecord $game Игра.
      * @param array<string, mixed> $choices Выборы.
      * @param array<string, mixed> $sheet Лист.
+     * @param CharacterRuleSlice|null $owner Срез владельца листа или null — ревизия игры.
      *
      * @return array<string, mixed> Пересчитанный лист.
      */
-    public function compute(GameRecord $game, array $choices, array $sheet): array
-    {
-        $slice = $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
+    public function compute(
+        GameRecord $game,
+        array $choices,
+        array $sheet,
+        ?CharacterRuleSlice $owner = null,
+    ): array {
+        $slice = $owner ?? $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
 
         return $this->characterSheets->compute($slice, $choices, $sheet);
     }
@@ -544,16 +549,24 @@ final class GameSpellCastFacts
     /**
      * Лист участника с пересчётом от сохранённых choices.
      *
+     * Лист считается по ревизии своего владельца: персонаж или NPC может
+     * жить на другой ревизии, чем игра, и его состояния должны читаться
+     * его карточками.
+     *
      * @param GameRecord $game Игра.
-     * @param CharacterRuleSlice $slice Срез.
      * @param string $kind Вид.
      * @param int $id Идентификатор.
      *
-     * @return array{choices: array<string, mixed>, sheet: array<string, mixed>, version: int} Документ.
+     * @return array{
+     *     choices: array<string, mixed>,
+     *     sheet: array<string, mixed>,
+     *     version: int,
+     *     owner: CharacterRuleSlice
+     * } Документ.
      *
      * @throws GameInvalidException Если снимок битый.
      */
-    private function participant(GameRecord $game, CharacterRuleSlice $slice, string $kind, int $id): array
+    private function participant(GameRecord $game, string $kind, int $id): array
     {
         $snapshot = $this->sheets->snapshot($game, $kind, $id);
         $sheet = $snapshot['sheet']['sheet'] ?? null;
@@ -563,10 +576,13 @@ final class GameSpellCastFacts
             throw new GameInvalidException('Game spell sheet is invalid');
         }
 
+        $owner = $this->sheets->ownerSlice($game, $snapshot);
+
         return [
             'choices' => $choices,
-            'sheet' => $this->characterSheets->compute($slice, $choices, $sheet),
+            'sheet' => $this->characterSheets->compute($owner, $choices, $sheet),
             'version' => $version,
+            'owner' => $owner,
         ];
     }
 
@@ -574,24 +590,17 @@ final class GameSpellCastFacts
      * Цель и проверка её обязательности.
      *
      * @param GameRecord $game Игра.
-     * @param CharacterRuleSlice $slice Срез.
      * @param array<string, mixed> $body Тело.
      * @param AbilitySpellSpec $spell Карточка.
      * @param bool $range Дальность вместо касания разрешает цель.
      *
-     * @return array{
-     *     type: string,
-     *     id: int,
-     *     choices: array<string, mixed>,
-     *     sheet: array<string, mixed>,
-     *     version: int
-     * }|null Цель.
+     * @return array{type:string,id:int,choices:array<string,mixed>,sheet:array<string,mixed>,version:int,owner:CharacterRuleSlice}|null
+     *     Цель.
      *
      * @throws GameInvalidException Если цель не нужна или не найдена.
      */
     private function target(
         GameRecord $game,
-        CharacterRuleSlice $slice,
         array $body,
         AbilitySpellSpec $spell,
         bool $range = false,
@@ -612,7 +621,7 @@ final class GameSpellCastFacts
         }
 
         $side = $this->side($body, 'target');
-        $participant = $this->participant($game, $slice, $side['type'], $side['id']);
+        $participant = $this->participant($game, $side['type'], $side['id']);
 
         return [
             'type' => $side['type'],
@@ -620,6 +629,7 @@ final class GameSpellCastFacts
             'choices' => $participant['choices'],
             'sheet' => $participant['sheet'],
             'version' => $participant['version'],
+            'owner' => $participant['owner'],
         ];
     }
 

@@ -14,7 +14,18 @@ function deviationRule(code: string, flagged: boolean): Rule {
       value_type: 'number',
       aggregation: 'independent',
       effects: [],
-      ...(flagged ? { magic_deviation: true } : {}),
+      ...(flagged
+        ? {
+            ticks: [
+              {
+                type: 'state_value_step' as const,
+                field: 'value' as const,
+                amount: { type: 'fixed' as const, value: -1 },
+                remove_at_zero: true,
+              },
+            ],
+          }
+        : {}),
     },
   });
 }
@@ -123,7 +134,7 @@ describe('SpellDeviationService', () => {
     expect(spellDeviationService.grant([], 'inventory:9', 0, rules)).toBeNull();
   });
 
-  it('без флага не пишется; флаг на другом коде пишет его', () => {
+  it('без тика не пишется; тик на другом коде пишет его', () => {
     const named = [deviationRule('core-magic-deviation', false)];
     const other = [deviationRule('warp', true)];
     expect(spellDeviationService.grant([], 'inventory:9', 2, named)).toBeNull();

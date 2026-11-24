@@ -4,6 +4,7 @@ import type { CheckOutcome, CheckSpec } from '@/modules/Roleplay/Rule/Dto/Check/
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import RuleEditorBase from '@/modules/Roleplay/Rule/Component/Editors/RuleEditorBase.vue';
 import CheckOutcomesEditor from '@/modules/Roleplay/Rule/Component/Editors/CheckOutcomesEditor.vue';
+import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 import { checkResolutionService } from '@/modules/Roleplay/Rule/Service/Instance/checkResolutionService';
 import { checkLaunchService } from '@/modules/Roleplay/Rule/Service/Instance/checkLaunchService';
 import { computed, ref, watch } from 'vue';
@@ -90,6 +91,13 @@ const effectiveCharacteristicCode = computed({
     checkResolutionService.resolveCheckCharacteristicCode(props.code, props.rules, null),
   set: (code: string | null) => {
     draft.value.characteristic_code = code;
+  },
+});
+
+const overrideRollPool = computed({
+  get: () => draft.value.roll_pool != null,
+  set: (value: boolean) => {
+    draft.value.roll_pool = value ? { dice_count: 1, die_faces: 6 } : null;
   },
 });
 
@@ -202,6 +210,42 @@ const versusPreview = computed(() =>
         hide-details="auto"
         class="mb-3"
       />
+      <v-switch
+        :model-value="overrideRollPool"
+        label="Свой пул карточки"
+        hint="Бросок без характеристики: число кубов и граней из карточки."
+        persistent-hint
+        color="primary"
+        hide-details="auto"
+        class="mb-3"
+        @update:model-value="overrideRollPool = $event === true"
+      />
+      <div v-if="draft.roll_pool" class="d-flex ga-2 align-center mb-3">
+        <ClampedNumberField
+          :model-value="draft.roll_pool.dice_count"
+          :min="1"
+          label="Кубы"
+          density="compact"
+          hide-details
+          @update:model-value="draft.roll_pool.dice_count = Number($event) || 1"
+        />
+        <ClampedNumberField
+          :model-value="draft.roll_pool.die_faces ?? 6"
+          :min="2"
+          label="Грани"
+          density="compact"
+          hide-details
+          @update:model-value="draft.roll_pool.die_faces = Number($event) || 6"
+        />
+        <ClampedNumberField
+          :model-value="draft.roll_pool.size ?? 0"
+          :min="0"
+          label="Размер"
+          density="compact"
+          hide-details
+          @update:model-value="draft.roll_pool.size = Number($event) > 0 ? Number($event) : undefined"
+        />
+      </div>
       <v-switch
         v-model="draft.allow_characteristic_override"
         label="Разрешить подмену характеристики при запуске"

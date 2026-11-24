@@ -20,6 +20,7 @@ final class GameTurnSnapshot
      * @param GameStrikeRules $rules Срез.
      * @param GameNpcRepository $npcs Лист NPC.
      * @param GameStrikeSheets $sheets Проекция наложенных состояний.
+     * @param GameNpcSheetRefresh $refresh Свежий лист NPC.
      *
      * @return void
      */
@@ -27,6 +28,7 @@ final class GameTurnSnapshot
         private readonly GameStrikeRules $rules,
         private readonly GameNpcRepository $npcs,
         private readonly GameStrikeSheets $sheets,
+        private readonly GameNpcSheetRefresh $refresh,
     ) {
     }
 
@@ -35,7 +37,13 @@ final class GameTurnSnapshot
      *
      * @param array{type: string, id: int} $current Текущий.
      *
-     * @return array{actualVersion: int, sheet: array<string, mixed>, choices: array<string, mixed>} Снимок.
+     * @return array{
+     *     actualVersion: int,
+     *     rulesRevision: int,
+     *     spaceId: int,
+     *     sheet: array<string, mixed>,
+     *     choices: array<string, mixed>
+     * } Снимок.
      *
      * @throws GameNotFoundException Если NPC нет.
      */
@@ -46,18 +54,22 @@ final class GameTurnSnapshot
 
             return [
                 'actualVersion' => $snapshot['actualVersion'],
+                'rulesRevision' => $snapshot['rulesRevision'],
+                'spaceId' => $snapshot['spaceId'],
                 'sheet' => $snapshot['sheet'],
                 'choices' => $snapshot['choices'],
             ];
         }
 
         $npc = $this->npcs->getById($current['id']);
-        $version = $npc->getVersion();
+        $version = $this->refresh->apply($npc->getVersion());
         $choices = $version['choices'] ?? [];
 
         return [
             'actualVersion' => $npc->getActualVersion(),
-            'sheet' => $version['sheet'] ?? [],
+            'rulesRevision' => is_int($version['rulesRevision'] ?? null) ? $version['rulesRevision'] : 0,
+            'spaceId' => is_int($version['spaceId'] ?? null) ? $version['spaceId'] : 0,
+            'sheet' => is_array($version['sheet'] ?? null) ? $version['sheet'] : [],
             'choices' => is_array($choices) ? $choices : [],
         ];
     }
@@ -71,13 +83,17 @@ final class GameTurnSnapshot
      *
      * @param GameRecord $game Игра.
      * @param array{type: string, id: int} $current Текущий.
-     * @param array{sheet: array<string, mixed>, choices?: array<string, mixed>} $snapshot Снимок.
+     * @param array<string, mixed> $snapshot Снимок.
      *
      * @return array<string, mixed> Лист с состояниями.
      */
     public function projection(GameRecord $game, array $current, array $snapshot): array
     {
-        $choices = $snapshot['choices'] ?? [];
+        $choices = $snapshot['choices'];
+        $spaceId = is_int($snapshot['spaceId'] ?? null) ? $snapshot['spaceId'] : $game->getSpaceId();
+        $revision = is_int($snapshot['rulesRevision'] ?? null)
+            ? $snapshot['rulesRevision']
+            : $game->getRulesRevision();
 
         return $this->sheets->project(
             $game,
@@ -85,7 +101,21 @@ final class GameTurnSnapshot
             $current['id'],
             $snapshot['sheet'],
             $choices,
+            $spaceId,
+            $revision,
         );
+    }
+
+    /**
+     * Срез листа участника.
+     *
+     * @param array{rulesRevision: int, spaceId: int} $snapshot Снимок.
+     *
+     * @return CharacterRuleSlice Срез.
+     */
+    public function sliceOf(array $snapshot): CharacterRuleSlice
+    {
+        return $this->rules->data->ruleSlice($snapshot['spaceId'], $snapshot['rulesRevision']);
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Dto\GameStrikeDefenseTarget;
 use Mifrial\Roleplay\Game\Dto\GameStrikeTarget;
@@ -386,16 +387,18 @@ final class GameStrikeResolutionDamage
 
         $snapshot ??= $this->sheets->snapshot($game, $kind, $id);
         [$sheet, $choices, $version] = $this->snapshotParts($snapshot);
+        $owner = $this->sheets->ownerSlice($game, $snapshot);
         $effects = $this->consequences->effects(
             $game,
             $sheet,
             $injury,
             $success,
-            $this->splitInjury($game, $kind, $id, $sheet, $choices, $version, $injury),
+            $this->splitInjury($game, $kind, $id, $sheet, $choices, $version, $injury, $owner),
             $damageTypeCode,
             true,
-            $this->endurance($game, $kind, $id, $sheet, $choices, $version),
+            $this->endurance($game, $kind, $id, $sheet, $choices, $version, $owner),
             $internal,
+            $owner,
         );
 
         return [
@@ -436,6 +439,7 @@ final class GameStrikeResolutionDamage
      * @param array<string, mixed> $choices Choices.
      * @param int $version Версия.
      * @param DimensionalNumber $injury Повреждение.
+     * @param CharacterRuleSlice $owner Срез владельца листа.
      *
      * @return array{kind: string, remainder: array{base: int, size: int}, quotient: int} Деление.
      *
@@ -449,6 +453,7 @@ final class GameStrikeResolutionDamage
         array $choices,
         int $version,
         DimensionalNumber $injury,
+        CharacterRuleSlice $owner,
     ): array {
         return $this->rules->outcome->splitInjury(
             $game->getSpaceId(),
@@ -459,6 +464,7 @@ final class GameStrikeResolutionDamage
             $injury,
             $kind === 'npc' ? $choices : null,
             $kind === 'npc' ? $version : null,
+            $owner,
         );
     }
 
@@ -471,6 +477,7 @@ final class GameStrikeResolutionDamage
      * @param array<string, mixed> $sheet Лист.
      * @param array<string, mixed> $choices Choices.
      * @param int $version Версия.
+     * @param CharacterRuleSlice $owner Срез владельца листа.
      *
      * @return DimensionalNumber Стойкость.
      *
@@ -483,6 +490,7 @@ final class GameStrikeResolutionDamage
         array $sheet,
         array $choices,
         int $version,
+        CharacterRuleSlice $owner,
     ): DimensionalNumber {
         return $this->rules->data->enduranceOf(
             $game->getSpaceId(),
@@ -492,6 +500,7 @@ final class GameStrikeResolutionDamage
             $kind === 'npc' ? $sheet : null,
             $kind === 'npc' ? $choices : null,
             $kind === 'npc' ? $version : null,
+            $owner,
         );
     }
 }

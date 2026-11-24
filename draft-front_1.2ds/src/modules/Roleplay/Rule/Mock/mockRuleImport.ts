@@ -136,8 +136,10 @@ const groupRule = (
 
 const attractivenessModify = (value: number, source_code: string): Grant => ({
   type: 'state_modify',
-  state_code: ATTRACTIVENESS_STATE_CODE,
-  amount: { type: 'fixed', value },
+  target_state_code: ATTRACTIVENESS_STATE_CODE,
+  target: 'value',
+  operation: 'add',
+  value: { type: 'fixed', value },
   source_code,
 });
 

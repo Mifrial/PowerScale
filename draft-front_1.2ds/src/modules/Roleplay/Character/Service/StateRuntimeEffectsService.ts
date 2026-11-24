@@ -8,10 +8,13 @@ import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
 import { CHARACTERISTIC_BASE_RANGE } from '@/modules/Roleplay/Character/Constant/CHARACTERISTIC_BASE_RANGE';
-import { ADVANTAGE_SOURCE_APPEARANCE, ADVANTAGE_SOURCE_STATE } from '@/modules/Roleplay/Rule/Constant/ADVANTAGE_SOURCE';
+import { ADVANTAGE_SOURCE_APPEARANCE } from '@/modules/Roleplay/Rule/Constant/ADVANTAGE_SOURCE';
 import { aggregateSourceDeltasService, derivedCharacteristicService } from '@/modules/Roleplay/Rule/init';
+import { stateEffectiveFieldsService } from '@/modules/Roleplay/Character/Service/Instance/stateEffectiveFieldsService';
 import type { AdvantageModifier } from '@/modules/Roleplay/Rule/Dto/AdvantageModifier';
 import type { CharacteristicSpec } from '@/modules/Roleplay/Rule/Dto/CharacteristicSpec';
+
+type SourceDelta = { source_code: string | null; delta: number };
 
 export class StateRuntimeEffectsService {
   constructor(
@@ -46,13 +49,20 @@ export class StateRuntimeEffectsService {
     return state.value ?? 0;
   }
 
-  accumulateStateEffects(states: CharacterStateValue[], rules: Rule[]): AccumulatedStateEffects {
-    const characteristicDeltas = new Map<string, number>();
-    const resourceLimitModify = new Map<string, number>();
+  accumulateStateEffects(
+    states: CharacterStateValue[],
+    rules: Rule[],
+    version?: CharacterVersion,
+    excludedStateCodes?: ReadonlySet<string>,
+  ): AccumulatedStateEffects {
+    const characteristicEntries = new Map<string, SourceDelta[]>();
+    const resourceEntries = new Map<string, SourceDelta[]>();
     const resourceLimitSet = new Map<string, number>();
     const derivedTargets = new Set<string>();
 
-    for (const state of states) {
+    const rows = version ? this.effectiveStates({ ...version, states }, rules) : states;
+    for (const state of rows) {
+      if (excludedStateCodes?.has(state.stateRuleCode)) continue;
       const rule = this.ruleByCode(rules, state.stateRuleCode);
       const spec = this.specOf(rule);
       if (!spec) continue;
@@ -61,8 +71,9 @@ export class StateRuntimeEffectsService {
         this.applyEffect(
           effect,
           magnitude,
-          characteristicDeltas,
-          resourceLimitModify,
+          state.stateRuleCode,
+          characteristicEntries,
+          resourceEntries,
           resourceLimitSet,
           derivedTargets,
           rules,
@@ -70,7 +81,22 @@ export class StateRuntimeEffectsService {
       }
     }
 
-    return { characteristicDeltas, resourceLimitModify, resourceLimitSet, derivedTargets };
+    return {
+      characteristicDeltas: this.netEntries(characteristicEntries),
+      resourceLimitModify: this.netEntries(resourceEntries),
+      resourceLimitSet,
+      derivedTargets,
+    };
+  }
+
+  private netEntries(entries: Map<string, SourceDelta[]>): Map<string, number> {
+    const result = new Map<string, number>();
+    for (const [code, rows] of entries) {
+      const net = this.aggregate.netSourceDelta(rows);
+      if (net !== 0) result.set(code, net);
+    }
+
+    return result;
   }
 
   applyCharacteristicStateDeltas(
@@ -89,7 +115,7 @@ export class StateRuntimeEffectsService {
 
   sheetCharacteristicValues(version: CharacterVersion, rules: Rule[]): Map<string, DimensionalNumberValue> {
     const values = new Map<string, DimensionalNumberValue>();
-    for (const characteristic of version.characteristics) {
+    for (const characteristic of version.characteristics ?? []) {
       const rule = this.ruleByCode(rules, characteristic.ruleCode);
       if (!rule) continue;
       const delta = characteristic.modifiers.reduce((sum, modifier) => sum + modifier.delta, 0);
@@ -167,7 +193,7 @@ export class StateRuntimeEffectsService {
   ): AdvantageModifier[] {
     if (!version) return [];
     const entries: AdvantageModifier[] = [];
-    for (const [index, state] of version.states.entries()) {
+    for (const state of this.effectiveStates(version, rules)) {
       const rule = this.ruleByCode(rules, state.stateRuleCode);
       const spec = this.specOf(rule);
       if (!rule || !spec) continue;
@@ -177,8 +203,7 @@ export class StateRuntimeEffectsService {
         if (!this.checkAdvantageMatchesQuery(effect, query, rules)) continue;
         const delta = this.clampedAmount(effect, this.scaledAmount(effect, magnitude));
         if (!delta) continue;
-        const sourceCode =
-          spec.aggregation === 'independent' ? `${rule.code}#${index}` : (effect.source_code ?? ADVANTAGE_SOURCE_STATE);
+        const sourceCode = effect.source_code ?? rule.code;
         entries.push({
           source_code: sourceCode,
           source_label: this.advantageLabelOf(rule, sourceCode),
@@ -188,6 +213,36 @@ export class StateRuntimeEffectsService {
     }
 
     return this.aggregate.aggregateSourceDeltas(entries);
+  }
+
+  /** Эффективные строки листа: проекция `stateFields`, иначе сырые states. */
+  private effectiveStates(version: CharacterVersion, rules: Rule[]): CharacterStateValue[] {
+    const fields =
+      version.stateFields ??
+      stateEffectiveFieldsService.build({
+        rules,
+        version,
+        context: {
+          characteristicValues: this.sheetCharacteristicValues(version, rules),
+          abilityLevels: new Map(
+            (version.abilities ?? []).map((ability) => [ability.ruleCode, ability.level] as const),
+          ),
+        },
+      });
+    const states: CharacterStateValue[] = [];
+    for (const [code, entry] of Object.entries(fields)) {
+      for (const row of entry.rows) {
+        if (row.suppressed === true) continue;
+        states.push({
+          stateRuleCode: code,
+          ...(typeof row.value === 'number' ? { value: row.value } : {}),
+          ...(row.value !== null && typeof row.value === 'object' ? { dimensionalValue: row.value } : {}),
+          parameters: row.parameters,
+        });
+      }
+    }
+
+    return states;
   }
 
   private advantageLabelOf(rule: Rule, sourceCode: string): string {
@@ -260,8 +315,9 @@ export class StateRuntimeEffectsService {
   private applyEffect(
     effect: StateEffect,
     magnitude: number,
-    characteristicDeltas: Map<string, number>,
-    resourceLimitModify: Map<string, number>,
+    sourceCode: string,
+    characteristicEntries: Map<string, SourceDelta[]>,
+    resourceEntries: Map<string, SourceDelta[]>,
     resourceLimitSet: Map<string, number>,
     derivedTargets: Set<string>,
     rules: Rule[],
@@ -271,14 +327,18 @@ export class StateRuntimeEffectsService {
       const targetRule = this.ruleByCode(rules, effect.characteristic_code);
       if (this.characteristicSpecOf(targetRule)?.formula) derivedTargets.add(effect.characteristic_code);
       for (const code of this.penaltyTargets(effect.characteristic_code, rules)) {
-        characteristicDeltas.set(code, (characteristicDeltas.get(code) ?? 0) + delta);
+        const rows = characteristicEntries.get(code) ?? [];
+        rows.push({ source_code: sourceCode, delta });
+        characteristicEntries.set(code, rows);
       }
 
       return;
     }
     if (effect.type === 'resource_limit_modify') {
       const delta = this.scaledAmount(effect, magnitude);
-      resourceLimitModify.set(effect.resource_code, (resourceLimitModify.get(effect.resource_code) ?? 0) + delta);
+      const rows = resourceEntries.get(effect.resource_code) ?? [];
+      rows.push({ source_code: sourceCode, delta });
+      resourceEntries.set(effect.resource_code, rows);
 
       return;
     }

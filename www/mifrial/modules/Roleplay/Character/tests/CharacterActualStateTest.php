@@ -81,10 +81,10 @@ final class CharacterActualStateTest extends TestCase
     }
 
     /**
-     * Активное состояние снимает подавляемые строки.
+     * Подавитель не удаляет соседнюю строку: подавление — проекция.
      *
      * @return void
-     */    public function testSuppressorRemovesSuppressedRows(): void
+     */    public function testSuppressorKeepsSuppressedRow(): void
     {
         $patched = $this->mutations($this->slice([
             $this->state('lying', 'flag', ['suppressed_state_codes' => ['unstable']]),
@@ -98,6 +98,7 @@ final class CharacterActualStateTest extends TestCase
         ], [['kind' => 'putState', 'stateRuleCode' => 'lying']]);
 
         self::assertSame([
+            ['stateRuleCode' => 'unstable', 'value' => 2, 'id' => 1],
             ['stateRuleCode' => 'other', 'id' => 2],
             ['stateRuleCode' => 'lying', 'id' => 3],
         ], $patched['sheet']['states']);
@@ -480,26 +481,34 @@ final class CharacterActualStateTest extends TestCase
      */
     public function testPatchAndRemoveStateById(): void
     {
-        $slice = $this->slice([$this->state('gash', 'number')]);
+        $slice = $this->slice([$this->state('gash', 'number', ['parameters' => [
+            ['code' => 'bandage', 'type' => 'int', 'default' => 0, 'min' => 0],
+            ['code' => 'clotting', 'type' => 'int', 'default' => 0, 'min' => 0],
+            ['code' => 'internal', 'type' => 'bool', 'default' => false],
+            ['code' => 'aided', 'type' => 'bool', 'default' => false],
+            ['code' => 'heldBy', 'type' => 'holder', 'default' => null],
+        ]])]);
         $mutations = $this->mutations($slice);
         $created = $mutations->applyToDocument(1, 1, ['money' => 1], [], [[
             'kind' => 'putState',
             'stateRuleCode' => 'gash',
             'value' => 4,
-            'bandage' => 0,
-            'clotting' => 0,
-            'internal' => false,
-            'aided' => false,
-            'heldBy' => null,
+            'parameters' => [
+                'bandage' => 0,
+                'clotting' => 0,
+                'internal' => false,
+                'aided' => false,
+                'heldBy' => null,
+            ],
         ]]);
         $id = $created['sheet']['states'][0]['id'];
         self::assertSame(1, $id);
         $patched = $mutations->applyToDocument(1, 1, ['money' => 1], $created['sheet'], [[
             'kind' => 'patchState',
             'id' => $id,
-            'clotting' => 2,
+            'parameters' => ['clotting' => 2],
         ]]);
-        self::assertSame(2, $patched['sheet']['states'][0]['clotting']);
+        self::assertSame(2, $patched['sheet']['states'][0]['parameters']['clotting']);
         $removed = $mutations->applyToDocument(1, 1, ['money' => 1], $patched['sheet'], [[
             'kind' => 'removeState',
             'id' => $id,

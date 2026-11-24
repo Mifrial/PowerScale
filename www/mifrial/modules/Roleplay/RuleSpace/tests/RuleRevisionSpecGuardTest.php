@@ -153,6 +153,7 @@ final class RuleRevisionSpecGuardTest extends TestCase
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('check-unstable', new RuleVersionBody('check', 'Check', '', [
                 'difficulty_input' => ['kind' => 'from_state', 'state_code' => 'unstable'],
+                'roll_pool' => ['dice_count' => 3],
                 'outcomes' => [['max_rating' => 0, 'state_rule_code' => 'lying']],
             ], [], [], 'needs_work')),
         ], null);
@@ -346,6 +347,224 @@ final class RuleRevisionSpecGuardTest extends TestCase
         }
 
         self::assertTrue(true);
+    }
+
+    /**
+     * Тиковый флаг в новой публикации не проходит.
+     *
+     * @return void
+     */
+    public function testLegacyTickFlagRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('blood-loss', new RuleVersionBody('state', 'Blood', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'blood_loss' => true,
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('legacy tick flag must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            self::assertContains(
+                'state.blood_loss: тиковый флаг удалён, тик задаётся в ticks',
+                $exception->getErrorDetails()['problems'][0]['messages'],
+            );
+        }
+    }
+
+    /**
+     * damage_over_time в effects не публикуется.
+     *
+     * @return void
+     */
+    public function testDamageOverTimeInEffectsRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('burning', new RuleVersionBody('state', 'Burning', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'effects' => [['type' => 'damage_over_time', 'damage' => ['kind' => 'fixed', 'amount' => 1]]],
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('damage_over_time in effects must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            self::assertContains(
+                'state.effects: damage_over_time переносится в ticks',
+                $exception->getErrorDetails()['problems'][0]['messages'],
+            );
+        }
+    }
+
+    /**
+     * state_add в flag-цель не публикуется.
+     *
+     * @return void
+     */
+    public function testStateAddToFlagRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('weak', new RuleVersionBody('state', 'Weak', '', [
+                    'value_type' => 'flag',
+                    'aggregation' => 'max',
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('wound', new RuleVersionBody('state', 'Wound', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'ticks' => [[
+                        'type' => 'state_add',
+                        'target_state_code' => 'weak',
+                        'amount' => 1,
+                    ]],
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('state_add to flag must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            self::assertContains(
+                'state.ticks.state_add: цель «weak» должна быть number/sum',
+                $exception->getErrorDetails()['problems'][0]['messages'],
+            );
+        }
+    }
+
+    /**
+     * Серверная проверка без своего пула не публикуется.
+     *
+     * @return void
+     */
+    public function testServerCheckWithoutPoolRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('unstable', new RuleVersionBody('state', 'Unstable', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'increase_check_code' => 'check-unstable',
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('check-unstable', new RuleVersionBody('check', 'Check', '', [
+                    'difficulty_input' => ['kind' => 'from_state', 'state_code' => 'unstable'],
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('server check without pool must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            self::assertContains(
+                'state.check_code: серверная проверка «check-unstable» должна задавать характеристику или roll_pool',
+                $exception->getErrorDetails()['problems'][0]['messages'],
+            );
+        }
+    }
+
+    /**
+     * Старый грант state_code/amount не публикуется.
+     *
+     * @return void
+     */
+    public function testLegacyStateGrantRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, $this->abilityEntries([
+                'type' => 'trait',
+                'grants' => [[
+                    'type' => 'state_modify',
+                    'state_code' => 'attractiveness',
+                    'amount' => ['type' => 'fixed', 'value' => 1],
+                    'source_code' => 'from-appearance',
+                ]],
+            ]), null);
+            self::fail('legacy state grant must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            $found = false;
+            foreach ($exception->getErrorDetails()['problems'] as $problem) {
+                if (in_array('grant.state_modify: старая форма state_code/amount запрещена', $problem['messages'], true)) {
+                    $found = true;
+                }
+            }
+
+            self::assertTrue($found);
+        }
+    }
+
+    /**
+     * Цикл тиков не публикуется.
+     *
+     * @return void
+     */
+    public function testTickCycleRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('a', new RuleVersionBody('state', 'A', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'ticks' => [['type' => 'state_add', 'target_state_code' => 'b', 'amount' => 1]],
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('b', new RuleVersionBody('state', 'B', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'ticks' => [['type' => 'state_add', 'target_state_code' => 'a', 'amount' => 1]],
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('tick cycle must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            $found = false;
+            foreach ($exception->getErrorDetails()['problems'] as $problem) {
+                foreach ($problem['messages'] as $message) {
+                    if (str_contains($message, 'cycle')) {
+                        $found = true;
+                    }
+                }
+            }
+
+            self::assertTrue($found);
+        }
+    }
+
+    /**
+     * Два set одной пары «цель + поле» не публикуются.
+     *
+     * @return void
+     */
+    public function testDuplicateSetRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('poisoning', new RuleVersionBody('state', 'Poison', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('wooden-flesh', new RuleVersionBody('state', 'Wood', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'effects' => [
+                        ['type' => 'state_modify', 'target_state_code' => 'poisoning',
+                            'target' => 'value', 'operation' => 'set', 'value' => 1],
+                        ['type' => 'state_modify', 'target_state_code' => 'poisoning',
+                            'target' => 'value', 'operation' => 'set', 'value' => 2],
+                    ],
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('duplicate set must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            $found = false;
+            foreach ($exception->getErrorDetails()['problems'] as $problem) {
+                foreach ($problem['messages'] as $message) {
+                    if (str_contains($message, 'set для poisoning.value')) {
+                        $found = true;
+                    }
+                }
+            }
+
+            self::assertTrue($found);
+        }
     }
 
     /**

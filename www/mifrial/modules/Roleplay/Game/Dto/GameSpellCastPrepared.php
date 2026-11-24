@@ -31,9 +31,9 @@ final class GameSpellCastPrepared
      * @param array<string, mixed> $casterChoices Документ choices кастера.
      * @param array<string, mixed> $casterSheet Пересчитанный лист кастера.
      * @param int $casterVersion Версия листа кастера.
-     * @param array{type:string,id:int,choices:array<string,mixed>,sheet:array<string,mixed>,version:int}|null $target
+     * @param array{type:string,id:int,choices:array<string,mixed>,sheet:array<string,mixed>,version:int,owner:CharacterRuleSlice}|null $target
      *     Цель или null.
-     * @param array{type:string,id:int,choices:array<string,mixed>,sheet:array<string,mixed>,version:int}|null $damageTarget
+     * @param array{type:string,id:int,choices:array<string,mixed>,sheet:array<string,mixed>,version:int,owner:CharacterRuleSlice}|null $damageTarget
      *     Цель эффекта: заклинания или касания.
      * @param array<string, int|array{base: int, size: int}> $parameters Активационные параметры.
      * @param CharacteristicNumber $usedPower Используемая мощь.

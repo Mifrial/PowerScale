@@ -21,6 +21,7 @@ use Mifrial\Roleplay\Character\Dto\CharacterRecord;
 use Mifrial\Roleplay\Character\Exception\CharacterConflictException;
 use Mifrial\Roleplay\Character\Exception\CharacterInvalidException;
 use Mifrial\Roleplay\Character\Exception\CharacterNotFoundException;
+use Mifrial\Roleplay\Character\Service\Sheet\StateEffectiveFields;
 use Mifrial\Roleplay\Character\Table\CharacterTable;
 
 /**
@@ -59,6 +60,10 @@ final class CharacterRepository
      */
     public function add(array $values): int
     {
+        if (is_array($values['sheet'] ?? null)) {
+            $values['sheet'] = StateEffectiveFields::withoutProjection($values['sheet']);
+        }
+
         try {
             return $this->characterRecords->add($values);
         } catch (ReferenceConstraintException $exception) {
@@ -122,7 +127,7 @@ final class CharacterRepository
             function () use ($choices, $sheet, $updatedAt): array {
                 return [
                     'choices' => $choices,
-                    'sheet' => $sheet,
+                    'sheet' => StateEffectiveFields::withoutProjection($sheet),
                     'updated_at' => $updatedAt,
                 ];
             },
@@ -163,7 +168,7 @@ final class CharacterRepository
                     'name' => $name,
                     'active' => $active,
                     'choices' => $choices,
-                    'sheet' => $sheet,
+                    'sheet' => StateEffectiveFields::withoutProjection($sheet),
                     'updated_at' => $updatedAt,
                 ];
             },
@@ -206,7 +211,7 @@ final class CharacterRepository
                     'name' => $name,
                     'active' => $active,
                     'choices' => $choices,
-                    'sheet' => $sheet,
+                    'sheet' => StateEffectiveFields::withoutProjection($sheet),
                     'rules_revision' => $rulesRevision,
                     'updated_at' => $updatedAt,
                 ];

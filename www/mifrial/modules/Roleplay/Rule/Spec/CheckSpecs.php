@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Rule\Spec;
 
 use Mifrial\Roleplay\Rule\Dto\Spec\CheckDifficulty;
 use Mifrial\Roleplay\Rule\Dto\Spec\CheckOutcome;
+use Mifrial\Roleplay\Rule\Dto\Spec\CheckRollPool;
 use Mifrial\Roleplay\Rule\Dto\Spec\CheckSpec;
 use Mifrial\Roleplay\Rule\Exception\RuleSpecShapeException;
 
@@ -45,7 +46,42 @@ final class CheckSpecs
             self::attached($document),
             self::failure($document),
             self::outcomes($document),
+            self::rollPool($document),
         );
+    }
+
+    /**
+     * Фиксированный пул проверки. Нет ключа — null.
+     *
+     * @param array<string|int, mixed> $document Документ.
+     *
+     * @return CheckRollPool|null Пул или null.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function rollPool(array $document): ?CheckRollPool
+    {
+        $pool = SpecShape::object($document, 'roll_pool');
+        if ($pool === null) {
+            return null;
+        }
+
+        $diceCount = SpecShape::int($pool, 'dice_count');
+        if ($diceCount < 1) {
+            throw new RuleSpecShapeException('roll_pool');
+        }
+
+        $dieFaces = SpecShape::optionalInt($pool, 'die_faces');
+        if ($dieFaces !== null && $dieFaces < 2) {
+            throw new RuleSpecShapeException('roll_pool');
+        }
+
+        $size = SpecShape::int($pool, 'size');
+        if ($size < 0) {
+            throw new RuleSpecShapeException('roll_pool');
+        }
+
+        return new CheckRollPool($diceCount, $dieFaces, $size);
     }
 
     /**
@@ -98,7 +134,7 @@ final class CheckSpecs
             }
 
             $seen[$key] = true;
-            $outcomes[] = new CheckOutcome($rating, $maxRating, $state);
+            $outcomes[] = new CheckOutcome($rating, $maxRating, $state, SpecShape::optionalString($row, 'role'));
         }
 
         return $outcomes;

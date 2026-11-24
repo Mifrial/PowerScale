@@ -7,18 +7,34 @@ namespace Mifrial\Roleplay\Rule\Service;
 use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\ActionCharacteristicNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CharacteristicNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\GteCondition;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\IsSetCondition;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\IsTrueCondition;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\ScalarCondition;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\StatePresentCondition;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FixedNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AbilityLevelScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AddScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\CharacteristicFloorDivScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\CharacteristicSizeGapScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\CharacteristicSizePositiveScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\CharacteristicSizeScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ClampScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\FixedScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\FloorDivScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\IfScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\MaxScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\MinScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\MultiplyScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ParameterFloorDivScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ParameterScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ScalarFormula;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\StateFieldScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\StateTotalScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\SubtractScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\TargetFieldScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ToScalar;
 use Mifrial\Roleplay\Rule\Exception\RuleInvalidException;
 use Mifrial\Roleplay\Rule\Interface\Service\IFormulaEvaluations;
@@ -54,7 +70,308 @@ final class FormulaEvaluations implements IFormulaEvaluations
             return $this->characteristicFloorDiv($node, $context);
         }
 
+        if ($node instanceof StateFieldScalar) {
+            return $this->fieldValue(
+                $context->findStateField($node->getField(), $node->getStateCode()),
+                'state_field',
+            );
+        }
+
+        if ($node instanceof TargetFieldScalar) {
+            return $this->fieldValue($context->findTargetField($node->getField()), 'target_field');
+        }
+
+        if ($node instanceof StateTotalScalar) {
+            return $context->findStateTotal($node->getStateCode());
+        }
+
+        if ($node instanceof AddScalar) {
+            return $this->sum($node->getItems(), $context);
+        }
+
+        if ($node instanceof SubtractScalar) {
+            return $this->subtract($node->getItems(), $context);
+        }
+
+        if ($node instanceof MultiplyScalar) {
+            return $this->multiply($node->getItems(), $context);
+        }
+
+        if ($node instanceof MinScalar) {
+            return $this->minOrMax($node->getItems(), $context, true);
+        }
+
+        if ($node instanceof MaxScalar) {
+            return $this->minOrMax($node->getItems(), $context, false);
+        }
+
+        if ($node instanceof FloorDivScalar) {
+            return $this->floorDivNode($node, $context);
+        }
+
+        if ($node instanceof ClampScalar) {
+            return $this->clamp($node, $context);
+        }
+
+        if ($node instanceof IfScalar) {
+            return $this->test($node->getCondition(), $context)
+                ? $this->evaluateScalar($node->getThen(), $context)
+                : $this->evaluateScalar($node->getElse(), $context);
+        }
+
         return $this->evaluateLevelOrSize($node, $context);
+    }
+
+    /**
+     * Целое значение поля строки.
+     *
+     * @param mixed $value Значение поля.
+     * @param string $label Имя узла.
+     *
+     * @return int Число.
+     *
+     * @throws RuleInvalidException Если значение не скалярно.
+     */
+    private function fieldValue(mixed $value, string $label): int
+    {
+        if (is_int($value)) {
+            return $value;
+        }
+
+        if ($value instanceof DimensionalNumber) {
+            return $value->toInteger();
+        }
+
+        if (is_bool($value)) {
+            throw new RuleInvalidException($label . ': bool читается через is_true');
+        }
+
+        throw new RuleInvalidException($label . ': значение не скалярно');
+    }
+
+    /**
+     * Сумма.
+     *
+     * @param array<int, ScalarFormula> $items Слагаемые.
+     * @param FormulaContext $context Контекст.
+     *
+     * @return int Число.
+     */
+    private function sum(array $items, FormulaContext $context): int
+    {
+        $total = 0;
+        foreach ($items as $item) {
+            $total += $this->evaluateScalar($item, $context);
+        }
+
+        return $total;
+    }
+
+    /**
+     * Левая свёртка вычитания.
+     *
+     * @param array<int, ScalarFormula> $items Уменьшаемое и вычитаемые.
+     * @param FormulaContext $context Контекст.
+     *
+     * @return int Число.
+     */
+    private function subtract(array $items, FormulaContext $context): int
+    {
+        $total = $this->evaluateScalar($items[0], $context);
+        foreach (array_slice($items, 1) as $item) {
+            $total -= $this->evaluateScalar($item, $context);
+        }
+
+        return $total;
+    }
+
+    /**
+     * Произведение.
+     *
+     * @param array<int, ScalarFormula> $items Множители.
+     * @param FormulaContext $context Контекст.
+     *
+     * @return int Число.
+     */
+    private function multiply(array $items, FormulaContext $context): int
+    {
+        $total = 1;
+        foreach ($items as $item) {
+            $total *= $this->evaluateScalar($item, $context);
+        }
+
+        return $total;
+    }
+
+    /**
+     * Минимум или максимум.
+     *
+     * @param array<int, ScalarFormula> $items Значения.
+     * @param FormulaContext $context Контекст.
+     * @param bool $minimum true — минимум.
+     *
+     * @return int Число.
+     */
+    private function minOrMax(array $items, FormulaContext $context, bool $minimum): int
+    {
+        $values = [];
+        foreach ($items as $item) {
+            $values[] = $this->evaluateScalar($item, $context);
+        }
+
+        return $minimum ? min($values) : max($values);
+    }
+
+    /**
+     * Целое частное вниз.
+     *
+     * @param FloorDivScalar $node Узел.
+     * @param FormulaContext $context Контекст.
+     *
+     * @return int Число.
+     *
+     * @throws RuleInvalidException Если делитель равен нулю.
+     */
+    private function floorDivNode(FloorDivScalar $node, FormulaContext $context): int
+    {
+        $divisor = $this->evaluateScalar($node->getDivisor(), $context);
+        if ($divisor === 0) {
+            throw new RuleInvalidException('floor_div: делитель равен нулю');
+        }
+
+        return (int) floor($this->evaluateScalar($node->getDividend(), $context) / $divisor);
+    }
+
+    /**
+     * Ограничение значения.
+     *
+     * @param ClampScalar $node Узел.
+     * @param FormulaContext $context Контекст.
+     *
+     * @return int Число.
+     *
+     * @throws RuleInvalidException Если нижняя граница больше верхней.
+     */
+    private function clamp(ClampScalar $node, FormulaContext $context): int
+    {
+        $value = $this->evaluateScalar($node->getValue(), $context);
+        $min = $node->getMin() === null ? null : $this->evaluateScalar($node->getMin(), $context);
+        $max = $node->getMax() === null ? null : $this->evaluateScalar($node->getMax(), $context);
+        if ($min !== null && $max !== null && $min > $max) {
+            throw new RuleInvalidException('clamp: нижняя граница больше верхней');
+        }
+
+        if ($min !== null) {
+            $value = max($value, $min);
+        }
+
+        if ($max !== null) {
+            $value = min($value, $max);
+        }
+
+        return $value;
+    }
+
+    /**
+     * Проверяет условие.
+     *
+     * @param ScalarCondition $condition Условие.
+     * @param FormulaContext $context Контекст.
+     *
+     * @return bool Значение.
+     *
+     * @throws RuleInvalidException Если условие неизвестно или поле чужое.
+     */
+    private function test(ScalarCondition $condition, FormulaContext $context): bool
+    {
+        if ($condition instanceof StatePresentCondition) {
+            return $context->isStatePresent($condition->getStateCode());
+        }
+
+        if ($condition instanceof GteCondition) {
+            return $this->evaluateScalar($condition->getLeft(), $context)
+                >= $this->evaluateScalar($condition->getRight(), $context);
+        }
+
+        if ($condition instanceof IsSetCondition) {
+            return $this->isParameterSet($condition->getField(), $context);
+        }
+
+        if ($condition instanceof IsTrueCondition) {
+            return $this->isParameterTrue($condition->getField(), $context);
+        }
+
+        throw new RuleInvalidException('Неизвестное условие формулы');
+    }
+
+    /**
+     * Параметр задан.
+     *
+     * @param string $field Поле `parameters.<code>`.
+     * @param FormulaContext $context Контекст.
+     *
+     * @return bool Значение.
+     *
+     * @throws RuleInvalidException Если нет контекста параметров.
+     */
+    private function isParameterSet(string $field, FormulaContext $context): bool
+    {
+        $code = $this->parameterCode($field);
+        $row = $context->getStateRow();
+        if ($row !== null) {
+            return $row->hasParameter($code);
+        }
+
+        if ($context->getParameters() === []) {
+            throw new RuleInvalidException('is_set вне контекста параметров');
+        }
+
+        return $context->hasParameter($code);
+    }
+
+    /**
+     * Bool-параметр истинен.
+     *
+     * @param string $field Поле `parameters.<code>`.
+     * @param FormulaContext $context Контекст.
+     *
+     * @return bool Значение.
+     *
+     * @throws RuleInvalidException Если параметр не bool.
+     */
+    private function isParameterTrue(string $field, FormulaContext $context): bool
+    {
+        $code = $this->parameterCode($field);
+        $row = $context->getStateRow();
+        $value = $row !== null ? $row->findParameter($code) : $context->findParameter($code);
+        if ($value === null) {
+            return false;
+        }
+
+        if (!is_bool($value)) {
+            throw new RuleInvalidException('is_true: параметр «' . $code . '» не bool');
+        }
+
+        return $value;
+    }
+
+    /**
+     * Код параметра из поля.
+     *
+     * @param string $field Поле.
+     *
+     * @return string Код.
+     *
+     * @throws RuleInvalidException Если поле не parameters.<code>.
+     */
+    private function parameterCode(string $field): string
+    {
+        $prefix = 'parameters.';
+        if (!str_starts_with($field, $prefix) || strlen($field) === strlen($prefix)) {
+            throw new RuleInvalidException('Условие: поле «' . $field . '» не parameters.<code>');
+        }
+
+        return substr($field, strlen($prefix));
     }
 
     /**

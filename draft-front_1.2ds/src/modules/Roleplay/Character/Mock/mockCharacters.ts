@@ -216,10 +216,36 @@ export const versions: Record<number, CharacterVersion> = {
     ],
     states: [
       { stateRuleCode: 'exhaustion', value: 2 },
-      { stateRuleCode: 'wound', value: 4 },
-      { stateRuleCode: 'wound', value: 1 },
-      { stateRuleCode: 'poisoning', poison: { poisonRuleCode: 'poison-scorpion', damage_type_code: 'poison-1' } },
-      { stateRuleCode: 'poisoning', poison: { poisonRuleCode: 'poison-viper', damage_type_code: 'poison-3' } },
+      {
+        stateRuleCode: 'wound',
+        value: 4,
+        parameters: { bandage: 0, clotting: 0, internal: false, aided: false, heldBy: null },
+      },
+      {
+        stateRuleCode: 'wound',
+        value: 1,
+        parameters: { bandage: 0, clotting: 0, internal: false, aided: false, heldBy: null },
+      },
+      {
+        stateRuleCode: 'poisoning',
+        sourceRuleCode: 'poison-scorpion',
+        parameters: {
+          strength: { base: 3, size: 1 },
+          damage_type_code: 'poison-1',
+          periodicity: { kind: 'literal', value: 2, step: 'turn' },
+          decay: { kind: 'fixed', value: 1 },
+        },
+      },
+      {
+        stateRuleCode: 'poisoning',
+        sourceRuleCode: 'poison-viper',
+        parameters: {
+          strength: { base: 5, size: 0 },
+          damage_type_code: 'poison-3',
+          periodicity: { kind: 'literal', value: 3, step: 'turn' },
+          decay: { kind: 'fixed', value: 2 },
+        },
+      },
       { stateRuleCode: 'burning', dimensionalValue: { base: 3, size: 1 } },
       { stateRuleCode: 'stunned', value: 2 },
     ],
@@ -318,8 +344,26 @@ export const versions: Record<number, CharacterVersion> = {
       { id: 3, ruleCode: 'klassicheskiy-shchit', quantity: 1, equipped: true },
     ],
     states: [
-      { stateRuleCode: 'poisoning', poison: { poisonRuleCode: 'poison-scorpion', damage_type_code: 'poison-1' } },
-      { stateRuleCode: 'poisoning', poison: { poisonRuleCode: 'poison-viper', damage_type_code: 'poison-3' } },
+      {
+        stateRuleCode: 'poisoning',
+        sourceRuleCode: 'poison-scorpion',
+        parameters: {
+          strength: { base: 3, size: 1 },
+          damage_type_code: 'poison-1',
+          periodicity: { kind: 'literal', value: 2, step: 'turn' },
+          decay: { kind: 'fixed', value: 1 },
+        },
+      },
+      {
+        stateRuleCode: 'poisoning',
+        sourceRuleCode: 'poison-viper',
+        parameters: {
+          strength: { base: 5, size: 0 },
+          damage_type_code: 'poison-3',
+          periodicity: { kind: 'literal', value: 3, step: 'turn' },
+          decay: { kind: 'fixed', value: 2 },
+        },
+      },
     ],
     senses: [],
   },

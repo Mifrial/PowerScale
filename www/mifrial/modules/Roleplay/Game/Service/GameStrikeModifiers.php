@@ -11,6 +11,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityActionSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityBase;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityPlainSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Effect\CurrentActionAttackCharacteristicModifierEffect;
+use Mifrial\Roleplay\Rule\Service\SourceDeltas;
 
 /**
  * Модификаторы удара: проверочные преимущества и сдвиги характеристик.
@@ -247,12 +248,7 @@ final class GameStrikeModifiers
      */
     private function netSourceDeltas(array $entries): int
     {
-        $net = 0;
-        foreach ($this->groups($entries) as $deltas) {
-            $net += $this->netOf($deltas);
-        }
-
-        return $net;
+        return SourceDeltas::net($entries);
     }
 
     /**
@@ -348,43 +344,6 @@ final class GameStrikeModifiers
         $applies = $effect->getScope()->appliesTo($profileType, $hitNumber) && $damageOk && $handsOk;
 
         return $applies ? ['source' => $effect->getSourceCode(), 'delta' => $effect->getDelta()] : null;
-    }
-
-    /**
-     * Группы вкладов по источнику.
-     *
-     * @param list<array{source: string|null, delta: int}> $entries Вклады.
-     *
-     * @return array<string, list<int>> Группы.
-     */
-    private function groups(array $entries): array
-    {
-        $groups = [];
-        foreach ($entries as $index => $entry) {
-            if ($entry['delta'] === 0) {
-                continue;
-            }
-
-            $key = $entry['source'] ?? "\0" . $index;
-            $groups[$key][] = $entry['delta'];
-        }
-
-        return $groups;
-    }
-
-    /**
-     * Нетто одной группы: сильнейший плюс и сильнейший минус.
-     *
-     * @param list<int> $deltas Вклады группы.
-     *
-     * @return int Нетто.
-     */
-    private function netOf(array $deltas): int
-    {
-        $positive = array_filter($deltas, static fn (int $delta): bool => $delta > 0);
-        $negative = array_filter($deltas, static fn (int $delta): bool => $delta < 0);
-
-        return max([0, ...$positive]) + min([0, ...$negative]);
     }
 
     /**

@@ -26,7 +26,10 @@ export class FormatStateEffectsService {
   }
 
   damageSourceLabel(damage: Extract<StateEffect, { type: 'damage_over_time' }>['damage']): string {
-    return damage.kind === 'fixed' ? String(damage.amount) : 'значение состояния';
+    if (damage.kind === 'fixed') return String(damage.amount);
+    if (damage.kind === 'parameter') return `параметр ${damage.parameter}`;
+
+    return 'значение состояния';
   }
 
   /** Профиль урона со временем одной строкой: «Урон: 3, каждые 2 хода, затухание 1». */
@@ -86,6 +89,9 @@ export class FormatStateEffectsService {
               : 'точное';
 
       return `Чувство ${nameByCode(effect.sense_code)}: ${label}`;
+    }
+    if (effect.type === 'state_modify') {
+      return `Модификатор состояния ${nameByCode(effect.target_state_code)}: ${effect.target}, ${effect.operation}`;
     }
 
     return this.dotEffectLabel(effect, nameByCode);

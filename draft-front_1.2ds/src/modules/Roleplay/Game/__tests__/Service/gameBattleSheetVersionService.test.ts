@@ -15,24 +15,26 @@ function sheet(states: unknown[]): GameBattleSheet {
 }
 
 describe('GameBattleSheetVersionService', () => {
-  it('складывает PHP sidecar раны в wound и видит зажим {kind,id}', () => {
+  it('читает parameters раны и видит зажим {kind,id}', () => {
     const version = gameBattleSheetVersionService.toVersion(
       sheet([
         {
           id: 11,
           stateRuleCode: 'wound',
           value: 3,
-          bandage: 1,
-          clotting: 0,
-          internal: false,
-          aided: false,
-          heldBy: { kind: 'character', id: 4 },
+          parameters: {
+            bandage: 1,
+            clotting: 0,
+            internal: false,
+            aided: false,
+            heldBy: { kind: 'character', id: 4 },
+          },
         },
       ]),
     );
     const state = version.states[0];
     expect(state?.id).toBe(11);
-    expect(state?.wound).toEqual({
+    expect(woundInstanceService.payload(state!)).toEqual({
       bandage: 1,
       clotting: 0,
       internal: false,

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import RuleEditorBase from '@/modules/Roleplay/Rule/Component/Editors/RuleEditorBase.vue';
-import PeriodicityEditor from '@/modules/Roleplay/Rule/Component/Editors/State/PeriodicityEditor.vue';
-import DecayEditor from '@/modules/Roleplay/Rule/Component/Editors/State/DecayEditor.vue';
+import StateParametersEditor from '@/modules/Roleplay/Rule/Component/Editors/State/StateParametersEditor.vue';
+import StateTicksEditor from '@/modules/Roleplay/Rule/Component/Editors/State/StateTicksEditor.vue';
+import StateModifyEditor from '@/modules/Roleplay/Rule/Component/Editors/State/StateModifyEditor.vue';
 import { stateSpecService } from '@/modules/Roleplay/Rule/Service/Instance/stateSpecService';
 import { ruleReferenceService } from '@/modules/Roleplay/Rule/Service/Instance/ruleReferenceService';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
@@ -11,6 +12,7 @@ import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import type { StateValueType } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import type { StateAggregation } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
+import type { StateModify } from '@/modules/Roleplay/Rule/Dto/State/StateModify';
 
 const props = defineProps<{
   name: string;
@@ -32,7 +34,7 @@ const emit = defineEmits<{
   'update:spec': [value: StateSpec];
 }>();
 
-const expandedPanels = ref<string[]>(['general', 'state']);
+const expandedPanels = ref<string[]>(['general', 'state', 'parameters', 'ticks']);
 
 function stateFromSpec(value: RuleSpec | null): StateSpec {
   if (!value) return stateSpecService.createEmpty();
@@ -47,18 +49,15 @@ function stateFromSpec(value: RuleSpec | null): StateSpec {
     increase_check_code: existing.increase_check_code ?? null,
     damage_remainder: existing.damage_remainder === true,
     damage_exhaustion: existing.damage_exhaustion === true,
-    blood_loss: existing.blood_loss === true,
-    decline_weakness: existing.decline_weakness === true,
-    decline_disabled: existing.decline_disabled === true,
-    decline_unconscious: existing.decline_unconscious === true,
     maim: existing.maim === true,
-    burning: existing.burning === true,
-    poisoning: existing.poisoning === true,
     lying: existing.lying === true,
     unstable: existing.unstable === true,
-    magic_deviation: existing.magic_deviation === true,
     suppressed_state_codes: existing.suppressed_state_codes ?? [],
     effects: existing.effects ?? [],
+    value_min: existing.value_min ?? null,
+    value_max: existing.value_max ?? null,
+    parameters: existing.parameters ?? [],
+    ticks: existing.ticks ?? [],
   };
 }
 
@@ -69,11 +68,11 @@ const characteristicOptions = computed(() =>
     .filter((rule) => rule.type === 'characteristic' && rule.spaceId === props.spaceId)
     .map((rule) => ({ title: rule.name, value: rule.code })),
 );
+const characteristicFormulaOptions = computed(() =>
+  characteristicOptions.value.map((item) => ({ code: item.value, name: item.title })),
+);
 const resourceOptions = computed(() =>
   ruleReferenceService.resourceOptions(props.rules).map((r) => ({ title: r.name, value: r.code })),
-);
-const damageTypeOptions = computed(() =>
-  ruleReferenceService.damageTypeOptions(props.rules).map((item) => ({ title: item.name, value: item.code })),
 );
 const valueTypeOptions: { title: string; value: StateValueType }[] = [
   { title: 'Флаг (есть/нет)', value: 'flag' },
@@ -97,6 +96,9 @@ const senseStatusOptions: { title: string; value: 'precise' | 'imprecise' | 'vag
   { title: 'Смутное', value: 'vague' },
   { title: 'Отсутствует', value: 'absent' },
 ];
+const damageTypeOptions = computed(() =>
+  ruleReferenceService.damageTypeOptions(props.rules).map((item) => ({ title: item.name, value: item.code })),
+);
 const stateOptions = computed(() =>
   props.rules
     .filter((rule) => rule.type === 'state' && rule.spaceId === props.spaceId && rule.code !== props.code)
@@ -113,11 +115,6 @@ const actionRuleOptions = computed(() =>
     })
     .map((rule) => ({ title: rule.name, value: rule.code })),
 );
-const damageSourceOptions: { title: string; value: 'value' | 'fixed' }[] = [
-  { title: 'Значение состояния', value: 'value' },
-  { title: 'Фиксированное число', value: 'fixed' },
-];
-
 const specToEmit = computed<StateSpec>(() => ({
   value_type: innerSpec.value.value_type,
   aggregation: innerSpec.value.aggregation,
@@ -127,20 +124,17 @@ const specToEmit = computed<StateSpec>(() => ({
   ...(innerSpec.value.increase_check_code ? { increase_check_code: innerSpec.value.increase_check_code } : {}),
   ...(innerSpec.value.damage_remainder ? { damage_remainder: true } : {}),
   ...(innerSpec.value.damage_exhaustion ? { damage_exhaustion: true } : {}),
-  ...(innerSpec.value.blood_loss ? { blood_loss: true } : {}),
-  ...(innerSpec.value.decline_weakness ? { decline_weakness: true } : {}),
-  ...(innerSpec.value.decline_disabled ? { decline_disabled: true } : {}),
-  ...(innerSpec.value.decline_unconscious ? { decline_unconscious: true } : {}),
   ...(innerSpec.value.maim ? { maim: true } : {}),
-  ...(innerSpec.value.burning ? { burning: true } : {}),
-  ...(innerSpec.value.poisoning ? { poisoning: true } : {}),
   ...(innerSpec.value.lying ? { lying: true } : {}),
   ...(innerSpec.value.unstable ? { unstable: true } : {}),
-  ...(innerSpec.value.magic_deviation ? { magic_deviation: true } : {}),
   ...(innerSpec.value.suppressed_state_codes?.length
     ? { suppressed_state_codes: innerSpec.value.suppressed_state_codes }
     : {}),
-  effects: (innerSpec.value.effects ?? []).map(effectWithoutEmptyDamageType),
+  ...(typeof innerSpec.value.value_min === 'number' ? { value_min: innerSpec.value.value_min } : {}),
+  ...(typeof innerSpec.value.value_max === 'number' ? { value_max: innerSpec.value.value_max } : {}),
+  ...(innerSpec.value.parameters?.length ? { parameters: innerSpec.value.parameters } : {}),
+  ...(innerSpec.value.ticks?.length ? { ticks: innerSpec.value.ticks } : {}),
+  effects: innerSpec.value.effects ?? [],
 }));
 
 watch(specToEmit, (value) => emit('update:spec', value), { deep: true, immediate: true });
@@ -154,15 +148,6 @@ function addEffect(): void {
   });
 }
 
-function addDotEffect(): void {
-  innerSpec.value.effects = innerSpec.value.effects ?? [];
-  innerSpec.value.effects.push({
-    type: 'damage_over_time',
-    damage: { kind: 'value' },
-    periodicity: { kind: 'literal', value: 1, step: 'turn' },
-  });
-}
-
 function addLimitModifyEffect(): void {
   innerSpec.value.effects = innerSpec.value.effects ?? [];
   innerSpec.value.effects.push({ type: 'resource_limit_modify', resource_code: '', amount: 0 });
@@ -171,6 +156,17 @@ function addLimitModifyEffect(): void {
 function addLimitSetEffect(): void {
   innerSpec.value.effects = innerSpec.value.effects ?? [];
   innerSpec.value.effects.push({ type: 'resource_limit_set', resource_code: '', value: 0 });
+}
+
+function addStateModifyEffect(): void {
+  innerSpec.value.effects = innerSpec.value.effects ?? [];
+  innerSpec.value.effects.push({
+    type: 'state_modify',
+    target_state_code: '',
+    target: 'value',
+    operation: 'add',
+    value: { type: 'fixed', value: 0 },
+  });
 }
 
 function addCheckAdvantageEffect(): void {
@@ -187,23 +183,8 @@ function removeEffect(index: number): void {
   innerSpec.value.effects?.splice(index, 1);
 }
 
-function setDamageSource(effect: Extract<StateEffect, { type: 'damage_over_time' }>, kind: 'value' | 'fixed'): void {
-  effect.damage = kind === 'fixed' ? { kind: 'fixed', amount: 1 } : { kind: 'value' };
-}
-
 function isModifyEffect(effect: StateEffect): effect is Extract<StateEffect, { type: 'characteristic_modify' }> {
   return effect.type === 'characteristic_modify';
-}
-
-function isDotEffect(effect: StateEffect): effect is Extract<StateEffect, { type: 'damage_over_time' }> {
-  return effect.type === 'damage_over_time';
-}
-
-function effectWithoutEmptyDamageType(effect: StateEffect): StateEffect {
-  if (effect.type !== 'damage_over_time' || effect.damage_type_code) return effect;
-  const { damage_type_code: _dropped, ...rest } = effect;
-
-  return rest;
 }
 
 function isLimitModifyEffect(effect: StateEffect): effect is Extract<StateEffect, { type: 'resource_limit_modify' }> {
@@ -222,12 +203,25 @@ function isSenseStatusEffect(effect: StateEffect): effect is Extract<StateEffect
   return effect.type === 'sense_status';
 }
 
+function isStateModifyEffect(effect: StateEffect): effect is Extract<StateEffect, { type: 'state_modify' }> {
+  return effect.type === 'state_modify';
+}
+
+function modifyOf(effect: StateEffect): StateModify {
+  return effect as StateModify;
+}
+
+function setModify(effect: StateEffect, value: StateModify): void {
+  Object.assign(effect, value);
+}
+
 function effectTitle(effect: StateEffect): string {
   if (effect.type === 'characteristic_modify') return 'Модификатор характеристики';
   if (effect.type === 'resource_limit_modify') return 'Модификатор лимита ресурса';
   if (effect.type === 'resource_limit_set') return 'Зафиксировать лимит ресурса';
   if (effect.type === 'check_advantage') return 'Помехи / преимущества на проверки';
   if (effect.type === 'sense_status') return 'Статус чувства';
+  if (effect.type === 'state_modify') return 'Модификатор поля состояния';
 
   return 'Урон со временем';
 }
@@ -296,28 +290,27 @@ function effectTitle(effect: StateEffect): string {
             hide-details
             class="mt-2"
           />
-          <v-switch v-model="innerSpec.blood_loss" label="Кровопотеря" color="primary" hide-details class="mt-2" />
-          <v-switch v-model="innerSpec.decline_weakness" label="Слабость" color="primary" hide-details class="mt-2" />
-          <v-switch v-model="innerSpec.decline_disabled" label="Обессилен" color="primary" hide-details class="mt-2" />
-          <v-switch
-            v-model="innerSpec.decline_unconscious"
-            label="Потеря сознания"
-            color="primary"
-            hide-details
-            class="mt-2"
-          />
           <v-switch v-model="innerSpec.maim" label="Увечье" color="primary" hide-details class="mt-2" />
-          <v-switch v-model="innerSpec.burning" label="Горение" color="primary" hide-details class="mt-2" />
-          <v-switch v-model="innerSpec.poisoning" label="Отравление" color="primary" hide-details class="mt-2" />
           <v-switch v-model="innerSpec.lying" label="Лежачее положение" color="primary" hide-details class="mt-2" />
           <v-switch v-model="innerSpec.unstable" label="Неустойчивость" color="primary" hide-details class="mt-2" />
-          <v-switch
-            v-model="innerSpec.magic_deviation"
-            label="Малое магическое отклонение"
-            color="primary"
-            hide-details
-            class="mt-2"
-          />
+          <div v-if="innerSpec.value_type === 'number'" class="d-flex ga-2 align-center mt-2">
+            <v-text-field
+              v-model.number="innerSpec.value_min"
+              label="Минимум значения"
+              type="number"
+              density="compact"
+              hide-details
+              clearable
+            />
+            <v-text-field
+              v-model.number="innerSpec.value_max"
+              label="Максимум значения"
+              type="number"
+              density="compact"
+              hide-details
+              clearable
+            />
+          </div>
           <div class="text-caption text-medium-emphasis mt-1">
             Повторы правила в списке состояний персонажа: суммируются, берётся наибольшее или действуют отдельно
             (например, каждая Рана со своим значением).
@@ -377,7 +370,6 @@ function effectTitle(effect: StateEffect): string {
             <div class="text-body-2 font-weight-medium">Эффекты</div>
             <div class="d-flex ga-2 flex-wrap">
               <v-btn size="small" variant="text" prepend-icon="mdi-plus" @click="addEffect">Модификатор</v-btn>
-              <v-btn size="small" variant="text" prepend-icon="mdi-fire" @click="addDotEffect">Урон со временем</v-btn>
               <v-btn size="small" variant="text" prepend-icon="mdi-gauge" @click="addLimitModifyEffect">Лимит ±</v-btn>
               <v-btn size="small" variant="text" prepend-icon="mdi-lock" @click="addLimitSetEffect">Лимит =</v-btn>
               <v-btn size="small" variant="text" prepend-icon="mdi-dice-d6" @click="addCheckAdvantageEffect">
@@ -385,6 +377,9 @@ function effectTitle(effect: StateEffect): string {
               </v-btn>
               <v-btn size="small" variant="text" prepend-icon="mdi-eye-off-outline" @click="addSenseStatusEffect">
                 Чувство
+              </v-btn>
+              <v-btn size="small" variant="text" prepend-icon="mdi-tune" @click="addStateModifyEffect">
+                Поле состояния
               </v-btn>
             </div>
           </div>
@@ -422,54 +417,6 @@ function effectTitle(effect: StateEffect): string {
               <div class="text-caption text-medium-emphasis mt-1">
                 ±3 = ±1 размер (модифицирует Силу через modify). «за ед.» — умножается на текущее значение состояния.
               </div>
-            </template>
-
-            <template v-else-if="isDotEffect(effect)">
-              <v-row dense>
-                <v-col cols="6">
-                  <v-select
-                    :model-value="effect.damage.kind"
-                    :items="damageSourceOptions"
-                    label="Урон из"
-                    density="compact"
-                    hide-details
-                    @update:model-value="(v) => setDamageSource(effect, v)"
-                  />
-                </v-col>
-                <v-col cols="6">
-                  <v-select
-                    v-model="effect.damage_type_code"
-                    :items="damageTypeOptions"
-                    label="Тип урона"
-                    clearable
-                    density="compact"
-                    hide-details
-                  />
-                </v-col>
-              </v-row>
-              <v-row v-if="effect.damage.kind === 'fixed'" dense class="mt-2">
-                <v-col cols="6">
-                  <v-text-field
-                    v-model.number="effect.damage.amount"
-                    label="Значение урона за тик"
-                    type="number"
-                    min="1"
-                    density="compact"
-                    hide-details
-                  />
-                </v-col>
-              </v-row>
-              <v-row dense class="mt-2">
-                <v-col cols="6">
-                  <PeriodicityEditor
-                    :model-value="effect.periodicity"
-                    @update:model-value="effect.periodicity = $event"
-                  />
-                </v-col>
-                <v-col cols="6">
-                  <DecayEditor :model-value="effect.decay" @update:model-value="effect.decay = $event" />
-                </v-col>
-              </v-row>
             </template>
 
             <template v-else-if="isLimitModifyEffect(effect)">
@@ -560,6 +507,15 @@ function effectTitle(effect: StateEffect): string {
               </div>
             </template>
 
+            <template v-else-if="isStateModifyEffect(effect)">
+              <StateModifyEditor
+                :model-value="modifyOf(effect)"
+                :state-options="stateOptions"
+                :characteristics="characteristicFormulaOptions"
+                @update:model-value="setModify(effect, $event)"
+              />
+            </template>
+
             <template v-else-if="isSenseStatusEffect(effect)">
               <v-row dense>
                 <v-col cols="7">
@@ -586,6 +542,39 @@ function effectTitle(effect: StateEffect): string {
               </div>
             </template>
           </v-sheet>
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+
+      <v-expansion-panel value="parameters">
+        <v-expansion-panel-title>Параметры экземпляра</v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <div class="text-caption text-medium-emphasis mb-2">
+            Значения строки по схеме: сила яда, вклады раны, срок жизни. <code>duration</code> — срок, снимается шагом
+            значения.
+          </div>
+          <StateParametersEditor
+            :model-value="innerSpec.parameters ?? []"
+            @update:model-value="($event) => (innerSpec.parameters = $event)"
+          />
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+
+      <v-expansion-panel value="ticks">
+        <v-expansion-panel-title>Тики</v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <div class="text-caption text-medium-emphasis mb-2">
+            Порядок задаёт последовательность внутри состояния. Периодический урон идёт отдельной фазой после остальных
+            тиков.
+          </div>
+          <StateTicksEditor
+            :model-value="innerSpec.ticks ?? []"
+            :state-options="stateOptions"
+            :check-options="checkOptions"
+            :damage-type-options="damageTypeOptions"
+            :state-parameters="innerSpec.parameters ?? []"
+            :characteristics="characteristicFormulaOptions"
+            @update:model-value="($event) => (innerSpec.ticks = $event)"
+          />
         </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>

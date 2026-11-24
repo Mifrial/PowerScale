@@ -19,8 +19,8 @@ const burning: Rule = {
   spec: {
     value_type: 'dimensional',
     aggregation: 'sum',
-    burning: true,
-    effects: [
+    effects: [],
+    ticks: [
       {
         type: 'damage_over_time',
         damage: { kind: 'value' },
@@ -41,7 +41,19 @@ const poisoning: Rule = {
   name: 'Отравление',
   description: '',
   spaceId: 1,
-  spec: { value_type: 'flag', aggregation: 'independent', poisoning: true, effects: [] },
+  spec: {
+    value_type: 'flag',
+    aggregation: 'independent',
+    effects: [],
+    ticks: [
+      {
+        type: 'damage_over_time',
+        damage: { kind: 'parameter', parameter: 'strength' },
+        damage_type_code: 'poison-1',
+        periodicity: { kind: 'literal', value: 2, step: 'turn' },
+      },
+    ],
+  },
   keywordIds: [],
   mechanics: [],
   createdAt: 1767225600,
@@ -55,24 +67,6 @@ const accumulatedDamage: Rule = {
   description: '',
   spaceId: 1,
   spec: { value_type: 'dimensional', aggregation: 'sum', damage_remainder: true, effects: [] },
-  keywordIds: [],
-  mechanics: [],
-  createdAt: 1767225600,
-};
-
-const scorpion: Rule = {
-  id: null,
-  code: 'poison-scorpion',
-  type: 'poison',
-  name: 'Яд скорпиона',
-  description: '',
-  spaceId: 1,
-  spec: {
-    damage_type_code: 'poison-1',
-    default_strength: { base: 1, size: 0 },
-    default_periodicity: { kind: 'literal', value: 2, step: 'turn' },
-    default_decay: { kind: 'fixed', value: 1 },
-  },
   keywordIds: [],
   mechanics: [],
   createdAt: 1767225600,
@@ -107,7 +101,7 @@ function overlayOf(_states: CharacterStateValue[]): GameCombatOverlay {
   };
 }
 
-describe('applyEndOfTurnDots', () => {
+describe('applyEndOfTurnTicks', () => {
   afterEach(() => {
     registerGameApi(mockGameApi);
   });
@@ -115,7 +109,11 @@ describe('applyEndOfTurnDots', () => {
   it('горение тикает каждый ход; яд period 2 на первом ходе только ждёт', async () => {
     const states: CharacterStateValue[] = [
       { stateRuleCode: 'burning', dimensionalValue: { base: 2, size: 0 } },
-      { stateRuleCode: 'poisoning', poison: { poisonRuleCode: 'poison-scorpion' } },
+      {
+        stateRuleCode: 'poisoning',
+        sourceRuleCode: 'poison-scorpion',
+        parameters: { strength: { base: 1, size: 0 }, decay: { kind: 'fixed', value: 1 } },
+      },
       { stateRuleCode: 'accumulated-damage', dimensionalValue: { base: 3, size: 0 } },
     ];
     const api = {
@@ -142,26 +140,29 @@ describe('applyEndOfTurnDots', () => {
     };
     registerGameApi(api as unknown as IGameApi);
     const chat: string[] = [];
-    await endOfTurnDotsService.applyEndOfTurnDots({
+    await endOfTurnDotsService.applyEndOfTurnTicks({
       version: versionOf(states),
       endurance: 99,
-      rules: [burning, poisoning, scorpion, accumulatedDamage],
+      rules: [burning, poisoning, accumulatedDamage],
       mechanics: [],
       gameId: 1,
       targetKey: 'character:1',
       targetName: 'Тест',
       chatId: 1,
       speaker: { kind: 'gm' },
-      sendMessage: async (content) => {
+      sendMessage: async (content: string) => {
         if (content) chat.push(content);
 
         return true;
       },
     });
-    expect(states[0].dotTurnsLeft).toBe(1);
-    expect(states[1].dotTurnsLeft).toBe(1);
+    const burningState = states.find((state) => state.stateRuleCode === 'burning');
+    const poisonState = states.find((state) => state.stateRuleCode === 'poisoning');
+    const accumulated = states.find((state) => state.stateRuleCode === 'accumulated-damage');
+    expect(burningState?.dimensionalValue).toEqual({ base: 2, size: 0 });
+    expect(poisonState?.parameters?.period_left).toBe(1);
     expect(chat.some((line) => line.includes('получает'))).toBe(true);
     expect(chat.some((line) => line.includes('скорпиона'))).toBe(false);
-    expect(states[2]?.dimensionalValue).toEqual({ base: 5, size: 0 });
+    expect(accumulated?.dimensionalValue).toEqual({ base: 5, size: 0 });
   });
 });

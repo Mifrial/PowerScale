@@ -1103,7 +1103,7 @@ final class GamePhysicalProfileMysqlTest extends TestCase
                 'value_type' => 'number',
                 'aggregation' => 'sum',
                 'damage_exhaustion' => true,
-                'check_code' => 'will-check',
+                'increase_check_code' => 'will-check',
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('will', new RuleVersionBody('characteristic', 'Will', '', [
                 'willpower' => true,
@@ -1111,7 +1111,6 @@ final class GamePhysicalProfileMysqlTest extends TestCase
             RuleCommitEntry::put('weak', new RuleVersionBody('state', 'Weak', '', [
                 'value_type' => 'flag',
                 'aggregation' => 'independent',
-                'decline_weakness' => true,
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('maim', new RuleVersionBody('state', 'Maim', '', [
                 'value_type' => 'number',
@@ -1144,6 +1143,10 @@ final class GamePhysicalProfileMysqlTest extends TestCase
                 'hit_check' => false,
                 'initiative' => false,
                 'difficulty_input' => ['kind' => 'from_state', 'state_code' => 'tired'],
+                'roll_pool' => ['dice_count' => 1, 'size' => 0],
+                'outcomes' => [
+                    ['max_rating' => -3, 'state_rule_code' => 'weak', 'role' => 'weakness'],
+                ],
             ], [], [[
                 'mechanic_id' => $rollId,
                 'mechanic_payload' => [
@@ -1161,6 +1164,7 @@ final class GamePhysicalProfileMysqlTest extends TestCase
                 'unstable_check' => false,
                 'hit_check' => false,
                 'initiative' => false,
+                'roll_pool' => ['dice_count' => 4, 'size' => 0],
                 'difficulty_input' => ['kind' => 'none', 'state_code' => ''],
             ], [], [[
                 'mechanic_id' => $rollId,

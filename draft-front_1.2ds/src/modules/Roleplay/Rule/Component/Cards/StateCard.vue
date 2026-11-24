@@ -33,6 +33,17 @@ const aggregationLabels: Record<StateSpec['aggregation'], string> = {
 function nameByCode(code: string): string {
   return rulesByCode.value.get(code)?.name ?? code;
 }
+
+function tickLabel(tick: NonNullable<StateSpec['ticks']>[number]): string {
+  if (tick.type === 'state_add') return `Добавляет «${nameByCode(tick.target_state_code)}»`;
+  if (tick.type === 'state_raise') return `Поднимает «${nameByCode(tick.target_state_code)}» каждые ${tick.every}`;
+  if (tick.type === 'state_value_step') return `Шаг ${tick.field === 'value' ? 'значения' : 'срока'}`;
+  if (tick.type === 'parameter_check') return `Проверка «${nameByCode(tick.check_code)}» параметра ${tick.parameter}`;
+  if (tick.type === 'state_check')
+    return `Проверка «${nameByCode(tick.check_code)}» → «${nameByCode(tick.target_state_code)}»`;
+
+  return 'Периодический урон';
+}
 </script>
 
 <template>
@@ -50,16 +61,17 @@ function nameByCode(code: string): string {
         </div>
         <div v-if="spec.damage_remainder" class="text-body-2 mt-1">Остаток повреждений</div>
         <div v-if="spec.damage_exhaustion" class="text-body-2 mt-1">Истощение от повреждений</div>
-        <div v-if="spec.blood_loss" class="text-body-2 mt-1">Кровопотеря</div>
-        <div v-if="spec.decline_weakness" class="text-body-2 mt-1">Слабость</div>
-        <div v-if="spec.decline_disabled" class="text-body-2 mt-1">Обессилен</div>
-        <div v-if="spec.decline_unconscious" class="text-body-2 mt-1">Потеря сознания</div>
         <div v-if="spec.maim" class="text-body-2 mt-1">Увечье</div>
-        <div v-if="spec.burning" class="text-body-2 mt-1">Горение</div>
-        <div v-if="spec.poisoning" class="text-body-2 mt-1">Отравление</div>
         <div v-if="spec.lying" class="text-body-2 mt-1">Лежачее положение</div>
         <div v-if="spec.unstable" class="text-body-2 mt-1">Неустойчивость</div>
-        <div v-if="spec.magic_deviation" class="text-body-2 mt-1">Малое магическое отклонение</div>
+        <div v-if="typeof spec.value_min === 'number' || typeof spec.value_max === 'number'" class="text-body-2 mt-1">
+          Диапазон:
+          <strong>{{ spec.value_min ?? '−∞' }} … {{ spec.value_max ?? '+∞' }}</strong>
+        </div>
+        <div v-if="spec.parameters?.length" class="text-body-2 mt-1">
+          Параметры:
+          <strong>{{ spec.parameters.map((parameter) => parameter.code).join(', ') }}</strong>
+        </div>
         <div v-if="spec.check_code" class="text-body-2 mt-1">
           Проверка: <strong>{{ nameByCode(spec.check_code) }}</strong>
         </div>
@@ -73,6 +85,15 @@ function nameByCode(code: string): string {
         <div v-if="spec.suppressed_state_codes?.length" class="text-body-2 mt-1">
           Подавляет:
           <strong>{{ spec.suppressed_state_codes.map(nameByCode).join(', ') }}</strong>
+        </div>
+      </v-card-text>
+    </v-card>
+
+    <v-card v-if="spec.ticks?.length" variant="tonal" class="mb-3">
+      <v-card-text>
+        <div class="text-subtitle-2 mb-1">Тики</div>
+        <div v-for="(tick, index) in spec.ticks" :key="index" class="text-body-2 py-1">
+          {{ tickLabel(tick) }}
         </div>
       </v-card-text>
     </v-card>

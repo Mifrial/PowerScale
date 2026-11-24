@@ -6,14 +6,6 @@ function entityToken(key: string, name: string): string {
 
 export type DeclineOutcome = 'clear' | 'weakness' | 'disabled' | 'unconscious';
 
-export function declineOutcomeFromRating(rating: number): DeclineOutcome {
-  if (rating <= -3) return 'unconscious';
-  if (rating === -2) return 'disabled';
-  if (rating === -1) return 'weakness';
-
-  return 'clear';
-}
-
 export function declineOutcomeLabel(outcome: DeclineOutcome): string {
   if (outcome === 'weakness') return 'Слабость';
   if (outcome === 'disabled') return 'Обессилен';

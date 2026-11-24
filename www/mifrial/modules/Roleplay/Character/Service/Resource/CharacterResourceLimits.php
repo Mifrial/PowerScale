@@ -291,7 +291,7 @@ final class CharacterResourceLimits
             }
         }
 
-        return $bonuses;
+        return ResourceLimitBonusSet::collapse($bonuses);
     }
 
     /**

@@ -6,6 +6,20 @@ export interface CheckOutcome {
   rating?: number | null;
   max_rating?: number | null;
   state_rule_code?: string | null;
+  /** Роль исхода группы упадка: weakness | disabled | unconscious. */
+  role?: CheckOutcomeRole | null;
+}
+
+export type CheckOutcomeRole = 'weakness' | 'disabled' | 'unconscious';
+
+/**
+ * Фиксированный пул проверки без характеристики. Читается вместо глобального
+ * payload.dice_count; допустим только при пустой цепочке характеристик.
+ */
+export interface CheckRollPool {
+  dice_count: number;
+  die_faces?: number | null;
+  size?: number;
 }
 
 /**
@@ -46,4 +60,6 @@ export interface CheckSpec {
   failure_rule_codes?: string[] | null;
   /** Исходы по рейтингу проверки; коды состояний — данные спеки. */
   outcomes?: CheckOutcome[];
+  /** Пул без характеристики; задаётся карточкой, не механикой и не кодом. */
+  roll_pool?: CheckRollPool | null;
 }

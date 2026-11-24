@@ -326,10 +326,11 @@ final class GameManualSheetActions
 
         $preview = $this->sheetWrites->previewDocument($game, $before, $effects);
 
-        return $this->reactions->plan(
-            $game,
-            $before['sheet'],
-            $preview['rulesRevision'],
+        $slice = $this->rules->data->ruleSlice($game->getSpaceId(), $preview['rulesRevision']);
+
+        return $this->reactions->planOnSlice(
+            $preview['sheet'],
+            $slice,
             $preview['states'],
             $effects,
         );

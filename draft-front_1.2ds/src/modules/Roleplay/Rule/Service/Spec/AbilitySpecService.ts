@@ -292,8 +292,10 @@ export class AbilitySpecService {
       case 'state_modify':
         return {
           type: 'state_modify',
-          state_code: '',
-          amount: { type: 'fixed', value: 1 },
+          target_state_code: '',
+          target: 'value',
+          operation: 'add',
+          value: { type: 'fixed', value: 1 },
           source_code: defaultSourceCode,
         };
       case 'check_advantage':

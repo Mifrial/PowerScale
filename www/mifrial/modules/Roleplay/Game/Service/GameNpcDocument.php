@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Roleplay\Character\Service\Sheet\StateEffectiveFields;
 use Mifrial\Roleplay\Game\Dto\GameNpcRecord;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
@@ -64,7 +65,11 @@ final class GameNpcDocument
     public function withSheetCheck(array $report, ?array $sheet): array
     {
         $built = $report['sheet'] ?? null;
-        if (!is_array($sheet) || !is_array($built) || $this->canonical($sheet) === $this->canonical($built)) {
+        if (
+            !is_array($sheet)
+            || !is_array($built)
+            || $this->canonical($this->comparable($sheet)) === $this->canonical($this->comparable($built))
+        ) {
             return $report;
         }
 
@@ -129,7 +134,25 @@ final class GameNpcDocument
      */
     public function sameDocument(array $left, array $right): bool
     {
-        return $this->canonical($left) === $this->canonical($right);
+        return $this->canonical($this->comparable($left)) === $this->canonical($this->comparable($right));
+    }
+
+    /**
+     * Документ или версия без вычисленной проекции состояний.
+     *
+     * @param array<mixed> $document Документ.
+     *
+     * @return array<mixed> Документ.
+     */
+    private function comparable(array $document): array
+    {
+        if (is_array($document['sheet'] ?? null)) {
+            $document['sheet'] = StateEffectiveFields::withoutProjection($document['sheet']);
+        } else {
+            $document = StateEffectiveFields::withoutProjection($document);
+        }
+
+        return $document;
     }
 
     /**

@@ -18,47 +18,84 @@ final class GameTurnTicks
     /**
      * Создаёт расчёт.
      *
-     * @param GameTurnTickWound $wound Раны и свёртывание.
-     * @param GameTurnTickBlood $blood Кровь и истощение.
-     * @param GameTurnTickDot $dot Периодический урон.
      * @param GameTurnSheetStates $states Строки листа.
+     * @param GameTurnTickStates $tickStates Новый конвейер тиков.
+     * @param GameStateIncreaseChecks $increase Проверки прироста.
      *
      * @return void
      */
     public function __construct(
-        private readonly GameTurnTickWound $wound,
-        private readonly GameTurnTickBlood $blood,
-        private readonly GameTurnTickDot $dot,
         private readonly GameTurnSheetStates $states,
+        private readonly GameTurnTickStates $tickStates,
+        private readonly GameStateIncreaseChecks $increase,
     ) {
     }
 
     /**
-     * Clotting, кровь, DOT и refill.
+     * Тики состояний, проверки прироста, DOT и refill пула хода.
      *
      * @param GameRecord $game Игра.
-     * @param CharacterRuleSlice $slice Срез.
+     * @param CharacterRuleSlice $slice Срез листа.
      * @param array<string, mixed> $sheet Лист.
+     * @param array<string, mixed> $choices Выборы участника.
      *
      * @return array{operations: list<array<string, mixed>>, rolls: list<array<string, mixed>>} Итог.
      *
-     * @throws GameInvalidException Если состояние или пул не позволяют ход.
+     * @throws GameInvalidException Если карточка или пул битые.
      */
-    public function build(GameRecord $game, CharacterRuleSlice $slice, array $sheet): array
-    {
-        $wounded = $this->woundPhase($game, $slice, $sheet);
-        $blood = $this->blood->tick($game, $slice, $sheet, $wounded['bleed']);
+    public function build(
+        GameRecord $game,
+        CharacterRuleSlice $slice,
+        array $sheet,
+        array $choices = [],
+    ): array {
+        $state = $this->tickStates->buildState($slice, $sheet, $choices);
+        $operations = [...$this->remainderOperations($slice, $sheet), ...$state['operations']];
+        $rolls = $state['rolls'];
+        $working = $state['working'];
+        foreach ($state['increase'] as $code => $change) {
+            $gained = $change['after'] - $change['before'];
+            if ($gained > 0) {
+                $name = $slice->findLive($code)?->getName() ?? $code;
+                $rolls[] = [
+                    'roll' => ['base' => $gained, 'size' => 0],
+                    'text' => $name . ': +' . $gained,
+                ];
+            }
 
-        return [
-            'operations' => [
-                ...$wounded['operations'],
-                ...$blood['operations'],
-                ...$this->dotPhase($game, $slice, $sheet),
-                ...$this->deviationPhase($slice, $sheet),
-                ...$this->resourcePhase($slice, $sheet),
-            ],
-            'rolls' => [...$wounded['rolls'], ...$blood['rolls']],
-        ];
+            $planned = $this->increase->planOnSlice(
+                $working->sheet(),
+                $slice,
+                [$code => $change],
+                [],
+                [$code],
+            );
+            if ($planned['operations'] !== []) {
+                $working->append($planned['operations']);
+                foreach ($planned['operations'] as $operation) {
+                    $operations[] = $operation;
+                }
+            }
+
+            foreach ($planned['rolls'] as $roll) {
+                $rolls[] = $roll;
+            }
+        }
+
+        $dots = $this->tickStates->buildDots($game, $slice, $working);
+        foreach ($dots['operations'] as $operation) {
+            $operations[] = $operation;
+        }
+
+        foreach ($dots['rolls'] as $roll) {
+            $rolls[] = $roll;
+        }
+
+        foreach ($this->refillPhase($slice, $working->sheet()) as $operation) {
+            $operations[] = $operation;
+        }
+
+        return ['operations' => $operations, 'rolls' => $rolls];
     }
 
     /**
@@ -98,110 +135,7 @@ final class GameTurnTicks
     }
 
     /**
-     * Раны и их вклад в кровотечение.
-     *
-     * @param GameRecord $game Игра.
-     * @param CharacterRuleSlice $slice Срез.
-     * @param array<string, mixed> $sheet Лист.
-     *
-     * @return array{operations: list<array<string, mixed>>, rolls: list<array<string, mixed>>, bleed: int} Итог.
-     *
-     * @throws GameInvalidException Если маркер свёртывания битый.
-     */
-    private function woundPhase(GameRecord $game, CharacterRuleSlice $slice, array $sheet): array
-    {
-        $operations = [];
-        $rolls = [];
-        $bleed = 0;
-        foreach ($this->states->rows($sheet) as $row) {
-            if (!$this->states->isWound($row)) {
-                continue;
-            }
-
-            $built = $this->wound->tick($game, $slice, $sheet, $row);
-            $bleed += $built['tick'];
-            foreach ($built['operations'] as $operation) {
-                $operations[] = $operation;
-            }
-
-            if ($built['roll'] !== null) {
-                $rolls[] = ['roll' => $built['roll'], 'text' => 'Свёртывание'];
-            }
-        }
-
-        return ['operations' => $operations, 'rolls' => $rolls, 'bleed' => $bleed];
-    }
-
-    /**
-     * Периодический урон незаживших состояний.
-     *
-     * @param GameRecord $game Игра.
-     * @param CharacterRuleSlice $slice Срез.
-     * @param array<string, mixed> $sheet Лист.
-     *
-     * @return list<array<string, mixed>> Операции.
-     *
-     * @throws GameInvalidException Если сила состояния битая.
-     */
-    private function dotPhase(GameRecord $game, CharacterRuleSlice $slice, array $sheet): array
-    {
-        $operations = [];
-        foreach ($this->states->rows($sheet) as $row) {
-            if ($this->states->isWound($row) || !is_string($row['stateRuleCode'] ?? null)) {
-                continue;
-            }
-
-            $runtime = ($row['runtime'] ?? false) === true;
-            if (!$runtime && !is_int($row['id'] ?? null)) {
-                continue;
-            }
-
-            foreach ($this->dot->tick($game, $slice, $sheet, $row) as $operation) {
-                $operations[] = $operation;
-            }
-        }
-
-        return $operations;
-    }
-
-    /**
-     * Затухание магического отклонения: сила −1, при нуле строка снимается.
-     *
-     * @param CharacterRuleSlice $slice Срез.
-     * @param array<string, mixed> $sheet Лист.
-     *
-     * @return list<array<string, mixed>> Операции.
-     */
-    private function deviationPhase(CharacterRuleSlice $slice, array $sheet): array
-    {
-        $operations = [];
-        foreach ($this->states->rows($sheet) as $row) {
-            $code = $row['stateRuleCode'] ?? null;
-            if (!is_string($code)) {
-                continue;
-            }
-
-            $spec = $slice->findLive($code)?->getSpec();
-            if (!$spec instanceof StateSpec || !$spec->isMagicDeviation()) {
-                continue;
-            }
-
-            $id = $row['id'] ?? null;
-            $value = $row['value'] ?? null;
-            if (!is_int($id) || $id < 1 || !is_int($value)) {
-                continue;
-            }
-
-            $operations[] = $value - 1 <= 0
-                ? ['kind' => 'removeState', 'id' => $id]
-                : ['kind' => 'patchState', 'id' => $id, 'value' => $value - 1];
-        }
-
-        return $operations;
-    }
-
-    /**
-     * Остаток урона и пул хода.
+     * Пул хода: refill единственного ресурса.
      *
      * @param CharacterRuleSlice $slice Срез.
      * @param array<string, mixed> $sheet Лист.
@@ -210,9 +144,9 @@ final class GameTurnTicks
      *
      * @throws GameInvalidException Если пулов больше одного.
      */
-    private function resourcePhase(CharacterRuleSlice $slice, array $sheet): array
+    private function refillPhase(CharacterRuleSlice $slice, array $sheet): array
     {
-        $operations = $this->remainderOperations($slice, $sheet);
+        $operations = [];
         $pools = $this->turnRefillCount($slice);
         if ($pools > 1) {
             throw new GameInvalidException('Game turn resource is invalid');

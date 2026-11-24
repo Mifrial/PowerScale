@@ -210,6 +210,7 @@ final class GameStrikeOutcome
      * @param DimensionalNumber $injury Повреждение.
      * @param array<string, mixed>|null $npcChoices Выборы NPC или null.
      * @param int|null $sheetVersion Версия листа NPC.
+     * @param CharacterRuleSlice|null $owner Срез владельца листа или null — ревизия игры.
      *
      * @return array{kind: string, remainder: array{base: int, size: int}, quotient: int} Операция.
      *
@@ -225,12 +226,13 @@ final class GameStrikeOutcome
         DimensionalNumber $injury,
         ?array $npcChoices = null,
         ?int $sheetVersion = null,
+        ?CharacterRuleSlice $owner = null,
     ): array {
         if ($defenderKind !== 'character' && $defenderKind !== 'npc') {
             throw new GameInvalidException('Game strike defender is invalid');
         }
 
-        $slice = $this->slices->slice($spaceId, $rulesRevision);
+        $slice = $owner ?? $this->slices->slice($spaceId, $rulesRevision);
         $documents = $this->participants->defenderDocuments(
             $defenderKind,
             $defenderId,

@@ -10,6 +10,7 @@ use Mifrial\Roleplay\Character\Dto\CharacterChoices;
 use Mifrial\Roleplay\Character\Dto\CharacterResolvedRule;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Character\Dto\CharacterValidation;
+use Mifrial\Roleplay\Character\Dto\ResourceLimitBonus;
 use Mifrial\Roleplay\Character\Dto\ResourceRow;
 use Mifrial\Roleplay\Character\Dto\ScalarResourceValue;
 use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceArithmetic;
@@ -104,6 +105,23 @@ final class CharacterResourceLimitsTest extends TestCase
         $rows = $this->limits()->buildRows($slice, $validation, $choices);
 
         self::assertSame(10, $rows[0]->getCurrent()->toNative());
+    }
+
+    /**
+     * Вклады одного источника схлопываются до сильнейшего плюса и минуса.
+     *
+     * @return void
+     */
+    public function testSameSourceBonusKeepsStrongestPlusAndMinus(): void
+    {
+        $limit = (new CharacterResourceArithmetic())->effective(5, [
+            new ResourceLimitBonus('maim', -4),
+            new ResourceLimitBonus('maim', -1),
+            new ResourceLimitBonus(null, 1),
+            new ResourceLimitBonus(null, 1),
+        ]);
+
+        self::assertSame(3, $limit);
     }
 
     /**

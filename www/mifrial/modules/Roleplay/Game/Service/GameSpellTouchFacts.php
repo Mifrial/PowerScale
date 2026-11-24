@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastPrepared;
@@ -131,7 +132,8 @@ final class GameSpellTouchFacts
      *     id: int,
      *     choices: array<string, mixed>,
      *     sheet: array<string, mixed>,
-     *     version: int
+     *     version: int,
+     *     owner: CharacterRuleSlice
      * } Цель.
      *
      * @throws GameInvalidException Если снимок битый.
@@ -146,12 +148,15 @@ final class GameSpellTouchFacts
             throw new GameInvalidException('Game spell touch sheet is invalid');
         }
 
+        $owner = $this->sheets->ownerSlice($game, $snapshot);
+
         return [
             'type' => $defender['type'],
             'id' => $defender['id'],
             'choices' => $choices,
-            'sheet' => $this->facts->compute($game, $choices, $sheet),
+            'sheet' => $this->facts->compute($game, $choices, $sheet, $owner),
             'version' => $version,
+            'owner' => $owner,
         ];
     }
 }

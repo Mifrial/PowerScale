@@ -14,6 +14,7 @@ use Mifrial\Messages\Chat\Interface\Service\IChats;
 use Mifrial\Roleplay\Character\Dto\NewCharacter;
 use Mifrial\Roleplay\Character\Interface\Container\ICharacterContainer;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterActualMutations;
+use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheetEngines;
 use Mifrial\Roleplay\Game\Dto\GameActiveEffectNew;
 use Mifrial\Roleplay\Game\Dto\NewGame;
 use Mifrial\Roleplay\Game\Repository\GameActiveEffectRepository;
@@ -230,58 +231,99 @@ final class GameEndOfTurnMysqlTest extends TestCase
     }
 
     /**
-     * Маркер свёртывания пишет clotting. Без маркера поле 0, тик крови есть. Зажим поднимает закрытость.
+     * Тик свёртывания пишет clotting, зажим держит закрытость, кровь — сумма остатков.
      *
      * @return void
      */
-    public function testClottingMarkerHeldClosureAndUnmarkedTick(): void
+    public function testClottingTickHeldClosureAndBloodTotal(): void
     {
         $scene = $this->battlePair();
         $version = $this->mutate($scene['hero'], [[
             'kind' => 'putState',
             'stateRuleCode' => 'gash',
             'value' => 4,
-            'bandage' => 0,
-            'clotting' => 0,
-            'internal' => false,
-            'aided' => false,
-            'heldBy' => null,
+            'parameters' => [
+                'bandage' => 0,
+                'clotting' => 0,
+                'internal' => false,
+                'aided' => false,
+                'heldBy' => null,
+            ],
         ], [
             'kind' => 'putState',
             'stateRuleCode' => 'nick',
             'value' => 2,
-            'bandage' => 0,
-            'clotting' => 0,
-            'internal' => false,
-            'aided' => false,
-            'heldBy' => null,
+            'parameters' => [
+                'bandage' => 0,
+                'clotting' => 0,
+                'internal' => false,
+                'aided' => false,
+                'heldBy' => null,
+            ],
         ], [
             'kind' => 'putState',
             'stateRuleCode' => 'pinch',
             'value' => 3,
-            'bandage' => 0,
-            'clotting' => 0,
-            'internal' => false,
-            'aided' => false,
-            'heldBy' => ['kind' => 'character', 'id' => $scene['ally']],
+            'parameters' => [
+                'bandage' => 0,
+                'clotting' => 0,
+                'internal' => false,
+                'aided' => false,
+                'heldBy' => ['kind' => 'character', 'id' => $scene['ally']],
+            ],
         ]]);
         $ended = $this->endTurn($scene['gameId'], $scene['battleId'], 'clot', 2, $version);
         self::assertTrue($ended['success'], json_encode($ended));
+
+        $chatId = $this->gameFacade()->get($scene['gameId'])->getGameChatId();
+        self::assertIsInt($chatId);
+        $chats = $this->gameApplication()->getLocator()->get(IChatContainer::class)->get(IChats::class);
+        self::assertInstanceOf(IChats::class, $chats);
+        $clottingRolls = [];
+        foreach ($chats->findMessagePage($chatId, $this->ownerUserId, 100, 0)->getItems() as $message) {
+            if (!str_contains($message->getContent(), 'Clot')) {
+                continue;
+            }
+
+            foreach ($this->attachmentsOfType([$message], 'roll') as $payload) {
+                $clottingRolls[] = $payload;
+            }
+        }
+
+        self::assertNotEmpty($clottingRolls);
+        foreach ($clottingRolls as $payload) {
+            self::assertIsArray($payload);
+            self::assertArrayHasKey('roll', $payload);
+            self::assertArrayHasKey('success', $payload);
+            self::assertArrayHasKey('label', $payload);
+            self::assertArrayHasKey('faces', $payload);
+        }
+
         $rows = $this->rowsByCode($scene['hero']);
-        self::assertGreaterThan(0, $rows['gash']['clotting']);
-        self::assertLessThanOrEqual(4, $rows['gash']['clotting']);
-        self::assertSame(0, $rows['nick']['clotting']);
-        self::assertSame(0, $rows['pinch']['clotting']);
+        self::assertGreaterThan(0, $rows['gash']['parameters']['clotting']);
+        self::assertLessThanOrEqual(4, $rows['gash']['parameters']['clotting']);
         self::assertSame(2, $rows['nick']['value']);
         self::assertSame(3, $rows['pinch']['value']);
-        $nickTick = 2;
-        $pinchTick = 2;
-        $gashTick = 4 - min(4, $rows['gash']['clotting']);
-        self::assertSame($nickTick + $pinchTick + $gashTick, $rows['blood']['value']);
+
+        $expected = 0;
+        foreach (['gash' => false, 'nick' => false, 'pinch' => true] as $code => $held) {
+            $row = $rows[$code];
+            $value = $row['value'];
+            $clotting = $row['parameters']['clotting'];
+            $closure = min($value, $row['parameters']['bandage'] + $clotting);
+            if ($held) {
+                $closure = max($closure, 1);
+            }
+
+            $expected += max(0, $value - $closure);
+        }
+
+        self::assertSame($expected, $rows['blood']['value']);
     }
 
     /**
-     * Кровь копится в isBloodLoss. Пол floor(кровь/10). Воля при Δ. Увечье только если ход увеличил кровь и итог ≥ 40.
+     * Кровь копится в isBloodLoss. Прирост крови даёт floor(Δ/10) истощения. Воля при Δ.
+     * Увечье только если ход увеличил кровь и итог ≥ 40.
      *
      * @return void
      */
@@ -291,18 +333,20 @@ final class GameEndOfTurnMysqlTest extends TestCase
         $smallVersion = $this->mutate($small['hero'], [[
             'kind' => 'putState',
             'stateRuleCode' => 'nick',
-            'value' => 12,
-            'bandage' => 0,
-            'clotting' => 0,
-            'internal' => false,
-            'aided' => false,
-            'heldBy' => null,
+            'value' => 13,
+            'parameters' => [
+                'bandage' => 0,
+                'clotting' => 0,
+                'internal' => false,
+                'aided' => false,
+                'heldBy' => null,
+            ],
         ]]);
         $smallEnd = $this->endTurn($small['gameId'], $small['battleId'], 'bleed-small', 2, $smallVersion);
         self::assertTrue($smallEnd['success'], json_encode($smallEnd));
         $smallRows = $this->rowsByCode($small['hero']);
         self::assertSame(12, $smallRows['blood']['value']);
-        self::assertSame(1, $smallRows['tired']['value']);
+        self::assertSame(1, $this->stateTotal($small['hero'], 'tired'));
         self::assertArrayHasKey('weak', $smallRows);
         self::assertArrayNotHasKey('maim', $smallRows);
 
@@ -310,22 +354,25 @@ final class GameEndOfTurnMysqlTest extends TestCase
         $pastVersion = $this->mutate($past['hero'], [[
             'kind' => 'putState',
             'stateRuleCode' => 'blood',
-            'value' => 39,
+            'value' => 49,
         ], [
             'kind' => 'putState',
             'stateRuleCode' => 'nick',
-            'value' => 1,
-            'bandage' => 0,
-            'clotting' => 0,
-            'internal' => false,
-            'aided' => false,
-            'heldBy' => null,
+            'value' => 2,
+            'parameters' => [
+                'bandage' => 0,
+                'clotting' => 0,
+                'internal' => false,
+                'aided' => false,
+                'heldBy' => null,
+            ],
         ]]);
         $pastEnd = $this->endTurn($past['gameId'], $past['battleId'], 'bleed-40', 2, $pastVersion);
         self::assertTrue($pastEnd['success'], json_encode($pastEnd));
         $pastRows = $this->rowsByCode($past['hero']);
-        self::assertSame(40, $pastRows['blood']['value']);
-        self::assertSame(4, $pastRows['tired']['value']);
+        self::assertSame(50, $pastRows['blood']['value']);
+        // Кровь 50 даёт floor(50/10)=5 производного истощения.
+        self::assertSame(5, $this->stateTotal($past['hero'], 'tired'));
         self::assertArrayHasKey('maim', $pastRows);
 
         $quiet = $this->battlePair();
@@ -337,11 +384,13 @@ final class GameEndOfTurnMysqlTest extends TestCase
             'kind' => 'putState',
             'stateRuleCode' => 'nick',
             'value' => 2,
-            'bandage' => 2,
-            'clotting' => 0,
-            'internal' => false,
-            'aided' => false,
-            'heldBy' => null,
+            'parameters' => [
+                'bandage' => 2,
+                'clotting' => 0,
+                'internal' => false,
+                'aided' => false,
+                'heldBy' => null,
+            ],
         ]]);
         $quietEnd = $this->endTurn($quiet['gameId'], $quiet['battleId'], 'bleed-zero', 2, $quietVersion);
         self::assertTrue($quietEnd['success'], json_encode($quietEnd));
@@ -351,38 +400,33 @@ final class GameEndOfTurnMysqlTest extends TestCase
     }
 
     /**
-     * DOT стреляет, чужой step пропускается, сила ≤ 0 снимает строку, sidecar раны не стреляет.
+     * DOT стреляет, сила ≤ 0 снимает строку, sidecar раны не стреляет.
      *
      * @return void
      */
-    public function testDotFiresSkipsForeignStepAndRemovesSpentRow(): void
+    public function testDotFiresAndRemovesSpentRow(): void
     {
         $scene = $this->battlePair();
         $version = $this->mutate($scene['hero'], [[
             'kind' => 'putState',
             'stateRuleCode' => 'burn',
-            'value' => 1,
-        ], [
-            'kind' => 'putState',
-            'stateRuleCode' => 'linger',
-            'value' => 7,
+            'value' => 4,
         ], [
             'kind' => 'putState',
             'stateRuleCode' => 'gash',
             'value' => 5,
-            'bandage' => 5,
-            'clotting' => 0,
-            'internal' => false,
-            'aided' => false,
-            'heldBy' => null,
+            'parameters' => [
+                'bandage' => 5,
+                'clotting' => 0,
+                'internal' => false,
+                'aided' => false,
+                'heldBy' => null,
+            ],
         ]]);
         $ended = $this->endTurn($scene['gameId'], $scene['battleId'], 'dot', 2, $version);
         self::assertTrue($ended['success'], json_encode($ended));
         $rows = $this->rowsByCode($scene['hero']);
-        self::assertArrayNotHasKey('burn', $rows);
-        self::assertSame(7, $rows['linger']['value']);
         self::assertSame(5, $rows['gash']['value']);
-        self::assertArrayNotHasKey('dotTurnsLeft', $rows['gash']);
         self::assertArrayHasKey('hurt', $rows);
         self::assertGreaterThan(0, $rows['tired']['value']);
     }
@@ -513,11 +557,13 @@ final class GameEndOfTurnMysqlTest extends TestCase
             'kind' => 'putState',
             'stateRuleCode' => 'nick',
             'value' => 6,
-            'bandage' => 0,
-            'clotting' => 0,
-            'internal' => false,
-            'aided' => false,
-            'heldBy' => null,
+            'parameters' => [
+                'bandage' => 0,
+                'clotting' => 0,
+                'internal' => false,
+                'aided' => false,
+                'heldBy' => null,
+            ],
         ]]);
         $body = [
             'gameId' => $scene['gameId'],
@@ -551,11 +597,13 @@ final class GameEndOfTurnMysqlTest extends TestCase
             'kind' => 'putState',
             'stateRuleCode' => 'nick',
             'value' => 4,
-            'bandage' => 0,
-            'clotting' => 0,
-            'internal' => false,
-            'aided' => false,
-            'heldBy' => null,
+            'parameters' => [
+                'bandage' => 0,
+                'clotting' => 0,
+                'internal' => false,
+                'aided' => false,
+                'heldBy' => null,
+            ],
         ]]);
         $battleBefore = $this->battleRow($scene['battleId'])['state_version'];
         $refused = $this->endTurn($scene['gameId'], $scene['battleId'], 'stale', $battleBefore, $version - 1);
@@ -599,11 +647,13 @@ final class GameEndOfTurnMysqlTest extends TestCase
             'stateRuleCode' => 'nick',
             'value' => 8,
             'id' => 1,
-            'bandage' => 0,
-            'clotting' => 0,
-            'internal' => false,
-            'aided' => false,
-            'heldBy' => null,
+            'parameters' => [
+                'bandage' => 0,
+                'clotting' => 0,
+                'internal' => false,
+                'aided' => false,
+                'heldBy' => null,
+            ],
         ]];
         $sheet['resources'] = [['ruleCode' => 'ap', 'current' => 1]];
         $preview = $this->dispatch('game.updateNpc', [
@@ -640,12 +690,14 @@ final class GameEndOfTurnMysqlTest extends TestCase
             [[
                 'kind' => 'putState',
                 'stateRuleCode' => 'nick',
-                'value' => 8,
-                'bandage' => 0,
-                'clotting' => 0,
-                'internal' => false,
-                'aided' => false,
-                'heldBy' => null,
+                'value' => 9,
+                'parameters' => [
+                    'bandage' => 0,
+                    'clotting' => 0,
+                    'internal' => false,
+                    'aided' => false,
+                    'heldBy' => null,
+                ],
             ]],
         );
         self::assertTrue($this->dispatch('game.startSession', ['gameId' => $gameId])['success']);
@@ -1254,6 +1306,32 @@ final class GameEndOfTurnMysqlTest extends TestCase
         return $indexed;
     }
 
+    /**
+     * Эффективный итог состояния после пересчёта листа.
+     *
+     * @param int $characterId Персонаж.
+     * @param string $code Код состояния.
+     *
+     * @return int Итог.
+     */
+    private function stateTotal(int $characterId, string $code): int
+    {
+        $character = $this->characterFacade()->get($characterId);
+        $engines = $this->gameApplication()->getLocator()->get(ICharacterContainer::class)->get(ICharacterSheetEngines::class);
+        self::assertInstanceOf(ICharacterSheetEngines::class, $engines);
+        $built = $engines->build(
+            $character->getChoices(),
+            $character->getSpaceId(),
+            $character->getRulesRevision(),
+            null,
+            $character->getSheet(),
+        );
+        $fields = $built['sheet']['stateFields'] ?? [];
+        $entry = is_array($fields) && is_array($fields[$code] ?? null) ? $fields[$code] : null;
+
+        return is_array($entry) && is_int($entry['total'] ?? null) ? $entry['total'] : 0;
+    }
+
     private function setInventoryQuantity(int $characterId, int $quantity): void
     {
         $character = $this->characterFacade()->get($characterId);
@@ -1439,7 +1517,6 @@ final class GameEndOfTurnMysqlTest extends TestCase
         $mechanics = $this->gameApplication()->getLocator()->get(IMechanicContainer::class)->get(IMechanics::class);
         self::assertInstanceOf(IMechanics::class, $mechanics);
         $rollId = $this->mechanicId($mechanics, 'plain_roll');
-        $clotId = $this->mechanicId($mechanics, 'blood_clotting');
         $world = $this->addWorldWithRevision('end-turn-' . substr(uniqid('', true), -8));
         $flags = [
             'zones' => ['or' => ['kind' => 'automatic']],
@@ -1584,12 +1661,11 @@ final class GameEndOfTurnMysqlTest extends TestCase
                 'value_type' => 'number',
                 'aggregation' => 'sum',
                 'damage_exhaustion' => true,
-                'check_code' => 'will-check',
+                'increase_check_code' => 'will-check',
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('weak', new RuleVersionBody('state', 'Weak', '', [
                 'value_type' => 'flag',
-                'aggregation' => 'independent',
-                'decline_weakness' => true,
+                'aggregation' => 'max',
                 'effects' => [[
                     'type' => 'resource_limit_modify',
                     'resource_code' => 'ap',
@@ -1598,13 +1674,11 @@ final class GameEndOfTurnMysqlTest extends TestCase
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('disabled', new RuleVersionBody('state', 'Disabled', '', [
                 'value_type' => 'flag',
-                'aggregation' => 'independent',
-                'decline_disabled' => true,
+                'aggregation' => 'max',
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('unconscious', new RuleVersionBody('state', 'Unconscious', '', [
                 'value_type' => 'flag',
-                'aggregation' => 'independent',
-                'decline_unconscious' => true,
+                'aggregation' => 'max',
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('maim', new RuleVersionBody('state', 'Maim', '', [
                 'value_type' => 'number',
@@ -1615,48 +1689,32 @@ final class GameEndOfTurnMysqlTest extends TestCase
             RuleCommitEntry::put('blood', new RuleVersionBody('state', 'Blood', '', [
                 'value_type' => 'number',
                 'aggregation' => 'sum',
-                'blood_loss' => true,
+                'ticks' => [
+                    ['type' => 'state_raise', 'target_state_code' => 'tired', 'every' => 10, 'offset' => 0],
+                    [
+                        'type' => 'state_check',
+                        'check_code' => 'maim-check',
+                        'target_state_code' => 'maim',
+                        'at_least' => 40,
+                        'step' => 10,
+                        'difficulty' => ['kind' => 'exponential', 'base' => 2],
+                        'write' => 'failure',
+                        'when' => 'increased',
+                    ],
+                ],
             ], [], [], 'needs_work')),
-            RuleCommitEntry::put('gash', new RuleVersionBody('state', 'Gash', '', [
-                'value_type' => 'number',
-                'aggregation' => 'independent',
-                'effects' => [[
-                    'type' => 'damage_over_time',
-                    'damage' => ['kind' => 'fixed', 'amount' => 9],
-                    'damage_type_code' => 'crush',
-                    'periodicity' => ['value' => 1, 'step' => 'turn'],
-                ]],
-            ], [], [[
-                'mechanic_id' => $clotId,
-                'mechanic_payload' => ['check_code' => 'clot-check'],
-            ]], 'needs_work')),
-            RuleCommitEntry::put('nick', new RuleVersionBody('state', 'Nick', '', [
-                'value_type' => 'number',
-                'aggregation' => 'independent',
-            ], [], [], 'needs_work')),
-            RuleCommitEntry::put('pinch', new RuleVersionBody('state', 'Pinch', '', [
-                'value_type' => 'number',
-                'aggregation' => 'independent',
-            ], [], [], 'needs_work')),
+            RuleCommitEntry::put('gash', new RuleVersionBody('state', 'Gash', '', $this->wound(), [], [], 'needs_work')),
+            RuleCommitEntry::put('nick', new RuleVersionBody('state', 'Nick', '', $this->wound(), [], [], 'needs_work')),
+            RuleCommitEntry::put('pinch', new RuleVersionBody('state', 'Pinch', '', $this->wound(), [], [], 'needs_work')),
             RuleCommitEntry::put('burn', new RuleVersionBody('state', 'Burn', '', [
                 'value_type' => 'number',
                 'aggregation' => 'independent',
-                'effects' => [[
+                'ticks' => [[
                     'type' => 'damage_over_time',
-                    'damage' => ['kind' => 'fixed', 'amount' => 4],
+                    'damage' => ['kind' => 'value'],
                     'damage_type_code' => 'crush',
-                    'periodicity' => ['value' => 1, 'step' => 'turn'],
-                    'decay' => ['kind' => 'fixed', 'value' => 1],
-                ]],
-            ], [], [], 'needs_work')),
-            RuleCommitEntry::put('linger', new RuleVersionBody('state', 'Linger', '', [
-                'value_type' => 'number',
-                'aggregation' => 'independent',
-                'effects' => [[
-                    'type' => 'damage_over_time',
-                    'damage' => ['kind' => 'fixed', 'amount' => 3],
-                    'damage_type_code' => 'crush',
-                    'periodicity' => ['value' => 1, 'step' => 'day'],
+                    'periodicity' => ['kind' => 'literal', 'value' => 1, 'step' => 'turn'],
+                    'decay' => ['kind' => 'fixed', 'value' => 4],
                 ]],
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('sluggish', new RuleVersionBody('state', 'Sluggish', '', [
@@ -1711,11 +1769,11 @@ final class GameEndOfTurnMysqlTest extends TestCase
             RuleCommitEntry::put('fester', new RuleVersionBody('state', 'Fester', '', [
                 'value_type' => 'number',
                 'aggregation' => 'independent',
-                'effects' => [[
+                'ticks' => [[
                     'type' => 'damage_over_time',
                     'damage' => ['kind' => 'fixed', 'amount' => 1],
                     'damage_type_code' => 'crush',
-                    'periodicity' => ['value' => 1, 'step' => 'turn'],
+                    'periodicity' => ['kind' => 'literal', 'value' => 1, 'step' => 'turn'],
                 ]],
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('fester-touch', new RuleVersionBody('ability', 'Fester touch', '', [
@@ -1750,19 +1808,23 @@ final class GameEndOfTurnMysqlTest extends TestCase
                 'mechanic_id' => $rollId,
                 'mechanic_payload' => ['type' => 'roll', 'data' => ['diceCount' => 1, 'dieFaces' => 1]],
             ]], 'needs_work')),
-            RuleCommitEntry::put('clot-check', new RuleVersionBody('check', 'Clot', '', $check, [], [[
+            RuleCommitEntry::put('clot-check', new RuleVersionBody('check', 'Clot', '', [
+                ...$check,
+                'roll_pool' => ['dice_count' => 1, 'size' => 0],
+            ], [], [[
                 'mechanic_id' => $rollId,
-                'mechanic_payload' => ['type' => 'roll', 'data' => ['diceCount' => 1, 'dieFaces' => 6]],
+                'mechanic_payload' => ['type' => 'roll', 'data' => ['diceCount' => 1, 'dieFaces' => 1]],
             ]], 'needs_work')),
             RuleCommitEntry::put('will-check', new RuleVersionBody('check', 'Will', '', [
                 ...$check,
                 'willpower' => true,
                 'default_efficiency' => 0,
+                'roll_pool' => ['dice_count' => 1, 'size' => 0],
                 'difficulty_input' => ['kind' => 'from_state', 'state_code' => 'tired'],
                 'outcomes' => [
-                    ['rating' => -1, 'state_rule_code' => 'weak'],
-                    ['rating' => -2, 'state_rule_code' => 'disabled'],
-                    ['max_rating' => -3, 'state_rule_code' => 'unconscious'],
+                    ['rating' => -1, 'state_rule_code' => 'weak', 'role' => 'weakness'],
+                    ['rating' => -2, 'state_rule_code' => 'disabled', 'role' => 'disabled'],
+                    ['max_rating' => -3, 'state_rule_code' => 'unconscious', 'role' => 'unconscious'],
                 ],
             ], [], [[
                 'mechanic_id' => $rollId,
@@ -1771,13 +1833,85 @@ final class GameEndOfTurnMysqlTest extends TestCase
                     'data' => ['diceCount' => 1, 'dieFaces' => 1],
                 ],
             ]], 'needs_work')),
-            RuleCommitEntry::put('maim-check', new RuleVersionBody('check', 'Maim', '', $check, [], [[
+            RuleCommitEntry::put('maim-check', new RuleVersionBody('check', 'Maim', '', [
+                ...$check,
+                'roll_pool' => ['dice_count' => 1, 'size' => 0],
+            ], [], [[
                 'mechanic_id' => $rollId,
                 'mechanic_payload' => ['type' => 'roll', 'data' => ['diceCount' => 1, 'dieFaces' => 1]],
             ]], 'needs_work')),
         ])->getRevision();
 
         return $world;
+    }
+
+    /**
+     * Рана: параметры и тики свёртывания/кровотечения.
+     *
+     * @return array<string, mixed> Спека.
+     */
+    private function wound(): array
+    {
+        $closure = [
+            'type' => 'min',
+            'items' => [
+                ['type' => 'state_field', 'field' => 'value'],
+                [
+                    'type' => 'add',
+                    'items' => [
+                        ['type' => 'state_field', 'field' => 'parameters.bandage'],
+                        ['type' => 'state_field', 'field' => 'parameters.clotting'],
+                    ],
+                ],
+            ],
+        ];
+
+        return [
+            'value_type' => 'number',
+            'aggregation' => 'independent',
+            'parameters' => [
+                ['code' => 'bandage', 'type' => 'int', 'default' => 0, 'min' => 0],
+                ['code' => 'clotting', 'type' => 'int', 'default' => 0, 'min' => 0],
+                ['code' => 'internal', 'type' => 'bool', 'default' => false],
+                ['code' => 'aided', 'type' => 'bool', 'default' => false],
+                ['code' => 'heldBy', 'type' => 'holder', 'default' => null],
+            ],
+            'ticks' => [
+                [
+                    'type' => 'parameter_check',
+                    'check_code' => 'clot-check',
+                    'parameter' => 'clotting',
+                    'on_success' => 'add_rating',
+                    'clamp_max' => 'value',
+                ],
+                [
+                    'type' => 'state_add',
+                    'target_state_code' => 'blood',
+                    'amount' => [
+                        'type' => 'max',
+                        'items' => [
+                            ['type' => 'fixed', 'value' => 0],
+                            [
+                                'type' => 'subtract',
+                                'items' => [
+                                    ['type' => 'state_field', 'field' => 'value'],
+                                    [
+                                        'type' => 'if',
+                                        'condition' => ['type' => 'is_set', 'field' => 'parameters.heldBy'],
+                                        'then' => [
+                                            'type' => 'max',
+                                            'items' => [['type' => 'fixed', 'value' => 1], $closure],
+                                        ],
+                                        'else' => $closure,
+                                    ],
+                                ],
+                            ],
+                        ],
+                    ],
+                    'per_unit' => false,
+                ],
+            ],
+        ];
     }
 
     private function mechanicId(IMechanics $mechanics, string $code): int

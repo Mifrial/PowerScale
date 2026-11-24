@@ -37,10 +37,14 @@ final class RootSpecs
      */
     public static function poison(array $document): PoisonSpec
     {
+        $periodicity = SpecShape::object($document, 'default_periodicity');
+
         return new PoisonSpec(
             SpecShape::optionalString($document, 'icon_code'),
             SpecShape::string($document, 'damage_type_code'),
             DimensionalNumbers::optional($document, 'default_strength'),
+            $periodicity === null ? null : StateParameters::periodicity($periodicity),
+            StateDecayShapes::optional($document, 'default_decay'),
         );
     }
 
@@ -164,6 +168,11 @@ final class RootSpecs
             SpecShape::bool($document, 'magic_deviation'),
             SpecShape::stringList($document, 'suppressed_state_codes'),
             StateEffects::list($document),
+            SpecShape::optionalInt($document, 'value_min'),
+            SpecShape::optionalInt($document, 'value_max'),
+            StateParameters::list($document),
+            StateTicks::list($document),
+            SpecShape::optionalInt($document, 'check_difficulty_size'),
         );
     }
 

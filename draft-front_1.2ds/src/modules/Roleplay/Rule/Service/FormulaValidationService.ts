@@ -17,6 +17,17 @@ const SCALAR_TYPES = new Set([
   'characteristic_size_positive',
   'characteristic_size_gap',
   'characteristic_floor_div',
+  'state_field',
+  'target_field',
+  'state_total',
+  'add',
+  'subtract',
+  'multiply',
+  'floor_div',
+  'min',
+  'max',
+  'clamp',
+  'if',
 ]);
 
 const DIMENSIONAL_TYPES = new Set([
@@ -68,11 +79,17 @@ export class FormulaValidationService {
     if (
       grant.type === 'characteristic_modify' ||
       grant.type === 'resource_limit_change' ||
-      grant.type === 'sense_modify' ||
-      grant.type === 'state_modify'
+      grant.type === 'sense_modify'
     ) {
       const problem = this.scalarProblem(grant.amount, parameters);
       if (problem) errors.push(this.error(rule, problem));
+    }
+    if (grant.type === 'state_modify') {
+      const formula = grant.value;
+      if (formula) {
+        const problem = this.scalarProblem(formula, parameters);
+        if (problem) errors.push(this.error(rule, problem));
+      }
     }
     if (grant.type === 'magic_study' && typeof grant.max_cost !== 'number') {
       const problem = this.scalarProblem(grant.max_cost, parameters);
@@ -142,6 +159,27 @@ export class FormulaValidationService {
       if (effect.type !== 'damage_over_time') continue;
       this.rejectIgnoredDecay(rule, effect.decay?.kind, errors);
     }
+    for (const tick of state?.ticks ?? []) {
+      if (tick.type === 'state_add' || tick.type === 'state_value_step') {
+        const problem = this.scalarProblem(tick.amount, undefined);
+        if (problem) errors.push(this.error(rule, `${tick.type}: ${problem}`));
+      }
+      if (tick.type === 'parameter_check' && tick.difficulty) {
+        const problem = this.scalarProblem(tick.difficulty, undefined);
+        if (problem) errors.push(this.error(rule, `parameter_check: ${problem}`));
+      }
+      if (tick.type === 'damage_over_time') {
+        this.rejectIgnoredDecay(rule, tick.decay?.kind, errors);
+      }
+    }
+    for (const effect of state?.effects ?? []) {
+      if (effect.type !== 'state_modify') continue;
+      if (effect.value) {
+        const problem = this.scalarProblem(effect.value, undefined);
+        if (problem) errors.push(this.error(rule, `state_modify: ${problem}`));
+      }
+      if (effect.target === 'decay') this.rejectIgnoredDecay(rule, effect.decay?.kind, errors);
+    }
   }
 
   private validatePoisonDecay(rule: Rule, errors: { ruleCode: string; ruleName: string; message: string }[]): void {
@@ -186,8 +224,88 @@ export class FormulaValidationService {
     if (type === 'actionCharacteristic') {
       return this.multiplierProblem(node);
     }
+    if (type === 'state_field' || type === 'target_field') {
+      return this.fieldProblem(this.record(node).field);
+    }
+    if (type === 'state_total') {
+      const code = this.record(node).state_code;
+      if (typeof code !== 'string' || code === '') return 'state_total без кода состояния';
+    }
+    if (type === 'add' || type === 'subtract' || type === 'multiply' || type === 'min' || type === 'max') {
+      const items = this.record(node).items;
+      if (!Array.isArray(items) || items.length < (type === 'subtract' ? 2 : 1)) {
+        return `${type}: нужен непустой список items`;
+      }
+
+      for (const item of items) {
+        const problem = this.scalarProblem(item, parameters);
+        if (problem) return problem;
+      }
+    }
+    if (type === 'floor_div') {
+      const divisor = this.record(node).divisor;
+      const literal = this.record(divisor ?? {}).type === 'fixed' ? this.record(divisor).value : undefined;
+      if (literal === 0) return 'floor_div: делитель не может быть нулём';
+
+      return (
+        this.scalarProblem(this.record(node).dividend, parameters) ??
+        this.scalarProblem(this.record(node).divisor, parameters)
+      );
+    }
+    if (type === 'clamp') {
+      const min = this.record(node).min;
+      const max = this.record(node).max;
+      const literalMin = this.record(min ?? {}).type === 'fixed' ? this.record(min).value : undefined;
+      const literalMax = this.record(max ?? {}).type === 'fixed' ? this.record(max).value : undefined;
+      if (typeof literalMin === 'number' && typeof literalMax === 'number' && literalMin > literalMax) {
+        return 'clamp: нижняя граница больше верхней';
+      }
+
+      return (
+        this.scalarProblem(this.record(node).value, parameters) ??
+        (min === undefined ? null : this.scalarProblem(min, parameters)) ??
+        (max === undefined ? null : this.scalarProblem(max, parameters))
+      );
+    }
+    if (type === 'if') {
+      return (
+        this.conditionProblem(this.record(node).condition, parameters) ??
+        this.scalarProblem(this.record(node).then, parameters) ??
+        this.scalarProblem(this.record(node).else, parameters)
+      );
+    }
 
     return null;
+  }
+
+  private conditionProblem(node: unknown, parameters: AbilityParameter[] | undefined): string | null {
+    const type = this.nodeType(node);
+    if (type === 'gte') {
+      return (
+        this.scalarProblem(this.record(node).left, parameters) ??
+        this.scalarProblem(this.record(node).right, parameters)
+      );
+    }
+    if (type === 'is_set' || type === 'is_true') {
+      const problem = this.fieldProblem(this.record(node).field);
+
+      return problem ? `${type}: ${problem}` : null;
+    }
+    if (type === 'state_present') {
+      const code = this.record(node).state_code;
+
+      return typeof code === 'string' && code !== '' ? null : 'state_present без кода состояния';
+    }
+
+    return 'условие if неизвестно';
+  }
+
+  private fieldProblem(field: unknown): string | null {
+    if (field === 'value') return null;
+    if (typeof field === 'string' && field.startsWith('parameters.') && field.length > 'parameters.'.length)
+      return null;
+
+    return 'поле должно быть value или parameters.<code>';
   }
 
   private dimensionalProblem(node: unknown): string | null {

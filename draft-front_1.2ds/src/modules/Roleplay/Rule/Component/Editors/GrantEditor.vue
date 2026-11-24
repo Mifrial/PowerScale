@@ -17,6 +17,9 @@ import type { SourceRef } from '@/modules/Roleplay/Rule/Dto/Ability/SourceRef';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import type { AbilityParameter } from '@/modules/Roleplay/Rule/Dto/Ability/AbilityParameter';
 import { SCALAR_FORMULA_MODES } from '@/modules/Roleplay/Rule/Constant/Ability/SCALAR_FORMULA_MODES';
+import { STATE_MODIFY_TARGETS } from '@/modules/Roleplay/Rule/Constant/State/STATE_MODIFY_TARGETS';
+import { STATE_MODIFY_OPERATIONS } from '@/modules/Roleplay/Rule/Constant/State/STATE_MODIFY_OPERATIONS';
+import DecayEditor from '@/modules/Roleplay/Rule/Component/Editors/State/DecayEditor.vue';
 
 const props = defineProps<{
   modelValue: Grant;
@@ -62,6 +65,10 @@ function updateType(type: string) {
 
 function patch(key: string, value: unknown) {
   inner.value = { ...inner.value, [key]: value } as Grant;
+}
+
+function isDecaySet(grant: Grant): boolean {
+  return grant.type === 'state_modify' && grant.target === 'decay' && grant.operation === 'set';
 }
 </script>
 
@@ -561,35 +568,64 @@ function patch(key: string, value: unknown) {
 
       <template v-else-if="inner.type === 'state_modify'">
         <v-autocomplete
-          :model-value="inner.state_code"
-          @update:model-value="patch('state_code', $event)"
+          :model-value="inner.target_state_code"
+          @update:model-value="patch('target_state_code', $event)"
           :items="states"
           item-title="name"
           item-value="code"
-          label="Состояние"
+          label="Целевое состояние"
           density="compact"
           hide-details
           clearable
         />
+        <div class="d-flex ga-2 align-center">
+          <v-select
+            :model-value="inner.target"
+            @update:model-value="patch('target', $event)"
+            :items="STATE_MODIFY_TARGETS"
+            label="Поле цели"
+            density="compact"
+            hide-details
+          />
+          <v-select
+            :model-value="inner.operation"
+            @update:model-value="patch('operation', $event)"
+            :items="STATE_MODIFY_OPERATIONS"
+            label="Операция"
+            density="compact"
+            hide-details
+          />
+        </div>
         <FormulaInput
-          :model-value="inner.amount"
-          @update:model-value="patch('amount', $event)"
+          v-if="!isDecaySet(inner)"
+          :model-value="inner.value ?? null"
+          @update:model-value="patch('value', $event)"
           :characteristics="characteristics"
           :abilities="abilities"
           :modes="SCALAR_FORMULA_MODES"
           :parameters="parameters"
         />
-        <v-select
-          :model-value="inner.source_code || null"
-          @update:model-value="patch('source_code', $event)"
-          :items="sources"
-          item-title="name"
-          item-value="code"
-          label="Источник"
-          density="compact"
-          hide-details
-          clearable
-        />
+        <DecayEditor v-else :model-value="inner.decay" @update:model-value="patch('decay', $event)" />
+        <div class="d-flex ga-2 align-center">
+          <v-switch
+            :model-value="inner.per_unit === true"
+            @update:model-value="patch('per_unit', $event)"
+            label="На единицу источника"
+            density="compact"
+            hide-details
+          />
+          <v-select
+            :model-value="inner.source_code || null"
+            @update:model-value="patch('source_code', $event)"
+            :items="sources"
+            item-title="name"
+            item-value="code"
+            label="Метка источника"
+            density="compact"
+            hide-details
+            clearable
+          />
+        </div>
       </template>
 
       <template v-else-if="inner.type === 'check_advantage' || inner.type === 'check_efficiency'">

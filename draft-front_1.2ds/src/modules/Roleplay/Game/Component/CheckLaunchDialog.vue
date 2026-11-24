@@ -599,8 +599,9 @@ function poolSpec(
 function soloDifficulty(): DimensionalNumberValue {
   const input = selectedSpec.value?.difficulty_input;
   if (input?.kind === 'from_state') {
-    const states = modelOf(initiatorKey.value)?.effectiveVersion?.states ?? [];
-    const value = combatCardModelService.combatExhaustion(states, props.rules);
+    const version = modelOf(initiatorKey.value)?.effectiveVersion;
+    const states = version?.states ?? [];
+    const value = combatCardModelService.combatExhaustion(states, props.rules, version?.stateFields);
 
     return { base: value ?? 0, size: 0 };
   }

@@ -92,6 +92,7 @@ export const mockChecks: Rule[] = [
       difficulty_input: { kind: 'ask' },
       allowed_modes: 'solo',
       attached_rule_codes: CHECK_INJURY_ATTACHED_RULE_CODES,
+      roll_pool: { dice_count: 4, size: 0 },
     },
   ),
   checkRule(
@@ -145,6 +146,11 @@ export const mockChecks: Rule[] = [
       characteristic_code: 'willpower',
       difficulty_input: { kind: 'from_state', state_code: 'exhaustion' },
       allowed_modes: 'solo',
+      outcomes: [
+        { rating: -1, state_rule_code: 'weakness', role: 'weakness' },
+        { rating: -2, state_rule_code: 'disabled', role: 'disabled' },
+        { max_rating: -3, state_rule_code: 'unconscious', role: 'unconscious' },
+      ],
     },
   ),
   checkRule(9005, CHECK_INITIATIVE_CODE, 'Проверка на инициативу', 'Мастер задаёт пул и бросает за всех.', {
@@ -281,6 +287,7 @@ export const mockChecks: Rule[] = [
       difficulty_input: { kind: 'none' },
       allowed_modes: 'solo',
       dialog_launch: false,
+      roll_pool: { dice_count: 1, size: 0 },
     },
   ),
 ];

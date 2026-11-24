@@ -4,12 +4,13 @@ import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/Characte
 import { woundInstanceService } from '@/modules/Roleplay/Game/Service/Instance/woundInstanceService';
 import { WOUND_ACTION_OD } from '@/modules/Roleplay/Game/Constant/Wound/WOUND_ACTION_OD';
 import { WOUND_STATE_CODE } from '@/modules/Roleplay/Rule/Constant/State/STATE_CODES';
+import type { CharacterWound } from '@/modules/Roleplay/Character/Dto/CharacterWound';
 
-function wound(value: number, extra: Partial<CharacterStateValue['wound']> = {}): CharacterStateValue {
+function wound(value: number, extra: Partial<CharacterWound> = {}): CharacterStateValue {
   return {
     stateRuleCode: WOUND_STATE_CODE,
     value,
-    wound: {
+    parameters: {
       bandage: 0,
       clotting: 0,
       internal: false,
@@ -23,7 +24,7 @@ function wound(value: number, extra: Partial<CharacterStateValue['wound']> = {})
 describe('woundInstance', () => {
   it('миграция голого value → тик = сила', () => {
     const state = woundInstanceService.migrate({ stateRuleCode: WOUND_STATE_CODE, value: 4 });
-    expect(state.wound).toEqual(woundInstanceService.emptyWound());
+    expect(woundInstanceService.payload(state)).toEqual(woundInstanceService.emptyWound());
     expect(woundInstanceService.tick(state)).toBe(4);
   });
 
@@ -110,7 +111,7 @@ describe('woundInstance', () => {
     const state = woundInstanceService.migrate({
       stateRuleCode: WOUND_STATE_CODE,
       value: 3,
-      wound: { internal: true } as CharacterStateValue['wound'],
+      parameters: { internal: true } as Record<string, unknown>,
     });
     expect(woundInstanceService.payload(state).bandage).toBe(0);
     expect(woundInstanceService.payload(state).clotting).toBe(0);

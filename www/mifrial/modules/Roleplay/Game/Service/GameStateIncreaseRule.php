@@ -110,7 +110,7 @@ final class GameStateIncreaseRule
         string $stateCode,
         string $checkCode,
     ): CheckSpec {
-        if ($state->getIncreaseCheckCode() !== $checkCode && $state->getCheckCode() !== $checkCode) {
+        if ($state->getIncreaseCheckCode() !== $checkCode) {
             throw new GameInvalidException('Game state increase check is invalid');
         }
 

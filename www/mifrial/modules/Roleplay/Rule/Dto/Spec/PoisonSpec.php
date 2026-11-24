@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Rule\Dto\Spec;
 
+use Mifrial\Roleplay\Rule\Dto\Spec\State\StateDecay;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\StatePeriodicity;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
@@ -17,6 +19,8 @@ final class PoisonSpec implements RuleSpec
      * @param ?string $iconCode Иконка.
      * @param string $damageTypeCode Тип урона.
      * @param ?DimensionalNumber $defaultStrength Сила по умолчанию.
+     * @param StatePeriodicity|null $defaultPeriodicity Периодичность по умолчанию.
+     * @param StateDecay|null $defaultDecay Затухание по умолчанию.
      *
      * @return void
      */
@@ -24,6 +28,8 @@ final class PoisonSpec implements RuleSpec
         private readonly ?string $iconCode,
         private readonly string $damageTypeCode,
         private readonly ?DimensionalNumber $defaultStrength,
+        private readonly ?StatePeriodicity $defaultPeriodicity = null,
+        private readonly ?StateDecay $defaultDecay = null,
     ) {
     }
 
@@ -65,5 +71,25 @@ final class PoisonSpec implements RuleSpec
     public function getDefaultStrength(): ?DimensionalNumber
     {
         return $this->defaultStrength;
+    }
+
+    /**
+     * Периодичность по умолчанию.
+     *
+     * @return StatePeriodicity|null Значение.
+     */
+    public function getDefaultPeriodicity(): ?StatePeriodicity
+    {
+        return $this->defaultPeriodicity;
+    }
+
+    /**
+     * Затухание по умолчанию.
+     *
+     * @return StateDecay|null Значение.
+     */
+    public function getDefaultDecay(): ?StateDecay
+    {
+        return $this->defaultDecay;
     }
 }

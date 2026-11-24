@@ -47,6 +47,7 @@ final class GameStrikeData
      * @return array{
      *     actualVersion: int,
      *     rulesRevision: int,
+     *     spaceId: int,
      *     choices: array<string, mixed>,
      *     sheet: array<string, mixed>
      * } Снимок.
@@ -92,6 +93,7 @@ final class GameStrikeData
      * @param array<string, mixed>|null $npcSheet Лист NPC.
      * @param array<string, mixed>|null $npcChoices Выборы NPC.
      * @param int|null $sheetVersion Версия листа.
+     * @param CharacterRuleSlice|null $owner Срез владельца листа или null — ревизия игры.
      *
      * @return DimensionalNumber Стойкость.
      */
@@ -103,6 +105,7 @@ final class GameStrikeData
         ?array $npcSheet,
         ?array $npcChoices,
         ?int $sheetVersion = null,
+        ?CharacterRuleSlice $owner = null,
     ): DimensionalNumber {
         return $this->participants->enduranceOf(
             $spaceId,
@@ -112,6 +115,7 @@ final class GameStrikeData
             $npcSheet,
             $npcChoices,
             $sheetVersion,
+            $owner,
         );
     }
 

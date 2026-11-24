@@ -16,6 +16,12 @@ const emit = defineEmits<{
 
 const outcomes = computed(() => props.outcomes ?? []);
 
+const roleOptions = [
+  { title: 'Слабость', value: 'weakness' },
+  { title: 'Обессилен', value: 'disabled' },
+  { title: 'Без сознания', value: 'unconscious' },
+];
+
 function getOutcomeKind(outcome: CheckOutcome): 'rating' | 'max' {
   return checkSpecService.getOutcomeKind(outcome);
 }
@@ -42,6 +48,10 @@ function setOutcomeMaxRating(index: number, value: unknown): void {
 
 function setOutcomeState(index: number, value: unknown): void {
   emit('update:outcomes', checkSpecService.setOutcomeState(outcomes.value, index, value));
+}
+
+function setOutcomeRole(index: number, role: unknown): void {
+  emit('update:outcomes', checkSpecService.setOutcomeRole(outcomes.value, index, role));
 }
 </script>
 
@@ -88,6 +98,17 @@ function setOutcomeState(index: number, value: unknown): void {
       hide-details
       class="flex-grow-1"
       @update:model-value="(value) => setOutcomeState(index, value)"
+    />
+    <v-select
+      :model-value="outcome.role ?? null"
+      :items="roleOptions"
+      label="Роль упадка"
+      placeholder="—"
+      density="compact"
+      clearable
+      hide-details
+      style="max-width: 190px"
+      @update:model-value="(value) => setOutcomeRole(index, value)"
     />
     <v-btn icon size="small" variant="text" color="error" @click="removeOutcome(index)">
       <v-icon>mdi-close</v-icon>

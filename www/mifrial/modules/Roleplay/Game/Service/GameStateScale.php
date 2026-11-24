@@ -8,6 +8,7 @@ use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Dto\Spec\CheckSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
+use Mifrial\Roleplay\Rule\Service\StateDeclineGroup;
 
 /**
  * Чтение шкалы decline: коды исходов, ранги и текущий ранг по листу.
@@ -15,14 +16,22 @@ use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
 final class GameStateScale
 {
     /**
-     * Коды исходов проверки или все decline-состояния ревизии.
+     * Ранги ролей исхода.
+     */
+    private const ROLES = [
+        'weakness' => 1,
+        'disabled' => 2,
+        'unconscious' => 3,
+    ];
+
+    /**
+     * Коды исходов проверки.
      *
-     * @param CharacterRuleSlice $slice Срез.
      * @param CheckSpec $check Проверка.
      *
      * @return list<string> Коды.
      */
-    public function codes(CharacterRuleSlice $slice, CheckSpec $check): array
+    public function codes(CheckSpec $check): array
     {
         $codes = [];
         foreach ($check->getOutcomes() as $outcome) {
@@ -32,43 +41,11 @@ final class GameStateScale
             }
         }
 
-        if ($codes !== []) {
-            return array_values(array_unique($codes));
-        }
-
-        foreach ($slice->getLiveRules() as $rule) {
-            $spec = $rule->isSpecBroken() ? null : $rule->getSpec();
-            if ($spec instanceof StateSpec && $this->rank($spec) !== null) {
-                $codes[] = $rule->getCode();
-            }
-        }
-
-        return $codes;
+        return array_values(array_unique($codes));
     }
 
     /**
-     * Ранг состояния по флагам decline_*.
-     *
-     * @param StateSpec $spec Состояние.
-     *
-     * @return int|null Ранг 1–3 или null.
-     */
-    public function rank(StateSpec $spec): ?int
-    {
-        $flags = [$spec->isDeclineWeakness(), $spec->isDeclineDisabled(), $spec->isDeclineUnconscious()];
-        if (count(array_filter($flags)) !== 1) {
-            return null;
-        }
-
-        if ($spec->isDeclineWeakness()) {
-            return 1;
-        }
-
-        return $spec->isDeclineDisabled() ? 2 : 3;
-    }
-
-    /**
-     * Ранг состояния по коду или null, если это не decline.
+     * Ранг состояния по роли исхода или null, если это не упадок.
      *
      * @param CharacterRuleSlice $slice Срез.
      * @param string|null $code Код состояния.
@@ -81,9 +58,7 @@ final class GameStateScale
             return null;
         }
 
-        $spec = $this->optionalState($slice, $code);
-
-        return $spec === null ? null : $this->rank($spec);
+        return StateDeclineGroup::index($this->checksOf($slice))->rankOfState($code);
     }
 
     /**
@@ -96,26 +71,24 @@ final class GameStateScale
      */
     public function rankInCheck(CheckSpec $check, string $code): ?int
     {
-        $rank = 0;
-        foreach ($check->getOutcomes() as $outcome) {
-            $outcomeCode = $outcome->getStateRuleCode();
-            if ($outcomeCode === null) {
-                continue;
-            }
+        return StateDeclineGroup::index([$check])->rankOfState($code);
+    }
 
-            $rank++;
-            if ($outcomeCode === $code) {
-                return $rank;
-            }
-        }
-
-        return null;
+    /**
+     * Верхний ранг исходов проверки.
+     *
+     * @param CheckSpec $check Проверка.
+     *
+     * @return int Ранг или 0.
+     */
+    public function topRank(CheckSpec $check): int
+    {
+        return StateDeclineGroup::index([$check])->topRank();
     }
 
     /**
      * Текущий ранг шкалы по листу.
      *
-     * @param CharacterRuleSlice $slice Срез.
      * @param array<string, mixed> $sheet Лист.
      * @param CheckSpec $check Проверка.
      *
@@ -123,15 +96,13 @@ final class GameStateScale
      *
      * @throws GameInvalidException Если лист битый.
      */
-    public function current(CharacterRuleSlice $slice, array $sheet, CheckSpec $check): ?int
+    public function current(array $sheet, CheckSpec $check): ?int
     {
-        $outcomes = $check->getOutcomes();
-        $codes = $this->codes($slice, $check);
-        if ($outcomes !== [] && $codes !== []) {
-            return $this->currentByOutcome($outcomes, $sheet);
+        if ($check->getOutcomes() === []) {
+            return null;
         }
 
-        return $this->currentByRank($slice, $sheet);
+        return $this->currentByOutcome($check, $sheet);
     }
 
     /**
@@ -148,6 +119,74 @@ final class GameStateScale
         $spec = $rule === null || $rule->isSpecBroken() ? null : $rule->getSpec();
 
         return $spec instanceof StateSpec ? $spec : null;
+    }
+
+    /**
+     * Есть ли на листе состояние с ролью упадка.
+     *
+     * Читает effective-строки (`stateFields`), поэтому подавленное и младшее
+     * состояние не считается. Ревизии без `outcomes` падают на старые флаги.
+     *
+     * @param CharacterRuleSlice $slice Срез листа.
+     * @param array<string, mixed> $sheet Лист.
+     * @param string $role Роль: weakness, disabled или unconscious.
+     *
+     * @return bool true, если состояние роли есть.
+     */
+    public function hasRole(CharacterRuleSlice $slice, array $sheet, string $role): bool
+    {
+        $rank = self::ROLES[$role] ?? null;
+        if ($rank === null) {
+            return false;
+        }
+
+        $group = StateDeclineGroup::index($this->checksOf($slice));
+        foreach ($this->effectiveCodes($sheet) as $code) {
+            if ($group->rankOfState($code) === $rank) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Код верхнего исхода упадка в ревизии.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     *
+     * @return string|null Код или null, если упадка нет.
+     */
+    public function topCode(CharacterRuleSlice $slice): ?string
+    {
+        return StateDeclineGroup::index($this->checksOf($slice))->top();
+    }
+
+    /**
+     * Коды effective-строк листа.
+     *
+     * У посчитанного листа есть `stateFields`; сырые строки нужны только
+     * читателям, которые ещё не получили проекцию.
+     *
+     * @param array<string, mixed> $sheet Лист.
+     *
+     * @return array<int, string> Коды.
+     *
+     * @throws GameInvalidException Если лист битый.
+     */
+    public function effectiveCodes(array $sheet): array
+    {
+        $fields = $sheet['stateFields'] ?? null;
+        if (is_array($fields)) {
+            $codes = [];
+            foreach (array_keys($fields) as $code) {
+                $codes[] = (string) $code;
+            }
+
+            return $codes;
+        }
+
+        return $this->stateCodes($sheet);
     }
 
     /**
@@ -180,29 +219,28 @@ final class GameStateScale
     /**
      * Текущий ранг по кодам исходов проверки.
      *
-     * @param array<int, object> $outcomes Исходы.
+     * @param CheckSpec $check Проверка.
      * @param array<string, mixed> $sheet Лист.
      *
      * @return int|null Ранг или null.
      *
      * @throws GameInvalidException Если лист битый.
      */
-    private function currentByOutcome(array $outcomes, array $sheet): ?int
+    private function currentByOutcome(CheckSpec $check, array $sheet): ?int
     {
         $byCode = [];
-        $severity = 0;
-        foreach ($outcomes as $outcome) {
+        foreach ($check->getOutcomes() as $outcome) {
             $code = $outcome->getStateRuleCode();
-            if ($code === null) {
+            $rank = $outcome->getRole() === null ? null : (self::ROLES[$outcome->getRole()] ?? null);
+            if ($code === null || $rank === null) {
                 continue;
             }
 
-            $severity++;
-            $byCode[$code] = $severity;
+            $byCode[$code] = $rank;
         }
 
         $rank = null;
-        foreach ($this->stateCodes($sheet) as $code) {
+        foreach ($this->effectiveCodes($sheet) as $code) {
             if (isset($byCode[$code])) {
                 $rank = max($rank ?? 0, $byCode[$code]);
             }
@@ -212,28 +250,22 @@ final class GameStateScale
     }
 
     /**
-     * Текущий ранг по decline-спекам строк листа.
+     * Живые проверки состава.
      *
      * @param CharacterRuleSlice $slice Срез.
-     * @param array<string, mixed> $sheet Лист.
      *
-     * @return int|null Ранг или null.
-     *
-     * @throws GameInvalidException Если лист битый.
+     * @return array<int, CheckSpec> Проверки.
      */
-    private function currentByRank(CharacterRuleSlice $slice, array $sheet): ?int
+    private function checksOf(CharacterRuleSlice $slice): array
     {
-        $rank = null;
-        foreach ($this->stateCodes($sheet) as $code) {
-            $spec = $this->optionalState($slice, $code);
-            $rowRank = $spec === null ? null : $this->rank($spec);
-            if ($rowRank === null) {
-                continue;
+        $checks = [];
+        foreach ($slice->getLiveRules() as $rule) {
+            $spec = $rule->isSpecBroken() ? null : $rule->getSpec();
+            if ($spec instanceof CheckSpec && $spec->getOutcomes() !== []) {
+                $checks[] = $spec;
             }
-
-            $rank = max($rank ?? 0, $rowRank);
         }
 
-        return $rank;
+        return $checks;
     }
 }

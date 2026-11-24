@@ -32,7 +32,6 @@ import type { RaceSpec } from '@/modules/Roleplay/Rule/Dto/Race/RaceSpec';
 import type { CharacteristicSpec } from '@/modules/Roleplay/Rule/Dto/CharacteristicSpec';
 import type { RaceAbilityRef } from '@/modules/Roleplay/Rule/Dto/Race/RaceAbilityRef';
 import type { CharacterAbility } from '@/modules/Roleplay/Character/Dto/CharacterAbility';
-import type { CharacterStateValue } from '@/modules/Roleplay/Character/Dto/CharacterStateValue';
 import type { CharacterSenseValue } from '@/modules/Roleplay/Character/Dto/CharacterSenseValue';
 import type { ResourceValue } from '@/modules/Roleplay/Character/Dto/ResourceValue';
 import type { ResourceLimitBonus } from '@/modules/Roleplay/Character/Dto/ResourceLimitBonus';
@@ -55,11 +54,7 @@ import {
   languageRelatednessService,
   scriptLiteracyService,
 } from '@/modules/Roleplay/Rule/init';
-import {
-  ATTRACTIVENESS_MAX,
-  ATTRACTIVENESS_MIN,
-  ATTRACTIVENESS_STATE_CODE,
-} from '@/modules/Roleplay/Rule/Constant/State/STATE_CODES';
+import {} from '@/modules/Roleplay/Rule/Constant/State/STATE_CODES';
 import { DOMAIN_REF_RULE_TYPES } from '@/modules/Roleplay/Rule/Constant/Ability/DOMAIN_REF_RULE_TYPES';
 import { DOMAIN_STATIC_OPTIONS } from '@/modules/Roleplay/Rule/Constant/Ability/DOMAIN_STATIC_OPTIONS';
 import { CONCENTRATION_ABILITY_CODE } from '@/modules/Roleplay/Rule/Constant/Ability/CONCENTRATION_ABILITY_CODE';
@@ -256,7 +251,7 @@ export class CharacterEditorService {
       money: synced.money,
       ageYears: synced.ageYears,
       inventory: synced.inventory,
-      states: this.buildDerivedStates(synced, reference, keywords),
+      states: synced.states,
       senses: senses.map((value) => ({
         ruleCode: value.ruleCode,
         value: value.value,
@@ -2244,26 +2239,6 @@ export class CharacterEditorService {
     }
 
     return result;
-  }
-
-  private buildDerivedStates(
-    build: CharacterBuild,
-    reference: CharacterReferenceService,
-    keywords: Keyword[],
-  ): CharacterStateValue[] {
-    const rule = reference.ruleByCode(ATTRACTIVENESS_STATE_CODE);
-    if (!rule || rule.type !== 'state') return build.states;
-    let total = 0;
-    this.forEachActiveGrant(build, reference, (grant, _rule, parameterSource) => {
-      if (grant.type !== 'state_modify' || grant.state_code !== ATTRACTIVENESS_STATE_CODE) return;
-      total += this.formula.evaluate(
-        grant.amount,
-        this.grantFormulaContext(build, new Map(), reference, keywords, parameterSource),
-      );
-    });
-    const value = Math.min(ATTRACTIVENESS_MAX, Math.max(ATTRACTIVENESS_MIN, total));
-
-    return [...build.states.filter((state) => state.stateRuleCode !== rule.code), { stateRuleCode: rule.code, value }];
   }
 
   private ownsConcentrationAbility(build: CharacterBuild): boolean {

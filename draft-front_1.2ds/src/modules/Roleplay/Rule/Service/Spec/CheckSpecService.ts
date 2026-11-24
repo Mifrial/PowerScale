@@ -1,4 +1,4 @@
-import type { CheckOutcome } from '@/modules/Roleplay/Rule/Dto/Check/CheckSpec';
+import type { CheckOutcome, CheckOutcomeRole } from '@/modules/Roleplay/Rule/Dto/Check/CheckSpec';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 
 /** Пустые исходы, добавление и разбор порогов проверки. */
@@ -49,6 +49,15 @@ export class CheckSpecService {
     return this.patchOutcome(outcomes, index, (outcome) => ({
       ...outcome,
       state_rule_code: typeof value === 'string' && value !== '' ? value : null,
+    }));
+  }
+
+  /** Роль упадка: задаёт ранг исхода, а не позицию в списке. */
+  setOutcomeRole(outcomes: CheckOutcome[] | undefined, index: number, role: unknown): CheckOutcome[] {
+    return this.patchOutcome(outcomes, index, (outcome) => ({
+      ...outcome,
+      role:
+        role === 'weakness' || role === 'disabled' || role === 'unconscious' ? (role as CheckOutcomeRole) : undefined,
     }));
   }
 

@@ -118,6 +118,129 @@ final class CharacterSaveTest extends TestCase
     }
 
     /**
+     * Create считает current по live-лимиту с производной характеристикой.
+     *
+     * `perception` не закуплена, а считается как `min(attention, reaction)`.
+     * Промежуточный контекст без неё давал лимит 5 вместо 7.
+     *
+     * @return void
+     */
+    public function testCreateInitializesResourceCurrentFromDerivedCharacteristicLimit(): void
+    {
+        $characters = $this->createMock(ICharacters::class);
+        $characters->expects(self::once())->method('add')->with(self::callback(
+            static function (NewCharacter $new): bool {
+                $row = $new->getSheet()['resources'][0] ?? null;
+
+                return is_array($row)
+                    && ($row['ruleCode'] ?? null) === 'action-points'
+                    && ($row['current'] ?? null) === 7
+                    && ($row['base'] ?? null) === 5
+                    && ($row['bonuses'] ?? null) === [['sourceRuleCode' => 'perception_source', 'delta' => 2]];
+            },
+        ))->willReturn(9);
+        $characters->method('get')->willReturn($this->record(9, 1, ['money' => 0]));
+        $save = $this->save(
+            $characters,
+            $this->sheetsWith($this->cleanValidation()),
+            $this->derivedPerceptionSlice(2),
+        );
+
+        $view = $save->create($this->createInput());
+
+        self::assertSame(7, $view['sheet']['resources'][0]['current']);
+    }
+
+    /**
+     * Update сохраняет current выше частичного лимита.
+     *
+     * @return void
+     */
+    public function testUpdatePreservesResourceCurrentAbovePartialLimit(): void
+    {
+        $previous = $this->record(4, 1, [
+            'money' => 0,
+            'resources' => [['ruleCode' => 'action-points', 'current' => 7]],
+        ]);
+        $characters = $this->createMock(ICharacters::class);
+        $characters->method('get')->willReturn($previous);
+        $characters->expects(self::once())->method('replaceSaved')->with(
+            4,
+            'Hero',
+            true,
+            self::anything(),
+            self::callback(
+                static fn (array $sheet): bool => is_array($sheet['resources'][0] ?? null)
+                    && ($sheet['resources'][0]['current'] ?? null) === 7
+                    && ($sheet['resources'][0]['base'] ?? null) === 5
+                    && ($sheet['resources'][0]['bonuses'] ?? null) === [
+                        ['sourceRuleCode' => 'perception_source', 'delta' => 2],
+                    ],
+            ),
+            1,
+        )->willReturnCallback(
+            fn (int $id, string $name, bool $active, array $choices, array $sheet, int $version): CharacterRecord => $this->record(
+                $id,
+                1,
+                $sheet,
+                $version + 1,
+            ),
+        );
+        $save = $this->save(
+            $characters,
+            $this->sheetsWith($this->cleanValidation()),
+            $this->derivedPerceptionSlice(2),
+        );
+
+        $view = $save->update($this->updateInput());
+
+        self::assertSame(7, $view['sheet']['resources'][0]['current']);
+    }
+
+    /**
+     * Настоящее уменьшение live-лимита по-прежнему клампит current.
+     *
+     * @return void
+     */
+    public function testUpdateClampsResourceCurrentToDerivedLimit(): void
+    {
+        $previous = $this->record(4, 1, [
+            'money' => 0,
+            'resources' => [['ruleCode' => 'action-points', 'current' => 7]],
+        ]);
+        $characters = $this->createMock(ICharacters::class);
+        $characters->method('get')->willReturn($previous);
+        $characters->expects(self::once())->method('replaceSaved')->with(
+            4,
+            'Hero',
+            true,
+            self::anything(),
+            self::callback(
+                static fn (array $sheet): bool => ($sheet['resources'][0]['current'] ?? null) === 5
+                    && ($sheet['resources'][0]['base'] ?? null) === 5
+                    && ($sheet['resources'][0]['bonuses'] ?? []) === [],
+            ),
+            1,
+        )->willReturnCallback(
+            fn (int $id, string $name, bool $active, array $choices, array $sheet, int $version): CharacterRecord => $this->record(
+                $id,
+                1,
+                $sheet,
+                $version + 1,
+            ),
+        );
+        $save = $this->save(
+            $characters,
+            $this->sheetsWith($this->cleanValidation()),
+            $this->derivedPerceptionSlice(0),
+        );
+
+        $view = $save->update($this->updateInput());
+
+        self::assertSame(5, $view['sheet']['resources'][0]['current']);
+    }
+
+    /**
      * Create пересчитывает мощь ядра из параметра донора, а не берёт клиентскую.
      *
      * @return void
@@ -565,6 +688,45 @@ final class CharacterSaveTest extends TestCase
                     'surcharge' => 1,
                 ],
             ]]),
+        ], []);
+    }
+
+    /**
+     * Срез ресурса с бонусом от производной характеристики.
+     *
+     * @param int $size Размер `attention`/`reaction`.
+     *
+     * @return CharacterRuleSlice Срез.
+     */
+    private function derivedPerceptionSlice(int $size): CharacterRuleSlice
+    {
+        return new CharacterRuleSlice(1, 1, 'world', [
+            $this->rule('attention', 'characteristic', [
+                'automatic' => ['value' => ['base' => 4, 'size' => $size]],
+            ]),
+            $this->rule('reaction', 'characteristic', [
+                'automatic' => ['value' => ['base' => 4, 'size' => $size]],
+            ]),
+            $this->rule('perception', 'characteristic', [
+                'formula' => 'min(attention, reaction)',
+                'group' => 'primary',
+            ]),
+            $this->rule('action-points', 'resource', [
+                'limit' => [
+                    'base' => 5,
+                    'adjustments' => [[
+                        'value' => [
+                            'type' => 'characteristic_size',
+                            'characteristic_code' => 'perception',
+                        ],
+                        'source_code' => 'perception_source',
+                    ]],
+                ],
+                'auto_add' => true,
+                'check_token' => false,
+                'turn_refill' => true,
+                'is_dimensional' => false,
+            ]),
         ], []);
     }
 

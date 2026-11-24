@@ -283,7 +283,12 @@ final class ActionEffects
                 SpecShape::string($row, 'targetKey'),
                 SpecShape::string($row, 'reaction'),
             ),
-            'apply_state' => new ApplyStateEffect(SpecShape::string($row, 'state_code'), self::amount($row)),
+            'apply_state' => new ApplyStateEffect(
+                SpecShape::string($row, 'state_code'),
+                self::amount($row),
+                SpecShape::object($row, 'parameters') ?? [],
+                SpecShape::optionalString($row, 'source_rule_code'),
+            ),
             'item_mana_refill' => new ItemManaRefillEffect(SpecShape::string($row, 'characteristic_code')),
             'action_modifier' => self::modifier($row),
             default => throw new RuleSpecShapeException($key),

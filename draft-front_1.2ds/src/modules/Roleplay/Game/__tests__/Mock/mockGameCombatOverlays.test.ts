@@ -104,8 +104,8 @@ describe('mockGameCombatOverlays: состояния', () => {
   });
 
   it('replaceCombatState меняет запись целиком', async () => {
-    await replaceCombatState(2, charKey, 0, { stateRuleCode: 'exhaustion', value: 4, dotTurnsLeft: 2 });
-    expect(versionOf()!.states[0]).toMatchObject({ value: 4, dotTurnsLeft: 2 });
+    await replaceCombatState(2, charKey, 0, { stateRuleCode: 'exhaustion', value: 4, parameters: { period_left: 2 } });
+    expect(versionOf()!.states[0]).toMatchObject({ value: 4, parameters: { period_left: 2 } });
   });
 
   it('removeCombatState удаляет состояние по индексу', async () => {

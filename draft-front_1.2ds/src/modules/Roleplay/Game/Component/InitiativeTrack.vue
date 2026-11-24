@@ -450,7 +450,11 @@ const exhaustionByEntity = computed<Map<string, number>>(() => {
       runtimeProjectionOf(participant.id as CombatEntityKey),
     );
     if (!model.effectiveVersion) continue;
-    const value = combatCardModelService.combatExhaustion(model.effectiveVersion.states, props.rules);
+    const value = combatCardModelService.combatExhaustion(
+      model.effectiveVersion.states,
+      props.rules,
+      model.effectiveVersion.stateFields,
+    );
     if (value !== null) map.set(participant.id, value);
   }
 

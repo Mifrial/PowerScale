@@ -13,6 +13,7 @@ use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CharacteristicModifyGrant;
 use Mifrial\Roleplay\Rule\Exception\RuleInvalidException;
 use Mifrial\Roleplay\Rule\Interface\Service\IFormulaEvaluations;
+use Mifrial\Roleplay\Rule\Service\SourceDeltas;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 
 /**
@@ -206,55 +207,14 @@ final class CharacterLiveDeltas
     {
         $out = [];
         foreach ($raw as $code => $rows) {
-            foreach ($this->bySource($rows) as $source => $deltas) {
+            foreach (SourceDeltas::collapse($rows) as $row) {
                 $out[$code][] = [
-                    'source' => (string) $source,
-                    'delta' => $this->maxPlusMinus($deltas),
+                    'source' => (string) $row['source'],
+                    'delta' => $row['delta'],
                 ];
             }
         }
 
         return $out;
-    }
-
-    /**
-     * Группирует дельты по источнику.
-     *
-     * @param array<int, array{source: string, delta: int}> $rows Дельты.
-     *
-     * @return array<string, array<int, int>> Источник → величины.
-     */
-    private function bySource(array $rows): array
-    {
-        $bySource = [];
-        foreach ($rows as $row) {
-            $bySource[$row['source']][] = $row['delta'];
-        }
-
-        return $bySource;
-    }
-
-    /**
-     * Сумма максимума положительных и минимума отрицательных.
-     *
-     * @param array<int, int> $deltas Величины.
-     *
-     * @return int Итог.
-     */
-    private function maxPlusMinus(array $deltas): int
-    {
-        $plus = 0;
-        $minus = 0;
-        foreach ($deltas as $delta) {
-            if ($delta > $plus) {
-                $plus = $delta;
-            }
-
-            if ($delta < $minus) {
-                $minus = $delta;
-            }
-        }
-
-        return $plus + $minus;
     }
 }

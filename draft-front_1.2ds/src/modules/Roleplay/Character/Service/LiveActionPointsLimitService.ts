@@ -7,6 +7,9 @@ import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { ResourceSpec } from '@/modules/Roleplay/Rule/Dto/ResourceSpec';
 import type { ResourceLimitOverview } from '@/modules/Roleplay/Character/Dto/Overview/ResourceLimitOverview';
 import { stateRuntimeEffectsService } from '@/modules/Roleplay/Character/Service/Instance/stateRuntimeEffectsService';
+import { aggregateSourceDeltasService } from '@/modules/Roleplay/Rule/init';
+
+type SourceEntry = { source_code: string | null; delta: number };
 
 export class LiveActionPointsLimitService {
   private readonly formula = new FormulaEvaluationService();
@@ -27,25 +30,31 @@ export class LiveActionPointsLimitService {
     if (!spec?.auto_add || !spec.limit) return Math.max(0, this.storedResourceLimit(resource));
 
     const context = this.formulaContext(version, rules, characteristicValues);
-    let delta = 0;
+    const entries: SourceEntry[] = [];
     const adjustmentSourceIds = new Set<string | null>();
     for (const adjustment of spec.limit.adjustments) {
-      delta += this.formula.evaluate(adjustment.value, context);
       const source = rules.find((item) => item.code === adjustment.source_code);
       if (source) adjustmentSourceIds.add(source.code);
+      entries.push({
+        source_code: source?.code ?? adjustment.source_code ?? null,
+        delta: this.formula.evaluate(adjustment.value, context),
+      });
     }
     for (const bonus of resource.bonuses) {
       if (adjustmentSourceIds.has(bonus.sourceRuleCode)) continue;
-      delta += bonus.delta;
+      entries.push({ source_code: bonus.sourceRuleCode, delta: bonus.delta });
     }
     const rawBase = spec.limit.base;
     const base = typeof rawBase === 'number' ? rawBase : rawBase.base;
     const effects = stateRuntimeEffectsService.accumulateStateEffects(
-      version.states.filter((state) => !resource.bonuses.some((bonus) => bonus.sourceRuleCode === state.stateRuleCode)),
+      version.states,
       rules,
+      version,
+      this.materializedStateCodes(resource),
     );
-    delta += effects.resourceLimitModify.get(resourceCode) ?? 0;
-    let limit = Math.max(0, base + delta);
+    const stateDelta = effects.resourceLimitModify.get(resourceCode) ?? 0;
+    if (stateDelta !== 0) entries.push({ source_code: null, delta: stateDelta });
+    let limit = Math.max(0, base + aggregateSourceDeltasService.netSourceDelta(entries));
     const set = effects.resourceLimitSet.get(resourceCode);
     if (set !== undefined) limit = Math.max(0, set);
 
@@ -83,17 +92,15 @@ export class LiveActionPointsLimitService {
 
     const context = this.formulaContext(version, rules, characteristicValues);
     const bonuses: ResourceLimitOverview[] = [];
-    let delta = 0;
     const adjustmentSourceIds = new Set<string | null>();
     for (const adjustment of spec.limit.adjustments) {
       const amount = this.formula.evaluate(adjustment.value, context);
-      delta += amount;
       const source = rules.find((item) => item.code === adjustment.source_code);
       if (source) adjustmentSourceIds.add(source.code);
       if (amount !== 0) {
         bonuses.push({
           source: source?.name ?? adjustment.source_code ?? '',
-          sourceRuleCode: source?.code ?? null,
+          sourceRuleCode: source?.code ?? adjustment.source_code ?? null,
           sourceHref: null,
           delta: amount,
         });
@@ -101,7 +108,6 @@ export class LiveActionPointsLimitService {
     }
     for (const bonus of resource.bonuses) {
       if (adjustmentSourceIds.has(bonus.sourceRuleCode) || bonus.delta === 0) continue;
-      delta += bonus.delta;
       const source = bonus.sourceRuleCode === null ? null : rules.find((item) => item.code === bonus.sourceRuleCode);
       bonuses.push({
         source: source?.name ?? bonus.sourceLabel ?? bonus.sourceRuleCode ?? '',
@@ -113,23 +119,56 @@ export class LiveActionPointsLimitService {
     const rawBase = spec.limit.base;
     const base = typeof rawBase === 'number' ? rawBase : rawBase.base;
     const effects = stateRuntimeEffectsService.accumulateStateEffects(
-      version.states.filter((state) => !resource.bonuses.some((bonus) => bonus.sourceRuleCode === state.stateRuleCode)),
+      version.states,
       rules,
+      version,
+      this.materializedStateCodes(resource),
     );
     const stateDelta = effects.resourceLimitModify.get(rule.code) ?? 0;
     if (stateDelta !== 0) {
-      delta += stateDelta;
       bonuses.push({ source: 'От состояния', sourceRuleCode: null, sourceHref: null, delta: stateDelta });
     }
-    let limit = Math.max(0, base + delta);
+    const collapsed = this.collapseBonuses(bonuses);
+    let limit = Math.max(0, base + collapsed.reduce((sum, bonus) => sum + bonus.delta, 0));
     const set = effects.resourceLimitSet.get(rule.code);
     if (set !== undefined) limit = Math.max(0, set);
 
-    return { limit, bonuses };
+    return { limit, bonuses: collapsed };
+  }
+
+  /** Один источник — сильнейший бонус и сильнейший штраф. */
+  private collapseBonuses(bonuses: ResourceLimitOverview[]): ResourceLimitOverview[] {
+    const entries = bonuses.map((bonus) => ({ ...bonus, source_code: bonus.sourceRuleCode }));
+    const collapsed = aggregateSourceDeltasService.aggregateSourceDeltas(entries);
+
+    return collapsed.map((entry) => ({
+      source: entry.source,
+      sourceRuleCode: entry.sourceRuleCode,
+      sourceHref: entry.sourceHref,
+      delta: entry.delta,
+    }));
   }
 
   private storedResourceLimit(resource: ResourceValue): number {
-    return resource.base.base + resource.bonuses.reduce((sum, bonus) => sum + bonus.delta, 0);
+    const entries = resource.bonuses.map((bonus) => ({ source_code: bonus.sourceRuleCode, delta: bonus.delta }));
+
+    return Math.max(0, resource.base.base + aggregateSourceDeltasService.netSourceDelta(entries));
+  }
+
+  /**
+   * Коды состояний, чей эффект уже материализован в бонусах строки сервером.
+   *
+   * Сервер считает `resource_limit_modify` в `bonuses` с источником-кодом
+   * состояния. Повторно применять его по `stateFields` нельзя, иначе штраф
+   * увечья и подобные удваиваются.
+   */
+  private materializedStateCodes(resource: ResourceValue): Set<string> {
+    const codes = new Set<string>();
+    for (const bonus of resource.bonuses) {
+      if (bonus.sourceRuleCode) codes.add(bonus.sourceRuleCode);
+    }
+
+    return codes;
   }
 
   private abilityLevelsOf(version: CharacterVersion, rules: Rule[]): Map<string, number> {

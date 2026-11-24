@@ -559,7 +559,15 @@ const spellImportRules: Rule[] = [
       icon_code: 'mdi-sine-wave',
       value_type: 'number',
       aggregation: 'independent',
-      magic_deviation: true,
+      effects: [],
+      ticks: [
+        {
+          type: 'state_value_step',
+          field: 'value',
+          amount: { type: 'fixed', value: -1 },
+          remove_at_zero: true,
+        },
+      ],
     },
     catalogSection: 'magic-rules-states',
     keywordIds: [],

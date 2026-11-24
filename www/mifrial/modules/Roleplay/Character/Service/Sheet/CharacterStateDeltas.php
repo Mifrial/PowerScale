@@ -24,14 +24,17 @@ final class CharacterStateDeltas
      */
     public function compute(CharacterRuleSlice $slice, array $sheet): array
     {
-        $states = $sheet['states'] ?? [];
+        $fields = $sheet['stateFields'] ?? null;
+        $states = is_array($fields)
+            ? StateEffectiveFields::listRows($fields)
+            : ($sheet['states'] ?? []);
         if (!is_array($states)) {
             return [];
         }
 
         $raw = [];
         foreach ($states as $row) {
-            if (is_array($row)) {
+            if (is_array($row) && ($row['suppressed'] ?? false) !== true) {
                 $raw = $this->mergeState($raw, $slice, $row);
             }
         }

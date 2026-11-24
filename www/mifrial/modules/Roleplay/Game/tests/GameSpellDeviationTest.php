@@ -292,6 +292,12 @@ final class GameSpellDeviationTest extends TestCase
                 'value_type' => 'number',
                 'aggregation' => 'independent',
                 'magic_deviation' => true,
+                'ticks' => [[
+                    'type' => 'state_value_step',
+                    'field' => 'value',
+                    'amount' => ['type' => 'fixed', 'value' => -1],
+                    'remove_at_zero' => true,
+                ]],
             ]);
 
         return new CharacterRuleSlice(1, 1, 'world', [

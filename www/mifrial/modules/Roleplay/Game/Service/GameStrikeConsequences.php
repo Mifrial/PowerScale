@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
@@ -48,6 +49,7 @@ final class GameStrikeConsequences
      * @param bool $knockout Нокаут.
      * @param DimensionalNumber|null $endurance Стойкость.
      * @param bool $internal Внутренняя ли рана.
+     * @param CharacterRuleSlice|null $owner Срез листа цели или null — ревизия игры.
      *
      * @return array{operations: list<array<string, mixed>>, consequence: array<string, mixed>}
      *
@@ -63,6 +65,7 @@ final class GameStrikeConsequences
         bool $knockout = true,
         ?DimensionalNumber $endurance = null,
         bool $internal = false,
+        ?CharacterRuleSlice $owner = null,
     ): array {
         return $this->effect->build(
             $game,
@@ -74,45 +77,8 @@ final class GameStrikeConsequences
             $knockout,
             $endurance,
             $internal,
+            $owner,
         );
-    }
-
-    /**
-     * Воля при изменении истощения. Рост без сознания — пустой итог; спад проверяется.
-     *
-     * @param GameRecord $game Игра.
-     * @param array<string, mixed> $sheet Лист.
-     * @param int $delta Изменение истощения.
-     *
-     * @return array{
-     *     roll: array<string, mixed>|null,
-     *     operation: array<string, mixed>|null,
-     *     outcome: string|null,
-     *     operations: list<array<string, mixed>>,
-     *     declineCodes: list<string>
-     * }
-     */
-    public function willForDelta(GameRecord $game, array $sheet, int $delta): array
-    {
-        $slice = $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
-
-        return $this->will->forDelta($game, $slice, $sheet, $delta);
-    }
-
-    /**
-     * Бросок увечья с уже посчитанной трудностью.
-     *
-     * @param GameRecord $game Игра.
-     * @param array<string, mixed> $sheet Лист.
-     * @param int $difficulty Трудность.
-     *
-     * @return array{difficulty: array{base: int, size: int}, roll: array{base: int, size: int}, success: bool, rating: int}
-     */
-    public function maimRoll(GameRecord $game, array $sheet, int $difficulty): array
-    {
-        $slice = $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
-
-        return $this->will->maim($game, $slice, $sheet, $difficulty, []);
     }
 
     /**

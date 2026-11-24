@@ -16,6 +16,7 @@ use Mifrial\Core\SmartTable\Exception\Row\RowWriteFailedException;
 use Mifrial\Core\SmartTable\Interface\Service\IConditionalOpenedRecords;
 use Mifrial\Core\SmartTable\Interface\Service\IOpenedRecords;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
+use Mifrial\Roleplay\Character\Service\Sheet\StateEffectiveFields;
 use Mifrial\Roleplay\Game\Dto\GameNpcRecord;
 use Mifrial\Roleplay\Game\Exception\GameEconomyConflictException;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
@@ -69,6 +70,10 @@ final class GameNpcRepository
         ?int $creatureId = null,
         ?int $batchId = null,
     ): GameNpcRecord {
+        if (is_array($version['sheet'] ?? null)) {
+            $version['sheet'] = StateEffectiveFields::withoutProjection($version['sheet']);
+        }
+
         try {
             $npcId = $this->npcRecords->add([
                 'game_id' => $gameId,
@@ -260,6 +265,10 @@ final class GameNpcRepository
      */
     public function save(GameNpcRecord $record, string $name, array $version, array $visibility): GameNpcRecord
     {
+        if (is_array($version['sheet'] ?? null)) {
+            $version['sheet'] = StateEffectiveFields::withoutProjection($version['sheet']);
+        }
+
         try {
             $updated = $this->conditionalNpcRecords->updateConditional(
                 $record->getId(),
@@ -301,6 +310,10 @@ final class GameNpcRepository
      */
     public function replaceVersion(int $npcId, array $version, int $expectedActualVersion): GameNpcRecord
     {
+        if (is_array($version['sheet'] ?? null)) {
+            $version['sheet'] = StateEffectiveFields::withoutProjection($version['sheet']);
+        }
+
         try {
             $updated = $this->conditionalNpcRecords->updateConditional(
                 $npcId,

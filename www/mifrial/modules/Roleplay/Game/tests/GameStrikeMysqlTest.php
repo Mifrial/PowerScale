@@ -6118,7 +6118,16 @@ final class GameStrikeMysqlTest extends TestCase
 
             $extraRules['core-magic-deviation'] = [
                 'type' => 'state',
-                'spec' => ['value_type' => 'number', 'aggregation' => 'independent', 'magic_deviation' => true],
+                'spec' => [
+                    'value_type' => 'number',
+                    'aggregation' => 'independent',
+                    'ticks' => [[
+                        'type' => 'state_value_step',
+                        'field' => 'value',
+                        'amount' => ['type' => 'fixed', 'value' => -1],
+                        'remove_at_zero' => true,
+                    ]],
+                ],
             ];
             $extraRules['spell-deviation'] = [
                 'type' => 'simple',
@@ -8303,15 +8312,21 @@ final class GameStrikeMysqlTest extends TestCase
         self::assertSame(19, $this->actionPointsOf($heroId));
 
         $version = $this->runStateAction($gameId, $battleId, $version, 's-1', $heroId, 'stand-up');
-        self::assertEquals([['stateRuleCode' => 'lying', 'id' => 1]], $this->statesOf($heroId));
+        self::assertEquals([
+            ['stateRuleCode' => 'unstable', 'value' => 2, 'id' => 1],
+            ['stateRuleCode' => 'lying', 'id' => 2],
+        ], $this->statesOf($heroId));
         self::assertSame(16, $this->actionPointsOf($heroId));
 
         $version = $this->runStateAction($gameId, $battleId, $version, 'u-2', $heroId, 'apply-unstable');
-        self::assertEquals([['stateRuleCode' => 'lying', 'id' => 1]], $this->statesOf($heroId));
+        self::assertEquals([
+            ['stateRuleCode' => 'unstable', 'value' => 2, 'id' => 1],
+            ['stateRuleCode' => 'lying', 'id' => 2],
+        ], $this->statesOf($heroId));
         self::assertSame(15, $this->actionPointsOf($heroId));
 
         $version = $this->runStateAction($gameId, $battleId, $version, 'r-1', $heroId, 'recover-stability');
-        self::assertEquals([['stateRuleCode' => 'lying', 'id' => 1]], $this->statesOf($heroId));
+        self::assertEquals([['stateRuleCode' => 'lying', 'id' => 2]], $this->statesOf($heroId));
         self::assertSame(13, $this->actionPointsOf($heroId));
 
         $version = $this->runStateAction($gameId, $battleId, $version, 's-2', $heroId, 'stand-up');
@@ -8396,7 +8411,10 @@ final class GameStrikeMysqlTest extends TestCase
         $roll = $first['data']['rolls'][0]['roll'];
         self::assertIsArray($roll);
         self::assertLessThanOrEqual(0, $roll['rating'] ?? 1);
-        self::assertEquals([['stateRuleCode' => 'lying', 'id' => 1]], $this->statesOf($heroId));
+        self::assertEquals([
+            ['stateRuleCode' => 'unstable', 'value' => 2, 'id' => 1],
+            ['stateRuleCode' => 'lying', 'id' => 2],
+        ], $this->statesOf($heroId));
 
         $turn = $this->messagesByThreadKind($gameId, 'turn');
         self::assertNotEmpty($this->attachmentsOfType($turn, 'roll'));
@@ -8415,7 +8433,10 @@ final class GameStrikeMysqlTest extends TestCase
         ]);
         self::assertTrue($second['success'], json_encode($second));
         self::assertSame([], $second['data']['rolls'] ?? []);
-        self::assertEquals([['stateRuleCode' => 'lying', 'id' => 1]], $this->statesOf($heroId));
+        self::assertEquals([
+            ['stateRuleCode' => 'unstable', 'value' => 2, 'id' => 1],
+            ['stateRuleCode' => 'lying', 'id' => 2],
+        ], $this->statesOf($heroId));
     }
 
     /**
@@ -8440,7 +8461,10 @@ final class GameStrikeMysqlTest extends TestCase
             'details' => ['stateRuleCode' => 'unstable', 'value' => 2],
         ]);
         self::assertTrue($added['success'], json_encode($added));
-        self::assertEquals([['stateRuleCode' => 'lying', 'id' => 1]], $this->statesOf($heroId));
+        self::assertEquals([
+            ['stateRuleCode' => 'unstable', 'value' => 2, 'id' => 1],
+            ['stateRuleCode' => 'lying', 'id' => 2],
+        ], $this->statesOf($heroId));
         $session = $this->messagesByThreadKind($gameId, 'session');
         self::assertNotEmpty($this->attachmentsOfType($session, 'roll'));
 
@@ -8453,7 +8477,10 @@ final class GameStrikeMysqlTest extends TestCase
             'details' => ['stateRuleCode' => 'unstable', 'value' => 2],
         ]);
         self::assertTrue($again['success'], json_encode($again));
-        self::assertEquals([['stateRuleCode' => 'lying', 'id' => 1]], $this->statesOf($heroId));
+        self::assertEquals([
+            ['stateRuleCode' => 'unstable', 'value' => 2, 'id' => 1],
+            ['stateRuleCode' => 'lying', 'id' => 2],
+        ], $this->statesOf($heroId));
     }
 
     /**
@@ -8472,6 +8499,7 @@ final class GameStrikeMysqlTest extends TestCase
             'spec' => [
                 'allowed_modes' => 'solo',
                 'difficulty_input' => ['kind' => 'from_state', 'state_code' => 'unstable'],
+                'roll_pool' => ['dice_count' => 1, 'size' => 0],
                 'outcomes' => [['max_rating' => 0, 'state_rule_code' => 'lying']],
             ],
         ];
@@ -10137,7 +10165,7 @@ final class GameStrikeMysqlTest extends TestCase
             static fn (mixed $row): bool => is_array($row) && ($row['stateRuleCode'] ?? null) === 'self-wound',
         ));
         self::assertCount(1, $wounds);
-        self::assertTrue($wounds[0]['internal'] ?? null);
+        self::assertTrue($wounds[0]['parameters']['internal'] ?? null);
     }
 
     /**
@@ -10176,7 +10204,17 @@ final class GameStrikeMysqlTest extends TestCase
                 'self-wound' => [
                     'type' => 'state',
                     'name' => 'Wound',
-                    'spec' => ['value_type' => 'number', 'aggregation' => 'sum'],
+                    'spec' => [
+                        'value_type' => 'number',
+                        'aggregation' => 'sum',
+                        'parameters' => [
+                            ['code' => 'bandage', 'type' => 'int', 'default' => 0, 'min' => 0],
+                            ['code' => 'clotting', 'type' => 'int', 'default' => 0, 'min' => 0],
+                            ['code' => 'internal', 'type' => 'bool', 'default' => false],
+                            ['code' => 'aided', 'type' => 'bool', 'default' => false],
+                            ['code' => 'heldBy', 'type' => 'holder', 'default' => null],
+                        ],
+                    ],
                 ],
                 'self-cut' => [
                     'type' => 'damage_type',
@@ -15251,7 +15289,7 @@ final class GameStrikeMysqlTest extends TestCase
                 'value_type' => 'number',
                 'aggregation' => 'sum',
                 'damage_exhaustion' => true,
-                'check_code' => 'will-check',
+                'increase_check_code' => 'will-check',
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('will', new RuleVersionBody('characteristic', 'Will', '', [
                 'willpower' => true,
@@ -15259,17 +15297,14 @@ final class GameStrikeMysqlTest extends TestCase
             RuleCommitEntry::put('weak', new RuleVersionBody('state', 'Weak', '', [
                 'value_type' => 'flag',
                 'aggregation' => 'independent',
-                'decline_weakness' => true,
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('disabled', new RuleVersionBody('state', 'Disabled', '', [
                 'value_type' => 'flag',
                 'aggregation' => 'independent',
-                'decline_disabled' => true,
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('unconscious', new RuleVersionBody('state', 'Unconscious', '', [
                 'value_type' => 'flag',
                 'aggregation' => 'independent',
-                'decline_unconscious' => true,
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('maim', new RuleVersionBody('state', 'Maim', '', [
                 'value_type' => 'number',
@@ -15291,6 +15326,10 @@ final class GameStrikeMysqlTest extends TestCase
                 'hit_check' => false,
                 'initiative' => false,
                 'difficulty_input' => ['kind' => 'from_state', 'state_code' => 'tired'],
+                'roll_pool' => ['dice_count' => 1, 'size' => 0],
+                'outcomes' => [
+                    ['max_rating' => -3, 'state_rule_code' => 'weak', 'role' => 'weakness'],
+                ],
             ], [], [[
                 'mechanic_id' => $rollId,
                 'mechanic_payload' => [
@@ -15308,6 +15347,7 @@ final class GameStrikeMysqlTest extends TestCase
                 'unstable_check' => false,
                 'hit_check' => false,
                 'initiative' => false,
+                'roll_pool' => ['dice_count' => 4, 'size' => 0],
                 'difficulty_input' => ['kind' => 'none', 'state_code' => ''],
             ], [], [[
                 'mechanic_id' => $rollId,

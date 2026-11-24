@@ -284,6 +284,16 @@ async function refreshAfterSpellCast(): Promise<void> {
     applyBattleSheets(await getGameApi().getBattleSheets({ gameId: gameId.value, battleId }));
   }
 }
+
+/**
+ * Каст мог записать состояния (магическое отклонение, эффекты) в лист.
+ * Без перезагрузки листов диалог следующего каста видел бы старые состояния
+ * и полный потолок мощи.
+ */
+async function onSpellSettled(): Promise<void> {
+  await refreshAfterSpellCast();
+  await refreshPendingOffers();
+}
 const hitCheckCode = computed(() => checkResolutionService.firstCheckCode(revisionRules.value, 'hit_check'));
 const mechanics = ref<Mechanic[]>([]);
 
@@ -2666,7 +2676,7 @@ onUnmounted(() => {
       :ensure-runtime-projection="ensureRuntimeProjection"
       @update:open="spellOpen = $event"
       @overlay-changed="onOverlayChanged"
-      @settled="refreshPendingOffers"
+      @settled="onSpellSettled"
       @touch-cast="onLaunchTouchCast"
     />
     <SpellSaturationDialog

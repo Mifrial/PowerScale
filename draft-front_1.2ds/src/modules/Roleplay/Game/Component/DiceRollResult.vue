@@ -20,7 +20,19 @@ const props = defineProps<{
   context?: { openEntity?: (key: string) => void };
 }>();
 
-const roll = computed(() => phpChatRollService.displayOf(props.attachment.payload) ?? props.attachment.payload);
+/** Безопасная заглушка: старые вложения с битым payload не должны ронять чат. */
+const EMPTY_ROLL: DiceRollResult = {
+  spec: { diceCount: 0, dieSize: 0, dieFaces: 0, efficiency: 0, advantages: [] },
+  rolls: [],
+  successes: [],
+  adjustedRolls: [],
+  droppedRolls: [],
+  totalSuccesses: 0,
+};
+
+const parsedRoll = computed(() => phpChatRollService.displayOf(props.attachment.payload));
+const isValidRoll = computed(() => parsedRoll.value !== null);
+const roll = computed<DiceRollResult>(() => parsedRoll.value ?? EMPTY_ROLL);
 const isFaceSum = computed(() => roll.value.spec.scoring === 'face_sum');
 const sizeSuffix = computed(() => rollService.formatRollSize(roll.value.spec.dieSize || 0));
 const netAdv = computed(() => aggregateSourceDeltasService.netSourceDelta(roll.value.spec.advantages));
@@ -156,7 +168,7 @@ function dieFaceClass(success: number): string {
 </script>
 
 <template>
-  <div class="chat-roll">
+  <div v-if="isValidRoll" class="chat-roll">
     <div class="chat-roll-header">
       <v-icon icon="mdi-dice-d6" size="16" class="chat-roll-dice" />
       <v-menu location="bottom start" :close-on-content-click="false">
@@ -306,6 +318,7 @@ function dieFaceClass(success: number): string {
       </span>
     </div>
   </div>
+  <div v-else class="chat-roll chat-roll--empty text-medium-emphasis">Бросок недоступен</div>
 </template>
 
 <style scoped>

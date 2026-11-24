@@ -7,11 +7,6 @@ import type { ChatAttachment } from '@/modules/Messages/Chat/Dto/ChatAttachment'
 import { exhaustionCheckService } from '@/modules/Roleplay/Game/Service/Instance/exhaustionCheckService';
 import { CONCENTRATION_TOKEN_ASK_INJECT_KEY } from '@/modules/Roleplay/Game/Constant/CONCENTRATION_TOKEN_ASK_INJECT_KEY';
 
-import { bloodLossService } from '@/modules/Roleplay/Game/Service/Instance/bloodLossService';
-
-import { injuryCheckService } from '@/modules/Roleplay/Game/Service/Instance/injuryCheckService';
-
-import { reservedExhaustion } from '@/modules/Roleplay/Game/Utils/bloodLossMath';
 import { attackDamageService } from '@/modules/Roleplay/Game/Service/Instance/attackDamageService';
 
 import { WOUND_STATE_CODE } from '@/modules/Roleplay/Rule/Constant/State/STATE_CODES';
@@ -28,6 +23,7 @@ import {
   characterEditorService,
   CharacterCombatSheet,
   magicSourcePowerService,
+  stateParametersService,
 } from '@/modules/Roleplay/Character/init';
 import type { ItemStorageValue } from '@/modules/Roleplay/Character/Dto/ItemStorageValue';
 import { ROLL_ATTACHMENT_TYPE } from '@/modules/Roleplay/Game/Constant/Roll/ROLL_ATTACHMENT_TYPE';
@@ -88,7 +84,7 @@ import { lastStrikeService } from '@/modules/Roleplay/Game/Service/Instance/last
 import { strikeManeuverService } from '@/modules/Roleplay/Game/Service/Instance/strikeManeuverService';
 import { defenseCounterService } from '@/modules/Roleplay/Game/Service/Instance/defenseCounterService';
 import { woundInstanceService } from '@/modules/Roleplay/Game/Service/Instance/woundInstanceService';
-import { ruleReferenceService } from '@/modules/Roleplay/Rule/init';
+import { ruleReferenceService, stateSpecQueryService } from '@/modules/Roleplay/Rule/init';
 
 const props = defineProps<{
   /** Слайд-овер открыт (v-model). */
@@ -335,7 +331,13 @@ const overview = computed(() => {
 });
 
 const stateRows = computed(() =>
-  effectiveVersion.value ? combatCardModelService.combatStateRows(effectiveVersion.value.states, props.rules) : [],
+  effectiveVersion.value
+    ? combatCardModelService.combatStateRows(
+        effectiveVersion.value.states,
+        props.rules,
+        effectiveVersion.value.stateFields,
+      )
+    : [],
 );
 
 const processRows = computed(() => {
@@ -375,7 +377,7 @@ type CombatStateTileModel = {
   runtime: boolean;
 };
 
-const poisoningCode = computed(() => attackDamageService.poisoningRule(props.rules)?.code ?? '');
+const poisoningCode = computed(() => stateSpecQueryService.poisonStateCode(props.rules) ?? '');
 
 function stateTileDetails(state: CharacterStateValue, row: CombatStateRow): CombatStateDetailRow[] {
   const rows: CombatStateDetailRow[] = [];
@@ -423,8 +425,20 @@ function stateTileDetails(state: CharacterStateValue, row: CombatStateRow): Comb
         .listSources(effectiveVersion.value, props.rules)
         .find((entry) => entry.key === state.boundSourceKey)?.name ?? state.boundSourceKey;
     rows.push({ label: 'Ядро', value: sourceName });
-  } else if (row.code !== poisoningCode.value && row.valueType !== 'dimensional' && row.summary) {
-    rows.push({ label: 'Сводка', value: row.summary });
+  } else if (row.valueType !== 'dimensional' && row.summary) {
+    const projected = effectiveVersion.value?.stateFields?.[row.code];
+    const derived = (projected?.rows ?? []).filter((entry) => entry.derived === true && entry.sourceRuleCode);
+    if (derived.length > 0 && typeof projected?.total === 'number') {
+      const amountOf = (entry: (typeof derived)[number]): number => (typeof entry.value === 'number' ? entry.value : 0);
+      const fromDerived = derived.reduce((sum, entry) => sum + amountOf(entry), 0);
+      rows.push({ label: 'Свои', value: String(Math.max(0, projected.total - fromDerived)) });
+      for (const entry of derived) {
+        const sourceName = props.rules.find((rule) => rule.code === entry.sourceRuleCode)?.name ?? entry.sourceRuleCode;
+        rows.push({ label: `От ${sourceName}`, value: String(amountOf(entry)) });
+      }
+    } else {
+      rows.push({ label: 'Сводка', value: row.summary });
+    }
   }
 
   return rows;
@@ -432,45 +446,42 @@ function stateTileDetails(state: CharacterStateValue, row: CombatStateRow): Comb
 
 function stateTileValue(state: CharacterStateValue | undefined, row: CombatStateRow): string {
   if (!state) return row.valueType === 'flag' ? '•' : '0';
-  if (row.code === poisoningCode.value) {
+  if (stateParametersService.isPoisonState(state, props.rules)) {
     const strength = combatCardModelService.resolvedPoisonStrength(state, props.rules);
 
     return strength ? new DimensionalNumber(strength).toString() : '—';
   }
-  if (row.valueType === 'number') return String(state.value ?? 0);
+  if (row.valueType === 'number') {
+    return row.aggregation === 'sum' && row.summary ? row.summary : String(state.value ?? 0);
+  }
   if (state.dimensionalValue) return new DimensionalNumber(state.dimensionalValue).toString();
   if (row.valueType === 'flag') return '•';
 
   return stateValue(state) || '•';
 }
 
-function tileEditKind(row: CombatStateRow): CombatStateEditKind {
+function tileEditKind(row: CombatStateRow, state: CharacterStateValue | undefined): CombatStateEditKind {
   const spec = props.rules.find((rule) => rule.code === row.ruleCode && rule.type === 'state')?.spec as
     StateSpec | undefined;
   if (spec?.maim) return 'maim';
   if (row.code === WOUND_STATE_CODE) return 'wound';
-  if (spec?.poisoning || row.code === poisoningCode.value) return 'poison';
+  if (state && stateParametersService.isPoisonState(state, props.rules)) return 'poison';
   if (row.valueType === 'dimensional') return 'dimensional';
   if (row.valueType === 'number') return 'numeric';
 
   return 'none';
 }
 
-const bloodLossCode = computed(() => attackDamageService.bloodLossRule(props.rules)?.code ?? '');
 const exhaustionCode = computed(() => attackDamageService.exhaustionRule(props.rules)?.code ?? '');
 
 const stateTiles = computed((): CombatStateTileModel[] => {
   const states = effectiveVersion.value?.states ?? [];
-  const version = effectiveVersion.value;
-  const reserved = version
-    ? reservedExhaustion(injuryCheckService.overlayStateTotal(version, props.rules, bloodLossCode.value))
-    : 0;
   const tiles: CombatStateTileModel[] = [];
   for (const row of stateRows.value) {
     for (const index of row.indices) {
       const state = states[index];
       const timeLabel = state ? combatCardModelService.maimTotalDurationLabel(state) : '';
-      const isPoison = row.code === poisoningCode.value;
+      const isPoison = state ? stateParametersService.isPoisonState(state, props.rules) : false;
       const name = isPoison && state ? combatCardModelService.poisonName(state, props.rules) : row.name;
       const current = row.valueType === 'number' ? (state?.value ?? 0) : 0;
       tiles.push({
@@ -479,9 +490,9 @@ const stateTiles = computed((): CombatStateTileModel[] => {
         iconCode: row.iconCode,
         leftLabel: timeLabel ? `${name} ${timeLabel}` : name,
         valueLabel: stateTileValue(state, row),
-        editKind: tileEditKind(row),
+        editKind: tileEditKind(row, state),
         current,
-        minValue: exhaustionCode.value !== '' && row.code === exhaustionCode.value ? reserved : 0,
+        minValue: 0,
         details: state ? stateTileDetails(state, row) : [],
         index,
         code: row.code,
@@ -892,7 +903,8 @@ async function confirmPoisonAdd(): Promise<void> {
     };
     await getGameApi().addCombatState(props.gameId, model.value.entityKey, {
       stateRuleCode: option.ruleCode,
-      poison,
+      ...(poison.poisonRuleCode ? { sourceRuleCode: poison.poisonRuleCode } : {}),
+      parameters: stateParametersService.poisonParameters(poison),
     });
     notifyMutation();
   } catch (e) {
@@ -979,7 +991,6 @@ function cardSpeaker(): ChatSpeaker {
 
 async function afterStateSideEffects(
   code: string,
-  bloodDelta: number,
   exhaustionChange: 'increase' | 'decrease' = 'increase',
 ): Promise<void> {
   const version = effectiveVersion.value;
@@ -987,26 +998,6 @@ async function afterStateSideEffects(
   if (!version || !card) return;
   const send = (content: string, attachments: ChatAttachment[], chatId: number, speaker: ChatSpeaker) =>
     sendChat(content, attachments, chatId, speaker);
-  if (bloodLossCode.value !== '' && code === bloodLossCode.value && bloodDelta > 0) {
-    const nextOverlay = await bloodLossService.applyBloodLossTick({
-      version,
-      overlay: overlay.value,
-      delta: bloodDelta,
-      endurance: overview.value ? attackDamageService.enduranceOf(overview.value, props.rules) : 1,
-      rules: props.rules,
-      mechanics: props.mechanics,
-      gameId: props.gameId,
-      targetKey: card.entityKey,
-      targetName: card.name,
-      chatId: props.chatId,
-      speaker: cardSpeaker(),
-      sendMessage: send,
-      askTokenSpend,
-    });
-    if (nextOverlay) notifyMutation();
-
-    return;
-  }
   if (exhaustionCode.value !== '' && code === exhaustionCode.value) {
     const exhaustion = await exhaustionCheckService.applyExhaustionCheck({
       version,
@@ -1035,30 +1026,19 @@ async function applyStateTile(tile: CombatStateTileModel, next: number): Promise
     }
     const version = effectiveVersion.value;
     const current = version?.states[tile.index]?.value ?? 0;
-    let value = Math.max(0, Math.floor(next));
-    if (exhaustionCode.value !== '' && tile.code === exhaustionCode.value && version) {
-      const reserved = reservedExhaustion(
-        injuryCheckService.overlayStateTotal(version, props.rules, bloodLossCode.value),
-      );
-      value = Math.max(value, reserved);
-    }
+    const value = Math.max(0, Math.floor(next));
     if (value === current) return;
-    if (bloodLossCode.value !== '' && tile.code === bloodLossCode.value && value > current) {
-      if (!gamePhpMode.isEnabled()) await afterStateSideEffects(tile.code, value - current);
-
-      return;
-    }
     if (value <= 0) {
       await removeState(tile.index);
       if (!gamePhpMode.isEnabled() && exhaustionCode.value !== '' && tile.code === exhaustionCode.value) {
-        await afterStateSideEffects(tile.code, 0, 'decrease');
+        await afterStateSideEffects(tile.code, 'decrease');
       }
 
       return;
     }
     const written = await setStateValue(tile.index, value);
     if (written && !gamePhpMode.isEnabled() && exhaustionCode.value !== '' && tile.code === exhaustionCode.value) {
-      await afterStateSideEffects(tile.code, 0, value > current ? 'increase' : 'decrease');
+      await afterStateSideEffects(tile.code, value > current ? 'increase' : 'decrease');
     }
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Не удалось изменить состояние';
@@ -1110,7 +1090,11 @@ async function applyPoisonTile(tile: CombatStateTileModel, next: CharacterPoison
   const version = effectiveVersion.value;
   const prev = version?.states[tile.index];
   if (!prev) return;
-  await replaceStateAt(tile.index, { ...prev, poison: next });
+  await replaceStateAt(tile.index, {
+    ...prev,
+    ...(next.poisonRuleCode ? { sourceRuleCode: next.poisonRuleCode } : {}),
+    parameters: { ...(prev.parameters ?? {}), ...stateParametersService.poisonParameters(next) },
+  });
 }
 
 async function applyWoundTile(tile: CombatStateTileModel, next: { value: number; internal: boolean }): Promise<void> {

@@ -82,32 +82,12 @@ export class AttackDamageService {
     return Math.max(1, new DimensionalNumber(this.enduranceValueOf(overview, rules)).toNumber());
   }
 
-  burningRule(rules: Rule[]): Rule | null {
-    return (
-      rules.find((candidate) => {
-        const spec = candidate.spec as StateSpec | undefined;
-
-        return candidate.type === 'state' && spec?.burning === true;
-      }) ?? null
-    );
-  }
-
   lyingRule(rules: Rule[]): Rule | null {
     return (
       rules.find((candidate) => {
         const spec = candidate.spec as StateSpec | undefined;
 
         return candidate.type === 'state' && spec?.lying === true;
-      }) ?? null
-    );
-  }
-
-  magicDeviationRule(rules: Rule[]): Rule | null {
-    return (
-      rules.find((candidate) => {
-        const spec = candidate.spec as StateSpec | undefined;
-
-        return candidate.type === 'state' && spec?.magic_deviation === true;
       }) ?? null
     );
   }
@@ -122,32 +102,12 @@ export class AttackDamageService {
     );
   }
 
-  poisoningRule(rules: Rule[]): Rule | null {
-    return (
-      rules.find((candidate) => {
-        const spec = candidate.spec as StateSpec | undefined;
-
-        return candidate.type === 'state' && spec?.poisoning === true;
-      }) ?? null
-    );
-  }
-
   maimRule(rules: Rule[]): Rule | null {
     return (
       rules.find((candidate) => {
         const spec = candidate.spec as StateSpec | undefined;
 
         return candidate.type === 'state' && spec?.maim === true;
-      }) ?? null
-    );
-  }
-
-  bloodLossRule(rules: Rule[]): Rule | null {
-    return (
-      rules.find((candidate) => {
-        const spec = candidate.spec as StateSpec | undefined;
-
-        return candidate.type === 'state' && spec?.blood_loss === true;
       }) ?? null
     );
   }

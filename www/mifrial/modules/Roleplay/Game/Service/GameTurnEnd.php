@@ -72,7 +72,6 @@ final class GameTurnEnd
         $performed = $this->wait->perform($game, $battle, $current, $expectedSheet);
         $ticked = $this->sheet->apply(
             $game,
-            $performed['slice'],
             $current,
             $performed['sheetVersion'],
             $battle->getConcentrationCycle(),

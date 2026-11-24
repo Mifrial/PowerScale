@@ -16,7 +16,6 @@ use Mifrial\Roleplay\Mechanic\Interface\Service\IMechanicRolls;
 use Mifrial\Roleplay\Mechanic\Interface\Service\IMechanics;
 use Mifrial\Roleplay\Mechanic\Repository\MechanicRepository;
 use Mifrial\Roleplay\Mechanic\Service\Handler\AdvantageDisadvantageHandler;
-use Mifrial\Roleplay\Mechanic\Service\Handler\BloodClottingHandler;
 use Mifrial\Roleplay\Mechanic\Service\Handler\BluntUnconsciousHandler;
 use Mifrial\Roleplay\Mechanic\Service\Handler\DamageAsWoundsHandler;
 use Mifrial\Roleplay\Mechanic\Service\Handler\ExhaustionShockHandler;
@@ -72,7 +71,6 @@ final class MechanicPortFactory
         $registry->register(new ExhaustionWoundHandler());
         $registry->register(new BluntUnconsciousHandler());
         $registry->register(new DamageAsWoundsHandler());
-        $registry->register(new BloodClottingHandler());
         $registry->register(new SpellDeviationHandler());
 
         return new MechanicEngine($registry);

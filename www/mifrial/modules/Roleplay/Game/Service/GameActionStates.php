@@ -64,7 +64,6 @@ final class GameActionStates
         }
 
         $operations = [...$operations, ...$this->refill->operations($slice, $sheet, $spec)];
-
         return $operations;
     }
 

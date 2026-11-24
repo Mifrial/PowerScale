@@ -65,4 +65,15 @@ describe('CheckSpecService', () => {
     expect(service.outcomeRank(outcomes, 0)).toBe(1);
     expect(service.outcomeRank(outcomes, 1)).toBe(2);
   });
+
+  it('setOutcomeRole задаёт роль упадка и снимает её пустым значением', () => {
+    const outcomes = [{ rating: -1, state_rule_code: 'weakness' }];
+
+    expect(service.setOutcomeRole(outcomes, 0, 'unconscious')).toEqual([
+      { rating: -1, state_rule_code: 'weakness', role: 'unconscious' },
+    ]);
+    expect(service.setOutcomeRole([{ rating: -1, state_rule_code: 'weakness', role: 'disabled' }], 0, null)).toEqual([
+      { rating: -1, state_rule_code: 'weakness', role: undefined },
+    ]);
+  });
 });

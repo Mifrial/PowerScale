@@ -4,6 +4,7 @@ import type { ScalarFormula } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFo
 import type { MagicStudyScope } from '@/modules/Roleplay/Rule/Enum/Ability/MagicStudyScope';
 import type { SenseStatus } from '@/modules/Roleplay/Rule/Enum/SenseStatus';
 import type { LightingLevel } from '@/modules/Roleplay/Rule/Enum/LightingLevel';
+import type { StateModify } from '@/modules/Roleplay/Rule/Dto/State/StateModify';
 
 export type Grant =
   | { type: 'characteristic'; characteristic_code: string; value: DimensionalNumberValue; permanent?: boolean }
@@ -103,13 +104,7 @@ export type Grant =
       multiplier: number;
       permanent?: boolean;
     }
-  | {
-      type: 'state_modify';
-      state_code: string;
-      amount: ScalarFormula;
-      source_code: string;
-      permanent?: boolean;
-    }
+  | ({ type: 'state_modify' } & StateModify & { permanent?: boolean })
   | {
       type: 'check_advantage';
       amount: number;

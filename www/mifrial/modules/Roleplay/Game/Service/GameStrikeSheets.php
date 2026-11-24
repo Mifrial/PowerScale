@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
@@ -71,8 +72,8 @@ final class GameStrikeSheets
 
             return $this->withRuntimeStates(
                 $game->getId(),
-                $game->getSpaceId(),
-                $game->getRulesRevision(),
+                $snapshot['spaceId'],
+                $snapshot['rulesRevision'],
                 'character',
                 $id,
                 $snapshot['sheet'],
@@ -100,21 +101,44 @@ final class GameStrikeSheets
      */
     public function getTargetSheet(GameRecord $game, array $target): array
     {
-        if ($target['type'] === 'character') {
-            $snapshot = $this->rules->data->characterSnapshot($target['id']);
+        return $this->targetDocument($game, $target)['sheet'];
+    }
 
-            return $this->withRuntimeStates(
-                $game->getId(),
-                $game->getSpaceId(),
-                $game->getRulesRevision(),
-                'character',
-                $target['id'],
-                $snapshot['sheet'],
-                $snapshot['choices'],
-            );
+    /**
+     * Лист цели и срез его владельца.
+     *
+     * Снимок читается один раз: и лист, и правила берутся из строки цели.
+     *
+     * @param GameRecord $game Игра.
+     * @param array{type: string, id: int} $target Цель.
+     *
+     * @return array{sheet: array<string, mixed>, slice: CharacterRuleSlice} Документ и срез.
+     *
+     * @throws GameInvalidException Если документ битый.
+     * @throws GameNotFoundException Если цели нет.
+     */
+    public function targetDocument(GameRecord $game, array $target): array
+    {
+        $snapshot = $this->snapshot($game, $target['type'], $target['id']);
+        $slice = $this->ownerSlice($game, $snapshot);
+        $sheet = $snapshot['sheet']['sheet'] ?? null;
+        $choices = $snapshot['sheet']['choices'] ?? null;
+        if (!is_array($sheet) || !is_array($choices)) {
+            throw new GameInvalidException('Game strike target sheet is invalid');
         }
 
-        return $this->getNpcSheet($game->getId(), $target['id']);
+        return [
+            'sheet' => $this->withRuntimeStates(
+                $game->getId(),
+                $slice->getSpaceId(),
+                $slice->getRevision(),
+                $target['type'],
+                $target['id'],
+                $sheet,
+                $choices,
+            ),
+            'slice' => $slice,
+        ];
     }
 
     /**
@@ -170,15 +194,24 @@ final class GameStrikeSheets
      * @param int $id Идентификатор цели.
      * @param array<string, mixed> $sheet Лист.
      * @param array<string, mixed> $choices Выборы.
+     * @param int|null $spaceId Мир листа или null.
+     * @param int|null $rulesRevision Ревизия листа или null.
      *
      * @return array<string, mixed> Лист с состояниями.
      */
-    public function project(GameRecord $game, string $kind, int $id, array $sheet, array $choices): array
-    {
+    public function project(
+        GameRecord $game,
+        string $kind,
+        int $id,
+        array $sheet,
+        array $choices,
+        ?int $spaceId = null,
+        ?int $rulesRevision = null,
+    ): array {
         return $this->withRuntimeStates(
             $game->getId(),
-            $game->getSpaceId(),
-            $game->getRulesRevision(),
+            $spaceId ?? $game->getSpaceId(),
+            $rulesRevision ?? $game->getRulesRevision(),
             $kind,
             $id,
             $sheet,
@@ -209,7 +242,7 @@ final class GameStrikeSheets
         array $choices,
     ): array {
         $rows = $this->states->rows($gameId, $spaceId, $rulesRevision, $kind, $id);
-        if ($rows === []) {
+        if ($rows === [] && is_array($sheet['stateFields'] ?? null)) {
             return $sheet;
         }
 
@@ -258,6 +291,8 @@ final class GameStrikeSheets
 
         return [
             'actualVersion' => $snapshot['actualVersion'],
+            'rulesRevision' => $snapshot['rulesRevision'],
+            'spaceId' => $snapshot['spaceId'],
             'sheet' => [
                 'choices' => $snapshot['choices'],
                 'sheet' => $snapshot['sheet'],
@@ -288,6 +323,8 @@ final class GameStrikeSheets
 
         return [
             'actualVersion' => $npc->getActualVersion(),
+            'rulesRevision' => is_int($document['rulesRevision'] ?? null) ? $document['rulesRevision'] : 0,
+            'spaceId' => is_int($document['spaceId'] ?? null) ? $document['spaceId'] : 0,
             'sheet' => [
                 'choices' => is_array($choices) ? $choices : [],
                 'sheet' => is_array($sheet) ? $sheet : [],
@@ -318,6 +355,29 @@ final class GameStrikeSheets
         }
 
         return $this->getNpcSnapshot($game->getId(), $id);
+    }
+
+    /**
+     * Срез ревизии владельца листа.
+     *
+     * Снимок несёт мир и ревизию своей строки: лист персонажа или NPC
+     * считается по его правилам, а не по правилам игры, если они разные.
+     *
+     * @param GameRecord $game Игра.
+     * @param array<string, mixed> $snapshot Снимок листа.
+     *
+     * @return CharacterRuleSlice Срез.
+     */
+    public function ownerSlice(GameRecord $game, array $snapshot): CharacterRuleSlice
+    {
+        $spaceId = is_int($snapshot['spaceId'] ?? null) && $snapshot['spaceId'] > 0
+            ? $snapshot['spaceId']
+            : $game->getSpaceId();
+        $revision = is_int($snapshot['rulesRevision'] ?? null) && $snapshot['rulesRevision'] > 0
+            ? $snapshot['rulesRevision']
+            : $game->getRulesRevision();
+
+        return $this->rules->data->ruleSlice($spaceId, $revision);
     }
 
     /**

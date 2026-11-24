@@ -62,7 +62,7 @@ final class GameCardAvailability
     ): AbilityWithBase {
         $slice = $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
         $spec = $this->specOf($slice, $actionRuleCode);
-        $document = $this->document($game, $actorKind, $actorId, $slice);
+        $document = $this->document($game, $actorKind, $actorId);
         $level = $this->levelOf($document['sheet'], $actionRuleCode);
         if ($recorded) {
             return $spec;
@@ -72,7 +72,7 @@ final class GameCardAvailability
             throw new GameInvalidException('Game action card is not available');
         }
 
-        $this->assertRequirements($slice, $spec, $document, $level, $domainContext);
+        $this->assertRequirements($document['owner'], $spec, $document, $level, $domainContext);
 
         return $spec;
     }
@@ -99,69 +99,48 @@ final class GameCardAvailability
     }
 
     /**
-     * Choices и посчитанный лист актора.
+     * Choices и лист актора, посчитанный срезом его владельца.
+     *
+     * Карточка действия остаётся на ревизии игры, а лист читается правилами
+     * своей строки: состояния и `stateFields` считаются своим срезом.
      *
      * @param GameRecord $game Игра.
      * @param string $actorKind Вид: character или npc.
      * @param int $actorId Актор.
-     * @param CharacterRuleSlice $slice Срез.
      *
-     * @return array{choices: array<string, mixed>, sheet: array<string, mixed>} Документ.
+     * @return array{
+     *     choices: array<string, mixed>,
+     *     sheet: array<string, mixed>,
+     *     owner: CharacterRuleSlice
+     * } Документ.
      *
      * @throws GameInvalidException Если вид актора чужой или лист NPC битый.
      */
-    private function document(
-        GameRecord $game,
-        string $actorKind,
-        int $actorId,
-        CharacterRuleSlice $slice,
-    ): array {
-        if ($actorKind === 'character') {
-            return $this->characterDocument($actorId);
-        }
-
-        if ($actorKind !== 'npc') {
+    private function document(GameRecord $game, string $actorKind, int $actorId): array
+    {
+        if ($actorKind !== 'character' && $actorKind !== 'npc') {
             throw new GameInvalidException('Game action actor is invalid');
         }
 
-        return $this->npcDocument($game, $actorId, $slice);
-    }
-
-    /**
-     * Документ персонажа.
-     *
-     * @param int $actorId Персонаж.
-     *
-     * @return array{choices: array<string, mixed>, sheet: array<string, mixed>} Документ.
-     */
-    private function characterDocument(int $actorId): array
-    {
-        $snapshot = $this->rules->data->characterSnapshot($actorId);
-
-        return ['choices' => $snapshot['choices'], 'sheet' => $snapshot['sheet']];
-    }
-
-    /**
-     * Документ NPC с пересчитанным листом.
-     *
-     * @param GameRecord $game Игра.
-     * @param int $actorId NPC.
-     * @param CharacterRuleSlice $slice Срез.
-     *
-     * @return array{choices: array<string, mixed>, sheet: array<string, mixed>} Документ.
-     *
-     * @throws GameInvalidException Если лист NPC битый.
-     */
-    private function npcDocument(GameRecord $game, int $actorId, CharacterRuleSlice $slice): array
-    {
-        $snapshot = $this->sheets->getNpcSnapshot($game->getId(), $actorId);
-        $choices = $snapshot['sheet']['choices'] ?? null;
-        $sheet = $snapshot['sheet']['sheet'] ?? null;
+        $snapshot = $actorKind === 'character'
+            ? $this->rules->data->characterSnapshot($actorId)
+            : $this->sheets->getNpcSnapshot($game->getId(), $actorId);
+        $owner = $this->sheets->ownerSlice($game, $snapshot);
+        $choices = $actorKind === 'character'
+            ? $snapshot['choices']
+            : ($snapshot['sheet']['choices'] ?? null);
+        $sheet = $actorKind === 'character'
+            ? $snapshot['sheet']
+            : ($snapshot['sheet']['sheet'] ?? null);
         if (!is_array($choices) || !is_array($sheet)) {
             throw new GameInvalidException('Game action npc sheet is invalid');
         }
 
-        return ['choices' => $choices, 'sheet' => $this->characterSheets->compute($slice, $choices, $sheet)];
+        if ($actorKind === 'npc') {
+            $sheet = $this->characterSheets->compute($owner, $choices, $sheet);
+        }
+
+        return ['choices' => $choices, 'sheet' => $sheet, 'owner' => $owner];
     }
 
     /**
@@ -201,7 +180,7 @@ final class GameCardAvailability
     /**
      * Требования блоков до доступного уровня включительно.
      *
-     * @param CharacterRuleSlice $slice Срез.
+     * @param CharacterRuleSlice $slice Срез листа актора.
      * @param AbilityWithBase $spec Спека.
      * @param array{choices: array<string, mixed>, sheet: array<string, mixed>} $document Документ.
      * @param int $level Уровень карточки.

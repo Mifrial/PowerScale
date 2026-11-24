@@ -68,13 +68,8 @@ final class GameStrikeSingleRound
             return;
         }
 
-        if (
-            $this->rules->hitCheck->isUnconscious(
-                $game->getSpaceId(),
-                $game->getRulesRevision(),
-                $this->sheets->getTargetSheet($game, $run->target),
-            )
-        ) {
+        $document = $this->sheets->targetDocument($game, $run->target);
+        if ($this->rules->hitCheck->isUnconscious($document['slice'], $document['sheet'])) {
             throw new GameInvalidException('Game strike defender is unconscious');
         }
     }

@@ -14,6 +14,7 @@ import { rollEngine } from '@/modules/Roleplay/Game/Service/Roll/Instance/rollEn
 import { rollPoolDefaults } from '@/modules/Roleplay/Game/Utils/initiativeRoll';
 import { rollScoreAdjustService } from '@/modules/Roleplay/Game/Service/Instance/rollScoreAdjustService';
 import type { RollMechanicContext } from '@/modules/Roleplay/Game/Dto/RollMechanicContext';
+import type { CheckRollPool } from '@/modules/Roleplay/Rule/Dto/Check/CheckSpec';
 
 import type { JointCheckRoll } from '@/modules/Roleplay/Game/Dto/JointCheckRoll';
 export class CheckRollService {
@@ -39,6 +40,42 @@ export class CheckRollService {
       advantages: aggregateSourceDeltasService.advantageEntries(adv),
       dieSize: value.size,
       poolSize: value.size,
+      efficiencySize: 0,
+      label,
+      actorKey,
+    };
+  }
+
+  /** Пул серверной проверки из карточки: `roll_pool` только без характеристики. */
+  rollPoolOf(rules: Rule[], checkCode: string): CheckRollPool | null {
+    const rule = rules.find((candidate) => candidate.code === checkCode && candidate.type === 'check');
+    const spec = checkResolutionService.asCheckSpec(rule);
+    if (!spec || spec.roll_pool == null) return null;
+    if (spec.characteristic_code != null && spec.characteristic_code !== '') return null;
+
+    return spec.roll_pool;
+  }
+
+  /** Спецификация броска по объявленному пулу; без пула — ошибка карточки. */
+  poolSpec(
+    label: string,
+    checkCode: string,
+    rules: Rule[],
+    actorKey?: CombatEntityKey,
+    advantages: number = 0,
+  ): DiceRollSpec {
+    const pool = this.rollPoolOf(rules, checkCode);
+    if (!pool) throw new Error(`Проверка «${checkCode}» не объявляет пул`);
+    const defaults = rollPoolDefaults(rules);
+    const size = pool.size ?? 0;
+
+    return {
+      diceCount: Math.max(1, pool.dice_count),
+      dieFaces: pool.die_faces ?? defaults.dieFaces,
+      efficiency: defaults.efficiency,
+      advantages: aggregateSourceDeltasService.advantageEntries(advantages),
+      dieSize: size,
+      poolSize: size,
       efficiencySize: 0,
       label,
       actorKey,

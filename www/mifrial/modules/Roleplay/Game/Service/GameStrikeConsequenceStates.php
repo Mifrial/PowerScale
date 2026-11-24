@@ -177,6 +177,15 @@ final class GameStrikeConsequenceStates
      */
     public function stored(array $sheet, string $code): int
     {
+        $fields = $sheet['stateFields'] ?? null;
+        if (is_array($fields)) {
+            $entry = $fields[$code] ?? null;
+            $total = is_array($entry) ? ($entry['total'] ?? null) : null;
+            if (is_int($total)) {
+                return $total;
+            }
+        }
+
         $states = $sheet['states'] ?? [];
         if (!is_array($states)) {
             throw new GameInvalidException('Game strike sheet is invalid');
@@ -192,7 +201,7 @@ final class GameStrikeConsequenceStates
                 throw new GameInvalidException('Game strike exhaustion is invalid');
             }
 
-            $value = $row['value'];
+            $value += $row['value'];
         }
 
         return $value;
@@ -209,7 +218,11 @@ final class GameStrikeConsequenceStates
      */
     public function has(CharacterRuleSlice $slice, array $sheet, string $flag): bool
     {
-        foreach ($this->scale->stateCodes($sheet) as $code) {
+        if ($flag === 'unconscious') {
+            return $this->scale->hasRole($slice, $sheet, 'unconscious');
+        }
+
+        foreach ($this->scale->effectiveCodes($sheet) as $code) {
             $spec = $this->scale->optionalState($slice, $code);
             if ($spec !== null && $this->matches($spec, $flag)) {
                 return true;
@@ -244,10 +257,6 @@ final class GameStrikeConsequenceStates
      */
     private function matches(StateSpec $spec, string $flag): bool
     {
-        if ($flag === 'unconscious') {
-            return $spec->isDeclineUnconscious();
-        }
-
         if ($flag === 'exhaustion') {
             return $spec->isDamageExhaustion();
         }

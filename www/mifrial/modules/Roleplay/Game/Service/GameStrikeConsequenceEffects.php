@@ -8,6 +8,7 @@ use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Mechanic\Interface\IMechanicHandler;
+use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
@@ -47,6 +48,7 @@ final class GameStrikeConsequenceEffects
      * @param bool $knockout Нокаут.
      * @param DimensionalNumber|null $endurance Стойкость.
      * @param bool $internal Внутренняя ли рана.
+     * @param CharacterRuleSlice|null $owner Срез листа цели или null — ревизия игры.
      *
      * @return array{operations: list<array<string, mixed>>, consequence: array<string, mixed>}
      *
@@ -62,13 +64,14 @@ final class GameStrikeConsequenceEffects
         bool $knockout = true,
         ?DimensionalNumber $endurance = null,
         bool $internal = false,
+        ?CharacterRuleSlice $owner = null,
     ): array {
-        $slice = $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
+        $slice = $owner ?? $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
         $hooks = $damageTypeCode === null ? [] : $this->states->hooks($slice, $damageTypeCode);
         $cutting = $this->calc->cutting($hooks);
         $quotient = $split['quotient'];
         $wound = $cutting === null ? 0 : $this->calc->woundStrength($slice, $sheet, $injury);
-        $will = $this->willEffect($game, $slice, $sheet, $quotient, $cutting);
+        $will = $this->willEffect($slice, $sheet, $quotient, $cutting);
         $knockoutEffect = $this->knockoutEffect(
             $hooks,
             $success,
@@ -79,7 +82,7 @@ final class GameStrikeConsequenceEffects
             $knockout,
             $will['outcome'],
         );
-        $maim = $this->maimEffect($game, $slice, $sheet, $success, $hooks, $cutting ? 0 : $quotient, $wound);
+        $maim = $this->maimEffect($slice, $sheet, $success, $hooks, $cutting ? 0 : $quotient, $wound);
         $consequence = $this->consequence(
             $cutting,
             $quotient,
@@ -96,6 +99,7 @@ final class GameStrikeConsequenceEffects
 
         return [
             'operations' => $this->operations(
+                $slice,
                 $split,
                 $hooks,
                 $quotient,
@@ -176,6 +180,7 @@ final class GameStrikeConsequenceEffects
      * @throws GameInvalidException Если хук битый.
      */
     private function operations(
+        CharacterRuleSlice $slice,
         array $split,
         array $hooks,
         int $quotient,
@@ -187,7 +192,7 @@ final class GameStrikeConsequenceEffects
         bool $internal = false,
     ): array {
         return array_merge(
-            $this->damageOperations($split, $cutting, $wound, $internal),
+            $this->damageOperations($slice, $split, $cutting, $wound, $internal),
             $this->exhaustionOperations($hooks, $quotient),
             $will['operations'],
             $knockoutEffect['operations'],
@@ -198,6 +203,7 @@ final class GameStrikeConsequenceEffects
     /**
      * Операции раны и обычного урона.
      *
+     * @param CharacterRuleSlice $slice Срез листа.
      * @param array{kind: string, remainder: array{base: int, size: int}, quotient: int} $split Деление урона.
      * @param string|null $cutting Код раны.
      * @param int $wound Сила раны.
@@ -205,23 +211,59 @@ final class GameStrikeConsequenceEffects
      *
      * @return list<array<string, mixed>> Операции.
      */
-    private function damageOperations(array $split, ?string $cutting, int $wound, bool $internal = false): array
-    {
+    private function damageOperations(
+        CharacterRuleSlice $slice,
+        array $split,
+        ?string $cutting,
+        int $wound,
+        bool $internal = false,
+    ): array {
         $operations = $cutting ? [] : [$split];
         if ($wound > 0 && $cutting !== null) {
-            $operations[] = [
+            $operation = [
                 'kind' => 'putState',
                 'stateRuleCode' => $cutting,
                 'value' => $wound,
-                'bandage' => 0,
-                'clotting' => 0,
-                'internal' => $internal,
-                'aided' => false,
-                'heldBy' => null,
             ];
+            $parameters = $this->woundParameters($slice, $cutting, $internal);
+            if ($parameters !== []) {
+                $operation['parameters'] = $parameters;
+            }
+
+            $operations[] = $operation;
         }
 
         return $operations;
+    }
+
+    /**
+     * Стартовые параметры раны: только объявленные карточкой.
+     *
+     * @param CharacterRuleSlice $slice Срез листа.
+     * @param string $code Код раны.
+     * @param bool $internal Внутренняя ли рана.
+     *
+     * @return array<string, mixed> Параметры.
+     */
+    private function woundParameters(CharacterRuleSlice $slice, string $code, bool $internal): array
+    {
+        $spec = $slice->findLive($code)?->getSpec();
+        if (!$spec instanceof StateSpec) {
+            return [];
+        }
+
+        $declared = [];
+        foreach ($spec->getParameters() as $parameter) {
+            $declared[$parameter->getCode()] = true;
+        }
+
+        return array_intersect_key([
+            'bandage' => 0,
+            'clotting' => 0,
+            'internal' => $internal,
+            'aided' => false,
+            'heldBy' => null,
+        ], $declared);
     }
 
     /**
@@ -256,7 +298,6 @@ final class GameStrikeConsequenceEffects
     /**
      * Проверка Воли при обычном уроне без сознания.
      *
-     * @param GameRecord $game Игра.
      * @param CharacterRuleSlice $slice Срез правил.
      * @param array<string, mixed> $sheet Лист.
      * @param int $quotient Частное урона.
@@ -271,7 +312,6 @@ final class GameStrikeConsequenceEffects
      * @throws GameInvalidException Если проверка Воли битая.
      */
     private function willEffect(
-        GameRecord $game,
         CharacterRuleSlice $slice,
         array $sheet,
         int $quotient,
@@ -282,7 +322,7 @@ final class GameStrikeConsequenceEffects
             return ['operations' => [], 'consequence' => [], 'outcome' => null];
         }
 
-        $will = $this->will->will($game, $slice, $sheet, $quotient);
+        $will = $this->will->will($slice, $sheet, $quotient);
         $operations = $this->decline->operations(
             $sheet,
             $slice,
@@ -336,7 +376,11 @@ final class GameStrikeConsequenceEffects
             return ['operations' => [], 'unconscious' => false];
         }
 
-        $code = $this->states->single($slice, 'unconscious');
+        $code = $this->decline->topCode($slice);
+        if ($code === null) {
+            return ['operations' => [], 'unconscious' => false];
+        }
+
         $operations = $this->decline->operations(
             $sheet,
             $slice,
@@ -394,7 +438,6 @@ final class GameStrikeConsequenceEffects
     /**
      * Увечье по истощению и силе раны.
      *
-     * @param GameRecord $game Игра.
      * @param CharacterRuleSlice $slice Срез правил.
      * @param array<string, mixed> $sheet Лист.
      * @param int $success РУ.
@@ -407,7 +450,6 @@ final class GameStrikeConsequenceEffects
      * @throws GameInvalidException Если проверка увечья битая.
      */
     private function maimEffect(
-        GameRecord $game,
         CharacterRuleSlice $slice,
         array $sheet,
         int $success,
@@ -420,7 +462,7 @@ final class GameStrikeConsequenceEffects
         }
 
         $difficulty = max($delta, intdiv($wound, 2)) + $this->calc->getInjuryExtra($hooks, $success);
-        $maim = $this->will->maim($game, $slice, $sheet, $difficulty, $hooks);
+        $maim = $this->will->maim($slice, $sheet, $difficulty, $hooks);
         $strength = is_int($maim['rating'] ?? null) && $maim['rating'] < 0 ? -$maim['rating'] : 0;
         $operations = [];
         if ($strength > 0) {

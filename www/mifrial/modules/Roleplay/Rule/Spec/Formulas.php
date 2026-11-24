@@ -9,19 +9,35 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Formula\ActionCharacteristicNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\AddDimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\ChangeSizeNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CharacteristicNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\GteCondition;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\IsSetCondition;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\IsTrueCondition;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\ScalarCondition;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\StatePresentCondition;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CurrentMovementStepNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FixedNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AbilityLevelScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AddScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\CharacteristicFloorDivScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\CharacteristicSizeGapScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\CharacteristicSizePositiveScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\CharacteristicSizeScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ClampScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\FixedScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\FloorDivScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\IfScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\MaxScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\MinScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\MultiplyScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ParameterFloorDivScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ParameterScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ScalarFormula;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\StateFieldScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\StateTotalScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\SubtractScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\TargetFieldScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ToScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\SizeGapTimesStepNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\StepsNode;
@@ -135,8 +151,204 @@ final class Formulas
             ),
             'characteristic_size_gap' => self::sizeGap($node),
             'characteristic_floor_div' => self::characteristicFloorDiv($node),
+            'state_field' => new StateFieldScalar(
+                self::optionalStateCode($node),
+                self::field($node),
+            ),
+            'target_field' => new TargetFieldScalar(self::field($node)),
+            'state_total' => new StateTotalScalar(self::stateCode($node, 'state_code')),
+            'add' => new AddScalar(self::scalarList($node, 'items', 1)),
+            'subtract' => new SubtractScalar(self::scalarList($node, 'items', 2)),
+            'multiply' => new MultiplyScalar(self::scalarList($node, 'items', 1)),
+            'min' => new MinScalar(self::scalarList($node, 'items', 1)),
+            'max' => new MaxScalar(self::scalarList($node, 'items', 1)),
+            'floor_div' => new FloorDivScalar(
+                self::scalarAt($node, 'dividend'),
+                self::scalarAt($node, 'divisor'),
+            ),
+            'clamp' => new ClampScalar(
+                self::scalarAt($node, 'value'),
+                self::optionalScalarAt($node, 'min'),
+                self::optionalScalarAt($node, 'max'),
+            ),
+            'if' => new IfScalar(
+                self::condition(SpecShape::requireMap($node['condition'] ?? null, 'condition')),
+                self::scalarAt($node, 'then'),
+                self::scalarAt($node, 'else'),
+            ),
             default => throw new RuleSpecShapeException('type'),
         };
+    }
+
+    /**
+     * Непустой список скалярных формул.
+     *
+     * @param array<string, mixed> $node Объект.
+     * @param string $key Ключ.
+     * @param int $minCount Минимум элементов.
+     *
+     * @return array<int, ScalarFormula> Узлы.
+     *
+     * @throws RuleSpecShapeException Если список пуст или короче минимума.
+     */
+    private static function scalarList(array $node, string $key, int $minCount): array
+    {
+        $items = [];
+        foreach (SpecShape::list($node, $key) as $item) {
+            $items[] = is_int($item)
+                ? new FixedScalar($item)
+                : self::scalarNode(SpecShape::requireMap($item, $key));
+        }
+
+        if (count($items) < $minCount) {
+            throw new RuleSpecShapeException($key);
+        }
+
+        return $items;
+    }
+
+    /**
+     * Обязательная скалярная формула по ключу.
+     *
+     * @param array<string, mixed> $node Объект.
+     * @param string $key Ключ.
+     *
+     * @return ScalarFormula Узел.
+     *
+     * @throws RuleSpecShapeException Если ключа нет или форма чужая.
+     */
+    private static function scalarAt(array $node, string $key): ScalarFormula
+    {
+        if (!array_key_exists($key, $node) || $node[$key] === null) {
+            throw new RuleSpecShapeException($key);
+        }
+
+        $value = $node[$key];
+        if (is_int($value)) {
+            return new FixedScalar($value);
+        }
+
+        return self::scalarNode(SpecShape::requireMap($value, $key));
+    }
+
+    /**
+     * Необязательная скалярная формула по ключу.
+     *
+     * @param array<string, mixed> $node Объект.
+     * @param string $key Ключ.
+     *
+     * @return ScalarFormula|null Узел или null.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function optionalScalarAt(array $node, string $key): ?ScalarFormula
+    {
+        if (!array_key_exists($key, $node) || $node[$key] === null) {
+            return null;
+        }
+
+        return self::scalarAt($node, $key);
+    }
+
+    /**
+     * Условие ветвления.
+     *
+     * @param array<string, mixed> $node Объект.
+     *
+     * @return ScalarCondition Условие.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function condition(array $node): ScalarCondition
+    {
+        return match (SpecShape::string($node, 'type')) {
+            'is_set' => new IsSetCondition(self::parameterField($node)),
+            'is_true' => new IsTrueCondition(self::parameterField($node)),
+            'gte' => new GteCondition(self::scalarAt($node, 'left'), self::scalarAt($node, 'right')),
+            'state_present' => new StatePresentCondition(self::stateCode($node, 'state_code')),
+            default => throw new RuleSpecShapeException('condition'),
+        };
+    }
+
+    /**
+     * Поле строки состояния: value или parameters.<code>.
+     *
+     * @param array<string, mixed> $node Объект.
+     *
+     * @return string Поле.
+     *
+     * @throws RuleSpecShapeException Если поле чужое.
+     */
+    private static function field(array $node): string
+    {
+        $field = SpecShape::string($node, 'field');
+        if ($field === 'value') {
+            return $field;
+        }
+
+        if (str_starts_with($field, 'parameters.') && strlen($field) > strlen('parameters.')) {
+            return $field;
+        }
+
+        throw new RuleSpecShapeException('field');
+    }
+
+    /**
+     * Поле параметра для условий is_set/is_true.
+     *
+     * @param array<string, mixed> $node Объект.
+     *
+     * @return string Поле.
+     *
+     * @throws RuleSpecShapeException Если поле не parameters.<code>.
+     */
+    private static function parameterField(array $node): string
+    {
+        $field = self::field($node);
+        if (!str_starts_with($field, 'parameters.')) {
+            throw new RuleSpecShapeException('field');
+        }
+
+        return $field;
+    }
+
+    /**
+     * Непустой код состояния.
+     *
+     * @param array<string, mixed> $node Объект.
+     * @param string $key Ключ.
+     *
+     * @return string Код.
+     *
+     * @throws RuleSpecShapeException Если код пуст.
+     */
+    private static function stateCode(array $node, string $key): string
+    {
+        $code = SpecShape::string($node, $key);
+        if ($code === '') {
+            throw new RuleSpecShapeException($key);
+        }
+
+        return $code;
+    }
+
+    /**
+     * Необязательный непустой код состояния.
+     *
+     * @param array<string, mixed> $node Объект.
+     *
+     * @return string|null Код или null.
+     *
+     * @throws RuleSpecShapeException Если код пуст.
+     */
+    private static function optionalStateCode(array $node): ?string
+    {
+        $code = SpecShape::optionalString($node, 'state_code');
+        if ($code === '') {
+            throw new RuleSpecShapeException('state_code');
+        }
+
+        return $code;
     }
 
     /**

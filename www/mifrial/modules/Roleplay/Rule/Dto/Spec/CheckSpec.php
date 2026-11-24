@@ -33,6 +33,7 @@ final class CheckSpec implements RuleSpec
      * @param ?array $attachedRuleCodes Коды правил на броске.
      * @param ?array $failureRuleCodes Коды правил последствий провала.
      * @param array<int, CheckOutcome> $outcomes Исходы по рейтингу.
+     * @param CheckRollPool|null $rollPool Фиксированный пул без характеристики.
      *
      * @return void
      */
@@ -54,6 +55,7 @@ final class CheckSpec implements RuleSpec
         private readonly ?array $attachedRuleCodes,
         private readonly ?array $failureRuleCodes,
         private readonly array $outcomes,
+        private readonly ?CheckRollPool $rollPool = null,
     ) {
     }
 
@@ -235,5 +237,15 @@ final class CheckSpec implements RuleSpec
     public function getOutcomes(): array
     {
         return $this->outcomes;
+    }
+
+    /**
+     * Фиксированный пул проверки без характеристики.
+     *
+     * @return CheckRollPool|null Значение.
+     */
+    public function getRollPool(): ?CheckRollPool
+    {
+        return $this->rollPool;
     }
 }

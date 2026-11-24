@@ -18,7 +18,7 @@ import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/Dimension
 import { resourceLimitBase } from '@/modules/Roleplay/Game/Utils/combatEffectiveState';
 import type { ResourceSpec } from '@/modules/Roleplay/Rule/Dto/ResourceSpec';
 
-import { stateRuntimeEffectsService } from '@/modules/Roleplay/Character/init';
+import { stateParametersService, stateRuntimeEffectsService } from '@/modules/Roleplay/Character/init';
 import { liveActionPointsLimitService } from '@/modules/Roleplay/Character/init';
 import { attackDamageService } from '@/modules/Roleplay/Game/Service/Instance/attackDamageService';
 import { woundInstanceService } from '@/modules/Roleplay/Game/Service/Instance/woundInstanceService';
@@ -133,7 +133,7 @@ export class CombatCardModelService {
   }
 
   poisonName(state: CharacterStateValue, rules: Rule[]): string {
-    const poisonRuleCode = state.poison?.poisonRuleCode;
+    const poisonRuleCode = stateParametersService.poisonValue(state, rules).poisonRuleCode;
     const rule = poisonRuleCode ? rules.find((candidate) => candidate.code === poisonRuleCode) : null;
 
     return rule?.name ?? 'Отравление';
@@ -176,9 +176,14 @@ export class CombatCardModelService {
     return bits.join(' · ');
   }
 
-  private stateSummary(entries: CharacterStateValue[], spec: StateSpec | null, rules: Rule[]): string | null {
+  private stateSummary(
+    entries: CharacterStateValue[],
+    spec: StateSpec | null,
+    rules: Rule[],
+    projectedTotal?: number,
+  ): string | null {
     if (spec === null) return null;
-    if (entries.some((entry) => entry.poison)) {
+    if (entries.some((entry) => stateParametersService.isPoisonState(entry, rules))) {
       return entries.map((entry) => this.poisonName(entry, rules)).join(', ');
     }
     if (entries.some((entry) => entry.maim)) {
@@ -188,6 +193,7 @@ export class CombatCardModelService {
       return entries.map((entry) => woundInstanceService.summaryLabel(entry)).join('; ');
     }
     if (spec.value_type === 'number') {
+      if (spec.aggregation === 'sum' && typeof projectedTotal === 'number') return String(projectedTotal);
       const values = entries.map((entry) => entry.value ?? 0);
       if (spec.aggregation === 'sum') return String(values.reduce((acc, value) => acc + value, 0));
 
@@ -213,7 +219,11 @@ export class CombatCardModelService {
   }
 
   /** Строки состояний боевой карточки: группировка записей по правилу (порядок сохранён). */
-  combatStateRows(states: CharacterStateValue[], rules: Rule[]): CombatStateRow[] {
+  combatStateRows(
+    states: CharacterStateValue[],
+    rules: Rule[],
+    stateFields?: CharacterVersion['stateFields'],
+  ): CombatStateRow[] {
     const groups = new Map<string, { indices: number[]; entries: CharacterStateValue[] }>();
     states.forEach((state, index) => {
       const group = groups.get(state.stateRuleCode) ?? { indices: [], entries: [] };
@@ -234,8 +244,8 @@ export class CombatCardModelService {
         valueType: spec?.value_type ?? 'flag',
         aggregation: spec?.aggregation ?? 'independent',
         indices: group.indices,
-        poison: group.entries.some((entry) => entry.poison),
-        summary: this.stateSummary(group.entries, spec, rules),
+        poison: group.entries.some((entry) => stateParametersService.isPoisonState(entry, rules)),
+        summary: this.stateSummary(group.entries, spec, rules, stateFields?.[ruleCode]?.total),
         linkedActions: this.linkedStateActions(spec, rules),
       };
     });
@@ -246,9 +256,15 @@ export class CombatCardModelService {
    * 'exhaustion' (state, number, sum); суммируются записи состояния. Показатель выводится
    * только при итоге > 0 («есть истощение»).
    */
-  combatExhaustion(states: CharacterStateValue[], rules: Rule[]): number | null {
+  combatExhaustion(
+    states: CharacterStateValue[],
+    rules: Rule[],
+    stateFields?: CharacterVersion['stateFields'],
+  ): number | null {
     const rule = attackDamageService.exhaustionRule(rules);
     if (!rule) return null;
+    const projected = stateFields?.[rule.code]?.total;
+    if (typeof projected === 'number') return projected > 0 ? projected : null;
     const entries = states.filter((state) => state.stateRuleCode === rule.code);
     if (entries.length === 0) return null;
     const total = entries.reduce((sum, entry) => sum + (entry.value ?? 0), 0);
@@ -381,15 +397,7 @@ export class CombatCardModelService {
   }
 
   resolvedPoisonValue(state: CharacterStateValue, rules: Rule[]): CharacterPoisonValue {
-    const fromRule = this.poisonValueFromRule(rules, state.poison?.poisonRuleCode ?? null);
-
-    return {
-      poisonRuleCode: state.poison?.poisonRuleCode ?? fromRule.poisonRuleCode,
-      damage_type_code: state.poison?.damage_type_code ?? fromRule.damage_type_code,
-      strength: state.poison?.strength ?? fromRule.strength,
-      periodicity: state.poison?.periodicity ?? fromRule.periodicity,
-      decay: state.poison?.decay ?? fromRule.decay,
-    };
+    return stateParametersService.poisonValue(state, rules);
   }
 
   resolvedPoisonStrength(state: CharacterStateValue, rules: Rule[]): DimensionalNumberValue | null {
@@ -398,18 +406,24 @@ export class CombatCardModelService {
 
   /** Значение по умолчанию для нового состояния из пикера (number → 1, dimensional → 1с0). */
   defaultStateEntry(option: CombatStateOption, rules: Rule[] = []): Omit<CharacterStateValue, 'stateRuleCode'> {
-    if (option.code === attackDamageService.poisoningRule(rules)?.code) {
+    const spec = stateParametersService.stateSpec(rules, option.code);
+    const poisonTick = spec
+      ? (spec.ticks ?? []).find((tick) => tick.type === 'damage_over_time' && tick.damage.kind === 'parameter')
+      : undefined;
+    if (poisonTick) {
       const first = this.poisonRuleOptions(rules)[0];
+      const value = this.poisonValueFromRule(rules, first?.ruleCode ?? null);
 
-      return { poison: this.poisonValueFromRule(rules, first?.ruleCode ?? null) };
+      return {
+        ...(value.poisonRuleCode ? { sourceRuleCode: value.poisonRuleCode } : {}),
+        parameters: stateParametersService.poisonParameters(value),
+      };
     }
-    const spec = rules.find((rule) => rule.code === option.ruleCode && rule.type === 'state')?.spec as
-      StateSpec | undefined;
     if (spec?.maim) {
       return { value: 1, maim: { permanent: false, healTotal: 1, healUnit: 'months' } };
     }
     if (option.code === WOUND_STATE_CODE) {
-      return { value: 1, wound: woundInstanceService.emptyWound() };
+      return { value: 1, parameters: { ...woundInstanceService.emptyWound() } };
     }
     if (option.valueType === 'dimensional') return { dimensionalValue: { base: 1, size: 0 } };
     if (option.valueType === 'number') return { value: 1 };

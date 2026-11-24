@@ -32,7 +32,6 @@ final class GameTurnEndSheet
      * Считает тики, закрывает цикл концентрации и пишет лист.
      *
      * @param GameRecord $game Игра.
-     * @param CharacterRuleSlice $slice Срез.
      * @param array{type: string, id: int} $current Текущий.
      * @param int $sheetVersion Версия листа после Ожидания.
      * @param array<string, mixed> $cycle Цикл концентрации.
@@ -41,14 +40,19 @@ final class GameTurnEndSheet
      */
     public function apply(
         GameRecord $game,
-        CharacterRuleSlice $slice,
         array $current,
         int $sheetVersion,
         array $cycle,
     ): array {
         $snapshot = $this->snapshot->of($current);
+        $slice = $this->snapshot->sliceOf($snapshot);
         $projection = $this->snapshot->projection($game, $current, $snapshot);
-        $built = $this->ticks->build($game, $slice, $projection);
+        $built = $this->ticks->build(
+            $game,
+            $slice,
+            $projection,
+            $snapshot['choices'],
+        );
         $ended = $this->concentration($slice, $snapshot['sheet'], $cycle, $current);
         $cycle = $ended['cycle'];
         if ($ended['refill']) {

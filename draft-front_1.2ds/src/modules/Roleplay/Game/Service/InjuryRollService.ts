@@ -236,6 +236,22 @@ export class InjuryRollService {
     };
   }
 
+  /** Побочная запись увечья: срок лечения по силе; бросок кубов. */
+  maimSidecar(
+    strength: number,
+    rng: DiceRng = Math.random,
+  ): {
+    permanent: boolean;
+    healTotal: number;
+    healUnit: InjuryHealUnit;
+  } {
+    const spec = this.healSpec(strength);
+    let total = 0;
+    for (let index = 0; index < spec.diceCount; index += 1) total += this.rollDie(rng, spec.dieFaces);
+
+    return { permanent: false, healTotal: total, healUnit: spec.unit };
+  }
+
   manualInjuryAdvantages(delta: number): AdvantageModifier[] {
     if (delta === 0) return [];
 

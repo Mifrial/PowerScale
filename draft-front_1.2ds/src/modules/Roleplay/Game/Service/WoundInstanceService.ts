@@ -13,10 +13,15 @@ import { WOUND_STATE_CODE } from '@/modules/Roleplay/Rule/Constant/State/STATE_C
 
 /**
  * Экземпляр раны в бою: сила, вклады закрытости, зажим, стоимость перевязки.
+ *
+ * Вcё состояние раны живёт в `parameters` строки по схеме карточки; отдельных
+ * плоских полей `bandage`/`clotting`/`heldBy` у строки нет.
  */
 export class WoundInstanceService {
   isWound(state: CharacterStateValue): boolean {
-    return state.stateRuleCode === WOUND_STATE_CODE;
+    const parameters = state.parameters ?? {};
+
+    return ['bandage', 'clotting', 'internal', 'aided', 'heldBy'].some((code) => code in parameters);
   }
 
   emptyWound(): CharacterWound {
@@ -27,15 +32,15 @@ export class WoundInstanceService {
     const value = Math.floor(strength);
     if (value <= 0) return null;
 
-    return { stateRuleCode: WOUND_STATE_CODE, value, wound: this.emptyWound() };
+    return { stateRuleCode: WOUND_STATE_CODE, value, parameters: { ...this.emptyWound() } };
   }
 
   migrate(state: CharacterStateValue): CharacterStateValue {
     if (!this.isWound(state)) return state;
     const value = Math.max(0, Math.floor(state.value ?? 0));
-    const wound = { ...this.emptyWound(), ...(state.wound ?? {}) };
+    const parameters = { ...this.emptyWound(), ...this.payload(state) };
 
-    return this.clampToStrength({ ...state, value, wound });
+    return this.clampToStrength({ ...state, value, parameters: { ...parameters } });
   }
 
   migrateStates(states: CharacterStateValue[]): CharacterStateValue[] {
@@ -44,11 +49,9 @@ export class WoundInstanceService {
 
   stripHolds(states: CharacterStateValue[]): CharacterStateValue[] {
     return states.map((state) => {
-      if (!this.isWound(state) || !state.wound?.heldBy) return state;
+      if (!this.isWound(state) || !this.payload(state).heldBy) return state;
 
-      const wound = this.migrate(state).wound ?? this.emptyWound();
-
-      return this.migrate({ ...state, wound: { ...wound, heldBy: null } });
+      return this.migrate({ ...state, parameters: { ...this.payload(state), heldBy: null } });
     });
   }
 
@@ -57,7 +60,15 @@ export class WoundInstanceService {
   }
 
   payload(state: CharacterStateValue): CharacterWound {
-    return this.migrate(state).wound ?? this.emptyWound();
+    const parameters = state.parameters ?? {};
+
+    return {
+      bandage: this.numberParameter(parameters.bandage),
+      clotting: this.numberParameter(parameters.clotting),
+      internal: parameters.internal === true,
+      aided: parameters.aided === true,
+      heldBy: this.heldBy(parameters.heldBy),
+    };
   }
 
   isHeld(state: CharacterStateValue): boolean {
@@ -74,7 +85,7 @@ export class WoundInstanceService {
   closure(state: CharacterStateValue, heldActive = this.isHeld(state)): number {
     const migrated = this.migrate(state);
     const strength = this.strength(migrated);
-    const wound = migrated.wound ?? this.emptyWound();
+    const wound = this.payload(migrated);
     const fromContrib = Math.min(strength, Math.max(0, wound.bandage) + Math.max(0, wound.clotting));
     if (!heldActive) return fromContrib;
 
@@ -101,12 +112,11 @@ export class WoundInstanceService {
   clampToStrength(state: CharacterStateValue): CharacterStateValue {
     if (!this.isWound(state)) return state;
     const strength = Math.max(0, Math.floor(state.value ?? 0));
-    const wound = { ...this.emptyWound(), ...(state.wound ?? {}) };
+    const wound = { ...this.emptyWound(), ...this.payload(state) };
     wound.bandage = Math.min(strength, Math.max(0, Math.floor(Number(wound.bandage) || 0)));
     wound.clotting = Math.min(strength, Math.max(0, Math.floor(Number(wound.clotting) || 0)));
-    if (wound.heldBy === '') wound.heldBy = null;
 
-    return { ...state, value: strength, wound };
+    return { ...state, value: strength, parameters: this.parametersOf(wound) };
   }
 
   setStrength(state: CharacterStateValue, strength: number): CharacterStateValue {
@@ -118,7 +128,7 @@ export class WoundInstanceService {
     const wound = { ...this.payload(migrated), internal };
     if (internal) wound.heldBy = null;
 
-    return { ...migrated, wound };
+    return { ...migrated, parameters: this.parametersOf(wound) };
   }
 
   canSqueeze(state: CharacterStateValue): boolean {
@@ -130,13 +140,13 @@ export class WoundInstanceService {
   applySqueeze(state: CharacterStateValue, actorKey: string): CharacterStateValue {
     const migrated = this.migrate(state);
 
-    return { ...migrated, wound: { ...this.payload(migrated), heldBy: actorKey } };
+    return { ...migrated, parameters: this.parametersOf({ ...this.payload(migrated), heldBy: actorKey }) };
   }
 
   releaseSqueeze(state: CharacterStateValue): CharacterStateValue {
     const migrated = this.migrate(state);
 
-    return { ...migrated, wound: { ...this.payload(migrated), heldBy: null } };
+    return { ...migrated, parameters: this.parametersOf({ ...this.payload(migrated), heldBy: null }) };
   }
 
   bandageCap(state: CharacterStateValue, medicHasAid: boolean): number {
@@ -170,7 +180,7 @@ export class WoundInstanceService {
     wound.bandage = Math.min(cap, wound.bandage + BANDAGE_CONTRIBUTION_STEP);
     if (medicHasAid) wound.aided = true;
 
-    return this.clampToStrength({ ...migrated, wound });
+    return this.clampToStrength({ ...migrated, parameters: this.parametersOf(wound) });
   }
 
   applyClotting(state: CharacterStateValue, rating: number): CharacterStateValue {
@@ -180,7 +190,7 @@ export class WoundInstanceService {
     if (gain <= 0) return migrated;
     wound.clotting = wound.clotting + gain;
 
-    return this.clampToStrength({ ...migrated, wound });
+    return this.clampToStrength({ ...migrated, parameters: this.parametersOf(wound) });
   }
 
   hasAbility(abilities: readonly CharacterAbility[], code: string): boolean {
@@ -203,5 +213,32 @@ export class WoundInstanceService {
     if (this.isHeld(migrated)) bits.push('заж.');
 
     return bits.join(' · ');
+  }
+
+  private parametersOf(wound: CharacterWound): Record<string, unknown> {
+    return {
+      bandage: wound.bandage,
+      clotting: wound.clotting,
+      internal: wound.internal,
+      aided: wound.aided,
+      heldBy: wound.heldBy,
+    };
+  }
+
+  private numberParameter(value: unknown): number {
+    return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+  }
+
+  private heldBy(value: unknown): CharacterWound['heldBy'] {
+    if (value === null || value === undefined || value === '') return null;
+    if (typeof value === 'string') return value;
+    if (typeof value === 'object') {
+      const holder = value as { kind?: unknown; id?: unknown };
+      if ((holder.kind === 'character' || holder.kind === 'npc') && typeof holder.id === 'number') {
+        return { kind: holder.kind, id: holder.id };
+      }
+    }
+
+    return null;
   }
 }

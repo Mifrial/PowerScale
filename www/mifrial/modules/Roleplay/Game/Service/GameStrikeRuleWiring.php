@@ -178,6 +178,16 @@ final class GameStrikeRuleWiring
     }
 
     /**
+     * Таблицы последствий для тиков.
+     *
+     * @return GameStrikeConsequenceRules Расчёты.
+     */
+    public function consequenceRules(): GameStrikeConsequenceRules
+    {
+        return new GameStrikeConsequenceRules($this->characters->formulaContexts(), $this->states());
+    }
+
+    /**
      * Эффекты последствий.
      *
      * @param GameStrikeRules $rules Правила.

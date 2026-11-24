@@ -1,12 +1,15 @@
 import type { StatePeriodicity } from '@/modules/Roleplay/Rule/Dto/State/Periodicity';
 import type { StateDecay } from '@/modules/Roleplay/Rule/Dto/State/StateDecay';
+import type { StateDamageSource } from '@/modules/Roleplay/Rule/Dto/State/StateDamageSource';
+import type { StateModify } from '@/modules/Roleplay/Rule/Dto/State/StateModify';
+
+export type { StateDamageSource } from '@/modules/Roleplay/Rule/Dto/State/StateDamageSource';
 
 /**
- * Источник урона для damage_over_time: значение самого состояния
- * (number/dimensional) или фиксированное число из спеки.
+ * Пассивная проекция листа. Тики живут только в StateSpec.ticks;
+ * `damage_over_time` в `effects` читается у старых ревизий, но новая
+ * публикация его отклоняет.
  */
-export type StateDamageSource = { kind: 'value' } | { kind: 'fixed'; amount: number };
-
 export type StateEffect =
   | {
       type: 'characteristic_modify';
@@ -65,4 +68,5 @@ export type StateEffect =
       sense_code: string;
       /** Новый статус чувства; `absent` — лишение. */
       status?: 'precise' | 'imprecise' | 'vague' | 'absent';
-    };
+    }
+  | ({ type: 'state_modify' } & StateModify);

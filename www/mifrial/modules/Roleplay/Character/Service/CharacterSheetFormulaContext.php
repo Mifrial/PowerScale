@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Character\Service;
 
 use Mifrial\Roleplay\Character\Exception\CharacterInvalidException;
+use Mifrial\Roleplay\Character\Service\Sheet\StateEffectiveFields;
 use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
@@ -26,11 +27,53 @@ final class CharacterSheetFormulaContext
      */
     public function build(array $sheet, array $parameters = []): FormulaContext
     {
+        $fields = $this->stateFields($sheet);
+
         return new FormulaContext(
-            $this->characteristics($sheet),
-            $this->abilityLevels($sheet),
-            $parameters,
+            characteristics: $this->characteristics($sheet),
+            abilityLevels: $this->abilityLevels($sheet),
+            parameters: $parameters,
+            stateRows: StateEffectiveFields::formulaRows($fields),
+            stateTotals: StateEffectiveFields::formulaTotals($fields),
         );
+    }
+
+    /**
+     * Контекст без строк состояний: характеристики и уровни листа.
+     *
+     * @param array<string, mixed> $sheet Снимок листа.
+     * @param array<string, int> $parameters Параметры формул.
+     *
+     * @return FormulaContext Контекст.
+     *
+     * @throws CharacterInvalidException Если документ битый.
+     */
+    public function raw(array $sheet, array $parameters = []): FormulaContext
+    {
+        return new FormulaContext(
+            characteristics: $this->characteristics($sheet),
+            abilityLevels: $this->abilityLevels($sheet),
+            parameters: $parameters,
+        );
+    }
+
+    /**
+     * Проекция состояний листа.
+     *
+     * @param array<string, mixed> $sheet Снимок.
+     *
+     * @return array<string, mixed> stateFields.
+     *
+     * @throws CharacterInvalidException Если проекция битая.
+     */
+    private function stateFields(array $sheet): array
+    {
+        $fields = $sheet['stateFields'] ?? [];
+        if (!is_array($fields)) {
+            throw new CharacterInvalidException('Character state fields are invalid');
+        }
+
+        return $fields;
     }
 
     /**

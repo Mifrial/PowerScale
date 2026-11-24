@@ -16,7 +16,7 @@ export class CharacterVersionIntegrityService {
     });
     build.states.forEach((entry) => {
       referencedRuleIds.add(entry.stateRuleCode);
-      if (entry.poison?.poisonRuleCode) referencedRuleIds.add(entry.poison.poisonRuleCode);
+      if (entry.sourceRuleCode) referencedRuleIds.add(entry.sourceRuleCode);
     });
 
     return this.missingRuleIds(referencedRuleIds, rules);
@@ -43,10 +43,8 @@ export class CharacterVersionIntegrityService {
         .filter((entry) => !unsupported.has(entry.stateRuleCode))
         .map((entry) => ({
           ...entry,
-          poison:
-            entry.poison && entry.poison.poisonRuleCode && unsupported.has(entry.poison.poisonRuleCode)
-              ? { ...entry.poison, poisonRuleCode: null }
-              : entry.poison,
+          sourceRuleCode:
+            entry.sourceRuleCode && unsupported.has(entry.sourceRuleCode) ? undefined : entry.sourceRuleCode,
         })),
     };
   }
@@ -75,7 +73,7 @@ export class CharacterVersionIntegrityService {
     });
     version.states.forEach((entry) => {
       referencedRuleIds.add(entry.stateRuleCode);
-      if (entry.poison?.poisonRuleCode) referencedRuleIds.add(entry.poison.poisonRuleCode);
+      if (entry.sourceRuleCode) referencedRuleIds.add(entry.sourceRuleCode);
     });
     version.senses.forEach((entry) => {
       referencedRuleIds.add(entry.ruleCode);

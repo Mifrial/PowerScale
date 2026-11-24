@@ -14,11 +14,14 @@ use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceArithmetic;
 use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceGrantReader;
 use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceLimits;
 use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceStorage;
+use Mifrial\Roleplay\Character\Service\Resource\ResourceLimitBonusSet;
 use Mifrial\Roleplay\Character\Service\Save\CharacterChoiceAssembler;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterAbilityGrantReader;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDonorGrants;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterGrantParameters;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterStateModifierGrants;
+use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ResourceLimitModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ResourceLimitSetEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
@@ -52,6 +55,10 @@ final class CharacterSheetLive
     private readonly CharacterSheetItems $items;
 
     private readonly CharacterRuntimeStates $runtimeStates;
+
+    private readonly CharacterStateModifierGrants $modifierGrants;
+
+    private readonly StateEffectiveFields $stateFields;
 
     /**
      * Собирает части расчёта.
@@ -93,6 +100,8 @@ final class CharacterSheetLive
         );
         $this->items = new CharacterSheetItems();
         $this->runtimeStates = new CharacterRuntimeStates();
+        $this->modifierGrants = new CharacterStateModifierGrants($donorGrants, $raceCodes, $parameters);
+        $this->stateFields = new StateEffectiveFields($evaluations, new StateFieldModifiers());
     }
 
     /**
@@ -113,7 +122,7 @@ final class CharacterSheetLive
         array $runtimeSenses = [],
         array $runtimeStates = [],
     ): array {
-        $sheet = $this->withRuntimeStates($slice, $sheet, $runtimeStates);
+        $sheet = $this->withRuntimeStates($sheet, $runtimeStates);
         $model = $this->model($choices);
         $validation = $this->sheets->validate($slice, $model);
         $chosen = $validation->getAbilityLevels();
@@ -156,19 +165,18 @@ final class CharacterSheetLive
     /**
      * Добавляет временные состояния цели в лист, не записывая их в хранилище.
      *
-     * Временная строка сливается с хранимой по спеке состояния: флаг,
-     * `max` и `sum` дают одну эффективную строку, упадок — только старший
-     * ранг, `suppressed_state_codes` снимает подавленные строки.
+     * Хранимые строки не переписываются: временная строка добавляется
+     * отдельной записью, а агрегация, подавление и упадок считаются в
+     * `StateEffectiveFields`.
      *
-     * @param CharacterRuleSlice $slice Срез ревизии.
      * @param array<string, mixed> $sheet Документ листа.
      * @param array<int, array<string, mixed>> $runtimeStates Временные состояния.
      *
      * @return array<string, mixed> Лист.
      */
-    private function withRuntimeStates(CharacterRuleSlice $slice, array $sheet, array $runtimeStates): array
+    private function withRuntimeStates(array $sheet, array $runtimeStates): array
     {
-        return $this->runtimeStates->merge($slice, $sheet, $runtimeStates);
+        return $this->runtimeStates->append($sheet, $runtimeStates);
     }
 
     /**
@@ -180,6 +188,11 @@ final class CharacterSheetLive
      */
     private function stateRows(array $sheet): array
     {
+        $fields = $sheet['stateFields'] ?? null;
+        if (is_array($fields)) {
+            return StateEffectiveFields::listRows($fields);
+        }
+
         $rows = $sheet['states'] ?? null;
         if (!is_array($rows)) {
             return [];
@@ -235,6 +248,18 @@ final class CharacterSheetLive
         $live = [];
         $resourceLimits = [];
         for ($pass = 0; $pass < 3; $pass++) {
+            $context = new FormulaContext(
+                $pass === 0
+                    ? $this->characteristics->bases($slice, $model, $validation, $levels)
+                    : $live,
+                $levels,
+            );
+            $sheet['stateFields'] = $this->stateFields->build(
+                $slice,
+                $sheet,
+                $context,
+                $this->modifierGrants->collect($slice, $model, $levels),
+            );
             $rows = $this->characteristics->compute(
                 $slice,
                 $model,
@@ -317,8 +342,8 @@ final class CharacterSheetLive
      */
     private function stateResourceLimits(CharacterRuleSlice $slice, array $sheet, array $rows): array
     {
-        $states = $sheet['states'] ?? [];
-        if (!is_array($states) || $states === []) {
+        $states = $this->stateRows($sheet);
+        if ($states === []) {
             return $rows;
         }
 
@@ -344,7 +369,7 @@ final class CharacterSheetLive
         $base = $row->getBase();
         $bonuses = $row->getBonuses();
         foreach ($states as $state) {
-            if (is_array($state)) {
+            if (is_array($state) && ($state['suppressed'] ?? false) !== true) {
                 $bonuses = $this->applyStateBonuses(
                     $slice,
                     $state,
@@ -359,6 +384,7 @@ final class CharacterSheetLive
             return $row;
         }
 
+        $bonuses = ResourceLimitBonusSet::collapse($bonuses);
         $limit = $this->arithmetic->effective($base, $bonuses);
         $current = $this->arithmetic->clamp($row->getCurrent(), $limit);
 

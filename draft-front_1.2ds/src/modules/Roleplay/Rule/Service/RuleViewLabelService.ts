@@ -196,8 +196,9 @@ export class RuleViewLabelService {
 
         return `Продление «${this.ruleName(rules, grant.ability_code)}» (${grant.parameter_code}) из зоны ${this.ruleName(rules, grant.zone_code)}: ${limit}, ${grant.per_unit}/ур.`;
       }
-      case 'state_modify':
-        return `Состояние «${this.ruleName(rules, grant.state_code)}»: ${this.formula(grant.amount, rules)} (${this.ruleName(rules, grant.source_code)})`;
+      case 'state_modify': {
+        return `Состояние «${this.ruleName(rules, grant.target_state_code)}» (${grant.target}, ${grant.operation}): ${grant.value ? this.formula(grant.value, rules) : '—'} (${grant.source_code ? this.ruleName(rules, grant.source_code) : '—'})`;
+      }
       case 'check_advantage':
         return `Преимущество на проверки (${grant.check_codes.join(', ') || '—'}): ${grant.amount >= 0 ? '+' : ''}${grant.amount}`;
       case 'check_efficiency':

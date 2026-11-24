@@ -255,9 +255,12 @@ function stateLabel(state: CharacterStateValue): string {
 }
 
 function stateRender(state: CharacterStateValue): string {
-  if (state.poison) return `яд: ${state.poison.poisonRuleCode ?? '?'}`;
+  if (state.sourceRuleCode) return `источник: ${state.sourceRuleCode}`;
   if (state.dimensionalValue) return dim(state.dimensionalValue);
   if (state.value !== undefined) return String(state.value);
+  const parameters = state.parameters ?? {};
+  const persistent = Object.fromEntries(Object.entries(parameters).filter(([code]) => code !== 'heldBy'));
+  if (Object.keys(persistent).length > 0) return JSON.stringify(persistent);
 
   return 'активно';
 }

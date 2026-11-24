@@ -4,6 +4,7 @@ import type { CharacterAbility } from '@/modules/Roleplay/Character/Dto/Characte
 import type { CharacterPointsState } from '@/modules/Roleplay/Character/Dto/CharacterPointsState';
 import type { InventoryItem } from '@/modules/Roleplay/Character/Dto/InventoryItem';
 import type { CharacterStateValue } from '@/modules/Roleplay/Character/Dto/CharacterStateValue';
+import type { StateFields } from '@/modules/Roleplay/Character/Dto/State/StateFields';
 import type { CharacterSenseValue } from '@/modules/Roleplay/Character/Dto/CharacterSenseValue';
 import type { CustomRuleEntry } from '@/modules/Roleplay/Character/Dto/CustomRuleEntry';
 import type { CharacteristicPurchase } from '@/modules/Roleplay/Character/Dto/Editor/CharacteristicPurchase';
@@ -26,6 +27,8 @@ export interface CharacterVersion {
   ageYears: number | null;
   inventory: InventoryItem[];
   states: CharacterStateValue[];
+  /** Эффективная проекция состояний: считается PHP и сервером, в mock — локально. */
+  stateFields?: StateFields;
   senses: CharacterSenseValue[];
   /**
    * Кастомные правила («Уникальные правила»): текстовые записи, выданные ведущим «на ходу».

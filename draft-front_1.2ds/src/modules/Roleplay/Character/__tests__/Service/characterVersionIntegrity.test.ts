@@ -18,7 +18,7 @@ const version: CharacterVersion = {
   money: 0,
   ageYears: null,
   inventory: [{ id: 1, ruleCode: 'item', quantity: 1, equipped: false, modifierRuleCodes: ['modifier'] }],
-  states: [{ stateRuleCode: 'state', poison: { poisonRuleCode: 'poison' } }],
+  states: [{ stateRuleCode: 'state', sourceRuleCode: 'poison' }],
   senses: [{ ruleCode: 'sense', value: 1, modifiers: [], status: 'precise', radius: { base: 30, size: 0 } }],
 };
 
@@ -71,7 +71,7 @@ describe('CharacterVersionIntegrityService', () => {
         { id: 1, ruleCode: 'item', quantity: 1, equipped: false, modifierRuleCodes: ['modifier'] },
         { id: 2, ruleCode: null, quantity: 1, equipped: false },
       ],
-      states: [{ stateRuleCode: 'state', poison: { poisonRuleCode: 'poison' } }],
+      states: [{ stateRuleCode: 'state', sourceRuleCode: 'poison' }],
       money: 0,
       ageYears: null,
       olTotal: 0,
@@ -88,6 +88,6 @@ describe('CharacterVersionIntegrityService', () => {
     expect(cleaned.resources).toEqual([]);
     expect(cleaned.inventory).toHaveLength(2);
     expect(cleaned.inventory[0]?.modifierRuleCodes).toEqual([]);
-    expect(cleaned.states[0]?.poison?.poisonRuleCode).toBeNull();
+    expect(cleaned.states[0]?.sourceRuleCode).toBeUndefined();
   });
 });

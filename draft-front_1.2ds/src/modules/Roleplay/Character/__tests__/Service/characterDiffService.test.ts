@@ -65,13 +65,13 @@ describe('CharacterDiffService', () => {
     );
   });
 
-  it('сравнивает poison, wound и injury как persistent state data', () => {
+  it('сравнивает parameters, sourceRuleCode и maim как persistent state data', () => {
     const approved = version({
       states: [
         {
           stateRuleCode: 'wound',
           value: 2,
-          wound: { bandage: 0, clotting: 1, internal: false, aided: false, heldBy: 'character:2' },
+          parameters: { bandage: 0, clotting: 1, internal: false, aided: false, heldBy: 'character:2' },
         },
         {
           stateRuleCode: 'injury',
@@ -79,7 +79,8 @@ describe('CharacterDiffService', () => {
         },
         {
           stateRuleCode: 'poisoned',
-          poison: { poisonRuleCode: 'venom', damage_type_code: 'piercing', strength: { base: 2, size: 0 } },
+          sourceRuleCode: 'venom',
+          parameters: { damage_type_code: 'piercing', strength: { base: 2, size: 0 } },
         },
       ],
     });
@@ -87,7 +88,8 @@ describe('CharacterDiffService', () => {
       states: [
         {
           stateRuleCode: 'poisoned',
-          poison: { poisonRuleCode: 'venom', damage_type_code: 'piercing', strength: { base: 3, size: 0 } },
+          sourceRuleCode: 'venom',
+          parameters: { damage_type_code: 'piercing', strength: { base: 3, size: 0 } },
         },
         {
           stateRuleCode: 'injury',
@@ -96,7 +98,7 @@ describe('CharacterDiffService', () => {
         {
           stateRuleCode: 'wound',
           value: 2,
-          wound: { bandage: 1, clotting: 1, internal: false, aided: false, heldBy: 'character:9' },
+          parameters: { bandage: 1, clotting: 1, internal: false, aided: false, heldBy: 'character:9' },
         },
       ],
     });
@@ -112,12 +114,12 @@ describe('CharacterDiffService', () => {
       states: [
         { stateRuleCode: 'poisoned', value: 1 },
         { stateRuleCode: 'poisoned', value: 2 },
-        { stateRuleCode: 'wound', wound: { bandage: 0, clotting: 1, internal: false, aided: false, heldBy: 'a' } },
+        { stateRuleCode: 'wound', parameters: { bandage: 0, clotting: 1, internal: false, aided: false, heldBy: 'a' } },
       ],
     });
     const actual = version({
       states: [
-        { stateRuleCode: 'wound', wound: { bandage: 0, clotting: 1, internal: false, aided: false, heldBy: 'b' } },
+        { stateRuleCode: 'wound', parameters: { bandage: 0, clotting: 1, internal: false, aided: false, heldBy: 'b' } },
         { stateRuleCode: 'poisoned', value: 2 },
         { stateRuleCode: 'poisoned', value: 1 },
       ],

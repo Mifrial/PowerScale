@@ -13,7 +13,7 @@ import { slugify } from '@/modules/Roleplay/Rule/init';
 import { mockAbilitySectionTree } from '@/modules/Roleplay/RuleSpace/Mock/mockAbilitySectionTree';
 import { ActionFailure } from '@/modules/Core/Engine/Service/ActionFailure';
 
-let nextId = 3;
+let nextId = 4;
 
 // Единый источник правил пространств — каталог из Rule-модуля (ID и code согласованы).
 const revisionRulePool: Rule[] = ruleCatalog;
@@ -108,6 +108,18 @@ const spaces: Space[] = [
     active: true,
     createdAt: 1769936400,
     rulesCount: generatedRuleCount(12),
+  },
+  {
+    id: 3,
+    code: 'SRD',
+    name: 'Мир правил',
+    description: 'Пространство правил для шаблонов существ бестиария',
+    revision: 3,
+    ownerId: 1,
+    publishedRead: 'owner',
+    active: true,
+    createdAt: 1769936400,
+    rulesCount: generatedRuleCount(3),
   },
 ];
 

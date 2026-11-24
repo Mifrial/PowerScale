@@ -308,10 +308,10 @@ final class GameActionPerformSteps
         }
 
         $preview = $this->ports->sheetWrites->previewDocument($game, $prepared['document'], $operations);
-        $planned = $this->ports->reactions->plan(
-            $game,
-            $prepared['document']['sheet'],
-            $preview['rulesRevision'],
+        $slice = $this->ports->rules->data->ruleSlice($game->getSpaceId(), $preview['rulesRevision']);
+        $planned = $this->ports->reactions->planOnSlice(
+            $preview['sheet'],
+            $slice,
             $preview['states'],
             $operations,
         );

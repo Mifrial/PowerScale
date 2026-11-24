@@ -151,6 +151,10 @@ export type ActionEffect =
       type: 'apply_state';
       state_code: string;
       amount?: DimensionalNumberValue | number;
+      /** Параметры экземпляра состояния. */
+      parameters?: Record<string, unknown>;
+      /** Код карточки-источника (яд): из неё копируются дефолты. */
+      source_rule_code?: string;
     }
   | {
       /** Модификатор действия: момент, область, проверка и последствия. */

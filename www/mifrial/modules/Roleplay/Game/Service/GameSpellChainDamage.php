@@ -80,7 +80,8 @@ final class GameSpellChainDamage
             throw new GameInvalidException('Game spell chain sheet is invalid');
         }
 
-        $sheet = $this->characterSheets->compute($slice, $choices, $sheet);
+        $owner = $this->sheets->ownerSlice($game, $snapshot);
+        $sheet = $this->characterSheets->compute($owner, $choices, $sheet);
         $force = $this->force->spend(
             (int) $chain['rating'],
             $this->magicResistance->sumResistance($game, $slice, $sheet, $choices),
@@ -123,6 +124,7 @@ final class GameSpellChainDamage
             $injury,
             $npcChoices,
             $target['type'] === 'npc' ? $version : null,
+            $owner,
         );
         $endurance = $this->rules->data->enduranceOf(
             $game->getSpaceId(),
@@ -132,6 +134,7 @@ final class GameSpellChainDamage
             $npcSheet,
             $npcChoices,
             $target['type'] === 'npc' ? $version : null,
+            $owner,
         );
         $effects = $this->consequences->effects(
             $game,
@@ -142,6 +145,8 @@ final class GameSpellChainDamage
             $code,
             true,
             $endurance,
+            false,
+            $owner,
         );
 
         return [

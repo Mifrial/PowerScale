@@ -42,7 +42,7 @@ final class CharacterAbilityGrantReader
         foreach ($abilityLevels as $code => $level) {
             $rule = $slice->findLive($code);
             if ($rule !== null) {
-                array_push($rows, ...$this->donorGrants->getForLevel($rule, $code, $level));
+                array_push($rows, ...$this->donorGrants->activeForLevel($rule, $code, $level));
             }
         }
 

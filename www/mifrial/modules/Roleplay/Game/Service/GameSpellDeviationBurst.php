@@ -67,7 +67,7 @@ final class GameSpellDeviationBurst
         $digit = is_int($deviation['dieDigit'] ?? null) ? max(1, $deviation['dieDigit']) : 1;
         $rows = [];
         foreach ($targets as $target) {
-            $rows[] = $this->target($game, $prepared, $damage, $burst, $target, $power, $digit);
+            $rows[] = $this->target($game, $damage, $burst, $target, $power, $digit);
         }
 
         return $rows;
@@ -77,7 +77,6 @@ final class GameSpellDeviationBurst
      * Одна цель взрыва.
      *
      * @param GameRecord $game Игра.
-     * @param GameSpellCastPrepared $prepared Подготовка.
      * @param DamageTypeSpec $damage Тип урона.
      * @param SpellDeviationBurst $burst Карточка взрыва.
      * @param array{type: string, id: int, distanceIpari: int} $target Цель.
@@ -90,7 +89,6 @@ final class GameSpellDeviationBurst
      */
     private function target(
         GameRecord $game,
-        GameSpellCastPrepared $prepared,
         DamageTypeSpec $damage,
         SpellDeviationBurst $burst,
         array $target,
@@ -105,7 +103,8 @@ final class GameSpellDeviationBurst
             throw new GameInvalidException('Game spell burst sheet is invalid');
         }
 
-        $sheet = $this->characterSheets->compute($prepared->slice, $choices, $sheet);
+        $owner = $this->sheets->ownerSlice($game, $snapshot);
+        $sheet = $this->characterSheets->compute($owner, $choices, $sheet);
         $amount = new DimensionalNumber(max(0, ($power - max(0, $target['distanceIpari'])) * $digit), 0);
         $resistance = $this->defense->resistanceByType($game, $burst->getDamageTypeCode(), $sheet, $choices);
         $injury = $this->amounts->injury($amount, $resistance, $burst->getSuccessRating(), null);
@@ -120,6 +119,7 @@ final class GameSpellDeviationBurst
             $injury,
             $npcChoices,
             $target['type'] === 'npc' ? $version : null,
+            $owner,
         );
         $endurance = $this->rules->data->enduranceOf(
             $game->getSpaceId(),
@@ -129,6 +129,7 @@ final class GameSpellDeviationBurst
             $npcSheet,
             $npcChoices,
             $target['type'] === 'npc' ? $version : null,
+            $owner,
         );
         $effects = $this->consequences->effects(
             $game,
@@ -139,6 +140,8 @@ final class GameSpellDeviationBurst
             $burst->getDamageTypeCode(),
             true,
             $endurance,
+            false,
+            $owner,
         );
 
         return [

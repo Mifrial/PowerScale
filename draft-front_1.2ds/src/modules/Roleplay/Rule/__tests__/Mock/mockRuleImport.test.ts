@@ -138,8 +138,10 @@ describe('mockRuleImport (S2)', () => {
     const appearance = abilitySpec('gorgeous')?.grants?.[0]?.grants as Grant[] | undefined;
     expect(appearance?.[0]).toMatchObject({
       type: 'state_modify',
-      state_code: 'attractiveness',
-      amount: { type: 'fixed', value: 2 },
+      target_state_code: 'attractiveness',
+      target: 'value',
+      operation: 'add',
+      value: { type: 'fixed', value: 2 },
       source_code: 'from-appearance',
     });
 
@@ -378,8 +380,10 @@ describe('mockRuleImport (S2)', () => {
       expect.arrayContaining([
         expect.objectContaining({
           type: 'state_modify',
-          state_code: 'attractiveness',
-          amount: { type: 'fixed', value: 1 },
+          target_state_code: 'attractiveness',
+          target: 'value',
+          operation: 'add',
+          value: { type: 'fixed', value: 1 },
           source_code: 'from-voice',
         }),
         expect.objectContaining({ type: 'check_advantage', amount: 1, check_codes: ['voice-music'] }),

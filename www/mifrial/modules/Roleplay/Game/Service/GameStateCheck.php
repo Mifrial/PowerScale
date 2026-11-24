@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
-use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Dto\Spec\CheckSpec;
 
@@ -64,9 +63,8 @@ final class GameStateCheck
     }
 
     /**
-     * Бросок проверки против значения состояния после прироста.
+     * Бросок на ревизии листа, а не игры.
      *
-     * @param GameRecord $game Игра.
      * @param array<string, mixed> $sheet Лист.
      * @param CharacterRuleSlice $slice Срез листа.
      * @param string $stateCode Код состояния.
@@ -77,8 +75,7 @@ final class GameStateCheck
      *
      * @throws GameInvalidException Если связка битая.
      */
-    public function roll(
-        GameRecord $game,
+    public function rollOnSlice(
         array $sheet,
         CharacterRuleSlice $slice,
         string $stateCode,
@@ -87,8 +84,8 @@ final class GameStateCheck
     ): array {
         $check = $this->rule->check($slice, $stateCode, $checkCode);
         $roll = $this->checks->throwWithDifficulty(
-            $game->getSpaceId(),
-            $game->getRulesRevision(),
+            $slice->getSpaceId(),
+            $slice->getRevision(),
             $checkCode,
             $sheet,
             ['base' => $after, 'size' => 0],

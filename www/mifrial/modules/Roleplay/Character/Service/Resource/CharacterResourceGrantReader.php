@@ -97,13 +97,9 @@ final class CharacterResourceGrantReader
         int $level,
     ): array {
         $grants = [];
-        foreach ($this->donorGrants->getForLevel($rule, $code, $level) as $donor) {
+        foreach ($this->donorGrants->activeForLevel($rule, $code, $level) as $donor) {
             $grant = $donor->getGrant();
             if (!$grant instanceof ResourceGrant && !$grant instanceof ResourceLimitChangeGrant) {
-                continue;
-            }
-
-            if (!$grant->isPermanent()) {
                 continue;
             }
 

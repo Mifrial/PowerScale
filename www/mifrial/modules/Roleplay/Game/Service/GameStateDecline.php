@@ -7,7 +7,7 @@ namespace Mifrial\Roleplay\Game\Service;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Dto\Spec\CheckSpec;
-use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
+use Mifrial\Roleplay\Rule\Service\StateDeclineGroup;
 
 /**
  * Шкала decline: слабость, недееспособность, бессознательность.
@@ -32,28 +32,15 @@ final class GameStateDecline
     }
 
     /**
-     * Коды исходов проверки или все decline-состояния ревизии.
+     * Коды исходов проверки, у которых объявлена роль упадка.
      *
-     * @param CharacterRuleSlice $slice Срез.
      * @param CheckSpec $check Проверка.
      *
      * @return list<string> Коды.
      */
-    public function codes(CharacterRuleSlice $slice, CheckSpec $check): array
+    public function codes(CheckSpec $check): array
     {
-        return $this->scale->codes($slice, $check);
-    }
-
-    /**
-     * Ранг состояния по флагам decline_*.
-     *
-     * @param StateSpec $spec Состояние.
-     *
-     * @return int|null Ранг 1–3 или null.
-     */
-    public function rank(StateSpec $spec): ?int
-    {
-        return $this->scale->rank($spec);
+        return StateDeclineGroup::index([$check])->codes();
     }
 
     /**
@@ -83,9 +70,32 @@ final class GameStateDecline
     }
 
     /**
-     * Текущий ранг шкалы по листу.
+     * Код верхнего исхода упадка.
      *
      * @param CharacterRuleSlice $slice Срез.
+     *
+     * @return string|null Код или null.
+     */
+    public function topCode(CharacterRuleSlice $slice): ?string
+    {
+        return $this->scale->topCode($slice);
+    }
+
+    /**
+     * Верхний ранг исходов проверки.
+     *
+     * @param CheckSpec $check Проверка.
+     *
+     * @return int Ранг.
+     */
+    public function topRank(CheckSpec $check): int
+    {
+        return $this->scale->topRank($check);
+    }
+
+    /**
+     * Текущий ранг шкалы по листу.
+     *
      * @param array<string, mixed> $sheet Лист.
      * @param CheckSpec $check Проверка.
      *
@@ -93,9 +103,9 @@ final class GameStateDecline
      *
      * @throws GameInvalidException Если лист битый.
      */
-    public function current(CharacterRuleSlice $slice, array $sheet, CheckSpec $check): ?int
+    public function current(array $sheet, CheckSpec $check): ?int
     {
-        return $this->scale->current($slice, $sheet, $check);
+        return $this->scale->current($sheet, $check);
     }
 
     /**
@@ -215,8 +225,6 @@ final class GameStateDecline
             return is_string($code) && in_array($code, $declineCodes, true);
         }
 
-        $spec = is_string($code) ? $this->scale->optionalState($slice, $code) : null;
-
-        return $spec !== null && $this->scale->rank($spec) !== null;
+        return is_string($code) && $this->scale->rankOf($slice, $code) !== null;
     }
 }

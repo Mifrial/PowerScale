@@ -19,6 +19,8 @@ export class InjuryCheckService {
   overlayStateTotal(version: CharacterVersion | null | undefined, rules: Rule[], code: string): number {
     const rule = rules.find((item) => item.code === code && item.type === 'state');
     if (!rule || !version) return 0;
+    const projected = version.stateFields?.[rule.code]?.total;
+    if (typeof projected === 'number') return projected;
 
     return version.states
       .filter((state) => state.stateRuleCode === rule.code)

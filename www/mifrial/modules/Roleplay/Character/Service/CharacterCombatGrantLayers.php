@@ -157,7 +157,7 @@ final class CharacterCombatGrantLayers
         }
 
         return $this->resistances(
-            $donors->getForLevel($rule, $code, $level),
+            $donors->activeForLevel($rule, $code, $level),
             $this->contexts->build($sheet, $this->parameters($choices, $code)),
         );
     }

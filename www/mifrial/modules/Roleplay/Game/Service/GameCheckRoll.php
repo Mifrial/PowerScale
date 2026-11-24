@@ -30,6 +30,7 @@ use Mifrial\Roleplay\Mechanic\Interface\Service\IMechanicRolls;
 use Mifrial\Roleplay\Mechanic\Interface\Service\IMechanics;
 use Mifrial\Roleplay\Mechanic\Service\DimensionalCheckNormalizer;
 use Mifrial\Roleplay\Rule\Dto\Spec\CharacteristicSpec;
+use Mifrial\Roleplay\Rule\Dto\Spec\CheckRollPool;
 use Mifrial\Roleplay\Rule\Dto\Spec\CheckSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\CheckAdvantageEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
@@ -769,7 +770,13 @@ final class GameCheckRoll
         $this->chains->assertFlow($check, $flow);
         $chain = $this->chains->chain($slice, $check, $ruleCode, $forced !== null);
         $bindings = $this->bindings($slice);
-        $pool = $this->poolOf($chain['characteristic'], $sheet, $this->rollPayload($bindings), $override);
+        $pool = $this->poolOf(
+            $chain['characteristic'],
+            $sheet,
+            $this->rollPayload($bindings),
+            $override,
+            $check->getRollPool(),
+        );
         $difficulty = $forced ?? $this->difficulty($check, $asked);
         $rolled = $this->rollPool(
             $pool,
@@ -843,6 +850,7 @@ final class GameCheckRoll
      * @param array<string, mixed> $sheet Лист.
      * @param RollMechanicPayload $payload Дефолты.
      * @param GameCheckThrowOverride|null $override Смена или null.
+     * @param CheckRollPool|null $rollPool Пул карточки или null.
      *
      * @return array{diceCount: int, dieFaces: int, size: int} Пул.
      *
@@ -853,6 +861,7 @@ final class GameCheckRoll
         array $sheet,
         RollMechanicPayload $payload,
         ?GameCheckThrowOverride $override,
+        ?CheckRollPool $rollPool = null,
     ): array {
         if ($override !== null && $override->diceCount !== null) {
             $dieFaces = $payload->getDieFaces();
@@ -864,6 +873,19 @@ final class GameCheckRoll
                 'diceCount' => $override->diceCount,
                 'dieFaces' => $dieFaces,
                 'size' => $override->size ?? 0,
+            ];
+        }
+
+        if ($rollPool !== null) {
+            $dieFaces = $rollPool->getDieFaces() ?? $payload->getDieFaces();
+            if ($dieFaces === null) {
+                throw new GameInvalidException('Game check pool is invalid');
+            }
+
+            return [
+                'diceCount' => $rollPool->getDiceCount(),
+                'dieFaces' => $dieFaces,
+                'size' => $rollPool->getSize(),
             ];
         }
 

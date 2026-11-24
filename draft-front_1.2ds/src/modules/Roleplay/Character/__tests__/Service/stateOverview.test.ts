@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { PoisonSpec } from '@/modules/Roleplay/Rule/Dto/Poison/PoisonSpec';
+import type { StateTickEffect } from '@/modules/Roleplay/Rule/Dto/State/StateTickEffect';
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { CharacterStateValue } from '@/modules/Roleplay/Character/Dto/CharacterStateValue';
 import { CharacterOverviewService } from '@/modules/Roleplay/Character/Service/Overview/CharacterOverviewService';
@@ -9,7 +10,11 @@ function stateRule(
   id: number | null,
   code: string,
   name: string,
-  spec: { value_type: 'flag' | 'number' | 'dimensional'; aggregation: 'sum' | 'max' | 'independent' },
+  spec: {
+    value_type: 'flag' | 'number' | 'dimensional';
+    aggregation: 'sum' | 'max' | 'independent';
+    ticks?: StateTickEffect[];
+  },
 ): Rule {
   return {
     mechanics: [],
@@ -140,6 +145,7 @@ describe('CharacterOverviewService: состояния и агрегация п�
       stateRule(null, 'poisoning', 'Отравление', {
         value_type: 'flag',
         aggregation: 'independent',
+        ticks: [{ type: 'damage_over_time', damage: { kind: 'parameter', parameter: 'strength' } }],
       }),
       damageTypeRule(null, 'poison-1', 'Яд 1 типа'),
       damageTypeRule(null, 'poison-3', 'Яд 3 типа'),
@@ -154,8 +160,8 @@ describe('CharacterOverviewService: состояния и агрегация п�
       }),
     ];
     const states = serviceStates(rules, [
-      { stateRuleCode: 'poisoning', poison: { poisonRuleCode: 'poison-scorpion' } },
-      { stateRuleCode: 'poisoning', poison: { poisonRuleCode: 'poison-viper' } },
+      { stateRuleCode: 'poisoning', sourceRuleCode: 'poison-scorpion', parameters: {} },
+      { stateRuleCode: 'poisoning', sourceRuleCode: 'poison-viper', parameters: {} },
     ]);
 
     expect(states.map((s) => s.name)).toEqual(['Яд скорпиона', 'Яд гадюки']);
@@ -170,14 +176,14 @@ describe('CharacterOverviewService: состояния и агрегация п�
       stateRule(null, 'poisoning', 'Отравление', {
         value_type: 'flag',
         aggregation: 'independent',
+        ticks: [{ type: 'damage_over_time', damage: { kind: 'parameter', parameter: 'strength' } }],
       }),
       damageTypeRule(null, 'poison-2', 'Яд 2 типа'),
     ];
     const states = serviceStates(rules, [
       {
         stateRuleCode: 'poisoning',
-        poison: {
-          poisonRuleCode: null,
+        parameters: {
           damage_type_code: 'poison-2',
           strength: { base: 7, size: 0 },
           periodicity: { kind: 'literal', value: 1, step: 'turn' },

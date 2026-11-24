@@ -62,13 +62,13 @@ import { WEAPON_PROFILE_LABELS } from '@/modules/Roleplay/Character/Constant/WEA
 import { formulaLabel } from '@/modules/Roleplay/Character/Utils/formulaLabel';
 import type { InventoryItem } from '@/modules/Roleplay/Character/Dto/InventoryItem';
 import type { CharacterStateValue } from '@/modules/Roleplay/Character/Dto/CharacterStateValue';
-import type { CharacterPoisonValue } from '@/modules/Roleplay/Character/Dto/CharacterPoisonValue';
 import type { StateEntryOverview } from '@/modules/Roleplay/Character/Dto/Overview/StateOverview';
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
 import type { StatePeriodicity } from '@/modules/Roleplay/Rule/Dto/State/Periodicity';
 import type { StateDecay } from '@/modules/Roleplay/Rule/Dto/State/StateDecay';
 import type { PoisonSpec } from '@/modules/Roleplay/Rule/Dto/Poison/PoisonSpec';
+import { stateParametersService } from '@/modules/Roleplay/Character/Service/Instance/stateParametersService';
 import type { ResolvedReference } from '@/modules/Roleplay/Character/Dto/Overview/ResolvedReference';
 
 /**
@@ -186,7 +186,7 @@ export class CharacterOverviewService {
 
       return { ...overview, derived: this.buildDerived(overview.derived.formula, byCode) };
     });
-    const stateEffects = this.runtimeEffects.accumulateStateEffects(version.states, rules);
+    const stateEffects = this.runtimeEffects.accumulateStateEffects(version.states, rules, version);
     const withStateLeaves = allCharacteristics.map((overview) => {
       const rule = reference.ruleByCode(overview.ruleCode);
       const amount = rule ? (stateEffects.characteristicDeltas.get(rule.code) ?? 0) : 0;
@@ -927,10 +927,13 @@ export class CharacterOverviewService {
 
       // Отравление: блок poison на записи. Каждое навешенное отравление — своя строка,
       // имя/иконка могут браться из правила-яда, остальное — из параметров применения.
-      if (spec?.value_type === 'flag' && entries.some((entry) => entry.poison)) {
+      if (
+        spec?.value_type === 'flag' &&
+        entries.some((entry) => stateParametersService.isPoisonState(entry, reference.rules()))
+      ) {
         for (const [index, entry] of entries.entries()) {
-          if (!entry.poison) continue;
-          result.push(this.buildPoisonState(ruleCode, index, entry.poison, resolved, reference, spec));
+          if (!stateParametersService.isPoisonState(entry, reference.rules())) continue;
+          result.push(this.buildPoisonState(ruleCode, index, entry, resolved, reference, spec));
         }
         continue;
       }
@@ -986,15 +989,16 @@ export class CharacterOverviewService {
     return result;
   }
 
-  /** Строка отравления: имя/иконка из правила-да (если есть), параметры из poison-блока. */
+  /** Строка отравления: имя/иконка из правила-яда, параметры — из строки. */
   private buildPoisonState(
     stateRuleCode: string,
     index: number,
-    poison: CharacterPoisonValue,
+    state: CharacterStateValue,
     stateResolved: ResolvedReference,
     reference: CharacterReferenceService,
     stateSpec: StateSpec,
   ): StateEntryOverview {
+    const poison = stateParametersService.poisonValue(state, reference.rules());
     const isLinked = poison.poisonRuleCode !== null && poison.poisonRuleCode !== undefined;
     const poisonResolved = isLinked ? reference.resolve(poison.poisonRuleCode ?? '') : null;
     const poisonSpec = poisonResolved?.rule?.type === 'poison' ? (poisonResolved.rule.spec as PoisonSpec) : null;

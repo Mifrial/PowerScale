@@ -1,225 +1,214 @@
+import type { CharacterStateValue } from '@/modules/Roleplay/Character/Dto/CharacterStateValue';
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { GameCombatOverlay } from '@/modules/Roleplay/Game/Dto/GameCombatOverlay';
-import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
-import { characterOverviewService } from '@/modules/Roleplay/Character/init';
-import { WOUND_STATE_CODE } from '@/modules/Roleplay/Rule/Constant/State/STATE_CODES';
+import type { DiceRollResult } from '@/modules/Roleplay/Game/Dto/DiceRollResult';
+import type { StateTickDamage } from '@/modules/Roleplay/Game/Dto/StateTickDamage';
+import type { ApplyEndOfTurnDotsArgs } from '@/modules/Roleplay/Game/Dto/ApplyEndOfTurnDotsArgs';
+import { ROLL_ATTACHMENT_TYPE } from '@/modules/Roleplay/Game/Constant/Roll/ROLL_ATTACHMENT_TYPE';
+import { characterOverviewService, stateRuntimeEffectsService } from '@/modules/Roleplay/Character/init';
 import { attackDamageService } from '@/modules/Roleplay/Game/Service/Instance/attackDamageService';
-
+import { checkRollService } from '@/modules/Roleplay/Game/Service/Instance/checkRollService';
+import { damageTypeHooksService } from '@/modules/Roleplay/Game/Service/Instance/damageTypeHooksService';
 import { exhaustionCheckService } from '@/modules/Roleplay/Game/Service/Instance/exhaustionCheckService';
-
-import { injuryCheckService } from '@/modules/Roleplay/Game/Service/Instance/injuryCheckService';
-
-import { dotTickMathService } from '@/modules/Roleplay/Game/Service/Instance/dotTickMathService';
-
+import { injuryRollService } from '@/modules/Roleplay/Game/Service/Instance/injuryRollService';
+import { stateTickMathService } from '@/modules/Roleplay/Game/Service/Instance/stateTickMathService';
 import { formatDotTickMessage, buildDotTickAttachment } from '@/modules/Roleplay/Game/Utils/dotTickMessage';
 import type { IGameApi } from '@/modules/Roleplay/Game/Interface/IGameApi';
-
-import { damageTypeHooksService } from '@/modules/Roleplay/Game/Service/Instance/damageTypeHooksService';
-import { woundInstanceService } from '@/modules/Roleplay/Game/Service/Instance/woundInstanceService';
-
 import { damageTypeSpecService } from '@/modules/Roleplay/Rule/init';
 
-import type { ApplyEndOfTurnDotsArgs } from '@/modules/Roleplay/Game/Dto/ApplyEndOfTurnDotsArgs';
+/**
+ * Конец хода: тики состояний, периодический урон и проверки прироста.
+ *
+ * Конвейер один: `StateTickMathService` гоняет `state_add`/`state_raise`/
+ * `state_value_step`/`parameter_check`/`state_check` по рабочей копии, затем
+ * `damage_over_time`; этот сервис проводит урон через боевой конвейер и
+ * записывает итоговый лист.
+ */
 export class EndOfTurnDotsService {
   constructor(private readonly resolveGameApi: () => IGameApi) {}
 
-  private async writeAccumulatedDamage(
-    args: ApplyEndOfTurnDotsArgs,
-    version: CharacterVersion,
-    amount: number,
-  ): Promise<void> {
-    const rule = attackDamageService.accumulatedDamageRule(args.rules);
-    if (!rule) return;
-    const index = version.states.findIndex((state) => state.stateRuleCode === rule.code);
-    if (amount <= 0) {
-      if (index >= 0) await this.resolveGameApi().removeCombatState(args.gameId, args.targetKey, index);
-
-      return;
-    }
-
-    const state = { stateRuleCode: rule.code, dimensionalValue: { base: amount, size: 0 } };
-
-    if (index >= 0) {
-      await this.resolveGameApi().replaceCombatState(args.gameId, args.targetKey, index, state);
-    } else {
-      await this.resolveGameApi().addCombatState(args.gameId, args.targetKey, state);
-    }
-  }
-
-  private async writeHookStates(
-    args: ApplyEndOfTurnDotsArgs,
-    version: CharacterVersion,
-    writes: { stateCode: string; amount: number }[],
-  ): Promise<void> {
-    const totals = new Map<string, number>();
-    for (const write of writes) {
-      totals.set(write.stateCode, (totals.get(write.stateCode) ?? 0) + write.amount);
-    }
-    for (const [code, amount] of totals) {
-      await this.addNumericState(args, version, code, amount);
-    }
-  }
-
-  private async addNumericState(
-    args: ApplyEndOfTurnDotsArgs,
-    version: CharacterVersion,
-    code: string,
-    amount: number,
-  ): Promise<void> {
-    if (amount <= 0) return;
-    const rule = args.rules.find((item) => item.code === code && item.type === 'state');
-    if (!rule) return;
-    if (code === WOUND_STATE_CODE) {
-      const added = woundInstanceService.addWound(amount);
-      if (!added) return;
-
-      await this.resolveGameApi().addCombatState(args.gameId, args.targetKey, added);
-
-      return;
-    }
-    const independent = (rule.spec as StateSpec | undefined)?.aggregation === 'independent';
-    const index = version.states.findIndex((state) => state.stateRuleCode === rule.code);
-    if (!independent && index >= 0) {
-      await this.resolveGameApi().setCombatStateValue(
-        args.gameId,
-        args.targetKey,
-        index,
-        (version.states[index]?.value ?? 0) + amount,
-      );
-
-      return;
-    }
-
-    await this.resolveGameApi().addCombatState(args.gameId, args.targetKey, {
-      stateRuleCode: rule.code,
-      value: amount,
-    });
-  }
-
-  async applyEndOfTurnDots(args: ApplyEndOfTurnDotsArgs): Promise<GameCombatOverlay | null> {
+  async applyEndOfTurnTicks(args: ApplyEndOfTurnDotsArgs): Promise<GameCombatOverlay | null> {
     const version = args.version;
-    let overlay: GameCombatOverlay | null = null;
-    const advances = version.states.map((state) => dotTickMathService.advanceDotState(state, args.rules));
-    for (let index = advances.length - 1; index >= 0; index -= 1) {
-      const step = advances[index];
-      if (step.kind === 'skip') continue;
-      if (step.kind === 'wait') {
-        await this.resolveGameApi().replaceCombatState(args.gameId, args.targetKey, index, step.next);
-      } else if (step.next) {
-        await this.resolveGameApi().replaceCombatState(args.gameId, args.targetKey, index, step.next);
-      } else {
-        await this.resolveGameApi().removeCombatState(args.gameId, args.targetKey, index);
-      }
-    }
-    const fires = advances.filter((step) => step.kind === 'tick');
-    for (const step of fires) {
-      if (step.kind !== 'tick') continue;
-      const overview = characterOverviewService.build(version, args.rules);
-      const typeRule = args.rules.find((rule) => rule.code === step.damageTypeCode && rule.type === 'damage_type');
-      const hooks = damageTypeHooksService.resolveDamageTypeHooks(step.damageTypeCode, args.rules, args.mechanics);
-      const typeSpec = damageTypeSpecService.asDamageTypeSpec(typeRule);
-      const result = attackDamageService.applyAttackDamage({
-        weaponDamage: step.strength,
-        sr: 1,
-        damageTypeCode: step.damageTypeCode,
-        defense: overview.defense ?? null,
-        endurance: overview.characteristics.length
-          ? attackDamageService.enduranceValueOf(overview, args.rules)
-          : { base: Math.max(1, args.endurance), size: 0 },
-        accumulatedDamage: attackDamageService.accumulatedDamageOf(version.states, args.rules),
-        hooks,
-        defenseIgnored: typeSpec?.defense_ignored === true,
-        maxSuccessRating: typeSpec?.max_success_rating ?? null,
-      });
-      if (args.chatId !== null) {
-        const sent = await args.sendMessage(
-          formatDotTickMessage(
-            args.targetName,
-            args.targetKey,
-            step.damageTypeCode,
-            result.hpDamage,
-            result.exhaustion,
-            args.rules,
-          ),
-          [
-            buildDotTickAttachment(
-              step.label,
-              step.strength,
-              step.damageTypeCode,
-              result,
-              args.rules,
-              damageTypeSpecService.asDamageTypeSpec(typeRule)?.defense_ignored === true,
-            ),
-          ],
-          args.chatId,
-          args.speaker,
+    const rolls: DiceRollResult[] = [];
+    const rng = args.rng ?? Math.random;
+    const context = {
+      characteristicValues: stateRuntimeEffectsService.effectiveCharacteristicValues(version, args.rules),
+      abilityLevels: new Map(version.abilities.map((ability) => [ability.ruleCode, ability.level] as const)),
+    };
+    const plan = stateTickMathService.plan({
+      version,
+      rules: args.rules,
+      context,
+      resolveCheck: (checkCode, difficulty) => {
+        const label = args.rules.find((rule) => rule.code === checkCode && rule.type === 'check')?.name ?? checkCode;
+        const rolled = checkRollService.rollNamedCheck(
+          checkRollService.poolSpec(label, checkCode, args.rules, args.targetKey),
+          checkCode,
+          { base: difficulty, size: 0 },
+          rng,
+          args.rules,
+          args.mechanics,
         );
-        if (!sent) throw new Error('Не удалось отправить сообщение о тике');
-      }
-      await this.writeAccumulatedDamage(args, version, result.remainingHpDamage);
-      const exhaustionCode = attackDamageService.exhaustionRule(args.rules)?.code;
-      if (exhaustionCode) await this.addNumericState(args, version, exhaustionCode, result.exhaustion);
-      await this.writeHookStates(args, version, result.stateWrites);
-      if (result.exhaustion > 0) {
-        const checked = await exhaustionCheckService.applyExhaustionCheck({
-          version,
-          rng: args.rng,
-          rules: args.rules,
-          mechanics: args.mechanics,
-          gameId: args.gameId,
-          targetKey: args.targetKey,
-          targetName: args.targetName,
-          chatId: args.chatId,
-          speaker: args.speaker,
-          change: 'increase',
-          sendMessage: args.sendMessage,
-          askTokenSpend: args.askTokenSpend,
-          overlay: args.overlay ?? overlay,
-        });
-        if (checked.overlay) {
-          overlay = checked.overlay;
-        }
-      }
-      if (
-        injuryCheckService.shouldLaunchInjuryFromAttack({
-          hpDamage: result.hpDamage,
-          cuttingWound: result.cuttingWound,
-          woundFromHit: result.wound,
-        })
-      ) {
-        const applied = await injuryCheckService.applyInjuryCheck({
-          input: injuryCheckService.injuryInputFromAttack({
-            hpDamage: result.hpDamage,
-            cuttingWound: result.cuttingWound,
-            woundFromHit: result.wound,
-            overlayExhaustion: injuryCheckService.overlayStateTotal(
-              version,
-              args.rules,
-              attackDamageService.exhaustionRule(args.rules)?.code ?? '',
-            ),
-            endurance: Math.max(1, args.endurance),
-            remainingSr: result.remainingSr,
-            damageTypeCode: step.damageTypeCode,
-            actorKey: args.targetKey,
-          }),
-          rng: args.rng,
-          rules: args.rules,
-          mechanics: args.mechanics,
-          gameId: args.gameId,
-          targetKey: args.targetKey,
-          targetName: args.targetName,
-          chatId: args.chatId,
-          speaker: args.speaker,
-          skipIfNoRoll: true,
-          targetVersion: version,
-          sendMessage: args.sendMessage,
-        });
-        if (applied.overlay) {
-          overlay = applied.overlay;
-        }
-      }
+        rolls.push(rolled);
+
+        return { rating: rolled.check?.rating ?? 0, success: rolled.check?.passed === true, label, difficulty };
+      },
+      applyDamage: (damage, working) => this.applyDotDamage(args, working, damage, rolls),
+      maimSidecar: (strength) => injuryRollService.maimSidecar(strength, rng),
+    });
+
+    let overlay = args.overlay ?? null;
+    await this.syncStates(args, version, plan.version);
+    for (const rolled of rolls) {
+      await this.sendRoll(args, rolled);
+    }
+    for (const increase of plan.increase) {
+      if (!increase.checkCode) continue;
+      const checked = await exhaustionCheckService.applyExhaustionCheck({
+        version: plan.version,
+        rng,
+        rules: args.rules,
+        mechanics: args.mechanics,
+        gameId: args.gameId,
+        targetKey: args.targetKey,
+        targetName: args.targetName,
+        chatId: args.chatId,
+        speaker: args.speaker,
+        change: 'increase',
+        sendMessage: args.sendMessage,
+        askTokenSpend: args.askTokenSpend,
+        overlay,
+      });
+      if (checked.overlay) overlay = checked.overlay;
     }
 
     return overlay;
+  }
+
+  /** Урон DOT через боевой конвейер и запись остатка/истощения/хуков в копию. */
+  private applyDotDamage(
+    args: ApplyEndOfTurnDotsArgs,
+    version: CharacterVersion,
+    damage: StateTickDamage,
+    rolls: DiceRollResult[],
+  ): CharacterVersion {
+    const overview = characterOverviewService.build(version, args.rules);
+    const typeRule = args.rules.find((rule) => rule.code === damage.damageTypeCode && rule.type === 'damage_type');
+    const hooks = damageTypeHooksService.resolveDamageTypeHooks(damage.damageTypeCode, args.rules, args.mechanics);
+    const typeSpec = damageTypeSpecService.asDamageTypeSpec(typeRule);
+    const result = attackDamageService.applyAttackDamage({
+      weaponDamage: damage.amount,
+      sr: 1,
+      damageTypeCode: damage.damageTypeCode,
+      defense: overview.defense ?? null,
+      endurance: overview.characteristics.length
+        ? attackDamageService.enduranceValueOf(overview, args.rules)
+        : { base: Math.max(1, args.endurance), size: 0 },
+      accumulatedDamage: attackDamageService.accumulatedDamageOf(version.states, args.rules),
+      hooks,
+      defenseIgnored: typeSpec?.defense_ignored === true,
+      maxSuccessRating: typeSpec?.max_success_rating ?? null,
+    });
+    if (args.chatId !== null) {
+      void args.sendMessage(
+        formatDotTickMessage(
+          args.targetName,
+          args.targetKey,
+          damage.damageTypeCode,
+          result.hpDamage,
+          result.exhaustion,
+          args.rules,
+        ),
+        [
+          buildDotTickAttachment(
+            damage.label,
+            damage.amount,
+            damage.damageTypeCode,
+            result,
+            args.rules,
+            typeSpec?.defense_ignored === true,
+          ),
+        ],
+        args.chatId,
+        args.speaker,
+      );
+    }
+    let next = this.writeAccumulatedDamage(version, result.remainingHpDamage, args.rules);
+    const exhaustionCode = attackDamageService.exhaustionRule(args.rules)?.code;
+    if (exhaustionCode) next = this.addNumeric(next, args.rules, exhaustionCode, result.exhaustion);
+    for (const write of result.stateWrites) next = this.addNumeric(next, args.rules, write.stateCode, write.amount);
+    void rolls;
+
+    return next;
+  }
+
+  private writeAccumulatedDamage(
+    version: CharacterVersion,
+    amount: number,
+    rules: ApplyEndOfTurnDotsArgs['rules'],
+  ): CharacterVersion {
+    const rule = attackDamageService.accumulatedDamageRule(rules);
+    if (!rule) return version;
+    const index = version.states.findIndex((state) => state.stateRuleCode === rule.code);
+    const states = [...version.states];
+    if (amount <= 0) {
+      if (index < 0) return version;
+      states.splice(index, 1);
+
+      return { ...version, states };
+    }
+    const state: CharacterStateValue = { stateRuleCode: rule.code, dimensionalValue: { base: amount, size: 0 } };
+    if (index >= 0) states[index] = state;
+    else states.push(state);
+
+    return { ...version, states };
+  }
+
+  private addNumeric(
+    version: CharacterVersion,
+    rules: ApplyEndOfTurnDotsArgs['rules'],
+    code: string,
+    amount: number,
+  ): CharacterVersion {
+    if (amount <= 0) return version;
+    const rule = rules.find((candidate) => candidate.code === code && candidate.type === 'state');
+    if (!rule) return version;
+    const index = version.states.findIndex((state) => state.stateRuleCode === code);
+    const states = [...version.states];
+    if (index >= 0 && typeof states[index]?.value === 'number') {
+      states[index] = { ...(states[index] as CharacterStateValue), value: (states[index]?.value ?? 0) + amount };
+
+      return { ...version, states };
+    }
+    states.push({ stateRuleCode: code, value: amount });
+
+    return { ...version, states };
+  }
+
+  private async syncStates(
+    args: ApplyEndOfTurnDotsArgs,
+    before: CharacterVersion,
+    after: CharacterVersion,
+  ): Promise<void> {
+    const api = this.resolveGameApi();
+    const storedBefore = before.states.filter((state) => state.runtime !== true);
+    const storedAfter = after.states.filter((state) => state.runtime !== true);
+    for (let index = storedBefore.length - 1; index >= 0; index -= 1) {
+      await api.removeCombatState(args.gameId, args.targetKey, index);
+    }
+    for (const state of storedAfter) {
+      await api.addCombatState(args.gameId, args.targetKey, state);
+    }
+  }
+
+  private async sendRoll(args: ApplyEndOfTurnDotsArgs, rolled: DiceRollResult): Promise<void> {
+    if (args.chatId === null) return;
+    const sent = await args.sendMessage(
+      '',
+      [{ type: ROLL_ATTACHMENT_TYPE, payload: rolled }],
+      args.chatId,
+      args.speaker,
+    );
+    if (!sent) throw new Error('Не удалось отправить бросок тика');
   }
 }

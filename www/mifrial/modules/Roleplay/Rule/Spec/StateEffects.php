@@ -4,20 +4,15 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Rule\Spec;
 
-use Mifrial\Roleplay\Rule\Dto\Spec\State\CharacteristicDecay;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\CharacteristicModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\CheckAdvantageEffect;
-use Mifrial\Roleplay\Rule\Dto\Spec\State\CheckDecay;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\DamageOverTimeEffect;
-use Mifrial\Roleplay\Rule\Dto\Spec\State\DimensionalDecay;
-use Mifrial\Roleplay\Rule\Dto\Spec\State\FixedDecay;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ResourceLimitModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ResourceLimitSetEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\SenseStatusEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateDecay;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateEffect;
 use Mifrial\Roleplay\Rule\Exception\RuleSpecShapeException;
-use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
  * Эффекты состояния.
@@ -89,6 +84,7 @@ final class StateEffects
             ),
             'check_advantage' => self::check($row),
             'sense_status' => self::senseStatus($row),
+            'state_modify' => StateModifies::effect($row),
             default => throw new RuleSpecShapeException('effects'),
         };
     }
@@ -176,24 +172,6 @@ final class StateEffects
      */
     private static function decay(array $row): ?StateDecay
     {
-        $decay = SpecShape::object($row, 'decay');
-        if ($decay === null) {
-            return null;
-        }
-
-        $kind = SpecShape::string($decay, 'kind');
-
-        return match ($kind) {
-            'fixed' => new FixedDecay(SpecShape::int($decay, 'value')),
-            'dimensional' => new DimensionalDecay(
-                new DimensionalNumber(SpecShape::int($decay, 'base'), SpecShape::int($decay, 'size')),
-            ),
-            'characteristic' => new CharacteristicDecay(
-                SpecShape::string($decay, 'characteristic_code'),
-                SpecShape::int($decay, 'modifier'),
-            ),
-            'check' => new CheckDecay(SpecShape::string($decay, 'characteristic_code')),
-            default => throw new RuleSpecShapeException('decay'),
-        };
+        return StateDecayShapes::optional($row);
     }
 }

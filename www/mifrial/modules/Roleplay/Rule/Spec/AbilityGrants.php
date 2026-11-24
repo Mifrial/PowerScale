@@ -85,7 +85,7 @@ final class AbilityGrants
         $row = SpecShape::requireMap($row, 'grants');
 
         $type = SpecShape::string($row, 'type');
-        $permanent = SpecShape::bool($row, 'permanent');
+        $permanent = SpecShape::boolOr($row, 'permanent', true);
 
         return self::branch($type, $row, $permanent);
     }
@@ -336,12 +336,7 @@ final class AbilityGrants
      */
     private static function state(array $row, bool $permanent): StateModifyGrant
     {
-        return new StateModifyGrant(
-            SpecShape::string($row, 'state_code'),
-            SpecShape::string($row, 'source_code'),
-            Formulas::scalar($row, 'amount'),
-            $permanent,
-        );
+        return StateModifies::grant($row, $permanent);
     }
 
     /**

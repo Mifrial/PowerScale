@@ -5,6 +5,7 @@ import type { DefenseLineOverview } from '@/modules/Roleplay/Character/Dto/Overv
 import type { DamageTypeHook } from '@/modules/Roleplay/Game/Dto/DamageTypeHook';
 import { makeRule } from '@/modules/Roleplay/Game/__tests__/Utils/ruleFactory';
 import { attackDamageService } from '@/modules/Roleplay/Game/Service/Instance/attackDamageService';
+import { stateSpecQueryService } from '@/modules/Roleplay/Rule/init';
 
 import {
   buildAttackCalcPayload,
@@ -1150,19 +1151,24 @@ describe('applyAttackDamage', () => {
     expect(attackDamageService.maimRule([flagged])?.code).toBe('crippled');
   });
 
-  it('кровопотеря ищется по флагу состояния', () => {
-    const named = makeRule({
+  it('состояния с DOT ищутся по тику, а не по коду', () => {
+    const plain = makeRule({
       code: 'blood-loss',
       type: 'state',
       spec: { value_type: 'number', aggregation: 'sum', effects: [] },
     });
-    const flagged = makeRule({
-      code: 'bleed',
+    const dot = makeRule({
+      code: 'burning',
       type: 'state',
-      spec: { value_type: 'number', aggregation: 'sum', blood_loss: true, effects: [] },
+      spec: {
+        value_type: 'number',
+        aggregation: 'sum',
+        effects: [],
+        ticks: [{ type: 'damage_over_time', damage: { kind: 'value' }, damage_type_code: 'fire' }],
+      },
     });
 
-    expect(attackDamageService.bloodLossRule([named])).toBeNull();
-    expect(attackDamageService.bloodLossRule([flagged])?.code).toBe('bleed');
+    expect(stateSpecQueryService.dotStateCodes([plain])).toEqual([]);
+    expect(stateSpecQueryService.dotStateCodes([dot])).toEqual(['burning']);
   });
 });

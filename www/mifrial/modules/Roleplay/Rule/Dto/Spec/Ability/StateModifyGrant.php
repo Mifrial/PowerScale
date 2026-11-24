@@ -4,27 +4,23 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Rule\Dto\Spec\Ability;
 
-use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ScalarFormula;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\StateModify;
 
 /**
- * Модификатор состояния.
+ * Грант state_modify: общий value-object с эффектом состояния.
  */
 final class StateModifyGrant implements AbilityGrant
 {
     /**
      * Создаёт грант.
      *
-     * @param string $stateCode Поле.
-     * @param string $sourceCode Поле.
-     * @param ScalarFormula $amount Поле.
-     * @param bool $permanent Поле.
+     * @param StateModify $modify Модификатор.
+     * @param bool $permanent Действует на уровнях ниже своего блока.
      *
      * @return void
      */
     public function __construct(
-        private readonly string $stateCode,
-        private readonly string $sourceCode,
-        private readonly ScalarFormula $amount,
+        private readonly StateModify $modify,
         private readonly bool $permanent,
     ) {
     }
@@ -40,33 +36,13 @@ final class StateModifyGrant implements AbilityGrant
     }
 
     /**
-     * Код.
+     * Модификатор.
      *
-     * @return string Значение.
+     * @return StateModify Значение.
      */
-    public function getStateCode(): string
+    public function getModify(): StateModify
     {
-        return $this->stateCode;
-    }
-
-    /**
-     * Источник.
-     *
-     * @return string Значение.
-     */
-    public function getSourceCode(): string
-    {
-        return $this->sourceCode;
-    }
-
-    /**
-     * Величина.
-     *
-     * @return ScalarFormula Значение.
-     */
-    public function getAmount(): ScalarFormula
-    {
-        return $this->amount;
+        return $this->modify;
     }
 
     /**

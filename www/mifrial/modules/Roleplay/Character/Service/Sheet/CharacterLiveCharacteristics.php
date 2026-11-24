@@ -41,6 +41,25 @@ final class CharacterLiveCharacteristics
     }
 
     /**
+     * Базы характеристик без state-дельт.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param CharacterChoices $choices Выборы.
+     * @param CharacterValidation $validation Снимок C4.
+     * @param array<string, int> $abilityLevels Уровни.
+     *
+     * @return array<string, CharacteristicNumber> Код → база.
+     */
+    public function bases(
+        CharacterRuleSlice $slice,
+        CharacterChoices $choices,
+        CharacterValidation $validation,
+        array $abilityLevels,
+    ): array {
+        return $this->bases->compute($slice, $choices, $validation, $abilityLevels);
+    }
+
+    /**
      * Считает характеристики одного прогона.
      *
      * @param CharacterRuleSlice $slice Срез.

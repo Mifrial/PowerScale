@@ -1,4 +1,6 @@
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
+import type { StateParameter } from '@/modules/Roleplay/Rule/Dto/State/StateParameter';
+import type { StateTickEffect } from '@/modules/Roleplay/Rule/Dto/State/StateTickEffect';
 
 export type StateValueType = 'flag' | 'number' | 'dimensional';
 
@@ -33,6 +35,8 @@ export interface StateSpec {
   action_codes?: string[];
   /** Проверка, которую бросает процедура этого состояния. Нет поля — проверки нет. */
   check_code?: string | null;
+  /** Размер сложности проверки `check_code`; нет поля — 0. */
+  check_difficulty_size?: number | null;
   /**
    * Проверка при получении или увеличении состояния. Сложность — значение
    * состояния после прироста, исход задаёт карточка проверки. Нет поля — проверки нет.
@@ -42,30 +46,23 @@ export interface StateSpec {
   damage_remainder?: boolean;
   /** Куда писать истощение от повреждений. Нет флага — истощение не пишется. */
   damage_exhaustion?: boolean;
-  /** Шкала кровопотери. Резерв истощения = floor(значение / 10). Нет флага — тик не ведётся. */
-  blood_loss?: boolean;
-  /** Исход упадка сил при РУ −1. Нет флага — состояние не пишется. */
-  decline_weakness?: boolean;
-  /** Исход упадка сил при РУ −2. Нет флага — состояние не пишется. */
-  decline_disabled?: boolean;
-  /** Исход упадка сил при РУ ≤ −3. Нет флага — проверка при росте истощения не пропускается. */
-  decline_unconscious?: boolean;
   /** Куда писать силу увечья. Нет флага — запись не ведётся. */
   maim?: boolean;
-  /** Тик горения из эффекта damage_over_time. Нет флага — тик не идёт. */
-  burning?: boolean;
-  /** Носитель отравления: тик из записи poison и редактор яда на карточке. Нет флага — тик не идёт. */
-  poisoning?: boolean;
   /** Лежачее положение. Нет флага — поза его не читает и не пишет. */
   lying?: boolean;
   /** Шкала неустойчивости. Нет флага — прирост и снятие не ведутся. */
   unstable?: boolean;
-  /** Отклонение на ядре после провала сотворения. Нет флага — не пишется и не затухает. */
-  magic_deviation?: boolean;
   /**
    * Коды состояний, которые это состояние снимает при получении и не даёт получить,
    * пока активно. Пусто — подавления нет.
    */
   suppressed_state_codes?: string[];
   effects?: StateEffect[];
+  /** Диапазон числа состояния; клампится при записи. Только для number. */
+  value_min?: number | null;
+  value_max?: number | null;
+  /** Схема параметров экземпляра. */
+  parameters?: StateParameter[];
+  /** Упорядоченный список тиков. */
+  ticks?: StateTickEffect[];
 }

@@ -190,10 +190,21 @@ export class CharacterDiffService {
 
     return Object.fromEntries(
       Object.keys(record)
-        .filter((key) => !(omitHeldBy && key === 'heldBy'))
+        .filter((key) => key !== 'stateFields' && !(omitHeldBy && key === 'heldBy'))
         .sort((left, right) => left.localeCompare(right))
-        .map((key) => [key, this.normalizeSemanticValue(record[key], key === 'wound')]),
+        .map((key) => [key, this.normalizeStateValue(key, record[key])]),
     );
+  }
+
+  /** Параметры строки: `heldBy` — операционная привязка, не изменение листа. */
+  private normalizeStateValue(key: string, value: unknown): unknown {
+    if (key !== 'parameters' || value === null || typeof value !== 'object' || Array.isArray(value)) {
+      return this.normalizeSemanticValue(value, key === 'wound');
+    }
+    const { heldBy: _heldBy, ...rest } = value as Record<string, unknown>;
+    void _heldBy;
+
+    return this.normalizeSemanticValue(rest);
   }
 
   private serializeSemanticValue(value: unknown): string {

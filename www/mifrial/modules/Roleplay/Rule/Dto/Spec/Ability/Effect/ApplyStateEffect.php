@@ -16,12 +16,16 @@ final class ApplyStateEffect implements ActionEffect
      *
      * @param string $stateCode Состояние.
      * @param int|DimensionalNumber|null $amount Количество.
+     * @param array<string, mixed> $parameters Параметры экземпляра.
+     * @param string|null $sourceRuleCode Код карточки-источника (яд).
      *
      * @return void
      */
     public function __construct(
         private readonly string $stateCode,
         private readonly int|DimensionalNumber|null $amount,
+        private readonly array $parameters = [],
+        private readonly ?string $sourceRuleCode = null,
     ) {
     }
 
@@ -53,5 +57,25 @@ final class ApplyStateEffect implements ActionEffect
     public function getAmount(): int|DimensionalNumber|null
     {
         return $this->amount;
+    }
+
+    /**
+     * Параметры экземпляра.
+     *
+     * @return array<string, mixed> Значение.
+     */
+    public function getParameters(): array
+    {
+        return $this->parameters;
+    }
+
+    /**
+     * Код карточки-источника.
+     *
+     * @return string|null Значение.
+     */
+    public function getSourceRuleCode(): ?string
+    {
+        return $this->sourceRuleCode;
     }
 }

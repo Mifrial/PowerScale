@@ -15,6 +15,7 @@ final class CheckOutcome
      * @param int|null $rating Точный рейтинг.
      * @param int|null $maxRating Рейтинг не выше.
      * @param string|null $stateRuleCode Состояние или null для чистого исхода.
+     * @param string|null $role Роль исхода группы упадка.
      *
      * @return void
      */
@@ -22,6 +23,7 @@ final class CheckOutcome
         private readonly ?int $rating,
         private readonly ?int $maxRating,
         private readonly ?string $stateRuleCode,
+        private readonly ?string $role = null,
     ) {
     }
 
@@ -53,6 +55,16 @@ final class CheckOutcome
     public function getStateRuleCode(): ?string
     {
         return $this->stateRuleCode;
+    }
+
+    /**
+     * Роль исхода группы упадка.
+     *
+     * @return string|null Значение.
+     */
+    public function getRole(): ?string
+    {
+        return $this->role;
     }
 
     /**

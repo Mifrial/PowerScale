@@ -36,6 +36,11 @@ final class StateSpec implements RuleSpec
      * @param bool $magicDeviation Отклонение магии.
      * @param array $suppressedStateCodes Коды подавляемых состояний.
      * @param array<int, \Mifrial\Roleplay\Rule\Dto\Spec\State\StateEffect> $effects Эффекты.
+     * @param int|null $valueMin Нижняя граница числа.
+     * @param int|null $valueMax Верхняя граница числа.
+     * @param array<int, \Mifrial\Roleplay\Rule\Dto\Spec\State\StateParameter> $parameters Схема параметров экземпляра.
+     * @param array<int, \Mifrial\Roleplay\Rule\Dto\Spec\State\StateTickEffect> $ticks Тики.
+     * @param int|null $checkDifficultySize Размер сложности проверки из `check_code`.
      *
      * @return void
      */
@@ -60,6 +65,11 @@ final class StateSpec implements RuleSpec
         private readonly bool $magicDeviation,
         private readonly array $suppressedStateCodes,
         private readonly array $effects,
+        private readonly ?int $valueMin = null,
+        private readonly ?int $valueMax = null,
+        private readonly array $parameters = [],
+        private readonly array $ticks = [],
+        private readonly ?int $checkDifficultySize = null,
     ) {
     }
 
@@ -274,5 +284,55 @@ final class StateSpec implements RuleSpec
     public function getEffects(): array
     {
         return $this->effects;
+    }
+
+    /**
+     * Нижняя граница числа.
+     *
+     * @return int|null Значение.
+     */
+    public function getValueMin(): ?int
+    {
+        return $this->valueMin;
+    }
+
+    /**
+     * Верхняя граница числа.
+     *
+     * @return int|null Значение.
+     */
+    public function getValueMax(): ?int
+    {
+        return $this->valueMax;
+    }
+
+    /**
+     * Схема параметров экземпляра.
+     *
+     * @return array<int, \Mifrial\Roleplay\Rule\Dto\Spec\State\StateParameter> Список.
+     */
+    public function getParameters(): array
+    {
+        return $this->parameters;
+    }
+
+    /**
+     * Тики состояния.
+     *
+     * @return array<int, \Mifrial\Roleplay\Rule\Dto\Spec\State\StateTickEffect> Список.
+     */
+    public function getTicks(): array
+    {
+        return $this->ticks;
+    }
+
+    /**
+     * Размер сложности проверки, которую вызывает `check_code`.
+     *
+     * @return int|null Значение или null.
+     */
+    public function getCheckDifficultySize(): ?int
+    {
+        return $this->checkDifficultySize;
     }
 }

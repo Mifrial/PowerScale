@@ -6,7 +6,15 @@ namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
+use Mifrial\Roleplay\Character\Service\CharacterPortFactory;
+use Mifrial\Roleplay\Character\Service\CharacterSheetFormulaContext;
 use Mifrial\Roleplay\Character\Service\Sheet\CharacterKeywordExperience;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDonorGrants;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterGrantParameters;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterStateModifierGrants;
+use Mifrial\Roleplay\Character\Service\Sheet\StateEffectiveFields;
+use Mifrial\Roleplay\Character\Service\Sheet\StateFieldModifiers;
 use Mifrial\Roleplay\Game\Repository\GameActionRepository;
 use Mifrial\Roleplay\Game\Repository\GameActiveEffectRepository;
 use Mifrial\Roleplay\Game\Repository\GameActiveSpellRepository;
@@ -17,6 +25,8 @@ use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
 use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
+use Mifrial\Roleplay\Rule\Service\FormulaEvaluations;
+use Mifrial\Roleplay\Rule\Service\StateTickGraph;
 
 /**
  * HTTP-сценарии ударного домена.
@@ -342,7 +352,12 @@ final class GameStrikeHttpFactory
         $battles = new GameBattleRepository($gateway);
         $cursor = new GameTurnCursor();
         $sheets = $write->sheets($rules);
-        $snapshot = new GameTurnSnapshot($rules, $this->npcs($gateway), $sheets);
+        $snapshot = new GameTurnSnapshot(
+            $rules,
+            $this->npcs($gateway),
+            $sheets,
+            new GameNpcSheetRefresh((new CharacterPortFactory())->createSheetEngine($serviceLocator)),
+        );
         $ports = new GameStrikePorts($serviceLocator);
         $shared = new GameStrikeShared(
             $gateway,
@@ -539,24 +554,49 @@ final class GameStrikeHttpFactory
     private function ticks(IServiceLocator $serviceLocator, GameStrikeRules $rules): GameTurnTicks
     {
         $rulesWiring = new GameStrikeRuleWiring($serviceLocator);
-        $mechanics = (new GameStrikeMechanicPorts($serviceLocator))->mechanics();
         $consequences = $rulesWiring->consequences($rules);
-        $states = new GameTurnSheetStates();
 
         return new GameTurnTicks(
-            new GameTurnTickWound(
-                $rulesWiring->checkRoll(),
-                new GameMechanicResolver($mechanics, (new GameStrikeMechanicPorts($serviceLocator))->engine()),
-                $states,
+            new GameTurnSheetStates(),
+            $this->tickStates($serviceLocator, $rulesWiring, $consequences),
+            $rulesWiring->checks(),
+        );
+    }
+
+    /**
+     * Новый конвейер тиков состояний.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     * @param GameStrikeRuleWiring $rulesWiring Связка.
+     * @param GameStrikeConsequences $consequences Последствия.
+     *
+     * @return GameTurnTickStates Конвейер.
+     */
+    private function tickStates(
+        IServiceLocator $serviceLocator,
+        GameStrikeRuleWiring $rulesWiring,
+        GameStrikeConsequences $consequences,
+    ): GameTurnTickStates {
+        $evaluations = new FormulaEvaluations();
+        $modifiers = new StateFieldModifiers();
+        $raceCodes = new CharacterRaceAbilityCodes();
+
+        return new GameTurnTickStates(
+            new StateTickGraph(),
+            new StateEffectiveFields($evaluations, $modifiers),
+            $modifiers,
+            new CharacterStateModifierGrants(
+                new CharacterDonorGrants(),
+                $raceCodes,
+                new CharacterGrantParameters($raceCodes),
             ),
-            new GameTurnTickBlood($consequences, $states),
-            new GameTurnTickDot(
-                new GameStrikeSplits(),
-                (new GameStrikeCharacterPorts($serviceLocator))->formulaContexts(),
-                $consequences,
-                $states,
-            ),
-            $states,
+            new CharacterSheetFormulaContext(),
+            $evaluations,
+            $rulesWiring->checkRoll(),
+            new GameStrikeSplits(),
+            (new GameStrikeCharacterPorts($serviceLocator))->formulaContexts(),
+            $consequences,
+            $rulesWiring->consequenceRules(),
         );
     }
 

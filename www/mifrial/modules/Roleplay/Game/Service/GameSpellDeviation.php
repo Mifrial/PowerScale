@@ -15,6 +15,7 @@ use Mifrial\Roleplay\Mechanic\Interface\Service\IMechanics;
 use Mifrial\Roleplay\Rule\Dto\Spec\CheckSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\DamageTypeSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\SpellDeviationSpec;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\StateValueStepTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
 use Mifrial\Roleplay\Rule\Spec\SpellDeviationSpecs;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
@@ -326,7 +327,11 @@ final class GameSpellDeviation
     {
         $state = $slice->findLive($spec->getStateRuleCode());
         $stateSpec = $state?->getSpec();
-        if (!$stateSpec instanceof StateSpec || !$stateSpec->isMagicDeviation()) {
+        if (
+            !$stateSpec instanceof StateSpec
+            || $stateSpec->getValueType() !== 'number'
+            || !$this->hasValueStep($stateSpec)
+        ) {
             throw new GameInvalidException('Game spell deviation state is invalid');
         }
 
@@ -340,6 +345,24 @@ final class GameSpellDeviation
         if (!$damageSpec instanceof DamageTypeSpec) {
             throw new GameInvalidException('Game spell deviation damage type is invalid');
         }
+    }
+
+    /**
+     * Состояние затухает шагом значения: так отклонение снимается тиком.
+     *
+     * @param StateSpec $spec Карточка.
+     *
+     * @return bool true, если есть state_value_step.
+     */
+    private function hasValueStep(StateSpec $spec): bool
+    {
+        foreach ($spec->getTicks() as $tick) {
+            if ($tick instanceof StateValueStepTick && $tick->getField() === 'value') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

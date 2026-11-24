@@ -12,15 +12,10 @@ use Mifrial\Roleplay\Character\Dto\CharacterValidation;
 use Mifrial\Roleplay\Character\Exception\CharacterInvalidException;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
-use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceArithmetic;
-use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceGrantReader;
-use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceLimits;
 use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceStorage;
 use Mifrial\Roleplay\Character\Service\Runtime\Character;
 use Mifrial\Roleplay\Character\Service\Sheet\CharacterPathStudy;
 use Mifrial\Roleplay\Character\Service\Sheet\CharacterRequirementGate;
-use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDonorGrants;
-use Mifrial\Roleplay\Rule\Service\FormulaEvaluations;
 
 /**
  * Прогон валидатора, шопа и снимка. Записи не делает.
@@ -30,8 +25,6 @@ final class CharacterSaveAssembly
     private readonly CharacterChoiceAssembler $choiceAssembler;
 
     private readonly CharacterSheetDocument $sheetDocument;
-
-    private readonly CharacterResourceLimits $resourceLimits;
 
     private readonly CharacterResourceStorage $resourceStorage;
 
@@ -57,11 +50,6 @@ final class CharacterSaveAssembly
     ) {
         $this->choiceAssembler = new CharacterChoiceAssembler();
         $this->sheetDocument = new CharacterSheetDocument();
-        $this->resourceLimits = new CharacterResourceLimits(
-            new FormulaEvaluations(),
-            new CharacterResourceGrantReader(new CharacterDonorGrants()),
-            new CharacterResourceArithmetic(),
-        );
         $this->resourceStorage = new CharacterResourceStorage();
         $this->pathStudy = new CharacterPathStudy();
         $this->requirementGate = new CharacterRequirementGate();
@@ -102,7 +90,7 @@ final class CharacterSaveAssembly
         $validation = $this->sheets->validate($slice, $model);
         $limits = $this->listOf($choices, 'limits');
         $money = $this->moneyOf($slice, $model, $limits, $updateMoney, $shopCreate);
-        $sheet = $this->buildSheet($slice, $validation, $model, $money['money'], $previousSheet);
+        $sheet = $this->buildSheet($slice, $validation, $money['money'], $previousSheet);
         $choices['money'] = $money['money'];
         $sheet = Character::fromDocument($slice, $choices, $sheet, $this->sheets)->getSheet();
         $previous = $this->previousAbilities($previousChoices);
@@ -315,11 +303,15 @@ final class CharacterSaveAssembly
     }
 
     /**
-     * Собирает sheet вместе с server-owned resources.
+     * Собирает sheet с server-owned resources.
+     *
+     * Ресурсы здесь не пересчитываются: лимит и кламп current считает
+     * `Character::fromDocument` по полному контексту характеристик. Иначе
+     * промежуточный контекст (только закупленные характеристики) обрезает
+     * current до заниженного лимита раньше канонического прохода.
      *
      * @param CharacterRuleSlice $slice Live-срез.
      * @param CharacterValidation $validation Validation result.
-     * @param CharacterChoices $model Typed choices.
      * @param int $money Current money.
      * @param array<string, mixed>|null $previousSheet Previous sheet.
      *
@@ -330,20 +322,47 @@ final class CharacterSaveAssembly
     private function buildSheet(
         CharacterRuleSlice $slice,
         CharacterValidation $validation,
-        CharacterChoices $model,
         int $money,
         ?array $previousSheet,
     ): array {
         $previousRows = $this->previousRows($previousSheet, $slice);
-        $resourceRows = $this->resourceLimits->buildRows($slice, $validation, $model, $previousRows);
         $items = is_array($previousSheet['items'] ?? null) ? $previousSheet['items'] : null;
 
         return $this->sheetDocument->build(
             $validation,
             $money,
-            $this->resourceStorage->serializeRows($resourceRows),
+            $previousRows === [] ? null : $this->resourceStorage->serializeRows($previousRows),
             $items,
+            $this->previousStates($previousSheet),
         );
+    }
+
+    /**
+     * Stored-строки состояний предыдущего листа без runtime.
+     *
+     * @param array<string, mixed>|null $previousSheet Previous sheet.
+     *
+     * @return array<int, array<string, mixed>>|null Строки или null.
+     */
+    private function previousStates(?array $previousSheet): ?array
+    {
+        if ($previousSheet === null || !array_key_exists('states', $previousSheet)) {
+            return null;
+        }
+
+        $states = $previousSheet['states'];
+        if (!is_array($states) || !array_is_list($states)) {
+            throw new CharacterInvalidException('Character states shape is invalid');
+        }
+
+        $kept = [];
+        foreach ($states as $row) {
+            if (is_array($row) && ($row['runtime'] ?? false) !== true) {
+                $kept[] = $row;
+            }
+        }
+
+        return $kept;
     }
 
     /**

@@ -5,13 +5,14 @@ import { SQUEEZE_ABILITY_CODE } from '@/modules/Roleplay/Rule/Constant/Ability/S
 import { WOUND_STATE_CODE } from '@/modules/Roleplay/Rule/Constant/State/STATE_CODES';
 import { WOUND_ACTION_OD } from '@/modules/Roleplay/Game/Constant/Wound/WOUND_ACTION_OD';
 import type { CharacterStateValue } from '@/modules/Roleplay/Character/Dto/CharacterStateValue';
+import type { CharacterWound } from '@/modules/Roleplay/Character/Dto/CharacterWound';
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 
-function wound(value: number, extra: Partial<NonNullable<CharacterStateValue['wound']>> = {}): CharacterStateValue {
+function wound(value: number, extra: Partial<CharacterWound> = {}): CharacterStateValue {
   return {
     stateRuleCode: WOUND_STATE_CODE,
     value,
-    wound: { bandage: 0, clotting: 0, internal: false, aided: false, heldBy: null, ...extra },
+    parameters: { bandage: 0, clotting: 0, internal: false, aided: false, heldBy: null, ...extra },
   };
 }
 

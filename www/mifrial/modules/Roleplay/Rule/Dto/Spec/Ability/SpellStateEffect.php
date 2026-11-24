@@ -15,6 +15,8 @@ final class SpellStateEffect implements SpellEffect
      * @param string $stateCode Код состояния.
      * @param SpellEffectSource|null $value Источник единиц состояния или null.
      * @param int|null $max Потолок единиц или null.
+     * @param array<string, mixed> $parameters Параметры экземпляра.
+     * @param string|null $sourceRuleCode Код карточки-источника.
      *
      * @return void
      */
@@ -22,6 +24,8 @@ final class SpellStateEffect implements SpellEffect
         private readonly string $stateCode,
         private readonly ?SpellEffectSource $value,
         private readonly ?int $max,
+        private readonly array $parameters = [],
+        private readonly ?string $sourceRuleCode = null,
     ) {
     }
 
@@ -63,5 +67,25 @@ final class SpellStateEffect implements SpellEffect
     public function getMax(): ?int
     {
         return $this->max;
+    }
+
+    /**
+     * Параметры экземпляра.
+     *
+     * @return array<string, mixed> Значение.
+     */
+    public function getParameters(): array
+    {
+        return $this->parameters;
+    }
+
+    /**
+     * Код карточки-источника.
+     *
+     * @return string|null Значение.
+     */
+    public function getSourceRuleCode(): ?string
+    {
+        return $this->sourceRuleCode;
     }
 }

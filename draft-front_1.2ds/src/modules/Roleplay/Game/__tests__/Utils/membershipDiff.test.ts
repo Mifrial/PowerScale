@@ -234,7 +234,7 @@ describe('membershipDiff: секции списков', () => {
       states: [
         {
           stateRuleCode: 'rule-wound',
-          wound: { bandage: 1, clotting: 2, internal: false, aided: false, heldBy: 'character:1' },
+          parameters: { bandage: 1, clotting: 2, internal: false, aided: false, heldBy: 'character:1' },
         },
       ],
     });
@@ -242,7 +242,7 @@ describe('membershipDiff: секции списков', () => {
       states: [
         {
           stateRuleCode: 'rule-wound',
-          wound: { bandage: 1, clotting: 2, internal: false, aided: false, heldBy: 'character:2' },
+          parameters: { bandage: 1, clotting: 2, internal: false, aided: false, heldBy: 'character:2' },
         },
       ],
     });
@@ -255,7 +255,7 @@ describe('membershipDiff: секции списков', () => {
       states: [
         {
           stateRuleCode: 'rule-wound',
-          wound: { bandage: 0, clotting: 2, internal: false, aided: false, heldBy: null },
+          parameters: { bandage: 0, clotting: 2, internal: false, aided: false, heldBy: null },
         },
       ],
     });
@@ -263,7 +263,7 @@ describe('membershipDiff: секции списков', () => {
       states: [
         {
           stateRuleCode: 'rule-wound',
-          wound: { bandage: 1, clotting: 2, internal: false, aided: false, heldBy: null },
+          parameters: { bandage: 1, clotting: 2, internal: false, aided: false, heldBy: null },
         },
       ],
     });

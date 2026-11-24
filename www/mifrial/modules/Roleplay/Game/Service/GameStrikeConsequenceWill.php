@@ -12,7 +12,6 @@ use Mifrial\Roleplay\Mechanic\Interface\IInjuryEfficiency;
 use Mifrial\Roleplay\Mechanic\Interface\IMechanicHandler;
 use Mifrial\Roleplay\Rule\Dto\Spec\CharacteristicSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\CheckSpec;
-use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
 
 /**
  * Проверки Воли, увечья и добровольные броски последствий.
@@ -40,7 +39,6 @@ final class GameStrikeConsequenceWill
     /**
      * Воля при изменении истощения. Рост без сознания — пустой итог; спад проверяется.
      *
-     * @param GameRecord $game Игра.
      * @param CharacterRuleSlice $slice Срез правил.
      * @param array<string, mixed> $sheet Лист.
      * @param int $delta Изменение истощения.
@@ -53,13 +51,13 @@ final class GameStrikeConsequenceWill
      *     declineCodes: list<string>
      * }
      */
-    public function forDelta(GameRecord $game, CharacterRuleSlice $slice, array $sheet, int $delta): array
+    public function forDelta(CharacterRuleSlice $slice, array $sheet, int $delta): array
     {
         if ($delta === 0 || ($delta > 0 && $this->states->has($slice, $sheet, 'unconscious'))) {
             return ['roll' => null, 'operation' => null, 'outcome' => null, 'operations' => [], 'declineCodes' => []];
         }
 
-        $will = $this->will($game, $slice, $sheet, $delta);
+        $will = $this->will($slice, $sheet, $delta);
         $will['operations'] = $this->decline->operations(
             $sheet,
             $slice,
@@ -73,7 +71,6 @@ final class GameStrikeConsequenceWill
     /**
      * Проверка Воли при изменении истощения и операция decline.
      *
-     * @param GameRecord $game Игра.
      * @param CharacterRuleSlice $slice Срез правил.
      * @param array<string, mixed> $sheet Лист.
      * @param int $quotient Частное урона.
@@ -87,30 +84,32 @@ final class GameStrikeConsequenceWill
      *
      * @throws GameInvalidException Если карточка Воли или состояние битые.
      */
-    public function will(GameRecord $game, CharacterRuleSlice $slice, array $sheet, int $quotient): array
+    public function will(CharacterRuleSlice $slice, array $sheet, int $quotient): array
     {
         $this->requireWillpower($slice);
         $exhaustion = $this->states->single($slice, 'exhaustion');
         $checkCode = $this->willCheckCode($slice, $exhaustion);
         $check = $this->stateCheck->check($slice, $exhaustion, $checkCode);
         $after = $this->states->stored($sheet, $exhaustion) + $quotient;
-        $rolled = $this->stateCheck->roll($game, $sheet, $slice, $exhaustion, $checkCode, $after);
+        $rolled = $this->stateCheck->rollOnSlice($sheet, $slice, $exhaustion, $checkCode, $after);
         $next = $this->willNext($slice, $check, $rolled);
-        $current = $this->decline->current($slice, $sheet, $check);
+        $current = $this->decline->current($sheet, $check);
         $operation = $this->decline->change($quotient > 0, $current, $next);
 
         return [
             'roll' => $rolled['roll'],
             'operation' => $operation,
             'outcome' => $this->decline->kind($next),
-            'declineCodes' => $this->decline->codes($slice, $check),
+            'declineCodes' => $this->decline->codes($check),
         ];
     }
 
     /**
      * Бросок увечья по коду состояния и трудности.
      *
-     * @param GameRecord $game Игра.
+     * Пул объявлен карточкой (`roll_pool`), преимущество от хуков остаётся
+     * отдельной дельтой.
+     *
      * @param CharacterRuleSlice $slice Срез правил.
      * @param array<string, mixed> $sheet Лист.
      * @param int $difficulty Трудность.
@@ -121,7 +120,6 @@ final class GameStrikeConsequenceWill
      * @throws GameInvalidException Если карточка увечья битая.
      */
     public function maim(
-        GameRecord $game,
         CharacterRuleSlice $slice,
         array $sheet,
         int $difficulty,
@@ -139,12 +137,12 @@ final class GameStrikeConsequenceWill
         }
 
         $roll = $this->checks->throwWithDifficulty(
-            $game->getSpaceId(),
-            $game->getRulesRevision(),
+            $slice->getSpaceId(),
+            $slice->getRevision(),
             $checkCode,
             $sheet,
-            ['base' => $difficulty, 'size' => 0],
-            new GameCheckThrowOverride(null, 4, $this->injuryAdvantage($hooks)),
+            ['base' => $difficulty, 'size' => $spec->getCheckDifficultySize() ?? 0],
+            new GameCheckThrowOverride(null, null, $this->injuryAdvantage($hooks)),
         );
         $roll['label'] = $slice->findLive($checkCode)?->getName() ?? 'Проверка на увечье';
 
@@ -196,7 +194,7 @@ final class GameStrikeConsequenceWill
     private function willCheckCode(CharacterRuleSlice $slice, string $exhaustion): string
     {
         $spec = $this->states->spec($slice, $exhaustion);
-        $checkCode = $spec->getIncreaseCheckCode() ?? $spec->getCheckCode();
+        $checkCode = $spec->getIncreaseCheckCode();
         if ($checkCode === null || $checkCode === '') {
             throw new GameInvalidException('Game strike will check is invalid');
         }
@@ -205,7 +203,7 @@ final class GameStrikeConsequenceWill
     }
 
     /**
-     * Исход проверки Воли: состояние по исходу или старый код по флагам.
+     * Исход проверки Воли: состояние и ранг по роли исхода.
      *
      * @param CharacterRuleSlice $slice Срез правил.
      * @param CheckSpec $check Карточка проверки.
@@ -228,90 +226,7 @@ final class GameStrikeConsequenceWill
             return ['code' => $outcome, 'rank' => $rank];
         }
 
-        if ($check->getOutcomes() === []) {
-            $roll = $rolled['roll'];
-
-            return $this->legacyOutcomeCode($slice, $roll['rating']);
-        }
-
         return null;
-    }
-
-    /**
-     * Старый исход по флагам decline_* для ревизий без outcomes.
-     *
-     * @param CharacterRuleSlice $slice Срез правил.
-     * @param int $rating Рейтинг броска.
-     *
-     * @return array{code: string, rank: int}|null
-     *
-     * @throws GameInvalidException Если исход неоднозначен или битый.
-     */
-    private function legacyOutcomeCode(CharacterRuleSlice $slice, int $rating): ?array
-    {
-        if ($rating >= 0) {
-            return null;
-        }
-
-        $flag = $rating <= -3 ? 'unconscious' : ($rating === -2 ? 'disabled' : 'weakness');
-        $code = $this->legacyCode($slice, $flag);
-        $spec = $this->states->spec($slice, $code);
-        $rank = $this->decline->rank($spec);
-        if ($spec->getValueType() !== 'flag' || $rank === null) {
-            throw new GameInvalidException('Game strike will outcome is invalid');
-        }
-
-        return ['code' => $code, 'rank' => $rank];
-    }
-
-    /**
-     * Единственный код состояния для старого флага decline.
-     *
-     * @param CharacterRuleSlice $slice Срез правил.
-     * @param string $flag Флаг.
-     *
-     * @return string Код состояния.
-     *
-     * @throws GameInvalidException Если код не найден или неоднозначен.
-     */
-    private function legacyCode(CharacterRuleSlice $slice, string $flag): string
-    {
-        $matched = null;
-        foreach ($slice->getLiveRules() as $rule) {
-            $spec = $rule->isSpecBroken() ? null : $rule->getSpec();
-            if (!$spec instanceof StateSpec || !$this->legacyMatches($spec, $flag)) {
-                continue;
-            }
-
-            if ($matched !== null) {
-                throw new GameInvalidException('Game strike will outcome is invalid');
-            }
-
-            $matched = $rule->getCode();
-        }
-
-        if (!is_string($matched)) {
-            throw new GameInvalidException('Game strike will outcome is invalid');
-        }
-
-        return $matched;
-    }
-
-    /**
-     * Соответствует ли состояние старому флагу decline.
-     *
-     * @param StateSpec $spec Спека состояния.
-     * @param string $flag Флаг.
-     *
-     * @return bool Признак соответствия.
-     */
-    private function legacyMatches(StateSpec $spec, string $flag): bool
-    {
-        return match ($flag) {
-            'unconscious' => $spec->isDeclineUnconscious(),
-            'disabled' => $spec->isDeclineDisabled(),
-            default => $spec->isDeclineWeakness(),
-        };
     }
 
     /**

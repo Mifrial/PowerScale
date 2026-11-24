@@ -29,8 +29,13 @@ final class RuleStateReferences
         }
 
         $problems = [];
+        $extra = (new StateSpecReferences())->messages($rules);
         foreach ($rules as $rule) {
-            $messages = $this->messages($rule, $types, $specs);
+            $messages = [
+                ...$this->messages($rule, $types, $specs),
+                ...($extra[$rule['code']] ?? []),
+            ];
+            $messages = array_values(array_unique($messages));
             if ($messages === []) {
                 continue;
             }

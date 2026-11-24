@@ -1,5 +1,12 @@
 import type { DimensionalFormula } from '@/modules/Roleplay/Rule/Dto/Ability/DimensionalFormula';
 
+/** Условие ветвления скалярной формулы. */
+export type ScalarCondition =
+  | { type: 'is_set'; field: string }
+  | { type: 'is_true'; field: string }
+  | { type: 'gte'; left: ScalarFormula; right: ScalarFormula }
+  | { type: 'state_present'; state_code: string };
+
 /** Формула скалярного поля. */
 export type ScalarFormula =
   | { type: 'fixed'; value: number }
@@ -16,4 +23,19 @@ export type ScalarFormula =
       characteristic_code_to: string;
     }
   /** Целое частное значения характеристики: «уменьшить на размер, затем к числу». */
-  | { type: 'characteristic_floor_div'; characteristic_code: string; divisor: number };
+  | { type: 'characteristic_floor_div'; characteristic_code: string; divisor: number }
+  /** Поле строки состояния: `value` или `parameters.<code>`. */
+  | { type: 'state_field'; field: string; state_code?: string | null }
+  /** Поле цели `state_modify`; вне его контекста — ошибка. */
+  | { type: 'target_field'; field: string }
+  /** Итог number sum/max-состояния. */
+  | { type: 'state_total'; state_code: string }
+  | { type: 'add'; items: ScalarFormula[] }
+  /** Левая свёртка: первый минус остальные. */
+  | { type: 'subtract'; items: ScalarFormula[] }
+  | { type: 'multiply'; items: ScalarFormula[] }
+  | { type: 'floor_div'; dividend: ScalarFormula; divisor: ScalarFormula }
+  | { type: 'min'; items: ScalarFormula[] }
+  | { type: 'max'; items: ScalarFormula[] }
+  | { type: 'clamp'; value: ScalarFormula; min?: ScalarFormula; max?: ScalarFormula }
+  | { type: 'if'; condition: ScalarCondition; then: ScalarFormula; else: ScalarFormula };

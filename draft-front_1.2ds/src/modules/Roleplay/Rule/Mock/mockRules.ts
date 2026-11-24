@@ -19,6 +19,7 @@ import { BLOOD_CLOTTING_RULE_CODE } from '@/modules/Roleplay/Rule/Constant/Abili
 import { DAMAGE_TYPE_FORMS } from '@/modules/Roleplay/Rule/Constant/DAMAGE_TYPE_FORMS';
 import type { DamageTypeSpec } from '@/modules/Roleplay/Rule/Dto/Damage/DamageTypeSpec';
 import type { RuleMechanicRef } from '@/modules/Roleplay/Rule/Dto/RuleMechanicRef';
+import type { ScalarFormula } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFormula';
 import { importedRuleNameService } from '@/modules/Roleplay/Rule/Service/Instance/importedRuleNameService';
 import { MockRuleCatalogMigrationService } from '@/modules/Roleplay/Rule/Mock/MockRuleCatalogMigrationService';
 import { keywords } from '@/modules/Roleplay/Keyword/Mock/mockKeywords';
@@ -33,6 +34,56 @@ function damageTypeSpec(code: string): DamageTypeSpec {
 function mechanic(mechanicId: number, mechanicPayload: RuleMechanicRef['mechanicPayload'] = null): RuleMechanicRef {
   return { mechanicId, mechanicPayload };
 }
+
+/** Кровопотеря раны: value − закрытость (зажим даёт минимум 1). */
+const WOUND_BLOOD_FORMULA: ScalarFormula = {
+  type: 'max',
+  items: [
+    { type: 'fixed', value: 0 },
+    {
+      type: 'subtract',
+      items: [
+        { type: 'state_field', field: 'value' },
+        {
+          type: 'if',
+          condition: { type: 'is_set', field: 'parameters.heldBy' },
+          then: {
+            type: 'max',
+            items: [
+              { type: 'fixed', value: 1 },
+              {
+                type: 'min',
+                items: [
+                  { type: 'state_field', field: 'value' },
+                  {
+                    type: 'add',
+                    items: [
+                      { type: 'state_field', field: 'parameters.bandage' },
+                      { type: 'state_field', field: 'parameters.clotting' },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          else: {
+            type: 'min',
+            items: [
+              { type: 'state_field', field: 'value' },
+              {
+                type: 'add',
+                items: [
+                  { type: 'state_field', field: 'parameters.bandage' },
+                  { type: 'state_field', field: 'parameters.clotting' },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    },
+  ],
+};
 
 let nextVersionId = 10;
 
@@ -1336,7 +1387,6 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
         icon_code: 'mdi-hand-back-left-outline',
         value_type: 'flag',
         aggregation: 'max',
-        decline_weakness: true,
         effects: [{ type: 'resource_limit_modify', resource_code: 'action-points', amount: -1 }],
       },
       keywordIds: [],
@@ -1354,7 +1404,6 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
         icon_code: 'mdi-emoticon-sick-outline',
         value_type: 'flag',
         aggregation: 'max',
-        decline_disabled: true,
         effects: [
           { type: 'characteristic_modify', characteristic_code: 'strength', amount: -3 },
           { type: 'characteristic_modify', characteristic_code: 'perception', amount: -3 },
@@ -1376,7 +1425,6 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
         icon_code: 'mdi-head-sync-outline',
         value_type: 'flag',
         aggregation: 'max',
-        decline_unconscious: true,
         effects: [{ type: 'resource_limit_set', resource_code: 'action-points', value: 0 }],
       },
       keywordIds: [],
@@ -1397,6 +1445,23 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
         aggregation: 'independent',
         action_codes: ['perevyazat', 'zazhat'],
         effects: [],
+        parameters: [
+          { code: 'bandage', type: 'int', default: 0, min: 0 },
+          { code: 'clotting', type: 'int', default: 0, min: 0 },
+          { code: 'internal', type: 'bool', default: false },
+          { code: 'aided', type: 'bool', default: false },
+          { code: 'heldBy', type: 'holder', default: null },
+        ],
+        ticks: [
+          {
+            type: 'parameter_check',
+            check_code: 'check-blood-clotting',
+            parameter: 'clotting',
+            on_success: 'add_rating',
+            clamp_max: 'value',
+          },
+          { type: 'state_add', target_state_code: 'blood-loss', amount: WOUND_BLOOD_FORMULA },
+        ],
       },
       keywordIds: [],
       mechanics: [],
@@ -1415,6 +1480,8 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
         value_type: 'number',
         aggregation: 'independent',
         maim: true,
+        check_code: 'check-injury',
+        check_difficulty_size: -1,
         effects: [
           { type: 'resource_limit_modify', resource_code: 'action-points', amount: -1, per_unit: true },
           {
@@ -1442,8 +1509,20 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
         icon_code: 'mdi-water',
         value_type: 'number',
         aggregation: 'sum',
-        blood_loss: true,
         effects: [],
+        ticks: [
+          { type: 'state_raise', target_state_code: 'exhaustion', every: 10, offset: 0 },
+          {
+            type: 'state_check',
+            check_code: 'check-injury',
+            target_state_code: 'maim',
+            at_least: 40,
+            step: 10,
+            difficulty: { kind: 'exponential', base: 2 },
+            write: 'failure',
+            when: 'increased',
+          },
+        ],
       },
       keywordIds: [],
       mechanics: [],
@@ -1460,8 +1539,8 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
         icon_code: 'mdi-fire',
         value_type: 'dimensional',
         aggregation: 'sum',
-        burning: true,
-        effects: [
+        effects: [],
+        ticks: [
           {
             type: 'damage_over_time',
             damage: { kind: 'value' },
@@ -1583,8 +1662,18 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
         icon_code: 'mdi-skull',
         value_type: 'flag',
         aggregation: 'independent',
-        poisoning: true,
         effects: [],
+        parameters: [
+          { code: 'strength', type: 'dimensional', default: { base: 1, size: 0 } },
+          {
+            code: 'periodicity',
+            type: 'periodicity',
+            default: { kind: 'literal', value: 1, step: 'turn' },
+          },
+          { code: 'decay', type: 'decay', default: { kind: 'fixed', value: 0 } },
+          { code: 'damage_type_code', type: 'damage_type', default: 'poison-1' },
+        ],
+        ticks: [{ type: 'damage_over_time', damage: { kind: 'parameter', parameter: 'strength' } }],
       },
       keywordIds: [],
       mechanics: [],
@@ -1712,6 +1801,8 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
         icon_code: 'mdi-face-woman-shimmer',
         value_type: 'number',
         aggregation: 'sum',
+        value_min: -3,
+        value_max: 3,
         effects: [
           {
             type: 'check_advantage',

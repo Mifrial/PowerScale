@@ -127,7 +127,7 @@ final class GameStrikeRules
         GameStrikeParticipants $participants,
         GameStrikeLayers $layers,
     ): void {
-        $this->hitCheck = new GameStrikeHitCheck($hitRoll, $slices);
+        $this->hitCheck = new GameStrikeHitCheck($hitRoll, new GameStateScale());
         $this->defense = new GameStrikeDefense($slices, $participants, $layers, $this->soaks, $this->cards);
         $this->rolls = new GameStrikeRolls(
             $hitRoll,

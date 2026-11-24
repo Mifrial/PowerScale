@@ -3418,11 +3418,6 @@
                     "summary": "Публичный контейнер модуля Roleplay/Mechanic."
                 },
                 {
-                    "name": "IBloodClotting",
-                    "path": "Interface/IBloodClotting.php",
-                    "summary": "Маркер свёртывания на карточке состояния. runEvent его не зовёт."
-                },
-                {
                     "name": "IBluntUnconscious",
                     "path": "Interface/IBluntUnconscious.php",
                     "summary": "Потеря сознания при пороге успеха и повреждении не ниже стойкости."

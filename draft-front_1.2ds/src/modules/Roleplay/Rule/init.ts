@@ -22,6 +22,8 @@ export { derivedCharacteristicService } from '@/modules/Roleplay/Rule/Service/In
 export { aggregateSourceDeltasService } from '@/modules/Roleplay/Rule/Service/Instance/aggregateSourceDeltasService';
 export { advantageDropService } from '@/modules/Roleplay/Rule/Service/Instance/advantageDropService';
 export { formatStateEffectsService } from '@/modules/Roleplay/Rule/Service/Instance/formatStateEffectsService';
+export { stateSpecQueryService } from '@/modules/Roleplay/Rule/Service/Instance/stateSpecQueryService';
+export { stateTickGraphService } from '@/modules/Roleplay/Rule/Service/Instance/stateTickGraphService';
 export { raceSpecService } from '@/modules/Roleplay/Rule/Service/Instance/raceSpecService';
 export { magicPathSpecService } from '@/modules/Roleplay/Rule/Service/Instance/magicPathSpecService';
 export { languageSpecService } from '@/modules/Roleplay/Rule/Service/Instance/languageSpecService';

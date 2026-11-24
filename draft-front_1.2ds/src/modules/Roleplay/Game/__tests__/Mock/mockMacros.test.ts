@@ -1,10 +1,16 @@
-import { describe, it, expect } from 'vitest';
+import { beforeEach, describe, it, expect } from 'vitest';
 import {
   mockCreateMacro,
   mockDeleteMacro,
   mockGetMyMacros,
   mockUpdateMacro,
 } from '@/modules/Roleplay/Game/Mock/mockMacros';
+import { mockLogout } from '@/modules/Core/Auth/Mock/mockAuth';
+
+beforeEach(async () => {
+  // Сессия общая для воркера (isolate: false): возвращаем дефолтного пользователя.
+  await mockLogout();
+});
 
 describe('mock macros', () => {
   it('возвращает сид текущего пользователя', async () => {

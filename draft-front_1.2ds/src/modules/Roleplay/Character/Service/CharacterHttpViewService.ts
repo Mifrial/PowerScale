@@ -16,8 +16,6 @@ import type { ResourceValue } from '@/modules/Roleplay/Character/Dto/ResourceVal
 import type { CharacterSenseValue } from '@/modules/Roleplay/Character/Dto/CharacterSenseValue';
 import type { CharacterStateValue } from '@/modules/Roleplay/Character/Dto/CharacterStateValue';
 import type { SenseStatus } from '@/modules/Roleplay/Rule/Enum/SenseStatus';
-import type { CharacterWound } from '@/modules/Roleplay/Character/Dto/CharacterWound';
-import type { CharacterWoundHolder } from '@/modules/Roleplay/Character/Dto/CharacterWoundHolder';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { CharacterBuildService } from '@/modules/Roleplay/Character/Service/CharacterBuildService';
 import type { CharacterEditorService } from '@/modules/Roleplay/Character/Service/CharacterEditorService';
@@ -127,6 +125,7 @@ export class CharacterHttpViewService {
       ageYears: typeof input.choices.ageYears === 'number' ? input.choices.ageYears : null,
       inventory: this.inventoryOf(input.choices.inventory),
       states: this.statesFromSheet(input.sheet.states),
+      stateFields: this.stateFieldsOf(input.sheet.stateFields),
       senses: this.sensesOf(input.sheet.senses),
       customRules: Array.isArray(input.choices.customRules)
         ? (input.choices.customRules as CharacterVersion['customRules'])
@@ -582,27 +581,78 @@ export class CharacterHttpViewService {
 
   private stateFromSheet(row: unknown): CharacterStateValue {
     const record = this.recordOf(row);
-    const nested = this.objectOf(record.wound);
-    const sidecar = nested ?? record;
-    const wound = this.woundFromSheet(sidecar, nested !== null);
     const id = this.stateIdOf(record.id);
+    const parameters = this.objectOf(record.parameters);
 
     return {
       ...(id !== undefined ? { id } : {}),
       stateRuleCode: this.stringOf(record.stateRuleCode),
       ...(typeof record.value === 'number' ? { value: record.value } : {}),
       ...this.dimensionalStateValue(record),
-      ...(record.poison && typeof record.poison === 'object'
-        ? { poison: record.poison as CharacterStateValue['poison'] }
-        : {}),
-      ...(typeof record.dotTurnsLeft === 'number' ? { dotTurnsLeft: record.dotTurnsLeft } : {}),
+      ...(parameters ? { parameters } : {}),
+      ...(typeof record.sourceRuleCode === 'string' ? { sourceRuleCode: record.sourceRuleCode } : {}),
       ...(record.runtime === true ? { runtime: true } : {}),
       ...(typeof record.runtimeId === 'string' ? { runtimeId: record.runtimeId } : {}),
       ...(typeof record.boundSustainId === 'string' ? { boundSustainId: record.boundSustainId } : {}),
       ...(typeof record.boundSourceKey === 'string' ? { boundSourceKey: record.boundSourceKey } : {}),
       ...(record.maim && typeof record.maim === 'object' ? { maim: record.maim as CharacterStateValue['maim'] } : {}),
-      ...(wound ? { wound } : {}),
     };
+  }
+
+  /** Эффективная проекция состояний из PHP-листа. */
+  private stateFieldsOf(raw: unknown): CharacterVersion['stateFields'] {
+    const record = this.objectOf(raw);
+    if (!record) return undefined;
+    const fields: NonNullable<CharacterVersion['stateFields']> = {};
+    for (const [code, entry] of Object.entries(record)) {
+      const value = this.objectOf(entry);
+      const rows = Array.isArray(value?.rows) ? value.rows : [];
+      const mapped = rows.flatMap((row) => {
+        const item = this.objectOf(row);
+        if (!item) return [];
+        const parameters = this.objectOf(item.parameters) ?? {};
+        const value = item.value;
+        const field: NonNullable<CharacterVersion['stateFields']>[string]['rows'][number] = {
+          stateRuleCode: code,
+          parameters,
+        };
+        if (typeof item.id === 'number') field.id = item.id;
+        if (item.runtime === true) field.runtime = true;
+        if (typeof item.runtimeId === 'string') field.runtimeId = item.runtimeId;
+        if (typeof item.sourceRuleCode === 'string') field.sourceRuleCode = item.sourceRuleCode;
+        if (typeof item.boundSourceKey === 'string') field.boundSourceKey = item.boundSourceKey;
+        if (typeof item.boundSustainId === 'string') field.boundSustainId = item.boundSustainId;
+        if (item.derived === true) field.derived = true;
+        if (item.suppressed === true) field.suppressed = true;
+        if (typeof value === 'number') field.value = value;
+        else if (value && typeof value === 'object') {
+          const pair = value as { base?: unknown; size?: unknown };
+          if (typeof pair.base === 'number' && typeof pair.size === 'number') {
+            field.value = { base: pair.base, size: pair.size };
+          }
+        }
+        if (typeof item.period === 'number') field.period = item.period;
+        if (typeof item.damage === 'number') field.damage = item.damage;
+        else if (item.damage && typeof item.damage === 'object') {
+          const pair = item.damage as { base?: unknown; size?: unknown };
+          if (typeof pair.base === 'number' && typeof pair.size === 'number') {
+            field.damage = { base: pair.base, size: pair.size };
+          }
+        }
+        if (item.decay && typeof item.decay === 'object') {
+          field.decay = item.decay as NonNullable<typeof field.decay>;
+        }
+        if (typeof item.duration === 'number' || item.duration === null) field.duration = item.duration;
+
+        return [field];
+      });
+      fields[code] = {
+        rows: mapped,
+        ...(typeof value?.total === 'number' ? { total: value.total } : {}),
+      };
+    }
+
+    return fields;
   }
 
   private dimensionalStateValue(
@@ -616,39 +666,6 @@ export class CharacterHttpViewService {
     if (typeof pair.base !== 'number' || typeof pair.size !== 'number') return {};
 
     return { dimensionalValue: { base: pair.base, size: pair.size } };
-  }
-
-  private woundFromSheet(sidecar: Record<string, unknown>, nested: boolean): CharacterWound | undefined {
-    const hasSidecar =
-      nested ||
-      'bandage' in sidecar ||
-      'clotting' in sidecar ||
-      'internal' in sidecar ||
-      'aided' in sidecar ||
-      'heldBy' in sidecar;
-    if (!hasSidecar) return undefined;
-
-    return {
-      bandage: typeof sidecar.bandage === 'number' ? sidecar.bandage : 0,
-      clotting: typeof sidecar.clotting === 'number' ? sidecar.clotting : 0,
-      internal: sidecar.internal === true,
-      aided: sidecar.aided === true,
-      heldBy: this.heldByFromSheet(sidecar.heldBy),
-    };
-  }
-
-  private heldByFromSheet(raw: unknown): CharacterWound['heldBy'] {
-    if (raw === null || raw === undefined || raw === '') return null;
-    if (typeof raw === 'string') return raw;
-    const record = this.objectOf(raw);
-    if (!record) return null;
-    const kind = record.kind;
-    const id = record.id;
-    if ((kind === 'character' || kind === 'npc') && typeof id === 'number' && id >= 1) {
-      return { kind, id } satisfies CharacterWoundHolder;
-    }
-
-    return null;
   }
 
   private objectOf(value: unknown): Record<string, unknown> | null {

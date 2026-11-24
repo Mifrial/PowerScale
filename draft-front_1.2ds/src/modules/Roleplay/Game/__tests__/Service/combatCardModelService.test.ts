@@ -99,7 +99,15 @@ const STATE_RULES: Rule[] = [
   stateRule(60, 'wound', 'Рана', 'number', 'independent'),
   stateRule(61, 'burning', 'Горение', 'dimensional', 'sum'),
   stateRule(63, 'stunned', 'Оглушение', 'number', 'sum'),
-  stateRule(65, 'poisoning', 'Отравление', 'flag', 'independent'),
+  {
+    ...stateRule(65, 'poisoning', 'Отравление', 'flag', 'independent'),
+    spec: {
+      icon_code: 'mdi-star',
+      value_type: 'flag',
+      aggregation: 'independent',
+      ticks: [{ type: 'damage_over_time', damage: { kind: 'parameter', parameter: 'strength' } }],
+    },
+  },
 ];
 
 describe('combatCardModel: резолюция entity', () => {
@@ -650,7 +658,7 @@ describe('combatStatePicker', () => {
         valueType: 'number',
         aggregation: 'independent',
       }),
-    ).toEqual({ value: 1, wound: woundInstanceService.emptyWound() });
+    ).toEqual({ value: 1, parameters: woundInstanceService.emptyWound() });
     expect(
       combatCardModelService.defaultStateEntry({
         ruleCode: 'r',
@@ -668,7 +676,17 @@ describe('combatStatePicker', () => {
       name: 'Отравление',
       description: '',
       spaceId: 1,
-      spec: { value_type: 'flag' as const, aggregation: 'independent' as const, poisoning: true, effects: [] },
+      spec: {
+        value_type: 'flag' as const,
+        aggregation: 'independent' as const,
+        effects: [],
+        ticks: [
+          {
+            type: 'damage_over_time' as const,
+            damage: { kind: 'parameter' as const, parameter: 'strength' },
+          },
+        ],
+      },
       keywordIds: [],
       mechanics: [],
       createdAt: 1767225600,
@@ -685,7 +703,7 @@ describe('combatStatePicker', () => {
         },
         [poisoningState],
       ),
-    ).toEqual({ poison: { poisonRuleCode: null, strength: { base: 1, size: 0 } } });
+    ).toEqual({ parameters: { strength: { base: 1, size: 0 } } });
     expect(
       combatCardModelService.defaultStateEntry(
         {
@@ -717,7 +735,12 @@ describe('combatStatePicker', () => {
         ],
       ),
     ).toMatchObject({
-      poison: { poisonRuleCode: 'poison-scorpion', damage_type_code: 'poison-1', strength: { base: 3, size: 1 } },
+      sourceRuleCode: 'poison-scorpion',
+      parameters: {
+        damage_type_code: 'poison-1',
+        strength: { base: 3, size: 1 },
+        periodicity: { kind: 'literal', value: 2, step: 'turn' },
+      },
     });
   });
 

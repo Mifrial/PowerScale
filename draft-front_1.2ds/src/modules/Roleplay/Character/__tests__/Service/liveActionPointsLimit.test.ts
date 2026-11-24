@@ -74,6 +74,49 @@ describe('liveActionPointsLimit', () => {
     expect(next).not.toBe(sheet);
   });
 
+  it('Не удваивает штраф состояния, уже материализованный в бонусах ресурса', () => {
+    const clean: CharacterVersion = {
+      ...base,
+      states: [],
+      stateFields: undefined,
+      resources: base.resources.map((resource) =>
+        resource.ruleCode === 'action-points' ? { ...resource, bonuses: [] } : resource,
+      ),
+    };
+    const values = stateRuntimeEffectsService.effectiveCharacteristicValues(clean, rules);
+    const cleanResource = clean.resources.find((resource) => resource.ruleCode === 'action-points');
+    if (!cleanResource) throw new Error('action-points');
+    const cleanLimit = liveActionPointsLimitService.liveAutoResourceLimit(
+      cleanResource,
+      clean,
+      rules,
+      values,
+      'action-points',
+    );
+
+    const maimedResource = {
+      ruleCode: 'action-points',
+      current: { base: 1, size: 0 },
+      base: { base: 5, size: 0 },
+      bonuses: [{ sourceRuleCode: MAIM_STATE_CODE, sourceLabel: null, delta: -4 }],
+    };
+    const maimed: CharacterVersion = {
+      ...clean,
+      states: [{ stateRuleCode: MAIM_STATE_CODE, value: 4 }],
+      stateFields: {
+        [MAIM_STATE_CODE]: { rows: [{ stateRuleCode: MAIM_STATE_CODE, value: 4, parameters: {} }] },
+      },
+      resources: [maimedResource],
+    };
+    const view = liveActionPointsLimitService.liveAutoResourceView(maimed, rules, values, maimedResource);
+
+    expect(
+      liveActionPointsLimitService.liveAutoResourceLimit(maimedResource, maimed, rules, values, 'action-points'),
+    ).toBe(cleanLimit - 4);
+    expect(view?.limit).toBe(cleanLimit - 4);
+    expect(view?.bonuses.filter((bonus) => bonus.delta === -4)).toHaveLength(1);
+  });
+
   it('Берёт авторитетное значение характеристики из листа PHP', () => {
     // Без эффектов состояний: проверяем именно авторитетное значение листа,
     // а пересчёт производных под состояниями покрыт тестом «Обессилен».
@@ -99,20 +142,47 @@ describe('liveActionPointsLimit', () => {
     expect(next).toBe(sheet + 2);
   });
 
-  it('увечья складывают помехи на попадание, Силу и Ловкость, не на Волю', () => {
+  it('увечья одного источника дают сильнейшую помеху, а не сумму', () => {
     const one = withMaim(base, 2);
     const two = withMaim(one, 3);
     expect(stateRuntimeEffectsService.checkAdvantageFromStates(one, rules, { kind: 'hit' })).toBe(-2);
-    expect(stateRuntimeEffectsService.checkAdvantageFromStates(two, rules, { kind: 'hit' })).toBe(-5);
+    expect(stateRuntimeEffectsService.checkAdvantageFromStates(two, rules, { kind: 'hit' })).toBe(-3);
     expect(
       stateRuntimeEffectsService.checkAdvantageFromStates(two, rules, { kind: 'characteristic', code: 'strength' }),
-    ).toBe(-5);
+    ).toBe(-3);
     expect(
       stateRuntimeEffectsService.checkAdvantageFromStates(two, rules, { kind: 'characteristic', code: 'dexterity' }),
-    ).toBe(-5);
+    ).toBe(-3);
     expect(
       stateRuntimeEffectsService.checkAdvantageFromStates(two, rules, { kind: 'characteristic', code: 'willpower' }),
     ).toBe(0);
     expect(stateRuntimeEffectsService.checkAdvantageFromStates(two, rules)).toBe(0);
+  });
+
+  it('два увечья одного источника режут лимит ОД на сильнейший штраф', () => {
+    const clean: CharacterVersion = {
+      ...base,
+      states: [],
+      stateFields: undefined,
+      resources: base.resources.map((resource) =>
+        resource.ruleCode === 'action-points' ? { ...resource, bonuses: [] } : resource,
+      ),
+    };
+    const values = stateRuntimeEffectsService.effectiveCharacteristicValues(clean, rules);
+    const cleanResource = clean.resources.find((resource) => resource.ruleCode === 'action-points');
+    if (!cleanResource) throw new Error('action-points');
+    const cleanLimit = liveActionPointsLimitService.liveAutoResourceLimit(
+      cleanResource,
+      clean,
+      rules,
+      values,
+      'action-points',
+    );
+    const twoMaims = withMaim(withMaim(clean, 4), 1);
+    const resource = { ...cleanResource, bonuses: [] };
+
+    expect(liveActionPointsLimitService.liveAutoResourceLimit(resource, twoMaims, rules, values, 'action-points')).toBe(
+      cleanLimit - 4,
+    );
   });
 });

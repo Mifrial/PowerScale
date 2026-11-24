@@ -73,7 +73,7 @@ function modesLabel(): string {
       <div v-if="parent" class="text-body-2 mt-1">
         Наследует: <strong>{{ parent.name }}</strong> ({{ parent.code }})
       </div>
-      <div v-if="characteristic" class="text-body-2 mt-1">
+      <div v-if="characteristic && !spec.roll_pool" class="text-body-2 mt-1">
         Пул: <strong>{{ characteristic.name }}</strong>
       </div>
       <div v-if="versusLabel" class="text-body-2 mt-1">{{ versusLabel }}</div>
@@ -101,6 +101,14 @@ function modesLabel(): string {
       <div v-else-if="spec.attached_rule_codes" class="text-body-2 mt-1">Правила броска: нет (не наследует)</div>
       <div v-if="failureRules.length" class="text-body-2 mt-1">
         При провале: <strong>{{ failureRules.map((item) => item.name).join(', ') }}</strong>
+      </div>
+      <div v-if="spec.roll_pool" class="text-body-2 mt-1">
+        Пул карточки:
+        <strong>{{ spec.roll_pool.dice_count }}к{{ spec.roll_pool.die_faces ?? '—' }}</strong>
+        <span v-if="spec.roll_pool.size"> · размер {{ spec.roll_pool.size }}</span>
+      </div>
+      <div v-else-if="spec.characteristic_code" class="text-body-2 mt-1">
+        Пул: из характеристики «{{ characteristic?.name ?? spec.characteristic_code }}».
       </div>
       <div v-if="spec.allow_characteristic_override" class="text-body-2 mt-1">
         На запуске можно подменить характеристику.

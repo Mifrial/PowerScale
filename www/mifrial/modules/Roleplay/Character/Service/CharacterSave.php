@@ -19,6 +19,7 @@ use Mifrial\Roleplay\Character\Exception\CharacterSaveRejectedException;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacters;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
+use Mifrial\Roleplay\Character\Service\Runtime\Character;
 use Mifrial\Roleplay\Character\Service\Save\CharacterChoiceAssembler;
 use Mifrial\Roleplay\Character\Service\Save\CharacterSaveAssembly;
 use Mifrial\Roleplay\Character\Service\Save\CharacterSaveKeys;
@@ -486,6 +487,8 @@ final class CharacterSave
      */
     private function savedView(CharacterRecord $record): array
     {
+        $slice = $this->ruleSlices->get($record->getSpaceId(), $record->getRulesRevision());
+
         return [
             'id' => $record->getId(),
             'name' => $record->getName(),
@@ -494,7 +497,7 @@ final class CharacterSave
             'active' => $record->isActive(),
             'actualVersion' => $record->getActualVersion(),
             'choices' => $record->getChoices(),
-            'sheet' => $record->getSheet(),
+            'sheet' => Character::fromRecord($record, $slice, $this->sheets)->getSheet(),
             'validation' => ['valid' => true, 'problems' => []],
         ];
     }
