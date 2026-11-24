@@ -1,20 +1,25 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import type { FilterValue } from '@/modules/Core/UI/Dto/Filter/Values/FilterValue';
+import FilterBar from '@/modules/Core/UI/Component/FilterBar.vue';
 import type { SceneSummary } from '@/modules/Roleplay/Scene/Dto/SceneSummary';
+import { sceneFilterFields } from '@/modules/Roleplay/Scene/Constant/Grid/scenes/filterFields';
 import { getSceneApi } from '@/modules/Roleplay/Scene/init';
 import { SceneApiError } from '@/modules/Roleplay/Scene/Service/SceneApiError';
 import { sceneSnapshotFactory } from '@/modules/Roleplay/Scene/Service/Instance/sceneSnapshotFactory';
 
 const router = useRouter();
+const filters = ref<Record<string, FilterValue>>({});
 const scenes = ref<SceneSummary[]>([]);
 const total = ref(0);
 const loading = ref(false);
 const creating = ref(false);
 const error = ref<string | null>(null);
-const q = ref('');
-const includeArchived = ref(false);
 let requestId = 0;
+
+const query = computed(() => (typeof filters.value.q === 'string' ? filters.value.q.trim() : ''));
+const isArchived = computed(() => filters.value.isArchived === true);
 
 onMounted(load);
 
@@ -26,8 +31,8 @@ async function load(): Promise<void> {
     const page = await getSceneApi().findPage({
       limit: 50,
       offset: 0,
-      q: q.value.trim() === '' ? undefined : q.value.trim(),
-      isArchived: includeArchived.value,
+      q: query.value || undefined,
+      isArchived: isArchived.value,
     });
     if (current !== requestId) return;
     scenes.value = page.items;
@@ -55,6 +60,11 @@ async function create(): Promise<void> {
   }
 }
 
+function onFilterChange(value: Record<string, FilterValue>): void {
+  filters.value = value;
+  void load();
+}
+
 function open(id: number): void {
   void router.push({ name: 'SceneDetail', params: { id } });
 }
@@ -69,40 +79,31 @@ function messageOf(exception: unknown): string {
 </script>
 
 <template>
-  <v-container fluid class="pa-6">
-    <div class="d-flex align-center mb-4 ga-4">
-      <div>
-        <h1 class="text-h5">Локации</h1>
-        <div class="text-body-2 text-medium-emphasis">Авторские поля для сцен</div>
-      </div>
-      <v-spacer />
-      <v-btn color="primary" prepend-icon="mdi-plus" :loading="creating" @click="create"> Новая локация </v-btn>
-    </div>
+  <v-container>
+    <Teleport to="#editor-actions" defer>
+      <v-btn color="primary" size="small" prepend-icon="mdi-plus" :loading="creating" @click="create">
+        Новая локация
+      </v-btn>
+      <v-btn variant="tonal" size="small" prepend-icon="mdi-refresh" :loading="loading" @click="load">Обновить</v-btn>
+    </Teleport>
 
-    <v-card variant="outlined">
+    <v-card>
       <v-card-text>
-        <div class="d-flex align-center ga-3 mb-4 flex-wrap">
-          <v-text-field
-            v-model="q"
-            label="Поиск"
-            prepend-inner-icon="mdi-magnify"
-            density="compact"
-            hide-details
-            class="flex-grow-1"
-            @keyup.enter="load"
-          />
-          <v-switch v-model="includeArchived" label="Архив" density="compact" hide-details @update:model-value="load" />
-          <v-btn variant="tonal" prepend-icon="mdi-refresh" @click="load">Обновить</v-btn>
-        </div>
+        <FilterBar
+          :fields="sceneFilterFields"
+          :model-value="filters"
+          placeholder="Поиск локаций"
+          @update:model-value="onFilterChange"
+        />
 
-        <v-alert v-if="error" type="error" variant="tonal" class="mb-4">
+        <v-alert v-if="error" type="error" variant="tonal" class="mt-4">
           {{ error }}
           <v-btn variant="text" size="small" @click="load">Повторить</v-btn>
         </v-alert>
 
-        <v-progress-linear v-if="loading" indeterminate class="mb-4" />
+        <v-progress-linear v-if="loading" indeterminate class="mt-4" />
 
-        <v-table v-if="scenes.length > 0">
+        <v-table v-if="scenes.length > 0" class="mt-4">
           <thead>
             <tr>
               <th>Название</th>
@@ -128,7 +129,9 @@ function messageOf(exception: unknown): string {
           </tbody>
         </v-table>
 
-        <v-alert v-else-if="!loading" type="info" variant="tonal"> Пока нет локаций. Создайте первую. </v-alert>
+        <v-alert v-else-if="!loading" type="info" variant="tonal" class="mt-4">
+          Пока нет локаций. Создайте первую.
+        </v-alert>
 
         <div v-if="total > scenes.length" class="text-caption text-medium-emphasis mt-3">
           Показано {{ scenes.length }} из {{ total }}
