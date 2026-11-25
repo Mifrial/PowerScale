@@ -12,6 +12,8 @@ function detail(): SceneDetail {
     description: 'Двор',
     resolution: 64,
     schemaVersion: 1,
+    lighting: 'dusk',
+    weather: 'rain',
     isArchived: false,
     version: 4,
     updatedBy: 3,
@@ -54,6 +56,8 @@ describe('SceneDraftMapper', () => {
     expect(draft.id).toBe(7);
     expect(draft.version).toBe(4);
     expect(draft.activeBoardId).toBe(10);
+    expect(draft.lighting).toBe('dusk');
+    expect(draft.weather).toBe('rain');
     expect(draft.boards[0].filePublicId).toBe('file-a');
     expect(draft.elements[0].assetPublicId).toBe('file-b');
     expect(draft.elements[0].shape).toEqual({ type: 'point', x: 10, y: 20 });
@@ -63,6 +67,8 @@ describe('SceneDraftMapper', () => {
     const snapshot = mapper.toSnapshot(mapper.fromDetail(detail()));
 
     expect(snapshot.name).toBe('Таверна');
+    expect(snapshot.lighting).toBe('dusk');
+    expect(snapshot.weather).toBe('rain');
     expect(snapshot.boards[0].filePublicId).toBe('file-a');
     expect(snapshot.elements[0].props.label).toBe('Бочка');
     expect(snapshot.elements[0].props.assetPublicId).toBe('file-b');

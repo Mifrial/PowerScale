@@ -15,6 +15,8 @@ function draftWithStairs(targetBoardId: number | null) {
     description: '',
     resolution: 64,
     schemaVersion: 1,
+    lighting: 'day',
+    weather: 'none',
     isArchived: false,
     version: 1,
     updatedBy: null,

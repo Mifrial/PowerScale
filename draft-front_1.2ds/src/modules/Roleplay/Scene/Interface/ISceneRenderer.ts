@@ -4,6 +4,7 @@ import type { SceneOverlayPaint } from '@/modules/Roleplay/Scene/Dto/SceneOverla
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
+import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { SceneVertexTarget } from '@/modules/Roleplay/Scene/Dto/SceneVertexTarget';
 import type { SceneViewport } from '@/modules/Roleplay/Scene/Dto/SceneViewport';
 
@@ -29,6 +30,8 @@ export interface ISceneRenderer {
   setVertexFocus(target: SceneVertexTarget | null): void;
   /** Предварительная фигура во время протяжки; null — убрать превью. */
   setDraft(shape: SceneShape | null): void;
+  /** Освещение и погода локации: вода, тон мира и дождь. */
+  setSceneStyle(style: SceneStyle): void;
   /** Общая анимация сцены: огонь, вода и след; работает в preview/play. */
   setSceneAnimation(enabled: boolean): void;
   /** Анимация воды: специализированная настройка поверх общей. */

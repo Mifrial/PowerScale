@@ -167,8 +167,8 @@ export function useSceneDraft(initial: SceneDetail) {
     draft.value.elements = [...draft.value.elements];
   }
 
-  /** Имя и описание локации. */
-  function setMeta(patch: Partial<Pick<SceneDraft, 'name' | 'description'>>): void {
+  /** Имя, описание, освещение и погода локации. */
+  function setMeta(patch: Partial<Pick<SceneDraft, 'name' | 'description' | 'lighting' | 'weather'>>): void {
     Object.assign(draft.value, patch);
     markDirty();
   }

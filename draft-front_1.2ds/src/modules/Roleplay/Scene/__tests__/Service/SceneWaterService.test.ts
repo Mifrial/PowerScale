@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
+import { SCENE_LIGHTING_PRESETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_LIGHTING_PRESETS';
+import { SCENE_WATER_LIGHT } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_LIGHT';
 import { RIVER_WATER_MOODS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_RIVER';
+import { SCENE_WEATHER_PRESETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WEATHER_PRESETS';
 import type { RiverWaterMood } from '@/modules/Roleplay/Scene/Enum/RiverWaterMood';
 import { SceneCurveService } from '@/modules/Roleplay/Scene/Service/SceneCurveService';
 import { SceneRibbonService } from '@/modules/Roleplay/Scene/Service/SceneRibbonService';
@@ -192,5 +195,22 @@ describe('SceneWaterService: настроение реки', () => {
     expect(RIVER_WATER_MOODS.calm.patchScaleShare).toBeLessThan(RIVER_WATER_MOODS.storm.patchScaleShare);
     expect(RIVER_WATER_MOODS.calm.sparkleGlintShare).toBeGreaterThan(RIVER_WATER_MOODS.storm.sparkleGlintShare);
     expect(RIVER_WATER_MOODS.calm.ambientShare).toBeLessThan(RIVER_WATER_MOODS.storm.ambientShare);
+  });
+
+  it('оставляет дневной свет прежним, а сумерки и ночь делают темнее', () => {
+    expect(SCENE_LIGHTING_PRESETS.day.sun).toEqual(SCENE_WATER_LIGHT.sun);
+    expect(SCENE_LIGHTING_PRESETS.day.sunColor).toEqual(SCENE_WATER_LIGHT.sunColor);
+    expect(SCENE_LIGHTING_PRESETS.day.skyColor).toEqual(SCENE_WATER_LIGHT.skyColor);
+    expect(SCENE_LIGHTING_PRESETS.dusk.glintShare).toBeLessThan(SCENE_LIGHTING_PRESETS.day.glintShare);
+    expect(SCENE_LIGHTING_PRESETS.night.glintShare).toBeLessThan(SCENE_LIGHTING_PRESETS.dusk.glintShare);
+    expect(SCENE_LIGHTING_PRESETS.night.worldBrightness).toBeLessThan(SCENE_LIGHTING_PRESETS.dusk.worldBrightness);
+  });
+
+  it('дождь приглушает блики и включает рябь, а без эффекта их нет', () => {
+    expect(SCENE_WEATHER_PRESETS.rain.glintShare).toBeLessThan(SCENE_WEATHER_PRESETS.none.glintShare);
+    expect(SCENE_WEATHER_PRESETS.rain.rippleBump).toBeGreaterThan(0);
+    expect(SCENE_WEATHER_PRESETS.none.rippleBump).toBe(0);
+    expect(SCENE_WEATHER_PRESETS.none.dropCount).toBe(0);
+    expect(SCENE_WEATHER_PRESETS.rain.dropCount).toBeGreaterThan(0);
   });
 });

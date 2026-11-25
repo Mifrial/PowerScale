@@ -1,4 +1,4 @@
-import { Application, Container, Geometry, Graphics, Mesh, Sprite, Texture } from 'pixi.js';
+import { Application, ColorMatrixFilter, Container, Geometry, Graphics, Mesh, Sprite, Texture } from 'pixi.js';
 import type { Shader } from 'pixi.js';
 import type { ImageContentBox } from '@/modules/Core/File/Dto/ImageContentBox';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
@@ -16,6 +16,7 @@ import type { SceneNavRoute, SceneNavSegment } from '@/modules/Roleplay/Scene/Dt
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
+import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { SceneVertexPart, SceneVertexTarget } from '@/modules/Roleplay/Scene/Dto/SceneVertexTarget';
 import type { SceneViewport } from '@/modules/Roleplay/Scene/Dto/SceneViewport';
 import type { SceneLayerName } from '@/modules/Roleplay/Scene/Enum/SceneLayerName';
@@ -35,7 +36,10 @@ import {
   sceneSilhouetteShape,
   type SceneWorldFootprint,
 } from '@/modules/Roleplay/Scene/Service/SceneDecorFootprint';
+import { SCENE_LIGHTING_PRESETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_LIGHTING_PRESETS';
+import { SCENE_WEATHER_PRESETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WEATHER_PRESETS';
 import { SceneGrassMeshService } from '@/modules/Roleplay/Scene/Service/SceneGrassMeshService';
+import { SceneRainService } from '@/modules/Roleplay/Scene/Service/SceneRainService';
 import { SceneGrassService } from '@/modules/Roleplay/Scene/Service/SceneGrassService';
 import { SceneGrassShader } from '@/modules/Roleplay/Scene/Service/SceneGrassShader';
 import type { SceneGrassShaderHandle } from '@/modules/Roleplay/Scene/Service/SceneGrassShader';
@@ -97,6 +101,10 @@ interface SceneFieldRender {
   boardId: number;
   group: Container;
   layers: Partial<Record<SceneLayerName, Container>>;
+  /** Содержательные слои: на них ложится тонировка освещения. */
+  content: Container;
+  /** Фильтр тонировки этажа; в дневном свете отключён. */
+  tint: ColorMatrixFilter;
   /** Масштаб этажа в мире корня. */
   scale: number;
 }
@@ -236,6 +244,12 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   private readonly water = new SceneWaterService(this.materials);
 
+  /** Дождь поверх мира: капли живут в координатах экрана. */
+  private readonly rain = new SceneRainService();
+
+  /** Освещение и погода локации; по умолчанию день без эффектов. */
+  private style: SceneStyle = { lighting: 'day', weather: 'none' };
+
   private readonly waterObstacles = new SceneWaterObstacleService();
 
   private waterNodes: WaterEntry[] = [];
@@ -276,6 +290,16 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
   };
 
+  private rainTickerActive = false;
+
+  private readonly handleRainTick = (ticker: { deltaMS: number }): void => {
+    if (this.app === null) {
+      return;
+    }
+
+    this.rain.update(Math.min(ticker.deltaMS, 50) / 1000, this.app.screen.width, this.app.screen.height);
+  };
+
   private readonly handleFireTick = (ticker: { deltaMS: number }): void => {
     // Ограничение шага то же, что у воды: после долгого кадра пламя чуть
     // отстанет, но не дёрнется разом на всю паузу.
@@ -289,6 +313,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.syncWaterAnimation();
     this.syncFireTicker();
     this.syncTrailTicker();
+    this.syncRainTicker();
   };
 
   private trailTickerActive = false;
@@ -339,6 +364,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
     host.appendChild(app.canvas);
     this.app = app;
     this.createWorld();
+    this.rain.setPreset(SCENE_WEATHER_PRESETS[this.style.weather]);
+    app.stage.addChild(this.rain.view);
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
   }
 
@@ -397,6 +424,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.dpr = dpr;
     this.app.renderer.resolution = dpr;
     this.app.renderer.resize(Math.max(width, 1), Math.max(height, 1));
+    // Капли живут в координатах экрана: после смены размера их надо
+    // перерисовать, даже если анимация выключена.
+    this.rain.update(0, this.app.screen.width, this.app.screen.height);
     this.render();
   }
 
@@ -479,6 +509,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.requestFrame();
     this.syncWaterAnimation();
     this.syncFireTicker();
+    this.syncRainTicker();
   }
 
   /**
@@ -619,6 +650,28 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.syncWaterAnimation();
     this.syncFireTicker();
     this.syncTrailTicker();
+    this.syncRainTicker();
+  }
+
+  /**
+   * Освещение и погода локации.
+   *
+   * Стиль обновляет юниформы уже созданных шейдеров и тонировку этажей, а не
+   * пересобирает мир: селект в панели должен отзываться сразу.
+   */
+  setSceneStyle(style: SceneStyle): void {
+    if (this.style.lighting === style.lighting && this.style.weather === style.weather) {
+      return;
+    }
+
+    this.style = style;
+    this.water.setStyle(style);
+    for (const field of this.fields) {
+      this.applyFieldTint(field);
+    }
+    this.rain.setPreset(SCENE_WEATHER_PRESETS[style.weather]);
+    this.syncRainTicker();
+    this.requestFrame();
   }
 
   /** Анимация воды — специализированная настройка поверх общей. */
@@ -820,13 +873,35 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.syncTicker(hidden);
   }
 
-  /** Общий тикер кадра: вода, огонь и затухающий след делят один цикл. */
+  /** Тикер дождя: погода дождливая, анимация включена, вкладка видима. */
+  private syncRainTicker(): void {
+    if (this.app === null) {
+      return;
+    }
+
+    const hidden = typeof document !== 'undefined' && document.hidden;
+    const shouldRun = this.animationEnabled && this.style.weather === 'rain' && !hidden;
+    if (shouldRun && !this.rainTickerActive) {
+      this.app.ticker.add(this.handleRainTick, this);
+      this.rainTickerActive = true;
+    } else if (!shouldRun && this.rainTickerActive) {
+      this.app.ticker.remove(this.handleRainTick, this);
+      this.rainTickerActive = false;
+    }
+
+    this.syncTicker(hidden);
+  }
+
+  /** Общий тикер кадра: вода, огонь, след и дождь делят один цикл. */
   private syncTicker(hidden: boolean): void {
     if (this.app === null) {
       return;
     }
 
-    if (!hidden && (this.waterTickerActive || this.fireTickerActive || this.trailTickerActive)) {
+    if (
+      !hidden &&
+      (this.waterTickerActive || this.fireTickerActive || this.trailTickerActive || this.rainTickerActive)
+    ) {
       // Тикер отрисует кадр сам; запрошенный rAF больше не нужен.
       this.cancelFrame();
       this.app.ticker.start();
@@ -863,6 +938,11 @@ export class PixiSceneRenderer implements ISceneRenderer {
       this.trailTickerActive = false;
     }
 
+    if (this.rainTickerActive) {
+      this.app.ticker.remove(this.handleRainTick, this);
+      this.rainTickerActive = false;
+    }
+
     this.app.ticker.stop();
   }
 
@@ -882,6 +962,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.grassTextures.destroy();
     this.decor.destroy();
     this.water.destroy();
+    this.rain.destroy();
     if (this.app !== null) {
       this.app.canvas.removeEventListener('webglcontextlost', this.handleContextLost);
       this.app.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
@@ -918,7 +999,17 @@ export class PixiSceneRenderer implements ISceneRenderer {
    * Порядок снизу вверх повторяет мир: подложка, сетка, террейн, вода,
    * острова, опоры, препятствия, проёмы, пол, декор, крыши и служебные слои.
    */
-  private createFieldLayers(group: Container): Partial<Record<SceneLayerName, Container>> {
+  private createFieldLayers(group: Container): {
+    layers: Partial<Record<SceneLayerName, Container>>;
+    content: Container;
+    tint: ColorMatrixFilter;
+  } {
+    const content = new Container();
+    content.label = 'scene-content';
+    group.addChild(content);
+    const service = new Container();
+    service.label = 'scene-service';
+    group.addChild(service);
     const order: SceneLayerName[] = [
       'backdrop',
       'grid',
@@ -941,17 +1032,44 @@ export class PixiSceneRenderer implements ISceneRenderer {
       'gizmos',
     ];
     const layers: Partial<Record<SceneLayerName, Container>> = {};
-    for (const name of order) {
+    const serviceStart = order.indexOf('overlay');
+    for (const [index, name] of order.entries()) {
       const layer = new Container();
       layer.label = name;
       if (name === 'roofs' || name === 'deckRoofs') {
         layer.visible = !this.roofsHidden;
       }
-      group.addChild(layer);
+      // Тонировка ложится только на содержимое мира: подсветка выбора,
+      // туман и ручки остаются читаемыми при любом освещении.
+      (index < serviceStart ? content : service).addChild(layer);
       layers[name] = layer;
     }
 
-    return layers;
+    const tint = new ColorMatrixFilter();
+    this.applyTint(content, tint, this.style);
+
+    return { layers, content, tint };
+  }
+
+  /** Вешает тонировку освещения на содержательные слои этажа. */
+  private applyFieldTint(field: SceneFieldRender): void {
+    this.applyTint(field.content, field.tint, this.style);
+  }
+
+  /** Настраивает фильтр тонировки; днём фильтр не нужен. */
+  private applyTint(content: Container, tint: ColorMatrixFilter, style: SceneStyle): void {
+    if (style.lighting === 'day') {
+      content.filters = [];
+
+      return;
+    }
+
+    const lighting = SCENE_LIGHTING_PRESETS[style.lighting];
+    tint.reset();
+    tint.tint(lighting.worldTint, false);
+    tint.brightness(lighting.worldBrightness, true);
+    tint.saturate(lighting.worldSaturation, true);
+    content.filters = [tint];
   }
 
   private applyViewport(): void {
@@ -977,6 +1095,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
    */
   private rebuild(): void {
     this.clearAll();
+    this.water.resetStyleAppliers();
     this.waterNodes = [];
     this.fireNodes = [];
     const model = this.model;
@@ -1029,7 +1148,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     const group = new Container();
     group.label = `scene-floor-${floor.boardId}`;
     this.world?.addChild(group);
-    const layers = this.createFieldLayers(group);
+    const { layers, content, tint } = this.createFieldLayers(group);
     group.position.set(floor.transform.x, floor.transform.y);
     group.scale.set(floor.transform.scaleX, floor.transform.scaleY);
 
@@ -1037,6 +1156,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
       boardId: floor.boardId,
       group,
       layers,
+      content,
+      tint,
       scale: Math.max(floor.transform.scaleX, floor.transform.scaleY),
     };
     this.drawField(field, floor);

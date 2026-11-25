@@ -100,6 +100,8 @@ final class SceneHttpMysqlTest extends TestCase
         $created = $this->dispatch('scene.save', ['scene' => $this->payload()]);
         self::assertTrue($created['success']);
         self::assertSame('Таверна', $created['data']['name']);
+        self::assertSame('dusk', $created['data']['lighting']);
+        self::assertSame('rain', $created['data']['weather']);
         self::assertTrue($created['data']['canEdit']);
         self::assertSame(1, $created['data']['version']);
         self::assertCount(2, $created['data']['boards']);
@@ -218,6 +220,14 @@ final class SceneHttpMysqlTest extends TestCase
         $longLabel = $this->payload();
         $longLabel['enclosures'][0]['label'] = str_repeat('a', 256);
         $this->assertInvalid($longLabel);
+
+        $unknownLighting = $this->payload();
+        $unknownLighting['lighting'] = 'evening';
+        $this->assertInvalid($unknownLighting);
+
+        $unknownWeather = $this->payload();
+        $unknownWeather['weather'] = 'storm';
+        $this->assertInvalid($unknownWeather);
     }
 
     /**
@@ -246,6 +256,8 @@ final class SceneHttpMysqlTest extends TestCase
             'description' => '',
             'resolution' => 64,
             'schemaVersion' => 1,
+            'lighting' => 'dusk',
+            'weather' => 'rain',
             'boards' => [
                 [
                     'id' => -1,
@@ -397,6 +409,8 @@ final class SceneHttpMysqlTest extends TestCase
             'description' => $detail['description'],
             'resolution' => $detail['resolution'],
             'schemaVersion' => $detail['schemaVersion'],
+            'lighting' => $detail['lighting'],
+            'weather' => $detail['weather'],
             'boards' => $boards,
             'elements' => $elements,
             'enclosures' => $enclosures,

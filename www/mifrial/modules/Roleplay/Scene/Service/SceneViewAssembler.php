@@ -66,6 +66,8 @@ final class SceneViewAssembler
 
         return $this->assembleSummary($detail->getScene()) + [
             'canEdit' => $detail->canEdit(),
+            'lighting' => $detail->getScene()->getLighting(),
+            'weather' => $detail->getScene()->getWeather(),
             'boards' => $this->boardViews($detail, $files),
             'elements' => $this->elementViews($detail, $files),
             'enclosures' => $this->enclosureViews($detail),

@@ -40,13 +40,22 @@ final class SceneLocationRepository
      * @param string $description Описание.
      * @param int $resolution Единиц сцены на ипари.
      * @param int $schemaVersion Версия формы снимка.
+     * @param string $lighting Освещение локации.
+     * @param string $weather Погода локации.
      *
      * @return int Id.
      *
      * @throws SceneInvalidException Если поля или строка недопустимы.
      */
-    public function add(int $ownerId, string $name, string $description, int $resolution, int $schemaVersion): int
-    {
+    public function add(
+        int $ownerId,
+        string $name,
+        string $description,
+        int $resolution,
+        int $schemaVersion,
+        string $lighting,
+        string $weather,
+    ): int {
         return $this->errors->insert(
             $this->locationRecords,
             [
@@ -55,6 +64,8 @@ final class SceneLocationRepository
                 'description' => $description,
                 'resolution' => $resolution,
                 'schema_version' => $schemaVersion,
+                'lighting' => $lighting,
+                'weather' => $weather,
                 'is_archived' => false,
                 'version' => 1,
             ],

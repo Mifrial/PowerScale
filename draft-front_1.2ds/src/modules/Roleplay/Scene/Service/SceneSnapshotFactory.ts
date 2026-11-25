@@ -9,6 +9,8 @@ export class SceneSnapshotFactory {
       description: '',
       resolution: 64,
       schemaVersion: 1,
+      lighting: 'day',
+      weather: 'none',
       boards: [
         {
           id: -1,

@@ -12,6 +12,16 @@ use Mifrial\Roleplay\Scene\Exception\SceneInvalidException;
 final class SceneSaveValidator
 {
     /**
+     * Освещение локации.
+     */
+    private const LIGHTINGS = ['day', 'dusk', 'night'];
+
+    /**
+     * Погода локации.
+     */
+    private const WEATHERS = ['none', 'rain'];
+
+    /**
      * Создаёт валидатор.
      *
      * @param SceneSaveFields $fields Скалярные поля.
@@ -82,7 +92,36 @@ final class SceneSaveValidator
                 1,
                 1000,
             ),
+            'lighting' => $this->modeOrDefault($payload, 'lighting', 'scene.lighting', self::LIGHTINGS, 'day'),
+            'weather' => $this->modeOrDefault($payload, 'weather', 'scene.weather', self::WEATHERS, 'none'),
         ];
+    }
+
+    /**
+     * Режим из набора или значение по умолчанию.
+     *
+     * @param array<string|int, mixed> $row Тело.
+     * @param string $key Ключ.
+     * @param string $path Путь для сообщения.
+     * @param array<int, string> $allowed Допустимые значения.
+     * @param string $default Значение по умолчанию.
+     *
+     * @return string Выбранное значение.
+     *
+     * @throws SceneInvalidException Если значение неизвестно.
+     */
+    private function modeOrDefault(array $row, string $key, string $path, array $allowed, string $default): string
+    {
+        $value = $this->fields->optionalStringValue($row, $key, $path);
+        if ($value === null) {
+            return $default;
+        }
+
+        if (!in_array($value, $allowed, true)) {
+            throw new SceneInvalidException($path . ' is unknown');
+        }
+
+        return $value;
     }
 
     /**

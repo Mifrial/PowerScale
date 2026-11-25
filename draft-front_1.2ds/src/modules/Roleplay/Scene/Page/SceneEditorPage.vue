@@ -23,6 +23,7 @@ import type { SceneElementProps } from '@/modules/Roleplay/Scene/Dto/SceneElemen
 import type { SceneOverlay } from '@/modules/Roleplay/Scene/Dto/SceneOverlay';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
+import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { SceneRectHandle } from '@/modules/Roleplay/Scene/Dto/SceneRectHandle';
 import type { SceneRoom } from '@/modules/Roleplay/Scene/Dto/SceneRoom';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
@@ -144,6 +145,10 @@ const viewEnclosures = computed(() => mapper.toViewEnclosures(draft.value.enclos
 const activeViewBoard = computed(
   () => viewBoards.value.find((board) => board.id === draft.value.activeBoardId) ?? null,
 );
+const sceneStyle = computed<SceneStyle>(() => ({
+  lighting: draft.value.lighting,
+  weather: draft.value.weather,
+}));
 const renderModel = computed<SceneRenderModel>(() => ({
   activeBoardId: draft.value.activeBoardId ?? 0,
   resolution: draft.value.resolution,
@@ -1569,6 +1574,7 @@ function messageOf(exception: unknown): string {
           :wall-width="wallWidth"
           :scene-animation="sceneAnimation"
           :water-animation="waterAnimation"
+          :scene-style="sceneStyle"
           :roofs-hidden="effectiveRoofsHidden"
           :interactive="!preview"
           :preview="preview"

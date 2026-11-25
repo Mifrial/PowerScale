@@ -12,6 +12,7 @@ import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
 import type { SceneRectHandle } from '@/modules/Roleplay/Scene/Dto/SceneRectHandle';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
+import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { SceneVertexPart, SceneVertexTarget } from '@/modules/Roleplay/Scene/Dto/SceneVertexTarget';
 import type { SceneViewport } from '@/modules/Roleplay/Scene/Dto/SceneViewport';
 import type { SceneHandleSide } from '@/modules/Roleplay/Scene/Enum/SceneHandleSide';
@@ -48,6 +49,8 @@ const props = withDefaults(
     sceneAnimation?: boolean;
     /** Специализированная настройка тяжёлой анимации воды. */
     waterAnimation?: boolean;
+    /** Освещение и погода локации. */
+    sceneStyle?: SceneStyle;
     /** Крыши скрыты: тумблер обзора в редакторе и на карте. */
     roofsHidden?: boolean;
     /** Предпросмотр: наведение подсвечивает площадки перехода. */
@@ -76,6 +79,7 @@ const props = withDefaults(
     wallWidth: 16,
     sceneAnimation: true,
     waterAnimation: true,
+    sceneStyle: () => ({ lighting: 'day', weather: 'none' }),
     roofsHidden: false,
     preview: false,
     actors: () => [],
@@ -329,6 +333,7 @@ onMounted(async () => {
   await sceneRenderer.setScene(props.model);
   sceneRenderer.setSceneAnimation(props.sceneAnimation);
   sceneRenderer.setWaterAnimation(props.waterAnimation);
+  sceneRenderer.setSceneStyle(props.sceneStyle);
   sceneRenderer.setRoofsHidden(props.roofsHidden);
   sceneRenderer.setSelection(props.model.selection);
   sceneRenderer.setActors(props.actors ?? []);
@@ -373,6 +378,14 @@ watch(
     renderer.setRoute(props.route ?? null);
     refreshOverlayNow();
   },
+);
+
+watch(
+  () => props.sceneStyle,
+  (style) => {
+    renderer?.setSceneStyle(style);
+  },
+  { deep: true },
 );
 
 watch(

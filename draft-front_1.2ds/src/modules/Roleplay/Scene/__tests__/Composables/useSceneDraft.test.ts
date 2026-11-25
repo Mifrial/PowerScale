@@ -12,6 +12,8 @@ function detail(): SceneDetail {
     description: '',
     resolution: 64,
     schemaVersion: 1,
+    lighting: 'day',
+    weather: 'none',
     isArchived: false,
     version: 1,
     updatedBy: null,
@@ -135,6 +137,16 @@ describe('useSceneDraft history', () => {
     const removed = pathElement(state).shape;
     if (removed.type !== 'path') return;
     expect(removed.points).toHaveLength(2);
+  });
+
+  it('сохраняет освещение и погоду в снимке', () => {
+    const state = useSceneDraft(detail());
+    state.setMeta({ lighting: 'night', weather: 'rain' });
+
+    expect(state.draft.value.lighting).toBe('night');
+    expect(state.draft.value.weather).toBe('rain');
+    expect(state.snapshot().lighting).toBe('night');
+    expect(state.snapshot().weather).toBe('rain');
   });
 
   it('keeps dirty state consistent across undo', () => {

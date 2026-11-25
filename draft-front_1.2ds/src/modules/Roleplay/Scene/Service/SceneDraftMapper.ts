@@ -49,6 +49,8 @@ export class SceneDraftMapper {
       description: detail.description,
       resolution: detail.resolution,
       schemaVersion: detail.schemaVersion,
+      lighting: detail.lighting ?? 'day',
+      weather: detail.weather ?? 'none',
       boards: detail.boards.map((board) => ({
         id: board.id,
         name: board.name,
@@ -82,6 +84,8 @@ export class SceneDraftMapper {
       description: draft.description,
       resolution: draft.resolution,
       schemaVersion: draft.schemaVersion,
+      lighting: draft.lighting,
+      weather: draft.weather,
       boards: draft.boards.map((board): SceneSaveBoard => ({
         id: board.id,
         name: board.name,

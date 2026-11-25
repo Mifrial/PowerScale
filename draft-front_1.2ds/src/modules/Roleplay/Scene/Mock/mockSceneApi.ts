@@ -80,6 +80,8 @@ export const mockSceneApi: ISceneApi = {
       description: data.scene.description,
       resolution: data.scene.resolution,
       schemaVersion: data.scene.schemaVersion,
+      lighting: data.scene.lighting,
+      weather: data.scene.weather,
       isArchived: existing?.isArchived ?? false,
       version: (existing?.version ?? 0) + 1,
       updatedBy: 1,

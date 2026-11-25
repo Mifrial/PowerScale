@@ -5,7 +5,9 @@ import { SCENE_WATER_LIGHT } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE
 import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_OBSTACLES';
 import { RIVER_WATER_MOODS, SCENE_WATER_RIVER } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_RIVER';
 import { SCENE_WATER_SHADER } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_SHADER';
+import { SCENE_WEATHER_PRESETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WEATHER_PRESETS';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
+import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { RiverWaterMood } from '@/modules/Roleplay/Scene/Enum/RiverWaterMood';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
@@ -247,7 +249,26 @@ export class SceneWaterService {
   /** Основания предметов в воде: контактная пена и рябь по их форме. */
   private readonly obstacles = new Map<number, readonly SceneWaterObstacle[]>();
 
+  /** Освещение и погода, общие для всех поверхностей. */
+  private style: SceneStyle = { lighting: 'day', weather: 'none' };
+
+  /** Обновление стиля у уже созданных поверхностей. */
+  private readonly styleAppliers = new Set<(style: SceneStyle) => void>();
+
   constructor(private readonly materials: SceneTerrainTextureService) {}
+
+  /** Применяет освещение и погоду ко всем созданным поверхностям. */
+  setStyle(style: SceneStyle): void {
+    this.style = style;
+    for (const applyStyle of this.styleAppliers) {
+      applyStyle(style);
+    }
+  }
+
+  /** Забывает поверхности перед пересборкой: их шейдеры уходят вместе со слоем. */
+  resetStyleAppliers(): void {
+    this.styleAppliers.clear();
+  }
 
   /** Контуры островов для воды; пустой список — дырок нет. */
   setIslands(waterId: number, holes: readonly ScenePoint[][]): void {
@@ -998,6 +1019,7 @@ export class SceneWaterService {
   ): SceneWaterNode | null {
     // Настроение реки: волны, блик и пятна берутся одним пресетом.
     const mood = RIVER_WATER_MOODS[this.riverMoodOf(element)];
+    const weather = SCENE_WEATHER_PRESETS[this.style.weather];
     const foam = this.materials.texture('foam');
     const geometry = this.geometry(element.shape, zoom, resolution * SCENE_WATER_RIVER.surfaceMarginIpari, endPads);
     if (foam === null || geometry === null || geometry.along === undefined || geometry.across === undefined) {
@@ -1089,9 +1111,14 @@ export class SceneWaterService {
       sunColor: SCENE_WATER_LIGHT.sunColor,
       skyColor: SCENE_WATER_LIGHT.skyColor,
       skyIntensity: SCENE_WATER_RIVER.skyIntensity,
+      rainScale: 1 / (base * weather.rippleScaleIpari),
+      rainSpeed: weather.rippleSpeedIpari / weather.rippleScaleIpari,
+      rainBump: weather.rippleBump,
       baseAlpha: SCENE_WATER_RIVER.surfaceAlpha,
       ...this.obstacleOptions(element, resolution, endPads),
     });
+    this.styleAppliers.add(node.applyStyle);
+    node.applyStyle(this.style);
 
     const mesh = new Mesh({
       geometry: new MeshGeometry({
@@ -1127,6 +1154,7 @@ export class SceneWaterService {
     }
 
     const base = Math.max(1, resolution);
+    const weather = SCENE_WEATHER_PRESETS[this.style.weather];
     const noiseScale = 1 / (base * SCENE_WATER_SHADER.noiseIpari);
     const swellScale = 1 / (base * SCENE_WATER_SHADER.swellIpari);
     const glintCellIpari = Math.max(
@@ -1177,9 +1205,14 @@ export class SceneWaterService {
       glintIntensity: SCENE_WATER_LIGHT.glintIntensity,
       skyColor: SCENE_WATER_LIGHT.skyColor,
       skyIntensity: SCENE_WATER_LIGHT.skyIntensity,
+      rainScale: 1 / (base * weather.rippleScaleIpari),
+      rainSpeed: weather.rippleSpeedIpari / weather.rippleScaleIpari,
+      rainBump: weather.rippleBump,
       baseAlpha: SCENE_WATER_SHADER.surfaceAlpha,
       ...this.obstacleOptions(element, resolution, endPads),
     });
+    this.styleAppliers.add(node.applyStyle);
+    node.applyStyle(this.style);
 
     const waterMesh = new Mesh({
       geometry: new MeshGeometry(mesh),

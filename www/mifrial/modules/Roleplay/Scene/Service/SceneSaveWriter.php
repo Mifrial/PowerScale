@@ -88,6 +88,8 @@ final class SceneSaveWriter
                 $data['description'],
                 $data['resolution'],
                 $data['schemaVersion'],
+                $data['lighting'],
+                $data['weather'],
             );
         }
 
@@ -110,6 +112,8 @@ final class SceneSaveWriter
             'description' => $data['description'],
             'resolution' => $data['resolution'],
             'schema_version' => $data['schemaVersion'],
+            'lighting' => $data['lighting'],
+            'weather' => $data['weather'],
         ];
     }
 

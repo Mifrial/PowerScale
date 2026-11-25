@@ -10,6 +10,7 @@ import type { SceneDetail } from '@/modules/Roleplay/Scene/Dto/SceneDetail';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { SceneOverlay } from '@/modules/Roleplay/Scene/Dto/SceneOverlay';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
+import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import { useSceneFullscreen } from '@/modules/Roleplay/Scene/Composables/useSceneFullscreen';
 import { useScenePreviewActors } from '@/modules/Roleplay/Scene/Composables/useScenePreviewActors';
 import { getSceneApi } from '@/modules/Roleplay/Scene/init';
@@ -72,6 +73,10 @@ const {
   enclosures: () => scene.value?.enclosures ?? [],
   slabCutaway: () => slabCutaway.value,
 });
+const sceneStyle = computed<SceneStyle>(() => ({
+  lighting: scene.value?.lighting ?? 'day',
+  weather: scene.value?.weather ?? 'none',
+}));
 const model = computed<SceneRenderModel>(() => ({
   activeBoardId: activeBoardId.value ?? 0,
   resolution: scene.value?.resolution ?? 64,
@@ -252,6 +257,7 @@ function messageOf(exception: unknown): string {
             :model="model"
             :board="board"
             :overlay="overlay"
+            :scene-style="sceneStyle"
             :roofs-hidden="effectiveRoofsHidden"
             :preview="true"
             :actors="previewActorList"

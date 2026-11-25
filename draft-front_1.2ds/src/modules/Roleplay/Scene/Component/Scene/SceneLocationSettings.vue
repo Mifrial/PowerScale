@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { SceneDraft } from '@/modules/Roleplay/Scene/Dto/SceneDraft';
+import type { SceneLighting } from '@/modules/Roleplay/Scene/Enum/SceneLighting';
+import type { SceneWeather } from '@/modules/Roleplay/Scene/Enum/SceneWeather';
+import { SCENE_LIGHTING_OPTIONS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_LIGHTING_OPTIONS';
 import { SCENE_RESOLUTIONS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_RESOLUTIONS';
+import { SCENE_WEATHER_OPTIONS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WEATHER_OPTIONS';
 import { sceneUnits } from '@/modules/Roleplay/Scene/Service/Instance/sceneUnits';
 
 const props = defineProps<{
@@ -9,7 +13,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  meta: [patch: Partial<Pick<SceneDraft, 'name' | 'description'>>];
+  meta: [patch: Partial<Pick<SceneDraft, 'name' | 'description' | 'lighting' | 'weather'>>];
   resolution: [value: number];
 }>();
 
@@ -25,6 +29,18 @@ watch(
     pendingResolution.value = null;
   },
 );
+
+/** Выбирает освещение локации. */
+function selectLighting(value: string | null): void {
+  const lighting: SceneLighting = value === 'dusk' || value === 'night' ? value : 'day';
+  emit('meta', { lighting });
+}
+
+/** Выбирает погоду локации. */
+function selectWeather(value: string | null): void {
+  const weather: SceneWeather = value === 'rain' ? 'rain' : 'none';
+  emit('meta', { weather });
+}
 
 /** Открывает подтверждение смены точности. */
 function selectResolution(value: number | null): void {
@@ -73,6 +89,24 @@ function cancelResolution(): void {
       variant="outlined"
       hide-details
       @update:model-value="(value) => emit('meta', { description: value ?? '' })"
+    />
+    <v-select
+      :model-value="props.draft.lighting"
+      :items="SCENE_LIGHTING_OPTIONS"
+      label="Освещение"
+      density="compact"
+      variant="outlined"
+      hide-details
+      @update:model-value="selectLighting"
+    />
+    <v-select
+      :model-value="props.draft.weather"
+      :items="SCENE_WEATHER_OPTIONS"
+      label="Погода"
+      density="compact"
+      variant="outlined"
+      hide-details
+      @update:model-value="selectWeather"
     />
     <v-select
       :model-value="props.draft.resolution"

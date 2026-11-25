@@ -23,6 +23,8 @@ final class SceneRecord
      * @param string $description Описание.
      * @param int $resolution Единиц сцены на ипари.
      * @param int $schemaVersion Версия формы снимка.
+     * @param string $lighting Освещение локации.
+     * @param string $weather Погода локации.
      * @param bool $isArchived Архив.
      * @param int $version Версия сохранения.
      * @param int|null $updatedBy Кто сохранил.
@@ -38,6 +40,8 @@ final class SceneRecord
         private readonly string $description,
         private readonly int $resolution,
         private readonly int $schemaVersion,
+        private readonly string $lighting,
+        private readonly string $weather,
         private readonly bool $isArchived,
         private readonly int $version,
         private readonly ?int $updatedBy,
@@ -62,6 +66,8 @@ final class SceneRecord
             SceneValues::requireString($fields, 'description'),
             SceneValues::requireInt($fields, 'resolution'),
             SceneValues::requireInt($fields, 'schema_version'),
+            SceneValues::optionalString($fields, 'lighting') ?? 'day',
+            SceneValues::optionalString($fields, 'weather') ?? 'none',
             SceneValues::requireBool($fields, 'is_archived'),
             SceneValues::requireInt($fields, 'version'),
             SceneValues::optionalInt($fields, 'updated_by'),
@@ -128,6 +134,26 @@ final class SceneRecord
     public function getSchemaVersion(): int
     {
         return $this->schemaVersion;
+    }
+
+    /**
+     * Освещение локации.
+     *
+     * @return string Код освещения.
+     */
+    public function getLighting(): string
+    {
+        return $this->lighting;
+    }
+
+    /**
+     * Погода локации.
+     *
+     * @return string Код погоды.
+     */
+    public function getWeather(): string
+    {
+        return $this->weather;
     }
 
     /**

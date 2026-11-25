@@ -47,6 +47,8 @@ final class SceneLocationTable extends SmartTableDefinition
             new TextField('description', $required),
             new IntField('resolution', FieldSettings::fromOptions(['required' => true, 'default' => 64]), 1, 1024),
             new IntField('schema_version', FieldSettings::fromOptions(['required' => true, 'default' => 1]), 1, 1000),
+            new StringField('lighting', FieldSettings::fromOptions(['required' => true, 'default' => 'day']), 16),
+            new StringField('weather', FieldSettings::fromOptions(['required' => true, 'default' => 'none']), 16),
             new BoolField('is_archived', FieldSettings::fromOptions([
                 'required' => true,
                 'default' => false,

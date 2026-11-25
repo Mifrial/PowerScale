@@ -1,6 +1,9 @@
 import { Shader, UniformGroup, compileHighShaderGlProgram, localUniformBitGl, roundPixelsBitGl } from 'pixi.js';
 import type { Texture } from 'pixi.js';
+import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { SceneWaterObstacleField } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacleField';
+import { SCENE_LIGHTING_PRESETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_LIGHTING_PRESETS';
+import { SCENE_WEATHER_PRESETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WEATHER_PRESETS';
 import { waterObstacleGlsl } from '@/modules/Roleplay/Scene/Service/SceneWaterObstacleShaderSource';
 import { WATER_NOISE_GLSL } from '@/modules/Roleplay/Scene/Service/SceneWaterShaderSource';
 
@@ -81,6 +84,10 @@ const SURFACE_BIT = {
       uniform float uGlintIntensity;
       uniform vec3 uSkyColor;
       uniform float uSkyIntensity;
+      uniform float uRain;
+      uniform float uRainScale;
+      uniform float uRainSpeed;
+      uniform float uRainBump;
       uniform float uBaseAlpha;
 
       ${WATER_NOISE_GLSL}
@@ -109,6 +116,10 @@ const SURFACE_BIT = {
         + rippleSlope;
       // Мелкая рябь наклоняет нормали сильнее: именно она даёт быстрые искры.
       slope += waterObstacleSlope(vWorld, uTime);
+      // Дождь добавляет высокочастотную рябь; в ясную погоду выборки не идут.
+      if (uRain > 0.001) {
+        slope += waterSlope(vChannel, uSeed + 51.7, uTime, uRainScale, 1.0, uRainSpeed) * uRain * uRainBump;
+      }
       vec3 normal = normalize(vec3(-slope * (uBump + uRippleBump * uRippleLod), 1.0));
 
       vec3 halfDir = normalize(normalize(uSun) + vec3(0.0, 0.0, 1.0));
@@ -145,12 +156,14 @@ const SURFACE_BIT = {
       float foam = foamPatch * foamBand * foamEnergy * 0.9
         + foamLine * (0.2 + 0.8 * foamPatch) * (0.1 + 0.9 * foamEnergy) * uFoamLineAlpha;
       foam = clamp(foam * uFoamAlpha * (0.7 + 0.6 * wash), 0.0, 1.0);
+      foam *= mix(1.0, 0.72, uRain);
 
       // Фейковое небо: чем круче наклон, тем больше неба в отражении.
       float fresnel = pow(1.0 - normal.z, 3.0);
       float sky = uSkyIntensity * (0.25 + 0.75 * fresnel);
 
       vec3 film = uSkyColor * sky;
+      film *= mix(vec3(1.0), vec3(0.9, 0.96, 1.0), uRain);
       // Искры идут вне альфы: в альфе блик становится непрозрачным белым
       // пятном и читается пеной, а не светом.
       float alpha = clamp(uBaseAlpha + fresnel * 0.12, 0.0, 1.0) * waterMask;
@@ -247,6 +260,12 @@ export interface SceneWaterSurfaceOptions {
   skyColor: readonly [number, number, number];
   /** Доля неба в поверхности. */
   skyIntensity: number;
+  /** Сколько ячеек ряби дождя на единицу сцены. */
+  rainScale: number;
+  /** Снос ряби дождя, ячеек в секунду. */
+  rainSpeed: number;
+  /** Наклон нормалей от ряби дождя. */
+  rainBump: number;
   /** Базовая прозрачность плёнки воды. */
   baseAlpha: number;
   /** SDF оснований предметов: пена и рябь по форме их непроходимой площадки. */
@@ -268,8 +287,12 @@ export class SceneWaterSurfaceShader {
     bits: [localUniformBitGl, roundPixelsBitGl, SURFACE_BIT],
   });
 
-  /** Поверхность водоёма: шейдер и обновление времени. */
-  create(options: SceneWaterSurfaceOptions): { shader: Shader; update(seconds: number): void } {
+  /** Поверхность водоёма: шейдер, обновление времени и применение стиля. */
+  create(options: SceneWaterSurfaceOptions): {
+    shader: Shader;
+    update(seconds: number): void;
+    applyStyle(style: SceneStyle): void;
+  } {
     const uniforms = new UniformGroup({
       uFieldRect: { value: new Float32Array(options.fieldRect), type: 'vec4<f32>' },
       uDepthScale: { value: options.depthScale, type: 'f32' },
@@ -312,6 +335,10 @@ export class SceneWaterSurfaceShader {
       uGlintIntensity: { value: options.glintIntensity, type: 'f32' },
       uSkyColor: { value: new Float32Array(options.skyColor), type: 'vec3<f32>' },
       uSkyIntensity: { value: options.skyIntensity, type: 'f32' },
+      uRain: { value: 0, type: 'f32' },
+      uRainScale: { value: options.rainScale, type: 'f32' },
+      uRainSpeed: { value: options.rainSpeed, type: 'f32' },
+      uRainBump: { value: options.rainBump, type: 'f32' },
       uBaseAlpha: { value: options.baseAlpha, type: 'f32' },
       uObstacleRect: {
         value: new Float32Array([
@@ -335,10 +362,24 @@ export class SceneWaterSurfaceShader {
       },
     });
 
+    const baseGlint = options.glintIntensity;
+    const baseSky = options.skyIntensity;
+
     return {
       shader,
       update: (seconds: number): void => {
         uniforms.uniforms.uTime = seconds;
+      },
+      applyStyle: (style: SceneStyle): void => {
+        const lighting = SCENE_LIGHTING_PRESETS[style.lighting];
+        const weather = SCENE_WEATHER_PRESETS[style.weather];
+        uniforms.uniforms.uSun = new Float32Array(lighting.sun);
+        uniforms.uniforms.uSunColor = new Float32Array(lighting.sunColor);
+        uniforms.uniforms.uSkyColor = new Float32Array(lighting.skyColor);
+        uniforms.uniforms.uSkyIntensity = baseSky * lighting.skyIntensityShare;
+        uniforms.uniforms.uGlintIntensity = baseGlint * lighting.glintShare * weather.glintShare;
+        uniforms.uniforms.uRain = style.weather === 'rain' ? 1 : 0;
+        uniforms.uniforms.uRainBump = weather.rippleBump;
       },
     };
   }
