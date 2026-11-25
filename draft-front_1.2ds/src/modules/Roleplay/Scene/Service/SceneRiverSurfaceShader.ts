@@ -186,19 +186,26 @@ const SURFACE_BIT = {
       // на пиксель — самая дорогая часть шейдера, и считать её незачем.
       float patches = 1.0;
       if (uPatchShare > 0.001) {
-        float patchStep = max(0.001, uPatchLife / 3.0);
+        float patchStep = max(0.001, uPatchLife / max(1.0, uPatchLayers));
         float patchSlot = floor(uTime / patchStep);
         float patchAge = uTime - patchSlot * patchStep;
         float patchRise = patchAge / patchStep;
         float patchFall = 1.0 - patchRise;
         float current = patchGeneration(patchSlot, vChannel, patchAge);
-        // Один слой: пятно плавно разгорается и гаснет, не перекрываясь соседями.
-        patches = current * 4.0 * patchRise * patchFall;
-        if (uPatchLayers > 1.5) {
+        if (uPatchLayers > 2.5) {
           patches = max(
             max(current * patchRise, patchGeneration(patchSlot - 1.0, vChannel, patchAge + patchStep)),
             patchGeneration(patchSlot - 2.0, vChannel, patchAge + 2.0 * patchStep) * patchFall
           );
+        } else if (uPatchLayers > 1.5) {
+          // Две генерации: пока новое пятно набирает силу, старое держится на
+          // полной и только потом гаснет. Так рисунок не мерцает синхронно.
+          float rise = smoothstep(0.0, 0.25 * uPatchLife, patchAge);
+          float fall = 1.0 - smoothstep(0.55 * uPatchLife, 0.95 * uPatchLife, patchAge + patchStep);
+          patches = max(current * rise, patchGeneration(patchSlot - 1.0, vChannel, patchAge + patchStep) * fall);
+        } else {
+          // Один слой: пятно плавно разгорается и гаснет, не перекрываясь соседями.
+          patches = current * 4.0 * patchRise * patchFall;
         }
       }
       // Пятна работают в две стороны: где узор в силе — солнечный блик, где
@@ -333,7 +340,7 @@ export interface SceneRiverSurfaceOptions {
   patchMix: number;
   /** Во сколько раз крупнее узор пятен: меньше единицы — пятна крупнее. */
   patchScaleShare: number;
-  /** Сколько генераций накладывается: 1 — одно пятно, 3 — плотный рисунок. */
+  /** Сколько генераций накладывается: 1 — одно, 2 — пара с перекрёстным гашением, 3 — плотный рисунок. */
   patchLayers: number;
   /** Цвет тени пятна. */
   patchColor: readonly [number, number, number];
