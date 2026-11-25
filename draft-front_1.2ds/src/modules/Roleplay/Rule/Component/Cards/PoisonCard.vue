@@ -34,6 +34,9 @@ function nameByCode(code: string): string {
             Тип урона яда: <strong>{{ nameByCode(spec.damage_type_code) }}</strong>
           </div>
         </div>
+        <div v-if="spec.target_state_code" class="text-body-2 mt-1">
+          Накладывает состояние: <strong>{{ nameByCode(spec.target_state_code) }}</strong>
+        </div>
       </v-card-text>
     </v-card>
 

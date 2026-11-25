@@ -1621,6 +1621,9 @@ export class RuleValidationService {
         if (poison.damage_type_code) {
           collect({ code: poison.damage_type_code, type: 'damage_type' });
         }
+        if (poison.target_state_code) {
+          collect({ code: poison.target_state_code, type: 'state' });
+        }
         const decay = poison.default_decay;
         if (decay && (decay.kind === 'characteristic' || decay.kind === 'check') && decay.characteristic_code) {
           collect({ code: decay.characteristic_code, type: 'characteristic' });

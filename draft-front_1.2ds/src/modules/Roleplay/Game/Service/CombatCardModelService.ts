@@ -378,6 +378,15 @@ export class CombatCardModelService {
     return rules.filter((rule) => rule.type === 'poison').map((rule) => ({ ruleCode: rule.code, name: rule.name }));
   }
 
+  /** Яд, который накладывает это состояние; иначе первый яд пространства. */
+  poisonRuleCodeForState(rules: Rule[], stateCode: string): string | null {
+    const match = rules.find(
+      (rule) => rule.type === 'poison' && (rule.spec as PoisonSpec | undefined)?.target_state_code === stateCode,
+    );
+
+    return match?.code ?? this.poisonRuleOptions(rules)[0]?.ruleCode ?? null;
+  }
+
   poisonValueFromRule(rules: Rule[], poisonRuleCode: string | null): CharacterPoisonValue {
     const rule = poisonRuleCode
       ? rules.find((item) => item.code === poisonRuleCode && item.type === 'poison')
@@ -411,8 +420,8 @@ export class CombatCardModelService {
       ? (spec.ticks ?? []).find((tick) => tick.type === 'damage_over_time' && tick.damage.kind === 'parameter')
       : undefined;
     if (poisonTick) {
-      const first = this.poisonRuleOptions(rules)[0];
-      const value = this.poisonValueFromRule(rules, first?.ruleCode ?? null);
+      const code = this.poisonRuleCodeForState(rules, option.code);
+      const value = this.poisonValueFromRule(rules, code);
 
       return {
         ...(value.poisonRuleCode ? { sourceRuleCode: value.poisonRuleCode } : {}),

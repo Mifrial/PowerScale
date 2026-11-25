@@ -28,6 +28,8 @@ import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpe
 import type { Requirement } from '@/modules/Roleplay/Rule/Dto/Ability/Requirement';
 import type { AbilityParameter } from '@/modules/Roleplay/Rule/Dto/Ability/AbilityParameter';
 import type { Grant } from '@/modules/Roleplay/Rule/Dto/Ability/Grant';
+import type { DamageTypeSpec } from '@/modules/Roleplay/Rule/Dto/Damage/DamageTypeSpec';
+import { DAMAGE_GROUP_LABELS } from '@/modules/Roleplay/Rule/Constant/DAMAGE_GROUP_LABELS';
 import type { RaceSpec } from '@/modules/Roleplay/Rule/Dto/Race/RaceSpec';
 import type { CharacteristicSpec } from '@/modules/Roleplay/Rule/Dto/CharacteristicSpec';
 import type { RaceAbilityRef } from '@/modules/Roleplay/Rule/Dto/Race/RaceAbilityRef';
@@ -2334,11 +2336,13 @@ export class CharacterEditorService {
       parts.push(checks.map((code) => reference.ruleByCode(code)?.name ?? code).join(', '));
     }
     const damageTypes = grant.damage_type_codes ?? [];
-    if (damageTypes.length) {
-      parts.push(damageTypes.map((code) => reference.ruleByCode(code)?.name ?? code).join(', '));
+    for (const code of damageTypes) {
+      const spec = reference.ruleByCode(code)?.spec as DamageTypeSpec | undefined;
+      const genitive = spec?.forms?.genitive;
+      parts.push(genitive ? `против ${genitive}` : `против урона «${reference.ruleByCode(code)?.name ?? code}»`);
     }
     const groups = grant.damage_type_groups ?? [];
-    if (groups.length) parts.push(groups.join(', '));
+    for (const group of groups) parts.push(`против ${DAMAGE_GROUP_LABELS[group] ?? `группы «${group}»`}`);
 
     return parts.length ? parts.join(' · ') : null;
   }

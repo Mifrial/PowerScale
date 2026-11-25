@@ -122,21 +122,24 @@ function senseRule(sense: CharacterSenseValue): Rule | undefined {
           <span v-else class="text-body-2 text-medium-emphasis">{{ modifierLabel(modifier) }}</span>
         </div>
         <div
-          v-for="(modifier, index) in characteristic.conditionalModifiers"
-          :key="modifierRowKey(modifier, index)"
-          class="d-flex align-center flex-wrap ga-2 py-1"
-        >
-          <span class="font-weight-medium">{{ signed(modifier.delta) }}</span>
-          <span class="text-medium-emphasis">|</span>
-          <span class="text-body-2 text-medium-emphasis">{{ modifier.source }}</span>
-          <span class="text-caption text-medium-emphasis">условно: {{ modifier.scope }}</span>
-        </div>
-        <div
           v-if="characteristic.modifiers.length === 0 && characteristic.conditionalModifiers.length === 0"
           class="text-medium-emphasis"
         >
           Без модификаторов
         </div>
+
+        <template v-if="characteristic.conditionalModifiers.length > 0">
+          <v-divider class="my-2" />
+          <div class="text-caption text-medium-emphasis mb-1">Опционально</div>
+          <div
+            v-for="(modifier, index) in characteristic.conditionalModifiers"
+            :key="modifierRowKey(modifier, index)"
+            class="d-flex align-center flex-wrap ga-2 py-1"
+          >
+            <span class="font-weight-medium">{{ signed(modifier.delta) }}</span>
+            <span class="text-body-2">{{ modifier.scope }}</span>
+          </div>
+        </template>
 
         <MagicStorageRows v-if="storage" :storage="storage" :rules="rules" />
 

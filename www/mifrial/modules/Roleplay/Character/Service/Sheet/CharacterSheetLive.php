@@ -281,7 +281,54 @@ final class CharacterSheetLive
             $sheet['abilityLevels'] = $levels;
         }
 
-        return [$sheet, $levels, $live];
+        return [$this->withScopedModifiers($slice, $sheet), $levels, $live];
+    }
+
+    /**
+     * Добавляет в строки характеристик условные модификаторы для попапа.
+     *
+     * Значение и delta не меняются: записи идут только в `modifiers` с полем
+     * `scope`, чтобы UI показал «Опционально» отдельно от постоянных вкладов.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param array<string, mixed> $sheet Лист.
+     *
+     * @return array<string, mixed> Лист.
+     */
+    private function withScopedModifiers(CharacterRuleSlice $slice, array $sheet): array
+    {
+        $scopes = $this->damageScopes->display($slice, $sheet);
+        if ($scopes === []) {
+            return $sheet;
+        }
+
+        $rows = is_array($sheet['characteristics'] ?? null) ? $sheet['characteristics'] : [];
+        foreach ($rows as $index => $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+
+            $code = $row['characteristicCode'] ?? null;
+            if (!is_string($code) || ($scopes[$code] ?? []) === []) {
+                continue;
+            }
+
+            $modifiers = is_array($row['modifiers'] ?? null) ? $row['modifiers'] : [];
+            foreach ($scopes[$code] as $entry) {
+                $modifiers[] = [
+                    'sourceRuleCode' => $entry['source'],
+                    'delta' => $entry['delta'],
+                    'scope' => $entry['scope'],
+                ];
+            }
+
+            $row['modifiers'] = $modifiers;
+            $rows[$index] = $row;
+        }
+
+        $sheet['characteristics'] = $rows;
+
+        return $sheet;
     }
 
     /**

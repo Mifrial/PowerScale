@@ -1566,6 +1566,7 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
       spec: {
         icon_code: 'mdi-skull-outline',
         damage_type_code: 'poison-1',
+        target_state_code: 'poisoning',
         default_strength: { base: 3, size: 1 },
         default_periodicity: { kind: 'literal', value: 2, step: 'turn' },
         default_decay: { kind: 'fixed', value: 1 },
@@ -1644,6 +1645,7 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
       spec: {
         icon_code: 'mdi-snake',
         damage_type_code: 'poison-3',
+        target_state_code: 'poisoning',
         default_strength: { base: 5, size: 0 },
         default_periodicity: { kind: 'literal', value: 3, step: 'turn' },
         default_decay: { kind: 'fixed', value: 2 },

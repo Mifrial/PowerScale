@@ -259,6 +259,7 @@ export class CharacterHttpViewService {
         ? record.modifiers.flatMap((entry) => {
             const item = this.recordOf(entry);
             const source = this.stringOf(item.sourceRuleCode);
+            const scope = this.stringOf(item.scope);
 
             return [
               {
@@ -266,7 +267,7 @@ export class CharacterHttpViewService {
                 sourceLabel: null,
                 delta: this.intOf(item.delta),
                 target: code,
-                scope: null,
+                scope: scope || null,
               },
             ];
           })

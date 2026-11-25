@@ -67,6 +67,28 @@ describe('CharacterHttpViewService.versionFromStored', () => {
     expect(version?.raceRuleCode).toBe('human');
   });
 
+  it('сохраняет scope условного модификатора из live-листа', () => {
+    const version = characterHttpViewService.versionFromStored({
+      name: 'Герой',
+      rulesRevision: 1,
+      choices: { name: 'Герой', race: 'human' },
+      sheet: {
+        characteristics: [
+          {
+            characteristicCode: 'endurance',
+            ruleCode: 'endurance',
+            base: dim(4),
+            value: dim(4),
+            delta: 0,
+            modifiers: [{ sourceRuleCode: 'innate', delta: 3, scope: 'против отравления' }],
+          },
+        ],
+      },
+    });
+
+    expect(version?.characteristics[0]?.modifiers[0]?.scope).toBe('против отравления');
+  });
+
   it('сохраняет тип и слоты знания из choices', () => {
     const version = characterHttpViewService.versionFromStored({
       name: 'Герой',

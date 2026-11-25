@@ -45,6 +45,7 @@ final class RootSpecs
             DimensionalNumbers::optional($document, 'default_strength'),
             $periodicity === null ? null : StateParameters::periodicity($periodicity),
             StateDecayShapes::optional($document, 'default_decay'),
+            SpecShape::optionalString($document, 'target_state_code'),
         );
     }
 

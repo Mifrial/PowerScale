@@ -317,11 +317,13 @@ final class StateSpecTest extends TestCase
     {
         $spec = RootSpecs::poison([
             'damage_type_code' => 'poison-1',
+            'target_state_code' => 'poisoning',
             'default_strength' => ['base' => 2, 'size' => 0],
             'default_periodicity' => ['kind' => 'literal', 'value' => 2, 'step' => 'turn'],
             'default_decay' => ['kind' => 'fixed', 'value' => 1],
         ]);
 
+        self::assertSame('poisoning', $spec->getTargetStateCode());
         self::assertNotNull($spec->getDefaultPeriodicity());
         self::assertSame(2, $spec->getDefaultPeriodicity()->getValue());
         self::assertNotNull($spec->getDefaultDecay());

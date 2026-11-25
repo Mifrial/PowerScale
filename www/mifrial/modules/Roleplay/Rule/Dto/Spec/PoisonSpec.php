@@ -21,6 +21,7 @@ final class PoisonSpec implements RuleSpec
      * @param ?DimensionalNumber $defaultStrength Сила по умолчанию.
      * @param StatePeriodicity|null $defaultPeriodicity Периодичность по умолчанию.
      * @param StateDecay|null $defaultDecay Затухание по умолчанию.
+     * @param ?string $targetStateCode Состояние отравления.
      *
      * @return void
      */
@@ -30,6 +31,7 @@ final class PoisonSpec implements RuleSpec
         private readonly ?DimensionalNumber $defaultStrength,
         private readonly ?StatePeriodicity $defaultPeriodicity = null,
         private readonly ?StateDecay $defaultDecay = null,
+        private readonly ?string $targetStateCode = null,
     ) {
     }
 
@@ -91,5 +93,15 @@ final class PoisonSpec implements RuleSpec
     public function getDefaultDecay(): ?StateDecay
     {
         return $this->defaultDecay;
+    }
+
+    /**
+     * Состояние, в которое превращается яд.
+     *
+     * @return ?string Код состояния.
+     */
+    public function getTargetStateCode(): ?string
+    {
+        return $this->targetStateCode;
     }
 }

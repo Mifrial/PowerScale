@@ -82,6 +82,16 @@ final class StateSpecReferences
                     ...$this->abilityMessages($rule['spec'], $types, $specs, $states),
                 ];
             }
+
+            if ($rule['type'] === 'poison') {
+                $target = $rule['spec']['target_state_code'] ?? null;
+                if (is_string($target) && $target !== '' && ($types[$target] ?? null) !== 'state') {
+                    $messages[$rule['code']] = [
+                        ...($messages[$rule['code']] ?? []),
+                        'poison.target_state_code: состояние «' . $target . '» не найдено',
+                    ];
+                }
+            }
         }
 
         $this->serverPoolMessages($states, $specs, $messages);

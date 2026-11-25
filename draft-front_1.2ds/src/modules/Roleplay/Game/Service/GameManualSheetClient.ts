@@ -47,6 +47,7 @@ export class GameManualSheetClient {
     const details: Record<string, unknown> = { stateRuleCode: state.stateRuleCode };
     if (typeof state.value === 'number') details.value = state.value;
     if (state.dimensionalValue) details.value = state.dimensionalValue;
+    if (state.parameters) details.parameters = state.parameters;
     if (state.maim) details.maim = state.maim;
 
     return details;

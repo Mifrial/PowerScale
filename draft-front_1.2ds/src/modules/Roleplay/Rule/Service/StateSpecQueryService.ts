@@ -1,5 +1,6 @@
 import type { DamageOverTimeTick } from '@/modules/Roleplay/Rule/Dto/State/DamageOverTimeTick';
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
+import type { PoisonSpec } from '@/modules/Roleplay/Rule/Dto/Poison/PoisonSpec';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 
 /**
@@ -41,8 +42,14 @@ export class StateSpecQueryService {
       .map((rule) => rule.code);
   }
 
-  /** Код состояния-яда: DOT с уроном из параметра `strength`. */
+  /** Код состояния-яда: явная ссылка карточки яда, иначе DOT с уроном из параметра `strength`. */
   poisonStateCode(rules: Rule[]): string | null {
+    for (const rule of rules) {
+      if (rule.type !== 'poison') continue;
+      const target = (rule.spec as PoisonSpec | undefined)?.target_state_code;
+      if (typeof target === 'string' && target !== '') return target;
+    }
+
     for (const rule of rules) {
       const spec = this.stateSpec(rule);
       const tick = spec ? this.dotTick(spec) : null;

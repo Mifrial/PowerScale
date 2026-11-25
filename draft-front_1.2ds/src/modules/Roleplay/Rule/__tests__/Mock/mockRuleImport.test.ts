@@ -473,7 +473,13 @@ describe('mockRuleImport (S11, Личность)', () => {
       characteristic_code: 'endurance',
       source_code: 'innate',
       damage_type_groups: ['poison'],
+      amount: { type: 'parameter', parameter_code: 'x', per_unit: 3 },
       permanent: true,
+    });
+    expect(abilitySpec('poison-resistance')?.zones?.os).toEqual({
+      kind: 'parameter',
+      parameter_code: 'x',
+      per_unit: 2,
     });
 
     const feador = byCode.get('feador')?.spec as { abilities?: { ability_code: string }[] } | undefined;
@@ -481,6 +487,10 @@ describe('mockRuleImport (S11, Личность)', () => {
 
     for (const code of ['poison-1', 'poison-2', 'poison-3', 'spirit-1']) {
       expect(byCode.get(code)?.spec).toMatchObject({ type: 'damage_type', groups: ['poison'] });
+    }
+
+    for (const code of ['poison-scorpion', 'poison-viper']) {
+      expect(byCode.get(code)?.spec).toMatchObject({ target_state_code: 'poisoning' });
     }
   });
 });

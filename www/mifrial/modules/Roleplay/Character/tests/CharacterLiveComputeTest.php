@@ -148,6 +148,25 @@ final class CharacterLiveComputeTest extends TestCase
         self::assertSame(0, $this->deltaOf($sheet, 'endurance'));
         self::assertSame(2, CharacterDamageScopes::delta($slice, $sheet, 'endurance', 'poison-1'));
         self::assertSame(0, CharacterDamageScopes::delta($slice, $sheet, 'endurance', 'fire'));
+
+        $scoped = [];
+        foreach ($sheet['characteristics'] as $row) {
+            if (($row['characteristicCode'] ?? null) !== 'endurance') {
+                continue;
+            }
+
+            foreach ($row['modifiers'] as $modifier) {
+                if (($modifier['scope'] ?? null) !== null) {
+                    $scoped[] = $modifier;
+                }
+            }
+        }
+
+        self::assertSame([[
+            'sourceRuleCode' => 'innate',
+            'delta' => 2,
+            'scope' => 'против отравления',
+        ]], $scoped);
     }
 
     /**

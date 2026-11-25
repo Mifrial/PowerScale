@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Character\Service\Sheet;
 
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterCharacteristicFormula;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterScopeLabel;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\CharacteristicModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
 
@@ -75,7 +76,8 @@ final class CharacterStateDeltas
      *     source: string,
      *     delta: int,
      *     codes: array<int, string>,
-     *     groups: array<int, string>
+     *     groups: array<int, string>,
+     *     scope: string
      * }>> Записи по коду характеристики.
      */
     public function scoped(CharacterRuleSlice $slice, array $sheet): array
@@ -107,12 +109,18 @@ final class CharacterStateDeltas
 
                 $delta = $effect->getAmount() * ($effect->isPerUnit() ? $units : 1);
                 $targets = CharacterCharacteristicFormula::targetCodes($slice, $effect->getCharacteristicCode());
+                $scope = CharacterScopeLabel::damage(
+                    $slice,
+                    $effect->getDamageTypeCodes(),
+                    $effect->getDamageTypeGroups(),
+                );
                 foreach ($targets as $target) {
                     $entries[$target][] = [
                         'source' => $code,
                         'delta' => $delta,
                         'codes' => $effect->getDamageTypeCodes(),
                         'groups' => $effect->getDamageTypeGroups(),
+                        'scope' => $scope,
                     ];
                 }
             }

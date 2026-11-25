@@ -444,16 +444,16 @@ const importedRules: Rule[] = [
   traitRule(
     'poison-resistance',
     'Стойкость к яду',
-    'Стойкость к ядам: +X к Стойкости против урона любой группы poison.',
+    'Стойкость к ядам: +3X к Стойкости против урона любой группы poison.',
     {
       type: 'trait',
-      zones: { os: { kind: 'parameter', parameter_code: 'x', per_unit: 1 } },
+      zones: { os: { kind: 'parameter', parameter_code: 'x', per_unit: 2 } },
       parameters: [{ code: 'x', label: 'X', kind: 'scalar', resolution: 'purchase', default: 1, min: 1, max: 10 }],
       grants: [
         {
           type: 'characteristic_modify',
           characteristic_code: 'endurance',
-          amount: { type: 'parameter', parameter_code: 'x', per_unit: 1 },
+          amount: { type: 'parameter', parameter_code: 'x', per_unit: 3 },
           source_code: 'innate',
           damage_type_groups: ['poison'],
           permanent: true,

@@ -51,7 +51,7 @@ final class CharacterDamageScopes
      * @param array<string, mixed> $characteristics Характеристики контекста.
      *
      * @return array<string, array<int, array{
-     *     source: string, delta: int, codes: array<int, string>, groups: array<int, string>
+     *     source: string, delta: int, codes: array<int, string>, groups: array<int, string>, scope: string
      * }>> Записи по коду характеристики.
      */
     public function collect(
@@ -127,7 +127,7 @@ final class CharacterDamageScopes
         $type = $slice->findLive($damageTypeCode)?->getSpec();
         $groups = $type instanceof DamageTypeSpec ? $type->getGroups() : [];
         $rows = [];
-        foreach (self::projected($sheet, $characteristicCode) as $entry) {
+        foreach (self::projected($slice, $sheet, $characteristicCode) as $entry) {
             if (self::matches($entry['codes'], $entry['groups'], $damageTypeCode, $groups)) {
                 $rows[] = ['source' => $entry['source'], 'delta' => $entry['delta']];
             }
@@ -152,15 +152,65 @@ final class CharacterDamageScopes
     }
 
     /**
+     * Scoped-вклады для попапа характеристики: гранты, предметы и состояния.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param array<string, mixed> $sheet Sheet.
+     *
+     * @return array<string, array<int, array{source: string, delta: int, scope: string}>> Записи.
+     */
+    public function display(CharacterRuleSlice $slice, array $sheet): array
+    {
+        $out = [];
+        $scopes = $sheet['damageScopes'] ?? [];
+        if (is_array($scopes)) {
+            foreach ($scopes as $code => $entries) {
+                if (!is_string($code) || !is_array($entries)) {
+                    continue;
+                }
+
+                foreach ($entries as $entry) {
+                    if (!is_array($entry)) {
+                        continue;
+                    }
+
+                    $source = $entry['source'] ?? null;
+                    $delta = $entry['delta'] ?? null;
+                    $scope = $entry['scope'] ?? null;
+                    if (!is_string($source) || !is_int($delta) || $delta === 0 || !is_string($scope)) {
+                        continue;
+                    }
+
+                    $out[$code][] = ['source' => $source, 'delta' => $delta, 'scope' => $scope];
+                }
+            }
+        }
+
+        foreach ((new CharacterStateDeltas())->scoped($slice, $sheet) as $code => $entries) {
+            foreach ($entries as $entry) {
+                $out[$code][] = [
+                    'source' => $entry['source'],
+                    'delta' => $entry['delta'],
+                    'scope' => $entry['scope'],
+                ];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Записи проекции по характеристике.
      *
+     * @param CharacterRuleSlice $slice Срез.
      * @param array<string, mixed> $sheet Sheet.
      * @param string $characteristicCode Характеристика.
      *
-     * @return array<int, array{source: string, delta: int, codes: array<int, string>, groups: array<int, string>}>
-     *         Записи.
+     * @return array<int, array{
+     *     source: string, delta: int, codes: array<int, string>, groups: array<int, string>, scope: string
+     * }> Записи.
      */
-    private static function projected(array $sheet, string $characteristicCode): array
+    private static function projected(CharacterRuleSlice $slice, array $sheet, string $characteristicCode): array
     {
         $scopes = $sheet['damageScopes'] ?? [];
         if (!is_array($scopes) || !is_array($scopes[$characteristicCode] ?? null)) {
@@ -179,11 +229,16 @@ final class CharacterDamageScopes
                 continue;
             }
 
+            $codes = self::stringList($entry['codes'] ?? []);
+            $groups = self::stringList($entry['groups'] ?? []);
             $entries[] = [
                 'source' => $source,
                 'delta' => $delta,
-                'codes' => self::stringList($entry['codes'] ?? []),
-                'groups' => self::stringList($entry['groups'] ?? []),
+                'codes' => $codes,
+                'groups' => $groups,
+                'scope' => is_string($entry['scope'] ?? null)
+                    ? $entry['scope']
+                    : CharacterScopeLabel::damage($slice, $codes, $groups),
             ];
         }
 
@@ -240,7 +295,7 @@ final class CharacterDamageScopes
      * Кладёт запись на характеристику и её производные.
      *
      * @param array<string, array<int, array{
-     *     source: string, delta: int, codes: array<int, string>, groups: array<int, string>
+     *     source: string, delta: int, codes: array<int, string>, groups: array<int, string>, scope: string
      * }>> $entries Записи.
      * @param CharacterRuleSlice $slice Срез.
      * @param string $code Характеристика.
@@ -270,6 +325,7 @@ final class CharacterDamageScopes
                 'delta' => $delta,
                 'codes' => $codes,
                 'groups' => $groups,
+                'scope' => CharacterScopeLabel::damage($slice, $codes, $groups),
             ];
         }
     }

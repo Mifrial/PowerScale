@@ -12,6 +12,8 @@ export interface PoisonSpec {
   icon_code?: string | null;
   /** Тип урона яда — обязателен (напр. 'poison-1', 'spirit-1'). */
   damage_type_code: string;
+  /** Состояние, в которое превращается яд (напр. 'poisoning'). */
+  target_state_code?: string | null;
   /** Шаблон: Сила (урон за тик) — размерное число, если источник не задал свою. */
   default_strength?: DimensionalNumberValue;
   /** Шаблон: периодичность. */

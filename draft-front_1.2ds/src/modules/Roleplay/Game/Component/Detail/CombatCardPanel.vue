@@ -842,14 +842,9 @@ async function applyResource(resource: ResourceOverview, current: DimensionalNum
 async function addState(option: CombatStateOption): Promise<void> {
   if (!model.value) return;
   if (option.code === poisoningCode.value) {
-    if (gamePhpMode.isEnabled()) {
-      pickerOpen.value = false;
-
-      return;
-    }
     pickerOpen.value = false;
-    const first = combatCardModelService.poisonRuleOptions(props.rules)[0];
-    fillPoisonDraft(combatCardModelService.poisonValueFromRule(props.rules, first?.ruleCode ?? null));
+    const code = combatCardModelService.poisonRuleCodeForState(props.rules, option.code);
+    fillPoisonDraft(combatCardModelService.poisonValueFromRule(props.rules, code));
     poisonAddOpen.value = true;
 
     return;
@@ -888,7 +883,7 @@ function onPoisonAddRuleChange(next: unknown): void {
 }
 
 async function confirmPoisonAdd(): Promise<void> {
-  if (!model.value || gamePhpMode.isEnabled()) return;
+  if (!model.value) return;
   const option = stateOptions.value.find((item) => item.code === poisoningCode.value);
   if (!option) return;
   error.value = null;
@@ -901,11 +896,18 @@ async function confirmPoisonAdd(): Promise<void> {
       periodicity: poisonDraft.value?.periodicity,
       decay: poisonDraft.value?.decay,
     };
-    await getGameApi().addCombatState(props.gameId, model.value.entityKey, {
-      stateRuleCode: option.ruleCode,
-      ...(poison.poisonRuleCode ? { sourceRuleCode: poison.poisonRuleCode } : {}),
-      parameters: stateParametersService.poisonParameters(poison),
-    });
+    if (gamePhpMode.isEnabled()) {
+      await gameManualSheetClient.apply(getGameApi(), props.gameId, model.value.entityKey, 'addState', {
+        stateRuleCode: option.ruleCode,
+        parameters: stateParametersService.poisonParameters(poison),
+      });
+    } else {
+      await getGameApi().addCombatState(props.gameId, model.value.entityKey, {
+        stateRuleCode: option.ruleCode,
+        ...(poison.poisonRuleCode ? { sourceRuleCode: poison.poisonRuleCode } : {}),
+        parameters: stateParametersService.poisonParameters(poison),
+      });
+    }
     notifyMutation();
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Не удалось добавить состояние';

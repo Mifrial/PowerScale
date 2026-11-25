@@ -92,6 +92,35 @@ final class GameManualSheetMysqlTest extends TestCase
     }
 
     /**
+     * addState переносит parameters состояния (отравление).
+     *
+     * @return void
+     */
+    public function testAddStateWritesParameters(): void
+    {
+        $scene = $this->scene();
+        $added = $this->dispatch('game.manualSheet', [
+            'gameId' => $scene['gameId'],
+            'idempotencyKey' => 'poison-1',
+            'operation' => 'addState',
+            'target' => ['kind' => 'character', 'id' => $scene['hero']],
+            'expectedSheetVersion' => $scene['sheetVersion'],
+            'details' => [
+                'stateRuleCode' => 'poisoning',
+                'parameters' => [
+                    'strength' => ['base' => 2, 'size' => 0],
+                    'damage_type_code' => 'poison-1',
+                ],
+            ],
+        ]);
+        self::assertTrue($added['success'], json_encode($added));
+        $state = $this->characterFacade()->get($scene['hero'])->getSheet()['states'][0] ?? null;
+        self::assertIsArray($state);
+        self::assertSame(['base' => 2, 'size' => 0], $state['parameters']['strength'] ?? null);
+        self::assertSame('poison-1', $state['parameters']['damage_type_code'] ?? null);
+    }
+
+    /**
      * setEquipped и setOccupyHands правят строку инвентаря.
      *
      * @return void
@@ -168,9 +197,27 @@ final class GameManualSheetMysqlTest extends TestCase
                 'turn_refill' => true,
                 'limit' => ['base' => 4, 'adjustments' => []],
             ], [], [], 'needs_work')),
+            RuleCommitEntry::put('poison-1', new RuleVersionBody('damage_type', 'Poison', '', [
+                'type' => 'damage_type',
+                'forms' => ['genitive' => 'яда', 'dative' => 'яду'],
+                'groups' => ['poison'],
+            ], [], [], 'needs_work')),
             RuleCommitEntry::put('mark', new RuleVersionBody('state', 'Mark', '', [
                 'value_type' => 'flag',
                 'aggregation' => 'independent',
+            ], [], [], 'needs_work')),
+            RuleCommitEntry::put('poisoning', new RuleVersionBody('state', 'Отравление', '', [
+                'value_type' => 'flag',
+                'aggregation' => 'independent',
+                'effects' => [],
+                'parameters' => [
+                    ['code' => 'strength', 'type' => 'dimensional', 'default' => ['base' => 1, 'size' => 0]],
+                    ['code' => 'damage_type_code', 'type' => 'damage_type', 'default' => 'poison-1'],
+                ],
+                'ticks' => [[
+                    'type' => 'damage_over_time',
+                    'damage' => ['kind' => 'parameter', 'parameter' => 'strength'],
+                ]],
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('sword', new RuleVersionBody('item', 'Sword', '', [
                 'category' => 'equipment',

@@ -211,6 +211,10 @@ final class GameManualSheetOperations
             $row['value'] = $details['value'];
         }
 
+        if (is_array($details['parameters'] ?? null)) {
+            $row['parameters'] = $details['parameters'];
+        }
+
         return $this->withRequiredMaim($row, $details, $spec);
     }
 

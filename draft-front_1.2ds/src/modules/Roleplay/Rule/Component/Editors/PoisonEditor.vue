@@ -40,6 +40,7 @@ function poisonFromSpec(value: RuleSpec | null): PoisonSpec {
   return {
     icon_code: existing.icon_code ?? null,
     damage_type_code: existing.damage_type_code ?? '',
+    target_state_code: existing.target_state_code ?? null,
     default_strength: existing.default_strength,
     default_periodicity: existing.default_periodicity,
     default_decay: existing.default_decay,
@@ -51,9 +52,13 @@ const innerSpec = ref<PoisonSpec>(poisonFromSpec(props.spec));
 const damageTypeOptions = computed(() =>
   ruleReferenceService.damageTypeOptions(props.rules).map((c) => ({ title: c.name, value: c.code })),
 );
+const stateOptions = computed(() =>
+  ruleReferenceService.stateOptions(props.rules).map((c) => ({ title: c.name, value: c.code })),
+);
 const specToEmit = computed<PoisonSpec>(() => ({
   icon_code: innerSpec.value.icon_code,
   damage_type_code: innerSpec.value.damage_type_code,
+  target_state_code: innerSpec.value.target_state_code ?? null,
   default_strength: innerSpec.value.default_strength,
   default_periodicity: innerSpec.value.default_periodicity,
   default_decay: innerSpec.value.default_decay,
@@ -109,6 +114,16 @@ function setStrength(value: DimensionalNumberValue | null): void {
                 :rules="[(v) => !!v || 'Обязательное поле']"
                 density="compact"
                 hide-details="auto"
+              />
+            </v-col>
+            <v-col cols="6">
+              <v-select
+                v-model="innerSpec.target_state_code"
+                :items="stateOptions"
+                label="Состояние отравления"
+                density="compact"
+                hide-details
+                clearable
               />
             </v-col>
           </v-row>
