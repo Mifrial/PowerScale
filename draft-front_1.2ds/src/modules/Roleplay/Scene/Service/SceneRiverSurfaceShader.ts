@@ -68,6 +68,7 @@ const SURFACE_BIT = {
       uniform float uSparkleIntensity;
       uniform float uGlintShine;
       uniform float uGlintIntensity;
+      uniform float uSparkleGlintShare;
       uniform float uPatchShare;
       uniform float uPatchLife;
       uniform float uPatchStretch;
@@ -213,9 +214,24 @@ const SURFACE_BIT = {
       // который засвечивал реку, нет: тень гасит то, что блик добавил.
       vec3 halfDir = normalize(normalize(uSun) + vec3(0.0, 0.0, 1.0));
       float facing = max(dot(normal, halfDir), 0.0);
-      // В спокойной воде узор пятен выключен: блик живёт только наклонами
-      // волн, как было до пятен.
-      float glint = pow(facing, uGlintShine) * uGlintIntensity * patches;
+      // Слой рваных бликов из ранней воды: две шумовые маски разного масштаба
+      // и широкая модуляция. В спокойной воде он заменяет блик по пятнам;
+      // пятна остаются мягкой крупной тенью.
+      float sparkleA = smoothstep(
+        0.4,
+        0.6,
+        waterFbm(vChannel * uSparkleScale + uSeed - vec2(uTime * uSparkleSpeed, 0.0))
+      );
+      float sparkleB = smoothstep(
+        0.4,
+        0.6,
+        waterFbm(vChannel * uSparkleScale * 1.7 + uSeed - vec2(uTime * uSparkleSpeed * 1.6, 7.1))
+      );
+      float glintFlicker = 0.55 + 0.45 * waterFbm(
+        vChannel * uSparkleScale * 0.6 + uSeed - vec2(uTime * uSparkleSpeed * 2.0, 0.0) + vec2(0.0, 3.7)
+      );
+      float sparkleGlint = max(sparkleA, sparkleB) * glintFlicker;
+      float glint = pow(facing, uGlintShine) * uGlintIntensity * mix(patches, sparkleGlint, uSparkleGlintShare);
       float patchAlpha = (1.0 - patches) * uPatchMix;
       vec3 patchShade = uPatchColor * patchAlpha;
 
@@ -323,6 +339,8 @@ export interface SceneRiverSurfaceOptions {
   glintShine: number;
   /** Яркость солнечного блика. */
   glintIntensity: number;
+  /** Доля старого слоя рваных бликов вместо блика по пятнам. */
+  sparkleGlintShare: number;
   /**
    * Доля пятен в блике: 1 — узор пятен, 0 — блик по нормалям волн.
    *
@@ -423,6 +441,7 @@ export class SceneRiverSurfaceShader {
       uSparkleIntensity: { value: options.sparkleIntensity, type: 'f32' },
       uGlintShine: { value: options.glintShine, type: 'f32' },
       uGlintIntensity: { value: options.glintIntensity, type: 'f32' },
+      uSparkleGlintShare: { value: options.sparkleGlintShare, type: 'f32' },
       uPatchShare: { value: options.patchShare, type: 'f32' },
       uPatchLife: { value: options.patchLife, type: 'f32' },
       uPatchStretch: { value: options.patchStretch, type: 'f32' },

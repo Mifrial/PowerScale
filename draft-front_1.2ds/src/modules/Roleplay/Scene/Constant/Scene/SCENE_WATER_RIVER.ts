@@ -17,7 +17,8 @@ import type { RiverWaterMood } from '@/modules/Roleplay/Scene/Enum/RiverWaterMoo
  * пятна. `calm` — спокойная: те же пятна, но крупнее, реже и медленнее, плюс
  * живые волны и блик по нормалям. `patchLayers` — сколько генераций узора
  * накладывается: три дают плотный рисунок, две — редкие пятна с плавной
- * сменой без синхронного мерцания, одна — одиночные вспышки.
+ * сменой без синхронного мерцания, одна — одиночные вспышки. `sparkleGlintShare`
+ * возвращает старый слой рваных бликов: две шумовые маски и широкую модуляцию.
  * `ambientShare` замедляет фоновые пятна тела воды — широкую модуляцию цвета и
  * мерцание.
  */
@@ -31,6 +32,7 @@ export const RIVER_WATER_MOODS = {
     patchLifeShare: 1,
     patchLayers: 3,
     patchScaleShare: 1,
+    sparkleGlintShare: 0,
     ambientShare: 1,
   },
   calm: {
@@ -42,6 +44,7 @@ export const RIVER_WATER_MOODS = {
     patchLifeShare: 3,
     patchLayers: 2,
     patchScaleShare: 0.4,
+    sparkleGlintShare: 1,
     ambientShare: 0.25,
   },
 } as const;

@@ -1066,6 +1066,7 @@ export class SceneWaterService {
       sparkleIntensity: SCENE_WATER_RIVER.sparkleIntensity,
       glintShine: SCENE_WATER_RIVER.glintShine,
       glintIntensity: mood.glintIntensity,
+      sparkleGlintShare: mood.sparkleGlintShare,
       patchShare: mood.patchShare,
       patchLife: SCENE_WATER_RIVER.patchLifeSeconds * mood.patchLifeShare,
       patchStretch: SCENE_WATER_RIVER.patchAlongStretch,
