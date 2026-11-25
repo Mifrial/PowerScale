@@ -100,6 +100,7 @@ final class GameStrikeConsequenceRules
      * @param array<string, mixed> $sheet Лист.
      * @param DimensionalNumber $injury Повреждение.
      * @param DimensionalNumber|null $endurance Стойкость или null.
+     * @param string|null $damageTypeCode Тип урона или null.
      *
      * @return int Сила раны.
      *
@@ -110,8 +111,9 @@ final class GameStrikeConsequenceRules
         array $sheet,
         DimensionalNumber $injury,
         ?DimensionalNumber $endurance = null,
+        ?string $damageTypeCode = null,
     ): int {
-        $endurance ??= $this->endurance($slice, $sheet);
+        $endurance ??= $this->endurance($slice, $sheet, $damageTypeCode);
         $unit = new DimensionalNumber($endurance->getBase(), $endurance->getSize() - 2);
         try {
             return $injury->divide($unit)->getQuotient();
