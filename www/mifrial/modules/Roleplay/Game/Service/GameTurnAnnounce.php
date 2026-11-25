@@ -135,7 +135,7 @@ final class GameTurnAnnounce
                 : $damageTypeCode;
             $typeBit = $damageTypeCode === '' ? $genitive : '[[rule:' . $damageTypeCode . ',' . $genitive . ']]';
             $text = $target . ' получает ' . $amount . ' '
-                . $this->word($amount, 'урон', 'урона', 'уронов') . ' от ' . $typeBit;
+                . $this->word($amount, 'повреждение', 'повреждения', 'повреждений') . ' от ' . $typeBit;
             if ($exhaustion > 0) {
                 $text .= ', что наносит ему ' . $exhaustion . ' '
                     . $this->word($exhaustion, 'истощение', 'истощения', 'истощений');
