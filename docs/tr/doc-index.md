@@ -41,7 +41,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | `review` | 63 | 1 | 0 | 0 | 2 | 0 | 0 | 49 | 11 |
 | `rule` | 8 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 6 |
 | `specs` | 22 | 2 | 0 | 0 | 0 | 4 | 0 | 5 | 11 |
-| `tr` | 305 | 13 | 17 | 42 | 188 | 4 | 1 | 13 | 27 |
+| `tr` | 305 | 13 | 16 | 43 | 188 | 4 | 1 | 13 | 27 |
 | `tz` | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 
 ## Модуль × состояние × слой
@@ -69,7 +69,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | [Roleplay/RuleSpace](module-map/Roleplay/RuleSpace.md) | 8 | 0 | 0 | 8 | 0 | 0 | 6 | 3 | 0 |
 | [Roleplay/Scene](module-map/Roleplay/Scene.md) | 11 | 0 | 7 | 0 | 4 | 0 | 9 | 10 | 4 |
 | [Versioning/Space](module-map/Versioning/Space.md) | 2 | 0 | 0 | 0 | 2 | 0 | 2 | 0 | 0 |
-| — | 158 | 7 | 6 | 6 | 25 | 47 | 22 | 27 | 13 |
+| — | 158 | 7 | 5 | 7 | 25 | 47 | 22 | 27 | 13 |
 
 ## Реализация: где есть PHP и где только мок
 
