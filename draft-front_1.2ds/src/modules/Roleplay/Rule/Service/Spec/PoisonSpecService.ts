@@ -4,6 +4,7 @@ export class PoisonSpecService {
   createEmpty(): PoisonSpec {
     return {
       damage_type_code: '',
+      target_state_code: null,
     };
   }
 }
