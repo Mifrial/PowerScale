@@ -52,6 +52,7 @@
 | [scene-plan-04-render-and-nav-fixes.md](../../scene-plan-04-render-and-nav-fixes.md) | план | `~В РАБОТЕ~` | 2026-11-13 |
 | [scene-plan-07-floors.md](../../scene-plan-07-floors.md) | план | `~В РАБОТЕ~` | 2026-11-17 |
 | [scene-plan-08-fog.md](../../scene-plan-08-fog.md) | план | `~В РАБОТЕ~` | 2026-11-17 |
+| [scene-plan-10-lighting-weather.md](../../scene-plan-10-lighting-weather.md) | план | `~В РАБОТЕ~` | 2026-11-25 |
 | [scene-renderer.md](../../scene-renderer.md) | канон | `~В РАБОТЕ~` | 2026-11-17 |
 | [scene-system.md](../../scene-system.md) | канон | `~В РАБОТЕ~` | 2026-11-17 |
 | [scene-plan-02-battleground.md](../../scene-plan-02-battleground.md) | план | `~СДЕЛАНО~` | 2026-11-13 |

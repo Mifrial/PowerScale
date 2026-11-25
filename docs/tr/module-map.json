@@ -4406,6 +4406,14 @@
                     "hasStatus": true
                 },
                 {
+                    "path": "docs/tr/scene-plan-10-lighting-weather.md",
+                    "title": "Освещение и погода локации",
+                    "kind": "plan",
+                    "state": "В РАБОТЕ",
+                    "date": "2026-11-25",
+                    "hasStatus": true
+                },
+                {
                     "path": "docs/tr/scene-renderer.md",
                     "title": "Рендерер локаций сцен",
                     "kind": "canon",

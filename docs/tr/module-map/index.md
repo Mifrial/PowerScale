@@ -33,5 +33,5 @@
 | Roleplay | [Mechanic](Roleplay/Mechanic.md) | `IMechanicContainer` | 8 | 4 | Core/Kernel, Core/SmartTable, Core/User | 8 |
 | Roleplay | [Rule](Roleplay/Rule.md) | `IRuleContainer` | 2 | 0 | Core/Kernel, Core/SmartTable, Roleplay/Keyword, Roleplay/Mechanic, Versioning/Space | 66 |
 | Roleplay | [RuleSpace](Roleplay/RuleSpace.md) | `IRuleSpaceContainer` | 13 | 11 | Core/Kernel, Core/SmartTable, Core/User, Roleplay/Rule | 8 |
-| Roleplay | [Scene](Roleplay/Scene.md) | `ISceneContainer` | 6 | 4 | Core/File, Core/Kernel, Core/SmartTable, Core/User, Library/Asset | 11 |
+| Roleplay | [Scene](Roleplay/Scene.md) | `ISceneContainer` | 6 | 4 | Core/File, Core/Kernel, Core/SmartTable, Core/User, Library/Asset | 12 |
 | Versioning | [Space](Versioning/Space.md) | `ISpaceContainer` | 1 | 0 | Core/Cache, Core/Kernel, Core/SmartTable | 2 |

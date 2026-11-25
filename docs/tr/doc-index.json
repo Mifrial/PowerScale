@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 403,
-        "plans": 273,
+        "documents": 404,
+        "plans": 274,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 8,
             "specs": 22,
-            "tr": 305,
+            "tr": 306,
             "tz": 2
         },
         "byZoneState": {
@@ -73,7 +73,7 @@
                 "нет": 27,
                 "СДЕЛАНО": 188,
                 "ОТЛОЖЕН": 4,
-                "В РАБОТЕ": 16,
+                "В РАБОТЕ": 17,
                 "ЧАСТИЧНО": 43,
                 "ПЛАН": 13,
                 "СНИМОК": 13,
@@ -89,7 +89,7 @@
             "нет": 58,
             "СДЕЛАНО": 190,
             "ПЛАН": 16,
-            "В РАБОТЕ": 17,
+            "В РАБОТЕ": 18,
             "ОТЛОЖЕН": 8,
             "ЧАСТИЧНО": 43,
             "ОТМЕНЁН": 1
@@ -316,14 +316,14 @@
             }
         },
         "Roleplay/Scene": {
-            "docs": 11,
+            "docs": 12,
             "state": {
-                "В РАБОТЕ": 7,
+                "В РАБОТЕ": 8,
                 "СДЕЛАНО": 4
             },
             "layer": {
-                "PHP": 9,
-                "VUE": 10,
+                "PHP": 10,
+                "VUE": 11,
                 "МОК": 4
             }
         },
@@ -8363,8 +8363,8 @@
             ],
             "basis": null,
             "date": "2026-11-12",
-            "bytes": 26860,
-            "lines": 328,
+            "bytes": 27141,
+            "lines": 330,
             "modules": [
                 "Roleplay/Scene"
             ],
@@ -8532,6 +8532,31 @@
             ]
         },
         {
+            "path": "docs/tr/scene-plan-10-lighting-weather.md",
+            "title": "Освещение и погода локации",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~, 2026-11-25 — код готов, ждёт ручной проверки на",
+            "layers": [
+                "PHP",
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-25",
+            "bytes": 17452,
+            "lines": 289,
+            "modules": [
+                "Roleplay/Scene"
+            ],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/scene-renderer.md"
+            ]
+        },
+        {
             "path": "docs/tr/scene-renderer.md",
             "title": "Рендерер локаций сцен",
             "zone": "tr",
@@ -8546,12 +8571,12 @@
             ],
             "basis": "МОК",
             "date": "2026-11-17",
-            "bytes": 83119,
-            "lines": 851,
+            "bytes": 84538,
+            "lines": 863,
             "modules": [
                 "Roleplay/Scene"
             ],
-            "linksCount": 7,
+            "linksCount": 8,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/TR.md",
