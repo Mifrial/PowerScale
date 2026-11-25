@@ -85,6 +85,7 @@ final class RootSpecs
             SpecShape::bool($document, 'defense_ignored'),
             SpecShape::bool($document, 'modifies_spell_difficulty'),
             SpecShape::optionalInt($document, 'max_success_rating'),
+            SpecShape::stringList($document, 'groups'),
         );
     }
 

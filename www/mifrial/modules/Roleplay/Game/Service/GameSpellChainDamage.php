@@ -125,6 +125,7 @@ final class GameSpellChainDamage
             $npcChoices,
             $target['type'] === 'npc' ? $version : null,
             $owner,
+            $code,
         );
         $endurance = $this->rules->data->enduranceOf(
             $game->getSpaceId(),
@@ -135,6 +136,7 @@ final class GameSpellChainDamage
             $npcChoices,
             $target['type'] === 'npc' ? $version : null,
             $owner,
+            $code,
         );
         $effects = $this->consequences->effects(
             $game,

@@ -67,6 +67,13 @@ function patch(key: string, value: unknown) {
   inner.value = { ...inner.value, [key]: value } as Grant;
 }
 
+function splitCodes(value: unknown): string[] {
+  return String(value ?? '')
+    .split(',')
+    .map((code) => code.trim())
+    .filter(Boolean);
+}
+
 function isDecaySet(grant: Grant): boolean {
   return grant.type === 'state_modify' && grant.target === 'decay' && grant.operation === 'set';
 }
@@ -185,6 +192,35 @@ function isDecaySet(grant: Grant): boolean {
           density="compact"
           hide-details
           clearable
+        />
+        <v-autocomplete
+          :model-value="inner.damage_type_codes ?? []"
+          @update:model-value="patch('damage_type_codes', $event)"
+          :items="damageTypes"
+          item-title="name"
+          item-value="code"
+          label="Типы урона (scope)"
+          multiple
+          chips
+          density="compact"
+          hide-details
+          clearable
+        />
+        <v-text-field
+          :model-value="(inner.damage_type_groups ?? []).join(', ')"
+          @update:model-value="patch('damage_type_groups', splitCodes($event))"
+          label="Группы урона (scope)"
+          hint="Через запятую, например poison"
+          density="compact"
+          hide-details
+        />
+        <v-text-field
+          :model-value="(inner.check_codes ?? []).join(', ')"
+          @update:model-value="patch('check_codes', splitCodes($event))"
+          label="Коды проверок (scope)"
+          hint="Пусто — модификатор действует не только в проверках"
+          density="compact"
+          hide-details
         />
       </template>
 

@@ -136,8 +136,19 @@ export class RuleViewLabelService {
         return `Даёт характеристику «${this.ruleName(rules, grant.characteristic_code)}» (${this.dimensional(grant.value)})`;
       case 'characteristic_parameter':
         return `Даёт характеристику «${this.ruleName(rules, grant.characteristic_code)}» = параметр ${grant.parameter_code} × ${grant.per_unit}`;
-      case 'characteristic_modify':
-        return `Модификатор «${this.ruleName(rules, grant.characteristic_code)}»: ${this.formula(grant.amount, rules)}`;
+      case 'characteristic_modify': {
+        const scopes: string[] = [];
+        if (grant.check_codes?.length) {
+          scopes.push(`проверки: ${grant.check_codes.map((code) => this.ruleName(rules, code)).join(', ')}`);
+        }
+        if (grant.damage_type_codes?.length) {
+          scopes.push(`урон: ${grant.damage_type_codes.map((code) => this.ruleName(rules, code)).join(', ')}`);
+        }
+        if (grant.damage_type_groups?.length) scopes.push(`группы урона: ${grant.damage_type_groups.join(', ')}`);
+        const scope = scopes.length ? ` (${scopes.join('; ')})` : '';
+
+        return `Модификатор «${this.ruleName(rules, grant.characteristic_code)}»: ${this.formula(grant.amount, rules)}${scope}`;
+      }
       case 'resource':
         return `Даёт ресурс «${this.ruleName(rules, grant.resource_code)}» (лимит ${this.amount(grant.limit, rules)})`;
       case 'resource_limit_change':

@@ -370,13 +370,11 @@ export class CharacterEditorService {
         delta,
       };
       const targets = derivedFormulas.get(grant.characteristic_code)?.codes ?? [grant.characteristic_code];
-      if (grant.check_codes?.length) {
+      const scope = this.grantScope(grant, reference);
+      if (scope !== null) {
         for (const target of targets) {
-          const scopes = grant.check_codes
-            .map((checkCode) => reference.ruleByCode(checkCode)?.name ?? checkCode)
-            .join(', ');
           const list = scoped.get(target);
-          const scopedEntry = { ...entry, scope: scopes };
+          const scopedEntry = { ...entry, scope };
           if (list) list.push(scopedEntry);
           else scoped.set(target, [scopedEntry]);
         }
@@ -404,13 +402,11 @@ export class CharacterEditorService {
         delta,
       };
       const targets = derivedFormulas.get(grant.characteristic_code)?.codes ?? [grant.characteristic_code];
-      if (grant.check_codes?.length) {
+      const scope = this.grantScope(grant, reference);
+      if (scope !== null) {
         for (const target of targets) {
-          const scopes = grant.check_codes
-            .map((checkCode) => reference.ruleByCode(checkCode)?.name ?? checkCode)
-            .join(', ');
           const list = scoped.get(target);
-          const scopedEntry = { ...entry, scope: scopes };
+          const scopedEntry = { ...entry, scope };
           if (list) list.push(scopedEntry);
           else scoped.set(target, [scopedEntry]);
         }
@@ -2328,6 +2324,25 @@ export class CharacterEditorService {
    * вычисляется по взятым методам/опыту (derivedAbilityLevels), а гранты уровня ≤ level
    * применяются как у выбранной способности.
    */
+  private grantScope(
+    grant: Extract<Grant, { type: 'characteristic_modify' }>,
+    reference: CharacterReferenceService,
+  ): string | null {
+    const parts: string[] = [];
+    const checks = grant.check_codes ?? [];
+    if (checks.length) {
+      parts.push(checks.map((code) => reference.ruleByCode(code)?.name ?? code).join(', '));
+    }
+    const damageTypes = grant.damage_type_codes ?? [];
+    if (damageTypes.length) {
+      parts.push(damageTypes.map((code) => reference.ruleByCode(code)?.name ?? code).join(', '));
+    }
+    const groups = grant.damage_type_groups ?? [];
+    if (groups.length) parts.push(groups.join(', '));
+
+    return parts.length ? parts.join(' · ') : null;
+  }
+
   private forEachAggregateGrant(
     build: CharacterBuild,
     reference: CharacterReferenceService,

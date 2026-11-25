@@ -430,7 +430,7 @@ final class StateEffectiveFields
      */
     public static function withoutProjection(array $sheet): array
     {
-        unset($sheet['stateFields'], $sheet['checkScopes']);
+        unset($sheet['stateFields'], $sheet['checkScopes'], $sheet['damageScopes']);
 
         return $sheet;
     }

@@ -101,6 +101,17 @@ function setMaxSuccessRatingEnabled(enabled: boolean): void {
         hide-details="auto"
         class="mb-3"
       />
+      <v-combobox
+        v-model="draft.groups"
+        label="Группы типов урона"
+        hint="Классы для scoped-модификаторов, например poison. Совпадение по любой группе включает модификатор."
+        persistent-hint
+        multiple
+        chips
+        clearable
+        hide-details="auto"
+        class="mb-3"
+      />
     </template>
   </RuleEditorBase>
 </template>

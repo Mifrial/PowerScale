@@ -94,6 +94,7 @@ final class GameStrikeData
      * @param array<string, mixed>|null $npcChoices Выборы NPC.
      * @param int|null $sheetVersion Версия листа.
      * @param CharacterRuleSlice|null $owner Срез владельца листа или null — ревизия игры.
+     * @param string|null $damageTypeCode Тип урона или null.
      *
      * @return DimensionalNumber Стойкость.
      */
@@ -106,6 +107,7 @@ final class GameStrikeData
         ?array $npcChoices,
         ?int $sheetVersion = null,
         ?CharacterRuleSlice $owner = null,
+        ?string $damageTypeCode = null,
     ): DimensionalNumber {
         return $this->participants->enduranceOf(
             $spaceId,
@@ -116,6 +118,7 @@ final class GameStrikeData
             $npcChoices,
             $sheetVersion,
             $owner,
+            $damageTypeCode,
         );
     }
 

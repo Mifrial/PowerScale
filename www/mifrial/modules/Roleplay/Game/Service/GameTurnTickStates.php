@@ -760,14 +760,21 @@ final class GameTurnTickStates
         DamageOverTimeTick $tick,
     ): array {
         $injury = new DimensionalNumber($amount, $size);
-        $split = $this->splits->operation($slice, $this->formulaContexts->build($working->sheet()), $injury);
+        $damageTypeCode = $this->damageType($row, $tick);
+        $split = $this->splits->operation(
+            $slice,
+            $this->formulaContexts->build($working->sheet()),
+            $injury,
+            $damageTypeCode,
+            $working->sheet(),
+        );
         $effects = $this->consequences->effects(
             $game,
             $working->sheet(),
             $injury,
             0,
             $split,
-            $this->damageType($row, $tick),
+            $damageTypeCode,
             false,
             null,
             false,

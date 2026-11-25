@@ -11,4 +11,6 @@ export interface DamageTypeSpec {
   modifies_spell_difficulty?: boolean;
   /** Потолок РУ как множителя повреждений: (урон − сопротивление) × min(РУ, cap). */
   max_success_rating?: number | null;
+  /** Группы типов урона: классы для scoped-модификаторов (например, poison). */
+  groups?: string[];
 }

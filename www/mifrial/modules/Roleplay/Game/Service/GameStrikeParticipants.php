@@ -11,9 +11,11 @@ use Mifrial\Roleplay\Character\Exception\CharacterNotFoundException;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterFormulaContexts;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacters;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDamageScopes;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
 use Mifrial\Roleplay\Rule\Dto\FormulaContext;
+use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
@@ -122,6 +124,7 @@ final class GameStrikeParticipants
      * @param array<string, mixed>|null $npcChoices Выборы NPC.
      * @param int|null $sheetVersion Версия листа.
      * @param CharacterRuleSlice|null $owner Срез владельца листа или null — ревизия игры.
+     * @param string|null $damageTypeCode Тип урона или null.
      *
      * @return DimensionalNumber Стойкость.
      *
@@ -137,16 +140,24 @@ final class GameStrikeParticipants
         ?array $npcChoices,
         ?int $sheetVersion = null,
         ?CharacterRuleSlice $owner = null,
+        ?string $damageTypeCode = null,
     ): DimensionalNumber {
         $slice = $owner ?? $this->slices->slice($spaceId, $rulesRevision);
         $documents = $this->defenderDocuments($defenderKind, $defenderId, $npcSheet, $npcChoices, $sheetVersion);
+        $code = GameStrikeCharacteristicCodes::enduranceCode($slice);
         $value = $this->formulaContext($slice, $documents['sheet'], $documents['choices'], $documents['key'])
-            ->findCharacteristic(GameStrikeCharacteristicCodes::enduranceCode($slice));
+            ->findCharacteristic($code);
         if (!$value instanceof DimensionalNumber) {
             throw new GameInvalidException('Game strike endurance is invalid');
         }
 
-        return $value;
+        if (!$value instanceof CharacteristicNumber || $damageTypeCode === null) {
+            return $value;
+        }
+
+        $delta = CharacterDamageScopes::delta($slice, $documents['sheet'], $code, $damageTypeCode);
+
+        return $delta === 0 ? $value : $value->modify($delta);
     }
 
     /**

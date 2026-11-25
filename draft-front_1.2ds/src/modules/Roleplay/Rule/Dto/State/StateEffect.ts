@@ -19,6 +19,12 @@ export type StateEffect =
       amount: number;
       /** true — умножается на текущее значение состояния (напр. Оглушение). */
       per_unit?: boolean;
+      /** Ограничивает модификатор указанными проверками. */
+      check_codes?: string[];
+      /** Ограничивает модификатор указанными кодами типов урона. */
+      damage_type_codes?: string[];
+      /** Ограничивает модификатор группами типов урона. */
+      damage_type_groups?: string[];
     }
   | {
       type: 'damage_over_time';

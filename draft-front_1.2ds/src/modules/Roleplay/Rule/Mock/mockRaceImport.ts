@@ -269,6 +269,7 @@ export const mockRaceImport: Rule[] = [
   speciesRule('feador', 'Фэадор', 'Вековые эльфы.', 'aedo', [17, 18, 6, 39], undefined, [
     { ability_code: 'magic-resistance', automatic: true, parameters: x(1) },
     { ability_code: 'magic-resistance', automatic: false, parameters: x(3) },
+    { ability_code: 'poison-resistance', automatic: false, parameters: x(1) },
   ]),
   raceRule(
     'teron',

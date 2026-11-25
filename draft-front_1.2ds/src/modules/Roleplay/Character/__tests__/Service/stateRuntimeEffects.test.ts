@@ -156,4 +156,29 @@ describe('stateRuntimeEffectsService scoped check effects', () => {
       -2,
     );
   });
+
+  it('scoped characteristic_modify не входит в плоские дельты', () => {
+    const rules = [
+      state('poisoned', [
+        {
+          type: 'characteristic_modify',
+          characteristic_code: 'endurance',
+          amount: -1,
+          damage_type_groups: ['poison'],
+        },
+      ]),
+      state('weakened', [{ type: 'characteristic_modify', characteristic_code: 'endurance', amount: -2 }]),
+    ];
+    const version = versionOf([]);
+    const effects = stateRuntimeEffectsService.accumulateStateEffects(
+      [
+        { stateRuleCode: 'poisoned', value: 1 },
+        { stateRuleCode: 'weakened', value: 1 },
+      ],
+      rules,
+      version,
+    );
+
+    expect(effects.characteristicDeltas.get('endurance')).toBe(-2);
+  });
 });

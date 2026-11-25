@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\RuleSpace\Service;
 
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\FixedScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\CharacteristicModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\CheckAdvantageEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\DamageOverTimeTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ParameterCheckTick;
@@ -78,7 +79,7 @@ final class StateSpecReferences
             if ($rule['type'] === 'ability') {
                 $messages[$rule['code']] = [
                     ...($messages[$rule['code']] ?? []),
-                    ...$this->abilityMessages($rule['spec'], $types, $states),
+                    ...$this->abilityMessages($rule['spec'], $types, $specs, $states),
                 ];
             }
         }
@@ -194,6 +195,22 @@ final class StateSpecReferences
                         $effect->getScale(),
                         $effect->getMaxAbs(),
                         $types,
+                    ) as $message
+                ) {
+                    $messages[] = $message;
+                }
+            }
+
+            if ($effect instanceof CharacteristicModifyEffect) {
+                foreach (
+                    $this->modifyScopeMessages(
+                        'state.effects.characteristic_modify',
+                        $effect->getCharacteristicCode(),
+                        $effect->getCheckCodes(),
+                        $effect->getDamageTypeCodes(),
+                        $effect->getDamageTypeGroups(),
+                        $types,
+                        $specs,
                     ) as $message
                 ) {
                     $messages[] = $message;
@@ -818,15 +835,16 @@ final class StateSpecReferences
     }
 
     /**
-     * Проверки способности: гранты state_modify и check_advantage.
+     * Проверки способности: гранты state_modify, characteristic_modify и check_advantage.
      *
      * @param array $spec Спека способности.
      * @param array<string, string> $types Типы.
+     * @param array<string, array> $specs Спеки.
      * @param array<string, StateSpec> $states Состояния.
      *
      * @return array<int, string> Сообщения.
      */
-    private function abilityMessages(array $spec, array $types, array $states): array
+    private function abilityMessages(array $spec, array $types, array $specs, array $states): array
     {
         $messages = [];
         foreach ($this->grantsOf($spec) as $grant) {
@@ -840,6 +858,25 @@ final class StateSpecReferences
                         null,
                         null,
                         $types,
+                    ) as $message
+                ) {
+                    $messages[] = $message;
+                }
+
+                continue;
+            }
+
+            if ($type === 'characteristic_modify') {
+                $characteristic = $grant['characteristic_code'] ?? null;
+                foreach (
+                    $this->modifyScopeMessages(
+                        'grant.characteristic_modify',
+                        is_string($characteristic) ? $characteristic : '',
+                        $this->stringList($grant['check_codes'] ?? []),
+                        $this->stringList($grant['damage_type_codes'] ?? []),
+                        $this->stringList($grant['damage_type_groups'] ?? []),
+                        $types,
+                        $specs,
                     ) as $message
                 ) {
                     $messages[] = $message;
@@ -881,6 +918,88 @@ final class StateSpecReferences
                 ) as $message
             ) {
                 $messages[] = $message;
+            }
+        }
+
+        return $messages;
+    }
+
+    /**
+     * Ссылки scoped characteristic_modify: характеристика, проверки, типы урона.
+     *
+     * @param string $prefix Префикс сообщения.
+     * @param string $characteristicCode Характеристика.
+     * @param array $checkCodes Коды проверок.
+     * @param array $damageTypeCodes Коды типов урона.
+     * @param array $damageTypeGroups Группы типов урона.
+     * @param array<string, string> $types Типы.
+     * @param array<string, array> $specs Спеки.
+     *
+     * @return array<int, string> Сообщения.
+     */
+    private function modifyScopeMessages(
+        string $prefix,
+        string $characteristicCode,
+        array $checkCodes,
+        array $damageTypeCodes,
+        array $damageTypeGroups,
+        array $types,
+        array $specs,
+    ): array {
+        $messages = $this->advantageMessages(
+            $prefix,
+            $checkCodes,
+            $characteristicCode === '' ? [] : [$characteristicCode],
+            null,
+            null,
+            $types,
+        );
+        foreach ($this->damageScopeMessages($prefix, $damageTypeCodes, $damageTypeGroups, $types, $specs) as $message) {
+            $messages[] = $message;
+        }
+
+        return $messages;
+    }
+
+    /**
+     * Ссылки damage-scope: типы урона и объявленные группы.
+     *
+     * @param string $prefix Префикс сообщения.
+     * @param array $damageTypeCodes Коды типов урона.
+     * @param array $damageTypeGroups Группы типов урона.
+     * @param array<string, string> $types Типы.
+     * @param array<string, array> $specs Спеки.
+     *
+     * @return array<int, string> Сообщения.
+     */
+    private function damageScopeMessages(
+        string $prefix,
+        array $damageTypeCodes,
+        array $damageTypeGroups,
+        array $types,
+        array $specs,
+    ): array {
+        $messages = [];
+        foreach ($this->stringList($damageTypeCodes) as $code) {
+            if (($types[$code] ?? null) !== 'damage_type') {
+                $messages[] = $prefix . ': тип урона «' . $code . '» не найден';
+            }
+        }
+
+        $known = [];
+        foreach ($types as $code => $type) {
+            if ($type !== 'damage_type') {
+                continue;
+            }
+
+            foreach ($this->stringList($specs[$code]['groups'] ?? []) as $group) {
+                $known[$group] = true;
+            }
+        }
+
+        foreach ($this->stringList($damageTypeGroups) as $group) {
+            if (!isset($known[$group])) {
+                $messages[] = $prefix . ': группа урона «' . $group . '» не объявлена';
             }
         }
 

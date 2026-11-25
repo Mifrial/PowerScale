@@ -263,6 +263,8 @@ final class ItemModifierOperationItems
                 $grant->getCheckCodes(),
                 new FixedScalar($amount->getValue() + $delta),
                 $grant->isPermanent(),
+                $grant->getDamageTypeCodes(),
+                $grant->getDamageTypeGroups(),
             );
 
             return $grants;

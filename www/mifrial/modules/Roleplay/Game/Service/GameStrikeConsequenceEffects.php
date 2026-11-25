@@ -70,7 +70,7 @@ final class GameStrikeConsequenceEffects
         $hooks = $damageTypeCode === null ? [] : $this->states->hooks($slice, $damageTypeCode);
         $cutting = $this->calc->cutting($hooks);
         $quotient = $split['quotient'];
-        $wound = $cutting === null ? 0 : $this->calc->woundStrength($slice, $sheet, $injury);
+        $wound = $cutting === null ? 0 : $this->calc->woundStrength($slice, $sheet, $injury, $endurance);
         $will = $this->willEffect($slice, $sheet, $quotient, $cutting);
         $knockoutEffect = $this->knockoutEffect(
             $hooks,

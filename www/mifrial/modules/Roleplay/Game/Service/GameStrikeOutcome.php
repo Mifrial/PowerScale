@@ -211,6 +211,7 @@ final class GameStrikeOutcome
      * @param array<string, mixed>|null $npcChoices Выборы NPC или null.
      * @param int|null $sheetVersion Версия листа NPC.
      * @param CharacterRuleSlice|null $owner Срез владельца листа или null — ревизия игры.
+     * @param string|null $damageTypeCode Тип урона или null.
      *
      * @return array{kind: string, remainder: array{base: int, size: int}, quotient: int} Операция.
      *
@@ -227,6 +228,7 @@ final class GameStrikeOutcome
         ?array $npcChoices = null,
         ?int $sheetVersion = null,
         ?CharacterRuleSlice $owner = null,
+        ?string $damageTypeCode = null,
     ): array {
         if ($defenderKind !== 'character' && $defenderKind !== 'npc') {
             throw new GameInvalidException('Game strike defender is invalid');
@@ -245,6 +247,8 @@ final class GameStrikeOutcome
             $slice,
             $this->participants->formulaContext($slice, $documents['sheet'], $documents['choices'], $documents['key']),
             $injury,
+            $damageTypeCode,
+            $documents['sheet'],
         );
     }
 

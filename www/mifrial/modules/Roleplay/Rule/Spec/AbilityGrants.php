@@ -239,6 +239,8 @@ final class AbilityGrants
             SpecShape::stringList($row, 'check_codes'),
             Formulas::scalar($row, 'amount'),
             $permanent,
+            SpecShape::stringList($row, 'damage_type_codes'),
+            SpecShape::stringList($row, 'damage_type_groups'),
         );
     }
 

@@ -14,12 +14,13 @@ export class DamageTypeSpecService {
       defense_ignored: false,
       modifies_spell_difficulty: false,
       max_success_rating: null,
+      groups: [],
     };
   }
 
   fromRuleSpec(spec: RuleSpec | null | undefined, code: string): DamageTypeSpec {
     if (spec && typeof spec === 'object' && 'type' in spec && spec.type === 'damage_type') {
-      return spec;
+      return { ...spec, groups: spec.groups ?? [] };
     }
 
     return this.createEmpty(code);
@@ -30,7 +31,7 @@ export class DamageTypeSpecService {
     const spec = rule.spec;
     if (!spec || typeof spec !== 'object' || !('type' in spec) || spec.type !== 'damage_type') return null;
 
-    return spec;
+    return { ...spec, groups: spec.groups ?? [] };
   }
 
   damageTypeForms(code: string, rules: Rule[] = []): DamageTypeForms | undefined {

@@ -14,6 +14,7 @@ use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
 use Mifrial\Roleplay\Character\Service\CharacterActualMutations;
 use Mifrial\Roleplay\Character\Service\Runtime\Character;
 use Mifrial\Roleplay\Character\Service\Save\CharacterChoiceAssembler;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDamageScopes;
 use Mifrial\Roleplay\Rule\Dto\RuleVersionRecord;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CharacteristicModifyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
@@ -90,6 +91,63 @@ final class CharacterLiveComputeTest extends TestCase
         $spec = $slice->findLive('mail')?->getSpec();
         self::assertInstanceOf(ItemSpec::class, $spec);
         self::assertInstanceOf(CharacteristicModifyGrant::class, $spec->getGrants()[0]);
+    }
+
+    /**
+     * Scoped-грант не входит в плоскую характеристику и даёт Стойкость по группе урона.
+     *
+     * @return void
+     */
+    public function testDamageScopedGrantStaysOutOfFlatCharacteristic(): void
+    {
+        $slice = $this->slice([
+            $this->characteristic('endurance', ['base' => 4, 'size' => 0]),
+            $this->damageType('poison-1', ['poison']),
+            $this->damageType('fire'),
+            $this->ability('poison-resistance', [
+                'type' => 'trait',
+                'parameters' => [[
+                    'code' => 'x',
+                    'label' => 'X',
+                    'kind' => 'scalar',
+                    'resolution' => 'purchase',
+                    'default' => 0,
+                    'min' => 0,
+                    'max' => 10,
+                ]],
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [[
+                        'type' => 'characteristic_modify',
+                        'characteristic_code' => 'endurance',
+                        'source_code' => 'innate',
+                        'amount' => ['type' => 'parameter', 'parameter_code' => 'x', 'per_unit' => 1],
+                        'permanent' => true,
+                        'damage_type_groups' => ['poison'],
+                    ]],
+                ]],
+            ]),
+            $this->rule('human', 'race', [
+                'cost_os' => 0,
+                'characteristics' => [[
+                    'characteristic_code' => 'endurance',
+                    'mode' => 'purchased',
+                    'base' => ['base' => 4, 'size' => 0],
+                    'purchase' => [],
+                ]],
+                'abilities' => [[
+                    'ability_code' => 'poison-resistance',
+                    'automatic' => true,
+                    'parameters' => ['x' => ['base' => 2, 'size' => 0]],
+                ]],
+            ]),
+        ]);
+        $character = Character::fromDocument($slice, ['raceCode' => 'human'], [], $this->sheets());
+        $sheet = $character->getSheet();
+
+        self::assertSame(0, $this->deltaOf($sheet, 'endurance'));
+        self::assertSame(2, CharacterDamageScopes::delta($slice, $sheet, 'endurance', 'poison-1'));
+        self::assertSame(0, CharacterDamageScopes::delta($slice, $sheet, 'endurance', 'fire'));
     }
 
     /**
@@ -1040,6 +1098,22 @@ final class CharacterLiveComputeTest extends TestCase
                     'source_code' => 'innate',
                 ]],
             ],
+        ]);
+    }
+
+    /**
+     * Тип урона с группами.
+     *
+     * @param string $code Код.
+     * @param array<int, string> $groups Группы.
+     *
+     * @return CharacterResolvedRule Карточка.
+     */
+    private function damageType(string $code, array $groups = []): CharacterResolvedRule
+    {
+        return $this->rule($code, 'damage_type', [
+            'forms' => ['genitive' => 'урона', 'dative' => 'урону'],
+            'groups' => $groups,
         ]);
     }
 

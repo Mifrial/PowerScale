@@ -337,6 +337,11 @@ export class StateRuntimeEffectsService {
     rules: Rule[],
   ): void {
     if (effect.type === 'characteristic_modify') {
+      const scoped =
+        (effect.check_codes?.length ?? 0) > 0 ||
+        (effect.damage_type_codes?.length ?? 0) > 0 ||
+        (effect.damage_type_groups?.length ?? 0) > 0;
+      if (scoped) return;
       const delta = this.scaledAmount(effect, magnitude);
       const targetRule = this.ruleByCode(rules, effect.characteristic_code);
       if (this.characteristicSpecOf(targetRule)?.formula) derivedTargets.add(effect.characteristic_code);

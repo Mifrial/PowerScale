@@ -58,12 +58,13 @@ final class GameStrikeSplitsTest extends TestCase
         $contexts = $this->contexts();
         $injury = new DimensionalNumber(1, 0);
 
-        foreach ([
+        $cases = [
             [$this->slice([]), $this->sheet(2)],
             [$this->slice(['stamina', 'grit']), $this->sheet(2)],
             [$this->slice(['stamina']), $this->sheet(null)],
             [$this->slice(['stamina']), $this->sheet(0)],
-        ] as [$slice, $sheet]) {
+        ];
+        foreach ($cases as [$slice, $sheet]) {
             try {
                 $splits->operation($slice, $contexts->build($sheet), $injury);
                 self::fail('endurance must be rejected');
@@ -76,7 +77,44 @@ final class GameStrikeSplitsTest extends TestCase
     }
 
     /**
-     * Срез с карточками стойкости.
+     * Scoped-модификатор Стойкости применяется только при совпадении типа урона.
+     *
+     * @return void
+     */
+    public function testScopedEnduranceAppliesByDamageType(): void
+    {
+        $slice = $this->sliceWithDamage(['stamina'], 'poison-1', ['poison']);
+        $sheet = $this->sheet(2) + [
+            'damageScopes' => [
+                'stamina' => [[
+                    'source' => 'poison-resistance',
+                    'delta' => 2,
+                    'codes' => [],
+                    'groups' => ['poison'],
+                ]],
+            ],
+        ];
+        $context = $this->contexts()->build($sheet);
+        $splits = new GameStrikeSplits();
+
+        self::assertSame(1, $splits->operation(
+            $slice,
+            $context,
+            new DimensionalNumber(6, 0),
+            'poison-1',
+            $sheet,
+        )['quotient']);
+        self::assertSame(3, $splits->operation(
+            $slice,
+            $context,
+            new DimensionalNumber(6, 0),
+            'fire',
+            $sheet,
+        )['quotient']);
+    }
+
+    /**
+     * Срез с карточками стойкости и типом урона.
      *
      * @param array<int, string> $codes Коды.
      *
@@ -93,6 +131,29 @@ final class GameStrikeSplitsTest extends TestCase
                 [],
             );
         }
+
+        return new CharacterRuleSlice(1, 1, 'world', $rules, []);
+    }
+
+    /**
+     * Срез с карточками стойкости и типом урона.
+     *
+     * @param array<int, string> $codes Коды стойкости.
+     * @param string $damageCode Код типа урона.
+     * @param array<int, string> $groups Группы типа урона.
+     *
+     * @return CharacterRuleSlice Срез.
+     */
+    private function sliceWithDamage(array $codes, string $damageCode, array $groups): CharacterRuleSlice
+    {
+        $rules = $this->slice($codes)->getLiveRules();
+        $rules[] = new CharacterResolvedRule(
+            new RuleVersionRecord(1, 1, $damageCode, true, 'damage_type', 'Damage', '', [
+                'forms' => ['genitive' => 'урона', 'dative' => 'урону'],
+                'groups' => $groups,
+            ], [], [], 'needs_work', '', DateTime::now()),
+            [],
+        );
 
         return new CharacterRuleSlice(1, 1, 'world', $rules, []);
     }

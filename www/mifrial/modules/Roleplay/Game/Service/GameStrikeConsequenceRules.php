@@ -7,12 +7,14 @@ namespace Mifrial\Roleplay\Game\Service;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Character\Exception\CharacterInvalidException;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterFormulaContexts;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDamageScopes;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Mechanic\Interface\IBluntUnconscious;
 use Mifrial\Roleplay\Mechanic\Interface\IDamageAsWounds;
 use Mifrial\Roleplay\Mechanic\Interface\IInjuryExtraDice;
 use Mifrial\Roleplay\Mechanic\Interface\IMechanicHandler;
 use Mifrial\Roleplay\Rule\Exception\RuleInvalidException;
+use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
@@ -97,14 +99,19 @@ final class GameStrikeConsequenceRules
      * @param CharacterRuleSlice $slice Срез правил.
      * @param array<string, mixed> $sheet Лист.
      * @param DimensionalNumber $injury Повреждение.
+     * @param DimensionalNumber|null $endurance Стойкость или null.
      *
      * @return int Сила раны.
      *
      * @throws GameInvalidException Если деление размерностей невозможно.
      */
-    public function woundStrength(CharacterRuleSlice $slice, array $sheet, DimensionalNumber $injury): int
-    {
-        $endurance = $this->endurance($slice, $sheet);
+    public function woundStrength(
+        CharacterRuleSlice $slice,
+        array $sheet,
+        DimensionalNumber $injury,
+        ?DimensionalNumber $endurance = null,
+    ): int {
+        $endurance ??= $this->endurance($slice, $sheet);
         $unit = new DimensionalNumber($endurance->getBase(), $endurance->getSize() - 2);
         try {
             return $injury->divide($unit)->getQuotient();
@@ -162,16 +169,20 @@ final class GameStrikeConsequenceRules
      *
      * @param CharacterRuleSlice $slice Срез правил.
      * @param array<string, mixed> $sheet Лист.
+     * @param string|null $damageTypeCode Тип урона или null.
      *
      * @return DimensionalNumber Стойкость.
      *
      * @throws GameInvalidException Если характеристика стойкости не найдена.
      */
-    private function endurance(CharacterRuleSlice $slice, array $sheet): DimensionalNumber
-    {
+    private function endurance(
+        CharacterRuleSlice $slice,
+        array $sheet,
+        ?string $damageTypeCode = null,
+    ): DimensionalNumber {
+        $code = GameStrikeCharacteristicCodes::enduranceCode($slice);
         try {
-            $value = $this->contexts->build($sheet)
-                ->findCharacteristic(GameStrikeCharacteristicCodes::enduranceCode($slice));
+            $value = $this->contexts->build($sheet)->findCharacteristic($code);
         } catch (CharacterInvalidException $exception) {
             throw new GameInvalidException('Game strike endurance is invalid', $exception);
         }
@@ -180,6 +191,12 @@ final class GameStrikeConsequenceRules
             throw new GameInvalidException('Game strike endurance is invalid');
         }
 
-        return $value;
+        if (!$value instanceof CharacteristicNumber || $damageTypeCode === null) {
+            return $value;
+        }
+
+        $delta = CharacterDamageScopes::delta($slice, $sheet, $code, $damageTypeCode);
+
+        return $delta === 0 ? $value : $value->modify($delta);
     }
 }

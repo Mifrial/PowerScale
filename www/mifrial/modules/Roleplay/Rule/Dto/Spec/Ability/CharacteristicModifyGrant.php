@@ -19,6 +19,8 @@ final class CharacteristicModifyGrant implements AbilityGrant
      * @param array $checkCodes Поле.
      * @param ScalarFormula $amount Поле.
      * @param bool $permanent Поле.
+     * @param array<int, string> $damageTypeCodes Коды типов урона.
+     * @param array<int, string> $damageTypeGroups Группы типов урона.
      *
      * @return void
      */
@@ -28,6 +30,8 @@ final class CharacteristicModifyGrant implements AbilityGrant
         private readonly array $checkCodes,
         private readonly ScalarFormula $amount,
         private readonly bool $permanent,
+        private readonly array $damageTypeCodes = [],
+        private readonly array $damageTypeGroups = [],
     ) {
     }
 
@@ -89,5 +93,25 @@ final class CharacteristicModifyGrant implements AbilityGrant
     public function isPermanent(): bool
     {
         return $this->permanent;
+    }
+
+    /**
+     * Коды типов урона scope.
+     *
+     * @return array<int, string> Значение.
+     */
+    public function getDamageTypeCodes(): array
+    {
+        return $this->damageTypeCodes;
+    }
+
+    /**
+     * Группы типов урона scope.
+     *
+     * @return array<int, string> Значение.
+     */
+    public function getDamageTypeGroups(): array
+    {
+        return $this->damageTypeGroups;
     }
 }

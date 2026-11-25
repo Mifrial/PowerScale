@@ -32,8 +32,17 @@ export class FormatStateEffectsService {
     return 'значение состояния';
   }
 
-  /** Профиль урона со временем одной строкой: «Урон: 3, каждые 2 хода, затухание 1». */
-  dotEffectLabel(
+  /** Ограничение модификатора: проверки, коды и группы типов урона. */
+  private scopeLabel(effect: Extract<StateEffect, { type: 'characteristic_modify' }>): string {
+    const parts: string[] = [];
+    if (effect.check_codes?.length) parts.push(`проверки: ${effect.check_codes.join(', ')}`);
+    if (effect.damage_type_codes?.length) parts.push(`урон: ${effect.damage_type_codes.join(', ')}`);
+    if (effect.damage_type_groups?.length) parts.push(`группы урона: ${effect.damage_type_groups.join(', ')}`);
+
+    return parts.length ? ` (${parts.join('; ')})` : '';
+  }
+
+  /** Профиль урона со временем одной строкой: «Урон: 3, каждые 2 хода, затухание 1». */ dotEffectLabel(
     effect: Extract<StateEffect, { type: 'damage_over_time' }>,
     nameByCode: (code: string) => string,
   ): string {
@@ -50,7 +59,7 @@ export class FormatStateEffectsService {
       const amount = `${effect.amount >= 0 ? '+' : ''}${effect.amount}`;
       const per = effect.per_unit ? ' за каждую единицу состояния' : '';
 
-      return `Модификатор: ${nameByCode(effect.characteristic_code)} ${amount}${per}`;
+      return `Модификатор: ${nameByCode(effect.characteristic_code)} ${amount}${per}${this.scopeLabel(effect)}`;
     }
     if (effect.type === 'resource_limit_modify') {
       const amount = `${effect.amount >= 0 ? '+' : ''}${effect.amount}`;

@@ -78,6 +78,7 @@ export class RuleValidationService {
       ...this.validateCheckStructure(effective),
       ...this.validateStateStructure(effective),
       ...this.validateDamageTypeStructure(effective),
+      ...this.validateDamageScopeGroups(effective),
       ...this.validateAgeStructure(effective),
       ...this.validateSenseStructure(effective),
       ...this.validateLanguageStructure(effective),
@@ -835,6 +836,49 @@ export class RuleValidationService {
     return errors;
   }
 
+  /** Группы типов урона должны быть объявлены хотя бы одной карточкой. */
+  validateDamageScopeGroups(rules: Rule[]): { ruleCode: string; ruleName: string; message: string }[] {
+    const errors: { ruleCode: string; ruleName: string; message: string }[] = [];
+    const known = new Set<string>();
+    for (const rule of rules) {
+      if (rule.type !== 'damage_type') continue;
+      for (const group of damageTypeSpecService.asDamageTypeSpec(rule)?.groups ?? []) {
+        known.add(group);
+      }
+    }
+
+    const check = (rule: Rule, groups: string[] | undefined, owner: string): void => {
+      for (const group of groups ?? []) {
+        if (known.has(group)) continue;
+        errors.push({
+          ruleCode: rule.code,
+          ruleName: rule.name,
+          message: `${owner}: группа урона «${group}» не объявлена`,
+        });
+      }
+    };
+
+    for (const rule of rules) {
+      if (rule.type === 'ability') {
+        const ability = rule.spec as AbilitySpec | undefined;
+        const entries = ability && 'grants' in ability ? (ability.grants ?? []) : [];
+        for (const entry of entries) {
+          for (const grant of entry.grants ?? []) {
+            if (grant.type === 'characteristic_modify') check(rule, grant.damage_type_groups, 'грант');
+          }
+        }
+      }
+      if (rule.type === 'state') {
+        const state = rule.spec as StateSpec | undefined;
+        for (const effect of state?.effects ?? []) {
+          if (effect.type === 'characteristic_modify') check(rule, effect.damage_type_groups, 'эффект');
+        }
+      }
+    }
+
+    return errors;
+  }
+
   validateAgeStructure(rules: Rule[]): { ruleCode: string; ruleName: string; message: string }[] {
     const errors: { ruleCode: string; ruleName: string; message: string }[] = [];
 
@@ -1513,6 +1557,12 @@ export class RuleValidationService {
         for (const effect of state.effects ?? []) {
           if (effect.type === 'characteristic_modify' && effect.characteristic_code) {
             collect({ code: effect.characteristic_code, type: 'characteristic' });
+            for (const code of effect.check_codes ?? []) {
+              collect({ code, type: 'check' });
+            }
+            for (const code of effect.damage_type_codes ?? []) {
+              collect({ code, type: 'damage_type' });
+            }
           }
           if (
             (effect.type === 'resource_limit_modify' || effect.type === 'resource_limit_set') &&
@@ -1822,6 +1872,9 @@ export class RuleValidationService {
       }
       for (const checkCode of grant.check_codes ?? []) {
         collect({ code: checkCode, type: 'check' });
+      }
+      for (const damageTypeCode of grant.damage_type_codes ?? []) {
+        collect({ code: damageTypeCode, type: 'damage_type' });
       }
     }
     if (grant.type === 'process_distance_multiplier' && grant.ability_code) {

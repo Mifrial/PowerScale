@@ -53,7 +53,16 @@ function stateFromSpec(value: RuleSpec | null): StateSpec {
     lying: existing.lying === true,
     unstable: existing.unstable === true,
     suppressed_state_codes: existing.suppressed_state_codes ?? [],
-    effects: existing.effects ?? [],
+    effects: (existing.effects ?? []).map((effect) =>
+      effect.type === 'characteristic_modify'
+        ? {
+            ...effect,
+            check_codes: effect.check_codes ?? [],
+            damage_type_codes: effect.damage_type_codes ?? [],
+            damage_type_groups: effect.damage_type_groups ?? [],
+          }
+        : effect,
+    ),
     value_min: existing.value_min ?? null,
     value_max: existing.value_max ?? null,
     parameters: existing.parameters ?? [],
@@ -145,6 +154,9 @@ function addEffect(): void {
     type: 'characteristic_modify',
     characteristic_code: '',
     amount: 0,
+    check_codes: [],
+    damage_type_codes: [],
+    damage_type_groups: [],
   });
 }
 
@@ -414,8 +426,46 @@ function effectTitle(effect: StateEffect): string {
                   <v-switch v-model="effect.per_unit" label="за ед." density="compact" hide-details />
                 </v-col>
               </v-row>
+              <v-row dense>
+                <v-col cols="6">
+                  <v-autocomplete
+                    v-model="effect.check_codes"
+                    :items="checkOptions"
+                    label="Проверки (scope)"
+                    multiple
+                    chips
+                    density="compact"
+                    hide-details
+                    clearable
+                  />
+                </v-col>
+                <v-col cols="6">
+                  <v-autocomplete
+                    v-model="effect.damage_type_codes"
+                    :items="damageTypeOptions"
+                    label="Типы урона (scope)"
+                    multiple
+                    chips
+                    density="compact"
+                    hide-details
+                    clearable
+                  />
+                </v-col>
+              </v-row>
+              <v-combobox
+                v-model="effect.damage_type_groups"
+                label="Группы урона (scope)"
+                hint="Свободные группы, объявленные в карточках типов, например poison"
+                multiple
+                chips
+                clearable
+                density="compact"
+                hide-details
+                class="mt-2"
+              />
               <div class="text-caption text-medium-emphasis mt-1">
                 ±3 = ±1 размер (модифицирует Силу через modify). «за ед.» — умножается на текущее значение состояния.
+                Scope-модификаторы не входят в плоскую характеристику листа.
               </div>
             </template>
 

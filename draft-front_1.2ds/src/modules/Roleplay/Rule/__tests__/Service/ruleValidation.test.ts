@@ -1686,6 +1686,55 @@ describe('language parent cycle', () => {
   });
 });
 
+describe('damage scope groups', () => {
+  it('отклоняет неизвестную группу у эффекта, объявленную принимает', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'poison-1', 'damage_type', {
+        type: 'damage_type',
+        forms: { genitive: 'яда', dative: 'яду' },
+        groups: ['poison'],
+      }),
+      baseRule(null, 'scoped-grant', 'ability', {
+        type: 'trait',
+        zones: {},
+        requirements: [],
+        parent_ability_code: null,
+        grants: [
+          {
+            level: 1,
+            grants: [
+              {
+                type: 'characteristic_modify',
+                characteristic_code: 'endurance',
+                source_code: 'innate',
+                amount: { type: 'fixed', value: 1 },
+                permanent: true,
+                damage_type_groups: ['poison'],
+              },
+            ],
+          },
+        ],
+      }),
+      baseRule(null, 'scoped-effect', 'state', {
+        value_type: 'number',
+        aggregation: 'sum',
+        effects: [
+          {
+            type: 'characteristic_modify',
+            characteristic_code: 'endurance',
+            amount: 1,
+            damage_type_groups: ['curse'],
+          },
+        ],
+      }),
+    ];
+
+    expect(ruleValidationService.validateDamageScopeGroups(rules)).toEqual([
+      expect.objectContaining({ ruleCode: 'scoped-effect', message: 'эффект: группа урона «curse» не объявлена' }),
+    ]);
+  });
+});
+
 describe('formula validation', () => {
   it('отклоняет старый формат дистанции, а не падает на нём', () => {
     const rules: Rule[] = [

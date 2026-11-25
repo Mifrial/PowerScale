@@ -123,6 +123,7 @@ final class GameSpellCastDamage
             $target['type'] === 'npc' ? $target['choices'] : null,
             $target['type'] === 'npc' ? $target['version'] : null,
             $owner,
+            $damage->getDamageTypeCode(),
         );
         $endurance = $this->rules->data->enduranceOf(
             $game->getSpaceId(),
@@ -133,6 +134,7 @@ final class GameSpellCastDamage
             $target['type'] === 'npc' ? $target['choices'] : null,
             $target['type'] === 'npc' ? $target['version'] : null,
             $owner,
+            $damage->getDamageTypeCode(),
         );
         $effects = $this->consequences->effects(
             $game,

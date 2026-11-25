@@ -95,7 +95,7 @@ final class CharacterLiveDeltas
         $raw = [];
         foreach ($this->grantReader->grants($slice, $choices, $abilityLevels) as $grant) {
             $body = $grant->getGrant();
-            if (!$body instanceof CharacteristicModifyGrant || $body->getCheckCodes() !== []) {
+            if (!$body instanceof CharacteristicModifyGrant || $this->isScoped($body)) {
                 continue;
             }
 
@@ -137,7 +137,7 @@ final class CharacterLiveDeltas
         $context = new FormulaContext($bases, $abilityLevels);
         foreach ($this->equippedLive->equipped($slice, $choices) as $item) {
             foreach ($item['spec']->getGrants() as $grant) {
-                if (!$grant instanceof CharacteristicModifyGrant || $grant->getCheckCodes() !== []) {
+                if (!$grant instanceof CharacteristicModifyGrant || $this->isScoped($grant)) {
                     continue;
                 }
 
@@ -177,6 +177,20 @@ final class CharacterLiveDeltas
         }
 
         return $raw;
+    }
+
+    /**
+     * Грант ограничен проверками или типами урона.
+     *
+     * @param CharacteristicModifyGrant $grant Грант.
+     *
+     * @return bool Признак.
+     */
+    private function isScoped(CharacteristicModifyGrant $grant): bool
+    {
+        return $grant->getCheckCodes() !== []
+            || $grant->getDamageTypeCodes() !== []
+            || $grant->getDamageTypeGroups() !== [];
     }
 
     /**

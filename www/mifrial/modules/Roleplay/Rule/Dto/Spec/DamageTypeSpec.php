@@ -17,6 +17,7 @@ final class DamageTypeSpec implements RuleSpec
      * @param bool $defenseIgnored Линии защиты не складываются.
      * @param bool $modifiesSpellDifficulty Меняет сложность сотворения.
      * @param ?int $maxSuccessRating Потолок РУ.
+     * @param array<int, string> $groups Группы типов урона.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class DamageTypeSpec implements RuleSpec
         private readonly bool $defenseIgnored,
         private readonly bool $modifiesSpellDifficulty,
         private readonly ?int $maxSuccessRating,
+        private readonly array $groups = [],
     ) {
     }
 
@@ -87,5 +89,15 @@ final class DamageTypeSpec implements RuleSpec
     public function getMaxSuccessRating(): ?int
     {
         return $this->maxSuccessRating;
+    }
+
+    /**
+     * Группы типов урона.
+     *
+     * @return array<int, string> Коды групп.
+     */
+    public function getGroups(): array
+    {
+        return $this->groups;
     }
 }

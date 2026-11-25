@@ -393,10 +393,10 @@ final class GameStrikeResolutionDamage
             $sheet,
             $injury,
             $success,
-            $this->splitInjury($game, $kind, $id, $sheet, $choices, $version, $injury, $owner),
+            $this->splitInjury($game, $kind, $id, $sheet, $choices, $version, $injury, $owner, $damageTypeCode),
             $damageTypeCode,
             true,
-            $this->endurance($game, $kind, $id, $sheet, $choices, $version, $owner),
+            $this->endurance($game, $kind, $id, $sheet, $choices, $version, $owner, $damageTypeCode),
             $internal,
             $owner,
         );
@@ -440,6 +440,7 @@ final class GameStrikeResolutionDamage
      * @param int $version Версия.
      * @param DimensionalNumber $injury Повреждение.
      * @param CharacterRuleSlice $owner Срез владельца листа.
+     * @param string|null $damageTypeCode Тип урона или null.
      *
      * @return array{kind: string, remainder: array{base: int, size: int}, quotient: int} Деление.
      *
@@ -454,6 +455,7 @@ final class GameStrikeResolutionDamage
         int $version,
         DimensionalNumber $injury,
         CharacterRuleSlice $owner,
+        ?string $damageTypeCode = null,
     ): array {
         return $this->rules->outcome->splitInjury(
             $game->getSpaceId(),
@@ -465,6 +467,7 @@ final class GameStrikeResolutionDamage
             $kind === 'npc' ? $choices : null,
             $kind === 'npc' ? $version : null,
             $owner,
+            $damageTypeCode,
         );
     }
 
@@ -478,6 +481,7 @@ final class GameStrikeResolutionDamage
      * @param array<string, mixed> $choices Choices.
      * @param int $version Версия.
      * @param CharacterRuleSlice $owner Срез владельца листа.
+     * @param string|null $damageTypeCode Тип урона или null.
      *
      * @return DimensionalNumber Стойкость.
      *
@@ -491,6 +495,7 @@ final class GameStrikeResolutionDamage
         array $choices,
         int $version,
         CharacterRuleSlice $owner,
+        ?string $damageTypeCode = null,
     ): DimensionalNumber {
         return $this->rules->data->enduranceOf(
             $game->getSpaceId(),
@@ -501,6 +506,7 @@ final class GameStrikeResolutionDamage
             $kind === 'npc' ? $choices : null,
             $kind === 'npc' ? $version : null,
             $owner,
+            $damageTypeCode,
         );
     }
 }

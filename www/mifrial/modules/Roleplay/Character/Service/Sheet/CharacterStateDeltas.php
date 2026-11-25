@@ -57,12 +57,82 @@ final class CharacterStateDeltas
 
         $units = $this->units($row);
         foreach ($spec->getEffects() as $effect) {
-            if ($effect instanceof CharacteristicModifyEffect) {
+            if ($effect instanceof CharacteristicModifyEffect && !$this->isScoped($effect)) {
                 $raw = $this->applyEffect($raw, $slice, $effect, $code, $units);
             }
         }
 
         return $raw;
+    }
+
+    /**
+     * Активные scoped-эффекты по типу урона.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param array<string, mixed> $sheet Sheet.
+     *
+     * @return array<string, array<int, array{
+     *     source: string,
+     *     delta: int,
+     *     codes: array<int, string>,
+     *     groups: array<int, string>
+     * }>> Записи по коду характеристики.
+     */
+    public function scoped(CharacterRuleSlice $slice, array $sheet): array
+    {
+        $entries = [];
+        foreach (StateEffectiveFields::effectiveRows($sheet) as $row) {
+            if (($row['suppressed'] ?? false) === true) {
+                continue;
+            }
+
+            $code = $row['stateRuleCode'] ?? null;
+            if (!is_string($code)) {
+                continue;
+            }
+
+            $spec = $slice->findLive($code)?->getSpec();
+            if (!$spec instanceof StateSpec) {
+                continue;
+            }
+
+            $units = $this->units($row);
+            foreach ($spec->getEffects() as $effect) {
+                if (
+                    !$effect instanceof CharacteristicModifyEffect
+                    || ($effect->getDamageTypeCodes() === [] && $effect->getDamageTypeGroups() === [])
+                ) {
+                    continue;
+                }
+
+                $delta = $effect->getAmount() * ($effect->isPerUnit() ? $units : 1);
+                $targets = CharacterCharacteristicFormula::targetCodes($slice, $effect->getCharacteristicCode());
+                foreach ($targets as $target) {
+                    $entries[$target][] = [
+                        'source' => $code,
+                        'delta' => $delta,
+                        'codes' => $effect->getDamageTypeCodes(),
+                        'groups' => $effect->getDamageTypeGroups(),
+                    ];
+                }
+            }
+        }
+
+        return $entries;
+    }
+
+    /**
+     * Эффект ограничен проверками или типами урона.
+     *
+     * @param CharacteristicModifyEffect $effect Эффект.
+     *
+     * @return bool Признак.
+     */
+    private function isScoped(CharacteristicModifyEffect $effect): bool
+    {
+        return $effect->getCheckCodes() !== []
+            || $effect->getDamageTypeCodes() !== []
+            || $effect->getDamageTypeGroups() !== [];
     }
 
     /**

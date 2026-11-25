@@ -22,7 +22,7 @@ Backend Rule/Character по-прежнему `OPEN`; этот заход не д
 | ID | Статус | Шаг | План | Зависимости |
 | --- | --- | --- | --- | --- |
 | T0 | `DONE` | Дерево рас: `aedo`, `feador`, `teron`; удаление фейковых рас; Фэа, взносы `costShares`, generic-шаг и меню чувств. Ревизия 79, игра 1 переведена, проверка пользователем пройдена | [`teron-plan-01-tree-and-fea.md`](teron-plan-01-tree-and-fea.md) | — |
-| T1 | `TODO` | Общие примитивы: `groups` на `DamageTypeSpec`, `damage_type_codes`/`damage_type_groups` и `check_codes` на `characteristic_modify` (grant и state), рантайм damage-scope Стойкости, карточка «Стойкость к яду» | [`teron-plan-02-generic-primitives.md`](teron-plan-02-generic-primitives.md) | T0, модель состояний (ревизия 81) |
+| T1 | `WIP` | Общие примитивы: `groups` на `DamageTypeSpec`, `damage_type_codes`/`damage_type_groups` и `check_codes` на `characteristic_modify` (grant и state), рантайм damage-scope Стойкости, карточка «Стойкость к яду» | [`teron-plan-02-generic-primitives.md`](teron-plan-02-generic-primitives.md) | T0, модель состояний (ревизия 81) |
 | T2 | `TODO` | Эльфийский транс: Process + состояние + эффекты первой очереди | план пишется при старте | T1 |
 | T3 | `TODO` | Древесная плоть: +1 Стойкости, −3 против огня, кровотечение | план пишется при старте | T1 |
 | T4 | `TODO` | Кожа и доспех: врождённые предметы, `item_modifications`, хранилище маны, улучшения | план пишется при старте | T1 |

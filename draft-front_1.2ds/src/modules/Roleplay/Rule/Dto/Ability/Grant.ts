@@ -23,6 +23,10 @@ export type Grant =
       source_code: string;
       /** Ограничивает модификатор указанными кодами проверок вместо обычного значения характеристики. */
       check_codes?: string[];
+      /** Ограничивает модификатор указанными кодами типов урона. */
+      damage_type_codes?: string[];
+      /** Ограничивает модификатор группами типов урона, объявленными в карточках типов. */
+      damage_type_groups?: string[];
       permanent?: boolean;
     }
   | { type: 'resource'; resource_code: string; limit: DimensionalNumberValue | number; permanent?: boolean }

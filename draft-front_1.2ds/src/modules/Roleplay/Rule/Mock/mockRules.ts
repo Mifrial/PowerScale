@@ -25,10 +25,12 @@ import { MockRuleCatalogMigrationService } from '@/modules/Roleplay/Rule/Mock/Mo
 import { keywords } from '@/modules/Roleplay/Keyword/Mock/mockKeywords';
 import { mockCombatAbilitySectionByCode } from '@/modules/Roleplay/Rule/Mock/mockCombatAbilitySectionByCode';
 
-function damageTypeSpec(code: string): DamageTypeSpec {
+function damageTypeSpec(code: string, groups?: string[]): DamageTypeSpec {
   const forms = DAMAGE_TYPE_FORMS[code] ?? { genitive: '', dative: '' };
+  const spec: DamageTypeSpec = { type: 'damage_type', forms };
+  if (groups?.length) spec.groups = groups;
 
-  return { type: 'damage_type', forms };
+  return spec;
 }
 
 function mechanic(mechanicId: number, mechanicPayload: RuleMechanicRef['mechanicPayload'] = null): RuleMechanicRef {
@@ -871,7 +873,7 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
       name: 'Яд 1 типа',
       description: 'Яд первого типа — базовый отравляющий урон.',
       spaceId: 1,
-      spec: damageTypeSpec('poison-1'),
+      spec: damageTypeSpec('poison-1', ['poison']),
       keywordIds: [],
       mechanics: [],
       createdAt: 1786010400,
@@ -883,7 +885,7 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
       name: 'Яд 2 типа',
       description: 'Яд второго типа — более стойкий отравляющий урон.',
       spaceId: 1,
-      spec: damageTypeSpec('poison-2'),
+      spec: damageTypeSpec('poison-2', ['poison']),
       keywordIds: [],
       mechanics: [],
       createdAt: 1786010400,
@@ -895,7 +897,7 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
       name: 'Яд 3 типа',
       description: 'Яд третьего типа — тяжёлое отравление.',
       spaceId: 1,
-      spec: damageTypeSpec('poison-3'),
+      spec: damageTypeSpec('poison-3', ['poison']),
       keywordIds: [],
       mechanics: [],
       createdAt: 1786010400,
@@ -907,7 +909,7 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
       name: 'Яд духовный 1 типа',
       description: 'Духовный яд первого типа — поражает не тело, а душу.',
       spaceId: 1,
-      spec: damageTypeSpec('spirit-1'),
+      spec: damageTypeSpec('spirit-1', ['poison']),
       keywordIds: [],
       mechanics: [],
       createdAt: 1786010400,

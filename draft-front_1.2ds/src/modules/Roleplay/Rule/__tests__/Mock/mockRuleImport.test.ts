@@ -465,4 +465,22 @@ describe('mockRuleImport (S11, Личность)', () => {
       expect(byCode.get(groupCode)?.spec).toMatchObject({ type: 'group', selectLimit: 1 });
     }
   });
+
+  it('Стойкость к яду: scoped-грант и доступность Фэадору', () => {
+    const grants = abilitySpec('poison-resistance')?.grants?.[0]?.grants as Grant[] | undefined;
+    expect(grants?.[0]).toMatchObject({
+      type: 'characteristic_modify',
+      characteristic_code: 'endurance',
+      source_code: 'innate',
+      damage_type_groups: ['poison'],
+      permanent: true,
+    });
+
+    const feador = byCode.get('feador')?.spec as { abilities?: { ability_code: string }[] } | undefined;
+    expect(feador?.abilities?.some((ability) => ability.ability_code === 'poison-resistance')).toBe(true);
+
+    for (const code of ['poison-1', 'poison-2', 'poison-3', 'spirit-1']) {
+      expect(byCode.get(code)?.spec).toMatchObject({ type: 'damage_type', groups: ['poison'] });
+    }
+  });
 });

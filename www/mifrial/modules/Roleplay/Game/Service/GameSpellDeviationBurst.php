@@ -120,6 +120,7 @@ final class GameSpellDeviationBurst
             $npcChoices,
             $target['type'] === 'npc' ? $version : null,
             $owner,
+            $burst->getDamageTypeCode(),
         );
         $endurance = $this->rules->data->enduranceOf(
             $game->getSpaceId(),
@@ -130,6 +131,7 @@ final class GameSpellDeviationBurst
             $npcChoices,
             $target['type'] === 'npc' ? $version : null,
             $owner,
+            $burst->getDamageTypeCode(),
         );
         $effects = $this->consequences->effects(
             $game,

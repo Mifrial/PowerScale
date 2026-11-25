@@ -808,6 +808,117 @@ final class RuleRevisionSpecGuardTest extends TestCase
     }
 
     /**
+     * Scoped characteristic_modify состояния проверяет коды и группы урона.
+     *
+     * @return void
+     */
+    public function testStateCharacteristicModifyDamageScopeRejectsUnknown(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('poison-1', new RuleVersionBody('damage_type', 'Яд', '', [
+                    'forms' => ['genitive' => 'яда', 'dative' => 'яду'],
+                    'groups' => ['poison'],
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('scoped', new RuleVersionBody('state', 'Scoped', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'effects' => [
+                        [
+                            'type' => 'characteristic_modify',
+                            'characteristic_code' => 'endurance',
+                            'amount' => 1,
+                            'damage_type_codes' => ['missing-type'],
+                        ],
+                        [
+                            'type' => 'characteristic_modify',
+                            'characteristic_code' => 'endurance',
+                            'amount' => 1,
+                            'damage_type_groups' => ['missing-group'],
+                        ],
+                    ],
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('unknown damage scope must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            $messages = [];
+            foreach ($exception->getErrorDetails()['problems'] as $problem) {
+                $messages = [...$messages, ...$problem['messages']];
+            }
+
+            self::assertContains(
+                'state.effects.characteristic_modify: тип урона «missing-type» не найден',
+                $messages,
+            );
+            self::assertContains(
+                'state.effects.characteristic_modify: группа урона «missing-group» не объявлена',
+                $messages,
+            );
+        }
+    }
+
+    /**
+     * Scoped characteristic_modify гранта проверяет коды и группы урона.
+     *
+     * @return void
+     */
+    public function testGrantCharacteristicModifyDamageScopeRejectsUnknown(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('poison-1', new RuleVersionBody('damage_type', 'Яд', '', [
+                    'forms' => ['genitive' => 'яда', 'dative' => 'яду'],
+                    'groups' => ['poison'],
+                ], [], [], 'needs_work')),
+                ...$this->abilityEntries([
+                    'type' => 'trait',
+                    'zones' => [],
+                    'requirements' => [],
+                    'parent_ability_code' => null,
+                    'grants' => [[
+                        'level' => 1,
+                        'grants' => [
+                            [
+                                'type' => 'characteristic_modify',
+                                'characteristic_code' => 'endurance',
+                                'source_code' => 'innate',
+                                'amount' => 1,
+                                'permanent' => true,
+                                'damage_type_codes' => ['missing-type'],
+                            ],
+                            [
+                                'type' => 'characteristic_modify',
+                                'characteristic_code' => 'endurance',
+                                'source_code' => 'innate',
+                                'amount' => 1,
+                                'permanent' => true,
+                                'damage_type_groups' => ['missing-group'],
+                            ],
+                        ],
+                    ]],
+                ]),
+            ], null);
+            self::fail('unknown grant damage scope must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            $messages = [];
+            foreach ($exception->getErrorDetails()['problems'] as $problem) {
+                $messages = [...$messages, ...$problem['messages']];
+            }
+
+            self::assertContains(
+                'grant.characteristic_modify: тип урона «missing-type» не найден',
+                $messages,
+            );
+            self::assertContains(
+                'grant.characteristic_modify: группа урона «missing-group» не объявлена',
+                $messages,
+            );
+        }
+    }
+
+    /**
      * Серверная проверка без своего пула не публикуется.
      *
      * @return void

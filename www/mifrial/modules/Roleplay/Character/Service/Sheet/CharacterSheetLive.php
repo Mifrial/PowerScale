@@ -17,6 +17,7 @@ use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceStorage;
 use Mifrial\Roleplay\Character\Service\Resource\ResourceLimitBonusSet;
 use Mifrial\Roleplay\Character\Service\Save\CharacterChoiceAssembler;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterAbilityGrantReader;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDamageScopes;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDonorGrants;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterGrantParameters;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
@@ -60,6 +61,8 @@ final class CharacterSheetLive
 
     private readonly StateEffectiveFields $stateFields;
 
+    private readonly CharacterDamageScopes $damageScopes;
+
     /**
      * Собирает части расчёта.
      *
@@ -77,11 +80,12 @@ final class CharacterSheetLive
         $grantReader = new CharacterAbilityGrantReader($donorGrants, $raceCodes);
         $parameters = new CharacterGrantParameters($raceCodes);
         $senses = new CharacterLiveSenses($evaluations, $grantReader, $parameters);
+        $stateDeltas = new CharacterStateDeltas();
         $this->choiceAssembler = new CharacterChoiceAssembler();
         $this->characteristics = new CharacterLiveCharacteristics(
             $evaluations,
             new CharacterLiveBases($grantReader, $parameters, $equipped),
-            new CharacterLiveDeltas($evaluations, $grantReader, $parameters, $equipped, new CharacterStateDeltas()),
+            new CharacterLiveDeltas($evaluations, $grantReader, $parameters, $equipped, $stateDeltas),
             $senses,
             $equipped,
         );
@@ -102,6 +106,12 @@ final class CharacterSheetLive
         $this->runtimeStates = new CharacterRuntimeStates();
         $this->modifierGrants = new CharacterStateModifierGrants($donorGrants, $raceCodes, $parameters);
         $this->stateFields = new StateEffectiveFields($evaluations, new StateFieldModifiers());
+        $this->damageScopes = new CharacterDamageScopes(
+            $evaluations,
+            $grantReader,
+            $parameters,
+            $equipped,
+        );
     }
 
     /**
@@ -238,18 +248,17 @@ final class CharacterSheetLive
         $live = [];
         $resourceLimits = [];
         for ($pass = 0; $pass < 3; $pass++) {
-            $context = new FormulaContext(
-                $pass === 0
-                    ? $this->characteristics->bases($slice, $model, $validation, $levels)
-                    : $live,
-                $levels,
-            );
+            $characteristics = $pass === 0
+                ? $this->characteristics->bases($slice, $model, $validation, $levels)
+                : $live;
+            $context = new FormulaContext($characteristics, $levels);
             $sheet['stateFields'] = $this->stateFields->build(
                 $slice,
                 $sheet,
                 $context,
                 $this->modifierGrants->collect($slice, $model, $levels),
             );
+            $sheet['damageScopes'] = $this->damageScopes->collect($slice, $model, $levels, $characteristics);
             $rows = $this->characteristics->compute(
                 $slice,
                 $model,

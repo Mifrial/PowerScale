@@ -785,6 +785,39 @@ final class RuleSpecTest extends TestCase
      *
      * @return RuleVersionRecord Версия.
      */
+    /**
+     * Scoped-грант читает типы урона, группы и проверки.
+     *
+     * @return void
+     */
+    public function testCharacteristicModifyGrantReadsScopes(): void
+    {
+        $record = $this->record('ability', [
+            'grants' => [[
+                'level' => 1,
+                'grants' => [[
+                    'type' => 'characteristic_modify',
+                    'characteristic_code' => 'endurance',
+                    'source_code' => 'innate',
+                    'amount' => ['type' => 'parameter', 'parameter_code' => 'x', 'per_unit' => 1],
+                    'permanent' => true,
+                    'check_codes' => ['check-blood-clotting'],
+                    'damage_type_codes' => ['poison-1'],
+                    'damage_type_groups' => ['poison'],
+                ]],
+            ]],
+        ]);
+        $spec = $record->getSpec();
+
+        self::assertInstanceOf(AbilityPlainSpec::class, $spec);
+        $grant = $spec->getGrantBlocks()[0]->getGrants()[0];
+        self::assertInstanceOf(CharacteristicModifyGrant::class, $grant);
+        self::assertSame(['check-blood-clotting'], $grant->getCheckCodes());
+        self::assertSame(['poison-1'], $grant->getDamageTypeCodes());
+        self::assertSame(['poison'], $grant->getDamageTypeGroups());
+    }
+
+
     private function record(string $type, array $spec): RuleVersionRecord
     {
         return new RuleVersionRecord(1, 1, 'code', true, $type, 'Name', '', $spec, [], [], 'needs_work', '', DateTime::now());
