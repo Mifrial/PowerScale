@@ -317,6 +317,25 @@ describe('шейдеры воды', () => {
     expect(source.match(/max\(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
   });
 
+  it('держит искажение волн статичным и сносит их одной скоростью по ширине', () => {
+    const surface = new SceneRiverSurfaceShader().create(riverSurfaceOptions());
+    const body = new SceneRiverBodyShader().create(riverBodyOptions());
+    const surfaceSource = String(
+      (surface.shader as unknown as { glProgram: { fragment: unknown } }).glProgram.fragment,
+    );
+    const bodySource = String((body.shader as unknown as { glProgram: { fragment: unknown } }).glProgram.fragment);
+
+    for (const source of [surfaceSource, bodySource]) {
+      // Искажение фазы — фиксированная фаза шума, а не сдвиг по времени:
+      // иначе рисунок полос прогрессировал и через полминуты выглядел иначе.
+      expect(source).toContain('vec2(0.9, 0.0)');
+      expect(source).not.toContain('time * 0.03');
+      // Профиль течения не должен задавать скорость волн: иначе гребни у
+      // берега и в центре едут по-разному и полосы растягиваются.
+      expect(source).toContain('float flow = mix(uFlowBank, uFlowCenter, 0.5);');
+    }
+  });
+
   it('не деградирует на длинной дистанции: хеш по модулю и снос от рождения генерации', () => {
     const surface = new SceneRiverSurfaceShader().create(riverSurfaceOptions());
     const body = new SceneRiverBodyShader().create(riverBodyOptions());

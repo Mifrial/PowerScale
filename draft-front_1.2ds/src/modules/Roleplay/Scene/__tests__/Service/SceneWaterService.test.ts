@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
+import { RIVER_WATER_MOODS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_RIVER';
 import type { RiverWaterMood } from '@/modules/Roleplay/Scene/Enum/RiverWaterMood';
 import { SceneCurveService } from '@/modules/Roleplay/Scene/Service/SceneCurveService';
 import { SceneRibbonService } from '@/modules/Roleplay/Scene/Service/SceneRibbonService';
@@ -181,5 +182,12 @@ describe('SceneWaterService: настроение реки', () => {
     const element = { props: {} } as SceneElement;
 
     expect(riverMoodOf(element)).toBe('storm');
+  });
+
+  it('сохраняет пятна в спокойной воде, но замедляет их', () => {
+    expect(RIVER_WATER_MOODS.calm.patchShare).toBe(1);
+    expect(RIVER_WATER_MOODS.calm.patchSpeedScale).toBeLessThan(RIVER_WATER_MOODS.storm.patchSpeedScale);
+    expect(RIVER_WATER_MOODS.calm.patchLifeShare).toBeGreaterThan(RIVER_WATER_MOODS.storm.patchLifeShare);
+    expect(RIVER_WATER_MOODS.calm.ambientShare).toBeLessThan(RIVER_WATER_MOODS.storm.ambientShare);
   });
 });

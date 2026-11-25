@@ -14,12 +14,29 @@ import type { RiverWaterMood } from '@/modules/Roleplay/Scene/Enum/RiverWaterMoo
  * Пресеты настроения реки.
  *
  * `storm` — бурная: волны выключены, по воде быстро ходят тёмные и светлые
- * пятна. `calm` — спокойная, как до переделок: живые волны и солнечный блик по
- * нормалям, без пятен.
+ * пятна. `calm` — спокойная: те же пятна, но редкие и медленные, плюс живые
+ * волны и блик по нормалям. `ambientShare` замедляет фоновые пятна тела воды —
+ * широкую модуляцию цвета и мерцание.
  */
 export const RIVER_WATER_MOODS = {
-  storm: { rippleShare: 0, patchShare: 1, patchMix: 0.16, glintIntensity: 0.55, patchSpeedScale: 5 },
-  calm: { rippleShare: 1, patchShare: 0, patchMix: 0, glintIntensity: 1, patchSpeedScale: 1 },
+  storm: {
+    rippleShare: 0,
+    patchShare: 1,
+    patchMix: 0.16,
+    glintIntensity: 0.55,
+    patchSpeedScale: 5,
+    patchLifeShare: 1,
+    ambientShare: 1,
+  },
+  calm: {
+    rippleShare: 1,
+    patchShare: 1,
+    patchMix: 0.12,
+    glintIntensity: 0.55,
+    patchSpeedScale: 0.25,
+    patchLifeShare: 3,
+    ambientShare: 0.25,
+  },
 } as const;
 
 /** Пресет воды-ленты реки: русло, течение, кромка, пена, пятна. */
@@ -131,10 +148,11 @@ export const SCENE_WATER_RIVER = {
   toneMix: 0.06,
 
   /**
-   * Профиль течения: скорость у берега и в центре.
+   * Скорость сноса волн у берега и в центре.
    *
-   * Центр русла быстрее, у берегов вода тормозит. Профиль считается по
-   * расстоянию до осевой и до берега, поэтому работает на любой ширине.
+   * Для волн берётся среднее значение: разный профиль заставлял гребни у
+   * берега и в центре ехать с разной скоростью, и полосы растягивались по
+   * мере работы сцены. Пара сохранена, чтобы не менять контракт шейдеров.
    */
   flowBank: 0.4,
   flowCenter: 1.8,
@@ -146,17 +164,17 @@ export const SCENE_WATER_RIVER = {
    * несколько слоёв ряби, а не одну «кашу».
    */
   waveAIpari: 4,
-  waveASpeedIpari: 4.0,
+  waveASpeedIpari: 1.2,
   waveAAngle: 0.15,
   waveAAmp: 0.38,
 
   waveBIpari: 1.6,
-  waveBSpeedIpari: 8.0,
+  waveBSpeedIpari: 1.2,
   waveBAngle: -0.25,
   waveBAmp: 0.26,
 
   waveCIpari: 0.5,
-  waveCSpeedIpari: 12.0,
+  waveCSpeedIpari: 0.6,
   waveCAngle: 0.4,
   waveCAmp: 0.18,
 

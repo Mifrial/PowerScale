@@ -112,7 +112,10 @@ export const WATER_NOISE_GLSL = `
     float phase = dot(point, direction) * wave.x - time * wave.y;
     // Двухмасштабное искажение фазы: один слой ломает гребень, второй уводит
     // его целиком. Без этого три синуса дают ровную «расчёску» поперёк русла.
-    float warp = waterFbm(point * (wave.x * 0.35) + seed - vec2(time * 0.03, 0.0)) - 0.5;
+    // Искажение не сдвигается со временем: иначе рисунок полос прогрессировал
+    // и через полминуты выглядел совсем иначе. Смещение 0.9 — фаза шума, при
+    // которой гребни уже сломаны, но ещё не расплылись.
+    float warp = waterFbm(point * (wave.x * 0.35) + seed - vec2(0.9, 0.0)) - 0.5;
     float drift = waterFbm(point * (wave.x * 0.12) + seed * 1.7 + 7.3) - 0.5;
     return sin(phase + warp * 6.0 + drift * 3.0) * wave.w;
   }

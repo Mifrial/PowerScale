@@ -154,9 +154,10 @@ const SURFACE_BIT = {
       float waterMask = smoothstep(-uEdgeSoft, uEdgeSoft, edgeDist);
       if (waterMask < 0.004) discard;
 
-      float depth = max(edgeDist, 0.0);
-      float acrossNorm = abs(vChannel.y) / max(0.0001, abs(vChannel.y) + depth);
-      float flow = mix(uFlowBank, uFlowCenter, 1.0 - acrossNorm);
+      // Волны сносит одной скоростью по всей ширине. Профиль течения
+      // (быстрее в центре, медленнее у берегов) заставлял гребни ехать с
+      // разной скоростью и растягивал полосы по мере работы сцены.
+      float flow = mix(uFlowBank, uFlowCenter, 0.5);
       // Нормаль поверхности из суммы направленных волн. В бурной воде волны
       // выключены (uWaveLod 0), и вся эта арифметика — девять fbm на пиксель —
       // умножалась бы на ноль. Ветка по юниформе однородна для всех пикселей,
