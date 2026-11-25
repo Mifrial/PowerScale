@@ -4773,13 +4773,13 @@ final class GameStrikeMysqlTest extends TestCase
                     [
                         'type' => 'characteristic_modify',
                         'amount' => -3,
-                        'characteristic_code' => 'perception',
+                        'characteristic_code' => 'intellect',
                     ],
                     [
                         'type' => 'check_advantage',
                         'amount' => -1,
                         'includes_hit' => true,
-                        'characteristic_codes' => ['dexterity', 'reaction'],
+                        'characteristic_codes' => ['intellect'],
                     ],
                 ],
                 'value_type' => 'flag',
