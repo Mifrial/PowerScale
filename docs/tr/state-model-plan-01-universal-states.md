@@ -1329,6 +1329,10 @@ NPC-проверки и инициатива получают свежий ли�
   `value_type: number` и тиком `state_value_step` по `value` (иначе
   отклонение не затухает); флаг `magic_deviation` не читается.
 - `stateFields` не входит в документ публикации: это вычисляемый ключ листа.
+- `characteristic_modify`: `check_codes` и damage-скоуп (`damage_type_codes`/
+  `damage_type_groups`) одновременно — отказ: check- и damage-пути не имеют
+  общего контекста. Scoped-дельта адресует `characteristic_code` эффекта и
+  операнды его формулы; производная min/max пересчитывается, агрегаты — нет.
 - циклы: рёбра `target_state_code` и явных ссылок формул внутри `ticks`;
   цикл — отказ.
 - новая публикация: `damage_over_time` в `effects`, тиковые флаги

@@ -456,6 +456,124 @@ final class GameCheckRollTest extends TestCase
     }
 
     /**
+     * Scoped characteristic_modify состояния меняет пул только своей проверки.
+     *
+     * @return void
+     */
+    public function testCheckAppliesScopedCharacteristicModifyFromProjection(): void
+    {
+        $captured = [];
+        $slices = $this->createMock(ICharacterRuleSlices::class);
+        $slices->method('get')->willReturn($this->scopedCharacteristicSlice());
+        $mechanics = $this->createStub(IMechanics::class);
+        $mechanics->method('getList')->willReturn([]);
+        $rolls = $this->createStub(IMechanicRolls::class);
+        $rolls->method('roll')->willReturnCallback(
+            function (RollSpec $spec) use (&$captured): RollResult {
+                $captured[] = $spec;
+
+                return new RollResult($spec, [], [], [], [], 0, null);
+            },
+        );
+        $rolls->method('rate')->willReturn(new CheckRating(true, 1));
+        $contexts = $this->createStub(ICharacterFormulaContexts::class);
+        $contexts->method('build')->willReturn(new FormulaContext([
+            'charisma' => new CharacteristicNumber(3, 0),
+        ]));
+        $roll = new GameCheckRoll(
+            $slices,
+            $this->createStub(ICharacters::class),
+            $mechanics,
+            $rolls,
+            $contexts,
+        );
+        $sheet = [
+            'stateFields' => [
+                'focus' => ['total' => 1, 'rows' => [['value' => 1]]],
+            ],
+            'characteristics' => [
+                ['characteristicCode' => 'charisma', 'value' => ['base' => 3, 'size' => 0]],
+            ],
+        ];
+
+        $roll->throwCheck(1, 1, 'notice', 'solo', $sheet, null);
+        $roll->throwCheck(1, 1, 'stealth', 'solo', $sheet, null);
+
+        self::assertCount(2, $captured);
+        self::assertSame(4, $captured[0]->getDiceCount());
+        self::assertSame(3, $captured[1]->getDiceCount());
+    }
+
+    /**
+     * Срез с scoped characteristic_modify на проверку `notice`.
+     *
+     * @return CharacterRuleSlice Срез.
+     */
+    private function scopedCharacteristicSlice(): CharacterRuleSlice
+    {
+        $flags = [
+            'damage_endurance' => false,
+            'willpower' => false,
+            'concentration_threshold' => false,
+            'concentration_token' => false,
+            'unstable_roll' => false,
+            'initiative' => false,
+            'dodge_soak' => false,
+        ];
+        $check = fn (string $code, string $name): CharacterResolvedRule => new CharacterResolvedRule(
+            $this->ruleRecord($code, 'check', $name, [
+                'allow_characteristic_override' => false,
+                'characteristic_code' => 'charisma',
+                'allowed_modes' => 'solo',
+                'ordinary_root' => true,
+                'concentration_token' => false,
+                'willpower' => false,
+                'unstable_check' => false,
+                'hit_check' => false,
+                'difficulty_input' => ['kind' => 'none', 'state_code' => ''],
+            ], [[
+                'mechanic_id' => 5,
+                'mechanic_payload' => [
+                    'type' => 'roll',
+                    'data' => ['diceCount' => 1, 'dieFaces' => 6, 'efficiency' => 3],
+                ],
+            ]]),
+            [],
+        );
+
+        return new CharacterRuleSlice(
+            1,
+            1,
+            'world',
+            [
+                new CharacterResolvedRule(
+                    $this->ruleRecord('charisma', 'characteristic', 'Charisma', [
+                        ...$flags,
+                        'automatic' => true,
+                    ]),
+                    [],
+                ),
+                new CharacterResolvedRule(
+                    $this->ruleRecord('focus', 'state', 'Focus', [
+                        'value_type' => 'number',
+                        'aggregation' => 'sum',
+                        'effects' => [[
+                            'type' => 'characteristic_modify',
+                            'amount' => 1,
+                            'characteristic_code' => 'charisma',
+                            'check_codes' => ['notice'],
+                        ]],
+                    ]),
+                    [],
+                ),
+                $check('notice', 'Notice'),
+                $check('stealth', 'Stealth'),
+            ],
+            [],
+        );
+    }
+
+    /**
      * Сырые `states` без проекции — ошибка, а не молчаливое чтение.
      *
      * @return void

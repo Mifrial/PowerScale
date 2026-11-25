@@ -1735,6 +1735,59 @@ describe('damage scope groups', () => {
   });
 });
 
+describe('scoped characteristic_modify', () => {
+  it('отклоняет check_codes вместе с damage-скоупом', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'combined-grant', 'ability', {
+        type: 'trait',
+        zones: {},
+        requirements: [],
+        parent_ability_code: null,
+        grants: [
+          {
+            level: 1,
+            grants: [
+              {
+                type: 'characteristic_modify',
+                characteristic_code: 'endurance',
+                source_code: 'innate',
+                amount: { type: 'fixed', value: 1 },
+                permanent: true,
+                check_codes: ['check-will'],
+                damage_type_codes: ['poison'],
+              },
+            ],
+          },
+        ],
+      }),
+      baseRule(null, 'combined-effect', 'state', {
+        value_type: 'number',
+        aggregation: 'sum',
+        effects: [
+          {
+            type: 'characteristic_modify',
+            characteristic_code: 'endurance',
+            amount: 1,
+            check_codes: ['check-will'],
+            damage_type_groups: ['poison'],
+          },
+        ],
+      }),
+    ];
+
+    expect(ruleValidationService.validateScopedCharacteristicModify(rules)).toEqual([
+      expect.objectContaining({
+        ruleCode: 'combined-grant',
+        message: 'грант.characteristic_modify: check_codes и damage-скоуп несовместимы',
+      }),
+      expect.objectContaining({
+        ruleCode: 'combined-effect',
+        message: 'эффект.characteristic_modify: check_codes и damage-скоуп несовместимы',
+      }),
+    ]);
+  });
+});
+
 describe('formula validation', () => {
   it('отклоняет старый формат дистанции, а не падает на нём', () => {
     const rules: Rule[] = [

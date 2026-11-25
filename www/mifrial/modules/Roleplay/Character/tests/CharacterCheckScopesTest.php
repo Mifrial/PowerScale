@@ -238,6 +238,103 @@ final class CharacterCheckScopesTest extends TestCase
     }
 
     /**
+     * Scoped characteristic_modify входит только в свою проверку.
+     *
+     * @return void
+     */
+    public function testScopedCharacteristicDeltasMatchCheckCode(): void
+    {
+        $scopes = new CharacterCheckScopes();
+        $slice = $this->slice([$this->state('focus', [
+            'type' => 'characteristic_modify',
+            'characteristic_code' => 'will',
+            'amount' => 2,
+            'check_codes' => ['willpower-check'],
+        ])]);
+        $sheet = $this->sheet(['focus' => 1]);
+
+        $deltas = $scopes->characteristicDeltas($slice, $sheet, 'willpower-check');
+
+        self::assertSame(['will' => [['source' => 'focus', 'delta' => 2]]], $deltas);
+        self::assertSame([], $scopes->characteristicDeltas($slice, $sheet, 'other-check'));
+        self::assertSame([], $scopes->characteristicDeltas($slice, $sheet, null));
+    }
+
+    /**
+     * Scoped-дельта переносит размер и не меняет плоский лист.
+     *
+     * @return void
+     */
+    public function testScopedCharacteristicValueCarriesSize(): void
+    {
+        $scopes = new CharacterCheckScopes();
+        $slice = $this->slice([], [$this->characteristic('will')]);
+        $sheet = $this->characteristicSheet(['will' => [4, 0]]);
+        $deltas = ['will' => [['source' => 'focus', 'delta' => 2]]];
+
+        $value = $scopes->characteristicValue($slice, $sheet, 'will', $deltas);
+
+        self::assertNotNull($value);
+        self::assertSame(3, $value->getBase());
+        self::assertSame(1, $value->getSize());
+        self::assertSame(4, $sheet['characteristics'][0]['value']['base']);
+    }
+
+    /**
+     * Производная min/max пересчитывается от сдвинутых операндов.
+     *
+     * @return void
+     */
+    public function testScopedCharacteristicValueRecalculatesDerived(): void
+    {
+        $scopes = new CharacterCheckScopes();
+        $slice = $this->slice(
+            [],
+            [
+                $this->characteristic('will'),
+                $this->characteristic('fortitude'),
+                $this->characteristic('willpower', 'min(will, fortitude)'),
+            ],
+        );
+        $sheet = $this->characteristicSheet([
+            'will' => [3, 0],
+            'fortitude' => [4, 0],
+            'willpower' => [3, 0],
+        ]);
+
+        $value = $scopes->characteristicValue(
+            $slice,
+            $sheet,
+            'willpower',
+            ['will' => [['source' => 'focus', 'delta' => 1]]],
+        );
+
+        self::assertNotNull($value);
+        self::assertSame(4, $value->getBase());
+        self::assertSame(0, $value->getSize());
+    }
+
+    /**
+     * Лист с характеристиками.
+     *
+     * @param array<string, array{0: int, 1: int}> $values База и размер по коду.
+     *
+     * @return array<string, mixed> Лист.
+     */
+    private function characteristicSheet(array $values): array
+    {
+        $rows = [];
+        foreach ($values as $code => [$base, $size]) {
+            $rows[] = [
+                'characteristicCode' => $code,
+                'value' => ['base' => $base, 'size' => $size],
+            ];
+        }
+
+        return ['characteristics' => $rows];
+    }
+
+    /**
      * Сумма дельт записей.
      *
      * @param array<int, array{source_code: string, source_label: string, delta: int}> $entries Записи.
@@ -304,15 +401,15 @@ final class CharacterCheckScopesTest extends TestCase
      * Характеристика с формулой.
      *
      * @param string $code Код.
-     * @param string $formula Формула.
+     * @param string|null $formula Формула или null.
      *
      * @return CharacterResolvedRule Правило.
      */
-    private function characteristic(string $code, string $formula): CharacterResolvedRule
+    private function characteristic(string $code, ?string $formula = null): CharacterResolvedRule
     {
         return new CharacterResolvedRule(
             new RuleVersionRecord(1, 1, $code, true, 'characteristic', $code, '', [
-                'formula' => $formula,
+                ...($formula === null ? [] : ['formula' => $formula]),
             ], [], [], 'needs_work', '', DateTime::now()),
             [],
         );

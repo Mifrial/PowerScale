@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Character\Service\Sheet\Spec;
 
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
+use Mifrial\Roleplay\Character\Exception\CharacterInvalidException;
 use Mifrial\Roleplay\Character\Service\Sheet\StateEffectiveFields;
 use Mifrial\Roleplay\Rule\Dto\Spec\CharacteristicSpec;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\CharacteristicModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\CheckAdvantageEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
+use Mifrial\Roleplay\Rule\Service\SourceDeltas;
+use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
+use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
  * Scoped-эффекты состояний для проверок.
@@ -94,6 +99,236 @@ final class CharacterCheckScopes
         }
 
         return $entries;
+    }
+
+    /**
+     * Scoped-дельты характеристик от состояний для проверки.
+     *
+     * Эффект входит, только если его `check_codes` содержит код проверки;
+     * плоские эффекты без `check_codes` уже посчитаны в листе. Дельта ложится
+     * на `characteristic_code` эффекта и операнды его формулы.
+     *
+     * @param CharacterRuleSlice $slice Срез ревизии.
+     * @param array<string, mixed> $sheet Лист.
+     * @param string|null $checkCode Код проверки или null.
+     *
+     * @return array<string, array<int, array{source: string|null, delta: int}>> Дельты по коду.
+     *
+     * @throws CharacterInvalidException Если проекция состояний битая.
+     */
+    public function characteristicDeltas(CharacterRuleSlice $slice, array $sheet, ?string $checkCode): array
+    {
+        if ($checkCode === null || $checkCode === '') {
+            return [];
+        }
+
+        $raw = [];
+        foreach (StateEffectiveFields::effectiveRows($sheet) as $row) {
+            if (($row['suppressed'] ?? false) === true) {
+                continue;
+            }
+
+            $code = $row['stateRuleCode'] ?? null;
+            if (!is_string($code)) {
+                continue;
+            }
+
+            $spec = $slice->findLive($code)?->getSpec();
+            if (!$spec instanceof StateSpec) {
+                continue;
+            }
+
+            $magnitude = StateEffectiveFields::magnitude($row);
+            foreach ($spec->getEffects() as $effect) {
+                if (
+                    !$effect instanceof CharacteristicModifyEffect
+                    || !in_array($checkCode, $effect->getCheckCodes(), true)
+                ) {
+                    continue;
+                }
+
+                $delta = $effect->getAmount() * ($effect->isPerUnit() ? $magnitude : 1);
+                if ($delta === 0) {
+                    continue;
+                }
+
+                foreach (
+                    CharacterCharacteristicFormula::targetCodes($slice, $effect->getCharacteristicCode()) as $target
+                ) {
+                    $raw[$target][] = ['source' => $code, 'delta' => $delta];
+                }
+            }
+        }
+
+        $deltas = [];
+        foreach ($raw as $target => $rows) {
+            $collapsed = SourceDeltas::collapse($rows);
+            if ($collapsed !== []) {
+                $deltas[$target] = $collapsed;
+            }
+        }
+
+        return $deltas;
+    }
+
+    /**
+     * Значение характеристики проверки с scoped-дельтами.
+     *
+     * Дельта ложится на базу листа и операнды формулы; производная
+     * пересчитывается через min/max. Агрегаты не пересчитываются.
+     *
+     * @param CharacterRuleSlice $slice Срез ревизии.
+     * @param array<string, mixed> $sheet Лист.
+     * @param string $characteristicCode Код характеристики проверки.
+     * @param array<string, array<int, array{source: string|null, delta: int}>> $deltas Дельты.
+     *
+     * @return DimensionalNumber|null Значение или null, если характеристики нет.
+     *
+     * @throws CharacterInvalidException Если строки характеристик битые.
+     */
+    public function characteristicValue(
+        CharacterRuleSlice $slice,
+        array $sheet,
+        string $characteristicCode,
+        array $deltas,
+    ): ?DimensionalNumber {
+        $values = $this->characteristicValues($sheet);
+        foreach ($deltas as $code => $rows) {
+            $current = $values[$code] ?? null;
+            if (!$current instanceof CharacteristicNumber) {
+                continue;
+            }
+
+            foreach ($rows as $row) {
+                $current = $current->modify($row['delta']);
+            }
+
+            $values[$code] = $current;
+        }
+
+        return $this->resolvedValue($slice, $values, $characteristicCode, []);
+    }
+
+    /**
+     * Значения характеристик из строк листа.
+     *
+     * @param array<string, mixed> $sheet Лист.
+     *
+     * @return array<string, CharacteristicNumber> Код → значение.
+     *
+     * @throws CharacterInvalidException Если строки битые.
+     */
+    private function characteristicValues(array $sheet): array
+    {
+        $rows = $sheet['characteristics'] ?? [];
+        if (!is_array($rows)) {
+            throw new CharacterInvalidException('Character characteristics are invalid');
+        }
+
+        $values = [];
+        foreach ($rows as $row) {
+            $code = is_array($row) ? ($row['characteristicCode'] ?? null) : null;
+            $value = is_array($row) ? ($row['value'] ?? null) : null;
+            if (
+                !is_string($code)
+                || !is_array($value)
+                || !is_int($value['base'] ?? null)
+                || !is_int($value['size'] ?? null)
+            ) {
+                throw new CharacterInvalidException('Character characteristics are invalid');
+            }
+
+            $values[$code] = new CharacteristicNumber($value['base'], $value['size']);
+        }
+
+        return $values;
+    }
+
+    /**
+     * Значение характеристики с пересчётом min/max формулы.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param array<string, CharacteristicNumber> $values Значения.
+     * @param string $code Код.
+     * @param array<string, true> $seen Уже пройденные коды.
+     *
+     * @return DimensionalNumber|null Значение.
+     */
+    private function resolvedValue(
+        CharacterRuleSlice $slice,
+        array $values,
+        string $code,
+        array $seen,
+    ): ?DimensionalNumber {
+        if (isset($seen[$code])) {
+            return $values[$code] ?? null;
+        }
+
+        $seen[$code] = true;
+        $spec = $slice->findLive($code)?->getSpec();
+        $formula = $spec instanceof CharacteristicSpec ? $spec->getFormula() : null;
+        $group = $spec instanceof CharacteristicSpec ? $spec->getGroup() : null;
+        if (!is_string($formula)) {
+            return $values[$code] ?? null;
+        }
+
+        $parsed = CharacterCharacteristicFormula::parse($formula);
+        if ($parsed !== null) {
+            $picked = null;
+            foreach ($parsed['codes'] as $operand) {
+                $value = $this->resolvedValue($slice, $values, $operand, $seen);
+                if ($value instanceof DimensionalNumber) {
+                    $picked = $this->better($value, $picked, $parsed['max']);
+                }
+            }
+
+            if ($picked instanceof DimensionalNumber) {
+                $values[$code] = $picked;
+            }
+
+            return $values[$code] ?? null;
+        }
+
+        if (($formula === 'min' || $formula === 'max') && $group !== null) {
+            $picked = null;
+            foreach ($slice->getLiveRules() as $rule) {
+                $ruleSpec = $rule->getSpec();
+                if (!$ruleSpec instanceof CharacteristicSpec || $ruleSpec->getGroup() !== $group) {
+                    continue;
+                }
+
+                $value = $this->resolvedValue($slice, $values, $rule->getCode(), $seen);
+                if ($value instanceof DimensionalNumber) {
+                    $picked = $this->better($value, $picked, $formula === 'max');
+                }
+            }
+
+            if ($picked instanceof DimensionalNumber) {
+                $values[$code] = $picked;
+            }
+        }
+
+        return $values[$code] ?? null;
+    }
+
+    /**
+     * Строго ли левое число выгоднее правого.
+     *
+     * @param DimensionalNumber $left Левое.
+     * @param DimensionalNumber|null $right Правое или null.
+     * @param bool $max true — максимум.
+     *
+     * @return DimensionalNumber Выбранное.
+     */
+    private function better(DimensionalNumber $left, ?DimensionalNumber $right, bool $max): DimensionalNumber
+    {
+        if (!$right instanceof DimensionalNumber) {
+            return $left;
+        }
+
+        $compare = $left->compare($right);
+
+        return ($max ? $compare > 0 : $compare < 0) ? $left : $right;
     }
 
     /**

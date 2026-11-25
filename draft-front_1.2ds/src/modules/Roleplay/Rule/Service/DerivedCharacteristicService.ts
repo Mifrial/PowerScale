@@ -1,6 +1,8 @@
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
 import type { ParsedDerivedFormula } from '@/modules/Roleplay/Rule/Dto/ParsedDerivedFormula';
+import type { CharacteristicSpec } from '@/modules/Roleplay/Rule/Dto/CharacteristicSpec';
+import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { DerivedOperator } from '@/modules/Roleplay/Rule/Enum/DerivedOperator';
 
 export class DerivedCharacteristicService {
@@ -10,6 +12,28 @@ export class DerivedCharacteristicService {
     if (!match) return null;
 
     return { operator: match[1].toLowerCase() as DerivedOperator, codes: [match[2].trim(), match[3].trim()] };
+  }
+
+  /** Коды, на которые ложится дельта: операнды формулы или сам код. */
+  targetCodes(code: string, rules: Rule[]): string[] {
+    const rule = rules.find((item) => item.code === code && item.type === 'characteristic');
+    const spec = rule?.spec as CharacteristicSpec | undefined;
+    const parsed = spec?.type === 'characteristic' && spec.formula ? this.parseDerivedFormula(spec.formula) : null;
+
+    return parsed ? parsed.codes : [code];
+  }
+
+  /** Характеристика — сама `root` или производная (formula min/max) от неё. */
+  dependsOn(code: string, root: string, rules: Rule[], seen = new Set<string>()): boolean {
+    if (code === root) return true;
+    if (seen.has(code)) return false;
+    seen.add(code);
+    const rule = rules.find((item) => item.code === code && item.type === 'characteristic');
+    const spec = rule?.spec as CharacteristicSpec | undefined;
+    const parsed = spec?.type === 'characteristic' && spec.formula ? this.parseDerivedFormula(spec.formula) : null;
+    if (!parsed) return false;
+
+    return parsed.codes.some((item) => this.dependsOn(item, root, rules, seen));
   }
 
   /** Значение производной характеристики как min/max значений баз (по значению, без округления). */

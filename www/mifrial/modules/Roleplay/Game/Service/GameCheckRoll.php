@@ -354,7 +354,7 @@ final class GameCheckRoll
             $characteristic = $override->characteristicCode;
         }
 
-        $pool = $this->poolOf($characteristic, $sheet, $payload, $override);
+        $pool = $this->poolOf($characteristic, $sheet, $payload, $override, null, $ruleCode, $slice);
 
         return $this->rollPool(
             $pool,
@@ -610,6 +610,8 @@ final class GameCheckRoll
      * @param string|null $characteristic Код или null.
      * @param array<string, mixed> $sheet Лист.
      * @param RollMechanicPayload $payload Дефолты.
+     * @param CharacterRuleSlice|null $slice Срез или null.
+     * @param string|null $checkCode Код проверки для scoped-дельт или null.
      *
      * @return array{diceCount: int, dieFaces: int, size: int} Пул.
      *
@@ -619,13 +621,15 @@ final class GameCheckRoll
         ?string $characteristic,
         array $sheet,
         RollMechanicPayload $payload,
+        ?CharacterRuleSlice $slice = null,
+        ?string $checkCode = null,
     ): array {
         $dieFaces = $payload->getDieFaces();
         if ($characteristic === null) {
             $diceCount = $payload->getDiceCount();
             $size = 0;
         } else {
-            $value = $this->characteristicValue($sheet, $characteristic);
+            $value = $this->characteristicValue($sheet, $characteristic, $slice, $checkCode);
             $diceCount = $value->getBase();
             $size = $value->getSize();
         }
@@ -809,6 +813,8 @@ final class GameCheckRoll
             $this->rollPayload($bindings),
             $override,
             $check->getRollPool(),
+            $ruleCode,
+            $slice,
         );
         $difficulty = $forced ?? $this->difficulty($check, $asked);
         $rolled = $this->rollPool(
@@ -894,6 +900,8 @@ final class GameCheckRoll
      * @param RollMechanicPayload $payload Дефолты.
      * @param GameCheckThrowOverride|null $override Смена или null.
      * @param CheckRollPool|null $rollPool Пул карточки или null.
+     * @param string|null $checkCode Код проверки для scoped-дельт или null.
+     * @param CharacterRuleSlice|null $slice Срез или null.
      *
      * @return array{diceCount: int, dieFaces: int, size: int} Пул.
      *
@@ -905,6 +913,8 @@ final class GameCheckRoll
         RollMechanicPayload $payload,
         ?GameCheckThrowOverride $override,
         ?CheckRollPool $rollPool = null,
+        ?string $checkCode = null,
+        ?CharacterRuleSlice $slice = null,
     ): array {
         if ($override !== null && $override->diceCount !== null) {
             $dieFaces = $payload->getDieFaces();
@@ -934,7 +944,7 @@ final class GameCheckRoll
 
         $code = $override->characteristicCode ?? $characteristic;
 
-        return $this->pool($code, $sheet, $payload);
+        return $this->pool($code, $sheet, $payload, $slice, $checkCode);
     }
 
     /**
@@ -1021,16 +1031,37 @@ final class GameCheckRoll
     /**
      * Значение характеристики из живого листа.
      *
+     * Scoped-дельты состояний проверки ложатся на базу до расчёта кубов;
+     * плоский лист при этом не меняется.
+     *
      * @param array<string, mixed> $sheet Лист.
      * @param string $code Код характеристики.
+     * @param CharacterRuleSlice|null $slice Срез или null.
+     * @param string|null $checkCode Код проверки или null.
      *
      * @return DimensionalNumber Значение.
      *
      * @throws GameInvalidException Если характеристики нет или лист битый.
      */
-    private function characteristicValue(array $sheet, string $code): DimensionalNumber
-    {
+    private function characteristicValue(
+        array $sheet,
+        string $code,
+        ?CharacterRuleSlice $slice = null,
+        ?string $checkCode = null,
+    ): DimensionalNumber {
         try {
+            if ($slice !== null && $checkCode !== null) {
+                $deltas = $this->scopes->characteristicDeltas($slice, $sheet, $checkCode);
+                if ($deltas !== []) {
+                    $scoped = $this->scopes->characteristicValue($slice, $sheet, $code, $deltas);
+                    if (!$scoped instanceof DimensionalNumber) {
+                        throw new CharacterInvalidException('Game check characteristic is invalid');
+                    }
+
+                    return $scoped;
+                }
+            }
+
             $value = $this->contexts->build($sheet)->findCharacteristic($code);
         } catch (CharacterInvalidException $exception) {
             throw new GameInvalidException('Game check characteristic is invalid', $exception);

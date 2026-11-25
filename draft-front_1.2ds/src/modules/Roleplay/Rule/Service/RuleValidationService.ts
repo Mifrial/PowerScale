@@ -79,6 +79,7 @@ export class RuleValidationService {
       ...this.validateStateStructure(effective),
       ...this.validateDamageTypeStructure(effective),
       ...this.validateDamageScopeGroups(effective),
+      ...this.validateScopedCharacteristicModify(effective),
       ...this.validateAgeStructure(effective),
       ...this.validateSenseStructure(effective),
       ...this.validateLanguageStructure(effective),
@@ -872,6 +873,50 @@ export class RuleValidationService {
         const state = rule.spec as StateSpec | undefined;
         for (const effect of state?.effects ?? []) {
           if (effect.type === 'characteristic_modify') check(rule, effect.damage_type_groups, 'эффект');
+        }
+      }
+    }
+
+    return errors;
+  }
+
+  /** `check_codes` и damage-скоуп на одном characteristic_modify несовместимы. */
+  validateScopedCharacteristicModify(rules: Rule[]): { ruleCode: string; ruleName: string; message: string }[] {
+    const errors: { ruleCode: string; ruleName: string; message: string }[] = [];
+    const check = (
+      rule: Rule,
+      owner: string,
+      checkCodes: string[] | undefined,
+      damageCodes: string[] | undefined,
+      groups: string[] | undefined,
+    ): void => {
+      if ((checkCodes?.length ?? 0) === 0) return;
+      if ((damageCodes?.length ?? 0) === 0 && (groups?.length ?? 0) === 0) return;
+      errors.push({
+        ruleCode: rule.code,
+        ruleName: rule.name,
+        message: `${owner}.characteristic_modify: check_codes и damage-скоуп несовместимы`,
+      });
+    };
+
+    for (const rule of rules) {
+      if (rule.type === 'ability') {
+        const ability = rule.spec as AbilitySpec | undefined;
+        const entries = ability && 'grants' in ability ? (ability.grants ?? []) : [];
+        for (const entry of entries) {
+          for (const grant of entry.grants ?? []) {
+            if (grant.type === 'characteristic_modify') {
+              check(rule, 'грант', grant.check_codes, grant.damage_type_codes, grant.damage_type_groups);
+            }
+          }
+        }
+      }
+      if (rule.type === 'state') {
+        const state = rule.spec as StateSpec | undefined;
+        for (const effect of state?.effects ?? []) {
+          if (effect.type === 'characteristic_modify') {
+            check(rule, 'эффект', effect.check_codes, effect.damage_type_codes, effect.damage_type_groups);
+          }
         }
       }
     }

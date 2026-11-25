@@ -919,6 +919,83 @@ final class RuleRevisionSpecGuardTest extends TestCase
     }
 
     /**
+     * check_codes и damage-скоуп на одном state-эффекте несовместимы.
+     *
+     * @return void
+     */
+    public function testStateCombinedCheckAndDamageScopeRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('scoped', new RuleVersionBody('state', 'Scoped', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'effects' => [[
+                        'type' => 'characteristic_modify',
+                        'characteristic_code' => 'endurance',
+                        'amount' => 1,
+                        'check_codes' => ['missing-check'],
+                        'damage_type_codes' => ['missing-type'],
+                    ]],
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('combined state scope must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            $messages = [];
+            foreach ($exception->getErrorDetails()['problems'] as $problem) {
+                $messages = [...$messages, ...$problem['messages']];
+            }
+
+            self::assertContains(
+                'state.effects.characteristic_modify: check_codes и damage-скоуп несовместимы',
+                $messages,
+            );
+        }
+    }
+
+    /**
+     * check_codes и damage-скоуп на одном гранте несовместимы.
+     *
+     * @return void
+     */
+    public function testGrantCombinedCheckAndDamageScopeRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, $this->abilityEntries([
+                'type' => 'trait',
+                'zones' => [],
+                'requirements' => [],
+                'parent_ability_code' => null,
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [[
+                        'type' => 'characteristic_modify',
+                        'characteristic_code' => 'endurance',
+                        'source_code' => 'innate',
+                        'amount' => 1,
+                        'permanent' => true,
+                        'check_codes' => ['missing-check'],
+                        'damage_type_groups' => ['missing-group'],
+                    ]],
+                ]],
+            ]), null);
+            self::fail('combined grant scope must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            $messages = [];
+            foreach ($exception->getErrorDetails()['problems'] as $problem) {
+                $messages = [...$messages, ...$problem['messages']];
+            }
+
+            self::assertContains(
+                'grant.characteristic_modify: check_codes и damage-скоуп несовместимы',
+                $messages,
+            );
+        }
+    }
+
+    /**
      * Серверная проверка без своего пула не публикуется.
      *
      * @return void

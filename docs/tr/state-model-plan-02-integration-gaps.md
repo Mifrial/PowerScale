@@ -1,6 +1,6 @@
 # План 02 — закрытие пробелов интеграции состояний
 
-**Статус:** ~В РАБОТЕ~, 2026-11-25 — G1, G3, G2a (PHP), TS/Vue-паритет и `voice-music` (ревизия 82) закрыты; T1 закрыт (ревизии 83–85, полный прогон зелёный). Текущий шаг — G2b, затем `checkScopes`.
+**Статус:** ~В РАБОТЕ~, 2026-11-25 — G1, G3, G2a, G2b и TS/Vue-паритет закрыты; T1 закрыт (ревизии 83–85, полный прогон зелёный). Остался необязательный `checkScopes` для грантов; T2/T3 его не требуют.
 
 **Реализация:** ~PHP~, ~VUE~
 
@@ -298,14 +298,13 @@ export type CheckAdvantageQuery =
 | `modules/Roleplay/Character/Service/Sheet/StateWorkingCopy.php` | `damageChain` с fallback на план |
 | `modules/Roleplay/Game/Service/GameTurnTickStates.php` | чтение цепочки через рабочую копию; `unit` → общий helper без смены поведения |
 | `modules/Roleplay/Game/Service/GameCheckRoll.php` | `stateFields`; тонкий адаптер `CharacterCheckScopes`; scoped-характеристика; `checkScopes`; протаскивание `ruleCode` и эффективной характеристики |
-| `modules/Roleplay/Character/Service/Sheet/Spec/CharacterCheckScopes.php` | **новый** state-резолвер scoped-эффектов и scoped-характеристики |
-| `modules/Roleplay/Character/Service/Sheet/Spec/CharacteristicValueResolver.php` | **новый** общий резолвер `applied` + `derived` (formula min/max); вынос из `CharacterLiveCharacteristics` |
-| `modules/Roleplay/Character/Service/Sheet/CharacterLiveCharacteristics.php` | делегирует в `CharacteristicValueResolver`; поведение не меняется |
+| `modules/Roleplay/Character/Service/Sheet/Spec/CharacterCheckScopes.php` | state-резолвер scoped-эффектов; `characteristicDeltas` и `characteristicValue` с пересчётом `formula` min/max |
+| `modules/Roleplay/Character/Service/Sheet/CharacterLiveCharacteristics.php` | не менялся: scoped-резолвер живёт в `CharacterCheckScopes` |
 | `modules/Roleplay/Character/Service/Sheet/CharacterStateDeltas.php` | пропуск scoped уже даёт T1; строгий `stateFields`; величина `per_unit` |
 | `modules/Roleplay/Character/Service/Sheet/CharacterLiveDeltas.php` | уже пропускает check-scoped гранты; правки нет, используется как источник `checkScopes` |
 | `modules/Roleplay/Character/Service/Sheet/CharacterSheetLive.php` | `checkScopes` после `livePasses`; строгий `stateRows` |
 | `modules/Roleplay/Character/Service/Sheet/StateEffectiveFields.php` | `withoutProjection` вырезает `checkScopes`; `effectiveRows`; общий helper величины |
-| `modules/Roleplay/Rule/Dto/FormulaContext.php` | геттер характеристик для scoped-резолвера |
+| `modules/Roleplay/Rule/Dto/FormulaContext.php` | не менялся: scoped-значение читается из строк `sheet.characteristics` |
 | `modules/Roleplay/Rule/Service/SourceDeltas.php` | helper «лучший плюс / худший минус двумя записями» для преимуществ (если не вынесен в `CharacterCheckScopes`) |
 | `modules/Roleplay/Game/Service/GameChecks.php` | live-лист NPC перед проверкой; ошибка без `stateFields` |
 | `modules/Roleplay/Game/Service/GameBattleOrder.php` | live-лист NPC перед проверкой/инициативой |
@@ -382,3 +381,4 @@ export type CheckAdvantageQuery =
 | 2026-11-25 | Ревизия 85 и добивка тиков: «Стойкость к яду» получила `source_code: perfection`; у `poisoning` появился параметр `delay` (ходы). DOT-тик идёт до снятия `damage_remainder`, поэтому урон отравления входит в текущий ход; каждый тик пишется в чат вложением `dot-tick` с истощением, проверкой Воли и увечьем. В интерфейсе применения яда правятся интервал, выведение и задержка; PHP-режим сохраняет их через `addState`/`patchState`. |
 | 2026-11-25 | Добивка T1 по ручной проверке: `DecayEditor` больше не держит локальную копию и не уходит в рекурсивные обновления; сила и выведение в боевой карточке — компактные размерные поля, интервал и задержка — ограниченные числовые поля с подписью «ходов», блок называется «Активность». Выведение стало абсолютным размерным вычитанием: `{4|1} − {1|0} = {7|0}`, яд снимается при силе `<= 0`; PHP и TS-мок считают одинаково. |
 | 2026-11-25 | T1 закрыт: полный прогон `tools/test-full.sh` зелёный. G2b разблокирован окончательно и становится текущим шагом плана. |
+| 2026-11-25 | G2b и TS-паритет закрыты. PHP: `CharacterCheckScopes::characteristicDeltas/characteristicValue` — scoped-дельта только для своей проверки, разворот по `targetCodes`, `CharacteristicNumber::modify` (перенос размера), пересчёт `formula` min/max; `GameCheckRoll` передаёт `ruleCode`/`slice` в пул и берёт scoped-значение до расчёта кубов. Публикация отклоняет `check_codes` вместе с damage-скоупом (PHP `StateSpecReferences`, TS `validateScopedCharacteristicModify`). TS: `CharacteristicScopeModifier`, `DerivedCharacteristicService::targetCodes/dependsOn`, `StateRuntimeEffectsService::checkCharacteristicModifiersFromStates/scopedCharacteristicValue`, grant-часть в `AbilityCheckAdvantagesService` с тем же разворотом, `CheckLaunchDialog` применяет state- и grant-дельты к операндам. Агрегаты scoped-дельтой не пересчитываются. Ревизия не нужна: контент и схема не менялись. Тесты: `CharacterCheckScopesTest` (+3), `GameCheckRollTest` (+1), `RuleRevisionSpecGuardTest` (+2), TS `stateRuntimeEffects` (+2), `abilityCheckEfficiency` (+1), `ruleValidation` (+1). |

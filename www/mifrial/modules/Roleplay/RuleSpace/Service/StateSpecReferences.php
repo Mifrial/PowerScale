@@ -956,14 +956,22 @@ final class StateSpecReferences
         array $types,
         array $specs,
     ): array {
-        $messages = $this->advantageMessages(
-            $prefix,
-            $checkCodes,
-            $characteristicCode === '' ? [] : [$characteristicCode],
-            null,
-            null,
-            $types,
-        );
+        $messages = [];
+        if ($checkCodes !== [] && ($damageTypeCodes !== [] || $damageTypeGroups !== [])) {
+            $messages[] = $prefix . ': check_codes и damage-скоуп несовместимы';
+        }
+
+        $messages = [
+            ...$messages,
+            ...$this->advantageMessages(
+                $prefix,
+                $checkCodes,
+                $characteristicCode === '' ? [] : [$characteristicCode],
+                null,
+                null,
+                $types,
+            ),
+        ];
         foreach ($this->damageScopeMessages($prefix, $damageTypeCodes, $damageTypeGroups, $types, $specs) as $message) {
             $messages[] = $message;
         }

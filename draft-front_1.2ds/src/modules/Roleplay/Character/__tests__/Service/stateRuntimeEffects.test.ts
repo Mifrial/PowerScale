@@ -182,3 +182,60 @@ describe('stateRuntimeEffectsService scoped check effects', () => {
     expect(effects.characteristicDeltas.get('endurance')).toBe(-2);
   });
 });
+
+describe('stateRuntimeEffectsService scoped characteristic_modify', () => {
+  it('собирает дельты только для своей проверки и адресует операнд формулы', () => {
+    const rules = [
+      characteristic('will'),
+      characteristic('fortitude'),
+      characteristic('willpower', 'min(will, fortitude)'),
+      state('focus', [
+        {
+          type: 'characteristic_modify',
+          characteristic_code: 'will',
+          amount: 2,
+          check_codes: ['willpower-check'],
+        },
+      ]),
+    ];
+    const version = versionOf([{ stateRuleCode: 'focus', value: 1 }]);
+
+    expect(
+      stateRuntimeEffectsService.checkCharacteristicModifiersFromStates(
+        version,
+        rules,
+        'willpower-check',
+        'willpower',
+      ),
+    ).toEqual([
+      {
+        source_code: 'focus',
+        source_label: 'Состояние (focus)',
+        delta: 2,
+        target_code: 'will',
+      },
+    ]);
+    expect(
+      stateRuntimeEffectsService.checkCharacteristicModifiersFromStates(version, rules, 'other-check', 'willpower'),
+    ).toEqual([]);
+  });
+
+  it('применяет дельты к операндам и пересчитывает производную', () => {
+    const rules = [
+      characteristic('will'),
+      characteristic('fortitude'),
+      characteristic('willpower', 'min(will, fortitude)'),
+    ];
+    const values = new Map([
+      ['will', { base: 3, size: 0 }],
+      ['fortitude', { base: 4, size: 0 }],
+      ['willpower', { base: 3, size: 0 }],
+    ]);
+
+    expect(
+      stateRuntimeEffectsService.scopedCharacteristicValue('willpower', values, rules, [
+        { source_code: 'focus', source_label: null, delta: 1, target_code: 'will' },
+      ]),
+    ).toEqual({ base: 4, size: 0 });
+  });
+});

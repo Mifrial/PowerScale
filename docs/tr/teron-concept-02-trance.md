@@ -26,7 +26,7 @@
 
 1. **Замедление:** `StateEffect.characteristic_modify` со значениями −3 и `per_unit: true` на `strength`, `perception`, `intellect` (каждая стадия = −1 размер).
 2. **Воля:** старая формулировка «сложность проверок против боли/эмоций/желаний −x размеров» переведена в **+3 к Воле за стадию** (+3/+6/+9) для указанных проверок. Для этого расширяем `StateEffect.characteristic_modify` полем `check_codes` (аналог одноимённого поля в гранте) и задаём коды проверок в спеке.
-3. **Закупорка ран:** усиление проверки свёртывания раны (`wound.ticks.parameter_check` → `check-blood-clotting`, её РУ идёт в параметр `clotting`). Предполагался `StateEffect.check_advantage` с `per_unit` и `check_codes`, но в PHP-проверках `check_codes` этого эффекта пока не читается — пробел Q52, решается при написании плана T2.
+3. **Закупорка ран:** усиление проверки свёртывания раны (`wound.ticks.parameter_check` → `check-blood-clotting`, её РУ идёт в параметр `clotting`). `StateEffect.check_advantage` с `per_unit` и `check_codes` уже применяется PHP-проверками; G2b закрыт в `state-model-plan-02`.
 
 ## 4. Эффекты через модель состояний и текстом
 

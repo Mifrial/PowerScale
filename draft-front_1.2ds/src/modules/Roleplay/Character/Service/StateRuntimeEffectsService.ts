@@ -9,10 +9,12 @@ import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
 import type { StateFields } from '@/modules/Roleplay/Character/Dto/State/StateFields';
 import { CHARACTERISTIC_BASE_RANGE } from '@/modules/Roleplay/Character/Constant/CHARACTERISTIC_BASE_RANGE';
+import { CharacteristicNumber } from '@/modules/Roleplay/Rule/Value/CharacteristicNumber';
 import { ADVANTAGE_SOURCE_APPEARANCE } from '@/modules/Roleplay/Rule/Constant/ADVANTAGE_SOURCE';
 import { aggregateSourceDeltasService, derivedCharacteristicService } from '@/modules/Roleplay/Rule/init';
 import { stateEffectiveFieldsService } from '@/modules/Roleplay/Character/Service/Instance/stateEffectiveFieldsService';
 import type { AdvantageModifier } from '@/modules/Roleplay/Rule/Dto/AdvantageModifier';
+import type { CharacteristicScopeModifier } from '@/modules/Roleplay/Character/Dto/CharacteristicScopeModifier';
 import type { CharacteristicSpec } from '@/modules/Roleplay/Rule/Dto/CharacteristicSpec';
 
 type SourceDelta = { source_code: string | null; delta: number };
@@ -24,16 +26,87 @@ export class StateRuntimeEffectsService {
   ) {}
   /** Характеристика — сама `root` или производная (formula min/max) от неё. */
   characteristicDependsOn(code: string, root: string, rules: Rule[], seen = new Set<string>()): boolean {
-    if (code === root) return true;
-    if (seen.has(code)) return false;
-    seen.add(code);
-    const spec = this.characteristicSpecOf(rules.find((item) => item.code === code && item.type === 'characteristic'));
-    const formula = spec?.formula;
-    if (!formula) return false;
-    const parsed = this.derivedCharacteristics.parseDerivedFormula(formula);
-    if (!parsed) return false;
+    return this.derivedCharacteristics.dependsOn(code, root, rules, seen);
+  }
 
-    return parsed.codes.some((item) => this.characteristicDependsOn(item, root, rules, seen));
+  /**
+   * Scoped-дельты характеристик от состояний для проверки.
+   *
+   * Входят только эффекты с `check_codes`, содержащими код проверки; плоские
+   * эффекты уже посчитаны в листе. Дельта адресует `characteristic_code`
+   * эффекта и операнды его формулы.
+   */
+  checkCharacteristicModifiersFromStates(
+    version: CharacterVersion | null | undefined,
+    rules: Rule[],
+    checkCode: string,
+    characteristicCode: string,
+  ): CharacteristicScopeModifier[] {
+    if (!version) return [];
+    const entries = new Map<string, AdvantageModifier[]>();
+    for (const state of this.effectiveStates(version, rules)) {
+      const rule = this.ruleByCode(rules, state.stateRuleCode);
+      const spec = this.specOf(rule);
+      if (!rule || !spec) continue;
+      const magnitude = this.stateMagnitude(state, spec);
+      for (const effect of spec.effects ?? []) {
+        if (effect.type !== 'characteristic_modify' || !effect.check_codes?.includes(checkCode)) continue;
+        const delta = this.scaledAmount(effect, magnitude);
+        if (!delta) continue;
+        const targets = this.derivedCharacteristics.targetCodes(effect.characteristic_code, rules);
+        if (!targets.some((target) => this.characteristicDependsOn(characteristicCode, target, rules))) continue;
+        const sourceCode = rule.code;
+        for (const target of targets) {
+          const rows = entries.get(target) ?? [];
+          rows.push({
+            source_code: sourceCode,
+            source_label: this.advantageLabelOf(rule, sourceCode),
+            delta,
+          });
+          entries.set(target, rows);
+        }
+      }
+    }
+
+    const result: CharacteristicScopeModifier[] = [];
+    for (const [target, rows] of entries) {
+      for (const entry of this.aggregate.aggregateSourceDeltas(rows)) {
+        result.push({ ...entry, target_code: target });
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Значение характеристики с scoped-дельтами проверки.
+   *
+   * Дельта ложится на базу и операнды формулы; производная пересчитывается
+   * min/max. Плоская характеристика листа не меняется, агрегаты не
+   * пересчитываются.
+   */
+  scopedCharacteristicValue(
+    characteristicCode: string,
+    values: ReadonlyMap<string, DimensionalNumberValue>,
+    rules: Rule[],
+    modifiers: readonly CharacteristicScopeModifier[],
+  ): DimensionalNumberValue | null {
+    const byTarget = new Map<string, number>();
+    for (const modifier of modifiers) {
+      byTarget.set(modifier.target_code, (byTarget.get(modifier.target_code) ?? 0) + modifier.delta);
+    }
+
+    const next = new Map(values);
+    for (const [code, delta] of byTarget) {
+      if (!delta) continue;
+      const current = next.get(code);
+      if (!current) continue;
+      next.set(code, new CharacteristicNumber(current).modifyWith(delta).value);
+    }
+
+    const targets = new Set([...byTarget.keys(), characteristicCode]);
+
+    return this.recomputeDerivedCharacteristicValues(next, rules, targets).get(characteristicCode) ?? null;
   }
 
   /** Величина записи: флаг → 1, число → value, размерное → toNumber. */

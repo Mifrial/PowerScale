@@ -1,5 +1,6 @@
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { CheckAdvantageQuery } from '@/modules/Roleplay/Character/Dto/CheckAdvantageQuery';
+import type { CharacteristicScopeModifier } from '@/modules/Roleplay/Character/Dto/CharacteristicScopeModifier';
 import type { AdvantageModifier } from '@/modules/Roleplay/Rule/Dto/AdvantageModifier';
 import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpec';
 import type { Grant } from '@/modules/Roleplay/Rule/Dto/Ability/Grant';
@@ -7,12 +8,13 @@ import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { ScalarFormula } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFormula';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import { FormulaEvaluationService } from '@/modules/Roleplay/Character/Service/FormulaEvaluationService';
-import { aggregateSourceDeltasService } from '@/modules/Roleplay/Rule/init';
+import { aggregateSourceDeltasService, derivedCharacteristicService } from '@/modules/Roleplay/Rule/init';
 
 export class AbilityCheckAdvantagesService {
   constructor(
     private readonly aggregate = aggregateSourceDeltasService,
     private readonly formula = new FormulaEvaluationService(),
+    private readonly derived = derivedCharacteristicService,
   ) {}
   checkAdvantageModifiersFromAbilities(
     version: Pick<CharacterVersion, 'abilities'> | null | undefined,
@@ -58,38 +60,37 @@ export class AbilityCheckAdvantagesService {
     rules: Rule[],
     checkCode: string,
     characteristicCode: string,
-  ): AdvantageModifier[] {
+  ): CharacteristicScopeModifier[] {
     if (!version) return [];
-    const entries: AdvantageModifier[] = [];
-    for (const ability of version.abilities) {
-      if (ability.level < 1) continue;
-      const rule = rules.find((entry) => entry.code === ability.ruleCode);
-      if (!rule || rule.type !== 'ability') continue;
-      const spec = rule.spec as AbilitySpec | undefined;
-      if (!spec || spec.type === 'group') continue;
-      for (const entry of spec.grants ?? []) {
-        if (entry.level > ability.level) continue;
-        for (const grant of entry.grants) {
-          if (
-            grant.type !== 'characteristic_modify' ||
-            grant.characteristic_code !== characteristicCode ||
-            !grant.check_codes?.includes(checkCode)
-          ) {
-            continue;
-          }
-          if (grant.permanent === false && entry.level !== ability.level) continue;
-          const delta = this.formulaValue(grant.amount, ability.parameters, version.abilities, rules);
-          if (delta === 0) continue;
-          entries.push({
-            source_code: grant.source_code ?? rule.code,
-            source_label: rule.name,
-            delta,
-          });
-        }
+    const entries = new Map<string, AdvantageModifier[]>();
+    this.forEachApplicableGrant(version, rules, (grant, rule) => {
+      if (grant.type !== 'characteristic_modify' || !grant.check_codes?.includes(checkCode)) return;
+      const targets = this.derived.targetCodes(grant.characteristic_code, rules);
+      if (!targets.some((target) => this.derived.dependsOn(characteristicCode, target, rules))) return;
+      const ability = version.abilities.find((entry) => entry.ruleCode === rule.code);
+      const delta = this.formulaValue(
+        grant.amount,
+        ability?.parameters ?? {},
+        version.abilities,
+        rules,
+      );
+      if (delta === 0) return;
+      const sourceCode = grant.source_code ?? rule.code;
+      for (const target of targets) {
+        const rows = entries.get(target) ?? [];
+        rows.push({ source_code: sourceCode, source_label: rule.name, delta });
+        entries.set(target, rows);
+      }
+    });
+
+    const result: CharacteristicScopeModifier[] = [];
+    for (const [target, rows] of entries) {
+      for (const entry of this.aggregate.aggregateSourceDeltas(rows)) {
+        result.push({ ...entry, target_code: target });
       }
     }
 
-    return this.aggregate.aggregateSourceDeltas(entries);
+    return result;
   }
 
   private forEachApplicableGrant(
