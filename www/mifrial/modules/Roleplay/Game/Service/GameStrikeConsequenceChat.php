@@ -203,6 +203,8 @@ final class GameStrikeConsequenceChat
      * @param array{roll: array<string, mixed>, text: string, details: array<string, mixed>}|null $maim Увечье.
      * @param array{kind: string, characterId?: int, characterName?: string, npcId?: int, npcName?: string}|null $speaker Спикер.
      * @param string|null $parentId Родительский ход.
+     * @param string $kind Вид треда.
+     * @param string $calcType Тип вложения расчёта.
      *
      * @return void
      *
@@ -218,6 +220,8 @@ final class GameStrikeConsequenceChat
         ?array $maim = null,
         ?array $speaker = null,
         ?string $parentId = null,
+        string $kind = 'attack',
+        string $calcType = 'attack-calc',
     ): void {
         $chatId = $this->chatId($game);
         try {
@@ -228,8 +232,9 @@ final class GameStrikeConsequenceChat
                 $calc,
                 $will,
                 $maim,
-                $this->attackThread($threadId, $parentId),
+                $this->attackThread($threadId, $parentId, $kind),
                 $speaker,
+                $calcType,
             );
         } catch (ChatNotFoundException $exception) {
             throw new GameInvalidException('Game chat member is invalid', $exception);
@@ -437,6 +442,7 @@ final class GameStrikeConsequenceChat
      * @param array{roll: array<string, mixed>, text: string, details: array<string, mixed>}|null $maim Увечье.
      * @param array{id: string, kind: string} $thread Нить.
      * @param array{kind: string, characterId?: int, characterName?: string, npcId?: int, npcName?: string}|null $speaker Спикер.
+     * @param string $calcType Тип вложения расчёта.
      *
      * @return void
      */
@@ -449,9 +455,10 @@ final class GameStrikeConsequenceChat
         ?array $maim,
         array $thread,
         ?array $speaker,
+        string $calcType = 'attack-calc',
     ): void {
         $attachments = $calc === [] ? [] : [[
-            'type' => 'attack-calc',
+            'type' => $calcType,
             'payload' => $calc,
         ],
         ];

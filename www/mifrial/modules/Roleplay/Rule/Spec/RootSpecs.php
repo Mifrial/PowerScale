@@ -46,6 +46,7 @@ final class RootSpecs
             $periodicity === null ? null : StateParameters::periodicity($periodicity),
             StateDecayShapes::optional($document, 'default_decay'),
             SpecShape::optionalString($document, 'target_state_code'),
+            max(0, SpecShape::optionalInt($document, 'default_delay') ?? 0),
         );
     }
 

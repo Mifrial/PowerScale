@@ -727,6 +727,7 @@ describe('combatStatePicker', () => {
               damage_type_code: 'poison-1',
               default_strength: { base: 3, size: 1 },
               default_periodicity: { kind: 'literal', value: 2, step: 'turn' },
+              default_delay: 2,
             },
             keywordIds: [],
             mechanics: [],
@@ -740,6 +741,7 @@ describe('combatStatePicker', () => {
         damage_type_code: 'poison-1',
         strength: { base: 3, size: 1 },
         periodicity: { kind: 'literal', value: 2, step: 'turn' },
+        delay: 2,
       },
     });
   });

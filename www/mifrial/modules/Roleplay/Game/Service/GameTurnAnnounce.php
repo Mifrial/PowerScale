@@ -22,6 +22,8 @@ final class GameTurnAnnounce
      * @param GameCombatNotices $notices Сообщения боя.
      * @param GameActionChat $actions Сообщения карточки.
      * @param IChats $chats Чат игры.
+     * @param GameStrikeChat $tokens Токены участников.
+     * @param GameStrikeConsequenceChat $damageChat Сообщения урона тика.
      *
      * @return void
      */
@@ -29,6 +31,8 @@ final class GameTurnAnnounce
         private readonly GameCombatNotices $notices,
         private readonly GameActionChat $actions,
         private readonly IChats $chats,
+        private readonly GameStrikeChat $tokens,
+        private readonly GameStrikeConsequenceChat $damageChat,
     ) {
     }
 
@@ -94,6 +98,118 @@ final class GameTurnAnnounce
         } catch (ChatNotFoundException | ChatInvalidException $exception) {
             throw new GameInvalidException('Game chat member is invalid', $exception);
         }
+    }
+
+    /**
+     * Пишет в чат урон периодических состояний: повреждение, истощение, Воля и увечье.
+     *
+     * @param GameRecord $game Игра.
+     * @param int $actorUserId Актор.
+     * @param array{type: string, id: int} $current Цель.
+     * @param list<array<string, mixed>> $reports Отчёты тиков.
+     * @param array{id: string, parentId: string} $thread Нить хода.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если чат или участник недоступны.
+     */
+    public function damage(GameRecord $game, int $actorUserId, array $current, array $reports, array $thread): void
+    {
+        if ($reports === []) {
+            return;
+        }
+
+        $kind = $current['type'];
+        $id = $current['id'];
+        $target = $this->tokens->getEntityToken($kind, $id);
+        $targetName = $this->tokens->getEntityName($kind, $id);
+        $speaker = $this->tokens->getSpeakerOf($kind, $id);
+        foreach ($reports as $report) {
+            $consequence = is_array($report['consequence'] ?? null) ? $report['consequence'] : [];
+            $amount = is_array($report['amount'] ?? null) ? (int) ($report['amount']['base'] ?? 0) : 0;
+            $size = is_array($report['amount'] ?? null) ? (int) ($report['amount']['size'] ?? 0) : 0;
+            $exhaustion = is_int($consequence['exhaustionDelta'] ?? null) ? $consequence['exhaustionDelta'] : 0;
+            $damageTypeCode = is_string($report['damageTypeCode'] ?? null) ? $report['damageTypeCode'] : '';
+            $genitive = is_string($report['damageTypeGenitive'] ?? null)
+                ? $report['damageTypeGenitive']
+                : $damageTypeCode;
+            $typeBit = $damageTypeCode === '' ? $genitive : '[[rule:' . $damageTypeCode . ',' . $genitive . ']]';
+            $text = $target . ' получает ' . $amount . ' '
+                . $this->word($amount, 'урон', 'урона', 'уронов') . ' от ' . $typeBit;
+            if ($exhaustion > 0) {
+                $text .= ', что наносит ему ' . $exhaustion . ' '
+                    . $this->word($exhaustion, 'истощение', 'истощения', 'истощений');
+            }
+
+            $will = null;
+            if (is_array($consequence['will'] ?? null)) {
+                $rating = is_int($consequence['will']['rating'] ?? null) ? $consequence['will']['rating'] : 0;
+                $outcome = is_string($consequence['willOutcome'] ?? null) ? $consequence['willOutcome'] : 'clear';
+                $will = [
+                    'roll' => $consequence['will'],
+                    'text' => $this->tokens->getExhaustionText($targetName, $rating, $outcome),
+                ];
+            }
+
+            $maim = null;
+            if (is_array($consequence['maim'] ?? null)) {
+                $maim = $this->tokens->getMaimPayload(
+                    $targetName,
+                    $consequence['maim'],
+                    is_string($report['damageTypeName'] ?? null) ? $report['damageTypeName'] : $damageTypeCode,
+                );
+            }
+
+            $this->damageChat->postOutcome(
+                $game,
+                $actorUserId,
+                $thread['id'],
+                $text,
+                [
+                    'label' => is_string($report['label'] ?? null) ? $report['label'] : '',
+                    'raw' => $amount,
+                    'hpDamage' => $amount,
+                    'damage' => ['base' => $amount, 'size' => $size],
+                    'damageTypeName' => is_string($report['damageTypeName'] ?? null)
+                        ? $report['damageTypeName']
+                        : $damageTypeCode,
+                    'resistance' => 0,
+                    'defenseIgnored' => false,
+                    'exhaustion' => $exhaustion,
+                    'layers' => [],
+                ],
+                $will,
+                $maim,
+                $speaker,
+                $thread['parentId'],
+                'dot',
+                'dot-tick',
+            );
+        }
+    }
+
+    /**
+     * Слово в нужном числе.
+     *
+     * @param int $count Число.
+     * @param string $one Одна.
+     * @param string $few Несколько.
+     * @param string $many Много.
+     *
+     * @return string Слово.
+     */
+    private function word(int $count, string $one, string $few, string $many): string
+    {
+        $mod100 = $count % 100;
+        if ($mod100 >= 11 && $mod100 <= 14) {
+            return $many;
+        }
+
+        return match ($count % 10) {
+            1 => $one,
+            2, 3, 4 => $few,
+            default => $many,
+        };
     }
 
     /**

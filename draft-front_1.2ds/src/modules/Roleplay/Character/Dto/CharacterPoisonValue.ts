@@ -18,4 +18,6 @@ export interface CharacterPoisonValue {
   periodicity?: StatePeriodicity;
   /** Фактическое затухание; не задано — шаблон яда. */
   decay?: StateDecay;
+  /** Фактическая задержка до первого тика в ходах; не задана — шаблон яда. */
+  delay?: number;
 }

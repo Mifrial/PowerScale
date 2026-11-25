@@ -39,7 +39,11 @@ final class GameTurnTicks
      * @param array<string, mixed> $sheet Лист.
      * @param array<string, mixed> $choices Выборы участника.
      *
-     * @return array{operations: list<array<string, mixed>>, rolls: list<array<string, mixed>>} Итог.
+     * @return array{
+     *     operations: list<array<string, mixed>>,
+     *     rolls: list<array<string, mixed>>,
+     *     damage: list<array<string, mixed>>
+     * } Итог.
      *
      * @throws GameInvalidException Если карточка или пул битые.
      */
@@ -50,7 +54,7 @@ final class GameTurnTicks
         array $choices = [],
     ): array {
         $state = $this->tickStates->buildState($slice, $sheet, $choices);
-        $operations = [...$this->remainderOperations($slice, $sheet), ...$state['operations']];
+        $operations = $state['operations'];
         $rolls = $state['rolls'];
         $working = $state['working'];
         foreach ($state['increase'] as $code => $change) {
@@ -91,11 +95,17 @@ final class GameTurnTicks
             $rolls[] = $roll;
         }
 
+        // Остаток повреждений за ход снимается после DOT: иначе урон тика
+        // переносится в следующий ход как «накопленные повреждения».
+        foreach ($this->remainderOperations($slice, $working->sheet()) as $operation) {
+            $operations[] = $operation;
+        }
+
         foreach ($this->refillPhase($slice, $working->sheet()) as $operation) {
             $operations[] = $operation;
         }
 
-        return ['operations' => $operations, 'rolls' => $rolls];
+        return ['operations' => $operations, 'rolls' => $rolls, 'damage' => $dots['damage']];
     }
 
     /**

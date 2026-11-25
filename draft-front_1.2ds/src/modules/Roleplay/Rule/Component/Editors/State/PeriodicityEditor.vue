@@ -3,9 +3,14 @@ import { computed } from 'vue';
 import type { StatePeriodicity, PeriodStep } from '@/modules/Roleplay/Rule/Dto/State/Periodicity';
 import { PERIOD_STEPS } from '@/modules/Roleplay/Rule/Constant/State/PERIOD_STEPS';
 
-const props = defineProps<{
-  modelValue: StatePeriodicity | undefined;
-}>();
+const props = withDefaults(
+  defineProps<{
+    modelValue: StatePeriodicity | undefined;
+    /** Только шаг «ход»: для применения яда в бою. */
+    turnOnly?: boolean;
+  }>(),
+  { turnOnly: false },
+);
 
 const emit = defineEmits<{
   'update:modelValue': [value: StatePeriodicity];
@@ -17,7 +22,7 @@ const literalValue = computed<number>({
     emit('update:modelValue', {
       kind: 'literal',
       value: v,
-      step: props.modelValue?.kind === 'literal' ? props.modelValue.step : 'turn',
+      step: props.turnOnly ? 'turn' : (props.modelValue?.kind === 'literal' ? props.modelValue.step : 'turn'),
     }),
 });
 
@@ -34,7 +39,7 @@ const literalStep = computed<PeriodStep>({
 
 <template>
   <v-row dense>
-    <v-col cols="5">
+    <v-col :cols="turnOnly ? 12 : 5">
       <v-text-field
         v-model.number="literalValue"
         label="Периодичность"
@@ -44,7 +49,7 @@ const literalStep = computed<PeriodStep>({
         hide-details
       />
     </v-col>
-    <v-col cols="7">
+    <v-col v-if="!turnOnly" cols="7">
       <v-select v-model="literalStep" :items="PERIOD_STEPS" label="Шаг" density="compact" hide-details />
     </v-col>
   </v-row>

@@ -109,6 +109,9 @@ final class GameManualSheetMysqlTest extends TestCase
                 'stateRuleCode' => 'poisoning',
                 'parameters' => [
                     'strength' => ['base' => 2, 'size' => 0],
+                    'periodicity' => ['kind' => 'literal', 'value' => 3, 'step' => 'turn'],
+                    'decay' => ['kind' => 'fixed', 'value' => 1],
+                    'delay' => 2,
                     'damage_type_code' => 'poison-1',
                 ],
             ],
@@ -117,7 +120,32 @@ final class GameManualSheetMysqlTest extends TestCase
         $state = $this->characterFacade()->get($scene['hero'])->getSheet()['states'][0] ?? null;
         self::assertIsArray($state);
         self::assertSame(['base' => 2, 'size' => 0], $state['parameters']['strength'] ?? null);
+        self::assertEquals(['kind' => 'literal', 'value' => 3, 'step' => 'turn'], $state['parameters']['periodicity'] ?? null);
+        self::assertSame(['kind' => 'fixed', 'value' => 1], $state['parameters']['decay'] ?? null);
+        self::assertSame(2, $state['parameters']['delay'] ?? null);
         self::assertSame('poison-1', $state['parameters']['damage_type_code'] ?? null);
+
+        $patched = $this->dispatch('game.manualSheet', [
+            'gameId' => $scene['gameId'],
+            'idempotencyKey' => 'poison-2',
+            'operation' => 'patchState',
+            'target' => ['kind' => 'character', 'id' => $scene['hero']],
+            'expectedSheetVersion' => $added['data']['actualVersion'],
+            'details' => [
+                'stateRuleCode' => 'poisoning',
+                'id' => $state['id'],
+                'parameters' => [
+                    'periodicity' => ['kind' => 'literal', 'value' => 5, 'step' => 'turn'],
+                    'delay' => 0,
+                ],
+            ],
+        ]);
+        self::assertTrue($patched['success'], json_encode($patched));
+        $state = $this->characterFacade()->get($scene['hero'])->getSheet()['states'][0] ?? null;
+        self::assertIsArray($state);
+        self::assertEquals(['kind' => 'literal', 'value' => 5, 'step' => 'turn'], $state['parameters']['periodicity'] ?? null);
+        self::assertSame(0, $state['parameters']['delay'] ?? null);
+        self::assertSame(['base' => 2, 'size' => 0], $state['parameters']['strength'] ?? null);
     }
 
     /**
@@ -212,6 +240,13 @@ final class GameManualSheetMysqlTest extends TestCase
                 'effects' => [],
                 'parameters' => [
                     ['code' => 'strength', 'type' => 'dimensional', 'default' => ['base' => 1, 'size' => 0]],
+                    [
+                        'code' => 'periodicity',
+                        'type' => 'periodicity',
+                        'default' => ['kind' => 'literal', 'value' => 1, 'step' => 'turn'],
+                    ],
+                    ['code' => 'decay', 'type' => 'decay', 'default' => ['kind' => 'fixed', 'value' => 0]],
+                    ['code' => 'delay', 'type' => 'int', 'default' => 0],
                     ['code' => 'damage_type_code', 'type' => 'damage_type', 'default' => 'poison-1'],
                 ],
                 'ticks' => [[

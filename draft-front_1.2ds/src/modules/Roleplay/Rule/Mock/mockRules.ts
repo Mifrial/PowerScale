@@ -1675,6 +1675,7 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
             default: { kind: 'literal', value: 1, step: 'turn' },
           },
           { code: 'decay', type: 'decay', default: { kind: 'fixed', value: 0 } },
+          { code: 'delay', type: 'int', default: 0 },
           { code: 'damage_type_code', type: 'damage_type', default: 'poison-1' },
         ],
         ticks: [{ type: 'damage_over_time', damage: { kind: 'parameter', parameter: 'strength' } }],

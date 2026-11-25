@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, inject, onMounted, ref, watch } from 'vue';
 import SlidePanel from '@/modules/Core/UI/Component/SlidePanel.vue';
 import { combatChatSendService } from '@/modules/Roleplay/Game/Service/Instance/combatChatSendService';
 
@@ -76,6 +76,9 @@ import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/Dimension
 import type { PendingActionEffect } from '@/modules/Roleplay/Game/Dto/PendingActionEffect';
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
 import DimensionalNumberInput from '@/modules/Core/UI/Component/Input/DimensionalNumberInput.vue';
+import type { StatePeriodicity } from '@/modules/Roleplay/Rule/Dto/State/Periodicity';
+import type { StateDecay } from '@/modules/Roleplay/Rule/Dto/State/StateDecay';
+
 import { combatOverlayService } from '@/modules/Roleplay/Game/Service/Instance/combatOverlayService';
 import { actionEffectService } from '@/modules/Roleplay/Game/Service/Instance/actionEffectService';
 import { gameManualSheetClient } from '@/modules/Roleplay/Game/Service/Instance/gameManualSheetClient';
@@ -85,6 +88,13 @@ import { strikeManeuverService } from '@/modules/Roleplay/Game/Service/Instance/
 import { defenseCounterService } from '@/modules/Roleplay/Game/Service/Instance/defenseCounterService';
 import { woundInstanceService } from '@/modules/Roleplay/Game/Service/Instance/woundInstanceService';
 import { ruleReferenceService, stateSpecQueryService } from '@/modules/Roleplay/Rule/init';
+
+const PeriodicityEditor = defineAsyncComponent(
+  () => import('@/modules/Roleplay/Rule/Component/Editors/State/PeriodicityEditor.vue'),
+);
+const DecayEditor = defineAsyncComponent(
+  () => import('@/modules/Roleplay/Rule/Component/Editors/State/DecayEditor.vue'),
+);
 
 const props = defineProps<{
   /** Слайд-овер открыт (v-model). */
@@ -175,6 +185,9 @@ const poisonDraft = ref<CharacterPoisonValue | null>(null);
 const poisonDraftRuleId = ref('');
 const poisonDraftType = ref('');
 const poisonDraftStrength = ref<DimensionalNumberValue>({ base: 1, size: 0 });
+const poisonDraftPeriodicity = ref<StatePeriodicity | undefined>(undefined);
+const poisonDraftDecay = ref<StateDecay | undefined>(undefined);
+const poisonDraftDelay = ref(0);
 const cardTab = ref('overview');
 const collapsed = ref<string[]>([]);
 const { keywords, fetchTags } = useKeywords();
@@ -874,6 +887,9 @@ function fillPoisonDraft(value: CharacterPoisonValue): void {
   poisonDraftRuleId.value = value.poisonRuleCode ?? '';
   poisonDraftType.value = value.damage_type_code ?? '';
   poisonDraftStrength.value = { ...(value.strength ?? { base: 1, size: 0 }) };
+  poisonDraftPeriodicity.value = value.periodicity;
+  poisonDraftDecay.value = value.decay;
+  poisonDraftDelay.value = value.delay ?? 0;
 }
 
 function onPoisonAddRuleChange(next: unknown): void {
@@ -893,8 +909,9 @@ async function confirmPoisonAdd(): Promise<void> {
       poisonRuleCode: poisonDraftRuleId.value || null,
       damage_type_code: poisonDraftType.value || undefined,
       strength: { ...poisonDraftStrength.value },
-      periodicity: poisonDraft.value?.periodicity,
-      decay: poisonDraft.value?.decay,
+      periodicity: poisonDraftPeriodicity.value,
+      decay: poisonDraftDecay.value,
+      delay: Math.max(0, poisonDraftDelay.value || 0),
     };
     if (gamePhpMode.isEnabled()) {
       await gameManualSheetClient.apply(getGameApi(), props.gameId, model.value.entityKey, 'addState', {
@@ -1059,6 +1076,7 @@ async function replaceStateAt(index: number, state: CharacterStateValue): Promis
       gameManualSheetClient.patchDetails(state, {
         value: state.value,
         maim: state.maim,
+        parameters: state.parameters,
       }),
     );
     notifyMutation();
@@ -1476,7 +1494,7 @@ function onSheetToggleEquipped(itemId: number): void {
                     :poison-items="poisonSelectItems"
                     :damage-type-items="damageTypeSelectItems"
                     :poison-template="(id) => combatCardModelService.poisonValueFromRule(rules, id)"
-                    :allow-poison-apply="!gamePhpMode.isEnabled()"
+                    :allow-poison-apply="true"
                     :maim="effectiveVersion?.states[tile.index]?.maim ?? null"
                     :action-label="tile.actionLabel"
                     :wound-internal="tile.woundInternal"
@@ -1638,6 +1656,19 @@ function onSheetToggleEquipped(itemId: number): void {
           hide-details
         />
         <DimensionalNumberInput v-model="poisonDraftStrength" class="mt-3" label="Сила" />
+        <div class="text-body-2 font-weight-medium mt-3 mb-1">Интервал между тиками</div>
+        <PeriodicityEditor v-model="poisonDraftPeriodicity" turn-only />
+        <div class="text-body-2 font-weight-medium mt-3 mb-1">Выведение за тик</div>
+        <DecayEditor v-model="poisonDraftDecay" />
+        <v-text-field
+          v-model.number="poisonDraftDelay"
+          class="mt-3"
+          type="number"
+          min="0"
+          label="Задержка до первого тика, ходов"
+          density="compact"
+          hide-details
+        />
       </v-card-text>
       <v-card-actions>
         <v-spacer />

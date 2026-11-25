@@ -20,4 +20,6 @@ export interface PoisonSpec {
   default_periodicity?: StatePeriodicity;
   /** Шаблон: затухание. */
   default_decay?: StateDecay;
+  /** Шаблон: задержка до первого тика в ходах (0 — сразу). */
+  default_delay?: number | null;
 }

@@ -471,7 +471,7 @@ describe('mockRuleImport (S11, Личность)', () => {
     expect(grants?.[0]).toMatchObject({
       type: 'characteristic_modify',
       characteristic_code: 'endurance',
-      source_code: 'innate',
+      source_code: 'perfection',
       damage_type_groups: ['poison'],
       amount: { type: 'parameter', parameter_code: 'x', per_unit: 3 },
       permanent: true,
@@ -492,5 +492,8 @@ describe('mockRuleImport (S11, Личность)', () => {
     for (const code of ['poison-scorpion', 'poison-viper']) {
       expect(byCode.get(code)?.spec).toMatchObject({ target_state_code: 'poisoning' });
     }
+
+    const poisoning = byCode.get('poisoning')?.spec as { parameters?: { code: string }[] } | undefined;
+    expect(poisoning?.parameters?.some((parameter) => parameter.code === 'delay')).toBe(true);
   });
 });

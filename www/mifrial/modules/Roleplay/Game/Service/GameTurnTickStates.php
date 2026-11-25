@@ -21,6 +21,7 @@ use Mifrial\Roleplay\Character\Service\Sheet\StateWorkingCopy;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Dto\FormulaContext;
+use Mifrial\Roleplay\Rule\Dto\Spec\DamageTypeSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\DamageOverTimeTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ParameterCheckTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateAddTick;
@@ -128,13 +129,18 @@ final class GameTurnTickStates
      * @param CharacterRuleSlice $slice Срез листа.
      * @param StateWorkingCopy $working Рабочая копия.
      *
-     * @return array{operations: list<array<string, mixed>>, rolls: list<array<string, mixed>>} Итог.
+     * @return array{
+     *     operations: list<array<string, mixed>>,
+     *     rolls: list<array<string, mixed>>,
+     *     damage: list<array<string, mixed>>
+     * } Итог.
      *
      * @throws GameInvalidException Если период runtime-строки или урон битые.
      */
     public function buildDots(GameRecord $game, CharacterRuleSlice $slice, StateWorkingCopy $working): array
     {
         $operations = [];
+        $damage = [];
         foreach ($this->order($slice) as $code) {
             $spec = $this->spec($slice, $code);
             $tick = $spec === null ? null : $this->dotTick($spec);
@@ -144,13 +150,17 @@ final class GameTurnTickStates
 
             foreach ($this->rowsOf($working->fields(), $code) as $row) {
                 $dots = $this->dotRow($game, $slice, $working, $row, $tick);
-                foreach ($dots as $operation) {
+                foreach ($dots['operations'] as $operation) {
                     $operations[] = $operation;
+                }
+
+                if ($dots['report'] !== null) {
+                    $damage[] = $dots['report'];
                 }
             }
         }
 
-        return ['operations' => $operations, 'rolls' => []];
+        return ['operations' => $operations, 'rolls' => [], 'damage' => $damage];
     }
 
     /**
@@ -682,7 +692,7 @@ final class GameTurnTickStates
      * @param array<string, mixed> $row Строка.
      * @param DamageOverTimeTick $tick Тик.
      *
-     * @return list<array<string, mixed>> Операции.
+     * @return array{operations: list<array<string, mixed>>, report: array<string, mixed>|null} Итог.
      *
      * @throws GameInvalidException Если расписание или урон битые.
      */
@@ -701,16 +711,29 @@ final class GameTurnTickStates
 
         $operations = [];
         $params = is_array($row['parameters'] ?? null) ? $row['parameters'] : [];
+        $delay = is_int($params['delay'] ?? null) ? max(0, $params['delay']) : 0;
+        if ($delay > 0) {
+            $delayLeft = $delay - 1;
+            $this->patchRow($working, $row, ['parameters' => ['delay' => $delayLeft]], $operations);
+            if ($delayLeft > 0) {
+                return ['operations' => $operations, 'report' => null];
+            }
+
+            // Задержка истекла: первый тик идёт сразу, интервал начнётся после него.
+            $params['period_left'] = 0;
+        }
+
         $left = is_int($params['period_left'] ?? null) ? $params['period_left'] : $period;
         if ($period > 1) {
             $left--;
             if ($left > 0) {
                 $this->patchRow($working, $row, ['parameters' => ['period_left' => $left]], $operations);
 
-                return $operations;
+                return ['operations' => $operations, 'report' => null];
             }
         }
 
+        $report = null;
         $damage = $row['damage'] ?? null;
         if (is_int($damage) || (is_array($damage) && is_int($damage['base'] ?? null))) {
             $base = is_array($damage) ? $damage['base'] : $damage;
@@ -718,13 +741,15 @@ final class GameTurnTickStates
             $damageOperations = is_array($row['damageModifiers'] ?? null) ? $row['damageModifiers'] : [];
             $amount = $this->modifiers->apply($damageOperations, $base, 0, null);
             if ($amount > 0) {
-                $ops = $this->damage($game, $slice, $working, $amount, $size, $row, $tick);
-                if ($ops !== []) {
-                    $working->append($ops);
-                    foreach ($ops as $operation) {
+                $damaged = $this->damage($game, $slice, $working, $amount, $size, $row, $tick);
+                if ($damaged['operations'] !== []) {
+                    $working->append($damaged['operations']);
+                    foreach ($damaged['operations'] as $operation) {
                         $operations[] = $operation;
                     }
                 }
+
+                $report = $damaged['report'];
             }
         }
 
@@ -732,7 +757,7 @@ final class GameTurnTickStates
             $operations[] = $operation;
         }
 
-        return $operations;
+        return ['operations' => $operations, 'report' => $report];
     }
 
     /**
@@ -746,7 +771,7 @@ final class GameTurnTickStates
      * @param array<string, mixed> $row Строка.
      * @param DamageOverTimeTick $tick Тик.
      *
-     * @return list<array<string, mixed>> Операции.
+     * @return array{operations: list<array<string, mixed>>, report: array<string, mixed>} Итог.
      *
      * @throws GameInvalidException Если тип урона или стойкость битые.
      */
@@ -780,8 +805,25 @@ final class GameTurnTickStates
             false,
             $slice,
         );
+        $stateCode = is_string($row['stateRuleCode'] ?? null) ? $row['stateRuleCode'] : '';
+        $stateRule = $slice->findLive($stateCode);
+        $typeRule = $slice->findLive($damageTypeCode);
+        $typeSpec = $typeRule?->getSpec();
 
-        return $effects['operations'];
+        return [
+            'operations' => $effects['operations'],
+            'report' => [
+                'label' => $stateRule?->getName() ?? $stateCode,
+                'amount' => ['base' => $amount, 'size' => $size],
+                'damageTypeCode' => $damageTypeCode,
+                'damageTypeGenitive' => $typeSpec instanceof DamageTypeSpec
+                    ? $typeSpec->getGenitive()
+                    : $damageTypeCode,
+                'damageTypeName' => mb_strtolower($typeRule?->getName() ?? $damageTypeCode),
+                'split' => $split,
+                'consequence' => $effects['consequence'],
+            ],
+        ];
     }
 
     /**

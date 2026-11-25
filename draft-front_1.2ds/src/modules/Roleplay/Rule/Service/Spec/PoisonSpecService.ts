@@ -5,6 +5,7 @@ export class PoisonSpecService {
     return {
       damage_type_code: '',
       target_state_code: null,
+      default_delay: 0,
     };
   }
 }

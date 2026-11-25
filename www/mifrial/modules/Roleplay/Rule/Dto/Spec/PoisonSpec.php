@@ -22,6 +22,7 @@ final class PoisonSpec implements RuleSpec
      * @param StatePeriodicity|null $defaultPeriodicity Периодичность по умолчанию.
      * @param StateDecay|null $defaultDecay Затухание по умолчанию.
      * @param ?string $targetStateCode Состояние отравления.
+     * @param int $defaultDelay Задержка до первого тика в ходах.
      *
      * @return void
      */
@@ -32,6 +33,7 @@ final class PoisonSpec implements RuleSpec
         private readonly ?StatePeriodicity $defaultPeriodicity = null,
         private readonly ?StateDecay $defaultDecay = null,
         private readonly ?string $targetStateCode = null,
+        private readonly int $defaultDelay = 0,
     ) {
     }
 
@@ -103,5 +105,15 @@ final class PoisonSpec implements RuleSpec
     public function getTargetStateCode(): ?string
     {
         return $this->targetStateCode;
+    }
+
+    /**
+     * Задержка до первого тика.
+     *
+     * @return int Ходы.
+     */
+    public function getDefaultDelay(): int
+    {
+        return $this->defaultDelay;
     }
 }

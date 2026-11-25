@@ -36,7 +36,12 @@ final class GameTurnEndSheet
      * @param int $sheetVersion Версия листа после Ожидания.
      * @param array<string, mixed> $cycle Цикл концентрации.
      *
-     * @return array{sheetVersion: int, rolls: list<array<string, mixed>>, cycle: array<string, mixed>} Итог.
+     * @return array{
+     *     sheetVersion: int,
+     *     rolls: list<array<string, mixed>>,
+     *     damage: list<array<string, mixed>>,
+     *     cycle: array<string, mixed>
+     * } Итог.
      */
     public function apply(
         GameRecord $game,
@@ -69,7 +74,12 @@ final class GameTurnEndSheet
             );
         }
 
-        return ['sheetVersion' => $sheetVersion, 'rolls' => $built['rolls'], 'cycle' => $cycle];
+        return [
+            'sheetVersion' => $sheetVersion,
+            'rolls' => $built['rolls'],
+            'damage' => $built['damage'],
+            'cycle' => $cycle,
+        ];
     }
 
     /**

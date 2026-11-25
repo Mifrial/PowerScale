@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { defineAsyncComponent, ref, watch } from 'vue';
 import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 import DimensionalNumberInput from '@/modules/Core/UI/Component/Input/DimensionalNumberInput.vue';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
@@ -10,6 +10,13 @@ import type { CombatStateDetailRow } from '@/modules/Roleplay/Game/Dto/CombatSta
 import type { CombatStateLinkedAction } from '@/modules/Roleplay/Game/Dto/CombatStateLinkedAction';
 import type { CombatStateEditKind } from '@/modules/Roleplay/Game/Enum/CombatStateEditKind';
 import type { CharacterStateValue } from '@/modules/Roleplay/Character/Dto/CharacterStateValue';
+
+const PeriodicityEditor = defineAsyncComponent(
+  () => import('@/modules/Roleplay/Rule/Component/Editors/State/PeriodicityEditor.vue'),
+);
+const DecayEditor = defineAsyncComponent(
+  () => import('@/modules/Roleplay/Rule/Component/Editors/State/DecayEditor.vue'),
+);
 
 const props = withDefaults(
   defineProps<{
@@ -80,6 +87,7 @@ const draftDamageType = ref('');
 const draftStrength = ref<DimensionalNumberValue>({ base: 1, size: 0 });
 const draftPeriodicity = ref<StatePeriodicity | undefined>();
 const draftDecay = ref<StateDecay | undefined>();
+const draftDelay = ref(0);
 const draftInternal = ref(false);
 const draftMaimPermanent = ref(false);
 const draftHealTotal = ref(1);
@@ -94,6 +102,7 @@ watch(menuOpen, (open) => {
   draftStrength.value = { ...(props.poison?.strength ?? { base: 1, size: 0 }) };
   draftPeriodicity.value = props.poison?.periodicity;
   draftDecay.value = props.poison?.decay;
+  draftDelay.value = props.poison?.delay ?? 0;
   draftInternal.value = props.woundInternal;
   draftMaimPermanent.value = props.maim?.permanent === true;
   draftHealTotal.value = props.maim?.healTotal ?? 1;
@@ -122,6 +131,7 @@ function submitPoison(): void {
     strength: { ...draftStrength.value },
     periodicity: draftPeriodicity.value,
     decay: draftDecay.value,
+    delay: Math.max(0, draftDelay.value || 0),
   });
   menuOpen.value = false;
 }
@@ -135,6 +145,7 @@ function onPoisonRuleChange(next: unknown): void {
   draftStrength.value = { ...(templated.strength ?? { base: 1, size: 0 }) };
   draftPeriodicity.value = templated.periodicity;
   draftDecay.value = templated.decay;
+  draftDelay.value = templated.delay ?? 0;
 }
 
 function submitWound(): void {
@@ -288,6 +299,19 @@ function submitRemove(): void {
             hide-details
           />
           <DimensionalNumberInput v-model="draftStrength" class="mt-3" label="Сила" />
+          <div class="text-body-2 font-weight-medium mt-3 mb-1">Интервал между тиками</div>
+          <PeriodicityEditor v-model="draftPeriodicity" turn-only />
+          <div class="text-body-2 font-weight-medium mt-3 mb-1">Выведение за тик</div>
+          <DecayEditor v-model="draftDecay" />
+          <v-text-field
+            v-model.number="draftDelay"
+            class="mt-3"
+            type="number"
+            min="0"
+            label="Задержка до первого тика, ходов"
+            density="compact"
+            hide-details
+          />
           <v-btn
             v-if="allowPoisonApply"
             class="mt-3"

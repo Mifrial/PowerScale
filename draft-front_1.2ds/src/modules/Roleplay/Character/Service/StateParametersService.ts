@@ -48,6 +48,10 @@ export class StateParametersService {
       strength: strength ?? spec?.default_strength,
       periodicity: this.periodicity(parameters.periodicity) ?? spec?.default_periodicity,
       decay: this.decay(parameters.decay) ?? spec?.default_decay,
+      delay:
+        typeof parameters.delay === 'number'
+          ? Math.max(0, parameters.delay)
+          : (spec?.default_delay ?? 0),
     };
   }
 
@@ -58,6 +62,7 @@ export class StateParametersService {
       ...(value.damage_type_code ? { damage_type_code: value.damage_type_code } : {}),
       ...(value.periodicity ? { periodicity: value.periodicity } : {}),
       ...(value.decay ? { decay: value.decay } : {}),
+      ...(typeof value.delay === 'number' ? { delay: Math.max(0, value.delay) } : {}),
     };
   }
 

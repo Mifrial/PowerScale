@@ -54,6 +54,9 @@ function nameByCode(code: string): string {
         <div v-if="spec.default_decay" class="text-body-2 mt-1">
           Затухание: <strong>{{ formatStateEffectsService.decayLabel(spec.default_decay, nameByCode) }}</strong>
         </div>
+        <div v-if="(spec.default_delay ?? 0) > 0" class="text-body-2 mt-1">
+          Задержка: <strong>{{ spec.default_delay }} ход(ов)</strong>
+        </div>
       </v-card-text>
     </v-card>
   </div>

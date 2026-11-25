@@ -231,7 +231,7 @@ final class GameManualSheetOperations
     private function patchState(array $details, CharacterRuleSlice $slice): array
     {
         $row = ['kind' => 'patchState'] + $this->stateTarget($details);
-        foreach (['value', 'maim'] as $field) {
+        foreach (['value', 'maim', 'parameters'] as $field) {
             if (array_key_exists($field, $details)) {
                 $row[$field] = $details[$field];
             }

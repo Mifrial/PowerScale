@@ -44,6 +44,7 @@ function poisonFromSpec(value: RuleSpec | null): PoisonSpec {
     default_strength: existing.default_strength,
     default_periodicity: existing.default_periodicity,
     default_decay: existing.default_decay,
+    default_delay: existing.default_delay ?? 0,
   };
 }
 
@@ -62,6 +63,7 @@ const specToEmit = computed<PoisonSpec>(() => ({
   default_strength: innerSpec.value.default_strength,
   default_periodicity: innerSpec.value.default_periodicity,
   default_decay: innerSpec.value.default_decay,
+  default_delay: innerSpec.value.default_delay ?? 0,
 }));
 
 watch(specToEmit, (value) => emit('update:spec', value), { deep: true, immediate: true });
@@ -133,6 +135,15 @@ function setStrength(value: DimensionalNumberValue | null): void {
             :model-value="innerSpec.default_strength ?? null"
             label="Сила"
             @update:model-value="setStrength"
+          />
+
+          <div class="text-body-2 font-weight-medium mt-3 mb-1">Задержка до первого тика (ходы)</div>
+          <v-text-field
+            v-model.number="innerSpec.default_delay"
+            type="number"
+            min="0"
+            density="compact"
+            hide-details
           />
 
           <div class="text-body-2 font-weight-medium mt-3 mb-1">Периодичность по умолчанию</div>

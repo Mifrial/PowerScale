@@ -454,7 +454,7 @@ const importedRules: Rule[] = [
           type: 'characteristic_modify',
           characteristic_code: 'endurance',
           amount: { type: 'parameter', parameter_code: 'x', per_unit: 3 },
-          source_code: 'innate',
+          source_code: 'perfection',
           damage_type_groups: ['poison'],
           permanent: true,
         },

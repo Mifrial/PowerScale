@@ -738,7 +738,8 @@ final class CharacterActualStateRows
         $parameters = $existing;
         foreach ($this->incomingParameters($incoming) as $code => $value) {
             $parameter = $this->parameterOf($spec, $code);
-            if ($parameter === null && !($code === 'period_left' && $this->hasDamageOverTime($spec))) {
+            $dotReserved = in_array($code, ['period_left', 'delay'], true) && $this->hasDamageOverTime($spec);
+            if ($parameter === null && !$dotReserved) {
                 throw new CharacterInvalidException('Character state parameter is invalid');
             }
 
@@ -746,11 +747,7 @@ final class CharacterActualStateRows
                 $this->assertParameter($parameter, $value, $creating);
             }
 
-            if ($code === 'period_left' && !$this->hasDamageOverTime($spec)) {
-                throw new CharacterInvalidException('Character state parameter is invalid');
-            }
-
-            if ($code === 'period_left' && (!is_int($value) || $value < 0)) {
+            if ($dotReserved && $parameter === null && (!is_int($value) || $value < 0)) {
                 throw new CharacterInvalidException('Character state parameter is invalid');
             }
 

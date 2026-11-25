@@ -321,6 +321,7 @@ final class StateSpecTest extends TestCase
             'default_strength' => ['base' => 2, 'size' => 0],
             'default_periodicity' => ['kind' => 'literal', 'value' => 2, 'step' => 'turn'],
             'default_decay' => ['kind' => 'fixed', 'value' => 1],
+            'default_delay' => 600,
         ]);
 
         self::assertSame('poisoning', $spec->getTargetStateCode());
@@ -328,5 +329,6 @@ final class StateSpecTest extends TestCase
         self::assertSame(2, $spec->getDefaultPeriodicity()->getValue());
         self::assertNotNull($spec->getDefaultDecay());
         self::assertSame('fixed', $spec->getDefaultDecay()->getKind());
+        self::assertSame(600, $spec->getDefaultDelay());
     }
 }

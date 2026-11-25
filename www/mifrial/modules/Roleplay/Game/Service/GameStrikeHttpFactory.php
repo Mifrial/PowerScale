@@ -461,10 +461,13 @@ final class GameStrikeHttpFactory
         GameActiveEffectTick $activeEffects,
     ): GameTurnEnd {
         $chats = (new GameStrikePorts($serviceLocator))->chats();
+        $tokens = new GameStrikeChat($this->npcs($gateway), $rules);
         $announce = new GameTurnAnnounce(
             new GameCombatNotices($chats),
-            new GameActionChat($chats, new GameStrikeChat($this->npcs($gateway), $rules)),
+            new GameActionChat($chats, $tokens),
             $chats,
+            $tokens,
+            new GameStrikeConsequenceChat($chats),
         );
 
         return new GameTurnEnd(

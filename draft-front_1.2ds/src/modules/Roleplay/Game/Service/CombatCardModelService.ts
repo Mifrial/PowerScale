@@ -402,6 +402,7 @@ export class CombatCardModelService {
       strength: spec?.default_strength ?? { base: 1, size: 0 },
       periodicity: spec?.default_periodicity,
       decay: spec?.default_decay,
+      delay: spec?.default_delay ?? 0,
     };
   }
 

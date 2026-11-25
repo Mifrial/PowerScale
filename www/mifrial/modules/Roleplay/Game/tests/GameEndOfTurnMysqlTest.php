@@ -427,8 +427,75 @@ final class GameEndOfTurnMysqlTest extends TestCase
         self::assertTrue($ended['success'], json_encode($ended));
         $rows = $this->rowsByCode($scene['hero']);
         self::assertSame(5, $rows['gash']['value']);
-        self::assertArrayHasKey('hurt', $rows);
+        self::assertArrayNotHasKey('hurt', $rows);
         self::assertGreaterThan(0, $rows['tired']['value']);
+
+        $dotMessages = $this->chatMessagesOfKind($scene['gameId'], 'dot');
+        self::assertNotEmpty($dotMessages);
+        $dotCalc = $this->attachmentsOfType($dotMessages, 'dot-tick');
+        self::assertIsArray($dotCalc[0] ?? null);
+        self::assertSame('Burn', $dotCalc[0]['label'] ?? null);
+        self::assertArrayHasKey('exhaustion', $dotCalc[0]);
+        self::assertSame(0, $dotCalc[0]['resistance'] ?? null);
+        self::assertStringContainsString('получает', $dotMessages[0]->getContent());
+    }
+
+    /**
+     * Задержка яда пропускает тики, затем урон идёт по интервалу и снимает затухание.
+     *
+     * @return void
+     */
+    public function testPoisonDelaySkipsTicksThenFires(): void
+    {
+        $scene = $this->battlePair();
+        $version = $this->mutate($scene['hero'], [[
+            'kind' => 'putState',
+            'stateRuleCode' => 'venom',
+            'parameters' => [
+                'strength' => ['base' => 10, 'size' => 0],
+                'periodicity' => ['kind' => 'literal', 'value' => 1, 'step' => 'turn'],
+                'decay' => ['kind' => 'fixed', 'value' => 1],
+                'delay' => 2,
+                'damage_type_code' => 'crush',
+            ],
+        ]]);
+
+        $first = $this->endTurn($scene['gameId'], $scene['battleId'], 'venom-delay-1', 2, $version);
+        self::assertTrue($first['success'], json_encode($first));
+        $heroVersion = $this->characterFacade()->get($scene['hero'])->getActualVersion();
+        $rows = $this->rowsByCode($scene['hero']);
+        self::assertSame(1, $rows['venom']['parameters']['delay']);
+        self::assertArrayNotHasKey('hurt', $rows);
+        self::assertArrayNotHasKey('tired', $rows);
+        self::assertSame([], $this->chatMessagesOfKind($scene['gameId'], 'dot'));
+
+        $second = $this->endTurn(
+            $scene['gameId'],
+            $scene['battleId'],
+            'venom-ally',
+            $first['data']['version'],
+            $this->characterFacade()->get($scene['ally'])->getActualVersion(),
+        );
+        self::assertTrue($second['success'], json_encode($second));
+        self::assertSame($heroVersion, $this->characterFacade()->get($scene['hero'])->getActualVersion());
+
+        $third = $this->endTurn(
+            $scene['gameId'],
+            $scene['battleId'],
+            'venom-delay-2',
+            $second['data']['version'],
+            $heroVersion,
+        );
+        self::assertTrue($third['success'], json_encode($third));
+        $rows = $this->rowsByCode($scene['hero']);
+        self::assertSame(0, $rows['venom']['parameters']['delay']);
+        self::assertSame(9, $rows['venom']['parameters']['strength']['base'] ?? null);
+        self::assertArrayNotHasKey('hurt', $rows);
+        self::assertGreaterThan(0, $rows['tired']['value'] ?? 0);
+        $dotMessages = $this->chatMessagesOfKind($scene['gameId'], 'dot');
+        self::assertNotEmpty($dotMessages);
+        self::assertNotEmpty($this->attachmentsOfType($dotMessages, 'roll'));
+        self::assertNotEmpty($this->attachmentsOfType($dotMessages, 'injury-details'));
     }
 
     /**
@@ -487,7 +554,7 @@ final class GameEndOfTurnMysqlTest extends TestCase
 
         self::assertTrue($ended['success'], json_encode($ended));
         $rows = $this->rowsByCode($scene['hero']);
-        self::assertArrayHasKey('hurt', $rows);
+        self::assertArrayNotHasKey('hurt', $rows);
         self::assertArrayNotHasKey('fester', $rows);
         self::assertCount(0, $this->activeEffectRows($scene['battleId']));
     }
@@ -1715,6 +1782,25 @@ final class GameEndOfTurnMysqlTest extends TestCase
                     'damage_type_code' => 'crush',
                     'periodicity' => ['kind' => 'literal', 'value' => 1, 'step' => 'turn'],
                     'decay' => ['kind' => 'fixed', 'value' => 4],
+                ]],
+            ], [], [], 'needs_work')),
+            RuleCommitEntry::put('venom', new RuleVersionBody('state', 'Venom', '', [
+                'value_type' => 'flag',
+                'aggregation' => 'independent',
+                'parameters' => [
+                    ['code' => 'strength', 'type' => 'dimensional', 'default' => ['base' => 1, 'size' => 0]],
+                    [
+                        'code' => 'periodicity',
+                        'type' => 'periodicity',
+                        'default' => ['kind' => 'literal', 'value' => 1, 'step' => 'turn'],
+                    ],
+                    ['code' => 'decay', 'type' => 'decay', 'default' => ['kind' => 'fixed', 'value' => 1]],
+                    ['code' => 'delay', 'type' => 'int', 'default' => 0],
+                    ['code' => 'damage_type_code', 'type' => 'damage_type', 'default' => 'crush'],
+                ],
+                'ticks' => [[
+                    'type' => 'damage_over_time',
+                    'damage' => ['kind' => 'parameter', 'parameter' => 'strength'],
                 ]],
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('sluggish', new RuleVersionBody('state', 'Sluggish', '', [
