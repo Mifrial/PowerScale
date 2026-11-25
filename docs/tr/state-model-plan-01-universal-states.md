@@ -676,8 +676,12 @@ Character: это внутренний счётчик движка. `duration` �
   обновляются. `decay` уменьшает **сырое** `value` (только
   `value_type: number`/`dimensional`; `flag` с `damage.kind: value` — ошибка
   публикации) при `damage.kind: value` или **сырой** параметр при
-  `damage.kind: parameter`; для dimensional значения/параметра `fixed` decay
-  уменьшает `base`, `size` сохраняется, а строка снимается при `base <= 0`.
+  `damage.kind: parameter`. `decay` — размерное число: `fixed n` — то же
+  самое, что `{n|0}`, и вычитается из сырого значения абсолютно. Для
+  dimensional значения/параметра вычитание идёт по правилам
+  `DimensionalNumber`: `{4|1} − {1|0} = {7|0}`, затем `{6|0}` и т.д.;
+  строка снимается, когда результат стал `<= 0`. Урон тика считается до
+  выведения, поэтому тик, обнуливший силу, ещё наносит урон.
   Effective-проекция пересчитывается после decay. Для
   `damage.kind: fixed` decay не применяется. `damage_over_time` на
   runtime-строке с периодом `> 1` — ошибка игры: расписание живёт в active
@@ -847,8 +851,9 @@ increaseReport, working}` (`increaseReport` — effective before/after по
   `sum`/`max` — по агрегату. Только `value_type: number`. База — сырое
   значение; clamp — по границам карточки.
 - `decay` — шаг затухания `damage_over_time`. Новая публикация допускает
-  только `fixed`/`dimensional` (числовые операции; `dimensional` меняет `base`,
-  `size` сохраняется); `characteristic`/`check` — старый формат: парсер их
+  только `fixed`/`dimensional`; это размерное число, и `fixed n` равно `{n|0}`.
+  Вычитание абсолютное, по правилам `DimensionalNumber`; строка снимается,
+  когда результат `<= 0`. `characteristic`/`check` — старый формат: парсер их
   читает, но рантайм не вычисляет и публикация новой ревизии отклоняет.
   Нет `decay` у тика — база `fixed 0`.
 - `duration` — параметр строки, **не** цель `state_modify`. Задаётся при

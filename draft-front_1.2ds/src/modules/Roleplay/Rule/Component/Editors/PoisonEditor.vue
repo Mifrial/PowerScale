@@ -4,6 +4,7 @@ import RuleEditorBase from '@/modules/Roleplay/Rule/Component/Editors/RuleEditor
 import PeriodicityEditor from '@/modules/Roleplay/Rule/Component/Editors/State/PeriodicityEditor.vue';
 import DecayEditor from '@/modules/Roleplay/Rule/Component/Editors/State/DecayEditor.vue';
 import DimensionalNumberInput from '@/modules/Core/UI/Component/Input/DimensionalNumberInput.vue';
+import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 import { poisonSpecService } from '@/modules/Roleplay/Rule/Service/Instance/poisonSpecService';
 import { ruleReferenceService } from '@/modules/Roleplay/Rule/Service/Instance/ruleReferenceService';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
@@ -137,20 +138,21 @@ function setStrength(value: DimensionalNumberValue | null): void {
             @update:model-value="setStrength"
           />
 
-          <div class="text-body-2 font-weight-medium mt-3 mb-1">Задержка до первого тика (ходы)</div>
-          <v-text-field
-            v-model.number="innerSpec.default_delay"
-            type="number"
-            min="0"
+          <div class="text-body-2 font-weight-medium mt-3 mb-1">Задержка до начала действия (ходов)</div>
+          <ClampedNumberField
+            :model-value="innerSpec.default_delay ?? 0"
+            :min="0"
+            :append-digits="false"
             density="compact"
             hide-details
+            @update:model-value="innerSpec.default_delay = $event ?? 0"
           />
 
           <div class="text-body-2 font-weight-medium mt-3 mb-1">Периодичность по умолчанию</div>
           <PeriodicityEditor v-model="innerSpec.default_periodicity" />
 
-          <div class="text-body-2 font-weight-medium mt-3 mb-1">Затухание по умолчанию</div>
-          <DecayEditor v-model="innerSpec.default_decay" />
+          <div class="text-body-2 font-weight-medium mt-3 mb-1">Выведение за тик по умолчанию</div>
+          <DecayEditor v-model="innerSpec.default_decay" label="Затухание" />
         </v-expansion-panel-text>
       </v-expansion-panel>
     </v-expansion-panels>

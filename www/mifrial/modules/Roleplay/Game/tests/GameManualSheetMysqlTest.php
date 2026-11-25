@@ -110,7 +110,7 @@ final class GameManualSheetMysqlTest extends TestCase
                 'parameters' => [
                     'strength' => ['base' => 2, 'size' => 0],
                     'periodicity' => ['kind' => 'literal', 'value' => 3, 'step' => 'turn'],
-                    'decay' => ['kind' => 'fixed', 'value' => 1],
+                    'decay' => ['kind' => 'dimensional', 'base' => 1, 'size' => 0],
                     'delay' => 2,
                     'damage_type_code' => 'poison-1',
                 ],
@@ -121,7 +121,7 @@ final class GameManualSheetMysqlTest extends TestCase
         self::assertIsArray($state);
         self::assertSame(['base' => 2, 'size' => 0], $state['parameters']['strength'] ?? null);
         self::assertEquals(['kind' => 'literal', 'value' => 3, 'step' => 'turn'], $state['parameters']['periodicity'] ?? null);
-        self::assertSame(['kind' => 'fixed', 'value' => 1], $state['parameters']['decay'] ?? null);
+        self::assertEquals(['kind' => 'dimensional', 'base' => 1, 'size' => 0], $state['parameters']['decay'] ?? null);
         self::assertSame(2, $state['parameters']['delay'] ?? null);
         self::assertSame('poison-1', $state['parameters']['damage_type_code'] ?? null);
 
@@ -136,6 +136,7 @@ final class GameManualSheetMysqlTest extends TestCase
                 'id' => $state['id'],
                 'parameters' => [
                     'periodicity' => ['kind' => 'literal', 'value' => 5, 'step' => 'turn'],
+                    'decay' => ['kind' => 'dimensional', 'base' => 2, 'size' => 0],
                     'delay' => 0,
                 ],
             ],
@@ -145,6 +146,7 @@ final class GameManualSheetMysqlTest extends TestCase
         self::assertIsArray($state);
         self::assertEquals(['kind' => 'literal', 'value' => 5, 'step' => 'turn'], $state['parameters']['periodicity'] ?? null);
         self::assertSame(0, $state['parameters']['delay'] ?? null);
+        self::assertEquals(['kind' => 'dimensional', 'base' => 2, 'size' => 0], $state['parameters']['decay'] ?? null);
         self::assertSame(['base' => 2, 'size' => 0], $state['parameters']['strength'] ?? null);
     }
 

@@ -75,7 +75,8 @@ import type { ResourceOverview } from '@/modules/Roleplay/Character/Dto/Overview
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import type { PendingActionEffect } from '@/modules/Roleplay/Game/Dto/PendingActionEffect';
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
-import DimensionalNumberInput from '@/modules/Core/UI/Component/Input/DimensionalNumberInput.vue';
+import DimensionalNumberField from '@/modules/Core/UI/Component/Input/DimensionalNumberField.vue';
+import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 import type { StatePeriodicity } from '@/modules/Roleplay/Rule/Dto/State/Periodicity';
 import type { StateDecay } from '@/modules/Roleplay/Rule/Dto/State/StateDecay';
 
@@ -91,9 +92,6 @@ import { ruleReferenceService, stateSpecQueryService } from '@/modules/Roleplay/
 
 const PeriodicityEditor = defineAsyncComponent(
   () => import('@/modules/Roleplay/Rule/Component/Editors/State/PeriodicityEditor.vue'),
-);
-const DecayEditor = defineAsyncComponent(
-  () => import('@/modules/Roleplay/Rule/Component/Editors/State/DecayEditor.vue'),
 );
 
 const props = defineProps<{
@@ -181,13 +179,24 @@ const viewEpoch = ref(0);
 const error = ref<string | null>(null);
 const pickerOpen = ref(false);
 const poisonAddOpen = ref(false);
-const poisonDraft = ref<CharacterPoisonValue | null>(null);
 const poisonDraftRuleId = ref('');
 const poisonDraftType = ref('');
 const poisonDraftStrength = ref<DimensionalNumberValue>({ base: 1, size: 0 });
 const poisonDraftPeriodicity = ref<StatePeriodicity | undefined>(undefined);
 const poisonDraftDecay = ref<StateDecay | undefined>(undefined);
 const poisonDraftDelay = ref(0);
+const poisonDraftDecayValue = computed<DimensionalNumberValue | null>({
+  get: () => stateParametersService.decayDimensional(poisonDraftDecay.value),
+  set: (value) => {
+    poisonDraftDecay.value = stateParametersService.dimensionalDecay(value);
+  },
+});
+const poisonDraftDelayValue = computed<number>({
+  get: () => poisonDraftDelay.value,
+  set: (value) => {
+    poisonDraftDelay.value = Math.max(0, Math.trunc(value ?? 0));
+  },
+});
 const cardTab = ref('overview');
 const collapsed = ref<string[]>([]);
 const { keywords, fetchTags } = useKeywords();
@@ -883,7 +892,6 @@ async function addState(option: CombatStateOption): Promise<void> {
 }
 
 function fillPoisonDraft(value: CharacterPoisonValue): void {
-  poisonDraft.value = value;
   poisonDraftRuleId.value = value.poisonRuleCode ?? '';
   poisonDraftType.value = value.damage_type_code ?? '';
   poisonDraftStrength.value = { ...(value.strength ?? { base: 1, size: 0 }) };
@@ -1635,7 +1643,7 @@ function onSheetToggleEquipped(itemId: number): void {
     </template>
   </SlidePanel>
 
-  <v-dialog v-model="poisonAddOpen" max-width="420">
+  <v-dialog v-model="poisonAddOpen" max-width="480">
     <v-card>
       <v-card-title class="text-body-1">Отравление</v-card-title>
       <v-card-text>
@@ -1655,19 +1663,23 @@ function onSheetToggleEquipped(itemId: number): void {
           density="compact"
           hide-details
         />
-        <DimensionalNumberInput v-model="poisonDraftStrength" class="mt-3" label="Сила" />
-        <div class="text-body-2 font-weight-medium mt-3 mb-1">Интервал между тиками</div>
-        <PeriodicityEditor v-model="poisonDraftPeriodicity" turn-only />
-        <div class="text-body-2 font-weight-medium mt-3 mb-1">Выведение за тик</div>
-        <DecayEditor v-model="poisonDraftDecay" />
-        <v-text-field
-          v-model.number="poisonDraftDelay"
-          class="mt-3"
-          type="number"
-          min="0"
-          label="Задержка до первого тика, ходов"
+        <DimensionalNumberField v-model="poisonDraftStrength" class="mt-3" label="Сила" />
+        <div class="text-body-2 font-weight-medium mt-3 mb-1">Активность</div>
+        <ClampedNumberField
+          :model-value="poisonDraftDelayValue"
+          label="Задержка до начала действия (ходов)"
+          :min="0"
+          :append-digits="false"
           density="compact"
           hide-details
+          @update:model-value="poisonDraftDelayValue = $event ?? 0"
+        />
+        <PeriodicityEditor v-model="poisonDraftPeriodicity" class="mt-2" turn-only />
+        <div class="text-body-2 font-weight-medium mt-3 mb-1">Выведение за тик</div>
+        <DimensionalNumberField
+          v-model="poisonDraftDecayValue"
+          label="Сколько вычитается из силы"
+          hint="Вычитается из силы на каждом тике. Когда сила станет не больше нуля, отравление снимается."
         />
       </v-card-text>
       <v-card-actions>

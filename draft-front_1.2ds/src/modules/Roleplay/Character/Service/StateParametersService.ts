@@ -66,6 +66,22 @@ export class StateParametersService {
     };
   }
 
+  /** Узел decay как размерное число: fixed — размер 0. */
+  decayDimensional(value: StateDecay | undefined): DimensionalNumberValue | null {
+    if (!value) return null;
+    if (value.kind === 'fixed') return { base: Math.trunc(value.value), size: 0 };
+    if (value.kind === 'dimensional') return { base: value.base, size: value.size };
+
+    return null;
+  }
+
+  /** Размерное число как узел decay. */
+  dimensionalDecay(value: DimensionalNumberValue | null | undefined): StateDecay | undefined {
+    if (!value) return undefined;
+
+    return { kind: 'dimensional', base: Math.trunc(value.base), size: Math.trunc(value.size) };
+  }
+
   private dimensional(value: unknown): DimensionalNumberValue | undefined {
     if (value && typeof value === 'object') {
       const pair = value as { base?: unknown; size?: unknown };

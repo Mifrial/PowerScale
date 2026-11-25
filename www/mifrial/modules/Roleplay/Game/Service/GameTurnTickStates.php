@@ -878,18 +878,42 @@ final class GameTurnTickStates
             return $period > 1 ? $this->periodReset($working, $row, $period) : [];
         }
 
-        $amount = is_array($decay['value'] ?? null)
-            ? (int) ($decay['value']['base'] ?? 0)
-            : (int) ($decay['value'] ?? 0);
-        if ($amount === 0) {
+        $step = $this->decayStep($decay);
+        if ($step === null || $step->getBase() <= 0) {
             return $period > 1 ? $this->periodReset($working, $row, $period) : [];
         }
 
         if ($tick->getDamageKind() === 'parameter') {
-            return $this->decayParameter($working, $row, $raw, $tick, $amount, $period);
+            return $this->decayParameter($working, $row, $raw, $tick, $step, $period);
         }
 
-        return $this->decayValue($working, $row, $raw, $amount, $period);
+        return $this->decayValue($working, $row, $raw, $step, $period);
+    }
+
+    /**
+     * Шаг затухания как размерное число.
+     *
+     * @param array<string, mixed> $decay Узел decay.
+     *
+     * @return DimensionalNumber|null Шаг или null.
+     */
+    private function decayStep(array $decay): ?DimensionalNumber
+    {
+        if (($decay['kind'] ?? null) === 'fixed' && is_int($decay['value'] ?? null)) {
+            return new DimensionalNumber((int) $decay['value'], 0);
+        }
+
+        if (($decay['kind'] ?? null) !== 'dimensional') {
+            return null;
+        }
+
+        // Проекция хранит вложенный value; канонический узел кладёт base/size рядом.
+        $pair = is_array($decay['value'] ?? null) ? $decay['value'] : $decay;
+        if (!is_int($pair['base'] ?? null) || !is_int($pair['size'] ?? null)) {
+            return null;
+        }
+
+        return new DimensionalNumber((int) $pair['base'], (int) $pair['size']);
     }
 
     /**
@@ -898,7 +922,7 @@ final class GameTurnTickStates
      * @param StateWorkingCopy $working Копия.
      * @param array<string, mixed> $row Строка.
      * @param array<string, mixed> $raw Сырая строка.
-     * @param int $amount Шаг.
+     * @param DimensionalNumber $step Шаг.
      * @param int $period Период.
      *
      * @return list<array<string, mixed>> Операции.
@@ -907,13 +931,13 @@ final class GameTurnTickStates
         StateWorkingCopy $working,
         array $row,
         array $raw,
-        int $amount,
+        DimensionalNumber $step,
         int $period,
     ): array {
         $value = $raw['value'] ?? null;
         $operations = [];
         if (is_int($value)) {
-            $next = $value - $amount;
+            $next = $value - $step->toInteger();
             if ($next <= 0) {
                 $this->removeRow($working, $row, $operations);
 
@@ -934,14 +958,14 @@ final class GameTurnTickStates
             return [];
         }
 
-        $next = $value['base'] - $amount;
-        if ($next <= 0) {
+        $next = (new DimensionalNumber((int) $value['base'], (int) $value['size']))->subtract($step);
+        if ($next->getBase() <= 0) {
             $this->removeRow($working, $row, $operations);
 
             return $operations;
         }
 
-        $change = ['value' => ['base' => $next, 'size' => $value['size']]];
+        $change = ['value' => ['base' => $next->getBase(), 'size' => $next->getSize()]];
         if ($period > 1) {
             $change['parameters'] = ['period_left' => $period];
         }
@@ -958,7 +982,7 @@ final class GameTurnTickStates
      * @param array<string, mixed> $row Строка.
      * @param array<string, mixed> $raw Сырая строка.
      * @param DamageOverTimeTick $tick Тик.
-     * @param int $amount Шаг.
+     * @param DimensionalNumber $step Шаг.
      * @param int $period Период.
      *
      * @return list<array<string, mixed>> Операции.
@@ -968,7 +992,7 @@ final class GameTurnTickStates
         array $row,
         array $raw,
         DamageOverTimeTick $tick,
-        int $amount,
+        DimensionalNumber $step,
         int $period,
     ): array {
         $parameter = $tick->getParameter();
@@ -976,7 +1000,7 @@ final class GameTurnTickStates
         $value = is_string($parameter) ? ($params[$parameter] ?? null) : null;
         $operations = [];
         if (is_int($value)) {
-            $next = $value - $amount;
+            $next = $value - $step->toInteger();
             if ($next <= 0) {
                 $this->removeRow($working, $row, $operations);
 
@@ -1002,8 +1026,8 @@ final class GameTurnTickStates
             return [];
         }
 
-        $next = $value['base'] - $amount;
-        if ($next <= 0) {
+        $next = (new DimensionalNumber((int) $value['base'], (int) $value['size']))->subtract($step);
+        if ($next->getBase() <= 0) {
             $this->removeRow($working, $row, $operations);
 
             return $operations;
@@ -1012,7 +1036,12 @@ final class GameTurnTickStates
         $this->patchRow(
             $working,
             $row,
-            ['parameters' => [$parameter => ['base' => $next, 'size' => $value['size']], 'period_left' => $period]],
+            [
+                'parameters' => [
+                    $parameter => ['base' => $next->getBase(), 'size' => $next->getSize()],
+                    'period_left' => $period,
+                ],
+            ],
             $operations,
         );
 

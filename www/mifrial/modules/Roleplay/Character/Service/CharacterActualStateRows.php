@@ -976,13 +976,12 @@ final class CharacterActualStateRows
             throw new CharacterInvalidException('Character state parameter is invalid');
         }
 
-        if (
-            $kind === 'dimensional'
-            && (!is_array($value['value'] ?? null)
-                || !is_int($value['value']['base'] ?? null)
-                || !is_int($value['value']['size'] ?? null))
-        ) {
-            throw new CharacterInvalidException('Character state parameter is invalid');
+        if ($kind === 'dimensional') {
+            // Канон — {kind, base, size}; вложенный value оставлен для старых строк.
+            $pair = is_array($value['value'] ?? null) ? $value['value'] : $value;
+            if (!is_int($pair['base'] ?? null) || !is_int($pair['size'] ?? null)) {
+                throw new CharacterInvalidException('Character state parameter is invalid');
+            }
         }
     }
 

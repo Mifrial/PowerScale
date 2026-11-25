@@ -27,21 +27,16 @@ export class DotTickMathService {
 
   decayStrength(strength: DimensionalNumberValue, decay: StateDecay | undefined): DimensionalNumberValue | null {
     if (!decay) return strength;
-    if (decay.kind === 'fixed') {
-      const next = strength.base - decay.value;
-      if (next <= 0) return null;
-
-      return { ...strength, base: next };
-    }
-    if (decay.kind === 'dimensional') {
-      const result = new DimensionalNumber(strength).subtract(
-        new DimensionalNumber({ base: decay.base, size: decay.size }),
-      );
-      if (result.toNumber() <= 0 || result.value.base <= 0) return null;
-
-      return result.value;
-    }
+    if (decay.kind === 'fixed') return this.subtract(strength, { base: decay.value, size: 0 });
+    if (decay.kind === 'dimensional') return this.subtract(strength, { base: decay.base, size: decay.size });
 
     return strength;
+  }
+
+  private subtract(strength: DimensionalNumberValue, step: DimensionalNumberValue): DimensionalNumberValue | null {
+    const result = new DimensionalNumber(strength).subtract(new DimensionalNumber(step));
+    if (result.toNumber() <= 0 || result.value.base <= 0) return null;
+
+    return result.value;
   }
 }

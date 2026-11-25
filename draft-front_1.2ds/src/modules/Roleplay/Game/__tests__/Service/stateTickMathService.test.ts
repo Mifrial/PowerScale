@@ -68,7 +68,7 @@ describe('StateTickMathService', () => {
     const second = engine.plan({ version: first.version, rules, context });
     expect(second.damage).toHaveLength(1);
     expect(second.damage[0]?.amount).toEqual({ base: 3, size: 1 });
-    expect(second.version.states[0]?.parameters?.strength).toEqual({ base: 2, size: 1 });
+    expect(second.version.states[0]?.parameters?.strength).toEqual({ base: 5, size: 0 });
   });
 
   it('state_add переносит урон из раны в кровь, state_raise поднимает истощение', () => {

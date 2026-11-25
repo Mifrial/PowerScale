@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { defineAsyncComponent, ref, watch } from 'vue';
+import { defineAsyncComponent, computed, ref, watch } from 'vue';
 import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 import DimensionalNumberInput from '@/modules/Core/UI/Component/Input/DimensionalNumberInput.vue';
+import DimensionalNumberField from '@/modules/Core/UI/Component/Input/DimensionalNumberField.vue';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import type { CharacterPoisonValue } from '@/modules/Roleplay/Character/Dto/CharacterPoisonValue';
+import { stateParametersService } from '@/modules/Roleplay/Character/init';
 import type { StatePeriodicity } from '@/modules/Roleplay/Rule/Dto/State/Periodicity';
 import type { StateDecay } from '@/modules/Roleplay/Rule/Dto/State/StateDecay';
 import type { CombatStateDetailRow } from '@/modules/Roleplay/Game/Dto/CombatStateDetailRow';
@@ -13,9 +15,6 @@ import type { CharacterStateValue } from '@/modules/Roleplay/Character/Dto/Chara
 
 const PeriodicityEditor = defineAsyncComponent(
   () => import('@/modules/Roleplay/Rule/Component/Editors/State/PeriodicityEditor.vue'),
-);
-const DecayEditor = defineAsyncComponent(
-  () => import('@/modules/Roleplay/Rule/Component/Editors/State/DecayEditor.vue'),
 );
 
 const props = withDefaults(
@@ -88,6 +87,18 @@ const draftStrength = ref<DimensionalNumberValue>({ base: 1, size: 0 });
 const draftPeriodicity = ref<StatePeriodicity | undefined>();
 const draftDecay = ref<StateDecay | undefined>();
 const draftDelay = ref(0);
+const draftDecayValue = computed<DimensionalNumberValue | null>({
+  get: () => stateParametersService.decayDimensional(draftDecay.value),
+  set: (value) => {
+    draftDecay.value = stateParametersService.dimensionalDecay(value);
+  },
+});
+const draftDelayValue = computed<number>({
+  get: () => draftDelay.value,
+  set: (value) => {
+    draftDelay.value = Math.max(0, Math.trunc(value ?? 0));
+  },
+});
 const draftInternal = ref(false);
 const draftMaimPermanent = ref(false);
 const draftHealTotal = ref(1);
@@ -298,19 +309,23 @@ function submitRemove(): void {
             density="compact"
             hide-details
           />
-          <DimensionalNumberInput v-model="draftStrength" class="mt-3" label="Сила" />
-          <div class="text-body-2 font-weight-medium mt-3 mb-1">Интервал между тиками</div>
-          <PeriodicityEditor v-model="draftPeriodicity" turn-only />
-          <div class="text-body-2 font-weight-medium mt-3 mb-1">Выведение за тик</div>
-          <DecayEditor v-model="draftDecay" />
-          <v-text-field
-            v-model.number="draftDelay"
-            class="mt-3"
-            type="number"
-            min="0"
-            label="Задержка до первого тика, ходов"
+          <DimensionalNumberField v-model="draftStrength" class="mt-3" label="Сила" />
+          <div class="text-body-2 font-weight-medium mt-3 mb-1">Активность</div>
+          <ClampedNumberField
+            :model-value="draftDelayValue"
+            label="Задержка до начала действия (ходов)"
+            :min="0"
+            :append-digits="false"
             density="compact"
             hide-details
+            @update:model-value="draftDelayValue = $event ?? 0"
+          />
+          <PeriodicityEditor v-model="draftPeriodicity" class="mt-2" turn-only />
+          <div class="text-body-2 font-weight-medium mt-3 mb-1">Выведение за тик</div>
+          <DimensionalNumberField
+            v-model="draftDecayValue"
+            label="Сколько вычитается из силы"
+            hint="Вычитается из силы на каждом тике. Когда сила станет не больше нуля, отравление снимается."
           />
           <v-btn
             v-if="allowPoisonApply"

@@ -23,6 +23,8 @@ import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import type { StateValueStepTick } from '@/modules/Roleplay/Rule/Dto/State/StateValueStepTick';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { IStateTickGraph } from '@/modules/Roleplay/Game/Interface/IStateTickGraph';
+import type { StateDecay } from '@/modules/Roleplay/Rule/Dto/State/StateDecay';
+import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
 
 /**
  * Тиковый проход состояний: `state_add`, `state_raise`, `state_value_step`,
@@ -298,8 +300,8 @@ export class StateTickMathService {
 
     const decay = row.decay;
     if (tick.damage.kind !== 'fixed' && decay) {
-      const step = decay.kind === 'dimensional' ? decay.base : decay.kind === 'fixed' ? decay.value : 0;
-      if (step > 0) {
+      const step = this.decayStep(decay);
+      if (step) {
         this.decayRow(input, working, row, tick, step, period, operations);
       }
     } else if (period > 1) {
@@ -309,12 +311,19 @@ export class StateTickMathService {
     return event;
   }
 
+  private decayStep(decay: StateDecay): DimensionalNumber | null {
+    if (decay.kind === 'fixed') return new DimensionalNumber({ base: decay.value, size: 0 });
+    if (decay.kind === 'dimensional') return new DimensionalNumber({ base: decay.base, size: decay.size });
+
+    return null;
+  }
+
   private decayRow(
     input: StateTickInput,
     working: StateTickWorkingCopy,
     row: StateFieldRow,
     tick: DamageOverTimeTick,
-    step: number,
+    step: DimensionalNumber,
     period: number,
     operations: StateMutation[],
   ): void {
@@ -324,8 +333,11 @@ export class StateTickMathService {
     const value = parameter === null ? raw.value : raw.parameters?.[parameter];
     const numeric = this.numeric(value);
     if (numeric === null) return;
-    const next = (typeof numeric === 'number' ? numeric : numeric.base) - step;
-    if (next <= 0) {
+    const next =
+      typeof numeric === 'number'
+        ? numeric - step.toNumber()
+        : new DimensionalNumber(numeric).subtract(step).value;
+    if (typeof next === 'number' ? next <= 0 : next.base <= 0) {
       this.removeRow(input, working, row, operations);
 
       return;
@@ -336,7 +348,7 @@ export class StateTickMathService {
         working,
         row,
         {
-          ...(typeof numeric === 'number' ? { value: next } : { dimensionalValue: { ...numeric, base: next } }),
+          ...(typeof next === 'number' ? { value: next } : { dimensionalValue: next }),
           ...(period > 1 ? { parameters: { period_left: period } } : {}),
         },
         operations,
@@ -350,7 +362,7 @@ export class StateTickMathService {
       row,
       {
         parameters: {
-          [parameter]: typeof numeric === 'number' ? next : { ...numeric, base: next },
+          [parameter]: next,
           ...(period > 1 ? { period_left: period } : {}),
         },
       },

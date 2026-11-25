@@ -452,9 +452,9 @@ final class GameEndOfTurnMysqlTest extends TestCase
             'kind' => 'putState',
             'stateRuleCode' => 'venom',
             'parameters' => [
-                'strength' => ['base' => 10, 'size' => 0],
+                'strength' => ['base' => 4, 'size' => 1],
                 'periodicity' => ['kind' => 'literal', 'value' => 1, 'step' => 'turn'],
-                'decay' => ['kind' => 'fixed', 'value' => 1],
+                'decay' => ['kind' => 'dimensional', 'base' => 1, 'size' => 0],
                 'delay' => 2,
                 'damage_type_code' => 'crush',
             ],
@@ -489,7 +489,7 @@ final class GameEndOfTurnMysqlTest extends TestCase
         self::assertTrue($third['success'], json_encode($third));
         $rows = $this->rowsByCode($scene['hero']);
         self::assertSame(0, $rows['venom']['parameters']['delay']);
-        self::assertSame(9, $rows['venom']['parameters']['strength']['base'] ?? null);
+        self::assertSame(['base' => 7, 'size' => 0], $rows['venom']['parameters']['strength'] ?? null);
         self::assertArrayNotHasKey('hurt', $rows);
         self::assertGreaterThan(0, $rows['tired']['value'] ?? 0);
         $dotMessages = $this->chatMessagesOfKind($scene['gameId'], 'dot');

@@ -201,6 +201,33 @@ final class StateEffectiveFieldsTest extends TestCase
     }
 
     /**
+     * Размерное выведение из параметров строки сводится к внутреннему узлу.
+     *
+     * @return void
+     */
+    public function testDimensionalDecayParameter(): void
+    {
+        $fields = $this->fields(
+            [$this->state('poisoning', ['value_type' => 'flag', 'aggregation' => 'independent'], [], [
+                ['type' => 'damage_over_time', 'damage' => ['kind' => 'parameter', 'parameter' => 'strength']],
+            ])],
+            ['states' => [[
+                'stateRuleCode' => 'poisoning',
+                'id' => 1,
+                'parameters' => [
+                    'strength' => ['base' => 4, 'size' => 1],
+                    'decay' => ['kind' => 'dimensional', 'base' => 1, 'size' => 0],
+                ],
+            ]]],
+        );
+
+        self::assertSame(
+            ['kind' => 'dimensional', 'value' => ['base' => 1, 'size' => 0]],
+            $fields['poisoning']['rows'][0]['decay'],
+        );
+    }
+
+    /**
      * `state_modify decay` с `set` заменяет узел затухания целиком.
      *
      * @return void

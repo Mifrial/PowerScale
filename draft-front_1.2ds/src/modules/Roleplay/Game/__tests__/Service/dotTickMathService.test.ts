@@ -12,8 +12,8 @@ describe('dotTickMath', () => {
 
   it('затухание fixed снимает яд при силе 1', () => {
     expect(dotTickMathService.decayStrength({ base: 3, size: 1 }, { kind: 'fixed', value: 1 })).toEqual({
-      base: 2,
-      size: 1,
+      base: 5,
+      size: 0,
     });
     expect(dotTickMathService.decayStrength({ base: 1, size: 0 }, { kind: 'fixed', value: 1 })).toBeNull();
   });

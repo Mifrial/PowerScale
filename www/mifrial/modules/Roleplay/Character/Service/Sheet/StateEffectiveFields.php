@@ -1503,6 +1503,15 @@ final class StateEffectiveFields
         if (
             is_array($decay)
             && ($decay['kind'] ?? null) === 'dimensional'
+            && is_int($decay['base'] ?? null)
+            && is_int($decay['size'] ?? null)
+        ) {
+            return ['kind' => 'dimensional', 'value' => ['base' => $decay['base'], 'size' => $decay['size']]];
+        }
+
+        if (
+            is_array($decay)
+            && ($decay['kind'] ?? null) === 'dimensional'
             && is_array($decay['value'] ?? null)
             && is_int($decay['value']['base'] ?? null)
             && is_int($decay['value']['size'] ?? null)
