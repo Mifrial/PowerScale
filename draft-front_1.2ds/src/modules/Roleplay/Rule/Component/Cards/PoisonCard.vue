@@ -40,7 +40,16 @@ function nameByCode(code: string): string {
       </v-card-text>
     </v-card>
 
-    <v-card v-if="spec.default_strength != null || spec.default_periodicity" variant="tonal" class="mb-3">
+    <v-card
+      v-if="
+        spec.default_strength != null ||
+        spec.default_periodicity ||
+        spec.default_decay ||
+        (spec.default_delay ?? 0) > 0
+      "
+      variant="tonal"
+      class="mb-3"
+    >
       <v-card-text>
         <div class="text-subtitle-2 mb-1">Параметры по умолчанию</div>
         <div class="d-flex align-center ga-2">
