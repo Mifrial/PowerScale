@@ -25,6 +25,9 @@ export class SceneRainService {
 
   private drops: RainDrop[] = [];
 
+  /** Доля яркости слоя: ночью капли почти растворяются в темноте. */
+  private opacity = 1;
+
   /** Слой для `app.stage`: поверх мира, но под DOM-интерфейсом. */
   get view(): Graphics {
     return this.graphics;
@@ -38,6 +41,13 @@ export class SceneRainService {
 
     this.preset = preset;
     this.graphics.visible = preset.dropCount > 0;
+    this.graphics.alpha = this.opacity;
+  }
+
+  /** Доля яркости капель от пресета освещения. */
+  setOpacity(share: number): void {
+    this.opacity = Math.max(0, Math.min(1, share));
+    this.graphics.alpha = this.opacity;
   }
 
   /** Двигает капли и перерисовывает слой. */

@@ -47,4 +47,16 @@ describe('SceneRainService', () => {
     expect(dropsOf(service)).toHaveLength(0);
     expect(service.view.visible).toBe(false);
   });
+
+  it('приглушает слой по доле освещения', () => {
+    const service = new SceneRainService();
+    service.setPreset(SCENE_WEATHER_PRESETS.rain);
+    service.setOpacity(0.35);
+
+    expect(service.view.alpha).toBeCloseTo(0.35);
+
+    // Новый пресет не должен сбрасывать ночную прозрачность.
+    service.setPreset(SCENE_WEATHER_PRESETS.rain);
+    expect(service.view.alpha).toBeCloseTo(0.35);
+  });
 });

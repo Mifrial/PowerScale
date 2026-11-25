@@ -16,4 +16,6 @@ export interface SceneLightingPreset {
   worldBrightness: number;
   /** Насыщенность тонировки. */
   worldSaturation: number;
+  /** Доля яркости экранных капель: ночью дождь почти не читается. */
+  rainAlphaShare: number;
 }

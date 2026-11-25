@@ -5,15 +5,18 @@ import type { SceneWeather } from '@/modules/Roleplay/Scene/Enum/SceneWeather';
  * Пресеты погоды локации.
  *
  * `none` не добавляет ничего. `rain` рисует капли поверх сцены, добавляет
- * мелкую рябь на воду и приглушает блики.
+ * мелкую шумовую рябь и расходящиеся круги на воду и приглушает блики.
  */
 export const SCENE_WEATHER_PRESETS: Record<SceneWeather, SceneWeatherPreset> = {
   none: {
     glintShare: 1,
-    rippleScaleIpari: 0.12,
-    rippleSpeedIpari: 1.6,
+    rippleScaleIpari: 0.25,
+    rippleSpeedIpari: 0.6,
     rippleBump: 0,
-    rippleGlint: 0,
+    ringScaleIpari: 0.08,
+    ringSpeed: 1.1,
+    ringBump: 0,
+    ringGlint: 0,
     dropCount: 0,
     dropSpeed: 0,
     dropSlant: 0,
@@ -22,17 +25,20 @@ export const SCENE_WEATHER_PRESETS: Record<SceneWeather, SceneWeatherPreset> = {
   },
   rain: {
     glintShare: 0.55,
-    // Мелкая сетка: круги небольшие, но их много. Цена шейдера от плотности
-    // не зависит — это по-прежнему один хеш на пиксель.
-    rippleScaleIpari: 0.12,
-    rippleSpeedIpari: 1.6,
+    // Прежняя шумовая рябь: она давала мягкое «кипение» по всей воде.
+    rippleScaleIpari: 0.25,
+    rippleSpeedIpari: 0.6,
     rippleBump: 0.35,
-    rippleGlint: 0.18,
+    // Круги от капель: мелкая сетка, но место и фаза у каждой капли свои.
+    ringScaleIpari: 0.08,
+    ringSpeed: 1.1,
+    ringBump: 0.12,
+    ringGlint: 0.3,
     dropCount: 240,
     dropSpeed: 1.2,
     dropSlant: 0.12,
     dropLength: 20,
-    // Капли — лишь намёк на дождь: основную работу делают круги на воде.
-    dropAlpha: 0.18,
+    // Капли — лишь намёк на дождь: основную работу делают вода и круги.
+    dropAlpha: 0.14,
   },
 };

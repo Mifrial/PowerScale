@@ -88,7 +88,10 @@ const SURFACE_BIT = {
       uniform float uRainScale;
       uniform float uRainSpeed;
       uniform float uRainBump;
-      uniform float uRainGlint;
+      uniform float uRingScale;
+      uniform float uRingSpeed;
+      uniform float uRingBump;
+      uniform float uRingGlint;
       uniform float uBaseAlpha;
 
       ${WATER_NOISE_GLSL}
@@ -117,12 +120,13 @@ const SURFACE_BIT = {
         + rippleSlope;
       // Мелкая рябь наклоняет нормали сильнее: именно она даёт быстрые искры.
       slope += waterObstacleSlope(vWorld, uTime);
-      // Дождь бьёт по воде: в каждой ячейке сетки расходится своё кольцо.
-      // В ясную погоду ветка не выполняется, и лишний хеш не считается.
+      // Дождь: прежняя шумовая рябь по всей воде плюс круги от капель.
+      // Обе ветки включает один юниформ, поэтому в ясную погоду они не считаются.
       vec3 rainRing = vec3(0.0);
       if (uRain > 0.001) {
-        rainRing = waterRainRipples(vChannel, uTime, uRainScale, uRainSpeed, uSeed + 51.7);
-        slope += rainRing.xy * uRain * uRainBump;
+        slope += waterSlope(vChannel, uSeed + 51.7, uTime, uRainScale, 1.0, uRainSpeed) * uRain * uRainBump;
+        rainRing = waterRainRipples(vChannel, uTime, uRingScale, uRingSpeed, uSeed + 91.3);
+        slope += rainRing.xy * uRain * uRingBump;
       }
       vec3 normal = normalize(vec3(-slope * (uBump + uRippleBump * uRippleLod), 1.0));
 
@@ -172,8 +176,8 @@ const SURFACE_BIT = {
       // пятном и читается пеной, а не светом.
       float alpha = clamp(uBaseAlpha + fresnel * 0.12, 0.0, 1.0) * waterMask;
       vec3 foamColor = uFoamColor * foam;
-      // Светлое кольцо круга идёт вне альфы, как блик.
-      vec3 ringColor = uSunColor * rainRing.z * uRain * uRainGlint;
+      // Светлый гребень круга идёт вне альфы, как блик.
+      vec3 ringColor = uSunColor * min(rainRing.z, 1.0) * uRain * uRingGlint;
       outColor = vec4(
         film * alpha + uSunColor * (sheen + glint) + foamColor + ringColor,
         clamp(alpha + foam, 0.0, 1.0)
@@ -266,14 +270,20 @@ export interface SceneWaterSurfaceOptions {
   skyColor: readonly [number, number, number];
   /** Доля неба в поверхности. */
   skyIntensity: number;
-  /** Сколько ячеек сетки кругов на единицу сцены. */
+  /** Сколько ячеек шумовой ряби дождя на единицу сцены. */
   rainScale: number;
-  /** Частота ударов капель, циклов в секунду. */
+  /** Снос шумовой ряби, ячеек в секунду. */
   rainSpeed: number;
-  /** Наклон нормалей от кругов на воде. */
+  /** Наклон нормалей от шумовой ряби. */
   rainBump: number;
-  /** Яркость светлого кольца круга. */
-  rainGlint: number;
+  /** Сколько ячеек сетки кругов на единицу сцены. */
+  ringScale: number;
+  /** Частота ударов капель, циклов в секунду. */
+  ringSpeed: number;
+  /** Наклон нормалей от кругов на воде. */
+  ringBump: number;
+  /** Яркость светлого гребня круга. */
+  ringGlint: number;
   /** Базовая прозрачность плёнки воды. */
   baseAlpha: number;
   /** SDF оснований предметов: пена и рябь по форме их непроходимой площадки. */
@@ -347,7 +357,10 @@ export class SceneWaterSurfaceShader {
       uRainScale: { value: options.rainScale, type: 'f32' },
       uRainSpeed: { value: options.rainSpeed, type: 'f32' },
       uRainBump: { value: options.rainBump, type: 'f32' },
-      uRainGlint: { value: options.rainGlint, type: 'f32' },
+      uRingScale: { value: options.ringScale, type: 'f32' },
+      uRingSpeed: { value: options.ringSpeed, type: 'f32' },
+      uRingBump: { value: options.ringBump, type: 'f32' },
+      uRingGlint: { value: options.ringGlint, type: 'f32' },
       uBaseAlpha: { value: options.baseAlpha, type: 'f32' },
       uObstacleRect: {
         value: new Float32Array([
@@ -389,7 +402,8 @@ export class SceneWaterSurfaceShader {
         uniforms.uniforms.uGlintIntensity = baseGlint * lighting.glintShare * weather.glintShare;
         uniforms.uniforms.uRain = style.weather === 'rain' ? 1 : 0;
         uniforms.uniforms.uRainBump = weather.rippleBump;
-        uniforms.uniforms.uRainGlint = weather.rippleGlint;
+        uniforms.uniforms.uRingBump = weather.ringBump;
+        uniforms.uniforms.uRingGlint = weather.ringGlint;
       },
     };
   }

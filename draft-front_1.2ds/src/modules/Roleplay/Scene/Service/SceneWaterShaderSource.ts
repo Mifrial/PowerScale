@@ -54,42 +54,58 @@ export const WATER_NOISE_GLSL = `
   /**
    * Круги от дождевых капель: расходящиеся волны по всей воде.
    *
-   * Сетка ячеек, в каждой капля рождает своё кольцо. Центр держим в середине
-   * ячейки, а радиус не доводим до её края, поэтому соседей искать не надо:
-   * на пиксель приходится один хеш, а не девять. От числа кругов цена не
-   * зависит — его задаёт только масштаб сетки.
+   * Капля — не точка на сетке: место, фаза и время жизни берутся из хешей, а
+   * на каждый цикл место новое. Ячейки просматриваются с соседями (3×3),
+   * потому что волна расходится за границу своей ячейки. Пропуск ячейки по
+   * плотности стоит одного сравнения, поэтому дорогие sin/cos считаются
+   * только для тех капель, чей фронт реально дошёл до пикселя.
    *
-   * Возвращает (наклон по x, наклон по y, яркость кольца). Кольцо расширяется
-   * и гаснет; наклон — производная его профиля, поэтому блик идёт по волне,
-   * а не по нарисованному кругу.
+   * Возвращает (наклон по x, наклон по y, яркость гребня). За фронтом идёт
+   * не одно кольцо, а затухающий цуг волн, как от настоящей капли.
    */
   vec3 waterRainRipples(vec2 point, float time, float scale, float speed, vec2 seed) {
     vec2 p = point * scale + seed;
-    vec2 cell = floor(p);
+    vec2 baseCell = floor(p);
     vec2 local = fract(p);
-    float h = hash21(cell);
-    float h2 = fract(h * 37.17);
-    float h3 = fract(h * 91.73);
-    // Свой цикл у каждой капли: удары не синхронны всей рекой.
-    float life = 1.0 + 0.7 * h2;
-    float age = fract(time * speed / life + h3);
-    vec2 center = vec2(h2, h3) * 0.28 + 0.36;
-    vec2 delta = local - center;
-    float dist = length(delta);
-    // Радиус растёт быстро в начале и медленнее к концу — как у настоящей капли.
-    float radius = 0.3 * sqrt(age);
-    float width = 0.06 + 0.05 * age;
-    // Квадрат считаем умножением: pow с отрицательным основанием в GLSL
-    // не определён, а внутри кольца основание как раз отрицательное.
-    float offset = (dist - radius) / width;
-    float ring = exp(-offset * offset);
-    // Гаснет к концу жизни; первый кадр приглушён, чтобы не вспыхивало.
-    float fade = (1.0 - age) * smoothstep(0.0, 0.08, age);
-    vec2 direction = delta / max(dist, 0.0001);
-    // Множитель приводит наклон к масштабу шумовых волн: без него кольцо
-    // давало бы иглы вместо мягкой волны.
-    vec2 slope = direction * (-2.0 * (dist - radius) / (width * width) * ring) * fade * 0.18;
-    return vec3(slope, ring * fade);
+    vec2 slope = vec2(0.0);
+    float glow = 0.0;
+
+    for (int y = -1; y <= 1; y++) {
+      for (int x = -1; x <= 1; x++) {
+        vec2 offset = vec2(float(x), float(y));
+        vec2 cell = baseCell + offset;
+        float h = hash21(cell);
+        float life = 1.0 + 0.8 * fract(h * 7.13);
+        float cycles = time * speed / life + fract(h * 13.7);
+        float cycle = floor(cycles);
+        float age = fract(cycles);
+        // Номер цикла заворачиваем: синус от больших чисел теряет точность.
+        float slot = mod(cycle, 1024.0);
+        // Плотность: часть ячеек в этом цикле отдыхает, и рисунок не густой.
+        if (fract(h * 53.7 + slot * 0.6180339) < 0.62) {
+          // Новое место на каждый цикл: капля не бьёт в одну точку.
+          float spot = hash21(cell + vec2(slot * 17.3, slot * 9.1));
+          vec2 center = vec2(fract(spot * 37.1), fract(spot * 91.7));
+          vec2 delta = local - offset - center;
+          float dist = length(delta);
+          float radius = 0.75 * age;
+          if (dist < radius + 0.05) {
+            float wavelength = 0.22 + 0.07 * fract(spot * 3.3);
+            float k = 6.2831853 / wavelength;
+            float phase = (radius - dist) * k;
+            // Фронт гаснет к концу жизни; у центра волна не схлопывается в точку.
+            float amp = (1.0 - age) * (1.0 - age) * smoothstep(0.0, 0.05, age);
+            float edge = 1.0 - smoothstep(radius - 0.04, radius + 0.04, dist);
+            float core = smoothstep(0.0, 0.12, dist);
+            float wave = sin(phase);
+            slope += (delta / max(dist, 0.0001)) * (-amp * k * cos(phase) * edge * core);
+            glow += max(0.0, wave) * amp * edge * core;
+          }
+        }
+      }
+    }
+
+    return vec3(slope, glow);
   }
 
   /**

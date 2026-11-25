@@ -365,6 +365,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.app = app;
     this.createWorld();
     this.rain.setPreset(SCENE_WEATHER_PRESETS[this.style.weather]);
+    this.rain.setOpacity(SCENE_LIGHTING_PRESETS[this.style.lighting].rainAlphaShare);
     app.stage.addChild(this.rain.view);
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
   }
@@ -676,6 +677,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       this.applyFieldTint(field);
     }
     this.rain.setPreset(SCENE_WEATHER_PRESETS[weather]);
+    this.rain.setOpacity(SCENE_LIGHTING_PRESETS[lighting].rainAlphaShare);
     this.syncRainTicker();
     this.requestFrame();
   }

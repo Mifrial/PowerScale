@@ -206,6 +206,12 @@ describe('SceneWaterService: настроение реки', () => {
     expect(SCENE_LIGHTING_PRESETS.night.worldBrightness).toBeLessThan(SCENE_LIGHTING_PRESETS.dusk.worldBrightness);
   });
 
+  it('сумерки темнее дня, а не насыщеннее', () => {
+    expect(SCENE_LIGHTING_PRESETS.dusk.worldBrightness).toBeLessThan(SCENE_LIGHTING_PRESETS.day.worldBrightness);
+    expect(SCENE_LIGHTING_PRESETS.dusk.worldSaturation).toBeLessThan(SCENE_LIGHTING_PRESETS.day.worldSaturation);
+    expect(SCENE_LIGHTING_PRESETS.dusk.rainAlphaShare).toBeLessThan(SCENE_LIGHTING_PRESETS.day.rainAlphaShare);
+  });
+
   it('сумерки не уходят в красный: тон мира близок к нейтральному', () => {
     const tint = SCENE_LIGHTING_PRESETS.dusk.worldTint;
     const red = (tint >> 16) & 0xff;
@@ -214,14 +220,16 @@ describe('SceneWaterService: настроение реки', () => {
     expect(red - blue).toBeLessThan(40);
   });
 
-  it('дождь приглушает блики и включает круги, а без эффекта их нет', () => {
+  it('дождь приглушает блики и включает рябь с кругами, а без эффекта их нет', () => {
     expect(SCENE_WEATHER_PRESETS.rain.glintShare).toBeLessThan(SCENE_WEATHER_PRESETS.none.glintShare);
     expect(SCENE_WEATHER_PRESETS.rain.rippleBump).toBeGreaterThan(0);
-    expect(SCENE_WEATHER_PRESETS.rain.rippleGlint).toBeGreaterThan(0);
+    expect(SCENE_WEATHER_PRESETS.rain.ringBump).toBeGreaterThan(0);
+    expect(SCENE_WEATHER_PRESETS.rain.ringGlint).toBeGreaterThan(0);
     expect(SCENE_WEATHER_PRESETS.none.rippleBump).toBe(0);
-    expect(SCENE_WEATHER_PRESETS.none.rippleGlint).toBe(0);
+    expect(SCENE_WEATHER_PRESETS.none.ringBump).toBe(0);
+    expect(SCENE_WEATHER_PRESETS.none.ringGlint).toBe(0);
     expect(SCENE_WEATHER_PRESETS.none.dropCount).toBe(0);
     expect(SCENE_WEATHER_PRESETS.rain.dropCount).toBeGreaterThan(0);
-    expect(SCENE_WEATHER_PRESETS.rain.dropAlpha).toBeLessThan(0.3);
+    expect(SCENE_WEATHER_PRESETS.rain.dropAlpha).toBeLessThan(0.2);
   });
 });
