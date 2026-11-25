@@ -177,7 +177,15 @@ final class CharacterDamageScopes
                     $source = $entry['source'] ?? null;
                     $delta = $entry['delta'] ?? null;
                     $scope = $entry['scope'] ?? null;
-                    if (!is_string($source) || !is_int($delta) || $delta === 0 || !is_string($scope)) {
+                    if (!is_string($scope) || $scope === '') {
+                        $scope = CharacterScopeLabel::damage(
+                            $slice,
+                            self::stringList($entry['codes'] ?? []),
+                            self::stringList($entry['groups'] ?? []),
+                        );
+                    }
+
+                    if (!is_string($source) || !is_int($delta) || $delta === 0 || $scope === '') {
                         continue;
                     }
 
