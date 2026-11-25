@@ -6,6 +6,7 @@ import { SCENE_WATER_OBSTACLES } from '@/modules/Roleplay/Scene/Constant/Scene/S
 import { RIVER_WATER_MOODS, SCENE_WATER_RIVER } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_RIVER';
 import { SCENE_WATER_SHADER } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WATER_SHADER';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
+import type { RiverWaterMood } from '@/modules/Roleplay/Scene/Enum/RiverWaterMood';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
 import type { SceneWaterObstacle } from '@/modules/Roleplay/Scene/Dto/SceneWaterObstacle';
@@ -799,6 +800,11 @@ export class SceneWaterService {
     return { update: node.update };
   }
 
+  /** Настроение реки: свойство элемента, иначе пресет по умолчанию. */
+  private riverMoodOf(element: SceneElement): RiverWaterMood {
+    return element.props.riverMood ?? SCENE_WATER_RIVER.mood;
+  }
+
   /**
    * Тело реки: песок и галька, поглощение, слабая каустика.
    *
@@ -813,7 +819,7 @@ export class SceneWaterService {
     endPads: readonly [number, number],
   ): SceneWaterNode | null {
     // Настроение реки: волны, блик и пятна берутся одним пресетом.
-    const mood = RIVER_WATER_MOODS[SCENE_WATER_RIVER.mood];
+    const mood = RIVER_WATER_MOODS[this.riverMoodOf(element)];
     const bed = this.materials.texture('bed');
     const sand = this.materials.texture('sand');
     const geometry = this.geometry(element.shape, zoom, resolution * SCENE_WATER_RIVER.marginIpari, endPads);
@@ -991,7 +997,7 @@ export class SceneWaterService {
     endPads: readonly [number, number],
   ): SceneWaterNode | null {
     // Настроение реки: волны, блик и пятна берутся одним пресетом.
-    const mood = RIVER_WATER_MOODS[SCENE_WATER_RIVER.mood];
+    const mood = RIVER_WATER_MOODS[this.riverMoodOf(element)];
     const foam = this.materials.texture('foam');
     const geometry = this.geometry(element.shape, zoom, resolution * SCENE_WATER_RIVER.surfaceMarginIpari, endPads);
     if (foam === null || geometry === null || geometry.along === undefined || geometry.across === undefined) {

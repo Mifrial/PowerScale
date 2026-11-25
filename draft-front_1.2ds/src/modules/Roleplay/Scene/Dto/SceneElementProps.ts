@@ -1,4 +1,5 @@
 import type { SceneFootprint, SceneSilhouette } from '@/modules/Roleplay/Scene/Dto/SceneFootprint';
+import type { RiverWaterMood } from '@/modules/Roleplay/Scene/Enum/RiverWaterMood';
 import type { SceneRugPattern } from '@/modules/Roleplay/Scene/Enum/SceneRugPattern';
 
 /** Свойства элемента; набор зависит от kind. */
@@ -57,6 +58,12 @@ export interface SceneElementProps {
    * наклонным откосом от берега к урезу.
    */
   depth?: number;
+  /**
+   * Настроение воды: пресет волн, блика и пятен.
+   *
+   * Живёт только у воды; без значения вода бурная, как в старых сценах.
+   */
+  riverMood?: RiverWaterMood;
   /**
    * Высота потолка над полом, единицы сцены.
    *

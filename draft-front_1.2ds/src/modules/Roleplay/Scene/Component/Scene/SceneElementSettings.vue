@@ -8,6 +8,7 @@ import type { SceneElementProps } from '@/modules/Roleplay/Scene/Dto/SceneElemen
 import type { SceneSaveBoard } from '@/modules/Roleplay/Scene/Dto/SceneSaveBoard';
 import type { SceneDraftElement } from '@/modules/Roleplay/Scene/Dto/SceneDraftElement';
 import SceneDistanceField from '@/modules/Roleplay/Scene/Component/Scene/SceneDistanceField.vue';
+import { RIVER_WATER_MOOD_OPTIONS } from '@/modules/Roleplay/Scene/Constant/Scene/RIVER_WATER_MOOD_OPTIONS';
 import { SCENE_ASSET_COLLECTIONS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_ASSET_COLLECTIONS';
 import { sceneDecorPreset, sceneDecorPresetProps } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_DECOR_PRESETS';
 import { SCENE_MARKER_ROLE_OPTIONS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_MARKER_ROLE_OPTIONS';
@@ -573,6 +574,11 @@ function patchSpeed(value: string | number | null): void {
   if (!Number.isFinite(parsed)) return;
 
   patch({ speed: Math.max(0, Math.min(10000, Math.round(parsed))) });
+}
+
+/** Настроение реки: бурная или спокойная вода. */
+function patchRiverMood(value: string | null): void {
+  patch({ riverMood: value === 'calm' ? 'calm' : 'storm' });
 }
 
 function patchShoreKind(value: string | null): void {
@@ -1283,6 +1289,16 @@ function onAssetCleared(publicId: string | null): void {
         :min="0"
         :max="props.resolution * 3"
         @update:model-value="(value) => patch({ depth: value })"
+      />
+      <v-select
+        v-if="props.element.props.kind === 'water' && props.element.shape.type === 'path'"
+        :model-value="props.element.props.riverMood ?? 'storm'"
+        :items="RIVER_WATER_MOOD_OPTIONS"
+        label="Настроение реки"
+        density="compact"
+        variant="outlined"
+        hide-details
+        @update:model-value="patchRiverMood"
       />
       <SceneDistanceField
         v-if="isFloorElement"

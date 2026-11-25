@@ -196,6 +196,77 @@ final class SceneElementValidatorTest extends TestCase
     }
 
     /**
+     * Настроение реки сохраняется у воды и отбрасывается у остального террейна.
+     *
+     * @return void
+     */
+    public function testTerrainKeepsRiverMoodOnlyForWater(): void
+    {
+        $water = $this->validate([
+            'id' => -1,
+            'boardId' => 10,
+            'kind' => 'terrain',
+            'shape' => ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 200, 'h' => 100],
+            'props' => ['kind' => 'water', 'riverMood' => 'calm'],
+            'sortOrder' => 0,
+            'targetBoardId' => null,
+        ]);
+        $grass = $this->validate([
+            'id' => -2,
+            'boardId' => 10,
+            'kind' => 'terrain',
+            'shape' => ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 200, 'h' => 100],
+            'props' => ['kind' => 'grass', 'riverMood' => 'calm'],
+            'sortOrder' => 0,
+            'targetBoardId' => null,
+        ]);
+
+        self::assertSame('calm', $water['props']['riverMood']);
+        self::assertArrayNotHasKey('riverMood', $grass['props']);
+    }
+
+    /**
+     * Без поля вода бурная, как в старых сценах.
+     *
+     * @return void
+     */
+    public function testRiverMoodDefaultsToStorm(): void
+    {
+        $element = $this->validate([
+            'id' => -1,
+            'boardId' => 10,
+            'kind' => 'terrain',
+            'shape' => ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 200, 'h' => 100],
+            'props' => ['kind' => 'water'],
+            'sortOrder' => 0,
+            'targetBoardId' => null,
+        ]);
+
+        self::assertSame('storm', $element['props']['riverMood']);
+    }
+
+    /**
+     * Неизвестное настроение реки отклоняется.
+     *
+     * @return void
+     */
+    public function testRiverMoodMustBeKnown(): void
+    {
+        $this->expectException(SceneInvalidException::class);
+        $this->expectExceptionMessage('riverMood is unknown');
+
+        $this->validate([
+            'id' => -1,
+            'boardId' => 10,
+            'kind' => 'terrain',
+            'shape' => ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 200, 'h' => 100],
+            'props' => ['kind' => 'water', 'riverMood' => 'whirlpool'],
+            'sortOrder' => 0,
+            'targetBoardId' => null,
+        ]);
+    }
+
+    /**
      * Потолок есть только у пола: у досок и плитки, не у травы и воды.
      *
      * @return void

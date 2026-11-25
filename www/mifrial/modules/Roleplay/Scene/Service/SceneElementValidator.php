@@ -70,6 +70,11 @@ final class SceneElementValidator
      */
     private const TERRAIN_SHORE_KINDS = ['none', 'grass', 'dirt', 'stone', 'sand', 'mud', 'ice'];
 
+    /**
+     * Настроения реки: бурная и спокойная вода.
+     */
+    private const WATER_MOODS = ['storm', 'calm'];
+
     private const OPENING_KINDS = ['door', 'window', 'gate', 'stairs', 'teleport'];
 
     /**
@@ -930,6 +935,13 @@ final class SceneElementValidator
         // молча отбрасывается, чтобы старые сцены не обрастали мусором.
         if ($terrainKind === 'water') {
             $normalized['depth'] = $this->intOrDefault($props, 'depth', $path . '.depth', 0, 0, 100000);
+
+            $riverMood = $this->stringOrDefault($props, 'riverMood', $path . '.riverMood', 'storm');
+            if (!in_array($riverMood, self::WATER_MOODS, true)) {
+                throw new SceneInvalidException($path . '.riverMood is unknown');
+            }
+
+            $normalized['riverMood'] = $riverMood;
         }
 
         // Потолок есть только у пола: у старого пола поля нет, и сцена берёт

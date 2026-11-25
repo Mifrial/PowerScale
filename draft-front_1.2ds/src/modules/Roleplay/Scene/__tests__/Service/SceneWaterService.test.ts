@@ -1,8 +1,10 @@
 import type { Mesh } from 'pixi.js';
 import { Container } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
+import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
+import type { RiverWaterMood } from '@/modules/Roleplay/Scene/Enum/RiverWaterMood';
 import { SceneCurveService } from '@/modules/Roleplay/Scene/Service/SceneCurveService';
 import { SceneRibbonService } from '@/modules/Roleplay/Scene/Service/SceneRibbonService';
 import { SceneWaterService } from '@/modules/Roleplay/Scene/Service/SceneWaterService';
@@ -22,6 +24,11 @@ const geometryOf = (
     ribbonGeometry(shape: SceneShape, zoom: number, expand: number, endPads: [number, number]): RibbonWaterGeometry;
   }
 ).ribbonGeometry.bind(water);
+const riverMoodOf = (
+  water as unknown as {
+    riverMoodOf(element: SceneElement): RiverWaterMood;
+  }
+).riverMoodOf.bind(water);
 
 /** Дуга окружности: ровная кривизна заданного радиуса. */
 function arc(radius: number, width: number, steps = 64): { points: ScenePoint[]; widths: number[] } {
@@ -160,5 +167,19 @@ describe('SceneWaterService: кипение у кромки', () => {
     node?.update(1.5);
 
     expect(mesh.geometry.uvs[0]).not.toBeCloseTo(before, 4);
+  });
+});
+
+describe('SceneWaterService: настроение реки', () => {
+  it('берёт пресет из свойства элемента воды', () => {
+    const element = { props: { riverMood: 'calm' } } as SceneElement;
+
+    expect(riverMoodOf(element)).toBe('calm');
+  });
+
+  it('без свойства остаётся бурной, как в старых сценах', () => {
+    const element = { props: {} } as SceneElement;
+
+    expect(riverMoodOf(element)).toBe('storm');
   });
 });
