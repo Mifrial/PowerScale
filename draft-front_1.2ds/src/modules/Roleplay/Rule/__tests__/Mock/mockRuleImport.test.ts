@@ -389,6 +389,10 @@ describe('mockRuleImport (S2)', () => {
         expect.objectContaining({ type: 'check_advantage', amount: 1, check_codes: ['voice-music'] }),
       ]),
     );
+
+    const voiceMusic = byCode.get('voice-music');
+    expect(voiceMusic?.type).toBe('check');
+    expect((voiceMusic?.spec as { parent_check_code?: string } | undefined)?.parent_check_code).toBe('check-music');
   });
 
   it('механика «Общие черты»: purchase_surcharge с filter keyword common', () => {

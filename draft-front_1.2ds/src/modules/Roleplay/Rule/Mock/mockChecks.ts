@@ -16,6 +16,7 @@ import {
   CHECK_KNOWLEDGE_CODE,
   CHECK_SIMPLE_ATTACHED_RULE_CODES,
   CHECK_INJURY_ATTACHED_RULE_CODES,
+  CHECK_VOICE_MUSIC_CODE,
 } from '@/modules/Roleplay/Rule/Constant/Check/CHECK_CODES';
 
 function checkRule(
@@ -260,6 +261,18 @@ export const mockChecks: Rule[] = [
     },
   ),
   characteristicCheck(36, 'music', 'Музицирование'),
+  checkRule(
+    9043,
+    CHECK_VOICE_MUSIC_CODE,
+    'Проверка на Музицирование голосом',
+    'Проверка на музицирование голосом: вокал, пение, звуковые эффекты.',
+    {
+      type: 'check',
+      parent_check_code: 'check-music',
+      characteristic_code: 'music',
+      ...askBoth,
+    },
+  ),
   characteristicCheck(37, 'weight', 'Вес'),
   characteristicCheck(38, 'spirituality', 'Духовность'),
   characteristicCheck(39, 'magic-control', 'Контроль магии'),
