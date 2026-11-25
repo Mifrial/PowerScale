@@ -1,3 +1,4 @@
+import type { BestiaryPackContentFilter } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiaryPackContentFilter';
 import type { BestiaryPackCreature } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiaryPackCreature';
 import type { BestiarySection } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiarySection';
 import type { BestiarySectionTreeService } from '@/modules/Roleplay/Bestiary/Service/BestiarySectionTreeService';
@@ -44,6 +45,70 @@ export class BestiaryPackFileTreeService {
     return entries.filter(
       (entry) => entry.variationId === variationId && entry.sectionCode !== null && codes.has(entry.sectionCode),
     ).length;
+  }
+
+  /** Содержимое папки текущего уровня с учётом фильтра. */
+  filterContent(
+    sections: BestiarySection[],
+    entries: BestiaryPackCreature[],
+    variationId: number | null,
+    sectionCode: string | null,
+    filter: BestiaryPackContentFilter,
+  ): { sections: BestiarySection[]; entries: BestiaryPackCreature[] } {
+    const childSections = this.childSections(sections, sectionCode);
+    const childEntries = this.entriesInSection(entries, variationId, sectionCode);
+    if (filter.name === '' && filter.description === null) {
+      return { sections: childSections, entries: childEntries };
+    }
+
+    return {
+      sections: childSections.filter(
+        (section) =>
+          this.sectionNameMatches(section, filter) ||
+          this.sectionDescriptionMatches(section, filter) ||
+          this.matchingCount(sections, entries, variationId, section.code, filter) > 0,
+      ),
+      entries: childEntries.filter((entry) => this.entryNameMatches(entry, filter)),
+    };
+  }
+
+  /** Сколько подходящих существ лежит в папке и её подпапках. */
+  matchingCount(
+    sections: BestiarySection[],
+    entries: BestiaryPackCreature[],
+    variationId: number | null,
+    sectionCode: string | null,
+    filter: BestiaryPackContentFilter,
+  ): number {
+    if (variationId === null) return 0;
+    const codes = sectionCode === null ? null : new Set(this.sectionTree.descendantCodes(sections, sectionCode));
+
+    return entries.filter(
+      (entry) =>
+        entry.variationId === variationId &&
+        (codes === null ? entry.sectionCode === null : entry.sectionCode !== null && codes.has(entry.sectionCode)) &&
+        this.entryNameMatches(entry, filter),
+    ).length;
+  }
+
+  /** Раздел совпал с поиском по названию. */
+  sectionNameMatches(section: BestiarySection, filter: BestiaryPackContentFilter): boolean {
+    return filter.name !== '' && section.name.toLowerCase().includes(filter.name);
+  }
+
+  /** Раздел совпал с поиском по описанию. */
+  sectionDescriptionMatches(section: BestiarySection, filter: BestiaryPackContentFilter): boolean {
+    if (filter.description === null) return false;
+    const description = section.description.toLowerCase();
+
+    return filter.description.exact
+      ? description === filter.description.value
+      : description.includes(filter.description.value);
+  }
+
+  /** Существо совпало с поиском по имени; без поиска по именам подходят все. */
+  entryNameMatches(entry: BestiaryPackCreature, filter: BestiaryPackContentFilter): boolean {
+    return filter.name === '' || entry.creatureName.toLowerCase().includes(filter.name);
   }
 
   /** Путь от корня до папки. */

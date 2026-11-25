@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref } from 'vue';
+import type { BestiaryPackContentFilter } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiaryPackContentFilter';
 import type { BestiaryPackCreature } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiaryPackCreature';
 import type { BestiarySection } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiarySection';
 import { bestiaryPackFileTreeService } from '@/modules/Roleplay/Bestiary/Service/Instance/bestiaryPackFileTreeService';
@@ -10,6 +11,7 @@ const props = defineProps<{
   activeVariationId: number | null;
   activeSectionCode: string | null;
   canWrite: boolean;
+  filter: BestiaryPackContentFilter;
 }>();
 
 const emit = defineEmits<{
@@ -19,6 +21,7 @@ const emit = defineEmits<{
   requestMove: [entry: BestiaryPackCreature];
   dropCreature: [entry: BestiaryPackCreature, sectionCode: string | null];
   requestCreateFolder: [];
+  requestEditSection: [section: BestiarySection];
 }>();
 
 const dragEntry = ref<BestiaryPackCreature | null>(null);
@@ -30,20 +33,28 @@ const currentSectionCode = computed({
   set: (value: string | null) => emit('update:activeSectionCode', value),
 });
 const path = computed(() => bestiaryPackFileTreeService.path(props.sections, props.activeSectionCode));
-const folders = computed(() => bestiaryPackFileTreeService.childSections(props.sections, props.activeSectionCode));
-const files = computed(() =>
-  bestiaryPackFileTreeService.entriesInSection(props.creatures, props.activeVariationId, props.activeSectionCode),
+const content = computed(() =>
+  bestiaryPackFileTreeService.filterContent(
+    props.sections,
+    props.creatures,
+    props.activeVariationId,
+    props.activeSectionCode,
+    props.filter,
+  ),
 );
+const folders = computed(() => content.value.sections);
+const files = computed(() => content.value.entries);
 const parentCode = computed(() => bestiaryPackFileTreeService.parentCode(props.sections, props.activeSectionCode));
-const emptyText = computed(() =>
-  props.activeSectionCode === null ? 'В наборе пока нет папок и существ' : 'Папка пуста',
-);
+const emptyText = computed(() => {
+  if (folders.value.length > 0 || files.value.length > 0) return '';
+  if (props.filter.name !== '' || props.filter.description !== null) return 'Ничего не найдено';
+
+  return props.activeSectionCode === null ? 'В наборе пока нет папок и существ' : 'Папка пуста';
+});
 const folderRows = computed(() =>
   folders.value.map((section) => ({
     ...section,
-    countLabel: creatureCountLabel(
-      bestiaryPackFileTreeService.totalCount(props.sections, props.creatures, props.activeVariationId, section.code),
-    ),
+    countLabel: folderCountLabel(section),
   })),
 );
 
@@ -58,6 +69,22 @@ function creatureCountLabel(count: number): string {
         : 'существ';
 
   return `${count} ${word}`;
+}
+
+function folderCountLabel(section: BestiarySection): string {
+  const count = bestiaryPackFileTreeService.matchingCount(
+    props.sections,
+    props.creatures,
+    props.activeVariationId,
+    section.code,
+    props.filter,
+  );
+  if (props.filter.name === '') return creatureCountLabel(count);
+  if (count > 0) return `Найдено: ${creatureCountLabel(count)}`;
+
+  return bestiaryPackFileTreeService.sectionNameMatches(section, props.filter)
+    ? 'Совпадение по названию'
+    : 'Совпадение по описанию';
 }
 
 function enter(code: string): void {
@@ -200,6 +227,16 @@ onUnmounted(() => {
         </template>
         <v-list-item-title>{{ section.name }}</v-list-item-title>
         <v-list-item-subtitle>{{ section.countLabel }}</v-list-item-subtitle>
+        <template #append>
+          <v-btn
+            v-if="canWrite"
+            icon="mdi-pencil-outline"
+            size="small"
+            variant="text"
+            title="Редактировать раздел"
+            @click.stop="emit('requestEditSection', section)"
+          />
+        </template>
       </v-list-item>
 
       <div

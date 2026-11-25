@@ -4,10 +4,8 @@ import type { BestiaryPackCreature } from '@/modules/Roleplay/Bestiary/Dto/Pack/
 import type { BestiaryPackVariation } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiaryPackVariation';
 import type { BestiarySection } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiarySection';
 import { getBestiaryPackApi } from '@/modules/Roleplay/Bestiary/init';
-import BestiaryPackFileManager from '@/modules/Roleplay/Bestiary/Component/BestiaryPackFileManager.vue';
+import BestiaryPackExplorer from '@/modules/Roleplay/Bestiary/Component/BestiaryPackExplorer.vue';
 import BestiaryPackMoveCreatureDialog from '@/modules/Roleplay/Bestiary/Component/BestiaryPackMoveCreatureDialog.vue';
-import BestiarySectionDialog from '@/modules/Roleplay/Bestiary/Component/BestiarySectionDialog.vue';
-import { bestiarySectionTreeService } from '@/modules/Roleplay/Bestiary/Service/Instance/bestiarySectionTreeService';
 
 const props = defineProps<{
   packId: number;
@@ -26,7 +24,6 @@ const emit = defineEmits<{
 
 const error = ref<string | null>(null);
 const moveEntry = ref<BestiaryPackCreature | null>(null);
-const folderOpen = ref(false);
 
 const activeSectionCode = computed({
   get: () => props.activeSectionCode,
@@ -45,18 +42,6 @@ const moveOpen = computed({
   },
 });
 const moveName = computed(() => moveEntry.value?.creatureName ?? 'Существо');
-const folderParentPath = computed(() =>
-  props.activeSectionCode === null ? '' : bestiarySectionTreeService.path(props.sections, props.activeSectionCode),
-);
-const folderOptions = computed(() => [
-  { value: null, title: '— Корень —' },
-  ...props.sections
-    .map((section) => ({
-      value: section.code,
-      title: bestiarySectionTreeService.path(props.sections, section.code),
-    }))
-    .sort((left, right) => left.title.localeCompare(right.title)),
-]);
 
 function edit(creatureId: number): void {
   if (activeVariation.value) emit('openEditor', creatureId, activeVariation.value);
@@ -100,36 +85,6 @@ async function onDrop(entry: BestiaryPackCreature, sectionCode: string | null): 
     error.value = exception instanceof Error ? exception.message : 'Не удалось переместить существо';
   }
 }
-
-function requestCreateFolder(): void {
-  error.value = null;
-  folderOpen.value = true;
-}
-
-async function createFolder(payload: {
-  code: string;
-  name: string;
-  description: string;
-  icon: string;
-  parentCode: string | null;
-}): Promise<void> {
-  error.value = null;
-  const next = bestiarySectionTreeService.add(props.sections, { id: 0, sortOrder: 0, ...payload });
-  const errors = bestiarySectionTreeService.validate(next);
-  if (errors.length > 0) {
-    error.value = errors.join('. ');
-
-    return;
-  }
-  try {
-    await getBestiaryPackApi().savePackTree(props.packId, next);
-    folderOpen.value = false;
-    emit('changed');
-  } catch (exception) {
-    folderOpen.value = false;
-    error.value = exception instanceof Error ? exception.message : 'Не удалось создать папку';
-  }
-}
 </script>
 
 <template>
@@ -140,18 +95,19 @@ async function createFolder(payload: {
         Вариация деактивирована
       </v-alert>
 
-      <BestiaryPackFileManager
+      <BestiaryPackExplorer
         v-if="activeVariationId !== null"
         v-model:active-section-code="activeSectionCode"
+        :pack-id="packId"
         :sections="sections"
         :creatures="creatures"
-        :active-variation-id="props.activeVariationId"
+        :active-variation-id="activeVariationId"
         :can-write="canEdit"
+        @changed="emit('changed')"
         @open-creature="edit"
         @remove-creature="remove"
         @request-move="startMove"
         @drop-creature="onDrop"
-        @request-create-folder="requestCreateFolder"
       />
     </v-card-text>
 
@@ -161,18 +117,6 @@ async function createFolder(payload: {
       :sections="sections"
       :current-section-code="activeSectionCode"
       @move="performMove"
-    />
-
-    <BestiarySectionDialog
-      v-model="folderOpen"
-      mode="create"
-      :section="null"
-      :parent-code="activeSectionCode"
-      :parent-path="folderParentPath"
-      :parent-options="folderOptions"
-      :existing-codes="sections.map((section) => section.code)"
-      :remove-blocked="null"
-      @save="createFolder"
     />
   </v-card>
 </template>
