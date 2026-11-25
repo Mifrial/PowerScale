@@ -22,7 +22,7 @@ Backend Rule/Character по-прежнему `OPEN`; этот заход не д
 | ID | Статус | Шаг | План | Зависимости |
 | --- | --- | --- | --- | --- |
 | T0 | `DONE` | Дерево рас: `aedo`, `feador`, `teron`; удаление фейковых рас; Фэа, взносы `costShares`, generic-шаг и меню чувств. Ревизия 79, игра 1 переведена, проверка пользователем пройдена | [`teron-plan-01-tree-and-fea.md`](teron-plan-01-tree-and-fea.md) | — |
-| T1 | `TODO` | Общие примитивы: `damage_type_codes`/`damage_type_groups` на `characteristic_modify` (grant и state), `check_codes` на `StateEffect.characteristic_modify`, `periodic_damage_modify`, карточка «Стойкость к яду» | [`teron-plan-02-generic-primitives.md`](teron-plan-02-generic-primitives.md) | T0 |
+| T1 | `TODO` | Общие примитивы: `groups` на `DamageTypeSpec`, `damage_type_codes`/`damage_type_groups` и `check_codes` на `characteristic_modify` (grant и state), рантайм damage-scope Стойкости, карточка «Стойкость к яду» | [`teron-plan-02-generic-primitives.md`](teron-plan-02-generic-primitives.md) | T0, модель состояний (ревизия 81) |
 | T2 | `TODO` | Эльфийский транс: Process + состояние + эффекты первой очереди | план пишется при старте | T1 |
 | T3 | `TODO` | Древесная плоть: +1 Стойкости, −3 против огня, кровотечение | план пишется при старте | T1 |
 | T4 | `TODO` | Кожа и доспех: врождённые предметы, `item_modifications`, хранилище маны, улучшения | план пишется при старте | T1 |
@@ -68,3 +68,4 @@ T0 дерево и Фэа
 | 2026-11-22 | NPC «Эльфотест» выявил два неверных ограничения Фэа: потолок X=4 и лестницу «сначала X=3 в Основе». Q27–Q29 закрыты: кап 3 только для ОС, Фэа до 10 из карточки, смешивание зон разрешено, `purchase_extension` остаётся общим маркером без `extra_levels`. |
 | 2026-11-22 | Опубликована ревизия 79 space 13 (`tools/rule-migrate-79.php`): только `fea` — грант без `extra_levels` и новое описание; 775 keep + 1 put, каталог `section_version=5` без изменений. Игра 1 на 78 — пользователь переводит на 79. |
 | 2026-11-22 | Пользователь подтвердил проверку в real и перевод игры 1 на 79; T0 закрыт (`DONE`). Решения Q30–Q35: T1 в PHP+real, одним шагом; T1 не трогает Game-рантайм (скопы применяются в T2/T3), примитив — `periodic_damage_modify`, стойкость к яду действует на все яды. |
+| 2026-11-25 | После рефакторинга состояний (ревизия 81) план T1 переписан: `periodic_damage_modify` отменён, периодика — через готовый `state_modify`; миграция перенумерована 82. Q49: T1 включает рантайм damage-scope Стойкости. Q50: endurance ≠ resistance — resistance вычитается до урона, endurance делит повреждения для истощения. Q51/Q53: период яда ×2, прирост крови ÷2, цель — `blood-loss`, без «размера» и без `power`. Q52: пробелы модели вынесены в соседнюю сессию на исследование. |
