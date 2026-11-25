@@ -24,12 +24,14 @@ final class GameBattleOrder
      *
      * @param GameCheckRoll $roll Проверка G18.
      * @param GameNpcRepository $npcs Лист NPC.
+     * @param GameNpcSheetRefresh $refresh Свежий лист NPC.
      *
      * @return void
      */
     public function __construct(
         private readonly GameCheckRoll $roll,
         private readonly GameNpcRepository $npcs,
+        private readonly GameNpcSheetRefresh $refresh,
     ) {
         $this->rolls = new GameBattleOrderRolls();
         $this->roster = new GameBattleOrderRoster();
@@ -356,7 +358,8 @@ final class GameBattleOrder
             return $this->roll->specs->characterSheet($participant['id'])['sheet'];
         }
 
-        $sheet = $this->npcs->getById($participant['id'])->getVersion()['sheet'] ?? null;
+        $version = $this->refresh->applyOrFail($this->npcs->getById($participant['id'])->getVersion());
+        $sheet = $version['sheet'] ?? null;
         if (!is_array($sheet)) {
             throw new GameInvalidException('Game initiative sheet is invalid');
         }

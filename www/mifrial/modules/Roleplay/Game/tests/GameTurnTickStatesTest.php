@@ -59,6 +59,75 @@ final class GameTurnTickStatesTest extends TestCase
     }
 
     /**
+     * Первый state_add в отсутствующую цель берёт damage-цепочку из плана.
+     *
+     * @return void
+     */
+    public function testStateAddIntoMissingTargetUsesPlanDamageChain(): void
+    {
+        $slice = $this->slice([
+            $this->state('blood-loss', ['value_type' => 'number', 'aggregation' => 'sum']),
+            $this->state('wound', [
+                'value_type' => 'number',
+                'aggregation' => 'sum',
+                'effects' => [[
+                    'type' => 'state_modify',
+                    'target_state_code' => 'blood-loss',
+                    'target' => 'damage',
+                    'operation' => 'divide',
+                    'value' => ['type' => 'fixed', 'value' => 2],
+                ]],
+                'ticks' => [[
+                    'type' => 'state_add',
+                    'target_state_code' => 'blood-loss',
+                    'amount' => ['type' => 'fixed', 'value' => 9],
+                ]],
+            ]),
+        ]);
+        $built = $this->engine()->buildState($slice, $this->sheet([
+            'states' => [['stateRuleCode' => 'wound', 'value' => 1, 'id' => 1]],
+        ]), []);
+
+        self::assertSame(4, $built['working']->fields()['blood-loss']['total']);
+    }
+
+    /**
+     * Цепочка damage цели применяется и к существующей строке.
+     *
+     * @return void
+     */
+    public function testStateAddIntoExistingTargetUsesDamageChain(): void
+    {
+        $slice = $this->slice([
+            $this->state('blood-loss', ['value_type' => 'number', 'aggregation' => 'sum']),
+            $this->state('wound', [
+                'value_type' => 'number',
+                'aggregation' => 'sum',
+                'effects' => [[
+                    'type' => 'state_modify',
+                    'target_state_code' => 'blood-loss',
+                    'target' => 'damage',
+                    'operation' => 'divide',
+                    'value' => ['type' => 'fixed', 'value' => 2],
+                ]],
+                'ticks' => [[
+                    'type' => 'state_add',
+                    'target_state_code' => 'blood-loss',
+                    'amount' => ['type' => 'fixed', 'value' => 9],
+                ]],
+            ]),
+        ]);
+        $built = $this->engine()->buildState($slice, $this->sheet([
+            'states' => [
+                ['stateRuleCode' => 'blood-loss', 'value' => 1, 'id' => 1],
+                ['stateRuleCode' => 'wound', 'value' => 1, 'id' => 2],
+            ],
+        ]), []);
+
+        self::assertSame(5, $built['working']->fields()['blood-loss']['total']);
+    }
+
+    /**
      * state_raise даёт производный вклад floor(источник / every) в цель.
      *
      * @return void

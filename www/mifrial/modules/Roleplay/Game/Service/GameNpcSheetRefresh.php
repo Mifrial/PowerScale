@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheetEngines;
+use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Throwable;
 
 /**
@@ -35,29 +36,68 @@ final class GameNpcSheetRefresh
      */
     public function apply(array $version): array
     {
+        $refreshed = $this->refreshed($version);
+        if ($refreshed === null) {
+            return $version;
+        }
+
+        $version['sheet'] = $refreshed;
+
+        return $version;
+    }
+
+    /**
+     * Строгий пересчёт для входа проверки.
+     *
+     * Если свежий лист не собрался или в нём нет `stateFields`, откат на
+     * сохранённый снимок запрещён: проверка увидела бы устаревшие эффекты.
+     *
+     * @param array<string, mixed> $version Версия NPC.
+     *
+     * @return array<string, mixed> Версия со свежим листом.
+     *
+     * @throws GameInvalidException Если свежий лист не собрался.
+     */
+    public function applyOrFail(array $version): array
+    {
+        $refreshed = $this->refreshed($version);
+        if ($refreshed === null || !is_array($refreshed['stateFields'] ?? null)) {
+            throw new GameInvalidException('Game NPC sheet is invalid');
+        }
+
+        $version['sheet'] = $refreshed;
+
+        return $version;
+    }
+
+    /**
+     * Пересобранный лист или null, если сборка не прошла.
+     *
+     * @param array<string, mixed> $version Версия NPC.
+     *
+     * @return array<string, mixed>|null Лист или null.
+     */
+    private function refreshed(array $version): ?array
+    {
         $choices = $version['choices'] ?? null;
         $spaceId = $version['spaceId'] ?? null;
         $revision = $version['rulesRevision'] ?? null;
         $sheet = $version['sheet'] ?? null;
         if (!is_array($choices) || !is_int($spaceId) || !is_int($revision) || !is_array($sheet)) {
-            return $version;
+            return null;
         }
 
         try {
             $report = $this->sheetEngines->build($choices, $spaceId, $revision, null, $sheet);
         } catch (Throwable) {
-            return $version;
+            return null;
         }
 
         if (($report['kind'] ?? null) !== 'ok' || !is_array($report['sheet'] ?? null)) {
-            return $version;
+            return null;
         }
 
-        $refreshed = self::mergeRuntime($report['sheet'], $sheet);
-
-        $version['sheet'] = $refreshed;
-
-        return $version;
+        return self::mergeRuntime($report['sheet'], $sheet);
     }
 
     /**

@@ -104,6 +104,7 @@ final class GameChecks implements IGameChecks
      * @param GameCheckScope $scope Игра и процессы.
      * @param GameCheckRoll $roll Расчёт.
      * @param GameCheckWrite $write Запись, чат и доставка.
+     * @param GameNpcSheetRefresh $refresh Свежий лист NPC.
      *
      * @return void
      */
@@ -112,6 +113,7 @@ final class GameChecks implements IGameChecks
         GameCheckScope $scope,
         private readonly GameCheckRoll $roll,
         GameCheckWrite $write,
+        private readonly GameNpcSheetRefresh $refresh,
     ) {
         $this->smartTableGateway = $smartTableGateway;
         $this->games = $scope->games;
@@ -2284,7 +2286,8 @@ final class GameChecks implements IGameChecks
             throw new GameBattleConflictException($npc->getActualVersion(), 'Game check sheet version conflict');
         }
 
-        $sheet = $npc->getVersion()['sheet'] ?? null;
+        $version = $this->refresh->applyOrFail($npc->getVersion());
+        $sheet = $version['sheet'] ?? null;
         if (!is_array($sheet)) {
             throw new GameInvalidException('Game check sheet is invalid');
         }

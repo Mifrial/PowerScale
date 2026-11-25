@@ -20,6 +20,7 @@ use Mifrial\Roleplay\Character\Interface\Service\ICharacterFormulaContexts;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacters;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
+use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheetEngines;
 use Mifrial\Roleplay\Game\Interface\Container\IGameContainer;
 use Mifrial\Roleplay\Game\Interface\Service\IGameChecks;
 use Mifrial\Roleplay\Game\Interface\Service\IGameProcesses;
@@ -67,6 +68,14 @@ final class GameCheckPortFactory
             ),
             $this->checkRoll($serviceLocator, $characters),
             $this->checkWrite($serviceLocator, $gateway, $characters, $events),
+            new GameNpcSheetRefresh(
+                $this->port(
+                    $serviceLocator,
+                    ICharacterContainer::class,
+                    ICharacterSheetEngines::class,
+                    'ICharacterSheetEngines',
+                ),
+            ),
         );
     }
 

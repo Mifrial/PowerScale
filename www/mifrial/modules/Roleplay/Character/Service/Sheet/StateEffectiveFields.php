@@ -371,6 +371,57 @@ final class StateEffectiveFields
     }
 
     /**
+     * Строгий читатель эффективных строк листа.
+     *
+     * Ключ `stateFields` авторитетен, даже если он пуст. Если проекции нет,
+     * а сырые `states` непусты, лист считается незавершённой миграцией:
+     * молчаливое чтение сырых строк дало бы устаревшие эффекты.
+     *
+     * @param array<string, mixed> $sheet Лист.
+     *
+     * @return array<int, array<string, mixed>> Строки.
+     *
+     * @throws CharacterInvalidException Если `stateFields` нет при непустых `states`.
+     */
+    public static function effectiveRows(array $sheet): array
+    {
+        $fields = $sheet['stateFields'] ?? null;
+        if (is_array($fields)) {
+            return self::listRows($fields);
+        }
+
+        $states = $sheet['states'] ?? null;
+        if (is_array($states) && $states !== []) {
+            throw new CharacterInvalidException('Character state fields are missing');
+        }
+
+        return [];
+    }
+
+    /**
+     * Эффективная величина строки для `per_unit` и `scale: sign`.
+     *
+     * Flag — 1, number — значение, dimensional — `toInteger`.
+     *
+     * @param array<string, mixed> $row Строка проекции.
+     *
+     * @return int Величина.
+     */
+    public static function magnitude(array $row): int
+    {
+        $value = $row['value'] ?? null;
+        if (is_int($value)) {
+            return $value;
+        }
+
+        if (is_array($value) && is_int($value['base'] ?? null) && is_int($value['size'] ?? null)) {
+            return (new DimensionalNumber($value['base'], $value['size']))->toInteger();
+        }
+
+        return 1;
+    }
+
+    /**
      * Лист без эффективной проекции. Единственная точка вырезания на записи.
      *
      * @param array<string, mixed> $sheet Лист.
@@ -379,7 +430,7 @@ final class StateEffectiveFields
      */
     public static function withoutProjection(array $sheet): array
     {
-        unset($sheet['stateFields']);
+        unset($sheet['stateFields'], $sheet['checkScopes']);
 
         return $sheet;
     }

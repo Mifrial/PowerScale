@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\RuleSpace\Service;
 
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\FixedScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\CheckAdvantageEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\DamageOverTimeTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ParameterCheckTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateAddTick;
@@ -18,8 +19,10 @@ use Mifrial\Roleplay\Rule\Dto\Spec\State\StateTickEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateValueStepTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
 use Mifrial\Roleplay\Rule\Exception\RuleInvalidException;
+use Mifrial\Roleplay\Rule\Exception\RuleSpecShapeException;
 use Mifrial\Roleplay\Rule\Service\StateTickGraph;
 use Mifrial\Roleplay\Rule\Spec\RuleSpecs;
+use Mifrial\Roleplay\Rule\Spec\StateModifies;
 
 /**
  * Публикационные проверки универсальных состояний: параметры, тики,
@@ -75,7 +78,7 @@ final class StateSpecReferences
             if ($rule['type'] === 'ability') {
                 $messages[$rule['code']] = [
                     ...($messages[$rule['code']] ?? []),
-                    ...$this->abilityMessages($rule['spec'], $types),
+                    ...$this->abilityMessages($rule['spec'], $types, $states),
                 ];
             }
         }
@@ -167,21 +170,34 @@ final class StateSpecReferences
         }
 
         foreach ($spec->getEffects() as $effect) {
-            if (!$effect instanceof StateModifyEffect) {
-                continue;
+            if ($effect instanceof StateModifyEffect) {
+                $modify = $effect->getModify();
+                $modifyMessages = $this->modifyMessages(
+                    $modify->getTargetStateCode(),
+                    $modify->getTarget(),
+                    $states,
+                    $modify->getOperation(),
+                    $modify->getValue(),
+                    $modify->getDecay() !== null,
+                );
+                foreach ($modifyMessages as $message) {
+                    $messages[] = $message;
+                }
             }
 
-            $modify = $effect->getModify();
-            $modifyMessages = $this->modifyMessages(
-                $modify->getTargetStateCode(),
-                $modify->getTarget(),
-                $states,
-                $modify->getOperation(),
-                $modify->getValue(),
-                $modify->getDecay() !== null,
-            );
-            foreach ($modifyMessages as $message) {
-                $messages[] = $message;
+            if ($effect instanceof CheckAdvantageEffect) {
+                foreach (
+                    $this->advantageMessages(
+                        'state.effects.check_advantage',
+                        $effect->getCheckCodes(),
+                        $effect->getCharacteristicCodes(),
+                        $effect->getScale(),
+                        $effect->getMaxAbs(),
+                        $types,
+                    ) as $message
+                ) {
+                    $messages[] = $message;
+                }
             }
         }
 
@@ -621,18 +637,18 @@ final class StateSpecReferences
             $messages[] = 'state.effects.state_modify: target value только у number';
         }
 
-        if ($target !== 'value') {
-            $dot = $this->dotOf($state);
-            if ($dot === null) {
+        if ($target === 'period' || $target === 'decay') {
+            $dots = $this->dotTicks($state);
+            if ($dots === []) {
                 $messages[] = 'state.effects.state_modify: ' . $target . ' требует damage_over_time у цели';
-            } elseif ($target === 'damage' && $dot->getDamageKind() === 'value') {
-                $messages[] = 'state.effects.state_modify: target damage запрещён при damage.kind value';
-            } elseif (
-                $target === 'damage'
-                && $dot->getDamageKind() === 'parameter'
-                && $this->dotParameterIsDimensional($state, $dot)
-            ) {
-                $messages[] = 'state.effects.state_modify: target damage не меняет dimensional-урон';
+            } elseif (count($dots) > 1) {
+                $messages[] = 'state.effects.state_modify: ' . $target . ' требует одно damage_over_time у цели';
+            }
+        }
+
+        if ($target === 'damage') {
+            foreach ($this->damageOutputMessages($targetCode, $state, $states) as $message) {
+                $messages[] = $message;
             }
         }
 
@@ -653,6 +669,71 @@ final class StateSpecReferences
         }
 
         return $messages;
+    }
+
+    /**
+     * Damage-выходы цели `state_modify`.
+     *
+     * @param string $targetCode Целевое состояние.
+     * @param StateSpec $state Цель.
+     * @param array<string, StateSpec> $states Состояния.
+     *
+     * @return array<int, string> Сообщения.
+     */
+    private function damageOutputMessages(string $targetCode, StateSpec $state, array $states): array
+    {
+        $dots = $this->dotTicks($state);
+        $hasAdd = $this->hasStateAddTarget($states, $targetCode);
+        if (count($dots) > 1) {
+            return ['state.effects.state_modify: target damage требует одно damage_over_time у цели'];
+        }
+
+        if ($dots !== [] && $hasAdd) {
+            return ['state.effects.state_modify: target damage не различает damage_over_time и state_add у цели'];
+        }
+
+        if ($dots === []) {
+            return $hasAdd
+                ? []
+                : ['state.effects.state_modify: target damage требует damage_over_time или state_add у цели'];
+        }
+
+        $dot = $dots[0];
+        $messages = [];
+        if ($dot->getDamageKind() === 'value') {
+            $messages[] = 'state.effects.state_modify: target damage запрещён при damage.kind value';
+        }
+
+        if ($dot->getDamageKind() === 'parameter') {
+            if ($this->dotParameterIsDimensional($state, $dot)) {
+                $messages[] = 'state.effects.state_modify: target damage не меняет dimensional-урон';
+            } elseif ($this->parameter($state, (string) $dot->getParameter())?->getType() !== 'int') {
+                $messages[] = 'state.effects.state_modify: target damage требует параметр int';
+            }
+        }
+
+        return $messages;
+    }
+
+    /**
+     * Есть ли тик `state_add` в цель по всему составу.
+     *
+     * @param array<string, StateSpec> $states Состояния.
+     * @param string $code Цель.
+     *
+     * @return bool Значение.
+     */
+    private function hasStateAddTarget(array $states, string $code): bool
+    {
+        foreach ($states as $state) {
+            foreach ($state->getTicks() as $tick) {
+                if ($tick instanceof StateAddTick && $tick->getTargetStateCode() === $code) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -737,32 +818,140 @@ final class StateSpecReferences
     }
 
     /**
-     * Проверки способности: гранты state_modify в новой форме.
+     * Проверки способности: гранты state_modify и check_advantage.
      *
      * @param array $spec Спека способности.
      * @param array<string, string> $types Типы.
+     * @param array<string, StateSpec> $states Состояния.
      *
      * @return array<int, string> Сообщения.
      */
-    private function abilityMessages(array $spec, array $types): array
+    private function abilityMessages(array $spec, array $types, array $states): array
     {
         $messages = [];
         foreach ($this->grantsOf($spec) as $grant) {
-            if (($grant['type'] ?? null) !== 'state_modify') {
+            $type = $grant['type'] ?? null;
+            if ($type === 'check_advantage') {
+                foreach (
+                    $this->advantageMessages(
+                        'grant.check_advantage',
+                        $this->stringList($grant['check_codes'] ?? []),
+                        [],
+                        null,
+                        null,
+                        $types,
+                    ) as $message
+                ) {
+                    $messages[] = $message;
+                }
+
+                continue;
+            }
+
+            if ($type !== 'state_modify') {
                 continue;
             }
 
             if (array_key_exists('state_code', $grant) || array_key_exists('amount', $grant)) {
                 $messages[] = 'grant.state_modify: старая форма state_code/amount запрещена';
+
+                continue;
             }
 
-            $target = $grant['target_state_code'] ?? null;
-            if (!is_string($target) || ($types[$target] ?? null) !== 'state') {
-                $messages[] = 'grant.state_modify: состояние «' . (is_string($target) ? $target : '') . '» не найдено';
+            try {
+                $modify = StateModifies::grant($grant, true)->getModify();
+            } catch (RuleSpecShapeException) {
+                continue;
+            }
+
+            if (($types[$modify->getTargetStateCode()] ?? null) !== 'state') {
+                $messages[] = 'grant.state_modify: состояние «' . $modify->getTargetStateCode() . '» не найдено';
+
+                continue;
+            }
+
+            foreach (
+                $this->modifyMessages(
+                    $modify->getTargetStateCode(),
+                    $modify->getTarget(),
+                    $states,
+                    $modify->getOperation(),
+                    $modify->getValue(),
+                    $modify->getDecay() !== null,
+                ) as $message
+            ) {
+                $messages[] = $message;
             }
         }
 
         return $messages;
+    }
+
+    /**
+     * Ссылки и форма check_advantage.
+     *
+     * @param string $prefix Префикс сообщения.
+     * @param array $checkCodes Коды проверок.
+     * @param array $characteristicCodes Коды характеристик.
+     * @param string|null $scale Масштаб.
+     * @param int|null $maxAbs Потолок модуля.
+     * @param array<string, string> $types Типы.
+     *
+     * @return array<int, string> Сообщения.
+     */
+    private function advantageMessages(
+        string $prefix,
+        array $checkCodes,
+        array $characteristicCodes,
+        ?string $scale,
+        ?int $maxAbs,
+        array $types,
+    ): array {
+        $messages = [];
+        if ($scale !== null && $scale !== 'sign') {
+            $messages[] = $prefix . ': scale — только sign';
+        }
+
+        if ($maxAbs !== null && $maxAbs < 0) {
+            $messages[] = $prefix . ': max_abs не может быть отрицательным';
+        }
+
+        foreach ($this->stringList($checkCodes) as $code) {
+            if (($types[$code] ?? null) !== 'check') {
+                $messages[] = $prefix . ': проверка «' . $code . '» не найдена';
+            }
+        }
+
+        foreach ($this->stringList($characteristicCodes) as $code) {
+            if (($types[$code] ?? null) !== 'characteristic') {
+                $messages[] = $prefix . ': характеристика «' . $code . '» не найдена';
+            }
+        }
+
+        return $messages;
+    }
+
+    /**
+     * Строковые коды из сырого списка.
+     *
+     * @param mixed $value Значение.
+     *
+     * @return array<int, string> Коды.
+     */
+    private function stringList(mixed $value): array
+    {
+        if (!is_array($value)) {
+            return [];
+        }
+
+        $codes = [];
+        foreach ($value as $code) {
+            if (is_string($code) && $code !== '') {
+                $codes[] = $code;
+            }
+        }
+
+        return $codes;
     }
 
     /**
@@ -987,28 +1176,22 @@ final class StateSpecReferences
     }
 
     /**
-     * Единственный DOT-тик состояния.
+     * DOT-тики состояния.
      *
      * @param StateSpec $spec Состояние.
      *
-     * @return DamageOverTimeTick|null Тик или null.
+     * @return array<int, DamageOverTimeTick> Тики.
      */
-    private function dotOf(StateSpec $spec): ?DamageOverTimeTick
+    private function dotTicks(StateSpec $spec): array
     {
-        $found = null;
+        $ticks = [];
         foreach ($spec->getTicks() as $tick) {
-            if (!$tick instanceof DamageOverTimeTick) {
-                continue;
+            if ($tick instanceof DamageOverTimeTick) {
+                $ticks[] = $tick;
             }
-
-            if ($found !== null) {
-                return null;
-            }
-
-            $found = $tick;
         }
 
-        return $found;
+        return $ticks;
     }
 
     /**

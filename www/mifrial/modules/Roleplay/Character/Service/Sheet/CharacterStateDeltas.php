@@ -24,17 +24,9 @@ final class CharacterStateDeltas
      */
     public function compute(CharacterRuleSlice $slice, array $sheet): array
     {
-        $fields = $sheet['stateFields'] ?? null;
-        $states = is_array($fields)
-            ? StateEffectiveFields::listRows($fields)
-            : ($sheet['states'] ?? []);
-        if (!is_array($states)) {
-            return [];
-        }
-
         $raw = [];
-        foreach ($states as $row) {
-            if (is_array($row) && ($row['suppressed'] ?? false) !== true) {
+        foreach (StateEffectiveFields::effectiveRows($sheet) as $row) {
+            if (($row['suppressed'] ?? false) !== true) {
                 $raw = $this->mergeState($raw, $slice, $row);
             }
         }
@@ -108,15 +100,6 @@ final class CharacterStateDeltas
      */
     private function units(array $row): int
     {
-        $value = $row['value'] ?? 1;
-        if (is_int($value)) {
-            return $value;
-        }
-
-        if (is_array($value) && is_int($value['base'] ?? null)) {
-            return $value['base'];
-        }
-
-        return 1;
+        return StateEffectiveFields::magnitude($row);
     }
 }

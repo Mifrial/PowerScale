@@ -188,17 +188,7 @@ final class CharacterSheetLive
      */
     private function stateRows(array $sheet): array
     {
-        $fields = $sheet['stateFields'] ?? null;
-        if (is_array($fields)) {
-            return StateEffectiveFields::listRows($fields);
-        }
-
-        $rows = $sheet['states'] ?? null;
-        if (!is_array($rows)) {
-            return [];
-        }
-
-        return array_values(array_filter($rows, static fn (mixed $row): bool => is_array($row)));
+        return StateEffectiveFields::effectiveRows($sheet);
     }
 
     /**

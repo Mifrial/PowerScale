@@ -1,0 +1,320 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Mifrial\Roleplay\Character\Tests;
+
+use Mifrial\Core\Kernel\Value\DateTime;
+use Mifrial\Roleplay\Character\Dto\CharacterResolvedRule;
+use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
+use Mifrial\Roleplay\Character\Exception\CharacterInvalidException;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterCheckScopes;
+use Mifrial\Roleplay\Rule\Dto\RuleVersionRecord;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Матчер `check_advantage` по эффективным строкам состояний.
+ */
+final class CharacterCheckScopesTest extends TestCase
+{
+    /**
+     * Без кодов эффект действует на все проверки, включая попадание.
+     *
+     * @return void
+     */
+    public function testUnscopedAppliesToEveryCheckAndHit(): void
+    {
+        $scopes = new CharacterCheckScopes();
+        $slice = $this->slice([$this->state('unstable', [
+            'type' => 'check_advantage',
+            'amount' => 1,
+        ])]);
+        $sheet = $this->sheet(['unstable' => 1]);
+
+        self::assertSame(1, $this->delta($scopes->advantages($slice, $sheet, 'notice', null, false)));
+        self::assertSame(1, $this->delta($scopes->advantages($slice, $sheet, null, null, true)));
+    }
+
+    /**
+     * `check_codes` матчится по коду; попаданию нужен `includes_hit`.
+     *
+     * @return void
+     */
+    public function testCheckCodesMatchAndHitRequiresIncludesHit(): void
+    {
+        $scopes = new CharacterCheckScopes();
+        $slice = $this->slice([$this->state('fear', [
+            'type' => 'check_advantage',
+            'amount' => -2,
+            'check_codes' => ['notice'],
+        ])]);
+        $sheet = $this->sheet(['fear' => 1]);
+
+        self::assertSame(-2, $this->delta($scopes->advantages($slice, $sheet, 'notice', null, false)));
+        self::assertSame([], $scopes->advantages($slice, $sheet, 'stealth', null, false));
+        self::assertSame([], $scopes->advantages($slice, $sheet, null, null, true));
+    }
+
+    /**
+     * `includes_hit` расширяет кодовый эффект на попадание.
+     *
+     * @return void
+     */
+    public function testIncludesHitExtendsCodedEffect(): void
+    {
+        $scopes = new CharacterCheckScopes();
+        $slice = $this->slice([$this->state('fear', [
+            'type' => 'check_advantage',
+            'amount' => -1,
+            'check_codes' => ['notice'],
+            'includes_hit' => true,
+        ])]);
+        $sheet = $this->sheet(['fear' => 1]);
+
+        self::assertSame(-1, $this->delta($scopes->advantages($slice, $sheet, null, null, true)));
+        self::assertSame([], $scopes->advantages($slice, $sheet, 'stealth', null, false));
+    }
+
+    /**
+     * Корень `characteristic_codes` матчится через производную формулу.
+     *
+     * @return void
+     */
+    public function testCharacteristicRootMatchesDerivedCharacteristic(): void
+    {
+        $scopes = new CharacterCheckScopes();
+        $slice = $this->slice(
+            [$this->state('distracted', [
+                'type' => 'check_advantage',
+                'amount' => -1,
+                'characteristic_codes' => ['attention'],
+            ])],
+            [
+                $this->characteristic('perception', 'min(attention, reaction)'),
+            ],
+        );
+        $sheet = $this->sheet(['distracted' => 1]);
+
+        self::assertSame(-1, $this->delta($scopes->advantages($slice, $sheet, null, 'perception', false)));
+        self::assertSame([], $scopes->advantages($slice, $sheet, null, 'willpower', false));
+    }
+
+    /**
+     * `per_unit` берёт величину строки, `max_abs` режет итог.
+     *
+     * @return void
+     */
+    public function testPerUnitAndMaxAbs(): void
+    {
+        $scopes = new CharacterCheckScopes();
+        $slice = $this->slice([$this->state('burden', [
+            'type' => 'check_advantage',
+            'amount' => 2,
+            'per_unit' => true,
+            'max_abs' => 4,
+        ])]);
+        $sheet = $this->sheet(['burden' => 3]);
+
+        self::assertSame(4, $this->delta($scopes->advantages($slice, $sheet, 'notice', null, false)));
+    }
+
+    /**
+     * `scale: sign` берёт знак состояния, а не его величину.
+     *
+     * @return void
+     */
+    public function testScaleSignUsesMagnitudeSign(): void
+    {
+        $scopes = new CharacterCheckScopes();
+        $slice = $this->slice([$this->state('weakness', [
+            'type' => 'check_advantage',
+            'amount' => -2,
+            'scale' => 'sign',
+        ])]);
+        $sheet = $this->sheet(['weakness' => 7]);
+
+        self::assertSame(-2, $this->delta($scopes->advantages($slice, $sheet, 'notice', null, false)));
+    }
+
+    /**
+     * Подавленное состояние не даёт преимуществ.
+     *
+     * @return void
+     */
+    public function testSuppressedStateGivesNothing(): void
+    {
+        $scopes = new CharacterCheckScopes();
+        $slice = $this->slice([$this->state('weak', [
+            'type' => 'check_advantage',
+            'amount' => -1,
+        ])]);
+        $sheet = [
+            'stateFields' => [
+                'weak' => ['total' => 1, 'rows' => [
+                    ['value' => 1, 'suppressed' => true],
+                ]],
+            ],
+        ];
+
+        self::assertSame([], $scopes->advantages($slice, $sheet, 'notice', null, false));
+    }
+
+    /**
+     * Подпись: внешность отдельно, остальное — состояние.
+     *
+     * @return void
+     */
+    public function testSourceLabels(): void
+    {
+        $scopes = new CharacterCheckScopes();
+        $slice = $this->slice([
+            $this->state('grace', [
+                'type' => 'check_advantage',
+                'amount' => 2,
+                'source_code' => 'appearance',
+            ], 'Grace'),
+            $this->state('fear', [
+                'type' => 'check_advantage',
+                'amount' => -1,
+            ], 'Fear'),
+        ]);
+        $sheet = [
+            'stateFields' => [
+                'grace' => ['total' => 1, 'rows' => [['value' => 1]]],
+                'fear' => ['total' => 1, 'rows' => [['value' => 1]]],
+            ],
+        ];
+
+        $entries = $scopes->advantages($slice, $sheet, 'notice', null, false);
+
+        self::assertContains(
+            ['source_code' => 'appearance', 'source_label' => 'внешность', 'delta' => 2],
+            $entries,
+        );
+        self::assertContains(
+            ['source_code' => 'fear', 'source_label' => 'Состояние (Fear)', 'delta' => -1],
+            $entries,
+        );
+    }
+
+    /**
+     * Без `stateFields` при непустых `states` — ошибка миграции.
+     *
+     * @return void
+     */
+    public function testMissingStateFieldsWithStatesThrows(): void
+    {
+        $scopes = new CharacterCheckScopes();
+        $slice = $this->slice([$this->state('weak', [
+            'type' => 'check_advantage',
+            'amount' => -1,
+        ])]);
+
+        $this->expectException(CharacterInvalidException::class);
+
+        $scopes->advantages($slice, ['states' => [['stateRuleCode' => 'weak', 'value' => 1]]], 'notice', null, false);
+    }
+
+    /**
+     * Пустой `stateFields` авторитетен даже при непустых `states`.
+     *
+     * @return void
+     */
+    public function testEmptyStateFieldsIsAuthoritative(): void
+    {
+        $scopes = new CharacterCheckScopes();
+        $slice = $this->slice([$this->state('weak', [
+            'type' => 'check_advantage',
+            'amount' => -1,
+        ])]);
+
+        self::assertSame([], $scopes->advantages(
+            $slice,
+            ['stateFields' => [], 'states' => [['stateRuleCode' => 'weak', 'value' => 1]]],
+            'notice',
+            null,
+            false,
+        ));
+    }
+
+    /**
+     * Сумма дельт записей.
+     *
+     * @param array<int, array{source_code: string, source_label: string, delta: int}> $entries Записи.
+     *
+     * @return int Сумма.
+     */
+    private function delta(array $entries): int
+    {
+        return array_sum(array_column($entries, 'delta'));
+    }
+
+    /**
+     * Проекция с одной строкой на состояние.
+     *
+     * @param array<string, int> $magnitudes Величины по коду.
+     *
+     * @return array<string, mixed> Лист.
+     */
+    private function sheet(array $magnitudes): array
+    {
+        $fields = [];
+        foreach ($magnitudes as $code => $value) {
+            $fields[$code] = ['total' => $value, 'rows' => [['value' => $value]]];
+        }
+
+        return ['stateFields' => $fields];
+    }
+
+    /**
+     * Срез с живыми правилами.
+     *
+     * @param array<int, CharacterResolvedRule> $states Состояния.
+     * @param array<int, CharacterResolvedRule> $characteristics Характеристики.
+     *
+     * @return CharacterRuleSlice Срез.
+     */
+    private function slice(array $states, array $characteristics = []): CharacterRuleSlice
+    {
+        return new CharacterRuleSlice(1, 1, 'world', [...$characteristics, ...$states], []);
+    }
+
+    /**
+     * Состояние с эффектом.
+     *
+     * @param string $code Код.
+     * @param array<string, mixed> $effect Эффект.
+     * @param string $name Имя.
+     *
+     * @return CharacterResolvedRule Правило.
+     */
+    private function state(string $code, array $effect, string $name = 'Name'): CharacterResolvedRule
+    {
+        return new CharacterResolvedRule(
+            new RuleVersionRecord(1, 1, $code, true, 'state', $name, '', [
+                'value_type' => 'number',
+                'aggregation' => 'sum',
+                'effects' => [$effect],
+            ], [], [], 'needs_work', '', DateTime::now()),
+            [],
+        );
+    }
+
+    /**
+     * Характеристика с формулой.
+     *
+     * @param string $code Код.
+     * @param string $formula Формула.
+     *
+     * @return CharacterResolvedRule Правило.
+     */
+    private function characteristic(string $code, string $formula): CharacterResolvedRule
+    {
+        return new CharacterResolvedRule(
+            new RuleVersionRecord(1, 1, $code, true, 'characteristic', $code, '', [
+                'formula' => $formula,
+            ], [], [], 'needs_work', '', DateTime::now()),
+            [],
+        );
+    }
+}

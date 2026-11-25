@@ -94,6 +94,28 @@ final class StateWorkingCopy
     }
 
     /**
+     * Цепочка damage цели `state_add`.
+     *
+     * Сначала строка текущей проекции, затем зафиксированный план: цель может
+     * ещё не иметь строки, но `state_modify` уже добавил её код в план.
+     *
+     * @param string $code Код цели.
+     *
+     * @return array<int, array{operation: string, value: int, decay?: array<string, mixed>}> Операции.
+     */
+    public function damageChain(string $code): array
+    {
+        foreach ($this->fields()[$code]['rows'] ?? [] as $row) {
+            $chain = is_array($row) ? ($row['damageModifiers'] ?? null) : null;
+            if (is_array($chain) && $chain !== []) {
+                return $chain;
+            }
+        }
+
+        return $this->plan->damageChain($code);
+    }
+
+    /**
      * Применяет операции Character и обновляет проекцию.
      *
      * @param list<array<string, mixed>> $operations Операции.

@@ -409,6 +409,83 @@ final class GameCheckRollTest extends TestCase
      * @return CharacterRuleSlice Срез.
      */
     /**
+     * Состояние даёт преимущество из эффективной проекции.
+     *
+     * @return void
+     */
+    public function testCheckAppliesStateAdvantageFromProjection(): void
+    {
+        $captured = null;
+        $slices = $this->createMock(ICharacterRuleSlices::class);
+        $slices->method('get')->willReturn($this->stateCheckSlice());
+        $mechanics = $this->createStub(IMechanics::class);
+        $mechanics->method('getList')->willReturn([]);
+        $rolls = $this->createStub(IMechanicRolls::class);
+        $rolls->method('roll')->willReturnCallback(
+            function (RollSpec $spec) use (&$captured): RollResult {
+                $captured = $spec;
+
+                return new RollResult($spec, [], [], [], [], 0, null);
+            },
+        );
+        $rolls->method('rate')->willReturn(new CheckRating(true, 1));
+        $contexts = $this->createStub(ICharacterFormulaContexts::class);
+        $contexts->method('build')->willReturn(new FormulaContext([
+            'charisma' => new CharacteristicNumber(3, 0),
+        ]));
+        $roll = new GameCheckRoll(
+            $slices,
+            $this->createStub(ICharacters::class),
+            $mechanics,
+            $rolls,
+            $contexts,
+        );
+
+        $roll->throwCheck(1, 1, 'notice', 'solo', [
+            'stateFields' => [
+                'attractiveness' => ['total' => 1, 'rows' => [['value' => 1]]],
+            ],
+        ], null);
+
+        self::assertInstanceOf(RollSpec::class, $captured);
+        $advantages = $captured->getAdvantages();
+        self::assertCount(1, $advantages);
+        self::assertSame('attractiveness', $advantages[0]->getSourceCode());
+        self::assertSame('Состояние (Attractiveness)', $advantages[0]->getSourceLabel());
+        self::assertSame(1, $advantages[0]->getDelta());
+    }
+
+    /**
+     * Сырые `states` без проекции — ошибка, а не молчаливое чтение.
+     *
+     * @return void
+     */
+    public function testCheckRejectsStatesWithoutProjection(): void
+    {
+        $slices = $this->createMock(ICharacterRuleSlices::class);
+        $slices->method('get')->willReturn($this->stateCheckSlice());
+        $mechanics = $this->createStub(IMechanics::class);
+        $mechanics->method('getList')->willReturn([]);
+        $contexts = $this->createStub(ICharacterFormulaContexts::class);
+        $contexts->method('build')->willReturn(new FormulaContext([
+            'charisma' => new CharacteristicNumber(3, 0),
+        ]));
+        $roll = new GameCheckRoll(
+            $slices,
+            $this->createStub(ICharacters::class),
+            $mechanics,
+            $this->createStub(IMechanicRolls::class),
+            $contexts,
+        );
+
+        $this->expectException(GameInvalidException::class);
+
+        $roll->throwCheck(1, 1, 'notice', 'solo', [
+            'states' => [['stateRuleCode' => 'attractiveness', 'value' => 1, 'id' => 1]],
+        ], null);
+    }
+
+    /**
      * Проверка на производное восприятие.
      *
      * @return CharacterRuleSlice Срез.
@@ -460,6 +537,72 @@ final class GameCheckRollTest extends TestCase
                         'data' => ['diceCount' => 1, 'dieFaces' => 6, 'efficiency' => 3],
                     ],
                 ]]), []),
+            ],
+            [],
+        );
+    }
+
+    /**
+     * Проверка на характеристику с состоянием check_advantage.
+     *
+     * @return CharacterRuleSlice Срез.
+     */
+    private function stateCheckSlice(): CharacterRuleSlice
+    {
+        $flags = [
+            'damage_endurance' => false,
+            'willpower' => false,
+            'concentration_threshold' => false,
+            'concentration_token' => false,
+            'unstable_roll' => false,
+            'initiative' => false,
+            'dodge_soak' => false,
+        ];
+
+        return new CharacterRuleSlice(
+            1,
+            1,
+            'world',
+            [
+                new CharacterResolvedRule(
+                    $this->ruleRecord('charisma', 'characteristic', 'Charisma', [
+                        ...$flags,
+                        'automatic' => true,
+                    ]),
+                    [],
+                ),
+                new CharacterResolvedRule(
+                    $this->ruleRecord('attractiveness', 'state', 'Attractiveness', [
+                        'value_type' => 'number',
+                        'aggregation' => 'sum',
+                        'effects' => [[
+                            'type' => 'check_advantage',
+                            'amount' => 1,
+                            'characteristic_codes' => ['charisma'],
+                        ]],
+                    ]),
+                    [],
+                ),
+                new CharacterResolvedRule(
+                    $this->ruleRecord('notice', 'check', 'Notice', [
+                        'allow_characteristic_override' => false,
+                        'characteristic_code' => 'charisma',
+                        'allowed_modes' => 'solo',
+                        'ordinary_root' => true,
+                        'concentration_token' => false,
+                        'willpower' => false,
+                        'unstable_check' => false,
+                        'hit_check' => false,
+                        'difficulty_input' => ['kind' => 'none', 'state_code' => ''],
+                    ], [[
+                        'mechanic_id' => 5,
+                        'mechanic_payload' => [
+                            'type' => 'roll',
+                            'data' => ['diceCount' => 1, 'dieFaces' => 6, 'efficiency' => 3],
+                        ],
+                    ]]),
+                    [],
+                ),
             ],
             [],
         );

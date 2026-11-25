@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Tests;
 
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheetEngines;
+use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Service\GameNpcSheetRefresh;
 use PHPUnit\Framework\TestCase;
 
@@ -70,6 +71,47 @@ final class GameNpcSheetRefreshTest extends TestCase
         ]);
 
         self::assertSame([$previous[1]], $version['sheet']['states']);
+    }
+
+    /**
+     * Строгий пересчёт отдаёт лист с проекцией состояний.
+     *
+     * @return void
+     */
+    public function testApplyOrFailReturnsStateFields(): void
+    {
+        $version = (new GameNpcSheetRefresh($this->engine([
+            'sheet' => [
+                'stateFields' => ['wound' => ['total' => 1, 'rows' => [['value' => 1]]]],
+                'money' => 0,
+            ],
+        ])))->applyOrFail([
+            'spaceId' => 13,
+            'rulesRevision' => 50,
+            'choices' => ['name' => 'Колдунец'],
+            'sheet' => ['states' => [], 'money' => 0],
+        ]);
+
+        self::assertArrayHasKey('stateFields', $version['sheet']);
+    }
+
+    /**
+     * Без свежей проекции строгий пересчёт не откатывается на снимок.
+     *
+     * @return void
+     */
+    public function testApplyOrFailRejectsSheetWithoutStateFields(): void
+    {
+        $this->expectException(GameInvalidException::class);
+
+        (new GameNpcSheetRefresh($this->engine([
+            'sheet' => ['characteristics' => [], 'money' => 0],
+        ])))->applyOrFail([
+            'spaceId' => 13,
+            'rulesRevision' => 50,
+            'choices' => ['name' => 'Колдунец'],
+            'sheet' => ['states' => [], 'money' => 0],
+        ]);
     }
 
     /**

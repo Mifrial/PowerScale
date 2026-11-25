@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 402,
-        "plans": 272,
+        "documents": 403,
+        "plans": 273,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 8,
             "specs": 22,
-            "tr": 304,
+            "tr": 305,
             "tz": 2
         },
         "byZoneState": {
@@ -73,7 +73,7 @@
                 "нет": 27,
                 "СДЕЛАНО": 188,
                 "ОТЛОЖЕН": 4,
-                "В РАБОТЕ": 15,
+                "В РАБОТЕ": 16,
                 "ЧАСТИЧНО": 42,
                 "ПЛАН": 14,
                 "СНИМОК": 13,
@@ -89,7 +89,7 @@
             "нет": 58,
             "СДЕЛАНО": 190,
             "ПЛАН": 17,
-            "В РАБОТЕ": 16,
+            "В РАБОТЕ": 17,
             "ОТЛОЖЕН": 8,
             "ЧАСТИЧНО": 42,
             "ОТМЕНЁН": 1
@@ -337,20 +337,20 @@
             }
         },
         "—": {
-            "docs": 157,
+            "docs": 158,
             "state": {
                 "СНИМОК": 62,
                 "нет": 47,
                 "СДЕЛАНО": 25,
                 "ПЛАН": 8,
-                "В РАБОТЕ": 4,
+                "В РАБОТЕ": 5,
                 "ОТЛОЖЕН": 5,
                 "ЧАСТИЧНО": 6
             },
             "layer": {
-                "PHP": 21,
+                "PHP": 22,
                 "НИГДЕ": 10,
-                "VUE": 26,
+                "VUE": 27,
                 "МОК": 13
             }
         }
@@ -8003,8 +8003,8 @@
             ],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 33632,
-            "lines": 266,
+            "bytes": 34680,
+            "lines": 267,
             "modules": [
                 "Roleplay/Rule"
             ],
@@ -10229,14 +10229,37 @@
             ],
             "basis": "PHP",
             "date": null,
-            "bytes": 239892,
-            "lines": 2650,
+            "bytes": 243357,
+            "lines": 2693,
             "modules": [],
             "linksCount": 3,
             "brokenLinks": [],
             "backlinks": [
-                "docs/tr/TR.md"
+                "docs/tr/TR.md",
+                "docs/tr/state-model-plan-02-integration-gaps.md",
+                "docs/tr/teron-plan-02-generic-primitives.md"
             ]
+        },
+        {
+            "path": "docs/tr/state-model-plan-02-integration-gaps.md",
+            "title": "План 02 — закрытие пробелов интеграции состояний",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~, 2026-11-25 — G1, G3 и G2a (PHP) реализованы; TS-паритет, G2b и `checkScopes` впереди.",
+            "layers": [
+                "PHP",
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-25",
+            "bytes": 61675,
+            "lines": 378,
+            "modules": [],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": []
         },
         {
             "path": "docs/tr/teron-concept-01-fea.md",
@@ -10276,13 +10299,14 @@
             ],
             "basis": "МОК",
             "date": null,
-            "bytes": 5758,
-            "lines": 49,
+            "bytes": 6823,
+            "lines": 57,
             "modules": [],
             "linksCount": 3,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/state-model-plan-01-universal-states.md",
+                "docs/tr/state-model-plan-02-integration-gaps.md",
                 "docs/tr/teron-concept-03-woody-flesh.md",
                 "docs/tr/teron-concept-04-bark-and-armor.md",
                 "docs/tr/teron-concept.md"
@@ -10301,16 +10325,16 @@
             ],
             "basis": "МОК",
             "date": null,
-            "bytes": 4901,
+            "bytes": 5562,
             "lines": 47,
             "modules": [],
             "linksCount": 4,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/state-model-plan-01-universal-states.md",
+                "docs/tr/state-model-plan-02-integration-gaps.md",
                 "docs/tr/teron-concept-04-bark-and-armor.md",
-                "docs/tr/teron-concept.md",
-                "docs/tr/teron-plan-02-generic-primitives.md"
+                "docs/tr/teron-concept.md"
             ]
         },
         {
@@ -10348,8 +10372,8 @@
             ],
             "basis": "МОК",
             "date": "2026-11-21",
-            "bytes": 14445,
-            "lines": 125,
+            "bytes": 15489,
+            "lines": 129,
             "modules": [],
             "linksCount": 5,
             "brokenLinks": [],
@@ -10396,21 +10420,22 @@
             "kind": "plan",
             "state": "ПЛАН",
             "stateSource": "token",
-            "statusRaw": "~ПЛАН~ — план открыт 2026-11-22 после закрытия T0. Q36 принят; Q37 уточнён (без потолка 3); Q38 отвергнут и пересматривается.",
+            "statusRaw": "~ПЛАН~ — план переписан 2026-11-25 после рефакторинга состояний (ревизия 81); решения Q36/Q37/Q49–Q53 приняты. Q38 отклонён.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-11-22",
-            "bytes": 13033,
-            "lines": 148,
+            "date": "2026-11-25",
+            "bytes": 21785,
+            "lines": 169,
             "modules": [],
             "linksCount": 5,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/state-model-plan-01-universal-states.md",
+                "docs/tr/state-model-plan-02-integration-gaps.md",
                 "docs/tr/teron-roadmap.md"
             ]
         },
@@ -10429,8 +10454,8 @@
             ],
             "basis": "МОК",
             "date": "2026-11-22",
-            "bytes": 9523,
-            "lines": 71,
+            "bytes": 10349,
+            "lines": 72,
             "modules": [],
             "linksCount": 3,
             "brokenLinks": [],

@@ -14,6 +14,7 @@ use Mifrial\Roleplay\Character\Interface\Service\ICharacterFormulaContexts;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacters;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterCheckScopes;
 use Mifrial\Roleplay\Game\Dto\GameCheckThrowOverride;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Mechanic\Constant\AdvantageSourceLabels;
@@ -29,11 +30,8 @@ use Mifrial\Roleplay\Mechanic\Dto\SizedBase;
 use Mifrial\Roleplay\Mechanic\Interface\Service\IMechanicRolls;
 use Mifrial\Roleplay\Mechanic\Interface\Service\IMechanics;
 use Mifrial\Roleplay\Mechanic\Service\DimensionalCheckNormalizer;
-use Mifrial\Roleplay\Rule\Dto\Spec\CharacteristicSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\CheckRollPool;
 use Mifrial\Roleplay\Rule\Dto\Spec\CheckSpec;
-use Mifrial\Roleplay\Rule\Dto\Spec\State\CheckAdvantageEffect;
-use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
@@ -46,6 +44,8 @@ final class GameCheckRoll
     private readonly GameCheckChain $chains;
 
     private readonly DimensionalCheckNormalizer $normalizer;
+
+    private readonly CharacterCheckScopes $scopes;
 
     /**
      * Создаёт расчёт.
@@ -70,6 +70,7 @@ final class GameCheckRoll
         $this->chains = new GameCheckChain();
         $this->specs = new GameCheckSpecs($slices, $characters, $sheets, $this->chains);
         $this->normalizer = new DimensionalCheckNormalizer();
+        $this->scopes = new CharacterCheckScopes();
     }
 
     /**
@@ -324,6 +325,7 @@ final class GameCheckRoll
      * Бросок одной стороны совместной проверки.
      *
      * @param CharacterRuleSlice $slice Срез.
+     * @param string $ruleCode Код проверки.
      * @param CheckSpec $check Карточка.
      * @param array{characteristic: string|null, attached: array<int, string>} $chain Цепочка.
      * @param array<int, MechanicBinding> $bindings Механики.
@@ -338,6 +340,7 @@ final class GameCheckRoll
      */
     private function rolledSide(
         CharacterRuleSlice $slice,
+        string $ruleCode,
         CheckSpec $check,
         array $chain,
         array $bindings,
@@ -346,13 +349,19 @@ final class GameCheckRoll
         array $sheet,
         ?GameCheckThrowOverride $override,
     ): RollResult {
-        $pool = $this->poolOf($chain['characteristic'], $sheet, $payload, $override);
+        $characteristic = $chain['characteristic'];
+        if ($override !== null && $override->characteristicCode !== null) {
+            $characteristic = $override->characteristicCode;
+        }
+
+        $pool = $this->poolOf($characteristic, $sheet, $payload, $override);
 
         return $this->rollPool(
             $pool,
             $slice,
             $sheet,
-            $chain['characteristic'],
+            $ruleCode,
+            $characteristic,
             $check,
             $override,
             $efficiency,
@@ -368,7 +377,7 @@ final class GameCheckRoll
      * @param int $rulesRevision Ревизия.
      * @param string $ruleCode Код проверки.
      *
-     * @return array{slice: CharacterRuleSlice, check: CheckSpec, chain: array<string, mixed>, bindings: array<int, MechanicBinding>, payload: RollMechanicPayload, efficiency: DimensionalNumber} Контекст.
+     * @return array{slice: CharacterRuleSlice, ruleCode: string, check: CheckSpec, chain: array<string, mixed>, bindings: array<int, MechanicBinding>, payload: RollMechanicPayload, efficiency: DimensionalNumber} Контекст.
      *
      * @throws GameInvalidException Если карточка, режим или пул чужие.
      * @throws CharacterNotFoundException Если ревизии нет.
@@ -383,6 +392,7 @@ final class GameCheckRoll
 
         return [
             'slice' => $slice,
+            'ruleCode' => $ruleCode,
             'check' => $check,
             'chain' => $chain,
             'bindings' => $bindings,
@@ -421,8 +431,22 @@ final class GameCheckRoll
         $payload = $this->rollPayload($bindings);
 
         return [
-            'initiator' => $this->contextOf($slice, $initiatorCheck, $initiatorChain, $bindings, $payload),
-            'opponent' => $this->contextOf($slice, $opponentCheck, $opponentChain, $bindings, $payload),
+            'initiator' => $this->contextOf(
+                $slice,
+                $initiatorRuleCode,
+                $initiatorCheck,
+                $initiatorChain,
+                $bindings,
+                $payload,
+            ),
+            'opponent' => $this->contextOf(
+                $slice,
+                $opponentRuleCode,
+                $opponentCheck,
+                $opponentChain,
+                $bindings,
+                $payload,
+            ),
         ];
     }
 
@@ -430,6 +454,7 @@ final class GameCheckRoll
      * Контекст одной стороны.
      *
      * @param CharacterRuleSlice $slice Срез.
+     * @param string $ruleCode Код проверки.
      * @param CheckSpec $check Карточка.
      * @param array<string, mixed> $chain Цепочка.
      * @param array<int, MechanicBinding> $bindings Механики.
@@ -439,6 +464,7 @@ final class GameCheckRoll
      */
     private function contextOf(
         CharacterRuleSlice $slice,
+        string $ruleCode,
         CheckSpec $check,
         array $chain,
         array $bindings,
@@ -446,6 +472,7 @@ final class GameCheckRoll
     ): array {
         return [
             'slice' => $slice,
+            'ruleCode' => $ruleCode,
             'check' => $check,
             'chain' => $chain,
             'bindings' => $bindings,
@@ -469,6 +496,7 @@ final class GameCheckRoll
     {
         return $this->rolledSide(
             $context['slice'],
+            $context['ruleCode'],
             $context['check'],
             $context['chain'],
             $context['bindings'],
@@ -537,7 +565,7 @@ final class GameCheckRoll
      */
     private function hitAdvantages(CharacterRuleSlice $slice, array $sheet, array $advantages): array
     {
-        return array_merge($this->stateAdvantages($slice, $sheet, null, true), $advantages);
+        return array_merge($this->stateAdvantages($slice, $sheet, null, null, true), $advantages);
     }
 
     /**
@@ -770,8 +798,13 @@ final class GameCheckRoll
         $this->chains->assertFlow($check, $flow);
         $chain = $this->chains->chain($slice, $check, $ruleCode, $forced !== null);
         $bindings = $this->bindings($slice);
+        $characteristic = $chain['characteristic'];
+        if ($override !== null && $override->characteristicCode !== null) {
+            $characteristic = $override->characteristicCode;
+        }
+
         $pool = $this->poolOf(
-            $chain['characteristic'],
+            $characteristic,
             $sheet,
             $this->rollPayload($bindings),
             $override,
@@ -782,7 +815,8 @@ final class GameCheckRoll
             $pool,
             $slice,
             $sheet,
-            $chain['characteristic'],
+            $ruleCode,
+            $characteristic,
             $check,
             $override,
             $this->efficiency($check),
@@ -807,6 +841,7 @@ final class GameCheckRoll
      * @param array{diceCount: int, dieFaces: int, size: int} $pool Пул.
      * @param CharacterRuleSlice $slice Срез.
      * @param array<string, mixed> $sheet Лист.
+     * @param string $ruleCode Код проверки.
      * @param string|null $characteristic Характеристика.
      * @param CheckSpec $check Карточка.
      * @param GameCheckThrowOverride|null $override Смена пула.
@@ -820,6 +855,7 @@ final class GameCheckRoll
         array $pool,
         CharacterRuleSlice $slice,
         array $sheet,
+        string $ruleCode,
         ?string $characteristic,
         CheckSpec $check,
         ?GameCheckThrowOverride $override,
@@ -833,7 +869,14 @@ final class GameCheckRoll
                 $pool['dieFaces'],
                 $override->efficiency ?? $efficiency->getBase(),
                 $pool['size'] + ($override->efficiencySize ?? 0),
-                $this->advantagesOf($override, $slice, $sheet, $characteristic, $check->isHitCheck()),
+                $this->advantagesOf(
+                    $override,
+                    $slice,
+                    $sheet,
+                    $ruleCode,
+                    $characteristic,
+                    $check->isHitCheck(),
+                ),
                 $override?->efficiency !== null || $this->hasExplicitEfficiency($check),
             ),
             static fn (): float => mt_rand(0, mt_getrandmax() - 1) / mt_getrandmax(),
@@ -900,6 +943,7 @@ final class GameCheckRoll
      * @param GameCheckThrowOverride|null $override Смена или null.
      * @param CharacterRuleSlice|null $slice Срез или null.
      * @param array<string, mixed>|null $sheet Лист или null.
+     * @param string|null $checkCode Код проверки или null.
      * @param string|null $characteristicCode Характеристика или null.
      * @param bool $hit Попадание.
      *
@@ -909,6 +953,7 @@ final class GameCheckRoll
         ?GameCheckThrowOverride $override,
         ?CharacterRuleSlice $slice = null,
         ?array $sheet = null,
+        ?string $checkCode = null,
         ?string $characteristicCode = null,
         bool $hit = false,
     ): array {
@@ -928,190 +973,49 @@ final class GameCheckRoll
         }
 
         if ($slice !== null && is_array($sheet)) {
-            array_push($rows, ...$this->stateAdvantages($slice, $sheet, $characteristicCode, $hit));
+            array_push(
+                $rows,
+                ...$this->stateAdvantages($slice, $sheet, $checkCode, $characteristicCode, $hit),
+            );
         }
 
         return $rows;
     }
 
     /**
-     * Помехи состояний на попадание или характеристику и её производные.
+     * Помехи состояний через общий Character-резолвер.
      *
      * @param CharacterRuleSlice $slice Срез.
      * @param array<string, mixed> $sheet Лист.
+     * @param string|null $checkCode Код проверки или null.
      * @param string|null $characteristicCode Характеристика проверки или null.
      * @param bool $hit Попадание.
      *
      * @return array<int, RollAdvantage> Записи.
+     *
+     * @throws GameInvalidException Если проекция состояний битая.
      */
     private function stateAdvantages(
         CharacterRuleSlice $slice,
         array $sheet,
+        ?string $checkCode,
         ?string $characteristicCode,
         bool $hit,
     ): array {
-        $states = $sheet['states'] ?? [];
-        if (!is_array($states)) {
-            return [];
+        try {
+            $entries = $this->scopes->advantages($slice, $sheet, $checkCode, $characteristicCode, $hit);
+        } catch (CharacterInvalidException $exception) {
+            throw new GameInvalidException('Game check state fields are invalid', $exception);
         }
 
-        $rows = [];
-        foreach ($states as $state) {
-            array_push($rows, ...$this->stateRows($slice, $state, $characteristicCode, $hit));
-        }
-
-        return $rows;
-    }
-
-    /**
-     * Помехи одного состояния.
-     *
-     * @param CharacterRuleSlice $slice Срез.
-     * @param mixed $state Состояние листа.
-     * @param string|null $characteristicCode Характеристика проверки или null.
-     * @param bool $hit Попадание.
-     *
-     * @return array<int, RollAdvantage> Записи.
-     */
-    private function stateRows(
-        CharacterRuleSlice $slice,
-        mixed $state,
-        ?string $characteristicCode,
-        bool $hit,
-    ): array {
-        if (!is_array($state)) {
-            return [];
-        }
-
-        $code = $state['stateRuleCode'] ?? null;
-        $spec = is_string($code) ? $slice->findLive($code)?->getSpec() : null;
-        if (!$spec instanceof StateSpec) {
-            return [];
-        }
-
-        $units = is_int($state['value'] ?? null) ? $state['value'] : 1;
-        $rows = [];
-        foreach ($spec->getEffects() as $effect) {
-            $row = $this->effectRow($slice, $code, $effect, $units, $characteristicCode, $hit);
-            if ($row !== null) {
-                $rows[] = $row;
-            }
-        }
-
-        return $rows;
-    }
-
-    /**
-     * Помеха одного эффекта или null.
-     *
-     * @param CharacterRuleSlice $slice Срез.
-     * @param string $code Код состояния.
-     * @param mixed $effect Эффект.
-     * @param int $units Единицы состояния.
-     * @param string|null $characteristicCode Характеристика проверки или null.
-     * @param bool $hit Попадание.
-     *
-     * @return RollAdvantage|null Помеха или null.
-     */
-    private function effectRow(
-        CharacterRuleSlice $slice,
-        string $code,
-        mixed $effect,
-        int $units,
-        ?string $characteristicCode,
-        bool $hit,
-    ): ?RollAdvantage {
-        if (
-            !$effect instanceof CheckAdvantageEffect
-            || !$this->advantageMatches($slice, $effect, $characteristicCode, $hit)
-        ) {
-            return null;
-        }
-
-        $delta = $effect->getAmount() * ($effect->isPerUnit() ? $units : 1);
-        $max = $effect->getMaxAbs();
-        if ($max !== null) {
-            $delta = max(-$max, min($max, $delta));
-        }
-
-        return $delta === 0 ? null : new RollAdvantage($code, $delta, $slice->findLive($code)?->getName());
-    }
-
-    /**
-     * Эффект относится к этому броску.
-     *
-     * @param CharacterRuleSlice $slice Срез.
-     * @param CheckAdvantageEffect $effect Эффект.
-     * @param string|null $characteristicCode Характеристика.
-     * @param bool $hit Попадание.
-     *
-     * @return bool true, если помеха входит в бросок.
-     */
-    private function advantageMatches(
-        CharacterRuleSlice $slice,
-        CheckAdvantageEffect $effect,
-        ?string $characteristicCode,
-        bool $hit,
-    ): bool {
-        if ($hit && $effect->isIncludesHit()) {
-            return true;
-        }
-
-        if ($characteristicCode === null) {
-            return false;
-        }
-
-        return $this->dependsOnAny($slice, $characteristicCode, $effect->getCharacteristicCodes());
-    }
-
-    /**
-     * Характеристика зависит хотя бы от одного корня.
-     *
-     * @param CharacterRuleSlice $slice Срез.
-     * @param string $code Проверяемая характеристика.
-     * @param array<int, string> $roots Корни эффекта.
-     *
-     * @return bool true, если зависит.
-     */
-    private function dependsOnAny(CharacterRuleSlice $slice, string $code, array $roots): bool
-    {
-        foreach ($roots as $root) {
-            if ($this->dependsOn($slice, $code, $root)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Код сам или формула min/max от корня.
-     *
-     * @param CharacterRuleSlice $slice Срез.
-     * @param string $code Проверяемая характеристика.
-     * @param string $root Корень эффекта.
-     * @param array<string, bool> $seen Уже пройденные коды.
-     *
-     * @return bool true, если зависит.
-     */
-    private function dependsOn(CharacterRuleSlice $slice, string $code, string $root, array $seen = []): bool
-    {
-        if ($code === $root || isset($seen[$code])) {
-            return $code === $root;
-        }
-
-        $seen[$code] = true;
-        $spec = $slice->findLive($code)?->getSpec();
-        $formula = $spec instanceof CharacteristicSpec ? $spec->getFormula() : null;
-        if (
-            !is_string($formula)
-            || preg_match('/^(?:min|max)\(\s*([^,]+)\s*,\s*([^)]+)\)$/i', trim($formula), $match) !== 1
-        ) {
-            return false;
-        }
-
-        return $this->dependsOn($slice, trim($match[1]), $root, $seen)
-            || $this->dependsOn($slice, trim($match[2]), $root, $seen);
+        return array_map(
+            static fn (array $entry): RollAdvantage => new RollAdvantage(
+                $entry['source_code'],
+                $entry['delta'],
+                $entry['source_label'],
+            ),
+            $entries,
+        );
     }
 
     /**

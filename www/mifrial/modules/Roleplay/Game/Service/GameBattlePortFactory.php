@@ -19,6 +19,7 @@ use Mifrial\Roleplay\Character\Interface\Service\ICharacterFormulaContexts;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacters;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
+use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheetEngines;
 use Mifrial\Roleplay\Game\Interface\Container\IGameContainer;
 use Mifrial\Roleplay\Game\Interface\Service\IGameBattles;
 use Mifrial\Roleplay\Game\Interface\Service\IGames;
@@ -53,7 +54,11 @@ final class GameBattlePortFactory
     public function create(IServiceLocator $serviceLocator): IGameBattles
     {
         $gateway = $this->smartTableGateway($serviceLocator);
-        $order = new GameBattleOrder($this->checkRoll($serviceLocator), new GameNpcRepository($gateway));
+        $order = new GameBattleOrder(
+            $this->checkRoll($serviceLocator),
+            new GameNpcRepository($gateway),
+            $this->refresh($serviceLocator),
+        );
 
         return new GameBattles(
             $this->games($serviceLocator),
@@ -105,7 +110,11 @@ final class GameBattlePortFactory
             $this->userAccess($serviceLocator),
             new GameBattleInitiatives(
                 new GameBattleRepository($gateway),
-                new GameBattleOrder($this->checkRoll($serviceLocator), new GameNpcRepository($gateway)),
+                new GameBattleOrder(
+                    $this->checkRoll($serviceLocator),
+                    new GameNpcRepository($gateway),
+                    $this->refresh($serviceLocator),
+                ),
                 $this->access($serviceLocator, $gateway),
                 $this->ledger($gateway),
             ),
@@ -216,6 +225,22 @@ final class GameBattlePortFactory
             $this->port($serviceLocator, IMechanicContainer::class, IMechanicRolls::class),
             $this->port($serviceLocator, ICharacterContainer::class, ICharacterFormulaContexts::class),
             $this->port($serviceLocator, ICharacterContainer::class, ICharacterSheets::class),
+        );
+    }
+
+    /**
+     * Свежий лист NPC для проверки и инициативы.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameNpcSheetRefresh Пересчёт.
+     *
+     * @throws KernelException Если порта нет.
+     */
+    private function refresh(IServiceLocator $serviceLocator): GameNpcSheetRefresh
+    {
+        return new GameNpcSheetRefresh(
+            $this->port($serviceLocator, ICharacterContainer::class, ICharacterSheetEngines::class),
         );
     }
 

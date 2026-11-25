@@ -433,6 +433,381 @@ final class RuleRevisionSpecGuardTest extends TestCase
     }
 
     /**
+     * state_modify damage на цель state_add публикуется.
+     *
+     * @return void
+     */
+    public function testStateModifyDamageOnStateAddOutputPasses(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('blood-loss', new RuleVersionBody('state', 'Кровопотеря', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('wound', new RuleVersionBody('state', 'Рана', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'effects' => [[
+                        'type' => 'state_modify',
+                        'target_state_code' => 'blood-loss',
+                        'target' => 'damage',
+                        'operation' => 'divide',
+                        'value' => ['type' => 'fixed', 'value' => 2],
+                    ]],
+                    'ticks' => [[
+                        'type' => 'state_add',
+                        'target_state_code' => 'blood-loss',
+                        'amount' => ['type' => 'fixed', 'value' => 1],
+                    ]],
+                ], [], [], 'needs_work')),
+            ], null);
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            self::fail(json_encode($exception->getErrorDetails(), JSON_UNESCAPED_UNICODE));
+        }
+
+        self::assertTrue(true);
+    }
+
+    /**
+     * DOT и state_add в одной цели не дают однозначный damage-выход.
+     *
+     * @return void
+     */
+    public function testStateModifyDamageWithDotAndStateAddRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('crush', new RuleVersionBody('damage_type', 'Crush', '', [
+                    'forms' => ['genitive' => 'crush', 'dative' => 'crush'],
+                    'defense_ignored' => false,
+                    'modifies_spell_difficulty' => false,
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('blood-loss', new RuleVersionBody('state', 'Кровопотеря', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'ticks' => [[
+                        'type' => 'damage_over_time',
+                        'damage' => ['kind' => 'fixed', 'amount' => 1],
+                        'damage_type_code' => 'crush',
+                    ]],
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('wound', new RuleVersionBody('state', 'Рана', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'effects' => [[
+                        'type' => 'state_modify',
+                        'target_state_code' => 'blood-loss',
+                        'target' => 'damage',
+                        'operation' => 'divide',
+                        'value' => ['type' => 'fixed', 'value' => 2],
+                    ]],
+                    'ticks' => [[
+                        'type' => 'state_add',
+                        'target_state_code' => 'blood-loss',
+                        'amount' => ['type' => 'fixed', 'value' => 1],
+                    ]],
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('damage with DOT and state_add must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            $messages = [];
+            foreach ($exception->getErrorDetails()['problems'] as $problem) {
+                $messages = [...$messages, ...$problem['messages']];
+            }
+
+            self::assertContains(
+                'state.effects.state_modify: target damage не различает damage_over_time и state_add у цели',
+                $messages,
+            );
+        }
+    }
+
+    /**
+     * DOT с damage.kind value не является damage-выходом.
+     *
+     * @return void
+     */
+    public function testStateModifyDamageValueDotRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('crush', new RuleVersionBody('damage_type', 'Crush', '', [
+                    'forms' => ['genitive' => 'crush', 'dative' => 'crush'],
+                    'defense_ignored' => false,
+                    'modifies_spell_difficulty' => false,
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('blood-loss', new RuleVersionBody('state', 'Кровопотеря', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'ticks' => [[
+                        'type' => 'damage_over_time',
+                        'damage' => ['kind' => 'value'],
+                        'damage_type_code' => 'crush',
+                    ]],
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('wound', new RuleVersionBody('state', 'Рана', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'effects' => [[
+                        'type' => 'state_modify',
+                        'target_state_code' => 'blood-loss',
+                        'target' => 'damage',
+                        'operation' => 'divide',
+                        'value' => ['type' => 'fixed', 'value' => 2],
+                    ]],
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('damage kind value must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            $messages = [];
+            foreach ($exception->getErrorDetails()['problems'] as $problem) {
+                $messages = [...$messages, ...$problem['messages']];
+            }
+
+            self::assertContains(
+                'state.effects.state_modify: target damage запрещён при damage.kind value',
+                $messages,
+            );
+        }
+    }
+
+    /**
+     * Грант state_modify damage на цель state_add публикуется.
+     *
+     * @return void
+     */
+    public function testGrantStateModifyDamageOnStateAddOutputPasses(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('blood-loss', new RuleVersionBody('state', 'Кровопотеря', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('wound', new RuleVersionBody('state', 'Рана', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'ticks' => [[
+                        'type' => 'state_add',
+                        'target_state_code' => 'blood-loss',
+                        'amount' => ['type' => 'fixed', 'value' => 1],
+                    ]],
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('woody-flesh', new RuleVersionBody('ability', 'Древесная плоть', '', [
+                    'type' => 'trait',
+                    'zones' => [],
+                    'requirements' => [],
+                    'parent_ability_code' => null,
+                    'grants' => [[
+                        'level' => 1,
+                        'grants' => [[
+                            'type' => 'state_modify',
+                            'target_state_code' => 'blood-loss',
+                            'target' => 'damage',
+                            'operation' => 'divide',
+                            'value' => ['type' => 'fixed', 'value' => 2],
+                            'source_code' => 'from-wooden-flesh',
+                            'permanent' => true,
+                        ]],
+                    ]],
+                ], [], [], 'needs_work')),
+            ], null);
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            self::fail(json_encode($exception->getErrorDetails(), JSON_UNESCAPED_UNICODE));
+        }
+
+        self::assertTrue(true);
+    }
+
+    /**
+     * Dimensional-параметр DOT не является damage-выходом.
+     *
+     * @return void
+     */
+    public function testStateModifyDamageDimensionalDotRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('crush', new RuleVersionBody('damage_type', 'Crush', '', [
+                    'forms' => ['genitive' => 'crush', 'dative' => 'crush'],
+                    'defense_ignored' => false,
+                    'modifies_spell_difficulty' => false,
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('blood-loss', new RuleVersionBody('state', 'Кровопотеря', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'parameters' => [[
+                        'code' => 'strength',
+                        'type' => 'dimensional',
+                        'default' => ['base' => 3, 'size' => 0],
+                    ]],
+                    'ticks' => [[
+                        'type' => 'damage_over_time',
+                        'damage' => ['kind' => 'parameter', 'parameter' => 'strength'],
+                        'damage_type_code' => 'crush',
+                    ]],
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('wound', new RuleVersionBody('state', 'Рана', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'effects' => [[
+                        'type' => 'state_modify',
+                        'target_state_code' => 'blood-loss',
+                        'target' => 'damage',
+                        'operation' => 'divide',
+                        'value' => ['type' => 'fixed', 'value' => 2],
+                    ]],
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('dimensional damage parameter must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            $messages = [];
+            foreach ($exception->getErrorDetails()['problems'] as $problem) {
+                $messages = [...$messages, ...$problem['messages']];
+            }
+
+            self::assertContains(
+                'state.effects.state_modify: target damage не меняет dimensional-урон',
+                $messages,
+            );
+        }
+    }
+
+    /**
+     * Несколько DOT у цели делают period неоднозначным.
+     *
+     * @return void
+     */
+    public function testStateModifyPeriodWithTwoDotsRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('crush', new RuleVersionBody('damage_type', 'Crush', '', [
+                    'forms' => ['genitive' => 'crush', 'dative' => 'crush'],
+                    'defense_ignored' => false,
+                    'modifies_spell_difficulty' => false,
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('burning', new RuleVersionBody('state', 'Горение', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'ticks' => [
+                        [
+                            'type' => 'damage_over_time',
+                            'damage' => ['kind' => 'fixed', 'amount' => 1],
+                            'damage_type_code' => 'crush',
+                        ],
+                        [
+                            'type' => 'damage_over_time',
+                            'damage' => ['kind' => 'fixed', 'amount' => 2],
+                            'damage_type_code' => 'crush',
+                        ],
+                    ],
+                ], [], [], 'needs_work')),
+                RuleCommitEntry::put('ward', new RuleVersionBody('state', 'Оберег', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'effects' => [[
+                        'type' => 'state_modify',
+                        'target_state_code' => 'burning',
+                        'target' => 'period',
+                        'operation' => 'multiply',
+                        'value' => ['type' => 'fixed', 'value' => 2],
+                    ]],
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('two DOTs must reject period');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            $messages = [];
+            foreach ($exception->getErrorDetails()['problems'] as $problem) {
+                $messages = [...$messages, ...$problem['messages']];
+            }
+
+            self::assertContains(
+                'state.effects.state_modify: period требует одно damage_over_time у цели',
+                $messages,
+            );
+        }
+    }
+
+    /**
+     * check_advantage состояния ссылается только на живую проверку.
+     *
+     * @return void
+     */
+    public function testCheckAdvantageUnknownCheckRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('attractiveness', new RuleVersionBody('state', 'Привлекательность', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'effects' => [[
+                        'type' => 'check_advantage',
+                        'amount' => 1,
+                        'check_codes' => ['missing-check'],
+                    ]],
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('unknown check_advantage reference must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            $messages = [];
+            foreach ($exception->getErrorDetails()['problems'] as $problem) {
+                $messages = [...$messages, ...$problem['messages']];
+            }
+
+            self::assertContains(
+                'state.effects.check_advantage: проверка «missing-check» не найдена',
+                $messages,
+            );
+        }
+    }
+
+    /**
+     * check_advantage гранта ссылается только на живую проверку.
+     *
+     * @return void
+     */
+    public function testGrantCheckAdvantageUnknownCheckRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, $this->abilityEntries([
+                'type' => 'trait',
+                'zones' => [],
+                'requirements' => [],
+                'parent_ability_code' => null,
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [[
+                        'type' => 'check_advantage',
+                        'amount' => 1,
+                        'check_codes' => ['missing-check'],
+                    ]],
+                ]],
+            ]), null);
+            self::fail('unknown grant check_advantage reference must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            $messages = [];
+            foreach ($exception->getErrorDetails()['problems'] as $problem) {
+                $messages = [...$messages, ...$problem['messages']];
+            }
+
+            self::assertContains(
+                'grant.check_advantage: проверка «missing-check» не найдена',
+                $messages,
+            );
+        }
+    }
+
+    /**
      * Серверная проверка без своего пула не публикуется.
      *
      * @return void

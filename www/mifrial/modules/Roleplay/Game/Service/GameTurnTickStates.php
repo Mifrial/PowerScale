@@ -352,16 +352,7 @@ final class GameTurnTickStates
      */
     private function unit(array $row): int
     {
-        $value = $row['value'] ?? null;
-        if (is_int($value)) {
-            return $value;
-        }
-
-        if (is_array($value) && is_int($value['base'] ?? null) && is_int($value['size'] ?? null)) {
-            return (new DimensionalNumber($value['base'], $value['size']))->toInteger();
-        }
-
-        return 1;
+        return StateEffectiveFields::magnitude($row);
     }
 
     /**
@@ -399,7 +390,7 @@ final class GameTurnTickStates
                 $amount *= $this->unit($row);
             }
 
-            $chain = $this->damageChain($working->fields(), $target);
+            $chain = $working->damageChain($target);
             if ($chain !== []) {
                 $amount = $this->modifiers->apply($chain, $amount, 0, null);
             }
@@ -994,26 +985,6 @@ final class GameTurnTickStates
         $this->patchRow($working, $row, ['parameters' => ['period_left' => $period]], $operations);
 
         return $operations;
-    }
-
-    /**
-     * Цепочка damage цели.
-     *
-     * @param array<string, mixed> $fields Проекция.
-     * @param string $code Цель.
-     *
-     * @return array<int, array{operation: string, value: int, decay?: array<string, mixed>}> Цепочка.
-     */
-    private function damageChain(array $fields, string $code): array
-    {
-        foreach ($this->rowsOf($fields, $code) as $row) {
-            $chain = $row['damageModifiers'] ?? null;
-            if (is_array($chain) && $chain !== []) {
-                return $chain;
-            }
-        }
-
-        return [];
     }
 
     /**

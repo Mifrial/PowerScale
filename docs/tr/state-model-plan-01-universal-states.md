@@ -585,7 +585,9 @@ Character: это внутренний счётчик движка. `duration` �
   `stateFields` (dimensional — `toInteger` в PHP / `toNumber` в TS; flag — 1).
   `amount <= 0` — операции нет. `target: damage`-цепочка
   применяется к вычисленному `amount` после формулы и `per_unit`; итог
-  `<= 0` — операции нет.
+  `<= 0` — операции нет. Цепочка ищется по коду цели во всей ревизии и
+  доступна из плана (`StateFieldPlan::damageChain`) до появления строки цели:
+  первый `state_add` в новую цель уже делится/умножается.
 - `state_raise` — производный вклад источника в цель:
   `floor((source_total − offset) / every)`. Проекция добавляет цели строку
   `derived: true` с `sourceRuleCode` источника; `total` цели = её собственные
@@ -756,10 +758,10 @@ increaseReport, working}` (`increaseReport` — effective before/after по
 
 ```json
 { "type": "state_modify",
-  "target_state_code": "wound",
+  "target_state_code": "blood-loss",
   "target": "damage",
   "operation": "divide",
-  "value": { "type": "fixed", "value": 3 },
+  "value": { "type": "fixed", "value": 2 },
   "source_code": "from-wooden-flesh",
   "permanent": true }
 ```
@@ -827,7 +829,8 @@ increaseReport, working}` (`increaseReport` — effective before/after по
   состояния, менять надо `value`. Dimensional-урон (`value`-состояние,
   `strength` яда) целью `damage` не меняется; для сопротивления яду —
   `characteristic_modify` со scope `damage_type_codes`. Древесная плоть режет
-  `damage` раны, а не `value`.
+  прирост крови: цель — `blood-loss`, потому что это цель `state_add`; рана
+  только объявляет тик.
 - `value` — эффективная числовая величина состояния для чтения/показа и
   `per_unit`-эффектов; не персистится. Для `independent` — по строке, для
   `sum`/`max` — по агрегату. Только `value_type: number`. База — сырое
@@ -856,12 +859,17 @@ increaseReport, working}` (`increaseReport` — effective before/after по
 - `target: value` — `value_type: number`; `value_min`/`value_max` — каждая
   необязательна, если обе заданы `min <= max` (иначе отказ). `value_min/max`
   у не-числа — ошибка.
-- `target: period|damage|decay` — у цели ровно один тик, дающий этот выход:
-  `damage_over_time` для `period` (нет `periodicity` — период 1; `step` только
-  `turn`) и `decay` (нет `decay` — база `fixed 0`),
-  `state_add.amount`/`damage_over_time` для `damage`.
-  `target: damage` при `damage.kind: value` или dimensional-параметре —
-  ошибка; для формулы `state_add.amount` цепочка допустима.
+- `target: period|decay` — у цели ровно один `damage_over_time`: нет DOT и
+  несколько DOT — разные ошибки. `state_add` к этим целям отношения не имеет.
+- `target: damage` — ровно один damage-выход: DOT с `damage.kind: fixed` или
+  `parameter` типа `int`, либо цель `state_add`. DOT любого kind вместе с
+  `state_add`-целью — отказ: `damageModifiers` не различает выходы, и
+  модификатор применился бы дважды. Несколько DOT у цели — отказ.
+  `damage.kind: value` и dimensional-параметр — отказ: там меняется `value`
+  или `characteristic_modify`. Для формулы `state_add.amount` цепочка
+  допустима.
+- Грант `state_modify` проходит те же проверки цели и выхода, что и эффект;
+  инертный грант не публикуется молча.
 - `operation: divide` — делитель не может быть литеральным нулём; ноль в
   рантайме — `RuleInvalidException`.
 - `operation: set` — не больше одного `set` на пару «цель + поле» во всей
@@ -1165,6 +1173,41 @@ runtime-строк. Строки наложенных эффектов (`GameAct
 получает актуальный лист. Отчёт `{before, after, check_code}` — по
 effective-totals (`stateFields`), а не по сырым строкам.
 
+
+#### 3.6.1 Scoped-эффекты проверок
+
+`check_advantage` и check-scoped `characteristic_modify` читают эффективные
+строки `stateFields` (`suppressed` пропускается, `derived` участвует), а не
+сырые `states`. Отсутствие `stateFields` при непустых `states` — ошибка:
+лист не должен молча отдавать устаревшие эффекты.
+
+Матчер `check_advantage`:
+
+| Условие | Результат |
+| --- | --- |
+| `check_codes` и `characteristic_codes` пусты | все проверки, включая попадание |
+| `hit` | кодов нет или `includes_hit` |
+| `check_codes` содержит код проверки | подходит |
+| `characteristic_codes` содержит код или корень `formula` min/max | подходит |
+| есть и `check_codes`, и `characteristic_codes` | достаточно любого совпадения |
+
+`includes_hit` расширяет только эффект с кодами; `unstable` без кодов
+действует на все проверки. Величина эффекта: `flag` — 1, `number` —
+значение строки, `dimensional` — `toInteger` PHP / `toNumber` TS;
+`scale: sign` берёт знак величины, иначе `per_unit` умножает на неё;
+`max_abs` режет итог до агрегации. Подпись: `source_code: appearance` —
+«внешность», иначе `Состояние (<имя правила>)`; `source_code` по умолчанию —
+код состояния. Лучший плюс и худший минус одного источника складываются,
+как в механике броска.
+
+Для `roll_pool` без характеристики scoped-часть по характеристике не
+применяется; `check_codes` работает. Плоская характеристика листа от
+check-scoped дельт не меняется: дельта живёт только внутри проверки, а
+производная `formula` пересчитывается тем же резолвером, что и плоская.
+
+NPC-проверки и инициатива получают свежий лист через
+`GameNpcSheetRefresh::applyOrFail`; провал сборки — ошибка, отката на
+сохранённый снимок нет.
 
 ### 3.7 Валидация публикации
 
