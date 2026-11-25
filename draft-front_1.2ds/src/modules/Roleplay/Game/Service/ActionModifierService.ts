@@ -167,6 +167,7 @@ export class ActionModifierService {
       ? stateRuntimeEffectsService.checkAdvantageFromStates(input.version, input.rules, {
           kind: 'characteristic',
           code: characteristicCode,
+          checkCode: effect.check.code,
         })
       : 0;
     const roll = checkRollService.rollNamedCheck(

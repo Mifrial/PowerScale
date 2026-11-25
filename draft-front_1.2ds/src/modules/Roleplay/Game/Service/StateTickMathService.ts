@@ -130,7 +130,8 @@ export class StateTickMathService {
       const amount = Math.floor(this.scalar(tick.amount, input, working, row) * units);
       if (amount <= 0) continue;
       const before = this.fields.totals(working.fields);
-      const chain = working.fields[tick.target_state_code]?.rows[0]?.damageModifiers;
+      const rowChain = working.fields[tick.target_state_code]?.rows[0]?.damageModifiers;
+      const chain = rowChain && rowChain.length > 0 ? rowChain : working.plan.damageChains.get(tick.target_state_code);
       const applied = chain && chain.length > 0 ? this.applyChain(chain, amount) : amount;
       if (applied <= 0) continue;
       this.putState(input, working, tick.target_state_code, applied, null, undefined, operations);
@@ -213,7 +214,7 @@ export class StateTickMathService {
       const current = row.parameters[tick.parameter];
       if (typeof current !== 'number') continue;
       const difficulty = tick.difficulty ? this.scalar(tick.difficulty, input, working, row) : 0;
-      const rolled = this.roll(input, tick.check_code, difficulty, rolls);
+      const rolled = this.roll(input, working.fields, tick.check_code, difficulty, rolls);
       if (!rolled || tick.on_success !== 'add_rating' || !rolled.success || rolled.rating <= 0) continue;
       const limit = tick.clamp_max === 'value' ? this.unit(row) : Math.floor(tick.clamp_max);
       const next = Math.min(limit, current + rolled.rating);
@@ -235,7 +236,7 @@ export class StateTickMathService {
     if (total < tick.at_least || tick.step <= 0) return;
     if ((tick.when ?? 'increased') !== 'always' && total <= (startTotals.get(code) ?? 0)) return;
     const difficulty = tick.difficulty.base ** Math.trunc((total - tick.at_least) / tick.step);
-    const rolled = this.roll(input, tick.check_code, difficulty, rolls);
+    const rolled = this.roll(input, working.fields, tick.check_code, difficulty, rolls);
     if (!rolled) return;
     const value = this.checkValue(tick, rolled);
     if (value === 0) return;
@@ -483,12 +484,13 @@ export class StateTickMathService {
 
   private roll(
     input: StateTickInput,
+    fields: StateFields,
     checkCode: string,
     difficulty: number,
     rolls: StateTickRoll[],
   ): StateTickRoll | null {
     if (!input.resolveCheck) return null;
-    const rolled = input.resolveCheck(checkCode, difficulty);
+    const rolled = input.resolveCheck(checkCode, difficulty, fields);
     if (!rolled) return null;
     const label = input.rules.find((rule) => rule.code === checkCode && rule.type === 'check')?.name ?? checkCode;
     const result: StateTickRoll = { checkCode, label, difficulty, rating: rolled.rating, success: rolled.success };

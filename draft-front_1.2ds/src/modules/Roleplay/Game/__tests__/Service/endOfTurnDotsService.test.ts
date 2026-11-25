@@ -165,4 +165,86 @@ describe('applyEndOfTurnTicks', () => {
     expect(chat.some((line) => line.includes('скорпиона'))).toBe(false);
     expect(accumulated?.dimensionalValue).toEqual({ base: 5, size: 0 });
   });
+
+  it('тиковая проверка получает преимущество состояния из рабочей проекции', async () => {
+    const wound: Rule = {
+      id: null,
+      code: 'wound',
+      type: 'state',
+      name: 'Рана',
+      description: '',
+      spaceId: 1,
+      spec: {
+        value_type: 'number',
+        aggregation: 'independent',
+        parameters: [{ code: 'clotting', type: 'int', default: 0 }],
+        effects: [{ type: 'check_advantage', amount: 1, check_codes: ['check-blood-clotting'] }],
+        ticks: [
+          {
+            type: 'parameter_check',
+            check_code: 'check-blood-clotting',
+            parameter: 'clotting',
+            on_success: 'add_rating',
+            clamp_max: 'value',
+          },
+        ],
+      },
+      keywordIds: [],
+      mechanics: [],
+      createdAt: 1767225600,
+    };
+    const clotting: Rule = {
+      id: null,
+      code: 'check-blood-clotting',
+      type: 'check',
+      name: 'Свёртывание',
+      description: '',
+      spaceId: 1,
+      spec: {
+        type: 'check',
+        roll_pool: { dice_count: 1, die_faces: 6, size: 0 },
+        difficulty_input: { kind: 'none' },
+        allowed_modes: 'solo',
+      },
+      keywordIds: [],
+      mechanics: [],
+      createdAt: 1767225600,
+    };
+    const states: CharacterStateValue[] = [{ stateRuleCode: 'wound', value: 3, id: 1, parameters: { clotting: 1 } }];
+    const payloads: unknown[][] = [];
+    registerGameApi({
+      replaceCombatState: async (_g: number, _k: string, index: number, state: CharacterStateValue) => {
+        states[index] = state;
+
+        return overlayOf(states);
+      },
+      removeCombatState: async () => overlayOf(states),
+      addCombatState: async () => overlayOf(states),
+      setCombatStateValue: async () => overlayOf(states),
+    } as unknown as IGameApi);
+
+    await endOfTurnDotsService.applyEndOfTurnTicks({
+      version: versionOf(states),
+      endurance: 99,
+      rules: [wound, clotting],
+      mechanics: [],
+      gameId: 1,
+      targetKey: 'character:1',
+      targetName: 'Тест',
+      chatId: 1,
+      speaker: { kind: 'gm' },
+      rng: () => 0.5,
+      sendMessage: async (_content: string, sent?: unknown[]) => {
+        if (sent) payloads.push(sent);
+
+        return true;
+      },
+    });
+    const advantages = payloads.flat().flatMap((entry) => {
+      const attachment = entry as { payload?: { spec?: { advantages?: unknown[] } } };
+
+      return attachment.payload?.spec?.advantages ?? [];
+    });
+    expect(advantages).toContainEqual({ source_code: 'wound', source_label: 'Состояние (Рана)', delta: 1 });
+  });
 });

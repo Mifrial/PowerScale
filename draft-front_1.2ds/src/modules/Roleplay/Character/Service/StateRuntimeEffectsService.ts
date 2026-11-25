@@ -7,6 +7,7 @@ import type { CheckAdvantageQuery } from '@/modules/Roleplay/Character/Dto/Check
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
+import type { StateFields } from '@/modules/Roleplay/Character/Dto/State/StateFields';
 import { CHARACTERISTIC_BASE_RANGE } from '@/modules/Roleplay/Character/Constant/CHARACTERISTIC_BASE_RANGE';
 import { ADVANTAGE_SOURCE_APPEARANCE } from '@/modules/Roleplay/Rule/Constant/ADVANTAGE_SOURCE';
 import { aggregateSourceDeltasService, derivedCharacteristicService } from '@/modules/Roleplay/Rule/init';
@@ -190,17 +191,19 @@ export class StateRuntimeEffectsService {
     version: CharacterVersion | null | undefined,
     rules: Rule[],
     query?: CheckAdvantageQuery,
+    fields?: StateFields,
   ): AdvantageModifier[] {
     if (!version) return [];
+    const rows = fields ? this.statesFromFields(fields) : this.effectiveStates(version, rules);
     const entries: AdvantageModifier[] = [];
-    for (const state of this.effectiveStates(version, rules)) {
+    for (const state of rows) {
       const rule = this.ruleByCode(rules, state.stateRuleCode);
       const spec = this.specOf(rule);
       if (!rule || !spec) continue;
       const magnitude = this.stateMagnitude(state, spec);
       for (const effect of spec.effects ?? []) {
         if (effect.type !== 'check_advantage') continue;
-        if (!this.checkAdvantageMatchesQuery(effect, query, rules)) continue;
+        if (!this.matchesCheckScope(effect, query, rules)) continue;
         const delta = this.clampedAmount(effect, this.scaledAmount(effect, magnitude));
         if (!delta) continue;
         const sourceCode = effect.source_code ?? rule.code;
@@ -213,6 +216,34 @@ export class StateRuntimeEffectsService {
     }
 
     return this.aggregate.aggregateSourceDeltas(entries);
+  }
+
+  /**
+   * Общий матчер scoped-эффектов проверки: `check_advantage` и
+   * `characteristic_modify` с `check_codes`.
+   *
+   * Без кодов и `includes_hit` эффект действует на все проверки, включая
+   * попадание. Иначе `check_codes` и `characteristic_codes` объединяются по OR;
+   * характеристика матчится по коду или производной (`formula` min/max).
+   */
+  matchesCheckScope(
+    scope: { includes_hit?: boolean; check_codes?: string[]; characteristic_codes?: string[] },
+    query: CheckAdvantageQuery | undefined,
+    rules: Rule[],
+  ): boolean {
+    const checkCodes = scope.check_codes ?? [];
+    const characteristicCodes = scope.characteristic_codes ?? [];
+    if (!scope.includes_hit && checkCodes.length === 0 && characteristicCodes.length === 0) return true;
+    if (!query) return false;
+    if (query.kind === 'hit') return Boolean(scope.includes_hit);
+    const checkCode = query.kind === 'check' ? query.code : query.checkCode;
+    const characteristicCode = query.kind === 'check' ? query.characteristicCode : query.code;
+    if (checkCode !== undefined && checkCodes.includes(checkCode)) return true;
+
+    return (
+      characteristicCode !== undefined &&
+      characteristicCodes.some((root) => this.characteristicDependsOn(characteristicCode, root, rules))
+    );
   }
 
   /** Эффективные строки листа: проекция `stateFields`, иначе сырые states. */
@@ -229,6 +260,12 @@ export class StateRuntimeEffectsService {
           ),
         },
       });
+
+    return this.statesFromFields(fields);
+  }
+
+  /** Строки проекции без подавленных; производные участвуют. */
+  private statesFromFields(fields: StateFields): CharacterStateValue[] {
     const states: CharacterStateValue[] = [];
     for (const [code, entry] of Object.entries(fields)) {
       for (const row of entry.rows) {
@@ -256,29 +293,6 @@ export class StateRuntimeEffectsService {
     const spec = rule.spec as CharacteristicSpec | undefined;
 
     return spec?.type === 'characteristic' ? spec : null;
-  }
-
-  private checkAdvantageIsUnscoped(effect: Extract<StateEffect, { type: 'check_advantage' }>): boolean {
-    return (
-      !effect.includes_hit &&
-      (effect.characteristic_codes?.length ?? 0) === 0 &&
-      (effect.check_codes?.length ?? 0) === 0
-    );
-  }
-
-  private checkAdvantageMatchesQuery(
-    effect: Extract<StateEffect, { type: 'check_advantage' }>,
-    query: CheckAdvantageQuery | undefined,
-    rules: Rule[],
-  ): boolean {
-    if (this.checkAdvantageIsUnscoped(effect)) return true;
-    if (!query) return false;
-    if (query.kind === 'hit') return Boolean(effect.includes_hit);
-    if (query.kind === 'check') {
-      return (effect.check_codes ?? []).includes(query.code);
-    }
-
-    return (effect.characteristic_codes ?? []).some((root) => this.characteristicDependsOn(query.code, root, rules));
   }
 
   private specOf(rule: Rule | undefined): StateSpec | null {

@@ -15,6 +15,7 @@ import { rollPoolDefaults } from '@/modules/Roleplay/Game/Utils/initiativeRoll';
 import { rollScoreAdjustService } from '@/modules/Roleplay/Game/Service/Instance/rollScoreAdjustService';
 import type { RollMechanicContext } from '@/modules/Roleplay/Game/Dto/RollMechanicContext';
 import type { CheckRollPool } from '@/modules/Roleplay/Rule/Dto/Check/CheckSpec';
+import type { AdvantageModifier } from '@/modules/Roleplay/Rule/Dto/AdvantageModifier';
 
 import type { JointCheckRoll } from '@/modules/Roleplay/Game/Dto/JointCheckRoll';
 export class CheckRollService {
@@ -62,7 +63,7 @@ export class CheckRollService {
     checkCode: string,
     rules: Rule[],
     actorKey?: CombatEntityKey,
-    advantages: number = 0,
+    advantages: number | readonly AdvantageModifier[] = 0,
   ): DiceRollSpec {
     const pool = this.rollPoolOf(rules, checkCode);
     if (!pool) throw new Error(`Проверка «${checkCode}» не объявляет пул`);
@@ -73,7 +74,8 @@ export class CheckRollService {
       diceCount: Math.max(1, pool.dice_count),
       dieFaces: pool.die_faces ?? defaults.dieFaces,
       efficiency: defaults.efficiency,
-      advantages: aggregateSourceDeltasService.advantageEntries(advantages),
+      advantages:
+        typeof advantages === 'number' ? aggregateSourceDeltasService.advantageEntries(advantages) : [...advantages],
       dieSize: size,
       poolSize: size,
       efficiencySize: 0,

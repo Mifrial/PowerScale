@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { stateRuntimeEffectsService } from '@/modules/Roleplay/Character/init';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
+import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
+import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
+import type { StateFields } from '@/modules/Roleplay/Character/Dto/State/StateFields';
 
 function characteristic(code: string, formula?: string): Rule {
   return {
@@ -16,6 +19,24 @@ function characteristic(code: string, formula?: string): Rule {
   };
 }
 
+function state(code: string, effects: StateSpec['effects']): Rule {
+  return {
+    mechanics: [],
+    id: null,
+    code,
+    type: 'state',
+    name: code,
+    description: '',
+    spaceId: 1,
+    spec: { value_type: 'number', aggregation: 'sum', effects },
+    createdAt: 0,
+  };
+}
+
+function versionOf(states: CharacterVersion['states'], stateFields?: StateFields): CharacterVersion {
+  return { states, ...(stateFields ? { stateFields } : {}) } as CharacterVersion;
+}
+
 describe('stateRuntimeEffectsService.characteristicDependsOn', () => {
   it('видит производную min/max', () => {
     const derived: Rule[] = [
@@ -26,5 +47,113 @@ describe('stateRuntimeEffectsService.characteristicDependsOn', () => {
 
     expect(stateRuntimeEffectsService.characteristicDependsOn('might', 'strength', derived)).toBe(true);
     expect(stateRuntimeEffectsService.characteristicDependsOn('might', 'willpower', derived)).toBe(false);
+  });
+});
+
+describe('stateRuntimeEffectsService scoped check effects', () => {
+  it('без кодов действует на все проверки, включая попадание', () => {
+    const rules = [state('grace', [{ type: 'check_advantage', amount: 1 }])];
+    const version = versionOf([{ stateRuleCode: 'grace', value: 1 }]);
+
+    expect(stateRuntimeEffectsService.checkAdvantageFromStates(version, rules, { kind: 'hit' })).toBe(1);
+    expect(
+      stateRuntimeEffectsService.checkAdvantageFromStates(version, rules, { kind: 'check', code: 'deception' }),
+    ).toBe(1);
+    expect(
+      stateRuntimeEffectsService.checkAdvantageFromStates(version, rules, {
+        kind: 'characteristic',
+        code: 'willpower',
+      }),
+    ).toBe(1);
+  });
+
+  it('check_codes и characteristic_codes объединяются по OR', () => {
+    const rules = [
+      characteristic('willpower'),
+      state('fear', [
+        {
+          type: 'check_advantage',
+          amount: -1,
+          check_codes: ['intimidation'],
+          characteristic_codes: ['willpower'],
+        },
+      ]),
+    ];
+    const version = versionOf([{ stateRuleCode: 'fear', value: 1 }]);
+
+    expect(
+      stateRuntimeEffectsService.checkAdvantageFromStates(version, rules, { kind: 'check', code: 'intimidation' }),
+    ).toBe(-1);
+    expect(
+      stateRuntimeEffectsService.checkAdvantageFromStates(version, rules, {
+        kind: 'check',
+        code: 'deception',
+        characteristicCode: 'willpower',
+      }),
+    ).toBe(-1);
+    expect(
+      stateRuntimeEffectsService.checkAdvantageFromStates(version, rules, {
+        kind: 'characteristic',
+        code: 'strength',
+        checkCode: 'intimidation',
+      }),
+    ).toBe(-1);
+    expect(
+      stateRuntimeEffectsService.checkAdvantageFromStates(version, rules, { kind: 'check', code: 'deception' }),
+    ).toBe(0);
+    expect(stateRuntimeEffectsService.checkAdvantageFromStates(version, rules, { kind: 'hit' })).toBe(0);
+  });
+
+  it('includes_hit расширяет только эффект с кодами', () => {
+    const rules = [
+      state('unstable', [{ type: 'check_advantage', amount: -1, check_codes: ['unstable'], includes_hit: true }]),
+    ];
+    const version = versionOf([{ stateRuleCode: 'unstable', value: 1 }]);
+
+    expect(stateRuntimeEffectsService.checkAdvantageFromStates(version, rules, { kind: 'hit' })).toBe(-1);
+    expect(
+      stateRuntimeEffectsService.checkAdvantageFromStates(version, rules, { kind: 'check', code: 'unstable' }),
+    ).toBe(-1);
+    expect(
+      stateRuntimeEffectsService.checkAdvantageFromStates(version, rules, { kind: 'check', code: 'deception' }),
+    ).toBe(0);
+  });
+
+  it('читает stateFields: производная даёт эффект, подавленная — нет', () => {
+    const rules = [state('attractiveness', [{ type: 'check_advantage', amount: 1, source_code: 'appearance' }])];
+    const derived = versionOf([{ stateRuleCode: 'attractiveness', value: 1 }], {
+      attractiveness: {
+        total: 1,
+        rows: [{ stateRuleCode: 'attractiveness', value: 1, derived: true, parameters: {} }],
+      },
+    });
+    const suppressed = versionOf([{ stateRuleCode: 'attractiveness', value: 1 }], {
+      attractiveness: {
+        total: 1,
+        rows: [{ stateRuleCode: 'attractiveness', value: 1, suppressed: true, parameters: {} }],
+      },
+    });
+
+    expect(
+      stateRuntimeEffectsService.checkAdvantageModifiers(derived, rules, { kind: 'check', code: 'seduction' }),
+    ).toEqual([{ source_code: 'appearance', source_label: 'внешность', delta: 1 }]);
+    expect(
+      stateRuntimeEffectsService.checkAdvantageFromStates(suppressed, rules, { kind: 'check', code: 'seduction' }),
+    ).toBe(0);
+  });
+
+  it('рабочая проекция тика перекрывает сохранённую', () => {
+    const rules = [state('fear', [{ type: 'check_advantage', amount: -2 }])];
+    const version = versionOf([], {
+      fear: { total: 0, rows: [] },
+    });
+    const working: StateFields = {
+      fear: { total: 1, rows: [{ stateRuleCode: 'fear', value: 1, parameters: {} }] },
+    };
+
+    expect(stateRuntimeEffectsService.checkAdvantageFromStates(version, rules, { kind: 'hit' })).toBe(0);
+    expect(stateRuntimeEffectsService.checkAdvantageModifiers(version, rules, { kind: 'hit' }, working)[0]?.delta).toBe(
+      -2,
+    );
   });
 });

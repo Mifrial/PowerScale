@@ -39,7 +39,7 @@ describe('checkAdvantageModifiersFromItems', () => {
     modifierRuleCodes: [helm.code],
   };
 
-  it('экипированный шлем: помеха на внимательность от предмета, не на восприятие и не на попадание', () => {
+  it('экипированный шлем: помеха на внимательность и её производную, не на попадание', () => {
     const sheet = version([helmed]);
     expect(
       itemCheckAdvantagesService.checkAdvantageModifiersFromItems(sheet, rules, {
@@ -51,6 +51,12 @@ describe('checkAdvantageModifiersFromItems', () => {
       itemCheckAdvantagesService.checkAdvantageModifiersFromItems(sheet, rules, {
         kind: 'characteristic',
         code: 'perception',
+      }),
+    ).toEqual([{ source_code: plate.code, source_label: 'Латный доспех', delta: -1 }]);
+    expect(
+      itemCheckAdvantagesService.checkAdvantageModifiersFromItems(sheet, rules, {
+        kind: 'characteristic',
+        code: 'strength',
       }),
     ).toEqual([]);
     expect(itemCheckAdvantagesService.checkAdvantageModifiersFromItems(sheet, rules, { kind: 'hit' })).toEqual([]);

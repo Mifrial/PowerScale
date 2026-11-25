@@ -130,7 +130,10 @@ export class ExhaustionCheckService {
       return { roll: null, overlay: args.overlay ?? null, outcome: 'clear', skipped: true };
     }
     const exhaustion = injuryCheckService.overlayStateTotal(version, args.rules, exhaustionRule.code);
-    const adv = stateRuntimeEffectsService.checkAdvantageFromStates(version, args.rules);
+    const adv = stateRuntimeEffectsService.checkAdvantageFromStates(version, args.rules, {
+      kind: 'check',
+      code: checkCode,
+    });
     let spent = 0;
     const maxSpend = concentrationTokenService.maxSpend(version, overlay, args.rules, checkCode);
     if (maxSpend > 0 && args.askTokenSpend) {

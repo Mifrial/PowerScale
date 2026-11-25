@@ -4,6 +4,7 @@ import type { InjuryRollInput } from '@/modules/Roleplay/Game/Dto/InjuryRollInpu
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import { INJURY_DETAILS_ATTACHMENT_TYPE } from '@/modules/Roleplay/Game/Constant/Injury/INJURY_DETAILS_ATTACHMENT_TYPE';
 import { ROLL_ATTACHMENT_TYPE } from '@/modules/Roleplay/Game/Constant/Roll/ROLL_ATTACHMENT_TYPE';
+import { CHECK_INJURY_CODE } from '@/modules/Roleplay/Rule/Constant/Check/CHECK_CODES';
 import { attackDamageService } from '@/modules/Roleplay/Game/Service/Instance/attackDamageService';
 import type { IGameApi } from '@/modules/Roleplay/Game/Interface/IGameApi';
 import { formatInjuryReceivedMessage } from '@/modules/Roleplay/Game/Utils/injuryCheckMessage';
@@ -48,7 +49,10 @@ export class InjuryCheckService {
   }
 
   async applyInjuryCheck(args: ApplyInjuryCheckArgs): Promise<ApplyInjuryCheckResult> {
-    const extras = stateRuntimeEffectsService.checkAdvantageModifiers(args.targetVersion, args.rules);
+    const extras = stateRuntimeEffectsService.checkAdvantageModifiers(args.targetVersion, args.rules, {
+      kind: 'check',
+      code: CHECK_INJURY_CODE,
+    });
     const input = extras.length
       ? { ...args.input, advantages: [...(args.input.advantages ?? []), ...extras] }
       : args.input;

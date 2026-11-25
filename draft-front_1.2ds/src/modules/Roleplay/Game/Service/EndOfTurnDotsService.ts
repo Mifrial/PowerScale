@@ -5,8 +5,13 @@ import type { DiceRollResult } from '@/modules/Roleplay/Game/Dto/DiceRollResult'
 import type { StateTickDamage } from '@/modules/Roleplay/Game/Dto/StateTickDamage';
 import type { ApplyEndOfTurnDotsArgs } from '@/modules/Roleplay/Game/Dto/ApplyEndOfTurnDotsArgs';
 import { ROLL_ATTACHMENT_TYPE } from '@/modules/Roleplay/Game/Constant/Roll/ROLL_ATTACHMENT_TYPE';
-import { characterOverviewService, stateRuntimeEffectsService } from '@/modules/Roleplay/Character/init';
+import {
+  characterOverviewService,
+  abilityCheckAdvantagesService,
+  stateRuntimeEffectsService,
+} from '@/modules/Roleplay/Character/init';
 import { attackDamageService } from '@/modules/Roleplay/Game/Service/Instance/attackDamageService';
+import { checkResolutionService } from '@/modules/Roleplay/Rule/init';
 import { checkRollService } from '@/modules/Roleplay/Game/Service/Instance/checkRollService';
 import { damageTypeHooksService } from '@/modules/Roleplay/Game/Service/Instance/damageTypeHooksService';
 import { exhaustionCheckService } from '@/modules/Roleplay/Game/Service/Instance/exhaustionCheckService';
@@ -39,10 +44,20 @@ export class EndOfTurnDotsService {
       version,
       rules: args.rules,
       context,
-      resolveCheck: (checkCode, difficulty) => {
+      resolveCheck: (checkCode, difficulty, fields) => {
         const label = args.rules.find((rule) => rule.code === checkCode && rule.type === 'check')?.name ?? checkCode;
+        const characteristicCode =
+          checkResolutionService.resolveCheckCharacteristicCode(checkCode, args.rules) ?? undefined;
+        const query =
+          characteristicCode === undefined
+            ? ({ kind: 'check', code: checkCode } as const)
+            : ({ kind: 'check', code: checkCode, characteristicCode } as const);
+        const advantages = [
+          ...stateRuntimeEffectsService.checkAdvantageModifiers(args.version, args.rules, query, fields),
+          ...abilityCheckAdvantagesService.checkAdvantageModifiersFromAbilities(args.version, args.rules, query),
+        ];
         const rolled = checkRollService.rollNamedCheck(
-          checkRollService.poolSpec(label, checkCode, args.rules, args.targetKey),
+          checkRollService.poolSpec(label, checkCode, args.rules, args.targetKey, advantages),
           checkCode,
           { base: difficulty, size: 0 },
           rng,

@@ -72,6 +72,7 @@ export class UnstableApplyService {
     const adv = stateRuntimeEffectsService.checkAdvantageFromStates(version, input.rules, {
       kind: 'characteristic',
       code: characteristic.code,
+      checkCode,
     });
     const roll = checkRollService.rollNamedCheck(
       checkRollService.namedCheckSpec(

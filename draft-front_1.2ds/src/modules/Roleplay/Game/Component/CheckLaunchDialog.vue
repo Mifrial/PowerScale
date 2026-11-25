@@ -48,7 +48,9 @@ import { createRandomId } from '@/modules/Core/Engine/Utils/createRandomId';
 
 import { checkResolutionService } from '@/modules/Roleplay/Rule/init';
 import { checkLaunchService } from '@/modules/Roleplay/Rule/init';
-import { aggregateSourceDeltasService } from '@/modules/Roleplay/Rule/init';
+import { aggregateSourceDeltasService, derivedCharacteristicService } from '@/modules/Roleplay/Rule/init';
+import { CharacteristicNumber } from '@/modules/Roleplay/Rule/Value/CharacteristicNumber';
+import type { CharacteristicSpec } from '@/modules/Roleplay/Rule/Dto/CharacteristicSpec';
 import { rollPoolDefaults } from '@/modules/Roleplay/Game/Utils/initiativeRoll';
 import { ROLL_DICE_COUNT_MAX } from '@/modules/Roleplay/Game/Constant/Roll/ROLL_DICE_COUNT_MAX';
 import { ROLL_DICE_COUNT_MIN } from '@/modules/Roleplay/Game/Constant/Roll/ROLL_DICE_COUNT_MIN';
@@ -528,6 +530,45 @@ watch(initiatorCharacteristic, (code) => {
   if (!opponentTouched.value) opponentCharacteristic.value = code;
 });
 
+function scopedCharacteristicValue(
+  view: InitiativeCharacteristicView,
+  deltas: readonly AdvantageModifier[],
+  map: Map<string, InitiativeCharacteristicView>,
+  rules: Rule[],
+): DimensionalNumberValue {
+  const total = deltas.reduce((sum, modifier) => sum + modifier.delta, 0);
+  if (total === 0) return view.value;
+  const resolved = new Map<string, DimensionalNumberValue>();
+  const resolve = (code: string, seen: ReadonlySet<string> = new Set()): DimensionalNumberValue | undefined => {
+    const cached = resolved.get(code);
+    if (cached) return cached;
+    const rule = rules.find((entry) => entry.code === code && entry.type === 'characteristic');
+    const spec = rule?.spec as CharacteristicSpec | undefined;
+    const parsed =
+      spec?.type === 'characteristic' && spec.formula
+        ? derivedCharacteristicService.parseDerivedFormula(spec.formula)
+        : null;
+    if (!parsed) {
+      const entry = map.get(code);
+      if (!entry) return undefined;
+      const value = CharacteristicNumber.from(entry.value).modifyWith(total).value;
+      resolved.set(code, value);
+
+      return value;
+    }
+    if (seen.has(code)) return map.get(code)?.value;
+    const value = derivedCharacteristicService.evaluateDerivedValue(parsed, (component) =>
+      resolve(component, new Set(seen).add(code)),
+    );
+    if (value === null) return undefined;
+    resolved.set(code, value);
+
+    return value;
+  };
+
+  return resolve(view.code) ?? view.value;
+}
+
 function poolSpec(
   key: CombatEntityKey | null,
   code: string | null,
@@ -538,7 +579,11 @@ function poolSpec(
   extraAdvantages: AdvantageModifier[] = [],
 ): DiceRollSpec {
   const query = checkCode.value
-    ? ({ kind: 'check', code: checkCode.value } as const)
+    ? ({
+        kind: 'check',
+        code: checkCode.value,
+        ...(code ? { characteristicCode: code } : {}),
+      } as const)
     : code
       ? ({ kind: 'characteristic', code } as const)
       : undefined;
@@ -582,9 +627,7 @@ function poolSpec(
         code,
       )
     : [];
-  const characteristicValue = new DimensionalNumber(view.value).modify(
-    characteristicBonus.reduce((sum, modifier) => sum + modifier.delta, 0),
-  ).value;
+  const characteristicValue = scopedCharacteristicValue(view, characteristicBonus, map, props.rules);
   const spec = checkRollService.namedCheckSpec(
     `${nameOf(key)}: ${view.name}`,
     characteristicValue,

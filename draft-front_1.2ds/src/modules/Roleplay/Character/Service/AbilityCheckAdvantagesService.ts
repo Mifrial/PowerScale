@@ -19,11 +19,14 @@ export class AbilityCheckAdvantagesService {
     rules: Rule[],
     query?: CheckAdvantageQuery,
   ): AdvantageModifier[] {
-    if (!version || query?.kind !== 'check') return [];
+    if (!version) return [];
+    const checkCode =
+      query?.kind === 'check' ? query.code : query?.kind === 'characteristic' ? query.checkCode : undefined;
+    if (!checkCode) return [];
     const entries: AdvantageModifier[] = [];
     this.forEachApplicableGrant(version, rules, (grant, rule) => {
       if (grant.type !== 'check_advantage') return;
-      if (!grant.check_codes.includes(query.code) || grant.amount === 0) return;
+      if (!grant.check_codes.includes(checkCode) || grant.amount === 0) return;
       entries.push({
         source_code: grant.source_code ?? rule.code,
         source_label: rule.name,

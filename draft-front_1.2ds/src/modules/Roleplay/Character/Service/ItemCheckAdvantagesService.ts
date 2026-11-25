@@ -1,11 +1,11 @@
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { AdvantageModifier } from '@/modules/Roleplay/Rule/Dto/AdvantageModifier';
-import type { ItemCheckAdvantage } from '@/modules/Roleplay/Rule/Dto/Item/ItemCheckAdvantage';
 import type { ItemSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemSpec';
 import type { Keyword } from '@/modules/Roleplay/Keyword/Dto/Keyword';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { CheckAdvantageQuery } from '@/modules/Roleplay/Character/Dto/CheckAdvantageQuery';
 import { itemModifierService, aggregateSourceDeltasService } from '@/modules/Roleplay/Rule/init';
+import { stateRuntimeEffectsService } from '@/modules/Roleplay/Character/Service/Instance/stateRuntimeEffectsService';
 
 export class ItemCheckAdvantagesService {
   constructor(
@@ -34,7 +34,7 @@ export class ItemCheckAdvantagesService {
         this.itemModifiers.keywordCodes(rule, keywords),
       ).spec;
       for (const effect of spec.check_advantages ?? []) {
-        if (effect.delta === 0 || !this.matchesQuery(effect, query)) continue;
+        if (effect.delta === 0 || !stateRuntimeEffectsService.matchesCheckScope(effect, query, rules)) continue;
         entries.push({
           source_code: item.ruleCode,
           source_label: rule.name,
@@ -44,16 +44,5 @@ export class ItemCheckAdvantagesService {
     }
 
     return this.aggregate.aggregateSourceDeltas(entries);
-  }
-
-  private matchesQuery(effect: ItemCheckAdvantage, query: CheckAdvantageQuery | undefined): boolean {
-    const codes = effect.characteristic_codes ?? [];
-    const unscoped = !effect.includes_hit && codes.length === 0;
-    if (unscoped) return true;
-    if (!query) return false;
-    if (query.kind === 'hit') return Boolean(effect.includes_hit);
-    if (query.kind === 'check') return false;
-
-    return codes.includes(query.code);
   }
 }

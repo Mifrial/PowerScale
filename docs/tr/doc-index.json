@@ -10247,15 +10247,15 @@
             "kind": "plan",
             "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-11-25 — G1, G3 и G2a (PHP) реализованы; TS-паритет, G2b и `checkScopes` впереди.",
+            "statusRaw": "~В РАБОТЕ~, 2026-11-25 — G1, G3, G2a (PHP) и TS/Vue-паритет реализованы; G2b и `checkScopes` впереди.",
             "layers": [
                 "PHP",
                 "VUE"
             ],
             "basis": "PHP",
             "date": "2026-11-25",
-            "bytes": 61675,
-            "lines": 378,
+            "bytes": 63419,
+            "lines": 379,
             "modules": [],
             "linksCount": 4,
             "brokenLinks": [],
