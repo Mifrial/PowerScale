@@ -21,11 +21,13 @@ export const SCENE_LIGHTING_PRESETS: Record<SceneLighting, SceneLightingPreset> 
   },
   dusk: {
     sun: [-0.55, -0.38, 0.74],
-    sunColor: [1.0, 0.8, 0.6],
-    skyColor: [0.95, 0.72, 0.66],
-    skyIntensityShare: 1.15,
+    // Тёплый, но не оранжевый закат: красного в солнце и небе меньше, а тон
+    // мира уходит в прохладный сиренево-серый, иначе сцена выглядела красной.
+    sunColor: [1.0, 0.88, 0.76],
+    skyColor: [0.86, 0.8, 0.84],
+    skyIntensityShare: 1.1,
     glintShare: 0.85,
-    worldTint: 0xffd2a8,
+    worldTint: 0xdcd8e2,
     worldBrightness: 0.86,
     worldSaturation: 0.92,
   },

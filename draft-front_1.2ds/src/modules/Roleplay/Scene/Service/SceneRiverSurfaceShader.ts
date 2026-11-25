@@ -101,6 +101,7 @@ const SURFACE_BIT = {
       uniform float uRainScale;
       uniform float uRainSpeed;
       uniform float uRainBump;
+      uniform float uRainGlint;
       uniform float uBaseAlpha;
 
       ${WATER_NOISE_GLSL}
@@ -184,11 +185,12 @@ const SURFACE_BIT = {
         ) * uNoiseWeightB * uWaveLod;
       }
       gradient += waterObstacleSlope(vWorld, uTime);
-      // Дождь добавляет мелкую высокочастотную рябь поверх волн и пятен.
-      // Она включается отдельным юниформом, поэтому в ясную погоду шейдер
-      // не платит за лишние выборки шума.
+      // Дождь бьёт по воде: в каждой ячейке сетки расходится своё кольцо.
+      // В ясную погоду ветка не выполняется, и лишний хеш не считается.
+      vec3 rainRing = vec3(0.0);
       if (uRain > 0.001) {
-        gradient += waterSlope(vChannel, uSeed + 51.7, uTime, uRainScale, 1.0, uRainSpeed) * uRain * uRainBump;
+        rainRing = waterRainRipples(vChannel, uTime, uRainScale, uRainSpeed, uSeed + 51.7);
+        gradient += rainRing.xy * uRain * uRainBump;
       }
       vec3 normal = normalize(vec3(-gradient, 1.0));
 
@@ -292,8 +294,11 @@ const SURFACE_BIT = {
       film *= mix(vec3(1.0), vec3(0.9, 0.96, 1.0), uRain);
       float alpha = clamp(uBaseAlpha + fresnel * 0.1, 0.0, 1.0) * waterMask;
       vec3 foamColor = uFoamColor * foam;
+      // Светлое кольцо круга идёт вне альфы, как блик: в альфе оно стало бы
+      // непрозрачной пеной, а не светом на воде.
+      vec3 ringColor = uSunColor * rainRing.z * uRain * uRainGlint;
       outColor = vec4(
-        film * alpha + uSunColor * (glint + sparks) + foamColor + patchShade,
+        film * alpha + uSunColor * (glint + sparks) + foamColor + patchShade + ringColor,
         clamp(alpha + foam + patchAlpha, 0.0, 1.0)
       );
     `,
@@ -405,12 +410,14 @@ export interface SceneRiverSurfaceOptions {
   skyColor: readonly [number, number, number];
   /** Доля неба в поверхности. */
   skyIntensity: number;
-  /** Сколько ячеек ряби дождя на единицу сцены. */
+  /** Сколько ячеек сетки кругов на единицу сцены. */
   rainScale: number;
-  /** Снос ряби дождя, ячеек в секунду. */
+  /** Частота ударов капель, циклов в секунду. */
   rainSpeed: number;
-  /** Наклон нормалей от ряби дождя. */
+  /** Наклон нормалей от кругов на воде. */
   rainBump: number;
+  /** Яркость светлого кольца круга. */
+  rainGlint: number;
   /** Базовая прозрачность плёнки воды. */
   baseAlpha: number;
   /** SDF оснований предметов: пена и рябь по форме их непроходимой площадки. */
@@ -492,6 +499,7 @@ export class SceneRiverSurfaceShader {
       uRainScale: { value: options.rainScale, type: 'f32' },
       uRainSpeed: { value: options.rainSpeed, type: 'f32' },
       uRainBump: { value: options.rainBump, type: 'f32' },
+      uRainGlint: { value: options.rainGlint, type: 'f32' },
       uBaseAlpha: { value: options.baseAlpha, type: 'f32' },
       uObstacleRect: {
         value: new Float32Array([
@@ -534,6 +542,7 @@ export class SceneRiverSurfaceShader {
         uniforms.uniforms.uGlintIntensity = baseGlint * lighting.glintShare * weather.glintShare;
         uniforms.uniforms.uRain = style.weather === 'rain' ? 1 : 0;
         uniforms.uniforms.uRainBump = weather.rippleBump;
+        uniforms.uniforms.uRainGlint = weather.rippleGlint;
       },
     };
   }

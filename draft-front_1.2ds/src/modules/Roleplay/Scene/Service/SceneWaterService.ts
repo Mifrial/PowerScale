@@ -1112,8 +1112,9 @@ export class SceneWaterService {
       skyColor: SCENE_WATER_LIGHT.skyColor,
       skyIntensity: SCENE_WATER_RIVER.skyIntensity,
       rainScale: 1 / (base * weather.rippleScaleIpari),
-      rainSpeed: weather.rippleSpeedIpari / weather.rippleScaleIpari,
+      rainSpeed: weather.rippleSpeedIpari,
       rainBump: weather.rippleBump,
+      rainGlint: weather.rippleGlint,
       baseAlpha: SCENE_WATER_RIVER.surfaceAlpha,
       ...this.obstacleOptions(element, resolution, endPads),
     });
@@ -1206,8 +1207,9 @@ export class SceneWaterService {
       skyColor: SCENE_WATER_LIGHT.skyColor,
       skyIntensity: SCENE_WATER_LIGHT.skyIntensity,
       rainScale: 1 / (base * weather.rippleScaleIpari),
-      rainSpeed: weather.rippleSpeedIpari / weather.rippleScaleIpari,
+      rainSpeed: weather.rippleSpeedIpari,
       rainBump: weather.rippleBump,
+      rainGlint: weather.rippleGlint,
       baseAlpha: SCENE_WATER_SHADER.surfaceAlpha,
       ...this.obstacleOptions(element, resolution, endPads),
     });

@@ -206,11 +206,22 @@ describe('SceneWaterService: настроение реки', () => {
     expect(SCENE_LIGHTING_PRESETS.night.worldBrightness).toBeLessThan(SCENE_LIGHTING_PRESETS.dusk.worldBrightness);
   });
 
-  it('дождь приглушает блики и включает рябь, а без эффекта их нет', () => {
+  it('сумерки не уходят в красный: тон мира близок к нейтральному', () => {
+    const tint = SCENE_LIGHTING_PRESETS.dusk.worldTint;
+    const red = (tint >> 16) & 0xff;
+    const blue = tint & 0xff;
+
+    expect(red - blue).toBeLessThan(40);
+  });
+
+  it('дождь приглушает блики и включает круги, а без эффекта их нет', () => {
     expect(SCENE_WEATHER_PRESETS.rain.glintShare).toBeLessThan(SCENE_WEATHER_PRESETS.none.glintShare);
     expect(SCENE_WEATHER_PRESETS.rain.rippleBump).toBeGreaterThan(0);
+    expect(SCENE_WEATHER_PRESETS.rain.rippleGlint).toBeGreaterThan(0);
     expect(SCENE_WEATHER_PRESETS.none.rippleBump).toBe(0);
+    expect(SCENE_WEATHER_PRESETS.none.rippleGlint).toBe(0);
     expect(SCENE_WEATHER_PRESETS.none.dropCount).toBe(0);
     expect(SCENE_WEATHER_PRESETS.rain.dropCount).toBeGreaterThan(0);
+    expect(SCENE_WEATHER_PRESETS.rain.dropAlpha).toBeLessThan(0.3);
   });
 });

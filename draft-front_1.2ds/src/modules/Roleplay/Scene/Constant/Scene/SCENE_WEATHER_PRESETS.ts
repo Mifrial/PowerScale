@@ -10,9 +10,10 @@ import type { SceneWeather } from '@/modules/Roleplay/Scene/Enum/SceneWeather';
 export const SCENE_WEATHER_PRESETS: Record<SceneWeather, SceneWeatherPreset> = {
   none: {
     glintShare: 1,
-    rippleScaleIpari: 0.25,
-    rippleSpeedIpari: 0.6,
+    rippleScaleIpari: 0.12,
+    rippleSpeedIpari: 1.6,
     rippleBump: 0,
+    rippleGlint: 0,
     dropCount: 0,
     dropSpeed: 0,
     dropSlant: 0,
@@ -21,13 +22,17 @@ export const SCENE_WEATHER_PRESETS: Record<SceneWeather, SceneWeatherPreset> = {
   },
   rain: {
     glintShare: 0.55,
-    rippleScaleIpari: 0.25,
-    rippleSpeedIpari: 0.6,
+    // Мелкая сетка: круги небольшие, но их много. Цена шейдера от плотности
+    // не зависит — это по-прежнему один хеш на пиксель.
+    rippleScaleIpari: 0.12,
+    rippleSpeedIpari: 1.6,
     rippleBump: 0.35,
-    dropCount: 280,
-    dropSpeed: 1.4,
+    rippleGlint: 0.18,
+    dropCount: 240,
+    dropSpeed: 1.2,
     dropSlant: 0.12,
-    dropLength: 18,
-    dropAlpha: 0.55,
+    dropLength: 20,
+    // Капли — лишь намёк на дождь: основную работу делают круги на воде.
+    dropAlpha: 0.18,
   },
 };
