@@ -73,10 +73,14 @@ const {
   enclosures: () => scene.value?.enclosures ?? [],
   slabCutaway: () => slabCutaway.value,
 });
-const sceneStyle = computed<SceneStyle>(() => ({
-  lighting: scene.value?.lighting ?? 'day',
-  weather: scene.value?.weather ?? 'none',
-}));
+const sceneStyle = computed<SceneStyle>(() => {
+  const lighting = scene.value?.lighting;
+
+  return {
+    lighting: lighting === 'dusk' || lighting === 'night' ? lighting : 'day',
+    weather: scene.value?.weather === 'rain' ? 'rain' : 'none',
+  };
+});
 const model = computed<SceneRenderModel>(() => ({
   activeBoardId: activeBoardId.value ?? 0,
   resolution: scene.value?.resolution ?? 64,

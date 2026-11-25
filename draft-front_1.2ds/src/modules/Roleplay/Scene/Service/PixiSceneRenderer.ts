@@ -660,16 +660,22 @@ export class PixiSceneRenderer implements ISceneRenderer {
    * пересобирает мир: селект в панели должен отзываться сразу.
    */
   setSceneStyle(style: SceneStyle): void {
-    if (this.style.lighting === style.lighting && this.style.weather === style.weather) {
+    // Снимок без новых полей или пустое значение не должны ломать рендер:
+    // неизвестное освещение — день, погода — без эффекта.
+    const lighting: SceneStyle['lighting'] =
+      style.lighting === 'dusk' || style.lighting === 'night' ? style.lighting : 'day';
+    const weather: SceneStyle['weather'] = style.weather === 'rain' ? 'rain' : 'none';
+    if (this.style.lighting === lighting && this.style.weather === weather) {
       return;
     }
 
-    this.style = style;
-    this.water.setStyle(style);
+    const normalized: SceneStyle = { lighting, weather };
+    this.style = normalized;
+    this.water.setStyle(normalized);
     for (const field of this.fields) {
       this.applyFieldTint(field);
     }
-    this.rain.setPreset(SCENE_WEATHER_PRESETS[style.weather]);
+    this.rain.setPreset(SCENE_WEATHER_PRESETS[weather]);
     this.syncRainTicker();
     this.requestFrame();
   }

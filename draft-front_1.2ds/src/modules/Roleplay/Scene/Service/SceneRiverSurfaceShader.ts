@@ -525,8 +525,8 @@ export class SceneRiverSurfaceShader {
         uniforms.uniforms.uTime = seconds;
       },
       applyStyle: (style: SceneStyle): void => {
-        const lighting = SCENE_LIGHTING_PRESETS[style.lighting];
-        const weather = SCENE_WEATHER_PRESETS[style.weather];
+        const lighting = SCENE_LIGHTING_PRESETS[style.lighting] ?? SCENE_LIGHTING_PRESETS.day;
+        const weather = SCENE_WEATHER_PRESETS[style.weather] ?? SCENE_WEATHER_PRESETS.none;
         uniforms.uniforms.uSun = new Float32Array(lighting.sun);
         uniforms.uniforms.uSunColor = new Float32Array(lighting.sunColor);
         uniforms.uniforms.uSkyColor = new Float32Array(lighting.skyColor);

@@ -9,6 +9,8 @@ import type { SceneSaveBoard } from '@/modules/Roleplay/Scene/Dto/SceneSaveBoard
 import type { SceneSaveElement } from '@/modules/Roleplay/Scene/Dto/SceneSaveElement';
 import type { SceneSaveEnclosure } from '@/modules/Roleplay/Scene/Dto/SceneSaveEnclosure';
 import type { SceneSaveSnapshot } from '@/modules/Roleplay/Scene/Dto/SceneSaveSnapshot';
+import type { SceneLighting } from '@/modules/Roleplay/Scene/Enum/SceneLighting';
+import type { SceneWeather } from '@/modules/Roleplay/Scene/Enum/SceneWeather';
 import { sceneWallService } from '@/modules/Roleplay/Scene/Service/Instance/sceneWallService';
 
 /**
@@ -40,6 +42,11 @@ export class SceneDraftMapper {
 
     sceneWallService.attachAll(elements);
 
+    // Старый снимок или ответ без новых полей не должен ломать рендер:
+    // неизвестное значение освещения — день, погоды — без эффекта.
+    const lighting: SceneLighting = detail.lighting === 'dusk' || detail.lighting === 'night' ? detail.lighting : 'day';
+    const weather: SceneWeather = detail.weather === 'rain' ? 'rain' : 'none';
+
     return {
       id: detail.id,
       version: detail.version,
@@ -49,8 +56,8 @@ export class SceneDraftMapper {
       description: detail.description,
       resolution: detail.resolution,
       schemaVersion: detail.schemaVersion,
-      lighting: detail.lighting ?? 'day',
-      weather: detail.weather ?? 'none',
+      lighting,
+      weather,
       boards: detail.boards.map((board) => ({
         id: board.id,
         name: board.name,

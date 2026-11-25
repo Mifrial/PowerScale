@@ -146,8 +146,8 @@ const activeViewBoard = computed(
   () => viewBoards.value.find((board) => board.id === draft.value.activeBoardId) ?? null,
 );
 const sceneStyle = computed<SceneStyle>(() => ({
-  lighting: draft.value.lighting,
-  weather: draft.value.weather,
+  lighting: draft.value.lighting === 'dusk' || draft.value.lighting === 'night' ? draft.value.lighting : 'day',
+  weather: draft.value.weather === 'rain' ? 'rain' : 'none',
 }));
 const renderModel = computed<SceneRenderModel>(() => ({
   activeBoardId: draft.value.activeBoardId ?? 0,
