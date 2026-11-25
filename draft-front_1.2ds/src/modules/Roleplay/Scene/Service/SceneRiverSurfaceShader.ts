@@ -73,6 +73,8 @@ const SURFACE_BIT = {
       uniform float uPatchStretch;
       uniform float uPatchSpeedScale;
       uniform float uPatchMix;
+      uniform float uPatchScaleShare;
+      uniform float uPatchLayers;
       uniform vec3 uPatchColor;
 
 
@@ -122,7 +124,7 @@ const SURFACE_BIT = {
         float place = glintHash(slot);
         float lift = glintHash(slot + 7.31);
         float turn = glintHash(slot + 13.7);
-        float scale = uSparkleScale * (0.75 + 0.6 * place);
+        float scale = uSparkleScale * uPatchScaleShare * (0.75 + 0.6 * place);
         float speed = uSparkleSpeed * (0.5 + 0.7 * lift) * uPatchSpeedScale;
         vec2 shift = vec2(place * 31.0, lift * 23.0);
         // Узор вытянут вдоль русла: пятна на воде длиннее, чем шире.
@@ -189,13 +191,15 @@ const SURFACE_BIT = {
         float patchAge = uTime - patchSlot * patchStep;
         float patchRise = patchAge / patchStep;
         float patchFall = 1.0 - patchRise;
-        patches = max(
-          max(
-            patchGeneration(patchSlot, vChannel, patchAge) * patchRise,
-            patchGeneration(patchSlot - 1.0, vChannel, patchAge + patchStep)
-          ),
-          patchGeneration(patchSlot - 2.0, vChannel, patchAge + 2.0 * patchStep) * patchFall
-        );
+        float current = patchGeneration(patchSlot, vChannel, patchAge);
+        // Один слой: пятно плавно разгорается и гаснет, не перекрываясь соседями.
+        patches = current * 4.0 * patchRise * patchFall;
+        if (uPatchLayers > 1.5) {
+          patches = max(
+            max(current * patchRise, patchGeneration(patchSlot - 1.0, vChannel, patchAge + patchStep)),
+            patchGeneration(patchSlot - 2.0, vChannel, patchAge + 2.0 * patchStep) * patchFall
+          );
+        }
       }
       // Пятна работают в две стороны: где узор в силе — солнечный блик, где
       // узор слабый — мягкая тень. Так контраст есть, а перебора ярких слоёв,
@@ -315,8 +319,8 @@ export interface SceneRiverSurfaceOptions {
   /**
    * Доля пятен в блике: 1 — узор пятен, 0 — блик по нормалям волн.
    *
-   * Спокойная вода живёт волнами и солнечным бликом без пятен, бурная —
-   * пятнами при выключенных волнах.
+   * Бурная вода живёт пятнами при выключенных волнах, спокойная — волнами
+   * и более редкими пятнами.
    */
   patchShare: number;
   /** Сколько живёт одна генерация пятен, секунды. */
@@ -327,6 +331,10 @@ export interface SceneRiverSurfaceOptions {
   patchSpeedScale: number;
   /** Плотность тёмного пятна: доля тени в самой тёмной точке. */
   patchMix: number;
+  /** Во сколько раз крупнее узор пятен: меньше единицы — пятна крупнее. */
+  patchScaleShare: number;
+  /** Сколько генераций накладывается: 1 — одно пятно, 3 — плотный рисунок. */
+  patchLayers: number;
   /** Цвет тени пятна. */
   patchColor: readonly [number, number, number];
   /** Текстура пены. */
@@ -413,6 +421,8 @@ export class SceneRiverSurfaceShader {
       uPatchStretch: { value: options.patchStretch, type: 'f32' },
       uPatchSpeedScale: { value: options.patchSpeedScale, type: 'f32' },
       uPatchMix: { value: options.patchMix, type: 'f32' },
+      uPatchScaleShare: { value: options.patchScaleShare, type: 'f32' },
+      uPatchLayers: { value: options.patchLayers, type: 'f32' },
       uPatchColor: { value: new Float32Array(options.patchColor), type: 'vec3<f32>' },
       uFoamPeriod: { value: options.foamPeriod, type: 'f32' },
       uFoamDrift: { value: options.foamDrift, type: 'f32' },

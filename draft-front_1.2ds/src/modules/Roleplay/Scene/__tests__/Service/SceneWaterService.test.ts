@@ -188,6 +188,8 @@ describe('SceneWaterService: настроение реки', () => {
     expect(RIVER_WATER_MOODS.calm.patchShare).toBe(1);
     expect(RIVER_WATER_MOODS.calm.patchSpeedScale).toBeLessThan(RIVER_WATER_MOODS.storm.patchSpeedScale);
     expect(RIVER_WATER_MOODS.calm.patchLifeShare).toBeGreaterThan(RIVER_WATER_MOODS.storm.patchLifeShare);
+    expect(RIVER_WATER_MOODS.calm.patchLayers).toBeLessThan(RIVER_WATER_MOODS.storm.patchLayers);
+    expect(RIVER_WATER_MOODS.calm.patchScaleShare).toBeLessThan(RIVER_WATER_MOODS.storm.patchScaleShare);
     expect(RIVER_WATER_MOODS.calm.ambientShare).toBeLessThan(RIVER_WATER_MOODS.storm.ambientShare);
   });
 });

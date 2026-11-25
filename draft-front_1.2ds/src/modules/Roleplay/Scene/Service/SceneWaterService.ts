@@ -1071,6 +1071,8 @@ export class SceneWaterService {
       patchStretch: SCENE_WATER_RIVER.patchAlongStretch,
       patchSpeedScale: mood.patchSpeedScale,
       patchMix: mood.patchMix,
+      patchScaleShare: mood.patchScaleShare,
+      patchLayers: mood.patchLayers,
       patchColor: SCENE_WATER_RIVER.patchColor,
       foam,
       foamPeriod,

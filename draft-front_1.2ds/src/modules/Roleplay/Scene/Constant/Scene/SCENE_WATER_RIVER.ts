@@ -14,9 +14,11 @@ import type { RiverWaterMood } from '@/modules/Roleplay/Scene/Enum/RiverWaterMoo
  * Пресеты настроения реки.
  *
  * `storm` — бурная: волны выключены, по воде быстро ходят тёмные и светлые
- * пятна. `calm` — спокойная: те же пятна, но редкие и медленные, плюс живые
- * волны и блик по нормалям. `ambientShare` замедляет фоновые пятна тела воды —
- * широкую модуляцию цвета и мерцание.
+ * пятна. `calm` — спокойная: те же пятна, но крупнее, реже и медленнее, плюс
+ * живые волны и блик по нормалям. `patchLayers` — сколько генераций узора
+ * накладывается: три дают плотный рисунок, одна — редкие одиночные пятна.
+ * `ambientShare` замедляет фоновые пятна тела воды — широкую модуляцию цвета и
+ * мерцание.
  */
 export const RIVER_WATER_MOODS = {
   storm: {
@@ -26,15 +28,19 @@ export const RIVER_WATER_MOODS = {
     glintIntensity: 0.55,
     patchSpeedScale: 5,
     patchLifeShare: 1,
+    patchLayers: 3,
+    patchScaleShare: 1,
     ambientShare: 1,
   },
   calm: {
     rippleShare: 1,
     patchShare: 1,
-    patchMix: 0.12,
-    glintIntensity: 0.55,
+    patchMix: 0.05,
+    glintIntensity: 0.6,
     patchSpeedScale: 0.25,
     patchLifeShare: 3,
+    patchLayers: 1,
+    patchScaleShare: 0.4,
     ambientShare: 0.25,
   },
 } as const;

@@ -254,6 +254,8 @@ const riverSurfaceOptions = (): SceneRiverSurfaceOptions => ({
   patchStretch: 0.72,
   patchSpeedScale: 5,
   patchMix: 0.22,
+  patchScaleShare: 1,
+  patchLayers: 3,
   patchColor: [0.05, 0.2, 0.28],
   foam: Texture.WHITE,
   foamPeriod: 160,
