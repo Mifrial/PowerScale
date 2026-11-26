@@ -439,27 +439,35 @@ onUnmounted(() => {
       >
         Перевести всех
       </v-btn>
-      <v-btn
+      <v-btn-group
         v-if="canManage && !adding"
+        class="npc-add-split"
         variant="tonal"
         color="primary"
-        size="small"
-        prepend-icon="mdi-plus"
-        @click="openAdd"
+        divided
+        rounded="lg"
       >
-        Добавить НПС
-      </v-btn>
+        <v-btn size="small" prepend-icon="mdi-plus" @click="openAdd">Добавить НПС</v-btn>
+        <v-menu location="bottom end">
+          <template #activator="{ props: menuProps }">
+            <v-btn
+              v-bind="menuProps"
+              size="small"
+              class="npc-add-split__arrow"
+              aria-label="Другие способы добавления"
+              title="Другие способы добавления"
+            >
+              <v-icon size="18">mdi-chevron-down</v-icon>
+            </v-btn>
+          </template>
+          <v-list density="compact">
+            <v-list-item prepend-icon="mdi-plus" title="С нуля" @click="openAdd" />
+            <v-list-item prepend-icon="mdi-account-group" title="Из бестиария" @click="openPicker" />
+          </v-list>
+        </v-menu>
+      </v-btn-group>
       <v-btn
-        v-if="canManage && !adding"
-        variant="tonal"
-        size="small"
-        prepend-icon="mdi-account-group"
-        @click="openPicker"
-      >
-        Из бестиария
-      </v-btn>
-      <v-btn
-        v-if="isMember && !proposing && !adding"
+        v-if="isMember && !canManage && !proposing"
         variant="tonal"
         color="primary"
         size="small"
@@ -652,5 +660,32 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+</style>
+
+<style>
+/* Кнопка телепортируется в #editor-actions: scoped-стили до неё не доезжают. */
+.npc-add-split.v-btn-group {
+  --v-btn-height: 28px;
+  height: var(--v-btn-height);
+  overflow: hidden;
+  gap: 0 !important;
+  align-self: center;
+}
+.npc-add-split.v-btn-group .v-btn {
+  border-radius: 0 !important;
+  height: var(--v-btn-height) !important;
+  min-width: 0;
+}
+.npc-add-split.v-btn-group .v-btn:first-child {
+  border-top-left-radius: 8px !important;
+  border-bottom-left-radius: 8px !important;
+}
+.npc-add-split.v-btn-group .v-btn:last-child {
+  border-top-right-radius: 8px !important;
+  border-bottom-right-radius: 8px !important;
+}
+.npc-add-split__arrow {
+  padding-inline: 4px !important;
 }
 </style>
