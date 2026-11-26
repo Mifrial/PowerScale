@@ -19,6 +19,13 @@ export interface PackPickerCreature {
   name: string;
 }
 
+/** Фильтр слайдера выбора: свободный поиск, набор и описание раздела. */
+export interface PackPickerTreeFilter {
+  q: string;
+  variationId: number | null;
+  description: { value: string; exact: boolean } | null;
+}
+
 /** Содержимое одной папки и путь к ней. */
 export interface PackPickerContent {
   folders: PackPickerFolder[];

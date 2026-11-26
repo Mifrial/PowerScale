@@ -636,16 +636,14 @@ onUnmounted(() => {
     @save="onTagColorsSave"
   />
 
-  <v-dialog v-model="pickerOpen" max-width="720">
-    <BestiaryPicker
-      v-if="pickerOpen"
-      :game-id="props.gameId"
-      :spawn-creature="spawnFromBestiary"
-      :packs="pickerSources"
-      @close="pickerOpen = false"
-      @spawned="onCreaturesSpawned"
-    />
-  </v-dialog>
+  <BestiaryPicker
+    v-if="pickerOpen"
+    v-model:open="pickerOpen"
+    :game-id="props.gameId"
+    :spawn-creature="spawnFromBestiary"
+    :packs="pickerSources"
+    @spawned="onCreaturesSpawned"
+  />
 </template>
 
 <style scoped>

@@ -2,20 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { pickerSpawnData } from '@/modules/Roleplay/Bestiary/Utils/bestiaryPickerInput';
 
 describe('bestiary picker', () => {
-  it('спавн ограничивает число и разбирает явные имена', () => {
-    expect(pickerSpawnData(9, 0, '', 'uuid')).toEqual({
+  it('каждая строка экземпляра становится отдельным именем', () => {
+    expect(pickerSpawnData(9, 12, [{ name: 'Вожак' }, { name: '' }, { name: 'Страж' }], 'uuid')).toEqual({
       creatureId: 9,
-      count: 1,
-      names: [],
+      count: 3,
+      names: ['Вожак', '', 'Страж'],
       idempotencyKey: 'uuid',
+      variationId: 12,
     });
-    expect(pickerSpawnData(9, 100, ' Вожак \nСтраж\n', 'uuid')).toEqual({
-      creatureId: 9,
-      count: 50,
-      names: ['Вожак', 'Страж'],
-      idempotencyKey: 'uuid',
-    });
-    expect(pickerSpawnData(9, 1, '', 'uuid', 12, true)).toEqual({
+  });
+
+  it('пустой список даёт один экземпляр, флаг потерь сохраняется', () => {
+    expect(pickerSpawnData(9, 12, [], 'uuid', true)).toEqual({
       creatureId: 9,
       count: 1,
       names: [],

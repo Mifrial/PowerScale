@@ -4,35 +4,47 @@ import { getBestiaryPackApi } from '@/modules/Roleplay/Bestiary/init';
 import type { BestiaryPackContentFilter } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiaryPackContentFilter';
 import type { BestiaryPackPickerSource } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiaryPackPickerSource';
 import type { BestiaryPackView } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiaryPackView';
-import type { PackPickerCreature } from '@/modules/Roleplay/Bestiary/Utils/packPickerTree';
+import type { PackPickerCreature, PackPickerTreeFilter } from '@/modules/Roleplay/Bestiary/Utils/packPickerTree';
 import { packPickerContent } from '@/modules/Roleplay/Bestiary/Utils/packPickerTree';
+import { creatureCountLabel } from '@/modules/Roleplay/Bestiary/Utils/creatureCountLabel';
+import { bestiaryPackFileTreeService } from '@/modules/Roleplay/Bestiary/Service/Instance/bestiaryPackFileTreeService';
 
-/** Проводник существ подключённых наборов: вариация → разделы → существа. */
+/** Дерево выбора: подключённые вариации → разделы набора → существа. */
 const props = defineProps<{
   sources: BestiaryPackPickerSource[];
-  selected: PackPickerCreature | null;
+  filters: PackPickerTreeFilter;
+  picked: PackPickerCreature | null;
 }>();
 const emit = defineEmits<{
-  select: [creature: PackPickerCreature];
+  pick: [creature: PackPickerCreature];
 }>();
 
-const activeVariationId = ref<number | null>(props.sources[0]?.variationId ?? null);
+const activeVariationId = ref<number | null>(null);
 const activeSectionCode = ref<string | null>(null);
-const searchText = ref('');
 const loading = ref(false);
 const errorMessage = ref('');
 const views = ref<Map<number, BestiaryPackView>>(new Map());
 
+const filter = computed<BestiaryPackContentFilter>(() => ({
+  name: props.filters.q,
+  description: props.filters.description,
+}));
+const rootSources = computed(() => {
+  const needle = props.filters.q;
+  const variationId = props.filters.variationId;
+
+  return props.sources.filter(
+    (source) =>
+      (variationId === null || source.variationId === variationId) &&
+      (needle === '' || sourceLabel(source).toLocaleLowerCase().includes(needle)),
+  );
+});
 const currentSource = computed(
   () => props.sources.find((source) => source.variationId === activeVariationId.value) ?? null,
 );
 const currentView = computed(() =>
   currentSource.value === null ? null : (views.value.get(currentSource.value.packId) ?? null),
 );
-const filter = computed<BestiaryPackContentFilter>(() => ({
-  name: searchText.value.trim().toLocaleLowerCase(),
-  description: null,
-}));
 const content = computed(() =>
   currentSource.value === null || currentView.value === null
     ? null
@@ -42,7 +54,7 @@ const content = computed(() =>
 watch(
   () => props.sources,
   () => {
-    activeVariationId.value = props.sources[0]?.variationId ?? null;
+    activeVariationId.value = null;
     activeSectionCode.value = null;
     void load();
   },
@@ -70,8 +82,22 @@ function sourceLabel(source: BestiaryPackPickerSource): string {
   return `${source.packName} · ${source.spaceCode} r${source.revision}`;
 }
 
-function openSource(source: BestiaryPackPickerSource): void {
-  activeVariationId.value = source.variationId;
+function sourceCount(source: BestiaryPackPickerSource): string {
+  const view = views.value.get(source.packId);
+  if (!view) return creatureCountLabel(0);
+
+  return creatureCountLabel(
+    bestiaryPackFileTreeService.matchingCount(view.sections, view.creatures, source.variationId, null, filter.value),
+  );
+}
+
+function openSource(variationId: number): void {
+  activeVariationId.value = variationId;
+  activeSectionCode.value = null;
+}
+
+function backToSources(): void {
+  activeVariationId.value = null;
   activeSectionCode.value = null;
 }
 
@@ -84,56 +110,51 @@ function goUp(): void {
   activeSectionCode.value = content.value.parentCode;
 }
 
-function isSelected(creature: PackPickerCreature): boolean {
+function isPicked(creature: PackPickerCreature): boolean {
   return (
-    props.selected !== null &&
-    props.selected.variationId === creature.variationId &&
-    props.selected.creatureId === creature.creatureId
+    props.picked !== null &&
+    props.picked.variationId === creature.variationId &&
+    props.picked.creatureId === creature.creatureId
   );
-}
-
-function choose(creature: PackPickerCreature): void {
-  emit('select', creature);
 }
 </script>
 
 <template>
-  <div>
-    <div class="d-flex flex-wrap ga-2 mb-3">
-      <v-btn
-        v-for="source in sources"
-        :key="source.variationId"
-        :variant="source.variationId === activeVariationId ? 'tonal' : 'text'"
-        :color="source.variationId === activeVariationId ? 'primary' : undefined"
-        size="small"
-        prepend-icon="mdi-folder"
-        @click="openSource(source)"
-      >
-        {{ sourceLabel(source) }}
-      </v-btn>
-    </div>
-
+  <div class="picker-tree">
     <v-alert v-if="errorMessage" type="error" variant="tonal" density="compact" class="mb-2">
       {{ errorMessage }}
     </v-alert>
     <div v-if="loading" class="d-flex justify-center pa-4">
       <v-progress-circular indeterminate width="2" size="28" color="primary" />
     </div>
-    <template v-else-if="content">
-      <v-text-field
-        v-model="searchText"
-        label="Поиск по названию"
-        density="compact"
-        clearable
-        hide-details="auto"
-        class="mb-2"
-      />
-      <div class="d-flex align-center ga-2 mb-2">
+    <template v-else-if="activeVariationId === null">
+      <div class="text-caption text-medium-emphasis px-3 pt-3 pb-1">Подключённые наборы</div>
+      <v-list density="compact" class="pa-0">
+        <v-list-item v-for="source in rootSources" :key="source.variationId" @click="openSource(source.variationId)">
+          <template #prepend>
+            <v-icon icon="mdi-folder" />
+          </template>
+          <v-list-item-title>{{ source.packName }}</v-list-item-title>
+          <v-list-item-subtitle
+            >{{ source.spaceCode }} r{{ source.revision }} · {{ sourceCount(source) }}</v-list-item-subtitle
+          >
+        </v-list-item>
+      </v-list>
+      <div v-if="rootSources.length === 0" class="text-body-2 text-medium-emphasis text-center pa-4">
+        Наборы не найдены
+      </div>
+    </template>
+    <template v-else-if="currentSource && content">
+      <div class="d-flex align-center ga-2 px-3 pt-3 pb-1">
+        <v-btn size="small" variant="text" prepend-icon="mdi-arrow-left" @click="backToSources">К наборам</v-btn>
+        <span class="text-caption text-medium-emphasis">{{ sourceLabel(currentSource) }}</span>
+      </div>
+      <div class="d-flex align-center ga-2 px-3 pb-2">
         <v-btn
           size="small"
           variant="text"
           prepend-icon="mdi-arrow-up"
-          :disabled="content.parentCode === null"
+          :disabled="content.parentCode === null && activeSectionCode === null"
           @click="goUp"
         >
           Наверх
@@ -144,7 +165,6 @@ function choose(creature: PackPickerCreature): void {
           </template>
         </span>
       </div>
-
       <v-list density="compact" class="pa-0">
         <v-list-item v-for="folder in content.folders" :key="folder.code" @click="enter(folder.code)">
           <template #prepend>
@@ -156,8 +176,8 @@ function choose(creature: PackPickerCreature): void {
         <v-list-item
           v-for="creature in content.creatures"
           :key="`${creature.variationId}:${creature.creatureId}`"
-          :active="isSelected(creature)"
-          @click="choose(creature)"
+          :active="isPicked(creature)"
+          @click="emit('pick', creature)"
         >
           <template #prepend>
             <v-icon icon="mdi-file-outline" />
@@ -171,3 +191,9 @@ function choose(creature: PackPickerCreature): void {
     </template>
   </div>
 </template>
+
+<style scoped>
+.picker-tree {
+  overflow-y: auto;
+}
+</style>

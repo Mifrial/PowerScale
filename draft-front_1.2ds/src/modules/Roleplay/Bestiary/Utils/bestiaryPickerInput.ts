@@ -1,24 +1,25 @@
 import type { SpawnBestiaryData } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryData';
 
-/** Тело спавна: пустые строки имён означают маску имён на сервере. */
+/** Экземпляр, подготовленный к материализации: пустое имя — маска имени на сервере. */
+export interface PickerInstance {
+  name: string;
+}
+
+/** Тело спавна: каждый экземпляр — отдельная строка с собственным именем. */
 export function pickerSpawnData(
   creatureId: number,
-  count: number,
-  namesText: string,
+  variationId: number,
+  instances: PickerInstance[],
   idempotencyKey: string,
-  variationId?: number,
   acknowledgeLoss?: boolean,
 ): SpawnBestiaryData {
   const result: SpawnBestiaryData = {
     creatureId,
-    count: Math.min(Math.max(count, 1), 50),
-    names: namesText
-      .split('\n')
-      .map((name) => name.trim())
-      .filter(Boolean),
+    count: Math.min(Math.max(instances.length, 1), 50),
+    names: instances.map((instance) => instance.name),
     idempotencyKey,
+    variationId,
   };
-  if (variationId !== undefined) result.variationId = variationId;
   if (acknowledgeLoss === true) result.acknowledgeLoss = true;
 
   return result;

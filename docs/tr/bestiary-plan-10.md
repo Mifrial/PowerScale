@@ -1,47 +1,59 @@
-# План 10 — Выбор существа из подключённых наборов деревом разделов
+# План 10 — Добавление существ из подключённых наборов
 
 **Статус:** ~СДЕЛАНО~, 2026-11-26
 **Реализация:** ~VUE~, ~МОК~.
-**Опираться на:** ~PHP~ (`bestiary.getPack` и `game.spawnBestiary` не меняются).
+**Опираться на:** ~PHP~ (`bestiary.getPack`, `bestiary.get`, `game.spawnBestiary` не меняются).
 
 ## Решение
 
-Плоский список «Имя / Теги / Найти» в пикере «Из бестиария» заменён на проводник, повторяющий
-привычную навигацию по папкам-разделам бестиария. Уровни:
+Попап «Добавить из бестиария» состоит из двух блоков.
 
-1. верхний — подключённые к игре вариации наборов (подпись `Название набора · пространство rN`);
-2. средний — дерево разделов набора (`parentCode`), с хлебными крошками и «Наверх»;
-3. листья — существа выбранной вариации в текущем разделе.
+1. **Выбранное существо.** Строка с именем шаблона и меткой набора/ревизии; если существо не
+   выбрано — «Нужно выбрать существо». Клик открывает слайдер выбора.
+2. **Экземпляры для материализации.** Поле «Количество» на `ClampedNumberField` (минимум 1,
+   максимум 50, по умолчанию 1) создаёт отдельные строки экземпляров; у каждой строки — своё имя
+   и кнопка удаления (недоступна для последней строки). Пустое имя означает маску имени на
+   сервере. Кнопка создания называется «Создать».
 
-Дерево строится из ответа `bestiary.getPack(packId)` — секции и вхождения с `sectionCode` уже
-есть в контракте, новый backend-actions не потребовался. Фильтрация по имени и подсчёт существ
-в папке идут через `BestiaryPackFileTreeService.filterContent()` / `matchingCount()`. Поиск по
-тегам в режиме наборов убран: у вхождений в набор тегов нет.
+Слайдер выбора (`SlidePanel` на всю ширину, `body-flex`) повторяет деталку бестиария: слева —
+`FilterBar` и дерево, справа — лист выбранного существа через `CharacterSheetBody`. Корень дерева —
+**подключённые вариации наборов**, внутри — разделы набора, затем существа. Выбор фиксируется
+кнопкой «Выбрать» в футере; «Отмена» не меняет уже выбранное существо. Слайдер и диалоги
+подтверждения — одноуровневые узлы попапа, а не его дочернее содержимое, иначе они оказываются
+под оверлеем диалога. `SlidePanel` получает `:z-index="4000"`: попап — Vuetify `v-dialog`, его
+оверлей поднимает z-index через `useStack` (2400 и выше), а слайдер телепортируется в тот же
+`.v-application`, поэтому должен быть выше него.
 
-Выбор остаётся одиночным: клик по листу запоминает `{ creatureId, variationId }`, поля «Число»
-и «Имена по строкам», контракт `game.spawnBestiary`, idempotency key и подтверждение потерь из B9
-не изменились.
+Дерево строится из `bestiary.getPack(packId)`: разделы с `parentCode` и вхождения с `sectionCode`
+уже есть в контракте, новый backend-actions не потребовался. `FilterBar` даёт свободный поиск `q`
+по всем подключённым наборам, фильтр по набору и по описанию раздела; дерево использует
+`BestiaryPackFileTreeService.filterContent()` / `matchingCount()`.
 
-## Отличие от прежнего пикера
+Обратная совместимость с предыдущей версией плана (плоский список «Имя/Теги/Найти») не нужна:
+хосты `NpcsTab.vue` и `InitiativeDialog.vue` передают `packs` вместо `variationIds`/`packScope`,
+утилиты `packPickerInput.ts` и `bestiary.findPackCreatures` в пикере больше не используются.
 
-`BestiaryPackPickerHttp::findForVariations()` дедуплицировал существ по `creatureId` и брал первую
-вариацию-источник. В дереве одно и то же существо может законно присутствовать в нескольких
-подключённых вариациях/наборах; это теперь видно, а выбранный `variationId` явно уходит в спавн
-и в отчёт совместимости.
+## Материализация
+
+`pickerSpawnData()` принимает массив экземпляров и превращает каждую строку в элемент `names`;
+`count` равен числу строк. `game.spawnBestiary`, idempotency key, `acknowledgeLoss` и отчёт
+совместимости из B9 не изменились. Дедупликация по `creatureId` отсутствует: одно существо можно
+создать из разных подключённых вариаций, выбранный `variationId` уходит в спавн явно.
 
 ## Состав
 
-- `Bestiary/Dto/Pack/BestiaryPackPickerSource.ts` — подключённая вариация как источник пикера.
-- `Bestiary/Component/BestiaryPackCreatureTree.vue` — read-only проводник.
-- `Bestiary/Utils/packPickerTree.ts`, `Bestiary/Utils/creatureCountLabel.ts` — построение строк
-  дерева и склонение; `creatureCountLabel` переиспользует редакторский `BestiaryPackFileManager`.
-- `Bestiary/Component/BestiaryPicker.vue` — сохранил транспорт спавна и диалог потерь, в
-  pack-режиме делегирует выбор дереву.
-- `Game/Utils/bestiaryPickerSources.ts` — преобразование подключённых строк в источники; хосты `NpcsTab.vue`
-  и `InitiativeDialog.vue` передают `packs` вместо `variationIds`/`packScope`.
+- `Bestiary/Component/BestiaryPicker.vue` — попап «Добавить из бестиария», блоки выбора и
+  материализации, диалог потерь.
+- `Bestiary/Component/BestiaryCreatureSelectSlider.vue` — слайдер с `FilterBar`, превью листа и
+  подтверждением выбора.
+- `Bestiary/Component/BestiaryPackCreatureTree.vue` — дерево «вариация → разделы → существа».
+- `Bestiary/Utils/packPickerTree.ts`, `Bestiary/Utils/creatureCountLabel.ts` — построение строк.
+- `Bestiary/Utils/bestiaryPickerInput.ts` — тело спавна по строкам экземпляров.
+- `Game/Utils/bestiaryPickerSources.ts` — преобразование подключённых строк в источники;
+  `creatureCountLabel` переиспользует редакторский `BestiaryPackFileManager`.
 
 ## Проверки
 
-`npx vue-tsc --noEmit`, Vitest по Game+Bestiary (156 файлов, 995 тестов), `npx eslint`,
-`npx prettier --check`, `composer stan`, `composer test:unit`, `composer maps-check`.
-Полный `bash tools/test-full.sh` — после ручной проверки; коммит — отдельным шагом.
+`npx vue-tsc --noEmit`, Vitest по Game+Bestiary, `npx eslint`, `npx prettier --check`,
+`composer stan`, `composer test:unit`, `composer maps-check`. Полный `bash tools/test-full.sh` —
+после ручной проверки; коммит — отдельным шагом.
