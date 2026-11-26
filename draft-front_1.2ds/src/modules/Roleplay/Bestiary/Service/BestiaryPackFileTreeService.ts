@@ -91,6 +91,17 @@ export class BestiaryPackFileTreeService {
     ).length;
   }
 
+  /** Сколько подходящих существ лежит в вариации во всех разделах, включая корень. */
+  variationCreatureCount(
+    entries: BestiaryPackCreature[],
+    variationId: number | null,
+    filter: BestiaryPackContentFilter,
+  ): number {
+    if (variationId === null) return 0;
+
+    return entries.filter((entry) => entry.variationId === variationId && this.entryNameMatches(entry, filter)).length;
+  }
+
   /** Раздел совпал с поиском по названию. */
   sectionNameMatches(section: BestiarySection, filter: BestiaryPackContentFilter): boolean {
     return filter.name !== '' && section.name.toLowerCase().includes(filter.name);

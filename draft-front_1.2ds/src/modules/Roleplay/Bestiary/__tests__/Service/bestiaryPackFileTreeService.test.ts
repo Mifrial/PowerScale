@@ -95,6 +95,12 @@ describe('bestiaryPackFileTreeService — фильтр содержимого', 
     expect(service.matchingCount(tree, members, 10, null, query)).toBe(0);
   });
 
+  it('считает существ вариации во всех разделах, а не только в корне', () => {
+    expect(service.variationCreatureCount(members, 10, filter())).toBe(2);
+    expect(service.variationCreatureCount(members, 10, filter('медведь'))).toBe(1);
+    expect(service.variationCreatureCount(members, 11, filter())).toBe(0);
+  });
+
   it('оставляет папку, совпавшую по названию без найденных существ', () => {
     const mountain = namedSection('mountain', 'Гора', '', null);
     const query = filter('гора');

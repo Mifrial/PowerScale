@@ -36,7 +36,7 @@ const rootSources = computed(() => {
   return props.sources.filter(
     (source) =>
       (variationId === null || source.variationId === variationId) &&
-      (needle === '' || sourceLabel(source).toLocaleLowerCase().includes(needle)),
+      (needle === '' || sourceLabel(source).toLocaleLowerCase().includes(needle) || sourceHasCreature(source)),
   );
 });
 const currentSource = computed(
@@ -87,7 +87,16 @@ function sourceCount(source: BestiaryPackPickerSource): string {
   if (!view) return creatureCountLabel(0);
 
   return creatureCountLabel(
-    bestiaryPackFileTreeService.matchingCount(view.sections, view.creatures, source.variationId, null, filter.value),
+    bestiaryPackFileTreeService.variationCreatureCount(view.creatures, source.variationId, filter.value),
+  );
+}
+
+function sourceHasCreature(source: BestiaryPackPickerSource): boolean {
+  const view = views.value.get(source.packId);
+
+  return (
+    view !== undefined &&
+    bestiaryPackFileTreeService.variationCreatureCount(view.creatures, source.variationId, filter.value) > 0
   );
 }
 
@@ -128,8 +137,7 @@ function isPicked(creature: PackPickerCreature): boolean {
       <v-progress-circular indeterminate width="2" size="28" color="primary" />
     </div>
     <template v-else-if="activeVariationId === null">
-      <div class="text-caption text-medium-emphasis px-3 pt-3 pb-1">Подключённые наборы</div>
-      <v-list density="compact" class="pa-0">
+      <v-list density="compact" class="pa-0 pt-3">
         <v-list-item v-for="source in rootSources" :key="source.variationId" @click="openSource(source.variationId)">
           <template #prepend>
             <v-icon icon="mdi-folder" />
@@ -145,9 +153,9 @@ function isPicked(creature: PackPickerCreature): boolean {
       </div>
     </template>
     <template v-else-if="currentSource && content">
-      <div class="d-flex align-center ga-2 px-3 pt-3 pb-1">
+      <div class="d-flex flex-column align-start px-3 pt-3 pb-1">
         <v-btn size="small" variant="text" prepend-icon="mdi-arrow-left" @click="backToSources">К наборам</v-btn>
-        <span class="text-caption text-medium-emphasis">{{ sourceLabel(currentSource) }}</span>
+        <span class="text-caption text-medium-emphasis pb-1">{{ sourceLabel(currentSource) }}</span>
       </div>
       <div class="d-flex align-center ga-2 px-3 pb-2">
         <v-btn

@@ -102,13 +102,6 @@ function choose(): void {
     :close-on-backdrop="false"
     :z-index="4000"
   >
-    <template #header>
-      <div class="d-flex align-center ga-2">
-        <v-icon icon="mdi-file-find" size="small" />
-        <span class="text-subtitle-1">Выбрать существо из наборов</span>
-      </div>
-    </template>
-
     <div class="creature-select-slider__body d-flex">
       <div class="creature-select-slider__list">
         <div class="pa-3 pb-1">
@@ -127,11 +120,14 @@ function choose(): void {
           Выберите существо из подключённого набора
         </div>
         <template v-else>
-          <div class="d-flex align-center flex-wrap ga-2 mb-3">
-            <span class="text-h6">{{ creature?.name ?? draft?.name }}</span>
-            <v-chip v-for="tag in creature?.tags ?? []" :key="tag.code" size="x-small" variant="tonal">
-              {{ tag.label }}
-            </v-chip>
+          <div class="d-flex align-center ga-2 mb-3">
+            <div class="flex-grow-1 min-width-0 d-flex align-center flex-wrap ga-2">
+              <span class="text-h6">{{ creature?.name ?? draft?.name }}</span>
+              <v-chip v-for="tag in creature?.tags ?? []" :key="tag.code" size="x-small" variant="tonal">
+                {{ tag.label }}
+              </v-chip>
+            </div>
+            <v-btn color="primary" @click="choose">Выбрать</v-btn>
           </div>
           <v-alert v-if="previewError" type="error" variant="tonal" density="compact" class="mb-3">
             {{ previewError }}
@@ -149,12 +145,6 @@ function choose(): void {
         </template>
       </div>
     </div>
-
-    <template #footer>
-      <v-spacer />
-      <v-btn variant="text" @click="open = false">Отмена</v-btn>
-      <v-btn color="primary" :disabled="draft === null" @click="choose">Выбрать</v-btn>
-    </template>
   </SlidePanel>
 </template>
 
