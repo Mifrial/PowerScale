@@ -177,7 +177,7 @@ function cancelLoss(): void {
             />
           </div>
         </div>
-        <div v-for="(row, index) in instances" :key="row.key" class="d-flex align-center ga-2 mb-1">
+        <div v-for="(row, index) in instances" :key="row.key" class="d-flex align-center ga-2 mb-2">
           <span class="text-caption text-medium-emphasis" style="min-width: 22px">{{ index + 1 }}.</span>
           <v-text-field
             v-model="row.name"
