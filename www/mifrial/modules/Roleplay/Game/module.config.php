@@ -19,6 +19,7 @@ use Mifrial\Roleplay\Game\Action\ApproveGameCharacterAction;
 use Mifrial\Roleplay\Game\Action\AttachBestiaryPackAction;
 use Mifrial\Roleplay\Game\Action\CancelGameCheckAction;
 use Mifrial\Roleplay\Game\Action\CastGameSpellAction;
+use Mifrial\Roleplay\Game\Action\CheckBestiaryPackCompatibilityAction;
 use Mifrial\Roleplay\Game\Action\ContinueGameAction;
 use Mifrial\Roleplay\Game\Action\CreateGameAction;
 use Mifrial\Roleplay\Game\Action\CreateGameChronicleEntryAction;
@@ -101,6 +102,7 @@ use Mifrial\Roleplay\Game\Interface\Service\IGames;
 use Mifrial\Roleplay\Game\Interface\Service\IGameStrikes;
 use Mifrial\Roleplay\Game\Interface\Service\IGameWideStrikes;
 use Mifrial\Roleplay\Game\Service\GameBattlePortFactory;
+use Mifrial\Roleplay\Game\Service\GameBestiaryPackCompatibilityHttp;
 use Mifrial\Roleplay\Game\Service\GameBestiaryPackHttp;
 use Mifrial\Roleplay\Game\Service\GameCheckPortFactory;
 use Mifrial\Roleplay\Game\Service\GameChroniclePortFactory;
@@ -409,6 +411,11 @@ return [
         GameBestiaryPackHttp::class => static function (IServiceLocator $serviceLocator): GameBestiaryPackHttp {
             return (new GamePortFactory())->createBestiaryPackHttp($serviceLocator);
         },
+        GameBestiaryPackCompatibilityHttp::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GameBestiaryPackCompatibilityHttp {
+            return (new GamePortFactory())->createBestiaryPackCompatibilityHttp($serviceLocator);
+        },
         MigrateCharacterAction::class => static function (IServiceLocator $serviceLocator): MigrateCharacterAction {
             $sessionParticipants = (new GamePortFactory())->createSessionParticipants($serviceLocator);
 
@@ -459,6 +466,16 @@ return [
             }
 
             return new GetBestiaryPacksAction($service);
+        },
+        CheckBestiaryPackCompatibilityAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): CheckBestiaryPackCompatibilityAction {
+            $service = $serviceLocator->get(IGameContainer::class)->get(GameBestiaryPackCompatibilityHttp::class);
+            if (!$service instanceof GameBestiaryPackCompatibilityHttp) {
+                throw new KernelException('PORT_TYPE', 'Game bestiary compatibility HTTP has a wrong type');
+            }
+
+            return new CheckBestiaryPackCompatibilityAction($service);
         },
         GetGameNpcAction::class => static function (IServiceLocator $serviceLocator): GetGameNpcAction {
             return new GetGameNpcAction((new GamePortFactory())->createNpcHttp($serviceLocator));
@@ -592,6 +609,10 @@ return [
         ],
         'game.getBestiaryPacks' => [
             'handler' => GetBestiaryPacksAction::class,
+            'csrf' => true,
+        ],
+        'game.checkBestiaryPackCompatibility' => [
+            'handler' => CheckBestiaryPackCompatibilityAction::class,
             'csrf' => true,
         ],
         'game.getNpc' => [

@@ -71,7 +71,7 @@ onMounted(load);
 </script>
 
 <template>
-  <v-container>
+  <v-container fluid>
     <div v-if="detailError" class="text-center pa-8">
       <v-icon icon="mdi-alert-circle" size="64" color="error" class="mb-4" />
       <p class="text-body-1 mb-4">{{ detailError }}</p>
@@ -83,10 +83,9 @@ onMounted(load);
     </div>
 
     <template v-else>
-      <h1 class="text-h5 font-weight-bold mb-1">Настройки игры</h1>
-      <p class="text-body-1 text-medium-emphasis mb-6">Название, статус, доступ и лимиты.</p>
-
       <GameForm
+        tabbed
+        :game-id="gameId"
         :initial="initial"
         submit-label="Сохранить"
         :submit-loading="saving"

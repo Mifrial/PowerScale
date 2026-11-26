@@ -23,6 +23,7 @@ export function pickerSpawnData(
   namesText: string,
   idempotencyKey: string,
   variationId?: number,
+  acknowledgeLoss?: boolean,
 ): SpawnBestiaryData {
   const result: SpawnBestiaryData = {
     creatureId,
@@ -34,6 +35,7 @@ export function pickerSpawnData(
     idempotencyKey,
   };
   if (variationId !== undefined) result.variationId = variationId;
+  if (acknowledgeLoss === true) result.acknowledgeLoss = true;
 
   return result;
 }

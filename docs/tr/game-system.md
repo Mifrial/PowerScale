@@ -16,6 +16,8 @@
 
 NPC имеют актуальный `npc.version` и могут участвовать в игровых действиях. NPC не получает approved snapshot, draft или player moderation baseline; `npc.actual_version` используется для optimistic concurrency. Его authoritative state изменяется тем же Game backend path, что и player effects, с отличающейся только moderation/ownership policy.
 
+Пак бестиария подключается к игре независимо от `(spaceId, revision)` его вариации: при спавне шаблон переводится на ревизию игры, а материалы, отсутствующие в целевой ревизии, показываются до создания экземпляра и требуют явного подтверждения. Уже заспавненные NPC и сам шаблон остаются снимками; отчёт совместимости — read-only действие `game.checkBestiaryPackCompatibility` (см. [`bestiary-plan-09.md`](bestiary-plan-09.md)).
+
 При смене `rulesRevision` игры все несовместимые player characters проходят migration. Миграцию выполняет владелец персонажа; после успешной миграции membership снова требует moderation. До migration и approve запуск следующей сессии такого персонажа запрещён. Игра целиком не блокируется: ограничение применяется только к несовместимым персонажам.
 
 Game overlay является частью общего игрового состояния. В нём остаются initiative, `battleId`, process/action state, offers, pending effects и transient markers. Полный player/NPC sheet, `states`, resources, money, inventory и equipment не являются его authoritative storage; они читаются из Character/NPC actual projection.

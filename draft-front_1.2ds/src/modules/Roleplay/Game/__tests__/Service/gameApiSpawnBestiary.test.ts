@@ -30,6 +30,28 @@ describe('GameApi: спавн пачки существа', () => {
     expect(result).toEqual({ npcIds: [1, 2], creatureId: 9, batchId: 11 });
   });
 
+  it('отправляет acknowledgeLoss только при явном подтверждении', async () => {
+    runAction.mockResolvedValue({
+      success: true,
+      data: { npcIds: [3], creatureId: 9, batchId: 12, migration: { applied: true } },
+    });
+
+    const result = await api.spawnBestiary(7, {
+      creatureId: 9,
+      count: 1,
+      names: [],
+      idempotencyKey: 'uuid-2',
+      acknowledgeLoss: true,
+    });
+
+    expect(runAction).toHaveBeenCalledWith(
+      'game.spawnBestiary',
+      { gameId: 7, creatureId: 9, count: 1, names: [], idempotencyKey: 'uuid-2', acknowledgeLoss: true },
+      undefined,
+    );
+    expect(result.migration).toEqual({ applied: true });
+  });
+
   it('мок возвращает ту же пачку при повторе ключа', async () => {
     const data = {
       creatureId: 9,

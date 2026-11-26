@@ -10,9 +10,11 @@ namespace Mifrial\Roleplay\Game\Service;
 use Closure;
 use Mifrial\Roleplay\Bestiary\Dto\BestiaryCreatureRecord;
 use Mifrial\Roleplay\Bestiary\Interface\Service\IBestiaryCreatures;
+use Mifrial\Roleplay\Game\Dto\BestiaryMigrationView;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Dto\SpawnBestiaryResult;
 use Mifrial\Roleplay\Game\Exception\GameBattleConflictException;
+use Mifrial\Roleplay\Game\Exception\GameBestiaryMigrationException;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Interface\Service\IGames;
 use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
@@ -59,11 +61,13 @@ final class GameBestiarySpawner
      * @param array<string, mixed> $visibility Нормализованная видимость.
      * @param int $actorUserId Актор для проверки доступа к существу.
      * @param int|null $variationId Вариация пака бестиария.
+     * @param bool $acknowledgeLoss Подтверждение потери элементов при материализации.
      *
-     * @return array<string, mixed> npcIds, creatureId, batchId.
+     * @return array<string, mixed> npcIds, creatureId, batchId, migration.
      *
      * @throws GameBattleConflictException Если ключ занят другим телом или команда не завершена.
      * @throws GameInvalidException Если игра закрыта, лист не собрался или пачка не зарезервирована.
+     * @throws GameBestiaryMigrationException Если перевод теряет элементы без подтверждения.
      */
     public function spawnBatch(
         int $gameId,
@@ -75,6 +79,7 @@ final class GameBestiarySpawner
         array $visibility,
         int $actorUserId,
         ?int $variationId = null,
+        bool $acknowledgeLoss = false,
     ): array {
         $game = $this->games->get($gameId);
         if ($game->isCompleted()) {
@@ -82,9 +87,31 @@ final class GameBestiarySpawner
         }
 
         $creature = $this->creatures->getForActor($creatureId, $actorUserId, $gameId);
-        $body = $this->body($creatureId, $count, $names, $visibility, $sessionId, $variationId);
+        $version = $this->version($creature);
+        $migration = $this->migration($game, $version);
+        if (!$acknowledgeLoss && $this->hasLosses($migration)) {
+            throw new GameBestiaryMigrationException(
+                $creatureId,
+                $migration->changes,
+                $migration->problems,
+                $migration->fromSpaceId,
+                $migration->fromRevision,
+            );
+        }
 
-        return $this->execute($game, $creature, $gameId, $sessionId, $idempotencyKey, $body)['result'];
+        $body = $this->body($creatureId, $count, $names, $visibility, $sessionId, $variationId, $acknowledgeLoss);
+
+        return $this->execute(
+            $game,
+            $creature,
+            $gameId,
+            $sessionId,
+            $idempotencyKey,
+            $body,
+            $version,
+            $migration,
+            $acknowledgeLoss,
+        )['result'];
     }
 
     /**
@@ -96,6 +123,9 @@ final class GameBestiarySpawner
      * @param int|null $sessionId Сессия.
      * @param string $idempotencyKey Ключ.
      * @param array<string, mixed> $body Тело команды.
+     * @param array<string, mixed> $version Версия существа.
+     * @param BestiaryMigrationView $migration Отчёт перевода.
+     * @param bool $acknowledgeLoss Подтверждение потери элементов.
      *
      * @return array{result: array<string, mixed>, replay: bool} Итог.
      *
@@ -109,6 +139,9 @@ final class GameBestiarySpawner
         ?int $sessionId,
         string $idempotencyKey,
         array $body,
+        array $version,
+        BestiaryMigrationView $migration,
+        bool $acknowledgeLoss,
     ): array {
         $reservationId = null;
 
@@ -116,7 +149,7 @@ final class GameBestiarySpawner
             $this->lookup($gameId, $idempotencyKey),
             $this->reservation($gameId, $sessionId, $idempotencyKey, $body, $reservationId),
             $this->completion(),
-            $this->work($game, $creature, $body, $reservationId),
+            $this->work($game, $creature, $body, $version, $migration, $acknowledgeLoss, $reservationId),
             $body,
         );
     }
@@ -164,6 +197,9 @@ final class GameBestiarySpawner
      * @param GameRecord $game Игра.
      * @param BestiaryCreatureRecord $creature Существо.
      * @param array<string, mixed> $body Тело команды.
+     * @param array<string, mixed> $version Версия существа.
+     * @param BestiaryMigrationView $migration Отчёт перевода.
+     * @param bool $acknowledgeLoss Подтверждение потери элементов.
      * @param int|null $reservationId Id reservation из замыкания выше.
      *
      * @return Closure Работа.
@@ -172,15 +208,29 @@ final class GameBestiarySpawner
         GameRecord $game,
         BestiaryCreatureRecord $creature,
         array $body,
+        array $version,
+        BestiaryMigrationView $migration,
+        bool $acknowledgeLoss,
         ?int &$reservationId,
     ): Closure {
-        return function () use (&$reservationId, $game, $creature, $body): array {
+        return function () use (
+            &$reservationId,
+            $game,
+            $creature,
+            $body,
+            $version,
+            $migration,
+            $acknowledgeLoss,
+        ): array {
             return $this->spawnInstances(
                 $game,
                 $creature,
                 $body['count'],
                 $body['names'],
                 $body['visibility'],
+                $version,
+                $migration,
+                $acknowledgeLoss,
                 $reservationId,
             );
         };
@@ -229,6 +279,7 @@ final class GameBestiarySpawner
      * @param array<string, mixed> $visibility Видимость.
      * @param int|null $sessionId Сессия.
      * @param int|null $variationId Вариация пака.
+     * @param bool $acknowledgeLoss Подтверждение потери элементов.
      *
      * @return array<string, mixed> Тело.
      */
@@ -239,6 +290,7 @@ final class GameBestiarySpawner
         array $visibility,
         ?int $sessionId,
         ?int $variationId = null,
+        bool $acknowledgeLoss = false,
     ): array {
         $body = [
             'creatureId' => $creatureId,
@@ -252,6 +304,10 @@ final class GameBestiarySpawner
             $body['variationId'] = $variationId;
         }
 
+        if ($acknowledgeLoss) {
+            $body['acknowledgeLoss'] = true;
+        }
+
         return $body;
     }
 
@@ -263,6 +319,9 @@ final class GameBestiarySpawner
      * @param int $count Число экземпляров.
      * @param array<mixed> $names Имена.
      * @param array<string, mixed> $visibility Видимость.
+     * @param array<string, mixed> $version Версия существа.
+     * @param BestiaryMigrationView $migration Отчёт перевода.
+     * @param bool $acknowledgeLoss Подтверждение потери элементов.
      * @param int|null $batchId Id reservation.
      *
      * @return array<string, mixed> Итог.
@@ -275,6 +334,9 @@ final class GameBestiarySpawner
         int $count,
         array $names,
         array $visibility,
+        array $version,
+        BestiaryMigrationView $migration,
+        bool $acknowledgeLoss,
         ?int $batchId,
     ): array {
         if ($batchId === null) {
@@ -287,7 +349,7 @@ final class GameBestiarySpawner
             $record = $this->npcRepository->add(
                 $game->getId(),
                 $name,
-                $this->instanceVersion($game, $creature, $name),
+                $this->instanceVersion($game, $version, $name, $acknowledgeLoss),
                 $visibility,
                 $creature->getId(),
                 $batchId,
@@ -295,7 +357,7 @@ final class GameBestiarySpawner
             $npcIds[] = $record->getId();
         }
 
-        return (new SpawnBestiaryResult($npcIds, $creature->getId(), $batchId))->toArray();
+        return (new SpawnBestiaryResult($npcIds, $creature->getId(), $batchId, $migration))->toArray();
     }
 
     /**
@@ -317,17 +379,15 @@ final class GameBestiarySpawner
     }
 
     /**
-     * Лист экземпляра на ревизии игры: build или remap с чужого мира.
+     * Читает и проверяет версию шаблона.
      *
-     * @param GameRecord $game Игра.
      * @param BestiaryCreatureRecord $creature Существо.
-     * @param string $name Имя экземпляра.
      *
-     * @return array<string, mixed> Лист.
+     * @return array<string, mixed> choices, sheet, spaceId и revision.
      *
-     * @throws GameInvalidException Если лист не собран.
+     * @throws GameInvalidException Если версия бита.
      */
-    private function instanceVersion(GameRecord $game, BestiaryCreatureRecord $creature, string $name): array
+    private function version(BestiaryCreatureRecord $creature): array
     {
         $version = $creature->getVersion();
         $choices = $version['choices'] ?? null;
@@ -337,11 +397,82 @@ final class GameBestiarySpawner
             throw new GameInvalidException('Creature sheet is invalid');
         }
 
+        return [
+            'choices' => $choices,
+            'sheet' => $version['sheet'] ?? [],
+            'spaceId' => $spaceId,
+            'revision' => $revision,
+        ];
+    }
+
+    /**
+     * Готовит отчёт перевода шаблона на ревизию игры без записи.
+     *
+     * @param GameRecord $game Игра.
+     * @param array<string, mixed> $version Версия существа.
+     *
+     * @return BestiaryMigrationView Отчёт.
+     *
+     * @throws GameInvalidException Если ревизия существа недоступна.
+     */
+    private function migration(GameRecord $game, array $version): BestiaryMigrationView
+    {
+        if ($version['spaceId'] === $game->getSpaceId() && $version['revision'] === $game->getRulesRevision()) {
+            return new BestiaryMigrationView(false, $version['spaceId'], $version['revision'], [], []);
+        }
+
+        $report = $this->translator->remapCreature(
+            $version['choices'],
+            $game,
+            $version['spaceId'],
+            $version['revision'],
+        );
+        $changes = $this->translator->explainChanges(
+            ['choices' => $version['choices'], 'sheet' => $version['sheet']],
+            ['choices' => $report['choices'] ?? [], 'sheet' => $report['sheet'] ?? []],
+            $game,
+        );
+        $problems = GameNpcTranslationDiagnostics::problemMessages($report['problems'] ?? []);
+
+        return new BestiaryMigrationView(true, $version['spaceId'], $version['revision'], $changes, $problems);
+    }
+
+    /**
+     * Требует ли перевод явного подтверждения материализации.
+     *
+     * @param BestiaryMigrationView $migration Отчёт перевода.
+     *
+     * @return bool true, если есть потери или отказы сборки.
+     */
+    private function hasLosses(BestiaryMigrationView $migration): bool
+    {
+        return $migration->changes !== [] || $migration->problems !== [];
+    }
+
+    /**
+     * Лист экземпляра на ревизии игры: build или remap с чужого мира.
+     *
+     * @param GameRecord $game Игра.
+     * @param array<string, mixed> $version Версия существа.
+     * @param string $name Имя экземпляра.
+     * @param bool $acknowledgeLoss Подтверждение потери элементов.
+     *
+     * @return array<string, mixed> Лист.
+     *
+     * @throws GameInvalidException Если лист не собран без подтверждения.
+     */
+    private function instanceVersion(
+        GameRecord $game,
+        array $version,
+        string $name,
+        bool $acknowledgeLoss,
+    ): array {
+        $choices = $version['choices'];
         $choices['name'] = $name;
-        $report = $spaceId === $game->getSpaceId() && $revision === $game->getRulesRevision()
+        $report = $version['spaceId'] === $game->getSpaceId() && $version['revision'] === $game->getRulesRevision()
             ? $this->translator->build($choices, $game, null)
-            : $this->translator->remapCreature($choices, $game, $spaceId, $revision);
-        if (($report['kind'] ?? null) !== 'ok') {
+            : $this->translator->remapCreature($choices, $game, $version['spaceId'], $version['revision']);
+        if (($report['kind'] ?? null) !== 'ok' && !$acknowledgeLoss) {
             throw new GameInvalidException('Creature sheet was not built');
         }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue';
 import { getBestiaryPackPickerApi, getBestiaryPickerApi } from '@/modules/Roleplay/Bestiary/init';
 import { packPickerQuery } from '@/modules/Roleplay/Bestiary/Utils/packPickerInput';
 import { pickerQuery, pickerSpawnData } from '@/modules/Roleplay/Bestiary/Utils/bestiaryPickerInput';
@@ -7,6 +7,11 @@ import type { BestiaryScope } from '@/modules/Roleplay/Bestiary/Enum/BestiarySco
 import type { BestiaryCreature } from '@/modules/Roleplay/Bestiary/Dto/BestiaryCreature';
 import type { SpawnBestiaryData } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryData';
 import type { SpawnBestiaryResult } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryResult';
+
+/** Динамический импорт: Bestiary не импортирует Component игры статически. */
+const GameBestiaryPackCompatibilityDialog = defineAsyncComponent(
+  () => import('@/modules/Roleplay/Game/Component/GameBestiaryPackCompatibilityDialog.vue'),
+);
 
 const props = defineProps<{
   gameId: number;
@@ -42,6 +47,10 @@ const namesText = ref('');
 const isLoading = ref(false);
 const isSpawning = ref(false);
 const errorMessage = ref('');
+const successMessage = ref('');
+const pendingLoss = ref<{ code: string; message: string; details?: unknown } | null>(null);
+const pendingSpawnData = ref<SpawnBestiaryData | null>(null);
+const reportOpen = ref(false);
 
 watch(scope, () => {
   selectedKey.value = null;
@@ -103,29 +112,65 @@ async function spawn(): Promise<void> {
   if (!creature) return;
 
   errorMessage.value = '';
+  successMessage.value = '';
+  const data = pickerSpawnData(
+    creature.id,
+    count.value,
+    namesText.value,
+    crypto.randomUUID(),
+    selectedVariationId.value ?? undefined,
+  );
   isSpawning.value = true;
   try {
-    const result = await props.spawnCreature(
-      pickerSpawnData(
-        creature.id,
-        count.value,
-        namesText.value,
-        crypto.randomUUID(),
-        selectedVariationId.value ?? undefined,
-      ),
-    );
+    const result = await props.spawnCreature(data);
+    if (result.migration?.changes.length) {
+      successMessage.value = 'Существо переведено на ревизию игры: ' + result.migration.changes.join('; ');
+    }
     emit('spawned', result);
-    emit('close');
+    if (!successMessage.value) emit('close');
   } catch (error: unknown) {
-    const code =
-      error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code : 'INTERNAL';
-    const message = error instanceof Error ? error.message : 'Не удалось заспавнить существ';
-    errorMessage.value = message;
-    const details = error && typeof error === 'object' && 'details' in error ? error.details : undefined;
-    emit('spawnError', { code, message, details });
+    handleSpawnError(error, data);
   } finally {
     isSpawning.value = false;
   }
+}
+
+function handleSpawnError(error: unknown, data: SpawnBestiaryData): void {
+  const code =
+    error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code : 'INTERNAL';
+  const message = error instanceof Error ? error.message : 'Не удалось заспавнить существ';
+  const details = error && typeof error === 'object' && 'details' in error ? error.details : undefined;
+  if (code === 'GAME_BESTIARY_MIGRATION_CONFLICT') {
+    pendingLoss.value = { code, message, details };
+    pendingSpawnData.value = data;
+
+    return;
+  }
+  errorMessage.value = message;
+  emit('spawnError', { code, message, details });
+}
+
+async function confirmLoss(): Promise<void> {
+  if (pendingSpawnData.value === null || isSpawning.value) return;
+  const data = { ...pendingSpawnData.value, acknowledgeLoss: true };
+  pendingLoss.value = null;
+  pendingSpawnData.value = null;
+  errorMessage.value = '';
+  isSpawning.value = true;
+  try {
+    const result = await props.spawnCreature(data);
+    successMessage.value = 'Существо переведено на ревизию игры без отсутствующих элементов';
+    emit('spawned', result);
+  } catch (error: unknown) {
+    errorMessage.value = error instanceof Error ? error.message : 'Не удалось заспавнить существо';
+  } finally {
+    isSpawning.value = false;
+  }
+}
+
+function cancelLoss(): void {
+  pendingLoss.value = null;
+  pendingSpawnData.value = null;
 }
 </script>
 
@@ -148,9 +193,10 @@ async function spawn(): Promise<void> {
       </div>
 
       <v-alert v-if="errorMessage" type="error" density="compact" class="mb-2">{{ errorMessage }}</v-alert>
+      <v-alert v-if="successMessage" type="success" density="compact" class="mb-2">{{ successMessage }}</v-alert>
 
       <div v-if="packMode && (variationIds?.length ?? 0) === 0" class="text-body-2 text-medium-emphasis pa-3">
-        Подключите пак бестиария, чтобы выбирать существ
+        Подключите набор существ в настройках игры, чтобы выбирать существ
       </div>
       <v-list v-else-if="creatures.length > 0" density="compact" lines="two">
         <v-list-item
@@ -186,4 +232,31 @@ async function spawn(): Promise<void> {
       <v-btn color="primary" :disabled="selectedKey === null" :loading="isSpawning" @click="spawn">Заспавнить</v-btn>
     </v-card-actions>
   </v-card>
+
+  <v-dialog :model-value="pendingLoss !== null" max-width="560" persistent>
+    <v-card>
+      <v-card-title>Потеря элементов при спавне</v-card-title>
+      <v-card-text>
+        <v-alert type="warning" variant="tonal" density="compact">
+          В целевой ревизии нет некоторых элементов. В созданном экземпляре их не будет; шаблон и уже заспавненные NPC
+          не изменятся.
+        </v-alert>
+        <div v-if="pendingLoss" class="mt-2 text-body-2">{{ pendingLoss.message }}</div>
+      </v-card-text>
+      <v-card-actions>
+        <v-btn variant="text" @click="reportOpen = true">Посмотреть отчёт</v-btn>
+        <v-spacer />
+        <v-btn variant="text" @click="cancelLoss">Отмена</v-btn>
+        <v-btn color="primary" :loading="isSpawning" @click="confirmLoss">Заспавнить без этих элементов</v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
+
+  <GameBestiaryPackCompatibilityDialog
+    :open="reportOpen"
+    :game-id="props.gameId"
+    :variation-id="pendingSpawnData?.variationId ?? null"
+    mode="spawn"
+    @close="reportOpen = false"
+  />
 </template>

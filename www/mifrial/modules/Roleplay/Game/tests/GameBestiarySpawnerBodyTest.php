@@ -46,6 +46,20 @@ final class GameBestiarySpawnerBodyTest extends TestCase
     }
 
     /**
+     * Подтверждение потери добавляет ключ, старые тела остаются прежними.
+     *
+     * @return void
+     */
+    public function testBodyWithAcknowledgedLoss(): void
+    {
+        $body = $this->body(7, 3, ['A'], ['scope' => 'all'], null, 12, true);
+
+        self::assertTrue($body['acknowledgeLoss']);
+        self::assertCount(7, $body);
+        self::assertArrayNotHasKey('acknowledgeLoss', $this->body(7, 3, ['A'], ['scope' => 'all'], null, 12));
+    }
+
+    /**
      * Вызывает приватный сборщик тела без конструктора спавнера.
      *
      * @param int $creatureId Существо.
@@ -54,6 +68,7 @@ final class GameBestiarySpawnerBodyTest extends TestCase
      * @param array<string, mixed> $visibility Видимость.
      * @param int|null $sessionId Сессия.
      * @param int|null $variationId Вариация.
+     * @param bool $acknowledgeLoss Подтверждение потери элементов.
      *
      * @return array<string, mixed> Тело.
      */
@@ -64,13 +79,23 @@ final class GameBestiarySpawnerBodyTest extends TestCase
         array $visibility,
         ?int $sessionId,
         ?int $variationId,
+        bool $acknowledgeLoss = false,
     ): array {
         $reflection = new ReflectionClass(GameBestiarySpawner::class);
         $spawner = $reflection->newInstanceWithoutConstructor();
         $method = $reflection->getMethod('body');
 
         /** @var array<string, mixed> $result */
-        $result = $method->invoke($spawner, $creatureId, $count, $names, $visibility, $sessionId, $variationId);
+        $result = $method->invoke(
+            $spawner,
+            $creatureId,
+            $count,
+            $names,
+            $visibility,
+            $sessionId,
+            $variationId,
+            $acknowledgeLoss,
+        );
 
         return $result;
     }

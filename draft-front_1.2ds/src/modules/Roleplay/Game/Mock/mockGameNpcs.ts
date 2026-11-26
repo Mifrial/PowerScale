@@ -1,3 +1,4 @@
+import { GameApiError } from '@/modules/Roleplay/Game/Service/GameApiError';
 import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
 import type { GameNpcRef } from '@/modules/Roleplay/Game/Dto/GameNpcRef';
 import type { GameNpcListQuery } from '@/modules/Roleplay/Game/Dto/GameNpcListQuery';
@@ -398,6 +399,15 @@ export async function spawnBestiary(
   const stored = spawnByIdempotencyKey.get(key);
   if (stored) return { ...stored, npcIds: [...stored.npcIds] };
   if (data.count < 1 || data.count > 50) throw new Error('Неверное число экземпляров');
+  if (data.variationId !== undefined && data.variationId % 3 === 2 && data.acknowledgeLoss !== true) {
+    throw new GameApiError('GAME_BESTIARY_MIGRATION_CONFLICT', 'Материализация потеряет элементы ревизии', {
+      creatureId: data.creatureId,
+      changes: ['Способность «Удар»: было → отсутствует в ревизии игры'],
+      problems: [],
+      fromSpaceId: 3,
+      fromRevision: 1,
+    });
+  }
 
   const batchId = nextNpcId + 1000;
   const npcIds: number[] = [];
@@ -420,7 +430,22 @@ export async function spawnBestiary(
     npcIds.push(npc.id);
   }
 
-  const result: SpawnBestiaryResult = { npcIds, creatureId: data.creatureId, batchId };
+  const result: SpawnBestiaryResult = {
+    npcIds,
+    creatureId: data.creatureId,
+    batchId,
+    ...(data.variationId === undefined
+      ? {}
+      : {
+          migration: {
+            applied: true,
+            fromSpaceId: 3,
+            fromRevision: 1,
+            changes: data.acknowledgeLoss === true ? ['Способность «Удар»: было → отсутствует в ревизии игры'] : [],
+            problems: [],
+          },
+        }),
+  };
   spawnByIdempotencyKey.set(key, result);
 
   return { ...result, npcIds: [...result.npcIds] };

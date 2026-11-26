@@ -2144,6 +2144,7 @@
                 "Mifrial\\Roleplay\\Character\\Interface\\Service\\ICharacterSessionParticipants",
                 "Mifrial\\Roleplay\\Bestiary\\Interface\\Service\\IBestiaryGameScope",
                 "Mifrial\\Roleplay\\Game\\Service\\GameBestiaryPackHttp",
+                "Mifrial\\Roleplay\\Game\\Service\\GameBestiaryPackCompatibilityHttp",
                 "Mifrial\\Roleplay\\Character\\Action\\MigrateCharacterAction",
                 "Mifrial\\Roleplay\\Game\\Action\\StartGameSessionAction",
                 "Mifrial\\Roleplay\\Game\\Action\\StopGameSessionAction",
@@ -2152,6 +2153,7 @@
                 "Mifrial\\Roleplay\\Game\\Action\\AttachBestiaryPackAction",
                 "Mifrial\\Roleplay\\Game\\Action\\DetachBestiaryPackAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetBestiaryPacksAction",
+                "Mifrial\\Roleplay\\Game\\Action\\CheckBestiaryPackCompatibilityAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameNpcAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameNpcListAction",
                 "Mifrial\\Roleplay\\Game\\Action\\FindGameNpcAction",
@@ -2290,6 +2292,11 @@
                 {
                     "action": "game.getBestiaryPacks",
                     "handler": "Mifrial\\Roleplay\\Game\\Action\\GetBestiaryPacksAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.checkBestiaryPackCompatibility",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\CheckBestiaryPackCompatibilityAction",
                     "csrf": true
                 },
                 {
@@ -3046,6 +3053,14 @@
                     "kind": "plan",
                     "state": "СДЕЛАНО",
                     "date": null,
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-settings-plan-01.md",
+                    "title": "План 01 — Настройки игры: табы и управление наборами существ",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-11-26",
                     "hasStatus": true
                 },
                 {

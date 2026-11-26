@@ -73,6 +73,7 @@ import type { GameNpcTag } from '@/modules/Roleplay/Game/Dto/GameNpcTag';
 import type { GameNpcListQuery } from '@/modules/Roleplay/Game/Dto/GameNpcListQuery';
 import type { GameNpcListResult } from '@/modules/Roleplay/Game/Dto/GameNpcListResult';
 import type { BestiaryPackAttachment } from '@/modules/Roleplay/Game/Dto/BestiaryPackAttachment';
+import type { BestiaryPackCompatibility } from '@/modules/Roleplay/Game/Dto/BestiaryPackCompatibility';
 import type { SpawnBestiaryData } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryData';
 import type { SpawnBestiaryResult } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryResult';
 import type { GameRoster } from '@/modules/Roleplay/Game/Dto/GameRoster';
@@ -624,6 +625,7 @@ export class GameApi implements IGameApi {
     };
     if (data.sessionId !== undefined) payload.sessionId = data.sessionId;
     if (data.variationId !== undefined) payload.variationId = data.variationId;
+    if (data.acknowledgeLoss === true) payload.acknowledgeLoss = true;
     const res = await this.engine.runAction<SpawnBestiaryResult>('game.spawnBestiary', payload, signal);
     if (res.error) throw GameApiError.fromActionError(res.error);
     if (!res.data) throw new Error('Spawn bestiary failed');
@@ -633,6 +635,7 @@ export class GameApi implements IGameApi {
       npcIds: res.data.npcIds,
       creatureId: Number(res.data.creatureId),
       batchId: Number(res.data.batchId),
+      ...(res.data.migration ? { migration: res.data.migration } : {}),
     };
   }
 
@@ -662,6 +665,25 @@ export class GameApi implements IGameApi {
     if (res.error) throw GameApiError.fromActionError(res.error);
 
     return res.data?.items ?? [];
+  }
+
+  async checkBestiaryPackCompatibility(
+    gameId: number,
+    variationId: number,
+    creatureIds?: number[],
+    signal?: AbortSignal,
+  ): Promise<BestiaryPackCompatibility> {
+    const payload: Record<string, unknown> = { gameId, variationId };
+    if (creatureIds !== undefined) payload.creatureIds = creatureIds;
+    const res = await this.engine.runAction<BestiaryPackCompatibility>(
+      'game.checkBestiaryPackCompatibility',
+      payload,
+      signal,
+    );
+    if (res.error) throw GameApiError.fromActionError(res.error);
+    if (!res.data) throw new Error('Check bestiary compatibility failed');
+
+    return res.data;
   }
 
   async proposeNpc(_gameId: number, _data: CreateNpcData, _signal?: AbortSignal): Promise<GameNpc> {

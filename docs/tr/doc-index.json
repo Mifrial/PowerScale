@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 404,
-        "plans": 274,
+        "documents": 407,
+        "plans": 277,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 8,
             "specs": 22,
-            "tr": 306,
+            "tr": 309,
             "tz": 2
         },
         "byZoneState": {
@@ -71,10 +71,10 @@
             },
             "tr": {
                 "нет": 27,
-                "СДЕЛАНО": 189,
+                "СДЕЛАНО": 191,
                 "ОТЛОЖЕН": 4,
                 "В РАБОТЕ": 17,
-                "ЧАСТИЧНО": 42,
+                "ЧАСТИЧНО": 43,
                 "ПЛАН": 13,
                 "СНИМОК": 13,
                 "ОТМЕНЁН": 1
@@ -87,11 +87,11 @@
         "byState": {
             "СНИМОК": 70,
             "нет": 58,
-            "СДЕЛАНО": 191,
+            "СДЕЛАНО": 193,
             "ПЛАН": 16,
             "В РАБОТЕ": 18,
             "ОТЛОЖЕН": 8,
-            "ЧАСТИЧНО": 42,
+            "ЧАСТИЧНО": 43,
             "ОТМЕНЁН": 1
         }
     },
@@ -239,19 +239,19 @@
             }
         },
         "Roleplay/Game": {
-            "docs": 56,
+            "docs": 57,
             "state": {
                 "СНИМОК": 4,
                 "ЧАСТИЧНО": 3,
-                "СДЕЛАНО": 45,
+                "СДЕЛАНО": 46,
                 "ОТМЕНЁН": 1,
                 "В РАБОТЕ": 2,
                 "нет": 1
             },
             "layer": {
                 "PHP": 49,
-                "VUE": 16,
-                "МОК": 7
+                "VUE": 17,
+                "МОК": 8
             }
         },
         "Roleplay/Keyword": {
@@ -337,21 +337,21 @@
             }
         },
         "—": {
-            "docs": 158,
+            "docs": 160,
             "state": {
                 "СНИМОК": 62,
                 "нет": 47,
-                "СДЕЛАНО": 26,
+                "СДЕЛАНО": 27,
                 "ПЛАН": 7,
                 "В РАБОТЕ": 5,
                 "ОТЛОЖЕН": 5,
-                "ЧАСТИЧНО": 6
+                "ЧАСТИЧНО": 7
             },
             "layer": {
-                "PHP": 22,
-                "НИГДЕ": 10,
-                "VUE": 27,
-                "МОК": 13
+                "PHP": 25,
+                "НИГДЕ": 9,
+                "VUE": 30,
+                "МОК": 16
             }
         }
     },
@@ -2633,10 +2633,10 @@
             ],
             "basis": "PHP",
             "date": "2026-11-19",
-            "bytes": 40870,
-            "lines": 327,
+            "bytes": 41494,
+            "lines": 331,
             "modules": [],
-            "linksCount": 18,
+            "linksCount": 19,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/architecture.md",
@@ -2723,7 +2723,8 @@
             "backlinks": [
                 "docs/tr/bestiary-concept.md",
                 "docs/tr/bestiary-plan-05.md",
-                "docs/tr/bestiary-plan-07.md"
+                "docs/tr/bestiary-plan-07.md",
+                "docs/tr/bestiary-plan-09.md"
             ]
         },
         {
@@ -2748,7 +2749,8 @@
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/bestiary-concept.md",
-                "docs/tr/bestiary-plan-06.md"
+                "docs/tr/bestiary-plan-06.md",
+                "docs/tr/bestiary-plan-09.md"
             ]
         },
         {
@@ -2800,7 +2802,8 @@
                 "docs/tr/architecture.md",
                 "docs/tr/bestiary-concept.md",
                 "docs/tr/bestiary-plan-07.md",
-                "docs/tr/bestiary-plan-08.md"
+                "docs/tr/bestiary-plan-08.md",
+                "docs/tr/bestiary-plan-09.md"
             ]
         },
         {
@@ -2818,14 +2821,15 @@
             ],
             "basis": "PHP",
             "date": null,
-            "bytes": 22740,
-            "lines": 207,
+            "bytes": 23284,
+            "lines": 212,
             "modules": [],
-            "linksCount": 4,
+            "linksCount": 5,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/architecture.md",
-                "docs/tr/bestiary-concept.md"
+                "docs/tr/bestiary-concept.md",
+                "docs/tr/bestiary-plan-09.md"
             ]
         },
         {
@@ -2850,6 +2854,32 @@
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/bestiary-plan-06.md"
+            ]
+        },
+        {
+            "path": "docs/tr/bestiary-plan-09.md",
+            "title": "План 09 — Совместимость вариаций и миграция существа при спавне",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~, 2026-11-26 (полный гейт — после ручной проверки пользователем)",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-26",
+            "bytes": 45812,
+            "lines": 385,
+            "modules": [],
+            "linksCount": 6,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/bestiary-concept.md",
+                "docs/tr/bestiary-plan-07.md",
+                "docs/tr/game-system.md"
             ]
         },
         {
@@ -3093,6 +3123,7 @@
             "linksCount": 6,
             "brokenLinks": [],
             "backlinks": [
+                "docs/tr/bestiary-plan-09.md",
                 "docs/tr/character-roadmap.md",
                 "docs/tr/game-space-fork-plan-01.md"
             ]
@@ -5325,6 +5356,29 @@
             ]
         },
         {
+            "path": "docs/tr/game-settings-plan-01.md",
+            "title": "План 01 — Настройки игры: табы и управление наборами существ",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~, 2026-11-26 (полный гейт — после ручной проверки пользователем)",
+            "layers": [
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-26",
+            "bytes": 4094,
+            "lines": 46,
+            "modules": [
+                "Roleplay/Game"
+            ],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
             "path": "docs/tr/game-space-fork-plan-01.md",
             "title": "План 01 — Игровое пространство правил через наследника",
             "zone": "tr",
@@ -5345,7 +5399,9 @@
             ],
             "linksCount": 9,
             "brokenLinks": [],
-            "backlinks": []
+            "backlinks": [
+                "docs/tr/bestiary-plan-09.md"
+            ]
         },
         {
             "path": "docs/tr/game-system.md",
@@ -5361,12 +5417,12 @@
             ],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 29512,
-            "lines": 250,
+            "bytes": 30201,
+            "lines": 252,
             "modules": [
                 "Roleplay/Game"
             ],
-            "linksCount": 3,
+            "linksCount": 4,
             "brokenLinks": [],
             "backlinks": [
                 "docs/specs/character-actual-session-source-roadmap.md",
@@ -10262,7 +10318,8 @@
             "backlinks": [
                 "docs/tr/TR.md",
                 "docs/tr/state-model-plan-02-integration-gaps.md",
-                "docs/tr/teron-plan-02-generic-primitives.md"
+                "docs/tr/teron-plan-02-generic-primitives.md",
+                "docs/tr/teron-plan-03-trance.md"
             ]
         },
         {
@@ -10284,7 +10341,11 @@
             "modules": [],
             "linksCount": 4,
             "brokenLinks": [],
-            "backlinks": []
+            "backlinks": [
+                "docs/tr/teron-concept-02-trance.md",
+                "docs/tr/teron-concept-03-woody-flesh.md",
+                "docs/tr/teron-plan-03-trance.md"
+            ]
         },
         {
             "path": "docs/tr/teron-concept-01-fea.md",
@@ -10324,17 +10385,18 @@
             ],
             "basis": "МОК",
             "date": null,
-            "bytes": 6712,
-            "lines": 57,
+            "bytes": 8219,
+            "lines": 59,
             "modules": [],
-            "linksCount": 3,
+            "linksCount": 5,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/state-model-plan-01-universal-states.md",
                 "docs/tr/state-model-plan-02-integration-gaps.md",
                 "docs/tr/teron-concept-03-woody-flesh.md",
                 "docs/tr/teron-concept-04-bark-and-armor.md",
-                "docs/tr/teron-concept.md"
+                "docs/tr/teron-concept.md",
+                "docs/tr/teron-plan-03-trance.md"
             ]
         },
         {
@@ -10350,10 +10412,10 @@
             ],
             "basis": "МОК",
             "date": null,
-            "bytes": 5562,
+            "bytes": 5510,
             "lines": 47,
             "modules": [],
-            "linksCount": 4,
+            "linksCount": 5,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/state-model-plan-01-universal-states.md",
@@ -10389,18 +10451,20 @@
             "title": "Концепт расы «Терон»",
             "zone": "tr",
             "kind": "canon",
-            "state": "ПЛАН",
+            "state": "ЧАСТИЧНО",
             "stateSource": "token",
-            "statusRaw": "~ПЛАН~ — концепт согласован 2026-11-21; реализации нет.",
+            "statusRaw": "~ЧАСТИЧНО~ — концепт согласован 2026-11-21; T0 (ревизия 79) и T1 (ревизии 83–85) реализованы, T2–T5 запланированы.",
             "layers": [
-                "НИГДЕ"
+                "PHP",
+                "VUE",
+                "МОК"
             ],
             "basis": "МОК",
             "date": "2026-11-21",
-            "bytes": 15562,
-            "lines": 129,
+            "bytes": 16290,
+            "lines": 131,
             "modules": [],
-            "linksCount": 5,
+            "linksCount": 6,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/teron-concept-01-fea.md",
@@ -10409,6 +10473,7 @@
                 "docs/tr/teron-concept-04-bark-and-armor.md",
                 "docs/tr/teron-plan-01-tree-and-fea.md",
                 "docs/tr/teron-plan-02-generic-primitives.md",
+                "docs/tr/teron-plan-03-trance.md",
                 "docs/tr/teron-roadmap.md"
             ]
         },
@@ -10461,6 +10526,33 @@
             "backlinks": [
                 "docs/tr/state-model-plan-01-universal-states.md",
                 "docs/tr/state-model-plan-02-integration-gaps.md",
+                "docs/tr/teron-plan-03-trance.md",
+                "docs/tr/teron-roadmap.md"
+            ]
+        },
+        {
+            "path": "docs/tr/teron-plan-03-trance.md",
+            "title": "T2 — Эльфийский транс",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~, 2026-11-25 — написан после T1 (ревизии 83–85) и закрытия G1/G2a/G2b/G3 в [`state-model-plan-02-integration-gaps.md`](state-model-plan-02-integration-gaps.md). Решения Q54–Q58 приняты.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-25",
+            "bytes": 23526,
+            "lines": 218,
+            "modules": [],
+            "linksCount": 6,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/teron-concept-02-trance.md",
+                "docs/tr/teron-concept.md",
                 "docs/tr/teron-roadmap.md"
             ]
         },
@@ -10479,14 +10571,15 @@
             ],
             "basis": "МОК",
             "date": "2026-11-22",
-            "bytes": 10590,
-            "lines": 73,
+            "bytes": 11357,
+            "lines": 74,
             "modules": [],
-            "linksCount": 3,
+            "linksCount": 4,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/teron-plan-01-tree-and-fea.md",
-                "docs/tr/teron-plan-02-generic-primitives.md"
+                "docs/tr/teron-plan-02-generic-primitives.md",
+                "docs/tr/teron-plan-03-trance.md"
             ]
         },
         {

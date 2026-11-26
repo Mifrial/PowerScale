@@ -9,6 +9,7 @@ namespace Mifrial\Roleplay\Game\Dto\Action;
 
 use Mifrial\Core\Kernel\Interface\Action\IActionInput;
 use Mifrial\Core\Kernel\Value\Optional\OptionalArray;
+use Mifrial\Core\Kernel\Value\Optional\OptionalBool;
 use Mifrial\Core\Kernel\Value\Optional\OptionalInt;
 
 /**
@@ -27,6 +28,7 @@ final class SpawnBestiaryInput implements IActionInput
      * @param OptionalArray $visibility Видимость экземпляров.
      * @param OptionalInt $sessionId Сессия или null для команды уровня игры.
      * @param OptionalInt $variationId Вариация пака бестиария.
+     * @param OptionalBool $acknowledgeLoss Подтверждение потери элементов при материализации.
      *
      * @return void
      */
@@ -39,6 +41,7 @@ final class SpawnBestiaryInput implements IActionInput
         public readonly OptionalArray $visibility,
         public readonly OptionalInt $sessionId,
         public readonly OptionalInt $variationId,
+        public readonly OptionalBool $acknowledgeLoss,
     ) {
     }
 }

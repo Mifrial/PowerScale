@@ -13,7 +13,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 
 `doc-index.json` — машинный источник для `show.php`; целиком его не читать.
 Карточки `module-map/` — факты из кода; здесь — заявленные статусы документов.
-Документов: 404, планов: 274.
+Документов: 407, планов: 277.
 
 ## Схема статусов
 
@@ -41,7 +41,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | `review` | 63 | 1 | 0 | 0 | 2 | 0 | 0 | 49 | 11 |
 | `rule` | 8 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 6 |
 | `specs` | 22 | 2 | 0 | 0 | 0 | 4 | 0 | 5 | 11 |
-| `tr` | 306 | 13 | 17 | 42 | 189 | 4 | 1 | 13 | 27 |
+| `tr` | 309 | 13 | 17 | 43 | 191 | 4 | 1 | 13 | 27 |
 | `tz` | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 
 ## Модуль × состояние × слой
@@ -61,7 +61,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | [Messages/Chat](module-map/Messages/Chat.md) | 9 | 0 | 0 | 0 | 8 | 1 | 8 | 4 | 1 |
 | [Messages/Notes](module-map/Messages/Notes.md) | 6 | 0 | 0 | 1 | 5 | 0 | 4 | 5 | 2 |
 | [Roleplay/Character](module-map/Roleplay/Character.md) | 19 | 2 | 0 | 3 | 11 | 2 | 15 | 3 | 0 |
-| [Roleplay/Game](module-map/Roleplay/Game.md) | 56 | 0 | 2 | 3 | 45 | 1 | 49 | 16 | 7 |
+| [Roleplay/Game](module-map/Roleplay/Game.md) | 57 | 0 | 2 | 3 | 46 | 1 | 49 | 17 | 8 |
 | [Roleplay/Keyword](module-map/Roleplay/Keyword.md) | 3 | 0 | 0 | 3 | 0 | 0 | 3 | 2 | 0 |
 | [Roleplay/Map](module-map/Roleplay/Map.md) | 3 | 0 | 1 | 0 | 2 | 0 | 3 | 3 | 3 |
 | [Roleplay/Mechanic](module-map/Roleplay/Mechanic.md) | 9 | 0 | 0 | 2 | 6 | 0 | 6 | 4 | 0 |
@@ -69,12 +69,12 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | [Roleplay/RuleSpace](module-map/Roleplay/RuleSpace.md) | 8 | 0 | 0 | 8 | 0 | 0 | 6 | 3 | 0 |
 | [Roleplay/Scene](module-map/Roleplay/Scene.md) | 12 | 0 | 8 | 0 | 4 | 0 | 10 | 11 | 4 |
 | [Versioning/Space](module-map/Versioning/Space.md) | 2 | 0 | 0 | 0 | 2 | 0 | 2 | 0 | 0 |
-| — | 158 | 7 | 5 | 6 | 26 | 47 | 22 | 27 | 13 |
+| — | 160 | 7 | 5 | 7 | 27 | 47 | 25 | 30 | 16 |
 
 ## Реализация: где есть PHP и где только мок
 
 - **Не опираться на реализацию** (`~НЕ ОСНОВА~`): [notes-plan-01-inline-extract.md](notes-plan-01-inline-extract.md).
-- **Только мок, PHP нет**: [lore-plan-02-inline-links.md](lore-plan-02-inline-links.md), [notes-plan-03-vue.md](notes-plan-03-vue.md), [rule-content-plan-02-concentration.md](rule-content-plan-02-concentration.md).
+- **Только мок, PHP нет**: [game-settings-plan-01.md](game-settings-plan-01.md), [lore-plan-02-inline-links.md](lore-plan-02-inline-links.md), [notes-plan-03-vue.md](notes-plan-03-vue.md), [rule-content-plan-02-concentration.md](rule-content-plan-02-concentration.md).
 - **Есть PHP** — колонка `PHP` в таблице модулей ниже.
 
 ## Отложено до следующих релизов

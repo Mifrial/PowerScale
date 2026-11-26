@@ -90,6 +90,7 @@
 - `Mifrial\Roleplay\Character\Interface\Service\ICharacterSessionParticipants`
 - `Mifrial\Roleplay\Bestiary\Interface\Service\IBestiaryGameScope`
 - `Mifrial\Roleplay\Game\Service\GameBestiaryPackHttp`
+- `Mifrial\Roleplay\Game\Service\GameBestiaryPackCompatibilityHttp`
 - `Mifrial\Roleplay\Character\Action\MigrateCharacterAction`
 - `Mifrial\Roleplay\Game\Action\StartGameSessionAction`
 - `Mifrial\Roleplay\Game\Action\StopGameSessionAction`
@@ -98,6 +99,7 @@
 - `Mifrial\Roleplay\Game\Action\AttachBestiaryPackAction`
 - `Mifrial\Roleplay\Game\Action\DetachBestiaryPackAction`
 - `Mifrial\Roleplay\Game\Action\GetBestiaryPacksAction`
+- `Mifrial\Roleplay\Game\Action\CheckBestiaryPackCompatibilityAction`
 - `Mifrial\Roleplay\Game\Action\GetGameNpcAction`
 - `Mifrial\Roleplay\Game\Action\GetGameNpcListAction`
 - `Mifrial\Roleplay\Game\Action\FindGameNpcAction`
@@ -137,6 +139,7 @@
 | `game.attachBestiaryPack` | `AttachBestiaryPackAction` | да |
 | `game.detachBestiaryPack` | `DetachBestiaryPackAction` | да |
 | `game.getBestiaryPacks` | `GetBestiaryPacksAction` | да |
+| `game.checkBestiaryPackCompatibility` | `CheckBestiaryPackCompatibilityAction` | да |
 | `game.getNpc` | `GetGameNpcAction` | да |
 | `game.getNpcList` | `GetGameNpcListAction` | да |
 | `game.findNpc` | `FindGameNpcAction` | да |
@@ -271,6 +274,7 @@
 | [game-plan-45-strike-phases.md](../../game-plan-45-strike-phases.md) | план | `~СДЕЛАНО~` | 2026-11-06 |
 | [game-plan-47-npc-tags.md](../../game-plan-47-npc-tags.md) | план | `~СДЕЛАНО~` | — |
 | [game-plan-48-npc-tag-colors.md](../../game-plan-48-npc-tag-colors.md) | план | `~СДЕЛАНО~` | — |
+| [game-settings-plan-01.md](../../game-settings-plan-01.md) | план | `~СДЕЛАНО~` | 2026-11-26 |
 | [game-space-fork-plan-01.md](../../game-space-fork-plan-01.md) | план | `~СДЕЛАНО~` | 2026-11-20 |
 | [game-combat-readiness.md](../../game-combat-readiness.md) | канон | `~СНИМОК~` | 2026-11-02 |
 | [game-system.md](../../game-system.md) | канон | ? | 2026-08-30 |

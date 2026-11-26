@@ -15,6 +15,7 @@ use Mifrial\Roleplay\Bestiary\Interface\Service\IBestiaryCreatures;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheetEngines;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameBattleConflictException;
+use Mifrial\Roleplay\Game\Exception\GameBestiaryMigrationException;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Interface\Service\IGames;
 use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
@@ -158,7 +159,7 @@ final class GameBestiarySpawnerTest extends TestCase
     {
         $capture = self::capture();
         $sheets = $this->createMock(ICharacterSheetEngines::class);
-        $sheets->expects(self::once())->method('remap')->with(
+        $sheets->expects(self::exactly(2))->method('remap')->with(
             self::anything(),
             7,
             2,
@@ -179,9 +180,81 @@ final class GameBestiarySpawnerTest extends TestCase
             'key-1',
             ['scope' => 'all', 'userIds' => [], 'sections' => []],
             5,
+            null,
+            true,
         );
 
         self::assertSame(4, $capture['versions'][0]['rulesRevision']);
+    }
+
+    /**
+     * Потеря элементов при переводе требует явного подтверждения до записи NPC и команды.
+     *
+     * @return void
+     */
+    public function testLossRequiresAcknowledgementBeforeWrite(): void
+    {
+        $capture = self::capture();
+        $sheets = $this->createMock(ICharacterSheetEngines::class);
+        $sheets->method('remap')->willReturnCallback(
+            static fn (array $choices): array => self::report($choices['name'] ?? ''),
+        );
+        $spawner = $this->spawner($capture, null, $sheets, self::creature(3, 2));
+
+        try {
+            $spawner->spawnBatch(
+                7,
+                21,
+                2,
+                [],
+                9,
+                'key-loss',
+                ['scope' => 'all', 'userIds' => [], 'sections' => []],
+                5,
+            );
+            self::fail('Migration conflict was expected');
+        } catch (GameBestiaryMigrationException $exception) {
+            self::assertSame('GAME_BESTIARY_MIGRATION_CONFLICT', $exception->getErrorCode());
+            self::assertSame(21, $exception->getErrorDetails()['creatureId']);
+            self::assertNotEmpty($exception->getErrorDetails()['changes']);
+            self::assertSame(0, $capture['count']);
+            self::assertSame(0, $capture['completed']);
+        }
+    }
+
+    /**
+     * Подтверждённый спавн возвращает отчёт перевода и пишет choices из него.
+     *
+     * @return void
+     */
+    public function testAcknowledgedSpawnReportsMigration(): void
+    {
+        $capture = self::capture();
+        $sheets = $this->createMock(ICharacterSheetEngines::class);
+        $sheets->method('remap')->willReturnCallback(
+            static fn (array $choices): array => self::report($choices['name'] ?? ''),
+        );
+        $spawner = $this->spawner($capture, null, $sheets, self::creature(3, 2));
+
+        $result = $spawner->spawnBatch(
+            7,
+            21,
+            1,
+            [],
+            9,
+            'key-ack',
+            ['scope' => 'all', 'userIds' => [], 'sections' => []],
+            5,
+            null,
+            true,
+        );
+
+        self::assertTrue($result['migration']['applied']);
+        self::assertSame(3, $result['migration']['fromSpaceId']);
+        self::assertSame(2, $result['migration']['fromRevision']);
+        self::assertNotEmpty($result['migration']['changes']);
+        self::assertSame(4, $capture['versions'][0]['rulesRevision']);
+        self::assertSame(['name' => 'Волк-мутант #1'], $capture['versions'][0]['choices']);
     }
 
     /**

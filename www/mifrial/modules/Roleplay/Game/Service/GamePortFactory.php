@@ -403,6 +403,39 @@ final class GamePortFactory
     }
 
     /**
+     * HTTP-сценарий отчёта совместимости вариации пака и игры.
+     *
+     * @param IServiceLocator $serviceLocator Каталог контейнеров.
+     *
+     * @return GameBestiaryPackCompatibilityHttp Сценарий.
+     *
+     * @throws KernelException Если порт отсутствует.
+     */
+    public function createBestiaryPackCompatibilityHttp(
+        IServiceLocator $serviceLocator,
+    ): GameBestiaryPackCompatibilityHttp {
+        $gateway = $this->smartTableGateway($serviceLocator);
+        $ruleSlices = $this->ruleSlices($serviceLocator);
+        $npcRepository = new GameNpcRepository($gateway);
+        $translator = new GameNpcTranslate(
+            $this->sheetEngines($serviceLocator),
+            new GameNpcDocument(),
+            $npcRepository,
+            $ruleSlices,
+        );
+        $compatibility = new GameBestiaryPackCompatibility(
+            $this->create($serviceLocator),
+            new GameBestiaryScope($this->create($serviceLocator), new GameMemberRepository($gateway)),
+            $this->bestiaryPacks($serviceLocator),
+            $this->bestiaryCreatures($serviceLocator),
+            $translator,
+            new GameBestiaryRuleCompatibility($ruleSlices),
+        );
+
+        return new GameBestiaryPackCompatibilityHttp($this->userAccess($serviceLocator), $compatibility);
+    }
+
+    /**
      * Фасад массового перевода NPC.
      *
      * @param IServiceLocator $serviceLocator Каталог контейнеров.

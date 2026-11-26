@@ -207,7 +207,11 @@ Frontend: у модуля свой Vue-модуль (`init.ts`, редактор
 ## 10. Паки существ и вариации под ревизии
 
 Решение 2026-11-21; детали — [`bestiary-plan-06.md`](bestiary-plan-06.md) и
-[`bestiary-plan-07.md`](bestiary-plan-07.md).
+[`bestiary-plan-07.md`](bestiary-plan-07.md). По B9 ([`bestiary-plan-09.md`](bestiary-plan-09.md))
+подключение к игре больше не требует совпадения меток вариации: отчёт совместимости доступен по
+действию `game.checkBestiaryPackCompatibility`, а перевод шаблона на ревизию игры происходит при
+спавне и показывает потери до создания NPC. Автоматическое создание вариации под каждую ревизию
+запрещено (взрыв числа копий существ).
 
 - **Пак** (*pack*) — контейнер-надстройка над `bestiary_creature`, а не новая NPC-сущность:
   `code`, `name`, `description`, `icon`, `scope` (`personal`/`shared`), `owner_id`, `active`,

@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Game\Tests;
 
 use Mifrial\Core\Kernel\Service\ApplicationFactory;
 use Mifrial\Roleplay\Character\Action\MigrateCharacterAction;
+use Mifrial\Roleplay\Game\Action\CheckBestiaryPackCompatibilityAction;
 use Mifrial\Roleplay\Game\Interface\Container\IGameContainer;
 use Mifrial\Roleplay\Game\Interface\Service\IGames;
 use PHPUnit\Framework\TestCase;
@@ -32,6 +33,11 @@ final class GamePortBootTest extends TestCase
         self::assertArrayHasKey('game.updateMember', $routes);
         self::assertArrayHasKey('game.removeMember', $routes);
         self::assertArrayHasKey('game.getMemberList', $routes);
+        self::assertArrayHasKey('game.checkBestiaryPackCompatibility', $routes);
+        self::assertSame(
+            CheckBestiaryPackCompatibilityAction::class,
+            $routes['game.checkBestiaryPackCompatibility']['handler'],
+        );
         self::assertArrayHasKey('character.migrate', $routes);
         self::assertSame(MigrateCharacterAction::class, $routes['character.migrate']['handler']);
         self::assertSame('Roleplay', $routes['character.migrate']['group']);

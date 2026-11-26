@@ -817,7 +817,6 @@ final class RuleSpecTest extends TestCase
         self::assertSame(['poison'], $grant->getDamageTypeGroups());
     }
 
-
     private function record(string $type, array $spec): RuleVersionRecord
     {
         return new RuleVersionRecord(1, 1, 'code', true, $type, 'Name', '', $spec, [], [], 'needs_work', '', DateTime::now());

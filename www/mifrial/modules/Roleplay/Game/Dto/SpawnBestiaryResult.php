@@ -17,6 +17,7 @@ final class SpawnBestiaryResult
      * @param array<int, int> $npcIds Id созданных NPC.
      * @param int $creatureId Существо-источник.
      * @param int $batchId Id reservation пачки.
+     * @param BestiaryMigrationView|null $migration Отчёт перевода на ревизию игры.
      *
      * @return void
      */
@@ -24,6 +25,7 @@ final class SpawnBestiaryResult
         public readonly array $npcIds,
         public readonly int $creatureId,
         public readonly int $batchId,
+        public readonly ?BestiaryMigrationView $migration = null,
     ) {
     }
 
@@ -55,7 +57,10 @@ final class SpawnBestiaryResult
             throw new GameInvalidException('Spawn result has no creature or batch');
         }
 
-        return new self(array_values($npcIds), $creatureId, $batchId);
+        $migration = $fields['migration'] ?? null;
+        $report = is_array($migration) ? BestiaryMigrationView::fromNormalized($migration) : null;
+
+        return new self(array_values($npcIds), $creatureId, $batchId, $report);
     }
 
     /**
@@ -65,10 +70,15 @@ final class SpawnBestiaryResult
      */
     public function toArray(): array
     {
-        return [
+        $result = [
             'npcIds' => $this->npcIds,
             'creatureId' => $this->creatureId,
             'batchId' => $this->batchId,
         ];
+        if ($this->migration !== null) {
+            $result['migration'] = $this->migration->toArray();
+        }
+
+        return $result;
     }
 }

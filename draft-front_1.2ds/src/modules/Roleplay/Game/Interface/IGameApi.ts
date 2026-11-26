@@ -1,4 +1,5 @@
 import type { BestiaryPackAttachment } from '@/modules/Roleplay/Game/Dto/BestiaryPackAttachment';
+import type { BestiaryPackCompatibility } from '@/modules/Roleplay/Game/Dto/BestiaryPackCompatibility';
 import type { Game } from '@/modules/Roleplay/Game/Dto/Game';
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
 import type { GameStateSnapshot } from '@/modules/Roleplay/Game/Dto/GameStateSnapshot';
@@ -180,6 +181,13 @@ export interface IGameApi {
   attachBestiaryPack(gameId: number, variationId: number, signal?: AbortSignal): Promise<BestiaryPackAttachment>;
   detachBestiaryPack(gameId: number, variationId: number, signal?: AbortSignal): Promise<void>;
   getBestiaryPacks(gameId: number, signal?: AbortSignal): Promise<BestiaryPackAttachment[]>;
+  /** Отчёт совместимости вариации с игрой без записи; доступен до подключения. */
+  checkBestiaryPackCompatibility(
+    gameId: number,
+    variationId: number,
+    creatureIds?: number[],
+    signal?: AbortSignal,
+  ): Promise<BestiaryPackCompatibility>;
   proposeNpc(gameId: number, data: CreateNpcData, signal?: AbortSignal): Promise<GameNpc>;
   updateNpc(npcId: number, data: UpdateNpcData, signal?: AbortSignal): Promise<GameNpc>;
   translateNpc(npcId: number, data: UpdateNpcData, signal?: AbortSignal): Promise<GameNpc>;

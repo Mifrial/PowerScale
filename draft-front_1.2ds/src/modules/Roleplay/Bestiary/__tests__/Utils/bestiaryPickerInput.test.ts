@@ -26,5 +26,13 @@ describe('bestiary picker', () => {
       names: ['Вожак', 'Страж'],
       idempotencyKey: 'uuid',
     });
+    expect(pickerSpawnData(9, 1, '', 'uuid', 12, true)).toEqual({
+      creatureId: 9,
+      count: 1,
+      names: [],
+      idempotencyKey: 'uuid',
+      variationId: 12,
+      acknowledgeLoss: true,
+    });
   });
 });

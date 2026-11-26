@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Core\Kernel\Dto\RequestActor;
-use Mifrial\Roleplay\Bestiary\Dto\BestiaryPackVariationRecord;
-use Mifrial\Roleplay\Bestiary\Exception\BestiaryRevisionMismatchException;
 use Mifrial\Roleplay\Bestiary\Interface\Service\IBestiaryGameScope;
 use Mifrial\Roleplay\Bestiary\Interface\Service\IBestiaryPacks;
 use Mifrial\Roleplay\Game\Dto\BestiaryPackAttachmentView;
@@ -48,7 +46,6 @@ final class GameBestiaryPacks
      *
      * @throws GameInvalidException Если пак/вариация неактивны.
      * @throws GameNotFoundException Если игра недоступна или закрыта для записи.
-     * @throws BestiaryRevisionMismatchException Если ревизия вариации другая.
      */
     public function attach(int $gameId, int $variationId, RequestActor $actor): BestiaryPackAttachmentView
     {
@@ -63,7 +60,7 @@ final class GameBestiaryPacks
                 throw new GameInvalidException('Inactive pack variation cannot be attached');
             }
 
-            $this->assertRevision($gameId, $variation);
+            $this->assertGameWorld($gameId);
             $this->repository->attach($gameId, $variationId);
         }
 
@@ -143,7 +140,6 @@ final class GameBestiaryPacks
      * @return void
      *
      * @throws GameInvalidException Если вариация отключена или существо не входит в неё.
-     * @throws BestiaryRevisionMismatchException Если ревизия вариации другая.
      */
     public function assertSpawnAllowed(int $gameId, int $variationId, int $creatureId, RequestActor $actor): void
     {
@@ -156,24 +152,22 @@ final class GameBestiaryPacks
             throw new GameInvalidException('Bestiary variation or pack is inactive');
         }
 
-        $this->assertRevision($gameId, $variation);
         if (!$this->packs->isCreatureInVariation($creatureId, $variationId)) {
             throw new GameInvalidException('Creature is not in this bestiary variation');
         }
     }
 
     /**
-     * Сверяет ревизию вариации с ревизией игры.
+     * Проверяет мир и ревизию самой игры; метки вариации не сверяются.
      *
      * @param int $gameId Игра.
-     * @param BestiaryPackVariationRecord $variation Вариация.
      *
      * @return void
      *
      * @throws GameNotFoundException Если игры нет.
-     * @throws BestiaryRevisionMismatchException Если ревизии не совпали.
+     * @throws GameInvalidException Если мир выключен или ревизии нет.
      */
-    private function assertRevision(int $gameId, BestiaryPackVariationRecord $variation): void
+    private function assertGameWorld(int $gameId): void
     {
         $rules = $this->scope->gameRules($gameId);
         if ($rules === null) {
@@ -181,18 +175,6 @@ final class GameBestiaryPacks
         }
 
         $this->worldGate->requireCode($rules['spaceId'], $rules['revision']);
-        if (
-            $variation->getSpaceId() !== $rules['spaceId']
-            || $variation->getRevision() !== $rules['revision']
-            || $variation->getSpaceCode() !== $rules['spaceCode']
-        ) {
-            throw new BestiaryRevisionMismatchException(
-                $variation->getSpaceId(),
-                $variation->getRevision(),
-                $rules['spaceId'],
-                $rules['revision'],
-            );
-        }
     }
 
     /**

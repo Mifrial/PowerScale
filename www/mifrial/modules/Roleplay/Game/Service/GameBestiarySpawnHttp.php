@@ -76,6 +76,7 @@ final class GameBestiarySpawnHttp
             $this->visibility->normalize($visibility),
             $actor->getUserId(),
             $variationId,
+            $input->acknowledgeLoss->isPresent() ? $input->acknowledgeLoss->getValue() : false,
         );
     }
 
