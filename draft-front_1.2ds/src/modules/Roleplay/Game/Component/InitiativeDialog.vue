@@ -732,6 +732,10 @@ async function roll(): Promise<void> {
       <v-card-title class="text-subtitle-1 d-flex align-center">
         <v-icon icon="mdi-format-list-numbered" class="mr-2" />
         Проверка на инициативу
+        <v-spacer />
+        <v-btn size="small" variant="tonal" prepend-icon="mdi-account-group" @click="openPicker">
+          Создать существо
+        </v-btn>
       </v-card-title>
       <v-card-text>
         <v-autocomplete
@@ -761,9 +765,6 @@ async function roll(): Promise<void> {
             <v-list-item v-else v-bind="itemProps" />
           </template>
         </v-autocomplete>
-        <v-btn size="small" variant="tonal" prepend-icon="mdi-account-group" class="mb-2 mr-2" @click="openPicker">
-          Заспавнить существо
-        </v-btn>
         <v-btn
           v-if="candidateNextCursor"
           size="small"
