@@ -4,6 +4,7 @@ import type { BestiaryPackContentFilter } from '@/modules/Roleplay/Bestiary/Dto/
 import type { BestiaryPackCreature } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiaryPackCreature';
 import type { BestiarySection } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiarySection';
 import { bestiaryPackFileTreeService } from '@/modules/Roleplay/Bestiary/Service/Instance/bestiaryPackFileTreeService';
+import { creatureCountLabel } from '@/modules/Roleplay/Bestiary/Utils/creatureCountLabel';
 
 const props = defineProps<{
   sections: BestiarySection[];
@@ -57,19 +58,6 @@ const folderRows = computed(() =>
     countLabel: folderCountLabel(section),
   })),
 );
-
-function creatureCountLabel(count: number): string {
-  const mod10 = count % 10;
-  const mod100 = count % 100;
-  const word =
-    mod10 === 1 && mod100 !== 11
-      ? 'существо'
-      : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
-        ? 'существа'
-        : 'существ';
-
-  return `${count} ${word}`;
-}
 
 function folderCountLabel(section: BestiarySection): string {
   const count = bestiaryPackFileTreeService.matchingCount(

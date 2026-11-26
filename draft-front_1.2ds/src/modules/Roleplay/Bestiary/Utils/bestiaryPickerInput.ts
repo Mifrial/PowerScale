@@ -1,20 +1,4 @@
-import type { BestiaryScope } from '@/modules/Roleplay/Bestiary/Enum/BestiaryScope';
-import type { BestiaryQuery } from '@/modules/Roleplay/Bestiary/Dto/BestiaryQuery';
 import type { SpawnBestiaryData } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryData';
-
-/** Запрос списка существ из полей диалога. */
-export function pickerQuery(scope: BestiaryScope, gameId: number, query: string, tagsText: string): BestiaryQuery {
-  return {
-    scope,
-    gameId: scope === 'game' ? gameId : undefined,
-    query: query.trim() || undefined,
-    tags: tagsText
-      .split(',')
-      .map((tag) => tag.trim())
-      .filter(Boolean),
-    limit: 100,
-  };
-}
 
 /** Тело спавна: пустые строки имён означают маску имён на сервере. */
 export function pickerSpawnData(

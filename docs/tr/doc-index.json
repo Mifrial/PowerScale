@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 407,
-        "plans": 277,
+        "documents": 408,
+        "plans": 278,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 8,
             "specs": 22,
-            "tr": 309,
+            "tr": 310,
             "tz": 2
         },
         "byZoneState": {
@@ -71,7 +71,7 @@
             },
             "tr": {
                 "нет": 27,
-                "СДЕЛАНО": 191,
+                "СДЕЛАНО": 192,
                 "ОТЛОЖЕН": 4,
                 "В РАБОТЕ": 17,
                 "ЧАСТИЧНО": 43,
@@ -87,7 +87,7 @@
         "byState": {
             "СНИМОК": 70,
             "нет": 58,
-            "СДЕЛАНО": 193,
+            "СДЕЛАНО": 194,
             "ПЛАН": 16,
             "В РАБОТЕ": 18,
             "ОТЛОЖЕН": 8,
@@ -337,11 +337,11 @@
             }
         },
         "—": {
-            "docs": 160,
+            "docs": 161,
             "state": {
                 "СНИМОК": 62,
                 "нет": 47,
-                "СДЕЛАНО": 27,
+                "СДЕЛАНО": 28,
                 "ПЛАН": 7,
                 "В РАБОТЕ": 5,
                 "ОТЛОЖЕН": 5,
@@ -350,8 +350,8 @@
             "layer": {
                 "PHP": 25,
                 "НИГДЕ": 9,
-                "VUE": 30,
-                "МОК": 16
+                "VUE": 31,
+                "МОК": 17
             }
         }
     },
@@ -2633,10 +2633,10 @@
             ],
             "basis": "PHP",
             "date": "2026-11-19",
-            "bytes": 41494,
+            "bytes": 41669,
             "lines": 331,
             "modules": [],
-            "linksCount": 19,
+            "linksCount": 20,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/architecture.md",
@@ -2880,6 +2880,29 @@
                 "docs/tr/bestiary-concept.md",
                 "docs/tr/bestiary-plan-07.md",
                 "docs/tr/game-system.md"
+            ]
+        },
+        {
+            "path": "docs/tr/bestiary-plan-10.md",
+            "title": "План 10 — Выбор существа из подключённых наборов деревом разделов",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~, 2026-11-26",
+            "layers": [
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-26",
+            "bytes": 3725,
+            "lines": 48,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/bestiary-concept.md"
             ]
         },
         {

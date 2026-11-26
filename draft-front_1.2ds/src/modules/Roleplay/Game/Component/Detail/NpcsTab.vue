@@ -21,7 +21,8 @@ import { needsNpcMigration } from '@/modules/Roleplay/Game/Utils/npcRevision';
 import { buildNpcRows } from '@/modules/Roleplay/Game/Utils/npcBatchRows';
 import type { SpawnBestiaryData } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryData';
 import type { SpawnBestiaryResult } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryResult';
-import type { BestiaryScope } from '@/modules/Roleplay/Bestiary/Enum/BestiaryScope';
+import type { BestiaryPackPickerSource } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiaryPackPickerSource';
+import { bestiaryPickerSources } from '@/modules/Roleplay/Game/Utils/bestiaryPickerSources';
 
 /** Динамический импорт: Game не может статически импортировать Component бестиария. */
 const BestiaryPicker = defineAsyncComponent(() => import('@/modules/Roleplay/Bestiary/Component/BestiaryPicker.vue'));
@@ -46,19 +47,19 @@ const npcs = ref<GameNpcListItem[]>([]);
 const expandedBatches = ref<Set<number>>(new Set());
 const rows = computed(() => buildNpcRows(npcs.value, expandedBatches.value));
 const pickerOpen = ref(false);
-const variationIds = ref<number[]>([]);
-const packScope = ref<BestiaryScope | undefined>(undefined);
+const pickerSources = ref<BestiaryPackPickerSource[]>([]);
 
 async function loadPacks(): Promise<void> {
   try {
-    const attachments = await getGameApi().getBestiaryPacks(props.gameId);
-    const active = attachments.filter((item) => item.active && item.packActive);
-    variationIds.value = active.map((item) => item.id);
-    packScope.value = active[0]?.packScope;
+    pickerSources.value = bestiaryPickerSources(await getGameApi().getBestiaryPacks(props.gameId));
   } catch {
-    variationIds.value = [];
-    packScope.value = undefined;
+    pickerSources.value = [];
   }
+}
+
+async function openPicker(): Promise<void> {
+  await loadPacks();
+  pickerOpen.value = true;
 }
 
 async function spawnFromBestiary(data: SpawnBestiaryData): Promise<SpawnBestiaryResult> {
@@ -453,7 +454,7 @@ onUnmounted(() => {
         variant="tonal"
         size="small"
         prepend-icon="mdi-account-group"
-        @click="pickerOpen = true"
+        @click="openPicker"
       >
         Из бестиария
       </v-btn>
@@ -640,8 +641,7 @@ onUnmounted(() => {
       v-if="pickerOpen"
       :game-id="props.gameId"
       :spawn-creature="spawnFromBestiary"
-      :variation-ids="variationIds"
-      :pack-scope="packScope"
+      :packs="pickerSources"
       @close="pickerOpen = false"
       @spawned="onCreaturesSpawned"
     />
