@@ -23,7 +23,7 @@ final class SpawnBestiaryInput implements IActionInput
      * @param int $gameId Игра.
      * @param int $creatureId Существо-источник.
      * @param int $count Число экземпляров.
-     * @param array<mixed> $names Явные имена или пустой массив для маски имён.
+     * @param array<mixed> $names Явные имена; пустая строка на позиции — маска для этого экземпляра.
      * @param string $idempotencyKey Клиентский UUID.
      * @param OptionalArray $visibility Видимость экземпляров.
      * @param OptionalInt $sessionId Сессия или null для команды уровня игры.

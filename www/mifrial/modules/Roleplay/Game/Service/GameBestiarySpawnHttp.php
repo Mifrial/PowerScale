@@ -99,7 +99,7 @@ final class GameBestiarySpawnHttp
     }
 
     /**
-     * Явные имена: пустой массив означает маску имён.
+     * Явные имена: пустая строка — маска «Имя #N» для этой позиции, пустой массив — маска для всех.
      *
      * @param array<mixed> $names Ввод.
      *
@@ -111,7 +111,7 @@ final class GameBestiarySpawnHttp
     {
         $result = [];
         foreach ($names as $name) {
-            if (!is_string($name) || trim($name) === '') {
+            if (!is_string($name)) {
                 throw new ActionException('INVALID_PARAMS', 'Invalid parameter: names');
             }
 
