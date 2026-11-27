@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 410,
-        "plans": 280,
+        "documents": 411,
+        "plans": 281,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 8,
             "specs": 22,
-            "tr": 312,
+            "tr": 313,
             "tz": 2
         },
         "byZoneState": {
@@ -71,11 +71,11 @@
             },
             "tr": {
                 "нет": 27,
-                "СДЕЛАНО": 194,
+                "СДЕЛАНО": 195,
                 "ОТЛОЖЕН": 4,
-                "В РАБОТЕ": 18,
+                "В РАБОТЕ": 17,
                 "ЧАСТИЧНО": 43,
-                "ПЛАН": 12,
+                "ПЛАН": 13,
                 "СНИМОК": 13,
                 "ОТМЕНЁН": 1
             },
@@ -87,9 +87,9 @@
         "byState": {
             "СНИМОК": 70,
             "нет": 58,
-            "СДЕЛАНО": 196,
-            "ПЛАН": 15,
-            "В РАБОТЕ": 19,
+            "СДЕЛАНО": 197,
+            "ПЛАН": 16,
+            "В РАБОТЕ": 18,
             "ОТЛОЖЕН": 8,
             "ЧАСТИЧНО": 43,
             "ОТМЕНЁН": 1
@@ -337,21 +337,21 @@
             }
         },
         "—": {
-            "docs": 162,
+            "docs": 163,
             "state": {
                 "СНИМОК": 62,
                 "нет": 47,
-                "СДЕЛАНО": 29,
-                "ПЛАН": 6,
-                "В РАБОТЕ": 6,
+                "СДЕЛАНО": 30,
+                "ПЛАН": 7,
+                "В РАБОТЕ": 5,
                 "ОТЛОЖЕН": 5,
                 "ЧАСТИЧНО": 7
             },
             "layer": {
-                "PHP": 28,
+                "PHP": 29,
                 "НИГДЕ": 7,
-                "VUE": 34,
-                "МОК": 20
+                "VUE": 35,
+                "МОК": 21
             }
         }
     },
@@ -10503,13 +10503,14 @@
             ],
             "basis": "МОК",
             "date": null,
-            "bytes": 7153,
+            "bytes": 7161,
             "lines": 73,
             "modules": [],
-            "linksCount": 5,
+            "linksCount": 6,
             "brokenLinks": [],
             "backlinks": [
-                "docs/tr/teron-concept.md"
+                "docs/tr/teron-concept.md",
+                "docs/tr/teron-plan-05-bark-and-armor.md"
             ]
         },
         {
@@ -10527,7 +10528,7 @@
             ],
             "basis": "МОК",
             "date": "2026-11-21",
-            "bytes": 17384,
+            "bytes": 17551,
             "lines": 133,
             "modules": [],
             "linksCount": 6,
@@ -10541,6 +10542,7 @@
                 "docs/tr/teron-plan-02-generic-primitives.md",
                 "docs/tr/teron-plan-03-trance.md",
                 "docs/tr/teron-plan-04-woody-flesh.md",
+                "docs/tr/teron-plan-05-bark-and-armor.md",
                 "docs/tr/teron-roadmap.md"
             ]
         },
@@ -10630,9 +10632,9 @@
             "title": "T3 — Древесная плоть",
             "zone": "tr",
             "kind": "plan",
-            "state": "В РАБОТЕ",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-11-27 — ревизия 89 опубликована (space 13, head 89). Карточка и подпись готовы; ручная проверка в редакторе и полный гейт за пользователем.",
+            "statusRaw": "~СДЕЛАНО~, 2026-11-27 — ревизия 89 опубликована (space 13, head 89), ручная проверка пройдена, полный прогон зелёный.",
             "layers": [
                 "PHP",
                 "VUE",
@@ -10640,13 +10642,39 @@
             ],
             "basis": "PHP",
             "date": "2026-11-27",
-            "bytes": 11959,
+            "bytes": 11889,
             "lines": 129,
             "modules": [],
             "linksCount": 6,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/teron-concept-03-woody-flesh.md",
+                "docs/tr/teron-plan-05-bark-and-armor.md",
+                "docs/tr/teron-roadmap.md"
+            ]
+        },
+        {
+            "path": "docs/tr/teron-plan-05-bark-and-armor.md",
+            "title": "T4 — Кора и доспех",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~, 2026-11-27 — решения Q75–Q86 закрыты, реализация не начата.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-27",
+            "bytes": 19475,
+            "lines": 150,
+            "modules": [],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/teron-concept-04-bark-and-armor.md",
                 "docs/tr/teron-roadmap.md"
             ]
         },
@@ -10657,7 +10685,7 @@
             "kind": "plan",
             "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~ — T0 закрыт 2026-11-22, T1 закрыт 2026-11-25, T2 (Транс) закрыт 2026-11-26 ревизией 86; T3 собран 2026-11-27, ревизия 89 опубликована, ждёт ручной проверки.",
+            "statusRaw": "~В РАБОТЕ~ — T0 закрыт 2026-11-22, T1 закрыт 2026-11-25, T2 (Транс) закрыт 2026-11-26 ревизией 86, T3 закрыт 2026-11-27 (ревизия 89, полный прогон); следующий — T4.",
             "layers": [
                 "PHP",
                 "VUE",
@@ -10665,16 +10693,17 @@
             ],
             "basis": "МОК",
             "date": "2026-11-22",
-            "bytes": 17951,
-            "lines": 86,
+            "bytes": 18832,
+            "lines": 88,
             "modules": [],
-            "linksCount": 5,
+            "linksCount": 6,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/teron-plan-01-tree-and-fea.md",
                 "docs/tr/teron-plan-02-generic-primitives.md",
                 "docs/tr/teron-plan-03-trance.md",
-                "docs/tr/teron-plan-04-woody-flesh.md"
+                "docs/tr/teron-plan-04-woody-flesh.md",
+                "docs/tr/teron-plan-05-bark-and-armor.md"
             ]
         },
         {
