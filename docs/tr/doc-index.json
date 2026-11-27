@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 409,
-        "plans": 279,
+        "documents": 410,
+        "plans": 280,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 8,
             "specs": 22,
-            "tr": 311,
+            "tr": 312,
             "tz": 2
         },
         "byZoneState": {
@@ -73,7 +73,7 @@
                 "нет": 27,
                 "СДЕЛАНО": 193,
                 "ОТЛОЖЕН": 4,
-                "В РАБОТЕ": 18,
+                "В РАБОТЕ": 19,
                 "ЧАСТИЧНО": 43,
                 "ПЛАН": 12,
                 "СНИМОК": 13,
@@ -89,7 +89,7 @@
             "нет": 58,
             "СДЕЛАНО": 195,
             "ПЛАН": 15,
-            "В РАБОТЕ": 19,
+            "В РАБОТЕ": 20,
             "ОТЛОЖЕН": 8,
             "ЧАСТИЧНО": 43,
             "ОТМЕНЁН": 1
@@ -337,21 +337,21 @@
             }
         },
         "—": {
-            "docs": 161,
+            "docs": 162,
             "state": {
                 "СНИМОК": 62,
                 "нет": 47,
                 "СДЕЛАНО": 29,
                 "ПЛАН": 6,
-                "В РАБОТЕ": 5,
+                "В РАБОТЕ": 6,
                 "ОТЛОЖЕН": 5,
                 "ЧАСТИЧНО": 7
             },
             "layer": {
-                "PHP": 26,
-                "НИГДЕ": 8,
-                "VUE": 32,
-                "МОК": 18
+                "PHP": 28,
+                "НИГДЕ": 7,
+                "VUE": 34,
+                "МОК": 20
             }
         }
     },
@@ -10404,7 +10404,8 @@
             "backlinks": [
                 "docs/tr/teron-concept-02-trance.md",
                 "docs/tr/teron-concept-03-woody-flesh.md",
-                "docs/tr/teron-plan-03-trance.md"
+                "docs/tr/teron-plan-03-trance.md",
+                "docs/tr/teron-plan-04-woody-flesh.md"
             ]
         },
         {
@@ -10470,20 +10471,23 @@
             "stateSource": "token",
             "statusRaw": "~СНИМОК~ — детализированный разбор; канон — [teron-concept.md](teron-concept.md).",
             "layers": [
-                "НИГДЕ"
+                "PHP",
+                "VUE",
+                "МОК"
             ],
             "basis": "МОК",
             "date": null,
-            "bytes": 5510,
+            "bytes": 5515,
             "lines": 47,
             "modules": [],
-            "linksCount": 5,
+            "linksCount": 6,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/state-model-plan-01-universal-states.md",
                 "docs/tr/state-model-plan-02-integration-gaps.md",
                 "docs/tr/teron-concept-04-bark-and-armor.md",
-                "docs/tr/teron-concept.md"
+                "docs/tr/teron-concept.md",
+                "docs/tr/teron-plan-04-woody-flesh.md"
             ]
         },
         {
@@ -10536,6 +10540,7 @@
                 "docs/tr/teron-plan-01-tree-and-fea.md",
                 "docs/tr/teron-plan-02-generic-primitives.md",
                 "docs/tr/teron-plan-03-trance.md",
+                "docs/tr/teron-plan-04-woody-flesh.md",
                 "docs/tr/teron-roadmap.md"
             ]
         },
@@ -10589,6 +10594,7 @@
                 "docs/tr/state-model-plan-01-universal-states.md",
                 "docs/tr/state-model-plan-02-integration-gaps.md",
                 "docs/tr/teron-plan-03-trance.md",
+                "docs/tr/teron-plan-04-woody-flesh.md",
                 "docs/tr/teron-roadmap.md"
             ]
         },
@@ -10615,6 +10621,32 @@
             "backlinks": [
                 "docs/tr/teron-concept-02-trance.md",
                 "docs/tr/teron-concept.md",
+                "docs/tr/teron-plan-04-woody-flesh.md",
+                "docs/tr/teron-roadmap.md"
+            ]
+        },
+        {
+            "path": "docs/tr/teron-plan-04-woody-flesh.md",
+            "title": "T3 — Древесная плоть",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~, 2026-11-27 — ревизия 89 опубликована (space 13, head 89). Карточка и подпись готовы; ручная проверка в редакторе и полный гейт за пользователем.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-27",
+            "bytes": 11071,
+            "lines": 128,
+            "modules": [],
+            "linksCount": 6,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/teron-concept-03-woody-flesh.md",
                 "docs/tr/teron-roadmap.md"
             ]
         },
@@ -10625,7 +10657,7 @@
             "kind": "plan",
             "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~ — T0 закрыт 2026-11-22, T1 закрыт 2026-11-25, T2 (Транс) закрыт 2026-11-26 ревизией 86; следующий — T3.",
+            "statusRaw": "~В РАБОТЕ~ — T0 закрыт 2026-11-22, T1 закрыт 2026-11-25, T2 (Транс) закрыт 2026-11-26 ревизией 86; T3 собран 2026-11-27, ревизия 89 опубликована, ждёт ручной проверки.",
             "layers": [
                 "PHP",
                 "VUE",
@@ -10633,15 +10665,16 @@
             ],
             "basis": "МОК",
             "date": "2026-11-22",
-            "bytes": 16462,
-            "lines": 83,
+            "bytes": 17500,
+            "lines": 85,
             "modules": [],
-            "linksCount": 4,
+            "linksCount": 5,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/teron-plan-01-tree-and-fea.md",
                 "docs/tr/teron-plan-02-generic-primitives.md",
-                "docs/tr/teron-plan-03-trance.md"
+                "docs/tr/teron-plan-03-trance.md",
+                "docs/tr/teron-plan-04-woody-flesh.md"
             ]
         },
         {

@@ -1,7 +1,7 @@
 # Концепт «Терон» 03 — Древесная плоть
 
 **Статус:** ~СНИМОК~ — детализированный разбор; канон — [teron-concept.md](teron-concept.md).
-**Реализация:** ~НИГДЕ~ — нового PHP, Vue и моков нет; документ фиксирует решение до нарезки на планы.
+**Реализация:** ~PHP~, ~VUE~, ~МОК~ — T3: карточка `woody-flesh` и миграция 89, см. [teron-plan-04-woody-flesh.md](teron-plan-04-woody-flesh.md).
 **Опираться на:** ~МОК~ (`Grant`, `StateEffect` — форма модификаторов характеристик и периодического урона).
 
 Связанные документы: [`teron-concept-01-fea.md`](teron-concept-01-fea.md), [`teron-concept-02-trance.md`](teron-concept-02-trance.md).

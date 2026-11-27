@@ -463,6 +463,43 @@ const importedRules: Rule[] = [
     false,
     true,
   ),
+  traitRule(
+    'woody-flesh',
+    'Древесная плоть',
+    'Таодим: +1 к Стойкости; −3 к Стойкости против огня; прирост кровопотери от ран вдвое меньше. ' +
+      'Мясо почти не переваривается и не насыщает.',
+    {
+      type: 'trait',
+      zones: osCost(2),
+      grants: [
+        {
+          type: 'characteristic_modify',
+          characteristic_code: 'endurance',
+          amount: { type: 'fixed', value: 1 },
+          source_code: 'perfection',
+          permanent: true,
+        },
+        {
+          type: 'characteristic_modify',
+          characteristic_code: 'endurance',
+          amount: { type: 'fixed', value: -3 },
+          source_code: 'innate',
+          damage_type_codes: ['fire'],
+          permanent: true,
+        },
+        {
+          type: 'state_modify',
+          target_state_code: 'blood-loss',
+          target: 'damage',
+          operation: 'divide',
+          value: { type: 'fixed', value: 2 },
+          permanent: true,
+        },
+      ],
+    },
+    false,
+    true,
+  ),
 
   // --- Слух (группа «1 из группы») → чувство ---
   traitRule(

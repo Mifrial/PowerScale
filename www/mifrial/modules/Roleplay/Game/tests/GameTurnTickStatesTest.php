@@ -128,6 +128,50 @@ final class GameTurnTickStatesTest extends TestCase
     }
 
     /**
+     * Пассивный грант state_modify делит state_add так же, как эффект состояния.
+     *
+     * @return void
+     */
+    public function testGrantStateModifyDividesStateAdd(): void
+    {
+        $slice = $this->slice([
+            $this->state('blood-loss', ['value_type' => 'number', 'aggregation' => 'sum']),
+            $this->state('wound', [
+                'value_type' => 'number',
+                'aggregation' => 'sum',
+                'ticks' => [[
+                    'type' => 'state_add',
+                    'target_state_code' => 'blood-loss',
+                    'amount' => ['type' => 'fixed', 'value' => 9],
+                ]],
+            ]),
+            $this->ability('woody-flesh', [
+                'type' => 'trait',
+                'zones' => [],
+                'requirements' => [],
+                'parent_ability_code' => null,
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [[
+                        'type' => 'state_modify',
+                        'target_state_code' => 'blood-loss',
+                        'target' => 'damage',
+                        'operation' => 'divide',
+                        'value' => ['type' => 'fixed', 'value' => 2],
+                        'permanent' => true,
+                    ]],
+                ]],
+            ]),
+        ]);
+        $built = $this->engine()->buildState($slice, $this->sheet([
+            'abilityLevels' => ['woody-flesh' => 1],
+            'states' => [['stateRuleCode' => 'wound', 'value' => 1, 'id' => 1]],
+        ]), []);
+
+        self::assertSame(4, $built['working']->fields()['blood-loss']['total']);
+    }
+
+    /**
      * state_raise даёт производный вклад floor(источник / every) в цель.
      *
      * @return void
@@ -288,8 +332,35 @@ final class GameTurnTickStatesTest extends TestCase
      */
     private function state(string $code, array $spec): CharacterResolvedRule
     {
+        return $this->rule($code, 'state', $spec);
+    }
+
+    /**
+     * Способность.
+     *
+     * @param string $code Код.
+     * @param array<string, mixed> $spec Поля spec.
+     *
+     * @return CharacterResolvedRule Правило.
+     */
+    private function ability(string $code, array $spec): CharacterResolvedRule
+    {
+        return $this->rule($code, 'ability', $spec);
+    }
+
+    /**
+     * Правило без зависимостей.
+     *
+     * @param string $code Код.
+     * @param string $type Тип.
+     * @param array<string, mixed> $spec Поля spec.
+     *
+     * @return CharacterResolvedRule Правило.
+     */
+    private function rule(string $code, string $type, array $spec): CharacterResolvedRule
+    {
         return new CharacterResolvedRule(
-            new RuleVersionRecord(1, 1, $code, true, 'state', $code, '', $spec, [], [], 'needs_work', '', DateTime::now()),
+            new RuleVersionRecord(1, 1, $code, true, $type, $code, '', $spec, [], [], 'needs_work', '', DateTime::now()),
             [],
         );
     }

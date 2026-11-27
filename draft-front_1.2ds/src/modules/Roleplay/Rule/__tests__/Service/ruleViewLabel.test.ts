@@ -45,6 +45,16 @@ const rules: Rule[] = [
     spaceId: 1,
     createdAt: 1767225600,
   },
+  {
+    mechanics: [],
+    id: null,
+    code: 'blood-loss',
+    type: 'state',
+    name: 'Кровопотеря',
+    description: '',
+    spaceId: 1,
+    createdAt: 1767225600,
+  },
 ];
 
 const keywords: Keyword[] = [{ id: 1, code: 'weapon', name: 'Оружие', description: '', active: true }];
@@ -169,5 +179,36 @@ describe('RuleViewLabelService', () => {
         source_code: null,
       }),
     ).toBe('Сопротивление огню: 2, надёжность 3');
+  });
+
+  it('подписывает грант state_modify человеческой фразой', () => {
+    expect(
+      ruleViewLabelService.grant(
+        {
+          type: 'state_modify',
+          target_state_code: 'blood-loss',
+          target: 'damage',
+          operation: 'divide',
+          value: { type: 'fixed', value: 2 },
+          permanent: true,
+        },
+        rules,
+        keywords,
+      ),
+    ).toBe('Кровопотеря: прирост ÷2');
+    expect(
+      ruleViewLabelService.grant(
+        {
+          type: 'state_modify',
+          target_state_code: 'blood-loss',
+          target: 'period',
+          operation: 'multiply',
+          value: { type: 'fixed', value: 2 },
+          per_unit: true,
+        },
+        rules,
+        keywords,
+      ),
+    ).toBe('Кровопотеря: период ×2 за единицу');
   });
 });
