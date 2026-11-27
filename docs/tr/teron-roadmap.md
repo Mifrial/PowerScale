@@ -1,6 +1,6 @@
 # Нарезка расы «Терон»
 
-**Статус:** ~В РАБОТЕ~ — T0 закрыт 2026-11-22, T1 закрыт 2026-11-25, T2 (Транс) закрыт 2026-11-26 ревизией 86, T3 закрыт 2026-11-27 (ревизия 89, полный прогон), T4a закрыт ревизией 90, T4b закрыт ревизией 91; следующий — T4c1.
+**Статус:** ~В РАБОТЕ~ — T0 закрыт 2026-11-22, T1 закрыт 2026-11-25, T2 (Транс) закрыт 2026-11-26 ревизией 86, T3 закрыт 2026-11-27 (ревизия 89, полный прогон), T4a закрыт ревизией 90, T4b закрыт ревизией 91, T4c1 закрыт ревизией 92; следующий — T4c2.
 **Реализация:** ~PHP~, ~VUE~, ~МОК~ — T0–T2 сделаны в PHP+real; последующие шаги тоже идут в PHP+real по решению пользователя.
 **Опираться на:** ~МОК~ (`mockRaceImport.ts`, `mockRuleImport.ts`, `mockRules.ts`), ~НЕ ОСНОВА~ (тестовые расы `arilet` / `liten` / `truul`, текущие заглушки чувств).
 
@@ -25,7 +25,7 @@ Backend Rule/Character по-прежнему `OPEN`; этот заход не д
 | T1 | `DONE` | Общие примитивы: `groups` на `DamageTypeSpec`, `damage_type_codes`/`damage_type_groups` и `check_codes` на `characteristic_modify` (grant и state), рантайм damage-scope Стойкости, карточка «Стойкость к яду» | [`teron-plan-02-generic-primitives.md`](teron-plan-02-generic-primitives.md) | T0, модель состояний (ревизия 81) |
 | T2 | `DONE` | Эльфийский транс: Process + состояние + эффекты первой очереди, `aggregation: set`, scope по признакам проверки, cleanup `close_state_codes` — ревизия 86 | [`teron-plan-03-trance.md`](teron-plan-03-trance.md) | T1, G1/G2a/G2b/G3 |
 | T3 | `DONE` | Древесная плоть: +1 Стойкости, −3 против огня, кровотечение; ревизия 89, полный прогон 2026-11-27 | [`teron-plan-04-woody-flesh.md`](teron-plan-04-woody-flesh.md) | T1 |
-| T4 | `IN_PROGRESS` | Кожа и доспех: T4a — врождённая кожа `skin`/`natural-skin`, ревизия 90; T4b — модификаторы предметов, ревизия 91; дальше T4c — мана и заёмная мощь, T4d — магический доспех | [`teron-plan-05-bark-and-armor.md`](teron-plan-05-bark-and-armor.md) | T1 |
+| T4 | `IN_PROGRESS` | Кожа и доспех: T4a — врождённая кожа `skin`/`natural-skin`, ревизия 90; T4b — модификаторы предметов, ревизия 91; T4c1 — мана и формула, ревизия 92; дальше T4c2 — заёмная мощь, T4d — магический доспех | [`teron-plan-05-bark-and-armor.md`](teron-plan-05-bark-and-armor.md) | T1 |
 | T5 | `DEFERRED` | Наросты, Восстанавливаемость, еда/воздух, сон, долгий отдых | по [`teron-concept.md`](teron-concept.md) §10 | T1–T4 |
 
 ## 3. Порядок
@@ -90,3 +90,4 @@ T0 дерево и Фэа
 | 2026-11-27 | Q96: `spell_upgrade.any_spell` — универсальное улучшение каста; `any_path` не снимает требование родителя/домена. Карточка `magic-skin` дополнена обязательными полями парсера; TS-фильтр «нет эффекта» учитывает `resource_spend`. |
 | 2026-11-27 | T4a закрыт: ревизия 90 — предмет `skin` (`inventory_visible: false`), автоматическая `natural-skin` на пяти корневых видах, параметрless-гранты и несколько грантов одного донора в PHP/TS, материализация на save/read/combat. Проверено на `teron`, `ahtar`, `yappi`; следующий — T4b. |
 | 2026-11-27 | T4b закрыт: ревизия 91 — грант `item_modification`, резолвер `CharacterEffectiveItems`, `defense_slot`, расширенные `resistance`/`armor_reliability`, лимит-характеристика, `skin-source`, тип `racial`, карточки `bark-skin`/`wood-armor`/`great-coverage`. Проверено на Тероне: кожа `{2|0}` от `perfection` и сопротивления 5/1, доспех с надёжностью 4 и лимитом `dexterity ≤ endurance − 2`. Следующий — T4c1. |
+| 2026-11-27 | T4c1 закрыт: ревизия 92 — `mana_capacity`, `item_mana`/`from_scalar`, `magic-skin-mana`, `magic-skin-refill`, карточка `magic-skin`. Строка `sheet.items` 16/16, слои `{2|0}` и `{0…4|0}` от `perfection`, сопротивление магии кожи снято, `arcane` остался. Следующий — T4c2. |

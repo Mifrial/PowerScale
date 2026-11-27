@@ -540,6 +540,12 @@ Evidence: `GameStrikeMysqlTest::testReliabilityCutRemovesLayersAtOrBelowRating`
    источника защищает от внутреннего урона» больше нет в списке дырок: он
    заведён на слотах брони/блока и грантах сопротивления и в редакторе.
 
+7. Разбивка сопротивления и пробития в отчёте удара: `GameStrikeLayers::combine`
+   отдаёт уже итог «сопротивление + max(0, защита − пробитие)», поэтому в расшифровке
+   не видно отдельно «голой» суммы слоёв и вклада пробития. Вернуть из `total()` разбивку
+   (`defenseRaw`, `resistanceRaw`, `penetration`, `effectiveDefense`) и показать её в
+   `GameStrikeChat` и `AttackCalcAttachment`. Формулу урона не менять.
+
 Экономика, battleground, `N → 1`, `N → N` и полный каталог магии не входят в
 минимальный гейт P1–P4.
 
