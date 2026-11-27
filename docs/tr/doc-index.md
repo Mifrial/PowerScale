@@ -40,7 +40,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | `promts` | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | `review` | 63 | 1 | 0 | 0 | 2 | 0 | 0 | 49 | 11 |
 | `rule` | 8 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 6 |
-| `specs` | 22 | 2 | 0 | 0 | 0 | 4 | 0 | 5 | 11 |
+| `specs` | 22 | 3 | 0 | 0 | 0 | 3 | 0 | 5 | 11 |
 | `tr` | 313 | 14 | 11 | 43 | 201 | 3 | 1 | 13 | 27 |
 | `tz` | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 
@@ -69,7 +69,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | [Roleplay/RuleSpace](module-map/Roleplay/RuleSpace.md) | 8 | 0 | 0 | 8 | 0 | 0 | 6 | 3 | 0 |
 | [Roleplay/Scene](module-map/Roleplay/Scene.md) | 12 | 0 | 2 | 0 | 10 | 0 | 10 | 11 | 4 |
 | [Versioning/Space](module-map/Versioning/Space.md) | 2 | 0 | 0 | 0 | 2 | 0 | 2 | 0 | 0 |
-| — | 163 | 8 | 5 | 7 | 30 | 47 | 29 | 35 | 21 |
+| — | 163 | 9 | 5 | 7 | 30 | 47 | 29 | 35 | 21 |
 
 ## Реализация: где есть PHP и где только мок
 
@@ -79,7 +79,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 
 ## Отложено до следующих релизов
 
-`~ОТЛОЖЕН~` — известно, осознанно отложено, не потеряно: [battlegroundIdeaContext.md](../specs/battlegroundIdeaContext.md), [battlegroundImplementationPlan.md](../specs/battlegroundImplementationPlan.md), [battlegroundLockedDecisions.md](../specs/battlegroundLockedDecisions.md), [battlegroundPerformanceBenchmarkPlan.md](../specs/battlegroundPerformanceBenchmarkPlan.md), [rule-content-plan-03-senses.md](rule-content-plan-03-senses.md), [rule-content-plan-14-future-ability-ideas.md](rule-content-plan-14-future-ability-ideas.md), [rule-plan-07.md](rule-plan-07.md).
+`~ОТЛОЖЕН~` — известно, осознанно отложено, не потеряно: [battlegroundIdeaContext.md](../specs/battlegroundIdeaContext.md), [battlegroundImplementationPlan.md](../specs/battlegroundImplementationPlan.md), [battlegroundPerformanceBenchmarkPlan.md](../specs/battlegroundPerformanceBenchmarkPlan.md), [rule-content-plan-03-senses.md](rule-content-plan-03-senses.md), [rule-content-plan-14-future-ability-ideas.md](rule-content-plan-14-future-ability-ideas.md), [rule-plan-07.md](rule-plan-07.md).
 
 ## Требуют внимания
 
