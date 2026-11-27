@@ -57,8 +57,8 @@
 ### Витрина и runtime
 
 `SceneVisibilityService.map` — витрина: конечный радиус, CPU, пересчёт по
-событию. Runtime-туман, occupancy-блок 8 байт и `InstanceLayer` леса — слой
-Game. Граница и бюджеты зафиксированы в
+событию. Runtime-туман, occupancy-блок (кандидат — 8 байт, формат не
+зафиксирован) и `InstanceLayer` леса — слой Game. Граница и бюджеты зафиксированы в
 [`scene-system.md`](scene-system.md#витрина-и-runtime) и
 [`battlegroundLockedDecisions.md`](../specs/battlegroundLockedDecisions.md):
 клиентский fog GPU/WASM ≤100 мс, сотни DDA по акторам, лес — инстансы с
@@ -93,7 +93,7 @@ LOD/culling, сетка vis = `occupancyCell` с потолком ≤1024².
 
 - полноценный 3D-LOS с интервалами `lo/hi` и высотой клетки — канон
   [`battleground-system.md`](battleground-system.md), отдельный слой Game;
-- runtime-туман, occupancy-блок 8 байт и инстансинг леса — слой Game
+- runtime-туман, occupancy-блок (кандидат — 8 байт) и инстансинг леса — слой Game
   ([`scene-system.md`](scene-system.md#витрина-и-runtime));
 - точная полигональная коллизия ствола и кроны (сейчас круги);
 - пересчёт существующих сцен: новые свойства необязательны.
