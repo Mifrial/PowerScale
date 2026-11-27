@@ -64,6 +64,7 @@ final class CharacterCombatLayers implements ICharacterCombatLayers
     ): array {
         $slice = $this->slices->get($spaceId, $rulesRevision);
         $choices = (new CharacterItemInstances())->preview($slice, $choices, false)['choices'];
+        $choices = $this->withEffectiveLevels($choices, $sheet);
         $inventory = $this->inventory($choices);
         $this->assertIds($inventory);
         $itemMana = $this->itemMana($sheet);
@@ -75,6 +76,35 @@ final class CharacterCombatLayers implements ICharacterCombatLayers
         array_push($layers, ...$this->grants->collect($slice, $sheet, $choices));
 
         return $layers;
+    }
+
+    /**
+     * Уровни способностей листа (требования уже учтены).
+     *
+     * @param array<string, mixed> $choices Выборы.
+     * @param array<string, mixed> $sheet Лист.
+     *
+     * @return array<string, mixed> Выборы.
+     */
+    private function withEffectiveLevels(array $choices, array $sheet): array
+    {
+        $levels = is_array($sheet['abilityLevels'] ?? null) ? $sheet['abilityLevels'] : [];
+        if ($levels === [] || !is_array($choices['abilities'] ?? null)) {
+            return $choices;
+        }
+
+        foreach ($choices['abilities'] as $index => $ability) {
+            if (!is_array($ability) || !is_string($ability['ruleCode'] ?? null)) {
+                continue;
+            }
+
+            $level = $levels[$ability['ruleCode']] ?? null;
+            if (is_int($level)) {
+                $choices['abilities'][$index]['level'] = $level;
+            }
+        }
+
+        return $choices;
     }
 
     /**

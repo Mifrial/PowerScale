@@ -79,7 +79,7 @@ final class CharacterSheetItems
      */
     private function items(CharacterRuleSlice $slice, array $sheet, array $choices, array $previous): array
     {
-        $abilities = $this->abilities($choices);
+        $abilities = $this->abilities($choices, $sheet);
         $raceCode = is_string($choices['raceCode'] ?? null) ? $choices['raceCode'] : null;
         $items = [];
         foreach (is_array($choices['inventory'] ?? null) ? $choices['inventory'] : [] as $row) {
@@ -260,23 +260,27 @@ final class CharacterSheetItems
     }
 
     /**
-     * Способности выборов в плоском виде.
+     * Способности выборов в плоском виде с учётом действующих уровней листа.
      *
      * @param array<string, mixed> $choices Выборы.
+     * @param array<string, mixed> $sheet Лист.
      *
      * @return array<int, array{ruleCode: string, level: int}> Способности.
      */
-    private function abilities(array $choices): array
+    private function abilities(array $choices, array $sheet): array
     {
+        $levels = is_array($sheet['abilityLevels'] ?? null) ? $sheet['abilityLevels'] : [];
         $rows = [];
         foreach (is_array($choices['abilities'] ?? null) ? $choices['abilities'] : [] as $ability) {
             if (!is_array($ability) || !is_string($ability['ruleCode'] ?? null)) {
                 continue;
             }
 
+            $code = $ability['ruleCode'];
+            $level = $levels[$code] ?? ($ability['level'] ?? 0);
             $rows[] = [
-                'ruleCode' => $ability['ruleCode'],
-                'level' => is_int($ability['level'] ?? null) ? $ability['level'] : 0,
+                'ruleCode' => $code,
+                'level' => is_int($level) ? $level : 0,
             ];
         }
 

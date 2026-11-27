@@ -490,6 +490,14 @@ final class CharacterCombatLayerTest extends TestCase
             self::assertSame($defense, $layers[0]->getValue()->getBase());
             self::assertSame('perfection', $layers[0]->getSourceCode());
         }
+
+        $sheet = [
+            'abilityLevels' => ['magic-skin' => 0],
+            'characteristicPurchases' => [],
+            'equippedModifiers' => [],
+            'items' => ['inventory:1' => ['inventoryId' => 1, 'mana' => 16]],
+        ];
+        self::assertSame([], $this->project($rules, $choices, null, ['magic-skin' => 0], $sheet));
     }
 
     /**

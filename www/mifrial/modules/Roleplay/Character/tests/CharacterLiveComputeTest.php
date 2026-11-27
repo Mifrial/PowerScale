@@ -1040,6 +1040,51 @@ final class CharacterLiveComputeTest extends TestCase
     }
 
     /**
+     * Волшебная кожа не работает без Одеревенелой: строка ёмкости не появляется.
+     *
+     * @return void
+     */
+    public function testMagicSkinRequiresBarkSkin(): void
+    {
+        $slice = $this->slice([
+            $this->item('skin', [
+                'innate' => true,
+                'inventory_visible' => false,
+                'armor' => ['defense_slots' => [], 'resistance_slots' => [], 'characteristic_limits' => []],
+            ], ['armor-item']),
+            $this->ability('magic-skin', [
+                'type' => 'trait',
+                'zones' => ['os' => ['kind' => 'array', 'levels_cost' => [2]]],
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [[
+                        'type' => 'item_modification',
+                        'item_code' => 'skin',
+                        'modifier_code' => 'magic-skin-mana',
+                    ]],
+                ]],
+                'requirements' => [[
+                    'level' => 1,
+                    'requirements' => [['type' => 'has_ability', 'ability_code' => 'bark-skin', 'min_level' => 1]],
+                ]],
+            ]),
+            $this->rule('magic-skin-mana', 'item_modifier', [
+                'type_code' => 'racial',
+                'operations' => [['type' => 'mana_capacity', 'set' => 16]],
+            ]),
+        ]);
+        $choices = [
+            'inventory' => [['id' => 5, 'ruleCode' => 'skin', 'quantity' => 1, 'equipped' => true]],
+            'abilities' => [['ruleCode' => 'magic-skin', 'level' => 1]],
+        ];
+
+        $sheet = Character::fromDocument($slice, $choices, [], $this->sheets())->getSheet();
+
+        self::assertSame(0, $sheet['abilityLevels']['magic-skin'] ?? null);
+        self::assertArrayNotHasKey('items', $sheet);
+    }
+
+    /**
      * Занятый Объём складывает заклинания и улучшения, лимит маны — остаток Объёма.
      *
      * @return void
