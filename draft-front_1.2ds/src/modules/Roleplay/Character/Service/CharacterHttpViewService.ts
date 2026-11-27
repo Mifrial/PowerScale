@@ -478,6 +478,7 @@ export class CharacterHttpViewService {
       rows.push({
         inventoryId,
         ruleCode,
+        isSource: record.isSource !== false,
         maxPower: this.dimOf(this.recordOf(record.maxPower)),
         volume: this.intOf(record.volume),
         occupied: this.intOf(record.occupied),

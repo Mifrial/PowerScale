@@ -8,6 +8,7 @@ import { characterOverviewService } from '@/modules/Roleplay/Character/Service/I
 import CharacteristicTile from '@/modules/Roleplay/Character/Component/Detail/Characteristics/CharacteristicTile.vue';
 import DerivedCharacteristicTile from '@/modules/Roleplay/Character/Component/Detail/Characteristics/DerivedCharacteristicTile.vue';
 import MagicSourceTile from '@/modules/Roleplay/Character/Component/Detail/Characteristics/MagicSourceTile.vue';
+import ManaStorageTile from '@/modules/Roleplay/Character/Component/Detail/Characteristics/ManaStorageTile.vue';
 import CombatSection from '@/modules/Roleplay/Character/Component/Detail/Characteristics/CombatSection.vue';
 import ResourceTile from '@/modules/Roleplay/Character/Component/Detail/Resources/ResourceTile.vue';
 import MiscTile from '@/modules/Roleplay/Character/Component/Detail/Resources/MiscTile.vue';
@@ -41,7 +42,8 @@ const primarySimple = computed(() => overview.value.characteristics.filter((c) =
 const primaryDerived = computed(() => overview.value.characteristics.filter((c) => c.group === 'primary' && c.derived));
 const importantCharacteristics = computed(() => overview.value.characteristics.filter((c) => c.group === 'important'));
 const magicCharacteristics = computed(() => overview.value.characteristics.filter((c) => c.group === 'magic'));
-const magicSources = computed(() => props.version.items ?? []);
+const magicSources = computed(() => (props.version.items ?? []).filter((source) => source.isSource !== false));
+const manaStorages = computed(() => (props.version.items ?? []).filter((source) => source.isSource === false));
 const secondaryCharacteristics = computed(() => overview.value.characteristics.filter((c) => c.group === 'secondary'));
 
 function armorKey(item: DefenseArmorOverview): string {
@@ -77,7 +79,7 @@ function attackKey(attack: AttackOverview): string {
             <CombatSection :combat="overview.combat" :rules="rules" :senses="version.senses" />
           </div>
 
-          <template v-if="magicCharacteristics.length || magicSources.length">
+          <template v-if="magicCharacteristics.length || magicSources.length || manaStorages.length">
             <div class="text-subtitle-2 text-medium-emphasis mt-3 mb-1">Магические</div>
             <v-row dense>
               <v-col
@@ -91,6 +93,9 @@ function attackKey(attack: AttackOverview): string {
               </v-col>
               <v-col v-for="source in magicSources" :key="`source_${source.inventoryId}`" cols="6" sm="4" md="3">
                 <MagicSourceTile :source="source" :rules="rules" />
+              </v-col>
+              <v-col v-for="storage in manaStorages" :key="`mana_${storage.inventoryId}`" cols="6" sm="4" md="3">
+                <ManaStorageTile :source="storage" :rules="rules" />
               </v-col>
             </v-row>
           </template>

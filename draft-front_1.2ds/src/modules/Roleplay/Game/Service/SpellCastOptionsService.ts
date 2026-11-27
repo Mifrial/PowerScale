@@ -294,7 +294,7 @@ export class SpellCastOptionsService {
     }
     const inventoryId = Number(raw);
 
-    return version.items.find((entry) => entry.inventoryId === inventoryId) ?? null;
+    return version.items.find((entry) => entry.inventoryId === inventoryId && entry.isSource !== false) ?? null;
   }
 
   /** Эффективная мощь источника из серверного листа. */

@@ -211,6 +211,7 @@ describe('CharacterHttpViewService.versionFromStored', () => {
       {
         inventoryId: 5,
         ruleCode: 'magic-crystal',
+        isSource: true,
         maxPower: dim(4),
         volume: 30,
         occupied: 10,

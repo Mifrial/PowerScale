@@ -19,11 +19,6 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemStorage;
  */
 final class CharacterSheetItems
 {
-    /**
-     * Характеристика, дающая предельную мощь строке ёмкости.
-     */
-    private const POWER_CHARACTERISTIC = 'magic-power';
-
     private readonly CharacterItemRecorded $recorded;
 
     private readonly CharacterEffectiveItems $effective;
@@ -119,7 +114,7 @@ final class CharacterSheetItems
                 continue;
             }
 
-            $items[$key] = $this->capacityRow($sheet, $spec, $ruleCode, $id, $previous[$key] ?? null);
+            $items[$key] = $this->capacityRow($spec, $ruleCode, $id, $previous[$key] ?? null);
         }
 
         return $items;
@@ -160,6 +155,7 @@ final class CharacterSheetItems
         return [
             'ruleCode' => $this->ruleCode($row),
             'inventoryId' => $this->inventoryId($key),
+            'isSource' => true,
             'maxPower' => ['base' => $power[0], 'size' => $power[1]],
             'volume' => $volume,
             'occupied' => $occupied,
@@ -171,7 +167,6 @@ final class CharacterSheetItems
     /**
      * Строка предмета только с ёмкостью маны.
      *
-     * @param array<string, mixed> $sheet Лист.
      * @param ItemSpec $spec Эффективный предмет.
      * @param string $ruleCode Код предмета.
      * @param int $inventoryId Id строки.
@@ -180,19 +175,18 @@ final class CharacterSheetItems
      * @return array<string, mixed> Строка.
      */
     private function capacityRow(
-        array $sheet,
         ItemSpec $spec,
         string $ruleCode,
         int $inventoryId,
         mixed $previous,
     ): array {
         $capacity = $spec->getManaCapacity();
-        $power = $this->powerCharacteristic($sheet);
 
         return [
             'ruleCode' => $ruleCode,
             'inventoryId' => $inventoryId,
-            'maxPower' => ['base' => $power[0], 'size' => $power[1]],
+            'isSource' => false,
+            'maxPower' => ['base' => 0, 'size' => 0],
             'volume' => $capacity,
             'occupied' => 0,
             'mana' => $this->manaOf($previous, $capacity),
@@ -216,31 +210,6 @@ final class CharacterSheetItems
         }
 
         return max(0, min($mana, $limit));
-    }
-
-    /**
-     * Предельная мощь строки ёмкости — текущая `magic-power`.
-     *
-     * @param array<string, mixed> $sheet Лист.
-     *
-     * @return array{0: int, 1: int} База и размер.
-     */
-    private function powerCharacteristic(array $sheet): array
-    {
-        foreach (is_array($sheet['characteristics'] ?? null) ? $sheet['characteristics'] : [] as $row) {
-            if (!is_array($row) || ($row['characteristicCode'] ?? null) !== self::POWER_CHARACTERISTIC) {
-                continue;
-            }
-
-            $value = $row['value'] ?? null;
-            $base = is_array($value) ? ($value['base'] ?? null) : null;
-            $size = is_array($value) ? ($value['size'] ?? null) : null;
-            if (is_int($base) && is_int($size)) {
-                return [$base, $size];
-            }
-        }
-
-        return [0, 0];
     }
 
     /**

@@ -78,7 +78,9 @@ const visibleInventory = computed(() =>
   }),
 );
 /** Источники-хранилища: у кристалла нет характеристики, но есть Предельная мощь и мана. */
-const magicSources = computed(() => displayVersion.value?.items ?? []);
+const magicSources = computed(() => (displayVersion.value?.items ?? []).filter((source) => source.isSource !== false));
+/** Чистые накопители маны: без мощи и каста. */
+const manaStorages = computed(() => (displayVersion.value?.items ?? []).filter((source) => source.isSource === false));
 
 function ruleName(ruleCode: string | null): string | null {
   if (!ruleCode) return null;
@@ -160,6 +162,17 @@ watch(
           <span class="text-body-2">
             мощь {{ powerLabel(source.maxPower) }} · мана {{ source.mana }}/{{ source.manaMax }}
           </span>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="sectionVisible('characteristics') && manaStorages.length" class="sheet-block">
+      <div class="sheet-label">Накопители маны</div>
+      <div class="d-flex flex-column">
+        <div v-for="source in manaStorages" :key="`mana_${source.inventoryId}`" class="sheet-row">
+          <span class="text-body-2">{{ itemName({ ruleCode: source.ruleCode }) }}</span>
+          <v-spacer />
+          <span class="text-body-2">мана {{ source.mana }}/{{ source.manaMax }}</span>
         </div>
       </div>
     </div>

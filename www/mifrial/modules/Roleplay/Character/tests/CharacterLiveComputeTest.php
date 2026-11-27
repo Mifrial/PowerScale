@@ -951,6 +951,7 @@ final class CharacterLiveComputeTest extends TestCase
         $fresh = Character::fromDocument($slice, $choices, [], $this->sheets())->getSheet();
         $row = is_array($fresh['items'] ?? null) ? ($fresh['items']['inventory:3'] ?? null) : null;
         self::assertIsArray($row);
+        self::assertTrue($row['isSource']);
         self::assertSame(['base' => 3, 'size' => 0], $row['maxPower']);
         self::assertSame(20, $row['volume']);
         self::assertSame(10, $row['occupied']);
@@ -1022,6 +1023,8 @@ final class CharacterLiveComputeTest extends TestCase
         self::assertIsArray($row);
         self::assertSame('skin', $row['ruleCode']);
         self::assertSame(5, $row['inventoryId']);
+        self::assertFalse($row['isSource']);
+        self::assertSame(['base' => 0, 'size' => 0], $row['maxPower']);
         self::assertSame(16, $row['volume']);
         self::assertSame(0, $row['occupied']);
         self::assertSame(16, $row['mana']);

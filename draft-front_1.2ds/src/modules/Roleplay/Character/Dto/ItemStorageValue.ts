@@ -7,6 +7,8 @@ import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/Dimension
 export interface ItemStorageValue {
   inventoryId: number;
   ruleCode: string;
+  /** Предмет — источник магии (кристалл с блоком `storage`). У чистого накопителя false. */
+  isSource?: boolean;
   /** Предельная мощь: выше неё кристалл не кастует. */
   maxPower: DimensionalNumberValue;
   /** Объём: купленная ступень 20/30/40… */
