@@ -170,6 +170,51 @@ final class CharacterLiveComputeTest extends TestCase
     }
 
     /**
+     * Неавтоматическая расовая способность не даёт грантов, пока её не купили.
+     *
+     * @return void
+     */
+    public function testNonAutomaticRacialAbilityDoesNotGrantUntilBought(): void
+    {
+        $slice = $this->slice([
+            $this->characteristic('endurance', ['base' => 4, 'size' => 0]),
+            $this->ability('woody-flesh', [
+                'type' => 'trait',
+                'zones' => ['os' => ['kind' => 'array', 'levels_cost' => [2]]],
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [[
+                        'type' => 'characteristic_modify',
+                        'characteristic_code' => 'endurance',
+                        'source_code' => 'perfection',
+                        'amount' => ['type' => 'fixed', 'value' => 1],
+                        'permanent' => true,
+                    ]],
+                ]],
+            ]),
+            $this->rule('feador', 'race', [
+                'cost_os' => 0,
+                'characteristics' => [[
+                    'characteristic_code' => 'endurance',
+                    'mode' => 'purchased',
+                    'base' => ['base' => 4, 'size' => 0],
+                    'purchase' => [],
+                ]],
+                'abilities' => [['ability_code' => 'woody-flesh', 'automatic' => false]],
+            ]),
+        ]);
+
+        $notBought = Character::fromDocument($slice, ['raceCode' => 'feador'], [], $this->sheets())->getSheet();
+        self::assertSame(0, $this->deltaOf($notBought, 'endurance'));
+
+        $bought = Character::fromDocument($slice, [
+            'raceCode' => 'feador',
+            'abilities' => [['ruleCode' => 'woody-flesh', 'level' => 1]],
+        ], [], $this->sheets())->getSheet();
+        self::assertSame(1, $this->deltaOf($bought, 'endurance'));
+    }
+
+    /**
      * `magic-power` берётся из owned-ядра; лучшее ядро побеждает.
      *
      * @return void

@@ -46,7 +46,7 @@ final class CharacterAbilityGrantReader
             }
         }
 
-        foreach ($this->raceAbilityCodes->getCodes($slice, $choices->getRaceCode()) as $code) {
+        foreach ($this->raceAbilityCodes->getAutomaticCodes($slice, $choices->getRaceCode()) as $code) {
             if (isset($abilityLevels[$code])) {
                 continue;
             }
