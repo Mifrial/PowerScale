@@ -1,6 +1,6 @@
 # T4 — Кора и доспех
 
-**Статус:** ~ПЛАН~, 2026-11-27 — аудит кодовой базы проведён, решения Q75–Q94 закрыты; открыты только подтверждения Q92 (цены, коды, умолчания). Реализация не начата.
+**Статус:** ~ПЛАН~, 2026-11-27 — аудит кодовой базы проведён, решения Q75–Q96 закрыты. Реализация не начата.
 **Реализация:** ~PHP~, ~VUE~, ~МОК~ — шаг идёт в PHP+real, как T0–T3.
 **Опираться на:** ~PHP~ (`ItemGrant`, `ItemSpec`/`ArmorBlock`/`DefenseSlot`/`ResistanceSlot`, `ItemModifierSpec`, `ItemModifierOperations`, `ItemModifierOperationItems`, `CharacterItemInstances`, `CharacterSaveAssembly`, `CharacterSheetItems`, `CharacterCombatItemLayers`, `CharacterEquippedLive`, `FormulaContext`/`FormulaEvaluations`, `GameItemManaRefill`, `GameSpellCastFacts`/`GameSpellMana`), ~МОК~ (`ArmorBlock`, `DefenseSlot`, `ResistanceSlot`, `CharacteristicLimit`, `humanoid-body` как образец авто-гранта предметов), ~НЕ ОСНОВА~ (текущая реализация фронта как эталон поведения).
 
@@ -10,40 +10,42 @@
 
 Дать Терону кожу и доспех из концепта §6:
 
-1. **Кожа** — общий врождённый предмет `skin`, который автоматически есть у всех разумных видов; сам по себе пустой (0 защиты, 0 сопротивлений, 0 ёмкости). Это якорь для модификаторов кожи.
+1. **Кожа** — общий врождённый предмет `skin`, который автоматически есть у всех разумных видов; сам по себе пустой (0 защиты, 0 сопротивлений, 0 ёмкости). Это якорь для модификаторов кожи. Строка `skin` в инвентаре не показывается (`inventory_visible: false`), но остаётся в `choices` и в строках маны.
 2. **Одеревенелая кожа** — покупаемая черта Терона за 2 ОС: слой защиты `{2|0}` от `perfection`, надёжность 10, сопротивления электричеству 5 и магии 1 от источника `skin-source`.
 3. **Деревянный доспех** — покупаемая черта Терона за 1 ОС: врождённый предмет-доспех с защитой 10, сопротивлением электричеству 10, надёжностью 2 и лимитом «Ловкость ≤ Стойкость». Независим от кожи: слои кожи и доспеха складываются.
-4. **Волшебная кожа** — улучшение за 1 ОС: снимает сопротивление магии кожи и даёт ёмкость маны 8 м.е.; защита от маны `{floor(мана/2)|0}` от того же `perfection`, поэтому при 8 м.е. итого 4.
+4. **Волшебная кожа** — улучшение за 2 ОС: снимает сопротивление магии кожи и даёт ёмкость маны 16 м.е.; защита от маны `{floor(мана/4)|0}` от того же `perfection`, поэтому при 16 м.е. итого 4 (при 8 — 2, при 12 — 3).
 5. **Большое покрытие** — улучшение за 1 ОС: надёжность доспеха 2→4, лимит Ловкости ужесточается до `Стойкость − 2`.
 6. **Магический доспех** — отдельный шаг T4d: поддерживаемое заклинание за 2 ОД, добавляющее к защите доспеха `[Сила поддержания]`.
 7. **Заёмная мощь кожи** — отдельный подшаг T4c2: кожа хранит ману, но не является источником каста; при касте её выбирают улучшением `spell_upgrade.resource_spend` и тратят ману, чтобы увеличить используемую мощь и ухудшить контроль (Q94).
 
-**Новые примитивы:** грант `item_modification`; операция `defense_slot`; расширение существующих `resistance` и `armor_reliability` (Q93); поле и операция `mana_capacity`; узлы формулы `item_mana` и `from_scalar`; `spell_upgrade.resource_spend` (T4c2). Всё остальное — контент и переиспользование существующего.
+**Новые примитивы:** грант `item_modification`; операция `defense_slot`; расширение существующих `resistance` и `armor_reliability` (Q93); поле и операция `mana_capacity`; поле `inventory_visible`; узлы формулы `item_mana` и `from_scalar`; `spell_upgrade.resource_spend` и `spell_upgrade.any_spell` (T4c2). Всё остальное — контент и переиспользование существующего.
 
 **В шаг не входит:** Наросты (`body_part_modify` — итерация 2), Восстанавливаемость, еда/питьё/сон/долгий отдых (T5), перевод `DefenseSlot.defense` на формулу, изменение шкалы характеристик, публикация ревизии без dry-run и подтверждения, полный гейт без явной просьбы.
 
 ## 2. Решения
 
-- **Q75. Базовая кожа — предмет `skin`, авто-выдача через автоматическую способность.** `skin`: `category: equipment`, `innate: true`, `cost_gm: null`, `weight: null`, пустой блок `armor` (`defense_slots: []`, `resistance_slots: []`, `characteristic_limits: []`), без `storage` и `occupy_hands`. Признаки: `armor-item`, `item-section-natural`. Авто-способность `natural-skin` (`type: trait`, зона с ценой 0, `automatic: true`) даёт параметрless `ItemGrant(skin, quantity: 1)` и вешается на **все корневые виды**: `human`, `elves`, `dwarves`, `orcs`, `ptitselyud`. Все потомки (Аэдо, Фэадор, Терон, лесные эльфы и т.д.) наследуют её. Образец — `humanoid-body` с `ruka`/`noga`.
+- **Q75. Базовая кожа — предмет `skin`, авто-выдача через автоматическую способность.** `skin`: `category: equipment`, `innate: true`, `cost_gm: null`, `weight: null`, `inventory_visible: false`, пустой блок `armor` (`defense_slots: []`, `resistance_slots: []`, `characteristic_limits: []`), без `storage` и `occupy_hands`. Признаки: `armor-item`, `item-section-natural`. Авто-способность `natural-skin` (`type: trait`, зона с ценой 0, `automatic: true`) даёт параметрless `ItemGrant(skin, quantity: 1)` и вешается на **все корневые виды**: `human`, `elves`, `dwarves`, `orcs`, `ptitselyud`. Все потомки (Аэдо, Фэадор, Терон, лесные эльфы и т.д.) наследуют её. Образец — `humanoid-body` с `ruka`/`noga`.
 - **Q76. Паритет PHP/TS по параметрless-грантам — часть T4a.** Обе стороны сейчас пропускают `ItemGrant` без `parameters`/`payload`: PHP — `CharacterItemInstances::bindings`, TS — `GrantedItemService::bindings`. TS `RacialInnateGearService` материализует только автоматические расовые гранты, поэтому купленный `wood-armor-item` без правки `GrantedItemService` не появится. Привязки должны стать списком строк `{donorCode, itemCode, quantity, parameters, payload}`, а `preview` — сопоставлять пару «донор + предмет»: текущий ключ только по донору затирает второй грант (`humanoid-body`: `ruka`+`noga`) и удаляет первую строку. Исправить обе стороны и покрыть тестами.
 - **Q77. Одеревенелая кожа — покупаемая карточка Терона, 2 ОС.** `bark-skin`: `zones.os = { kind: 'array', levels_cost: [2] }`, `automatic: false`, ссылка у `teron`. Даёт грант `item_modification(skin, bark-skin-perfection)`; модификатор `bark-skin-perfection` содержит `defense_slot` (`perfection`, `{2|0}`, durability 10) и два `resistance` (электричество 5, магия 1; `skin-source`, durability 10).
 - **Q78. Деревянный доспех — покупаемая карточка Терона, 1 ОС.** Код **способности** — `wood-armor`, код **предмета** — `wood-armor-item` (коды правил глобально уникальны, совпадать не могут). Карточка даёт параметрless `ItemGrant(wood-armor-item)`. Спека предмета: `innate: true`, `armor-item` + `item-section-natural`, `defense_slots` — защита 10, durability 2, source `armor`; `resistance_slots` — электричество 10, durability 2, source `armor`; `characteristic_limits` — `dexterity` ≤ `endurance`. Снятие и потеря не моделируются; предмет врождённый и всегда учитывается.
 - **Q79. Грант `item_modification`.** Новый тип в общем массиве `grants`: `{ type: 'item_modification', item_code, modifier_code }`, `level`/`permanent` как у остальных. Ссылается на обычное правило `item_modifier`; его `price` при гранте игнорируется, в шопе модификатор не появляется. Один грант — один модификатор, повторные гранты складываются. Примитив пригодится и для будущих врождённых рогов/клыков: `item_modifier` уже умеет `action_strength`, `min_strength`, `block`, `keyword`.
 - **Q80. Операции слотов и сопротивлений.** Новая операция `defense_slot`: `{ source_code, value: DimensionalFormula, durability?, protects_internal? }`; `source_code` берётся из общего поля операции `ItemModifierOperation::getSourceCode()`, а не дублируется в ветке. Существующая `resistance` расширяется: `damage_type_code`, `mode: add|add_size|max|remove` (для Терона нужен `remove`), `value`, необязательные `size`, `durability`; адресация `remove` — по типу урона плюс `source_code` операции. `armor_reliability` (`set`/`add`) применяется к надёжности слотов брони. Семантика legacy-операций — Q93. Слоты не схлопываются при сборке предмета: `GameStrikeLayers` и обзор уже выбирают сильнейший слой одного `source`; преждевременное схлопывание потеряло бы ступени надёжности существующих доспехов.
 - **Q81. Вычисляемое значение слоя — формула в операции, слот остаётся числовым.** `DefenseSlot.defense` не меняется: это персистентная `DimensionalNumber` во всех существующих доспехах, миграция не нужна. Формула живёт только в `defense_slot.value` и вычисляется при сборке эффективного предмета.
-- **Q82. Новые узлы формулы.** Скалярный `item_mana` читает текущую ману **этого** предмета из `FormulaContext` (добавляется необязательное поле `itemMana`, лист в контекст не протекает); размерный `from_scalar` превращает скаляр в `{value|0}` (обратный `to_scalar`). Формула Волшебной кожи: `from_scalar(floor_div(item_mana, 2))`; константная формула Одеревенелой кожи — `literal {base: 2, size: 0}`.
-- **Q83. При 8 маны защита 4, а не 6.** Слои `{2|0}` и `{floor(мана/2)|0}` имеют один source `perfection`; в бою и обзоре побеждает наибольшее. Концепт §6 и `teron-concept-04` поправлены.
-- **Q84. Ёмкость маны — плоское целое `mana_capacity` у предмета.** `ItemSpec` получает необязательное поле (по умолчанию 0); `CharacterSheetItems` выпускает строку `sheet.items` для эффективного предмета с ёмкостью > 0, даже без `storage`-блока кристалла. Строка: `ruleCode`, `inventoryId`, `maxPower` = текущая `magic-power` (`{base,size}`), `volume` = ёмкость, `occupied` = 0, `mana`, `manaMax` = ёмкость. `mana`/`manaMax` остаются целыми; `mana` при первой покупке — полная (текущее `manaOf`). Ёмкость задаётся операцией `mana_capacity` (`set: 8`) на модификаторе Волшебной кожи, а не полем базовой кожи.
+- **Q82. Новые узлы формулы.** Скалярный `item_mana` читает текущую ману **этого** предмета из `FormulaContext` (добавляется необязательное поле `itemMana`, лист в контекст не протекает); размерный `from_scalar` превращает скаляр в `{value|0}` (обратный `to_scalar`). Формула Волшебной кожи: `from_scalar(floor_div(item_mana, 4))`; константная формула Одеревенелой кожи — `literal {base: 2, size: 0}`.
+- **Q83. При 16 маны защита 4, а не 6.** Слои `{2|0}` и `{floor(мана/4)|0}` имеют один source `perfection`; в бою и обзоре побеждает наибольшее, поэтому потолок — 4 при полной ёмкости. Концепт §6 и `teron-concept-04` поправлены.
+- **Q84. Ёмкость маны — плоское целое `mana_capacity` у предмета.** `ItemSpec` получает необязательное поле (по умолчанию 0); `CharacterSheetItems` выпускает строку `sheet.items` для эффективного предмета с ёмкостью > 0, даже без `storage`-блока кристалла. Строка: `ruleCode`, `inventoryId`, `maxPower` = текущая `magic-power` (`{base,size}`, нет характеристики — `{0|0}`), `volume` = ёмкость, `occupied` = 0, `mana`, `manaMax` = ёмкость. `mana`/`manaMax` остаются целыми; `mana` при первой покупке — полная (текущее `manaOf`). Ёмкость задаётся операцией `mana_capacity` (`set: 16`) на модификаторе Волшебной кожи, а не полем базовой кожи.
 - **Q85. Волшебная кожа требует Одеревенелую кожу.** `bark-skin` уже даёт сопротивление магии, которое снимается; без него карточка бессмысленна. Требование — обычное `requirements` карточки, не частная ветка. Родовой авто-`magic-resistance` Фэадора не снимается: снимается только слой `skin-source`.
-- **Q86. Эффективный предмет собирает один резолвер.** Новый `CharacterEffectiveItems` (PHP) и его TS-двойник: базовый spec → модификаторы строки инвентаря → гранты `item_modification` выбранных (уровень ≥ 1) и автоматических расовых способностей. Его используют боевые слои, `sheet.items`, отображение и редактор. Числовые потребители без маны (цена в шопе) передают ману 0. Резолвер не схлопывает слоты (Q80) и сохраняет `storage`/`mana_capacity` при пересборке `ItemSpec`.
+- **Q86. Эффективный предмет собирает один резолвер.** Новый `CharacterEffectiveItems` (PHP) и его TS-двойник: базовый spec → модификаторы строки инвентаря → гранты `item_modification` выбранных (уровень ≥ 1) и автоматических расовых способностей. Его используют боевые слои, `sheet.items`, отображение и редактор. Числовые потребители без маны (цена в шопе) передают ману 0. Резолвер не схлопывает слоты (Q80) и сохраняет `storage`/`mana_capacity`/`inventory_visible` при пересборке `ItemSpec`.
 - **Q87. Материализация врождённых предметов на сервере.** `preview` сейчас вызывается только в миграции, поэтому серверный лист не получает `skin`, если его нет в `choices`. Материализацию вызывать: в `CharacterItemInstances::normalize` (save/сборка NPC), в `Character::fromDocument`/`fromRecord` (чтение), в `CharacterSheetLive::compute` (прямой расчёт листа) и в `CharacterCombatLayers::project` (бой). `CharacterViewAssembler` должен отдавать `choices` из нормализованного `Character::getChoices()`, а не из сырой строки, иначе лист и choices разъедутся. Это идемпотентно и не требует разовой правки JSON существующих персонажей; на следующем сохранении строки закрепятся в `choices`.
 - **Q88. Источник «Кожа» — отдельное правило `source` с кодом `skin-source`.** `source_code` — код живого правила, а не произвольная строка: обзор и подписи ищут его через `ruleByCode`. Код `skin` занят предметом (коды правил уникальны), поэтому источник — `skin-source` («Кожа»).
 - **Q89. Коды характеристик и урона.** «Ловкость» — `dexterity`, «Стойкость» — `endurance`; в каноне игры нет «Телосложения», поэтому лимит записывается как `dexterity` ≤ `endurance`. Тип урона магии — `magic-damage`, электричество — `electricity`. Источник доспеха — существующий `armor`.
 - **Q90. Новый контент публикуется с каталожными размещениями.** Миграции добавляют не только правила, но и `RuleSpaceCatalogPlacement` для предметов, способностей, источника, модификаторов и типа модификатора; иначе контент есть в ревизии, но не в каталоге и редакторе.
 - **Q91. Тип модификатора.** Для расовых модификаторов добавляется `item_modifier_type` с кодом `racial` («Расовое»); цена модификатора пустая и при гранте игнорируется.
-- **Q92. Коды и умолчания.** `skin`, `natural-skin`, `bark-skin`, `bark-skin-perfection`, `wood-armor`, `wood-armor-item`, `magic-skin`, `magic-skin-mana` (модификатор), `magic-skin-refill` (действие пополнения), `great-coverage`, `great-coverage-reliability`, `magic-armor`, `skin-source`. Волшебная кожа и Большое покрытие — по 1 ОС. Мана при покупке — полная. Пустая строка `skin` в инвентаре показывается: это якорь модификаторов и будущей маны. Карточка `magic-skin` несёт `spell_upgrade.resource_spend` и даёт гранты `item_modification(skin, magic-skin-mana)`, `ability(magic-skin-refill)`; `great-coverage` требует `wood-armor` и даёт `item_modification(wood-armor-item, great-coverage-reliability)`.
+- **Q92. Коды и умолчания.** `skin`, `natural-skin`, `bark-skin`, `bark-skin-perfection`, `wood-armor`, `wood-armor-item`, `magic-skin`, `magic-skin-mana` (модификатор), `magic-skin-refill` (действие пополнения), `great-coverage`, `great-coverage-reliability`, `magic-armor`, `skin-source`. Волшебная кожа — 2 ОС, Большое покрытие — 1 ОС. Мана при покупке — полная. Пустая строка `skin` в инвентаре не показывается через `ItemSpec.inventory_visible: false` (по умолчанию `true`); сама строка остаётся в `choices` и `sheet.items`. Карточка `magic-skin` несёт `spell_upgrade.resource_spend` и даёт гранты `item_modification(skin, magic-skin-mana)`, `ability(magic-skin-refill)`; `great-coverage` требует `wood-armor` и даёт `item_modification(wood-armor-item, great-coverage-reliability)`.
 - **Q93. Legacy `resistance` и `armor_reliability` переносятся в PHP как есть, с расширениями для T4.** `resistance`: слот ищется по `damage_type_code` в `armor.resistance_slots` и `block_profile.resistances` (по `when`); нет слота — создаётся `{value:{0,0}, durability:null, source_code:null}`; `add` прибавляет к базе, `add_size` сдвигает размер, `max` поднимает до `{value,0}`. Для Терона добавляются необязательные `size`, `durability`, `source_code` (общее поле операции) и режим `remove` (адресация по типу урона + источнику); старые режимы не меняются. `armor_reliability`: `set`/`add` меняет `durability` **и defense-, и resistance-слотов** брони; живой контент — `breastplate-only` (set 1), `closed-helm` (add 1), `incomplete-kit` (set 2). `durability` по броне остаётся мёртвой и не трогается: надёжность брони — только `armor_reliability`.
-- **Q94. Заёмная мощь через `spell_upgrade.resource_spend`.** Общее правило: при касте можно потратить ресурс доступного источника, чтобы увеличить используемую мощь и ухудшить контроль. Каждая трата стоит `usedPowerAtStart.toInteger()` единиц ресурса (`usedPowerAtStart` — выбранная мощь до заёмных трат, `toInteger()` = `base × 2^size`, в TS — `toNumber()`), даёт `+2` пункта используемой мощи и `−1` пункт контроля; число трат `x` произвольно, ограничено только запасом источника; итоговый расход = `usedPowerAtStart.toInteger() × x × turns`, где `turns = ceil(затраченные ОД / лимит ресурса хода)`. Меняется именно `usedPower`; `spellPower` (урон) не меняется. `x` разрешён только при `turns ≥ 1` и при достаточном запасе источника. Пример: мощь `{5|0}`, контроль `{3|0}`, 1 ход, `x=1` → 5 маны, мощь `{4|1}`, контроль `{5|-1}`; 2 хода → 10 маны при том же сдвиге; 3 хода → 15. Пример проверяет правило на источнике с достаточным запасом; у кожи ёмкость 8, поэтому при мощи 5 две траты за 2 хода (10 маны) недоступны — это ограничение источника, а не правила. Кожа не становится источником каста: `assertCastingSource` не меняется, источник мощности остаётся ядром/характеристикой. Форма: карточка `magic-skin` несёт `spell_upgrade.resource_spend` (`resource_kind: item_mana`, `power_per_spend: 2`, `control_per_spend: -1`), в строке улучшения — `sourceKey` кожи и `value = x`; списание — `spendItemMana`. Если обычная мана каста и заёмная идут из разных источников, в подготовке каста должно быть две строки трат, а не одна `manaSpend`.
+- **Q94. Заёмная мощь через `spell_upgrade.resource_spend`.** Общее правило: при касте можно потратить ресурс доступного источника, чтобы увеличить используемую мощь и ухудшить контроль. Каждая трата стоит `usedPowerAtStart.toInteger()` единиц ресурса (`usedPowerAtStart` — новое поле подготовки, снимок выбранной мощи до заёмных трат; `toInteger()` = `base × 2^size`, в TS — `toNumber()`), даёт `+2` пункта используемой мощи и `−1` пункт контроля; число трат `x` произвольно, ограничено только запасом источника; итоговый расход = `usedPowerAtStart.toInteger() × x × turns`, где `turns = ceil(затраченные ОД / лимит ресурса хода)`. Меняется именно `usedPower`; `spellPower` (урон) не меняется. Обычная `manaSpend` и заёмные траты считаются от `usedPowerAtStart`; `usedPower` после займа используется только проверкой и эффектом, иначе заём удвоил бы обычную цену. Контроль ухудшается по доступному контролю (`availableControl`). `x` разрешён только при `turns ≥ 1` и при достаточном запасе источника. Пример: мощь `{5|0}`, контроль `{3|0}`, 1 ход, `x=1` → 5 маны, мощь `{4|1}`, контроль `{5|-1}`; 2 хода → 10 маны при том же сдвиге; 3 хода → 15. У кожи ёмкость 16, поэтому при мощи 5 пример проходит целиком до 3 ходов (15 маны); 4 хода (20 маны) — отказ источника, а не правила. Мощь и контроль — `CharacteristicNumber` (`base + 3×size`): `{5|0} → {4|1}` — это `+2` пункта, `{3|0} → {5|-1}` — `−1`; расход маны — `usedPowerAtStart.toInteger()` (`base × 2^size`, как в `GameSpellMana::cost`), для `{5|0}` это 5. Кожа не становится источником каста: `assertCastingSource` не меняется, источник мощности остаётся ядром/характеристикой. Форма: карточка `magic-skin` несёт `spell_upgrade.resource_spend` (`resource_kind: item_mana`, `power_per_spend: 2`, `control_per_spend: -1`) и `any_spell: true`, в строке улучшения — `sourceKey` кожи и `value = x`; списание — `spendItemMana`. Обычная трата остаётся `manaSpend`; заёмные — отдельный `borrowSpends` (`list<{sourceKey, cost, steps}>`). `spendOperations` объединяет обе группы, а при совпадении `sourceKey` складывает суммы в одну операцию.
+- **Q95. Ёмкость 16 и делитель 4; строка `skin` скрыта параметром спеки.** Волшебная кожа даёт ёмкость 16 м.е. и слой `{floor(мана/4)|0}`: при 0 — база 2, при 8 — 2, при 12 — 3, при 16 — 4. Потолок защиты остаётся 4, но запас маны удваивается и пример Q94 проходит без исключений. Скрытие — новое необязательное поле `ItemSpec.inventory_visible` (по умолчанию `true`); `skin` объявляет `false`. Фильтруются только поверхности показа — `InventoryTab` (`ownedList`) и `SheetCard` (`displayVersion.inventory`); данные `choices`, гранты и строка `sheet.items` не меняются, поэтому модификаторы и мана работают, а мана Волшебной кожи видна в строках хранилищ.
+- **Q96. Универсальное улучшение каста `any_spell`.** `any_path` ослабляет только покрытие пути, но `SpellCastUpgradeService::matches` и `GameSpellCastUpgrades::assertApplicable` всё равно требуют родителя-заклинание или экземпляр с непустым доменом; карточка-черта с пустым доменом не попадёт в список. Кожа должна предлагаться на любом касте, поэтому `SpellUpgrade` получает `any_spell: true`: при нём обе проверки пропускают родителя и домен. Это общий примитив, а не частная ветка; `any_path` остаётся для улучшений конкретного пути. Форма карточки должна содержать обязательные поля парсера `any_path`, `action_point_delta`, `keyword_codes`, `state_permanence` (см. §3).
 
 ## 3. Форма
 
@@ -67,7 +69,7 @@
   "value": { "type": "from_scalar", "value": {
       "type": "floor_div",
       "dividend": { "type": "item_mana" },
-      "divisor": 2
+      "divisor": 4
   } }
 }
 {
@@ -88,8 +90,11 @@
       "power_per_spend": 2,
       "control_per_spend": -1
     },
-    "any_path": true,
-    "action_point_delta": 0
+    "any_spell": true,
+    "any_path": false,
+    "action_point_delta": 0,
+    "keyword_codes": [],
+    "state_permanence": false
   }
 }
 ```
@@ -125,18 +130,19 @@
 | `DurabilityOp` (броня) | и в PHP, и в TS мёртв для брони (работает только weapon/shield) | не трогаем; надёжность брони — только `armor_reliability` |
 | `characteristic_limit` | `ItemModifierOperationItems::limitFormula` меняет только `DimensionalNode`/`FixedNode`; лимит `characteristic` не меняется | добавить `CharacteristicNode` → `modifier += delta`; то же в TS `applyCharacteristicLimit` |
 | `ItemModifierOperations::apply` | ранний выход, если нет числовых вкладов/эффектов | учитывать слоты/надёжность; передавать `FormulaContext` (мана) |
-| `ItemModifierOperationItems::write` | не передаёт `storage` в новый `ItemSpec`; новых полей нет | сохранять `storage` и `mana_capacity` |
+| `ItemModifierOperationItems::write` | не передаёт `storage` в новый `ItemSpec`; новых полей нет | сохранять `storage`, `mana_capacity`, `inventory_visible` |
 | `ItemModifierOperationWhen::targets` | для новых веток вернёт `armor.defense_slot` и т.п.; `resistance`/`armor_reliability` сейчас дают числовые цели, которые никто не читает | `defense_slot`, `resistance`, `armor_reliability`, `mana_capacity` возвращают `[]`; их обрабатывает только слотовый проход |
 | `CharacterEquippedLive::equipped` | только `isEquipped()` | для врождённых — `equippedOrInnate`; `CharacterLiveDeltas`/`capped` тоже |
 | `CharacterCombatItemLayers::equippedItem` | требует `equipped === true` | врождённый предмет учитывается всегда |
 | `CharacterSheetItems` | строки только по `ItemStorage`; `maxPower`/`volume`/`occupied` обязательны | строки по `mana_capacity`, `maxPower` = `magic-power` |
 | `GameItemManaRefill` | `isInnateStorage` смотрит базовый `getStorage()` | выбирать строки `sheet.items`, у которых базовый предмет `innate`; ёмкость может прийти из модификатора |
 | `GameSpellCastFacts::assertCastingSource` | источник с `sheet.items` на не-записном пути запрещён | кожа не становится источником каста; заёмная мощь — отдельный вход T4c2 |
-| `GameSpellCastPrepared::manaSpend` | одна строка траты маны | T4c2: обычная мана и заёмная могут быть из разных источников — план трат должен стать списком либо сложиться при совпадении `sourceKey` |
-| `GameSpellCastUpgrades::valueOf` / TS `SpellCastUpgradeService` | `value` разрешён только для пробития/дальности; список улучшений фильтрует неизвестные поля | T4c2: `resource_spend` разрешает `value = x`, попадает в список и в runtime |
+| `GameSpellCastPrepared::manaSpend` | одна строка траты маны | T4c2: обычная — `manaSpend`, заёмные — `borrowSpends`; `spendOperations` объединяет, при совпадении `sourceKey` суммы складываются |
+| `GameSpellCastUpgrades::valueOf` / TS `SpellCastUpgradeService` | `value` разрешён только для пробития/дальности; TS-фильтр «нет эффекта» отбрасывает улучшение без `action_point_delta`/`check_advantage`/пробития/дальности/`state_permanence`/`chain` | T4c2: `resource_spend` разрешает `value = x` и входит в условие «есть эффект», иначе карточка не появится в списке; runtime — отдельное поле разрешения |
 | `GameSpellCastUpgradeBody::row` | допускает только `code` и `value` | T4c2: допустить `sourceKey` для `resource_spend` |
+| `AbilityCombat::spellUpgrade` / `SpellUpgrade` | обязательные `any_path`, `action_point_delta`, `keyword_codes`, `state_permanence`; нет `resource_spend`/`any_spell` | T4c2: новые необязательные поля; `any_spell` обходит проверку родителя/домена в PHP и TS |
 | `SpellCastOptionsService.ts` | список источников — только `spec.storage`/`magic-core` | для T4c2 отдельный выбор источника заёмной мощи, не источника мощности |
-| `ItemSpec`/`ItemSpecs` | нет `mana_capacity`; `write` теряет `storage` | поле, парсер, сохранение в `write`, TS `ItemSpecBase` |
+| `ItemSpec`/`ItemSpecs` | нет `mana_capacity` и `inventory_visible`; `write` теряет `storage` | поля, парсер (`boolOr` для видимости, по умолчанию `true`), сохранение в `write`, TS `ItemSpecBase`; `inventory_visible` фильтрует показ в `InventoryTab`/`SheetCard` |
 | Коды правил | `rule.code` глобально уникален | `wood-armor` — способность, `wood-armor-item` — предмет |
 | `source_code` | код живого правила `source` | добавить `skin-source` («Кожа»); `magic-damage`, `electricity`, `armor`, `perfection` |
 | Каталог | миграция 89 добавляла placement только для `woody-flesh` | добавлять placement для всех новых правил (Q90) |
@@ -147,13 +153,14 @@
 
 - `modules/Roleplay/Rule/Dto/Spec/Ability/ItemModificationGrant.php` — новый грант.
 - `modules/Roleplay/Rule/Spec/AbilityGrants.php` — разбор `item_modification`.
+- `modules/Roleplay/Rule/Spec/AbilityCombat.php`, `Rule/Dto/Spec/Ability/SpellUpgrade.php` — `resource_spend`, `any_spell`.
 - `modules/Roleplay/Rule/Dto/Spec/Item/Op/DefenseSlotOp.php` — новая операция; `ResistanceOp.php`/`ArmorReliabilityOp.php` — расширение под Q93.
 - `modules/Roleplay/Rule/Spec/ItemModifiers.php` — разбор `defense_slot`, новых полей `resistance`, `mana_capacity`.
 - `modules/Roleplay/Rule/Spec/ItemModifierOperationWhen.php` — новые ветки не входят в числовые цели.
 - `modules/Roleplay/Rule/Spec/ItemModifierOperationSlots.php` — слоты защиты/сопротивлений, `armor_reliability`, `mana_capacity`, двухфазный `remove` (новый проход).
 - `modules/Roleplay/Rule/Spec/ItemModifierOperationItems.php` — запись слотов и `mana_capacity`, сохранение `storage`.
 - `modules/Roleplay/Rule/Spec/ItemModifierOperations.php` — пропуск слотов, `FormulaContext`.
-- `modules/Roleplay/Rule/Dto/Spec/Item/ItemSpec.php`, `Rule/Spec/ItemSpecs.php` — `mana_capacity`.
+- `modules/Roleplay/Rule/Dto/Spec/Item/ItemSpec.php`, `Rule/Spec/ItemSpecs.php` — `mana_capacity`, `inventory_visible`.
 - `modules/Roleplay/Rule/Dto/Spec/Formula/Scalar/ItemManaScalar.php`, `Formula/FromScalarNode.php` — новые узлы.
 - `modules/Roleplay/Rule/Spec/Formulas.php`, `modules/Roleplay/Rule/Service/FormulaEvaluations.php` — разбор и вычисление.
 - `modules/Roleplay/Rule/Dto/FormulaContext.php` — `itemMana`.
@@ -175,13 +182,14 @@
 - `Rule/Dto/Ability/Grant.ts`, `Rule/Dto/Item/ItemSpecBase.ts`, `ItemModifierOp.ts`, `ItemModifierOperation.ts` — новые формы.
 - `Rule/Service/ItemModifierService.ts` — `defense_slot`, расширенная `resistance`, `armor_reliability` на resistance-слоты, `characteristic`-лимит, `mana_capacity`.
 - `Rule/Service/Spec/AbilitySpecService.ts`, `Rule/Component/Editors/GrantEditor.vue` — новый грант.
-- `Rule/Component/Editors/ItemEditor.vue`, `ItemModifierOpsEditor.vue` — `mana_capacity`, `defense_slot`, поля `resistance`.
+- `Rule/Component/Editors/ItemEditor.vue`, `ItemModifierOpsEditor.vue` — `mana_capacity`, `inventory_visible`, `defense_slot`, поля `resistance`.
 - `Rule/Service/FormulaValidationService.ts`, `Character/Service/FormulaEvaluationService.ts`, `Rule/Dto/Ability/DimensionalFormula.ts`/`ScalarFormula.ts` — `item_mana`, `from_scalar`.
 - `Character/Service/GrantedItemService.ts` — параметрless-гранты, множественные гранты, `quantity`.
 - `Character/Service/RacialInnateGearService.ts` — без изменений по автоматике, проверить паритет.
 - `Character/Service/Overview/CharacterOverviewService.ts`, `CharacterEditorService.ts` — эффективный предмет и слои.
+- `Character/Component/Editor/InventoryTab.vue`, `Character/Component/SheetCard.vue` — показ строк инвентаря с учётом `inventory_visible`.
 - `Rule/Service/RuleViewLabelService.ts` — подписи гранта и операций.
-- `Game/Service/SpellCastOptionsService.ts` — T4c2: выбор источника заёмной мощи и `x`.
+- `Game/Service/SpellCastOptionsService.ts`, `Game/Service/SpellCastUpgradeService.ts`, `Rule/Dto/Ability/SpellUpgrade.ts`, `Game/Dto/GamePhpSpellCastUpgrade.ts`, `Game/Dto/Spell/SpellCastUpgradeOption.ts` — T4c2: `any_spell`, `resource_spend`, `sourceKey`, выбор источника заёмной мощи и `x`.
 - `Rule/Mock/mockModsImport.ts`, `mockItemImport.ts`, `mockRuleImport.ts`, `mockRaceImport.ts`, `mockRules.ts` — контент.
 
 ### Документы
@@ -192,33 +200,30 @@
 
 ## 6. Порядок работ
 
-- **T4a. Врождённые предметы.** `skin` + `natural-skin` на пяти корневых видах; паритет параметрless-грантов PHP/TS; материализация на save/read/combat; тесты «предмет появляется один раз, бесплатен, не занимает руки, у всех корневых видов», «`humanoid-body` даёт обе строки с quantity 2», «`normalize` не ругается на параметрless-грант», «повторный preview не меняет id». Ревизия 90.
+- **T4a. Врождённые предметы.** `skin` + `natural-skin` на пяти корневых видах; поле `ItemSpec.inventory_visible` и фильтр показа; паритет параметрless-грантов PHP/TS; материализация на save/read/combat; тесты «предмет появляется один раз, бесплатен, не занимает руки, у всех корневых видов», «`humanoid-body` даёт обе строки с quantity 2», «`normalize` не ругается на параметрless-грант», «повторный preview не меняет id», «строка `skin` скрыта в инвентаре, но её мана видна в строках хранилищ». Ревизия 90.
 - **T4b. Модификаторы предметов.** Грант `item_modification`, `defense_slot`, `resistance`/`armor_reliability` по Q93, источник `skin-source`, тип `racial`, карточки `bark-skin` 2 ОС, `wood-armor` 1 ОС, `great-coverage` 1 ОС; тесты слоёв, источников, лимита и надёжности. Ревизия 91.
-- **T4c1. Мана и формула.** `mana_capacity` (поле + операция), узлы `item_mana`/`from_scalar`, защита от текущей маны, карточка `magic-skin` 1 ОС с грантами `magic-skin-mana`/`magic-skin-refill`, строка `sheet.items`, действие пополнения на 1 минуту; тесты 0/8 маны, пополнения и снятия сопротивления. Грант `ability(magic-skin-refill)` не выдаёт уровень сам: действие выбирается в редакторе как доступная способность. Ревизия 92.
-- **T4c2. Заёмная мощь кожи.** `spell_upgrade.resource_spend` на карточке `magic-skin`, выбор `sourceKey` кожи и `x`, сдвиг мощи `+2x` / контроля `−x`, расход `usedPowerAtStart.toInteger() × x × turns`, списание `spendItemMana`; тест на примере Q94. Ревизия 93.
+- **T4c1. Мана и формула.** `mana_capacity` (поле + операция, ёмкость 16), узлы `item_mana`/`from_scalar`, защита от текущей маны `{floor(мана/4)|0}`, карточка `magic-skin` 2 ОС с грантами `magic-skin-mana`/`magic-skin-refill`, строка `sheet.items`, действие пополнения на 1 минуту; тесты 0/8/12/16 маны, пополнения и снятия сопротивления. `magic-skin-refill` — `action` с эффектом `{ type: 'item_mana_refill', characteristic_code: 'magic-power' }`, цена 0 ОС в расовом каталоге; грант `ability(magic-skin-refill)` не выдаёт уровень сам, а разрешает выбор с указателем донора. Ревизия 92.
+- **T4c2. Заёмная мощь кожи.** Парсер `spell_upgrade.resource_spend` и `any_spell`, обход родителя/домена в `matches`/`assertApplicable`, обновление карточки `magic-skin` из ревизии 92; выбор `sourceKey` кожи и `x`, сдвиг мощи `+2x` / контроля `−x`, расход `usedPowerAtStart.toInteger() × x × turns`, списание `spendItemMana`; тест на примере Q94 и на доступность улучшения при любом заклинании. Ревизия 93.
 - **T4d. Магический доспех.** Поддерживаемое заклинание и эффект на защиту доспеха; детальный план пишется при старте. Ревизия 94.
 
 После каждого шага: `composer stan` + `composer test:unit` + затронутые модули; на фронте — `npx vitest run <файл>`; dry-run миграции, публикация только по подтверждению, затем ручная проверка. Полный гейт — после ручной проверки и явной просьбы.
 
 ## 7. Критерии готовности
 
-1. У персонажа любого из пяти корневых видов (и их потомков) в листе есть `skin` без покупок; повторная сборка не плодит строки; у существа без вида — нет.
+1. У персонажа любого из пяти корневых видов (и их потомков) в листе есть `skin` без покупок; повторная сборка не плодит строки; у существа без вида — нет. Строка `skin` не показывается в инвентаре, но присутствует в `choices`.
 2. После покупки Одеревенелой кожи в защите есть слой `{2|0}` от `perfection`, сопротивления 5/1 от `skin-source`; без покупки — пусто.
 3. Деревянный доспех даёт защиту 10 и сопротивление электричеству 10 с надёжностью 2, не занимает руки, лимит `dexterity ≤ endurance` работает; слои кожи и доспеха складываются.
 4. Волшебная кожа снимает только сопротивление магии кожи; родовое `magic-resistance 1` Фэадора остаётся.
-5. При мане 0 защита кожи 2, при 8 — 4; трата маны в бою меняет защиту без пересборки листа.
-6. Пополнение за минуту добавляет `magic-power` м.е., но не выше 8.
+5. При мане 0 защита кожи 2, при 12 — 3, при 16 — 4; трата маны в бою меняет защиту без пересборки листа.
+6. Пополнение за минуту добавляет `magic-power` м.е., но не выше 16.
 7. Большое покрытие: надёжность 2→4, лимит Ловкости `endurance − 2`.
 8. PHP и TS дают одинаковые слоты, ману и лимиты; миграции проходят `RuleRevisionSpecGuard`, dry-run чистый.
-9. T4c2: при `{5|0}` мощи и `{3|0}` контроля, 1 ход, `x=1` списывается 5 маны, мощь становится `{4|1}`, контроль `{5|-1}`; на источнике с достаточным запасом 2 хода дают 10 маны и тот же сдвиг, 3 — 15. Кожа с ёмкостью 8 отказывает в трате, если 5 × x × turns > 8; кожа не становится источником каста (улучшение `magic-skin`).
+9. T4c2: при `{5|0}` мощи и `{3|0}` контроля, 1 ход, `x=1` списывается 5 маны, мощь становится `{4|1}`, контроль `{5|-1}`; на источнике с достаточным запасом 2 хода дают 10 маны и тот же сдвиг, 3 — 15. Кожа с ёмкостью 16 отказывает в трате, если 5 × x × turns > 16 (например, 4 хода = 20 маны); карточка `magic-skin` доступна на любом касте (`any_spell`), но кожа не становится источником каста.
 10. Наросты и Восстанавливаемость не реализованы и не упоминаются как сделанные.
 
 ## 8. Открытые вопросы
 
-- Цена Волшебной кожи и Большого покрытия: концепт даёт «улучшения по 1 ОС»; предлагаю по 1 ОС, подтвердить.
-- Мана при покупке: текущее `manaOf` даёт полную ёмкость; оставляем полную.
-- Код предмета доспеха: `wood-armor-item` (способность — `wood-armor`), подтвердить.
-- Нужно ли показывать пустую строку `skin` в инвентаре: предлагаю да, это якорь модификаторов и маны.
+Закрыты 2026-11-27: Волшебная кожа — 2 ОС, Большое покрытие — 1 ОС; мана при покупке — полная; код предмета — `wood-armor-item`; пустая строка `skin` не показывается через `inventory_visible: false`; ёмкость кожи — 16 м.е. при делителе защиты 4 (Q95).
 
 ## Журнал
 
@@ -227,3 +232,5 @@
 | 2026-11-27 | План T4 написан. Q75–Q86: общий `skin` через авто-способность вида, паритет параметрless-грантов, `item_modification`, операции слотов, формула в операции, `item_mana`/`from_scalar`, `mana_capacity`, защита 4 при 8 маны, резолвер эффективного предмета. T4 разбит на T4a–T4d. |
 | 2026-11-27 | Аудит кодовой базы: кожа — всем корневым видам; `wood-armor-item` вместо коллизии кодов; материализация на save/read/combat; `skin-source`; `magic-damage`; пустой `armor`-блок кожи; `literal` вместо `dimensional`; `characteristic_limit` для `characteristic`; сохранение `storage`/`mana_capacity`; каталожные размещения. |
 | 2026-11-27 | Q93: `resistance`/`armor_reliability` переносятся в PHP как в TS; `armor_reliability` меняет defense- и resistance-слоты; `resistance` получает `size`/`durability`/`source_code`/`remove`. Q94: заёмная мощь через `spell_upgrade.resource_spend` — стоимость `usedPowerAtStart.toInteger() × x × turns`, мощь `+2x`, контроль `−x`. T4c2 выделен в отдельный шаг. |
+| 2026-11-27 | Q95: Волшебная кожа — 2 ОС, ёмкость 16 м.е., защита `{floor(мана/4)|0}` (при 16 — 4); пустая строка `skin` скрыта полем `ItemSpec.inventory_visible`, но остаётся в `choices` и `sheet.items`. Пример Q94 проходит до 3 ходов; T4a/T4c1 обновлены. |
+| 2026-11-27 | Q96: `spell_upgrade.any_spell` — универсальное улучшение каста; `any_path` сам по себе не снимает требование родителя/домена. Форма `magic-skin` дополнена обязательными `keyword_codes`/`state_permanence`; TS-фильтр «нет эффекта» учитывает `resource_spend`. |
