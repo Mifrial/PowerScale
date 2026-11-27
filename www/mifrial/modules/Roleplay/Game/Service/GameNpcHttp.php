@@ -67,6 +67,7 @@ final class GameNpcHttp
             $input->name,
             $input->visibility,
             $input->tags,
+            $input->folderCode,
         );
 
         return $this->npcView->detail(null, $record, true);

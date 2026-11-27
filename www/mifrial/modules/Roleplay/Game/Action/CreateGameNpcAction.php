@@ -6,7 +6,7 @@ namespace Mifrial\Roleplay\Game\Action;
 
 use Mifrial\Core\Kernel\Interface\Action\IActionHandler;
 use Mifrial\Roleplay\Game\Dto\Action\CreateGameNpcInput;
-use Mifrial\Roleplay\Game\Service\GameNpcHttp;
+use Mifrial\Roleplay\Game\Service\GameNpcCreateHttp;
 
 /**
  * Создание NPC.
@@ -16,12 +16,12 @@ final class CreateGameNpcAction implements IActionHandler
     /**
      * Создаёт обработчик.
      *
-     * @param GameNpcHttp $npcHttp Сценарий.
+     * @param GameNpcCreateHttp $npcHttp Сценарий.
      *
      * @return void
      */
     public function __construct(
-        private readonly GameNpcHttp $npcHttp,
+        private readonly GameNpcCreateHttp $npcHttp,
     ) {
     }
 

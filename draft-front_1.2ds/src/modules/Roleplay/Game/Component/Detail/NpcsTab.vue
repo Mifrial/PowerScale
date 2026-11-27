@@ -3,11 +3,16 @@ import { computed, defineAsyncComponent, onUnmounted, ref, watch } from 'vue';
 import type { FilterField } from '@/modules/Core/UI/Dto/Filter/Field';
 import type { FilterValue } from '@/modules/Core/UI/Dto/Filter/Values/FilterValue';
 import FilterBar from '@/modules/Core/UI/Component/FilterBar.vue';
+import type { ExplorerFile } from '@/modules/Core/UI/Dto/FileExplorer/ExplorerFile';
 import { useCurrentUser } from '@/modules/Core/User/init';
 import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
 import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
+import type { GameNpcFolder } from '@/modules/Roleplay/Game/Dto/GameNpcFolder';
 import type { GameNpcListItem } from '@/modules/Roleplay/Game/Dto/GameNpcListItem';
 import type { GameNpcTag } from '@/modules/Roleplay/Game/Dto/GameNpcTag';
+import NpcFolderExplorer from '@/modules/Roleplay/Game/Component/Detail/NpcFolderExplorer.vue';
+import { npcFolderTreeService } from '@/modules/Roleplay/Game/Service/Instance/npcFolderTreeService';
+import { ALL_NPC_FOLDERS } from '@/modules/Roleplay/Game/Constant/NpcFolder/ALL_NPC_FOLDERS';
 import { GameNpcTagFilterService } from '@/modules/Roleplay/Game/Service/GameNpcTagFilterService';
 import type { SheetVisibility } from '@/modules/Roleplay/Character/Dto/SheetVisibility';
 import type { GameMember } from '@/modules/Roleplay/Game/Dto/GameMember';
@@ -18,7 +23,6 @@ import NpcMassMigrationDialog from '@/modules/Roleplay/Game/Component/Detail/Npc
 import NpcDetailSlider from '@/modules/Roleplay/Game/Component/Detail/NpcDetailSlider.vue';
 import NpcTagColorsDialog from '@/modules/Roleplay/Game/Component/Detail/NpcTagColorsDialog.vue';
 import { needsNpcMigration } from '@/modules/Roleplay/Game/Utils/npcRevision';
-import { buildNpcRows } from '@/modules/Roleplay/Game/Utils/npcBatchRows';
 import type { SpawnBestiaryData } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryData';
 import type { SpawnBestiaryResult } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryResult';
 import type { BestiaryPackPickerSource } from '@/modules/Roleplay/Bestiary/Dto/Pack/BestiaryPackPickerSource';
@@ -44,8 +48,12 @@ const { currentUser } = useCurrentUser();
 
 const tagFilter = new GameNpcTagFilterService();
 const npcs = ref<GameNpcListItem[]>([]);
-const expandedBatches = ref<Set<number>>(new Set());
-const rows = computed(() => buildNpcRows(npcs.value, expandedBatches.value));
+const sortedNpcs = computed(() =>
+  npcs.value.slice().sort((left, right) => (left.sortOrder ?? 0) - (right.sortOrder ?? 0) || left.id - right.id),
+);
+const npcById = computed(() => new Map(sortedNpcs.value.map((npc) => [npc.id, npc])));
+/** В conduct-е каждая строка — реальный NPC: свёрнутые пачки нельзя переставлять. */
+const explorerFiles = computed<ExplorerFile[]>(() => sortedNpcs.value.map(toExplorerFile));
 const pickerOpen = ref(false);
 const pickerSources = ref<BestiaryPackPickerSource[]>([]);
 
@@ -68,9 +76,17 @@ async function spawnFromBestiary(data: SpawnBestiaryData): Promise<SpawnBestiary
 
 async function onCreaturesSpawned(): Promise<void> {
   pickerOpen.value = false;
+  await loadFolders();
   await load();
 }
 const facetTags = ref<GameNpcTag[]>([]);
+const npcFolders = ref<GameNpcFolder[]>([]);
+const folderCounts = ref<Record<string, number>>({});
+/** '' — корень «Без папки» (по умолчанию), null — «Все NPC». */
+const activeFolderCode = ref<string | null>('');
+const moveDialogOpen = ref(false);
+const moveNpcId = ref<number | null>(null);
+const moveFolderCode = ref('');
 /** Модель FilterBar — единственный источник фильтра списка. */
 const filters = ref<Record<string, FilterValue>>({});
 const filterFields = computed<FilterField[]>(() => [
@@ -79,6 +95,18 @@ const filterFields = computed<FilterField[]>(() => [
     label: 'Теги',
     type: 'npc-tags',
     options: facetTags.value.map((tag) => ({ label: tag.label, value: tag.code, color: tag.color })),
+  },
+  {
+    key: 'folder',
+    label: 'Папка',
+    type: 'select',
+    options: [
+      { label: 'Все папки', value: ALL_NPC_FOLDERS },
+      ...npcFolders.value.map((folder) => ({
+        label: npcFolderTreeService.path(npcFolders.value, folder.code),
+        value: folder.code,
+      })),
+    ],
   },
 ]);
 const colorsDialogOpen = ref(false);
@@ -113,11 +141,22 @@ const migrationOpen = ref(false);
 const migrationTarget = ref<GameNpc | null>(null);
 const massMigrationOpen = ref(false);
 
-function toggleBatch(batchId: number): void {
-  const next = new Set(expandedBatches.value);
-  if (next.has(batchId)) next.delete(batchId);
-  else next.add(batchId);
-  expandedBatches.value = next;
+function toExplorerFile(npc: GameNpcListItem): ExplorerFile {
+  return { id: String(npc.id), name: npc.name, folderCode: npc.folderCode ?? '', sortOrder: npc.sortOrder ?? 0 };
+}
+
+function npcOfFile(file: ExplorerFile): GameNpcListItem | null {
+  return npcById.value.get(Number(file.id)) ?? null;
+}
+
+function tagsOfFile(file: ExplorerFile): GameNpcTag[] {
+  return npcOfFile(file)?.tags ?? [];
+}
+
+function needsMigrationOfFile(file: ExplorerFile): boolean {
+  const npc = npcOfFile(file);
+
+  return npc !== null && npcListItemNeedsMigration(npc);
 }
 
 function toggleTag(code: string): void {
@@ -130,8 +169,108 @@ function toggleTag(code: string): void {
 }
 
 function onFilterChange(model: Record<string, FilterValue>): void {
+  const folderChanged = model.folder !== filters.value.folder;
   filters.value = model;
+  if (folderChanged) activeFolderCode.value = null;
   if (props.active) void load();
+}
+
+async function loadFolders(): Promise<void> {
+  try {
+    const result = await getGameApi().getNpcFolders(props.gameId, true);
+    npcFolders.value = result.folders;
+    const counts: Record<string, number> = {};
+    for (const folder of result.folders) counts[folder.code] = folder.count ?? 0;
+    folderCounts.value = counts;
+    if (activeFolderCode.value !== null && activeFolderCode.value !== '') {
+      if (!result.folders.some((folder) => folder.code === activeFolderCode.value)) activeFolderCode.value = null;
+    }
+  } catch (e) {
+    actionError.value = e instanceof Error ? e.message : 'Не удалось загрузить папки';
+  }
+}
+
+function onFolderChange(code: string | null): void {
+  activeFolderCode.value = code;
+  if (filters.value.folder !== undefined && filters.value.folder !== ALL_NPC_FOLDERS) {
+    filters.value = { ...filters.value, folder: ALL_NPC_FOLDERS };
+  }
+  if (props.active) void load();
+}
+
+async function saveFolders(folders: GameNpcFolder[]): Promise<void> {
+  await run(async () => {
+    await getGameApi().saveNpcFolders(props.gameId, folders);
+    await loadFolders();
+    await load();
+  });
+}
+
+async function moveNpc(npcId: number, folderCode: string): Promise<void> {
+  await run(async () => {
+    const npc = npcs.value.find((row) => row.id === npcId);
+    await getGameApi().moveNpcToFolder(props.gameId, {
+      npcId,
+      folderCode,
+      expectedNpcActualVersion: npc?.actualVersion ?? 1,
+    });
+    moveDialogOpen.value = false;
+    await loadFolders();
+    await load();
+  });
+}
+
+function onExplorerOpen(fileId: string): void {
+  const npc = npcById.value.get(Number(fileId));
+  if (npc) void openCard(npc);
+}
+
+function onExplorerRequestMove(fileId: string): void {
+  const npc = npcById.value.get(Number(fileId));
+  if (!npc) return;
+  moveNpcId.value = npc.id;
+  moveFolderCode.value = npc.folderCode ?? '';
+  moveDialogOpen.value = true;
+}
+
+async function onExplorerReorder(
+  sourceNpcId: number,
+  targetNpcId: number,
+  placement: 'before' | 'after',
+): Promise<void> {
+  const source = npcById.value.get(sourceNpcId);
+  const target = npcById.value.get(targetNpcId);
+  if (!source || !target || (source.folderCode ?? '') !== (target.folderCode ?? '')) return;
+  await run(async () => {
+    const result = await getGameApi().reorderNpc(props.gameId, {
+      npcId: sourceNpcId,
+      folderCode: source.folderCode,
+      targetNpcId,
+      placement,
+    });
+    // Позиции из ответа — авторитетный порядок, применяем его сразу без перезапроса списка.
+    const orders = new Map(result.positions.map((position) => [position.npcId, position.sortOrder]));
+    npcs.value = npcs.value.map((npc) => {
+      const sortOrder = orders.get(npc.id);
+
+      return sortOrder === undefined ? npc : { ...npc, sortOrder };
+    });
+  });
+}
+
+function openSliderOfFile(file: ExplorerFile): void {
+  const npc = npcOfFile(file);
+  if (npc) openNpcSlider(npc);
+}
+
+function openVisibilityOfFile(file: ExplorerFile): void {
+  const npc = npcOfFile(file);
+  if (npc) void openVisibility(npc);
+}
+
+function openMigrationOfFile(file: ExplorerFile): void {
+  const npc = npcOfFile(file);
+  if (npc) void openMigration(npc);
 }
 
 async function onTagColorsSave(payload: { gameId: number; colors: { code: string; color: string }[] }): Promise<void> {
@@ -176,9 +315,16 @@ async function load(append = false): Promise<void> {
   else loading.value = true;
   error.value = null;
   try {
-    const result = await getGameApi().getNpcList(
-      tagFilter.toListQuery(props.gameId, filters.value, append ? (nextCursor.value ?? undefined) : undefined),
+    const query = tagFilter.toListQuery(
+      props.gameId,
+      filters.value,
+      append ? (nextCursor.value ?? undefined) : undefined,
+      npcFolders.value,
     );
+    if (query.folderCodes === undefined && activeFolderCode.value !== null) {
+      query.folderCodes = [activeFolderCode.value];
+    }
+    const result = await getGameApi().getNpcList(query);
     if (requestSequence !== loadSequence) return;
     npcs.value = append ? [...npcs.value, ...result.items] : result.items;
     nextCursor.value = result.nextCursor;
@@ -280,6 +426,7 @@ async function create(): Promise<void> {
       fullDescription: null,
       tags: [],
       visibility: briefVisibility(),
+      folderCode: activeFolderCode.value ?? '',
     });
     adding.value = false;
     await load();
@@ -397,6 +544,7 @@ watch(
   () => props.active,
   (value) => {
     if (value) {
+      void loadFolders();
       void load();
       void loadPacks();
     } else {
@@ -414,7 +562,10 @@ watch(
     realtimeApplyChain = Promise.resolve();
     stopRealtimeSubscription?.();
     stopRealtimeSubscription = null;
-    if (props.active) void load();
+    if (props.active) {
+      void loadFolders();
+      void load();
+    }
   },
 );
 
@@ -490,6 +641,65 @@ onUnmounted(() => {
           <FilterBar :fields="filterFields" :model-value="filters" @update:model-value="onFilterChange" />
         </div>
 
+        <NpcFolderExplorer
+          :folders="npcFolders"
+          :files="explorerFiles"
+          :counts="folderCounts"
+          :active-code="activeFolderCode"
+          :can-manage="canManage"
+          @folder-change="onFolderChange"
+          @move="moveNpc"
+          @reorder="onExplorerReorder"
+          @open-file="onExplorerOpen"
+          @request-move-file="onExplorerRequestMove"
+          @save-folders="saveFolders"
+        >
+          <template #file-icon>
+            <v-avatar color="primary" size="28" variant="tonal" class="flex-shrink-0">
+              <v-icon size="small">mdi-account-question</v-icon>
+            </v-avatar>
+          </template>
+          <template #file-extra="{ file }">
+            <v-chip v-if="canManage && needsMigrationOfFile(file)" color="warning" variant="tonal" size="x-small">
+              Требует перехода
+            </v-chip>
+            <v-chip
+              v-for="tag in tagsOfFile(file)"
+              :key="tag.code"
+              :color="tag.color"
+              size="x-small"
+              variant="tonal"
+              @click.stop="toggleTag(tag.code)"
+            >
+              {{ tag.label }}
+            </v-chip>
+          </template>
+          <template #file-actions="{ file }">
+            <v-btn
+              v-if="canManage && needsMigrationOfFile(file)"
+              size="x-small"
+              variant="tonal"
+              color="warning"
+              @click.stop="openMigrationOfFile(file)"
+            >
+              Перевести
+            </v-btn>
+            <v-btn icon variant="text" size="x-small" title="Открыть лист НПС" @click.stop="openSliderOfFile(file)">
+              <v-icon>mdi-account-details</v-icon>
+            </v-btn>
+            <v-btn
+              v-if="canManage"
+              icon
+              variant="text"
+              size="x-small"
+              title="Видимость НПС"
+              @click.stop="openVisibilityOfFile(file)"
+            >
+              <v-icon>mdi-eye-settings-outline</v-icon>
+            </v-btn>
+          </template>
+        </NpcFolderExplorer>
+
         <!-- inline-добавление (ведущий) -->
         <div v-if="adding" class="d-flex align-center ga-2 px-3 pb-3">
           <v-text-field v-model="newName" label="Имя НПС" density="compact" hide-details @keydown.enter="create" />
@@ -513,76 +723,6 @@ onUnmounted(() => {
           <v-progress-circular indeterminate width="2" size="28" color="primary" />
         </div>
 
-        <v-list v-else density="compact" lines="two">
-          <template v-for="row in rows" :key="row.kind === 'batch' ? `batch-${row.batchId}` : `npc-${row.npc.id}`">
-            <v-list-item v-if="row.kind === 'batch'" @click="toggleBatch(row.batchId)">
-              <div class="d-flex align-center ga-2 py-1">
-                <v-avatar color="secondary" size="28" variant="tonal" class="flex-shrink-0">
-                  <v-icon size="small">mdi-account-group</v-icon>
-                </v-avatar>
-                <span class="text-body-2">{{ row.name }} ×{{ row.count }}</span>
-                <v-spacer />
-                <v-icon size="small">
-                  {{ expandedBatches.has(row.batchId) ? 'mdi-chevron-up' : 'mdi-chevron-down' }}
-                </v-icon>
-              </div>
-            </v-list-item>
-            <v-list-item
-              v-for="npc in row.kind === 'batch' ? row.items : [row.npc]"
-              :key="npc.id"
-              :class="row.kind === 'batch' ? 'pl-6' : ''"
-              @click="openCard(npc)"
-            >
-              <div class="d-flex align-center ga-2 py-1">
-                <v-avatar color="primary" size="28" variant="tonal" class="flex-shrink-0">
-                  <v-icon size="small">mdi-account-question</v-icon>
-                </v-avatar>
-                <span class="text-body-2">{{ npc.name }}</span>
-                <v-chip
-                  v-if="canManage && npcListItemNeedsMigration(npc)"
-                  color="warning"
-                  variant="tonal"
-                  size="x-small"
-                >
-                  Требует перехода
-                </v-chip>
-                <v-chip
-                  v-for="tag in npc.tags"
-                  :key="tag.code"
-                  :color="tag.color"
-                  size="x-small"
-                  variant="tonal"
-                  @click.stop="toggleTag(tag.code)"
-                >
-                  {{ tag.label }}
-                </v-chip>
-                <v-btn
-                  v-if="canManage && npcListItemNeedsMigration(npc)"
-                  size="x-small"
-                  variant="tonal"
-                  color="warning"
-                  class="flex-shrink-0"
-                  @click.stop="openMigration(npc)"
-                >
-                  Перевести
-                </v-btn>
-                <v-btn icon variant="text" size="x-small" title="Открыть лист НПС" @click.stop="openNpcSlider(npc)">
-                  <v-icon>mdi-account-details</v-icon>
-                </v-btn>
-                <v-btn
-                  v-if="canManage"
-                  icon
-                  variant="text"
-                  size="x-small"
-                  title="Видимость НПС"
-                  @click.stop="openVisibility(npc)"
-                >
-                  <v-icon>mdi-eye-settings-outline</v-icon>
-                </v-btn>
-              </div>
-            </v-list-item>
-          </template>
-        </v-list>
         <div v-if="nextCursor && !loading" class="d-flex justify-center pa-3">
           <v-btn variant="text" size="small" :loading="loadingMore" @click="loadMore">Загрузить ещё</v-btn>
         </div>
@@ -636,6 +776,36 @@ onUnmounted(() => {
   />
 
   <NpcDetailSlider v-model:open="npcSliderOpen" :game-id="props.gameId" :npc-id="sliderNpcId" />
+
+  <v-dialog v-model="moveDialogOpen" max-width="420">
+    <v-card>
+      <v-card-title class="text-subtitle-1">Переместить НПС в папку</v-card-title>
+      <v-card-text>
+        <v-select
+          v-model="moveFolderCode"
+          :items="[
+            { label: 'Без папки', value: '' },
+            ...npcFolders.map((folder) => ({
+              label: npcFolderTreeService.path(npcFolders, folder.code),
+              value: folder.code,
+            })),
+          ]"
+          item-title="label"
+          item-value="value"
+          label="Папка"
+          density="compact"
+          hide-details
+        />
+      </v-card-text>
+      <v-card-actions>
+        <v-spacer />
+        <v-btn variant="text" @click="moveDialogOpen = false">Отмена</v-btn>
+        <v-btn color="primary" variant="tonal" @click="moveNpcId !== null && moveNpc(moveNpcId, moveFolderCode)">
+          Переместить
+        </v-btn>
+      </v-card-actions>
+    </v-card>
+  </v-dialog>
 
   <NpcTagColorsDialog
     v-model:open="colorsDialogOpen"

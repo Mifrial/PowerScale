@@ -9,6 +9,7 @@ use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Roleplay\Game\Dto\Action\GetGameNpcListInput;
 use Mifrial\Roleplay\Game\Dto\GameNpcRecord;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
+use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcTagColorRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcTagRepository;
@@ -61,8 +62,9 @@ final class GameNpcList
         $limit = $this->assertLimit($input->limit);
         $cursor = $this->parseCursor($input->cursor);
         $candidateIds = $this->candidateIds($game->getId(), $input->tags, $input->query);
+        $folderCodes = $this->folderCodes($input->folderCodes);
 
-        $page = $this->collectPage($game, $actorUserId, $candidateIds, $cursor, $limit);
+        $page = $this->collectPage($game, $actorUserId, $candidateIds, $folderCodes, $cursor, $limit);
         $colors = $this->colorRepository->getColorsOfGame($game->getId());
         $result = [
             'items' => $this->itemsOf($page['items'], $colors),
@@ -118,6 +120,7 @@ final class GameNpcList
      * @param GameRecord $game Игра.
      * @param int $actorUserId Актор.
      * @param array<int, int>|null $candidateIds Допустимые id или null.
+     * @param array<int, string> $folderCodes Коды папок или [] без фильтра.
      * @param int $cursor Начальный курсор.
      * @param int $limit Размер страницы.
      *
@@ -127,6 +130,7 @@ final class GameNpcList
         GameRecord $game,
         int $actorUserId,
         ?array $candidateIds,
+        array $folderCodes,
         int $cursor,
         int $limit,
     ): array {
@@ -138,7 +142,7 @@ final class GameNpcList
         $scanned = $cursor;
         while (count($items) < $limit) {
             $batchSize = max($limit - count($items), 50);
-            $rows = $this->npcRepository->getListAfter($game->getId(), $scanned, $batchSize, $candidateIds);
+            $rows = $this->readAfter($game->getId(), $scanned, $batchSize, $candidateIds, $folderCodes);
             if ($rows === []) {
                 return ['items' => $items, 'nextCursor' => null];
             }
@@ -146,10 +150,61 @@ final class GameNpcList
             [$items, $scanned] = $this->takeAdmitted($game, $actorUserId, $items, $rows, $scanned, $limit);
         }
 
-        $more = $this->npcRepository->getListAfter($game->getId(), $scanned, 1, $candidateIds);
-        $nextCursor = $more === [] ? null : (string) $scanned;
+        $nextCursor = $this->nextCursor($game->getId(), $scanned, $candidateIds, $folderCodes);
 
         return ['items' => $items, 'nextCursor' => $nextCursor];
+    }
+
+    /**
+     * Читает шаг строк с учётом папок.
+     *
+     * @param int $gameId Игра.
+     * @param int $cursor Курсор.
+     * @param int $limit Размер шага.
+     * @param array<int, int>|null $candidateIds Допустимые id или null.
+     * @param array<int, string> $folderCodes Коды папок.
+     *
+     * @return array<int, GameNpcRecord> Строки.
+     *
+     * @throws GameInvalidException Если строка битая.
+     */
+    private function readAfter(
+        int $gameId,
+        int $cursor,
+        int $limit,
+        ?array $candidateIds,
+        array $folderCodes,
+    ): array {
+        return $this->npcRepository->getListAfter(
+            $gameId,
+            $cursor,
+            $limit,
+            $candidateIds,
+            folderCodes: $folderCodes,
+        );
+    }
+
+    /**
+     * Следующий курсор или null, если строк больше нет.
+     *
+     * @param int $gameId Игра.
+     * @param int $scanned Id последней просмотренной строки.
+     * @param array<int, int>|null $candidateIds Допустимые id или null.
+     * @param array<int, string> $folderCodes Коды папок.
+     *
+     * @return string|null Курсор.
+     *
+     * @throws GameInvalidException Если строка битая.
+     */
+    private function nextCursor(
+        int $gameId,
+        int $scanned,
+        ?array $candidateIds,
+        array $folderCodes,
+    ): ?string {
+        $more = $this->readAfter($gameId, $scanned, 1, $candidateIds, $folderCodes);
+
+        return $more === [] ? null : (string) $scanned;
     }
 
     /**
@@ -216,6 +271,8 @@ final class GameNpcList
                     is_string($spaceCode) ? $spaceCode : null,
                     $record->getBatchId(),
                     $record->getCreatureId(),
+                    $record->getFolderCode(),
+                    $record->getSortOrder(),
                 ))->toJson();
             },
             $records,
@@ -240,6 +297,38 @@ final class GameNpcList
             ],
             $tags,
         );
+    }
+
+    /**
+     * Нормализует коды папок фильтра: '' — корень, остальные — нижний регистр.
+     *
+     * @param array<mixed> $rawCodes Сырые коды из входа.
+     *
+     * @return array<int, string> Уникальные коды.
+     *
+     * @throws ActionException INVALID_PARAMS, если тип или длина кода не подходят.
+     */
+    private function folderCodes(array $rawCodes): array
+    {
+        $codes = [];
+        foreach ($rawCodes as $rawCode) {
+            if (!is_string($rawCode)) {
+                throw new ActionException('INVALID_PARAMS', 'Invalid parameter: folderCodes');
+            }
+
+            $code = $rawCode === ''
+                ? ''
+                : mb_strtolower((string) preg_replace('/\s+/u', ' ', trim($rawCode)), 'UTF-8');
+            if (mb_strlen($code) > 64) {
+                throw new ActionException('INVALID_PARAMS', 'Invalid parameter: folderCodes');
+            }
+
+            if (!in_array($code, $codes, true)) {
+                $codes[] = $code;
+            }
+        }
+
+        return $codes;
     }
 
     /**

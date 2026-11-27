@@ -67,6 +67,8 @@ final class GameNpcView
             'actualVersion' => $record->getActualVersion(),
             'visibility' => $record->getVisibility(),
             'tags' => $tags,
+            'folderCode' => $record->getFolderCode(),
+            'sortOrder' => $record->getSortOrder(),
         ];
     }
 

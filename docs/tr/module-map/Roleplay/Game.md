@@ -108,6 +108,10 @@
 - `Mifrial\Roleplay\Game\Action\PreviewGameNpcTranslationAction`
 - `Mifrial\Roleplay\Game\Action\TranslateGameNpcsAction`
 - `Mifrial\Roleplay\Game\Action\SetGameNpcTagColorsAction`
+- `Mifrial\Roleplay\Game\Action\GetGameNpcFoldersAction`
+- `Mifrial\Roleplay\Game\Action\SaveGameNpcFoldersAction`
+- `Mifrial\Roleplay\Game\Action\MoveGameNpcToFolderAction`
+- `Mifrial\Roleplay\Game\Action\ReorderGameNpcAction`
 
 ## Маршруты
 
@@ -142,6 +146,10 @@
 | `game.checkBestiaryPackCompatibility` | `CheckBestiaryPackCompatibilityAction` | да |
 | `game.getNpc` | `GetGameNpcAction` | да |
 | `game.getNpcList` | `GetGameNpcListAction` | да |
+| `game.getNpcFolders` | `GetGameNpcFoldersAction` | да |
+| `game.saveNpcFolders` | `SaveGameNpcFoldersAction` | да |
+| `game.moveNpcToFolder` | `MoveGameNpcToFolderAction` | да |
+| `game.reorderNpc` | `ReorderGameNpcAction` | да |
 | `game.findNpc` | `FindGameNpcAction` | да |
 | `game.getRoster` | `GetGameRosterAction` | да |
 | `game.getSheets` | `GetGameSheetsAction` | да |
@@ -225,6 +233,7 @@
 | Документ | Тип | Состояние | Дата |
 |---|---|---|---|
 | [game-plan-49-mass-npc-translate.md](../../game-plan-49-mass-npc-translate.md) | план | `~В РАБОТЕ~` | 2026-11-20 |
+| [game-plan-50-npc-folders.md](../../game-plan-50-npc-folders.md) | план | `~В РАБОТЕ~` | 2026-11-27 |
 | [game-roadmap.md](../../game-roadmap.md) | план | `~В РАБОТЕ~` | 2026-10-05 |
 | [game-plan-01.md](../../game-plan-01.md) | план | `~ЧАСТИЧНО~` | 2026-10-04 |
 | [game-plan-43-processes.md](../../game-plan-43-processes.md) | план | `~ЧАСТИЧНО~` | — |

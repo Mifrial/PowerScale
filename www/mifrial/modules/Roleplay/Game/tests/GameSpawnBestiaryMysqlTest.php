@@ -12,6 +12,7 @@ use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Roleplay\Bestiary\Table\BestiaryCreatureTable;
 use Mifrial\Roleplay\Game\Dto\NewGame;
 use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
+use Mifrial\Roleplay\Game\Service\GameNpcFolders;
 use Mifrial\Roleplay\Game\Table\GameNpcTable;
 use Mifrial\Roleplay\Game\Table\GameSessionTable;
 use PHPUnit\Framework\TestCase;
@@ -81,6 +82,46 @@ final class GameSpawnBestiaryMysqlTest extends TestCase
             self::assertSame($batchId, $row['batch_id']);
         }
         self::assertSame('Волк-мутант #1', $rows[0]['name']);
+    }
+
+    /**
+     * Спавн создаёт папку «Статисты» и кладёт всех экземпляров в неё.
+     *
+     * @return void
+     */
+    public function testSpawnCreatesExtrasFolder(): void
+    {
+        [$gameId, $creatureId] = $this->fixture('spawn-extras');
+        $payload = [
+            'gameId' => $gameId,
+            'creatureId' => $creatureId,
+            'count' => 2,
+            'names' => [],
+            'idempotencyKey' => 'spawn-key-extras',
+        ];
+        self::assertTrue($this->dispatch('game.spawnBestiary', $payload)['success']);
+
+        $folders = $this->dispatch('game.getNpcFolders', ['gameId' => $gameId, 'withCounts' => true]);
+        self::assertTrue($folders['success']);
+        $extras = array_values(array_filter(
+            $folders['data']['folders'],
+            static fn (array $folder): bool => $folder['code'] === GameNpcFolders::EXTRAS_CODE,
+        ));
+        self::assertCount(1, $extras);
+        self::assertSame(GameNpcFolders::EXTRAS_NAME, $extras[0]['name']);
+        self::assertSame('', $extras[0]['parentCode']);
+        self::assertSame(2, $extras[0]['count']);
+        foreach ($this->npcRows($gameId) as $row) {
+            self::assertSame(GameNpcFolders::EXTRAS_CODE, $row['folder_code']);
+        }
+
+        $second = [...$payload, 'idempotencyKey' => 'spawn-key-extras-2'];
+        self::assertTrue($this->dispatch('game.spawnBestiary', $second)['success']);
+        $again = $this->dispatch('game.getNpcFolders', ['gameId' => $gameId]);
+        self::assertCount(1, array_filter(
+            $again['data']['folders'],
+            static fn (array $folder): bool => $folder['code'] === GameNpcFolders::EXTRAS_CODE,
+        ));
     }
 
     /**

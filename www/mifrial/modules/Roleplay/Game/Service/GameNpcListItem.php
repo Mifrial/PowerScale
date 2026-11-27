@@ -23,6 +23,8 @@ final class GameNpcListItem
      * @param string|null $spaceCode Код мира листа.
      * @param int|null $batchId Пачка спавна или null.
      * @param int|null $creatureId Существо-источник или null.
+     * @param string $folderCode Папка или '' для корня.
+     * @param int $sortOrder Порядок в папке.
      *
      * @return void
      */
@@ -35,6 +37,8 @@ final class GameNpcListItem
         private readonly ?string $spaceCode = null,
         private readonly ?int $batchId = null,
         private readonly ?int $creatureId = null,
+        private readonly string $folderCode = '',
+        private readonly int $sortOrder = 0,
     ) {
     }
 
@@ -54,6 +58,8 @@ final class GameNpcListItem
             'spaceCode' => $this->spaceCode,
             'batchId' => $this->batchId,
             'creatureId' => $this->creatureId,
+            'folderCode' => $this->folderCode,
+            'sortOrder' => $this->sortOrder,
         ];
     }
 }

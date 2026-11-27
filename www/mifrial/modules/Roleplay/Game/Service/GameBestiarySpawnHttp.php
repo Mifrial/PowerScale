@@ -8,6 +8,7 @@ use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Core\Kernel\Exception\ActionException;
 use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Roleplay\Game\Dto\Action\SpawnBestiaryInput;
+use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
 use Mifrial\Roleplay\Game\Interface\Service\IGames;
 
@@ -26,6 +27,7 @@ final class GameBestiarySpawnHttp
      * @param GameBestiarySpawner $spawner Спавн.
      * @param GameNpcVisibility $visibility Нормализация видимости.
      * @param GameBestiaryPacks $packs Подключённые вариации паков.
+     * @param GameNpcFolders $folders Дерево папок NPC.
      *
      * @return void
      */
@@ -35,6 +37,7 @@ final class GameBestiarySpawnHttp
         private readonly GameBestiarySpawner $spawner,
         private readonly GameNpcVisibility $visibility,
         private readonly GameBestiaryPacks $packs,
+        private readonly GameNpcFolders $folders,
     ) {
     }
 
@@ -46,6 +49,7 @@ final class GameBestiarySpawnHttp
      * @return array<string, mixed> npcIds, creatureId, batchId.
      *
      * @throws ActionException AUTH_REQUIRED, INVALID_PARAMS или GAME_NOT_FOUND.
+     * @throws GameInvalidException Если дерево папок битое.
      */
     public function spawn(SpawnBestiaryInput $input): array
     {
@@ -57,6 +61,8 @@ final class GameBestiarySpawnHttp
         if ($key === '') {
             throw new ActionException('INVALID_PARAMS', 'Invalid parameter: idempotencyKey');
         }
+
+        $folderCode = $this->folders->ensureExtrasFolder($input->gameId);
 
         $visibility = $input->visibility->isPresent()
             ? $input->visibility->getValue()
@@ -77,6 +83,7 @@ final class GameBestiarySpawnHttp
             $actor->getUserId(),
             $variationId,
             $input->acknowledgeLoss->isPresent() ? $input->acknowledgeLoss->getValue() : false,
+            $folderCode,
         );
     }
 

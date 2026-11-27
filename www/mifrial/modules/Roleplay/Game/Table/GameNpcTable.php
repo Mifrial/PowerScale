@@ -34,6 +34,16 @@ final class GameNpcTable extends SmartTableDefinition
      */
     protected function defineFields(): array
     {
+        return [...$this->sheetFields(), ...$this->placementFields()];
+    }
+
+    /**
+     * Поля листа NPC.
+     *
+     * @return array<int, object> Поля.
+     */
+    private function sheetFields(): array
+    {
         return [
             new IdField(),
             new ReferenceField(
@@ -50,8 +60,30 @@ final class GameNpcTable extends SmartTableDefinition
                 null,
             ),
             new JsonField('visibility', FieldSettings::fromOptions(['required' => true])),
+        ];
+    }
+
+    /**
+     * Положение NPC: источник, пачка, папка и порядок в ней.
+     *
+     * @return array<int, object> Поля.
+     */
+    private function placementFields(): array
+    {
+        return [
             new IntField('creature_id', FieldSettings::fromOptions([]), 1, null),
             new IntField('batch_id', FieldSettings::fromOptions([]), 1, null),
+            new StringField(
+                'folder_code',
+                FieldSettings::fromOptions(['required' => true, 'default' => '', 'indexed' => true]),
+                64,
+            ),
+            new IntField(
+                'sort_order',
+                FieldSettings::fromOptions(['required' => true, 'default' => 0]),
+                0,
+                null,
+            ),
         ];
     }
 }

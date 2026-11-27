@@ -29,6 +29,7 @@ use Mifrial\Roleplay\Game\Table\GameEconomyOperationTable;
 use Mifrial\Roleplay\Game\Table\GameInvitationTable;
 use Mifrial\Roleplay\Game\Table\GameJoinRequestTable;
 use Mifrial\Roleplay\Game\Table\GameMemberTable;
+use Mifrial\Roleplay\Game\Table\GameNpcFolderTable;
 use Mifrial\Roleplay\Game\Table\GameNpcTable;
 use Mifrial\Roleplay\Game\Table\GameNpcTagColorTable;
 use Mifrial\Roleplay\Game\Table\GameNpcTagTable;
@@ -80,6 +81,7 @@ final class GameMysqlTables
             GameNpcTagColorTable::class,
             GameNpcTagTable::class,
             GameBestiaryPackTable::class,
+            GameNpcFolderTable::class,
             GameNpcTable::class,
             GameCharacterTable::class,
             GameJoinRequestTable::class,

@@ -26,4 +26,8 @@ export interface GameNpc {
   /** Происхождение экземпляра существа; обычные NPC оставляют поля пустыми. */
   batchId?: number | null;
   creatureId?: number | null;
+  /** Папка НПС; '' — без папки. */
+  folderCode?: string;
+  /** Порядок строки в папке; старые ответы без колонки читаются как 0. */
+  sortOrder?: number;
 }

@@ -3,7 +3,7 @@ import { buildNpcRows } from '@/modules/Roleplay/Game/Utils/npcBatchRows';
 import type { GameNpcListItem } from '@/modules/Roleplay/Game/Dto/GameNpcListItem';
 
 function npc(id: number, batchId: number | null, name = `Волк #${id}`): GameNpcListItem {
-  return { id, name, actualVersion: 1, tags: [], batchId };
+  return { id, name, actualVersion: 1, tags: [], batchId, folderCode: '' };
 }
 
 describe('buildNpcRows', () => {

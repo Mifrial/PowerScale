@@ -378,6 +378,7 @@ final class GamePortFactory
             $spawner,
             new GameNpcVisibility(),
             $bestiaryPacks,
+            (new GameNpcFolderPortFactory())->createFolders($serviceLocator),
         );
     }
 

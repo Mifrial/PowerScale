@@ -62,6 +62,7 @@ final class GameBestiarySpawner
      * @param int $actorUserId Актор для проверки доступа к существу.
      * @param int|null $variationId Вариация пака бестиария.
      * @param bool $acknowledgeLoss Подтверждение потери элементов при материализации.
+     * @param string $folderCode Папка созданных NPC или '' для корня.
      *
      * @return array<string, mixed> npcIds, creatureId, batchId, migration.
      *
@@ -80,6 +81,7 @@ final class GameBestiarySpawner
         int $actorUserId,
         ?int $variationId = null,
         bool $acknowledgeLoss = false,
+        string $folderCode = '',
     ): array {
         $game = $this->games->get($gameId);
         if ($game->isCompleted()) {
@@ -99,7 +101,16 @@ final class GameBestiarySpawner
             );
         }
 
-        $body = $this->body($creatureId, $count, $names, $visibility, $sessionId, $variationId, $acknowledgeLoss);
+        $body = $this->body(
+            $creatureId,
+            $count,
+            $names,
+            $visibility,
+            $sessionId,
+            $variationId,
+            $acknowledgeLoss,
+            $folderCode,
+        );
 
         return $this->execute(
             $game,
@@ -232,6 +243,7 @@ final class GameBestiarySpawner
                 $migration,
                 $acknowledgeLoss,
                 $reservationId,
+                $body['folderCode'] ?? '',
             );
         };
     }
@@ -280,6 +292,7 @@ final class GameBestiarySpawner
      * @param int|null $sessionId Сессия.
      * @param int|null $variationId Вариация пака.
      * @param bool $acknowledgeLoss Подтверждение потери элементов.
+     * @param string $folderCode Папка созданных NPC или '' для корня.
      *
      * @return array<string, mixed> Тело.
      */
@@ -291,6 +304,7 @@ final class GameBestiarySpawner
         ?int $sessionId,
         ?int $variationId = null,
         bool $acknowledgeLoss = false,
+        string $folderCode = '',
     ): array {
         $body = [
             'creatureId' => $creatureId,
@@ -308,6 +322,8 @@ final class GameBestiarySpawner
             $body['acknowledgeLoss'] = true;
         }
 
+        $body += $folderCode !== '' ? ['folderCode' => $folderCode] : [];
+
         return $body;
     }
 
@@ -323,6 +339,7 @@ final class GameBestiarySpawner
      * @param BestiaryMigrationView $migration Отчёт перевода.
      * @param bool $acknowledgeLoss Подтверждение потери элементов.
      * @param int|null $batchId Id reservation.
+     * @param string $folderCode Папка созданных NPC или '' для корня.
      *
      * @return array<string, mixed> Итог.
      *
@@ -338,6 +355,7 @@ final class GameBestiarySpawner
         BestiaryMigrationView $migration,
         bool $acknowledgeLoss,
         ?int $batchId,
+        string $folderCode = '',
     ): array {
         if ($batchId === null) {
             throw new GameInvalidException('Spawn batch was not reserved');
@@ -353,6 +371,7 @@ final class GameBestiarySpawner
                 $visibility,
                 $creature->getId(),
                 $batchId,
+                $folderCode,
             );
             $npcIds[] = $record->getId();
         }

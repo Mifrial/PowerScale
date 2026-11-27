@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameNpcTagFilterService } from '@/modules/Roleplay/Game/Service/GameNpcTagFilterService';
+import { ALL_NPC_FOLDERS } from '@/modules/Roleplay/Game/Constant/NpcFolder/ALL_NPC_FOLDERS';
 
 const service = new GameNpcTagFilterService();
 
@@ -33,5 +34,22 @@ describe('GameNpcTagFilterService', () => {
     expect(query.query).toBeUndefined();
     expect(query.tags).toEqual([]);
     expect(query.cursor).toBeUndefined();
+    expect(query.folderCodes).toBeUndefined();
+  });
+
+  it('мапит «Без папки» в корневой код', () => {
+    expect(service.toListQuery(7, { folder: '' }).folderCodes).toEqual(['']);
+  });
+
+  it('раскрывает выбранную папку до потомков', () => {
+    const folders = [
+      { code: 'town', name: 'Город', description: '', parentCode: '', sortOrder: 0, icon: '' },
+      { code: 'tavern', name: 'Трактир', description: '', parentCode: 'town', sortOrder: 0, icon: '' },
+    ];
+    expect(service.toListQuery(7, { folder: 'town' }, undefined, folders).folderCodes).toEqual(['town', 'tavern']);
+  });
+
+  it('опция «Все папки» снимает фильтр', () => {
+    expect(service.folderCodesOf(ALL_NPC_FOLDERS, [])).toBeUndefined();
   });
 });

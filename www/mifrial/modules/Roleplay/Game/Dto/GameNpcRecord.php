@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 // phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.TooManyConstructorDependencies
-// Плоская строка: каждое поле — отдельная колонка, а не зависимость.
+// phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.TooManyPublicMethods
+// Плоская строка: каждое поле — отдельная колонка и отдельный публичный геттер.
 
 namespace Mifrial\Roleplay\Game\Dto;
 
@@ -27,6 +28,8 @@ final class GameNpcRecord
      * @param array<string, mixed> $visibility Видимость.
      * @param int|null $creatureId Существо-источник или null.
      * @param int|null $batchId Пачка спавна или null.
+     * @param string $folderCode Папка или '' для корня.
+     * @param int $sortOrder Порядок в папке.
      *
      * @return void
      */
@@ -39,6 +42,8 @@ final class GameNpcRecord
         private readonly array $visibility,
         private readonly ?int $creatureId,
         private readonly ?int $batchId,
+        private readonly string $folderCode,
+        private readonly int $sortOrder,
     ) {
     }
 
@@ -59,6 +64,11 @@ final class GameNpcRecord
             throw new GameInvalidException(self::INVALID);
         }
 
+        $sortOrder = $fields['sort_order'] ?? 0;
+        if (!is_int($sortOrder)) {
+            throw new GameInvalidException(self::INVALID);
+        }
+
         return new self(
             GameRowFields::int($fields, 'id', self::INVALID),
             GameRowFields::int($fields, 'game_id', self::INVALID),
@@ -68,6 +78,8 @@ final class GameNpcRecord
             $visibility,
             GameRowFields::nullableInt($fields, 'creature_id', self::INVALID),
             GameRowFields::nullableInt($fields, 'batch_id', self::INVALID),
+            GameRowFields::text($fields, 'folder_code', self::INVALID),
+            $sortOrder,
         );
     }
 
@@ -149,5 +161,25 @@ final class GameNpcRecord
     public function getBatchId(): ?int
     {
         return $this->batchId;
+    }
+
+    /**
+     * Папка NPC или '' для корня.
+     *
+     * @return string Код папки.
+     */
+    public function getFolderCode(): string
+    {
+        return $this->folderCode;
+    }
+
+    /**
+     * Порядок NPC внутри папки.
+     *
+     * @return int Позиция.
+     */
+    public function getSortOrder(): int
+    {
+        return $this->sortOrder;
     }
 }

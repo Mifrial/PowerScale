@@ -1,7 +1,11 @@
 import { GameApiError } from '@/modules/Roleplay/Game/Service/GameApiError';
 import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
 import type { GameNpcRef } from '@/modules/Roleplay/Game/Dto/GameNpcRef';
+import type { GameNpcFolder } from '@/modules/Roleplay/Game/Dto/GameNpcFolder';
+import type { GameNpcFolderListResult } from '@/modules/Roleplay/Game/Dto/GameNpcFolderListResult';
 import type { GameNpcListQuery } from '@/modules/Roleplay/Game/Dto/GameNpcListQuery';
+import type { MoveGameNpcToFolderData } from '@/modules/Roleplay/Game/Dto/MoveGameNpcToFolderData';
+import type { ReorderGameNpcData } from '@/modules/Roleplay/Game/Dto/ReorderGameNpcData';
 import type { GameNpcListResult } from '@/modules/Roleplay/Game/Dto/GameNpcListResult';
 import type { SpawnBestiaryData } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryData';
 import type { SpawnBestiaryResult } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryResult';
@@ -23,6 +27,7 @@ import { SHEET_VISIBLE_SECTIONS } from '@/modules/Roleplay/Character/Constant/Sh
 import { ColorPaletteService } from '@/modules/Core/UI/Service/ColorPaletteService';
 import { needsNpcMigration } from '@/modules/Roleplay/Game/Utils/npcRevision';
 import { fetchGame } from '@/modules/Roleplay/Game/Mock/mockGames';
+import { EXTRAS_NPC_FOLDER } from '@/modules/Roleplay/Game/Constant/NpcFolder/EXTRAS_NPC_FOLDER';
 
 const delay = (ms = 100) => new Promise((r) => setTimeout(r, ms));
 const tagPalette = new ColorPaletteService();
@@ -30,6 +35,16 @@ const tagPalette = new ColorPaletteService();
 const spawnByIdempotencyKey = new Map<string, SpawnBestiaryResult>();
 /** Словарь цветов `(gameId, code)` — один код в игре имеет один цвет у всех NPC. */
 const tagColorByGame = new Map<string, string>();
+/** Дерево папок по игре: мок хранит те же контракты, что game_npc_folder. */
+const npcFoldersByGame = new Map<number, GameNpcFolder[]>();
+/** Стартовые папки демо-игры. */
+const demoNpcFolders: GameNpcFolder[] = [
+  { code: 'town', name: 'Город', description: '', parentCode: '', sortOrder: 0, icon: '' },
+  { code: 'tavern', name: 'Трактир', description: '', parentCode: 'town', sortOrder: 0, icon: '' },
+  { code: 'ruins', name: 'Руины', description: '', parentCode: '', sortOrder: 1, icon: '' },
+];
+/** Стартовое распределение демо-НПС по папкам. */
+const demoNpcFoldersById: Record<number, string> = { 1: 'tavern', 2: 'tavern', 3: 'ruins' };
 
 function tagKey(gameId: number, code: string): string {
   return `${gameId}:${code.toLocaleLowerCase()}`;
@@ -157,7 +172,97 @@ export const gameNpcs: GameNpc[] = [
   },
 ];
 
+for (const npc of gameNpcs) npc.folderCode = demoNpcFoldersById[npc.id] ?? '';
+
 let nextNpcId = Math.max(0, ...gameNpcs.map((npc) => npc.id)) + 1;
+
+function foldersOfGame(gameId: number): GameNpcFolder[] {
+  const existing = npcFoldersByGame.get(gameId);
+  if (existing) return existing;
+  const folders = gameId === 1 ? demoNpcFolders.map((folder) => ({ ...folder })) : [];
+  npcFoldersByGame.set(gameId, folders);
+
+  return folders;
+}
+
+export async function fetchNpcFolders(
+  gameId: number,
+  withCounts = false,
+  _signal?: AbortSignal,
+): Promise<GameNpcFolderListResult> {
+  await delay(80);
+  const counts = new Map<string, number>();
+  if (withCounts) {
+    for (const npc of gameNpcs) {
+      if (npc.gameId !== gameId || !isVisibleToCurrentUser(npc)) continue;
+      const code = npc.folderCode ?? '';
+      counts.set(code, (counts.get(code) ?? 0) + 1);
+    }
+  }
+
+  return {
+    folders: foldersOfGame(gameId).map((folder) => ({
+      ...folder,
+      ...(withCounts ? { count: counts.get(folder.code) ?? 0 } : {}),
+    })),
+  };
+}
+
+export async function saveNpcFolders(gameId: number, folders: GameNpcFolder[], _signal?: AbortSignal): Promise<void> {
+  await delay(120);
+  const known = new Set(folders.map((folder) => folder.code));
+  npcFoldersByGame.set(
+    gameId,
+    folders.map((folder) => ({ ...folder })),
+  );
+  for (const npc of gameNpcs) {
+    if (npc.gameId === gameId && npc.folderCode && !known.has(npc.folderCode)) npc.folderCode = '';
+  }
+}
+
+export async function moveNpcToFolder(
+  gameId: number,
+  data: MoveGameNpcToFolderData,
+  _signal?: AbortSignal,
+): Promise<{ npcId: number; folderCode: string; actualVersion: number }> {
+  await delay(120);
+  if (data.folderCode !== '' && !foldersOfGame(gameId).some((folder) => folder.code === data.folderCode)) {
+    throw new Error('Папка не найдена');
+  }
+  const npc = gameNpcs.find((entry) => entry.id === data.npcId && entry.gameId === gameId);
+  if (!npc) throw new Error('НПС не найден');
+  if (npc.actualVersion !== data.expectedNpcActualVersion) throw new Error('Конфликт версии НПС');
+  if ((npc.folderCode ?? '') === data.folderCode) {
+    return { npcId: npc.id, folderCode: data.folderCode, actualVersion: npc.actualVersion };
+  }
+  npc.folderCode = data.folderCode;
+  npc.actualVersion++;
+
+  return { npcId: npc.id, folderCode: data.folderCode, actualVersion: npc.actualVersion };
+}
+
+export async function reorderNpc(
+  gameId: number,
+  data: ReorderGameNpcData,
+  _signal?: AbortSignal,
+): Promise<{ positions: { npcId: number; sortOrder: number }[] }> {
+  await delay(120);
+  const rows = gameNpcs
+    .filter((npc) => npc.gameId === gameId && (npc.folderCode ?? '') === data.folderCode)
+    .slice()
+    .sort((left, right) => (left.sortOrder ?? 0) - (right.sortOrder ?? 0) || left.id - right.id);
+  const source = rows.find((npc) => npc.id === data.npcId);
+  if (!source) throw new Error('НПС не найден');
+  const rest = rows.filter((npc) => npc.id !== data.npcId);
+  const targetIndex = data.targetNpcId === null ? rest.length : rest.findIndex((npc) => npc.id === data.targetNpcId);
+  const insertAt = targetIndex < 0 ? rest.length : targetIndex + (data.placement === 'after' ? 1 : 0);
+  rest.splice(insertAt, 0, source);
+  rest.forEach((npc, index) => {
+    npc.sortOrder = index;
+  });
+
+  return { positions: rest.map((npc) => ({ npcId: npc.id, sortOrder: npc.sortOrder ?? 0 })) };
+}
 
 export async function fetchNpcs(gameId: number, _signal?: AbortSignal, npcIds?: readonly number[]): Promise<GameNpc[]> {
   await delay(150);
@@ -206,9 +311,11 @@ export async function fetchNpcList(query: GameNpcListQuery, _signal?: AbortSigna
   await delay(150);
   const normalizedQuery = query.query?.trim().toLocaleLowerCase() ?? '';
   const selectedCodes = (query.tags ?? []).map((tag) => tag.trim().toLocaleLowerCase()).filter(Boolean);
+  const folderCodes = query.folderCodes ?? [];
   const filtered = gameNpcs.filter((npc) => {
     if (npc.gameId !== query.gameId) return false;
     if (!isVisibleToCurrentUser(npc)) return false;
+    if (folderCodes.length > 0 && !folderCodes.includes(npc.folderCode ?? '')) return false;
     const codes = npc.tags.map((tag) => tag.code.toLocaleLowerCase());
     if (!selectedCodes.every((code) => codes.includes(code))) return false;
     if (
@@ -238,6 +345,8 @@ export async function fetchNpcList(query: GameNpcListQuery, _signal?: AbortSigna
       spaceCode: npc.version?.spaceCode ?? null,
       batchId: npc.batchId ?? null,
       creatureId: npc.creatureId ?? null,
+      folderCode: npc.folderCode ?? '',
+      sortOrder: npc.sortOrder ?? 0,
     })),
     nextCursor: hasMore ? String(lastId) : null,
   };
@@ -376,6 +485,7 @@ function buildNpc(gameId: number, data: CreateNpcData, status: GameNpc['status']
     proposedBy: null,
     visibility: data.visibility.map((rule) => ({ audience: rule.audience, sections: [...rule.sections] })),
     updatedAt: new Date().toISOString(),
+    folderCode: data.folderCode ?? '',
   };
 }
 
@@ -409,6 +519,19 @@ export async function spawnBestiary(
     });
   }
 
+  const folders = foldersOfGame(gameId);
+  if (!folders.some((folder) => folder.code === EXTRAS_NPC_FOLDER.code)) {
+    const sortOrder = folders.reduce((max, folder) => Math.max(max, folder.sortOrder + 1), 0);
+    folders.push({
+      code: EXTRAS_NPC_FOLDER.code,
+      name: EXTRAS_NPC_FOLDER.name,
+      description: '',
+      parentCode: '',
+      sortOrder,
+      icon: '',
+    });
+  }
+
   const batchId = nextNpcId + 1000;
   const npcIds: number[] = [];
   for (let index = 0; index < data.count; index++) {
@@ -426,6 +549,7 @@ export async function spawnBestiary(
     );
     npc.batchId = batchId;
     npc.creatureId = data.creatureId;
+    npc.folderCode = EXTRAS_NPC_FOLDER.code;
     gameNpcs.push(npc);
     npcIds.push(npc.id);
   }

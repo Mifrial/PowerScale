@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+// phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.TooManyConstructorDependencies
+// Плоский вход action'а: поля JSON, а не зависимости DI.
+
 namespace Mifrial\Roleplay\Game\Dto\Action;
 
 use Mifrial\Core\Kernel\Interface\Action\IActionInput;
@@ -20,6 +23,7 @@ final class GetGameNpcListInput implements IActionInput
      * @param string $cursor Id последней просмотренной сырой строки.
      * @param int $limit Размер страницы 1..200.
      * @param bool $withFacets Запросить подсказки тегов.
+     * @param array<mixed> $folderCodes Коды папок (OR внутри набора).
      *
      * @return void
      */
@@ -30,6 +34,7 @@ final class GetGameNpcListInput implements IActionInput
         public readonly string $cursor = '',
         public readonly int $limit = 50,
         public readonly bool $withFacets = false,
+        public readonly array $folderCodes = [],
     ) {
     }
 }

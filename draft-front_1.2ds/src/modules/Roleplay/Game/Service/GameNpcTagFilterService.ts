@@ -1,8 +1,11 @@
 import type { FilterValue } from '@/modules/Core/UI/Dto/Filter/Values/FilterValue';
+import type { GameNpcFolder } from '@/modules/Roleplay/Game/Dto/GameNpcFolder';
 import type { GameNpcListQuery } from '@/modules/Roleplay/Game/Dto/GameNpcListQuery';
 import type { GameNpcTag } from '@/modules/Roleplay/Game/Dto/GameNpcTag';
+import { ALL_NPC_FOLDERS } from '@/modules/Roleplay/Game/Constant/NpcFolder/ALL_NPC_FOLDERS';
+import { npcFolderTreeService } from '@/modules/Roleplay/Game/Service/Instance/npcFolderTreeService';
 
-/** Работа с тегами-фильтрами и подсказками списка НПС. */
+/** Работа с фильтрами списка НПС: теги, папки и подсказки. */
 export class GameNpcTagFilterService {
   /** Добавляет или убирает код тега в наборе выбранных. */
   toggle(selected: readonly string[], code: string): string[] {
@@ -19,15 +22,30 @@ export class GameNpcTagFilterService {
     return selected.includes(code);
   }
 
-  /** Мапит модель FilterBar в запрос списка НПС: `q` → подстрока, `tags` → коды (AND). */
-  toListQuery(gameId: number, model: Record<string, FilterValue>, cursor?: string): GameNpcListQuery {
+  /** Выбранную папку поиск раскрывает до потомков; '' — только НПС без папки. */
+  folderCodesOf(value: FilterValue | undefined, folders: readonly GameNpcFolder[]): string[] | undefined {
+    if (typeof value !== 'string' || value === ALL_NPC_FOLDERS) return undefined;
+    if (value === '') return [''];
+
+    return npcFolderTreeService.descendantCodes(folders, value);
+  }
+
+  /** Мапит модель FilterBar в запрос списка НПС: `q` → подстрока, `tags` → коды (AND), `folder` → папки (OR). */
+  toListQuery(
+    gameId: number,
+    model: Record<string, FilterValue>,
+    cursor?: string,
+    folders: readonly GameNpcFolder[] = [],
+  ): GameNpcListQuery {
     const text = model.q;
     const codes = model.tags;
+    const folderCodes = this.folderCodesOf(model.folder, folders);
 
     return {
       gameId,
       query: typeof text === 'string' && text.trim() ? text.trim() : undefined,
       tags: Array.isArray(codes) ? [...codes] : undefined,
+      ...(folderCodes === undefined ? {} : { folderCodes }),
       cursor,
       limit: 50,
       withFacets: true,

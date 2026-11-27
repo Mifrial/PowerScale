@@ -1631,7 +1631,7 @@ function mergeBattleNpcSheets(
   ];
   for (const row of npcRows) {
     if (!byId.has(row.id)) {
-      byId.set(row.id, toLegacyNpc({ id: row.id, name: row.name, actualVersion: 0, tags: [] }));
+      byId.set(row.id, toLegacyNpc({ id: row.id, name: row.name, actualVersion: 0, tags: [], folderCode: '' }));
     }
   }
 

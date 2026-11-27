@@ -22,6 +22,8 @@ import type { GameMemberRole } from '@/modules/Roleplay/Game/Enum/GameMemberRole
 import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
 import type { GameNpcRef } from '@/modules/Roleplay/Game/Dto/GameNpcRef';
 import type { CreateNpcData } from '@/modules/Roleplay/Game/Dto/CreateNpcData';
+import type { MoveGameNpcToFolderData } from '@/modules/Roleplay/Game/Dto/MoveGameNpcToFolderData';
+import type { ReorderGameNpcData } from '@/modules/Roleplay/Game/Dto/ReorderGameNpcData';
 import type { UpdateNpcData } from '@/modules/Roleplay/Game/Dto/UpdateNpcData';
 import type { NpcMassTranslateBatch } from '@/modules/Roleplay/Game/Dto/NpcMassTranslateBatch';
 import type { NpcMassTranslateSkip } from '@/modules/Roleplay/Game/Dto/NpcMassTranslateSkip';
@@ -70,6 +72,8 @@ import type { GameRuntimeEntityBatchResult } from '@/modules/Roleplay/Game/Dto/G
 import type { GameRuntimeEntityProjection } from '@/modules/Roleplay/Game/Dto/GameRuntimeEntityProjection';
 import type { GameNpcListItem } from '@/modules/Roleplay/Game/Dto/GameNpcListItem';
 import type { GameNpcTag } from '@/modules/Roleplay/Game/Dto/GameNpcTag';
+import type { GameNpcFolder } from '@/modules/Roleplay/Game/Dto/GameNpcFolder';
+import type { GameNpcFolderListResult } from '@/modules/Roleplay/Game/Dto/GameNpcFolderListResult';
 import type { GameNpcListQuery } from '@/modules/Roleplay/Game/Dto/GameNpcListQuery';
 import type { GameNpcListResult } from '@/modules/Roleplay/Game/Dto/GameNpcListResult';
 import type { BestiaryPackAttachment } from '@/modules/Roleplay/Game/Dto/BestiaryPackAttachment';
@@ -511,6 +515,7 @@ export class GameApi implements IGameApi {
     const payload: Record<string, unknown> = { gameId: query.gameId };
     if (query.query) payload.query = query.query;
     if (query.tags?.length) payload.tags = query.tags;
+    if (query.folderCodes?.length) payload.folderCodes = query.folderCodes;
     if (query.limit !== undefined) payload.limit = query.limit;
     if (query.cursor !== undefined) payload.cursor = query.cursor;
     if (query.withFacets) payload.withFacets = true;
@@ -527,6 +532,57 @@ export class GameApi implements IGameApi {
     }
 
     return result;
+  }
+
+  async getNpcFolders(gameId: number, withCounts = false, signal?: AbortSignal): Promise<GameNpcFolderListResult> {
+    const data = await this.requireData<Record<string, unknown>>('game.getNpcFolders', { gameId, withCounts }, signal);
+    const rows = Array.isArray(data.folders) ? data.folders : [];
+
+    return { folders: rows.map((row) => this.npcFolderOf(row)) };
+  }
+
+  async saveNpcFolders(gameId: number, folders: GameNpcFolder[], signal?: AbortSignal): Promise<void> {
+    const res = await this.engine.runAction<unknown>('game.saveNpcFolders', { gameId, folders }, signal);
+    if (res.error) throw GameApiError.fromActionError(res.error);
+  }
+
+  async moveNpcToFolder(
+    gameId: number,
+    data: MoveGameNpcToFolderData,
+    signal?: AbortSignal,
+  ): Promise<{ npcId: number; folderCode: string; actualVersion: number }> {
+    const res = await this.engine.runAction<Record<string, unknown>>(
+      'game.moveNpcToFolder',
+      { gameId, ...data },
+      signal,
+    );
+    if (res.error) throw GameApiError.fromActionError(res.error);
+    if (!res.data) throw new Error('Move npc to folder failed');
+
+    return {
+      npcId: Number(res.data.npcId),
+      folderCode: typeof res.data.folderCode === 'string' ? res.data.folderCode : '',
+      actualVersion: Number(res.data.actualVersion ?? 0),
+    };
+  }
+
+  async reorderNpc(
+    gameId: number,
+    data: ReorderGameNpcData,
+    signal?: AbortSignal,
+  ): Promise<{ positions: { npcId: number; sortOrder: number }[] }> {
+    const res = await this.engine.runAction<Record<string, unknown>>('game.reorderNpc', { gameId, ...data }, signal);
+    if (res.error) throw GameApiError.fromActionError(res.error);
+    if (!res.data) throw new Error('Reorder npc failed');
+    const rows = Array.isArray(res.data.positions) ? res.data.positions : [];
+
+    return {
+      positions: rows.map((row) => {
+        const record = row && typeof row === 'object' ? (row as Record<string, unknown>) : {};
+
+        return { npcId: Number(record.npcId), sortOrder: Number(record.sortOrder ?? 0) };
+      }),
+    };
   }
 
   async getRoster(query: { gameId: number }, signal?: AbortSignal): Promise<GameRoster> {
@@ -606,6 +662,7 @@ export class GameApi implements IGameApi {
         name: data.name,
         visibility: { scope: 'all', userIds: [], sections: [] },
         tags: data.tags,
+        folderCode: data.folderCode ?? '',
       },
       signal,
     );
@@ -991,11 +1048,12 @@ export class GameApi implements IGameApi {
     for (const [key, raw] of Object.entries(debt)) {
       if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) continue;
       const slot = raw as Record<string, unknown>;
-      // Касание ведёт долг удара, но оплачивается как сотворение: его тоже
-      // нужно продолжить из окна «Продолжить/Бросить». Прочие удары и
-      // действия остаются в своих окнах.
+      // Долг действия и шага процесса продолжается общим окном
+      // «Продолжить/Сорвать»: без него слот нельзя ни оплатить, ни увидеть.
+      // Касание ведёт долг удара, но оплачивается как сотворение. Обычный
+      // удар остаётся окну удара.
       const spellCode = this.debtSpellCode(slot);
-      if (slot.kind !== 'spell' && spellCode === null) continue;
+      if (slot.kind !== 'spell' && slot.kind !== 'action' && spellCode === null) continue;
       const remaining = typeof slot.remaining === 'number' ? slot.remaining : 0;
       sessions[key as CombatEntityKey] = {
         gameId,
@@ -1878,6 +1936,21 @@ export class GameApi implements IGameApi {
     };
   }
 
+  /** Папка NPC из ответа game.getNpcFolders. */
+  private npcFolderOf(row: unknown): GameNpcFolder {
+    const record = row && typeof row === 'object' ? (row as Record<string, unknown>) : {};
+
+    return {
+      code: typeof record.code === 'string' ? record.code : '',
+      name: typeof record.name === 'string' ? record.name : '',
+      description: typeof record.description === 'string' ? record.description : '',
+      parentCode: typeof record.parentCode === 'string' ? record.parentCode : '',
+      sortOrder: typeof record.sortOrder === 'number' ? record.sortOrder : 0,
+      icon: typeof record.icon === 'string' ? record.icon : '',
+      ...(typeof record.count === 'number' ? { count: record.count } : {}),
+    };
+  }
+
   /** Строка списка NPC: id, имя, CAS и теги с цветами. */
   private npcListItemOf(row: unknown): GameNpcListItem {
     const record = row && typeof row === 'object' ? (row as Record<string, unknown>) : {};
@@ -1891,6 +1964,8 @@ export class GameApi implements IGameApi {
       spaceCode: typeof record.spaceCode === 'string' ? record.spaceCode : null,
       batchId: typeof record.batchId === 'number' ? record.batchId : null,
       creatureId: typeof record.creatureId === 'number' ? record.creatureId : null,
+      folderCode: typeof record.folderCode === 'string' ? record.folderCode : '',
+      sortOrder: typeof record.sortOrder === 'number' ? record.sortOrder : 0,
     };
   }
 
@@ -2009,6 +2084,8 @@ export class GameApi implements IGameApi {
       proposedBy: this.npcProposedByOf(record.proposedBy),
       visibility: this.npcVisibilityOf(record.visibility),
       updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : '',
+      folderCode: typeof record.folderCode === 'string' ? record.folderCode : '',
+      sortOrder: typeof record.sortOrder === 'number' ? record.sortOrder : 0,
     };
   }
 

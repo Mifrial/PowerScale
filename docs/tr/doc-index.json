@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 408,
-        "plans": 278,
+        "documents": 409,
+        "plans": 279,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 8,
             "specs": 22,
-            "tr": 310,
+            "tr": 311,
             "tz": 2
         },
         "byZoneState": {
@@ -71,11 +71,11 @@
             },
             "tr": {
                 "нет": 27,
-                "СДЕЛАНО": 192,
+                "СДЕЛАНО": 193,
                 "ОТЛОЖЕН": 4,
-                "В РАБОТЕ": 17,
+                "В РАБОТЕ": 18,
                 "ЧАСТИЧНО": 43,
-                "ПЛАН": 13,
+                "ПЛАН": 12,
                 "СНИМОК": 13,
                 "ОТМЕНЁН": 1
             },
@@ -87,9 +87,9 @@
         "byState": {
             "СНИМОК": 70,
             "нет": 58,
-            "СДЕЛАНО": 194,
-            "ПЛАН": 16,
-            "В РАБОТЕ": 18,
+            "СДЕЛАНО": 195,
+            "ПЛАН": 15,
+            "В РАБОТЕ": 19,
             "ОТЛОЖЕН": 8,
             "ЧАСТИЧНО": 43,
             "ОТМЕНЁН": 1
@@ -239,19 +239,19 @@
             }
         },
         "Roleplay/Game": {
-            "docs": 57,
+            "docs": 58,
             "state": {
                 "СНИМОК": 4,
                 "ЧАСТИЧНО": 3,
                 "СДЕЛАНО": 46,
                 "ОТМЕНЁН": 1,
-                "В РАБОТЕ": 2,
+                "В РАБОТЕ": 3,
                 "нет": 1
             },
             "layer": {
-                "PHP": 49,
-                "VUE": 17,
-                "МОК": 8
+                "PHP": 50,
+                "VUE": 18,
+                "МОК": 9
             }
         },
         "Roleplay/Keyword": {
@@ -341,17 +341,17 @@
             "state": {
                 "СНИМОК": 62,
                 "нет": 47,
-                "СДЕЛАНО": 28,
-                "ПЛАН": 7,
+                "СДЕЛАНО": 29,
+                "ПЛАН": 6,
                 "В РАБОТЕ": 5,
                 "ОТЛОЖЕН": 5,
                 "ЧАСТИЧНО": 7
             },
             "layer": {
-                "PHP": 25,
-                "НИГДЕ": 9,
-                "VUE": 31,
-                "МОК": 17
+                "PHP": 26,
+                "НИГДЕ": 8,
+                "VUE": 32,
+                "МОК": 18
             }
         }
     },
@@ -2803,7 +2803,8 @@
                 "docs/tr/bestiary-concept.md",
                 "docs/tr/bestiary-plan-07.md",
                 "docs/tr/bestiary-plan-08.md",
-                "docs/tr/bestiary-plan-09.md"
+                "docs/tr/bestiary-plan-09.md",
+                "docs/tr/game-plan-50-npc-folders.md"
             ]
         },
         {
@@ -2853,7 +2854,8 @@
             "linksCount": 1,
             "brokenLinks": [],
             "backlinks": [
-                "docs/tr/bestiary-plan-06.md"
+                "docs/tr/bestiary-plan-06.md",
+                "docs/tr/game-plan-50-npc-folders.md"
             ]
         },
         {
@@ -2902,7 +2904,8 @@
             "linksCount": 0,
             "brokenLinks": [],
             "backlinks": [
-                "docs/tr/bestiary-concept.md"
+                "docs/tr/bestiary-concept.md",
+                "docs/tr/game-plan-50-npc-folders.md"
             ]
         },
         {
@@ -4153,6 +4156,7 @@
                 "docs/tr/game-plan-47-npc-tags.md",
                 "docs/tr/game-plan-48-npc-tag-colors.md",
                 "docs/tr/game-plan-49-mass-npc-translate.md",
+                "docs/tr/game-plan-50-npc-folders.md",
                 "docs/tr/game-roadmap.md"
             ]
         },
@@ -4310,6 +4314,7 @@
                 "docs/tr/game-plan-14.md",
                 "docs/tr/game-plan-17.md",
                 "docs/tr/game-plan-21.md",
+                "docs/tr/game-plan-50-npc-folders.md",
                 "docs/tr/game-roadmap.md"
             ]
         },
@@ -4552,6 +4557,7 @@
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/game-plan-22.md",
+                "docs/tr/game-plan-50-npc-folders.md",
                 "docs/tr/game-roadmap.md"
             ]
         },
@@ -5120,8 +5126,8 @@
             ],
             "basis": "PHP",
             "date": null,
-            "bytes": 95853,
-            "lines": 1065,
+            "bytes": 98998,
+            "lines": 1093,
             "modules": [
                 "Roleplay/Game"
             ],
@@ -5130,7 +5136,8 @@
             "backlinks": [
                 "docs/tr/game-plan-45-strike-phases.md",
                 "docs/tr/game-roadmap.md",
-                "docs/tr/rule-content-plan-16-melee-tactics.md"
+                "docs/tr/rule-content-plan-16-melee-tactics.md",
+                "docs/tr/teron-plan-03-trance.md"
             ]
         },
         {
@@ -5253,6 +5260,7 @@
                 "docs/tr/bestiary-plan-05.md",
                 "docs/tr/game-plan-06.md",
                 "docs/tr/game-plan-48-npc-tag-colors.md",
+                "docs/tr/game-plan-50-npc-folders.md",
                 "docs/tr/game-roadmap.md"
             ]
         },
@@ -5280,6 +5288,7 @@
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/bestiary-concept.md",
+                "docs/tr/game-plan-50-npc-folders.md",
                 "docs/tr/game-roadmap.md"
             ]
         },
@@ -5313,6 +5322,32 @@
             ]
         },
         {
+            "path": "docs/tr/game-plan-50-npc-folders.md",
+            "title": "План 50 — папки NPC в игре и выбор НПС в инициативе",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~, 2026-11-27 — реализация всех слоёв и тестов закончена; ручная проверка и полный гейт впереди.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-27",
+            "bytes": 56585,
+            "lines": 456,
+            "modules": [
+                "Roleplay/Game"
+            ],
+            "linksCount": 13,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/game-roadmap.md"
+            ]
+        },
+        {
             "path": "docs/tr/game-roadmap.md",
             "title": "Нарезка Roleplay/Game",
             "zone": "tr",
@@ -5323,12 +5358,12 @@
             "layers": [],
             "basis": null,
             "date": "2026-10-05",
-            "bytes": 56991,
-            "lines": 521,
+            "bytes": 58523,
+            "lines": 523,
             "modules": [
                 "Roleplay/Game"
             ],
-            "linksCount": 46,
+            "linksCount": 47,
             "brokenLinks": [],
             "backlinks": [
                 "docs/review/plan-game-plan-29-physical-profiles-2026-10-11.md",
@@ -5375,6 +5410,7 @@
                 "docs/tr/game-plan-47-npc-tags.md",
                 "docs/tr/game-plan-48-npc-tag-colors.md",
                 "docs/tr/game-plan-49-mass-npc-translate.md",
+                "docs/tr/game-plan-50-npc-folders.md",
                 "docs/tr/mechanic-roadmap.md"
             ]
         },
@@ -6978,6 +7014,7 @@
                 "docs/tr/game-plan-47-npc-tags.md",
                 "docs/tr/game-plan-48-npc-tag-colors.md",
                 "docs/tr/game-plan-49-mass-npc-translate.md",
+                "docs/tr/game-plan-50-npc-folders.md",
                 "docs/tr/game-roadmap.md",
                 "docs/tr/game-space-fork-plan-01.md",
                 "docs/tr/image-plan-01.md",
@@ -8082,7 +8119,7 @@
             ],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 34797,
+            "bytes": 35009,
             "lines": 267,
             "modules": [
                 "Roleplay/Rule"
@@ -10404,12 +10441,14 @@
             "stateSource": "token",
             "statusRaw": "~СНИМОК~ — детализированный разбор; канон — [teron-concept.md](teron-concept.md).",
             "layers": [
-                "НИГДЕ"
+                "PHP",
+                "VUE",
+                "МОК"
             ],
             "basis": "МОК",
             "date": null,
-            "bytes": 8219,
-            "lines": 59,
+            "bytes": 11356,
+            "lines": 65,
             "modules": [],
             "linksCount": 5,
             "brokenLinks": [],
@@ -10476,7 +10515,7 @@
             "kind": "canon",
             "state": "ЧАСТИЧНО",
             "stateSource": "token",
-            "statusRaw": "~ЧАСТИЧНО~ — концепт согласован 2026-11-21; T0 (ревизия 79) и T1 (ревизии 83–85) реализованы, T2–T5 запланированы.",
+            "statusRaw": "~ЧАСТИЧНО~ — концепт согласован 2026-11-21; T0 (ревизия 79), T1 (ревизии 83–85) и T2 (ревизия 86) реализованы; T3–T5 запланированы.",
             "layers": [
                 "PHP",
                 "VUE",
@@ -10484,8 +10523,8 @@
             ],
             "basis": "МОК",
             "date": "2026-11-21",
-            "bytes": 16290,
-            "lines": 131,
+            "bytes": 17384,
+            "lines": 133,
             "modules": [],
             "linksCount": 6,
             "brokenLinks": [],
@@ -10558,20 +10597,20 @@
             "title": "T2 — Эльфийский транс",
             "zone": "tr",
             "kind": "plan",
-            "state": "ПЛАН",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~ПЛАН~, 2026-11-25 — написан после T1 (ревизии 83–85) и закрытия G1/G2a/G2b/G3 в [`state-model-plan-02-integration-gaps.md`](state-model-plan-02-integration-gaps.md). Решения Q54–Q58 приняты.",
+            "statusRaw": "~СДЕЛАНО~, 2026-11-26 — ревизия 86 опубликована (space 13, head 86). Решения Q54–Q61 реализованы в PHP, TS и моках; миграция 86 добавила состояние, процесс, служебные карточки, три дочерние проверки и признаки `pain`/`emotion`/`desire`/`fear`.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-11-25",
-            "bytes": 23526,
-            "lines": 218,
+            "date": "2026-11-26",
+            "bytes": 55448,
+            "lines": 292,
             "modules": [],
-            "linksCount": 6,
+            "linksCount": 7,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/teron-concept-02-trance.md",
@@ -10586,7 +10625,7 @@
             "kind": "plan",
             "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~ — T0 закрыт 2026-11-22, T1 закрыт 2026-11-25; открыт T2 (Транс).",
+            "statusRaw": "~В РАБОТЕ~ — T0 закрыт 2026-11-22, T1 закрыт 2026-11-25, T2 (Транс) закрыт 2026-11-26 ревизией 86; следующий — T3.",
             "layers": [
                 "PHP",
                 "VUE",
@@ -10594,8 +10633,8 @@
             ],
             "basis": "МОК",
             "date": "2026-11-22",
-            "bytes": 11357,
-            "lines": 74,
+            "bytes": 16462,
+            "lines": 83,
             "modules": [],
             "linksCount": 4,
             "brokenLinks": [],

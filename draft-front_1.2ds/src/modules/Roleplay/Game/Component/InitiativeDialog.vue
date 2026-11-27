@@ -45,6 +45,10 @@ import { bestiaryPickerSources } from '@/modules/Roleplay/Game/Utils/bestiaryPic
 
 /** Динамический импорт: Game не тянет Component бестиария статически. */
 const BestiaryPicker = defineAsyncComponent(() => import('@/modules/Roleplay/Bestiary/Component/BestiaryPicker.vue'));
+/** Динамический импорт: слайдер НПС живёт рядом с вкладкой НПС. */
+const NpcSelectSlider = defineAsyncComponent(
+  () => import('@/modules/Roleplay/Game/Component/Detail/NpcSelectSlider.vue'),
+);
 
 /**
  * Окно проверки на инициативу (ТР §8 «Чат игры»): выбор участников (персонажи + НПС),
@@ -115,6 +119,7 @@ const rolling = ref(false);
 const error = ref<string | null>(null);
 const pickerOpen = ref(false);
 const pickerSources = ref<BestiaryPackPickerSource[]>([]);
+const npcSelectOpen = ref(false);
 
 async function loadPacks(): Promise<void> {
   try {
@@ -138,6 +143,19 @@ async function onCreaturesSpawned(): Promise<void> {
   await loadCandidates(candidateQuery.value);
 }
 
+function onNpcsSelected(candidates: GameParticipantCandidate[]): void {
+  for (const candidate of candidates) {
+    if (!candidateSummaries.value.some((item) => item.entityKey === candidate.entityKey)) {
+      candidateSummaries.value = [...candidateSummaries.value, candidate];
+    }
+    if (!selectedIds.value.includes(candidate.entityKey)) {
+      selectedIds.value = [...selectedIds.value, candidate.entityKey];
+    }
+    addEntry(candidate.entityKey);
+  }
+  if (candidates.length > 0) void hydrateSelectedEntries();
+}
+
 const poolDefaults = computed(() => rollPoolDefaults(props.rules));
 const defaultCharacteristicCode = computed(() => gameInitiativeSpecService.defaultCharacteristicCode(props.rules));
 
@@ -157,37 +175,16 @@ const candidates = computed<CandidateOption[]>(() =>
   }),
 );
 
-const candidateSelectItems = computed(() => {
-  const characterItems = candidates.value
+/** Автокомплит — только персонажи; НПС выбираются отдельным слайдером. */
+const candidateSelectItems = computed(() =>
+  candidates.value
     .filter((candidate) => candidate.participant.kind === 'character')
     .map((candidate) => ({
       value: candidate.participant.id,
       title: candidate.participant.name,
       kind: candidate.participant.kind,
-    }));
-  const npcItems = candidates.value
-    .filter((candidate) => candidate.participant.kind === 'npc')
-    .map((candidate) => ({
-      value: candidate.participant.id,
-      title: candidate.participant.name,
-      kind: candidate.participant.kind,
-    }));
-
-  return [
-    ...characterItems,
-    ...(characterItems.length > 0 && npcItems.length > 0
-      ? [
-          {
-            value: '__initiative-npc-divider__',
-            title: 'НПС',
-            kind: 'divider' as const,
-            props: { disabled: true },
-          },
-        ]
-      : []),
-    ...npcItems,
-  ];
-});
+    })),
+);
 
 watch(
   () => props.open,
@@ -251,41 +248,12 @@ function characterRosterCandidates(): GameParticipantCandidate[] {
     }));
 }
 
-function npcRosterCandidatesFrom(rows: { id: number; name: string; status?: string }[]): GameParticipantCandidate[] {
-  return rows
-    .filter((npc) => npc.status !== 'proposed' && Number.isFinite(npc.id) && npc.id > 0)
-    .map((npc) => ({
-      entityKey: `npc:${npc.id}` as CombatEntityKey,
-      kind: 'npc' as const,
-      id: npc.id,
-      name: npc.name,
-      status: 'active' as const,
-      availability: 'admissible' as const,
-    }));
-}
-
 async function phpRosterCandidates(query: string): Promise<GameParticipantCandidate[]> {
   const needle = query.trim().toLocaleLowerCase();
-  const characters = characterRosterCandidates().filter(
-    (candidate) => needle === '' || candidate.name.toLocaleLowerCase().includes(needle),
-  );
-  let npcs = npcRosterCandidatesFrom(props.npcs).filter(
-    (candidate) => needle === '' || candidate.name.toLocaleLowerCase().includes(needle),
-  );
-  if (needle !== '') {
-    try {
-      const summaries = await getGameApi().getNpcList({
-        gameId: props.gameId,
-        query: query.trim(),
-        limit: 50,
-      });
-      npcs = npcRosterCandidatesFrom(summaries.items);
-    } catch {
-      // props.npcs already filtered
-    }
-  }
 
-  return [...characters, ...npcs];
+  return characterRosterCandidates().filter(
+    (candidate) => needle === '' || candidate.name.toLocaleLowerCase().includes(needle),
+  );
 }
 
 async function loadCandidates(query: string, append = false): Promise<void> {
@@ -736,6 +704,15 @@ async function roll(): Promise<void> {
         <v-btn size="small" variant="tonal" prepend-icon="mdi-account-group" @click="openPicker">
           Создать существо
         </v-btn>
+        <v-btn
+          size="small"
+          variant="tonal"
+          prepend-icon="mdi-folder-account-outline"
+          class="ml-2"
+          @click="npcSelectOpen = true"
+        >
+          Выбрать НПС
+        </v-btn>
       </v-card-title>
       <v-card-text>
         <v-autocomplete
@@ -757,13 +734,6 @@ async function roll(): Promise<void> {
           @update:search="onCandidateQueryChange"
           @update:menu="onCandidateMenuChange"
         >
-          <template #item="{ props: itemProps, item }">
-            <template v-if="item.raw.kind === 'divider'">
-              <v-divider />
-              <v-list-subheader>{{ item.raw.title }}</v-list-subheader>
-            </template>
-            <v-list-item v-else v-bind="itemProps" />
-          </template>
         </v-autocomplete>
         <v-btn
           v-if="candidateNextCursor"
@@ -912,6 +882,8 @@ async function roll(): Promise<void> {
     :packs="pickerSources"
     @spawned="onCreaturesSpawned"
   />
+
+  <NpcSelectSlider v-if="npcSelectOpen" v-model:open="npcSelectOpen" :game-id="props.gameId" @select="onNpcsSelected" />
 </template>
 
 <style scoped>

@@ -56,7 +56,11 @@ import type { CurrentSpeed } from '@/modules/Roleplay/Game/Dto/CurrentSpeed';
 import type { GameRuntimeEntityBatchRequest } from '@/modules/Roleplay/Game/Dto/GameRuntimeEntityBatchRequest';
 import type { GameRuntimeEntityBatchResult } from '@/modules/Roleplay/Game/Dto/GameRuntimeEntityBatchResult';
 import type { GameRuntimeEntityProjection } from '@/modules/Roleplay/Game/Dto/GameRuntimeEntityProjection';
+import type { GameNpcFolder } from '@/modules/Roleplay/Game/Dto/GameNpcFolder';
+import type { GameNpcFolderListResult } from '@/modules/Roleplay/Game/Dto/GameNpcFolderListResult';
 import type { GameNpcListQuery } from '@/modules/Roleplay/Game/Dto/GameNpcListQuery';
+import type { MoveGameNpcToFolderData } from '@/modules/Roleplay/Game/Dto/MoveGameNpcToFolderData';
+import type { ReorderGameNpcData } from '@/modules/Roleplay/Game/Dto/ReorderGameNpcData';
 import type { GameNpcListResult } from '@/modules/Roleplay/Game/Dto/GameNpcListResult';
 import type { SpawnBestiaryData } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryData';
 import type { SpawnBestiaryResult } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryResult';
@@ -167,6 +171,19 @@ export interface IGameApi {
     signal?: AbortSignal,
   ): Promise<GameJoinRequest>;
   getNpcList(query: GameNpcListQuery, signal?: AbortSignal): Promise<GameNpcListResult>;
+  getNpcFolders(gameId: number, withCounts?: boolean, signal?: AbortSignal): Promise<GameNpcFolderListResult>;
+  saveNpcFolders(gameId: number, folders: GameNpcFolder[], signal?: AbortSignal): Promise<void>;
+  moveNpcToFolder(
+    gameId: number,
+    data: MoveGameNpcToFolderData,
+    signal?: AbortSignal,
+  ): Promise<{ npcId: number; folderCode: string; actualVersion: number }>;
+  /** Меняет порядок НПС внутри папки; возвращает новые позиции. */
+  reorderNpc(
+    gameId: number,
+    data: ReorderGameNpcData,
+    signal?: AbortSignal,
+  ): Promise<{ positions: { npcId: number; sortOrder: number }[] }>;
   getParticipantCandidates(
     query: GameParticipantCandidateQuery,
     signal?: AbortSignal,

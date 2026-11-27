@@ -19,6 +19,7 @@ use Mifrial\Roleplay\Game\Schema\GameChronicleSchema;
 use Mifrial\Roleplay\Game\Schema\GameCommandSchema;
 use Mifrial\Roleplay\Game\Schema\GameDeliverySchema;
 use Mifrial\Roleplay\Game\Schema\GameEconomySchema;
+use Mifrial\Roleplay\Game\Schema\GameNpcFolderSchema;
 use Mifrial\Roleplay\Game\Schema\GameNpcTagColorSchema;
 use Mifrial\Roleplay\Game\Schema\GameNpcTagSchema;
 use Mifrial\Roleplay\Game\Schema\GameProcessSchema;
@@ -63,6 +64,7 @@ final class GameModuleSetup implements IModuleSetup
             GameDeliverySchema::getTableClasses(),
             GameNpcTagSchema::getTableClasses(),
             GameNpcTagColorSchema::getTableClasses(),
+            GameNpcFolderSchema::getTableClasses(),
             GameBestiaryPackSchema::getTableClasses(),
         );
     }
@@ -79,6 +81,7 @@ final class GameModuleSetup implements IModuleSetup
             new AlignGameActionColumnsStep($this->smartTableGateway),
             new AlignGameActionStrikeColumnsStep($this->smartTableGateway),
             new AlignGameBattleColumnsStep($this->smartTableGateway),
+            new AlignGameNpcColumnsStep($this->smartTableGateway),
         ];
     }
 }

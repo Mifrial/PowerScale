@@ -49,6 +49,7 @@ use Mifrial\Roleplay\Game\Action\GetGameJoinRequestsAction;
 use Mifrial\Roleplay\Game\Action\GetGameListAction;
 use Mifrial\Roleplay\Game\Action\GetGameMemberListAction;
 use Mifrial\Roleplay\Game\Action\GetGameNpcAction;
+use Mifrial\Roleplay\Game\Action\GetGameNpcFoldersAction;
 use Mifrial\Roleplay\Game\Action\GetGameNpcListAction;
 use Mifrial\Roleplay\Game\Action\GetGameRosterAction;
 use Mifrial\Roleplay\Game\Action\GetGameSheetsAction;
@@ -58,10 +59,12 @@ use Mifrial\Roleplay\Game\Action\GetMyGameInvitationsAction;
 use Mifrial\Roleplay\Game\Action\InviteGameAction;
 use Mifrial\Roleplay\Game\Action\JoinGameWhitelistAction;
 use Mifrial\Roleplay\Game\Action\LeaveGameCharacterAction;
+use Mifrial\Roleplay\Game\Action\MoveGameNpcToFolderAction;
 use Mifrial\Roleplay\Game\Action\PreviewGameNpcTranslationAction;
 use Mifrial\Roleplay\Game\Action\ProposeGameCheckAction;
 use Mifrial\Roleplay\Game\Action\RejectGameCharacterAction;
 use Mifrial\Roleplay\Game\Action\RemoveGameMemberAction;
+use Mifrial\Roleplay\Game\Action\ReorderGameNpcAction;
 use Mifrial\Roleplay\Game\Action\ReplaceGameShopAction;
 use Mifrial\Roleplay\Game\Action\RequestGameJoinAction;
 use Mifrial\Roleplay\Game\Action\ResolveGameStrikeWindowAction;
@@ -71,6 +74,7 @@ use Mifrial\Roleplay\Game\Action\ReturnGameCharacterAction;
 use Mifrial\Roleplay\Game\Action\ReviseGameCheckAction;
 use Mifrial\Roleplay\Game\Action\RollGameInitiativeAction;
 use Mifrial\Roleplay\Game\Action\RunGameActionAction;
+use Mifrial\Roleplay\Game\Action\SaveGameNpcFoldersAction;
 use Mifrial\Roleplay\Game\Action\SetGameBattleRosterAction;
 use Mifrial\Roleplay\Game\Action\SetGameCharacterBonusAction;
 use Mifrial\Roleplay\Game\Action\SetGameCharacterSectionVisibilityAction;
@@ -108,6 +112,8 @@ use Mifrial\Roleplay\Game\Service\GameCheckPortFactory;
 use Mifrial\Roleplay\Game\Service\GameChroniclePortFactory;
 use Mifrial\Roleplay\Game\Service\GameEconomyPortFactory;
 use Mifrial\Roleplay\Game\Service\GameManualSheetPortFactory;
+use Mifrial\Roleplay\Game\Service\GameNpcCreateHttp;
+use Mifrial\Roleplay\Game\Service\GameNpcFolderPortFactory;
 use Mifrial\Roleplay\Game\Service\GamePortFactory;
 use Mifrial\Roleplay\Game\Service\GameProcessPortFactory;
 use Mifrial\Roleplay\Game\Service\GameProjectionPortFactory;
@@ -430,7 +436,10 @@ return [
             return new StopGameSessionAction((new GamePortFactory())->createSessionHttp($serviceLocator));
         },
         CreateGameNpcAction::class => static function (IServiceLocator $serviceLocator): CreateGameNpcAction {
-            return new CreateGameNpcAction((new GamePortFactory())->createNpcHttp($serviceLocator));
+            return new CreateGameNpcAction(new GameNpcCreateHttp(
+                (new GamePortFactory())->createNpcHttp($serviceLocator),
+                (new GameNpcFolderPortFactory())->createFolders($serviceLocator),
+            ));
         },
         SpawnBestiaryBatchAction::class => static function (
             IServiceLocator $serviceLocator,
@@ -504,6 +513,22 @@ return [
             IServiceLocator $serviceLocator,
         ): SetGameNpcTagColorsAction {
             return new SetGameNpcTagColorsAction((new GamePortFactory())->createNpcHttp($serviceLocator));
+        },
+        GetGameNpcFoldersAction::class => static function (IServiceLocator $serviceLocator): GetGameNpcFoldersAction {
+            return new GetGameNpcFoldersAction((new GameNpcFolderPortFactory())->createHttp($serviceLocator));
+        },
+        SaveGameNpcFoldersAction::class => static function (IServiceLocator $serviceLocator): SaveGameNpcFoldersAction {
+            return new SaveGameNpcFoldersAction((new GameNpcFolderPortFactory())->createHttp($serviceLocator));
+        },
+        MoveGameNpcToFolderAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): MoveGameNpcToFolderAction {
+            return new MoveGameNpcToFolderAction((new GameNpcFolderPortFactory())->createHttp($serviceLocator));
+        },
+        ReorderGameNpcAction::class => static function (IServiceLocator $serviceLocator): ReorderGameNpcAction {
+            return new ReorderGameNpcAction(
+                (new GameNpcFolderPortFactory())->createOrderHttp($serviceLocator),
+            );
         },
     ],
     'routes' => [
@@ -621,6 +646,22 @@ return [
         ],
         'game.getNpcList' => [
             'handler' => GetGameNpcListAction::class,
+            'csrf' => true,
+        ],
+        'game.getNpcFolders' => [
+            'handler' => GetGameNpcFoldersAction::class,
+            'csrf' => true,
+        ],
+        'game.saveNpcFolders' => [
+            'handler' => SaveGameNpcFoldersAction::class,
+            'csrf' => true,
+        ],
+        'game.moveNpcToFolder' => [
+            'handler' => MoveGameNpcToFolderAction::class,
+            'csrf' => true,
+        ],
+        'game.reorderNpc' => [
+            'handler' => ReorderGameNpcAction::class,
             'csrf' => true,
         ],
         'game.findNpc' => [

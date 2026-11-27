@@ -67,6 +67,34 @@ final class GameBestiarySpawnerTest extends TestCase
     }
 
     /**
+     * Папка спавна доходит до строк NPC и канонического тела команды.
+     *
+     * @return void
+     */
+    public function testSpawnBatchWritesFolderCode(): void
+    {
+        $capture = self::capture();
+        $spawner = $this->spawner($capture);
+
+        $spawner->spawnBatch(
+            7,
+            21,
+            2,
+            [],
+            9,
+            'key-folder',
+            ['scope' => 'all', 'userIds' => [], 'sections' => []],
+            5,
+            null,
+            false,
+            'statisty',
+        );
+
+        self::assertSame(['statisty', 'statisty'], $capture['folderCodes']);
+        self::assertSame('statisty', $capture['bodies'][0]['folderCode']);
+    }
+
+    /**
      * Повтор того же ключа и тела возвращает сохранённый результат без записи.
      *
      * @return void
@@ -348,7 +376,16 @@ final class GameBestiarySpawnerTest extends TestCase
      */
     private static function capture(): array
     {
-        return ['count' => 0, 'names' => [], 'creatureIds' => [], 'batchIds' => [], 'versions' => [], 'completed' => 0];
+        return [
+            'count' => 0,
+            'names' => [],
+            'creatureIds' => [],
+            'batchIds' => [],
+            'folderCodes' => [],
+            'bodies' => [],
+            'versions' => [],
+            'completed' => 0,
+        ];
     }
 
     /**
@@ -368,6 +405,7 @@ final class GameBestiarySpawnerTest extends TestCase
                 $capture['names'][] = $row['name'];
                 $capture['creatureIds'][] = $row['creature_id'];
                 $capture['batchIds'][] = $row['batch_id'];
+                $capture['folderCodes'][] = $row['folder_code'];
                 $capture['versions'][] = $row['version'];
 
                 return $id;
@@ -395,7 +433,13 @@ final class GameBestiarySpawnerTest extends TestCase
     {
         $records = $this->createMock(IOpenedRecords::class);
         $records->method('getList')->willReturn(new ListResult($stored === null ? [] : [$stored], null));
-        $records->method('add')->willReturn(42);
+        $records->method('add')->willReturnCallback(
+            static function (array $row) use (&$capture): int {
+                $capture['bodies'][] = $row['body'];
+
+                return 42;
+            },
+        );
         $records->method('update')->willReturnCallback(
             static function (int $id, array $fields) use (&$capture): void {
                 $capture['completed']++;

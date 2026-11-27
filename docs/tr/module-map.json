@@ -2161,7 +2161,11 @@
                 "Mifrial\\Roleplay\\Game\\Action\\TranslateGameNpcAction",
                 "Mifrial\\Roleplay\\Game\\Action\\PreviewGameNpcTranslationAction",
                 "Mifrial\\Roleplay\\Game\\Action\\TranslateGameNpcsAction",
-                "Mifrial\\Roleplay\\Game\\Action\\SetGameNpcTagColorsAction"
+                "Mifrial\\Roleplay\\Game\\Action\\SetGameNpcTagColorsAction",
+                "Mifrial\\Roleplay\\Game\\Action\\GetGameNpcFoldersAction",
+                "Mifrial\\Roleplay\\Game\\Action\\SaveGameNpcFoldersAction",
+                "Mifrial\\Roleplay\\Game\\Action\\MoveGameNpcToFolderAction",
+                "Mifrial\\Roleplay\\Game\\Action\\ReorderGameNpcAction"
             ],
             "routes": [
                 {
@@ -2307,6 +2311,26 @@
                 {
                     "action": "game.getNpcList",
                     "handler": "Mifrial\\Roleplay\\Game\\Action\\GetGameNpcListAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.getNpcFolders",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\GetGameNpcFoldersAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.saveNpcFolders",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\SaveGameNpcFoldersAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.moveNpcToFolder",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\MoveGameNpcToFolderAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.reorderNpc",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\ReorderGameNpcAction",
                     "csrf": true
                 },
                 {
@@ -2661,6 +2685,14 @@
                     "kind": "plan",
                     "state": "В РАБОТЕ",
                     "date": "2026-11-20",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-plan-50-npc-folders.md",
+                    "title": "План 50 — папки NPC в игре и выбор НПС в инициативе",
+                    "kind": "plan",
+                    "state": "В РАБОТЕ",
+                    "date": "2026-11-27",
                     "hasStatus": true
                 },
                 {

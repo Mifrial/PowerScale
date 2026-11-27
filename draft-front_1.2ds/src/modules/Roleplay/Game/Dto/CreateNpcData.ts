@@ -7,4 +7,6 @@ export interface CreateNpcData {
   fullDescription: string | null;
   tags: string[];
   visibility: SheetVisibility;
+  /** Папка создаваемого НПС; '' — без папки. */
+  folderCode?: string;
 }

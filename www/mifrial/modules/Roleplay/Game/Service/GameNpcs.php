@@ -53,6 +53,7 @@ final class GameNpcs
      * @param string $name Имя.
      * @param mixed $visibility Сырый объект видимости.
      * @param array<mixed> $rawTags Сырой ввод тегов.
+     * @param string $folderCode Папка или '' для корня.
      *
      * @return GameNpcRecord Строка.
      *
@@ -60,8 +61,13 @@ final class GameNpcs
      * @throws GameInvalidException Если игра completed или лист не собрался.
      * @throws GameNotFoundException Если игры нет.
      */
-    public function add(int $gameId, string $name, mixed $visibility, array $rawTags = []): GameNpcRecord
-    {
+    public function add(
+        int $gameId,
+        string $name,
+        mixed $visibility,
+        array $rawTags = [],
+        string $folderCode = '',
+    ): GameNpcRecord {
         $visibility = $this->visibility->normalize($visibility);
         $game = $this->openGame($gameId);
         $report = $this->translator->build($this->seedChoices($name), $game, null);
@@ -77,6 +83,7 @@ final class GameNpcs
                 $report['name'],
                 $this->documents->version($game, $report),
                 $visibility,
+                folderCode: $folderCode,
             ),
             $gameId,
             $tags,

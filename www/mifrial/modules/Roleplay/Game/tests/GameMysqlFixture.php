@@ -46,6 +46,7 @@ use Mifrial\Roleplay\Game\Schema\GameChronicleSchema;
 use Mifrial\Roleplay\Game\Schema\GameCommandSchema;
 use Mifrial\Roleplay\Game\Schema\GameDeliverySchema;
 use Mifrial\Roleplay\Game\Schema\GameEconomySchema;
+use Mifrial\Roleplay\Game\Schema\GameNpcFolderSchema;
 use Mifrial\Roleplay\Game\Schema\GameNpcTagColorSchema;
 use Mifrial\Roleplay\Game\Schema\GameNpcTagSchema;
 use Mifrial\Roleplay\Game\Schema\GameProcessSchema;
@@ -66,6 +67,7 @@ use Mifrial\Roleplay\Game\Table\GameEconomyOperationTable;
 use Mifrial\Roleplay\Game\Table\GameInvitationTable;
 use Mifrial\Roleplay\Game\Table\GameJoinRequestTable;
 use Mifrial\Roleplay\Game\Table\GameMemberTable;
+use Mifrial\Roleplay\Game\Table\GameNpcFolderTable;
 use Mifrial\Roleplay\Game\Table\GameNpcTable;
 use Mifrial\Roleplay\Game\Table\GameNpcTagColorTable;
 use Mifrial\Roleplay\Game\Table\GameNpcTagTable;
@@ -501,6 +503,7 @@ trait GameMysqlFixture
         ))->install();
         (new GameNpcTagColorSchema($gateway->open(GameNpcTagColorTable::class)->schema()))->install();
         (new GameNpcTagSchema($gateway->open(GameNpcTagTable::class)->schema()))->install();
+        (new GameNpcFolderSchema($gateway->open(GameNpcFolderTable::class)->schema()))->install();
         (new GameBestiaryPackSchema($gateway->open(GameBestiaryPackTable::class)->schema()))->install();
         (new GameAdmissionSchema(
             $gateway->open(GameInvitationTable::class)->schema(),
