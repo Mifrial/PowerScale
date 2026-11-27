@@ -1087,6 +1087,53 @@ final class CharacterLiveComputeTest extends TestCase
     }
 
     /**
+     * Врождённая кожа материализуется при чтении и не дублируется.
+     *
+     * @return void
+     */
+    public function testInnateSkinIsMaterializedOnce(): void
+    {
+        $slice = $this->slice([
+            $this->rule('human', 'species', [
+                'parent_race_code' => null,
+                'abilities' => [['ability_code' => 'natural-skin', 'automatic' => true]],
+            ]),
+            $this->ability('natural-skin', [
+                'type' => 'trait',
+                'zones' => ['os' => ['kind' => 'array', 'levels_cost' => [0]]],
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [['type' => 'item', 'item_code' => 'skin', 'quantity' => 1]],
+                ]],
+                'requirements' => [],
+                'parent_ability_code' => null,
+            ]),
+            $this->item('skin', [
+                'innate' => true,
+                'inventory_visible' => false,
+                'armor' => [
+                    'defense_slots' => [],
+                    'resistance_slots' => [],
+                    'characteristic_limits' => [],
+                ],
+            ]),
+        ]);
+
+        $first = Character::fromDocument($slice, ['raceCode' => 'human'], [], $this->sheets());
+        $inventory = $first->getChoices()['inventory'];
+        self::assertCount(1, $inventory);
+        self::assertSame('skin', $inventory[0]['ruleCode']);
+        self::assertSame(1, $inventory[0]['quantity']);
+        self::assertSame(['ruleCode' => 'natural-skin'], $inventory[0]['grantedBy']);
+
+        $second = Character::fromDocument($slice, $first->getChoices(), [], $this->sheets());
+        self::assertCount(1, $second->getChoices()['inventory']);
+
+        $none = Character::fromDocument($slice, [], [], $this->sheets());
+        self::assertArrayNotHasKey('inventory', $none->getChoices());
+    }
+
+    /**
      * @param string $code Код.
      * @param array{base: int, size: int} $automatic База.
      *

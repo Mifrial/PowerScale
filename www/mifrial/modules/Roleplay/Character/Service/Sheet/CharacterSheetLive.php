@@ -16,6 +16,7 @@ use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceLimits;
 use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceStorage;
 use Mifrial\Roleplay\Character\Service\Resource\ResourceLimitBonusSet;
 use Mifrial\Roleplay\Character\Service\Save\CharacterChoiceAssembler;
+use Mifrial\Roleplay\Character\Service\Save\CharacterItemInstances;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterAbilityGrantReader;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDamageScopes;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDonorGrants;
@@ -36,6 +37,8 @@ use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 final class CharacterSheetLive
 {
     private readonly CharacterChoiceAssembler $choiceAssembler;
+
+    private readonly CharacterItemInstances $itemInstances;
 
     private readonly CharacterLiveCharacteristics $characteristics;
 
@@ -82,6 +85,7 @@ final class CharacterSheetLive
         $senses = new CharacterLiveSenses($evaluations, $grantReader, $parameters);
         $stateDeltas = new CharacterStateDeltas();
         $this->choiceAssembler = new CharacterChoiceAssembler();
+        $this->itemInstances = new CharacterItemInstances();
         $this->characteristics = new CharacterLiveCharacteristics(
             $evaluations,
             new CharacterLiveBases($grantReader, $parameters, $equipped),
@@ -132,6 +136,7 @@ final class CharacterSheetLive
         array $runtimeSenses = [],
         array $runtimeStates = [],
     ): array {
+        $choices = $this->itemInstances->preview($slice, $choices, false)['choices'];
         $sheet = $this->withRuntimeStates($sheet, $runtimeStates);
         $model = $this->model($choices);
         $validation = $this->sheets->validate($slice, $model);

@@ -10,6 +10,7 @@ use Mifrial\Roleplay\Character\Exception\CharacterNotFoundException;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterCombatLayers;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterFormulaContexts;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
+use Mifrial\Roleplay\Character\Service\Save\CharacterItemInstances;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
 use Mifrial\Roleplay\Rule\Interface\Service\IFormulaEvaluations;
 
@@ -62,6 +63,7 @@ final class CharacterCombatLayers implements ICharacterCombatLayers
         ?int $blockInventoryId = null,
     ): array {
         $slice = $this->slices->get($spaceId, $rulesRevision);
+        $choices = (new CharacterItemInstances())->preview($slice, $choices, false)['choices'];
         $inventory = $this->inventory($choices);
         $this->assertIds($inventory);
         $layers = $this->items->armor($slice, $inventory);

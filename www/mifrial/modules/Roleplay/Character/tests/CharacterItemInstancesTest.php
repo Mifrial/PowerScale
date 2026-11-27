@@ -303,6 +303,56 @@ final class CharacterItemInstancesTest extends TestCase
     }
 
     /**
+     * Грант без параметров даёт строку предмета; два гранта одного донора не теряются.
+     *
+     * @return void
+     */
+    public function testPreviewCreatesParameterlessItemsForEachGrant(): void
+    {
+        $slice = $this->slice([$this->body(), $this->plainItem('ruka'), $this->plainItem('noga')]);
+        $result = (new CharacterItemInstances())->preview($slice, [
+            'abilities' => [['ruleCode' => 'body', 'level' => 1]],
+            'inventory' => [],
+        ]);
+
+        self::assertTrue($result['changed']);
+        self::assertCount(2, $result['choices']['inventory']);
+        self::assertSame('ruka', $result['choices']['inventory'][0]['ruleCode']);
+        self::assertSame(2, $result['choices']['inventory'][0]['quantity']);
+        self::assertSame(['ruleCode' => 'body'], $result['choices']['inventory'][0]['grantedBy']);
+        self::assertArrayNotHasKey('parameters', $result['choices']['inventory'][0]);
+        self::assertSame('noga', $result['choices']['inventory'][1]['ruleCode']);
+        self::assertSame(2, $result['choices']['inventory'][1]['quantity']);
+    }
+
+    /**
+     * Параметрless-грант не считается ошибкой при сохранении.
+     *
+     * @return void
+     */
+    public function testNormalizeAcceptsParameterlessGrant(): void
+    {
+        $slice = $this->slice([$this->body(), $this->plainItem('ruka'), $this->plainItem('noga')]);
+        $result = (new CharacterItemInstances())->normalize($slice, [
+            'abilities' => [['ruleCode' => 'body', 'level' => 1]],
+            'inventory' => [[
+                'id' => 1,
+                'ruleCode' => 'ruka',
+                'quantity' => 1,
+                'grantedBy' => ['ruleCode' => 'body'],
+                'parameters' => ['x' => ['base' => 9, 'size' => 0]],
+            ]],
+        ]);
+
+        self::assertSame([], $result['problems']);
+        self::assertCount(2, $result['choices']['inventory']);
+        self::assertSame('ruka', $result['choices']['inventory'][0]['ruleCode']);
+        self::assertSame(2, $result['choices']['inventory'][0]['quantity']);
+        self::assertArrayNotHasKey('parameters', $result['choices']['inventory'][0]);
+        self::assertSame('noga', $result['choices']['inventory'][1]['ruleCode']);
+    }
+
+    /**
      * Срез с одной способностью.
      *
      * @param array<int, CharacterResolvedRule> $live Правила.
@@ -312,6 +362,58 @@ final class CharacterItemInstancesTest extends TestCase
     private function slice(array $live): CharacterRuleSlice
     {
         return new CharacterRuleSlice(1, 1, 'world', $live, []);
+    }
+
+    /**
+     * Гуманоидное тело: два параметрless-гранта одного донора.
+     *
+     * @return CharacterResolvedRule Правило.
+     */
+    private function body(): CharacterResolvedRule
+    {
+        return new CharacterResolvedRule(
+            new RuleVersionRecord(8, 1, 'body', true, 'ability', 'Тело', '', [
+                'type' => 'trait',
+                'zones' => ['os' => ['kind' => 'array', 'levels_cost' => [0]]],
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [
+                        ['type' => 'item', 'item_code' => 'ruka', 'quantity' => 2],
+                        ['type' => 'item', 'item_code' => 'noga', 'quantity' => 2],
+                    ],
+                ]],
+                'requirements' => [],
+                'parent_ability_code' => null,
+            ], [], [], 'needs_work', '', DateTime::now()),
+            [],
+        );
+    }
+
+    /**
+     * Простой врождённый предмет.
+     *
+     * @param string $code Код.
+     *
+     * @return CharacterResolvedRule Правило.
+     */
+    private function plainItem(string $code): CharacterResolvedRule
+    {
+        return new CharacterResolvedRule(
+            new RuleVersionRecord(9, 1, $code, true, 'item', $code, '', [
+                'category' => 'equipment',
+                'cost_gm' => null,
+                'innate' => true,
+                'weight' => null,
+                'special_rule_codes' => [],
+                'armor' => [
+                    'defense_slots' => [],
+                    'resistance_slots' => [],
+                    'characteristic_limits' => [],
+                ],
+                'inventory_visible' => false,
+            ], [], [], 'needs_work', '', DateTime::now()),
+            [],
+        );
     }
 
     /**

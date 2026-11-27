@@ -30,7 +30,7 @@ final class CharacterRaceAbilityCodes
         }
 
         $race = $slice->findLive($raceCode);
-        if ($race === null || $race->getType() !== 'race') {
+        if ($race === null || !in_array($race->getType(), ['race', 'species'], true)) {
             return [];
         }
 
@@ -52,7 +52,7 @@ final class CharacterRaceAbilityCodes
         }
 
         $race = $slice->findLive($raceCode);
-        if ($race === null || $race->getType() !== 'race') {
+        if ($race === null || !in_array($race->getType(), ['race', 'species'], true)) {
             return [];
         }
 
@@ -84,7 +84,7 @@ final class CharacterRaceAbilityCodes
         }
 
         $race = $slice->findLive($raceCode);
-        if ($race === null || $race->getType() !== 'race') {
+        if ($race === null || !in_array($race->getType(), ['race', 'species'], true)) {
             return [];
         }
 

@@ -27,4 +27,6 @@ export interface ItemSpecBase {
   grants?: Grant[];
   /** Предмет является снарядом (стрела, болт, пуля). */
   projectile?: boolean;
+  /** Показывать строку в инвентаре; по умолчанию true. */
+  inventory_visible?: boolean;
 }

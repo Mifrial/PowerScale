@@ -6,6 +6,7 @@ import { SHEET_SECTION_LABELS } from '@/modules/Roleplay/Character/Constant/Shee
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { SheetSection } from '@/modules/Roleplay/Character/Enum/SheetSection';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
+import type { ItemSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemSpec';
 import { useKeywords } from '@/modules/Roleplay/Keyword/init';
 import { characterOverviewService } from '@/modules/Roleplay/Character/Service/Instance/characterOverviewService';
 import { characterHttpViewService } from '@/modules/Roleplay/Character/Service/Instance/characterHttpViewService';
@@ -68,6 +69,14 @@ const sheetSummary = computed(() => {
 const sheetAbilities = computed(() => sheetSummary.value.abilities);
 const sheetCharacteristics = computed(() => sheetSummary.value.characteristics);
 const sheetResources = computed(() => sheetSummary.value.resources);
+const visibleInventory = computed(() =>
+  (displayVersion.value?.inventory ?? []).filter((item) => {
+    const rule = item.ruleCode ? rulesByCode.value.get(item.ruleCode) : undefined;
+    const spec = rule?.spec as ItemSpec | undefined;
+
+    return spec?.inventory_visible !== false;
+  }),
+);
 /** Источники-хранилища: у кристалла нет характеристики, но есть Предельная мощь и мана. */
 const magicSources = computed(() => displayVersion.value?.items ?? []);
 
@@ -180,10 +189,10 @@ watch(
       </div>
     </div>
 
-    <div v-if="sectionVisible('inventory') && displayVersion?.inventory.length" class="sheet-block">
+    <div v-if="sectionVisible('inventory') && visibleInventory.length" class="sheet-block">
       <div class="sheet-label">{{ SHEET_SECTION_LABELS.inventory }}</div>
       <div class="d-flex flex-column">
-        <div v-for="item in displayVersion.inventory" :key="item.id" class="sheet-row">
+        <div v-for="item in visibleInventory" :key="item.id" class="sheet-row">
           <span class="text-body-2">{{ itemName(item) }}</span>
           <v-spacer />
           <span class="text-body-2">×{{ item.quantity }}</span>

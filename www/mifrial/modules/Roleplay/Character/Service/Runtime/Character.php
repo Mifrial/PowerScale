@@ -7,6 +7,7 @@ namespace Mifrial\Roleplay\Character\Service\Runtime;
 use Mifrial\Roleplay\Character\Dto\CharacterRecord;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
+use Mifrial\Roleplay\Character\Service\Save\CharacterItemInstances;
 use Mifrial\Roleplay\Character\Service\Sheet\CharacterSheetLive;
 
 /**
@@ -49,6 +50,7 @@ final class Character
         ICharacterSheets $sheets,
     ): self {
         $live = new CharacterSheetLive($sheets);
+        $choices = (new CharacterItemInstances())->preview($slice, $choices, false)['choices'];
 
         return new self($slice, $choices, $live->compute($slice, $choices, $sheet), $live);
     }
@@ -81,6 +83,8 @@ final class Character
      */
     public function apply(array $choices, array $sheet): self
     {
+        $choices = (new CharacterItemInstances())->preview($this->slice, $choices, false)['choices'];
+
         return new self($this->slice, $choices, $this->live->compute($this->slice, $choices, $sheet), $this->live);
     }
 

@@ -99,4 +99,33 @@ final class ItemStorageSpecTest extends TestCase
             ],
         ]);
     }
+
+    /**
+     * Видимость строки в инвентаре по умолчанию true и может быть выключена.
+     *
+     * @return void
+     */
+    public function testInventoryVisibilityDefaultsTrue(): void
+    {
+        $item = ItemSpecs::read(['category' => 'equipment']);
+
+        self::assertTrue($item->isInventoryVisible());
+    }
+
+    /**
+     * Явный false читается.
+     *
+     * @return void
+     */
+    public function testInventoryVisibilityCanBeDisabled(): void
+    {
+        $item = ItemSpecs::read([
+            'category' => 'equipment',
+            'innate' => true,
+            'inventory_visible' => false,
+            'armor' => [],
+        ]);
+
+        self::assertFalse($item->isInventoryVisible());
+    }
 }

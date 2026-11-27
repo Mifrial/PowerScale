@@ -52,6 +52,8 @@ final class ItemModifierOperationItems
             self::block($item->getBlockProfile(), $collapsed['block'] ?? null),
             self::grants($item->getGrants(), $collapsed),
             $item->isProjectile(),
+            $item->getStorage(),
+            $item->isInventoryVisible(),
         );
     }
 

@@ -54,6 +54,7 @@ final class ItemSpecs
             AbilityGrants::flat($document),
             SpecShape::bool($document, 'projectile'),
             self::storage($document),
+            SpecShape::boolOr($document, 'inventory_visible', true),
         );
     }
 

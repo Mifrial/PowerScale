@@ -27,7 +27,9 @@ interface Donor {
 }
 
 interface ItemBinding {
+  donorCode: string;
   itemCode: string;
+  quantity: number;
   parameters: Record<string, DimensionalNumberValue>;
   payload: Record<string, number>;
 }
@@ -51,27 +53,40 @@ export class GrantedItemService {
         kept.push(item);
         continue;
       }
-      const binding = bindings.get(donor);
-      if (!binding || binding.itemCode !== item.ruleCode) {
+      const binding = bindings.find((entry) => entry.donorCode === donor && entry.itemCode === item.ruleCode);
+      if (!binding) {
         continue;
       }
-      kept.push({
+      const row: InventoryItem = {
         ...item,
+        quantity: binding.quantity,
         equipped: true,
-        parameters: binding.parameters,
         ...(Object.keys(binding.payload).length > 0
           ? { payload: { ...(item.payload ?? {}), ...binding.payload } }
           : {}),
-      });
+      };
+      if (Object.keys(binding.parameters).length > 0) {
+        row.parameters = binding.parameters;
+      } else {
+        delete row.parameters;
+      }
+      kept.push(row);
     }
 
-    for (const [donor, binding] of bindings) {
-      if (kept.some((item) => item.grantedBy?.ruleCode === donor)) continue;
+    for (const binding of bindings) {
+      if (kept.some((item) => item.grantedBy?.ruleCode === binding.donorCode && item.ruleCode === binding.itemCode)) {
+        continue;
+      }
       const existing = kept.find((item) => item.ruleCode === binding.itemCode && !item.grantedBy);
       if (existing) {
+        existing.quantity = binding.quantity;
         existing.equipped = true;
-        existing.parameters = binding.parameters;
-        existing.grantedBy = { ruleCode: donor };
+        existing.grantedBy = { ruleCode: binding.donorCode };
+        if (Object.keys(binding.parameters).length > 0) {
+          existing.parameters = binding.parameters;
+        } else {
+          delete existing.parameters;
+        }
         if (Object.keys(binding.payload).length > 0) {
           existing.payload = { ...(existing.payload ?? {}), ...binding.payload };
         }
@@ -81,10 +96,10 @@ export class GrantedItemService {
       kept.push({
         id: nextId,
         ruleCode: binding.itemCode,
-        quantity: 1,
+        quantity: binding.quantity,
         equipped: true,
-        parameters: binding.parameters,
-        grantedBy: { ruleCode: donor },
+        grantedBy: { ruleCode: binding.donorCode },
+        ...(Object.keys(binding.parameters).length > 0 ? { parameters: binding.parameters } : {}),
         ...(Object.keys(binding.payload).length > 0 ? { payload: binding.payload } : {}),
       });
     }
@@ -92,8 +107,8 @@ export class GrantedItemService {
     return { ...build, inventory: kept };
   }
 
-  /** Привязки параметров активных грантов: донор → предмет и значения параметров. */
-  private bindings(build: GrantedBuild, byCode: Map<string, Rule>): Map<string, ItemBinding> {
+  /** Привязки активных грантов: донор, предмет, количество и значения параметров. */
+  private bindings(build: GrantedBuild, byCode: Map<string, Rule>): ItemBinding[] {
     const automatic = this.automaticParameters(build.raceRuleCode ?? null, byCode);
     const donors = new Map<string, Donor>();
     for (const [code, parameters] of automatic) {
@@ -110,15 +125,15 @@ export class GrantedItemService {
       });
     }
 
-    const result = new Map<string, ItemBinding>();
+    const result: ItemBinding[] = [];
     for (const [code, donor] of donors) {
       const spec = byCode.get(code)?.spec as AbilitySpecBase | undefined;
       if (!spec) continue;
       for (const block of spec.grants ?? []) {
         if (block.level > donor.level) continue;
         for (const grant of block.grants) {
-          if (grant.type !== 'item' || (!grant.parameters && !grant.payload)) continue;
-          result.set(code, this.bindingOf(grant, spec, donor));
+          if (grant.type !== 'item') continue;
+          result.push(this.bindingOf(code, grant, spec, donor));
         }
       }
     }
@@ -140,7 +155,12 @@ export class GrantedItemService {
   }
 
   /** Привязка гранта предмета: значения из выбранного экземпляра, затем база расы, затем default. */
-  private bindingOf(grant: Extract<Grant, { type: 'item' }>, spec: AbilitySpecBase, donor: Donor): ItemBinding {
+  private bindingOf(
+    donorCode: string,
+    grant: Extract<Grant, { type: 'item' }>,
+    spec: AbilitySpecBase,
+    donor: Donor,
+  ): ItemBinding {
     const parameters: Record<string, DimensionalNumberValue> = {};
     for (const [instanceCode, parameterCode] of Object.entries(grant.parameters ?? {})) {
       const value = this.parameterValue(donor, spec, parameterCode);
@@ -152,7 +172,7 @@ export class GrantedItemService {
       if (value) payload[key] = DimensionalNumber.from(value).toNumber();
     }
 
-    return { itemCode: grant.item_code, parameters, payload };
+    return { donorCode, itemCode: grant.item_code, quantity: grant.quantity ?? 1, parameters, payload };
   }
 
   /** Значение параметра: выбранное, automatic-база расы или default spec. */

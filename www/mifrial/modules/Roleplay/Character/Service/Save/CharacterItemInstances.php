@@ -45,6 +45,7 @@ final class CharacterItemInstances
      */
     public function normalize(CharacterRuleSlice $slice, array $choices): array
     {
+        $choices = $this->preview($slice, $choices, false)['choices'];
         $abilities = $this->abilities($slice, $choices);
         $automatic = $this->raceAbilityCodes->getAutomaticParameters($slice, $this->raceCode($choices));
         $inventory = is_array($choices['inventory'] ?? null) ? $choices['inventory'] : [];
@@ -77,15 +78,22 @@ final class CharacterItemInstances
 
             $itemCode = $this->itemCode($item);
             $level = $this->level($ability);
-            $binding = $this->binding($slice, $donorCode, $itemCode, $level);
-            $payloadBinding = $this->payloadBinding($slice, $donorCode, $itemCode, $level);
-            if ($binding === [] && $payloadBinding === []) {
+            $grant = $this->grantFor($slice, $donorCode, $itemCode, $level);
+            if (!$grant instanceof ItemGrant) {
                 $problems[] = new CharacterProblem(
                     'CHARACTER_ITEM_POWER',
                     'Item grant does not bind instance parameters',
                     'reference',
                     'inventory.' . $index . '.parameters',
                 );
+                $inventory[$index] = $item;
+                continue;
+            }
+
+            $item['quantity'] = $grant->getQuantity();
+            $binding = $grant->getParameters();
+            $payloadBinding = $grant->getPayload();
+            if ($binding === [] && $payloadBinding === []) {
                 $inventory[$index] = $item;
                 continue;
             }
@@ -141,20 +149,22 @@ final class CharacterItemInstances
     /**
      * Предпросмотр выдачи предметов из активных грантов. Ничего не пишет.
      *
-     * Грант с привязкой параметров даёт строку инвентаря: существующая строка
-     * с тем же донором обновляется, свободная строка того же кода подхватывается,
-     * иначе создаётся новая. Строки без донора не трогаются.
+     * Грант предмета (с параметрами или без) даёт строку инвентаря: существующая
+     * строка той же пары «донор + предмет» обновляется, свободная строка того же
+     * кода подхватывается, иначе создаётся новая. Строки без донора не трогаются.
      *
      * @param CharacterRuleSlice $slice Целевая ревизия.
      * @param array<string, mixed> $choices Документ choices.
+     * @param bool $prune Удалять строки с неактивным донором.
      *
      * @return array{choices: array<string, mixed>, changed: bool} Документ и признак правки.
      */
-    public function preview(CharacterRuleSlice $slice, array $choices): array
+    public function preview(CharacterRuleSlice $slice, array $choices, bool $prune = true): array
     {
         $abilities = $this->abilities($slice, $choices);
         $automatic = $this->raceAbilityCodes->getAutomaticParameters($slice, $this->raceCode($choices));
         $bindings = $this->bindings($slice, $abilities, $automatic);
+        $hasInventory = array_key_exists('inventory', $choices);
         $inventory = array_values(is_array($choices['inventory'] ?? null) ? $choices['inventory'] : []);
         $nextId = 0;
         foreach ($inventory as $item) {
@@ -177,17 +187,35 @@ final class CharacterItemInstances
                 continue;
             }
 
-            $binding = $bindings[$donorCode] ?? null;
-            if ($binding === null || $binding['itemCode'] !== $this->itemCode($item)) {
-                $changed = true;
+            $binding = $this->findBinding($bindings, $donorCode, $this->itemCode($item));
+            if ($binding === null) {
+                if ($prune) {
+                    $changed = true;
+                    continue;
+                }
+
+                $kept[] = $item;
                 continue;
             }
 
-            if (($item['parameters'] ?? []) !== $binding['parameters']) {
+            if (($item['quantity'] ?? null) !== $binding['quantity']) {
                 $changed = true;
             }
 
-            $item['parameters'] = $binding['parameters'];
+            $item['quantity'] = $binding['quantity'];
+            if ($binding['parameters'] === []) {
+                if (array_key_exists('parameters', $item)) {
+                    $changed = true;
+                    unset($item['parameters']);
+                }
+            } else {
+                if (($item['parameters'] ?? []) !== $binding['parameters']) {
+                    $changed = true;
+                }
+
+                $item['parameters'] = $binding['parameters'];
+            }
+
             if ($binding['payload'] !== []) {
                 $payload = is_array($item['payload'] ?? null) ? $item['payload'] : [];
                 if (array_intersect_key($payload, $binding['payload']) !== $binding['payload']) {
@@ -200,8 +228,8 @@ final class CharacterItemInstances
             $kept[] = $item;
         }
 
-        foreach ($bindings as $donorCode => $binding) {
-            if ($this->hasDonor($kept, $donorCode)) {
+        foreach ($bindings as $binding) {
+            if ($this->hasBindingRow($kept, $binding['donorCode'], $binding['itemCode'])) {
                 continue;
             }
 
@@ -215,8 +243,14 @@ final class CharacterItemInstances
                     continue;
                 }
 
-                $item['parameters'] = $binding['parameters'];
-                $item['grantedBy'] = ['ruleCode' => $donorCode];
+                $item['quantity'] = $binding['quantity'];
+                $item['grantedBy'] = ['ruleCode' => $binding['donorCode']];
+                if ($binding['parameters'] !== []) {
+                    $item['parameters'] = $binding['parameters'];
+                } else {
+                    unset($item['parameters']);
+                }
+
                 if ($binding['payload'] !== []) {
                     $item['payload'] = [
                         ...(is_array($item['payload'] ?? null) ? $item['payload'] : []),
@@ -238,11 +272,14 @@ final class CharacterItemInstances
             $row = [
                 'id' => $nextId,
                 'ruleCode' => $binding['itemCode'],
-                'quantity' => 1,
+                'quantity' => $binding['quantity'],
                 'equipped' => true,
-                'parameters' => $binding['parameters'],
-                'grantedBy' => ['ruleCode' => $donorCode],
             ];
+            if ($binding['parameters'] !== []) {
+                $row['parameters'] = $binding['parameters'];
+            }
+
+            $row['grantedBy'] = ['ruleCode' => $binding['donorCode']];
             if ($binding['payload'] !== []) {
                 $row['payload'] = $binding['payload'];
             }
@@ -251,23 +288,30 @@ final class CharacterItemInstances
             $changed = true;
         }
 
-        $choices['inventory'] = $kept;
+        if ($hasInventory || $kept !== []) {
+            $choices['inventory'] = $kept;
+        }
 
         return ['choices' => $choices, 'changed' => $changed];
     }
 
     /**
-     * Есть ли в списке строка этого донора.
+     * Есть ли в списке строка этой пары «донор + предмет».
      *
      * @param array<int, mixed> $inventory Строки.
      * @param string $donorCode Код донора.
+     * @param string $itemCode Код предмета.
      *
      * @return bool true, если есть.
      */
-    private function hasDonor(array $inventory, string $donorCode): bool
+    private function hasBindingRow(array $inventory, string $donorCode, string $itemCode): bool
     {
         foreach ($inventory as $item) {
-            if (is_array($item) && $this->donorCode($item) === $donorCode) {
+            if (
+                is_array($item)
+                && $this->donorCode($item) === $donorCode
+                && $this->itemCode($item) === $itemCode
+            ) {
                 return true;
             }
         }
@@ -276,13 +320,48 @@ final class CharacterItemInstances
     }
 
     /**
-     * Привязки активных грантов: донор → предмет и значения параметров.
+     * Привязка по паре «донор + предмет».
+     *
+     * @param array<int, array{
+     *     donorCode: string,
+     *     itemCode: string,
+     *     quantity: int,
+     *     parameters: array<string, array{base: int, size: int}>,
+     *     payload: array<string, int>
+     * }> $bindings Привязки.
+     * @param string $donorCode Код донора.
+     * @param string $itemCode Код предмета.
+     *
+     * @return array{
+     *     donorCode: string,
+     *     itemCode: string,
+     *     quantity: int,
+     *     parameters: array<string, array{base: int, size: int}>,
+     *     payload: array<string, int>
+     * }|null Привязка или null.
+     */
+    private function findBinding(array $bindings, string $donorCode, string $itemCode): ?array
+    {
+        foreach ($bindings as $binding) {
+            if ($binding['donorCode'] === $donorCode && $binding['itemCode'] === $itemCode) {
+                return $binding;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Привязки активных грантов: донор, предмет, количество и значения параметров.
      *
      * @param CharacterRuleSlice $slice Срез.
      * @param array<string, array<string, mixed>> $abilities Способности по коду.
+     * @param array<string, array<string, array{base: int, size: int}>> $automatic Automatic-значения расы.
      *
-     * @return array<string, array{
+     * @return array<int, array{
+     *     donorCode: string,
      *     itemCode: string,
+     *     quantity: int,
      *     parameters: array<string, array{base: int, size: int}>,
      *     payload: array<string, int>
      * }> Привязки.
@@ -298,7 +377,7 @@ final class CharacterItemInstances
 
             foreach ($this->grants->getForLevel($rule, $donorCode, $this->level($ability)) as $grant) {
                 $body = $grant->getGrant();
-                if (!$body instanceof ItemGrant || ($body->getParameters() === [] && $body->getPayload() === [])) {
+                if (!$body instanceof ItemGrant) {
                     continue;
                 }
 
@@ -324,13 +403,13 @@ final class CharacterItemInstances
                     }
                 }
 
-                if ($parameters !== [] || $payload !== []) {
-                    $result[$donorCode] = [
-                        'itemCode' => $body->getItemCode(),
-                        'parameters' => $parameters,
-                        'payload' => $payload,
-                    ];
-                }
+                $result[] = [
+                    'donorCode' => $donorCode,
+                    'itemCode' => $body->getItemCode(),
+                    'quantity' => $body->getQuantity(),
+                    'parameters' => $parameters,
+                    'payload' => $payload,
+                ];
             }
         }
 
@@ -445,57 +524,30 @@ final class CharacterItemInstances
     }
 
     /**
-     * Привязка параметров экземпляра из гранта предмета.
+     * Грант предмета этой пары «донор + предмет».
      *
      * @param CharacterRuleSlice $slice Срез.
      * @param string $donorCode Код донора.
      * @param string $itemCode Код предмета.
      * @param int $level Уровень способности.
      *
-     * @return array<string, string> Код экземпляра → код параметра способности.
+     * @return ItemGrant|null Грант или null.
      */
-    private function binding(CharacterRuleSlice $slice, string $donorCode, string $itemCode, int $level): array
+    private function grantFor(CharacterRuleSlice $slice, string $donorCode, string $itemCode, int $level): ?ItemGrant
     {
         $rule = $slice->findLive($donorCode);
         if ($rule === null || $rule->isSpecBroken()) {
-            return [];
+            return null;
         }
 
         foreach ($this->grants->getForLevel($rule, $donorCode, $level) as $grant) {
             $body = $grant->getGrant();
             if ($body instanceof ItemGrant && $body->getItemCode() === $itemCode) {
-                return $body->getParameters();
+                return $body;
             }
         }
 
-        return [];
-    }
-
-    /**
-     * Привязка полей payload экземпляра из гранта предмета.
-     *
-     * @param CharacterRuleSlice $slice Срез.
-     * @param string $donorCode Код донора.
-     * @param string $itemCode Код предмета.
-     * @param int $level Уровень способности.
-     *
-     * @return array<string, string> Код поля payload → код параметра способности.
-     */
-    private function payloadBinding(CharacterRuleSlice $slice, string $donorCode, string $itemCode, int $level): array
-    {
-        $rule = $slice->findLive($donorCode);
-        if ($rule === null || $rule->isSpecBroken()) {
-            return [];
-        }
-
-        foreach ($this->grants->getForLevel($rule, $donorCode, $level) as $grant) {
-            $body = $grant->getGrant();
-            if ($body instanceof ItemGrant && $body->getItemCode() === $itemCode) {
-                return $body->getPayload();
-            }
-        }
-
-        return [];
+        return null;
     }
 
     /**

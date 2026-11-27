@@ -69,23 +69,25 @@ final class CharacterViewAssembler
     {
         $record = $opening->getRecord();
         $slice = $this->ruleSlices->get($record->getSpaceId(), $record->getRulesRevision());
-        $sheet = Character::fromRecord($record, $slice, $this->sheets)->getSheet();
+        $character = Character::fromRecord($record, $slice, $this->sheets);
+        $choices = $character->getChoices();
+        $sheet = $character->getSheet();
         $view = $this->listItem($record);
         $view['spaceCode'] = $slice->getSpaceCode();
         $view['visibleSections'] = $opening->getSections();
-        $view['raceLabel'] = $this->raceLabel($slice, $record->getChoices(), $opening);
+        $view['raceLabel'] = $this->raceLabel($slice, $choices, $opening);
         if ($opening->isForOwner()) {
-            return $view + $this->ownerFields($opening, $record, $sheet);
+            return $view + $this->ownerFields($opening, $record, $choices, $sheet);
         }
 
         if ($opening->hasFullSheet()) {
-            $view['choices'] = $record->getChoices();
+            $view['choices'] = $choices;
             $view['sheet'] = $sheet;
 
             return $view;
         }
 
-        $masked = $this->sectionMask->apply($record->getChoices(), $sheet, $opening->getSections());
+        $masked = $this->sectionMask->apply($choices, $sheet, $opening->getSections());
         $view['choices'] = $masked['choices'];
         $view['sheet'] = $masked['sheet'];
 
@@ -124,15 +126,20 @@ final class CharacterViewAssembler
      *
      * @param CharacterOpening $opening Доступ.
      * @param CharacterRecord $record Строка.
+     * @param array<string, mixed> $choices Нормализованные выборы.
      * @param array<string, mixed> $sheet Посчитанный лист.
      *
      * @return array<string, mixed> JSON.
      */
-    private function ownerFields(CharacterOpening $opening, CharacterRecord $record, array $sheet): array
-    {
+    private function ownerFields(
+        CharacterOpening $opening,
+        CharacterRecord $record,
+        array $choices,
+        array $sheet,
+    ): array {
         return [
             'actualVersion' => $record->getActualVersion(),
-            'choices' => $record->getChoices(),
+            'choices' => $choices,
             'sheet' => $sheet,
             'visibilityFields' => $record->getVisibilityFields(),
             'viewers' => $this->viewers($opening->getViewers()),

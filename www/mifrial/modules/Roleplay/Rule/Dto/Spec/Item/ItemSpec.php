@@ -38,6 +38,7 @@ final class ItemSpec implements RuleSpec
      * @param array<int, AbilityGrant> $grants Гранты надетого предмета.
      * @param bool $projectile Признак снаряда.
      * @param ItemStorage|null $storage Хранилище магии или null.
+     * @param bool $inventoryVisible Показывать строку в инвентаре.
      *
      * @return void
      */
@@ -60,6 +61,7 @@ final class ItemSpec implements RuleSpec
         private readonly array $grants = [],
         private readonly bool $projectile = false,
         private readonly ?ItemStorage $storage = null,
+        private readonly bool $inventoryVisible = true,
     ) {
     }
 
@@ -251,5 +253,15 @@ final class ItemSpec implements RuleSpec
     public function getStorage(): ?ItemStorage
     {
         return $this->storage;
+    }
+
+    /**
+     * Показывать строку в инвентаре.
+     *
+     * @return bool true, если строка видима.
+     */
+    public function isInventoryVisible(): bool
+    {
+        return $this->inventoryVisible;
     }
 }

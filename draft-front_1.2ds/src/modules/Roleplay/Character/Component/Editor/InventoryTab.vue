@@ -151,6 +151,7 @@ function itemViewFromOwned(owned: InventoryItem): InventoryCatalogItem | null {
   const rule = ruleOf(owned.ruleCode);
   if (rule) {
     const spec = rule.spec as ItemSpec | undefined;
+    if (spec?.inventory_visible === false) return null;
 
     return itemViewFromRule(rule, spec, spec?.cost_gm ?? 0);
   }

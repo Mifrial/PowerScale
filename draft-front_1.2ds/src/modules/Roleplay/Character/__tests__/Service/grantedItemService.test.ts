@@ -16,6 +16,92 @@ const coreRule: Rule = {
   createdAt: 1,
 };
 
+const skinRule: Rule = {
+  mechanics: [],
+  id: null,
+  code: 'skin',
+  type: 'item',
+  name: 'Кожа',
+  description: '',
+  spaceId: 1,
+  spec: {
+    category: 'equipment',
+    cost_gm: null,
+    weight: null,
+    innate: true,
+    special_rule_codes: [],
+    inventory_visible: false,
+  },
+  createdAt: 1,
+};
+
+const handRule: Rule = {
+  ...skinRule,
+  code: 'ruka',
+  name: 'Рука',
+  spec: {
+    category: 'equipment',
+    cost_gm: null,
+    weight: null,
+    innate: true,
+    special_rule_codes: [],
+    inventory_visible: true,
+  },
+};
+
+const footRule: Rule = {
+  ...skinRule,
+  code: 'noga',
+  name: 'Нога',
+  spec: {
+    category: 'equipment',
+    cost_gm: null,
+    weight: null,
+    innate: true,
+    special_rule_codes: [],
+    inventory_visible: true,
+  },
+};
+
+const naturalSkinRule: Rule = {
+  mechanics: [],
+  id: null,
+  code: 'natural-skin',
+  type: 'ability',
+  name: 'Естественная кожа',
+  description: '',
+  spaceId: 1,
+  spec: {
+    type: 'trait',
+    zones: { os: { kind: 'array', levels_cost: [0] } },
+    requirements: [],
+    grants: [{ level: 1, grants: [{ type: 'item', item_code: 'skin', quantity: 1 }] }],
+    parent_ability_code: null,
+  },
+  createdAt: 1,
+};
+
+const bodyRule: Rule = {
+  ...naturalSkinRule,
+  code: 'body',
+  name: 'Тело',
+  spec: {
+    type: 'trait',
+    zones: { os: { kind: 'array', levels_cost: [0] } },
+    requirements: [],
+    grants: [
+      {
+        level: 1,
+        grants: [
+          { type: 'item', item_code: 'ruka', quantity: 2 },
+          { type: 'item', item_code: 'noga', quantity: 2 },
+        ],
+      },
+    ],
+    parent_ability_code: null,
+  },
+};
+
 const capacityRule: Rule = {
   mechanics: [],
   id: null,
@@ -294,5 +380,47 @@ describe('GrantedItemService', () => {
     const empty = service.apply(build([], first.inventory), [capacityRule, coreRule]);
 
     expect(empty.inventory).toEqual([]);
+  });
+
+  it('создаёт предмет из параметрless-гранта', () => {
+    const result = new GrantedItemService().apply(build([{ ruleCode: 'natural-skin', level: 1 }]), [
+      naturalSkinRule,
+      skinRule,
+    ]);
+
+    expect(result.inventory).toEqual([
+      {
+        id: 1,
+        ruleCode: 'skin',
+        quantity: 1,
+        equipped: true,
+        grantedBy: { ruleCode: 'natural-skin' },
+      },
+    ]);
+  });
+
+  it('не теряет второй грант того же донора и берёт quantity', () => {
+    const result = new GrantedItemService().apply(build([{ ruleCode: 'body', level: 1 }]), [
+      bodyRule,
+      handRule,
+      footRule,
+    ]);
+
+    expect(result.inventory).toEqual([
+      {
+        id: 1,
+        ruleCode: 'ruka',
+        quantity: 2,
+        equipped: true,
+        grantedBy: { ruleCode: 'body' },
+      },
+      {
+        id: 2,
+        ruleCode: 'noga',
+        quantity: 2,
+        equipped: true,
+        grantedBy: { ruleCode: 'body' },
+      },
+    ]);
   });
 });
