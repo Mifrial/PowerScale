@@ -4413,54 +4413,6 @@
             "dependedOnBy": [],
             "plans": [
                 {
-                    "path": "docs/tr/scene-plan-01.md",
-                    "title": "Локации сцен: authoring-срез",
-                    "kind": "plan",
-                    "state": "В РАБОТЕ",
-                    "date": "2026-11-12",
-                    "hasStatus": true
-                },
-                {
-                    "path": "docs/tr/scene-plan-02-water-shaders.md",
-                    "title": "План Scene 02 — вода на шейдерах",
-                    "kind": "plan",
-                    "state": "В РАБОТЕ",
-                    "date": "2026-11-12",
-                    "hasStatus": true
-                },
-                {
-                    "path": "docs/tr/scene-plan-04-render-and-nav-fixes.md",
-                    "title": "План: слои травы, пресеты декора и устойчивый маршрут",
-                    "kind": "plan",
-                    "state": "В РАБОТЕ",
-                    "date": "2026-11-13",
-                    "hasStatus": true
-                },
-                {
-                    "path": "docs/tr/scene-plan-07-floors.md",
-                    "title": "Этажи и строения: один мир и стопки уровней",
-                    "kind": "plan",
-                    "state": "В РАБОТЕ",
-                    "date": "2026-11-17",
-                    "hasStatus": true
-                },
-                {
-                    "path": "docs/tr/scene-plan-08-fog.md",
-                    "title": "Туман войны витрины: мир, край и скорость",
-                    "kind": "plan",
-                    "state": "В РАБОТЕ",
-                    "date": "2026-11-17",
-                    "hasStatus": true
-                },
-                {
-                    "path": "docs/tr/scene-plan-10-lighting-weather.md",
-                    "title": "Освещение и погода локации",
-                    "kind": "plan",
-                    "state": "В РАБОТЕ",
-                    "date": "2026-11-25",
-                    "hasStatus": true
-                },
-                {
                     "path": "docs/tr/scene-renderer.md",
                     "title": "Рендерер локаций сцен",
                     "kind": "canon",
@@ -4477,6 +4429,14 @@
                     "hasStatus": true
                 },
                 {
+                    "path": "docs/tr/scene-plan-01.md",
+                    "title": "Локации сцен: authoring-срез",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-11-27",
+                    "hasStatus": true
+                },
+                {
                     "path": "docs/tr/scene-plan-02-battleground.md",
                     "title": "План: минимальная карта и тактический предпросмотр",
                     "kind": "plan",
@@ -4485,11 +4445,27 @@
                     "hasStatus": true
                 },
                 {
+                    "path": "docs/tr/scene-plan-02-water-shaders.md",
+                    "title": "План Scene 02 — вода на шейдерах",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-11-27",
+                    "hasStatus": true
+                },
+                {
                     "path": "docs/tr/scene-plan-03-decor-occlusion.md",
                     "title": "План: коллизия декора и высотный обзор",
                     "kind": "plan",
                     "state": "СДЕЛАНО",
                     "date": "2026-11-13",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/scene-plan-04-render-and-nav-fixes.md",
+                    "title": "План: слои травы, пресеты декора и устойчивый маршрут",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-11-27",
                     "hasStatus": true
                 },
                 {
@@ -4506,6 +4482,30 @@
                     "kind": "plan",
                     "state": "СДЕЛАНО",
                     "date": "2026-11-15",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/scene-plan-07-floors.md",
+                    "title": "Этажи и строения: один мир и стопки уровней",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-11-27",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/scene-plan-08-fog.md",
+                    "title": "Туман войны витрины: мир, край и скорость",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-11-27",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/scene-plan-10-lighting-weather.md",
+                    "title": "Освещение и погода локации",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-11-27",
                     "hasStatus": true
                 }
             ]
