@@ -2688,14 +2688,6 @@
                     "hasStatus": true
                 },
                 {
-                    "path": "docs/tr/game-plan-50-npc-folders.md",
-                    "title": "План 50 — папки NPC в игре и выбор НПС в инициативе",
-                    "kind": "plan",
-                    "state": "В РАБОТЕ",
-                    "date": "2026-11-27",
-                    "hasStatus": true
-                },
-                {
                     "path": "docs/tr/game-roadmap.md",
                     "title": "Нарезка Roleplay/Game",
                     "kind": "plan",
@@ -3085,6 +3077,14 @@
                     "kind": "plan",
                     "state": "СДЕЛАНО",
                     "date": null,
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-plan-50-npc-folders.md",
+                    "title": "План 50 — папки NPC в игре и выбор НПС в инициативе",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-11-27",
                     "hasStatus": true
                 },
                 {

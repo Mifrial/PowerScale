@@ -233,7 +233,6 @@
 | Документ | Тип | Состояние | Дата |
 |---|---|---|---|
 | [game-plan-49-mass-npc-translate.md](../../game-plan-49-mass-npc-translate.md) | план | `~В РАБОТЕ~` | 2026-11-20 |
-| [game-plan-50-npc-folders.md](../../game-plan-50-npc-folders.md) | план | `~В РАБОТЕ~` | 2026-11-27 |
 | [game-roadmap.md](../../game-roadmap.md) | план | `~В РАБОТЕ~` | 2026-10-05 |
 | [game-plan-01.md](../../game-plan-01.md) | план | `~ЧАСТИЧНО~` | 2026-10-04 |
 | [game-plan-43-processes.md](../../game-plan-43-processes.md) | план | `~ЧАСТИЧНО~` | — |
@@ -283,6 +282,7 @@
 | [game-plan-45-strike-phases.md](../../game-plan-45-strike-phases.md) | план | `~СДЕЛАНО~` | 2026-11-06 |
 | [game-plan-47-npc-tags.md](../../game-plan-47-npc-tags.md) | план | `~СДЕЛАНО~` | — |
 | [game-plan-48-npc-tag-colors.md](../../game-plan-48-npc-tag-colors.md) | план | `~СДЕЛАНО~` | — |
+| [game-plan-50-npc-folders.md](../../game-plan-50-npc-folders.md) | план | `~СДЕЛАНО~` | 2026-11-27 |
 | [game-settings-plan-01.md](../../game-settings-plan-01.md) | план | `~СДЕЛАНО~` | 2026-11-26 |
 | [game-space-fork-plan-01.md](../../game-space-fork-plan-01.md) | план | `~СДЕЛАНО~` | 2026-11-20 |
 | [game-combat-readiness.md](../../game-combat-readiness.md) | канон | `~СНИМОК~` | 2026-11-02 |
