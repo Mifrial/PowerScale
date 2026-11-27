@@ -10,6 +10,15 @@ describe('dotTickMath', () => {
     expect(dotTickMathService.nextDotTurnsLeft(1, 2)).toEqual({ fire: true, left: 2 });
   });
 
+  it('сколько ходов до тика: задержка важнее периода', () => {
+    expect(dotTickMathService.nextTickTurns(0, undefined, 2)).toBe(2);
+    expect(dotTickMathService.nextTickTurns(0, 1, 2)).toBe(1);
+    expect(dotTickMathService.nextTickTurns(0, 0, 3)).toBe(0);
+    expect(dotTickMathService.nextTickTurns(2, undefined, 1)).toBe(2);
+    expect(dotTickMathService.nextTickTurns(1, 2, 3)).toBe(1);
+    expect(dotTickMathService.nextTickTurns(-1, -2, 2)).toBe(0);
+  });
+
   it('затухание fixed снимает яд при силе 1', () => {
     expect(dotTickMathService.decayStrength({ base: 3, size: 1 }, { kind: 'fixed', value: 1 })).toEqual({
       base: 5,

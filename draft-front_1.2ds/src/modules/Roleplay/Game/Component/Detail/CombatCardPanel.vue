@@ -36,6 +36,7 @@ import { asProcessAbilitySpec, findRuleByRef } from '@/modules/Roleplay/Game/Uti
 
 import type { CharacterPoisonValue } from '@/modules/Roleplay/Character/Dto/CharacterPoisonValue';
 import type { CharacterStateValue } from '@/modules/Roleplay/Character/Dto/CharacterStateValue';
+import type { StateFieldRow } from '@/modules/Roleplay/Character/Dto/State/StateFieldRow';
 import CombatCardCharacteristicTile from '@/modules/Roleplay/Game/Component/Detail/CombatCardCharacteristicTile.vue';
 import CombatResourceTile from '@/modules/Roleplay/Game/Component/Detail/CombatResourceTile.vue';
 import CombatProcessTile from '@/modules/Roleplay/Game/Component/Detail/CombatProcessTile.vue';
@@ -48,6 +49,12 @@ import { electrochargeService } from '@/modules/Roleplay/Game/Service/Instance/e
 import { spellCastOptionsService } from '@/modules/Roleplay/Game/Service/Instance/spellCastOptionsService';
 import { processSessionService } from '@/modules/Roleplay/Game/Service/Instance/processSessionService';
 import { combatProcessListService } from '@/modules/Roleplay/Game/Service/Instance/combatProcessListService';
+import { dotTickMathService } from '@/modules/Roleplay/Game/Service/Instance/dotTickMathService';
+import {
+  formatDotPeriod,
+  formatDotTickCountdown,
+  formatDotTickShort,
+} from '@/modules/Roleplay/Game/Utils/dotTickLabel';
 import { committedActionFlowService } from '@/modules/Roleplay/Game/Service/Instance/committedActionFlowService';
 import { formatSustainDropMessage } from '@/modules/Roleplay/Game/Utils/attackDamageMessage';
 import type { CombatStateDetailRow } from '@/modules/Roleplay/Game/Dto/CombatStateDetailRow';
@@ -401,6 +408,37 @@ type CombatStateTileModel = {
 
 const poisoningCode = computed(() => stateSpecQueryService.poisonStateCode(props.rules) ?? '');
 
+/** Строка эффективных полей состояния для конкретного экземпляра. */
+function effectiveFieldRow(state: CharacterStateValue, row: CombatStateRow): StateFieldRow | null {
+  const rows = effectiveVersion.value?.stateFields?.[row.code]?.rows ?? [];
+  if (rows.length === 0) return null;
+  if (state.runtime === true && state.runtimeId) {
+    return rows.find((entry) => entry.runtimeId === state.runtimeId) ?? null;
+  }
+  if (typeof state.id === 'number') {
+    return rows.find((entry) => entry.id === state.id) ?? null;
+  }
+
+  return rows[0] ?? null;
+}
+
+/**
+ * Когда ударит следующий тик отравления.
+ *
+ * Период и остаток берутся из эффективной строки (там же живут
+ * `state_modify period`), а задержка — из параметров листа.
+ */
+function poisonTickSchedule(state: CharacterStateValue, row: CombatStateRow): { turns: number; period: number } | null {
+  if (!stateParametersService.isPoisonState(state, props.rules)) return null;
+  const field = effectiveFieldRow(state, row);
+  const parameters = { ...(state.parameters ?? {}), ...(field?.parameters ?? {}) };
+  const period = Math.max(1, Math.trunc(field?.period ?? 1));
+  const delay = typeof parameters.delay === 'number' ? parameters.delay : 0;
+  const periodLeft = typeof parameters.period_left === 'number' ? parameters.period_left : undefined;
+
+  return { turns: dotTickMathService.nextTickTurns(delay, periodLeft, period), period };
+}
+
 function stateTileDetails(state: CharacterStateValue, row: CombatStateRow): CombatStateDetailRow[] {
   const rows: CombatStateDetailRow[] = [];
   if (row.code === WOUND_STATE_CODE) {
@@ -413,6 +451,13 @@ function stateTileDetails(state: CharacterStateValue, row: CombatStateRow): Comb
       rows.push({ label: 'Внутренняя', value: payload.internal ? 'да' : 'нет' });
     }
     rows.push({ label: 'Зажата', value: payload.heldBy ? 'да' : 'нет' });
+
+    return rows;
+  }
+  const poison = poisonTickSchedule(state, row);
+  if (poison) {
+    rows.push({ label: 'Период', value: formatDotPeriod(poison.period) });
+    rows.push({ label: 'Следующий тик', value: formatDotTickCountdown(poison.turns) });
 
     return rows;
   }
@@ -505,12 +550,13 @@ const stateTiles = computed((): CombatStateTileModel[] => {
       const timeLabel = state ? combatCardModelService.maimTotalDurationLabel(state) : '';
       const isPoison = state ? stateParametersService.isPoisonState(state, props.rules) : false;
       const name = isPoison && state ? combatCardModelService.poisonName(state, props.rules) : row.name;
+      const poison = isPoison && state ? poisonTickSchedule(state, row) : null;
       const current = row.valueType === 'number' ? (state?.value ?? 0) : 0;
       tiles.push({
         key: `${row.ruleCode}-${index}`,
         name,
         iconCode: row.iconCode,
-        leftLabel: timeLabel ? `${name} ${timeLabel}` : name,
+        leftLabel: timeLabel ? `${name} ${timeLabel}` : poison ? `${name} · ${formatDotTickShort(poison.turns)}` : name,
         valueLabel: stateTileValue(state, row),
         editKind: tileEditKind(row, state),
         current,

@@ -25,6 +25,28 @@ export class DotTickMathService {
     return { fire: false, left: after };
   }
 
+  /**
+   * Сколько концов хода осталось до ближайшего тика DOT.
+   *
+   * Задержка откладывает первый тик: на каждом своём конце хода она
+   * уменьшается на единицу, и на нуле тик идёт сразу. Поэтому `delay` —
+   * это и есть число ходов до первого тика. Без задержки считается
+   * обычный период: `period_left`, а если счётчик ещё не заведён — период.
+   *
+   * @param delay Задержка до первого тика.
+   * @param periodLeft Остаток периода из параметров строки.
+   * @param period Период тика.
+   * @returns Число концов хода до тика; 0 — тик в конце текущего хода.
+   */
+  nextTickTurns(delay: number, periodLeft: number | undefined, period: number): number {
+    const wait = Number.isFinite(delay) ? Math.max(0, Math.trunc(delay)) : 0;
+    if (wait > 0) return wait;
+
+    const left = periodLeft === undefined || !Number.isFinite(periodLeft) ? period : periodLeft;
+
+    return Math.max(0, Math.trunc(left));
+  }
+
   decayStrength(strength: DimensionalNumberValue, decay: StateDecay | undefined): DimensionalNumberValue | null {
     if (!decay) return strength;
     if (decay.kind === 'fixed') return this.subtract(strength, { base: decay.value, size: 0 });
