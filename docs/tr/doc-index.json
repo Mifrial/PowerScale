@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 411,
-        "plans": 281,
+        "documents": 412,
+        "plans": 282,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 8,
             "specs": 22,
-            "tr": 313,
+            "tr": 314,
             "tz": 2
         },
         "byZoneState": {
@@ -72,7 +72,7 @@
             "tr": {
                 "нет": 27,
                 "СДЕЛАНО": 201,
-                "ПЛАН": 13,
+                "ПЛАН": 14,
                 "В РАБОТЕ": 12,
                 "ЧАСТИЧНО": 43,
                 "СНИМОК": 13,
@@ -88,7 +88,7 @@
             "СНИМОК": 70,
             "нет": 58,
             "СДЕЛАНО": 203,
-            "ПЛАН": 17,
+            "ПЛАН": 18,
             "В РАБОТЕ": 13,
             "ОТЛОЖЕН": 6,
             "ЧАСТИЧНО": 43,
@@ -239,9 +239,10 @@
             }
         },
         "Roleplay/Game": {
-            "docs": 58,
+            "docs": 59,
             "state": {
                 "СНИМОК": 4,
+                "ПЛАН": 1,
                 "ЧАСТИЧНО": 3,
                 "СДЕЛАНО": 47,
                 "ОТМЕНЁН": 1,
@@ -249,6 +250,7 @@
                 "нет": 1
             },
             "layer": {
+                "НИГДЕ": 1,
                 "PHP": 50,
                 "VUE": 18,
                 "МОК": 9
@@ -1834,6 +1836,7 @@
                 "docs/specs/battlegroundImplementationPlan.md",
                 "docs/specs/battlegroundPerformanceBenchmarkPlan.md",
                 "docs/tr/battleground-system.md",
+                "docs/tr/game-battleground-plan-01-freeform.md",
                 "docs/tr/scene-plan-03-decor-occlusion.md",
                 "docs/tr/scene-system.md"
             ]
@@ -2594,10 +2597,10 @@
             ],
             "basis": null,
             "date": "2026-11-27",
-            "bytes": 31645,
-            "lines": 338,
+            "bytes": 31765,
+            "lines": 339,
             "modules": [],
-            "linksCount": 6,
+            "linksCount": 7,
             "brokenLinks": [],
             "backlinks": [
                 "docs/review/tr-decisions-2026-08.md",
@@ -2607,6 +2610,7 @@
                 "docs/tr/cross-domain.md",
                 "docs/tr/data-model.md",
                 "docs/tr/file-plan-01.md",
+                "docs/tr/game-battleground-plan-01-freeform.md",
                 "docs/tr/game-roadmap.md",
                 "docs/tr/game-system.md",
                 "docs/tr/scene-plan-01.md",
@@ -3953,6 +3957,30 @@
                 "docs/tr/image-plan-01.md",
                 "docs/tr/image-plan-02-avatar-crop.md",
                 "docs/tr/scene-plan-06-objects.md"
+            ]
+        },
+        {
+            "path": "docs/tr/game-battleground-plan-01-freeform.md",
+            "title": "План: `freeform`-срез battleground",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~, 2026-11-27 — решения Фазы 0 закрыты; код не начат.",
+            "layers": [
+                "НИГДЕ"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-27",
+            "bytes": 25701,
+            "lines": 485,
+            "modules": [
+                "Roleplay/Game"
+            ],
+            "linksCount": 3,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/battleground-system.md"
             ]
         },
         {
@@ -8734,6 +8762,7 @@
                 "docs/tr/asset-library-plan-01.md",
                 "docs/tr/battleground-system.md",
                 "docs/tr/decisions.md",
+                "docs/tr/game-battleground-plan-01-freeform.md",
                 "docs/tr/scene-plan-01.md",
                 "docs/tr/scene-plan-02-water-shaders.md",
                 "docs/tr/scene-plan-03-decor-occlusion.md",

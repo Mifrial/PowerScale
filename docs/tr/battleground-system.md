@@ -333,5 +333,6 @@ LOS, туман и бой со сцены не участвуют; резуль�
 - [`game-system.md`](game-system.md) — бой, абстрактное движение, overlay.
 - [`architecture.md`](architecture.md) — модуль `Roleplay/Game`, SSE `OPEN`.
 - [`data-model.md`](data-model.md) — `Core/File` для assets; таблиц сцены нет.
+- План первого среза: [`game-battleground-plan-01-freeform.md`](game-battleground-plan-01-freeform.md).
 - Дизайн: [`docs/specs/battlegroundLockedDecisions.md`](../specs/battlegroundLockedDecisions.md).
 - `DEC-026`, `DEC-069`.

@@ -2680,6 +2680,14 @@
             ],
             "plans": [
                 {
+                    "path": "docs/tr/game-battleground-plan-01-freeform.md",
+                    "title": "План: `freeform`-срез battleground",
+                    "kind": "plan",
+                    "state": "ПЛАН",
+                    "date": "2026-11-27",
+                    "hasStatus": true
+                },
+                {
                     "path": "docs/tr/game-plan-49-mass-npc-translate.md",
                     "title": "План 49 — массовый перевод НПС на ревизию игры",
                     "kind": "plan",
