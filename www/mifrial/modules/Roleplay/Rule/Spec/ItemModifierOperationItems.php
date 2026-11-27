@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Rule\Spec;
 
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CharacteristicModifyGrant;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CharacteristicNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FixedNode;
@@ -51,6 +52,40 @@ final class ItemModifierOperationItems
             self::shield($item->getShield(), $collapsed, $actions),
             self::block($item->getBlockProfile(), $collapsed['block'] ?? null),
             self::grants($item->getGrants(), $collapsed),
+            $item->isProjectile(),
+            $item->getStorage(),
+            $item->isInventoryVisible(),
+        );
+    }
+
+    /**
+     * Копия предмета с заменёнными блоками брони и блока.
+     *
+     * @param ItemSpec $item Исходный предмет.
+     * @param ArmorBlock|null $armor Броня или null.
+     * @param BlockProfile|null $block Профиль блока или null.
+     *
+     * @return ItemSpec Копия.
+     */
+    public static function slots(ItemSpec $item, ?ArmorBlock $armor, ?BlockProfile $block): ItemSpec
+    {
+        return new ItemSpec(
+            $item->getCategory(),
+            $item->getCostGm(),
+            $item->isInnate(),
+            $item->getWeight(),
+            $item->getSpecialRuleCodes(),
+            $item->getGroupCode(),
+            $item->getProficiencyFamilyCode(),
+            $item->getMagicConductor(),
+            $item->getAdvantages(),
+            $item->getCheckAdvantages(),
+            $item->getOccupyHands(),
+            $item->getWeapon(),
+            $armor,
+            $item->getShield(),
+            $block,
+            $item->getGrants(),
             $item->isProjectile(),
             $item->getStorage(),
             $item->isInventoryVisible(),
@@ -317,6 +352,10 @@ final class ItemModifierOperationItems
 
         if ($formula instanceof FixedNode) {
             return new FixedNode($formula->getValue() + $change['delta']);
+        }
+
+        if ($formula instanceof CharacteristicNode) {
+            return new CharacteristicNode($formula->getCharacteristicCode(), $formula->getModifier() + $change['delta']);
         }
 
         return $formula;

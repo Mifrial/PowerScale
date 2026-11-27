@@ -62,6 +62,10 @@ final class ItemModifierOperationWhen
             return [];
         }
 
+        if (in_array($type, ['defense_slot', 'resistance', 'armor_reliability'], true)) {
+            return [];
+        }
+
         $special = self::specialTargets($operation, $op, $type);
         if ($special !== null) {
             return $special;

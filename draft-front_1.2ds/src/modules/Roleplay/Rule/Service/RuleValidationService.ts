@@ -1951,6 +1951,10 @@ export class RuleValidationService {
     if (grant.type === 'item' && grant.item_code) {
       collect({ code: grant.item_code, type: 'item' });
     }
+    if (grant.type === 'item_modification') {
+      if (grant.item_code) collect({ code: grant.item_code, type: 'item' });
+      if (grant.modifier_code) collect({ code: grant.modifier_code, type: 'item_modifier' });
+    }
     if (grant.type === 'magic_path' && grant.path_code) {
       collect({ code: grant.path_code, type: 'magic_path' });
     }

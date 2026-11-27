@@ -34,6 +34,8 @@ function emptyOp(type: ItemModifierOp['type'] = 'weight'): ItemModifierOperation
       return { type: 'block' };
     case 'defense':
       return { type: 'defense' };
+    case 'defense_slot':
+      return { type: 'defense_slot', value: { type: 'literal', value: { base: 0, size: 0 } } };
     case 'armor_reliability':
       return { type: 'armor_reliability' };
     case 'max_agility':

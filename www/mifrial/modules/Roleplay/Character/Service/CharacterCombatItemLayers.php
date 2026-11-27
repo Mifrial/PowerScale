@@ -7,9 +7,9 @@ namespace Mifrial\Roleplay\Character\Service;
 use Mifrial\Roleplay\Character\Dto\CharacterCombatLayer;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Character\Exception\CharacterInvalidException;
+use Mifrial\Roleplay\Character\Service\Sheet\CharacterEffectiveItems;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemModifierSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
-use Mifrial\Roleplay\Rule\Spec\ItemModifierOperations;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
@@ -19,21 +19,36 @@ final class CharacterCombatItemLayers
 {
     private const BLOCK_SOURCE = 'От блокирования';
 
+    private readonly CharacterEffectiveItems $effective;
+
+    /**
+     * Создаёт чтение слоёв.
+     *
+     * @param CharacterEffectiveItems|null $effective Резолвер предметов.
+     *
+     * @return void
+     */
+    public function __construct(?CharacterEffectiveItems $effective = null)
+    {
+        $this->effective = $effective ?? new CharacterEffectiveItems();
+    }
+
     /**
      * Слои брони всех надетых строк с предметом.
      *
      * @param CharacterRuleSlice $slice Ревизия.
+     * @param array<string, mixed> $choices Выборы.
      * @param array<int, mixed> $inventory Строки.
      *
      * @return array<int, CharacterCombatLayer> Слои.
      *
      * @throws CharacterInvalidException Если код или spec битый.
      */
-    public function armor(CharacterRuleSlice $slice, array $inventory): array
+    public function armor(CharacterRuleSlice $slice, array $choices, array $inventory): array
     {
         $layers = [];
         foreach ($inventory as $row) {
-            $item = $this->equippedItem($slice, $row);
+            $item = $this->equippedItem($slice, $choices, $row);
             if ($item === null) {
                 continue;
             }
@@ -48,6 +63,7 @@ final class CharacterCombatItemLayers
      * Слои профиля блока выбранной надетой строки.
      *
      * @param CharacterRuleSlice $slice Ревизия.
+     * @param array<string, mixed> $choices Выборы.
      * @param array<int, mixed> $inventory Строки.
      * @param int $inventoryId Id строки.
      *
@@ -55,9 +71,9 @@ final class CharacterCombatItemLayers
      *
      * @throws CharacterInvalidException Если строки, надетости или профиля нет.
      */
-    public function block(CharacterRuleSlice $slice, array $inventory, int $inventoryId): array
+    public function block(CharacterRuleSlice $slice, array $choices, array $inventory, int $inventoryId): array
     {
-        $item = $this->equippedItem($slice, $this->rowById($inventory, $inventoryId));
+        $item = $this->equippedItem($slice, $choices, $this->rowById($inventory, $inventoryId));
         $profile = $item?->getBlockProfile();
         if ($item === null || $profile === null) {
             $this->reject();
@@ -82,13 +98,14 @@ final class CharacterCombatItemLayers
      * Надетый предмет после модификаторов. Custom и снятое — null.
      *
      * @param CharacterRuleSlice $slice Ревизия.
+     * @param array<string, mixed> $choices Выборы.
      * @param mixed $row Строка.
      *
      * @return ItemSpec|null Предмет или null.
      *
      * @throws CharacterInvalidException Если код заявлен и не находится.
      */
-    private function equippedItem(CharacterRuleSlice $slice, mixed $row): ?ItemSpec
+    private function equippedItem(CharacterRuleSlice $slice, array $choices, mixed $row): ?ItemSpec
     {
         if (!is_array($row) || ($row['equipped'] ?? false) !== true) {
             return null;
@@ -99,42 +116,77 @@ final class CharacterCombatItemLayers
             return null;
         }
 
-        return $this->changed($slice, $code, $row['modifiers'] ?? null);
-    }
+        $modifierCodes = $this->modifierCodes($row['modifiers'] ?? null);
+        foreach ($modifierCodes as $modifierCode) {
+            $rule = $slice->findLive($modifierCode);
+            $modifier = $rule?->getSpec();
+            if ($rule === null || $rule->isSpecBroken() || !$modifier instanceof ItemModifierSpec) {
+                $this->reject();
+            }
+        }
 
-    /**
-     * Предмет после apply.
-     *
-     * @param CharacterRuleSlice $slice Ревизия.
-     * @param string $code Код предмета.
-     * @param mixed $modifiers Коды модификаторов.
-     *
-     * @return ItemSpec Spec.
-     *
-     * @throws CharacterInvalidException Если правило битое.
-     */
-    private function changed(CharacterRuleSlice $slice, string $code, mixed $modifiers): ItemSpec
-    {
-        $rule = $slice->findLive($code);
-        $spec = $rule?->getSpec();
-        if ($rule === null || $rule->isSpecBroken() || !$spec instanceof ItemSpec) {
+        $item = $this->effective->forItem(
+            $slice,
+            $this->raceCode($choices),
+            $this->abilities($choices),
+            $code,
+            $modifierCodes,
+        );
+        if ($item === null) {
             $this->reject();
         }
 
-        return ItemModifierOperations::apply($spec, $this->modifiers($slice, $modifiers), $rule->getKeywordCodes());
+        return $item;
     }
 
     /**
-     * Живые spec модификаторов.
+     * Код расы выборов.
      *
-     * @param CharacterRuleSlice $slice Ревизия.
+     * @param array<string, mixed> $choices Выборы.
+     *
+     * @return string|null Код или null.
+     */
+    private function raceCode(array $choices): ?string
+    {
+        $code = $choices['raceCode'] ?? null;
+
+        return is_string($code) && $code !== '' ? $code : null;
+    }
+
+    /**
+     * Способности выборов.
+     *
+     * @param array<string, mixed> $choices Выборы.
+     *
+     * @return array<int, array{ruleCode: string, level: int}> Способности.
+     */
+    private function abilities(array $choices): array
+    {
+        $rows = [];
+        foreach (is_array($choices['abilities'] ?? null) ? $choices['abilities'] : [] as $ability) {
+            if (!is_array($ability) || !is_string($ability['ruleCode'] ?? null)) {
+                continue;
+            }
+
+            $rows[] = [
+                'ruleCode' => $ability['ruleCode'],
+                'level' => is_int($ability['level'] ?? null) ? $ability['level'] : 0,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Коды модификаторов строки.
+     *
      * @param mixed $codes Коды или отсутствие ключа.
      *
-     * @return array<int, ItemModifierSpec> Spec.
+     * @return array<int, string> Коды.
      *
-     * @throws CharacterInvalidException Если код не найден.
+     * @throws CharacterInvalidException Если список битый.
      */
-    private function modifiers(CharacterRuleSlice $slice, mixed $codes): array
+    private function modifierCodes(mixed $codes): array
     {
         if ($codes === null || $codes === []) {
             return [];
@@ -144,37 +196,16 @@ final class CharacterCombatItemLayers
             $this->reject();
         }
 
-        $specs = [];
+        $result = [];
         foreach ($codes as $code) {
-            $specs[] = $this->modifier($slice, $code);
+            if (!is_string($code) || $code === '') {
+                $this->reject();
+            }
+
+            $result[] = $code;
         }
 
-        return $specs;
-    }
-
-    /**
-     * Один модификатор.
-     *
-     * @param CharacterRuleSlice $slice Ревизия.
-     * @param mixed $code Код.
-     *
-     * @return ItemModifierSpec Spec.
-     *
-     * @throws CharacterInvalidException Если кода нет.
-     */
-    private function modifier(CharacterRuleSlice $slice, mixed $code): ItemModifierSpec
-    {
-        if (!is_string($code) || $code === '') {
-            $this->reject();
-        }
-
-        $rule = $slice->findLive($code);
-        $spec = $rule?->getSpec();
-        if ($rule === null || $rule->isSpecBroken() || !$spec instanceof ItemModifierSpec) {
-            $this->reject();
-        }
-
-        return $spec;
+        return $result;
     }
 
     /**

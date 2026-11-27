@@ -369,6 +369,67 @@ final class CharacterCombatLayerTest extends TestCase
     }
 
     /**
+     * item_modification кожи даёт слои защиты и сопротивления в бою.
+     *
+     * @return void
+     */
+    public function testItemModificationAddsSkinLayers(): void
+    {
+        $rules = [
+            ...$this->rules(),
+            $this->rule('skin', 'item', [
+                'category' => 'equipment',
+                'innate' => true,
+                'armor' => ['defense_slots' => [], 'resistance_slots' => [], 'characteristic_limits' => []],
+            ], ['armor-item']),
+            $this->rule('bark-skin', 'ability', [
+                'type' => 'trait',
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [[
+                        'type' => 'item_modification',
+                        'item_code' => 'skin',
+                        'modifier_code' => 'bark-skin-perfection',
+                    ]],
+                ]],
+            ], []),
+            $this->rule('bark-skin-perfection', 'item_modifier', [
+                'type_code' => 'racial',
+                'operations' => [
+                    [
+                        'type' => 'defense_slot',
+                        'source_code' => 'perfection',
+                        'durability' => 10,
+                        'value' => ['type' => 'literal', 'value' => ['base' => 2, 'size' => 0]],
+                    ],
+                    [
+                        'type' => 'resistance',
+                        'damage_type_code' => 'electricity',
+                        'mode' => 'add',
+                        'value' => 5,
+                        'durability' => 10,
+                        'source_code' => 'skin-source',
+                    ],
+                ],
+            ], []),
+        ];
+        $layers = $this->project($rules, [
+            'inventory' => [['id' => 1, 'ruleCode' => 'skin', 'equipped' => true]],
+            'abilities' => [['ruleCode' => 'bark-skin', 'level' => 1]],
+        ], null, ['bark-skin' => 1]);
+
+        self::assertCount(2, $layers);
+        self::assertSame('defense', $layers[0]->getKind());
+        self::assertSame(2, $layers[0]->getValue()->getBase());
+        self::assertSame(10, $layers[0]->getDurability());
+        self::assertSame('perfection', $layers[0]->getSourceCode());
+        self::assertSame('resistance', $layers[1]->getKind());
+        self::assertSame(5, $layers[1]->getValue()->getBase());
+        self::assertSame('electricity', $layers[1]->getDamageTypeCode());
+        self::assertSame('skin-source', $layers[1]->getSourceCode());
+    }
+
+    /**
      * Проекция на срезе.
      *
      * @param array<int, CharacterResolvedRule> $rules Правила.

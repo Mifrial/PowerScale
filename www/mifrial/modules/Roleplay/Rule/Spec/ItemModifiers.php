@@ -19,6 +19,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\CharacteristicLimitOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\CharacteristicModifyOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\CheckAdvantageOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\DefenseOp;
+use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\DefenseSlotOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\DurabilityOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\ItemModifierOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\KeywordOp;
@@ -261,6 +262,11 @@ final class ItemModifiers
                 SpecShape::optionalInt($row, 'add_size'),
                 SpecShape::optionalInt($row, 'min'),
             ),
+            'defense_slot' => new DefenseSlotOp(
+                Formulas::dimensional($row, 'value'),
+                SpecShape::optionalInt($row, 'durability'),
+                SpecShape::bool($row, 'protects_internal'),
+            ),
             'armor_reliability' => new ArmorReliabilityOp(
                 SpecShape::optionalInt($row, 'set'),
                 SpecShape::optionalInt($row, 'add'),
@@ -349,6 +355,8 @@ final class ItemModifiers
                 SpecShape::string($row, 'damage_type_code'),
                 SpecShape::string($row, 'mode'),
                 SpecShape::int($row, 'value'),
+                SpecShape::optionalInt($row, 'size'),
+                SpecShape::optionalInt($row, 'durability'),
             ),
             'keyword' => new KeywordOp(SpecShape::stringList($row, 'add'), SpecShape::stringList($row, 'remove')),
             'min_action_cost' => new MinActionCostOp(SpecShape::int($row, 'min')),

@@ -49,6 +49,13 @@ export type Grant =
       payload?: Record<string, string>;
       permanent?: boolean;
     }
+  | {
+      /** Модификатор предмета из способности: врождённая или расовая правка чужого предмета. */
+      type: 'item_modification';
+      item_code: string;
+      modifier_code: string;
+      permanent?: boolean;
+    }
   | { type: 'magic_path'; path_code: string; permanent?: boolean }
   | {
       type: 'magic_study';

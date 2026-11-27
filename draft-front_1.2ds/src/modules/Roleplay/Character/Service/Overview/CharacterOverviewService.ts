@@ -53,6 +53,7 @@ import { ITEM_LABELS } from '@/modules/Roleplay/Character/Constant/ITEM_LABELS';
 import { stateRuntimeEffectsService } from '@/modules/Roleplay/Character/Service/Instance/stateRuntimeEffectsService';
 import { liveActionPointsLimitService } from '@/modules/Roleplay/Character/Service/Instance/liveActionPointsLimitService';
 import { racialInnateGearService } from '@/modules/Roleplay/Character/Service/Instance/racialInnateGearService';
+import { grantedItemService } from '@/modules/Roleplay/Character/Service/GrantedItemService';
 import { weaponAttackRangeService } from '@/modules/Roleplay/Character/Service/Instance/weaponAttackRangeService';
 import { movementContextService } from '@/modules/Roleplay/Character/Service/Instance/movementContextService';
 import { characterHandsService } from '@/modules/Roleplay/Character/Service/Instance/characterHandsService';
@@ -502,7 +503,7 @@ export class CharacterOverviewService {
     for (const item of version.inventory) {
       if (!item.equipped || item.ruleCode === null) continue;
       const rule = reference.ruleByCode(item.ruleCode);
-      const spec = this.effectiveSpecOf(item, reference, keywords);
+      const spec = this.effectiveSpecOf(item, reference, keywords, version);
       if (!spec?.weapon) continue;
       if (!spec.weapon.weapon_profiles.some((profile) => profiles.includes(profile.type))) continue;
 
@@ -1122,7 +1123,7 @@ export class CharacterOverviewService {
     for (const item of version.inventory) {
       if (!item.equipped || item.ruleCode === null) continue;
       const rule = reference.ruleByCode(item.ruleCode);
-      const spec = this.effectiveSpecOf(item, reference, keywords);
+      const spec = this.effectiveSpecOf(item, reference, keywords, version);
       if (!spec) continue;
       if (spec.armor) {
         const lines: DefenseLineOverview[] = [];
@@ -1337,7 +1338,7 @@ export class CharacterOverviewService {
     for (const item of version.inventory) {
       if (!item.equipped || item.ruleCode === null) continue;
       const rule = reference.ruleByCode(item.ruleCode);
-      const spec = this.effectiveSpecOf(item, reference, keywords);
+      const spec = this.effectiveSpecOf(item, reference, keywords, version);
       if (!spec?.weapon) continue;
 
       for (const [profileIndex, profile] of spec.weapon.weapon_profiles.entries()) {
@@ -1473,12 +1474,21 @@ export class CharacterOverviewService {
     item: InventoryItem,
     reference: CharacterReferenceService,
     keywords: readonly Keyword[] = [],
+    version?: CharacterVersion,
   ): ItemSpec | null {
     if (item.ruleCode === null) return null;
     const rule = reference.ruleByCode(item.ruleCode);
     const spec = this.itemSpecOf(rule);
     if (!rule || !spec) return null;
-    const modifiers = (item.modifierRuleCodes ?? [])
+    const granted =
+      version === undefined
+        ? []
+        : grantedItemService.modifierCodes(
+            { abilities: version.abilities, raceRuleCode: version.raceRuleCode },
+            item.ruleCode,
+            reference.rules(),
+          );
+    const modifiers = [...(item.modifierRuleCodes ?? []), ...granted]
       .map((id) => reference.ruleByCode(id))
       .filter((entry): entry is Rule => entry !== null);
 

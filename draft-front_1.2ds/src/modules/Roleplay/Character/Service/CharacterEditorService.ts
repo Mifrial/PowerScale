@@ -469,7 +469,7 @@ export class CharacterEditorService {
     // 3.3) Экипированное снаряжение и врождённые предметы: гранты предмета.
     const itemSources = new Map<string, number>();
     for (const item of build.inventory) {
-      const itemSpec = this.effectiveEquippedSpec(item, reference, keywords);
+      const itemSpec = this.effectiveEquippedSpec(item, reference, keywords, build);
       if (!itemSpec || item.ruleCode === null) continue;
       for (const grant of itemSpec.grants ?? []) {
         if (grant.type === 'characteristic_parameter') {
@@ -626,7 +626,7 @@ export class CharacterEditorService {
       { cap: DimensionalNumberValue; sourceRuleCode: string; limitFormula: string | null }
     >();
     for (const item of build.inventory) {
-      const itemSpec = this.effectiveEquippedSpec(item, reference, keywords);
+      const itemSpec = this.effectiveEquippedSpec(item, reference, keywords, build);
       if (!itemSpec || item.ruleCode === null) continue;
 
       const rawCaps: { characteristic_code: string; cap: DimensionalNumberValue; limitFormula: string | null }[] = [];
@@ -2484,6 +2484,7 @@ export class CharacterEditorService {
     item: InventoryItem,
     reference: CharacterReferenceService,
     keywords: Keyword[],
+    build?: CharacterBuild,
   ): ItemSpec | null {
     if (item.ruleCode === null) return null;
     const rule = reference.ruleByCode(item.ruleCode);
@@ -2491,7 +2492,15 @@ export class CharacterEditorService {
     if (!rule || !spec || (!item.equipped && spec.innate !== true)) return null;
     const byId = new Map(keywords.map((keyword) => [keyword.id, keyword.code]));
     const codes = (rule.keywordIds ?? []).map((id) => byId.get(id)).filter((code): code is string => Boolean(code));
-    const modifiers = (item.modifierRuleCodes ?? [])
+    const granted =
+      build === undefined
+        ? []
+        : grantedItemService.modifierCodes(
+            { abilities: build.abilities, raceRuleCode: build.raceRuleCode ?? null },
+            item.ruleCode,
+            reference.rules(),
+          );
+    const modifiers = [...(item.modifierRuleCodes ?? []), ...granted]
       .map((id) => reference.ruleByCode(id))
       .filter((entry): entry is Rule => entry !== null);
 

@@ -34,6 +34,12 @@ interface ItemBinding {
   payload: Record<string, number>;
 }
 
+/** Минимум выборов для чтения грантов-модификаторов. */
+interface ModifierBuild {
+  abilities: CharacterAbility[];
+  raceRuleCode?: string | null;
+}
+
 /** Материализует предметы из грантов способностей и держит их параметры в актуальном виде. */
 export class GrantedItemService {
   /**
@@ -105,6 +111,35 @@ export class GrantedItemService {
     }
 
     return { ...build, inventory: kept };
+  }
+
+  /** Коды item_modification активных способностей (выбранных и автоматических расовых). */
+  modifierCodes(build: ModifierBuild, itemCode: string, rules: Rule[]): string[] {
+    const byCode = new Map(rules.map((rule) => [rule.code, rule]));
+    const automatic = this.automaticParameters(build.raceRuleCode ?? null, byCode);
+    const donors = new Map<string, number>();
+    for (const code of automatic.keys()) {
+      donors.set(code, 1);
+    }
+    for (const ability of build.abilities) {
+      if (ability.level < 1) continue;
+      donors.set(ability.ruleCode, Math.max(donors.get(ability.ruleCode) ?? 0, ability.level));
+    }
+
+    const codes: string[] = [];
+    for (const [code, level] of donors) {
+      const spec = byCode.get(code)?.spec as AbilitySpecBase | undefined;
+      if (!spec) continue;
+      for (const block of spec.grants ?? []) {
+        if (block.level > level) continue;
+        for (const grant of block.grants) {
+          if (grant.type !== 'item_modification' || grant.item_code !== itemCode) continue;
+          codes.push(grant.modifier_code);
+        }
+      }
+    }
+
+    return [...new Set(codes)];
   }
 
   /** Привязки активных грантов: донор, предмет, количество и значения параметров. */

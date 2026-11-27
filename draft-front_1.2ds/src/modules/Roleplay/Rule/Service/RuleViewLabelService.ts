@@ -170,6 +170,8 @@ export class RuleViewLabelService {
 
         return quantity > 1 ? `Даёт предмет «${name}» ×${quantity}` : `Даёт предмет «${name}»`;
       }
+      case 'item_modification':
+        return `Модифицирует предмет «${this.ruleName(rules, grant.item_code)}»: ${this.ruleName(rules, grant.modifier_code)}`;
       case 'magic_path':
         return `Даёт путь волшебства «${this.ruleName(rules, grant.path_code)}»`;
       case 'magic_study': {
@@ -237,7 +239,7 @@ export class RuleViewLabelService {
     }
   }
 
-  modifierOp(op: ItemModifierOp, rules: Rule[], keywords: Keyword[]): string {
+  modifierOp(op: ItemModifierOp & { source_code?: string | null }, rules: Rule[], keywords: Keyword[]): string {
     switch (op.type) {
       case 'weight': {
         const parts: string[] = [];
@@ -259,6 +261,12 @@ export class RuleViewLabelService {
         return this.numericOpLabel('Блок', op);
       case 'defense':
         return this.numericOpLabel('Защита', op);
+      case 'defense_slot': {
+        const durability = op.durability == null ? '' : `, надёжность ${op.durability}`;
+        const source = op.source_code ? ` (${this.ruleName(rules, op.source_code)})` : '';
+
+        return `Слой защиты${source}${durability}`;
+      }
       case 'armor_reliability': {
         if (op.set != null) return `Надёжность брони: ${op.set}`;
         if (op.add != null) return `Надёжность брони: ${op.add >= 0 ? '+' : ''}${op.add}`;
@@ -301,7 +309,7 @@ export class RuleViewLabelService {
         return `Сила действия (${field}): ${op.delta >= 0 ? '+' : ''}${op.delta}${profiles}`;
       }
       case 'resistance': {
-        const mode = { add: '+', add_size: 'размер +', max: 'макс. ' }[op.mode];
+        const mode = { add: '+', add_size: 'размер +', max: 'макс. ', remove: 'снять ' }[op.mode];
 
         return `Сопротивление «${this.ruleName(rules, op.damage_type_code)}»: ${mode}${op.value}`;
       }

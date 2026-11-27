@@ -135,7 +135,7 @@ final class CharacterLiveDeltas
         array $bases,
     ): array {
         $context = new FormulaContext($bases, $abilityLevels);
-        foreach ($this->equippedLive->equipped($slice, $choices) as $item) {
+        foreach ($this->equippedLive->equippedOrInnate($slice, $choices) as $item) {
             foreach ($item['spec']->getGrants() as $grant) {
                 if (!$grant instanceof CharacteristicModifyGrant || $this->isScoped($grant)) {
                     continue;

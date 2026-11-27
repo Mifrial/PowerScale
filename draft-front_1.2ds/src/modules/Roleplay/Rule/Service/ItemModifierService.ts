@@ -203,7 +203,9 @@ export class ItemModifierService {
     const matched = operations.filter((operation) => this.operationMatches(operation, itemKeywordCodes));
     const collapsed = this.collapseOperations(matched.filter((operation) => this.isCollapsedOperation(operation)));
     const plain = matched.filter((operation) => !this.isCollapsedOperation(operation));
-    for (const operation of [...collapsed, ...plain]) {
+    const adds = plain.filter((operation) => !(operation.type === 'resistance' && operation.mode === 'remove'));
+    const removals = plain.filter((operation) => operation.type === 'resistance' && operation.mode === 'remove');
+    for (const operation of [...collapsed, ...adds, ...removals]) {
       this.applyScoped(spec, operation, rule);
     }
   }
@@ -472,6 +474,10 @@ export class ItemModifierService {
         this.applyDefense(spec, op, scope);
 
         return;
+      case 'defense_slot':
+        this.applyDefenseSlot(spec, op, scope);
+
+        return;
       case 'armor_reliability':
         this.applyArmorReliability(spec, op, scope);
 
@@ -582,6 +588,44 @@ export class ItemModifierService {
     }
   }
 
+  /** Добавляет слой защиты; значение-литерал вычисляется сразу. */
+  private applyDefenseSlot(
+    spec: ItemSpec,
+    op: Extract<ItemModifierOp, { type: 'defense_slot' }> & { source_code?: string | null },
+    scope: ItemModifierApplyScope,
+  ): void {
+    if (!this.includesArmor(scope)) return;
+    spec.armor ??= {
+      strength_penalty: null,
+      max_agility: null,
+      characteristic_limits: [],
+      defense_slots: [],
+      resistance_slots: [],
+    };
+    spec.armor.defense_slots.push({
+      defense: this.literalDimensional(op.value),
+      durability: op.durability ?? 0,
+      source_code: op.source_code ?? null,
+      protects_internal: op.protects_internal ?? false,
+    });
+  }
+
+  /** Литеральное размерное значение; прочие формулы пока дают ноль. */
+  private literalDimensional(
+    value: Extract<ItemModifierOp, { type: 'defense_slot' }>['value'],
+  ): DimensionalNumberValue {
+    switch (value.type) {
+      case 'fixed':
+        return { base: value.value, size: 0 };
+      case 'dimensional':
+        return { base: value.base, size: value.size };
+      case 'literal':
+        return { base: value.value.base, size: value.value.size };
+      default:
+        return { base: 0, size: 0 };
+    }
+  }
+
   private applyArmorReliability(
     spec: ItemSpec,
     op: Extract<ItemModifierOp, { type: 'armor_reliability' }>,
@@ -591,6 +635,10 @@ export class ItemModifierService {
     for (const slot of spec.armor.defense_slots) {
       if (op.set !== undefined) slot.durability = op.set;
       else if (op.add !== undefined) slot.durability += op.add;
+    }
+    for (const slot of spec.armor.resistance_slots) {
+      if (op.set !== undefined) slot.durability = op.set;
+      else if (op.add !== undefined) slot.durability = (slot.durability ?? 0) + op.add;
     }
   }
 
@@ -688,7 +736,19 @@ export class ItemModifierService {
       const index = limits.findIndex((row) => row.characteristic_code === op.characteristic_code);
       if (index < 0) continue;
       const row = limits[index];
-      if (!row || row.limit.type !== 'dimensional') continue;
+      if (!row) continue;
+      if (row.limit.type === 'characteristic') {
+        limits[index] = {
+          ...row,
+          limit: {
+            ...row.limit,
+            modifier: row.limit.modifier + (op.delta ?? 0),
+          },
+        };
+        block.characteristic_limits = limits;
+        continue;
+      }
+      if (row.limit.type !== 'dimensional') continue;
       const adjusted = this.adjustDimensional(
         { base: row.limit.base, size: row.limit.size },
         op.delta,
@@ -729,7 +789,7 @@ export class ItemModifierService {
 
   private applyResistance(
     spec: ItemSpec,
-    op: Extract<ItemModifierOp, { type: 'resistance' }>,
+    op: Extract<ItemModifierOp, { type: 'resistance' }> & { source_code?: string | null },
     scope: ItemModifierApplyScope,
   ): void {
     const slots: ResistanceSlot[][] = [];
@@ -744,19 +804,37 @@ export class ItemModifierService {
     }
   }
 
-  private mutateResistance(list: ResistanceSlot[], op: Extract<ItemModifierOp, { type: 'resistance' }>): void {
+  private mutateResistance(
+    list: ResistanceSlot[],
+    op: Extract<ItemModifierOp, { type: 'resistance' }> & { source_code?: string | null },
+  ): void {
+    const sourceCode = op.source_code ?? null;
+    if (op.mode === 'remove') {
+      for (let index = list.length - 1; index >= 0; index -= 1) {
+        const entry = list[index];
+        if (!entry || entry.damage_type_code !== op.damage_type_code) continue;
+        if (sourceCode !== null && entry.source_code !== sourceCode) continue;
+        list.splice(index, 1);
+      }
+
+      return;
+    }
+
     let slot = list.find((entry) => entry.damage_type_code === op.damage_type_code);
+    let created = false;
     if (!slot) {
       slot = {
         damage_type_code: op.damage_type_code,
         value: { base: 0, size: 0 },
-        durability: null,
-        source_code: null,
+        durability: op.durability ?? null,
+        source_code: sourceCode,
       };
       list.push(slot);
+      created = true;
     }
+    if (created && op.durability !== undefined) slot.durability = op.durability;
     if (op.mode === 'add') {
-      slot.value = { base: slot.value.base + op.value, size: slot.value.size };
+      slot.value = { base: slot.value.base + op.value, size: slot.value.size + (op.size ?? 0) };
 
       return;
     }
@@ -765,7 +843,7 @@ export class ItemModifierService {
 
       return;
     }
-    const floor = new DimensionalNumber({ base: op.value, size: 0 });
+    const floor = new DimensionalNumber({ base: op.value, size: op.size ?? 0 });
     if (new DimensionalNumber(slot.value).compare(floor) < 0) {
       slot.value = floor.value;
     }

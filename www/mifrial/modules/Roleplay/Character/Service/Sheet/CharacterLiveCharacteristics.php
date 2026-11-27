@@ -352,7 +352,7 @@ final class CharacterLiveCharacteristics
     private function capped(CharacterRuleSlice $slice, CharacterChoices $choices, array $values): array
     {
         $context = new FormulaContext($values, []);
-        foreach ($this->equippedLive->equipped($slice, $choices) as $item) {
+        foreach ($this->equippedLive->equippedOrInnate($slice, $choices) as $item) {
             $spec = $item['spec'];
 
             $limits = array_merge(

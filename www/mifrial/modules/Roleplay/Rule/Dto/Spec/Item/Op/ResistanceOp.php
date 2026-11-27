@@ -15,6 +15,8 @@ final class ResistanceOp implements ItemModifierOp
      * @param string $damageTypeCode Тип урона.
      * @param string $mode Режим.
      * @param int $value Значение.
+     * @param int|null $size Сдвиг размера при add.
+     * @param int|null $durability Надёжность нового слоя.
      *
      * @return void
      */
@@ -22,6 +24,8 @@ final class ResistanceOp implements ItemModifierOp
         private readonly string $damageTypeCode,
         private readonly string $mode,
         private readonly int $value,
+        private readonly ?int $size = null,
+        private readonly ?int $durability = null,
     ) {
     }
 
@@ -63,5 +67,25 @@ final class ResistanceOp implements ItemModifierOp
     public function getValue(): int
     {
         return $this->value;
+    }
+
+    /**
+     * Сдвиг размера при add.
+     *
+     * @return int|null Значение или null.
+     */
+    public function getSize(): ?int
+    {
+        return $this->size;
+    }
+
+    /**
+     * Надёжность нового слоя.
+     *
+     * @return int|null Значение или null.
+     */
+    public function getDurability(): ?int
+    {
+        return $this->durability;
     }
 }

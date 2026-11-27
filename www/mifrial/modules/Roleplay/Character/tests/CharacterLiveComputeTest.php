@@ -14,6 +14,7 @@ use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
 use Mifrial\Roleplay\Character\Service\CharacterActualMutations;
 use Mifrial\Roleplay\Character\Service\Runtime\Character;
 use Mifrial\Roleplay\Character\Service\Save\CharacterChoiceAssembler;
+use Mifrial\Roleplay\Character\Service\Sheet\CharacterEquippedLive;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDamageScopes;
 use Mifrial\Roleplay\Rule\Dto\RuleVersionRecord;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CharacteristicModifyGrant;
@@ -1131,6 +1132,182 @@ final class CharacterLiveComputeTest extends TestCase
 
         $none = Character::fromDocument($slice, [], [], $this->sheets());
         self::assertArrayNotHasKey('inventory', $none->getChoices());
+    }
+
+    /**
+     * Гранты item_modification меняют кожу и доспех, слои складываются.
+     *
+     * @return void
+     */
+    public function testItemModificationsResolveOnEquippedItems(): void
+    {
+        $slice = $this->slice([
+            $this->rule('teron', 'species', [
+                'parent_race_code' => null,
+                'abilities' => [
+                    ['ability_code' => 'natural-skin', 'automatic' => true],
+                    ['ability_code' => 'bark-skin', 'automatic' => false],
+                    ['ability_code' => 'wood-armor', 'automatic' => false],
+                    ['ability_code' => 'great-coverage', 'automatic' => false],
+                ],
+            ]),
+            $this->ability('natural-skin', [
+                'type' => 'trait',
+                'zones' => ['os' => ['kind' => 'array', 'levels_cost' => [0]]],
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [['type' => 'item', 'item_code' => 'skin', 'quantity' => 1]],
+                ]],
+                'requirements' => [],
+                'parent_ability_code' => null,
+            ]),
+            $this->ability('bark-skin', [
+                'type' => 'trait',
+                'zones' => ['os' => ['kind' => 'array', 'levels_cost' => [2]]],
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [
+                        ['type' => 'item_modification', 'item_code' => 'skin', 'modifier_code' => 'bark-skin-perfection'],
+                    ],
+                ]],
+                'requirements' => [],
+                'parent_ability_code' => null,
+            ]),
+            $this->ability('wood-armor', [
+                'type' => 'trait',
+                'zones' => ['os' => ['kind' => 'array', 'levels_cost' => [1]]],
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [['type' => 'item', 'item_code' => 'wood-armor-item', 'quantity' => 1]],
+                ]],
+                'requirements' => [],
+                'parent_ability_code' => null,
+            ]),
+            $this->ability('great-coverage', [
+                'type' => 'trait',
+                'zones' => ['os' => ['kind' => 'array', 'levels_cost' => [1]]],
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [[
+                        'type' => 'item_modification',
+                        'item_code' => 'wood-armor-item',
+                        'modifier_code' => 'great-coverage-reliability',
+                    ]],
+                ]],
+                'requirements' => [],
+                'parent_ability_code' => null,
+            ]),
+            $this->rule('bark-skin-perfection', 'item_modifier', [
+                'type_code' => 'racial',
+                'operations' => [
+                    [
+                        'type' => 'defense_slot',
+                        'source_code' => 'perfection',
+                        'durability' => 10,
+                        'value' => ['type' => 'literal', 'value' => ['base' => 2, 'size' => 0]],
+                    ],
+                    [
+                        'type' => 'resistance',
+                        'damage_type_code' => 'electricity',
+                        'mode' => 'add',
+                        'value' => 5,
+                        'durability' => 10,
+                        'source_code' => 'skin-source',
+                    ],
+                    [
+                        'type' => 'resistance',
+                        'damage_type_code' => 'magic-damage',
+                        'mode' => 'add',
+                        'value' => 1,
+                        'durability' => 10,
+                        'source_code' => 'skin-source',
+                    ],
+                ],
+            ]),
+            $this->rule('great-coverage-reliability', 'item_modifier', [
+                'type_code' => 'racial',
+                'operations' => [
+                    ['type' => 'armor_reliability', 'set' => 4],
+                    ['type' => 'characteristic_limit', 'characteristic_code' => 'dexterity', 'delta' => -2],
+                ],
+            ]),
+            $this->item('skin', [
+                'innate' => true,
+                'inventory_visible' => false,
+                'armor' => [
+                    'defense_slots' => [],
+                    'resistance_slots' => [],
+                    'characteristic_limits' => [],
+                ],
+            ], ['armor-item', 'item-section-natural']),
+            $this->item('wood-armor-item', [
+                'innate' => true,
+                'armor' => [
+                    'defense_slots' => [
+                        ['defense' => ['base' => 10, 'size' => 0], 'durability' => 2, 'source_code' => 'armor'],
+                    ],
+                    'resistance_slots' => [
+                        [
+                            'damage_type_code' => 'electricity',
+                            'value' => ['base' => 10, 'size' => 0],
+                            'durability' => 2,
+                            'source_code' => 'armor',
+                        ],
+                    ],
+                    'characteristic_limits' => [
+                        [
+                            'characteristic_code' => 'dexterity',
+                            'limit' => ['type' => 'characteristic', 'characteristic_code' => 'endurance', 'modifier' => 0],
+                        ],
+                    ],
+                ],
+            ], ['armor-item', 'item-section-natural']),
+        ]);
+
+        $character = Character::fromDocument($slice, [
+            'raceCode' => 'teron',
+            'abilities' => [
+                ['ruleCode' => 'bark-skin', 'level' => 1],
+                ['ruleCode' => 'wood-armor', 'level' => 1],
+                ['ruleCode' => 'great-coverage', 'level' => 1],
+            ],
+        ], [], $this->sheets());
+        $choices = $character->getChoices();
+        $model = (new CharacterChoiceAssembler())->assemble(
+            '',
+            'teron',
+            is_array($choices['abilities'] ?? null) ? $choices['abilities'] : [],
+            is_array($choices['inventory'] ?? null) ? $choices['inventory'] : [],
+            [],
+            [],
+            null,
+        );
+        $rows = [];
+        foreach ((new CharacterEquippedLive())->equippedOrInnate($slice, $model) as $row) {
+            $rows[$row['ruleCode']] = $row['spec'];
+        }
+
+        $skin = $rows['skin']->getArmor();
+        self::assertNotNull($skin);
+        self::assertCount(1, $skin->getDefenseSlots());
+        self::assertSame(2, $skin->getDefenseSlots()[0]->getDefense()->getBase());
+        self::assertSame(10, $skin->getDefenseSlots()[0]->getDurability());
+        self::assertSame('perfection', $skin->getDefenseSlots()[0]->getSourceCode());
+        self::assertCount(2, $skin->getResistanceSlots());
+        self::assertSame('electricity', $skin->getResistanceSlots()[0]->getDamageTypeCode());
+        self::assertSame(5, $skin->getResistanceSlots()[0]->getValue()->getBase());
+        self::assertSame('skin-source', $skin->getResistanceSlots()[0]->getSourceCode());
+        self::assertSame('magic-damage', $skin->getResistanceSlots()[1]->getDamageTypeCode());
+        self::assertSame(1, $skin->getResistanceSlots()[1]->getValue()->getBase());
+
+        $armor = $rows['wood-armor-item']->getArmor();
+        self::assertNotNull($armor);
+        self::assertSame(10, $armor->getDefenseSlots()[0]->getDefense()->getBase());
+        self::assertSame(4, $armor->getDefenseSlots()[0]->getDurability());
+        self::assertSame(4, $armor->getResistanceSlots()[0]->getDurability());
+        $limit = $armor->getCharacteristicLimits()[0]->getLimit();
+        self::assertInstanceOf(\Mifrial\Roleplay\Rule\Dto\Spec\Formula\CharacteristicNode::class, $limit);
+        self::assertSame(-2, $limit->getModifier());
     }
 
     /**

@@ -66,9 +66,9 @@ final class CharacterCombatLayers implements ICharacterCombatLayers
         $choices = (new CharacterItemInstances())->preview($slice, $choices, false)['choices'];
         $inventory = $this->inventory($choices);
         $this->assertIds($inventory);
-        $layers = $this->items->armor($slice, $inventory);
+        $layers = $this->items->armor($slice, $choices, $inventory);
         if ($blockInventoryId !== null) {
-            array_push($layers, ...$this->items->block($slice, $inventory, $blockInventoryId));
+            array_push($layers, ...$this->items->block($slice, $choices, $inventory, $blockInventoryId));
         }
 
         array_push($layers, ...$this->grants->collect($slice, $sheet, $choices));

@@ -6,6 +6,7 @@ export const ITEM_MODIFIER_OP_TYPE_OPTIONS: { title: string; value: ItemModifier
   { title: 'Прочность', value: 'durability' },
   { title: 'Блок', value: 'block' },
   { title: 'Защита', value: 'defense' },
+  { title: 'Слой защиты', value: 'defense_slot' },
   { title: 'Надёжность', value: 'armor_reliability' },
   { title: 'Модификатор характеристики', value: 'characteristic_modify' },
   { title: 'Потолок характеристики', value: 'characteristic_limit' },

@@ -275,6 +275,113 @@ describe('ItemModifierService', () => {
       );
     });
 
+    it('defense_slot добавляет слой, resistance — источник и надёжность', () => {
+      const base = specOf(plate);
+      const item: ItemSpec = {
+        ...base,
+        armor: {
+          defense_slots: [{ defense: { base: 4, size: 0 }, durability: 2, source_code: 'armor' }],
+          resistance_slots: [
+            { damage_type_code: 'electricity', value: { base: 10, size: 0 }, durability: 2, source_code: 'armor' },
+          ],
+          characteristic_limits: [
+            {
+              characteristic_code: 'dexterity',
+              limit: { type: 'characteristic', characteristic_code: 'endurance', modifier: 0 },
+            },
+          ],
+        },
+      };
+      const modifier = {
+        ...plate,
+        code: 'racial-test',
+        type: 'item_modifier',
+        spec: {
+          type_code: 'racial',
+          operations: [
+            { type: 'armor_reliability', set: 4 },
+            {
+              type: 'defense_slot',
+              source_code: 'perfection',
+              durability: 10,
+              value: { type: 'literal', value: { base: 2, size: 0 } },
+            },
+            {
+              type: 'resistance',
+              damage_type_code: 'electricity',
+              mode: 'add',
+              value: 5,
+              durability: 10,
+              source_code: 'skin-source',
+            },
+            { type: 'characteristic_limit', characteristic_code: 'dexterity', delta: -2 },
+          ],
+        },
+      } as Rule;
+      const { spec } = service.applyStack(item, [modifier], ['armor-item']);
+
+      expect(spec.armor?.defense_slots).toHaveLength(2);
+      expect(spec.armor?.defense_slots[1]).toEqual({
+        defense: { base: 2, size: 0 },
+        durability: 10,
+        source_code: 'perfection',
+        protects_internal: false,
+      });
+      expect(spec.armor?.resistance_slots[0]).toEqual({
+        damage_type_code: 'electricity',
+        value: { base: 15, size: 0 },
+        durability: 4,
+        source_code: 'armor',
+      });
+      expect(spec.armor?.defense_slots[0]?.durability).toBe(4);
+      expect(spec.armor?.characteristic_limits[0]?.limit).toEqual({
+        type: 'characteristic',
+        characteristic_code: 'endurance',
+        modifier: -2,
+      });
+    });
+
+    it('resistance remove снимает слой только своего источника', () => {
+      const base = specOf(plate);
+      const item: ItemSpec = {
+        ...base,
+        armor: {
+          defense_slots: [],
+          resistance_slots: [
+            {
+              damage_type_code: 'magic-damage',
+              value: { base: 1, size: 0 },
+              durability: 10,
+              source_code: 'skin-source',
+            },
+            { damage_type_code: 'magic-damage', value: { base: 1, size: 0 }, durability: null, source_code: 'innate' },
+          ],
+          characteristic_limits: [],
+        },
+      };
+      const modifier = {
+        ...plate,
+        code: 'magic-skin-mana',
+        type: 'item_modifier',
+        spec: {
+          type_code: 'racial',
+          operations: [
+            {
+              type: 'resistance',
+              damage_type_code: 'magic-damage',
+              mode: 'remove',
+              value: 0,
+              source_code: 'skin-source',
+            },
+          ],
+        },
+      } as Rule;
+      const { spec } = service.applyStack(item, [modifier], ['armor-item']);
+
+      expect(spec.armor?.resistance_slots).toHaveLength(1);
+      expect(spec.armor?.resistance_slots[0]?.source_code).toBe('innate');
+    });
+
     it('плохо сделанный уменьшает размер прочности и даёт помеху инструмента', () => {
       const { spec } = service.applyStack(specOf(dagger), [poorly], ['weapon']);
       expect(spec.weapon?.durability).toEqual({ base: 5, size: 0 });

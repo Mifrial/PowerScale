@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Rule\Spec;
 
+use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemModifierOperation;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemModifierSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
@@ -19,18 +20,24 @@ final class ItemModifierOperations
      * @param ItemSpec $item Предмет.
      * @param array<int, ItemModifierSpec> $modifiers Уже посаженные модификаторы.
      * @param array<int, string> $keywordCodes Признаки предмета.
+     * @param FormulaContext|null $context Контекст формулы; null — пустой.
      *
-     * @return ItemSpec Тот же объект, если чисел нет.
+     * @return ItemSpec Тот же объект, если правок нет.
      */
-    public static function apply(ItemSpec $item, array $modifiers, array $keywordCodes): ItemSpec
-    {
+    public static function apply(
+        ItemSpec $item,
+        array $modifiers,
+        array $keywordCodes,
+        ?FormulaContext $context = null,
+    ): ItemSpec {
+        $context ??= new FormulaContext();
         $entries = self::entries($modifiers, $keywordCodes);
         $actions = ItemModifierOperationActions::collect($modifiers, $keywordCodes);
-        if ($entries === [] && $actions === []) {
-            return $item;
-        }
+        $changed = $entries === [] && $actions === []
+            ? $item
+            : ItemModifierOperationItems::write($item, ItemModifierOperationNumbers::collapse($entries), $actions);
 
-        return ItemModifierOperationItems::write($item, ItemModifierOperationNumbers::collapse($entries), $actions);
+        return ItemModifierOperationSlots::apply($changed, $modifiers, $keywordCodes, $context);
     }
 
     /**

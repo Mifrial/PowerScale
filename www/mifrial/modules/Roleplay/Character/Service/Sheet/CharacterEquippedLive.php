@@ -7,16 +7,28 @@ namespace Mifrial\Roleplay\Character\Service\Sheet;
 use Mifrial\Roleplay\Character\Dto\CharacterChoices;
 use Mifrial\Roleplay\Character\Dto\CharacterInventoryChoice;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
-use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemModifierSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
-use Mifrial\Roleplay\Rule\Spec\ItemModifierOperations;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
- * Надетый предмет после стека модификаторов.
+ * Надетый предмет после модификаторов строки и грантов item_modification.
  */
 final class CharacterEquippedLive
 {
+    private readonly CharacterEffectiveItems $items;
+
+    /**
+     * Создаёт чтение надетого.
+     *
+     * @param CharacterEffectiveItems|null $items Резолвер предметов.
+     *
+     * @return void
+     */
+    public function __construct(?CharacterEffectiveItems $items = null)
+    {
+        $this->items = $items ?? new CharacterEffectiveItems();
+    }
+
     /**
      * Effective spec надетых строк.
      *
@@ -32,19 +44,16 @@ final class CharacterEquippedLive
     public function equipped(CharacterRuleSlice $slice, CharacterChoices $choices): array
     {
         $rows = [];
-        foreach ($choices->getInventory() as $item) {
-            if (!$item->isEquipped()) {
+        foreach ($this->items->forChoices($slice, $choices) as $item) {
+            if (!$item['equipped']) {
                 continue;
             }
 
-            $spec = $this->effective($slice, $item);
-            if ($spec !== null) {
-                $rows[] = [
-                    'ruleCode' => $item->getRuleCode(),
-                    'spec' => $spec,
-                    'parameters' => $item->getParameters(),
-                ];
-            }
+            $rows[] = [
+                'ruleCode' => $item['ruleCode'],
+                'spec' => $item['spec'],
+                'parameters' => $item['parameters'],
+            ];
         }
 
         return $rows;
@@ -65,13 +74,12 @@ final class CharacterEquippedLive
     public function equippedOrInnate(CharacterRuleSlice $slice, CharacterChoices $choices): array
     {
         $rows = [];
-        foreach ($choices->getInventory() as $item) {
-            $spec = $this->effective($slice, $item);
-            if ($spec !== null && ($item->isEquipped() || $spec->isInnate())) {
+        foreach ($this->items->forChoices($slice, $choices) as $item) {
+            if ($item['equipped'] || $item['spec']->isInnate()) {
                 $rows[] = [
-                    'ruleCode' => $item->getRuleCode(),
-                    'spec' => $spec,
-                    'parameters' => $item->getParameters(),
+                    'ruleCode' => $item['ruleCode'],
+                    'spec' => $item['spec'],
+                    'parameters' => $item['parameters'],
                 ];
             }
         }
@@ -80,45 +88,27 @@ final class CharacterEquippedLive
     }
 
     /**
-     * Предмет после apply модификаторов.
+     * Предмет одной строки.
      *
      * @param CharacterRuleSlice $slice Срез.
+     * @param CharacterChoices $choices Выборы.
      * @param CharacterInventoryChoice $item Строка.
      *
      * @return ItemSpec|null Spec или null.
      */
-    private function effective(CharacterRuleSlice $slice, CharacterInventoryChoice $item): ?ItemSpec
+    public function of(CharacterRuleSlice $slice, CharacterChoices $choices, CharacterInventoryChoice $item): ?ItemSpec
     {
-        $rule = $slice->findLive($item->getRuleCode());
-        $spec = $rule?->getSpec();
-        if ($rule === null || $rule->isSpecBroken() || !$spec instanceof ItemSpec) {
-            return null;
+        $abilities = [];
+        foreach ($choices->getAbilities() as $ability) {
+            $abilities[] = ['ruleCode' => $ability->getRuleCode(), 'level' => $ability->getLevel()];
         }
 
-        $modifiers = $this->modifiers($slice, $item->getModifiers());
-
-        return ItemModifierOperations::apply($spec, $modifiers, $rule->getKeywordCodes());
-    }
-
-    /**
-     * Живые spec модификаторов.
-     *
-     * @param CharacterRuleSlice $slice Срез.
-     * @param array<int, string> $codes Коды.
-     *
-     * @return array<int, ItemModifierSpec> Spec.
-     */
-    private function modifiers(CharacterRuleSlice $slice, array $codes): array
-    {
-        $specs = [];
-        foreach ($codes as $code) {
-            $rule = $slice->findLive($code);
-            $spec = $rule?->getSpec();
-            if ($rule !== null && !$rule->isSpecBroken() && $spec instanceof ItemModifierSpec) {
-                $specs[] = $spec;
-            }
-        }
-
-        return $specs;
+        return $this->items->forItem(
+            $slice,
+            $choices->getRaceCode(),
+            $abilities,
+            $item->getRuleCode(),
+            $item->getModifiers(),
+        );
     }
 }

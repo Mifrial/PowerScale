@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Rule\Tests;
 
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CharacteristicModifyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\ActionCharacteristicNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CharacteristicNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FixedNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ArmorBlock;
@@ -15,6 +16,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Item\DefenseSlot;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\DistanceRange;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\DistanceValue;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
+use Mifrial\Roleplay\Rule\Dto\Spec\Item\ResistanceSlot;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ShieldBlock;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\WeaponBlock;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\WeaponDamage;
@@ -315,6 +317,170 @@ final class ItemModifierOperationTest extends TestCase
 
         self::assertInstanceOf(DimensionalNode::class, $limit);
         self::assertSame(3, $limit->getNumber()->getBase());
+    }
+
+    /**
+     * defense_slot добавляет слой с источником и надёжностью.
+     *
+     * @return void
+     */
+    public function testDefenseSlotAddsLayer(): void
+    {
+        $item = $this->item(false, false, true);
+        $changed = ItemModifierOperations::apply($item, [$this->modifier([
+            [
+                'type' => 'defense_slot',
+                'source_code' => 'perfection',
+                'durability' => 10,
+                'when' => ['keyword_all' => ['armor-item']],
+                'value' => ['type' => 'literal', 'value' => ['base' => 2, 'size' => 0]],
+            ],
+        ])], ['armor-item']);
+
+        $slots = $changed->getArmor()->getDefenseSlots();
+        self::assertCount(2, $slots);
+        self::assertSame(2, $slots[1]->getDefense()->getBase());
+        self::assertSame(0, $slots[1]->getDefense()->getSize());
+        self::assertSame(10, $slots[1]->getDurability());
+        self::assertSame('perfection', $slots[1]->getSourceCode());
+    }
+
+    /**
+     * resistance создаёт слот с источником и надёжностью.
+     *
+     * @return void
+     */
+    public function testResistanceCreatesSourcedSlot(): void
+    {
+        $item = $this->item(false, false, true);
+        $changed = ItemModifierOperations::apply($item, [$this->modifier([
+            [
+                'type' => 'resistance',
+                'damage_type_code' => 'electricity',
+                'mode' => 'add',
+                'value' => 5,
+                'durability' => 10,
+                'source_code' => 'skin-source',
+                'when' => ['keyword_all' => ['armor-item']],
+            ],
+        ])], ['armor-item']);
+
+        $slots = $changed->getArmor()->getResistanceSlots();
+        self::assertCount(1, $slots);
+        self::assertSame('electricity', $slots[0]->getDamageTypeCode());
+        self::assertSame(5, $slots[0]->getValue()->getBase());
+        self::assertSame(10, $slots[0]->getDurability());
+        self::assertSame('skin-source', $slots[0]->getSourceCode());
+    }
+
+    /**
+     * remove снимает только слой своего источника.
+     *
+     * @return void
+     */
+    public function testResistanceRemoveMatchesSource(): void
+    {
+        $item = $this->armored(
+            [],
+            [
+                new ResistanceSlot('magic-damage', new DimensionalNumber(1, 0), null, 'skin-source'),
+                new ResistanceSlot('magic-damage', new DimensionalNumber(1, 0), null, 'innate'),
+            ],
+        );
+        $changed = ItemModifierOperations::apply($item, [$this->modifier([
+            [
+                'type' => 'resistance',
+                'damage_type_code' => 'magic-damage',
+                'mode' => 'remove',
+                'value' => 0,
+                'source_code' => 'skin-source',
+                'when' => ['keyword_all' => ['armor-item']],
+            ],
+        ])], ['armor-item']);
+
+        $slots = $changed->getArmor()->getResistanceSlots();
+        self::assertCount(1, $slots);
+        self::assertSame('innate', $slots[0]->getSourceCode());
+    }
+
+    /**
+     * armor_reliability меняет defense- и resistance-слоты.
+     *
+     * @return void
+     */
+    public function testArmorReliabilityChangesBothSlotKinds(): void
+    {
+        $item = $this->armored(
+            [new DefenseSlot(new DimensionalNumber(4, 0), 2, 'armor')],
+            [new ResistanceSlot('electricity', new DimensionalNumber(10, 0), 2, 'armor')],
+        );
+        $changed = ItemModifierOperations::apply($item, [$this->modifier([
+            [
+                'type' => 'armor_reliability',
+                'set' => 4,
+                'when' => ['keyword_all' => ['armor-item']],
+            ],
+        ])], ['armor-item']);
+
+        self::assertSame(4, $changed->getArmor()->getDefenseSlots()[0]->getDurability());
+        self::assertSame(4, $changed->getArmor()->getResistanceSlots()[0]->getDurability());
+    }
+
+    /**
+     * characteristic_limit меняет смещение лимита-характеристики.
+     *
+     * @return void
+     */
+    public function testCharacteristicLimitChangesCharacteristicModifier(): void
+    {
+        $item = $this->armored(
+            [],
+            [],
+            [new CharacteristicLimit('dexterity', new CharacteristicNode('endurance', 0))],
+        );
+        $changed = ItemModifierOperations::apply($item, [$this->modifier([
+            [
+                'type' => 'characteristic_limit',
+                'characteristic_code' => 'dexterity',
+                'delta' => -2,
+                'when' => ['keyword_all' => ['armor-item']],
+            ],
+        ])], ['armor-item']);
+
+        $limit = $changed->getArmor()->getCharacteristicLimits()[0]->getLimit();
+        self::assertInstanceOf(CharacteristicNode::class, $limit);
+        self::assertSame('endurance', $limit->getCharacteristicCode());
+        self::assertSame(-2, $limit->getModifier());
+    }
+
+    /**
+     * Предмет с бронёй и слотами.
+     *
+     * @param array<int, DefenseSlot> $defense Слоты защиты.
+     * @param array<int, ResistanceSlot> $resistance Слоты сопротивления.
+     * @param array<int, CharacteristicLimit> $limits Лимиты.
+     *
+     * @return ItemSpec Предмет.
+     */
+    private function armored(array $defense = [], array $resistance = [], array $limits = []): ItemSpec
+    {
+        return new ItemSpec(
+            'equipment',
+            null,
+            false,
+            null,
+            [],
+            null,
+            null,
+            null,
+            [],
+            [],
+            null,
+            null,
+            new ArmorBlock(null, null, $limits, $defense, $resistance),
+            null,
+            null,
+        );
     }
 
     /**
