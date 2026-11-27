@@ -1,4 +1,5 @@
 import type { ActionCharacteristicModifier } from '@/modules/Roleplay/Rule/Dto/Ability/ActionCharacteristicModifier';
+import type { ScalarFormula } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFormula';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 
 /**
@@ -20,6 +21,7 @@ export type DimensionalFormula =
       gap_multiplier: number;
     }
   | { type: 'change_size'; expression: DimensionalFormula; size_delta: number }
+  | { type: 'from_scalar'; value: ScalarFormula }
   | { type: 'add'; expressions: DimensionalFormula[] }
   | { type: 'characteristic'; characteristic_code: string; modifier: number }
   | {

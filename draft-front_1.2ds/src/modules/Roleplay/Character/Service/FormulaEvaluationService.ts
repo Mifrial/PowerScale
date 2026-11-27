@@ -59,6 +59,8 @@ export class FormulaEvaluationService {
         return this.fieldValue(this.targetField(context, formula.field), 'target_field');
       case 'state_total':
         return context.stateTotals?.get(formula.state_code) ?? 0;
+      case 'item_mana':
+        return Math.max(0, Math.floor(context.itemMana ?? 0));
       case 'add':
         return formula.items.reduce((sum, item) => sum + this.evaluateScalar(item, context), 0);
       case 'subtract': {
@@ -198,6 +200,8 @@ export class FormulaEvaluationService {
         return { base: formula.base, size: formula.size };
       case 'literal':
         return formula.value;
+      case 'from_scalar':
+        return { base: this.evaluateScalar(formula.value, context), size: 0 };
       case 'characteristic': {
         const value = context.characteristicValues.get(formula.characteristic_code);
         if (!value) throw new Error(`Нет характеристики «${formula.characteristic_code}»`);

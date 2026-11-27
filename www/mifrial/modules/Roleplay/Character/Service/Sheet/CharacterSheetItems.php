@@ -13,21 +13,32 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemStorage;
  * Рантайм предметов-хранилищ в листе: `sheet.items`.
  *
  * Ключ — `inventory:<id>` строки инвентаря. Предельная мощь и Объём — из
- * сборки персонажа, занятый Объём считается по записям, мана живёт только
- * в листе: сборка её не знает и не переписывает.
+ * эффективного предмета, занятый Объём считается по записям, мана живёт только
+ * в листе: сборка её не знает и не переписывает. Предмет с `mana_capacity`
+ * даёт строку и без блока хранилища.
  */
 final class CharacterSheetItems
 {
+    /**
+     * Характеристика, дающая предельную мощь строке ёмкости.
+     */
+    private const POWER_CHARACTERISTIC = 'magic-power';
+
     private readonly CharacterItemRecorded $recorded;
+
+    private readonly CharacterEffectiveItems $effective;
 
     /**
      * Создаёт расчёт.
      *
+     * @param CharacterEffectiveItems|null $effective Резолвер предметов.
+     *
      * @return void
      */
-    public function __construct()
+    public function __construct(?CharacterEffectiveItems $effective = null)
     {
         $this->recorded = new CharacterItemRecorded();
+        $this->effective = $effective ?? new CharacterEffectiveItems();
     }
 
     /**
@@ -44,7 +55,7 @@ final class CharacterSheetItems
         array $sheet,
         array $choices,
     ): array {
-        $items = $this->items($slice, $choices, is_array($sheet['items'] ?? null) ? $sheet['items'] : []);
+        $items = $this->items($slice, $sheet, $choices, is_array($sheet['items'] ?? null) ? $sheet['items'] : []);
         if ($items === []) {
             unset($sheet['items']);
 
@@ -57,16 +68,19 @@ final class CharacterSheetItems
     }
 
     /**
-     * Строки хранилищ.
+     * Строки хранилищ и ёмкостей.
      *
      * @param CharacterRuleSlice $slice Срез.
+     * @param array<string, mixed> $sheet Лист.
      * @param array<string, mixed> $choices Документ choices.
      * @param array<string, mixed> $previous Предыдущий `sheet.items`.
      *
      * @return array<string, array<string, mixed>> Ключ → строка.
      */
-    private function items(CharacterRuleSlice $slice, array $choices, array $previous): array
+    private function items(CharacterRuleSlice $slice, array $sheet, array $choices, array $previous): array
     {
+        $abilities = $this->abilities($choices);
+        $raceCode = is_string($choices['raceCode'] ?? null) ? $choices['raceCode'] : null;
         $items = [];
         foreach (is_array($choices['inventory'] ?? null) ? $choices['inventory'] : [] as $row) {
             if (!is_array($row)) {
@@ -79,35 +93,111 @@ final class CharacterSheetItems
                 continue;
             }
 
-            $storage = $this->storageOf($slice, $ruleCode);
-            if ($storage === null) {
-                continue;
-            }
-
-            $power = $this->powerOf($row, $storage);
-            $volume = $this->volumeOf($row, $storage);
-            if ($power === null || $volume === null) {
-                continue;
-            }
-
-            $key = 'inventory:' . $id;
-            $occupied = $this->recorded->occupied(
+            $spec = $this->effective->forItem(
                 $slice,
-                $this->payloadOf($row)[$storage->getRecordedParameter()] ?? [],
-            )['volume'];
-            $limit = $this->recorded->manaLimit($volume, $occupied);
-            $items[$key] = [
-                'ruleCode' => $ruleCode,
-                'inventoryId' => $id,
-                'maxPower' => ['base' => $power[0], 'size' => $power[1]],
-                'volume' => $volume,
-                'occupied' => $occupied,
-                'mana' => $this->manaOf($previous[$key] ?? null, $limit),
-                'manaMax' => $limit,
-            ];
+                $raceCode,
+                $abilities,
+                $ruleCode,
+                $this->modifierCodes($row['modifiers'] ?? null),
+            );
+            if ($spec === null) {
+                continue;
+            }
+
+            $storage = $spec->getStorage();
+            $key = 'inventory:' . $id;
+            if ($storage !== null) {
+                $item = $this->storageRow($slice, $spec, $storage, $row, $previous[$key] ?? null, $key);
+                if ($item !== null) {
+                    $items[$key] = $item;
+                }
+
+                continue;
+            }
+
+            if ($spec->getManaCapacity() <= 0) {
+                continue;
+            }
+
+            $items[$key] = $this->capacityRow($sheet, $spec, $ruleCode, $id, $previous[$key] ?? null);
         }
 
         return $items;
+    }
+
+    /**
+     * Строка предмета с блоком хранилища.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param ItemSpec $spec Эффективный предмет.
+     * @param ItemStorage $storage Блок.
+     * @param array<string, mixed> $row Строка инвентаря.
+     * @param mixed $previous Предыдущая строка листа.
+     * @param string $key Ключ.
+     *
+     * @return array<string, mixed>|null Строка или null.
+     */
+    private function storageRow(
+        CharacterRuleSlice $slice,
+        ItemSpec $spec,
+        ItemStorage $storage,
+        array $row,
+        mixed $previous,
+        string $key,
+    ): ?array {
+        $power = $this->powerOf($row, $storage);
+        $volume = $this->volumeOf($row, $storage);
+        if ($power === null || $volume === null) {
+            return null;
+        }
+
+        $occupied = $this->recorded->occupied(
+            $slice,
+            $this->payloadOf($row)[$storage->getRecordedParameter()] ?? [],
+        )['volume'];
+        $limit = $this->recorded->manaLimit($volume, $occupied);
+
+        return [
+            'ruleCode' => $this->ruleCode($row),
+            'inventoryId' => $this->inventoryId($key),
+            'maxPower' => ['base' => $power[0], 'size' => $power[1]],
+            'volume' => $volume,
+            'occupied' => $occupied,
+            'mana' => $this->manaOf($previous, $limit),
+            'manaMax' => $limit,
+        ];
+    }
+
+    /**
+     * Строка предмета только с ёмкостью маны.
+     *
+     * @param array<string, mixed> $sheet Лист.
+     * @param ItemSpec $spec Эффективный предмет.
+     * @param string $ruleCode Код предмета.
+     * @param int $inventoryId Id строки.
+     * @param mixed $previous Предыдущая строка листа.
+     *
+     * @return array<string, mixed> Строка.
+     */
+    private function capacityRow(
+        array $sheet,
+        ItemSpec $spec,
+        string $ruleCode,
+        int $inventoryId,
+        mixed $previous,
+    ): array {
+        $capacity = $spec->getManaCapacity();
+        $power = $this->powerCharacteristic($sheet);
+
+        return [
+            'ruleCode' => $ruleCode,
+            'inventoryId' => $inventoryId,
+            'maxPower' => ['base' => $power[0], 'size' => $power[1]],
+            'volume' => $capacity,
+            'occupied' => 0,
+            'mana' => $this->manaOf($previous, $capacity),
+            'manaMax' => $capacity,
+        ];
     }
 
     /**
@@ -129,19 +219,92 @@ final class CharacterSheetItems
     }
 
     /**
-     * Блок хранилища живого предмета.
+     * Предельная мощь строки ёмкости — текущая `magic-power`.
      *
-     * @param CharacterRuleSlice $slice Срез.
-     * @param string $ruleCode Код.
+     * @param array<string, mixed> $sheet Лист.
      *
-     * @return ItemStorage|null Блок или null.
+     * @return array{0: int, 1: int} База и размер.
      */
-    private function storageOf(CharacterRuleSlice $slice, string $ruleCode): ?ItemStorage
+    private function powerCharacteristic(array $sheet): array
     {
-        $rule = $slice->findLive($ruleCode);
-        $spec = $rule === null || $rule->isSpecBroken() ? null : $rule->getSpec();
+        foreach (is_array($sheet['characteristics'] ?? null) ? $sheet['characteristics'] : [] as $row) {
+            if (!is_array($row) || ($row['characteristicCode'] ?? null) !== self::POWER_CHARACTERISTIC) {
+                continue;
+            }
 
-        return $spec instanceof ItemSpec ? $spec->getStorage() : null;
+            $value = $row['value'] ?? null;
+            $base = is_array($value) ? ($value['base'] ?? null) : null;
+            $size = is_array($value) ? ($value['size'] ?? null) : null;
+            if (is_int($base) && is_int($size)) {
+                return [$base, $size];
+            }
+        }
+
+        return [0, 0];
+    }
+
+    /**
+     * Коды модификаторов строки.
+     *
+     * @param mixed $value Поле строки.
+     *
+     * @return array<int, string> Коды.
+     */
+    private function modifierCodes(mixed $value): array
+    {
+        if (!is_array($value)) {
+            return [];
+        }
+
+        return array_values(array_filter($value, static fn (mixed $code): bool => is_string($code) && $code !== ''));
+    }
+
+    /**
+     * Способности выборов в плоском виде.
+     *
+     * @param array<string, mixed> $choices Выборы.
+     *
+     * @return array<int, array{ruleCode: string, level: int}> Способности.
+     */
+    private function abilities(array $choices): array
+    {
+        $rows = [];
+        foreach (is_array($choices['abilities'] ?? null) ? $choices['abilities'] : [] as $ability) {
+            if (!is_array($ability) || !is_string($ability['ruleCode'] ?? null)) {
+                continue;
+            }
+
+            $rows[] = [
+                'ruleCode' => $ability['ruleCode'],
+                'level' => is_int($ability['level'] ?? null) ? $ability['level'] : 0,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Код предмета строки.
+     *
+     * @param array<string, mixed> $row Строка.
+     *
+     * @return string Код.
+     */
+    private function ruleCode(array $row): string
+    {
+        return is_string($row['ruleCode'] ?? null) ? $row['ruleCode'] : '';
+    }
+
+    /**
+     * Id строки из ключа.
+     *
+     * @param string $key Ключ.
+     *
+     * @return int Id.
+     */
+    private function inventoryId(string $key): int
+    {
+        return (int) substr($key, strlen('inventory:'));
     }
 
     /**
@@ -184,7 +347,7 @@ final class CharacterSheetItems
     /**
      * Payload строки.
      *
-     * @param array<string, mixed> $row Строка инвентаря.
+     * @param array<string, mixed> $row Строка.
      *
      * @return array<string, mixed> Payload.
      */

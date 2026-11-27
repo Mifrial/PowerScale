@@ -55,6 +55,7 @@ final class ItemModifierOperationItems
             $item->isProjectile(),
             $item->getStorage(),
             $item->isInventoryVisible(),
+            $item->getManaCapacity(),
         );
     }
 
@@ -64,10 +65,16 @@ final class ItemModifierOperationItems
      * @param ItemSpec $item Исходный предмет.
      * @param ArmorBlock|null $armor Броня или null.
      * @param BlockProfile|null $block Профиль блока или null.
+     * @param int|null $manaCapacity Ёмкость или null — исходная.
      *
      * @return ItemSpec Копия.
      */
-    public static function slots(ItemSpec $item, ?ArmorBlock $armor, ?BlockProfile $block): ItemSpec
+    public static function slots(
+        ItemSpec $item,
+        ?ArmorBlock $armor,
+        ?BlockProfile $block,
+        ?int $manaCapacity = null,
+    ): ItemSpec
     {
         return new ItemSpec(
             $item->getCategory(),
@@ -89,6 +96,7 @@ final class ItemModifierOperationItems
             $item->isProjectile(),
             $item->getStorage(),
             $item->isInventoryVisible(),
+            $manaCapacity ?? $item->getManaCapacity(),
         );
     }
 

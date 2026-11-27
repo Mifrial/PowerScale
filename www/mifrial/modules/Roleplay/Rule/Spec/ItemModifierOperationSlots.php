@@ -14,6 +14,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemModifierSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\ArmorReliabilityOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\DefenseSlotOp;
+use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\ManaCapacityOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\ResistanceOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ResistanceSlot;
 use Mifrial\Roleplay\Rule\Service\FormulaEvaluations;
@@ -57,6 +58,7 @@ final class ItemModifierOperationSlots
     ): ItemSpec {
         $armor = $item->getArmor();
         $block = $item->getBlockProfile();
+        $capacity = $item->getManaCapacity();
         $removals = [];
         $changed = false;
 
@@ -68,6 +70,16 @@ final class ItemModifierOperationSlots
 
                 [$toArmor, $toBlock] = self::scopes($operation);
                 $op = $operation->getOp();
+                if ($op instanceof ManaCapacityOp) {
+                    $next = self::manaCapacity($capacity, $op);
+                    if ($next !== $capacity) {
+                        $capacity = $next;
+                        $changed = true;
+                    }
+
+                    continue;
+                }
+
                 if ($op instanceof DefenseSlotOp) {
                     if (!$toArmor) {
                         continue;
@@ -152,7 +164,28 @@ final class ItemModifierOperationSlots
             return $item;
         }
 
-        return ItemModifierOperationItems::slots($item, $armor, $block);
+        return ItemModifierOperationItems::slots($item, $armor, $block, $capacity);
+    }
+
+    /**
+     * Новое значение ёмкости маны.
+     *
+     * @param int $capacity Текущее.
+     * @param ManaCapacityOp $op Операция.
+     *
+     * @return int Ёмкость.
+     */
+    private static function manaCapacity(int $capacity, ManaCapacityOp $op): int
+    {
+        if ($op->getSet() !== null) {
+            return max(0, $op->getSet());
+        }
+
+        if ($op->getAdd() === null) {
+            return $capacity;
+        }
+
+        return max(0, $capacity + $op->getAdd());
     }
 
     /**

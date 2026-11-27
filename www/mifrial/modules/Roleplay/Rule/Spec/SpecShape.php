@@ -241,6 +241,31 @@ final class SpecShape
     }
 
     /**
+     * Int с явным дефолтом. Нет ключа — дефолт.
+     *
+     * @param array<string|int, mixed>|JsonObject $document Документ.
+     * @param string $key Ключ.
+     * @param int $default Значение без ключа.
+     *
+     * @return int Значение.
+     *
+     * @throws RuleSpecShapeException Если ключ не int.
+     */
+    public static function intOr(array|JsonObject $document, string $key, int $default): int
+    {
+        if (!self::present($document, $key)) {
+            return $default;
+        }
+
+        $value = $document[$key];
+        if (!is_int($value)) {
+            throw new RuleSpecShapeException($key);
+        }
+
+        return $value;
+    }
+
+    /**
      * Ключ есть и значение не null.
      *
      * @param array<string|int, mixed>|JsonObject $document Документ.

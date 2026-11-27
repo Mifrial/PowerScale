@@ -62,7 +62,7 @@ final class ItemModifierOperationWhen
             return [];
         }
 
-        if (in_array($type, ['defense_slot', 'resistance', 'armor_reliability'], true)) {
+        if (in_array($type, ['defense_slot', 'resistance', 'armor_reliability', 'mana_capacity'], true)) {
             return [];
         }
 

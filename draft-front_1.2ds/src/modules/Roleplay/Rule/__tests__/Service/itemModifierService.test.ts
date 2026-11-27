@@ -341,6 +341,48 @@ describe('ItemModifierService', () => {
       });
     });
 
+    it('mana_capacity задаёт ёмкость, defense_slot считает от маны предмета', () => {
+      const item: ItemSpec = {
+        ...specOf(dagger),
+        armor: { defense_slots: [], resistance_slots: [], characteristic_limits: [] },
+      };
+      const modifier = {
+        ...plate,
+        code: 'magic-skin-mana',
+        type: 'item_modifier',
+        spec: {
+          type_code: 'racial',
+          operations: [
+            { type: 'mana_capacity', set: 16 },
+            {
+              type: 'defense_slot',
+              source_code: 'perfection',
+              durability: 10,
+              value: {
+                type: 'from_scalar',
+                value: {
+                  type: 'floor_div',
+                  dividend: { type: 'item_mana' },
+                  divisor: { type: 'fixed', value: 4 },
+                },
+              },
+            },
+          ],
+        },
+      } as Rule;
+      const { spec } = service.applyStack(item, [modifier], ['armor-item'], {
+        evaluateDimensional: () => ({ base: 3, size: 0 }),
+      });
+
+      expect(spec.mana_capacity).toBe(16);
+      expect(spec.armor?.defense_slots[0]).toEqual({
+        defense: { base: 3, size: 0 },
+        durability: 10,
+        source_code: 'perfection',
+        protects_internal: false,
+      });
+    });
+
     it('resistance remove снимает слой только своего источника', () => {
       const base = specOf(plate);
       const item: ItemSpec = {

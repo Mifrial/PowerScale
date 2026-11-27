@@ -58,6 +58,26 @@ describe('FormulaEvaluationService', () => {
     expect(service.evaluate({ type: 'ability_level', ability_code: 'melee-fighting' }, context)).toBe(3);
   });
 
+  it('item_mana читает ману предмета; вне предмета — 0', () => {
+    expect(service.evaluate({ type: 'item_mana' }, { ...context, itemMana: 12 })).toBe(12);
+    expect(service.evaluate({ type: 'item_mana' }, context)).toBe(0);
+  });
+
+  it('from_scalar превращает скаляр в пару {value|0}', () => {
+    const value = service.evaluateDimensional(
+      {
+        type: 'from_scalar',
+        value: {
+          type: 'floor_div',
+          dividend: { type: 'item_mana' },
+          divisor: { type: 'fixed', value: 4 },
+        },
+      },
+      { ...context, itemMana: 12 },
+    );
+    expect(value).toEqual({ base: 3, size: 0 });
+  });
+
   it('dimensional округляет base × 2^size вниз', () => {
     expect(
       new DimensionalNumber(service.evaluateDimensional({ type: 'dimensional', base: 3, size: 1 }, context)).toNumber(),

@@ -24,6 +24,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\DurabilityOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\ItemModifierOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\KeywordOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\MagicConductorOp;
+use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\ManaCapacityOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\MaxAgilityOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\MinActionCostOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\MinResourceCostOp;
@@ -268,6 +269,10 @@ final class ItemModifiers
                 SpecShape::bool($row, 'protects_internal'),
             ),
             'armor_reliability' => new ArmorReliabilityOp(
+                SpecShape::optionalInt($row, 'set'),
+                SpecShape::optionalInt($row, 'add'),
+            ),
+            'mana_capacity' => new ManaCapacityOp(
                 SpecShape::optionalInt($row, 'set'),
                 SpecShape::optionalInt($row, 'add'),
             ),

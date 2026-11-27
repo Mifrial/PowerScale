@@ -454,6 +454,60 @@ final class ItemModifierOperationTest extends TestCase
     }
 
     /**
+     * defense_slot считает значение от текущей маны предмета.
+     *
+     * @return void
+     */
+    public function testDefenseSlotReadsItemMana(): void
+    {
+        $item = $this->item(false, false, true);
+        $changed = ItemModifierOperations::apply(
+            $item,
+            [$this->modifier([
+                [
+                    'type' => 'defense_slot',
+                    'source_code' => 'perfection',
+                    'durability' => 10,
+                    'when' => ['keyword_all' => ['armor-item']],
+                    'value' => [
+                        'type' => 'from_scalar',
+                        'value' => [
+                            'type' => 'floor_div',
+                            'dividend' => ['type' => 'item_mana'],
+                            'divisor' => 4,
+                        ],
+                    ],
+                ],
+            ])],
+            ['armor-item'],
+            (new \Mifrial\Roleplay\Rule\Dto\FormulaContext())->withItemMana(12),
+        );
+
+        $slot = $changed->getArmor()->getDefenseSlots()[1];
+        self::assertSame(3, $slot->getDefense()->getBase());
+        self::assertSame(0, $slot->getDefense()->getSize());
+    }
+
+    /**
+     * mana_capacity задаёт ёмкость без блока хранилища.
+     *
+     * @return void
+     */
+    public function testManaCapacitySetAndAdd(): void
+    {
+        $item = $this->item(false, false, true);
+        $set = ItemModifierOperations::apply($item, [$this->modifier([
+            ['type' => 'mana_capacity', 'set' => 16],
+        ])], ['armor-item']);
+        self::assertSame(16, $set->getManaCapacity());
+
+        $added = ItemModifierOperations::apply($set, [$this->modifier([
+            ['type' => 'mana_capacity', 'add' => 4],
+        ])], ['armor-item']);
+        self::assertSame(20, $added->getManaCapacity());
+    }
+
+    /**
      * Предмет с бронёй и слотами.
      *
      * @param array<int, DefenseSlot> $defense Слоты защиты.

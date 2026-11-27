@@ -15,6 +15,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\StatePresentCondition;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FixedNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FromScalarNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AbilityLevelScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AddScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\CharacteristicFloorDivScalar;
@@ -25,6 +26,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ClampScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\FixedScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\FloorDivScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\IfScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ItemManaScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\MaxScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\MinScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\MultiplyScalar;
@@ -60,6 +62,10 @@ final class FormulaEvaluations implements IFormulaEvaluations
     {
         if ($node instanceof FixedScalar) {
             return $node->getValue();
+        }
+
+        if ($node instanceof ItemManaScalar) {
+            return max(0, $context->getItemMana());
         }
 
         if ($node instanceof ParameterScalar || $node instanceof ParameterFloorDivScalar) {
@@ -538,6 +544,10 @@ final class FormulaEvaluations implements IFormulaEvaluations
 
         if ($node instanceof DimensionalNode) {
             return $node->getNumber();
+        }
+
+        if ($node instanceof FromScalarNode) {
+            return new DimensionalNumber($this->evaluateScalar($node->getValue(), $context), 0);
         }
 
         if ($node instanceof CharacteristicNode || $node instanceof ActionCharacteristicNode) {

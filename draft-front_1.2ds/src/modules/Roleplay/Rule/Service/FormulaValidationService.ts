@@ -20,6 +20,7 @@ const SCALAR_TYPES = new Set([
   'state_field',
   'target_field',
   'state_total',
+  'item_mana',
   'add',
   'subtract',
   'multiply',
@@ -34,6 +35,7 @@ const DIMENSIONAL_TYPES = new Set([
   'fixed',
   'dimensional',
   'literal',
+  'from_scalar',
   'characteristic',
   'parameter',
   'actionCharacteristic',
@@ -217,6 +219,9 @@ export class FormulaValidationService {
       if (this.nodeType(inner) === 'to_scalar') return 'повторный to_scalar внутри to_scalar';
 
       return this.dimensionalProblem(inner);
+    }
+    if (type === 'from_scalar') {
+      return this.scalarProblem(this.record(node).value, parameters);
     }
     if (type === 'parameter' || type === 'parameter_floor_div') {
       return this.parameterProblem(node, 'scalar', parameters);

@@ -8,6 +8,7 @@ use Mifrial\Roleplay\Character\Dto\CharacterCombatLayer;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Character\Exception\CharacterInvalidException;
 use Mifrial\Roleplay\Character\Service\Sheet\CharacterEffectiveItems;
+use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemModifierSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
@@ -44,11 +45,11 @@ final class CharacterCombatItemLayers
      *
      * @throws CharacterInvalidException Если код или spec битый.
      */
-    public function armor(CharacterRuleSlice $slice, array $choices, array $inventory): array
+    public function armor(CharacterRuleSlice $slice, array $choices, array $inventory, array $itemMana = []): array
     {
         $layers = [];
         foreach ($inventory as $row) {
-            $item = $this->equippedItem($slice, $choices, $row);
+            $item = $this->equippedItem($slice, $choices, $row, $itemMana);
             if ($item === null) {
                 continue;
             }
@@ -100,13 +101,18 @@ final class CharacterCombatItemLayers
      * @param CharacterRuleSlice $slice Ревизия.
      * @param array<string, mixed> $choices Выборы.
      * @param mixed $row Строка.
+     * @param array<int, int> $itemMana Мана строк по id.
      *
      * @return ItemSpec|null Предмет или null.
      *
      * @throws CharacterInvalidException Если код заявлен и не находится.
      */
-    private function equippedItem(CharacterRuleSlice $slice, array $choices, mixed $row): ?ItemSpec
-    {
+    private function equippedItem(
+        CharacterRuleSlice $slice,
+        array $choices,
+        mixed $row,
+        array $itemMana = [],
+    ): ?ItemSpec {
         if (!is_array($row) || ($row['equipped'] ?? false) !== true) {
             return null;
         }
@@ -131,6 +137,7 @@ final class CharacterCombatItemLayers
             $this->abilities($choices),
             $code,
             $modifierCodes,
+            (new FormulaContext())->withItemMana($itemMana[(int) ($row['id'] ?? 0)] ?? 0),
         );
         if ($item === null) {
             $this->reject();

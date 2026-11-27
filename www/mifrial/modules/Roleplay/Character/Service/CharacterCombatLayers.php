@@ -66,7 +66,8 @@ final class CharacterCombatLayers implements ICharacterCombatLayers
         $choices = (new CharacterItemInstances())->preview($slice, $choices, false)['choices'];
         $inventory = $this->inventory($choices);
         $this->assertIds($inventory);
-        $layers = $this->items->armor($slice, $choices, $inventory);
+        $itemMana = $this->itemMana($sheet);
+        $layers = $this->items->armor($slice, $choices, $inventory, $itemMana);
         if ($blockInventoryId !== null) {
             array_push($layers, ...$this->items->block($slice, $choices, $inventory, $blockInventoryId));
         }
@@ -74,6 +75,31 @@ final class CharacterCombatLayers implements ICharacterCombatLayers
         array_push($layers, ...$this->grants->collect($slice, $sheet, $choices));
 
         return $layers;
+    }
+
+    /**
+     * Мана строк `sheet.items` по id инвентаря.
+     *
+     * @param array<string, mixed> $sheet Лист.
+     *
+     * @return array<int, int> Id → мана.
+     */
+    private function itemMana(array $sheet): array
+    {
+        $mana = [];
+        foreach (is_array($sheet['items'] ?? null) ? $sheet['items'] : [] as $key => $row) {
+            if (!is_string($key) || !is_array($row)) {
+                continue;
+            }
+
+            $value = $row['mana'] ?? null;
+            $id = $row['inventoryId'] ?? null;
+            if (is_int($id) && is_int($value)) {
+                $mana[$id] = max(0, $value);
+            }
+        }
+
+        return $mana;
     }
 
     /**

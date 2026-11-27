@@ -38,6 +38,8 @@ function emptyOp(type: ItemModifierOp['type'] = 'weight'): ItemModifierOperation
       return { type: 'defense_slot', value: { type: 'literal', value: { base: 0, size: 0 } } };
     case 'armor_reliability':
       return { type: 'armor_reliability' };
+    case 'mana_capacity':
+      return { type: 'mana_capacity' };
     case 'max_agility':
       return { type: 'max_agility' };
     case 'strength_penalty':
@@ -239,7 +241,9 @@ function splitCodes(value: string): string[] {
           @update:model-value="(v) => patch(index, { add: v != null && v !== 0 ? v : undefined })"
         />
       </template>
-      <template v-else-if="op.type === 'armor_reliability' || op.type === 'strength_penalty'">
+      <template
+        v-else-if="op.type === 'armor_reliability' || op.type === 'strength_penalty' || op.type === 'mana_capacity'"
+      >
         <ClampedNumberField
           :model-value="op.set ?? 0"
           label="Задать"

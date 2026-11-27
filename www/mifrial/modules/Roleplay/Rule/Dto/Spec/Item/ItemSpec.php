@@ -39,6 +39,7 @@ final class ItemSpec implements RuleSpec
      * @param bool $projectile Признак снаряда.
      * @param ItemStorage|null $storage Хранилище магии или null.
      * @param bool $inventoryVisible Показывать строку в инвентаре.
+     * @param int $manaCapacity Ёмкость маны без блока хранилища.
      *
      * @return void
      */
@@ -62,6 +63,7 @@ final class ItemSpec implements RuleSpec
         private readonly bool $projectile = false,
         private readonly ?ItemStorage $storage = null,
         private readonly bool $inventoryVisible = true,
+        private readonly int $manaCapacity = 0,
     ) {
     }
 
@@ -263,5 +265,15 @@ final class ItemSpec implements RuleSpec
     public function isInventoryVisible(): bool
     {
         return $this->inventoryVisible;
+    }
+
+    /**
+     * Ёмкость маны без блока хранилища.
+     *
+     * @return int Ману максимум; 0 — предмет не хранит ману.
+     */
+    public function getManaCapacity(): int
+    {
+        return $this->manaCapacity;
     }
 }

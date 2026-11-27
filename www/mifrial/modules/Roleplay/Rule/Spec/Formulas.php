@@ -18,6 +18,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CurrentMovementStepNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FixedNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FromScalarNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AbilityLevelScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AddScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\CharacteristicFloorDivScalar;
@@ -28,6 +29,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ClampScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\FixedScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\FloorDivScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\IfScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ItemManaScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\MaxScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\MinScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\MultiplyScalar;
@@ -119,6 +121,7 @@ final class Formulas
             'add' => self::addDimensional($node),
             'characteristic' => self::characteristicNode($node),
             'actionCharacteristic' => self::actionNode($node),
+            'from_scalar' => new FromScalarNode(self::scalarAt($node, 'value')),
             default => throw new RuleSpecShapeException('type'),
         };
     }
@@ -138,6 +141,7 @@ final class Formulas
 
         return match ($type) {
             'fixed' => new FixedScalar(SpecShape::int($node, 'value')),
+            'item_mana' => new ItemManaScalar(),
             'parameter' => new ParameterScalar(
                 SpecShape::string($node, 'parameter_code'),
                 SpecShape::int($node, 'per_unit'),

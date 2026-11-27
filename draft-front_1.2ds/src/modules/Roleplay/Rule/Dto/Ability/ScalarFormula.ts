@@ -30,6 +30,8 @@ export type ScalarFormula =
   | { type: 'target_field'; field: string }
   /** Итог number sum/max-состояния. */
   | { type: 'state_total'; state_code: string }
+  /** Текущая мана оцениваемого предмета (контекст предмета, не листа). */
+  | { type: 'item_mana' }
   | { type: 'add'; items: ScalarFormula[] }
   /** Левая свёртка: первый минус остальные. */
   | { type: 'subtract'; items: ScalarFormula[] }

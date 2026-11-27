@@ -147,16 +147,19 @@ final class GameItemManaRefill
     /**
      * Живой предмет — врождённое хранилище.
      *
+     * Ёмкость могла прийти из модификатора, поэтому блок `storage` не обязателен:
+     * строка появляется в `sheet.items` уже по эффективному предмету.
+     *
      * @param CharacterRuleSlice $slice Срез.
      * @param string $code Код предмета.
      *
-     * @return bool true, если врождённое хранилище.
+     * @return bool true, если врождённый предмет.
      */
     private function isInnateStorage(CharacterRuleSlice $slice, string $code): bool
     {
         $rule = $slice->findLive($code);
         $spec = $rule === null || $rule->isSpecBroken() ? null : $rule->getSpec();
 
-        return $spec instanceof ItemSpec && $spec->isInnate() && $spec->getStorage() !== null;
+        return $spec instanceof ItemSpec && $spec->isInnate();
     }
 }

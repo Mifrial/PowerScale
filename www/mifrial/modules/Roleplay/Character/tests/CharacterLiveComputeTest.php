@@ -969,6 +969,77 @@ final class CharacterLiveComputeTest extends TestCase
     }
 
     /**
+     * Ёмкость маны даёт строку `sheet.items` без блока хранилища.
+     *
+     * @return void
+     */
+    public function testManaCapacityCreatesSheetRowWithoutStorage(): void
+    {
+        $slice = $this->slice([
+            $this->item('skin', [
+                'innate' => true,
+                'inventory_visible' => false,
+                'armor' => ['defense_slots' => [], 'resistance_slots' => [], 'characteristic_limits' => []],
+            ], ['armor-item']),
+            $this->ability('magic-skin', [
+                'type' => 'trait',
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [[
+                        'type' => 'item_modification',
+                        'item_code' => 'skin',
+                        'modifier_code' => 'magic-skin-mana',
+                    ]],
+                ]],
+            ]),
+            $this->rule('magic-skin-mana', 'item_modifier', [
+                'type_code' => 'racial',
+                'operations' => [
+                    ['type' => 'mana_capacity', 'set' => 16],
+                    [
+                        'type' => 'defense_slot',
+                        'source_code' => 'perfection',
+                        'durability' => 10,
+                        'value' => [
+                            'type' => 'from_scalar',
+                            'value' => [
+                                'type' => 'floor_div',
+                                'dividend' => ['type' => 'item_mana'],
+                                'divisor' => 4,
+                            ],
+                        ],
+                    ],
+                ],
+            ]),
+        ]);
+        $choices = [
+            'inventory' => [['id' => 5, 'ruleCode' => 'skin', 'quantity' => 1, 'equipped' => true]],
+            'abilities' => [['ruleCode' => 'magic-skin', 'level' => 1]],
+        ];
+
+        $fresh = Character::fromDocument($slice, $choices, [], $this->sheets())->getSheet();
+        $row = $fresh['items']['inventory:5'] ?? null;
+        self::assertIsArray($row);
+        self::assertSame('skin', $row['ruleCode']);
+        self::assertSame(5, $row['inventoryId']);
+        self::assertSame(16, $row['volume']);
+        self::assertSame(0, $row['occupied']);
+        self::assertSame(16, $row['mana']);
+        self::assertSame(16, $row['manaMax']);
+
+        $kept = Character::fromDocument($slice, $choices, ['items' => [
+            'inventory:5' => ['mana' => 8],
+        ]], $this->sheets())->getSheet();
+        self::assertSame(8, $kept['items']['inventory:5']['mana']);
+        self::assertSame(16, $kept['items']['inventory:5']['manaMax']);
+
+        $clamped = Character::fromDocument($slice, $choices, ['items' => [
+            'inventory:5' => ['mana' => 99],
+        ]], $this->sheets())->getSheet();
+        self::assertSame(16, $clamped['items']['inventory:5']['mana']);
+    }
+
+    /**
      * Занятый Объём складывает заклинания и улучшения, лимит маны — остаток Объёма.
      *
      * @return void

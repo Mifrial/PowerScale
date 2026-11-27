@@ -29,4 +29,6 @@ export interface ItemSpecBase {
   projectile?: boolean;
   /** Показывать строку в инвентаре; по умолчанию true. */
   inventory_visible?: boolean;
+  /** Ёмкость маны без блока `storage`; 0/нет — предмет не хранит ману. */
+  mana_capacity?: number;
 }

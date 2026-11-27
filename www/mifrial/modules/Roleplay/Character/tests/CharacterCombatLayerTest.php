@@ -430,18 +430,87 @@ final class CharacterCombatLayerTest extends TestCase
     }
 
     /**
+     * Слой Волшебной кожи считается от текущей маны строки.
+     *
+     * @return void
+     */
+    public function testMagicSkinDefenseUsesItemMana(): void
+    {
+        $rules = [
+            ...$this->rules(),
+            $this->rule('skin', 'item', [
+                'category' => 'equipment',
+                'innate' => true,
+                'armor' => ['defense_slots' => [], 'resistance_slots' => [], 'characteristic_limits' => []],
+            ], ['armor-item']),
+            $this->rule('magic-skin', 'ability', [
+                'type' => 'trait',
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [[
+                        'type' => 'item_modification',
+                        'item_code' => 'skin',
+                        'modifier_code' => 'magic-skin-mana',
+                    ]],
+                ]],
+            ], []),
+            $this->rule('magic-skin-mana', 'item_modifier', [
+                'type_code' => 'racial',
+                'operations' => [
+                    ['type' => 'mana_capacity', 'set' => 16],
+                    [
+                        'type' => 'defense_slot',
+                        'source_code' => 'perfection',
+                        'durability' => 10,
+                        'value' => [
+                            'type' => 'from_scalar',
+                            'value' => [
+                                'type' => 'floor_div',
+                                'dividend' => ['type' => 'item_mana'],
+                                'divisor' => 4,
+                            ],
+                        ],
+                    ],
+                ],
+            ], []),
+        ];
+        $choices = [
+            'inventory' => [['id' => 1, 'ruleCode' => 'skin', 'equipped' => true]],
+            'abilities' => [['ruleCode' => 'magic-skin', 'level' => 1]],
+        ];
+        foreach ([0 => 0, 8 => 2, 12 => 3, 16 => 4] as $mana => $defense) {
+            $sheet = [
+                'abilityLevels' => ['magic-skin' => 1],
+                'characteristicPurchases' => [],
+                'equippedModifiers' => [],
+                'items' => ['inventory:1' => ['inventoryId' => 1, 'mana' => $mana]],
+            ];
+            $layers = $this->project($rules, $choices, null, ['magic-skin' => 1], $sheet);
+            self::assertCount(1, $layers);
+            self::assertSame($defense, $layers[0]->getValue()->getBase());
+            self::assertSame('perfection', $layers[0]->getSourceCode());
+        }
+    }
+
+    /**
      * Проекция на срезе.
      *
      * @param array<int, CharacterResolvedRule> $rules Правила.
      * @param array<string, mixed> $choices Выборы.
      * @param int|null $blockId Блок.
      * @param array<string, int> $levels Уровни.
+     * @param array<string, mixed>|null $sheet Лист.
      *
      * @return array<int, CharacterCombatLayer> Слои.
      */
-    private function project(array $rules, array $choices, ?int $blockId, array $levels = []): array
-    {
-        return $this->layers($rules)->project(1, 1, $this->sheet($levels), $choices, $blockId);
+    private function project(
+        array $rules,
+        array $choices,
+        ?int $blockId,
+        array $levels = [],
+        ?array $sheet = null,
+    ): array {
+        return $this->layers($rules)->project(1, 1, $sheet ?? $this->sheet($levels), $choices, $blockId);
     }
 
     /**

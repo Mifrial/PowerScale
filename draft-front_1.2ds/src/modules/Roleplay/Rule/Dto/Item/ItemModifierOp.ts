@@ -14,6 +14,7 @@ export type ItemModifierOp =
       protects_internal?: boolean;
     }
   | { type: 'armor_reliability'; set?: number; add?: number }
+  | { type: 'mana_capacity'; set?: number; add?: number }
   | { type: 'max_agility'; delta?: number; add_size?: number }
   | { type: 'strength_penalty'; add?: number; set?: number | null }
   | { type: 'characteristic_modify'; characteristic_code: string; add?: number; set?: number | null }

@@ -27,6 +27,7 @@ final class FormulaContext
      * @param array<string, int> $stateTotals Итоги состояний по коду.
      * @param StateRow|null $stateRow Текущая строка источника.
      * @param StateRow|null $targetState Цель модификатора состояния.
+     * @param int $itemMana Мана оцениваемого предмета.
      *
      * @return void
      */
@@ -40,6 +41,7 @@ final class FormulaContext
         private readonly array $stateTotals = [],
         private readonly ?StateRow $stateRow = null,
         private readonly ?StateRow $targetState = null,
+        private readonly int $itemMana = 0,
     ) {
     }
 
@@ -264,6 +266,7 @@ final class FormulaContext
             $this->stateTotals,
             $this->stateRow,
             $this->targetState,
+            $this->itemMana,
         );
     }
 
@@ -290,6 +293,7 @@ final class FormulaContext
             $this->stateTotals,
             $this->stateRow,
             $this->targetState,
+            $this->itemMana,
         );
     }
 
@@ -317,6 +321,7 @@ final class FormulaContext
             $this->stateTotals,
             $this->stateRow,
             $this->targetState,
+            $this->itemMana,
         );
     }
 
@@ -345,6 +350,7 @@ final class FormulaContext
             $this->stateTotals,
             $this->stateRow,
             $this->targetState,
+            $this->itemMana,
         );
     }
 
@@ -377,6 +383,7 @@ final class FormulaContext
             $this->stateTotals,
             $this->stateRow,
             $this->targetState,
+            $this->itemMana,
         );
     }
 
@@ -400,6 +407,7 @@ final class FormulaContext
             $stateTotals,
             $this->stateRow,
             $this->targetState,
+            $this->itemMana,
         );
     }
 
@@ -422,6 +430,7 @@ final class FormulaContext
             $this->stateTotals,
             $row,
             $this->targetState,
+            $this->itemMana,
         );
     }
 
@@ -444,7 +453,41 @@ final class FormulaContext
             $this->stateTotals,
             $this->stateRow,
             $row,
+            $this->itemMana,
         );
+    }
+
+    /**
+     * Копия контекста с маной оцениваемого предмета.
+     *
+     * @param int $mana Мана.
+     *
+     * @return self Контекст.
+     */
+    public function withItemMana(int $mana): self
+    {
+        return new self(
+            $this->characteristics,
+            $this->abilityLevels,
+            $this->parameters,
+            $this->actionCharacteristics,
+            $this->actionCharacteristicModifier,
+            $this->stateRows,
+            $this->stateTotals,
+            $this->stateRow,
+            $this->targetState,
+            max(0, $mana),
+        );
+    }
+
+    /**
+     * Мана оцениваемого предмета.
+     *
+     * @return int Значение.
+     */
+    public function getItemMana(): int
+    {
+        return $this->itemMana;
     }
 
     /**

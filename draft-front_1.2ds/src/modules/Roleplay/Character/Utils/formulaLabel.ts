@@ -37,6 +37,10 @@ export function formulaLabel(
       return `⌊параметр «${formula.parameter_code}» / ${formula.divisor}⌋`;
     case 'to_scalar':
       return `значение (${formulaLabel(formula.value, resolveName)})`;
+    case 'from_scalar':
+      return formulaLabel(formula.value, resolveName, withActionSuffix);
+    case 'item_mana':
+      return 'мана предмета';
     case 'characteristic_size':
       return resolveName(formula.characteristic_code) ?? formula.characteristic_code;
     case 'characteristic_size_positive': {

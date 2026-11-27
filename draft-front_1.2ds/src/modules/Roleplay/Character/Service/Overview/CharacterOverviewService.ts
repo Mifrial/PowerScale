@@ -1491,8 +1491,25 @@ export class CharacterOverviewService {
     const modifiers = [...(item.modifierRuleCodes ?? []), ...granted]
       .map((id) => reference.ruleByCode(id))
       .filter((entry): entry is Rule => entry !== null);
+    const itemMana = this.itemManaOf(version, item);
+    const itemContext: FormulaContext = {
+      characteristicValues: new Map(),
+      abilityLevels: new Map(),
+      itemMana,
+    };
 
-    return this.itemModifiers.applyStack(spec, modifiers, this.itemModifiers.keywordCodes(rule, keywords)).spec;
+    return this.itemModifiers.applyStack(spec, modifiers, this.itemModifiers.keywordCodes(rule, keywords), {
+      evaluateDimensional: (formula) => this.formula.evaluateDimensional(formula, itemContext),
+    }).spec;
+  }
+
+  /**
+   * Текущая мана строки `sheet.items` для предмета; нет строки — 0.
+   */
+  private itemManaOf(version: CharacterVersion | undefined, item: InventoryItem): number {
+    const row = version?.items?.find((entry) => entry.inventoryId === item.id);
+
+    return row?.mana ?? 0;
   }
 
   private itemSpecOf(rule: Rule | null): ItemSpec | null {

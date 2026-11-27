@@ -9,6 +9,7 @@ import {
 } from '@/modules/Roleplay/Rule/Constant/Item/ITEM_MODIFIER_CRAFT_QUALITY';
 import { ITEM_MODIFIER_PRICE_KEYWORD_PRIORITY } from '@/modules/Roleplay/Rule/Constant/Item/ITEM_MODIFIER_PRICE_KEYWORD_PRIORITY';
 import type { Formula } from '@/modules/Roleplay/Rule/Dto/Ability/Formula';
+import type { DimensionalFormula } from '@/modules/Roleplay/Rule/Dto/Ability/DimensionalFormula';
 import type { ScalarFormula } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFormula';
 import type { ItemModifierApplies } from '@/modules/Roleplay/Rule/Dto/Item/ItemModifierApplies';
 import type { ItemModifierPrice } from '@/modules/Roleplay/Rule/Dto/Item/ItemModifierPrice';
@@ -25,6 +26,14 @@ import { CHARACTERISTIC_BASE_RANGE } from '@/modules/Roleplay/Rule/Value/Charact
 import { ITEM_WEIGHT_TICK_KILOGRAMS } from '@/modules/Roleplay/Rule/Constant/Item/ITEM_WEIGHT_TICK_KILOGRAMS';
 import { ITEM_WEIGHT_SIZE } from '@/modules/Roleplay/Rule/Constant/Item/ITEM_WEIGHT_SIZE';
 import { itemSpecService } from '@/modules/Roleplay/Rule/Service/Instance/itemSpecService';
+
+export interface ItemModifierApplyOptions {
+  /**
+   * Вычисление нелитеральной размерной формулы (например `from_scalar(item_mana)`).
+   * Без него нелитеральная операция даёт `{0|0}` — вызывающий без маны передаёт ничего.
+   */
+  evaluateDimensional?: (value: DimensionalFormula) => DimensionalNumberValue;
+}
 
 /**
  * Цена, применимость и эффективный спек модификаторов предмета (R29).
@@ -176,6 +185,7 @@ export class ItemModifierService {
     baseSpec: ItemSpec,
     modifiers: readonly Rule[],
     itemKeywordCodes: readonly string[],
+    options: ItemModifierApplyOptions = {},
   ): { spec: ItemSpec; cost: number; keywordCodes: string[] } {
     const spec = cloneData(baseSpec);
     let cost = spec.cost_gm ?? 0;
@@ -184,7 +194,7 @@ export class ItemModifierService {
       if (rule.type !== 'item_modifier') continue;
       const modifier = rule.spec as ItemModifierSpec | undefined;
       if (!modifier) continue;
-      this.applyOperations(spec, modifier.operations ?? [], itemKeywordCodes, rule);
+      this.applyOperations(spec, modifier.operations ?? [], itemKeywordCodes, rule, options);
       if (zeroImprovised) continue;
       cost = this.computeScaledPrice(cost, modifier, itemKeywordCodes, spec.weight, modifiers);
     }
@@ -199,6 +209,7 @@ export class ItemModifierService {
     operations: readonly ItemModifierOperation[],
     itemKeywordCodes: readonly string[],
     rule: Rule,
+    options: ItemModifierApplyOptions,
   ): void {
     const matched = operations.filter((operation) => this.operationMatches(operation, itemKeywordCodes));
     const collapsed = this.collapseOperations(matched.filter((operation) => this.isCollapsedOperation(operation)));
@@ -206,7 +217,7 @@ export class ItemModifierService {
     const adds = plain.filter((operation) => !(operation.type === 'resistance' && operation.mode === 'remove'));
     const removals = plain.filter((operation) => operation.type === 'resistance' && operation.mode === 'remove');
     for (const operation of [...collapsed, ...adds, ...removals]) {
-      this.applyScoped(spec, operation, rule);
+      this.applyScoped(spec, operation, rule, options);
     }
   }
 
@@ -433,16 +444,21 @@ export class ItemModifierService {
     return scopes;
   }
 
-  private applyScoped(spec: ItemSpec, operation: ItemModifierOperation, rule: Rule): void {
+  private applyScoped(
+    spec: ItemSpec,
+    operation: ItemModifierOperation,
+    rule: Rule,
+    options: ItemModifierApplyOptions,
+  ): void {
     const scopes = this.componentScopes(operation);
     const keywords = new Set<string>();
     if (operation.type === 'weight' || operation.type === 'block' || scopes.length === 1) {
-      this.applyOp(spec, operation, scopes[0] ?? 'all', rule, keywords);
+      this.applyOp(spec, operation, scopes[0] ?? 'all', rule, keywords, options);
 
       return;
     }
     for (const scope of scopes) {
-      this.applyOp(spec, operation, scope, rule, keywords);
+      this.applyOp(spec, operation, scope, rule, keywords, options);
     }
   }
 
@@ -452,6 +468,7 @@ export class ItemModifierService {
     scope: ItemModifierApplyScope,
     rule: Rule,
     keywords: Set<string>,
+    options: ItemModifierApplyOptions,
   ): void {
     switch (op.type) {
       case 'weight':
@@ -475,11 +492,16 @@ export class ItemModifierService {
 
         return;
       case 'defense_slot':
-        this.applyDefenseSlot(spec, op, scope);
+        this.applyDefenseSlot(spec, op, scope, options);
 
         return;
       case 'armor_reliability':
         this.applyArmorReliability(spec, op, scope);
+
+        return;
+      case 'mana_capacity':
+        spec.mana_capacity =
+          op.set !== undefined ? Math.max(0, op.set) : Math.max(0, (spec.mana_capacity ?? 0) + (op.add ?? 0));
 
         return;
       case 'max_agility':
@@ -593,6 +615,7 @@ export class ItemModifierService {
     spec: ItemSpec,
     op: Extract<ItemModifierOp, { type: 'defense_slot' }> & { source_code?: string | null },
     scope: ItemModifierApplyScope,
+    options: ItemModifierApplyOptions,
   ): void {
     if (!this.includesArmor(scope)) return;
     spec.armor ??= {
@@ -603,16 +626,17 @@ export class ItemModifierService {
       resistance_slots: [],
     };
     spec.armor.defense_slots.push({
-      defense: this.literalDimensional(op.value),
+      defense: this.literalDimensional(op.value, options),
       durability: op.durability ?? 0,
       source_code: op.source_code ?? null,
       protects_internal: op.protects_internal ?? false,
     });
   }
 
-  /** Литеральное размерное значение; прочие формулы пока дают ноль. */
+  /** Литеральное размерное значение; нелитерал считает переданный вычислитель. */
   private literalDimensional(
     value: Extract<ItemModifierOp, { type: 'defense_slot' }>['value'],
+    options: ItemModifierApplyOptions,
   ): DimensionalNumberValue {
     switch (value.type) {
       case 'fixed':
@@ -622,7 +646,7 @@ export class ItemModifierService {
       case 'literal':
         return { base: value.value.base, size: value.value.size };
       default:
-        return { base: 0, size: 0 };
+        return options.evaluateDimensional?.(value) ?? { base: 0, size: 0 };
     }
   }
 

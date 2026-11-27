@@ -273,6 +273,12 @@ export class RuleViewLabelService {
 
         return 'Надёжность брони';
       }
+      case 'mana_capacity': {
+        if (op.set != null) return `Ёмкость маны: ${op.set}`;
+        if (op.add != null) return `Ёмкость маны: ${op.add >= 0 ? '+' : ''}${op.add}`;
+
+        return 'Ёмкость маны';
+      }
       case 'max_agility': {
         const parts: string[] = [];
         if (op.delta != null) parts.push(`${op.delta >= 0 ? '+' : ''}${op.delta}`);

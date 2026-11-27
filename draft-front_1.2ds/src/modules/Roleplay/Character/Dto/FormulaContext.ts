@@ -31,4 +31,6 @@ export interface FormulaContext {
   stateRow?: StateRowView | null;
   /** Цель state_modify. */
   targetState?: StateRowView | null;
+  /** Текущая мана оцениваемого предмета (`item_mana`); вне предмета — 0. */
+  itemMana?: number;
 }
