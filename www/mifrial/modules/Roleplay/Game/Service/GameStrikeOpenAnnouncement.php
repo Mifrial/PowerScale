@@ -59,8 +59,9 @@ final class GameStrikeOpenAnnouncement
         $speaker = $this->chat->getSpeakerOf($actor['type'], $actor['id']);
         $cost = $this->actionAp($game, $choice, $actor['actionCode'], $result);
         $spell = $this->spellCode($choice);
+        $process = $this->processCode($choice);
         if ($spell === null) {
-            $line = $token . ' совершает действие [[rule:' . $actor['actionCode'] . ']] за ' . $cost . 'ОД.';
+            $line = $this->actionLine($token, $process, $actor['actionCode'], $cost);
         } else {
             $spellThread = GameCombatThread::buildSpell($battle, $actor['strikeId']);
             $this->consequences->chat->postLines(
@@ -72,7 +73,10 @@ final class GameStrikeOpenAnnouncement
                 $spellThread['parentId'],
                 $spellThread['kind'],
             );
-            $line = $token . ' совершает касание [[rule:' . $actor['actionCode'] . ']].';
+            $line = $process === null
+                ? $token . ' совершает касание [[rule:' . $actor['actionCode'] . ']].'
+                : $token . ' в рамках процесса [[rule:' . $process . ']] выполняет касание [[rule:'
+                    . $actor['actionCode'] . ']].';
             $parentId = $spellThread['id'];
         }
 
@@ -84,6 +88,40 @@ final class GameStrikeOpenAnnouncement
             $speaker,
             $parentId,
         );
+    }
+
+    /**
+     * Код процесса шага или null.
+     *
+     * @param array<string, mixed> $choice Выбор удара.
+     *
+     * @return string|null Код или null.
+     */
+    private function processCode(array $choice): ?string
+    {
+        $code = $choice['processRuleCode'] ?? null;
+
+        return is_string($code) && $code !== '' ? $code : null;
+    }
+
+    /**
+     * Строка действия удара с контекстом процесса.
+     *
+     * @param string $token Токен актора.
+     * @param string|null $process Код процесса.
+     * @param string $action Код карточки.
+     * @param int $cost Цена.
+     *
+     * @return string Текст.
+     */
+    private function actionLine(string $token, ?string $process, string $action, int $cost): string
+    {
+        if ($process !== null) {
+            return $token . ' в рамках процесса [[rule:' . $process . ']]'
+                . ' выполняет действие [[rule:' . $action . ']] за ' . $cost . 'ОД.';
+        }
+
+        return $token . ' совершает действие [[rule:' . $action . ']] за ' . $cost . 'ОД.';
     }
 
     /**

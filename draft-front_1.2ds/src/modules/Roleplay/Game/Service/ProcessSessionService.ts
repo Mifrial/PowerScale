@@ -238,10 +238,18 @@ export class ProcessSessionService {
     return spec.steps.find((step) => step.code === currentStepCode)?.interruption ?? null;
   }
 
-  stepCost(step: ProcessStep, resourceCode: string): number {
+  stepCost(step: ProcessStep, resourceCode: string, turnLimit = 0): number {
     return step.costs
       .filter((cost) => cost.resource_code === resourceCode)
-      .reduce((total, cost) => total + (typeof cost.amount === 'number' ? cost.amount : cost.amount.base), 0);
+      .reduce((total, cost) => {
+        if (typeof cost.amount === 'number') return total + cost.amount;
+        if ('type' in cost.amount) {
+          // «1 ход» никогда не бывает бесплатным: минимум 1 ОД даже при нулевом лимите.
+          return cost.amount.type === 'turn' ? total + Math.max(1, cost.amount.count * turnLimit) : total;
+        }
+
+        return total + cost.amount.base;
+      }, 0);
   }
 
   /** Режим шага с умолчанием старых ревизий: нет execution — operations значит none, иначе strike. */

@@ -282,6 +282,351 @@ final class GameProcessMysqlTest extends TestCase
     }
 
     /**
+     * resolve и cancel снимают close_state_codes с листа.
+     *
+     * @return void
+     */
+    public function testResolveAndCancelCleanCloseStateCodes(): void
+    {
+        $world = $this->worldWithCloseStateProcess(true);
+        $gameId = $this->addGame($world->getId());
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $this->setActor($this->ownerUserId, [GamePermissionKeys::EDIT_ALL]);
+        self::assertTrue($this->dispatch('game.startSession', ['gameId' => $gameId])['success']);
+        $first = $this->processes()->open($gameId, null, 'character', $characterId);
+        $second = $this->processes()->open($gameId, null, 'character', $characterId);
+        $this->markProcess($first['processId'], 'elven-trance');
+        $this->markProcess($second['processId'], 'elven-trance');
+
+        $this->armTrance($characterId);
+        $this->processes()->resolve($first['processId']);
+        self::assertSame([], $this->tranceRows($characterId));
+
+        $this->armTrance($characterId);
+        $this->processes()->cancel($second['processId']);
+        self::assertSame([], $this->tranceRows($characterId));
+    }
+
+    /**
+     * Конец боя и stop сессии снимают close_state_codes.
+     *
+     * @return void
+     */
+    public function testBattleEndAndSessionStopCleanCloseStateCodes(): void
+    {
+        $world = $this->worldWithCloseStateProcess(true);
+        $gameId = $this->addGame($world->getId());
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $this->setActor($this->ownerUserId, [GamePermissionKeys::EDIT_ALL]);
+        self::assertTrue($this->dispatch('game.startSession', ['gameId' => $gameId])['success']);
+        $battleId = $this->startBattle($gameId, $characterId, 'b1');
+        $fight = $this->processes()->open($gameId, $battleId, 'character', $characterId);
+        $this->markProcess($fight['processId'], 'elven-trance');
+        $this->armTrance($characterId);
+        $ended = $this->dispatch('game.endBattle', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'e1',
+            'expectedVersion' => 1,
+        ]);
+        self::assertTrue($ended['success']);
+        self::assertSame([], $this->tranceRows($characterId));
+
+        $session = $this->processes()->open($gameId, null, 'character', $characterId);
+        $this->markProcess($session['processId'], 'elven-trance');
+        $this->armTrance($characterId);
+        self::assertTrue($this->dispatch('game.stopSession', ['gameId' => $gameId])['success']);
+        self::assertSame([], $this->tranceRows($characterId));
+    }
+
+    /**
+     * Шаг с emergency без эффектов не прерывается ни normal, ни emergency.
+     *
+     * @return void
+     */
+    public function testEmergencyStepRejectsAbort(): void
+    {
+        $world = $this->worldWithCloseStateProcess(true);
+        $gameId = $this->addGame($world->getId());
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $this->setActor($this->ownerUserId, [GamePermissionKeys::EDIT_ALL]);
+        self::assertTrue($this->dispatch('game.startSession', ['gameId' => $gameId])['success']);
+        $battleId = $this->startBattle($gameId, $characterId, 'b1');
+        $process = $this->processes()->open($gameId, $battleId, 'character', $characterId);
+        $this->markProcess($process['processId'], 'elven-trance', 'only');
+        $this->armTrance($characterId);
+
+        foreach (['normal', 'emergency'] as $mode) {
+            $aborted = $this->dispatch('game.abortProcess', [
+                'gameId' => $gameId,
+                'idempotencyKey' => 'a-' . $mode,
+                'battleId' => $battleId,
+                'expectedBattleVersion' => 1,
+                'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                'mode' => $mode,
+            ]);
+            self::assertSame('GAME_INVALID', $aborted['error']['code']);
+        }
+
+        self::assertSame('open', $this->processStatus($process['processId']));
+        self::assertCount(1, $this->tranceRows($characterId));
+    }
+
+    /**
+     * Обычный шаг завершается и снимает close_state_codes.
+     *
+     * @return void
+     */
+    public function testNormalStepAbortRemovesCloseStateCodes(): void
+    {
+        $world = $this->worldWithCloseStateProcess(true, 'normal');
+        $gameId = $this->addGame($world->getId());
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $this->setActor($this->ownerUserId, [GamePermissionKeys::EDIT_ALL]);
+        self::assertTrue($this->dispatch('game.startSession', ['gameId' => $gameId])['success']);
+        $battleId = $this->startBattle($gameId, $characterId, 'b1');
+        $process = $this->processes()->open($gameId, $battleId, 'character', $characterId);
+        $this->markProcess($process['processId'], 'elven-trance', 'only');
+        $this->armTrance($characterId);
+
+        $aborted = $this->dispatch('game.abortProcess', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'a-normal',
+            'battleId' => $battleId,
+            'expectedBattleVersion' => 1,
+            'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+            'mode' => 'normal',
+        ]);
+
+        self::assertTrue($aborted['success']);
+        self::assertSame('cancelled', $this->processStatus($process['processId']));
+        self::assertCount(0, $this->tranceRows($characterId));
+    }
+
+    /**
+     * Процесс без close_state_codes лист не трогает.
+     *
+     * @return void
+     */
+    public function testProcessWithoutCloseStateCodesKeepsSheet(): void
+    {
+        $world = $this->worldWithCloseStateProcess(false);
+        $gameId = $this->addGame($world->getId());
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $this->setActor($this->ownerUserId, [GamePermissionKeys::EDIT_ALL]);
+        self::assertTrue($this->dispatch('game.startSession', ['gameId' => $gameId])['success']);
+        $process = $this->processes()->open($gameId, null, 'character', $characterId);
+        $this->markProcess($process['processId'], 'elven-trance');
+        $this->armTrance($characterId);
+
+        $this->processes()->resolve($process['processId']);
+
+        self::assertCount(1, $this->tranceRows($characterId));
+    }
+
+    /**
+     * Действие, обнуляющее лимит ОД, отклоняется до списания.
+     *
+     * @return void
+     */
+    public function testActionThatZeroesActionPointsIsRejected(): void
+    {
+        $world = $this->worldWithSelfZeroAction();
+        $gameId = $this->addGame($world->getId());
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $this->setActor($this->ownerUserId, [GamePermissionKeys::CREATE, GamePermissionKeys::EDIT_ALL]);
+        self::assertTrue($this->dispatch('game.startSession', ['gameId' => $gameId])['success']);
+        $battle = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'self-zero-battle',
+            'participants' => [['type' => 'character', 'id' => $characterId]],
+        ]);
+        self::assertTrue($battle['success'], json_encode($battle));
+        $sheetVersion = $this->characterFacade()->get($characterId)->getActualVersion();
+
+        $result = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battle['data']['battleId'],
+            'idempotencyKey' => 'self-zero-action',
+            'expectedVersion' => $battle['data']['version'],
+            'action' => $this->actionEnvelope([
+                'actor' => ['type' => 'character', 'id' => $characterId],
+                'actionRuleCode' => 'doom-action',
+                'expectedSheetVersion' => $sheetVersion,
+                'followUpTargetKey' => null,
+            ]),
+        ]);
+
+        self::assertSame('GAME_INVALID', $result['error']['code'] ?? null, json_encode($result));
+        self::assertStringContainsString('Game action would leave no action points', json_encode($result));
+        self::assertSame($sheetVersion, $this->characterFacade()->get($characterId)->getActualVersion());
+    }
+
+    /**
+     * Мир с действием, которое снижает лимит ОД до нуля.
+     *
+     * @return RuleSpaceRecord Мир.
+     */
+    private function worldWithSelfZeroAction(): RuleSpaceRecord
+    {
+        $world = $this->addWorldWithRevision('razrabotka');
+        $this->gameRuleSpaces()->commit($world->getId(), [
+            RuleCommitEntry::put('human', new RuleVersionBody('race', 'Human', '', [
+                'characteristics' => [[
+                    'characteristic_code' => 'strength',
+                    'mode' => 'purchased',
+                    'base' => ['base' => 3, 'size' => 0],
+                    'purchase' => [['cost' => 2, 'value' => ['base' => 4, 'size' => 0]]],
+                ]],
+            ], [], [], 'needs_work')),
+            RuleCommitEntry::put('action-points', new RuleVersionBody('resource', 'ОД', '', [
+                'is_dimensional' => false,
+                'auto_add' => true,
+                'check_token' => false,
+                'turn_refill' => true,
+                'limit' => ['base' => 1, 'adjustments' => []],
+            ], [], [], 'needs_work')),
+            RuleCommitEntry::put('doom', new RuleVersionBody('state', 'Doom', '', [
+                'value_type' => 'number',
+                'aggregation' => 'set',
+                'value_min' => 0,
+                'value_max' => 1,
+                'effects' => [[
+                    'type' => 'resource_limit_modify',
+                    'resource_code' => 'action-points',
+                    'amount' => -1,
+                    'per_unit' => false,
+                ]],
+            ], [], [], 'needs_work')),
+            RuleCommitEntry::put('doom-action', new RuleVersionBody('ability', 'Doom', '', [
+                'type' => 'action',
+                'zones' => ['or' => ['kind' => 'automatic']],
+                'grants' => [],
+                'requirements' => [],
+                'action_effects' => [['type' => 'apply_state', 'state_code' => 'doom', 'amount' => 1]],
+                'action_components' => [[
+                    'type' => 'resource',
+                    'resource_code' => 'action-points',
+                    'amount' => 1,
+                ]],
+                'parent_ability_code' => null,
+            ], [], [], 'needs_work')),
+        ]);
+
+        return $world;
+    }
+
+    /**
+     * Мир с процессом, который снимает trance.
+     *
+     * @param bool $withCodes Есть ли close_state_codes.
+     *
+     * @return RuleSpaceRecord Мир.
+     */
+    private function worldWithCloseStateProcess(bool $withCodes, string $interruptionMode = 'emergency'): RuleSpaceRecord
+    {
+        $world = $this->addWorldWithRevision('razrabotka');
+        $process = [
+            'type' => 'process',
+            'process' => [
+                'start_step_code' => 'only',
+                'steps' => [[
+                    'code' => 'only',
+                    'name' => 'Only',
+                    'interruption' => ['mode' => $interruptionMode],
+                ]],
+            ],
+        ];
+        if ($withCodes) {
+            $process['process']['close_state_codes'] = ['trance'];
+        }
+
+        $this->gameRuleSpaces()->commit($world->getId(), [
+            RuleCommitEntry::put('human', new RuleVersionBody('race', 'Human', '', [
+                'characteristics' => [[
+                    'characteristic_code' => 'strength',
+                    'mode' => 'purchased',
+                    'base' => ['base' => 3, 'size' => 0],
+                    'purchase' => [['cost' => 2, 'value' => ['base' => 4, 'size' => 0]]],
+                ]],
+            ], [], [], 'needs_work')),
+            RuleCommitEntry::put('trance', new RuleVersionBody('state', 'Trance', '', [
+                'value_type' => 'number',
+                'aggregation' => 'set',
+                'value_min' => 0,
+                'value_max' => 3,
+            ], [], [], 'needs_work')),
+            RuleCommitEntry::put(
+                'elven-trance',
+                new RuleVersionBody('ability', 'Trance', '', $process, [], [], 'needs_work'),
+            ),
+        ]);
+
+        return $world;
+    }
+
+    /**
+     * Привязывает карточку процесса к строке.
+     *
+     * @param int $processId Process.
+     * @param string $ruleCode Карточка.
+     * @param string|null $stepCode Шаг.
+     *
+     * @return void
+     */
+    private function markProcess(int $processId, string $ruleCode, ?string $stepCode = null): void
+    {
+        $gateway = $this->smartTableGateway;
+        self::assertInstanceOf(ISmartTableGateway::class, $gateway);
+        $fields = ['process_rule_code' => $ruleCode];
+        if ($stepCode !== null) {
+            $fields['current_step_code'] = $stepCode;
+        }
+
+        $gateway->open(GameProcessTable::class)->records()->update($processId, $fields);
+    }
+
+    /**
+     * Кладёт trance в лист.
+     *
+     * @param int $characterId Персонаж.
+     *
+     * @return void
+     */
+    private function armTrance(int $characterId): void
+    {
+        $record = $this->characterFacade()->get($characterId);
+        $sheet = $record->getSheet();
+        $sheet['states'] = [['stateRuleCode' => 'trance', 'value' => 2, 'id' => 1]];
+        $this->characterFacade()->replacePayload(
+            $characterId,
+            $record->getChoices(),
+            $sheet,
+            $record->getActualVersion(),
+        );
+    }
+
+    /**
+     * Строки trance листа.
+     *
+     * @param int $characterId Персонаж.
+     *
+     * @return list<array<string, mixed>> Строки.
+     */
+    private function tranceRows(int $characterId): array
+    {
+        $states = $this->characterFacade()->get($characterId)->getSheet()['states'] ?? [];
+        if (!is_array($states)) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $states,
+            static fn (mixed $row): bool => is_array($row) && ($row['stateRuleCode'] ?? null) === 'trance',
+        ));
+    }
+
+    /**
      * Порт process.
      *
      * @return IGameProcesses Фасад.

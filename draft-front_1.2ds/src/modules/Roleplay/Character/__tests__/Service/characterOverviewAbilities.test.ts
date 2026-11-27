@@ -130,6 +130,46 @@ describe('CharacterOverviewService: вкладка способностей', ()
     expect(discharge?.spellCastCost).toBe(4);
   });
 
+  it('автоматическая расовая карточка без зоны попадает в способности уровнем 1', () => {
+    const process = base(null, 'elven-trance', 'ability', 'Эльфийский транс', {
+      type: 'process',
+      zones: {},
+      requirements: [],
+      grants: [],
+      parent_ability_code: null,
+      process: { start_step_code: 'partial', steps: [], transition: { mode: 'chain', max_shift: 1 } },
+    } as Rule['spec']);
+    const feador = base(null, 'feador', 'species', 'Фэадор', {
+      parent_race_code: null,
+      abilities: [{ ability_code: 'elven-trance', automatic: true }],
+    } as Rule['spec']);
+    const teron = base(null, 'teron', 'race', 'Терон', {
+      parent_race_code: 'feador',
+      abilities: [],
+    } as Rule['spec']);
+
+    const overview = service.build(versionWith({ raceRuleCode: 'teron' }), [feador, teron, process]);
+    const trance = overview.abilities.find((ability) => ability.ruleCode === 'elven-trance');
+
+    expect(trance?.level).toBe(1);
+    expect(trance?.type).toBe('process');
+  });
+
+  it('без расовой ссылки автоматический процесс без зоны не появляется', () => {
+    const process = base(null, 'elven-trance', 'ability', 'Эльфийский транс', {
+      type: 'process',
+      zones: {},
+      requirements: [],
+      grants: [],
+      parent_ability_code: null,
+      process: { start_step_code: 'partial', steps: [], transition: { mode: 'chain', max_shift: 1 } },
+    } as Rule['spec']);
+
+    const overview = service.build(versionWith(), [process]);
+
+    expect(overview.abilities.some((ability) => ability.ruleCode === 'elven-trance')).toBe(false);
+  });
+
   it('фикстура Торвина показывает срез магии', () => {
     const overview = service.build(versions[1], ruleCatalog);
     const discharge = overview.abilities.find((ability) => ability.ruleCode === 'discharge');

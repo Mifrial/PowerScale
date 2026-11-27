@@ -31,6 +31,8 @@ final class ProcessSpec
      * @param bool $repeatWeaponCircumstance Помеха повтора.
      * @param array<int, ProcessCounter> $counters Счётчики сессии.
      * @param string $targetMode Режим цели: any или single.
+     * @param array<int, string> $closeStateCodes Состояния, снимаемые при закрытии.
+     * @param bool $concomitant Сопутствующий процесс: другие действия его не прерывают.
      *
      * @return void
      */
@@ -44,6 +46,8 @@ final class ProcessSpec
         private readonly bool $repeatWeaponCircumstance,
         private readonly array $counters = [],
         private readonly string $targetMode = self::TARGET_ANY,
+        private readonly array $closeStateCodes = [],
+        private readonly bool $concomitant = false,
     ) {
     }
 
@@ -155,5 +159,25 @@ final class ProcessSpec
     public function isSingleTarget(): bool
     {
         return $this->targetMode === self::TARGET_SINGLE;
+    }
+
+    /**
+     * Состояния, которые процесс снимает при любом закрытии.
+     *
+     * @return array<int, string> Коды.
+     */
+    public function getCloseStateCodes(): array
+    {
+        return $this->closeStateCodes;
+    }
+
+    /**
+     * Сопутствующий процесс: другие действия его не прерывают.
+     *
+     * @return bool true, если процесс сопутствующий.
+     */
+    public function isConcomitant(): bool
+    {
+        return $this->concomitant;
     }
 }

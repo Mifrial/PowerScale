@@ -13,9 +13,8 @@ use Mifrial\Roleplay\Game\Exception\GameConflictException;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
 use Mifrial\Roleplay\Game\Interface\Service\IGameMemberships;
+use Mifrial\Roleplay\Game\Interface\Service\IGameProcesses;
 use Mifrial\Roleplay\Game\Interface\Service\IGames;
-use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
-use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 
 /**
  * Заявка, snapshot и бонус персонажа в игре.
@@ -32,6 +31,7 @@ final class GameCharacterMemberships implements IGameMemberships
      * @param ICharacters $characters Actual.
      * @param GameCharacterReview $review Состояние проверки.
      * @param GameDonorChats $donorChats Чат строки.
+     * @param IGameProcesses $processes Процессы игры.
      *
      * @return void
      */
@@ -41,6 +41,7 @@ final class GameCharacterMemberships implements IGameMemberships
         private readonly ICharacters $characters,
         private readonly GameCharacterReview $review,
         private readonly GameDonorChats $donorChats,
+        private readonly IGameProcesses $processes,
     ) {
         $this->release = new GameCharacterRelease($ports, $games, $characters);
     }
@@ -457,9 +458,7 @@ final class GameCharacterMemberships implements IGameMemberships
      */
     private function cancelOpenCharacter(int $gameId, int $characterId): void
     {
-        $sessions = new GameSessionRepository($this->ports->gateway);
-        $processes = new GameProcessRepository($this->ports->gateway);
-        $processes->cancelOpenForCharacter($sessions->findSessionId($gameId), $characterId);
+        $this->processes->cancelOpenForCharacter($gameId, $characterId);
     }
 
     /**

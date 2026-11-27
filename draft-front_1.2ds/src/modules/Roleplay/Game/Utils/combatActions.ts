@@ -91,7 +91,8 @@ export function resourceCosts(
       if (component.amount.type === 'chosen' && resourceCode && component.resource_code === resourceCode) {
         amount = chosenAmount;
       } else if (component.amount.type === 'turn' && component.resource_code === resourceCode) {
-        amount = component.amount.count * resourceLimit;
+        // «1 ход» никогда не бывает бесплатным: минимум 1 ОД даже при нулевом лимите.
+        amount = Math.max(1, component.amount.count * resourceLimit);
       }
     } else {
       amount = typeof component.amount === 'number' ? component.amount : component.amount.base;

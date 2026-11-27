@@ -16,7 +16,6 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Transition\FreeTransition;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Transition\ProcessTransition;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Transition\TransitionEdge;
 use Mifrial\Roleplay\Rule\Exception\RuleSpecShapeException;
-use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
  * Тело процесса.
@@ -55,6 +54,8 @@ final class ProcessSpecs
             SpecShape::bool($process, 'repeat_weapon_circumstance'),
             $counters,
             self::targetMode($process),
+            SpecShape::stringList($process, 'close_state_codes'),
+            SpecShape::bool($process, 'concomitant'),
         );
     }
 
@@ -232,31 +233,10 @@ final class ProcessSpecs
         foreach (SpecShape::list($row, 'costs') as $cost) {
             $cost = SpecShape::requireMap($cost, 'costs');
 
-            $costs[] = new StepCost(SpecShape::string($cost, 'resource_code'), self::amount($cost));
+            $costs[] = new StepCost(SpecShape::string($cost, 'resource_code'), CostAmount::read($cost));
         }
 
         return $costs;
-    }
-
-    /**
-     * Количество цены.
-     *
-     * @param array<string, mixed> $cost Цена.
-     *
-     * @return int|DimensionalNumber Значение.
-     *
-     * @throws RuleSpecShapeException Если форма чужая.
-     */
-    private static function amount(array $cost): int|DimensionalNumber
-    {
-        $amount = $cost['amount'] ?? 0;
-        if (is_int($amount)) {
-            return $amount;
-        }
-
-        $amount = SpecShape::requireMap($amount, 'amount');
-
-        return DimensionalNumbers::pair($amount, 'amount');
     }
 
     /**

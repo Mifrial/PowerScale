@@ -60,6 +60,13 @@ const groupInfo = computed(() => {
 });
 
 const actionComponents = computed(() => spec.value?.action_components ?? []);
+const processExitCodes = computed(() => new Set(spec.value?.process?.exit_step_codes ?? []));
+const processLadderSteps = computed(
+  () => spec.value?.process?.steps.filter((step) => !processExitCodes.value.has(step.code)) ?? [],
+);
+const processExitSteps = computed(
+  () => spec.value?.process?.steps.filter((step) => processExitCodes.value.has(step.code)) ?? [],
+);
 const resourceComponents = computed(() => actionComponents.value.filter((c) => c.type === 'resource'));
 const nonResourceComponents = computed(() => actionComponents.value.filter((c) => c.type !== 'resource'));
 const actionEffects = computed(() => spec.value?.action_effects ?? []);
@@ -95,6 +102,17 @@ function abilityName(code: string): string {
 
 function formatAmount(amount: unknown): string {
   return ruleViewLabelService.amount(amount, props.rules);
+}
+
+function formatStepCost(cost: { resource_code: string; amount: unknown }): string {
+  if (cost.amount && typeof cost.amount === 'object' && 'type' in cost.amount && cost.amount.type === 'turn') {
+    return formatAmount(cost.amount);
+  }
+  const short = resourceShortName(cost.resource_code);
+
+  return short
+    ? `${formatAmount(cost.amount)} ${short}`
+    : `${resourceName(cost.resource_code)}: ${formatAmount(cost.amount)}`;
 }
 
 const durationLabel = computed(() => {
@@ -367,7 +385,7 @@ function grantLabel(grant: Grant): string {
         <div class="text-body-2 mb-2">{{ transitionSummary }}</div>
         <v-list density="compact">
           <v-list-item
-            v-for="(step, index) in spec.process.steps"
+            v-for="(step, index) in processLadderSteps"
             :key="step.code"
             class="ability-card__step-item"
             :title="`${index + 1}. ${step.name}`"
@@ -375,15 +393,23 @@ function grantLabel(grant: Grant): string {
             <template #subtitle>
               <div class="ability-card__step-desc">{{ step.description }}</div>
               <div v-if="step.costs?.length" class="ability-card__step-cost">
-                {{
-                  step.costs
-                    .map((c) =>
-                      resourceShortName(c.resource_code)
-                        ? `${formatAmount(c.amount)} ${resourceShortName(c.resource_code)}`
-                        : `${resourceName(c.resource_code)}: ${formatAmount(c.amount)}`,
-                    )
-                    .join(', ')
-                }}
+                {{ step.costs.map((c) => formatStepCost(c)).join(', ') }}
+              </div>
+            </template>
+          </v-list-item>
+        </v-list>
+        <div v-if="processExitSteps.length" class="text-subtitle-2 mb-1">Выход</div>
+        <v-list v-if="processExitSteps.length" density="compact">
+          <v-list-item
+            v-for="step in processExitSteps"
+            :key="step.code"
+            class="ability-card__step-item"
+            :title="step.name"
+          >
+            <template #subtitle>
+              <div class="ability-card__step-desc">{{ step.description }}</div>
+              <div v-if="step.costs?.length" class="ability-card__step-cost">
+                {{ step.costs.map((c) => formatStepCost(c)).join(', ') }}
               </div>
             </template>
           </v-list-item>

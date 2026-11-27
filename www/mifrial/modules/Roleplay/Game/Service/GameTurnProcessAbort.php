@@ -109,6 +109,7 @@ final class GameTurnProcessAbort
             'processRuleCode' => $aborted['processRuleCode'],
             'stepCode' => $aborted['stepCode'],
             'pendingActionEffects' => $aborted['pending'],
+            'sheetVersion' => $aborted['sheetVersion'],
             'aborted' => true,
         ];
     }

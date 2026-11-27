@@ -34,14 +34,22 @@ final class GameTurnWait
     }
 
     /**
-     * Проверяет отсутствие удара и исполняет Ожидание.
+     * Проверяет отсутствие удара и исполняет Ожидание, если есть что тратить.
      *
      * @param GameRecord $game Игра.
      * @param GameBattleRecord $battle Бой.
      * @param array{type: string, id: int} $current Текущий.
      * @param int $expectedSheet Версия листа.
      *
-     * @return array<string, mixed> Исполнение.
+     * @return array{
+     *     performed: bool,
+     *     pending: array<string, mixed>,
+     *     spent: int,
+     *     amounts: array<string, int>,
+     *     rolls: list<array<string, mixed>>,
+     *     slice: \Mifrial\Roleplay\Character\Dto\CharacterRuleSlice,
+     *     waitCode: string
+     * } Исполнение.
      *
      * @throws GameInvalidException Если удар открыт или карточки нет.
      * @throws GameNotFoundException Если листа нет.
@@ -58,16 +66,42 @@ final class GameTurnWait
 
         $slice = $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
         $waitCode = $this->cards->getByCombatAction($slice, 'wait');
+        $pending = $battle->getPendingActionEffects();
+        $quoted = $this->action->quote(
+            $game,
+            $current['type'],
+            $current['id'],
+            $waitCode,
+            $pending,
+            true,
+        );
+        $amounts = is_array($quoted['priced']['amounts'] ?? null) ? $quoted['priced']['amounts'] : [];
+        $available = 0;
+        foreach ($amounts as $amount) {
+            $available += is_int($amount) ? $amount : 0;
+        }
+        if ($available <= 0) {
+            return [
+                'performed' => false,
+                'pending' => $pending,
+                'spent' => 0,
+                'amounts' => $amounts,
+                'rolls' => [],
+                'slice' => $slice,
+                'waitCode' => $waitCode,
+            ];
+        }
+
         $performed = $this->action->perform(
             $game,
             $current['type'],
             $current['id'],
             $waitCode,
             $expectedSheet,
-            $battle->getPendingActionEffects(),
+            $pending,
             true,
         );
 
-        return $performed + ['slice' => $slice, 'waitCode' => $waitCode];
+        return $performed + ['performed' => true, 'slice' => $slice, 'waitCode' => $waitCode];
     }
 }

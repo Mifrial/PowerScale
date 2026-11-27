@@ -33,6 +33,8 @@ final class GameProcessFlow
      * @param GameStrikeRules $strikeRules Срез игры.
      * @param GameCardAvailability $availability Доступность карточки.
      * @param GamePendingActionCosts $pendingCosts Ожидание.
+     * @param GameProcessCleanup $cleanup Снятие состояний при закрытии.
+     * @param GameStrikeSheets $sheets Снимки листов.
      *
      * @return void
      */
@@ -42,11 +44,13 @@ final class GameProcessFlow
         private readonly GameStrikeRules $strikeRules,
         private readonly GameCardAvailability $availability,
         private readonly GamePendingActionCosts $pendingCosts,
+        GameProcessCleanup $cleanup,
+        GameStrikeSheets $sheets,
     ) {
-        $this->strike = new GameProcessStrike($processes, $rules, $strikeRules);
-        $this->view = new GameProcessView($processes, $rules, $strikeRules);
-        $this->preparation = new GameProcessPrepare($processes, $rules, $strikeRules, $availability);
-        $this->completion = new GameProcessComplete($processes, $rules, $strikeRules, $pendingCosts);
+        $this->strike = new GameProcessStrike($processes, $rules, $strikeRules, $sheets);
+        $this->view = new GameProcessView($processes, $rules, $strikeRules, $sheets);
+        $this->preparation = new GameProcessPrepare($processes, $rules, $strikeRules, $availability, $sheets);
+        $this->completion = new GameProcessComplete($processes, $rules, $strikeRules, $pendingCosts, $cleanup);
     }
 
     /**
@@ -132,7 +136,7 @@ final class GameProcessFlow
      * @param string|null $weaponKey Экземпляр оружия.
      * @param array{type: string, id: int}|null $target Цель удара.
      *
-     * @return array<string, mixed> Ожидание.
+     * @return array{pending: array<string, mixed>, sheetVersion: int|null} Ожидание и версия листа.
      *
      * @throws GameInvalidException Если строка или спека битые.
      */
@@ -166,7 +170,7 @@ final class GameProcessFlow
      * @param int $processId Процесс.
      * @param array<string, mixed> $pending Ожидание.
      *
-     * @return array<string, mixed> Ожидание.
+     * @return array{pending: array<string, mixed>, sheetVersion: int|null} Ожидание и версия листа.
      *
      * @throws GameInvalidException Если строка или спека битые.
      */
@@ -184,7 +188,12 @@ final class GameProcessFlow
      * @param string $mode Режим normal или emergency.
      * @param array<string, mixed> $pending Ожидание.
      *
-     * @return array{pending: array<string, mixed>, processRuleCode: string, stepCode: string} Итог.
+     * @return array{
+     *     pending: array<string, mixed>,
+     *     processRuleCode: string,
+     *     stepCode: string,
+     *     sheetVersion: int|null
+     * } Итог.
      *
      * @throws GameInvalidException Если процесса нет или режим чужой.
      */

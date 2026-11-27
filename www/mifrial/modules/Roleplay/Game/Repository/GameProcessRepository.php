@@ -138,9 +138,60 @@ final class GameProcessRepository
      */
     public function findOpenForBattle(int $battleId): array
     {
-        $filter = new FilterGroup('AND', [
+        return $this->findOpen([
             new FilterCondition('battle_id', '=', $battleId),
+        ]);
+    }
+
+    /**
+     * Открытые строки персонажа сессии.
+     *
+     * @param int $sessionId Сессия.
+     * @param int $characterId Персонаж.
+     *
+     * @return array<int, GameProcessRecord> Строки.
+     *
+     * @throws GameInvalidException Если строка битая.
+     */
+    public function findOpenForCharacter(int $sessionId, int $characterId): array
+    {
+        return $this->findOpen([
+            new FilterCondition('session_id', '=', $sessionId),
+            new FilterCondition('participant_type', '=', 'character'),
+            new FilterCondition('participant_id', '=', $characterId),
+        ]);
+    }
+
+    /**
+     * Открытые строки сессии без привязки к участнику.
+     *
+     * @param int $sessionId Сессия.
+     *
+     * @return array<int, GameProcessRecord> Строки.
+     *
+     * @throws GameInvalidException Если строка битая.
+     */
+    public function findOpenForSession(int $sessionId): array
+    {
+        return $this->findOpen([
+            new FilterCondition('session_id', '=', $sessionId),
+        ]);
+    }
+
+    /**
+     * Открытые строки по условиям сверх статуса.
+     *
+     * @param list<FilterCondition> $conditions Условия.
+     *
+     * @return array<int, GameProcessRecord> Строки.
+     *
+     * @throws GameInvalidException Если строка битая.
+     */
+    private function findOpen(array $conditions): array
+    {
+        $filter = new FilterGroup('AND', [
             new FilterCondition('status', '=', 'open'),
+            ...$conditions,
         ]);
         $result = $this->processRecords->getList(new ListQuery(
             $filter,

@@ -7,13 +7,13 @@ namespace Mifrial\Roleplay\Game\Service;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
+use Mifrial\Roleplay\Game\Interface\Service\IGameProcesses;
 use Mifrial\Roleplay\Game\Repository\GameActionRepository;
 use Mifrial\Roleplay\Game\Repository\GameActiveEffectRepository;
 use Mifrial\Roleplay\Game\Repository\GameActiveSpellRepository;
 use Mifrial\Roleplay\Game\Repository\GameBattleRepository;
 use Mifrial\Roleplay\Game\Repository\GameCheckRepository;
 use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
-use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 
 /**
@@ -26,12 +26,14 @@ final class GameBattleCleanup
      *
      * @param ISmartTableGateway $smartTableGateway Шлюз.
      * @param GameSessionRepository $sessionRepository Строка сессии.
+     * @param IGameProcesses $processes Процессы сессии.
      *
      * @return void
      */
     public function __construct(
         private readonly ISmartTableGateway $smartTableGateway,
         private readonly GameSessionRepository $sessionRepository,
+        private readonly IGameProcesses $processes,
     ) {
     }
 
@@ -48,7 +50,7 @@ final class GameBattleCleanup
     public function deleteWithSession(int $sessionId): void
     {
         $this->smartTableGateway->transaction(function () use ($sessionId): void {
-            (new GameProcessRepository($this->smartTableGateway))->cancelOpenForSession($sessionId);
+            $this->processes->cancelOpenForSession($sessionId);
             (new GameCheckRepository($this->smartTableGateway))->deleteBySession($sessionId);
             (new GameActionRepository($this->smartTableGateway))->deleteBySession($sessionId);
             (new GameCommandRepository($this->smartTableGateway))->deleteBySession($sessionId);

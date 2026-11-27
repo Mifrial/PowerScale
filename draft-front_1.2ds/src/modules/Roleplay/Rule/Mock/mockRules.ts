@@ -1888,6 +1888,180 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
       mechanics: [],
       createdAt: 1769594400,
     },
+    {
+      id: 9900,
+      code: 'trance',
+      type: 'state',
+      name: 'Транс',
+      description:
+        'Эльфийский транс (Тиэдор): 1 — частичное, 2 — глубокое, 3 — полное отрешение. Без транса строки состояния нет. ' +
+        'Каждая стадия даёт −3 к Силе, Восприятию и Интеллекту; +3 к Воле на проверки против боли, эмоций и желаний; ' +
+        '+1 к свёртыванию ран; удваивает период отравлений и делит прирост кровопотери на 2.',
+      spaceId: 1,
+      spec: {
+        value_type: 'number',
+        aggregation: 'set',
+        icon_code: 'mdi-leaf',
+        value_min: 0,
+        value_max: 3,
+        effects: [
+          { type: 'characteristic_modify', characteristic_code: 'strength', amount: -3, per_unit: true },
+          { type: 'characteristic_modify', characteristic_code: 'perception', amount: -3, per_unit: true },
+          { type: 'characteristic_modify', characteristic_code: 'intellect', amount: -3, per_unit: true },
+          {
+            type: 'characteristic_modify',
+            characteristic_code: 'willpower',
+            amount: 3,
+            per_unit: true,
+            check_keywords: ['pain', 'emotion', 'desire'],
+          },
+          { type: 'check_advantage', amount: 1, per_unit: true, check_codes: ['check-blood-clotting'] },
+          {
+            type: 'state_modify',
+            target_state_code: 'poisoning',
+            target: 'period',
+            operation: 'multiply',
+            value: { type: 'fixed', value: 2 },
+            per_unit: true,
+          },
+          {
+            type: 'state_modify',
+            target_state_code: 'blood-loss',
+            target: 'damage',
+            operation: 'divide',
+            value: { type: 'fixed', value: 2 },
+            per_unit: true,
+          },
+        ],
+      },
+      keywordIds: [],
+      mechanics: [],
+      createdAt: 1790000000,
+    },
+    {
+      id: 9901,
+      code: 'elven-trance',
+      type: 'ability',
+      name: 'Эльфийский транс',
+      description:
+        '<p><strong>Тиэдор</strong> — эльфийское погружение в себя. Транс идёт по стадиям; ' +
+        'каждый шаг занимает один ход и стоит весь лимит ОД хода.</p>' +
+        '<p>На каждой стадии: −1 размер к Силе, Восприятию и Интеллекту; +1 размер к Воле на проверки ' +
+        'против боли, эмоций и желаний; +1 к проверке свёртывания ран; период отравлений ×2 за стадию; ' +
+        'прирост кровопотери ÷2 за стадию.</p>' +
+        '<p>Старт — «Частичное отрешение». Соседние стадии доступны в обе стороны, шаг можно повторять. ' +
+        'Из «Частичного отрешения» можно завершить транс пробуждением; на «Полном отрешении» ' +
+        'транс заменяет сон.</p>',
+      spaceId: 1,
+      spec: {
+        type: 'process',
+        zones: {},
+        requirements: [],
+        grants: [],
+        parent_ability_code: null,
+        process: {
+          start_step_code: 'partial',
+          close_state_codes: ['trance'],
+          concomitant: true,
+          transition: { mode: 'chain', max_shift: 1, direction: 'both' },
+          steps: [
+            {
+              code: 'partial',
+              name: 'Частичное отрешение',
+              description:
+                'Стадия 1: −3 к Силе, Восприятию и Интеллекту; +3 к Воле против боли, эмоций и желаний; ' +
+                '+1 к свёртыванию ран; период ядов ×2, кровопотеря ÷2. Из этой стадии можно выйти из транса.',
+              costs: [{ resource_code: 'action-points', amount: { type: 'turn', count: 1 } }],
+              interruption: { mode: 'normal' },
+              execution: { type: 'action', action_code: 'trance-partial' },
+            },
+            {
+              code: 'deep',
+              name: 'Глубокое отрешение',
+              description:
+                'Стадия 2: −6 к Силе, Восприятию и Интеллекту; +6 к Воле против боли, эмоций и желаний; ' +
+                '+2 к свёртыванию ран; период ядов ×4, кровопотеря ÷4.',
+              costs: [{ resource_code: 'action-points', amount: { type: 'turn', count: 1 } }],
+              interruption: { mode: 'emergency' },
+              execution: { type: 'action', action_code: 'trance-deep' },
+            },
+            {
+              code: 'full',
+              name: 'Полное отрешение',
+              description:
+                'Стадия 3: −9 к Силе, Восприятию и Интеллекту; +9 к Воле против боли, эмоций и желаний; ' +
+                '+3 к свёртыванию ран; период ядов ×6, кровопотеря ÷6. Транс заменяет сон.',
+              costs: [{ resource_code: 'action-points', amount: { type: 'turn', count: 1 } }],
+              interruption: { mode: 'emergency' },
+              execution: { type: 'action', action_code: 'trance-full' },
+            },
+          ],
+        },
+      },
+      keywordIds: [],
+      mechanics: [],
+      createdAt: 1790000001,
+    },
+    {
+      id: 9903,
+      code: 'trance-partial',
+      type: 'ability',
+      name: 'Частичное отрешение',
+      description: 'Служебная карточка шага: ставит стадию 1.',
+      spaceId: 1,
+      spec: {
+        type: 'action',
+        zones: {},
+        requirements: [],
+        grants: [],
+        parent_ability_code: null,
+        action_components: [{ type: 'resource', resource_code: 'action-points', amount: { type: 'turn', count: 1 } }],
+        action_effects: [{ type: 'apply_state', state_code: 'trance', amount: 1 }],
+      },
+      keywordIds: [],
+      mechanics: [],
+      createdAt: 1790000003,
+    },
+    {
+      id: 9904,
+      code: 'trance-deep',
+      type: 'ability',
+      name: 'Глубокое отрешение',
+      description: 'Служебная карточка шага: ставит стадию 2.',
+      spaceId: 1,
+      spec: {
+        type: 'action',
+        zones: {},
+        requirements: [],
+        grants: [],
+        parent_ability_code: null,
+        action_components: [{ type: 'resource', resource_code: 'action-points', amount: { type: 'turn', count: 1 } }],
+        action_effects: [{ type: 'apply_state', state_code: 'trance', amount: 2 }],
+      },
+      keywordIds: [],
+      mechanics: [],
+      createdAt: 1790000004,
+    },
+    {
+      id: 9905,
+      code: 'trance-full',
+      type: 'ability',
+      name: 'Полное отрешение',
+      description: 'Служебная карточка шага: ставит стадию 3.',
+      spaceId: 1,
+      spec: {
+        type: 'action',
+        zones: {},
+        requirements: [],
+        grants: [],
+        parent_ability_code: null,
+        action_components: [{ type: 'resource', resource_code: 'action-points', amount: { type: 'turn', count: 1 } }],
+        action_effects: [{ type: 'apply_state', state_code: 'trance', amount: 3 }],
+      },
+      keywordIds: [],
+      mechanics: [],
+      createdAt: 1790000005,
+    },
   ]),
   new Map(keywords.map((keyword) => [keyword.id, keyword.code])),
   mockCombatAbilitySectionByCode,

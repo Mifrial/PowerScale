@@ -90,26 +90,6 @@ final class ActionComponents
      */
     private static function amount(array $row): int|DimensionalNumber|ChosenAmount|TurnAmount
     {
-        $amount = $row['amount'] ?? 0;
-        if (is_int($amount)) {
-            return $amount;
-        }
-
-        $amount = SpecShape::requireMap($amount, 'amount');
-
-        if (($amount['type'] ?? null) === 'chosen') {
-            return new ChosenAmount();
-        }
-
-        if (($amount['type'] ?? null) === 'turn') {
-            $count = SpecShape::int($amount, 'count');
-            if ($count < 1) {
-                throw new RuleSpecShapeException('amount');
-            }
-
-            return new TurnAmount($count);
-        }
-
-        return DimensionalNumbers::pair($amount, 'amount');
+        return CostAmount::read($row, true);
     }
 }

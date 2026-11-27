@@ -74,6 +74,36 @@ describe('GameApi committed action debt', () => {
     });
   });
 
+  it('долг действия и шага процесса читается как незавершённое действие', async () => {
+    gamePhpBattleContext.rememberBattle(9, 4);
+    runAction.mockResolvedValue({
+      success: true,
+      data: {
+        battleId: 9,
+        characters: [],
+        npcs: [],
+        sheets: [],
+        actionDebt: {
+          'npc:6': {
+            remaining: 3,
+            total: 3,
+            kind: 'action',
+            actionRuleCode: 'trance-deep',
+            payload: { processRuleCode: 'elven-trance', processStepCode: 'deep' },
+          },
+        },
+      },
+    });
+
+    const sessions = await api.getCommittedActionSessions(1);
+
+    expect(sessions['npc:6']).toMatchObject({
+      actionRuleCode: 'trance-deep',
+      remainingOd: 3,
+      totalOd: 3,
+    });
+  });
+
   it('обычный долг удара остаётся окну удара', async () => {
     gamePhpBattleContext.rememberBattle(9, 4);
     runAction.mockResolvedValue({

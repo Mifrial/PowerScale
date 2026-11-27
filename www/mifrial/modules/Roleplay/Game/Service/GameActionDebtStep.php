@@ -59,7 +59,13 @@ final class GameActionDebtStep
         $debtKey = $debt->key($input['actor']['type'], $input['actor']['id']);
         $debt->assertFree($battle->getActionDebt(), $debtKey);
         if (!$descriptive) {
-            $state = $this->quoted($game, $battle, $input, $followUp, $step, $state);
+            $state = $this->quoted($game, $battle, $input, $step, $state);
+            $this->ports->perform->assertKeepsActionPoints(
+                $game,
+                $input['actor']['type'],
+                $input['actor']['id'],
+                $input['actionRuleCode'],
+            );
         }
 
         $planned = $this->plan($debt, $slice, $state, $input);
@@ -80,7 +86,6 @@ final class GameActionDebtStep
      * @param GameRecord $game Игра.
      * @param GameBattleRecord $battle Бой.
      * @param array<string, mixed> $input Вход.
-     * @param bool $followUp Нужна подготовка.
      * @param ProcessStep|null $step Шаг.
      * @param array<string, mixed> $state Состояние.
      *
@@ -92,7 +97,6 @@ final class GameActionDebtStep
         GameRecord $game,
         GameBattleRecord $battle,
         array $input,
-        bool $followUp,
         ?ProcessStep $step,
         array $state,
     ): array {
@@ -102,7 +106,7 @@ final class GameActionDebtStep
             $input['actor']['id'],
             $input['actionRuleCode'],
             $battle->getPendingActionEffects(),
-            !$followUp,
+            false,
             $input['chosenAmounts'],
             $step,
         );

@@ -4,6 +4,7 @@ import type { ProcessSpec } from '@/modules/Roleplay/Rule/Dto/Ability/ProcessSpe
 import type { ProcessStep } from '@/modules/Roleplay/Rule/Dto/Ability/ProcessStep';
 import type { ProcessTransition } from '@/modules/Roleplay/Rule/Dto/Ability/ProcessTransition';
 import type { ResourceRef } from '@/modules/Roleplay/Rule/Dto/Ability/ResourceRef';
+import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import { processSpecService } from '@/modules/Roleplay/Rule/Service/Instance/processSpecService';
 import ProcessStepEditor from '@/modules/Roleplay/Rule/Component/Editors/ProcessStepEditor.vue';
 import ProcessTransitionEditor from '@/modules/Roleplay/Rule/Component/Editors/ProcessTransitionEditor.vue';
@@ -14,6 +15,7 @@ const props = defineProps<{
   modelValue: ProcessSpec | null;
   resources: ResourceRef[];
   turnResourceCode: string;
+  rules?: Rule[];
 }>();
 
 const emit = defineEmits<{
@@ -24,6 +26,10 @@ const inner = ref<ProcessSpec>(processSpecService.createEmpty());
 
 const stepRefs = computed(() =>
   inner.value.steps.filter((s) => s.code).map((s) => ({ name: s.name || s.code, code: s.code })),
+);
+
+const stateOptions = computed(() =>
+  (props.rules ?? []).filter((rule) => rule.type === 'state').map((rule) => ({ title: rule.name, value: rule.code })),
 );
 
 function addStep() {
@@ -121,6 +127,36 @@ onMounted(() => {
         clearable
         density="compact"
         @update:model-value="(v) => (inner = processSpecService.patchSpec(inner, 'exit_step_codes', v))"
+      />
+    </div>
+
+    <div class="mt-4">
+      <v-autocomplete
+        :model-value="inner.close_state_codes ?? []"
+        :items="stateOptions"
+        item-title="title"
+        item-value="value"
+        label="Состояния, снимаемые при закрытии"
+        hint="Нормальный выход, отмена, прерывание и конец боя снимают эти коды"
+        persistent-hint
+        multiple
+        chips
+        closable-chips
+        clearable
+        density="compact"
+        @update:model-value="(v) => (inner = processSpecService.patchSpec(inner, 'close_state_codes', v))"
+      />
+    </div>
+
+    <div class="mt-4">
+      <v-switch
+        :model-value="inner.concomitant ?? false"
+        label="Сопутствующий процесс"
+        hint="Другие действия не прерывают процесс; процесс живёт сколько угодно ходов"
+        persistent-hint
+        density="compact"
+        hide-details="auto"
+        @update:model-value="(v) => (inner = processSpecService.patchSpec(inner, 'concomitant', v === true))"
       />
     </div>
 

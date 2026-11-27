@@ -140,7 +140,7 @@ describe('combatActions', () => {
     expect(actionOdCost(components)).toBe(0);
   });
 
-  it('стоимость «N ходов» равна N лимитам ресурса', () => {
+  it('стоимость «N ходов» равна N лимитам ресурса, но не меньше 1 ОД', () => {
     const components = [
       {
         type: 'resource' as const,
@@ -150,7 +150,7 @@ describe('combatActions', () => {
     ];
 
     expect(actionOdCost(components, 0, 'action-points', 7)).toBe(14);
-    expect(actionOdCost(components, 0, 'action-points')).toBe(0);
+    expect(actionOdCost(components, 0, 'action-points')).toBe(1);
   });
 
   it('чужой ресурс не входит в ОД и входит в группы', () => {

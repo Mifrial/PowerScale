@@ -49,8 +49,8 @@ final class GameStrikeSpendCosts
         string $kind,
         int $id,
     ): array {
-        $spends = $this->base($game, $choice, $choices, $sheet);
         $slice = $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
+        $spends = $this->base($game, $choice, $choices, $sheet, $slice);
         $adjusted = (new GamePendingActionCosts())->adjustSpends(
             $slice,
             $choices,
@@ -108,10 +108,11 @@ final class GameStrikeSpendCosts
      * @param array<string, mixed> $choice Выбор атаки.
      * @param array<string, mixed> $choices Выборы листа.
      * @param array<string, mixed> $sheet Лист.
+     * @param CharacterRuleSlice $slice Срез.
      *
      * @return array<int, ResourceSpend> Траты.
      */
-    private function base(GameRecord $game, array $choice, array $choices, array $sheet): array
+    private function base(GameRecord $game, array $choice, array $choices, array $sheet, CharacterRuleSlice $slice): array
     {
         $spends = $this->rules->spends->resolveResourceSpends(
             $game->getSpaceId(),
@@ -128,7 +129,7 @@ final class GameStrikeSpendCosts
             return $spends;
         }
 
-        return (new GameProcessRules())->replaceCosts($spends, $step);
+        return (new GameProcessRules())->replaceCosts($spends, $step, $slice, $sheet);
     }
 
     /**

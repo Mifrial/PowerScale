@@ -654,17 +654,21 @@ export class CharacterOverviewService {
   private buildAbilities(version: CharacterVersion, reference: CharacterReferenceService): AbilityOverview[] {
     const collapsed = this.collapseAbilityRows(version.abilities, reference);
     const existingKeys = new Set(collapsed.map((ability) => this.abilityInstanceKey(ability, reference)));
+    const racialAutomaticCodes = this.racialAutomaticCodes(version, reference);
     for (const rule of reference.rules()) {
       const spec = this.abilitySpecOf(rule);
-      if (
-        !spec ||
-        spec.type === 'group' ||
-        spec.multiple === true ||
-        existingKeys.has(rule.code) ||
-        !Object.values(spec.zones ?? {}).some((cost) => cost?.kind === 'automatic')
-      ) {
+      if (!spec || spec.type === 'group' || spec.multiple === true || existingKeys.has(rule.code)) {
         continue;
       }
+
+      const isAutomaticZone = Object.values(spec.zones ?? {}).some((cost) => cost?.kind === 'automatic');
+      const isRacialAutomatic =
+        racialAutomaticCodes.has(rule.code) &&
+        (spec.type === 'action' || spec.type === 'process' || spec.type === 'spell');
+      if (!isAutomaticZone && !isRacialAutomatic) {
+        continue;
+      }
+
       collapsed.push({ ruleCode: rule.code, level: 1 });
       existingKeys.add(rule.code);
     }
@@ -712,6 +716,27 @@ export class CharacterOverviewService {
         isResolved: resolved.isResolved,
       };
     });
+  }
+
+  /**
+   * Автоматические коды способностей расы и её предков-видов.
+   *
+   * Раса может дать карточку без `automatic`-зоны. Такие коды не попадают
+   * в `abilityLevels`, но доступны уровнем 1 — как в редакторе и на сервере.
+   *
+   * @param version Версия персонажа.
+   * @param reference Ссылки правил.
+   *
+   * @returns Коды автоматических способностей.
+   */
+  private racialAutomaticCodes(version: CharacterVersion, reference: CharacterReferenceService): Set<string> {
+    if (!version.raceRuleCode) return new Set();
+
+    const rulesByCode = new Map(reference.rules().map((rule) => [rule.code, rule]));
+
+    return new Set(
+      raceSpecService.automaticAbilities(version.raceRuleCode, rulesByCode).map((ref) => ref.ability_code),
+    );
   }
 
   /** Одна строка на способность; у multiple — на экземпляр домена. Уровень — максимум среди дублей. */

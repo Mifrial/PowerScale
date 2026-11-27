@@ -35,17 +35,9 @@ import { stateRuntimeEffectsService } from '@/modules/Roleplay/Character/init';
 
 import { useCombatChatThread } from '@/modules/Roleplay/Game/Composables/useCombatChatThread';
 import { combatChatSendService } from '@/modules/Roleplay/Game/Service/Instance/combatChatSendService';
-import { actionExecutionService } from '@/modules/Roleplay/Game/Service/Instance/actionExecutionService';
-import { processSessionService } from '@/modules/Roleplay/Game/Service/Instance/processSessionService';
 import { committedActionFlowService } from '@/modules/Roleplay/Game/Service/Instance/committedActionFlowService';
 import { actionEffectService } from '@/modules/Roleplay/Game/Service/Instance/actionEffectService';
-import {
-  asActionAbilitySpec,
-  asProcessAbilitySpec,
-  combatActionRule,
-  findRuleByRef,
-  turnResourceCode,
-} from '@/modules/Roleplay/Game/Utils/combatActions';
+import { asActionAbilitySpec, findRuleByRef, turnResourceCode } from '@/modules/Roleplay/Game/Utils/combatActions';
 import type { CombatActionOption } from '@/modules/Roleplay/Game/Utils/combatActions';
 import SpellSustainDialog from '@/modules/Roleplay/Game/Component/SpellSustainDialog.vue';
 import CommittedActionContinueDialog from '@/modules/Roleplay/Game/Component/CommittedActionContinueDialog.vue';
@@ -244,21 +236,6 @@ const activeParticipantKey = computed<CombatEntityKey | null>(() => {
 const activeActionPoints = computed(() =>
   activeParticipantKey.value ? (actionPointsByEntity.value.get(activeParticipantKey.value) ?? 0) : 0,
 );
-const waitRule = computed(() => combatActionRule(props.rules, 'wait') ?? null);
-const waitAction = computed(() => {
-  const rule = waitRule.value;
-  const spec = rule ? asActionAbilitySpec(rule) : null;
-
-  return rule && spec
-    ? {
-        ruleCode: rule.code,
-        code: rule.code,
-        name: rule.name,
-        odCost: 0,
-        isVariableCost: true,
-      }
-    : null;
-});
 
 // «Передать ход»: ГМ или владелец персонажа, чей сейчас ход; НПС — только ГМ.
 const canPass = computed(() => {
@@ -483,11 +460,6 @@ const maimByEntity = computed<Map<string, number>>(() => {
   return map;
 });
 
-const hasActiveProcess = computed(() => {
-  const participantKey = activeParticipantKey.value;
-
-  return participantKey ? Boolean(processSessions.value[participantKey]) : false;
-});
 const hasActiveCommitted = computed(() => {
   const participantKey = activeParticipantKey.value;
 
@@ -664,22 +636,11 @@ function speakerFor(participant: NonNullable<typeof activeParticipant.value>): C
 }
 
 function requestTurnPass(): void {
-  if (gamePhpMode.isEnabled()) {
-    waitDialogOpen.value = true;
-
-    return;
-  }
-  if (activeActionPoints.value <= 0) {
-    void nextTurn();
-
-    return;
-  }
   waitError.value = null;
   waitDialogOpen.value = true;
 }
 
 async function confirmWaitAndPass(): Promise<void> {
-  const participant = activeParticipant.value;
   const key = activeParticipantKey.value;
   if (gamePhpMode.isEnabled()) {
     if (!key) return;
@@ -699,101 +660,14 @@ async function confirmWaitAndPass(): Promise<void> {
 
     return;
   }
-  const action = waitAction.value;
-  const rule = waitRule.value;
-  if (!participant || !key || !action || !rule) {
-    waitError.value = 'В текущей ревизии отсутствует правило «Ожидание»';
-
-    return;
-  }
 
   waitBusy.value = true;
   waitError.value = null;
   try {
-    const processSession = processSessions.value[key];
-    const processRule = processSession ? findRuleByRef(props.rules, processSession.processRuleCode) : null;
-    const processSpec = processRule ? asProcessAbilitySpec(processRule) : null;
-    const processStep =
-      processSession && processSpec
-        ? processSpec.steps.find((step) => step.code === processSession.currentStepCode)
-        : null;
-    if (
-      processSession &&
-      (!processSpec ||
-        !processStep ||
-        !processSessionService.canInterruptNormally(processSpec, processSession.currentStepCode))
-    ) {
-      throw new Error('Текущий процесс нельзя прервать обычным способом');
-    }
-    const completionEffects = processRule ? actionEffectService.effectsAfterProcess(processRule) : [];
-    if (processSession) {
-      if (gamePhpMode.isEnabled()) {
-        const battleId = gamePhpBattleContext.battleId;
-        if (battleId === null) throw new Error('Бой ещё не известен');
-        await getGameApi().abortProcess({
-          gameId: props.gameId,
-          idempotencyKey: createRandomId(),
-          battleId,
-          expectedBattleVersion: gamePhpBattleContext.battleVersion,
-          expectedSheetVersion: gamePhpBattleContext.sheetVersionByKey[key] ?? 1,
-          mode: 'normal',
-        });
-      } else {
-        await getGameApi().setProcessSession(props.gameId, key, null);
-        pendingEffectsByEntity.value = {
-          ...pendingEffectsByEntity.value,
-          [key]: [...(pendingEffectsByEntity.value[key] ?? []), ...completionEffects],
-        };
-      }
-      emit('process-aborted', { entityKey: key, name: processRule?.name ?? 'Процесс' });
-      const nextProcesses = { ...processSessions.value };
-      delete nextProcesses[key];
-      processSessions.value = nextProcesses;
-    }
-    const committed = committedSessions.value[key];
-    if (committed) {
-      await committedActionFlowService.abort(
-        props.gameId,
-        committed,
-        props.rules,
-        props.chatId,
-        speakerFor(participant),
-        sendChat,
-      );
-      const nextCommitted = { ...committedSessions.value };
-      delete nextCommitted[key];
-      committedSessions.value = nextCommitted;
-    }
-    const model = combatCardModelService.combatCardModel(
-      key,
-      props.characters,
-      props.npcs,
-      true,
-      null,
-      overlays.value.find((item) => item.entityKey === key) ?? null,
-      runtimeProjectionOf(key),
-    );
-    if (!model.effectiveVersion) throw new Error('Лист участника не найден');
-    const execution = await actionExecutionService.execute({
-      gameId: props.gameId,
-      entityKey: key,
-      version: model.effectiveVersion,
-      rule,
-      action,
-      rules: props.rules,
-      pendingEffects: pendingEffectsByEntity.value[key] ?? [],
-      actionPointCost: activeActionPoints.value,
-      attackerName: participant.name,
-      chatId: props.chatId,
-      speaker: speakerFor(participant),
-      sendChat,
-    });
-    pendingEffectsByEntity.value = { ...pendingEffectsByEntity.value, [key]: execution.effects };
     waitDialogOpen.value = false;
-    emit('overlay-changed');
     await nextTurn();
   } catch (cause) {
-    waitError.value = cause instanceof Error ? cause.message : 'Не удалось выполнить ожидание';
+    waitError.value = cause instanceof Error ? cause.message : 'Не удалось передать ход';
   } finally {
     waitBusy.value = false;
   }
@@ -1020,6 +894,9 @@ async function continueCommittedTurn(): Promise<void> {
         error.value = result.refused;
 
         return;
+      }
+      if (typeof result.sheetVersion === 'number') {
+        gamePhpBattleContext.rememberSheet(session.entityKey, result.sheetVersion);
       }
       if (result.opened !== true) {
         const nextMap = { ...committedSessions.value };
@@ -1655,8 +1532,10 @@ function kindIcon(kind: 'character' | 'npc'): string {
     <v-card>
       <v-card-title>Передать ход</v-card-title>
       <v-card-text>
-        <p>Для передачи хода будет выполнено действие «Ожидание» за {{ activeActionPoints }} ОД.</p>
-        <p v-if="hasActiveProcess" class="text-warning mt-2">Активный процесс будет прерван.</p>
+        <p v-if="activeActionPoints > 0">
+          Для передачи хода будут потрачены оставшиеся {{ activeActionPoints }} ОД (действие «Ожидание»).
+        </p>
+        <p v-else>Оставшихся ОД нет — ход будет передан без действия «Ожидание».</p>
         <p v-if="hasActiveCommitted" class="text-warning mt-2">
           {{
             gamePhpMode.isEnabled()
@@ -1671,7 +1550,7 @@ function kindIcon(kind: 'character' | 'npc'): string {
       <v-card-actions>
         <v-spacer />
         <v-btn variant="text" :disabled="waitBusy" @click="waitDialogOpen = false">Отмена</v-btn>
-        <v-btn color="primary" :loading="waitBusy" @click="confirmWaitAndPass">Ожидание и передать ход</v-btn>
+        <v-btn color="primary" :loading="waitBusy" @click="confirmWaitAndPass">Передать ход</v-btn>
       </v-card-actions>
     </v-card>
   </v-dialog>

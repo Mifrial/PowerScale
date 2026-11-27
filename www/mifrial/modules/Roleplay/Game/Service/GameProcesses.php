@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Game\Dto\GameProcessRecord;
+use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
 use Mifrial\Roleplay\Game\Interface\Service\IGameProcesses;
@@ -29,6 +30,7 @@ final class GameProcesses implements IGameProcesses
      * @param GameNpcRepository $npcs NPC.
      * @param GameBattleRepository $battles Бой.
      * @param GameProcessRepository $processes Строки.
+     * @param GameProcessCleanup $cleanup Снятие состояний при закрытии.
      *
      * @return void
      */
@@ -39,6 +41,7 @@ final class GameProcesses implements IGameProcesses
         private readonly GameNpcRepository $npcs,
         private readonly GameBattleRepository $battles,
         private readonly GameProcessRepository $processes,
+        private readonly GameProcessCleanup $cleanup,
     ) {
     }
 
@@ -85,6 +88,7 @@ final class GameProcesses implements IGameProcesses
             throw new GameInvalidException('Game process is not open');
         }
 
+        $this->cleanRow($row);
         $this->processes->updateState($processId, ['status' => 'resolved']);
 
         return $this->view($this->processes->getById($processId));
@@ -107,6 +111,7 @@ final class GameProcesses implements IGameProcesses
             throw new GameInvalidException('Game process is not open');
         }
 
+        $this->cleanRow($row);
         $this->processes->updateState($processId, ['status' => 'cancelled']);
 
         return $this->view($this->processes->getById($processId));
@@ -125,7 +130,15 @@ final class GameProcesses implements IGameProcesses
      */
     public function cancelOpenForCharacter(int $gameId, int $characterId): void
     {
-        $this->processes->cancelOpenForCharacter($this->sessions->findSessionId($gameId), $characterId);
+        $sessionId = $this->sessions->findSessionId($gameId);
+        if ($sessionId === null) {
+            return;
+        }
+
+        $this->cancelRows(
+            $this->game($gameId),
+            $this->processes->findOpenForCharacter($sessionId, $characterId),
+        );
     }
 
     /**
@@ -140,7 +153,13 @@ final class GameProcesses implements IGameProcesses
      */
     public function cancelOpenForBattle(int $battleId): void
     {
-        $this->processes->cancelOpenForBattle($battleId);
+        $rows = $this->processes->findOpenForBattle($battleId);
+        if ($rows === []) {
+            return;
+        }
+
+        $sessionId = $this->battles->find($battleId)?->getSessionId() ?? $rows[0]->getSessionId();
+        $this->cancelRows($this->gameOfSession($sessionId), $rows);
     }
 
     /**
@@ -155,7 +174,87 @@ final class GameProcesses implements IGameProcesses
      */
     public function cancelOpenForSession(int $sessionId): void
     {
-        $this->processes->cancelOpenForSession($sessionId);
+        $this->cancelRows(
+            $this->gameOfSession($sessionId),
+            $this->processes->findOpenForSession($sessionId),
+        );
+    }
+
+    /**
+     * Снимает состояния и гасит строки.
+     *
+     * @param GameRecord|null $game Игра или null, если сессии уже нет.
+     * @param array<int, GameProcessRecord> $rows Строки.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если карточка процесса битая.
+     * @throws GameNotFoundException Если строку сняли.
+     * @throws \Mifrial\Roleplay\Character\Exception\CharacterConflictException Если версия не сошлась.
+     * @throws \Mifrial\Roleplay\Game\Exception\GameEconomyConflictException Если версия не сошлась.
+     */
+    private function cancelRows(?GameRecord $game, array $rows): void
+    {
+        foreach ($rows as $row) {
+            if ($game !== null) {
+                $this->cleanup->clean($game, $row);
+            }
+
+            $this->processes->updateState($row->getId(), ['status' => 'cancelled']);
+        }
+    }
+
+    /**
+     * Снимает состояния одной закрываемой строки.
+     *
+     * @param GameProcessRecord $row Строка.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если карточка процесса битая.
+     * @throws GameNotFoundException Если игры нет.
+     * @throws \Mifrial\Roleplay\Character\Exception\CharacterConflictException Если версия не сошлась.
+     * @throws \Mifrial\Roleplay\Game\Exception\GameEconomyConflictException Если версия не сошлась.
+     */
+    private function cleanRow(GameProcessRecord $row): void
+    {
+        $game = $this->gameOfSession($row->getSessionId());
+        if ($game !== null) {
+            $this->cleanup->clean($game, $row);
+        }
+    }
+
+    /**
+     * Игра по сессии.
+     *
+     * @param int $sessionId Сессия.
+     *
+     * @return GameRecord|null Игра или null.
+     *
+     * @throws GameNotFoundException Если игры нет.
+     */
+    private function gameOfSession(int $sessionId): ?GameRecord
+    {
+        $gameId = $this->sessions->findGameId($sessionId);
+        if ($gameId === null) {
+            return null;
+        }
+
+        return $this->game($gameId);
+    }
+
+    /**
+     * Живая игра.
+     *
+     * @param int $gameId Игра.
+     *
+     * @return GameRecord Игра.
+     *
+     * @throws GameNotFoundException Если игры нет.
+     */
+    private function game(int $gameId): GameRecord
+    {
+        return $this->games->get($gameId);
     }
 
     /**

@@ -270,6 +270,7 @@ export const mockRaceImport: Rule[] = [
     { ability_code: 'magic-resistance', automatic: true, parameters: x(1) },
     { ability_code: 'magic-resistance', automatic: false, parameters: x(3) },
     { ability_code: 'poison-resistance', automatic: false, parameters: x(1) },
+    { ability_code: 'elven-trance', automatic: true },
   ]),
   raceRule(
     'teron',

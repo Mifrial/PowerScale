@@ -1171,4 +1171,47 @@ describe('applyAttackDamage', () => {
     expect(stateSpecQueryService.dotStateCodes([plain])).toEqual([]);
     expect(stateSpecQueryService.dotStateCodes([dot])).toEqual(['burning']);
   });
+
+  it('шаг процесса пишет действие внутри процесса', () => {
+    const action = {
+      ruleCode: 'proc-act',
+      code: 'proc-act',
+      name: 'Шаг',
+      odCost: 2,
+    };
+    const message = formatAttackActionMessage({
+      attackerKey: 'character:1',
+      attackerName: 'Гарик',
+      action,
+      attackerAp: 2,
+      processRuleCode: 'proc',
+      rules: [
+        {
+          id: 1,
+          code: 'proc',
+          type: 'ability',
+          name: 'Процесс',
+          description: '',
+          spaceId: 1,
+          keywordIds: [],
+          mechanics: [],
+          createdAt: 1767225600,
+        },
+        {
+          id: 2,
+          code: 'proc-act',
+          type: 'ability',
+          name: 'Шаг',
+          description: '',
+          spaceId: 1,
+          keywordIds: [],
+          mechanics: [],
+          createdAt: 1767225600,
+        },
+      ],
+    });
+    expect(message).toBe(
+      '[[character:1,Гарик]] в рамках процесса [[rule:proc]] выполняет действие [[rule:proc-act]] за 2ОД.',
+    );
+  });
 });

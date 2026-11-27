@@ -24,6 +24,7 @@ final class GameProcessComplete
      * @param GameProcessRules $rules Правила процесса.
      * @param GameStrikeRules $strikeRules Срез игры.
      * @param GamePendingActionCosts $pendingCosts Ожидание.
+     * @param GameProcessCleanup $cleanup Снятие состояний при закрытии.
      *
      * @return void
      */
@@ -32,6 +33,7 @@ final class GameProcessComplete
         private readonly GameProcessRules $rules,
         private readonly GameStrikeRules $strikeRules,
         private readonly GamePendingActionCosts $pendingCosts,
+        private readonly GameProcessCleanup $cleanup,
     ) {
     }
 
@@ -47,7 +49,7 @@ final class GameProcessComplete
      * @param string|null $weaponKey Экземпляр оружия.
      * @param array{type: string, id: int}|null $target Цель удара.
      *
-     * @return array<string, mixed> Ожидание.
+     * @return array{pending: array<string, mixed>, sheetVersion: int|null} Ожидание и версия листа.
      *
      * @throws GameInvalidException Если строка или спека битые.
      */
@@ -63,7 +65,7 @@ final class GameProcessComplete
     ): array {
         $row = $this->processes->getById($processId);
         if ($row->getStatus() !== 'open' || $row->getProcessRuleCode() === null) {
-            return $pending;
+            return ['pending' => $pending, 'sheetVersion' => null];
         }
 
         $slice = $this->strikeRules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
@@ -78,7 +80,7 @@ final class GameProcessComplete
             $pending = $this->appendEffects($pending, $actor, $state['effects'], $row->getProcessRuleCode());
         }
 
-        return $pending;
+        return ['pending' => $pending, 'sheetVersion' => $this->closedVersion($game, $row, $fields)];
     }
 
     /**
@@ -89,7 +91,7 @@ final class GameProcessComplete
      * @param int $processId Процесс.
      * @param array<string, mixed> $pending Ожидание.
      *
-     * @return array<string, mixed> Ожидание.
+     * @return array{pending: array<string, mixed>, sheetVersion: int|null} Ожидание и версия листа.
      *
      * @throws GameInvalidException Если строка или спека битые.
      */
@@ -97,7 +99,7 @@ final class GameProcessComplete
     {
         $row = $this->processes->getById($processId);
         if ($row->getStatus() !== 'open' || $row->getProcessRuleCode() === null) {
-            return $pending;
+            return ['pending' => $pending, 'sheetVersion' => null];
         }
 
         $slice = $this->strikeRules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
@@ -105,11 +107,11 @@ final class GameProcessComplete
         $this->processes->updateState($processId, ['status' => 'resolved']);
 
         $effects = $spec->getCompletionEffects();
-        if ($effects === []) {
-            return $pending;
+        if ($effects !== []) {
+            $pending = $this->appendEffects($pending, $actor, $effects, $row->getProcessRuleCode());
         }
 
-        return $this->appendEffects($pending, $actor, $effects, $row->getProcessRuleCode());
+        return ['pending' => $pending, 'sheetVersion' => $this->cleanup->clean($game, $row)];
     }
 
     /**
@@ -121,7 +123,12 @@ final class GameProcessComplete
      * @param string $mode Режим normal или emergency.
      * @param array<string, mixed> $pending Ожидание.
      *
-     * @return array{pending: array<string, mixed>, processRuleCode: string, stepCode: string} Итог.
+     * @return array{
+     *     pending: array<string, mixed>,
+     *     processRuleCode: string,
+     *     stepCode: string,
+     *     sheetVersion: int|null
+     * } Итог.
      *
      * @throws GameInvalidException Если процесса нет или режим чужой.
      */
@@ -150,6 +157,7 @@ final class GameProcessComplete
             'pending' => $pending,
             'processRuleCode' => $row->getProcessRuleCode(),
             'stepCode' => $step->getCode(),
+            'sheetVersion' => $this->cleanup->clean($game, $row),
         ];
     }
 
@@ -279,6 +287,27 @@ final class GameProcessComplete
     }
 
     /**
+     * Версия листа после снятия состояний закрытого процесса.
+     *
+     * @param GameRecord $game Игра.
+     * @param GameProcessRecord $row Строка.
+     * @param array<string, mixed> $fields Новые поля.
+     *
+     * @return int|null Версия или null, если процесс не закрылся.
+     *
+     * @throws GameInvalidException Если карточка процесса битая.
+     */
+    private function closedVersion(GameRecord $game, GameProcessRecord $row, array $fields): ?int
+    {
+        $status = $fields['status'] ?? null;
+        if ($status !== 'resolved' && $status !== 'cancelled') {
+            return null;
+        }
+
+        return $this->cleanup->clean($game, $row);
+    }
+
+    /**
      * Дополняет ожидание эффектами.
      *
      * @param array<string, mixed> $pending Ожидание.
@@ -336,6 +365,10 @@ final class GameProcessComplete
      */
     private function abortEffects(ProcessSpec $spec, ProcessStep $step, string $mode): array
     {
+        if ($mode !== $step->getInterruptionMode()) {
+            throw new GameInvalidException('Game process interruption is invalid');
+        }
+
         $effects = $mode === 'normal' ? $spec->getCompletionEffects() : $step->getInterruptionEffects();
         if ($mode === 'emergency' && $effects === []) {
             throw new GameInvalidException('Game process emergency interruption is invalid');

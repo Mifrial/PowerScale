@@ -198,6 +198,7 @@ describe('mockRaceImport (S6)', () => {
     expect(autoMr('feador')?.parameters).toEqual({ x: dim(1) });
     expect(avail('feador', 'magic-resistance')?.parameters).toEqual({ x: dim(3) });
     expect(avail('feador', 'magic-core-capacity')).toBeUndefined();
+    expect(treeSpec('feador')?.abilities).toContainEqual({ ability_code: 'elven-trance', automatic: true });
     expect(autoMr('teron')).toBeUndefined();
     expect(avail('teron', 'magic-resistance')).toBeUndefined();
     expect(avail('teron', 'magic-core-capacity')?.parameters).toEqual({ x: dim(4) });

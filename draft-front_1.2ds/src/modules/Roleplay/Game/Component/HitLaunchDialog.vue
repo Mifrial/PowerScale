@@ -1124,8 +1124,18 @@ const processStep = computed(() =>
     ? (processSpec.value.steps.find((step) => step.code === effectiveProcessContext.value?.stepCode) ?? null)
     : null,
 );
+const actorActionPointLimit = computed(() => {
+  const key =
+    props.activeSpeakerKey && props.activeSpeakerKey !== 'gm' ? (props.activeSpeakerKey as CombatEntityKey) : null;
+  const overview = overviewOf(key);
+  const resource = overview ? attackDamageService.actionPointsResource(overview, props.rules) : null;
+
+  return resource?.max.base ?? 0;
+});
 const processStepCost = computed(() =>
-  processStep.value ? processSessionService.stepCost(processStep.value, turnResourceCode(props.rules)) : null,
+  processStep.value
+    ? processSessionService.stepCost(processStep.value, turnResourceCode(props.rules), actorActionPointLimit.value)
+    : null,
 );
 const processStrikeModifiers = computed<AdvantageModifier[]>(() => {
   const context = effectiveProcessContext.value;
@@ -1314,6 +1324,8 @@ async function abortCommittedOnDefense(
   nextReaction: HitDefenseReaction | null,
 ): Promise<void> {
   if (!nextReaction || nextReaction === 'ignore') return;
+  // На PHP долг ОД живёт на сервере и реакцией не срывается.
+  if (gamePhpMode.isEnabled()) return;
   const session = committedSessions.value[entityKey];
   if (!session) return;
   await committedActionFlowService.abort(

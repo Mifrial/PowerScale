@@ -140,7 +140,9 @@ export class CombatChatFoldService {
   }
 
   private actionSummary(messages: ChatMessage[]): string | null {
-    const action = messages.find((message) => message.content.includes(' совершает действие '));
+    const action = messages.find(
+      (message) => message.content.includes(' совершает действие ') || message.content.includes(' выполняет действие '),
+    );
 
     return action?.content ? this.compact(action.content) : null;
   }

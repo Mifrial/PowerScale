@@ -8,13 +8,13 @@ use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Exception\GameBattleConflictException;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
+use Mifrial\Roleplay\Game\Interface\Service\IGameProcesses;
 use Mifrial\Roleplay\Game\Interface\Service\IGameSessionRoster;
 use Mifrial\Roleplay\Game\Repository\GameActiveEffectRepository;
 use Mifrial\Roleplay\Game\Repository\GameActiveSpellRepository;
 use Mifrial\Roleplay\Game\Repository\GameBattleRepository;
 use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
-use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
 
 /**
  * Запись боя внутри уже открытой транзакции.
@@ -30,7 +30,7 @@ final class GameBattleMutator
      * @param GameCommandRepository $commands Команды.
      * @param GameNpcRepository $npcs NPC.
      * @param IGameSessionRoster $sessionRoster Снимок сессии.
-     * @param GameProcessRepository $processes Process боя.
+     * @param IGameProcesses $processes Process боя.
      * @param GameBattleOrder $order Порядок хода.
      * @param GameActiveSpellRepository $activeSpells Строки поддержания.
      * @param GameActiveEffectRepository $activeEffects Строки длительных эффектов.
@@ -42,7 +42,7 @@ final class GameBattleMutator
         private readonly GameCommandRepository $commands,
         private readonly GameNpcRepository $npcs,
         private readonly IGameSessionRoster $sessionRoster,
-        private readonly GameProcessRepository $processes,
+        private readonly IGameProcesses $processes,
         private readonly GameBattleOrder $order,
         private readonly GameActiveSpellRepository $activeSpells,
         private readonly GameActiveEffectRepository $activeEffects,

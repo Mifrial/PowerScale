@@ -30,7 +30,6 @@ use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
 use Mifrial\Roleplay\Game\Repository\GameInvitationRepository;
 use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
-use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
 use Mifrial\Roleplay\Game\Repository\GameRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 use Mifrial\Roleplay\Mechanic\Interface\Container\IMechanicContainer;
@@ -67,7 +66,7 @@ final class GameBattlePortFactory
                 new GameCommandRepository($gateway),
                 new GameNpcRepository($gateway),
                 new GameSessionRoster(new GameSessionRepository($gateway), new GameBattleRepository($gateway)),
-                new GameProcessRepository($gateway),
+                (new GameProcessPortFactory())->create($serviceLocator),
                 $order,
                 new GameActiveSpellRepository($gateway),
                 new GameActiveEffectRepository($gateway),

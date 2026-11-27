@@ -279,8 +279,19 @@ final class GameActionApply
     ): array {
         $spends = $paid ? $state['quoted']['spends'] : $state['planned']['spends'];
         $sheetVersion = $this->descriptiveSpend($game, $input, $state, $spends, $paid);
-        $pending = $this->completeProcess($game, $input, $battle, $process, $step, $battle->getPendingActionEffects());
-        $stored = $this->outcome->store($input, $pending, null);
+        $completion = $this->completeProcess(
+            $game,
+            $input,
+            $battle,
+            $process,
+            $step,
+            $battle->getPendingActionEffects(),
+        );
+        if ($completion['sheetVersion'] !== null) {
+            $sheetVersion = $completion['sheetVersion'];
+        }
+
+        $stored = $this->outcome->store($input, $completion['pending'], null);
 
         return [
             'debt' => false,
@@ -368,7 +379,7 @@ final class GameActionApply
             $before,
             $actorUserId,
             $viewAll,
-            !$followUp,
+            false,
             $step,
             $paid,
         );
@@ -406,7 +417,7 @@ final class GameActionApply
         array $performed,
     ): array {
         if (is_array($process) && $step !== null) {
-            $performed['pending'] = $this->completeProcess(
+            $completion = $this->completeProcess(
                 $game,
                 $input,
                 $battle,
@@ -414,6 +425,10 @@ final class GameActionApply
                 $step,
                 $performed['pending'],
             );
+            $performed['pending'] = $completion['pending'];
+            if ($completion['sheetVersion'] !== null) {
+                $performed['sheetVersion'] = $completion['sheetVersion'];
+            }
         }
 
         return $performed;
@@ -483,7 +498,7 @@ final class GameActionApply
      * @param ProcessStep $step Шаг.
      * @param array<string, mixed> $pending Ожидание.
      *
-     * @return array<string, mixed> Ожидание.
+     * @return array{pending: array<string, mixed>, sheetVersion: int|null} Ожидание и версия листа.
      *
      * @throws GameInvalidException Если шаг чужой.
      */

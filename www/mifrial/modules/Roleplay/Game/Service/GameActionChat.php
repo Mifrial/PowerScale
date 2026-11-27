@@ -44,6 +44,7 @@ final class GameActionChat
      * @param int $activeIndex Индекс хода.
      * @param list<array{roll: array<string, mixed>, text: string}> $rolls Проверки прироста состояний.
      * @param string|null $stepName Имя описательного шага процесса или null.
+     * @param string|null $processRuleCode Карточка процесса или null.
      * @param array<string, mixed>|null $maneuver Применённый манёвр или null.
      *
      * @return void
@@ -55,18 +56,19 @@ final class GameActionChat
         int $actorUserId,
         string $actorKind,
         int $actorId,
-        string $actionRuleCode,
+        ?string $actionRuleCode,
         int $spent,
         int $battleId,
         int $round,
         int $activeIndex,
         array $rolls = [],
         ?string $stepName = null,
+        ?string $processRuleCode = null,
         ?array $maneuver = null,
     ): void {
         $chatId = $this->chatId($game);
         $token = $this->strikeChat->getEntityToken($actorKind, $actorId);
-        $text = $this->actionText($token, $actionRuleCode, $stepName, $spent)
+        $text = $this->actionText($token, $actionRuleCode, $stepName, $spent, $processRuleCode)
             . $this->maneuverText($maneuver);
         $thread = GameCombatThread::buildTurn($battleId, $round, $activeIndex);
         $attachments = $this->attachments($thread, $actorKind, $actorId);
@@ -221,17 +223,32 @@ final class GameActionChat
      * Текст действия.
      *
      * @param string $token Токен актора.
-     * @param string $actionRuleCode Карточка.
+     * @param string|null $actionRuleCode Карточка.
      * @param string|null $stepName Имя шага.
      * @param int $spent Потрачено ОД.
+     * @param string|null $processRuleCode Карточка процесса.
      *
      * @return string Текст.
      */
-    private function actionText(string $token, string $actionRuleCode, ?string $stepName, int $spent): string
-    {
+    private function actionText(
+        string $token,
+        ?string $actionRuleCode,
+        ?string $stepName,
+        int $spent,
+        ?string $processRuleCode,
+    ): string {
+        if ($processRuleCode !== null && $processRuleCode !== '') {
+            $object = $actionRuleCode === null || $actionRuleCode === ''
+                ? 'шаг «' . (string) $stepName . '»'
+                : 'действие [[rule:' . $actionRuleCode . ']]';
+
+            return $token . ' в рамках процесса [[rule:' . $processRuleCode . ']]'
+                . ' выполняет ' . $object . ' за ' . $spent . 'ОД.';
+        }
+
         $step = $stepName === null || $stepName === '' ? '' : ' (шаг «' . $stepName . '»)';
 
-        return $token . ' совершает действие [[rule:' . $actionRuleCode . ']]'
+        return $token . ' совершает действие [[rule:' . (string) $actionRuleCode . ']]'
             . $step . ' за ' . $spent . 'ОД.';
     }
 

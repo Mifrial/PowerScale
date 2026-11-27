@@ -52,6 +52,32 @@ function isDimensionalCost(costIndex: number): boolean {
   return processSpecService.isDimensionalCost(cost, props.resources);
 }
 
+function isTurnCost(costIndex: number): boolean {
+  const cost = inner.value.costs[costIndex];
+  if (!cost || typeof cost.amount !== 'object' || !('type' in cost.amount)) return false;
+
+  return cost.amount.type === 'turn';
+}
+
+function costKind(costIndex: number): 'number' | 'turn' {
+  return isTurnCost(costIndex) ? 'turn' : 'number';
+}
+
+function setCostKind(costIndex: number, kind: string): void {
+  patchStepCost(costIndex, 'amount', kind === 'turn' ? { type: 'turn', count: 1 } : 1);
+}
+
+function turnCount(costIndex: number): number {
+  const cost = inner.value.costs[costIndex];
+  if (!cost || typeof cost.amount !== 'object' || !('type' in cost.amount) || cost.amount.type !== 'turn') return 1;
+
+  return cost.amount.count;
+}
+
+function patchTurnCount(costIndex: number, count: number | null): void {
+  patchStepCost(costIndex, 'amount', { type: 'turn', count: Math.max(1, count ?? 1) });
+}
+
 function isMandatoryCost(costIndex: number): boolean {
   return processSpecService.isMandatoryCost(inner.value.costs, costIndex, props.turnResourceCode);
 }
@@ -115,8 +141,30 @@ function isMandatoryCost(costIndex: number): boolean {
         :disabled="isMandatoryCost(costIndex)"
         class="flex-grow-1"
       />
+      <v-select
+        :model-value="costKind(costIndex)"
+        :items="[
+          { title: 'Число', value: 'number' },
+          { title: 'Ходы', value: 'turn' },
+        ]"
+        label="Вид"
+        density="compact"
+        hide-details
+        style="max-width: 120px"
+        @update:model-value="(v) => setCostKind(costIndex, String(v))"
+      />
+      <ClampedNumberField
+        v-if="isTurnCost(costIndex)"
+        :model-value="turnCount(costIndex)"
+        @update:model-value="(v) => patchTurnCount(costIndex, v)"
+        label="Ходов"
+        :min="1"
+        density="compact"
+        hide-details
+        style="min-width: 110px"
+      />
       <DimensionalNumberInput
-        v-if="isDimensionalCost(costIndex)"
+        v-else-if="isDimensionalCost(costIndex)"
         :model-value="(cost.amount as DimensionalNumberValue | undefined) ?? { base: 0, size: 0 }"
         @update:model-value="(v) => patchStepCost(costIndex, 'amount', v)"
         label="Стоимость"

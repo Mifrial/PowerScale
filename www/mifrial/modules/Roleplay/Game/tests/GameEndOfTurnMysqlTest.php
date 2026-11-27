@@ -17,6 +17,8 @@ use Mifrial\Roleplay\Character\Interface\Service\ICharacterActualMutations;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheetEngines;
 use Mifrial\Roleplay\Game\Dto\GameActiveEffectNew;
 use Mifrial\Roleplay\Game\Dto\NewGame;
+use Mifrial\Roleplay\Game\Interface\Container\IGameContainer;
+use Mifrial\Roleplay\Game\Interface\Service\IGameProcesses;
 use Mifrial\Roleplay\Game\Repository\GameActiveEffectRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
 use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
@@ -228,6 +230,67 @@ final class GameEndOfTurnMysqlTest extends TestCase
             'b' . $scene['battleId'] . '-r1-t1',
             $this->threadOf($last)['id'] ?? null,
         );
+    }
+
+    /**
+     * При 0 ОД Ожидание не исполняется: ход передаётся без карточки.
+     *
+     * @return void
+     */
+    public function testEndTurnWithoutActionPointsSkipsWait(): void
+    {
+        $scene = $this->battlePair([], 0);
+        self::assertSame(0, $this->apOf($scene['hero']));
+        $battle = $this->battleRow($scene['battleId']);
+        $ended = $this->endTurn(
+            $scene['gameId'],
+            $scene['battleId'],
+            'wait-zero',
+            $battle['state_version'],
+            $this->characterFacade()->get($scene['hero'])->getActualVersion(),
+        );
+        self::assertTrue($ended['success'], json_encode($ended));
+        self::assertSame(1, $ended['data']['activeIndex']);
+        $messages = $this->chatMessagesOfKind($scene['gameId'], 'turn');
+        $wait = array_values(array_filter(
+            $messages,
+            static fn (MessageRecord $message): bool => str_contains($message->getContent(), '[[rule:wait]]'),
+        ));
+        self::assertCount(0, $wait);
+        $last = $messages[array_key_last($messages)];
+        self::assertStringContainsString('Ходит', $last->getContent());
+    }
+
+    /**
+     * Передача хода не закрывает открытый процесс.
+     *
+     * @return void
+     */
+    public function testEndTurnKeepsOpenProcess(): void
+    {
+        $scene = $this->battlePair();
+        $processes = $this->gameApplication()->getLocator()->get(IGameContainer::class)->get(IGameProcesses::class);
+        self::assertInstanceOf(IGameProcesses::class, $processes);
+        $opened = $processes->open($scene['gameId'], $scene['battleId'], 'character', $scene['hero']);
+        self::assertSame('open', $opened['status']);
+        $battle = $this->battleRow($scene['battleId']);
+        $ended = $this->endTurn(
+            $scene['gameId'],
+            $scene['battleId'],
+            'wait-keeps-process',
+            $battle['state_version'],
+            $this->characterFacade()->get($scene['hero'])->getActualVersion(),
+        );
+        self::assertTrue($ended['success'], json_encode($ended));
+        $gateway = $this->smartTableGateway;
+        self::assertInstanceOf(ISmartTableGateway::class, $gateway);
+        $row = (new GameProcessRepository($gateway))->findOpenForActor(
+            $scene['battleId'],
+            'character',
+            $scene['hero'],
+        );
+        self::assertNotNull($row);
+        self::assertSame($opened['processId'], $row->getId());
     }
 
     /**

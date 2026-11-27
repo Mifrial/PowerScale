@@ -15,11 +15,9 @@ import { ADVANTAGE_SOURCE_LABELS } from '@/modules/Roleplay/Rule/Constant/ADVANT
 import type { CharacterOverview } from '@/modules/Roleplay/Character/Dto/Overview/CharacterOverview';
 import type { CombatMasterySection } from '@/modules/Roleplay/Character/Dto/Overview/CombatMasterySection';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
-import { resourceLimitBase } from '@/modules/Roleplay/Game/Utils/combatEffectiveState';
 import type { ResourceSpec } from '@/modules/Roleplay/Rule/Dto/ResourceSpec';
 
-import { stateParametersService, stateRuntimeEffectsService } from '@/modules/Roleplay/Character/init';
-import { liveActionPointsLimitService } from '@/modules/Roleplay/Character/init';
+import { characterOverviewService, stateParametersService } from '@/modules/Roleplay/Character/init';
 import { attackDamageService } from '@/modules/Roleplay/Game/Service/Instance/attackDamageService';
 import { woundInstanceService } from '@/modules/Roleplay/Game/Service/Instance/woundInstanceService';
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
@@ -195,6 +193,7 @@ export class CombatCardModelService {
     if (spec.value_type === 'number') {
       if (spec.aggregation === 'sum' && typeof projectedTotal === 'number') return String(projectedTotal);
       const values = entries.map((entry) => entry.value ?? 0);
+      if (spec.aggregation === 'set') return String(values[values.length - 1] ?? 0);
       if (spec.aggregation === 'sum') return String(values.reduce((acc, value) => acc + value, 0));
 
       return values.join(', ');
@@ -302,12 +301,12 @@ export class CombatCardModelService {
   combatActionPoints(version: CharacterVersion, rules: Rule[]): { current: number; max: number } | null {
     const rule = this.turnResourceRule(rules);
     if (!rule) return null;
-    const resource = version.resources.find((item) => item.ruleCode === rule.code);
+    const resource = characterOverviewService
+      .sheetSummary(version, rules)
+      .resources.find((item) => item.ruleCode === rule.code);
     if (!resource) return null;
 
-    const values = stateRuntimeEffectsService.effectiveCharacteristicValues(version, rules);
-    const live = liveActionPointsLimitService.liveAutoResourceLimit(resource, version, rules, values, rule.code);
-    const max = live ?? Math.max(0, resourceLimitBase(resource));
+    const max = Math.max(0, resource.max.base);
 
     return { current: Math.min(resource.current.base, max), max };
   }

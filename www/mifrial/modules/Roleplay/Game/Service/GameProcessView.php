@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Dto\GameProcessRecord;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
@@ -22,6 +23,7 @@ final class GameProcessView
      * @param GameProcessRepository $processes Строки процесса.
      * @param GameProcessRules $rules Правила процесса.
      * @param GameStrikeRules $strikeRules Срез игры.
+     * @param GameStrikeSheets $sheets Снимки листов.
      *
      * @return void
      */
@@ -29,6 +31,7 @@ final class GameProcessView
         private readonly GameProcessRepository $processes,
         private readonly GameProcessRules $rules,
         private readonly GameStrikeRules $strikeRules,
+        private readonly GameStrikeSheets $sheets,
     ) {
     }
 
@@ -56,7 +59,10 @@ final class GameProcessView
         }
 
         $spec = $this->spec($game, $row);
-        $steps = $this->steps($spec, $row);
+        $snapshot = $this->sheets->snapshot($game, $row->getParticipantType(), $row->getParticipantId());
+        $sheet = $snapshot['sheet']['sheet'] ?? null;
+        $ownerSlice = $this->sheets->ownerSlice($game, $snapshot);
+        $steps = $this->steps($spec, $row, $ownerSlice, is_array($sheet) ? $sheet : []);
 
         return [
             'processId' => $row->getId(),
@@ -157,6 +163,8 @@ final class GameProcessView
     private function steps(
         ProcessSpec $spec,
         GameProcessRecord $row,
+        CharacterRuleSlice $slice,
+        array $sheet,
     ): array {
         $available = $this->rules->availableSteps(
             $spec,
@@ -167,7 +175,7 @@ final class GameProcessView
         $counters = $row->getCounters();
         $steps = [];
         foreach ($available as $code) {
-            $steps[] = $this->step($spec, $code, $counters);
+            $steps[] = $this->step($spec, $code, $counters, $slice, $sheet);
         }
 
         return $steps;
@@ -188,6 +196,8 @@ final class GameProcessView
         ProcessSpec $spec,
         string $code,
         array $counters,
+        CharacterRuleSlice $slice,
+        array $sheet,
     ): array {
         $step = $this->rules->step($spec, $code);
         $strike = $step->getStrike();
@@ -196,7 +206,7 @@ final class GameProcessView
             'code' => $step->getCode(),
             'name' => $step->getName(),
             'description' => $step->getDescription(),
-            'actionPoints' => $this->rules->actionPoints($step),
+            'actionPoints' => $this->rules->actionPoints($step, $slice, $sheet),
             'execution' => $step->getExecution()->getType(),
             'actionCode' => $step->getExecution()->getActionCode(),
             'strike' => $strike === null ? null : [

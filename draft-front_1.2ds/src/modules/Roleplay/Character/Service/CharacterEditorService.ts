@@ -242,7 +242,11 @@ export class CharacterEditorService {
         modifiers: value.modifiers,
       })),
       resources,
-      abilities: this.withAutomaticAbilities(synced.abilities, rules),
+      abilities: this.withAutomaticAbilities(
+        synced.abilities,
+        rules,
+        this.racialAutomaticCodes(synced, reference, rules),
+      ),
       points: {
         osSpent: budgets.os.spent,
         olSpent: budgets.ol.spent,
@@ -273,6 +277,7 @@ export class CharacterEditorService {
   private withAutomaticAbilities(
     abilities: CharacterVersion['abilities'],
     rules: Rule[],
+    racialAutomaticCodes: ReadonlySet<string> = new Set(),
   ): CharacterVersion['abilities'] {
     const result = [...abilities];
     const existingRuleIds = new Set(result.map((ability) => ability.ruleCode));
@@ -281,8 +286,12 @@ export class CharacterEditorService {
       if (rule.type !== 'ability' || existingRuleIds.has(rule.code)) continue;
       const spec = rule.spec as AbilitySpec | undefined;
       if (!spec || spec.type === 'group') continue;
-      const isAutomatic = Object.values(spec.zones ?? {}).find((cost) => cost?.kind === 'automatic') !== undefined;
-      if (!isAutomatic) continue;
+      const isAutomaticZone =
+        Object.values(spec.zones ?? {}).find((cost) => cost?.kind === 'automatic') !== undefined;
+      const isRacialAutomatic =
+        racialAutomaticCodes.has(rule.code) &&
+        (spec.type === 'action' || spec.type === 'process' || spec.type === 'spell');
+      if (!isAutomaticZone && !isRacialAutomatic) continue;
       result.push({ ruleCode: rule.code, level: 1 });
       existingRuleIds.add(rule.code);
     }

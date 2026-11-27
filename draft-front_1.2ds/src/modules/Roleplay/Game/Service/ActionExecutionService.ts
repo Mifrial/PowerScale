@@ -64,6 +64,8 @@ export class ActionExecutionService {
     characteristicValues?: ReadonlyMap<string, DimensionalNumberValue>;
     spatialResolver?: ISpatialResolver;
     mechanics?: Mechanic[];
+    processRuleCode?: string | null;
+    processStepName?: string | null;
   }): Promise<{
     commandResult: GameAuthoritativeCommandResult;
     effects: PendingActionEffect[];
@@ -156,6 +158,8 @@ export class ActionExecutionService {
           action: input.action,
           attackerAp: input.actionPointCost,
           rules: input.rules,
+          processRuleCode: input.processRuleCode ?? null,
+          processStepName: input.processStepName ?? null,
         }),
         [],
         input.chatId,

@@ -1,4 +1,4 @@
-import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
+import type { ActionCostAmount } from '@/modules/Roleplay/Rule/Dto/Ability/ActionCostAmount';
 import type { ActionEffect } from '@/modules/Roleplay/Rule/Dto/Ability/ActionEffect';
 import type { ActionOperation } from '@/modules/Roleplay/Rule/Dto/Ability/ActionOperation';
 import type { CounterOp } from '@/modules/Roleplay/Rule/Dto/Ability/CounterOp';
@@ -9,7 +9,7 @@ export interface ProcessStep {
   code: string;
   name: string;
   description: string;
-  costs: { resource_code: string; amount: DimensionalNumberValue | number }[];
+  costs: { resource_code: string; amount: ActionCostAmount }[];
   interruption: {
     mode: 'normal' | 'emergency';
     effects?: ActionEffect[];

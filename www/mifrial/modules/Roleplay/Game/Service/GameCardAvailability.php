@@ -7,6 +7,7 @@ namespace Mifrial\Roleplay\Game\Service;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
 use Mifrial\Roleplay\Character\Service\Sheet\CharacterRequirementFacts;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityWithBase;
@@ -47,6 +48,7 @@ final class GameCardAvailability
      * @param string $actionRuleCode Карточка действия.
      * @param string|null $domainContext Путь экземпляра для доменных требований или null.
      * @param bool $recorded Карточка приходит из записей источника, а не из изученных.
+     * @param bool $processStep Карточка исполняется шагом процесса, а не сама по себе.
      *
      * @return AbilityWithBase Спека карточки.
      *
@@ -59,13 +61,22 @@ final class GameCardAvailability
         string $actionRuleCode,
         ?string $domainContext = null,
         bool $recorded = false,
+        bool $processStep = false,
     ): AbilityWithBase {
         $slice = $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
         $spec = $this->specOf($slice, $actionRuleCode);
+        if ($processStep) {
+            return $spec;
+        }
+
         $document = $this->document($game, $actorKind, $actorId);
         $level = $this->levelOf($document['sheet'], $actionRuleCode);
         if ($recorded) {
             return $spec;
+        }
+
+        if ($this->isRaceAutomatic($slice, $document['choices'], $actionRuleCode)) {
+            $level = max(1, $level);
         }
 
         if (!$this->isAutomatic($spec) && $level < 1) {
@@ -175,6 +186,27 @@ final class GameCardAvailability
         }
 
         return false;
+    }
+
+    /**
+     * Автоматическая расовая способность выбранной расы.
+     *
+     * Такие коды не попадают в `abilityLevels`, но ведут себя как уровень 1.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param array<string, mixed> $choices Выборы листа.
+     * @param string $code Карточка.
+     *
+     * @return bool true, если раса выдаёт карточку автоматически.
+     */
+    private function isRaceAutomatic(CharacterRuleSlice $slice, array $choices, string $code): bool
+    {
+        $raceCode = $choices['raceCode'] ?? null;
+        if (!is_string($raceCode) || $raceCode === '') {
+            return false;
+        }
+
+        return in_array($code, (new CharacterRaceAbilityCodes())->getAutomaticCodes($slice, $raceCode), true);
     }
 
     /**

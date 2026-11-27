@@ -7,6 +7,7 @@ import type { GameRuntimeEntityProjection } from '@/modules/Roleplay/Game/Dto/Ga
 import type { GameCombatOverlay } from '@/modules/Roleplay/Game/Dto/GameCombatOverlay';
 import type { PendingActionEffect } from '@/modules/Roleplay/Game/Dto/PendingActionEffect';
 import type { ProcessSession } from '@/modules/Roleplay/Game/Dto/ProcessSession';
+import type { ProcessStep } from '@/modules/Roleplay/Rule/Dto/Ability/ProcessStep';
 import type { AttackOverview } from '@/modules/Roleplay/Character/Dto/Overview/AttackOverview';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { Mechanic } from '@/modules/Roleplay/Mechanic/Dto/Mechanic';
@@ -90,6 +91,7 @@ const processSessionsByEntity = ref<Record<CombatEntityKey, ProcessSession>>({})
 const committedSessionsByEntity = ref<Record<CombatEntityKey, CommittedActionSession>>({});
 const stretchConfirmOpen = ref(false);
 const stretchAccepted = ref(false);
+const debtOpened = ref(false);
 const selectedRuleId = ref<string | null>(null);
 const selectedProcessStepCode = ref<string | null>(null);
 const selectedProcessAttackKey = ref<string | null>(null);
@@ -166,6 +168,7 @@ const processRule = computed(() =>
   activeProcess.value ? (findRuleByRef(props.rules, activeProcess.value.processRuleCode) ?? null) : null,
 );
 const processRuleSpec = computed(() => (processRule.value ? asProcessAbilitySpec(processRule.value) : null));
+const isConcomitantProcess = computed(() => processRuleSpec.value?.concomitant === true);
 const canStopActiveProcess = computed(() => {
   const session = activeProcess.value;
   if (!session) return false;
@@ -174,15 +177,13 @@ const canStopActiveProcess = computed(() => {
     .allowed;
 });
 const selectableActions = computed(() => {
-  if (activeCommitted.value) {
+  if (activeCommitted.value && !gamePhpMode.isEnabled()) {
     return visibleActions.value.filter((action) => action.combatAction === 'wait');
   }
   if (!activeProcess.value) return visibleActions.value;
 
   return visibleActions.value.filter(
-    (action) =>
-      (action.isProcess && actionRefEquals(action, activeProcess.value?.processRuleCode, props.rules)) ||
-      action.combatAction === 'wait',
+    (action) => !action.isProcess || actionRefEquals(action, activeProcess.value?.processRuleCode, props.rules),
   );
 });
 const selectedAction = computed(
@@ -208,6 +209,8 @@ const followUpExclude = computed(() =>
   ]),
 );
 function isActionItemDisabled(item: CombatActionOption): boolean {
+  if (actionPointsLimit.value < 1 && item.combatAction !== 'wait') return true;
+  if (gamePhpMode.isEnabled() && activeCommitted.value) return true;
   const spec = asActionAbilitySpec(findRuleByRef(props.rules, item.code));
   const requiredHands = characterHandsService.getRequiredHands(spec?.action_components);
   if (requiredHands > characterHandsService.getRemainingHands(actorVersion.value?.inventory ?? [], props.rules))
@@ -272,6 +275,11 @@ const selectedProcessAttack = computed<AttackOverview | null>(
 const selectedProcessStep = computed(
   () => processSteps.value.find((step) => step.code === selectedProcessStepCode.value) ?? null,
 );
+const isStrikeStep = computed(() => {
+  const step = selectedProcessStep.value;
+
+  return step ? processSessionService.executionOf(step) === 'strike' : false;
+});
 const isDescriptiveStep = computed(() => {
   const step = selectedProcessStep.value;
 
@@ -351,17 +359,42 @@ const verticalDirectionOptions = computed(
       title: MOVEMENT_DIRECTION_LABELS[value],
     })) ?? [],
 );
-const processStepApCost = computed(() =>
-  selectedProcessStep.value
-    ? processSessionService.stepCost(selectedProcessStep.value, turnResourceCode(props.rules))
-    : 0,
-);
 const actionPoints = computed(() => {
   if (!actorOverview.value) return 0;
   const resource = attackDamageService.actionPointsResource(actorOverview.value, props.rules);
 
   return resource?.current.base ?? 0;
 });
+const actionPointsLimit = computed(() => {
+  if (!actorOverview.value) return 0;
+  const resource = attackDamageService.actionPointsResource(actorOverview.value, props.rules);
+
+  return resource?.max.base ?? 0;
+});
+const incapacitated = computed(() => actionPointsLimit.value < 1 && selectedAction.value?.combatAction !== 'wait');
+const processStepApCost = computed(() => (selectedProcessStep.value ? stepCost(selectedProcessStep.value) : 0));
+const processStepCostLabel = computed(() =>
+  selectedProcessStep.value ? stepCostLabel(selectedProcessStep.value) : '',
+);
+
+function stepCost(step: ProcessStep): number {
+  return processSessionService.stepCost(step, turnResourceCode(props.rules), actionPointsLimit.value);
+}
+
+function stepCostLabel(step: ProcessStep): string {
+  const resource = turnResourceCode(props.rules);
+  const turnCount = step.costs
+    .filter((cost) => cost.resource_code === resource)
+    .reduce((total, cost) => {
+      const amount = cost.amount;
+      if (typeof amount !== 'object' || !('type' in amount) || amount.type !== 'turn') return total;
+
+      return total + amount.count;
+    }, 0);
+  const apLabel = `${stepCost(step)} ОД`;
+
+  return turnCount > 0 ? `${turnCount} ${turnCount === 1 ? 'ход' : 'хода'} (${apLabel})` : apLabel;
+}
 
 function versionOf(key: CombatEntityKey): typeof actorVersion.value {
   const overlay = overlays.value.find((item) => item.entityKey === key) ?? null;
@@ -519,17 +552,58 @@ async function payOtherResourceCosts(key: CombatEntityKey): Promise<void> {
   await getGameApi().setCombatActionEffects(props.gameId, key, pending);
 }
 
+async function interruptProcessBeforeAction(key: CombatEntityKey): Promise<void> {
+  const session = activeProcess.value;
+  if (!session || isConcomitantProcess.value) return;
+  const rule = processRule.value;
+  const interrupt = processSessionService.planNormalInterrupt(processRuleSpec.value, session.currentStepCode, rule);
+  if (!interrupt.allowed) throw new Error('Текущий процесс нельзя прервать обычным способом');
+  if (gamePhpMode.isEnabled()) {
+    const battleId = gamePhpBattleContext.battleId;
+    if (battleId === null) throw new Error('Бой ещё не известен');
+    const result = await getGameApi().abortProcess({
+      gameId: props.gameId,
+      idempotencyKey: createRandomId(),
+      battleId,
+      expectedBattleVersion: gamePhpBattleContext.battleVersion,
+      expectedSheetVersion: gamePhpBattleContext.sheetVersionByKey[key] ?? 1,
+      mode: 'normal',
+    });
+    if (result.pendingActionEffects) {
+      pendingEffectsByEntity.value = { ...result.pendingActionEffects };
+    }
+    if (typeof result.sheetVersion === 'number') {
+      gamePhpBattleContext.rememberSheet(key, result.sheetVersion);
+    }
+  } else {
+    await getGameApi().setProcessSession(props.gameId, key, null);
+    pendingEffectsByEntity.value = {
+      ...pendingEffectsByEntity.value,
+      [key]: [...(pendingEffectsByEntity.value[key] ?? []), ...interrupt.completionEffects],
+    };
+  }
+  emit('process-aborted', { entityKey: key, name: rule?.name ?? 'Процесс' });
+  const nextProcesses = { ...processSessionsByEntity.value };
+  delete nextProcesses[key];
+  processSessionsByEntity.value = nextProcesses;
+}
+
 async function submit(): Promise<void> {
   const key = actorKey.value;
   const action = selectedAction.value;
   if (!key || !action) throw new Error('Выберите действие');
   if (action.isReaction) throw new Error('Реакция объявляется в окне боя, а не как обычное действие');
+  if (incapacitated.value) throw new Error('Лимит ОД 0 — персонаж не может действовать. Передайте ход');
+  if (gamePhpMode.isEnabled() && activeCommitted.value) {
+    throw new Error(`Сначала доплатите долг ОД: осталось ${activeCommitted.value.remainingOd} — или сорвите действие`);
+  }
   const speaker = speakerFor(key);
   const operationRequests = operationRequestsOf();
   if (movementInputError.value) throw new Error(movementInputError.value);
   if (woundActionLaunchService.isWoundAction(action.code)) {
     assertWoundActionReady(action.code);
     if (gamePhpMode.isEnabled()) {
+      await interruptProcessBeforeAction(key);
       await applyWoundAction(action.code);
 
       return;
@@ -574,6 +648,8 @@ async function submit(): Promise<void> {
         operations: step.operations ?? [],
         operationRequests,
         currentMovementStep: actorMovementStep.value,
+        processRuleCode: action.ruleCode,
+        processStepName: step.name,
       });
       const resolvedSession = processSessionService.resolveStep(
         session,
@@ -602,17 +678,19 @@ async function submit(): Promise<void> {
   }
   const actionRule = findRuleByRef(props.rules, action.code);
   if (!actionRule) throw new Error('Правило действия не найдено в текущей ревизии');
+  const actionOd = selectedActionOdCost.value;
+  if (action.isVariableCost && actionOd <= 0) throw new Error('Нечего тратить: ОД уже потрачены');
   if (
     gamePhpMode.isEnabled() &&
     !action.isAttack &&
     !action.isProcess &&
     selectedMovementOperations.value.length === 0
   ) {
+    await interruptProcessBeforeAction(key);
     await applyDeclaredAction(actionRule);
 
     return;
   }
-  const actionOd = selectedActionOdCost.value;
   if (actionOd <= 0) throw new Error('Укажите количество ОД');
   if (
     (actionEffectService.requiresPreviousAttack(actionRule) || strikeManeuverService.isManeuver(actionRule)) &&
@@ -672,39 +750,8 @@ async function submit(): Promise<void> {
   const version = versionOf(key);
   if (!version) throw new Error('Лист участника не найден');
   await payOtherResourceCosts(key);
-  let pendingEffects = pendingEffectsByEntity.value[key] ?? [];
-  const processSession = activeProcess.value;
-  if (processSession) {
-    const processRule = findRuleByRef(props.rules, processSession.processRuleCode);
-    const processSpec = processRule ? asProcessAbilitySpec(processRule) : null;
-    const interrupt = processSessionService.planNormalInterrupt(
-      processSpec,
-      processSession.currentStepCode,
-      processRule ?? null,
-    );
-    if (!interrupt.allowed) {
-      throw new Error('Текущий процесс нельзя прервать обычным способом');
-    }
-    if (gamePhpMode.isEnabled()) {
-      const battleId = gamePhpBattleContext.battleId;
-      if (battleId === null) throw new Error('Бой ещё не известен');
-      await getGameApi().abortProcess({
-        gameId: props.gameId,
-        idempotencyKey: createRandomId(),
-        battleId,
-        expectedBattleVersion: gamePhpBattleContext.battleVersion,
-        expectedSheetVersion: gamePhpBattleContext.sheetVersionByKey[key] ?? 1,
-        mode: 'normal',
-      });
-    } else {
-      await getGameApi().setProcessSession(props.gameId, key, null);
-      pendingEffects = [...pendingEffects, ...interrupt.completionEffects];
-    }
-    const nextSessions = { ...processSessionsByEntity.value };
-    delete nextSessions[key];
-    processSessionsByEntity.value = nextSessions;
-    emit('process-aborted', { entityKey: key, name: processRule?.name ?? 'Процесс' });
-  }
+  await interruptProcessBeforeAction(key);
+  const pendingEffects = pendingEffectsByEntity.value[key] ?? [];
   if (action.combatAction === 'wait' && activeCommitted.value) {
     await committedActionFlowService.abort(
       props.gameId,
@@ -862,6 +909,7 @@ async function applyDeclaredAction(
       : {};
   const battleId = gamePhpBattleContext.battleId;
   if (battleId === null) throw new Error('Бой ещё не известен');
+  debtOpened.value = false;
   const result = await getGameApi().runAction({
     gameId: props.gameId,
     battleId,
@@ -880,11 +928,45 @@ async function applyDeclaredAction(
       },
     },
   });
+  if (result.debt === true) {
+    // Слот долга открыт: эффекта ещё нет, и объявлять следующее действие
+    // нельзя. Сервер — источник истины о сумме, поэтому перечитываем слоты.
+    debtOpened.value = true;
+    committedSessionsByEntity.value = await getGameApi().getCommittedActionSessions(props.gameId);
+    emit('overlay-changed');
+
+    return;
+  }
   pendingEffectsByEntity.value = {
     ...pendingEffectsByEntity.value,
     [key]: result.pendingActionEffects?.[key] ?? [],
   };
   emit('overlay-changed');
+}
+
+/** Доплата или срыв долга ОД текущего исполнителя. */
+async function settleActionDebt(abort: boolean): Promise<void> {
+  const key = actorKey.value;
+  if (!key) return;
+  busy.value = true;
+  error.value = null;
+  try {
+    const result = await gamePhpCommandService.continueOrAbort(getGameApi(), props.gameId, key, abort);
+    if (result.refused) {
+      error.value = result.refused;
+
+      return;
+    }
+    if (typeof result.sheetVersion === 'number') gamePhpBattleContext.rememberSheet(key, result.sheetVersion);
+    committedSessionsByEntity.value = await getGameApi().getCommittedActionSessions(props.gameId);
+    emit('overlay-changed');
+    if (abort || result.opened === true) emit('settled');
+    if (abort || result.opened === true || (result.remaining ?? 0) <= 0) emit('update:open', false);
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Не удалось закрыть долг ОД';
+  } finally {
+    busy.value = false;
+  }
 }
 
 function actionRuleOf(ruleCode: string): Rule {
@@ -916,10 +998,25 @@ async function submitSafe(): Promise<void> {
   try {
     await submit();
     if (stretchConfirmOpen.value) return;
+    if (debtOpened.value) {
+      debtOpened.value = false;
+      emit('overlay-changed');
+
+      return;
+    }
     emit('settled');
     emit('update:open', false);
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Не удалось выполнить действие';
+    const message = cause instanceof Error ? cause.message : '';
+    if (message === 'Game action debt is open') {
+      error.value = 'Сначала доплатите долг ОД или сорвите действие';
+    } else if (message === 'Game action points limit is zero') {
+      error.value = 'Лимит ОД 0 — персонаж не может действовать. Передайте ход';
+    } else if (message === 'Game action would leave no action points') {
+      error.value = 'Это действие обнулит лимит ОД — персонаж не сможет выйти из состояния';
+    } else {
+      error.value = message || 'Не удалось выполнить действие';
+    }
   } finally {
     busy.value = false;
   }
@@ -1022,7 +1119,7 @@ watch(selectedAction, (action) => {
   verticalDistance.value = null;
   selectedProcessStepCode.value =
     processSteps.value[0]?.code ?? action.process.start_step_code ?? action.process.steps[0]?.code ?? null;
-  const attack = processAttacks.value[0];
+  const attack = isStrikeStep.value ? processAttacks.value[0] : null;
   selectedProcessAttackKey.value = attack ? `${attack.itemRuleCode}:${attack.profileType}` : null;
 });
 watch(actionPoints, (points) => {
@@ -1037,6 +1134,20 @@ watch(
   },
   { immediate: true },
 );
+watch(isStrikeStep, (strike) => {
+  if (!strike) {
+    selectedProcessAttackKey.value = null;
+
+    return;
+  }
+  const known = processAttacks.value.some(
+    (attack) => `${attack.itemRuleCode}:${attack.profileType}` === selectedProcessAttackKey.value,
+  );
+  if (!known) {
+    const attack = processAttacks.value[0];
+    selectedProcessAttackKey.value = attack ? `${attack.itemRuleCode}:${attack.profileType}` : null;
+  }
+});
 watch(
   [selectedMovementOperations, horizontalMovementBounds, verticalMovementBounds],
   ([operations, horizontalBounds, verticalBounds]) => {
@@ -1066,6 +1177,34 @@ watch(
           Нет листа участника для этого действия.
         </v-alert>
         <template v-else>
+          <v-alert
+            v-if="activeCommitted && gamePhpMode.isEnabled()"
+            type="info"
+            variant="tonal"
+            density="compact"
+            class="mb-2"
+            data-test="php-action-debt"
+          >
+            <div>Действие в долг ОД: осталось {{ activeCommitted.remainingOd }} из {{ activeCommitted.totalOd }}.</div>
+            <div class="text-caption mt-1">
+              Эффект наступит после полной оплаты. Доплатите в свой ход или сорвите действие.
+            </div>
+            <div class="d-flex flex-wrap align-center ga-2 mt-1">
+              <v-btn
+                v-if="activeCommitted.remainingOd > 0"
+                variant="text"
+                size="small"
+                :disabled="busy || actionPoints <= 0"
+                @click="settleActionDebt(false)"
+              >
+                Доплатить
+              </v-btn>
+              <v-btn variant="text" size="small" :disabled="busy" @click="settleActionDebt(true)">Сорвать</v-btn>
+            </div>
+          </v-alert>
+          <v-alert v-if="incapacitated" type="warning" variant="tonal" density="compact" class="mb-2">
+            Лимит ОД 0 — персонаж не может действовать. Передайте ход.
+          </v-alert>
           <v-switch v-model="showReactions" label="Показывать реакции" density="compact" hide-details class="mb-2" />
           <v-autocomplete
             v-model="selectedRuleId"
@@ -1076,7 +1215,7 @@ watch(
             placeholder="Начните вводить название"
             no-data-text="Действия не найдены"
             clearable
-            :disabled="busy || !actorKey"
+            :disabled="busy || !actorKey || (gamePhpMode.isEnabled() && Boolean(activeCommitted))"
             :item-props="(item) => ({ disabled: isActionItemDisabled(item) })"
           >
             <template #item="{ props: itemProps, item }">
@@ -1090,7 +1229,7 @@ watch(
               />
             </template>
           </v-autocomplete>
-          <div v-if="activeCommitted" class="text-body-2 text-medium-emphasis mb-2">
+          <div v-if="activeCommitted && !gamePhpMode.isEnabled()" class="text-body-2 text-medium-emphasis mb-2">
             Незавершённое действие: осталось {{ activeCommitted.remainingOd }} ОД. Другие действия недоступны, кроме
             ожидания (срыв).
           </div>
@@ -1127,7 +1266,7 @@ watch(
               :disabled="busy"
               @click="stopProcess"
             >
-              Прекратить
+              Завершить
             </v-btn>
           </div>
           <ClampedNumberField
@@ -1196,14 +1335,11 @@ watch(
               class="mb-2"
             >
               <template #item="{ props: itemProps, item }">
-                <v-list-item
-                  v-bind="itemProps"
-                  :title="`${item.raw.name} · ${processSessionService.stepCost(item.raw, turnResourceCode(props.rules))} ОД`"
-                />
+                <v-list-item v-bind="itemProps" :title="`${item.raw.name} · ${stepCostLabel(item.raw)}`" />
               </template>
             </v-autocomplete>
             <v-autocomplete
-              v-if="!isMovementProcess && !isDescriptiveStep"
+              v-if="isStrikeStep"
               v-model="selectedProcessAttackKey"
               :items="processAttacks"
               :item-title="(item) => `${item.itemName} · ${item.profileTypeLabel}`"
@@ -1211,7 +1347,7 @@ watch(
               label="Профиль атаки"
               :disabled="busy"
             />
-            <div class="text-body-2 text-medium-emphasis mb-2">Стоимость шага: {{ processStepApCost }} ОД</div>
+            <div class="text-body-2 text-medium-emphasis mb-2">Стоимость шага: {{ processStepCostLabel }}</div>
           </template>
           <div v-if="selectedAction?.effects?.length" class="text-body-2 text-medium-emphasis">
             <div v-for="(effect, index) in selectedAction.effects" :key="index">
@@ -1232,6 +1368,7 @@ watch(
           :loading="busy"
           :disabled="
             loadPhase !== 'ready' ||
+            incapacitated ||
             (!stretchReloadPending &&
               (!selectedAction ||
                 !actorKey ||

@@ -348,6 +348,7 @@ const followUpExclude = computed(() =>
 );
 const canContinue = computed(() => {
   if (!selectedSource.value || !actorKey.value) return false;
+  if (actorActionPointLimit.value < 1) return false;
 
   return slots.value.every(
     (slot) =>
@@ -376,13 +377,20 @@ const targetOptions = computed(() => [
     .filter((npc) => npc.status === 'active' && `npc:${npc.id}` !== actorKey.value)
     .map((npc) => ({ value: `npc:${npc.id}` as CombatEntityKey, title: npc.name })),
 ]);
+const actorActionPointLimit = computed(() => {
+  const resource = actorOverview.value
+    ? attackDamageService.actionPointsResource(actorOverview.value, props.rules)
+    : null;
+
+  return resource?.max.base ?? 0;
+});
 const baseCost = computed(() => {
   if (selectedSource.value?.isProcess) {
     const step =
       selectedProcessStep.value ??
       selectedSource.value.process?.steps.find((item) => item.code === processStepCode.value);
 
-    return step ? processSessionService.stepCost(step, turnResourceCode(props.rules)) : 0;
+    return step ? processSessionService.stepCost(step, turnResourceCode(props.rules), actorActionPointLimit.value) : 0;
   }
 
   return selectedSource.value?.odCost ?? 0;
@@ -775,6 +783,7 @@ async function submit(): Promise<void> {
   const source = selectedSource.value;
   const initiator = actorKey.value;
   if (!source || !initiator) throw new Error('Выберите атакующего и атаку');
+  if (actorActionPointLimit.value < 1) throw new Error('Лимит ОД 0 — персонаж не может действовать. Передайте ход');
   if (activeCommitted.value) throw new Error('Сначала закончи или сорви текущее действие');
   const selectedStepCode =
     selectedProcessStep.value?.code ??
@@ -851,7 +860,14 @@ async function submitSafe(): Promise<void> {
   try {
     await submit();
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Не удалось подготовить атаку';
+    const message = cause instanceof Error ? cause.message : '';
+    if (message === 'Game action points limit is zero') {
+      error.value = 'Лимит ОД 0 — персонаж не может действовать. Передайте ход';
+    } else if (message === 'Game action would leave no action points') {
+      error.value = 'Это действие обнулит лимит ОД — персонаж не сможет выйти из состояния';
+    } else {
+      error.value = message || 'Не удалось подготовить атаку';
+    }
   } finally {
     busy.value = false;
   }
@@ -931,6 +947,9 @@ watch(followUpTargetKeys, (allowed) => {
           <v-alert v-if="activeCommitted" type="warning" variant="tonal" density="compact" class="mb-3">
             Сначала закончи или сорви незавершённое действие.
           </v-alert>
+          <v-alert v-if="actorActionPointLimit < 1" type="warning" variant="tonal" density="compact" class="mb-3">
+            Лимит ОД 0 — персонаж не может действовать. Передайте ход.
+          </v-alert>
           <v-autocomplete
             v-model="sourceRuleCode"
             :items="sourceItems"
@@ -954,7 +973,7 @@ watch(followUpTargetKeys, (allowed) => {
               :disabled="busy"
               @click="stopProcess"
             >
-              Прекратить процесс
+              Завершить процесс
             </v-btn>
           </div>
 
@@ -971,7 +990,7 @@ watch(followUpTargetKeys, (allowed) => {
                 <v-list-item
                   v-bind="itemProps"
                   class="process-step-option"
-                  :title="`${item.raw.name} · ${processSessionService.stepCost(item.raw, turnResourceCode(props.rules))} ОД`"
+                  :title="`${item.raw.name} · ${processSessionService.stepCost(item.raw, turnResourceCode(props.rules), actorActionPointLimit)} ОД`"
                 >
                   <template #subtitle>
                     <div class="process-step-option__desc">{{ item.raw.description }}</div>

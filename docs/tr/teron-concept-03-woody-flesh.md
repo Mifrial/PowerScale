@@ -42,5 +42,5 @@
 ## 5. Заметки для реализации
 
 - Поле `damage_type_codes` добавляется в `characteristic_modify` как в гранте, так и в `StateEffect` — если возникнет трение между двумя слоями, выбрать единую форму scope.
-- Примитив из п. 3 — `state_modify`, один на грант и state-эффект; не делать двух разных полей. Для гранта форма работает; state-эффект с `target: damage` сейчас отклоняется валидацией (у цели нет `damage_over_time`) — пробел Q52, решается перед T2.
+- Примитив из п. 3 — `state_modify`, один на грант и state-эффект; не делать двух разных полей. `target: damage` на цель `state_add` (`blood-loss`) публикуется: G1 закрыт в [`state-model-plan-02-integration-gaps.md`](state-model-plan-02-integration-gaps.md).
 - Код типа урона «огонь» должен существовать в ревизии как rule-контент, иначе scope не адресуется.

@@ -1072,6 +1072,11 @@ async function runCast(): Promise<void> {
     await props.ensureRuntimeProjection?.(resolvedCasterKey.value);
     await ensureSelectedRuntimeProjections();
     if (!preview.value || !overview.value) return;
+    if (turnApMax.value < 1) {
+      error.value = 'Лимит ОД 0 — персонаж не может действовать. Передайте ход';
+
+      return;
+    }
     const power = usedPower.value;
     if (!power) {
       error.value = 'У источника нет доступной мощи';
@@ -1284,10 +1289,15 @@ async function runCast(): Promise<void> {
 /** Понятный текст отказа каста вместо доменного сообщения. */
 function castErrorMessage(cause: unknown): string {
   const message = cause instanceof Error ? cause.message : '';
+  if (message === 'Game action debt is open') return 'Сначала закончи или сорви текущее сотворение';
+  if (message === 'Game action points limit is zero') {
+    return 'Лимит ОД 0 — персонаж не может действовать. Передайте ход';
+  }
+  if (message === 'Game action would leave no action points') {
+    return 'Это действие обнулит лимит ОД — персонаж не сможет выйти из состояния';
+  }
 
-  return message === 'Game action debt is open'
-    ? 'Сначала закончи или сорви текущее сотворение'
-    : message || 'Не удалось сотворить заклинание';
+  return message || 'Не удалось сотворить заклинание';
 }
 
 async function runPhpCast(): Promise<void> {
@@ -1508,7 +1518,7 @@ async function confirmSaturation(): Promise<void> {
   try {
     await settleCast(pending.input, pending.cast, steps, pending.remainingEffects, pending.effectKey);
   } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : 'Не удалось сотворить заклинание';
+    error.value = castErrorMessage(caught);
   } finally {
     busy.value = false;
   }
@@ -1554,7 +1564,7 @@ async function resolvePhpCast(steps: number): Promise<void> {
     emit('update:open', false);
     await runPhpChain(result.chain, pending.castId, result.version ?? gamePhpBattleContext.battleVersion);
   } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : 'Не удалось завершить сотворение';
+    error.value = castErrorMessage(caught);
   } finally {
     busy.value = false;
   }
@@ -2540,6 +2550,9 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
                 · Мана: {{ manaCost }} / {{ selectedStorage.mana }}
               </template>
             </div>
+            <div v-if="turnApMax < 1" class="text-caption text-warning mt-1">
+              Лимит ОД 0 — персонаж не может действовать. Передайте ход.
+            </div>
             <div v-if="manaShortage" class="text-caption text-warning mt-1">
               Не хватает маны источника: нужно {{ manaCost }}, есть {{ selectedStorage?.mana }}
             </div>
@@ -2601,7 +2614,8 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
               !preview ||
               !spellAvailable ||
               !handsAvailable ||
-              manaShortage
+              manaShortage ||
+              turnApMax < 1
             "
             @click="runCast"
           >

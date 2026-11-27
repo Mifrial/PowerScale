@@ -29,6 +29,11 @@ export class RuleViewLabelService {
 
   amount(value: unknown, rules: Rule[] = []): string {
     if (typeof value === 'number') return String(value);
+    if (value && typeof value === 'object' && 'type' in value && (value as { type?: string }).type === 'turn') {
+      const count = (value as { count?: number }).count ?? 1;
+
+      return `${count} ${count === 1 ? 'ход' : 'хода'}`;
+    }
     if (value && typeof value === 'object' && 'type' in value && typeof (value as Formula).type === 'string') {
       return this.formula(value as Formula, rules);
     }

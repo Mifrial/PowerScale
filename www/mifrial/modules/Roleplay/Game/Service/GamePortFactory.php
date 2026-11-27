@@ -178,6 +178,7 @@ final class GamePortFactory
             $this->characters($serviceLocator),
             $this->review($serviceLocator),
             $this->chatPorts($serviceLocator)->donorChats(),
+            (new GameProcessPortFactory())->create($serviceLocator),
         );
     }
 
@@ -641,7 +642,11 @@ final class GamePortFactory
             $this->characters($serviceLocator),
             $this->review($serviceLocator),
             $sessionRepository,
-            new GameBattleCleanup($gateway, $sessionRepository),
+            new GameBattleCleanup(
+                $gateway,
+                $sessionRepository,
+                (new GameProcessPortFactory())->create($serviceLocator),
+            ),
         );
     }
 

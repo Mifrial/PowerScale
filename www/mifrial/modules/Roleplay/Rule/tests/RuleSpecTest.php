@@ -12,6 +12,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityActionSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityPlainSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilitySpellSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CharacteristicModifyGrant;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Component\TurnAmount;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ItemGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MoneyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Operation\MovementOperation;
@@ -26,6 +27,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AbilityLevelScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ParameterScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\RaceSpec;
+use Mifrial\Roleplay\Rule\Spec\ProcessSpecs;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -381,6 +383,31 @@ final class RuleSpecTest extends TestCase
         self::assertTrue($record->isSpecBroken());
         self::assertNull($record->getSpec());
         self::assertSame($document, $record->getSpecDocument());
+    }
+
+    /**
+     * Шаг процесса принимает цену «N ходов».
+     *
+     * @return void
+     */
+    public function testProcessStepAcceptsTurnCost(): void
+    {
+        $spec = ProcessSpecs::read([
+            'process' => [
+                'steps' => [[
+                    'code' => 'a',
+                    'name' => 'A',
+                    'costs' => [[
+                        'resource_code' => 'action-points',
+                        'amount' => ['type' => 'turn', 'count' => 1],
+                    ]],
+                ]],
+            ],
+        ]);
+        $cost = $spec->getSteps()[0]->getCosts()[0];
+
+        self::assertInstanceOf(TurnAmount::class, $cost->getAmount());
+        self::assertSame(1, $cost->getAmount()->getCount());
     }
 
     /**

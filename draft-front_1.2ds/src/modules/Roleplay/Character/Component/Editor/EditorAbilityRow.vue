@@ -150,7 +150,18 @@ function resourceName(code: string): string {
 }
 
 function stepCostLabel(cost: ProcessStep['costs'][number]): string {
-  const amount = typeof cost.amount === 'number' ? String(cost.amount) : new DimensionalNumber(cost.amount).toString();
+  if (typeof cost.amount !== 'number' && 'type' in cost.amount && cost.amount.type === 'turn') {
+    return `${cost.amount.count} ${cost.amount.count === 1 ? 'ход' : 'хода'}`;
+  }
+
+  let amount: string;
+  if (typeof cost.amount === 'number') {
+    amount = String(cost.amount);
+  } else if ('type' in cost.amount) {
+    amount = 'сколько есть';
+  } else {
+    amount = new DimensionalNumber(cost.amount).toString();
+  }
   const short = resourceShortName(cost.resource_code);
 
   return short ? `${amount} ${short}` : `${resourceName(cost.resource_code)}: ${amount}`;

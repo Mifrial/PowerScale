@@ -7,6 +7,10 @@ import { woundInstanceService } from '@/modules/Roleplay/Game/Service/Instance/w
 
 import type { StateAggregation, StateValueType } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import { versions } from '@/modules/Roleplay/Character/Mock/mockCharacters';
+import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
+import { characterOverviewService, stateRuntimeEffectsService } from '@/modules/Roleplay/Character/init';
+import { DISABLED_STATE_CODE } from '@/modules/Roleplay/Rule/Constant/State/STATE_CODES';
+import { ruleCatalog } from '@/modules/Roleplay/Rule/Mock/mockRules';
 import type { CharacterOverview } from '@/modules/Roleplay/Character/Dto/Overview/CharacterOverview';
 import type { GameRuntimeEntityProjection } from '@/modules/Roleplay/Game/Dto/GameRuntimeEntityProjection';
 import type { GameCombatOverlay } from '@/modules/Roleplay/Game/Dto/GameCombatOverlay';
@@ -152,6 +156,46 @@ describe('combatActionPoints', () => {
       },
     ] as Rule[];
     expect(combatCardModelService.combatActionPoints(versions[1], rules)).toEqual({ current: 4, max: 4 });
+  });
+
+  it('не зажимает ОД лимитом, дважды уменьшенным штрафом состояния', () => {
+    const rules = ruleCatalog;
+    const base = versions[1];
+    const once: CharacterVersion = {
+      ...base,
+      states: [...base.states, { stateRuleCode: DISABLED_STATE_CODE }],
+    };
+    const onceValues = new Map(
+      characterOverviewService.sheetSummary(once, rules).characteristics.map((row) => [row.ruleCode, row.value]),
+    );
+    const deltas = stateRuntimeEffectsService.accumulateStateEffects(once.states, rules).characteristicDeltas;
+    const materialized: CharacterVersion = {
+      ...once,
+      characteristics: once.characteristics.map((row) => {
+        const delta = deltas.get(row.ruleCode) ?? 0;
+        const value = onceValues.get(row.ruleCode) ?? row.value;
+        if (!delta || !value) return row;
+
+        return {
+          ...row,
+          value,
+          modifiers: [
+            ...row.modifiers,
+            {
+              sourceRuleCode: DISABLED_STATE_CODE,
+              sourceLabel: null,
+              delta,
+              target: row.ruleCode,
+              scope: null,
+            },
+          ],
+        };
+      }),
+    };
+    const onceActionPoints = combatCardModelService.combatActionPoints(once, rules);
+    const materializedActionPoints = combatCardModelService.combatActionPoints(materialized, rules);
+
+    expect(materializedActionPoints).toEqual(onceActionPoints);
   });
 });
 

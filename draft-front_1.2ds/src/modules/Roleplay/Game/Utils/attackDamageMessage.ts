@@ -53,9 +53,17 @@ export function formatAttackActionMessage(input: {
   action: CombatActionOption;
   attackerAp: number;
   rules: Rule[];
+  processRuleCode?: string | null;
+  processStepName?: string | null;
 }): string {
   const attacker = entityToken(input.attackerKey, input.attackerName);
   const action = actionToken(input.action, input.rules);
+  if (input.processRuleCode) {
+    const process = ruleTokenByCode(input.processRuleCode, input.processRuleCode, input.rules);
+    const object = input.processStepName ? `шаг «${input.processStepName}»` : `действие ${action}`;
+
+    return `${attacker} в рамках процесса ${process} выполняет ${object} за ${input.attackerAp}ОД.`;
+  }
 
   return `${attacker} совершает действие ${action} за ${input.attackerAp}ОД.`;
 }

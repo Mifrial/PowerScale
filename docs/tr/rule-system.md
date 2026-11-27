@@ -213,7 +213,7 @@ State описывает хранение, объединение повторо
 
 Проверка прироста состояния — связка из двух спек, а не из кода рантайма. `StateSpec.increase_check_code` ссылается на карточку проверки; её `difficulty_input` обязан быть `from_state` с кодом этого состояния, а `outcomes` — задавать исход. При получении или увеличении состояния вызывающий применяет операции листа, а Character сообщает, что применилось и каким стало значение; `GameStateCheck` бросает проверку со сложностью `{base: значение_после, size: 0}` (целое состояние приводится к размерному как `x|0`) и выбирает исход. Применение исхода зависит от его роли: обычное состояние кладётся `putState`, исход с `role` двигает шкалу упадка через `GameStateDecline`/`StateDeclineGroup` (снять старые строки, поднять только вверх, при максимальном ранге не бросать). Подавление и отказ писать состояние остаются в Character: если прироста не было, проверки тоже нет. `check_code` (без `increase_`) остаётся проверкой, которую вызывает продюсер (увечье); истощение тоже на `increase_check_code`, его исходы несут `role`.
 
-`ProcessSpec` содержит `steps`, `start_step_code`, `exit_step_codes`, `transition`, optional `failure` и `completion_effects`. Transition может быть chain/free/custom; завершение и failure должны быть различимы в runtime.
+`ProcessSpec` содержит `steps`, `start_step_code`, `exit_step_codes`, `transition`, optional `failure`, `completion_effects`, `close_state_codes` и `concomitant`. `concomitant: true` — сопутствующий процесс: другие действия его не прерывают, процесс может идти фоном. Transition может быть chain/free/custom; завершение и failure должны быть различимы в runtime.
 
 ### Description и validation
 

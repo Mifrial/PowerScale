@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Tests;
 
+use Mifrial\Core\Kernel\Value\DateTime;
+use Mifrial\Roleplay\Character\Dto\CharacterResolvedRule;
+use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Game\Service\GameProcessRules;
+use Mifrial\Roleplay\Rule\Dto\RuleVersionRecord;
 use Mifrial\Roleplay\Rule\Spec\ProcessSpecs;
 use PHPUnit\Framework\TestCase;
 
@@ -194,5 +198,88 @@ final class GameProcessRulesTest extends TestCase
         self::assertSame(['combo' => 3], $rules->countersAfterStep($step, ['combo' => 3], false, 'end_action'));
         self::assertSame(['combo' => 2], $rules->countersAfterStep($step, ['combo' => 3], false, 'restart_from_first'));
         self::assertSame(['combo' => 0], $rules->countersAfterStep($step, ['combo' => 3], true, 'restart_from_first'));
+    }
+
+    /**
+     * «1 ход» стоит полный лимит, но никогда не 0.
+     *
+     * @return void
+     */
+    public function testTurnCostIsNeverZero(): void
+    {
+        $spec = ProcessSpecs::read([
+            'process' => [
+                'steps' => [[
+                    'code' => 'a',
+                    'name' => 'A',
+                    'costs' => [[
+                        'resource_code' => 'action-points',
+                        'amount' => ['type' => 'turn', 'count' => 1],
+                    ]],
+                ]],
+            ],
+        ]);
+        $rules = new GameProcessRules();
+        $step = $rules->step($spec, 'a');
+
+        self::assertSame(1, $rules->actionPoints($step, $this->slice(), $this->sheet(0)));
+        self::assertSame(3, $rules->actionPoints($step, $this->slice(), $this->sheet(3)));
+    }
+
+    /**
+     * Срез с ходовым ресурсом.
+     *
+     * @return CharacterRuleSlice Срез.
+     */
+    private function slice(): CharacterRuleSlice
+    {
+        $resource = new RuleVersionRecord(
+            1,
+            1,
+            'action-points',
+            true,
+            'resource',
+            'ОД',
+            '',
+            [
+                'is_dimensional' => false,
+                'auto_add' => true,
+                'check_token' => false,
+                'turn_refill' => true,
+                'limit' => ['base' => 0, 'adjustments' => []],
+            ],
+            [],
+            [],
+            'needs_work',
+            '',
+            DateTime::now(),
+        );
+
+        return new CharacterRuleSlice(
+            1,
+            1,
+            'world',
+            [new CharacterResolvedRule($resource, [])],
+            [],
+        );
+    }
+
+    /**
+     * Лист с одной строкой ОД.
+     *
+     * @param int $base Лимит.
+     *
+     * @return array<string, mixed> Лист.
+     */
+    private function sheet(int $base): array
+    {
+        return [
+            'resources' => [[
+                'ruleCode' => 'action-points',
+                'base' => $base,
+                'bonuses' => [],
+                'current' => $base,
+            ]],
+        ];
     }
 }

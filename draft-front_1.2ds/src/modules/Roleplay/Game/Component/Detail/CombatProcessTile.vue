@@ -85,7 +85,7 @@ function submitChargeCast(): void {
           {{ row.abortLabel }}
         </v-btn>
         <div v-else-if="canEdit && !row.canAbort" class="mt-3 text-medium-emphasis text-body-2">
-          Сейчас оборвать нельзя
+          Сейчас завершить нельзя
         </div>
       </v-card-text>
     </v-card>

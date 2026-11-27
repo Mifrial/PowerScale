@@ -1,7 +1,7 @@
 # Концепт расы «Терон»
 
-**Статус:** ~ПЛАН~ — концепт согласован 2026-11-21; реализации нет.
-**Реализация:** ~НИГДЕ~ — нового PHP, Vue и моков нет; документ фиксирует решение до нарезки на планы.
+**Статус:** ~ЧАСТИЧНО~ — концепт согласован 2026-11-21; T0 (ревизия 79), T1 (ревизии 83–85) и T2 (ревизия 86) реализованы; T3–T5 запланированы.
+**Реализация:** ~PHP~, ~VUE~, ~МОК~ — T0–T2 в PHP+real; T2 (Транс) — [`teron-plan-03-trance.md`](teron-plan-03-trance.md), ревизия 86.
 **Опираться на:** ~МОК~ (`mockRaceImport.ts`, `mockRuleImport.ts`, `mockRules.ts`, `ProcessSpec`, `StateEffect`, `ArmorBlock` — форма текущего каталога и моделей).
 
 Детали по чертам: [`teron-concept-01-fea.md`](teron-concept-01-fea.md), [`teron-concept-02-trance.md`](teron-concept-02-trance.md), [`teron-concept-03-woody-flesh.md`](teron-concept-03-woody-flesh.md), [`teron-concept-04-bark-and-armor.md`](teron-concept-04-bark-and-armor.md).
@@ -54,18 +54,20 @@ elves (вид Эльф)
 
 Ability `spec.type: 'process'`:
 
-- шаги `none (0) → partial (1, Частичное отрешение) → deep (2, Глубокое отрешение) → full (3, Полное отрешение)`;
-- переходы **только вручную**, за ОД; `transition: chain / both / max_shift 1`; старое правило «ОД полный → x+1» убрано;
-- один шаг = один ход = 6 секунд (флейвор, отдельного поля длительности нет);
-- шаг кладёт `apply_state { state_code: 'trance', amount: N }`; последствия живут в `StateSpec` с `per_unit`.
+- шаги `partial (1, Частичное отрешение) → deep (2, Глубокое отрешение) → full (3, Полное отрешение)`; отдельного шага `none` нет, выход — обычное завершение процесса с `partial`;
+- переходы **только вручную**, за ход; `transition: chain / both / max_shift 1`; старое правило «ОД полный → x+1» убрано;
+- один шаг = один ход = 6 секунд (флейвор, отдельного поля длительности нет); цена шага — полный лимит ОД (`TurnAmount`);
+- шаг исполняет карточку действия, её `apply_state { state_code: 'trance', amount: N }` пишет абсолютную стадию; состояние `trance` — `aggregation: set`; старт `partial` (Q54/Q55/Q56). Последствия живут в `StateSpec` с `per_unit`.
+- вход — шагом процесса, выход — обычным завершением с `partial`; у состояния нет `action_codes`, шаговые карточки не самостоятельные действия. С `deep`/`full` обычное завершение запрещено, нужно вернуться на `partial` (Q59/Q60); при любом аварийном закрытии процесса `trance` снимается через `close_state_codes` (Q61).
+- процесс сопутствующий (`concomitant: true`): другие действия и передача хода его не прерывают, он живёт между ходами; это задел под будущие «действия в трансе» (Q65/Q66).
 
 **Реализуемая первая очередь:**
 
 - характеристики: −3 с `per_unit: true` на `strength`, `perception`, `intellect` (стадия = −1 размер);
-- Воля: +3 за стадию (+3/+6/+9) на проверки боли/эмоций/желаний — через расширение `StateEffect.characteristic_modify` полем `check_codes`;
-- закупорка ран: `StateEffect.check_advantage` с `per_unit` и `check_codes` на проверку `blood_clotting`.
+- Воля: +3 за стадию (+3/+6/+9) на проверки `check-fear`/`check-pain`/`check-desire` — дочерние от `check-willpower`, с собственными признаками Эмоция/Ужас, Боль, Желание; через `StateEffect.characteristic_modify.check_keywords`; сама `check-willpower` не метится;
+- закупорка ран: `StateEffect.check_advantage` с `per_unit: true`, `amount: 1` и `check_codes: ['check-blood-clotting']` — +1/+2/+3 за стадии.
 
-**Через модель состояний:** интервал отравлений — `state_modify` → `poisoning`, `period × 2`; кровотечение — `state_modify` → `blood-loss`, `damage ÷ 2`. Это плоские операции, а не «размер» (Q51/Q53); форма по стадиям Транса — в плане T2.
+**Через модель состояний:** интервал отравлений — `state_modify` → `poisoning`, `period × 2`; кровотечение — `state_modify` → `blood-loss`, `damage ÷ 2`. Это плоские операции, а не «размер» (Q51/Q53); форма по стадиям Транса — в [`teron-plan-03-trance.md`](teron-plan-03-trance.md).
 
 **Текстом:** еда/питьё/дышать дольше, полное отрешение вместо сна, восстановление при долгом отдыхе (ориентир: +1 истощение; иначе раны в два раза быстрее; иначе увечья в два раза быстрее).
 
@@ -109,7 +111,9 @@ Ability `spec.type: 'process'`:
 | `sense_modify.treat_as_good_down_to` (существующий примитив) | Ночное зрение: карточка `dark-vision` |
 | `groups` на `DamageTypeSpec` | классы типов урона (`poison`) для scope |
 | `damage_type_codes` + `damage_type_groups` на `characteristic_modify` | яд, огонь |
-| `check_codes` на `StateEffect.characteristic_modify` | Воля в Трансе |
+| `check_codes` на `StateEffect.characteristic_modify` | Воля в Трансе (точные коды) |
+| `check_keywords` на `StateEffect.characteristic_modify` | Воля в Трансе по признакам Боль/Эмоции/Желание |
+| `aggregation: 'set'` в `StateSpec` | Абсолютная стадия Транса 1/2/3 при переходах в обе стороны |
 | Рантайм damage-scope Стойкости | T1: Стойкость к яду, −3 Стойкости против огня |
 | `item_modifications` (снять/изменить слот) | Волшебная кожа, Большое покрытие |
 | `resource_current` в формулах | кожа, Транс |

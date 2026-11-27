@@ -706,6 +706,7 @@ function hasActionPointCost(): boolean {
             @update:model-value="(v) => patchSpec('process', v)"
             :resources="resources"
             :turn-resource-code="turnResourceCode"
+            :rules="props.rules"
           />
         </v-expansion-panel-text>
       </v-expansion-panel>

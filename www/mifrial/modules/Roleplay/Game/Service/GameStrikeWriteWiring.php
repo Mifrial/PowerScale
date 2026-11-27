@@ -104,6 +104,24 @@ final class GameStrikeWriteWiring
             $rules,
             $this->availability($rules),
             new GamePendingActionCosts(),
+            $this->cleanup(),
+            $this->sheets($rules),
+        );
+    }
+
+    /**
+     * Снятие `close_state_codes` при закрытии процесса.
+     *
+     * @return GameProcessCleanup Снятие.
+     */
+    public function cleanup(): GameProcessCleanup
+    {
+        return new GameProcessCleanup(
+            $this->characters->ruleSlices(),
+            $this->characters->characters(),
+            $this->ports->mutations(),
+            $this->npcs(),
+            new GameProcessRules(),
         );
     }
 

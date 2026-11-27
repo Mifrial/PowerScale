@@ -63,7 +63,7 @@ export class CombatProcessListService {
         ...(combo ? [{ label: 'Комбо', value: String(combo) }] : []),
       ],
       canAbort,
-      abortLabel: 'Оборвать',
+      abortLabel: 'Завершить',
       canContinue,
       continueLabel: 'Продолжить',
       canChargeCast: false,

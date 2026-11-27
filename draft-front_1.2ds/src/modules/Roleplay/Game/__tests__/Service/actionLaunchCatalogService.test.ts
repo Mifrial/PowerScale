@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { CurrentSpeed } from '@/modules/Roleplay/Game/Dto/CurrentSpeed';
 import type { Requirement } from '@/modules/Roleplay/Rule/Dto/Ability/Requirement';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
@@ -30,6 +31,69 @@ function actionRule(code: string, requirements: Requirement[]): Rule {
   };
 }
 
+function raceRule(
+  code: string,
+  type: 'race' | 'species',
+  parentRaceCode: string | null,
+  automaticCodes: string[],
+): Rule {
+  return {
+    mechanics: [],
+    id: null,
+    code,
+    type,
+    name: code,
+    description: '',
+    spaceId: 1,
+    createdAt: 0,
+    spec: {
+      parent_race_code: parentRaceCode,
+      abilities: automaticCodes.map((abilityCode) => ({ ability_code: abilityCode, automatic: true })),
+    } as Rule['spec'],
+  };
+}
+
+function processRule(code: string): Rule {
+  return {
+    mechanics: [],
+    id: null,
+    code,
+    type: 'ability',
+    name: code,
+    description: '',
+    spaceId: 1,
+    createdAt: 0,
+    spec: {
+      type: 'process',
+      zones: {},
+      requirements: [],
+      grants: [],
+      parent_ability_code: null,
+      process: { start_step_code: 'partial', steps: [], transition: { mode: 'chain', max_shift: 1 } },
+    } as Rule['spec'],
+  };
+}
+
+function characterVersion(raceRuleCode: string | null): CharacterVersion {
+  return {
+    name: 'Тест',
+    shortDescription: null,
+    fullDescription: null,
+    spaceCode: 'razrabotka',
+    rulesRevision: 1,
+    raceRuleCode,
+    characteristics: [],
+    resources: [],
+    abilities: [],
+    points: { osSpent: 0, olSpent: 0, olTotal: 0, orSpent: 0, orTotal: 0 },
+    money: 0,
+    ageYears: null,
+    inventory: [],
+    states: [],
+    senses: [],
+  };
+}
+
 describe('ActionLaunchCatalogService', () => {
   it('скрывает действие, пока скорость не выполнена, и оставляет неизвестное требование', () => {
     const speedRule = actionRule('dash', [
@@ -58,6 +122,39 @@ describe('ActionLaunchCatalogService', () => {
     });
 
     expect(shown.map((action) => action.code)).toEqual(['dash']);
+  });
+
+  it('показывает автоматический расовый процесс с пустыми зонами', () => {
+    const rules = [
+      raceRule('feador', 'species', null, ['elven-trance']),
+      raceRule('teron', 'race', 'feador', []),
+      processRule('elven-trance'),
+    ];
+    const options = actionLaunchCatalogService.listOptions({
+      rules,
+      currentSpeed: stopped,
+      actorVersion: characterVersion('teron'),
+      woundOverlay: null,
+    });
+    const trance = options.find((option) => option.code === 'elven-trance');
+
+    expect(trance?.isProcess).toBe(true);
+    expect(trance?.process?.start_step_code).toBe('partial');
+  });
+
+  it('не показывает расовый процесс персонажу без этой расы', () => {
+    const options = actionLaunchCatalogService.listOptions({
+      rules: [
+        raceRule('feador', 'species', null, ['elven-trance']),
+        raceRule('teron', 'race', 'feador', []),
+        processRule('elven-trance'),
+      ],
+      currentSpeed: stopped,
+      actorVersion: characterVersion(null),
+      woundOverlay: null,
+    });
+
+    expect(options.some((option) => option.code === 'elven-trance')).toBe(false);
   });
 
   it('реакцию определяет узел reaction, а не признак или числовой id', () => {

@@ -60,6 +60,40 @@ final class GameSessionRepository
     }
 
     /**
+     * Игра по id сессии.
+     *
+     * @param int $sessionId Сессия.
+     *
+     * @return int|null Id игры или null.
+     *
+     * @throws GameInvalidException Если строка битая.
+     */
+    public function findGameId(int $sessionId): ?int
+    {
+        $result = $this->sessionRecords->getList(new ListQuery(
+            new FilterGroup('AND', [
+                new FilterCondition('id', '=', $sessionId),
+            ]),
+            ['id' => 'ASC'],
+            1,
+            0,
+            false,
+            null,
+        ));
+        $rows = $result->rows();
+        if ($rows === []) {
+            return null;
+        }
+
+        $row = $rows[0];
+        if (!is_int($row['game_id'] ?? null)) {
+            throw new GameInvalidException('Game session row is invalid');
+        }
+
+        return $row['game_id'];
+    }
+
+    /**
      * Пара есть в составе.
      *
      * @param int $sessionId Сессия.

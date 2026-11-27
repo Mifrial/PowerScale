@@ -9,6 +9,7 @@ use Mifrial\Roleplay\Character\Dto\ResourceSpend;
 use Mifrial\Roleplay\Character\Dto\ScalarResourceValue;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityProcessSpec;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Component\TurnAmount;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CounterThreshold;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ProcessSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ProcessStep;
@@ -148,17 +149,19 @@ final class GameProcessRules
      * Цена шага в ресурсах.
      *
      * @param ProcessStep $step Шаг.
+     * @param CharacterRuleSlice|null $slice Срез для «N ходов».
+     * @param array<string, mixed>|null $sheet Лист для «N ходов».
      *
      * @return array<int, ResourceSpend> Траты.
      *
-     * @throws GameInvalidException Если цена не целая.
+     * @throws GameInvalidException Если цена не целая или нет листа для ходов.
      */
-    public function costs(ProcessStep $step): array
+    public function costs(ProcessStep $step, ?CharacterRuleSlice $slice = null, ?array $sheet = null): array
     {
         return array_map(
             fn (StepCost $cost): ResourceSpend => new ResourceSpend(
                 $cost->getResourceCode(),
-                new ScalarResourceValue($this->amount($cost)),
+                new ScalarResourceValue($this->amount($cost, $slice, $sheet)),
             ),
             $step->getCosts(),
         );
@@ -169,11 +172,19 @@ final class GameProcessRules
      *
      * @param array<int, ResourceSpend> $spends Траты карточки.
      * @param ProcessStep $step Шаг.
+     * @param CharacterRuleSlice|null $slice Срез для «N ходов».
+     * @param array<string, mixed>|null $sheet Лист для «N ходов».
      *
      * @return array<int, ResourceSpend> Траты шага.
+     *
+     * @throws GameInvalidException Если цена не целая или нет листа для ходов.
      */
-    public function replaceCosts(array $spends, ProcessStep $step): array
-    {
+    public function replaceCosts(
+        array $spends,
+        ProcessStep $step,
+        ?CharacterRuleSlice $slice = null,
+        ?array $sheet = null,
+    ): array {
         $codes = [];
         foreach ($step->getCosts() as $cost) {
             $codes[$cost->getResourceCode()] = true;
@@ -186,26 +197,28 @@ final class GameProcessRules
             }
         }
 
-        return [...$kept, ...$this->costs($step)];
+        return [...$kept, ...$this->costs($step, $slice, $sheet)];
     }
 
     /**
      * Цена шага в ОД.
      *
      * @param ProcessStep $step Шаг.
+     * @param CharacterRuleSlice|null $slice Срез для «N ходов».
+     * @param array<string, mixed>|null $sheet Лист для «N ходов».
      *
      * @return int Сумма.
      *
-     * @throws GameInvalidException Если цена не целая.
+     * @throws GameInvalidException Если цена не целая или нет листа для ходов.
      */
-    public function actionPoints(ProcessStep $step): int
+    public function actionPoints(ProcessStep $step, ?CharacterRuleSlice $slice = null, ?array $sheet = null): int
     {
         $costs = array_filter(
             $step->getCosts(),
             static fn (StepCost $cost): bool => $cost->getResourceCode() === 'action-points',
         );
 
-        return array_sum(array_map(fn (StepCost $cost): int => $this->amount($cost), $costs));
+        return array_sum(array_map(fn (StepCost $cost): int => $this->amount($cost, $slice, $sheet), $costs));
     }
 
     /**
@@ -370,14 +383,27 @@ final class GameProcessRules
      * Целое количество цены.
      *
      * @param StepCost $cost Цена.
+     * @param CharacterRuleSlice|null $slice Срез для «N ходов».
+     * @param array<string, mixed>|null $sheet Лист для «N ходов».
      *
      * @return int Значение.
      *
-     * @throws GameInvalidException Если цена дробная.
+     * @throws GameInvalidException Если цена дробная или нет листа для ходов.
      */
-    private function amount(StepCost $cost): int
+    private function amount(StepCost $cost, ?CharacterRuleSlice $slice, ?array $sheet): int
     {
         $amount = $cost->getAmount();
+        if ($amount instanceof TurnAmount) {
+            if ($slice === null || $sheet === null) {
+                throw new GameInvalidException('Game process step turn cost requires a sheet');
+            }
+
+            $limit = (new GameResourceLimit())->of($slice, $sheet, $cost->getResourceCode());
+
+            // «1 ход» никогда не бывает бесплатным: минимум 1 ОД даже при нулевом лимите.
+            return max(1, $amount->getCount() * $limit);
+        }
+
         if (is_int($amount)) {
             return max(0, $amount);
         }

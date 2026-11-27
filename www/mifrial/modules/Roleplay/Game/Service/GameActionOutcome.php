@@ -97,9 +97,11 @@ final class GameActionOutcome
         $process = $input['processContext'] ?? null;
         $step = is_array($process) ? ($process['step'] ?? null) : null;
         $descriptive = $step instanceof ProcessStep && $step->getExecution()->isNone();
-        $ruleCode = $descriptive
-            ? (string) $process['processRuleCode']
-            : (string) $input['actionRuleCode'];
+        $processCode = is_array($process) && is_string($process['processRuleCode'] ?? null)
+            && $process['processRuleCode'] !== ''
+            ? $process['processRuleCode']
+            : null;
+        $ruleCode = $descriptive ? null : (string) $input['actionRuleCode'];
 
         $this->ports->chat->post(
             $game,
@@ -113,6 +115,7 @@ final class GameActionOutcome
             $battle->getActiveIndex(),
             $applied['performed']['rolls'] ?? [],
             $descriptive ? $step->getName() : null,
+            $processCode,
             is_array($applied['performed']['strikeManeuver'] ?? null)
                 ? $applied['performed']['strikeManeuver']
                 : null,

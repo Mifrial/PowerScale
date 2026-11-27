@@ -73,7 +73,6 @@ final class GameTurnEnd
         $ticked = $this->sheet->apply(
             $game,
             $current,
-            $performed['sheetVersion'],
             $battle->getConcentrationCycle(),
         );
         $thread = GameCombatThread::buildTurn($battle->getId(), $battle->getRound(), $battle->getActiveIndex());
@@ -91,7 +90,9 @@ final class GameTurnEnd
             'sustain' => $sustain,
             'debt' => $this->debtOf($saved, $this->cursor->current($saved)),
         ];
-        $this->announce->wait($game, $actorUserId, $current, $battle, $performed['waitCode'], $performed);
+        if ($performed['performed'] === true) {
+            $this->announce->wait($game, $actorUserId, $current, $battle, $performed['waitCode'], $performed);
+        }
         $this->announce->rolls($game, $ticked['rolls']);
         $this->announce->damage($game, $actorUserId, $current, $ticked['damage'], $thread);
         $this->announce->passed($game, $actorUserId, $battle, $result);

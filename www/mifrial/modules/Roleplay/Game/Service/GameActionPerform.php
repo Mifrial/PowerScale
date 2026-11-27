@@ -190,6 +190,28 @@ final class GameActionPerform
     }
 
     /**
+     * Отказ, если действие оставляет актора без лимита ОД.
+     *
+     * @param GameRecord $game Игра.
+     * @param string $actorKind Вид character или npc.
+     * @param int $actorId Идентификатор актора.
+     * @param string $actionRuleCode Карточка.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если действие обнуляет лимит ОД.
+     * @throws GameNotFoundException Если листа или ревизии нет.
+     */
+    public function assertKeepsActionPoints(
+        GameRecord $game,
+        string $actorKind,
+        int $actorId,
+        string $actionRuleCode,
+    ): void {
+        $this->steps->assertKeepsActionPoints($game, $actorKind, $actorId, $actionRuleCode);
+    }
+
+    /**
      * Проверяет достаточность ресурсов для готовых трат.
      *
      * @param GameRecord $game Игра.

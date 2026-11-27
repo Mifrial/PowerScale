@@ -12823,6 +12823,14 @@ final class GameStrikeMysqlTest extends TestCase
         ]);
         self::assertTrue($result['success'], json_encode($result));
         self::assertSame(3, $this->actionPointsOf($characterId));
+        $messages = array_values(array_filter(
+            $this->messagesByThreadKind($gameId, 'turn'),
+            static fn (MessageRecord $message): bool => str_contains($message->getContent(), 'в рамках процесса'),
+        ));
+        self::assertCount(1, $messages);
+        self::assertStringContainsString('[[rule:proc]]', $messages[0]->getContent());
+        self::assertStringContainsString('выполняет действие [[rule:act]]', $messages[0]->getContent());
+        self::assertStringContainsString('за 2ОД', $messages[0]->getContent());
         $gateway = $this->smartTableGateway;
         self::assertInstanceOf(ISmartTableGateway::class, $gateway);
         $row = (new GameProcessRepository($gateway))->findOpenForActor($battleId, 'character', $characterId);
@@ -12975,11 +12983,11 @@ final class GameStrikeMysqlTest extends TestCase
 
         $messages = array_values(array_filter(
             $this->messagesByThreadKind($gameId, 'turn'),
-            static fn (MessageRecord $message): bool => str_contains($message->getContent(), 'совершает действие'),
+            static fn (MessageRecord $message): bool => str_contains($message->getContent(), 'в рамках процесса'),
         ));
         self::assertCount(1, $messages);
         self::assertStringContainsString('[[rule:go]]', $messages[0]->getContent());
-        self::assertStringContainsString('(шаг «Бег»)', $messages[0]->getContent());
+        self::assertStringContainsString('выполняет шаг «Бег»', $messages[0]->getContent());
 
         $aborted = $this->dispatch('game.abortProcess', [
             'gameId' => $gameId,

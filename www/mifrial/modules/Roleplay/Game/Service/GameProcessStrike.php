@@ -23,6 +23,7 @@ final class GameProcessStrike
      * @param GameProcessRepository $processes Строки процесса.
      * @param GameProcessRules $rules Правила процесса.
      * @param GameStrikeRules $strikeRules Срез игры.
+     * @param GameStrikeSheets $sheets Снимки листов.
      *
      * @return void
      */
@@ -30,6 +31,7 @@ final class GameProcessStrike
         private readonly GameProcessRepository $processes,
         private readonly GameProcessRules $rules,
         private readonly GameStrikeRules $strikeRules,
+        private readonly GameStrikeSheets $sheets,
     ) {
     }
 
@@ -62,7 +64,7 @@ final class GameProcessStrike
 
         return $stepCode === ''
             ? $this->closingStrike($game, $row, $spec, $abilityLevels)
-            : $this->stepStrike($spec, $row, $stepCode, $open);
+            : $this->stepStrike($game, $spec, $row, $stepCode, $open);
     }
 
     /**
@@ -151,6 +153,7 @@ final class GameProcessStrike
     /**
      * Контекст обычного шага удара.
      *
+     * @param GameRecord $game Игра.
      * @param ProcessSpec $spec Тело.
      * @param GameProcessRecord $row Строка процесса.
      * @param string $stepCode Шаг.
@@ -161,6 +164,7 @@ final class GameProcessStrike
      * @throws GameInvalidException Если шаг чужой.
      */
     private function stepStrike(
+        GameRecord $game,
         ProcessSpec $spec,
         GameProcessRecord $row,
         string $stepCode,
@@ -172,6 +176,9 @@ final class GameProcessStrike
             'itemRuleCode' => is_string($open['item_rule_code'] ?? null) ? $open['item_rule_code'] : '',
             'instanceIndex' => is_int($open['instance_index'] ?? null) ? $open['instance_index'] : 0,
         ]);
+        $snapshot = $this->sheets->snapshot($game, $row->getParticipantType(), $row->getParticipantId());
+        $sheet = $snapshot['sheet']['sheet'] ?? null;
+        $ownerSlice = $this->sheets->ownerSlice($game, $snapshot);
 
         return [
             'row' => $row,
@@ -179,7 +186,11 @@ final class GameProcessStrike
             'step' => $step,
             'weaponKey' => $weaponKey,
             'prior' => $spec->isRepeatWeaponCircumstance() ? $this->priorWeaponUses($row, $weaponKey) : 0,
-            'actionPoints' => $this->rules->actionPoints($step),
+            'actionPoints' => $this->rules->actionPoints(
+                $step,
+                $ownerSlice,
+                is_array($sheet) ? $sheet : [],
+            ),
         ];
     }
 

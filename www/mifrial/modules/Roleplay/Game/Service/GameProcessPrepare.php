@@ -26,6 +26,7 @@ final class GameProcessPrepare
      * @param GameProcessRules $rules Правила процесса.
      * @param GameStrikeRules $strikeRules Срез игры.
      * @param GameCardAvailability $availability Доступность карточки.
+     * @param GameStrikeSheets $sheets Снимки листов.
      *
      * @return void
      */
@@ -34,6 +35,7 @@ final class GameProcessPrepare
         private readonly GameProcessRules $rules,
         private readonly GameStrikeRules $strikeRules,
         private readonly GameCardAvailability $availability,
+        private readonly GameStrikeSheets $sheets,
     ) {
     }
 
@@ -80,9 +82,15 @@ final class GameProcessPrepare
         $actionCode = $this->actionCode($execution, $kind, $processRuleCode);
         $this->assertAvailable($game, $actor, $processRuleCode, $actionCode);
 
+        $snapshot = $this->sheets->snapshot($game, $actor['type'], $actor['id']);
+        $sheet = $snapshot['sheet']['sheet'] ?? null;
+        $ownerSlice = $this->sheets->ownerSlice($game, $snapshot);
+
         return $this->context(
             $game,
             $slice,
+            $ownerSlice,
+            is_array($sheet) ? $sheet : [],
             $spec,
             $step,
             $execution,
@@ -99,6 +107,8 @@ final class GameProcessPrepare
      *
      * @param GameRecord $game Игра.
      * @param CharacterRuleSlice $slice Срез.
+     * @param CharacterRuleSlice $ownerSlice Срез листа актора.
+     * @param array<string, mixed> $sheet Лист актора.
      * @param ProcessSpec $spec Тело.
      * @param ProcessStep $step Шаг.
      * @param ProcessExecution $execution Исполнение.
@@ -115,6 +125,8 @@ final class GameProcessPrepare
     private function context(
         GameRecord $game,
         CharacterRuleSlice $slice,
+        CharacterRuleSlice $ownerSlice,
+        array $sheet,
         ProcessSpec $spec,
         ProcessStep $step,
         ProcessExecution $execution,
@@ -137,7 +149,7 @@ final class GameProcessPrepare
             'spec' => $spec,
             'step' => $step,
             'execution' => $execution,
-            'costs' => $this->rules->costs($step),
+            'costs' => $this->rules->costs($step, $ownerSlice, $sheet),
         ];
     }
 
@@ -390,7 +402,15 @@ final class GameProcessPrepare
     ): void {
         $this->availability->assertAvailable($game, $actor['type'], $actor['id'], $processRuleCode);
         if ($actionCode !== null && $actionCode !== $processRuleCode) {
-            $this->availability->assertAvailable($game, $actor['type'], $actor['id'], $actionCode);
+            $this->availability->assertAvailable(
+                $game,
+                $actor['type'],
+                $actor['id'],
+                $actionCode,
+                null,
+                false,
+                true,
+            );
         }
     }
 }

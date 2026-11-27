@@ -149,6 +149,16 @@ describe('ProcessSessionService', () => {
     expect(processSessionService.stepCost(movement.steps[1], 'qi')).toBe(0);
   });
 
+  it('считает «1 ход» как полный лимит ОД, но не меньше 1', () => {
+    const step = {
+      ...movement.steps[0],
+      costs: [{ resource_code: 'action-points', amount: { type: 'turn' as const, count: 1 } }],
+    };
+
+    expect(processSessionService.stepCost(step, 'action-points', 6)).toBe(6);
+    expect(processSessionService.stepCost(step, 'action-points', 0)).toBe(1);
+  });
+
   it('считает помеху обстоятельств за прошлые удары экземпляра', () => {
     const spec: ProcessSpec = { ...movement, repeat_weapon_circumstance: true };
     const started = processSessionService.start(1, 'character:1', 'flurry', spec);

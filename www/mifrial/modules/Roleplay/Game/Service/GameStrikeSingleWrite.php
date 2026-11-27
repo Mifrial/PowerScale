@@ -66,6 +66,10 @@ final class GameStrikeSingleWrite
             $run->result['modifiers'] = $trail['modifiers'];
         }
 
+        if ($trail['attackerSheetVersion'] !== null) {
+            $run->result['attackerSheetVersion'] = $trail['attackerSheetVersion'];
+        }
+
         $this->replace($run, $this->store($run, $trail['pending']));
         $run->result['closed'] = true;
         $run->result['sequential'] = $run->sequential;

@@ -4,7 +4,7 @@ import type { UpdateKeywordData } from '@/modules/Roleplay/Keyword/Dto/UpdateKey
 
 const delay = (ms = 300) => new Promise((r) => setTimeout(r, ms));
 
-let nextId = 233;
+let nextId = 239;
 
 export const keywords: Keyword[] = [
   { id: 1, code: 'melee', name: 'Ближний бой', description: 'Оружие и навыки ближнего боя', active: true },
@@ -645,6 +645,10 @@ export const keywords: Keyword[] = [
     description: 'Длительное исследование: между шагами можно прерваться, прогресс сохраняется.',
     active: true,
   },
+  { id: 235, code: 'pain', name: 'Боль', description: 'Проверка связана с болью', active: true },
+  { id: 236, code: 'emotion', name: 'Эмоции', description: 'Проверка связана с эмоциями', active: true },
+  { id: 237, code: 'desire', name: 'Желание', description: 'Проверка связана с желанием', active: true },
+  { id: 238, code: 'fear', name: 'Ужас', description: 'Проверка связана со страхом', active: true },
 ];
 
 export async function fetchTags(_signal?: AbortSignal): Promise<Keyword[]> {

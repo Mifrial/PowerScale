@@ -112,9 +112,108 @@ final class GameActionPerformSteps
         int $actorId,
         ProcessStep $step,
     ): array {
+        $document = $this->document->of($game, $actorKind, $actorId);
+        $ownerSlice = $this->ports->rules->data->ruleSlice($game->getSpaceId(), $document['rulesRevision']);
+
         return [
-            'document' => $this->document->of($game, $actorKind, $actorId),
-            'spends' => (new GameProcessRules())->costs($step),
+            'document' => $document,
+            'spends' => (new GameProcessRules())->costs($step, $ownerSlice, $document['sheet']),
+        ];
+    }
+
+    /**
+     * Лимит ходового ресурса после операций действия.
+     *
+     * Считает лист актора с уже применёнными `apply_state` карточки. Нужен,
+     * чтобы действие не могло добровольно обнулить собственный лимит ОД:
+     * иначе из состояния вроде полного транса не будет выхода.
+     *
+     * @param GameRecord $game Игра.
+     * @param string $actorKind Вид character или npc.
+     * @param int $actorId Идентификатор актора.
+     * @param string $actionRuleCode Карточка.
+     *
+     * @return int|null Лимит или null, если ходового ресурса нет.
+     *
+     * @throws GameInvalidException Если карточка не подходит.
+     * @throws GameNotFoundException Если листа или ревизии нет.
+     */
+    public function projectedActionPoints(
+        GameRecord $game,
+        string $actorKind,
+        int $actorId,
+        string $actionRuleCode,
+    ): ?int {
+        return $this->actionPointProjection($game, $actorKind, $actorId, $actionRuleCode)['after'];
+    }
+
+    /**
+     * Отказ, если действие обнуляет положительный лимит ОД.
+     *
+     * Нулевой лимит до действия — отдельный случай: его закрывает проверка
+     * долга, а «Ожидание» с нулевой ценой должно оставаться доступным.
+     *
+     * @param GameRecord $game Игра.
+     * @param string $actorKind Вид character или npc.
+     * @param int $actorId Идентификатор актора.
+     * @param string $actionRuleCode Карточка.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если действие обнуляет лимит ОД.
+     * @throws GameNotFoundException Если листа или ревизии нет.
+     */
+    public function assertKeepsActionPoints(
+        GameRecord $game,
+        string $actorKind,
+        int $actorId,
+        string $actionRuleCode,
+    ): void {
+        $projection = $this->actionPointProjection($game, $actorKind, $actorId, $actionRuleCode);
+        if ($projection['before'] === null || $projection['before'] < 1) {
+            return;
+        }
+
+        if ($projection['after'] === null || $projection['after'] < 1) {
+            throw new GameInvalidException('Game action would leave no action points');
+        }
+    }
+
+    /**
+     * Лимит ОД до и после операций действия.
+     *
+     * @param GameRecord $game Игра.
+     * @param string $actorKind Вид character или npc.
+     * @param int $actorId Идентификатор актора.
+     * @param string $actionRuleCode Карточка.
+     *
+     * @return array{before: int|null, after: int|null} Лимиты.
+     *
+     * @throws GameInvalidException Если карточка не подходит.
+     * @throws GameNotFoundException Если листа или ревизии нет.
+     */
+    private function actionPointProjection(
+        GameRecord $game,
+        string $actorKind,
+        int $actorId,
+        string $actionRuleCode,
+    ): array {
+        $slice = $this->ports->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
+        $spec = $this->ports->cards->assertServerPerformable($slice, $actionRuleCode);
+        $document = $this->document->of($game, $actorKind, $actorId);
+        $sheetSlice = $this->ports->rules->data->ruleSlice($game->getSpaceId(), $document['rulesRevision']);
+        $before = $this->actionPointsLimitOf($sheetSlice, $document['sheet']);
+        $operations = $this->states->operations($slice, $document['sheet'], $spec);
+        if ($operations === []) {
+            return ['before' => $before, 'after' => $before];
+        }
+
+        $preview = $this->ports->sheetWrites->previewDocument($game, $document, $operations);
+        $previewSlice = $this->ports->rules->data->ruleSlice($game->getSpaceId(), $preview['rulesRevision']);
+
+        return [
+            'before' => $before,
+            'after' => $this->actionPointsLimitOf($previewSlice, $preview['sheet']),
         ];
     }
 
@@ -309,6 +408,13 @@ final class GameActionPerformSteps
 
         $preview = $this->ports->sheetWrites->previewDocument($game, $prepared['document'], $operations);
         $slice = $this->ports->rules->data->ruleSlice($game->getSpaceId(), $preview['rulesRevision']);
+        $sheetSlice = $this->ports->rules->data->ruleSlice($game->getSpaceId(), $prepared['document']['rulesRevision']);
+        $before = $this->actionPointsLimitOf($sheetSlice, $prepared['document']['sheet']);
+        $after = $this->actionPointsLimitOf($slice, $preview['sheet']);
+        if ($before !== null && $before >= 1 && ($after === null || $after < 1)) {
+            throw new GameInvalidException('Game action would leave no action points');
+        }
+
         $planned = $this->ports->reactions->planOnSlice(
             $preview['sheet'],
             $slice,
@@ -317,6 +423,26 @@ final class GameActionPerformSteps
         );
 
         return ['operations' => $planned['operations'], 'rolls' => $planned['rolls']];
+    }
+
+    /**
+     * Лимит ходового ресурса по листу или null, если ресурса нет.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param array<string, mixed> $sheet Лист.
+     *
+     * @return int|null Лимит.
+     *
+     * @throws GameInvalidException Если строка ресурса битая.
+     */
+    private function actionPointsLimitOf(CharacterRuleSlice $slice, array $sheet): ?int
+    {
+        $code = (new GameActionFloor())->turnResourceCode($slice);
+        if ($code === null) {
+            return null;
+        }
+
+        return (new GameResourceLimit())->of($slice, $sheet, $code);
     }
 
     /**
@@ -392,7 +518,15 @@ final class GameActionPerformSteps
     ): array {
         $slice = $this->ports->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
         $spec = $this->ports->cards->assertServerPerformable($slice, $actionRuleCode);
-        $this->ports->availability->assertAvailable($game, $actorKind, $actorId, $actionRuleCode);
+        $this->ports->availability->assertAvailable(
+            $game,
+            $actorKind,
+            $actorId,
+            $actionRuleCode,
+            null,
+            false,
+            $step !== null,
+        );
         $document = $this->document->of($game, $actorKind, $actorId);
         $this->ports->hands->assertAvailable(
             $game,
@@ -405,7 +539,8 @@ final class GameActionPerformSteps
         $chosen = array_replace($chosen, $chosenAmounts);
         $spends = $this->resolveSpends($game, $actionRuleCode, $document, $chosen, $allowZeroChosen);
         if ($step !== null) {
-            $spends = (new GameProcessRules())->replaceCosts($spends, $step);
+            $ownerSlice = $this->ports->rules->data->ruleSlice($game->getSpaceId(), $document['rulesRevision']);
+            $spends = (new GameProcessRules())->replaceCosts($spends, $step, $ownerSlice, $document['sheet']);
         }
 
         return [

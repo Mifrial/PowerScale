@@ -33,7 +33,11 @@ final class GameStrikeSingleTrail
      * @param GameStrikeSingleRun $run Прогон.
      * @param array<string, mixed> $pending Ожидание боя.
      *
-     * @return array{pending: array<string, mixed>, modifiers: array<string, mixed>|null} Итог.
+     * @return array{
+     *     pending: array<string, mixed>,
+     *     modifiers: array<string, mixed>|null,
+     *     attackerSheetVersion: int|null
+     * } Итог.
      */
     public function apply(GameStrikeSingleRun $run, array $pending): array
     {
@@ -57,10 +61,14 @@ final class GameStrikeSingleTrail
         }
 
         $pending = $this->completeAttacker($run, $pending, $skipAfterAction);
-        $pending = $this->completeProcess($run, $pending);
-        $pending = $this->completeDefender($run, $pending);
+        $completed = $this->completeProcess($run, $pending);
+        $pending = $this->completeDefender($run, $completed['pending']);
 
-        return ['pending' => $pending, 'modifiers' => $modifiers];
+        return [
+            'pending' => $pending,
+            'modifiers' => $modifiers,
+            'attackerSheetVersion' => $completed['sheetVersion'],
+        ];
     }
 
     /**
@@ -98,13 +106,13 @@ final class GameStrikeSingleTrail
      * @param GameStrikeSingleRun $run Прогон.
      * @param array<string, mixed> $pending Ожидание.
      *
-     * @return array<string, mixed> Ожидание.
+     * @return array{pending: array<string, mixed>, sheetVersion: int|null} Ожидание и версия листа.
      */
     private function completeProcess(GameStrikeSingleRun $run, array $pending): array
     {
         $process = $run->process;
         if (!is_array($process)) {
-            return $pending;
+            return ['pending' => $pending, 'sheetVersion' => null];
         }
 
         $actor = ['type' => $run->attackerKind, 'id' => $run->attackerId];

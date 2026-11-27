@@ -107,6 +107,12 @@ final class GameActionDebt
             return ['spends' => $spends, 'open' => true, 'slot' => null];
         }
 
+        // Нулевой лимит — недееспособность: долг нечем будет оплатить ни в этом,
+        // ни в следующих ходах. «Ожидание» с нулевой ценой сюда не доходит.
+        if ((new GameResourceLimit())->of($slice, $sheet, $refillCode) < 1) {
+            throw new GameInvalidException('Game action points limit is zero');
+        }
+
         return $this->openSlot($refillCode, $kind, $payload, $lane, $split, $current);
     }
 

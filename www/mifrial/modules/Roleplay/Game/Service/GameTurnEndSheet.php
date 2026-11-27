@@ -33,7 +33,6 @@ final class GameTurnEndSheet
      *
      * @param GameRecord $game Игра.
      * @param array{type: string, id: int} $current Текущий.
-     * @param int $sheetVersion Версия листа после Ожидания.
      * @param array<string, mixed> $cycle Цикл концентрации.
      *
      * @return array{
@@ -46,10 +45,10 @@ final class GameTurnEndSheet
     public function apply(
         GameRecord $game,
         array $current,
-        int $sheetVersion,
         array $cycle,
     ): array {
         $snapshot = $this->snapshot->of($current);
+        $sheetVersion = $snapshot['actualVersion'];
         $slice = $this->snapshot->sliceOf($snapshot);
         $projection = $this->snapshot->projection($game, $current, $snapshot);
         $built = $this->ticks->build(

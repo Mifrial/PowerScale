@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Rule\Dto\Spec\Ability;
 
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Component\TurnAmount;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
@@ -15,13 +16,13 @@ final class StepCost
      * Создаёт цену.
      *
      * @param string $resourceCode Ресурс.
-     * @param int|DimensionalNumber $amount Количество.
+     * @param int|DimensionalNumber|TurnAmount $amount Количество.
      *
      * @return void
      */
     public function __construct(
         private readonly string $resourceCode,
-        private readonly int|DimensionalNumber $amount,
+        private readonly int|DimensionalNumber|TurnAmount $amount,
     ) {
     }
 
@@ -38,9 +39,9 @@ final class StepCost
     /**
      * Количество.
      *
-     * @return int|DimensionalNumber Значение.
+     * @return int|DimensionalNumber|TurnAmount Значение.
      */
-    public function getAmount(): int|DimensionalNumber
+    public function getAmount(): int|DimensionalNumber|TurnAmount
     {
         return $this->amount;
     }
