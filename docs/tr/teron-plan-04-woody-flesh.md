@@ -1,6 +1,6 @@
 # T3 — Древесная плоть
 
-**Статус:** ~В РАБОТЕ~, 2026-11-27 — ревизия 89 опубликована (space 13, head 89). Карточка и подпись готовы; ручная проверка в редакторе и полный гейт за пользователем.
+**Статус:** ~СДЕЛАНО~, 2026-11-27 — ревизия 89 опубликована (space 13, head 89), ручная проверка пройдена, полный прогон зелёный.
 **Реализация:** ~PHP~ (миграция ревизии 89), ~VUE~ (карточка мока, подпись гранта), ~МОК~ (карточка и расовая ссылка).
 **Опираться на:** ~PHP~ (`CharacteristicModifyGrant` с `damage_type_codes`, `StateModifyGrant`, `CharacterStateModifierGrants`, `StateFieldModifiers`, `StateSpecReferences::modifyMessages`, `rule-migrate-83.php` как шаблон публикации карточки), ~МОК~ (`mockRuleImport.ts` — форма `trait` с `zones: array` и `state_modify`-грантом, `mockRaceImport.ts` — ссылка на способность без `automatic`), ~НЕ ОСНОВА~ (текущая реализация фронта как эталон поведения).
 
