@@ -69,6 +69,10 @@ final class GameSceneWriter
         array $data,
     ): int {
         $scene = $this->access->requireSceneForEdit($actor, $sceneId);
+        if ($scene->getStatus() === 'finished') {
+            throw new GameInvalidException('Game scene is finished');
+        }
+
         $this->assertVersion($scene, $expectedGeometryVersion);
         $existingBoards = $this->boards->findByScene($sceneId);
         $boardIds = $this->boardIds($existingBoards);

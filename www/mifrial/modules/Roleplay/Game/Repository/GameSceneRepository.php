@@ -4,12 +4,20 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Repository;
 
+use Mifrial\Core\Kernel\Value\DateTime;
+use Mifrial\Core\SmartTable\Dto\ConditionalCas;
 use Mifrial\Core\SmartTable\Dto\ListQuery;
+use Mifrial\Core\SmartTable\Exception\Field\FieldInvalidException;
+use Mifrial\Core\SmartTable\Exception\Field\FieldRequiredException;
+use Mifrial\Core\SmartTable\Exception\Map\MapInvalidException;
+use Mifrial\Core\SmartTable\Exception\Row\RowWriteFailedException;
+use Mifrial\Core\SmartTable\Interface\Service\IConditionalOpenedRecords;
 use Mifrial\Core\SmartTable\Interface\Service\IOpenedRecords;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
+use Mifrial\Roleplay\Game\Exception\GameSceneConflictException;
 use Mifrial\Roleplay\Game\Service\GameSceneRowErrors;
 use Mifrial\Roleplay\Game\Table\GameSceneTable;
 
@@ -19,6 +27,8 @@ use Mifrial\Roleplay\Game\Table\GameSceneTable;
 final class GameSceneRepository
 {
     private readonly IOpenedRecords $sceneRecords;
+
+    private readonly IConditionalOpenedRecords $conditionalSceneRecords;
 
     private readonly GameSceneRowErrors $errors;
 
@@ -32,7 +42,9 @@ final class GameSceneRepository
     public function __construct(
         ISmartTableGateway $smartTableGateway,
     ) {
-        $this->sceneRecords = $smartTableGateway->open(GameSceneTable::class)->records();
+        $openedTable = $smartTableGateway->open(GameSceneTable::class);
+        $this->sceneRecords = $openedTable->records();
+        $this->conditionalSceneRecords = $openedTable->conditionalRecords();
         $this->errors = new GameSceneRowErrors();
     }
 
@@ -119,5 +131,46 @@ final class GameSceneRepository
     public function update(int $sceneId, array $fields): void
     {
         $this->errors->updateById($this->sceneRecords, $sceneId, $fields, 'Game scene field is invalid');
+    }
+
+    /**
+     * Поднимает `state_version`, если клиент загрузил актуальную.
+     *
+     * @param int $sceneId Сцена.
+     * @param int $expectedStateVersion Версия состояния у клиента.
+     * @param array<string, mixed> $fields Прочие поля строки.
+     *
+     * @return GameSceneRecord Сцена после записи.
+     *
+     * @throws GameSceneConflictException Если версия состояния устарела.
+     * @throws GameInvalidException Если поле недопустимо.
+     * @throws GameNotFoundException Если сцены нет.
+     */
+    public function advanceState(int $sceneId, int $expectedStateVersion, array $fields): GameSceneRecord
+    {
+        try {
+            $updated = $this->conditionalSceneRecords->updateConditional(
+                $sceneId,
+                new ConditionalCas('state_version', $expectedStateVersion),
+                $fields + ['updated_at' => DateTime::now()],
+            );
+        } catch (
+            FieldRequiredException
+            | FieldInvalidException
+            | MapInvalidException
+            | RowWriteFailedException $exception
+        ) {
+            throw new GameInvalidException('Game scene field is invalid', $exception);
+        }
+
+        $current = $this->getById($sceneId);
+        if ($updated) {
+            return $current;
+        }
+
+        throw new GameSceneConflictException(
+            $current->getGeometryVersion(),
+            $current->getStateVersion(),
+        );
     }
 }

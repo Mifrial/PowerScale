@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Core\Kernel\Dto\RequestActor;
+use Mifrial\Core\Kernel\Exception\ActionException;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
@@ -121,5 +122,25 @@ final class GameSceneAccess
             $actor->getUserId(),
             $actor->hasKey(GamePermissionKeys::EDIT_ALL),
         );
+    }
+
+    /**
+     * Требует права ведущего: владелец, gm или `game.edit_all`.
+     *
+     * @param RequestActor $actor Актор.
+     * @param GameSceneRecord $scene Сцена.
+     *
+     * @return void
+     *
+     * @throws ActionException AUTH_DENIED.
+     * @throws GameNotFoundException Если игра скрыта.
+     */
+    public function assertMaster(RequestActor $actor, GameSceneRecord $scene): void
+    {
+        if ($this->canEdit($actor, $scene)) {
+            return;
+        }
+
+        throw new ActionException('AUTH_DENIED', 'Permission denied');
     }
 }

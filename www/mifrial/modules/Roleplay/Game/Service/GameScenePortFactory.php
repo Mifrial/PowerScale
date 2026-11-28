@@ -12,8 +12,11 @@ use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Core\SmartTable\Service\SmartTableTransactionRunner;
 use Mifrial\Roleplay\Game\Interface\Container\IGameContainer;
 use Mifrial\Roleplay\Game\Interface\Service\IGames;
+use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
 use Mifrial\Roleplay\Game\Repository\GameInvitationRepository;
 use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
+use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
+use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
 use Mifrial\Roleplay\Game\Repository\GameRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneBoardRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneElementRepository;
@@ -159,6 +162,69 @@ final class GameScenePortFactory
     }
 
     /**
+     * Фазы сцены.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameSceneState Сервис.
+     */
+    public function createState(IServiceLocator $serviceLocator): GameSceneState
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+
+        return new GameSceneState(
+            $this->access($serviceLocator, $gateway),
+            $this->sceneRepository($gateway),
+        );
+    }
+
+    /**
+     * Состав сцены.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameSceneRoster Сервис.
+     */
+    public function createRoster(IServiceLocator $serviceLocator): GameSceneRoster
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+
+        return new GameSceneRoster(
+            $this->access($serviceLocator, $gateway),
+            $this->sceneRepository($gateway),
+            $this->pieceRepository($gateway),
+            new GameCharacterRepository($gateway),
+            new GameNpcRepository($gateway),
+            $this->transactionRunner($serviceLocator),
+        );
+    }
+
+    /**
+     * Фигуры сцены.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameScenePieces Сервис.
+     */
+    public function createPieces(IServiceLocator $serviceLocator): GameScenePieces
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+
+        return new GameScenePieces(
+            $this->access($serviceLocator, $gateway),
+            new GameScenePieceAccess(
+                $this->access($serviceLocator, $gateway),
+                new GameCharacterRepository($gateway),
+            ),
+            $this->sceneRepository($gateway),
+            $this->pieceRepository($gateway),
+            $this->boardRepository($gateway),
+            new GameNpcRepository($gateway),
+            $this->transactionRunner($serviceLocator),
+        );
+    }
+
+    /**
      * Права сцены.
      *
      * @param IServiceLocator $serviceLocator Каталог.
@@ -248,6 +314,18 @@ final class GameScenePortFactory
     private function enclosureRepository(ISmartTableGateway $gateway): GameSceneEnclosureRepository
     {
         return new GameSceneEnclosureRepository($gateway);
+    }
+
+    /**
+     * Фигуры.
+     *
+     * @param ISmartTableGateway $gateway Шлюз.
+     *
+     * @return GamePieceRepository Строки.
+     */
+    private function pieceRepository(ISmartTableGateway $gateway): GamePieceRepository
+    {
+        return new GamePieceRepository($gateway);
     }
 
     /**
