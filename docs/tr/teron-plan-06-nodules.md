@@ -1,6 +1,6 @@
 # T5a — Наросты
 
-**Статус:** ~В РАБОТЕ~, 2026-11-28 — ревизия 98 опубликована; ждёт ручной проверки.
+**Статус:** ~СДЕЛАНО~, 2026-11-28 — ревизия 98 опубликована, ручная проверка пользователя пройдена; T5a закрыт.
 **Реализация:** ~PHP~ (миграция 98, тесты эффективных предметов), ~VUE~ (моки и подписи), ~МОК~ (карточки в каталоге).
 **Опираться на:** ~PHP~ (`ItemModifierSpec`, `ItemModifierOperation`/`MinStrengthOp`/`ActionStrengthOp`/`BlockOp`, `ItemModifierOperations`, `ItemModifierOperationItems`, `ItemModifierItemProfiles`, `ItemModificationGrant`, `CharacterEffectiveItems`, `CharacterCombatItemLayers`, `rule-migrate-96.php` как шаблон публикации карточки), ~МОК~ (`mockModsImport`/`mockItemImport` как образцы `item_modifier`, `mockRules`/`mockRaceImport`, `ItemModifierService`, `GrantedItemService`), ~НЕ ОСНОВА~ (текущая реализация фронта как эталон поведения).
 
