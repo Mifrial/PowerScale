@@ -516,3 +516,103 @@ describe('ItemModifierService', () => {
     });
   });
 });
+
+describe('ItemModifierService: Наросты Терона', () => {
+  const hand: ItemSpec = {
+    category: 'equipment',
+    cost_gm: null,
+    weight: null,
+    special_rule_codes: [],
+    innate: true,
+    proficiency_family_code: 'fam-kogti-ruki',
+    weapon: {
+      min_strength: { base: 3, size: 0 },
+      durability: { base: 5, size: 2 },
+      weapon_profiles: [
+        {
+          type: 'strike',
+          distance: {
+            min: { type: 'ipari', value: { type: 'fixed', value: 0 } },
+            max: { type: 'ipari', value: { type: 'dimensional', base: 0, size: 0 } },
+          },
+          damage: {
+            formula: {
+              type: 'actionCharacteristic',
+              action: 'strike',
+              characteristic: 'strength',
+              modifier: [{ delta: -2, source_code: null, source_label: null }],
+            },
+            damage_type_code: 'blunt',
+          },
+          accuracy: { base: 5, size: 0 },
+          penetration: { type: 'fixed', value: 0 },
+          dodge_benefit: -3,
+        },
+      ],
+    },
+    block_profile: {
+      defense: { base: 1, size: 0 },
+      efficiency: { base: 5, size: 0 },
+      resistances: [],
+    },
+  };
+  const nodules: Rule = {
+    id: 9901,
+    code: 'body-nodules-hands',
+    type: 'item_modifier',
+    name: 'Наросты на руках',
+    description: '',
+    spaceId: 1,
+    keywordIds: [],
+    mechanics: [],
+    createdAt: 1767225600,
+    spec: {
+      price: price(),
+      applies: applies({ keyword_all: ['weapon', 'hand-unarmed'] }),
+      effects: [{ text: 'Наросты на руках.' }],
+      type_code: 'racial',
+      operations: [
+        {
+          type: 'min_strength',
+          delta: 2,
+          source_code: 'perfection',
+          when: { keyword_all: ['weapon', 'hand-unarmed'], keyword_any: [], keyword_none: [] },
+        },
+        {
+          type: 'action_strength',
+          field: 'damage',
+          delta: 1,
+          profiles: ['strike'],
+          damage_type_codes: [],
+          source_code: 'perfection',
+          when: { keyword_all: ['weapon', 'hand-unarmed'], keyword_any: [], keyword_none: [] },
+        },
+        {
+          type: 'block',
+          add: 5,
+          source_code: 'perfection',
+          when: { keyword_all: ['weapon', 'hand-unarmed'], keyword_any: [], keyword_none: [] },
+        },
+      ],
+    } as ItemModifierSpec,
+  };
+
+  it('рука: минимальная сила 5, блок 6, урон +1', () => {
+    const { spec } = service.applyStack(hand, [nodules], ['weapon', 'hand-unarmed']);
+
+    expect(spec.weapon?.min_strength).toEqual({ base: 5, size: 0 });
+    expect(spec.block_profile?.defense).toEqual({ base: 6, size: 0 });
+    const strike = spec.weapon?.weapon_profiles[0].damage.formula;
+    expect(strike?.type).toBe('actionCharacteristic');
+    if (strike?.type === 'actionCharacteristic') {
+      expect(strike.modifier.at(-1)).toMatchObject({ delta: 1, source_code: 'perfection' });
+    }
+  });
+
+  it('на ногу и предмет без признака руки не действует', () => {
+    const { spec } = service.applyStack(hand, [nodules], ['weapon', 'foot-unarmed']);
+
+    expect(spec.weapon?.min_strength).toEqual({ base: 3, size: 0 });
+    expect(spec.block_profile?.defense).toEqual({ base: 1, size: 0 });
+  });
+});

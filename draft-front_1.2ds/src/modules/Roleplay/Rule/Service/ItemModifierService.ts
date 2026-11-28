@@ -793,9 +793,10 @@ export class ItemModifierService {
     if (this.includesWeapon(scope)) profiles.push(...(spec.weapon?.weapon_profiles ?? []));
     if (this.includesShield(scope)) profiles.push(...(spec.shield?.weapon_profiles ?? []));
     for (const profile of profiles) {
-      if (op.profiles && !op.profiles.includes(profile.type)) continue;
+      if (op.profiles && op.profiles.length > 0 && !op.profiles.includes(profile.type)) continue;
       if (
         op.damage_type_codes &&
+        op.damage_type_codes.length > 0 &&
         profile.damage.damage_type_code !== null &&
         !op.damage_type_codes.includes(profile.damage.damage_type_code)
       ) {
