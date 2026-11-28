@@ -113,6 +113,55 @@
 4. Добавить `GameEditorDocument`, `game.sceneSave`, game-инструменты и панели.
 5. Добавить фигуры, зоны, фазы.
 
+### 4.5 Шаг 1: технический план рефакторинга оболочки
+
+**Статус:** ~ПЛАН~; реализация ~VUE~.
+
+Границы: только оболочка редактора. Поведение локаций не меняется, `Game` не
+импортируется, новых маршрутов, таблиц и DTO нет. `SceneElementKindPolicy`,
+`SceneDocumentStore`, зоны, фигуры и фазы — шаги 2–5.
+
+**Не трогать:** `useSceneDraft.ts` (1140 строк), `SceneCanvas.vue`, сервисы
+геометрии. Вынос черновика вместе с оболочкой делает рефакторинг
+неуправляемым; `useSceneEditor` оборачивает готовый `useSceneDraft`.
+
+#### 4.5.1 Контракт и композабл
+
+| Файл | Ответственность |
+|---|---|
+| `Interface/SceneEditorDocument.ts` | `load()`, `saveGeometry(id, expectedVersion, snapshot)`, `archive()`, `tools`. Без `capabilities` до появления Game. |
+| `Service/LocationEditorDocument.ts` | Единственное место с `getSceneApi()`; побочный эффект `sceneStore.setCurrentSceneName`. |
+| `Dto/SceneEditorController.ts` | Тип результата `useSceneEditor` (один экспорт на файл). |
+| `Composables/useSceneEditor.ts` | Состояние, инструмент, выделение, обработчики canvas, клавиатура, жизненный цикл, conflict/save flow. |
+
+Страница заменяет прямые вызовы API на `new LocationEditorDocument(sceneId)`,
+`<template>` остаётся прежним. Точка возврата №1.
+
+#### 4.5.2 Surface
+
+- `Component/Scene/SceneEditorSurface.vue`: `SceneCanvas`, `SceneToolbar`,
+  board tabs, element settings, overlay/preview, `SceneConflictDialog`,
+  Teleport статуса и undo/redo/save.
+- Страница остаётся тонкой и отдаёт локационное через слоты: `extra-actions`
+  (удалить локацию), `location-panels`, `dialogs` (архив, шаблоны объектов).
+- `Surface` принимает один реактивный `editor`, а не десятки пропсов.
+  Проверить autoref unwrapping `editor.*` в шаблоне; при необходимости —
+  явно `toRefs`.
+- Порядок `watch`/`onMounted`/`onBeforeUnload` и localStorage-ключи
+  сохраняются один в один.
+
+Точка возврата №2: страница без геометрической логики, локации работают как
+раньше.
+
+#### 4.5.3 Проверка шага 1
+
+`npm run format` → `npm run lint` →
+`npx vitest run src/modules/Roleplay/Scene/__tests__` → `npx vue-tsc --noEmit`.
+
+Mount-тесты по правилам фронтенда не пишем; новых unit-тестов шаг 1 не
+требует — критичная логика уже покрыта. Полный гейт (`npm run test`,
+`bash tools/test-full.sh`) — после ручной проверки и по отдельной просьбе.
+
 ## 5. Данные PHP
 
 Новые таблицы — `www/mifrial/modules/Roleplay/Game/Table/`. Внутри Game —

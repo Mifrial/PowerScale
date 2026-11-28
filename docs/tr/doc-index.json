@@ -3972,8 +3972,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-28",
-            "bytes": 30427,
-            "lines": 522,
+            "bytes": 33663,
+            "lines": 571,
             "modules": [
                 "Roleplay/Game"
             ],
