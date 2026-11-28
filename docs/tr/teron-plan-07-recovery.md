@@ -1,6 +1,6 @@
 # T5b — Восстанавливаемость
 
-**Статус:** ~В РАБОТЕ~, 2026-11-28 — ревизия 99 опубликована, ждёт ручной проверки.
+**Статус:** ~СДЕЛАНО~, 2026-11-28 — ревизия 99 опубликована; пользователь принял шаг без ручного прогона (проверка бросков вручную требует слишком много повторных атак).
 **Реализация:** ~PHP~, ~VUE~, ~МОК~ — шаг идёт в PHP+real, как T0–T5a.
 **Опираться на:** ~PHP~ (`StateSpec`, `RootSpecs::state`, `AbilityGrants`, `CharacterDonorGrants`, `CharacterRuleSlice`, `GameStrikeConsequenceRules`/`ConsequenceEffects`/`ConsequenceWill`, `GameStrikeChat`, `GameCheckRoll`), ~МОК~ (`injuryRollService`, `InjuryCheckService`, `StateSpec`, `Grant`, `AbilitySpecService`, `RuleValidationService`, `RuleViewLabelService`), ~НЕ ОСНОВА~ (текущая реализация фронта как эталон поведения; `docs/rule/battle/base/AI.md` — исходная книга правил, а не текущая спека движка).
 
@@ -178,4 +178,4 @@ disfiguring = sixes ≥ disfiguring_sixes && fours ≥ disfiguring_fours
 
 | Дата | Изменение |
 | --- | --- |
-| 2026-11-28 | T5b реализован на уровне кода: `maim_thresholds` в `StateSpec` и парсерах PHP/TS, грант `injury_threshold_adjust`, резолвер `CharacterMaimThresholds`/`MaimThresholdService`, флаги в PHP-ударе и sidecar, карточка `recovery` в миграции 99 (dry-run чистый). Решения Q118–Q122 закрыты. Ревизия 99 опубликована; на срезе 99 проверены пороги `maim`, карточка `recovery` и ссылка у `feador`. Ждёт ручной проверки. |
+| 2026-11-28 | T5b реализован на уровне кода: `maim_thresholds` в `StateSpec` и парсерах PHP/TS, грант `injury_threshold_adjust`, резолвер `CharacterMaimThresholds`/`MaimThresholdService`, флаги в PHP-ударе и sidecar, карточка `recovery` в миграции 99 (dry-run чистый). Решения Q118–Q122 закрыты. Ревизия 99 опубликована; на срезе 99 проверены пороги `maim`, карточка `recovery` и ссылка у `feador`. Пользователь принял шаг без ручного прогона: чтобы увидеть `2×6+1×5` и `2×6+2×5` в бою, нужно много раз атаковать и надеяться на нужные грани. T5b закрыт. |

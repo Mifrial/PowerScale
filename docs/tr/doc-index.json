@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 414,
-        "plans": 284,
+        "documents": 415,
+        "plans": 285,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 8,
             "specs": 22,
-            "tr": 316,
+            "tr": 317,
             "tz": 2
         },
         "byZoneState": {
@@ -71,9 +71,9 @@
             },
             "tr": {
                 "нет": 27,
-                "СДЕЛАНО": 203,
-                "ПЛАН": 13,
-                "В РАБОТЕ": 13,
+                "СДЕЛАНО": 204,
+                "ПЛАН": 14,
+                "В РАБОТЕ": 12,
                 "ЧАСТИЧНО": 43,
                 "СНИМОК": 13,
                 "ОТМЕНЁН": 1,
@@ -87,9 +87,9 @@
         "byState": {
             "СНИМОК": 70,
             "нет": 58,
-            "СДЕЛАНО": 205,
-            "ПЛАН": 17,
-            "В РАБОТЕ": 14,
+            "СДЕЛАНО": 206,
+            "ПЛАН": 18,
+            "В РАБОТЕ": 13,
             "ОТЛОЖЕН": 6,
             "ЧАСТИЧНО": 43,
             "ОТМЕНЁН": 1
@@ -337,21 +337,21 @@
             }
         },
         "—": {
-            "docs": 165,
+            "docs": 166,
             "state": {
                 "СНИМОК": 62,
                 "нет": 47,
-                "СДЕЛАНО": 32,
-                "ПЛАН": 8,
-                "В РАБОТЕ": 6,
+                "СДЕЛАНО": 33,
+                "ПЛАН": 9,
+                "В РАБОТЕ": 5,
                 "ОТЛОЖЕН": 3,
                 "ЧАСТИЧНО": 7
             },
             "layer": {
-                "PHP": 31,
+                "PHP": 32,
                 "НИГДЕ": 7,
-                "VUE": 37,
-                "МОК": 23
+                "VUE": 38,
+                "МОК": 24
             }
         }
     },
@@ -9457,7 +9457,8 @@
                 "docs/tr/map-plan-01.md",
                 "docs/tr/scene-plan-01.md",
                 "docs/tr/scene-renderer.md",
-                "docs/tr/scene-system.md"
+                "docs/tr/scene-system.md",
+                "docs/tr/teron-plan-08-food-air.md"
             ]
         },
         {
@@ -10489,7 +10490,8 @@
                 "docs/tr/teron-concept-03-woody-flesh.md",
                 "docs/tr/teron-concept-04-bark-and-armor.md",
                 "docs/tr/teron-concept.md",
-                "docs/tr/teron-plan-03-trance.md"
+                "docs/tr/teron-plan-03-trance.md",
+                "docs/tr/teron-plan-08-food-air.md"
             ]
         },
         {
@@ -10576,6 +10578,7 @@
                 "docs/tr/teron-plan-05-bark-and-armor.md",
                 "docs/tr/teron-plan-06-nodules.md",
                 "docs/tr/teron-plan-07-recovery.md",
+                "docs/tr/teron-plan-08-food-air.md",
                 "docs/tr/teron-roadmap.md"
             ]
         },
@@ -10742,9 +10745,9 @@
             "title": "T5b — Восстанавливаемость",
             "zone": "tr",
             "kind": "plan",
-            "state": "В РАБОТЕ",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-11-28 — ревизия 99 опубликована, ждёт ручной проверки.",
+            "statusRaw": "~СДЕЛАНО~, 2026-11-28 — ревизия 99 опубликована; пользователь принял шаг без ручного прогона (проверка бросков вручную требует слишком много повторных атак).",
             "layers": [
                 "PHP",
                 "VUE",
@@ -10752,8 +10755,33 @@
             ],
             "basis": "PHP",
             "date": "2026-11-28",
-            "bytes": 20253,
+            "bytes": 20638,
             "lines": 182,
+            "modules": [],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/teron-plan-08-food-air.md",
+                "docs/tr/teron-roadmap.md"
+            ]
+        },
+        {
+            "path": "docs/tr/teron-plan-08-food-air.md",
+            "title": "T5c — Еда, питьё, воздух",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~, 2026-11-28 — аудит; предлагается ~ОТЛОЖЕН~ до появления подсистемы времени и потребностей; решение Q126 открыто.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-28",
+            "bytes": 9023,
+            "lines": 56,
             "modules": [],
             "linksCount": 4,
             "brokenLinks": [],
@@ -10768,7 +10796,7 @@
             "kind": "plan",
             "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~ — T0 закрыт 2026-11-22, T1 закрыт 2026-11-25, T2 (Транс) закрыт 2026-11-26 ревизией 86, T3 закрыт 2026-11-27 (ревизия 89, полный прогон), T4 закрыт ревизией 97 (T4a — 90, T4b — 91, T4c1 — 92, T4c2 — 93/94, T4d — 95–96, T4e — 97); T5a (Наросты, ревизия 98) закрыт 2026-11-28 ручной проверкой; T5b (Восстанавливаемость) — ревизия 99 опубликована, ждёт ручной проверки.",
+            "statusRaw": "~В РАБОТЕ~ — T0 закрыт 2026-11-22, T1 закрыт 2026-11-25, T2 (Транс) закрыт 2026-11-26 ревизией 86, T3 закрыт 2026-11-27 (ревизия 89, полный прогон), T4 закрыт ревизией 97 (T4a — 90, T4b — 91, T4c1 — 92, T4c2 — 93/94, T4d — 95–96, T4e — 97); T5a (Наросты, ревизия 98) закрыт 2026-11-28 ручной проверкой; T5b (Восстанавливаемость) закрыт 2026-11-28 ревизией 99; дальше T5c — еда/питьё/воздух.",
             "layers": [
                 "PHP",
                 "VUE",
@@ -10776,10 +10804,10 @@
             ],
             "basis": "МОК",
             "date": "2026-11-22",
-            "bytes": 29606,
-            "lines": 107,
+            "bytes": 30242,
+            "lines": 108,
             "modules": [],
-            "linksCount": 8,
+            "linksCount": 9,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/teron-plan-01-tree-and-fea.md",
