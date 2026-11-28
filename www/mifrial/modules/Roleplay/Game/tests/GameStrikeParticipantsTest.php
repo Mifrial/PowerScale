@@ -167,6 +167,35 @@ final class GameStrikeParticipantsTest extends TestCase
     }
 
     /**
+     * Лист NPC со старыми `states` без проекции пересчитывается перед уроном.
+     *
+     * @return void
+     */
+    public function testNpcDefenderWithoutStateFieldsIsRecomputed(): void
+    {
+        $sheets = $this->createMock(ICharacterSheets::class);
+        $sheets->expects(self::once())->method('compute')->willReturn(['stateFields' => []]);
+        $participants = $this->participants(
+            $this->createMock(ICharacters::class),
+            $sheets,
+            $this->createMock(ICharacterFormulaContexts::class),
+            $this->slice(),
+        );
+
+        $documents = $participants->defenderDocuments(
+            'npc',
+            9,
+            ['states' => [['stateRuleCode' => 'accumulated-damage']]],
+            ['raceCode' => 'human'],
+            3,
+            $this->slice(),
+        );
+
+        self::assertSame(['stateFields' => []], $documents['sheet']);
+        self::assertSame('npc:9:3', $documents['key']);
+    }
+
+    /**
      * Цель-персонаж читается по id и получает ключ версии листа.
      *
      * @return void

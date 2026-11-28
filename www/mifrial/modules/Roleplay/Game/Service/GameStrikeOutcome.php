@@ -241,6 +241,7 @@ final class GameStrikeOutcome
             $npcSheet,
             $npcChoices,
             $sheetVersion,
+            $slice,
         );
 
         return $this->splits->operation(

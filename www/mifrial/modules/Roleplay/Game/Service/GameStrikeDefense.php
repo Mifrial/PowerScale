@@ -223,12 +223,15 @@ final class GameStrikeDefense
      */
     private function documents(GameStrikeDefenseTarget $target): array
     {
+        $profile = $target->profile;
+
         return $this->participants->defenderDocuments(
             $target->defender->kind,
             $target->defender->id,
             $target->defender->npcSheet,
             $target->defender->npcChoices,
             $target->defender->sheetVersion,
+            $this->slices->slice($profile->spaceId, $profile->rulesRevision),
         );
     }
 

@@ -143,7 +143,14 @@ final class GameStrikeParticipants
         ?string $damageTypeCode = null,
     ): DimensionalNumber {
         $slice = $owner ?? $this->slices->slice($spaceId, $rulesRevision);
-        $documents = $this->defenderDocuments($defenderKind, $defenderId, $npcSheet, $npcChoices, $sheetVersion);
+        $documents = $this->defenderDocuments(
+            $defenderKind,
+            $defenderId,
+            $npcSheet,
+            $npcChoices,
+            $sheetVersion,
+            $slice,
+        );
         $code = GameStrikeCharacteristicCodes::enduranceCode($slice);
         $value = $this->formulaContext($slice, $documents['sheet'], $documents['choices'], $documents['key'])
             ->findCharacteristic($code);
@@ -279,6 +286,7 @@ final class GameStrikeParticipants
      * @param array<string, mixed>|null $npcSheet Снимок sheet.
      * @param array<string, mixed>|null $npcChoices Документ choices.
      * @param int|null $sheetVersion Версия листа NPC.
+     * @param CharacterRuleSlice|null $slice Срез цели; нужен, если лист NPC без проекции состояний.
      *
      * @return array{sheet: array<string, mixed>, choices: array<string, mixed>, key: string|null} Документы.
      *
@@ -291,9 +299,10 @@ final class GameStrikeParticipants
         ?array $npcSheet,
         ?array $npcChoices,
         ?int $sheetVersion = null,
+        ?CharacterRuleSlice $slice = null,
     ): array {
         if ($defenderKind === 'npc') {
-            return $this->npcDefenderDocuments($defenderId, $npcSheet, $npcChoices, $sheetVersion);
+            return $this->npcDefenderDocuments($defenderId, $npcSheet, $npcChoices, $sheetVersion, $slice);
         }
 
         return $this->characterDefenderDocuments($defenderId);
@@ -445,10 +454,21 @@ final class GameStrikeParticipants
         ?array $npcSheet,
         ?array $npcChoices,
         ?int $sheetVersion,
+        ?CharacterRuleSlice $slice = null,
     ): array {
+        $choices = $npcChoices ?? throw new GameInvalidException('Game strike npc choices are missing');
+        $sheet = $this->npcSheet($npcSheet);
+
+        // Старый снимок NPC может не иметь `stateFields`; строгие проверки
+        // не читают сырые `states`, поэтому лист пересчитывается из choices.
+        $hasStates = is_array($sheet['states'] ?? null) && $sheet['states'] !== [];
+        if ($hasStates && !is_array($sheet['stateFields'] ?? null) && $slice instanceof CharacterRuleSlice) {
+            $sheet = $this->sheets->compute($slice, $choices, $sheet);
+        }
+
         return [
-            'sheet' => $this->npcSheet($npcSheet),
-            'choices' => $npcChoices ?? throw new GameInvalidException('Game strike npc choices are missing'),
+            'sheet' => $sheet,
+            'choices' => $choices,
             'key' => $sheetVersion === null ? null : $this->makeParticipantKey('npc', $defenderId, $sheetVersion),
         ];
     }
