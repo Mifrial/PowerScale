@@ -74,6 +74,16 @@ describe('GameSceneEditorDocument', () => {
     });
   });
 
+  it('не открывает редактор вне черновика', async () => {
+    registerGameSceneApi({
+      getGeometry: vi.fn(async () => ({ ...geometry(1), status: 'preparing' })),
+    } as unknown as IGameSceneApi);
+
+    const document = new GameSceneEditorDocument(20, {} as Router);
+
+    await expect(document.load()).rejects.toThrow('Редактор доступен только в черновике сцены');
+  });
+
   it('ставит НПС кликом: addPiece, movePiece и сообщение странице', async () => {
     const added = { id: 7, version: 1 } as GamePiece;
     const moved = { ...added, boardId: 3, x: 100, y: 200, isPlaced: true, version: 2 } as GamePiece;

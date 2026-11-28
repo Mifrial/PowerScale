@@ -77,6 +77,9 @@ export class GameSceneEditorDocument implements SceneEditorDocument {
     if (!geometry.canEdit) {
       throw new Error('Нет прав на редактирование сцены');
     }
+    if (geometry.status !== 'draft') {
+      throw new Error('Редактор доступен только в черновике сцены');
+    }
 
     this.gameId = geometry.gameId;
 
