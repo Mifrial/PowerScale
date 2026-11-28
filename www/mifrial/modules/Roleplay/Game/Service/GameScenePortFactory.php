@@ -28,6 +28,8 @@ use Mifrial\Roleplay\Game\Service\ElementKind\GameElementKindPolicy;
 use Mifrial\Roleplay\Scene\Interface\Container\ISceneContainer;
 use Mifrial\Roleplay\Scene\Interface\Service\ISceneDetails;
 use Mifrial\Roleplay\Scene\Interface\Service\ISceneViews;
+use Mifrial\Roleplay\Scene\Service\SceneContour;
+use Mifrial\Roleplay\Scene\Service\SceneGeometry;
 use Mifrial\Roleplay\Scene\Service\ScenePortFactory;
 use Mifrial\Roleplay\Scene\Service\SceneSaveFields;
 use Mifrial\Roleplay\Scene\Service\SceneSaveRows;
@@ -218,7 +220,7 @@ final class GameScenePortFactory
             ),
             $this->sceneRepository($gateway),
             $this->pieceRepository($gateway),
-            $this->boardRepository($gateway),
+            $this->placement($gateway),
             new GameNpcRepository($gateway),
             $this->transactionRunner($serviceLocator),
         );
@@ -326,6 +328,23 @@ final class GameScenePortFactory
     private function pieceRepository(ISmartTableGateway $gateway): GamePieceRepository
     {
         return new GamePieceRepository($gateway);
+    }
+
+    /**
+     * Проверка точки фигуры.
+     *
+     * @param ISmartTableGateway $gateway Шлюз.
+     *
+     * @return GameScenePlacement Сервис.
+     */
+    private function placement(ISmartTableGateway $gateway): GameScenePlacement
+    {
+        return new GameScenePlacement(
+            $this->boardRepository($gateway),
+            $this->elementRepository($gateway),
+            $this->pieceRepository($gateway),
+            new SceneGeometry(new SceneContour()),
+        );
     }
 
     /**

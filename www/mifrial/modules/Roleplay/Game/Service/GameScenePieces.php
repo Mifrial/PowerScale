@@ -10,14 +10,12 @@ namespace Mifrial\Roleplay\Game\Service;
 use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Core\Kernel\Interface\Service\ITransactionRunner;
 use Mifrial\Roleplay\Game\Dto\GamePieceRecord;
-use Mifrial\Roleplay\Game\Dto\GameSceneBoardRecord;
 use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
 use Mifrial\Roleplay\Game\Exception\GameSceneConflictException;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
 use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
-use Mifrial\Roleplay\Game\Repository\GameSceneBoardRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 
 /**
@@ -37,7 +35,7 @@ final class GameScenePieces
      * @param GameScenePieceAccess $pieceAccess Права фигур.
      * @param GameSceneRepository $scenes Сцены.
      * @param GamePieceRepository $pieces Фигуры.
-     * @param GameSceneBoardRepository $boards Поля сцены.
+     * @param GameScenePlacement $placement Проверка точки.
      * @param GameNpcRepository $npcs NPC игры.
      * @param ITransactionRunner $transactionRunner Единица работы.
      *
@@ -48,7 +46,7 @@ final class GameScenePieces
         private readonly GameScenePieceAccess $pieceAccess,
         private readonly GameSceneRepository $scenes,
         private readonly GamePieceRepository $pieces,
-        private readonly GameSceneBoardRepository $boards,
+        private readonly GameScenePlacement $placement,
         private readonly GameNpcRepository $npcs,
         private readonly ITransactionRunner $transactionRunner,
     ) {
@@ -146,7 +144,8 @@ final class GameScenePieces
         $this->assertWritable($scene);
         $owned = $this->pieceAccess->ownedCharacterIds($scene->getGameId(), $actor->getUserId());
         $this->pieceAccess->assertControl($actor, $scene, $piece, $owned);
-        $this->assertPoint($scene, $boardId, $x, $y);
+        $isMaster = $this->pieceAccess->isMaster($actor, $scene);
+        $this->placement->assertPlaceable($scene, $piece, $boardId, $x, $y, $isMaster);
 
         return $this->pieces->updateVersioned($pieceId, $expectedPieceVersion, [
             'board_id' => $boardId,
@@ -320,46 +319,5 @@ final class GameScenePieces
                 throw new GameInvalidException('Game piece NPC is already on scene');
             }
         }
-    }
-
-    /**
-     * Поле сцены и точка внутри него.
-     *
-     * @param GameSceneRecord $scene Сцена.
-     * @param int $boardId Поле.
-     * @param int $x Координата.
-     * @param int $y Координата.
-     *
-     * @return void
-     *
-     * @throws GameInvalidException Если поле или точка недопустимы.
-     */
-    private function assertPoint(GameSceneRecord $scene, int $boardId, int $x, int $y): void
-    {
-        $board = $this->board($scene, $boardId);
-        if ($x < 0 || $y < 0 || $x > $board->getBoundWidth() || $y > $board->getBoundHeight()) {
-            throw new GameInvalidException('Game piece point is outside board');
-        }
-    }
-
-    /**
-     * Поле сцены.
-     *
-     * @param GameSceneRecord $scene Сцена.
-     * @param int $boardId Поле.
-     *
-     * @return GameSceneBoardRecord Поле.
-     *
-     * @throws GameInvalidException Если поле чужое.
-     */
-    private function board(GameSceneRecord $scene, int $boardId): GameSceneBoardRecord
-    {
-        foreach ($this->boards->findByScene($scene->getId()) as $board) {
-            if ($board->getId() === $boardId) {
-                return $board;
-            }
-        }
-
-        throw new GameInvalidException('Game piece board is not in scene');
     }
 }

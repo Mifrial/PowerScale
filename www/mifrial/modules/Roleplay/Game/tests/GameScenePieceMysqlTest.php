@@ -15,6 +15,8 @@ use Mifrial\Roleplay\Game\Exception\GameSceneConflictException;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
 use Mifrial\Roleplay\Game\Service\GameScenePortFactory;
 use Mifrial\Roleplay\Game\Table\GamePieceTable;
+use Mifrial\Roleplay\Game\Table\GameSceneElementTable;
+use Mifrial\Roleplay\Game\Table\GameSceneTable;
 use Mifrial\Roleplay\Scene\Schema\SceneSchema;
 use Mifrial\Roleplay\Scene\Table\SceneBoardTable;
 use Mifrial\Roleplay\Scene\Table\SceneLocationTable;
@@ -183,6 +185,7 @@ final class GameScenePieceMysqlTest extends TestCase
         $npcId = $this->addNpc($gameId, 'Guard');
         $locator = $this->gameApplication()->getLocator();
         $boardId = $this->sceneBoard($sceneId);
+        $this->addDeployZone($boardId, ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 640, 'h' => 480]);
         $this->factory()->createState($locator)->setPhase($this->actor(), $sceneId, 1, 'preparing');
         $pieces = $this->factory()->createRoster($locator)->setRoster(
             $this->actor(),
@@ -216,8 +219,8 @@ final class GameScenePieceMysqlTest extends TestCase
             $ownPiece->getId(),
             1,
             $boardId,
-            10,
-            10,
+            100,
+            120,
         ));
         $this->assertDenied(fn () => $mover->movePiece(
             $player,
@@ -250,6 +253,7 @@ final class GameScenePieceMysqlTest extends TestCase
         $playerId = $this->player('cart');
         $locator = $this->gameApplication()->getLocator();
         $boardId = $this->sceneBoard($sceneId);
+        $this->addDeployZone($boardId, ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 640, 'h' => 480]);
         $pieces = $this->factory()->createPieces($locator);
         $masterObject = $pieces->addPiece($this->actor(), $sceneId, 1, 'object', null, 'Lever');
         $usersObject = $pieces->addPiece($this->actor(), $sceneId, 2, 'object', null, 'Cart');
@@ -278,16 +282,16 @@ final class GameScenePieceMysqlTest extends TestCase
             $usersObject->getId(),
             1,
             $boardId,
-            30,
-            40,
+            100,
+            100,
         )->getVersion());
         self::assertSame(2, $pieces->movePiece(
             $player,
             $anyoneObject->getId(),
             1,
             $boardId,
-            50,
-            60,
+            200,
+            200,
         )->getVersion());
         $this->assertDenied(fn () => $pieces->movePiece(
             $player,
@@ -304,6 +308,188 @@ final class GameScenePieceMysqlTest extends TestCase
             1,
             true,
         ));
+    }
+
+    /**
+     * В preparing игрок ставит фигуру только внутрь зоны, ведущий — свободно.
+     *
+     * @return void
+     */
+    public function testPlayerDeploysInsideZoneOnly(): void
+    {
+        $world = $this->addWorldWithRevision('scene');
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $playerId = $this->player('deployer');
+        $characterId = $this->admit($world->getId(), $gameId, $playerId, 'Scout');
+        $locator = $this->gameApplication()->getLocator();
+        $boardId = $this->sceneBoard($sceneId);
+        $this->addDeployZone($boardId, ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 200, 'h' => 200]);
+        $this->factory()->createState($locator)->setPhase($this->actor(), $sceneId, 1, 'preparing');
+        $piece = $this->factory()->createRoster($locator)->setRoster(
+            $this->actor(),
+            $sceneId,
+            2,
+            [['kind' => 'character', 'id' => $characterId]],
+        )[0];
+        $mover = $this->factory()->createPieces($locator);
+        $player = new RequestActor($playerId, [], false);
+
+        self::assertSame(2, $mover->movePiece($player, $piece->getId(), 1, $boardId, 100, 100)->getVersion());
+        $this->assertInvalid(fn () => $mover->movePiece($player, $piece->getId(), 2, $boardId, 300, 300));
+        $this->assertInvalid(fn () => $mover->movePiece($player, $piece->getId(), 2, $boardId, 190, 100));
+
+        self::assertSame(3, $mover->movePiece(
+            $this->actor(),
+            $piece->getId(),
+            2,
+            $boardId,
+            400,
+            400,
+        )->getVersion());
+        $this->factory()->createState($locator)->setPhase($this->actor(), $sceneId, 3, 'active');
+
+        $free = $mover->movePiece($player, $piece->getId(), 3, $boardId, 300, 300);
+        self::assertSame([$boardId, 300, 300], [$free->getBoardId(), $free->getX(), $free->getY()]);
+    }
+
+    /**
+     * Препятствия и закрытые проёмы блокируют, открытые и лестница — нет.
+     *
+     * @return void
+     */
+    public function testObstaclesBlockPlacementUnlessAllowed(): void
+    {
+        $world = $this->addWorldWithRevision('scene');
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $locator = $this->gameApplication()->getLocator();
+        $boardId = $this->sceneBoard($sceneId);
+        $this->addElement($boardId, 'obstacle', ['type' => 'rect', 'x' => 200, 'y' => 200, 'w' => 100, 'h' => 100]);
+        $this->addElement($boardId, 'opening', ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 100, 'h' => 100], [
+            'kind' => 'door',
+            'state' => 'closed',
+        ]);
+        $this->addElement($boardId, 'opening', ['type' => 'rect', 'x' => 400, 'y' => 0, 'w' => 100, 'h' => 100], [
+            'kind' => 'door',
+            'state' => 'open',
+        ]);
+        $this->addElement($boardId, 'opening', ['type' => 'rect', 'x' => 0, 'y' => 300, 'w' => 100, 'h' => 100], [
+            'kind' => 'stairs',
+            'state' => 'closed',
+        ]);
+        $mover = $this->factory()->createPieces($locator);
+        $piece = $mover->addPiece($this->actor(), $sceneId, 1, 'object', null, 'Cart');
+
+        $this->assertInvalid(fn () => $mover->movePiece($this->actor(), $piece->getId(), 1, $boardId, 250, 250));
+        $this->assertInvalid(fn () => $mover->movePiece($this->actor(), $piece->getId(), 1, $boardId, 50, 50));
+        self::assertSame(2, $mover->movePiece(
+            $this->actor(),
+            $piece->getId(),
+            1,
+            $boardId,
+            450,
+            50,
+        )->getVersion());
+        self::assertSame(3, $mover->movePiece(
+            $this->actor(),
+            $piece->getId(),
+            2,
+            $boardId,
+            50,
+            350,
+        )->getVersion());
+
+        $this->gateway()->open(GameSceneTable::class)->records()->update(
+            $sceneId,
+            ['allow_blocked_placement' => true],
+        );
+        self::assertSame(4, $mover->movePiece(
+            $this->actor(),
+            $piece->getId(),
+            3,
+            $boardId,
+            250,
+            250,
+        )->getVersion());
+    }
+
+    /**
+     * Чужая размещённая фигура блокирует точку, скрытая — тоже.
+     *
+     * @return void
+     */
+    public function testPieceFootprintsBlockPlacement(): void
+    {
+        $world = $this->addWorldWithRevision('scene');
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $locator = $this->gameApplication()->getLocator();
+        $boardId = $this->sceneBoard($sceneId);
+        $mover = $this->factory()->createPieces($locator);
+        $first = $mover->addPiece($this->actor(), $sceneId, 1, 'object', null, 'Barrel');
+        $second = $mover->addPiece($this->actor(), $sceneId, 2, 'object', null, 'Crate');
+
+        $mover->movePiece($this->actor(), $first->getId(), 1, $boardId, 100, 100);
+        $this->assertInvalid(fn () => $mover->movePiece(
+            $this->actor(),
+            $second->getId(),
+            1,
+            $boardId,
+            150,
+            100,
+        ));
+
+        $mover->setVisibility($this->actor(), $first->getId(), 2, true);
+        $this->assertInvalid(fn () => $mover->movePiece(
+            $this->actor(),
+            $second->getId(),
+            1,
+            $boardId,
+            120,
+            100,
+        ));
+        self::assertSame(2, $mover->movePiece(
+            $this->actor(),
+            $second->getId(),
+            1,
+            $boardId,
+            200,
+            100,
+        )->getVersion());
+    }
+
+    /**
+     * Круг фигуры обязан целиком помещаться в поле.
+     *
+     * @return void
+     */
+    public function testCircleMustFitInsideBoard(): void
+    {
+        $world = $this->addWorldWithRevision('scene');
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $locator = $this->gameApplication()->getLocator();
+        $boardId = $this->sceneBoard($sceneId);
+        $mover = $this->factory()->createPieces($locator);
+        $piece = $mover->addPiece($this->actor(), $sceneId, 1, 'object', null, 'Statue');
+
+        $this->assertInvalid(fn () => $mover->movePiece(
+            $this->actor(),
+            $piece->getId(),
+            1,
+            $boardId,
+            10,
+            10,
+        ));
+        self::assertSame(2, $mover->movePiece(
+            $this->actor(),
+            $piece->getId(),
+            1,
+            $boardId,
+            32,
+            32,
+        )->getVersion());
     }
 
     /**
@@ -578,6 +764,40 @@ final class GameScenePieceMysqlTest extends TestCase
             ->copy($this->actor(), $gameId, $locationId)
             ->getScene()
             ->getId();
+    }
+
+    /**
+     * Элемент сцены.
+     *
+     * @param int $boardId Поле.
+     * @param string $kind Тип.
+     * @param array<string, mixed> $shape Геометрия.
+     * @param array<string, mixed> $props Свойства.
+     *
+     * @return void
+     */
+    private function addElement(int $boardId, string $kind, array $shape, array $props = []): void
+    {
+        $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+            'board_id' => $boardId,
+            'kind' => $kind,
+            'shape' => $shape,
+            'props' => $props,
+            'sort_order' => 0,
+        ]);
+    }
+
+    /**
+     * Зона развёртывания на поле.
+     *
+     * @param int $boardId Поле.
+     * @param array<string, mixed> $shape Геометрия.
+     *
+     * @return void
+     */
+    private function addDeployZone(int $boardId, array $shape): void
+    {
+        $this->addElement($boardId, 'deploy_zone', $shape, ['label' => 'Deploy']);
     }
 
     /**
