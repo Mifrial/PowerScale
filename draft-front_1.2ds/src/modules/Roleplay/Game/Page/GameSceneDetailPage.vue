@@ -373,9 +373,10 @@ onBeforeUnmount(() => {
             :actors="actors"
             :draggable-piece-ids="draggablePieceIds"
             :scene-style="sceneStyle"
-            :interactive="true"
+            :interactive="false"
             @piece-drag="onPieceDrag"
             @piece-drag-end="onPieceDragEnd"
+            @piece-drag-cancel="clearDragPreview"
           />
           <div class="scene-detail__view-bar">
             <v-btn

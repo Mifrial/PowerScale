@@ -123,6 +123,7 @@ const emit = defineEmits<{
   pieceDragStart: [actorId: number, point: ScenePoint];
   pieceDrag: [actorId: number, point: ScenePoint];
   pieceDragEnd: [actorId: number, point: ScenePoint];
+  pieceDragCancel: [actorId: number];
   level: [level: number];
   pick: [scope: 'room' | 'building', point: ScenePoint];
   building: [elementId: number];
@@ -138,6 +139,9 @@ let viewport: SceneViewport | null = null;
 let observer: ResizeObserver | null = null;
 let gesture: 'none' | 'pan' | 'draw' | 'move' | 'vertex' | 'handle' | 'width' | 'resize' | 'rotate' | 'piece' = 'none';
 let pieceDragId: number | null = null;
+let pieceDragMoved = false;
+let pieceStartX = 0;
+let pieceStartY = 0;
 let lastX = 0;
 let lastY = 0;
 let drawStart: ScenePoint | null = null;
@@ -968,7 +972,7 @@ function onPointerDown(event: PointerEvent): void {
   lastX = event.clientX;
   lastY = event.clientY;
 
-  if (event.button === 1 || !props.interactive) {
+  if (event.button === 1) {
     gesture = 'pan';
     panMoved = false;
     capture(event);
@@ -980,11 +984,23 @@ function onPointerDown(event: PointerEvent): void {
   const scenePoint = scenePointOf(event);
   if (scenePoint === null) return;
 
+  // Фигуру можно тянуть и в просмотре: для этого не нужен режим правки.
   const draggable = draggableActorAt(scenePoint);
   if (draggable !== null) {
     pieceDragId = draggable.id;
+    pieceDragMoved = false;
+    pieceStartX = event.clientX;
+    pieceStartY = event.clientY;
     emit('pieceDragStart', draggable.id, scenePoint);
     gesture = 'piece';
+    capture(event);
+
+    return;
+  }
+
+  if (!props.interactive) {
+    gesture = 'pan';
+    panMoved = false;
     capture(event);
 
     return;
@@ -1215,7 +1231,10 @@ function onPointerMove(event: PointerEvent): void {
   if (scenePoint === null) return;
 
   if (gesture === 'piece' && pieceDragId !== null) {
-    emit('pieceDrag', pieceDragId, clampPoint(scenePoint));
+    if (Math.abs(event.clientX - pieceStartX) + Math.abs(event.clientY - pieceStartY) > 2) {
+      pieceDragMoved = true;
+    }
+    if (pieceDragMoved) emit('pieceDrag', pieceDragId, clampPoint(scenePoint));
 
     return;
   }
@@ -1309,8 +1328,9 @@ function panBy(event: PointerEvent): void {
 function onPointerUp(event: PointerEvent): void {
   if (gesture === 'piece' && pieceDragId !== null) {
     const point = scenePointOf(event);
-    if (point !== null) emit('pieceDragEnd', pieceDragId, clampPoint(point));
+    if (pieceDragMoved && point !== null) emit('pieceDragEnd', pieceDragId, clampPoint(point));
     pieceDragId = null;
+    pieceDragMoved = false;
     gesture = 'none';
 
     return;
@@ -1351,9 +1371,10 @@ function onPointerUp(event: PointerEvent): void {
     stopEditing();
   }
 
-  if (gesture === 'piece' && pieceDragId !== null) emit('pieceDragEnd', pieceDragId, [0, 0]);
+  if (gesture === 'piece' && pieceDragId !== null) emit('pieceDragCancel', pieceDragId);
   gesture = 'none';
   pieceDragId = null;
+  pieceDragMoved = false;
   drawStart = null;
   moveLast = null;
   handleTarget = null;
