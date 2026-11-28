@@ -98,6 +98,26 @@ final class GameStrikeEquipmentTest extends TestCase
     }
 
     /**
+     * Грант способности (item_modification) применяется к выбранному предмету.
+     *
+     * @return void
+     */
+    public function testSelectedItemAppliesAbilityModification(): void
+    {
+        $equipment = $this->equipment();
+        $choices = [
+            'raceCode' => 'teron',
+            'abilities' => [['ruleCode' => 'body-nodules', 'level' => 1]],
+            'inventory' => [['id' => 8, 'ruleCode' => 'claws', 'equipped' => true]],
+        ];
+
+        $item = $equipment->selectedItem(1, 1, $choices, 8, 'claws');
+
+        self::assertSame(5, $item->getWeapon()?->getMinStrength()->getBase());
+        self::assertSame(6, $item->getBlockProfile()?->getDefense()->getBase());
+    }
+
+    /**
      * Собирает снаряжение поверх одного среза.
      *
      * @return GameStrikeEquipment Снаряжение.
@@ -133,7 +153,9 @@ final class GameStrikeEquipmentTest extends TestCase
             'world',
             [
                 $this->resolved($this->item(7, 'sword', ['min' => 1, 'max' => 2], false)),
-                $this->resolved($this->item(8, 'claws', ['min' => 0, 'max' => 0], true)),
+                $this->resolved($this->item(8, 'claws', ['min' => 0, 'max' => 0], true), ['weapon', 'hand-unarmed']),
+                $this->resolved($this->nodulesAbility()),
+                $this->resolved($this->nodulesModifier()),
             ],
             [],
         );
@@ -164,6 +186,7 @@ final class GameStrikeEquipmentTest extends TestCase
                 'innate' => $innate,
                 'occupy_hands' => $hands,
                 'weapon' => [
+                    'min_strength' => ['base' => 3, 'size' => 0],
                     'weapon_profiles' => [[
                         'type' => 'strike',
                         'extra_hands' => 1,
@@ -173,6 +196,91 @@ final class GameStrikeEquipmentTest extends TestCase
                         ],
                         'damage' => ['damage_type_code' => 'slashing'],
                     ]],
+                ],
+                'block_profile' => [
+                    'defense' => ['base' => 1, 'size' => 0],
+                    'efficiency' => ['base' => 2, 'size' => 0],
+                    'resistances' => [],
+                ],
+            ],
+            [],
+            [],
+            'needs_work',
+            '',
+            DateTime::now(),
+        );
+    }
+
+    /**
+     * Способность Наростов: грант модификатора на когти.
+     *
+     * @return RuleVersionRecord Карточка.
+     */
+    private function nodulesAbility(): RuleVersionRecord
+    {
+        return new RuleVersionRecord(
+            20,
+            20,
+            'body-nodules',
+            true,
+            'ability',
+            'Наросты',
+            '',
+            [
+                'type' => 'trait',
+                'zones' => ['os' => ['kind' => 'array', 'levels_cost' => [1]]],
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [[
+                        'type' => 'item_modification',
+                        'item_code' => 'claws',
+                        'modifier_code' => 'body-nodules-hands',
+                        'permanent' => true,
+                    ]],
+                ]],
+                'parameters' => [],
+                'requirements' => [],
+                'parent_ability_code' => null,
+            ],
+            [],
+            [],
+            'needs_work',
+            '',
+            DateTime::now(),
+        );
+    }
+
+    /**
+     * Модификатор Наростов: минимальная сила +2 и блок +5.
+     *
+     * @return RuleVersionRecord Карточка.
+     */
+    private function nodulesModifier(): RuleVersionRecord
+    {
+        $when = ['keyword_all' => ['weapon', 'hand-unarmed'], 'keyword_any' => [], 'keyword_none' => []];
+
+        return new RuleVersionRecord(
+            21,
+            21,
+            'body-nodules-hands',
+            true,
+            'item_modifier',
+            'Наросты на руках',
+            '',
+            [
+                'price' => [
+                    'add_gm' => null,
+                    'factor' => null,
+                    'by_keyword' => null,
+                    'min_final_gm' => null,
+                    'add_gm_per_100g' => null,
+                ],
+                'applies' => $when,
+                'effects' => [['text' => 'Наросты.']],
+                'type_code' => 'racial',
+                'operations' => [
+                    ['type' => 'min_strength', 'when' => $when, 'delta' => 2, 'source_code' => 'perfection'],
+                    ['type' => 'block', 'when' => $when, 'add' => 5, 'source_code' => 'perfection'],
                 ],
             ],
             [],
@@ -187,11 +295,12 @@ final class GameStrikeEquipmentTest extends TestCase
      * Оборачивает карточку в resolved rule.
      *
      * @param RuleVersionRecord $record Карточка.
+     * @param array<int, string> $keywordCodes Признаки.
      *
      * @return CharacterResolvedRule Правило.
      */
-    private function resolved(RuleVersionRecord $record): CharacterResolvedRule
+    private function resolved(RuleVersionRecord $record, array $keywordCodes = []): CharacterResolvedRule
     {
-        return new CharacterResolvedRule($record, []);
+        return new CharacterResolvedRule($record, $keywordCodes);
     }
 }

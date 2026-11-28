@@ -6,11 +6,11 @@ namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Character\Service\CharacterHands;
+use Mifrial\Roleplay\Character\Service\Sheet\CharacterEffectiveItems;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemModifierSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
-use Mifrial\Roleplay\Rule\Spec\ItemModifierOperations;
 
 /**
  * Снаряжение удара: выбранный предмет, строка инвентаря и руки.
@@ -112,7 +112,7 @@ final class GameStrikeEquipment
     ): ItemSpec {
         $this->assertInventoryItem($choices, $inventoryId, $itemRuleCode, $spaceId, $rulesRevision);
 
-        return $this->effectiveItem($spaceId, $rulesRevision, $this->row($choices, $inventoryId));
+        return $this->effectiveItem($spaceId, $rulesRevision, $choices, $this->row($choices, $inventoryId));
     }
 
     /**
@@ -139,7 +139,7 @@ final class GameStrikeEquipment
             throw new GameInvalidException('Game strike block item is invalid');
         }
 
-        return $this->effectiveItem($spaceId, $rulesRevision, $row);
+        return $this->effectiveItem($spaceId, $rulesRevision, $choices, $row);
     }
 
     /**
@@ -326,10 +326,11 @@ final class GameStrikeEquipment
     }
 
     /**
-     * Применяет live operations выбранной inventory instance к live item.
+     * Живой предмет с модификаторами строки и грантами способностей.
      *
      * @param int $spaceId Мир.
      * @param int $rulesRevision Ревизия.
+     * @param array<string, mixed> $choices Выборы: раса и способности дают гранты.
      * @param array<string, mixed> $row Строка инвентаря.
      *
      * @return ItemSpec Effective spec.
@@ -337,7 +338,7 @@ final class GameStrikeEquipment
      * @throws GameInvalidException Если item или modifier битые.
      * @throws GameNotFoundException Если ревизия отсутствует.
      */
-    private function effectiveItem(int $spaceId, int $rulesRevision, array $row): ItemSpec
+    private function effectiveItem(int $spaceId, int $rulesRevision, array $choices, array $row): ItemSpec
     {
         $code = $row['ruleCode'] ?? null;
         if (!is_string($code) || $code === '') {
@@ -345,45 +346,98 @@ final class GameStrikeEquipment
         }
 
         $slice = $this->slices->slice($spaceId, $rulesRevision);
-        $rule = $slice->findLive($code);
-        $spec = $rule === null || $rule->isSpecBroken() ? null : $rule->getSpec();
-        if (!$spec instanceof ItemSpec) {
+        $this->assertModifiers($slice, $row['modifiers'] ?? null);
+        $item = (new CharacterEffectiveItems())->forItem(
+            $slice,
+            $this->raceCode($choices),
+            $this->abilities($choices),
+            $code,
+            $this->modifierCodes($row['modifiers'] ?? null),
+        );
+        if ($item === null) {
             throw new GameInvalidException('Game strike item is invalid');
         }
 
-        return ItemModifierOperations::apply(
-            $spec,
-            $this->modifierSpecs($slice, $row['modifiers'] ?? null),
-            $rule->getKeywordCodes(),
-        );
+        return $item;
     }
 
     /**
-     * Разрешает live modifier specs строки инвентаря.
+     * Код расы выборов.
+     *
+     * @param array<string, mixed> $choices Выборы.
+     *
+     * @return string|null Код или null.
+     */
+    private function raceCode(array $choices): ?string
+    {
+        $code = $choices['raceCode'] ?? null;
+
+        return is_string($code) && $code !== '' ? $code : null;
+    }
+
+    /**
+     * Способности выборов в плоском виде.
+     *
+     * @param array<string, mixed> $choices Выборы.
+     *
+     * @return array<int, array{ruleCode: string, level: int}> Способности.
+     */
+    private function abilities(array $choices): array
+    {
+        $rows = [];
+        foreach (is_array($choices['abilities'] ?? null) ? $choices['abilities'] : [] as $ability) {
+            if (!is_array($ability) || !is_string($ability['ruleCode'] ?? null)) {
+                continue;
+            }
+
+            $rows[] = [
+                'ruleCode' => $ability['ruleCode'],
+                'level' => is_int($ability['level'] ?? null) ? $ability['level'] : 0,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Коды модификаторов строки.
+     *
+     * @param mixed $codes Коды или отсутствие ключа.
+     *
+     * @return array<int, string> Коды.
+     */
+    private function modifierCodes(mixed $codes): array
+    {
+        if ($codes === null || $codes === []) {
+            return [];
+        }
+
+        return is_array($codes) ? array_values(array_filter($codes, 'is_string')) : [];
+    }
+
+    /**
+     * Проверяет live modifier specs строки инвентаря.
      *
      * @param CharacterRuleSlice $slice Срез правил.
      * @param mixed $codes Коды модификаторов.
      *
-     * @return array<int, ItemModifierSpec> Specs.
+     * @return void
      *
      * @throws GameInvalidException Если коды или spec битые.
      */
-    private function modifierSpecs(CharacterRuleSlice $slice, mixed $codes): array
+    private function assertModifiers(CharacterRuleSlice $slice, mixed $codes): void
     {
         if ($codes === null || $codes === []) {
-            return [];
+            return;
         }
 
         if (!is_array($codes)) {
             throw new GameInvalidException('Game strike item modifiers are invalid');
         }
 
-        $specs = [];
         foreach ($codes as $code) {
-            $specs[] = $this->modifierSpec($slice, $code);
+            $this->modifierSpec($slice, $code);
         }
-
-        return $specs;
     }
 
     /**

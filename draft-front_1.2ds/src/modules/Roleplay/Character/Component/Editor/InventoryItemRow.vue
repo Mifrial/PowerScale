@@ -112,7 +112,8 @@ const grantedEffects = computed(() =>
 const effectiveSpec = computed<ItemSpec | undefined>(() => {
   const spec = props.item.spec;
   if (!spec) return undefined;
-  const modifiers = props.selectedModifierRuleIds
+  const codes = [...new Set([...(props.grantedModifierRuleIds ?? []), ...props.selectedModifierRuleIds])];
+  const modifiers = codes
     .map((id) => props.rules.find((rule) => rule.code === id))
     .filter((rule): rule is Rule => rule !== undefined);
 
