@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Scene\Service\ElementKind;
 
 use Mifrial\Roleplay\Scene\Exception\SceneInvalidException;
-use Mifrial\Roleplay\Scene\Interface\IElementPropsNormalizer;
 use Mifrial\Roleplay\Scene\Service\SceneElementShapeValues;
 use Mifrial\Roleplay\Scene\Service\SceneSaveFields;
 use Mifrial\Roleplay\Scene\Service\SceneSaveFileResolver;
@@ -13,7 +12,7 @@ use Mifrial\Roleplay\Scene\Service\SceneSaveFileResolver;
 /**
  * Свойства декора: поворот, масштаб, обзор, основание и силуэт.
  */
-final class DecorElementProps implements IElementPropsNormalizer
+final class DecorElementProps extends AbstractElementProps
 {
     /**
      * Создаёт нормализатор.
@@ -25,10 +24,11 @@ final class DecorElementProps implements IElementPropsNormalizer
      * @return void
      */
     public function __construct(
-        private readonly SceneSaveFields $fields,
+        SceneSaveFields $fields,
         private readonly SceneSaveFileResolver $files,
         private readonly SceneElementShapeValues $shapes,
     ) {
+        parent::__construct($fields);
     }
 
     // phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter -- форма входит в контракт нормализатора.
@@ -49,33 +49,34 @@ final class DecorElementProps implements IElementPropsNormalizer
         $assetPublicId = $this->fields->optionalStringValue($props, 'assetPublicId', $path . '.assetPublicId');
         $fileRecord = $this->files->resolve($assetPublicId, $path . '.assetPublicId');
 
+        return [
+            'props' => $this->decorProps($props, $path),
+            'assetFileId' => $fileRecord?->getId(),
+        ];
+    }
+
+    // phpcs:enable Generic.CodeAnalysis.UnusedFunctionParameter
+
+    /**
+     * Свойства декора без ассета.
+     *
+     * @param array<string|int, mixed> $props Свойства.
+     * @param string $path Путь.
+     *
+     * @return array<string, mixed> Свойства.
+     *
+     * @throws SceneInvalidException Если основание или силуэт недопустимы.
+     */
+    private function decorProps(array $props, string $path): array
+    {
         $normalized = [
             'rotation' => $this->fields->intOrDefault($props, 'rotation', $path . '.rotation', 0, 0, 359),
             'scale' => $this->fields->intOrDefault($props, 'scale', $path . '.scale', 100, 1, 1000),
             'baseRadius' => $this->fields->intOrDefault($props, 'baseRadius', $path . '.baseRadius', 30, 1, 200),
-            'sightRadius' => $this->fields->intOrDefault(
-                $props,
-                'sightRadius',
-                $path . '.sightRadius',
-                45,
-                1,
-                400,
-            ),
-            'sightBottom' => $this->fields->intOrDefault(
-                $props,
-                'sightBottom',
-                $path . '.sightBottom',
-                0,
-                0,
-                400,
-            ),
-            'blocksVision' => $this->fields->boolOrDefault(
-                $props,
-                'blocksVision',
-                $path . '.blocksVision',
-                true,
-            ),
-            'label' => $this->fields->label($props, $path . '.label'),
+            'sightRadius' => $this->fields->intOrDefault($props, 'sightRadius', $path . '.sightRadius', 45, 1, 400),
+            'sightBottom' => $this->fields->intOrDefault($props, 'sightBottom', $path . '.sightBottom', 0, 0, 400),
+            'blocksVision' => $this->boolOrDefault($props, 'blocksVision', $path . '.blocksVision', true),
+            'label' => $this->label($props, $path . '.label'),
         ];
 
         $footprint = $this->footprintValue($props, 'footprint', $path . '.footprint');
@@ -88,13 +89,8 @@ final class DecorElementProps implements IElementPropsNormalizer
             $normalized['silhouette'] = $silhouette;
         }
 
-        return [
-            'props' => $normalized,
-            'assetFileId' => $fileRecord?->getId(),
-        ];
+        return $normalized;
     }
-
-    // phpcs:enable Generic.CodeAnalysis.UnusedFunctionParameter
 
     /**
      * Основание декора: круг или локальный полигон в единицах сцены.
@@ -116,25 +112,52 @@ final class DecorElementProps implements IElementPropsNormalizer
         $value = $this->fields->arrayValue($props, $key, $path);
         $shape = $this->fields->stringValue($value, 'shape', $path . '.shape');
 
-        if ($shape === 'circle') {
-            $normalized = [
-                'shape' => 'circle',
-                'radius' => $this->fields->intValue($value, 'radius', $path . '.radius', 1, 100000),
-            ];
-            $offset = $this->offsetValue($value, $path);
-            if ($offset !== null) {
-                $normalized['offset'] = $offset;
-            }
+        return match ($shape) {
+            'circle' => $this->circleFootprint($value, $path),
+            'polygon' => $this->polygonFootprint($value, $path),
+            default => throw new SceneInvalidException($path . '.shape is invalid'),
+        };
+    }
 
-            return $normalized;
+    /**
+     * Круглое основание.
+     *
+     * @param array<string|int, mixed> $value Основание.
+     * @param string $path Путь.
+     *
+     * @return array<string, mixed> Основание.
+     *
+     * @throws SceneInvalidException Если смещение недопустимо.
+     */
+    private function circleFootprint(array $value, string $path): array
+    {
+        $normalized = [
+            'shape' => 'circle',
+            'radius' => $this->fields->intValue($value, 'radius', $path . '.radius', 1, 100000),
+        ];
+        $offset = $this->offsetValue($value, $path);
+        if ($offset !== null) {
+            $normalized['offset'] = $offset;
         }
 
-        if ($shape !== 'polygon') {
-            throw new SceneInvalidException($path . '.shape is invalid');
-        }
+        return $normalized;
+    }
 
+    /**
+     * Полигональное основание.
+     *
+     * @param array<string|int, mixed> $value Основание.
+     * @param string $path Путь.
+     *
+     * @return array<string, mixed> Основание.
+     *
+     * @throws SceneInvalidException Если точки, ручки или смещение недопустимы.
+     */
+    private function polygonFootprint(array $value, string $path): array
+    {
         $points = $this->shapes->normalizeLocalPoints($value, $path);
         $normalized = ['shape' => 'polygon', 'points' => $points];
+
         $handles = $this->shapes->normalizeHandles($value, $path, count($points));
         if ($handles !== null) {
             $normalized['handles'] = $handles;

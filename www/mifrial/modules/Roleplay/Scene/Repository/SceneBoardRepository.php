@@ -64,49 +64,17 @@ final class SceneBoardRepository
      * Вставляет поле.
      *
      * @param int $locationId Локация.
-     * @param string $name Имя.
-     * @param int $sortOrder Порядок.
-     * @param int|null $baseFileId Подложка.
-     * @param int|null $baseFileWidth Ширина подложки.
-     * @param int|null $baseFileHeight Высота подложки.
-     * @param int $boundWidth Логическая ширина.
-     * @param int $boundHeight Логическая высота.
-     * @param int $occupancyCell Клетка occupancy.
-     * @param int $zQuantum Квант высоты.
-     * @param int $gridStep Шаг сетки.
+     * @param array<string, mixed> $fields Поля строки.
      *
      * @return int Id.
      *
      * @throws SceneInvalidException Если строка недопустима.
      */
-    public function add(
-        int $locationId,
-        string $name,
-        int $sortOrder,
-        ?int $baseFileId,
-        ?int $baseFileWidth,
-        ?int $baseFileHeight,
-        int $boundWidth,
-        int $boundHeight,
-        int $occupancyCell,
-        int $zQuantum,
-        int $gridStep,
-    ): int {
+    public function add(int $locationId, array $fields): int
+    {
         return $this->errors->insert(
             $this->boardRecords,
-            [
-                'location_id' => $locationId,
-                'name' => $name,
-                'sort_order' => $sortOrder,
-                'base_file_id' => $baseFileId,
-                'base_file_width' => $baseFileWidth,
-                'base_file_height' => $baseFileHeight,
-                'bound_width' => $boundWidth,
-                'bound_height' => $boundHeight,
-                'occupancy_cell' => $occupancyCell,
-                'z_quantum' => $zQuantum,
-                'grid_step' => $gridStep,
-            ],
+            ['location_id' => $locationId] + $fields,
             'Scene board is invalid',
         );
     }

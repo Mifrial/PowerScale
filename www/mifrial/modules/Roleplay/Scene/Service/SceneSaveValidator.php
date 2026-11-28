@@ -25,6 +25,7 @@ final class SceneSaveValidator
      * Создаёт валидатор.
      *
      * @param SceneSaveFields $fields Скалярные поля.
+     * @param SceneSaveRows $rows Списки строк снимка.
      * @param SceneSaveFileResolver $files Файлы подложек.
      * @param SceneElementValidator $elementValidator Элементы.
      * @param SceneBoardBounds $bounds Границы полей.
@@ -33,6 +34,7 @@ final class SceneSaveValidator
      */
     public function __construct(
         private readonly SceneSaveFields $fields,
+        private readonly SceneSaveRows $rows,
         private readonly SceneSaveFileResolver $files,
         private readonly SceneElementValidator $elementValidator,
         private readonly SceneBoardBounds $bounds,
@@ -57,7 +59,7 @@ final class SceneSaveValidator
         return $scene + [
             'boards' => $boards,
             'elements' => $this->elementValidator->validate(
-                $this->fields->rows($payload, 'elements', 'scene.elements'),
+                $this->rows->rows($payload, 'elements', 'scene.elements'),
                 $boards,
             ),
             'enclosures' => $this->enclosures($payload, $boundsById),
@@ -136,7 +138,7 @@ final class SceneSaveValidator
      */
     private function boards(array $payload, int $resolution): array
     {
-        $rows = $this->fields->rows($payload, 'boards', 'scene.boards');
+        $rows = $this->rows->rows($payload, 'boards', 'scene.boards');
         if ($rows === []) {
             throw new SceneInvalidException('scene.boards is empty');
         }
@@ -172,6 +174,26 @@ final class SceneSaveValidator
     private function boardRow(array $row, int $index, int $resolution, int $maxBounds): array
     {
         $path = 'boards[' . $index . ']';
+
+        return [
+            'id' => $this->fields->identifier($row, 'id', $path . '.id'),
+        ] + $this->boardFields($row, $path, $resolution, $maxBounds);
+    }
+
+    /**
+     * Поля строки поля.
+     *
+     * @param array<string|int, mixed> $row Строка.
+     * @param string $path Путь.
+     * @param int $resolution Разрешение локации.
+     * @param int $maxBounds Максимальная граница.
+     *
+     * @return array<string, mixed> Поля.
+     *
+     * @throws SceneInvalidException Если поле недопустимо.
+     */
+    private function boardFields(array $row, string $path, int $resolution, int $maxBounds): array
+    {
         $name = trim($this->fields->stringValue($row, 'name', $path . '.name'));
         if ($name === '' || mb_strlen($name) > 255) {
             throw new SceneInvalidException($path . '.name is invalid');
@@ -185,7 +207,6 @@ final class SceneSaveValidator
         $maxCell = max($boundWidth, $boundHeight);
 
         return [
-            'id' => $this->fields->identifier($row, 'id', $path . '.id'),
             'name' => $name,
             'sortOrder' => $this->fields->intOrDefault($row, 'sortOrder', $path . '.sortOrder', 0, 0, 1000000),
             'baseFileId' => $fileRecord?->getId(),
@@ -193,6 +214,24 @@ final class SceneSaveValidator
             'baseFileHeight' => $fileRecord?->getHeight(),
             'boundWidth' => $boundWidth,
             'boundHeight' => $boundHeight,
+        ] + $this->cellFields($row, $path, $defaultCell, $maxCell);
+    }
+
+    /**
+     * Клетка occupancy, квант высоты и шаг сетки.
+     *
+     * @param array<string|int, mixed> $row Строка.
+     * @param string $path Путь.
+     * @param int $defaultCell Клетка по умолчанию.
+     * @param int $maxCell Максимум клетки.
+     *
+     * @return array<string, int> Поля.
+     *
+     * @throws SceneInvalidException Если поле недопустимо.
+     */
+    private function cellFields(array $row, string $path, int $defaultCell, int $maxCell): array
+    {
+        return [
             'occupancyCell' => $this->fields->intOrDefault(
                 $row,
                 'occupancyCell',
@@ -225,7 +264,7 @@ final class SceneSaveValidator
      */
     private function enclosures(array $payload, array $boundsById): array
     {
-        $rows = $this->fields->rows($payload, 'enclosures', 'scene.enclosures');
+        $rows = $this->rows->rows($payload, 'enclosures', 'scene.enclosures');
         $childParents = [];
         $enclosures = [];
         foreach ($rows as $index => $row) {

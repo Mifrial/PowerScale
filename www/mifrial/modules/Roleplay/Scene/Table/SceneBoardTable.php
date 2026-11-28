@@ -36,8 +36,35 @@ final class SceneBoardTable extends SmartTableDefinition
      */
     protected function defineFields(): array
     {
-        $required = FieldSettings::fromOptions(['required' => true]);
         $now = FieldSettings::fromOptions(['required' => true, 'default' => DateTimeNow::instance()]);
+
+        return array_merge(
+            $this->layoutFields(),
+            $this->cellFields(),
+            [new DateTimeField('created_at', $now)],
+        );
+    }
+
+    /**
+     * Имя поля уникально внутри локации.
+     *
+     * @return array<int, array<int, string>> Кортежи.
+     */
+    protected function defineUniqueKeys(): array
+    {
+        return [
+            ['location_id', 'name'],
+        ];
+    }
+
+    /**
+     * Поля подложки и логических границ.
+     *
+     * @return array Список полей.
+     */
+    private function layoutFields(): array
+    {
+        $required = FieldSettings::fromOptions(['required' => true]);
 
         return [
             new IdField(),
@@ -54,6 +81,17 @@ final class SceneBoardTable extends SmartTableDefinition
             new IntField('base_file_height', FieldSettings::fromOptions([]), 1, 50000),
             new IntField('bound_width', FieldSettings::fromOptions(['required' => true]), 1, 1000000),
             new IntField('bound_height', FieldSettings::fromOptions(['required' => true]), 1, 1000000),
+        ];
+    }
+
+    /**
+     * Поля шага сетки и квантов.
+     *
+     * @return array Список полей.
+     */
+    private function cellFields(): array
+    {
+        return [
             new IntField(
                 'occupancy_cell',
                 FieldSettings::fromOptions(['required' => true, 'default' => 16]),
@@ -67,19 +105,6 @@ final class SceneBoardTable extends SmartTableDefinition
                 1000000,
             ),
             new IntField('grid_step', FieldSettings::fromOptions(['required' => true, 'default' => 0]), 0, 1000000),
-            new DateTimeField('created_at', $now),
-        ];
-    }
-
-    /**
-     * Имя поля уникально внутри локации.
-     *
-     * @return array<int, array<int, string>> Кортежи.
-     */
-    protected function defineUniqueKeys(): array
-    {
-        return [
-            ['location_id', 'name'],
         ];
     }
 }

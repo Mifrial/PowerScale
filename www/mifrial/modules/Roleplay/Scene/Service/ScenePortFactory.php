@@ -210,6 +210,7 @@ final class ScenePortFactory
 
         return new SceneSaveValidator(
             $fields,
+            new SceneSaveRows(),
             $files,
             new SceneElementValidator($fields, $bounds, $policy, $shapes),
             $bounds,

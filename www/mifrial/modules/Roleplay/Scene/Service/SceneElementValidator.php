@@ -98,15 +98,8 @@ final class SceneElementValidator
     private function elementRow(array $row, int $index, array $boundsById): array
     {
         $path = 'elements[' . $index . ']';
-        $boardId = $this->fields->identifier($row, 'boardId', $path . '.boardId');
-        if (!isset($boundsById[$boardId])) {
-            throw new SceneInvalidException($path . '.boardId is unknown');
-        }
-
-        $kind = $this->fields->stringValue($row, 'kind', $path . '.kind');
-        if (!in_array($kind, $this->policy->getKinds(), true)) {
-            throw new SceneInvalidException($path . '.kind is unknown');
-        }
+        $boardId = $this->elementBoardId($row, $path, $boundsById);
+        $kind = $this->elementKind($row, $path);
 
         $shape = $this->validateShape(
             $this->fields->arrayValue($row, 'shape', $path . '.shape'),
@@ -131,6 +124,47 @@ final class SceneElementValidator
             'targetBoardId' => $this->resolveTargetBoardId($row, $kind, $props['props'], $boardId, $boundsById, $path),
             'assetFileId' => $props['assetFileId'],
         ];
+    }
+
+    /**
+     * Поле элемента.
+     *
+     * @param array<string|int, mixed> $row Строка.
+     * @param string $path Путь.
+     * @param array<int, array{width: int, height: int}> $boundsById Границы полей.
+     *
+     * @return int Id поля.
+     *
+     * @throws SceneInvalidException Если поле неизвестно.
+     */
+    private function elementBoardId(array $row, string $path, array $boundsById): int
+    {
+        $boardId = $this->fields->identifier($row, 'boardId', $path . '.boardId');
+        if (!isset($boundsById[$boardId])) {
+            throw new SceneInvalidException($path . '.boardId is unknown');
+        }
+
+        return $boardId;
+    }
+
+    /**
+     * Тип элемента по политике.
+     *
+     * @param array<string|int, mixed> $row Строка.
+     * @param string $path Путь.
+     *
+     * @return string Тип.
+     *
+     * @throws SceneInvalidException Если тип не входит в политику.
+     */
+    private function elementKind(array $row, string $path): string
+    {
+        $kind = $this->fields->stringValue($row, 'kind', $path . '.kind');
+        if (!in_array($kind, $this->policy->getKinds(), true)) {
+            throw new SceneInvalidException($path . '.kind is unknown');
+        }
+
+        return $kind;
     }
 
     /**

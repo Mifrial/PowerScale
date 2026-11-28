@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Scene\Service\ElementKind;
 
 use Mifrial\Roleplay\Scene\Exception\SceneInvalidException;
-use Mifrial\Roleplay\Scene\Interface\IElementPropsNormalizer;
-use Mifrial\Roleplay\Scene\Service\SceneSaveFields;
 
 /**
  * Свойства препятствия: блокировка хода и обзора, высота, мебель и материал стены.
  */
-final class ObstacleElementProps implements IElementPropsNormalizer
+final class ObstacleElementProps extends AbstractElementProps
 {
     /**
      * Материал стены: тон полосы, её ребро и швы.
@@ -78,17 +76,6 @@ final class ObstacleElementProps implements IElementPropsNormalizer
     ];
 
     /**
-     * Создаёт нормализатор.
-     *
-     * @param SceneSaveFields $fields Скалярные поля.
-     *
-     * @return void
-     */
-    public function __construct(private readonly SceneSaveFields $fields)
-    {
-    }
-
-    /**
      * Нормализует свойства препятствия.
      *
      * @param array<string|int, mixed> $props Свойства.
@@ -101,20 +88,67 @@ final class ObstacleElementProps implements IElementPropsNormalizer
      */
     public function normalize(array $props, string $path, array $shape): array
     {
+        $furniture = $this->furnitureKind($props, $path);
+        $normalized = $this->baseProps($props, $path, $furniture);
+
+        if ($furniture !== null) {
+            $normalized = array_merge($normalized, $this->furnitureProps($props, $path, $furniture));
+        }
+
+        // Материал — только у стены-ленты: у стены сверху видна её полоса, и
+        // тон, ребро и швы задаются материалом. У прочих препятствий верх не
+        // рисуется, поэтому поле молча отбрасывается, как глубина у суши.
+        if (($shape['type'] ?? null) === 'wall') {
+            $normalized['material'] = $this->wallMaterial($props, $path);
+        }
+
+        return [
+            'props' => $normalized,
+            'assetFileId' => null,
+        ];
+    }
+
+    /**
+     * Подтип мебели препятствия.
+     *
+     * @param array<string|int, mixed> $props Свойства.
+     * @param string $path Путь.
+     *
+     * @return string|null Подтип или null для обычного препятствия.
+     *
+     * @throws SceneInvalidException Если подтип неизвестен.
+     */
+    private function furnitureKind(array $props, string $path): ?string
+    {
         $furniture = $this->fields->optionalStringValue($props, 'kind', $path . '.kind');
         if ($furniture !== null && !in_array($furniture, self::FURNITURE_KINDS, true)) {
             throw new SceneInvalidException($path . '.kind is unknown');
         }
 
+        return $furniture;
+    }
+
+    /**
+     * Блокировка хода и обзора, высота.
+     *
+     * @param array<string|int, mixed> $props Свойства.
+     * @param string $path Путь.
+     * @param string|null $furniture Подтип мебели.
+     *
+     * @return array<string, mixed> Свойства.
+     */
+    private function baseProps(array $props, string $path, ?string $furniture): array
+    {
         $defaults = $furniture === null ? null : self::FURNITURE_DEFAULTS[$furniture];
-        $normalized = [
-            'blocksMovement' => $this->fields->boolOrDefault(
+
+        return [
+            'blocksMovement' => $this->boolOrDefault(
                 $props,
                 'blocksMovement',
                 $path . '.blocksMovement',
                 $furniture === null ? true : $furniture !== 'rug',
             ),
-            'blocksVision' => $this->fields->boolOrDefault(
+            'blocksVision' => $this->boolOrDefault(
                 $props,
                 'blocksVision',
                 $path . '.blocksVision',
@@ -129,62 +163,109 @@ final class ObstacleElementProps implements IElementPropsNormalizer
                 100000,
             ),
         ];
+    }
 
-        if ($furniture !== null) {
-            $normalized['kind'] = $furniture;
-            $material = $this->fields->stringOrDefault(
-                $props,
-                'material',
-                $path . '.material',
-                $defaults['material'],
-            );
-            if (!in_array($material, self::FURNITURE_MATERIALS, true)) {
-                throw new SceneInvalidException($path . '.material is unknown');
-            }
-
-            $normalized['material'] = $material;
-
-            $color = $this->fields->optionalStringValue($props, 'color', $path . '.color');
-            if ($color !== null) {
-                $normalized['color'] = $this->normalizeHexColor($color, $path . '.color');
-            }
-
-            if ($furniture === 'rug') {
-                $accentColor = $this->fields->optionalStringValue($props, 'accentColor', $path . '.accentColor');
-                if ($accentColor !== null) {
-                    $normalized['accentColor'] = $this->normalizeHexColor(
-                        $accentColor,
-                        $path . '.accentColor',
-                    );
-                }
-
-                $pattern = $this->fields->optionalStringValue($props, 'pattern', $path . '.pattern');
-                if ($pattern !== null) {
-                    if (!in_array($pattern, self::RUG_PATTERNS, true)) {
-                        throw new SceneInvalidException($path . '.pattern is unknown');
-                    }
-
-                    $normalized['pattern'] = $pattern;
-                }
-            }
-        }
-
-        // Материал — только у стены-ленты: у стены сверху видна её полоса, и
-        // тон, ребро и швы задаются материалом. У прочих препятствий верх не
-        // рисуется, поэтому поле молча отбрасывается, как глубина у суши.
-        if (($shape['type'] ?? null) === 'wall') {
-            $material = $this->fields->stringOrDefault($props, 'material', $path . '.material', 'plaster');
-            if (!in_array($material, self::WALL_MATERIALS, true)) {
-                throw new SceneInvalidException($path . '.material is unknown');
-            }
-
-            $normalized['material'] = $material;
-        }
-
-        return [
-            'props' => $normalized,
-            'assetFileId' => null,
+    /**
+     * Свойства мебели: подтип, материал и цвет.
+     *
+     * @param array<string|int, mixed> $props Свойства.
+     * @param string $path Путь.
+     * @param string $furniture Подтип мебели.
+     *
+     * @return array<string, mixed> Свойства.
+     *
+     * @throws SceneInvalidException Если свойства недопустимы.
+     */
+    private function furnitureProps(array $props, string $path, string $furniture): array
+    {
+        $normalized = [
+            'kind' => $furniture,
+            'material' => $this->furnitureMaterial($props, $path, self::FURNITURE_DEFAULTS[$furniture]['material']),
         ];
+
+        $color = $this->fields->optionalStringValue($props, 'color', $path . '.color');
+        if ($color !== null) {
+            $normalized['color'] = $this->normalizeHexColor($color, $path . '.color');
+        }
+
+        if ($furniture === 'rug') {
+            $normalized = array_merge($normalized, $this->rugProps($props, $path));
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Материал мебели.
+     *
+     * @param array<string|int, mixed> $props Свойства.
+     * @param string $path Путь.
+     * @param string $default Умолчание подтипа.
+     *
+     * @return string Материал.
+     *
+     * @throws SceneInvalidException Если материал неизвестен.
+     */
+    private function furnitureMaterial(array $props, string $path, string $default): string
+    {
+        $material = $this->stringOrDefault($props, 'material', $path . '.material', $default);
+        if (!in_array($material, self::FURNITURE_MATERIALS, true)) {
+            throw new SceneInvalidException($path . '.material is unknown');
+        }
+
+        return $material;
+    }
+
+    /**
+     * Дополнительные свойства ковра: акцентный цвет и узор.
+     *
+     * @param array<string|int, mixed> $props Свойства.
+     * @param string $path Путь.
+     *
+     * @return array<string, mixed> Свойства.
+     *
+     * @throws SceneInvalidException Если узор неизвестен.
+     */
+    private function rugProps(array $props, string $path): array
+    {
+        $normalized = [];
+        $accentColor = $this->fields->optionalStringValue($props, 'accentColor', $path . '.accentColor');
+        if ($accentColor !== null) {
+            $normalized['accentColor'] = $this->normalizeHexColor($accentColor, $path . '.accentColor');
+        }
+
+        $pattern = $this->fields->optionalStringValue($props, 'pattern', $path . '.pattern');
+        if ($pattern === null) {
+            return $normalized;
+        }
+
+        if (!in_array($pattern, self::RUG_PATTERNS, true)) {
+            throw new SceneInvalidException($path . '.pattern is unknown');
+        }
+
+        $normalized['pattern'] = $pattern;
+
+        return $normalized;
+    }
+
+    /**
+     * Материал стены-ленты.
+     *
+     * @param array<string|int, mixed> $props Свойства.
+     * @param string $path Путь.
+     *
+     * @return string Материал.
+     *
+     * @throws SceneInvalidException Если материал неизвестен.
+     */
+    private function wallMaterial(array $props, string $path): string
+    {
+        $material = $this->stringOrDefault($props, 'material', $path . '.material', 'plaster');
+        if (!in_array($material, self::WALL_MATERIALS, true)) {
+            throw new SceneInvalidException($path . '.material is unknown');
+        }
+
+        return $material;
     }
 
     /**

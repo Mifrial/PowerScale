@@ -7,7 +7,7 @@ namespace Mifrial\Roleplay\Scene\Service;
 use Mifrial\Roleplay\Scene\Exception\SceneInvalidException;
 
 /**
- * Разбор и проверка скалярных полей снимка локации.
+ * Разбор и проверка скалярных полей снимка документа сцены.
  *
  * Ошибки содержат путь к полю (`boards[3].name`), чтобы UI подсветил объект.
  */
@@ -130,66 +130,6 @@ final class SceneSaveFields
     }
 
     /**
-     * Строка с умолчанием.
-     *
-     * @param array<string|int, mixed> $row Строка.
-     * @param string $key Ключ.
-     * @param string $path Путь.
-     * @param string $default Умолчание.
-     *
-     * @return string Значение.
-     *
-     * @throws SceneInvalidException Если значение не строка.
-     */
-    public function stringOrDefault(array $row, string $key, string $path, string $default): string
-    {
-        $value = $this->optionalStringValue($row, $key, $path);
-
-        return $value ?? $default;
-    }
-
-    /**
-     * Bool с умолчанием.
-     *
-     * @param array<string|int, mixed> $row Строка.
-     * @param string $key Ключ.
-     * @param string $path Путь.
-     * @param bool $default Умолчание.
-     *
-     * @return bool Значение.
-     *
-     * @throws SceneInvalidException Если значение не bool.
-     */
-    public function boolOrDefault(array $row, string $key, string $path, bool $default): bool
-    {
-        if (!array_key_exists($key, $row) || $row[$key] === null) {
-            return $default;
-        }
-
-        return $this->boolValue($row, $key, $path);
-    }
-
-    /**
-     * Подпись элемента.
-     *
-     * @param array<string|int, mixed> $row Строка.
-     * @param string $path Путь.
-     *
-     * @return string Подпись.
-     *
-     * @throws SceneInvalidException Если подпись слишком длинная.
-     */
-    public function label(array $row, string $path): string
-    {
-        $label = $this->optionalStringValue($row, 'label', $path) ?? '';
-        if (mb_strlen($label) > 255) {
-            throw new SceneInvalidException($path . ' is too long');
-        }
-
-        return $label;
-    }
-
-    /**
      * Строковое поле.
      *
      * @param array<string|int, mixed> $row Строка.
@@ -290,35 +230,5 @@ final class SceneSaveFields
         }
 
         return $this->arrayValue($row, $key, $path);
-    }
-
-    /**
-     * Список строк снимка.
-     *
-     * @param array<string|int, mixed> $payload Тело.
-     * @param string $key Ключ.
-     * @param string $path Путь.
-     *
-     * @return array<int, array<string|int, mixed>> Строки.
-     *
-     * @throws SceneInvalidException Если это не list объектов.
-     */
-    public function rows(array $payload, string $key, string $path): array
-    {
-        $value = $payload[$key] ?? [];
-        if (!is_array($value) || !array_is_list($value)) {
-            throw new SceneInvalidException($path . ' is not a list');
-        }
-
-        $rows = [];
-        foreach ($value as $index => $row) {
-            if (!is_array($row)) {
-                throw new SceneInvalidException($path . '[' . $index . '] is not an object');
-            }
-
-            $rows[] = $row;
-        }
-
-        return $rows;
     }
 }

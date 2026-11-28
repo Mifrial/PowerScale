@@ -216,19 +216,7 @@ final class LocationDocumentStore implements ISceneDocumentStore
      */
     private function insertBoard(int $sceneId, array $board): int
     {
-        return $this->boardRepository->add(
-            $sceneId,
-            $board['name'],
-            $board['sortOrder'],
-            $board['baseFileId'],
-            $board['baseFileWidth'],
-            $board['baseFileHeight'],
-            $board['boundWidth'],
-            $board['boundHeight'],
-            $board['occupancyCell'],
-            $board['zQuantum'],
-            $board['gridStep'],
-        );
+        return $this->boardRepository->add($sceneId, $this->boardFields($board));
     }
 
     /**

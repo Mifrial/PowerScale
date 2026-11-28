@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Scene\Service\ElementKind;
 
 use Mifrial\Roleplay\Scene\Exception\SceneInvalidException;
-use Mifrial\Roleplay\Scene\Interface\IElementPropsNormalizer;
-use Mifrial\Roleplay\Scene\Service\SceneSaveFields;
 
 /**
  * Свойства опоры: вид, высота, отметка, поворот и скорость.
  */
-final class SupportElementProps implements IElementPropsNormalizer
+final class SupportElementProps extends AbstractElementProps
 {
     private const SUPPORT_KINDS = ['ground', 'deck', 'roof', 'tabletop', 'bridge', 'ramp', 'stairs'];
 
@@ -30,17 +28,6 @@ final class SupportElementProps implements IElementPropsNormalizer
 
     private const STAIR_MATERIALS = ['wood', 'stone', 'tile'];
 
-    /**
-     * Создаёт нормализатор.
-     *
-     * @param SceneSaveFields $fields Скалярные поля.
-     *
-     * @return void
-     */
-    public function __construct(private readonly SceneSaveFields $fields)
-    {
-    }
-
     // phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter -- форма входит в контракт нормализатора.
 
     /**
@@ -56,12 +43,79 @@ final class SupportElementProps implements IElementPropsNormalizer
      */
     public function normalize(array $props, string $path, array $shape): array
     {
-        $supportKind = $this->fields->stringOrDefault($props, 'kind', $path . '.kind', 'ground');
+        $supportKind = $this->supportKind($props, $path);
+
+        return [
+            'props' => $this->supportProps($props, $path, $supportKind),
+            'assetFileId' => null,
+        ];
+    }
+
+    // phpcs:enable Generic.CodeAnalysis.UnusedFunctionParameter
+
+    /**
+     * Вид опоры.
+     *
+     * @param array<string|int, mixed> $props Свойства.
+     * @param string $path Путь.
+     *
+     * @return string Вид.
+     *
+     * @throws SceneInvalidException Если вид неизвестен.
+     */
+    private function supportKind(array $props, string $path): string
+    {
+        $supportKind = $this->stringOrDefault($props, 'kind', $path . '.kind', 'ground');
         if (!in_array($supportKind, self::SUPPORT_KINDS, true)) {
             throw new SceneInvalidException($path . '.kind is unknown');
         }
 
-        $normalized = [
+        return $supportKind;
+    }
+
+    /**
+     * Свойства опоры с учётом вида.
+     *
+     * @param array<string|int, mixed> $props Свойства.
+     * @param string $path Путь.
+     * @param string $supportKind Вид опоры.
+     *
+     * @return array<string, mixed> Свойства.
+     */
+    private function supportProps(array $props, string $path, string $supportKind): array
+    {
+        $normalized = $this->baseProps($props, $path, $supportKind);
+
+        // Проходимая крыша — настил над домом, а не потолок. Признак есть
+        // только у крыши: остальные опоры и так проходимы.
+        if ($supportKind === 'roof') {
+            $normalized['walkable'] = $this->boolOrDefault(
+                $props,
+                'walkable',
+                $path . '.walkable',
+                false,
+            );
+        }
+
+        if ($supportKind === 'stairs') {
+            $normalized = array_merge($normalized, $this->stairProps($props, $path));
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Вид, высота, отметка, поворот и скорость опоры.
+     *
+     * @param array<string|int, mixed> $props Свойства.
+     * @param string $path Путь.
+     * @param string $supportKind Вид опоры.
+     *
+     * @return array<string, mixed> Свойства.
+     */
+    private function baseProps(array $props, string $path, string $supportKind): array
+    {
+        return [
             'kind' => $supportKind,
             'height' => $this->fields->intOrDefault($props, 'height', $path . '.height', 0, 0, 100000),
             'elevation' => $this->fields->intOrDefault($props, 'elevation', $path . '.elevation', 0, 0, 100000),
@@ -75,43 +129,32 @@ final class SupportElementProps implements IElementPropsNormalizer
                 10000,
             ),
         ];
+    }
 
-        // Проходимая крыша — настил над домом, а не потолок. Признак есть
-        // только у крыши: остальные опоры и так проходимы.
-        if ($supportKind === 'roof') {
-            $normalized['walkable'] = $this->fields->boolOrDefault(
-                $props,
-                'walkable',
-                $path . '.walkable',
-                false,
-            );
-        }
-
-        // Перила есть только у лестницы: у моста и съезда они всегда, а у
-        // остальных опор их нет. По умолчанию выключены: марш может идти в
-        // клетке стен, где полосы перил только сужают проход.
-        if ($supportKind === 'stairs') {
-            $normalized['railing'] = $this->fields->boolOrDefault(
-                $props,
-                'railing',
-                $path . '.railing',
-                false,
-            );
-            // Материал подложки: доски по умолчанию, как пол дома. У старых
-            // лестниц без поля подложка тоже деревянная.
-            $material = $this->fields->stringOrDefault($props, 'material', $path . '.material', 'wood');
-            if (!in_array($material, self::STAIR_MATERIALS, true)) {
-                throw new SceneInvalidException($path . '.material is unknown');
-            }
-
-            $normalized['material'] = $material;
+    /**
+     * Свойства лестницы.
+     *
+     * Перила по умолчанию выключены: марш может идти в клетке стен, где полосы
+     * перил только сужают проход. Материал подложки по умолчанию деревянный,
+     * как пол дома.
+     *
+     * @param array<string|int, mixed> $props Свойства.
+     * @param string $path Путь.
+     *
+     * @return array<string, mixed> Свойства лестницы.
+     *
+     * @throws SceneInvalidException Если материал неизвестен.
+     */
+    private function stairProps(array $props, string $path): array
+    {
+        $material = $this->stringOrDefault($props, 'material', $path . '.material', 'wood');
+        if (!in_array($material, self::STAIR_MATERIALS, true)) {
+            throw new SceneInvalidException($path . '.material is unknown');
         }
 
         return [
-            'props' => $normalized,
-            'assetFileId' => null,
+            'railing' => $this->boolOrDefault($props, 'railing', $path . '.railing', false),
+            'material' => $material,
         ];
     }
-
-    // phpcs:enable Generic.CodeAnalysis.UnusedFunctionParameter
 }
