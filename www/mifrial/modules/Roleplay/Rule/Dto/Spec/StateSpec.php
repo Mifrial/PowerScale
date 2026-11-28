@@ -41,6 +41,7 @@ final class StateSpec implements RuleSpec
      * @param array<int, \Mifrial\Roleplay\Rule\Dto\Spec\State\StateParameter> $parameters Схема параметров экземпляра.
      * @param array<int, \Mifrial\Roleplay\Rule\Dto\Spec\State\StateTickEffect> $ticks Тики.
      * @param int|null $checkDifficultySize Размер сложности проверки из `check_code`.
+     * @param MaimThresholds $maimThresholds Пороги последствий увечья.
      *
      * @return void
      */
@@ -70,6 +71,7 @@ final class StateSpec implements RuleSpec
         private readonly array $parameters = [],
         private readonly array $ticks = [],
         private readonly ?int $checkDifficultySize = null,
+        private readonly ?MaimThresholds $maimThresholds = null,
     ) {
     }
 
@@ -334,5 +336,15 @@ final class StateSpec implements RuleSpec
     public function getCheckDifficultySize(): ?int
     {
         return $this->checkDifficultySize;
+    }
+
+    /**
+     * Пороги последствий увечья.
+     *
+     * @return MaimThresholds Пороги; нет поля — умолчания движка.
+     */
+    public function getMaimThresholds(): MaimThresholds
+    {
+        return $this->maimThresholds ?? MaimThresholds::defaults();
     }
 }

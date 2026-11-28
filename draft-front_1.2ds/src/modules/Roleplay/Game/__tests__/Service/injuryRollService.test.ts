@@ -5,6 +5,7 @@ import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import { ruleCatalog } from '@/modules/Roleplay/Rule/Mock/mockRules';
 import { fetchMechanics } from '@/modules/Roleplay/Mechanic/Mock/mockMechanics';
 import { damageTypeHooksService } from '@/modules/Roleplay/Game/Service/Instance/damageTypeHooksService';
+import { MAIM_THRESHOLD_DEFAULTS } from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
 
 import { injuryRollService } from '@/modules/Roleplay/Game/Service/Instance/injuryRollService';
 
@@ -166,6 +167,28 @@ describe('типы урона и увечье', () => {
     expect(result.injury?.disfiguring).toBe(true);
     expect(result.injury?.lethal).toBe(false);
     expect(result.injury?.heal).toBeUndefined();
+  });
+
+  it('сдвиг permanent_fives требует ещё одну пятёрку', async () => {
+    const mechanics = await fetchMechanics();
+    const thresholds = { ...MAIM_THRESHOLD_DEFAULTS, permanent_fives: 2 };
+    const oneFive = injuryRollService.rollInjury(
+      { leftoverDamage: 0, woundStrength: 0, endurance: 1, exhaustion: 0, attackSr: 0, difficulty: 20 },
+      rngFromFaces([6, 6, 5, 3]),
+      ruleCatalog,
+      mechanics,
+      thresholds,
+    );
+    expect(oneFive.injury?.permanent).toBe(false);
+
+    const twoFives = injuryRollService.rollInjury(
+      { leftoverDamage: 0, woundStrength: 0, endurance: 1, exhaustion: 0, attackSr: 0, difficulty: 20 },
+      rngFromFaces([6, 6, 5, 5]),
+      ruleCatalog,
+      mechanics,
+      thresholds,
+    );
+    expect(twoFives.injury?.permanent).toBe(true);
   });
 
   it('колющий добавляет floor(РУ/2) к сложности, не к пулу; рубящий — помеха', async () => {

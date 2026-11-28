@@ -19,6 +19,8 @@ import { damageTypeHooksService } from '@/modules/Roleplay/Game/Service/Instance
 import { resolveInjuryProcedure } from '@/modules/Roleplay/Game/Utils/resolveInjuryProcedure';
 import { rollEngine } from '@/modules/Roleplay/Game/Service/Roll/Instance/rollEngine';
 import { rollPoolDefaults } from '@/modules/Roleplay/Game/Utils/initiativeRoll';
+import { MAIM_THRESHOLD_DEFAULTS } from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
+import type { MaimThresholds } from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
 
 import type { InjuryRollInput } from '@/modules/Roleplay/Game/Dto/InjuryRollInput';
 export class InjuryRollService {
@@ -112,15 +114,18 @@ export class InjuryRollService {
     return { diceCount: 1, dieFaces: 6, unit: 'years' };
   }
 
-  private flagsOf(faces: number[]): Pick<InjuryOutcome, 'permanent' | 'lethal' | 'disfiguring'> {
+  private flagsOf(
+    faces: number[],
+    thresholds: MaimThresholds = MAIM_THRESHOLD_DEFAULTS,
+  ): Pick<InjuryOutcome, 'permanent' | 'lethal' | 'disfiguring'> {
     const fours = faces.filter((face) => face === 4).length;
     const fives = faces.filter((face) => face === 5).length;
     const sixes = faces.filter((face) => face === 6).length;
 
     return {
-      lethal: sixes >= 3,
-      permanent: sixes >= 2 && fives >= 1,
-      disfiguring: sixes >= 2 && fours >= 1,
+      lethal: sixes >= thresholds.lethal_sixes,
+      permanent: sixes >= thresholds.permanent_sixes && fives >= thresholds.permanent_fives,
+      disfiguring: sixes >= thresholds.disfiguring_sixes && fours >= thresholds.disfiguring_fours,
     };
   }
 
@@ -155,7 +160,13 @@ export class InjuryRollService {
     };
   }
 
-  rollInjury(input: InjuryRollInput, rng: DiceRng, rules: Rule[], mechanics: Mechanic[]): DiceRollResult {
+  rollInjury(
+    input: InjuryRollInput,
+    rng: DiceRng,
+    rules: Rule[],
+    mechanics: Mechanic[],
+    thresholds: MaimThresholds = MAIM_THRESHOLD_DEFAULTS,
+  ): DiceRollResult {
     const procedure = resolveInjuryProcedure(rules, mechanics);
     const hooks = damageTypeHooksService.injuryHooksOf(
       damageTypeHooksService.resolveDamageTypeHooks(input.damageTypeCode, rules, mechanics),
@@ -199,7 +210,7 @@ export class InjuryRollService {
     const rating = rolled.totalSuccesses - difficulty;
     const passed = rating >= 0;
     const strength = passed ? 0 : -rating;
-    const flags = passed ? { permanent: false, lethal: false, disfiguring: false } : this.flagsOf(rolled.adjustedRolls);
+    const flags = passed ? { permanent: false, lethal: false, disfiguring: false } : this.flagsOf(rolled.adjustedRolls, thresholds);
     let heal: InjuryHealRoll | undefined;
     if (!flags.permanent && strength > 0) {
       const spec = this.healSpec(strength);

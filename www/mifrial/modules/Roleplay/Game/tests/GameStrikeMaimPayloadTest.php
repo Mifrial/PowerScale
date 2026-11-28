@@ -62,6 +62,33 @@ final class GameStrikeMaimPayloadTest extends TestCase
     }
 
     /**
+     * Постоянное увечье берётся из `injury` броска: текст и флаги.
+     *
+     * @return void
+     */
+    public function testMaimPayloadUsesInjuryFlags(): void
+    {
+        $roll = [
+            'rating' => -2,
+            'difficulty' => ['base' => 2, 'size' => 0],
+            'injury' => [
+                'strength' => 2,
+                'permanent' => true,
+                'temporary' => false,
+                'lethal' => true,
+                'disfiguring' => false,
+            ],
+        ];
+
+        $payload = $this->payload($roll);
+
+        self::assertSame('Цель получает постоянное увечье с силой 2.', $payload['text']);
+        self::assertTrue($payload['details']['injury']['permanent']);
+        self::assertFalse($payload['details']['injury']['temporary']);
+        self::assertTrue($payload['details']['injury']['lethal']);
+    }
+
+    /**
      * @param array<string, mixed> $roll Бросок проверки.
      *
      * @return array<string, mixed> Вложение.

@@ -13,6 +13,7 @@ use Mifrial\Roleplay\Mechanic\Interface\IBluntUnconscious;
 use Mifrial\Roleplay\Mechanic\Interface\IDamageAsWounds;
 use Mifrial\Roleplay\Mechanic\Interface\IInjuryExtraDice;
 use Mifrial\Roleplay\Mechanic\Interface\IMechanicHandler;
+use Mifrial\Roleplay\Rule\Dto\Spec\MaimThresholds;
 use Mifrial\Roleplay\Rule\Exception\RuleInvalidException;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
@@ -144,12 +145,25 @@ final class GameStrikeConsequenceRules
     /**
      * Срок увечья по силе. Та же карта, что у проверки увечья на фронте.
      *
-     * @param int $strength Сила увечья.
+     * Постоянное увечье срока не имеет: срок не бросается и в sidecar не пишется.
      *
-     * @return array{permanent: bool, healTotal: int, healUnit: string}
+     * @param int $strength Сила увечья.
+     * @param array{permanent?: bool, lethal?: bool, disfiguring?: bool} $flags Флаги исхода.
+     *
+     * @return array{permanent: bool, lethal: bool, disfiguring: bool, healTotal?: int, healUnit?: string} Sidecar.
      */
-    public function maimSidecar(int $strength): array
+    public function maimSidecar(int $strength, array $flags = []): array
     {
+        $permanent = ($flags['permanent'] ?? false) === true;
+        $result = [
+            'permanent' => $permanent,
+            'lethal' => ($flags['lethal'] ?? false) === true,
+            'disfiguring' => ($flags['disfiguring'] ?? false) === true,
+        ];
+        if ($permanent) {
+            return $result;
+        }
+
         $spec = match (true) {
             $strength <= 1 => [1, 6, 'days'],
             $strength === 2 => [2, 6, 'days'],
@@ -163,7 +177,46 @@ final class GameStrikeConsequenceRules
             $total += random_int(1, $spec[1]);
         }
 
-        return ['permanent' => false, 'healTotal' => $total, 'healUnit' => $spec[2]];
+        return ['healTotal' => $total, 'healUnit' => $spec[2], ...$result];
+    }
+
+    /**
+     * Флаги исхода увечья по граням броска.
+     *
+     * Грани берутся после сброса преимуществ; при их отсутствии — сырые.
+     *
+     * @param array<string, mixed> $roll Бросок проверки.
+     * @param MaimThresholds $thresholds Эффективные пороги.
+     *
+     * @return array{permanent: bool, lethal: bool, disfiguring: bool} Флаги.
+     */
+    public function maimFlags(array $roll, MaimThresholds $thresholds): array
+    {
+        $faces = is_array($roll['adjustedRolls'] ?? null) ? $roll['adjustedRolls'] : [];
+        if ($faces === []) {
+            $faces = is_array($roll['faces'] ?? null) ? $roll['faces'] : [];
+        }
+
+        $fours = 0;
+        $fives = 0;
+        $sixes = 0;
+        foreach ($faces as $face) {
+            if ($face === 4) {
+                $fours++;
+            } elseif ($face === 5) {
+                $fives++;
+            } elseif ($face === 6) {
+                $sixes++;
+            }
+        }
+
+        return [
+            'permanent' => $sixes >= $thresholds->getPermanentSixes()
+                && $fives >= $thresholds->getPermanentFives(),
+            'lethal' => $sixes >= $thresholds->getLethalSixes(),
+            'disfiguring' => $sixes >= $thresholds->getDisfiguringSixes()
+                && $fours >= $thresholds->getDisfiguringFours(),
+        ];
     }
 
     /**

@@ -13,6 +13,7 @@ import { DAMAGE_TYPE_LABELS } from '@/modules/Roleplay/Rule/Constant/DamageType/
 import { WEAPON_ACTION_GENITIVE } from '@/modules/Roleplay/Rule/Constant/Item/WEAPON_ACTION_GENITIVE';
 import { WEAPON_PROFILE_TYPES } from '@/modules/Roleplay/Rule/Constant/Item/WEAPON_PROFILE_TYPES';
 import { LIGHTING_LEVEL_LABELS } from '@/modules/Roleplay/Rule/Constant/Lighting/LIGHTING_LEVEL_LABELS';
+import { MAIM_THRESHOLD_LABELS } from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
 
 export class RuleViewLabelService {
   ruleName(rules: Rule[], code: string): string {
@@ -236,6 +237,8 @@ export class RuleViewLabelService {
         return `Преимущество на проверки (${grant.check_codes.join(', ') || '—'}): ${grant.amount >= 0 ? '+' : ''}${grant.amount}`;
       case 'check_efficiency':
         return `Эффективность проверок (${grant.check_codes.join(', ') || '—'}): ${grant.amount >= 0 ? '+' : ''}${grant.amount}`;
+      case 'injury_threshold_adjust':
+        return `Порог увечья (${MAIM_THRESHOLD_LABELS[grant.threshold] ?? grant.threshold}): ${grant.amount >= 0 ? '+' : ''}${grant.amount}`;
       case 'money':
         return `Стартовый капитал: ${grant.fixed} гз или ${grant.percent}% от лимита (${grant.apply === 'max' ? 'большее' : 'меньшее'})`;
     }

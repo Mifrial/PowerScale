@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterMaimThresholds;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Mechanic\Interface\IMechanicHandler;
@@ -466,13 +467,33 @@ final class GameStrikeConsequenceEffects
         $difficulty = max($delta, intdiv($wound, 2)) + $this->calc->getInjuryExtra($hooks, $success);
         $maim = $this->will->maim($slice, $sheet, $difficulty, $hooks);
         $strength = is_int($maim['rating'] ?? null) && $maim['rating'] < 0 ? -$maim['rating'] : 0;
+        $code = $this->states->single($slice, 'maim');
+        $thresholds = (new CharacterMaimThresholds())->resolve(
+            $slice,
+            $sheet,
+            $this->states->spec($slice, $code)->getMaimThresholds(),
+        );
+        $flags = $strength > 0
+            ? $this->calc->maimFlags($maim, $thresholds)
+            : ['permanent' => false, 'lethal' => false, 'disfiguring' => false];
+        $maim['injury'] = [
+            'strength' => $strength,
+            'permanent' => $flags['permanent'],
+            'temporary' => $strength > 0 && !$flags['permanent'],
+            'lethal' => $flags['lethal'],
+            'disfiguring' => $flags['disfiguring'],
+            'rating' => is_int($maim['rating'] ?? null) ? $maim['rating'] : 0,
+            'difficulty' => is_array($maim['difficulty'] ?? null) && is_int($maim['difficulty']['base'] ?? null)
+                ? $maim['difficulty']['base']
+                : null,
+        ];
         $operations = [];
         if ($strength > 0) {
             $operations[] = [
                 'kind' => 'putState',
-                'stateRuleCode' => $this->states->single($slice, 'maim'),
+                'stateRuleCode' => $code,
                 'value' => $strength,
-                'maim' => $this->calc->maimSidecar($strength),
+                'maim' => $this->calc->maimSidecar($strength, $flags),
             ];
         }
 

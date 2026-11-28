@@ -9,6 +9,7 @@ import { attackDamageService } from '@/modules/Roleplay/Game/Service/Instance/at
 import type { IGameApi } from '@/modules/Roleplay/Game/Interface/IGameApi';
 import { formatInjuryReceivedMessage } from '@/modules/Roleplay/Game/Utils/injuryCheckMessage';
 import { injuryRollService } from '@/modules/Roleplay/Game/Service/Instance/injuryRollService';
+import { maimThresholdService } from '@/modules/Roleplay/Game/Service/Instance/maimThresholdService';
 import { stateRuntimeEffectsService } from '@/modules/Roleplay/Character/init';
 
 import type { InjuryInputFromAttack } from '@/modules/Roleplay/Game/Dto/InjuryInputFromAttack';
@@ -56,7 +57,8 @@ export class InjuryCheckService {
     const input = extras.length
       ? { ...args.input, advantages: [...(args.input.advantages ?? []), ...extras] }
       : args.input;
-    const roll = injuryRollService.rollInjury(input, args.rng ?? Math.random, args.rules, args.mechanics);
+    const thresholds = maimThresholdService.resolve(args.rules, args.targetVersion);
+    const roll = injuryRollService.rollInjury(input, args.rng ?? Math.random, args.rules, args.mechanics, thresholds);
     const injury = roll.injury;
     if (!injury) throw new Error('Нет исхода увечья');
     if (args.skipIfNoRoll && roll.rolls.length === 0) {

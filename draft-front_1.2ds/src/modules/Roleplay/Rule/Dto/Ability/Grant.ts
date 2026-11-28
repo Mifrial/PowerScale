@@ -4,6 +4,7 @@ import type { ScalarFormula } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFo
 import type { MagicStudyScope } from '@/modules/Roleplay/Rule/Enum/Ability/MagicStudyScope';
 import type { SenseStatus } from '@/modules/Roleplay/Rule/Enum/SenseStatus';
 import type { LightingLevel } from '@/modules/Roleplay/Rule/Enum/LightingLevel';
+import type { MaimThresholdKey } from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
 import type { StateModify } from '@/modules/Roleplay/Rule/Dto/State/StateModify';
 
 export type Grant =
@@ -136,6 +137,13 @@ export type Grant =
       amount: number;
       check_codes: string[];
       source_code?: string;
+      permanent?: boolean;
+    }
+  | {
+      /** Сдвиг порога последствий увечья: имя порога из `maim_thresholds`. */
+      type: 'injury_threshold_adjust';
+      threshold: MaimThresholdKey;
+      amount: number;
       permanent?: boolean;
     }
   | {

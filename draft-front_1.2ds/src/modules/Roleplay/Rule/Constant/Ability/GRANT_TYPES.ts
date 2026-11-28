@@ -19,5 +19,6 @@ export const GRANT_TYPES: { label: string; value: Grant['type'] }[] = [
   { label: 'Модификатор состояния', value: 'state_modify' },
   { label: 'Преимущество на проверку', value: 'check_advantage' },
   { label: 'Эффективность проверки', value: 'check_efficiency' },
+  { label: 'Сдвиг порога увечья', value: 'injury_threshold_adjust' },
   { label: 'Стартовый капитал (деньги)', value: 'money' },
 ];

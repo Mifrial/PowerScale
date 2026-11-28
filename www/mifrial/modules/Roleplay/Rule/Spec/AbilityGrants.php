@@ -12,6 +12,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CharacteristicModifyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CharacteristicParameterGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CheckAdvantageGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CheckEfficiencyGrant;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\InjuryThresholdAdjustGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ItemGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ItemModificationGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ItemRecordedSpellGrant;
@@ -28,6 +29,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SenseModifyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SkillStudyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\StateModifyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\StudyPaths;
+use Mifrial\Roleplay\Rule\Dto\Spec\MaimThresholds;
 use Mifrial\Roleplay\Rule\Exception\RuleSpecShapeException;
 
 /**
@@ -170,6 +172,7 @@ final class AbilityGrants
             'process_distance_multiplier' => self::distance($row, $permanent),
             'check_advantage' => self::advantage($row, $permanent),
             'check_efficiency' => self::efficiency($row, $permanent),
+            'injury_threshold_adjust' => self::injuryThreshold($row, $permanent),
             default => throw new RuleSpecShapeException('type'),
         };
     }
@@ -568,6 +571,30 @@ final class AbilityGrants
             SpecShape::int($row, 'amount'),
             SpecShape::stringList($row, 'check_codes'),
             SpecShape::optionalString($row, 'source_code'),
+            $permanent,
+        );
+    }
+
+    /**
+     * Сдвиг порога последствий увечья.
+     *
+     * @param array<string, mixed> $row Объект.
+     * @param bool $permanent Постоянный.
+     *
+     * @return InjuryThresholdAdjustGrant Грант.
+     *
+     * @throws RuleSpecShapeException Если имя порога неизвестно.
+     */
+    private static function injuryThreshold(array $row, bool $permanent): InjuryThresholdAdjustGrant
+    {
+        $threshold = SpecShape::string($row, 'threshold');
+        if (!in_array($threshold, MaimThresholds::names(), true)) {
+            throw new RuleSpecShapeException('threshold');
+        }
+
+        return new InjuryThresholdAdjustGrant(
+            $threshold,
+            SpecShape::int($row, 'amount'),
             $permanent,
         );
     }

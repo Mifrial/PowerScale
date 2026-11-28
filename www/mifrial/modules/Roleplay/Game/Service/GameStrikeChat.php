@@ -126,17 +126,20 @@ final class GameStrikeChat
     public function getMaimPayload(string $target, array $roll, string $damageTypeName): array
     {
         $rating = is_int($roll['rating'] ?? null) ? $roll['rating'] : 0;
+        $injury = is_array($roll['injury'] ?? null) ? $roll['injury'] : [];
+        $permanent = ($injury['permanent'] ?? false) === true;
+        $strength = is_int($injury['strength'] ?? null) ? $injury['strength'] : ($rating < 0 ? -$rating : 0);
 
         return [
             'roll' => $roll,
-            'text' => $this->maimText($target, $rating),
+            'text' => $this->maimText($target, $rating, $permanent),
             'details' => [
                 'injury' => [
-                    'strength' => $rating < 0 ? -$rating : 0,
-                    'permanent' => false,
-                    'temporary' => true,
-                    'lethal' => false,
-                    'disfiguring' => false,
+                    'strength' => $strength,
+                    'permanent' => $permanent,
+                    'temporary' => ($injury['temporary'] ?? ($strength > 0 && !$permanent)) === true,
+                    'lethal' => ($injury['lethal'] ?? false) === true,
+                    'disfiguring' => ($injury['disfiguring'] ?? false) === true,
                     'rating' => $rating,
                     'difficulty' => is_array($roll['difficulty'] ?? null)
                         ? ($roll['difficulty']['base'] ?? null)
@@ -275,13 +278,15 @@ final class GameStrikeChat
      *
      * @return string Текст.
      */
-    private function maimText(string $target, int $rating): string
+    private function maimText(string $target, int $rating, bool $permanent = false): string
     {
         if ($rating >= 0) {
             return $target . ' не получает увечье.';
         }
 
-        return $target . ' получает временное увечье с силой ' . (-$rating) . '.';
+        $kind = $permanent ? 'постоянное' : 'временное';
+
+        return $target . ' получает ' . $kind . ' увечье с силой ' . (-$rating) . '.';
     }
 
     /**

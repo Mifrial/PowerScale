@@ -20,6 +20,7 @@ import { SCALAR_FORMULA_MODES } from '@/modules/Roleplay/Rule/Constant/Ability/S
 import { STATE_MODIFY_TARGETS } from '@/modules/Roleplay/Rule/Constant/State/STATE_MODIFY_TARGETS';
 import { STATE_MODIFY_OPERATIONS } from '@/modules/Roleplay/Rule/Constant/State/STATE_MODIFY_OPERATIONS';
 import DecayEditor from '@/modules/Roleplay/Rule/Component/Editors/State/DecayEditor.vue';
+import { MAIM_THRESHOLD_KEYS, MAIM_THRESHOLD_LABELS } from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
 
 const props = defineProps<{
   modelValue: Grant;
@@ -77,6 +78,11 @@ function splitCodes(value: unknown): string[] {
 function isDecaySet(grant: Grant): boolean {
   return grant.type === 'state_modify' && grant.target === 'decay' && grant.operation === 'set';
 }
+
+const MAIM_THRESHOLD_OPTIONS = MAIM_THRESHOLD_KEYS.map((value) => ({
+  title: MAIM_THRESHOLD_LABELS[value],
+  value,
+}));
 </script>
 
 <template>
@@ -684,6 +690,28 @@ function isDecaySet(grant: Grant): boolean {
             )
           "
           label="Коды проверок"
+          density="compact"
+          hide-details
+        />
+      </template>
+
+      <template v-else-if="inner.type === 'injury_threshold_adjust'">
+        <v-select
+          :model-value="inner.threshold"
+          @update:model-value="patch('threshold', $event)"
+          :items="MAIM_THRESHOLD_OPTIONS"
+          item-title="title"
+          item-value="value"
+          label="Порог увечья"
+          density="compact"
+          hide-details
+        />
+        <ClampedNumberField
+          :model-value="inner.amount"
+          :min="-10"
+          :max="10"
+          @update:model-value="patch('amount', $event)"
+          label="Сдвиг"
           density="compact"
           hide-details
         />

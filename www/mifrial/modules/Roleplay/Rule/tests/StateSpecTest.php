@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Rule\Tests;
 
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Effect\ApplyStateEffect;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\InjuryThresholdAdjustGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\StateModifyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\CheckOutcome;
+use Mifrial\Roleplay\Rule\Dto\Spec\MaimThresholds;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\DamageOverTimeTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ParameterCheckTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateAddTick;
@@ -330,5 +332,69 @@ final class StateSpecTest extends TestCase
         self::assertNotNull($spec->getDefaultDecay());
         self::assertSame('fixed', $spec->getDefaultDecay()->getKind());
         self::assertSame(600, $spec->getDefaultDelay());
+    }
+
+    /**
+     * Пороги увечья: нет поля — умолчания, явные числа читаются.
+     *
+     * @return void
+     */
+    public function testMaimThresholdsAreParsed(): void
+    {
+        $base = RootSpecs::state(['value_type' => 'number', 'aggregation' => 'independent', 'maim' => true]);
+        self::assertSame(MaimThresholds::defaults()->toArray(), $base->getMaimThresholds()->toArray());
+
+        $explicit = RootSpecs::state([
+            'value_type' => 'number',
+            'aggregation' => 'independent',
+            'maim' => true,
+            'maim_thresholds' => [
+                'permanent_fives' => 2,
+                'lethal_sixes' => 4,
+            ],
+        ]);
+
+        self::assertSame(2, $explicit->getMaimThresholds()->getPermanentFives());
+        self::assertSame(4, $explicit->getMaimThresholds()->getLethalSixes());
+        self::assertSame(2, $explicit->getMaimThresholds()->getPermanentSixes());
+    }
+
+    /**
+     * Грант сдвига порога: имя порога проверяется.
+     *
+     * @return void
+     */
+    public function testInjuryThresholdGrantIsParsed(): void
+    {
+        $grants = AbilityGrants::flat([
+            'grants' => [[
+                'type' => 'injury_threshold_adjust',
+                'threshold' => 'permanent_fives',
+                'amount' => 1,
+            ]],
+        ]);
+
+        self::assertInstanceOf(InjuryThresholdAdjustGrant::class, $grants[0]);
+        self::assertSame('permanent_fives', $grants[0]->getThreshold());
+        self::assertSame(1, $grants[0]->getAmount());
+        self::assertTrue($grants[0]->isPermanent());
+    }
+
+    /**
+     * Неизвестный порог — отказ.
+     *
+     * @return void
+     */
+    public function testUnknownInjuryThresholdIsRejected(): void
+    {
+        $this->expectException(RuleSpecShapeException::class);
+
+        AbilityGrants::flat([
+            'grants' => [[
+                'type' => 'injury_threshold_adjust',
+                'threshold' => 'permanent_sevens',
+                'amount' => 1,
+            ]],
+        ]);
     }
 }

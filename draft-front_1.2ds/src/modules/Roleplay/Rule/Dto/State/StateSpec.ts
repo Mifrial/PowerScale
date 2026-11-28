@@ -1,6 +1,7 @@
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
 import type { StateParameter } from '@/modules/Roleplay/Rule/Dto/State/StateParameter';
 import type { StateTickEffect } from '@/modules/Roleplay/Rule/Dto/State/StateTickEffect';
+import type { MaimThresholds } from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
 
 export type StateValueType = 'flag' | 'number' | 'dimensional';
 
@@ -48,6 +49,8 @@ export interface StateSpec {
   damage_exhaustion?: boolean;
   /** Куда писать силу увечья. Нет флага — запись не ведётся. */
   maim?: boolean;
+  /** Пороги последствий увечья. Нет поля — умолчания движка. */
+  maim_thresholds?: MaimThresholds | null;
   /** Лежачее положение. Нет флага — поза его не читает и не пишет. */
   lying?: boolean;
   /** Шкала неустойчивости. Нет флага — прирост и снятие не ведутся. */

@@ -19,6 +19,7 @@ import type { BodyItemOverride, BodyPlanSpec } from '@/modules/Roleplay/Rule/Dto
 import type { CharacteristicSpec } from '@/modules/Roleplay/Rule/Dto/CharacteristicSpec';
 import type { ResourceSpec } from '@/modules/Roleplay/Rule/Dto/ResourceSpec';
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
+import { MAIM_THRESHOLD_KEYS } from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
 import type { PoisonSpec } from '@/modules/Roleplay/Rule/Dto/Poison/PoisonSpec';
 import type { AgeSpec } from '@/modules/Roleplay/Rule/Dto/Age/AgeSpec';
 import type { SenseSpec } from '@/modules/Roleplay/Rule/Dto/SenseSpec';
@@ -210,6 +211,7 @@ export class RuleValidationService {
 
       errors.push(...this.validateParameterBounds(rule, spec));
       errors.push(...this.validateGrantedBudget(rule, spec, rules));
+      errors.push(...this.validateInjuryThresholds(rule, spec));
       for (const key of this.abilitySpec.unsupportedKeys(spec, type)) {
         errors.push({
           ruleName: rule.name,
@@ -2776,6 +2778,33 @@ export class RuleValidationService {
           if (!parameters?.some((parameter) => parameter.code === grant.parameter_code)) {
             push(`параметр «${grant.parameter_code}» отсутствует у способности «${grant.ability_code}»`);
           }
+        }
+      }
+    }
+
+    return errors;
+  }
+
+  private validateInjuryThresholds(rule: Rule, spec: AbilitySpec): AbilityStructureError[] {
+    const errors: AbilityStructureError[] = [];
+    if (spec.type === 'group') return errors;
+
+    for (const entry of spec.grants ?? []) {
+      for (const grant of entry.grants ?? []) {
+        if (grant.type !== 'injury_threshold_adjust') continue;
+        if (!MAIM_THRESHOLD_KEYS.includes(grant.threshold)) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: `неизвестный порог увечья «${String(grant.threshold)}»`,
+          });
+        }
+        if (!Number.isInteger(grant.amount)) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'сдвиг порога увечья должен быть целым',
+          });
         }
       }
     }

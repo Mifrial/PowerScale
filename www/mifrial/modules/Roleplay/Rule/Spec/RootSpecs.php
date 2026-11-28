@@ -176,6 +176,7 @@ final class RootSpecs
             StateParameters::list($document),
             StateTicks::list($document),
             SpecShape::optionalInt($document, 'check_difficulty_size'),
+            MaimThresholdsSpec::fromDocument($document),
         );
     }
 

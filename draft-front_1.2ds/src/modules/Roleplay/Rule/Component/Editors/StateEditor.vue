@@ -13,6 +13,12 @@ import type { StateValueType } from '@/modules/Roleplay/Rule/Dto/State/StateSpec
 import type { StateAggregation } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
 import type { StateModify } from '@/modules/Roleplay/Rule/Dto/State/StateModify';
+import {
+  MAIM_THRESHOLD_DEFAULTS,
+  MAIM_THRESHOLD_KEYS,
+  MAIM_THRESHOLD_LABELS,
+} from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
+import type { MaimThresholdKey } from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
 
 const props = defineProps<{
   name: string;
@@ -46,10 +52,14 @@ function stateFromSpec(value: RuleSpec | null): StateSpec {
     icon_code: existing.icon_code ?? null,
     action_codes: existing.action_codes ?? [],
     check_code: existing.check_code ?? null,
+    check_difficulty_size: existing.check_difficulty_size ?? null,
     increase_check_code: existing.increase_check_code ?? null,
     damage_remainder: existing.damage_remainder === true,
     damage_exhaustion: existing.damage_exhaustion === true,
     maim: existing.maim === true,
+    maim_thresholds:
+      existing.maim_thresholds ??
+      (existing.maim === true ? { ...MAIM_THRESHOLD_DEFAULTS } : null),
     lying: existing.lying === true,
     unstable: existing.unstable === true,
     suppressed_state_codes: existing.suppressed_state_codes ?? [],
@@ -130,10 +140,16 @@ const specToEmit = computed<StateSpec>(() => ({
   icon_code: innerSpec.value.icon_code,
   ...(innerSpec.value.action_codes?.length ? { action_codes: innerSpec.value.action_codes } : {}),
   ...(innerSpec.value.check_code ? { check_code: innerSpec.value.check_code } : {}),
+  ...(typeof innerSpec.value.check_difficulty_size === 'number'
+    ? { check_difficulty_size: innerSpec.value.check_difficulty_size }
+    : {}),
   ...(innerSpec.value.increase_check_code ? { increase_check_code: innerSpec.value.increase_check_code } : {}),
   ...(innerSpec.value.damage_remainder ? { damage_remainder: true } : {}),
   ...(innerSpec.value.damage_exhaustion ? { damage_exhaustion: true } : {}),
   ...(innerSpec.value.maim ? { maim: true } : {}),
+  ...(innerSpec.value.maim && innerSpec.value.maim_thresholds
+    ? { maim_thresholds: innerSpec.value.maim_thresholds }
+    : {}),
   ...(innerSpec.value.lying ? { lying: true } : {}),
   ...(innerSpec.value.unstable ? { unstable: true } : {}),
   ...(innerSpec.value.suppressed_state_codes?.length
@@ -147,6 +163,19 @@ const specToEmit = computed<StateSpec>(() => ({
 }));
 
 watch(specToEmit, (value) => emit('update:spec', value), { deep: true, immediate: true });
+
+function thresholdValue(key: MaimThresholdKey): number {
+  return innerSpec.value.maim_thresholds?.[key] ?? MAIM_THRESHOLD_DEFAULTS[key];
+}
+
+function setThreshold(key: MaimThresholdKey, value: unknown): void {
+  const parsed = Number(value);
+  const next = Number.isFinite(parsed) ? Math.trunc(parsed) : MAIM_THRESHOLD_DEFAULTS[key];
+  innerSpec.value.maim_thresholds = {
+    ...(innerSpec.value.maim_thresholds ?? MAIM_THRESHOLD_DEFAULTS),
+    [key]: next,
+  };
+}
 
 function addEffect(): void {
   innerSpec.value.effects = innerSpec.value.effects ?? [];
@@ -303,6 +332,19 @@ function effectTitle(effect: StateEffect): string {
             class="mt-2"
           />
           <v-switch v-model="innerSpec.maim" label="Увечье" color="primary" hide-details class="mt-2" />
+          <div v-if="innerSpec.maim" class="d-flex flex-wrap ga-2 align-center mt-2">
+            <v-text-field
+              v-for="key in MAIM_THRESHOLD_KEYS"
+              :key="key"
+              :model-value="thresholdValue(key)"
+              :label="MAIM_THRESHOLD_LABELS[key]"
+              type="number"
+              density="compact"
+              hide-details
+              style="max-width: 190px"
+              @update:model-value="setThreshold(key, $event)"
+            />
+          </div>
           <v-switch v-model="innerSpec.lying" label="Лежачее положение" color="primary" hide-details class="mt-2" />
           <v-switch v-model="innerSpec.unstable" label="Неустойчивость" color="primary" hide-details class="mt-2" />
           <div v-if="innerSpec.value_type === 'number'" class="d-flex ga-2 align-center mt-2">

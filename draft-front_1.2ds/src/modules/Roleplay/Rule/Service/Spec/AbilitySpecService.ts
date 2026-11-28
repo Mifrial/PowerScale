@@ -306,6 +306,8 @@ export class AbilitySpecService {
         return { type: 'check_advantage', amount: 1, check_codes: [] };
       case 'check_efficiency':
         return { type: 'check_efficiency', amount: 1, check_codes: [] };
+      case 'injury_threshold_adjust':
+        return { type: 'injury_threshold_adjust', threshold: 'permanent_fives', amount: 1 };
       case 'money':
         return { type: 'money', fixed: 50, percent: 50, apply: 'max' };
     }
