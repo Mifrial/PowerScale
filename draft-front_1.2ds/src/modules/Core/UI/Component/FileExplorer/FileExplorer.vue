@@ -23,6 +23,8 @@ const props = withDefaults(
     rootDropCode?: string | null;
     /** Отступ панели инструментов от краёв карточки. */
     toolbarInset?: boolean;
+    /** Файлы, подсвеченные цветом primary (выбор без перетаскивания). */
+    selectedIds?: string[];
   }>(),
   {
     canDragFolders: false,
@@ -30,6 +32,7 @@ const props = withDefaults(
     canRemoveFiles: true,
     rootDropCode: null,
     toolbarInset: false,
+    selectedIds: () => [],
   },
 );
 
@@ -90,6 +93,11 @@ const sortedFiles = computed<ExplorerFile[]>(() =>
 const emptyText = computed(() =>
   props.files.length === 0 && childFolders.value.length === 0 ? props.labels.emptyText : '',
 );
+const selectedSet = computed(() => new Set(props.selectedIds));
+
+function isSelected(id: string): boolean {
+  return selectedSet.value.has(id);
+}
 
 function goUp(): void {
   active.value = parentCode.value;
@@ -324,6 +332,7 @@ function onRootDrop(event: DragEvent, code: string | null): void {
         <v-list-item
           class="file-row"
           :class="{
+            'file-row--selected': isSelected(file.id),
             'file-drop-before': isFileBefore(file.id),
             'file-drop-after': isFileAfter(file.id),
           }"
@@ -333,7 +342,7 @@ function onRootDrop(event: DragEvent, code: string | null): void {
           @drop.prevent="onFileDrop(file)"
         >
           <template #prepend>
-            <v-icon class="file-row__handle">mdi-drag-vertical</v-icon>
+            <v-icon v-if="canWrite" class="file-row__handle">mdi-drag-vertical</v-icon>
             <slot name="file-icon" :file="file">
               <v-icon>mdi-file-outline</v-icon>
             </slot>
@@ -388,6 +397,14 @@ function onRootDrop(event: DragEvent, code: string | null): void {
   position: relative;
   cursor: pointer;
   border-radius: 8px;
+}
+
+.file-row--selected {
+  background: rgba(var(--v-theme-primary), 0.14);
+}
+
+.file-row--selected .v-list-item-title {
+  color: rgb(var(--v-theme-primary));
 }
 
 .file-crumb {

@@ -17,6 +17,7 @@ use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcFolderRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcOrderRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
+use Mifrial\Roleplay\Game\Repository\GameNpcTagRepository;
 use Mifrial\Roleplay\Game\Repository\GameRepository;
 
 /**
@@ -37,12 +38,21 @@ final class GameNpcFolderPortFactory
     {
         $gateway = $this->smartTableGateway($serviceLocator);
         $access = $this->projectionAccess($serviceLocator, $gateway);
+        $npcRepository = new GameNpcRepository($gateway);
 
         return new GameNpcFolderHttp(
             $this->userAccess($serviceLocator),
             $access,
             $this->folders($gateway),
-            new GameNpcFolderCounts(new GameNpcRepository($gateway), $access),
+            new GameNpcFolderCounts(
+                $npcRepository,
+                $access,
+                new GameNpcCandidateSearch(
+                    $npcRepository,
+                    new GameNpcTagRepository($gateway),
+                    new GameNpcTagNormalizer(),
+                ),
+            ),
             new GameNpcRepository($gateway),
         );
     }

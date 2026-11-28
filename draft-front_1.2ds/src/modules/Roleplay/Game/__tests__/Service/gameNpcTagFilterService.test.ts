@@ -52,4 +52,12 @@ describe('GameNpcTagFilterService', () => {
   it('опция «Все папки» снимает фильтр', () => {
     expect(service.folderCodesOf(ALL_NPC_FOLDERS, [])).toBeUndefined();
   });
+
+  it('определяет активный текстовый фильтр или теги', () => {
+    expect(service.hasTextOrTags({})).toBe(false);
+    expect(service.hasTextOrTags({ q: '   ' })).toBe(false);
+    expect(service.hasTextOrTags({ tags: [] })).toBe(false);
+    expect(service.hasTextOrTags({ q: 'Шаша' })).toBe(true);
+    expect(service.hasTextOrTags({ tags: ['вор'] })).toBe(true);
+  });
 });

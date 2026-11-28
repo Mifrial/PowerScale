@@ -21,12 +21,14 @@ final class GameNpcFolderCounts
      *
      * @param GameNpcRepository $npcRepository Строки NPC.
      * @param GameProjectionAccess $projectionAccess Видимость NPC.
+     * @param GameNpcCandidateSearch $candidateSearch Отбор id по фильтру.
      *
      * @return void
      */
     public function __construct(
         private readonly GameNpcRepository $npcRepository,
         private readonly GameProjectionAccess $projectionAccess,
+        private readonly GameNpcCandidateSearch $candidateSearch,
     ) {
     }
 
@@ -35,17 +37,24 @@ final class GameNpcFolderCounts
      *
      * @param GameRecord $game Игра.
      * @param int $actorUserId Актор.
+     * @param string $query Подстрока по имени и тегам.
+     * @param array<mixed> $tags Точные теги (AND).
      *
      * @return array<string, int> Код папки => число NPC.
      *
      * @throws GameInvalidException Если строка битая.
      */
-    public function countForGame(GameRecord $game, int $actorUserId): array
+    public function countForGame(GameRecord $game, int $actorUserId, string $query = '', array $tags = []): array
     {
+        $candidateIds = $this->candidateSearch->findIds($game->getId(), $tags, $query);
+        if ($candidateIds === []) {
+            return [];
+        }
+
         $counts = [];
         $cursor = 0;
         while (true) {
-            $rows = $this->npcRepository->getListAfter($game->getId(), $cursor, self::BATCH_SIZE);
+            $rows = $this->npcRepository->getListAfter($game->getId(), $cursor, self::BATCH_SIZE, $candidateIds);
             if ($rows === []) {
                 break;
             }

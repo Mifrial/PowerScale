@@ -42,6 +42,8 @@ const props = withDefaults(
     error?: string | null;
     /** Нет доступа или сущность удалена: показываем «Объект скрыт» вместо листа. */
     hidden?: boolean;
+    /** Поверх вложенных модалок хоста: слайдер выбора НПС открывает деталку выше себя. */
+    zIndex?: number;
   }>(),
   {
     icon: 'mdi-account',
@@ -66,6 +68,7 @@ const props = withDefaults(
     loading: false,
     error: null,
     hidden: false,
+    zIndex: 2000,
   },
 );
 
@@ -88,6 +91,7 @@ watch(open, (value) => {
     max-width="1200px"
     :page-to="pageRoute"
     page-label="Открыть страницу"
+    :z-index="zIndex"
   >
     <template #header>
       <div class="detail-panel__header">

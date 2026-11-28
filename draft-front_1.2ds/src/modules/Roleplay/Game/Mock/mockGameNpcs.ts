@@ -3,6 +3,7 @@ import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
 import type { GameNpcRef } from '@/modules/Roleplay/Game/Dto/GameNpcRef';
 import type { GameNpcFolder } from '@/modules/Roleplay/Game/Dto/GameNpcFolder';
 import type { GameNpcFolderListResult } from '@/modules/Roleplay/Game/Dto/GameNpcFolderListResult';
+import type { GameNpcFolderCountFilter } from '@/modules/Roleplay/Game/Dto/GameNpcFolderCountFilter';
 import type { GameNpcListQuery } from '@/modules/Roleplay/Game/Dto/GameNpcListQuery';
 import type { MoveGameNpcToFolderData } from '@/modules/Roleplay/Game/Dto/MoveGameNpcToFolderData';
 import type { ReorderGameNpcData } from '@/modules/Roleplay/Game/Dto/ReorderGameNpcData';
@@ -188,13 +189,26 @@ function foldersOfGame(gameId: number): GameNpcFolder[] {
 export async function fetchNpcFolders(
   gameId: number,
   withCounts = false,
+  filter: GameNpcFolderCountFilter = {},
   _signal?: AbortSignal,
 ): Promise<GameNpcFolderListResult> {
   await delay(80);
   const counts = new Map<string, number>();
   if (withCounts) {
+    const normalizedQuery = filter.query?.trim().toLocaleLowerCase() ?? '';
+    const selectedCodes = (filter.tags ?? []).map((tag) => tag.trim().toLocaleLowerCase()).filter(Boolean);
     for (const npc of gameNpcs) {
       if (npc.gameId !== gameId || !isVisibleToCurrentUser(npc)) continue;
+      const codes = npc.tags.map((tag) => tag.code.toLocaleLowerCase());
+      if (!selectedCodes.every((code) => codes.includes(code))) continue;
+      if (
+        normalizedQuery &&
+        ![npc.name, npc.shortDescription ?? '', ...npc.tags.flatMap((tag) => [tag.label, tag.code])].some((value) =>
+          value.toLocaleLowerCase().includes(normalizedQuery),
+        )
+      ) {
+        continue;
+      }
       const code = npc.folderCode ?? '';
       counts.set(code, (counts.get(code) ?? 0) + 1);
     }

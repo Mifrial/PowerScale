@@ -74,6 +74,7 @@ import type { GameNpcListItem } from '@/modules/Roleplay/Game/Dto/GameNpcListIte
 import type { GameNpcTag } from '@/modules/Roleplay/Game/Dto/GameNpcTag';
 import type { GameNpcFolder } from '@/modules/Roleplay/Game/Dto/GameNpcFolder';
 import type { GameNpcFolderListResult } from '@/modules/Roleplay/Game/Dto/GameNpcFolderListResult';
+import type { GameNpcFolderCountFilter } from '@/modules/Roleplay/Game/Dto/GameNpcFolderCountFilter';
 import type { GameNpcListQuery } from '@/modules/Roleplay/Game/Dto/GameNpcListQuery';
 import type { GameNpcListResult } from '@/modules/Roleplay/Game/Dto/GameNpcListResult';
 import type { BestiaryPackAttachment } from '@/modules/Roleplay/Game/Dto/BestiaryPackAttachment';
@@ -534,8 +535,22 @@ export class GameApi implements IGameApi {
     return result;
   }
 
-  async getNpcFolders(gameId: number, withCounts = false, signal?: AbortSignal): Promise<GameNpcFolderListResult> {
-    const data = await this.requireData<Record<string, unknown>>('game.getNpcFolders', { gameId, withCounts }, signal);
+  async getNpcFolders(
+    gameId: number,
+    withCounts = false,
+    filter?: GameNpcFolderCountFilter,
+    signal?: AbortSignal,
+  ): Promise<GameNpcFolderListResult> {
+    const data = await this.requireData<Record<string, unknown>>(
+      'game.getNpcFolders',
+      {
+        gameId,
+        withCounts,
+        ...(filter?.query === undefined ? {} : { query: filter.query }),
+        ...(filter?.tags === undefined || filter.tags.length === 0 ? {} : { tags: filter.tags }),
+      },
+      signal,
+    );
     const rows = Array.isArray(data.folders) ? data.folders : [];
 
     return { folders: rows.map((row) => this.npcFolderOf(row)) };

@@ -27,7 +27,7 @@ final class GameNpcList
      * @param GameNpcTagColorRepository $colorRepository Цвета тегов игры.
      * @param GameProjectionAccess $projectionAccess Доступ к игре и NPC.
      * @param IUserAccess $userAccess Актор.
-     * @param GameNpcTagNormalizer $normalizer Нормализация.
+     * @param GameNpcCandidateSearch $candidateSearch Отбор id по фильтру.
      *
      * @return void
      */
@@ -37,7 +37,7 @@ final class GameNpcList
         private readonly GameNpcTagColorRepository $colorRepository,
         private readonly GameProjectionAccess $projectionAccess,
         private readonly IUserAccess $userAccess,
-        private readonly GameNpcTagNormalizer $normalizer,
+        private readonly GameNpcCandidateSearch $candidateSearch,
     ) {
     }
 
@@ -61,7 +61,7 @@ final class GameNpcList
         );
         $limit = $this->assertLimit($input->limit);
         $cursor = $this->parseCursor($input->cursor);
-        $candidateIds = $this->candidateIds($game->getId(), $input->tags, $input->query);
+        $candidateIds = $this->candidateSearch->findIds($game->getId(), $input->tags, $input->query);
         $folderCodes = $this->folderCodes($input->folderCodes);
 
         $page = $this->collectPage($game, $actorUserId, $candidateIds, $folderCodes, $cursor, $limit);
@@ -75,43 +75,6 @@ final class GameNpcList
         }
 
         return $result;
-    }
-
-    /**
-     * Сужает id NPC по тегам (AND) и подстроке (OR по имени и тегам).
-     *
-     * @param int $gameId Игра.
-     * @param array<mixed> $rawTags Сырые теги.
-     * @param string $query Подстрока.
-     *
-     * @return array<int, int>|null Список id или null, если фильтра нет.
-     */
-    private function candidateIds(int $gameId, array $rawTags, string $query): ?array
-    {
-        $codes = array_column($this->normalizer->normalize($rawTags), 'code');
-        $ids = null;
-        if ($codes !== []) {
-            $perCode = array_map(
-                fn (string $code): array => $this->tagRepository->npcIdsByCode($gameId, $code),
-                $codes,
-            );
-            $ids = array_values(array_intersect(...$perCode));
-        }
-
-        $needle = trim($query);
-        if ($needle === '') {
-            return $ids;
-        }
-
-        $nameIds = $this->npcRepository->npcIdsByName($gameId, $this->normalizer->labelLikePattern($needle));
-        $tagIds = $this->tagRepository->npcIdsByText(
-            $gameId,
-            $this->normalizer->likePattern($needle),
-            $this->normalizer->labelLikePattern($needle),
-        );
-        $queryIds = array_values(array_unique(array_merge($nameIds, $tagIds)));
-
-        return $ids === null ? $queryIds : array_values(array_intersect($ids, $queryIds));
     }
 
     /**

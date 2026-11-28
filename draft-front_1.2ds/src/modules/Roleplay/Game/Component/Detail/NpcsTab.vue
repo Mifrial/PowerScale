@@ -89,6 +89,12 @@ const moveNpcId = ref<number | null>(null);
 const moveFolderCode = ref('');
 /** Модель FilterBar — единственный источник фильтра списка. */
 const filters = ref<Record<string, FilterValue>>({});
+/** При поиске/тегах папки без совпадений не показываем: счётчики тогда отфильтрованы. */
+const visibleFolderCodes = computed<string[] | null>(() =>
+  tagFilter.hasTextOrTags(filters.value)
+    ? npcFolderTreeService.withMatches(npcFolders.value, folderCounts.value).map((folder) => folder.code)
+    : null,
+);
 const filterFields = computed<FilterField[]>(() => [
   {
     key: 'tags',
@@ -116,6 +122,7 @@ const loadingMore = ref(false);
 const error = ref<string | null>(null);
 const actionError = ref<string | null>(null);
 let loadSequence = 0;
+let folderSequence = 0;
 let realtimeRequestSequence = 0;
 let stopRealtimeSubscription: (() => void) | null = null;
 let realtimeCursor = 0;
@@ -161,23 +168,29 @@ function needsMigrationOfFile(file: ExplorerFile): boolean {
 
 function toggleTag(code: string): void {
   const selected = filters.value.tags;
-  filters.value = {
-    ...filters.value,
-    tags: tagFilter.toggle(Array.isArray(selected) ? selected : [], code),
-  };
+  applyFilters({ ...filters.value, tags: tagFilter.toggle(Array.isArray(selected) ? selected : [], code) });
+}
+
+function applyFilters(model: Record<string, FilterValue>): void {
+  const folderChanged = model.folder !== filters.value.folder;
+  const countsChanged =
+    model.q !== filters.value.q || tagFilter.tagsKey(model.tags) !== tagFilter.tagsKey(filters.value.tags);
+  filters.value = model;
+  if (folderChanged) activeFolderCode.value = null;
+  if (!props.active) return;
+  if (countsChanged) void loadFolders();
   void load();
 }
 
 function onFilterChange(model: Record<string, FilterValue>): void {
-  const folderChanged = model.folder !== filters.value.folder;
-  filters.value = model;
-  if (folderChanged) activeFolderCode.value = null;
-  if (props.active) void load();
+  applyFilters(model);
 }
 
 async function loadFolders(): Promise<void> {
+  const sequence = ++folderSequence;
   try {
-    const result = await getGameApi().getNpcFolders(props.gameId, true);
+    const result = await getGameApi().getNpcFolders(props.gameId, true, countFilter());
+    if (sequence !== folderSequence) return;
     npcFolders.value = result.folders;
     const counts: Record<string, number> = {};
     for (const folder of result.folders) counts[folder.code] = folder.count ?? 0;
@@ -185,9 +198,31 @@ async function loadFolders(): Promise<void> {
     if (activeFolderCode.value !== null && activeFolderCode.value !== '') {
       if (!result.folders.some((folder) => folder.code === activeFolderCode.value)) activeFolderCode.value = null;
     }
+    dropHiddenActiveFolder(result.folders, counts);
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : 'Не удалось загрузить папки';
+    if (sequence === folderSequence) {
+      actionError.value = e instanceof Error ? e.message : 'Не удалось загрузить папки';
+    }
   }
+}
+
+/** Активная папка скрыта фильтром — возвращаемся к «Все NPC» и перечитываем список. */
+function dropHiddenActiveFolder(folders: GameNpcFolder[], counts: Record<string, number>): void {
+  const active = activeFolderCode.value;
+  if (active === null || active === '' || !tagFilter.hasTextOrTags(filters.value)) return;
+  if (npcFolderTreeService.withMatches(folders, counts).some((folder) => folder.code === active)) return;
+  activeFolderCode.value = null;
+  if (props.active) void load();
+}
+
+/** Фильтр счётчиков папок: те же поиск и теги, что у списка НПС. */
+function countFilter(): { query?: string; tags?: string[] } {
+  const query = filters.value.q;
+
+  return {
+    query: typeof query === 'string' ? query : undefined,
+    tags: Array.isArray(filters.value.tags) ? [...filters.value.tags] : undefined,
+  };
 }
 
 function onFolderChange(code: string | null): void {
@@ -647,6 +682,7 @@ onUnmounted(() => {
           :counts="folderCounts"
           :active-code="activeFolderCode"
           :can-manage="canManage"
+          :visible-codes="visibleFolderCodes"
           @folder-change="onFolderChange"
           @move="moveNpc"
           @reorder="onExplorerReorder"

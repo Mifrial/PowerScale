@@ -16,6 +16,10 @@ const props = defineProps<{
   counts: Record<string, number>;
   activeCode: string | null;
   canManage: boolean;
+  /** Идентификаторы выбранных файлов: подсветка primary в read-only режиме выбора. */
+  selectedIds?: string[];
+  /** Коды папок для показа; null — все. Дерево и диалоги остаются полными. */
+  visibleCodes?: string[] | null;
 }>();
 
 const emit = defineEmits<{
@@ -32,9 +36,12 @@ const mode = ref<'create' | 'edit'>('create');
 const editingCode = ref<string | null>(null);
 const editingFolder = computed(() => props.folders.find((folder) => folder.code === editingCode.value) ?? null);
 
-const explorerFolders = computed<ExplorerFolder[]>(() =>
-  npcFolderTreeService.toExplorerFolders(props.folders, props.counts),
-);
+const explorerFolders = computed<ExplorerFolder[]>(() => {
+  const visible = props.visibleCodes ?? null;
+  const folders = npcFolderTreeService.toExplorerFolders(props.folders, props.counts);
+
+  return visible === null ? folders : folders.filter((folder) => visible.includes(folder.code));
+});
 const labels = computed<ExplorerLabels>(() => ({
   allLabel: 'Все NPC',
   rootLabel: 'Без папки',
@@ -146,6 +153,7 @@ function onDropFolder(sourceCode: string, targetCode: string | null, placement: 
     :can-reorder-files="true"
     :can-remove-files="false"
     :toolbar-inset="true"
+    :selected-ids="props.selectedIds ?? []"
     root-drop-code=""
     @update:active-code="emit('folder-change', $event)"
     @request-create-folder="openCreate"

@@ -58,6 +58,7 @@ import type { GameRuntimeEntityBatchResult } from '@/modules/Roleplay/Game/Dto/G
 import type { GameRuntimeEntityProjection } from '@/modules/Roleplay/Game/Dto/GameRuntimeEntityProjection';
 import type { GameNpcFolder } from '@/modules/Roleplay/Game/Dto/GameNpcFolder';
 import type { GameNpcFolderListResult } from '@/modules/Roleplay/Game/Dto/GameNpcFolderListResult';
+import type { GameNpcFolderCountFilter } from '@/modules/Roleplay/Game/Dto/GameNpcFolderCountFilter';
 import type { GameNpcListQuery } from '@/modules/Roleplay/Game/Dto/GameNpcListQuery';
 import type { MoveGameNpcToFolderData } from '@/modules/Roleplay/Game/Dto/MoveGameNpcToFolderData';
 import type { ReorderGameNpcData } from '@/modules/Roleplay/Game/Dto/ReorderGameNpcData';
@@ -171,7 +172,12 @@ export interface IGameApi {
     signal?: AbortSignal,
   ): Promise<GameJoinRequest>;
   getNpcList(query: GameNpcListQuery, signal?: AbortSignal): Promise<GameNpcListResult>;
-  getNpcFolders(gameId: number, withCounts?: boolean, signal?: AbortSignal): Promise<GameNpcFolderListResult>;
+  getNpcFolders(
+    gameId: number,
+    withCounts?: boolean,
+    filter?: GameNpcFolderCountFilter,
+    signal?: AbortSignal,
+  ): Promise<GameNpcFolderListResult>;
   saveNpcFolders(gameId: number, folders: GameNpcFolder[], signal?: AbortSignal): Promise<void>;
   moveNpcToFolder(
     gameId: number,

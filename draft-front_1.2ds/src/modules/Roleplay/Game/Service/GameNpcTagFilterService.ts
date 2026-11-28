@@ -22,6 +22,19 @@ export class GameNpcTagFilterService {
     return selected.includes(code);
   }
 
+  /** Стабильный ключ набора тегов для сравнения фильтров. */
+  tagsKey(value: FilterValue | undefined): string {
+    return Array.isArray(value) ? [...value].map(String).sort().join('\u0000') : '';
+  }
+
+  /** Активен ли текстовый поиск или теги: счётчики папок тогда считаются по фильтру. */
+  hasTextOrTags(model: Record<string, FilterValue>): boolean {
+    const tags = model.tags;
+    const query = model.q;
+
+    return (Array.isArray(tags) && tags.length > 0) || (typeof query === 'string' && query.trim() !== '');
+  }
+
   /** Выбранную папку поиск раскрывает до потомков; '' — только НПС без папки. */
   folderCodesOf(value: FilterValue | undefined, folders: readonly GameNpcFolder[]): string[] | undefined {
     if (typeof value !== 'string' || value === ALL_NPC_FOLDERS) return undefined;

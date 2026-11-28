@@ -58,9 +58,17 @@ export class NpcFolderTreeService {
 
   /** Подпись с рекурсивным числом НПС в папке. */
   countLabel(folders: readonly GameNpcFolder[], counts: Readonly<Record<string, number>>, code: string): string {
-    const total = this.descendantCodes(folders, code).reduce((sum, item) => sum + (counts[item] ?? 0), 0);
+    return `${this.path(folders, code)} (${this.subtreeTotal(folders, counts, code)})`;
+  }
 
-    return `${this.path(folders, code)} (${total})`;
+  /** Сумма прямых счётчиков папки и всех её потомков. */
+  subtreeTotal(folders: readonly GameNpcFolder[], counts: Readonly<Record<string, number>>, code: string): number {
+    return this.descendantCodes(folders, code).reduce((sum, item) => sum + (counts[item] ?? 0), 0);
+  }
+
+  /** Оставляет папки, в поддереве которых есть хотя бы один НПС по счётчикам. */
+  withMatches(folders: readonly GameNpcFolder[], counts: Readonly<Record<string, number>>): GameNpcFolder[] {
+    return this.normalize(folders).filter((folder) => this.subtreeTotal(folders, counts, folder.code) > 0);
   }
 
   /** Папки для conduct-а: корень остаётся '' — корневая крошка FileExplorer сравнивает с ним. */

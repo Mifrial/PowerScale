@@ -32,6 +32,12 @@ describe('NpcFolderTreeService', () => {
     expect(items.find((item) => item.code === 'tavern')?.countLabel).toBe('Город → Трактир (3)');
   });
 
+  it('прячет папки без совпадений, сохраняя их предков', () => {
+    const counts = { cellar: 1 };
+    expect(service.withMatches(folders, counts).map((item) => item.code)).toEqual(['cellar', 'tavern', 'town']);
+    expect(service.withMatches(folders, {})).toEqual([]);
+  });
+
   it('строит опции селекта с путями', () => {
     expect(service.selectOptions(folders)).toEqual([
       { label: 'Без папки', value: '' },

@@ -14,9 +14,10 @@ import { gameNoteContextService } from '@/modules/Roleplay/Game/Service/Instance
 import { npcDetailAccessService } from '@/modules/Roleplay/Game/Service/Instance/npcDetailAccessService';
 
 /** Деталка НПС в слайдере: шапка, лист по видимости, заметки и действия-ссылки. */
-const props = withDefaults(defineProps<{ gameId: number | null; npcId: number | null }>(), {
+const props = withDefaults(defineProps<{ gameId: number | null; npcId: number | null; zIndex?: number }>(), {
   gameId: null,
   npcId: null,
+  zIndex: 2000,
 });
 
 const open = defineModel<boolean>('open', { default: false });
@@ -196,6 +197,7 @@ watch(
     :loading="loading"
     :error="error"
     :hidden="hidden"
+    :z-index="zIndex"
     @retry="load"
   />
 </template>

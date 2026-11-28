@@ -36,6 +36,19 @@ describe('GameApi папки NPC', () => {
     expect(result.folders[0]).toMatchObject({ code: 'town', parentCode: '', count: 3 });
   });
 
+  it('передаёт поиск и теги в счётчики папок', async () => {
+    runAction.mockResolvedValue({ success: true, data: { folders: [] } });
+
+    await api.getNpcFolders(7, true, { query: 'Шаша', tags: ['вор'] });
+
+    expect(runAction.mock.calls[0]?.[1]).toEqual({
+      gameId: 7,
+      withCounts: true,
+      query: 'Шаша',
+      tags: ['вор'],
+    });
+  });
+
   it('сохраняет дерево полным списком', async () => {
     runAction.mockResolvedValue({ success: true, data: [] });
     const folders = [{ code: 'town', name: 'Город', description: '', parentCode: '', sortOrder: 0, icon: '' }];

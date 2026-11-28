@@ -328,7 +328,7 @@ final class GamePortFactory
                 $colorRepository,
                 new GameProjectionAccess($games, $this->cardAccess($serviceLocator)),
                 $this->userAccess($serviceLocator),
-                $normalizer,
+                new GameNpcCandidateSearch($npcRepository, $tagRepository, $normalizer),
             ),
             $colorRepository,
         );

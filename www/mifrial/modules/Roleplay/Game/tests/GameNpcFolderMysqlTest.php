@@ -147,6 +147,37 @@ final class GameNpcFolderMysqlTest extends TestCase
     }
 
     /**
+     * Счётчики папок учитывают поиск и теги, как список.
+     *
+     * @return void
+     */
+    public function testCountsRespectFilters(): void
+    {
+        $gameId = $this->prepareGame();
+        self::assertTrue($this->dispatch('game.saveNpcFolders', [
+            'gameId' => $gameId,
+            'folders' => $this->tree(),
+        ])['success']);
+        $this->createNpc($gameId, 'Шаша', 'tavern', ['Вор']);
+        $this->createNpc($gameId, 'Стражник', 'town');
+        $this->createNpc($gameId, 'Шаша Вторая', 'town');
+
+        $counts = fn (array $filter): array => array_column(
+            $this->dispatch('game.getNpcFolders', array_merge(
+                ['gameId' => $gameId, 'withCounts' => true],
+                $filter,
+            ))['data']['folders'],
+            'count',
+            'code',
+        );
+
+        self::assertSame(['town' => 2, 'tavern' => 1], $counts([]));
+        self::assertSame(['town' => 1, 'tavern' => 1], $counts(['query' => 'Шаша']));
+        self::assertSame(['town' => 0, 'tavern' => 1], $counts(['tags' => ['Вор']]));
+        self::assertSame(['town' => 0, 'tavern' => 0], $counts(['query' => 'Шаша', 'tags' => ['Страж']]));
+    }
+
+    /**
      * Удаление папки обнуляет folder_code, но не удаляет NPC.
      *
      * @return void
@@ -212,17 +243,19 @@ final class GameNpcFolderMysqlTest extends TestCase
 
     /**
      * @param int $gameId Игра.
+     * @param string $name Имя.
      * @param string $folderCode Папка.
+     * @param array<int, string> $tags Теги.
      *
      * @return array<string, mixed> Строка.
      */
-    private function createNpc(int $gameId, string $name, string $folderCode): array
+    private function createNpc(int $gameId, string $name, string $folderCode, array $tags = []): array
     {
         $response = $this->dispatch('game.createNpc', [
             'gameId' => $gameId,
             'name' => $name,
             'visibility' => ['scope' => 'all', 'userIds' => [], 'sections' => []],
-            'tags' => [],
+            'tags' => $tags,
             'folderCode' => $folderCode,
         ]);
         self::assertTrue($response['success'], json_encode($response));
