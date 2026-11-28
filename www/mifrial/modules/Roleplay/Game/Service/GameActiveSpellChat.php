@@ -10,6 +10,7 @@ use Mifrial\Messages\Chat\Interface\Service\IChats;
 use Mifrial\Roleplay\Game\Dto\GameActiveSpellRecord;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
+use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
  * Строки чата о поддержании заклинания.
@@ -37,6 +38,7 @@ final class GameActiveSpellChat
      * @param int $actorUserId Автор.
      * @param GameActiveSpellRecord $spell Строка.
      * @param array{id: string, parentId: string, kind: string} $thread Нить.
+     * @param DimensionalNumber|null $defense Прибавка к защите или null.
      *
      * @return void
      *
@@ -47,12 +49,13 @@ final class GameActiveSpellChat
         int $actorUserId,
         GameActiveSpellRecord $spell,
         array $thread,
+        ?DimensionalNumber $defense = null,
     ): void {
         $token = $this->tokens->getEntityToken($spell->getCasterKind(), $spell->getCasterId());
         $this->send(
             $game,
             $actorUserId,
-            $token . ' поддерживает ' . $this->rule($spell) . '.',
+            $token . ' поддерживает ' . $this->rule($spell) . $this->defenseText($defense) . '.',
             $this->attachments($thread, $spell),
         );
     }
@@ -97,6 +100,7 @@ final class GameActiveSpellChat
      * @param array{id: string, parentId: string, kind: string} $thread Нить.
      * @param int $actionCost Потраченные ОД.
      * @param int $manaCost Потраченная мана.
+     * @param DimensionalNumber|null $defense Прибавка к защите или null.
      *
      * @return void
      *
@@ -109,6 +113,7 @@ final class GameActiveSpellChat
         array $thread,
         int $actionCost = 0,
         int $manaCost = 0,
+        ?DimensionalNumber $defense = null,
     ): void {
         $token = $this->tokens->getEntityToken($spell->getCasterKind(), $spell->getCasterId());
         $prices = [];
@@ -124,9 +129,21 @@ final class GameActiveSpellChat
         $this->send(
             $game,
             $actorUserId,
-            $token . ' продолжает поддерживать ' . $this->rule($spell) . $cost . '.',
+            $token . ' продолжает поддерживать ' . $this->rule($spell) . $cost . $this->defenseText($defense) . '.',
             $this->attachments($thread, $spell),
         );
+    }
+
+    /**
+     * Прибавка к защите для строки чата.
+     *
+     * @param DimensionalNumber|null $defense Значение или null.
+     *
+     * @return string Хвост строки.
+     */
+    private function defenseText(?DimensionalNumber $defense): string
+    {
+        return $defense === null ? '' : ' (защита +' . $defense->toInteger() . ')';
     }
 
     /**

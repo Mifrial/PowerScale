@@ -110,6 +110,28 @@ final class CharacterCombatLayerTest extends TestCase
     }
 
     /**
+     * Временный слой защиты из поддержанного заклинания.
+     *
+     * @return void
+     */
+    public function testRuntimeDefenseAddsLayer(): void
+    {
+        $sheet = $this->sheet([]);
+        $sheet['runtimeDefense'] = [[
+            'sourceCode' => 'magic-reinforcement',
+            'value' => ['base' => 4, 'size' => 0],
+        ]];
+        $layers = $this->layers()->project(1, 1, $sheet, ['inventory' => []]);
+
+        self::assertCount(1, $layers);
+        self::assertSame('defense', $layers[0]->getKind());
+        self::assertSame('magic-reinforcement', $layers[0]->getSourceCode());
+        self::assertSame(4, $layers[0]->getValue()->getBase());
+        self::assertSame(0, $layers[0]->getValue()->getSize());
+        self::assertNull($layers[0]->getDurability());
+    }
+
+    /**
      * Грант сопротивления и параметр формулы. Одинаковые документы дают один список.
      *
      * @return void

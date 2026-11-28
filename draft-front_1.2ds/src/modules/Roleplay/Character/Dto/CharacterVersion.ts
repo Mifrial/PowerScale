@@ -10,6 +10,7 @@ import type { CustomRuleEntry } from '@/modules/Roleplay/Character/Dto/CustomRul
 import type { CharacteristicPurchase } from '@/modules/Roleplay/Character/Dto/Editor/CharacteristicPurchase';
 import type { SpellSourcePowerValue } from '@/modules/Roleplay/Character/Dto/SpellSourcePowerValue';
 import type { ItemStorageValue } from '@/modules/Roleplay/Character/Dto/ItemStorageValue';
+import type { RuntimeDefenseValue } from '@/modules/Roleplay/Character/Dto/RuntimeDefenseValue';
 
 export interface CharacterVersion {
   name: string;
@@ -51,4 +52,6 @@ export interface CharacterVersion {
   sourcePowers?: SpellSourcePowerValue[];
   /** Предметы-хранилища магии: предел мощи, Объём и текущая мана (`sheet.items`). */
   items?: ItemStorageValue[];
+  /** Временные слои защиты от поддерживаемых заклинаний (`sheet.runtimeDefense`). */
+  runtimeDefense?: RuntimeDefenseValue[];
 }

@@ -261,6 +261,8 @@ export class AbilitySpecService {
         return { type: 'item', item_code: '', quantity: 1 };
       case 'item_modification':
         return { type: 'item_modification', item_code: '', modifier_code: '' };
+      case 'item_recorded_spell':
+        return { type: 'item_recorded_spell', item_code: '', spell_code: '' };
       case 'magic_path':
         return { type: 'magic_path', path_code: '' };
       case 'magic_study':

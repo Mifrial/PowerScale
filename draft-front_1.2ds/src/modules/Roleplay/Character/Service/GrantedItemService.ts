@@ -40,6 +40,20 @@ interface ModifierBuild {
   raceRuleCode?: string | null;
 }
 
+/** Запись заклинания, которую активный грант кладёт в предмет. */
+interface RecordedBinding {
+  donorCode: string;
+  itemCode: string;
+  spellCode: string;
+}
+
+/** Запись в payload: правило и донор, если запись выдана грантом. */
+interface RecordedEntry {
+  ruleCode: string;
+  grantedBy?: { ruleCode: string };
+  upgrades?: string[];
+}
+
 /** Материализует предметы из грантов способностей и держит их параметры в актуальном виде. */
 export class GrantedItemService {
   /**
@@ -110,7 +124,86 @@ export class GrantedItemService {
       });
     }
 
-    return { ...build, inventory: kept };
+    const withItems = { ...build, inventory: kept };
+
+    return { ...withItems, inventory: this.applyRecorded(build, byCode, withItems.inventory) };
+  }
+
+  /** Записи заклинаний: грант кладёт запись в предмет, снятие — убирает. */
+  private applyRecorded(build: GrantedBuild, byCode: Map<string, Rule>, inventory: InventoryItem[]): InventoryItem[] {
+    const records = this.recordedBindings(build, byCode);
+    const byItem = new Map<string, RecordedBinding[]>();
+    for (const record of records) {
+      const list = byItem.get(record.itemCode) ?? [];
+      list.push(record);
+      byItem.set(record.itemCode, list);
+    }
+
+    return inventory.map((item) => {
+      const active = byItem.get(item.ruleCode ?? '');
+      if (!item.ruleCode || (!active && !Array.isArray(item.payload?.recorded_spells))) return item;
+      const activeKeys = new Set((active ?? []).map((record) => `${record.donorCode}|${record.spellCode}`));
+      const payload = { ...(item.payload ?? {}) };
+      const raw = Array.isArray(payload.recorded_spells) ? payload.recorded_spells : [];
+      const kept: RecordedEntry[] = [];
+      const seen = new Set<string>();
+      for (const entry of raw) {
+        if (!entry || typeof entry !== 'object') continue;
+        const row = entry as RecordedEntry;
+        if (typeof row.ruleCode !== 'string' || row.ruleCode === '') continue;
+        const donor = row.grantedBy?.ruleCode;
+        if (typeof donor === 'string' && !activeKeys.has(`${donor}|${row.ruleCode}`)) continue;
+        if (seen.has(row.ruleCode)) continue;
+        seen.add(row.ruleCode);
+        kept.push(row);
+      }
+      for (const record of active ?? []) {
+        if (seen.has(record.spellCode)) continue;
+        seen.add(record.spellCode);
+        kept.push({ ruleCode: record.spellCode, grantedBy: { ruleCode: record.donorCode } });
+      }
+      if (kept.length === 0) {
+        delete payload.recorded_spells;
+      } else {
+        payload.recorded_spells = kept;
+      }
+
+      return Object.keys(payload).length === 0 ? { ...item, payload: undefined } : { ...item, payload };
+    });
+  }
+
+  /** Записи активных грантов `item_recorded_spell`. */
+  private recordedBindings(build: GrantedBuild, byCode: Map<string, Rule>): RecordedBinding[] {
+    const automatic = this.automaticParameters(build.raceRuleCode ?? null, byCode);
+    const donors = new Map<string, Donor>();
+    for (const [code, parameters] of automatic) {
+      donors.set(code, { level: 1, parameters, fallback: parameters });
+    }
+    for (const ability of build.abilities) {
+      if (ability.level < 1) continue;
+      const current = donors.get(ability.ruleCode);
+      if (current && ability.level < current.level) continue;
+      donors.set(ability.ruleCode, {
+        level: ability.level,
+        parameters: ability.parameters,
+        fallback: automatic.get(ability.ruleCode),
+      });
+    }
+
+    const result: RecordedBinding[] = [];
+    for (const [donorCode, donor] of donors) {
+      const spec = byCode.get(donorCode)?.spec as AbilitySpecBase | undefined;
+      if (!spec) continue;
+      for (const block of spec.grants ?? []) {
+        if (block.level > donor.level) continue;
+        for (const grant of block.grants) {
+          if (grant.type !== 'item_recorded_spell') continue;
+          result.push({ donorCode, itemCode: grant.item_code, spellCode: grant.spell_code });
+        }
+      }
+    }
+
+    return result;
   }
 
   /** Коды item_modification активных способностей (выбранных и автоматических расовых). */

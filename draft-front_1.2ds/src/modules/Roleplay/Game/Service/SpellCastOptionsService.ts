@@ -105,6 +105,15 @@ export class SpellCastOptionsService {
         continue;
       }
 
+      const recorded = item.payload?.recorded_spells;
+      if (Array.isArray(recorded) && recorded.length > 0) {
+        options.push({
+          key,
+          name: `${rule?.name ?? 'Предмет'} · запись${equipped}`,
+        });
+        continue;
+      }
+
       if (item.ruleCode !== MAGIC_CORE_ITEM_CODE) {
         continue;
       }

@@ -13,6 +13,7 @@ use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
 use Mifrial\Roleplay\Character\Service\Save\CharacterItemInstances;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
 use Mifrial\Roleplay\Rule\Interface\Service\IFormulaEvaluations;
+use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
  * Проекция боевых слоёв. Строку персонажа не пишет.
@@ -74,6 +75,43 @@ final class CharacterCombatLayers implements ICharacterCombatLayers
         }
 
         array_push($layers, ...$this->grants->collect($slice, $sheet, $choices));
+        array_push($layers, ...$this->runtimeDefense($sheet));
+
+        return $layers;
+    }
+
+    /**
+     * Временные слои защиты из поддержанных заклинаний.
+     *
+     * @param array<string, mixed> $sheet Лист.
+     *
+     * @return array<int, CharacterCombatLayer> Слои.
+     */
+    private function runtimeDefense(array $sheet): array
+    {
+        $rows = is_array($sheet['runtimeDefense'] ?? null) ? $sheet['runtimeDefense'] : [];
+        $layers = [];
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+
+            $value = is_array($row['value'] ?? null) ? $row['value'] : [];
+            $base = $value['base'] ?? null;
+            $size = $value['size'] ?? null;
+            if (!is_int($base) || !is_int($size)) {
+                continue;
+            }
+
+            $source = $row['sourceCode'] ?? null;
+            $layers[] = new CharacterCombatLayer(
+                'defense',
+                new DimensionalNumber($base, $size),
+                null,
+                is_string($source) ? $source : '',
+                null,
+            );
+        }
 
         return $layers;
     }

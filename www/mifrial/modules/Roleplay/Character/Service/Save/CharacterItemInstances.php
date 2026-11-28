@@ -10,6 +10,7 @@ use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDonorGrants;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityWithBase;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ItemGrant;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ItemRecordedSpellGrant;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
@@ -164,6 +165,7 @@ final class CharacterItemInstances
         $abilities = $this->abilities($slice, $choices);
         $automatic = $this->raceAbilityCodes->getAutomaticParameters($slice, $this->raceCode($choices));
         $bindings = $this->bindings($slice, $abilities, $automatic);
+        $records = $this->recordedBindings($slice, $abilities);
         $hasInventory = array_key_exists('inventory', $choices);
         $inventory = array_values(is_array($choices['inventory'] ?? null) ? $choices['inventory'] : []);
         $nextId = 0;
@@ -287,6 +289,8 @@ final class CharacterItemInstances
             $kept[] = $row;
             $changed = true;
         }
+
+        $kept = $this->withRecordedSpells($kept, $records, $changed);
 
         if ($hasInventory || $kept !== []) {
             $choices['inventory'] = $kept;
@@ -414,6 +418,139 @@ final class CharacterItemInstances
         }
 
         return $result;
+    }
+
+    /**
+     * Записи заклинаний, которые дают активные гранты `item_recorded_spell`.
+     *
+     * @param CharacterRuleSlice $slice Срез ревизии.
+     * @param array<string, array<string, mixed>> $abilities Доноры.
+     *
+     * @return array<int, array{donorCode: string, itemCode: string, spellCode: string}> Записи.
+     */
+    private function recordedBindings(CharacterRuleSlice $slice, array $abilities): array
+    {
+        $result = [];
+        foreach ($abilities as $donorCode => $ability) {
+            $rule = $slice->findLive($donorCode);
+            if ($rule === null || $rule->isSpecBroken()) {
+                continue;
+            }
+
+            foreach ($this->grants->getForLevel($rule, $donorCode, $this->level($ability)) as $row) {
+                $grant = $row->getGrant();
+                if (!$grant instanceof ItemRecordedSpellGrant) {
+                    continue;
+                }
+
+                if ($slice->findLive($grant->getSpellCode()) === null) {
+                    continue;
+                }
+
+                $result[] = [
+                    'donorCode' => $donorCode,
+                    'itemCode' => $grant->getItemCode(),
+                    'spellCode' => $grant->getSpellCode(),
+                ];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Добавляет и снимает записи заклинаний, выданные грантами.
+     *
+     * @param array<int, mixed> $inventory Строки.
+     * @param array<int, array{donorCode: string, itemCode: string, spellCode: string}> $records Записи.
+     * @param bool $changed Признак правки.
+     *
+     * @return array<int, mixed> Строки.
+     */
+    private function withRecordedSpells(array $inventory, array $records, bool &$changed): array
+    {
+        $byItem = [];
+        foreach ($records as $record) {
+            $byItem[$record['itemCode']][] = $record;
+        }
+
+        foreach ($inventory as $index => $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+
+            $itemCode = $this->itemCode($item);
+            $payload = is_array($item['payload'] ?? null) ? $item['payload'] : [];
+            $entries = is_array($payload['recorded_spells'] ?? null) ? $payload['recorded_spells'] : [];
+            $active = [];
+            foreach ($byItem[$itemCode] ?? [] as $record) {
+                $active[$record['donorCode'] . '|' . $record['spellCode']] = true;
+            }
+
+            $kept = [];
+            $seen = [];
+            foreach ($entries as $entry) {
+                if (!is_array($entry) || !is_string($entry['ruleCode'] ?? null)) {
+                    continue;
+                }
+
+                $spellCode = $entry['ruleCode'];
+                $donor = is_array($entry['grantedBy'] ?? null) ? ($entry['grantedBy']['ruleCode'] ?? null) : null;
+                if (
+                    is_string($donor)
+                    && !isset($active[$donor . '|' . $spellCode])
+                ) {
+                    $changed = true;
+                    continue;
+                }
+
+                if (isset($seen[$spellCode])) {
+                    $changed = true;
+                    continue;
+                }
+
+                $seen[$spellCode] = true;
+                $kept[] = $entry;
+            }
+
+            foreach ($byItem[$itemCode] ?? [] as $record) {
+                if (isset($seen[$record['spellCode']])) {
+                    continue;
+                }
+
+                $seen[$record['spellCode']] = true;
+                $kept[] = [
+                    'ruleCode' => $record['spellCode'],
+                    'grantedBy' => ['ruleCode' => $record['donorCode']],
+                ];
+                $changed = true;
+            }
+
+            if ($kept === []) {
+                if (array_key_exists('recorded_spells', $payload)) {
+                    unset($payload['recorded_spells']);
+                    $changed = true;
+                }
+            } else {
+                if (($payload['recorded_spells'] ?? null) !== $kept) {
+                    $payload['recorded_spells'] = $kept;
+                    $changed = true;
+                }
+            }
+
+            if ($payload === []) {
+                if (array_key_exists('payload', $item)) {
+                    unset($item['payload']);
+                    $changed = true;
+                }
+            } else {
+                $item['payload'] = $payload;
+            }
+
+            $inventory[$index] = $item;
+        }
+
+        return $inventory;
     }
 
     /**

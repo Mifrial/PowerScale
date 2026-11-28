@@ -153,7 +153,8 @@ final class GameActiveSpellSustain
             ['base' => $power->getBase(), 'size' => $power->getSize()],
         );
         $stability = $this->stability->value($prepared->card, $record->getParameterValues(), $power);
-        $this->chat->sustainedAt($game, $actorUserId, $updated, $thread, $cost, $mana['cost'] ?? 0);
+        $defense = (new GameSpellEffect())->defenseValue($prepared->slice, $updated, $prepared->sheet);
+        $this->chat->sustainedAt($game, $actorUserId, $updated, $thread, $cost, $mana['cost'] ?? 0, $defense);
 
         return [
             'spell' => $this->view->build($updated, $stability),

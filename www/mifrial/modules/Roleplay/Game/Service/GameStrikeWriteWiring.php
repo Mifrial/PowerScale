@@ -8,6 +8,7 @@ use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
 use Mifrial\Roleplay\Character\Service\Read\CharacterSectionMask;
 use Mifrial\Roleplay\Character\Service\Sheet\CharacterRequirementFacts;
 use Mifrial\Roleplay\Game\Repository\GameActionRepository;
+use Mifrial\Roleplay\Game\Repository\GameActiveSpellRepository;
 use Mifrial\Roleplay\Game\Repository\GameBattleRepository;
 use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
 use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
@@ -68,6 +69,8 @@ final class GameStrikeWriteWiring
             new GameMemberRepository($gateway),
             $this->projection(),
             $rules->states,
+            new GameActiveSpellRepository($gateway),
+            new GameSpellEffect(),
         );
     }
 

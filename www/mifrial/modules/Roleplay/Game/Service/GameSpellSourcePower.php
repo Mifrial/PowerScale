@@ -105,7 +105,8 @@ final class GameSpellSourcePower
 
         return match ($source['kind'] ?? null) {
             'item' => ($value = $this->storagePower($source, $sheet)
-                ?? $this->itemPower($slice, $path, $source, $choices)) === null
+                ?? $this->itemPower($slice, $path, $source, $choices)
+                ?? ($path->castsRecorded() ? $this->sheetPower($path, $sheet) : null)) === null
                 ? null
                 : ['value' => $value, 'includesBonus' => false],
             'grant', 'characteristic' => ($value = $this->sheetPower($path, $sheet)) === null

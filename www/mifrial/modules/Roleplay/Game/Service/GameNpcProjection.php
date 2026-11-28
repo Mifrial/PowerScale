@@ -160,17 +160,22 @@ final class GameNpcProjection
         }
 
         $slice = $this->ruleSlices->get($spaceId, $revision);
+        $spells = $this->spells->findForGameCaster($game->getId(), 'npc', $record->getId());
         $runtimeSenses = $this->effects->runtimeSenses(
             $slice,
-            $this->spells->findForGameCaster($game->getId(), 'npc', $record->getId()),
+            $spells,
             $sheet,
         );
         $runtimeStates = $this->states->rowsOf($game, 'npc', $record->getId());
-        if ($runtimeSenses === [] && $runtimeStates === []) {
-            return $version;
+        if ($runtimeSenses !== [] || $runtimeStates !== []) {
+            $version['sheet'] = $this->sheets->compute($slice, $choices, $sheet, $runtimeSenses, $runtimeStates);
+            $sheet = $version['sheet'];
         }
 
-        $version['sheet'] = $this->sheets->compute($slice, $choices, $sheet, $runtimeSenses, $runtimeStates);
+        $runtimeDefense = $this->effects->runtimeDefenses($slice, $spells, $sheet);
+        if ($runtimeDefense !== []) {
+            $version['sheet']['runtimeDefense'] = $runtimeDefense;
+        }
 
         return $version;
     }

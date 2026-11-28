@@ -195,6 +195,94 @@ const crystalCapacityRule: Rule = {
   createdAt: 1,
 };
 
+const woodArmorItemRule: Rule = {
+  ...skinRule,
+  code: 'wood-armor-item',
+  name: 'Деревянный доспех',
+  spec: {
+    category: 'equipment',
+    cost_gm: null,
+    weight: null,
+    innate: true,
+    special_rule_codes: [],
+    inventory_visible: true,
+  },
+};
+
+const artifactRule: Rule = {
+  ...naturalSkinRule,
+  code: 'magic-armor',
+  name: 'Магический доспех',
+  spec: {
+    type: 'trait',
+    zones: { os: { kind: 'array', levels_cost: [1] } },
+    requirements: [],
+    grants: [
+      {
+        level: 1,
+        grants: [
+          {
+            type: 'item_recorded_spell',
+            item_code: 'wood-armor-item',
+            spell_code: 'magic-reinforcement',
+            permanent: true,
+          },
+        ],
+      },
+    ],
+    parent_ability_code: 'wood-armor',
+  },
+};
+
+const woodArmorRule: Rule = {
+  ...naturalSkinRule,
+  code: 'wood-armor',
+  name: 'Деревянный доспех',
+  spec: {
+    type: 'trait',
+    zones: { os: { kind: 'array', levels_cost: [1] } },
+    requirements: [],
+    grants: [
+      {
+        level: 1,
+        grants: [{ type: 'item', item_code: 'wood-armor-item', quantity: 1 }],
+      },
+    ],
+    parent_ability_code: null,
+  },
+};
+
+const reinforcementRule: Rule = {
+  ...naturalSkinRule,
+  code: 'magic-reinforcement',
+  name: 'Магическое укрепление',
+  spec: {
+    type: 'spell',
+    zones: {},
+    grants: [],
+    requirements: [],
+    parent_ability_code: null,
+    action_components: [{ type: 'resource', resource_code: 'action-points', amount: 2 }],
+    spell: {
+      power: { base: 4, size: -1 },
+      control: { base: 0, size: 0 },
+      duration: { type: 'sustained', power: { type: 'parameter', parameter_code: 'x' } },
+      effects: [{ type: 'defense', source_code: 'magic-reinforcement', value: { from: 'sustain_power' } }],
+    },
+    parameters: [
+      {
+        code: 'x',
+        label: 'Мощь поддержания',
+        kind: 'dimensional',
+        resolution: 'activation',
+        default: { base: 4, size: 0 },
+        min: { base: 3, size: -1 },
+        max: { base: 5, size: 1 },
+      },
+    ],
+  },
+};
+
 const yappiRule: Rule = {
   mechanics: [],
   id: null,
@@ -422,5 +510,50 @@ describe('GrantedItemService', () => {
         grantedBy: { ruleCode: 'body' },
       },
     ]);
+  });
+
+  it('записывает заклинание в уже выданный доспех', () => {
+    const result = new GrantedItemService().apply(
+      build([
+        { ruleCode: 'wood-armor', level: 1 },
+        { ruleCode: 'magic-armor', level: 1 },
+      ]),
+      [artifactRule, woodArmorRule, woodArmorItemRule, reinforcementRule],
+    );
+
+    expect(result.inventory).toEqual([
+      {
+        id: 1,
+        ruleCode: 'wood-armor-item',
+        quantity: 1,
+        equipped: true,
+        grantedBy: { ruleCode: 'wood-armor' },
+        payload: {
+          recorded_spells: [{ ruleCode: 'magic-reinforcement', grantedBy: { ruleCode: 'magic-armor' } }],
+        },
+      },
+    ]);
+  });
+
+  it('снимает выданную запись и сохраняет ручную', () => {
+    const service = new GrantedItemService();
+    const rules = [artifactRule, woodArmorRule, woodArmorItemRule, reinforcementRule];
+    const first = service.apply(
+      build([
+        { ruleCode: 'wood-armor', level: 1 },
+        { ruleCode: 'magic-armor', level: 1 },
+      ]),
+      rules,
+    );
+    const inventory = first.inventory.map((item) => ({
+      ...item,
+      payload: {
+        ...item.payload,
+        recorded_spells: [...((item.payload?.recorded_spells as unknown[]) ?? []), { ruleCode: 'spark' }],
+      },
+    }));
+    const second = service.apply(build([{ ruleCode: 'wood-armor', level: 1 }], inventory), rules);
+
+    expect(second.inventory[0].payload?.recorded_spells).toEqual([{ ruleCode: 'spark' }]);
   });
 });

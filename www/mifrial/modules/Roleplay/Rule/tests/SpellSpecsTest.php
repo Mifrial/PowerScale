@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Rule\Tests;
 
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellDefenseEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellSenseEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellStateEffect;
 use Mifrial\Roleplay\Rule\Exception\RuleSpecShapeException;
@@ -53,6 +54,52 @@ final class SpellSpecsTest extends TestCase
         self::assertSame('control', $effect->getValue()?->getFrom());
         self::assertSame(4, $effect->getValue()?->getReference()?->getBase());
         self::assertSame(1, $effect->getValue()?->getReference()?->getSize());
+    }
+
+    /**
+     * Эффект защиты разбирается с источником слоя.
+     *
+     * @return void
+     */
+    public function testDefenseEffectIsParsed(): void
+    {
+        $spec = SpellSpecs::read([
+            'spell' => [
+                'duration' => ['type' => 'sustained'],
+                'effects' => [[
+                    'type' => 'defense',
+                    'source_code' => 'magic-reinforcement',
+                    'value' => ['from' => 'sustain_power'],
+                ]],
+            ],
+        ]);
+
+        $effect = $spec->getEffects()[0];
+        self::assertInstanceOf(SpellDefenseEffect::class, $effect);
+        self::assertSame('defense', $effect->getType());
+        self::assertSame('magic-reinforcement', $effect->getSourceCode());
+        self::assertSame('sustain_power', $effect->getValue()->getFrom());
+    }
+
+    /**
+     * Эффект защиты без источника слоя — отказ.
+     *
+     * @return void
+     */
+    public function testDefenseEffectRequiresSource(): void
+    {
+        $this->expectException(RuleSpecShapeException::class);
+
+        SpellSpecs::read([
+            'spell' => [
+                'duration' => ['type' => 'sustained'],
+                'effects' => [[
+                    'type' => 'defense',
+                    'source_code' => '',
+                    'value' => ['from' => 'sustain_power'],
+                ]],
+            ],
+        ]);
     }
 
     /**

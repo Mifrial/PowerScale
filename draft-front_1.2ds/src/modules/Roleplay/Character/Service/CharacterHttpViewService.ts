@@ -11,6 +11,7 @@ import type { Keyword } from '@/modules/Roleplay/Keyword/Dto/Keyword';
 import type { CharacteristicPurchase } from '@/modules/Roleplay/Character/Dto/Editor/CharacteristicPurchase';
 import type { SpellSourcePowerValue } from '@/modules/Roleplay/Character/Dto/SpellSourcePowerValue';
 import type { ItemStorageValue } from '@/modules/Roleplay/Character/Dto/ItemStorageValue';
+import type { RuntimeDefenseValue } from '@/modules/Roleplay/Character/Dto/RuntimeDefenseValue';
 import type { ResourceLimitBonus } from '@/modules/Roleplay/Character/Dto/ResourceLimitBonus';
 import type { ResourceValue } from '@/modules/Roleplay/Character/Dto/ResourceValue';
 import type { CharacterSenseValue } from '@/modules/Roleplay/Character/Dto/CharacterSenseValue';
@@ -136,6 +137,7 @@ export class CharacterHttpViewService {
       },
       sourcePowers: this.sourcePowersOf(input.sheet.sourcePowers),
       items: this.itemsOf(input.sheet.items),
+      runtimeDefense: this.runtimeDefenseOf(input.sheet.runtimeDefense),
     };
   }
 
@@ -185,6 +187,7 @@ export class CharacterHttpViewService {
       ...built,
       ...(version.items ? { items: version.items } : {}),
       ...(version.sourcePowers ? { sourcePowers: version.sourcePowers } : {}),
+      ...(version.runtimeDefense ? { runtimeDefense: version.runtimeDefense } : {}),
     };
   }
 
@@ -206,6 +209,7 @@ export class CharacterHttpViewService {
         ...built,
         states: version.states,
         resources: this.withStoredCurrent(built.resources, version.resources),
+        ...(version.runtimeDefense ? { runtimeDefense: version.runtimeDefense } : {}),
       };
     } catch {
       return version;
@@ -485,6 +489,20 @@ export class CharacterHttpViewService {
         mana: this.intOf(record.mana),
         manaMax: this.intOf(record.manaMax),
       });
+    }
+
+    return rows.length > 0 ? rows : undefined;
+  }
+
+  /** Временные слои защиты из sheet.runtimeDefense. */
+  private runtimeDefenseOf(raw: unknown): RuntimeDefenseValue[] | undefined {
+    if (!Array.isArray(raw)) return undefined;
+    const rows: RuntimeDefenseValue[] = [];
+    for (const row of raw) {
+      const record = this.recordOf(row);
+      const sourceCode = this.stringOf(record.sourceCode);
+      if (sourceCode === '') continue;
+      rows.push({ sourceCode, value: this.dimOf(this.recordOf(record.value)) });
     }
 
     return rows.length > 0 ? rows : undefined;

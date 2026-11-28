@@ -196,6 +196,59 @@ final class CharacterItemInstancesTest extends TestCase
     }
 
     /**
+     * Грант `item_recorded_spell` кладёт запись в уже выданный предмет.
+     *
+     * @return void
+     */
+    public function testPreviewRecordsSpellInGrantedItem(): void
+    {
+        $slice = $this->slice([
+            $this->artifact(),
+            $this->plainItem('wood-armor-item'),
+            $this->reinforcement(),
+        ]);
+        $result = (new CharacterItemInstances())->preview($slice, [
+            'abilities' => [['ruleCode' => 'magic-armor', 'level' => 1]],
+            'inventory' => [[
+                'id' => 1,
+                'ruleCode' => 'wood-armor-item',
+                'quantity' => 1,
+                'equipped' => true,
+                'grantedBy' => ['ruleCode' => 'wood-armor'],
+            ]],
+        ], false);
+
+        self::assertSame([[
+            'ruleCode' => 'magic-reinforcement',
+            'grantedBy' => ['ruleCode' => 'magic-armor'],
+        ]], $result['choices']['inventory'][0]['payload']['recorded_spells'] ?? null);
+    }
+
+    /**
+     * Снятие черты убирает только выданную запись; ручная остаётся.
+     *
+     * @return void
+     */
+    public function testPreviewDropsGrantedRecordAndKeepsManual(): void
+    {
+        $slice = $this->slice([$this->plainItem('wood-armor-item'), $this->reinforcement()]);
+        $result = (new CharacterItemInstances())->preview($slice, [
+            'inventory' => [[
+                'id' => 1,
+                'ruleCode' => 'wood-armor-item',
+                'quantity' => 1,
+                'equipped' => true,
+                'payload' => ['recorded_spells' => [
+                    ['ruleCode' => 'magic-reinforcement', 'grantedBy' => ['ruleCode' => 'magic-armor']],
+                    ['ruleCode' => 'spark'],
+                ]],
+            ]],
+        ], false);
+
+        self::assertSame([['ruleCode' => 'spark']], $result['choices']['inventory'][0]['payload']['recorded_spells']);
+    }
+
+    /**
      * Свободная строка того же кода подхватывается, а не дублируется.
      *
      * @return void
@@ -384,6 +437,56 @@ final class CharacterItemInstancesTest extends TestCase
                 ]],
                 'requirements' => [],
                 'parent_ability_code' => null,
+            ], [], [], 'needs_work', '', DateTime::now()),
+            [],
+        );
+    }
+
+    /**
+     * Черта-артефакт, записывающая заклинание в доспех.
+     *
+     * @return CharacterResolvedRule Правило.
+     */
+    private function artifact(): CharacterResolvedRule
+    {
+        return new CharacterResolvedRule(
+            new RuleVersionRecord(12, 1, 'magic-armor', true, 'ability', 'Магический доспех', '', [
+                'type' => 'trait',
+                'zones' => ['os' => ['kind' => 'array', 'levels_cost' => [1]]],
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [[
+                        'type' => 'item_recorded_spell',
+                        'item_code' => 'wood-armor-item',
+                        'spell_code' => 'magic-reinforcement',
+                        'permanent' => true,
+                    ]],
+                ]],
+                'requirements' => [],
+                'parent_ability_code' => 'wood-armor',
+            ], [], [], 'needs_work', '', DateTime::now()),
+            [],
+        );
+    }
+
+    /**
+     * Записанное заклинание «Магическое укрепление».
+     *
+     * @return CharacterResolvedRule Правило.
+     */
+    private function reinforcement(): CharacterResolvedRule
+    {
+        return new CharacterResolvedRule(
+            new RuleVersionRecord(13, 1, 'magic-reinforcement', true, 'ability', 'Магическое укрепление', '', [
+                'type' => 'spell',
+                'spell' => [
+                    'duration' => ['type' => 'sustained'],
+                    'effects' => [[
+                        'type' => 'defense',
+                        'source_code' => 'magic-reinforcement',
+                        'value' => ['from' => 'sustain_power'],
+                    ]],
+                ],
             ], [], [], 'needs_work', '', DateTime::now()),
             [],
         );

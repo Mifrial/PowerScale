@@ -1082,7 +1082,12 @@ export class CharacterOverviewService {
     if (spec.value_type === 'flag') return null;
     if (spec.value_type === 'number') {
       const values = entries.map((entry) => entry.value ?? 0);
-      const combined = spec.aggregation === 'max' ? Math.max(...values) : values.reduce((sum, v) => sum + v, 0);
+      const combined =
+        spec.aggregation === 'set'
+          ? (values[values.length - 1] ?? 0)
+          : spec.aggregation === 'max'
+            ? Math.max(...values)
+            : values.reduce((sum, v) => sum + v, 0);
 
       return String(combined);
     }
@@ -1242,6 +1247,33 @@ export class CharacterOverviewService {
           }
         }
       }
+    }
+
+    for (const runtime of version.runtimeDefense ?? []) {
+      const value = new DimensionalNumber(runtime.value);
+      const rule = reference.ruleByCode(runtime.sourceCode);
+      const overview: DefenseArmorOverview = {
+        itemRuleCode: runtime.sourceCode,
+        itemName: rule?.name ?? runtime.sourceCode,
+        href: reference.href(runtime.sourceCode),
+        lines: [
+          {
+            kind: 'defense',
+            value: value.toNumber(),
+            valueLabel: value.toString(),
+            durability: null,
+            sourceCode: runtime.sourceCode,
+            sourceLabel: this.sourceLabelOf(runtime.sourceCode, reference),
+            damageTypeLabel: null,
+            damageTypeDative: null,
+            damageTypeCode: null,
+            protectsInternal: false,
+          },
+        ],
+        tiers: [],
+      };
+      overview.tiers = this.defenseTiersOf([overview]);
+      armor.push(overview);
     }
 
     if (armor.length === 0 && shield === null && resistances.length === 0) return null;

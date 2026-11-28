@@ -7,6 +7,7 @@ namespace Mifrial\Roleplay\Rule\Spec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellCharge;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellDamage;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellDamageStep;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellDefenseEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellDuration;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellEffectSource;
@@ -204,6 +205,7 @@ final class SpellSpecs
             $effects[] = match ($type) {
                 'sense' => self::senseEffect($row),
                 'state' => self::stateEffect($row),
+                'defense' => self::defenseEffect($row),
                 default => throw new RuleSpecShapeException('type'),
             };
         }
@@ -258,6 +260,30 @@ final class SpellSpecs
             SpecShape::object($row, 'parameters') ?? [],
             SpecShape::optionalString($row, 'source_rule_code'),
         );
+    }
+
+    /**
+     * Эффект временного слоя защиты.
+     *
+     * @param array<string, mixed> $row Строка.
+     *
+     * @return SpellDefenseEffect Эффект.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function defenseEffect(array $row): SpellDefenseEffect
+    {
+        $sourceCode = SpecShape::string($row, 'source_code');
+        if ($sourceCode === '') {
+            throw new RuleSpecShapeException('source_code');
+        }
+
+        $value = self::effectSource($row, 'value');
+        if ($value === null) {
+            throw new RuleSpecShapeException('value');
+        }
+
+        return new SpellDefenseEffect($sourceCode, $value);
     }
 
     /**

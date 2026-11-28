@@ -896,7 +896,8 @@ final class GameSpellCast
 
         if ($activeSpell instanceof GameActiveSpellRecord) {
             $thread = GameCombatThread::buildTurn($battle->getId(), $battle->getRound(), $battle->getActiveIndex());
-            $this->activeChat->createdAt($game, $actorUserId, $activeSpell, $thread);
+            $defense = (new GameSpellEffect())->defenseValue($prepared->slice, $activeSpell, $prepared->casterSheet);
+            $this->activeChat->createdAt($game, $actorUserId, $activeSpell, $thread, $defense);
             $versions['casterVersion'] = $this->activeCharge->grantOnCreate(
                 $game,
                 $actorUserId,

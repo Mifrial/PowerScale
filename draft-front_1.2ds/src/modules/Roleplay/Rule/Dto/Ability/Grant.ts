@@ -56,6 +56,13 @@ export type Grant =
       modifier_code: string;
       permanent?: boolean;
     }
+  | {
+      /** Запись заклинания в предмет: доспех носит простейшее волшебство как кристалл. */
+      type: 'item_recorded_spell';
+      item_code: string;
+      spell_code: string;
+      permanent?: boolean;
+    }
   | { type: 'magic_path'; path_code: string; permanent?: boolean }
   | {
       type: 'magic_study';

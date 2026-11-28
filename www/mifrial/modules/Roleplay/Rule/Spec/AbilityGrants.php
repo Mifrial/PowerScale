@@ -14,6 +14,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CheckAdvantageGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CheckEfficiencyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ItemGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ItemModificationGrant;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ItemRecordedSpellGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\KeywordGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MagicPathGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MagicStudyGrant;
@@ -156,6 +157,11 @@ final class AbilityGrants
             'item_modification' => new ItemModificationGrant(
                 SpecShape::string($row, 'item_code'),
                 SpecShape::string($row, 'modifier_code'),
+                $permanent,
+            ),
+            'item_recorded_spell' => new ItemRecordedSpellGrant(
+                SpecShape::string($row, 'item_code'),
+                SpecShape::string($row, 'spell_code'),
                 $permanent,
             ),
             'magic_path' => new MagicPathGrant(SpecShape::string($row, 'path_code'), $permanent),

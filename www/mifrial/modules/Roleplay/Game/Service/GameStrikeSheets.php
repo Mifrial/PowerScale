@@ -8,6 +8,7 @@ use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
+use Mifrial\Roleplay\Game\Repository\GameActiveSpellRepository;
 use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
 use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
@@ -38,6 +39,8 @@ final class GameStrikeSheets
         private readonly GameMemberRepository $members,
         private readonly ConflictSheetProjection $conflictProjection,
         private readonly GameActiveEffectStates $states,
+        private readonly GameActiveSpellRepository $spells,
+        private readonly GameSpellEffect $effects,
     ) {
         $this->conflicts = new GameStrikeSheetConflicts(
             $this,
@@ -241,17 +244,41 @@ final class GameStrikeSheets
         array $sheet,
         array $choices,
     ): array {
+        $slice = $this->rules->data->ruleSlice($spaceId, $rulesRevision);
         $rows = $this->states->rows($gameId, $spaceId, $rulesRevision, $kind, $id);
+        $runtimeDefense = $this->effects->runtimeDefenses(
+            $slice,
+            $this->spells->findForGameCaster($gameId, $kind, $id),
+            $sheet,
+        );
         if ($rows === [] && is_array($sheet['stateFields'] ?? null)) {
+            return $this->withRuntimeDefense($sheet, $runtimeDefense);
+        }
+
+        $sheet = $this->rules->participants->applyRuntimeStates($slice, $sheet, $choices, $rows);
+
+        return $this->withRuntimeDefense($sheet, $runtimeDefense);
+    }
+
+    /**
+     * Кладёт временные слои защиты в лист; пустой набор убирает старый.
+     *
+     * @param array<string, mixed> $sheet Лист.
+     * @param array<int, array{sourceCode: string, value: array{base: int, size: int}}> $runtimeDefense Слои.
+     *
+     * @return array<string, mixed> Лист.
+     */
+    private function withRuntimeDefense(array $sheet, array $runtimeDefense): array
+    {
+        if ($runtimeDefense === []) {
+            unset($sheet['runtimeDefense']);
+
             return $sheet;
         }
 
-        return $this->rules->participants->applyRuntimeStates(
-            $this->rules->data->ruleSlice($spaceId, $rulesRevision),
-            $sheet,
-            $choices,
-            $rows,
-        );
+        $sheet['runtimeDefense'] = $runtimeDefense;
+
+        return $sheet;
     }
 
     /**

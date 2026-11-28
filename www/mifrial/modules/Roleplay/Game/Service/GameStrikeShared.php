@@ -107,6 +107,8 @@ final class GameStrikeShared
                 new GameNpcVisibility(),
             ),
             $rules->states,
+            $this->repos->activeSpells,
+            new GameSpellEffect(),
         );
     }
 

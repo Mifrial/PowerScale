@@ -101,9 +101,10 @@ final class GameCharacterProjection
         $actual = $this->actual($row->getCharacterId());
         $slice = $this->ruleSlices->get($actual->getSpaceId(), $actual->getRulesRevision());
         $sheet = $this->sheets->compute($slice, $actual->getChoices(), $actual->getSheet());
+        $spells = $this->spells->findForGameCaster($game->getId(), 'character', $row->getCharacterId());
         $runtimeSenses = $this->effects->runtimeSenses(
             $slice,
-            $this->spells->findForGameCaster($game->getId(), 'character', $row->getCharacterId()),
+            $spells,
             $sheet,
         );
         $runtimeStates = $this->states->rowsOf($game, 'character', $row->getCharacterId());
@@ -115,6 +116,11 @@ final class GameCharacterProjection
                 $runtimeSenses,
                 $runtimeStates,
             );
+        }
+
+        $runtimeDefense = $this->effects->runtimeDefenses($slice, $spells, $sheet);
+        if ($runtimeDefense !== []) {
+            $sheet['runtimeDefense'] = $runtimeDefense;
         }
 
         $masked = $this->mask->apply(

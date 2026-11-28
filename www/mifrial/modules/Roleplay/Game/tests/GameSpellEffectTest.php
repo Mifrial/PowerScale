@@ -57,6 +57,43 @@ final class GameSpellEffectTest extends TestCase
     }
 
     /**
+     * Слой защиты берёт величину из мощи поддержания.
+     *
+     * @return void
+     */
+    public function testDefenseEffectUsesSustainPower(): void
+    {
+        $rows = (new GameSpellEffect())->runtimeDefenses(
+            $this->slice(),
+            [$this->spell(['base' => 4, 'size' => -1], ['base' => 4, 'size' => 0], 'magic-reinforcement')],
+            $this->sheet(['base' => 4, 'size' => 0]),
+        );
+
+        self::assertSame([[
+            'sourceCode' => 'magic-reinforcement',
+            'value' => ['base' => 4, 'size' => 0],
+        ]], $rows);
+    }
+
+    /**
+     * Значение одного слоя для строки чата.
+     *
+     * @return void
+     */
+    public function testDefenseValueIsReturned(): void
+    {
+        $value = (new GameSpellEffect())->defenseValue(
+            $this->slice(),
+            $this->spell(['base' => 4, 'size' => -1], ['base' => 3, 'size' => -1], 'magic-reinforcement'),
+            $this->sheet(['base' => 4, 'size' => 0]),
+        );
+
+        self::assertNotNull($value);
+        self::assertSame(3, $value->getBase());
+        self::assertSame(-1, $value->getSize());
+    }
+
+    /**
      * Без активных строк эффектов нет.
      *
      * @return void
@@ -145,6 +182,20 @@ final class GameSpellEffectTest extends TestCase
                     ]],
                 ],
             ]),
+            $this->rule('magic-reinforcement', 'ability', [
+                'type' => 'spell',
+                'spell' => [
+                    'power' => ['base' => 4, 'size' => -1],
+                    'control' => ['base' => 0, 'size' => 0],
+                    'duration' => ['type' => 'sustained'],
+                    'targeting' => 'self',
+                    'effects' => [[
+                        'type' => 'defense',
+                        'source_code' => 'magic-reinforcement',
+                        'value' => ['from' => 'sustain_power'],
+                    ]],
+                ],
+            ]),
         ], []);
     }
 
@@ -153,11 +204,15 @@ final class GameSpellEffectTest extends TestCase
      *
      * @param array{base: int, size: int} $usedPower Мощь каста.
      * @param array{base: int, size: int} $sustainPower Мощь поддержания.
+     * @param string $code Код заклинания.
      *
      * @return GameActiveSpellRecord Строка.
      */
-    private function spell(array $usedPower, array $sustainPower): GameActiveSpellRecord
-    {
+    private function spell(
+        array $usedPower,
+        array $sustainPower,
+        string $code = 'magic-perception',
+    ): GameActiveSpellRecord {
         return new GameActiveSpellRecord(
             1,
             1,
@@ -165,7 +220,7 @@ final class GameSpellEffectTest extends TestCase
             1,
             'character',
             1,
-            'magic-perception',
+            $code,
             'arcanist',
             'core',
             'sustained',

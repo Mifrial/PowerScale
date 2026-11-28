@@ -9,6 +9,7 @@ use Mifrial\Roleplay\Game\Dto\GameActiveEffectRecord;
 use Mifrial\Roleplay\Game\Dto\GameActiveSpellRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilitySpellSpec;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellDefenseEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellEffectSource;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellSenseEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellStateEffect;
@@ -42,6 +43,10 @@ final class GameSpellEffect
         foreach ($card->getSpell()->getEffects() as $effect) {
             if ($effect instanceof SpellSenseEffect && $duration !== 'sustained') {
                 throw new GameInvalidException('Game spell effects are not supported for this duration');
+            }
+
+            if ($effect instanceof SpellDefenseEffect && $duration !== 'sustained') {
+                throw new GameInvalidException('Game spell defense is not supported for this duration');
             }
 
             if ($effect instanceof SpellStateEffect && $duration !== 'lingering') {
@@ -146,6 +151,90 @@ final class GameSpellEffect
         $units = max(1, $units);
 
         return $item->getMax() === null ? $units : min($item->getMax(), $units);
+    }
+
+    /**
+     * Временные слои защиты от набора поддерживаемых заклинаний кастера.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param array<int, GameActiveSpellRecord> $spells Строки кастера.
+     * @param array<string, mixed> $sheet Пересчитанный лист кастера.
+     *
+     * @return array<int, array{sourceCode: string, value: array{base: int, size: int}}> Слои.
+     *
+     * @throws GameInvalidException Если карточка или эффект битые.
+     */
+    public function runtimeDefenses(CharacterRuleSlice $slice, array $spells, array $sheet): array
+    {
+        $rows = [];
+        foreach ($spells as $spell) {
+            $card = $this->card($slice, $spell->getSpellCode());
+            foreach ($card->getSpell()->getEffects() as $effect) {
+                if (!$effect instanceof SpellDefenseEffect) {
+                    continue;
+                }
+
+                $control = $this->effectControl($effect->getValue(), $slice, $spell, $sheet);
+                $value = $this->dimensional($effect->getValue(), $spell, $control);
+                $rows[] = [
+                    'sourceCode' => $effect->getSourceCode(),
+                    'value' => ['base' => $value->getBase(), 'size' => $value->getSize()],
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Первый слой защиты одного заклинания — для строки чата.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param GameActiveSpellRecord $spell Строка поддержания.
+     * @param array<string, mixed> $sheet Пересчитанный лист кастера.
+     *
+     * @return DimensionalNumber|null Значение или null.
+     *
+     * @throws GameInvalidException Если карточка или эффект битые.
+     */
+    public function defenseValue(
+        CharacterRuleSlice $slice,
+        GameActiveSpellRecord $spell,
+        array $sheet,
+    ): ?DimensionalNumber {
+        $card = $this->card($slice, $spell->getSpellCode());
+        foreach ($card->getSpell()->getEffects() as $effect) {
+            if (!$effect instanceof SpellDefenseEffect) {
+                continue;
+            }
+
+            $control = $this->effectControl($effect->getValue(), $slice, $spell, $sheet);
+
+            return $this->dimensional($effect->getValue(), $spell, $control);
+        }
+
+        return null;
+    }
+
+    /**
+     * Контроль нужен только источнику `control`.
+     *
+     * @param SpellEffectSource $source Источник.
+     * @param CharacterRuleSlice $slice Срез.
+     * @param GameActiveSpellRecord $spell Строка.
+     * @param array<string, mixed> $sheet Лист.
+     *
+     * @return DimensionalNumber|null Контроль или null.
+     *
+     * @throws GameInvalidException Если контроль недоступен.
+     */
+    private function effectControl(
+        SpellEffectSource $source,
+        CharacterRuleSlice $slice,
+        GameActiveSpellRecord $spell,
+        array $sheet,
+    ): ?DimensionalNumber {
+        return $source->getFrom() === 'control' ? $this->control($slice, $spell, $sheet) : null;
     }
 
     /**

@@ -172,6 +172,8 @@ export class RuleViewLabelService {
       }
       case 'item_modification':
         return `Модифицирует предмет «${this.ruleName(rules, grant.item_code)}»: ${this.ruleName(rules, grant.modifier_code)}`;
+      case 'item_recorded_spell':
+        return `Записывает в предмет «${this.ruleName(rules, grant.item_code)}» заклинание «${this.ruleName(rules, grant.spell_code)}»`;
       case 'magic_path':
         return `Даёт путь волшебства «${this.ruleName(rules, grant.path_code)}»`;
       case 'magic_study': {
