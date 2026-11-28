@@ -3964,7 +3964,7 @@
             "kind": "plan",
             "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-11-28 — шаги 1–4 сделаны; дальше `deploy_zone` и `GameDocumentStore`.",
+            "statusRaw": "~В РАБОТЕ~, 2026-11-28 — шаги 1–5 сделаны; дальше `game_piece`: ростер, фазы, права, CAS.",
             "layers": [
                 "PHP",
                 "VUE",
@@ -3972,8 +3972,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-28",
-            "bytes": 37798,
-            "lines": 632,
+            "bytes": 39671,
+            "lines": 655,
             "modules": [
                 "Roleplay/Game"
             ],

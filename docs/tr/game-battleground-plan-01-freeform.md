@@ -1,7 +1,7 @@
 # План: `freeform`-срез battleground
 
-**Статус:** ~В РАБОТЕ~, 2026-11-28 — шаги 1–4 сделаны; дальше `deploy_zone` и `GameDocumentStore`.
-**Реализация:** ~PHP~ — общий редактор, политика kind’ов, схема сцены, копия/запись/представление; ~VUE~ и ~МОК~ — шаги 10+.
+**Статус:** ~В РАБОТЕ~, 2026-11-28 — шаги 1–5 сделаны; дальше `game_piece`: ростер, фазы, права, CAS.
+**Реализация:** ~PHP~ — общий редактор, политика kind’ов, схема сцены, копия/запись/представление, `deploy_zone`; ~VUE~ и ~МОК~ — шаги 10+.
 **Опираться на:** ~PHP~ (`Core/SmartTable`, `GameRepository`, `GameNpcRepository` с CAS, `GamePermissionKeys`, `GameAccess`, `GameBattleMutator`/`GameBattleParticipantTable`, `GameCommandTable`/`GameCommandRepository`, `GameDelivery`/`GameDeliverySync`, `SceneDetailService`, `SceneSaveValidator`, `SceneElementValidator`, `SceneViewAssembler`), ~МОК~ (`MockGameState`, `mockSceneApi`, `MockGameRealtimePortImplementation`), ~НЕ ОСНОВА~ (текущий preview-режим Scene как runtime-контракт; 8-байтовая occupancy-клетка до проверки; текущий `SceneObjectTemplate` как достаточная модель составного объекта).
 
 Канон: [`battleground-system.md`](battleground-system.md), [`battlegroundLockedDecisions.md`](../specs/battlegroundLockedDecisions.md), [`scene-system.md`](scene-system.md) §«Контракт копирования в Game».
@@ -297,7 +297,30 @@ Mount-тесты по правилам фронтенда не пишем; но�
 - `GameSceneCopyMysqlTest` проверяет копию, независимость от исходной локации,
   запись геометрии и конфликт устаревшей версии.
 
+### 5.6 Статус шага 5
+
+**Статус:** ~СДЕЛАНО~, 2026-11-28; реализация ~PHP~.
+
+- `GameElementKindPolicy` оборачивает политику локации и добавляет
+  `deploy_zone` с геометрией `polygon`/`rect`; базовые kind’ы идут через неё.
+- `DeployZoneElementProps` наследует `AbstractElementProps`: подпись и цвет
+  `#RRGGBB` проверяются общими помощниками, без второго набора правил.
+- `ScenePortFactory::createElementKindPolicy()` и
+  `createSaveValidator($locator, $policy)` отдают политику и валидатор снимка
+  наружу; локация передаёт свою политику, игра — `GameElementKindPolicy`.
+- `ISceneDocumentStore::write()` принимает ожидаемую версию.
+  `GameDocumentStore` требует существующую сцену и версию геометрии и пишет
+  снимок через `GameSceneWriter` с CAS.
+- `GameScenePortFactory::createElementKindPolicy()`, `createSaveValidator()` и
+  `createDocumentStore()` собирают игровую цепочку.
+- Редактор зон на фронтенде — шаг 10; серверная модель и проверка готовы.
+- `GameElementKindPolicyTest` проверяет типы, геометрию, свойства и делегирование
+  базовых kind’ов; `GameSceneCopyMysqlTest` — запись зоны через хранилище, CAS,
+  запрет `deploy_zone` в локационной политике и обязательность сцены/версии.
+
 ## 6. Kind policy и `deploy_zone`
+
+**Статус:** ~СДЕЛАНО~, 2026-11-28 — политика и `deploy_zone` реализованы.
 
 - `SceneElementKindPolicy`:
   - `kinds(): array<string>`;
