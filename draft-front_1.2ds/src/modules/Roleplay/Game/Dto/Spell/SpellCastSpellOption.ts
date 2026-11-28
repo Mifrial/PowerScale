@@ -5,4 +5,6 @@ export interface SpellCastSpellOption {
   name: string;
   requiredPower: DimensionalNumberValue | null;
   requiredControl: DimensionalNumberValue | null;
+  /** Предмет-носитель записи заклинания; null — заклинание изучено. */
+  recordSourceKey?: string;
 }

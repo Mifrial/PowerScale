@@ -146,7 +146,8 @@ final class GameSpellCastFacts
         $caster = $this->participant($game, $actor['type'], $actor['id']);
         $model = $this->model($caster['choices']);
         $power = $this->usedPower($body, $path, $caster, $model, $slice);
-        $this->assertCastingSource($path, $power['key'], $spellCode, $caster);
+        $recordSourceKey = $this->recordSourceKey($body);
+        $this->assertCastingSource($path, $power['key'], $recordSourceKey, $spellCode, $caster);
         if (!$recorded) {
             $this->assertInstance($model, $slice, $spellCode, $pathCode);
         }
@@ -166,7 +167,7 @@ final class GameSpellCastFacts
             $spellCode,
             $pathCode,
             $body,
-            $recorded ? $this->recordedUpgrades($caster['choices'], $power['key'], $spellCode) : null,
+            $recorded ? $this->recordedUpgrades($caster['choices'], $recordSourceKey ?? $power['key'], $spellCode) : null,
         );
         if ($upgrades->isRange() && $touchTarget !== null) {
             throw new GameInvalidException('Game spell touch is not allowed at range');
@@ -729,8 +730,13 @@ final class GameSpellCastFacts
     /**
      * Источник каста: записи для пути записей, обычный источник для остальных.
      *
+     * Запись может лежать не в источнике магии, а в отдельном предмете-носителе:
+     * доспех хранит заклинание, ядро даёт мощь. `recordSourceKey` называет носитель,
+     * а `sourceKey` остаётся источником мощи.
+     *
      * @param MagicPathSpec $path Путь.
-     * @param string $sourceKey Ключ источника.
+     * @param string $sourceKey Ключ источника мощи.
+     * @param string|null $recordSourceKey Ключ носителя записи или null.
      * @param string $spellCode Код заклинания.
      * @param array{choices: array<string, mixed>, sheet: array<string, mixed>, version: int} $caster Кастер.
      *
@@ -741,19 +747,31 @@ final class GameSpellCastFacts
     private function assertCastingSource(
         MagicPathSpec $path,
         string $sourceKey,
+        ?string $recordSourceKey,
         string $spellCode,
         array $caster,
     ): void {
-        $storage = $this->mana->row($caster['sheet'], $sourceKey);
         if ($path->castsRecorded()) {
-            if ($storage === null || !$this->isRecorded($caster['choices'], $sourceKey, $spellCode)) {
+            $carrier = $recordSourceKey ?? $sourceKey;
+            if ($this->recordedEntry($caster['choices'], $carrier, $spellCode) === null) {
                 throw new GameInvalidException('Game spell is not recorded in the source');
+            }
+
+            // Кристалл — сам источник маны: его запись нельзя кастовать из ядра,
+            // иначе обходится цена в мане. Чистый накопитель и артефакт — можно.
+            $carrierRow = $this->mana->row($caster['sheet'], $carrier);
+            if (
+                $carrierRow !== null
+                && ($carrierRow['isSource'] ?? true) !== false
+                && $carrier !== $sourceKey
+            ) {
+                throw new GameInvalidException('Game spell recorded source is a storage item');
             }
 
             return;
         }
 
-        if ($storage !== null) {
+        if ($this->mana->row($caster['sheet'], $sourceKey) !== null) {
             throw new GameInvalidException('Game spell source requires recorded casting');
         }
     }
@@ -785,17 +803,21 @@ final class GameSpellCastFacts
     }
 
     /**
-     * Запись заклинания в строке инвентаря.
+     * Запись заклинания в строке инвентаря-носителя.
      *
      * @param array<string, mixed> $choices Документ choices.
-     * @param string $sourceKey Ключ источника.
+     * @param string $sourceKey Ключ `inventory:<id>`.
      * @param string $spellCode Код заклинания.
      *
      * @return array<string, mixed>|null Запись или null.
      */
     private function recordedEntry(array $choices, string $sourceKey, string $spellCode): ?array
     {
-        $inventoryId = (int) substr($sourceKey, strlen('inventory:'));
+        if (preg_match('/^inventory:([1-9]\d*)$/', $sourceKey, $matches) !== 1) {
+            return null;
+        }
+
+        $inventoryId = (int) $matches[1];
         foreach (is_array($choices['inventory'] ?? null) ? $choices['inventory'] : [] as $row) {
             if (!is_array($row) || ($row['id'] ?? null) !== $inventoryId) {
                 continue;
@@ -810,20 +832,6 @@ final class GameSpellCastFacts
         }
 
         return null;
-    }
-
-    /**
-     * Заклинание записано в источнике.
-     *
-     * @param array<string, mixed> $choices Документ choices.
-     * @param string $sourceKey Ключ источника.
-     * @param string $spellCode Код заклинания.
-     *
-     * @return bool true, если запись есть.
-     */
-    private function isRecorded(array $choices, string $sourceKey, string $spellCode): bool
-    {
-        return $this->recordedEntry($choices, $sourceKey, $spellCode) !== null;
     }
 
     /**
@@ -1126,6 +1134,29 @@ final class GameSpellCastFacts
         }
 
         return $value;
+    }
+
+    /**
+     * Ключ носителя записи заклинания.
+     *
+     * @param array<string, mixed> $body Тело.
+     *
+     * @return string|null Ключ `inventory:<id>` или null.
+     *
+     * @throws GameInvalidException Если форма чужая.
+     */
+    private function recordSourceKey(array $body): ?string
+    {
+        $value = $body['recordSourceKey'] ?? null;
+        if ($value === null) {
+            return null;
+        }
+
+        if (!is_string($value) || preg_match('/^inventory:([1-9]\d*)$/', $value, $matches) !== 1) {
+            throw new GameInvalidException('Game spell request is invalid');
+        }
+
+        return 'inventory:' . (int) $matches[1];
     }
 
     /**

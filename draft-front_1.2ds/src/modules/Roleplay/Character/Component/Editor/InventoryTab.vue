@@ -26,6 +26,7 @@ import type { ItemStorageValue } from '@/modules/Roleplay/Character/Dto/ItemStor
 import { itemModifierService } from '@/modules/Roleplay/Rule/init';
 import { characterHandsService } from '@/modules/Roleplay/Character/Service/Instance/characterHandsService';
 import { movementContextService } from '@/modules/Roleplay/Character/Service/Instance/movementContextService';
+import { grantedItemService } from '@/modules/Roleplay/Character/Service/GrantedItemService';
 
 const props = withDefaults(
   defineProps<{
@@ -147,11 +148,32 @@ function ruleOf(code: string | null): Rule | undefined {
   return props.rules.find((entry) => entry.code === code);
 }
 
+/** Скрытая часть тела показывается, если у неё есть модификаторы или строка маны. */
+function hasVisibleOverride(owned: InventoryItem): boolean {
+  if ((owned.modifierRuleCodes?.length ?? 0) > 0) return true;
+  if (owned.ruleCode && grantedModifiersOfCode(owned.ruleCode).length > 0) return true;
+
+  return (props.storageItems ?? []).some((row) => row.inventoryId === owned.id);
+}
+
+/** Коды врождённых модификаторов предмета: гранты способностей и расы. */
+function grantedModifiersOfCode(ruleCode: string): string[] {
+  return grantedItemService.modifierCodes(
+    { abilities: props.build.abilities, raceRuleCode: props.build.raceRuleCode },
+    ruleCode,
+    props.rules,
+  );
+}
+
+function grantedModifiersOf(item: InventoryCatalogItem): string[] {
+  return item.ruleCode ? grantedModifiersOfCode(item.ruleCode) : [];
+}
+
 function itemViewFromOwned(owned: InventoryItem): InventoryCatalogItem | null {
   const rule = ruleOf(owned.ruleCode);
   if (rule) {
     const spec = rule.spec as ItemSpec | undefined;
-    if (spec?.inventory_visible === false) return null;
+    if (spec?.inventory_visible === false && !hasVisibleOverride(owned)) return null;
 
     return itemViewFromRule(rule, spec, spec?.cost_gm ?? 0);
   }
@@ -685,6 +707,7 @@ watch(showWeaponSkills, (val) => {
           :open="openSet.has(itemKey(item))"
           :modifiers="item.rowKind === 'owned' ? modifiersOf(item) : []"
           :selected-modifier-rule-ids="ownedOf(item)?.modifierRuleCodes ?? []"
+          :granted-modifier-rule-ids="item.rowKind === 'owned' ? grantedModifiersOf(item) : []"
           :display-cost="costOf(item, ownedOf(item)?.modifierRuleCodes ?? [])"
           :keyword-codes="itemKeywordCodes(item.keywordIds)"
           :mode="item.rowKind"

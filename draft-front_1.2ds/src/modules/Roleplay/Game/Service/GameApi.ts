@@ -1585,6 +1585,7 @@ export class GameApi implements IGameApi {
             ...(body.distance ? { distance: body.distance } : {}),
             ...(body.upgrades ? { upgrades: body.upgrades } : {}),
             ...(body.chargeSpellId ? { chargeSpellId: body.chargeSpellId } : {}),
+            ...(body.recordSourceKey ? { recordSourceKey: body.recordSourceKey } : {}),
           },
         },
       },

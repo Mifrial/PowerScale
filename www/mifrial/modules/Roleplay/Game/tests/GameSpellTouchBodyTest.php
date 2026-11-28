@@ -57,6 +57,36 @@ final class GameSpellTouchBodyTest extends TestCase
     }
 
     /**
+     * Ключ носителя записи касания нормализуется.
+     *
+     * @return void
+     */
+    public function testNormalizesRecordSourceKey(): void
+    {
+        $raw = $this->raw();
+        $raw['recordSourceKey'] = 'inventory:4';
+
+        $parsed = (new GameSpellTouchBody())->parse($raw);
+
+        self::assertNotNull($parsed);
+        self::assertSame('inventory:4', $parsed['recordSourceKey']);
+    }
+
+    /**
+     * Ключ носителя записи не в форме inventory отклоняется.
+     *
+     * @return void
+     */
+    public function testRejectsInvalidRecordSourceKey(): void
+    {
+        $raw = $this->raw();
+        $raw['recordSourceKey'] = 'characteristic:power';
+
+        $this->expectException(ActionException::class);
+        (new GameSpellTouchBody())->parse($raw);
+    }
+
+    /**
      * Минимальный блок касания.
      *
      * @return array<string, mixed> Блок.

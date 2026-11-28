@@ -51,16 +51,31 @@ export class SpellCastOptionsService {
   }
 
   /**
-   * Заклинания, записанные в источниках-хранилищах. Для пути записей они
+   * Заклинания, записанные в предметах-носителях. Для пути записей они
    * доступны без изучения; состав читается из payload строк инвентаря.
+   *
+   * `sourceKey` выбирает носитель: хранилище отдаёт только свои записи,
+   * немагический источник (ядро) — записи предметов без `storage`.
    */
-  listRecordedSpells(version: CharacterVersion | null, rules: Rule[]): SpellCastSpellOption[] {
+  listRecordedSpells(
+    version: CharacterVersion | null,
+    rules: Rule[],
+    sourceKey: string | null = null,
+  ): SpellCastSpellOption[] {
     if (!version) {
       return [];
     }
+    const sourceItem = this.inventoryItemOf(version, sourceKey);
+    const sourceSpec = sourceItem ? (rules.find((rule) => rule.code === sourceItem.ruleCode)?.spec as ItemSpec) : null;
+    const sourceIsStorage = sourceSpec?.storage !== undefined;
     const seen = new Set<string>();
     const options: SpellCastSpellOption[] = [];
     for (const item of version.inventory) {
+      if (sourceKey !== null) {
+        const key = `inventory:${item.id}`;
+        const spec = rules.find((rule) => rule.code === item.ruleCode)?.spec as ItemSpec | undefined;
+        if (sourceIsStorage ? key !== sourceKey : spec?.storage !== undefined) continue;
+      }
       const payload = item.payload ?? {};
       const recorded = payload.recorded_spells;
       if (!Array.isArray(recorded)) continue;
@@ -76,11 +91,23 @@ export class SpellCastOptionsService {
           name: rule.name,
           requiredPower: spec ? this.fixedSpellValue(spec.spell.power) : null,
           requiredControl: spec ? this.fixedSpellValue(spec.spell.control) : null,
+          recordSourceKey: `inventory:${item.id}`,
         });
       }
     }
 
     return options;
+  }
+
+  /** Строка инвентаря по ключу источника. */
+  private inventoryItemOf(
+    version: CharacterVersion,
+    sourceKey: string | null,
+  ): CharacterVersion['inventory'][number] | null {
+    if (!sourceKey?.startsWith('inventory:')) return null;
+    const id = Number(sourceKey.slice('inventory:'.length));
+
+    return Number.isInteger(id) ? (version.inventory.find((item) => item.id === id) ?? null) : null;
   }
 
   listSources(version: CharacterVersion | null, rules: Rule[], keywords: Keyword[] = []): SpellCastSourceOption[] {
@@ -101,15 +128,6 @@ export class SpellCastOptionsService {
         options.push({
           key,
           name: `${rule?.name ?? 'Кристалл'}${powerLabel}${manaLabel}${equipped}`,
-        });
-        continue;
-      }
-
-      const recorded = item.payload?.recorded_spells;
-      if (Array.isArray(recorded) && recorded.length > 0) {
-        options.push({
-          key,
-          name: `${rule?.name ?? 'Предмет'} · запись${equipped}`,
         });
         continue;
       }

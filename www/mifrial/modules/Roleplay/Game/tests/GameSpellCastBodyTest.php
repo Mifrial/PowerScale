@@ -148,6 +148,29 @@ final class GameSpellCastBodyTest extends TestCase
     }
 
     /**
+     * Ключ предмета-носителя записи нормализуется.
+     *
+     * @return void
+     */
+    public function testNormalizesRecordSourceKey(): void
+    {
+        $body = (new GameSpellCastBody())->parse($this->input(recordSourceKey: 'inventory:4'));
+
+        self::assertSame('inventory:4', $body['recordSourceKey']);
+    }
+
+    /**
+     * Ключ носителя записи не в форме inventory отклоняется.
+     *
+     * @return void
+     */
+    public function testRejectsInvalidRecordSourceKey(): void
+    {
+        $this->expectException(ActionException::class);
+        (new GameSpellCastBody())->parse($this->input(recordSourceKey: 'characteristic:magic-power'));
+    }
+
+    /**
      * Вход для теста.
      *
      * @param array<mixed>|null $parameters Параметры.
@@ -157,6 +180,7 @@ final class GameSpellCastBodyTest extends TestCase
      * @param int|null $distanceIpari Дистанция.
      * @param array<mixed> $upgrades Улучшения.
      * @param array<mixed>|null $distance Размерная дистанция.
+     * @param string|null $recordSourceKey Носитель записи.
      *
      * @return CastGameSpellInput Вход.
      */
@@ -168,6 +192,7 @@ final class GameSpellCastBodyTest extends TestCase
         ?int $distanceIpari = 1,
         array $upgrades = [],
         ?array $distance = null,
+        ?string $recordSourceKey = null,
     ): CastGameSpellInput {
         return new CastGameSpellInput(
             1,
@@ -189,6 +214,7 @@ final class GameSpellCastBodyTest extends TestCase
             $upgrades,
             null,
             $distance,
+            $recordSourceKey,
         );
     }
 }

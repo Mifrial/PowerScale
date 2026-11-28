@@ -17,6 +17,8 @@ use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
  */
 final class GameSpellSourcePower
 {
+    private const MAGIC_CORE_ITEM_CODE = 'magic-core';
+
     /**
      * Создаёт расчёт.
      *
@@ -104,9 +106,12 @@ final class GameSpellSourcePower
         }
 
         return match ($source['kind'] ?? null) {
+            // Предмет-носитель записи без собственной мощи источником не становится:
+            // доспех хранит заклинание, а мощь даёт ядро или хранилище. Ядро — исключение:
+            // старая строка без параметра всё ещё берёт мощь из характеристики пути.
             'item' => ($value = $this->storagePower($source, $sheet)
                 ?? $this->itemPower($slice, $path, $source, $choices)
-                ?? ($path->castsRecorded() ? $this->sheetPower($path, $sheet) : null)) === null
+                ?? ($this->isMagicCore($source, $choices) ? $this->sheetPower($path, $sheet) : null)) === null
                 ? null
                 : ['value' => $value, 'includesBonus' => false],
             'grant', 'characteristic' => ($value = $this->sheetPower($path, $sheet)) === null
@@ -185,6 +190,26 @@ final class GameSpellSourcePower
         }
 
         return null;
+    }
+
+    /**
+     * Источник — магическое ядро.
+     *
+     * @param array<string, mixed> $source Источник.
+     * @param array<string, mixed> $choices Документ choices.
+     *
+     * @return bool true, если строка — ядро.
+     */
+    private function isMagicCore(array $source, array $choices): bool
+    {
+        $inventoryId = (int) ($source['inventoryId'] ?? 0);
+        foreach (is_array($choices['inventory'] ?? null) ? $choices['inventory'] : [] as $row) {
+            if (is_array($row) && ($row['id'] ?? null) === $inventoryId) {
+                return ($row['ruleCode'] ?? null) === self::MAGIC_CORE_ITEM_CODE;
+            }
+        }
+
+        return false;
     }
 
     /**

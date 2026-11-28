@@ -553,6 +553,7 @@ describe('SpellCastOptionsService', () => {
         name: 'discharge',
         requiredPower: { base: 4, size: 1 },
         requiredControl: { base: 3, size: -1 },
+        recordSourceKey: 'inventory:5',
       },
     ]);
     expect(spellCastOptionsService.sourceCapOf(version, null, [crystal], [], 'inventory:5', 'magic-power')).toEqual({
@@ -563,6 +564,65 @@ describe('SpellCastOptionsService', () => {
       base: 4,
       size: 0,
     });
+  });
+
+  it('предмет-носитель записи не источник: мощь даёт ядро', () => {
+    const spell = spellRule('magic-reinforcement', 'arcane');
+    const core: Rule = {
+      mechanics: [],
+      id: null,
+      code: 'magic-core',
+      type: 'item',
+      name: 'Ядро',
+      description: '',
+      spaceId: 1,
+      spec: { category: 'equipment', cost_gm: null, weight: null, innate: true, special_rule_codes: [] },
+      createdAt: 1,
+    };
+    const armor: Rule = {
+      mechanics: [],
+      id: null,
+      code: 'wood-armor-item',
+      type: 'item',
+      name: 'Доспех',
+      description: '',
+      spaceId: 1,
+      spec: { category: 'equipment', cost_gm: null, weight: null, innate: true, special_rule_codes: [] },
+      createdAt: 1,
+    };
+    const version = {
+      abilities: [],
+      inventory: [
+        {
+          id: 4,
+          ruleCode: 'wood-armor-item',
+          quantity: 1,
+          equipped: true,
+          payload: { recorded_spells: [{ ruleCode: 'magic-reinforcement' }] },
+        },
+        {
+          id: 5,
+          ruleCode: 'magic-core',
+          quantity: 1,
+          equipped: true,
+          parameters: { power: { base: 4, size: 0 } },
+        },
+      ],
+      items: [],
+    } as unknown as CharacterVersion;
+
+    expect(spellCastOptionsService.listSources(version, [core, armor])).toEqual([
+      { key: 'inventory:5', name: 'Ядро 4' },
+    ]);
+    expect(spellCastOptionsService.listRecordedSpells(version, [spell], 'inventory:5')).toEqual([
+      {
+        ruleCode: 'magic-reinforcement',
+        name: 'magic-reinforcement',
+        requiredPower: { base: 4, size: 1 },
+        requiredControl: { base: 3, size: -1 },
+        recordSourceKey: 'inventory:4',
+      },
+    ]);
   });
 
   it('цена каста в мане — мощь × целые ходы Создания', () => {

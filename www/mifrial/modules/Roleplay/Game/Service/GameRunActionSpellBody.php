@@ -82,6 +82,14 @@ final class GameRunActionSpellBody
             }
         }
 
+        $recordSourceKey = $context['recordSourceKey'] ?? null;
+        if ($recordSourceKey !== null) {
+            if (!is_string($recordSourceKey) || preg_match('/^inventory:([1-9]\d*)$/', $recordSourceKey, $matches) !== 1) {
+                throw $this->invalid();
+            }
+            $recordSourceKey = 'inventory:' . (int) $matches[1];
+        }
+
         return [
             'expectedSheetVersion' => $expectedSheetVersion,
             'pathCode' => $pathCode,
@@ -93,6 +101,7 @@ final class GameRunActionSpellBody
             'distance' => $distance,
             'upgrades' => (new GameSpellCastUpgradeBody())->parse($context['upgrades'] ?? null),
             'chargeSpellId' => $chargeSpellId,
+            'recordSourceKey' => $recordSourceKey,
         ];
     }
 
@@ -196,6 +205,7 @@ final class GameRunActionSpellBody
                 'distance',
                 'upgrades',
                 'chargeSpellId',
+                'recordSourceKey',
             ] as $key
         ) {
             if (array_key_exists($key, $context)) {

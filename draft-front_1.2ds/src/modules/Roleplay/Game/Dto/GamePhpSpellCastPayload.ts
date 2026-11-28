@@ -17,4 +17,6 @@ export interface GamePhpSpellCastPayload {
   upgrades?: GamePhpSpellCastUpgrade[];
   /** Строка поддержания, чей заряд тратится. */
   chargeSpellId?: string;
+  /** Предмет-носитель записи заклинания; источник мощи остаётся в usedPower.source. */
+  recordSourceKey?: string;
 }

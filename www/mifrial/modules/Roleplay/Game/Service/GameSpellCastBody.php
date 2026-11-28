@@ -70,6 +70,7 @@ final class GameSpellCastBody
             'distance' => $input->distance,
             'upgrades' => (new GameSpellCastUpgradeBody())->parse($input->upgrades),
             'chargeSpellId' => $chargeSpellId,
+            'recordSourceKey' => $this->recordSourceKey($input->recordSourceKey),
         ];
     }
 
@@ -258,6 +259,28 @@ final class GameSpellCastBody
         }
 
         return ['base' => $base, 'size' => $size];
+    }
+
+    /**
+     * Ключ предмета-носителя записи заклинания.
+     *
+     * @param string|null $value Ключ `inventory:<id>` или null.
+     *
+     * @return string|null Нормализованный ключ или null.
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function recordSourceKey(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (preg_match('/^inventory:([1-9]\d*)$/', $value, $matches) !== 1) {
+            throw $this->invalid();
+        }
+
+        return 'inventory:' . (int) $matches[1];
     }
 
     /**

@@ -307,18 +307,20 @@ function defaultTouchActionCode(): string {
 touchActionCode.value = defaultTouchActionCode();
 
 const spells = computed(() => {
-  const recorded = selectedPath.value?.recordedCasting === true;
-  const owned = recorded
-    ? spellCastOptionsService.listRecordedSpells(casterVersion.value, props.rules)
-    : spellCastOptionsService.listOwnedSpells(overview.value, props.rules);
+  const recorded = spellCastOptionsService.listRecordedSpells(casterVersion.value, props.rules, sourceKey.value);
+  const owned = spellCastOptionsService.listOwnedSpells(overview.value, props.rules);
+  const list =
+    selectedPath.value?.recordedCasting === true
+      ? recorded
+      : [...owned, ...recorded.filter((spell) => !owned.some((entry) => entry.ruleCode === spell.ruleCode))];
   const sustain = chargeSustain.value;
   const spec = sustain ? electrochargeService.chargeSpec(sustain.spellCode, props.rules) : null;
   if (!sustain || !spec) {
-    return owned;
+    return list;
   }
 
   return electrochargeService.filterCastOptions(
-    owned,
+    list,
     props.rules,
     keywords.value,
     electrochargeService.turnApMax(overview.value, props.rules),
@@ -327,21 +329,34 @@ const spells = computed(() => {
 });
 const sources = computed(() => spellCastOptionsService.listSources(casterVersion.value, props.rules, keywords.value));
 const paths = computed(() => spellCastOptionsService.listPaths(casterVersion.value, props.rules));
+function recordCarrierName(key: string): string | null {
+  const [kind, raw = ''] = key.split(':', 2);
+  if (kind !== 'inventory' || Number(raw) <= 0) return null;
+  const item = (casterVersion.value?.inventory ?? []).find((row) => row.id === Number(raw));
+  if (!item?.ruleCode) return null;
+
+  return props.rules.find((rule) => rule.code === item.ruleCode)?.name ?? item.ruleCode;
+}
 const spellItems = computed(() =>
   spells.value.map((spell) => ({
     ...spell,
+    name: spell.recordSourceKey
+      ? `${spell.name} · ${recordCarrierName(spell.recordSourceKey) ?? 'запись'}`
+      : spell.name,
     powerLabel: spellCastDifficultyService.formatSpellRequirement(spell.requiredPower),
     controlLabel: spellCastDifficultyService.formatSpellRequirement(spell.requiredControl),
     disabled:
       !overview.value ||
-      (!selectedPath.value?.recordedCasting &&
-        !spellCastExecutionService.isSpellAvailableForUse({
-          spellCode: spell.ruleCode,
-          pathCode: pathCode.value || null,
-          casterOverview: overview.value,
-          casterAbilities: casterVersion.value?.abilities ?? [],
-          rules: props.rules,
-        })),
+      (spell.recordSourceKey
+        ? !recordedPathCode.value
+        : !selectedPath.value?.recordedCasting &&
+          !spellCastExecutionService.isSpellAvailableForUse({
+            spellCode: spell.ruleCode,
+            pathCode: pathCode.value || null,
+            casterOverview: overview.value,
+            casterAbilities: casterVersion.value?.abilities ?? [],
+            rules: props.rules,
+          })),
   })),
 );
 const sourceItems = computed(() =>
@@ -355,7 +370,12 @@ const sourceItems = computed(() =>
 );
 const pathItems = computed(() => paths.value.map((path) => ({ value: path.pathCode, title: path.name })));
 const selectedPath = computed(() => paths.value.find((path) => path.pathCode === pathCode.value) ?? null);
+/** Путь, который кастует записи предметов: «Простейшее волшебство». */
+const recordedPathCode = computed(() => paths.value.find((path) => path.recordedCasting)?.pathCode ?? null);
 const selectedSpell = computed(() => props.rules.find((rule) => rule.code === spellCode.value));
+const selectedSpellOption = computed(() => spells.value.find((spell) => spell.ruleCode === spellCode.value) ?? null);
+/** Предмет-носитель выбранной записи; null — обычное изученное заклинание. */
+const selectedRecordSourceKey = computed(() => selectedSpellOption.value?.recordSourceKey ?? null);
 const spellSpec = computed(() => spellCastDifficultyService.asSpellAbilitySpec(selectedSpell.value));
 /** Каст создаст активное волшебство: длительность поддерживаемая. */
 const castCreatesActiveSpell = computed(() => spellSpec.value?.spell?.duration?.type === 'sustained');
@@ -524,10 +544,12 @@ const actionPointCost = computed(() =>
     chargeSpendCost: chargeSpendCost.value,
   }),
 );
-/** Улучшения, записанные в источнике под выбранное заклинание (путь записей). */
+/** Улучшения, записанные в носителе под выбранное заклинание (путь записей). */
 const recordedUpgradeCodes = computed<string[]>(() => {
   if (selectedPath.value?.recordedCasting !== true) return [];
-  const [kind, raw = ''] = sourceKey.value.split(':', 2);
+  const key = selectedRecordSourceKey.value;
+  if (!key) return [];
+  const [kind, raw = ''] = key.split(':', 2);
   if (kind !== 'inventory' || Number(raw) <= 0) return [];
   const row = (casterVersion.value?.inventory ?? []).find((item) => item.id === Number(raw));
   const entries = row?.payload?.recorded_spells;
@@ -1036,13 +1058,19 @@ watch(spells, (list) => {
 });
 
 watch(spellCode, () => {
-  const preferred = spellCastOptionsService.defaultPathForSpell(
-    spellCode.value,
-    paths.value,
-    casterVersion.value?.abilities ?? [],
-  );
-  if (preferred && preferred !== pathCode.value) {
-    pathCode.value = preferred;
+  if (selectedRecordSourceKey.value && recordedPathCode.value) {
+    if (recordedPathCode.value !== pathCode.value) {
+      pathCode.value = recordedPathCode.value;
+    }
+  } else {
+    const preferred = spellCastOptionsService.defaultPathForSpell(
+      spellCode.value,
+      paths.value,
+      casterVersion.value?.abilities ?? [],
+    );
+    if (preferred && preferred !== pathCode.value) {
+      pathCode.value = preferred;
+    }
   }
   hasTarget.value = needsSpellTarget.value;
   if (!needsSpellTarget.value) {
@@ -1495,6 +1523,7 @@ async function runPhpCast(): Promise<void> {
       appliedUpgradeSources.value,
     ),
     ...(chargeSustain.value ? { chargeSpellId: chargeSustain.value.id } : {}),
+    ...(selectedRecordSourceKey.value ? { recordSourceKey: selectedRecordSourceKey.value } : {}),
   };
   const result = await getGameApi().castSpell(request);
   rememberSheet(result.caster);
@@ -1585,6 +1614,7 @@ async function runPhpTouchCast(caster: CombatEntityKey): Promise<void> {
       appliedUpgradeSources.value,
     ),
     ...(chargeSustain.value ? { chargeSpellId: chargeSustain.value.id } : {}),
+    ...(selectedRecordSourceKey.value ? { recordSourceKey: selectedRecordSourceKey.value } : {}),
   };
 
   emit('touch-cast', { attack, spellCast });
@@ -2557,7 +2587,7 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
               <v-select
                 v-model="sourceKey"
                 :items="sourceItems"
-                label="Источник"
+                label="Источник магии"
                 density="compact"
                 hide-details
                 class="flex-grow-1"

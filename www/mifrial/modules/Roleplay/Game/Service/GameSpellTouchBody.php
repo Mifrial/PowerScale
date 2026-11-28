@@ -22,7 +22,8 @@ final class GameSpellTouchBody
      *     parameters: array<string, int|array{base: int, size: int}>,
      *     usedPower: array{source: array<string, mixed>, value: array{base: int, size: int}},
      *     spellTarget: array{type: string, id: int}|null,
-     *     chargeSpellId: string|null
+     *     chargeSpellId: string|null,
+     *     recordSourceKey: string|null
      * }|null Блок или null.
      *
      * @throws ActionException INVALID_PARAMS.
@@ -38,7 +39,7 @@ final class GameSpellTouchBody
         }
 
         $allowed = ['spellCode', 'pathCode', 'parameters', 'usedPower'];
-        foreach (['spellTarget', 'upgrades', 'chargeSpellId'] as $key) {
+        foreach (['spellTarget', 'upgrades', 'chargeSpellId', 'recordSourceKey'] as $key) {
             if (array_key_exists($key, $raw)) {
                 $allowed[] = $key;
             }
@@ -56,7 +57,30 @@ final class GameSpellTouchBody
                 : null,
             'upgrades' => (new GameSpellCastUpgradeBody())->parse($raw['upgrades'] ?? null),
             'chargeSpellId' => $this->chargeSpellId($raw['chargeSpellId'] ?? null),
+            'recordSourceKey' => $this->recordSourceKey($raw['recordSourceKey'] ?? null),
         ];
+    }
+
+    /**
+     * Ключ предмета-носителя записи заклинания.
+     *
+     * @param mixed $raw Значение.
+     *
+     * @return string|null Ключ `inventory:<id>` или null.
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function recordSourceKey(mixed $raw): ?string
+    {
+        if ($raw === null) {
+            return null;
+        }
+
+        if (!is_string($raw) || preg_match('/^inventory:([1-9]\d*)$/', $raw, $matches) !== 1) {
+            throw $this->invalid();
+        }
+
+        return 'inventory:' . (int) $matches[1];
     }
 
     /**

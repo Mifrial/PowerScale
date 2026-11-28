@@ -10,6 +10,7 @@ import type { ItemSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemSpec';
 import { useKeywords } from '@/modules/Roleplay/Keyword/init';
 import { characterOverviewService } from '@/modules/Roleplay/Character/Service/Instance/characterOverviewService';
 import { characterHttpViewService } from '@/modules/Roleplay/Character/Service/Instance/characterHttpViewService';
+import { grantedItemService } from '@/modules/Roleplay/Character/Service/GrantedItemService';
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
 
 /**
@@ -73,8 +74,18 @@ const visibleInventory = computed(() =>
   (displayVersion.value?.inventory ?? []).filter((item) => {
     const rule = item.ruleCode ? rulesByCode.value.get(item.ruleCode) : undefined;
     const spec = rule?.spec as ItemSpec | undefined;
+    if (spec?.inventory_visible !== false) return true;
+    if ((displayVersion.value?.items ?? []).some((row) => row.inventoryId === item.id)) return true;
+    if ((item.modifierRuleCodes?.length ?? 0) > 0) return true;
+    if (!item.ruleCode || !displayVersion.value) return false;
 
-    return spec?.inventory_visible !== false;
+    return (
+      grantedItemService.modifierCodes(
+        { abilities: displayVersion.value.abilities, raceRuleCode: displayVersion.value.raceRuleCode },
+        item.ruleCode,
+        rules.value,
+      ).length > 0
+    );
   }),
 );
 /** Источники-хранилища: у кристалла нет характеристики, но есть Предельная мощь и мана. */

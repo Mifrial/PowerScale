@@ -15,6 +15,7 @@ import type { CharacterAbility } from '@/modules/Roleplay/Character/Dto/Characte
 import type { FormulaContext } from '@/modules/Roleplay/Character/Dto/FormulaContext';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import type { ItemSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemSpec';
+import type { ItemModifierSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemModifierSpec';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { Keyword } from '@/modules/Roleplay/Keyword/Dto/Keyword';
 import { itemModifierService } from '@/modules/Roleplay/Rule/init';
@@ -47,6 +48,8 @@ const props = defineProps<{
   /** Применимые модификаторы (уже отфильтрованы по признакам предмета). */
   modifiers: InventoryModifierOption[];
   selectedModifierRuleIds: string[];
+  /** Врождённые модификаторы от грантов способностей и расы: только показ. */
+  grantedModifierRuleIds?: string[];
   displayCost: number;
   /** Коды признаков предмета (для applyStack: цена качества, keyword-ops). */
   keywordCodes: string[];
@@ -84,6 +87,26 @@ const emit = defineEmits<{
 
 const selectedEffects = computed(() =>
   props.modifiers.filter((modifier) => props.selectedModifierRuleIds.includes(modifier.ruleCode)),
+);
+
+/** Врождённые модификаторы: показываем отдельно, ручной выбор их не снимает. */
+const grantedEffects = computed(() =>
+  (props.grantedModifierRuleIds ?? []).flatMap((ruleCode) => {
+    const rule = props.rules.find((entry) => entry.code === ruleCode);
+    if (!rule) return [];
+    const spec = rule.spec as ItemModifierSpec | undefined;
+
+    return [
+      {
+        ruleCode,
+        name: rule.name,
+        category: spec?.type_code ? (props.rules.find((entry) => entry.code === spec.type_code)?.name ?? '') : '',
+        effects: (spec?.effects ?? []).map((effect) =>
+          effect.label ? `${effect.label}: ${effect.text}` : effect.text,
+        ),
+      },
+    ];
+  }),
 );
 
 const effectiveSpec = computed<ItemSpec | undefined>(() => {
@@ -132,6 +155,27 @@ function setRecorded(recorded: RecordedSpellEntry[]): void {
 
   emit('set-payload', key, recorded);
 }
+
+/** Записи заклинаний у предмета без блока `storage` — например, доспех-артефакт. */
+const recordedSpellRows = computed(() => {
+  const raw = props.payload?.recorded_spells;
+  if (!Array.isArray(raw)) return [];
+
+  return raw.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object') return [];
+    const code = (entry as { ruleCode?: unknown }).ruleCode;
+    if (typeof code !== 'string' || code === '') return [];
+    const rule = props.rules.find((row) => row.code === code);
+    const rawUpgrades = (entry as { upgrades?: unknown }).upgrades;
+    const upgrades = Array.isArray(rawUpgrades)
+      ? rawUpgrades
+          .filter((upgrade): upgrade is string => typeof upgrade === 'string')
+          .map((upgrade) => props.rules.find((row) => row.code === upgrade)?.name ?? upgrade)
+      : [];
+
+    return [{ code, name: rule?.name ?? code, upgrades }];
+  });
+});
 
 const occupySpec = computed(() => characterHandsService.occupyHandsSpec(effectiveSpec.value));
 const currentOccupyHands = computed(() => props.occupyHands ?? occupySpec.value?.min ?? 0);
@@ -345,6 +389,23 @@ const open = computed({
         />
       </div>
 
+      <div v-if="!storageSpec && recordedSpellRows.length" class="item-row__storage">
+        <div class="d-flex align-center ga-2 flex-wrap">
+          <span class="text-caption text-medium-emphasis">Записано</span>
+          <LightChip v-for="row in recordedSpellRows" :key="row.code" variant="outlined">
+            {{ row.name }}
+          </LightChip>
+        </div>
+        <div
+          v-for="row in recordedSpellRows.filter((entry) => entry.upgrades.length > 0)"
+          :key="`${row.code}-upgrades`"
+          class="d-flex align-center ga-2 flex-wrap ps-3"
+        >
+          <span class="text-caption text-medium-emphasis">{{ row.name }}:</span>
+          <LightChip v-for="upgrade in row.upgrades" :key="upgrade" variant="outlined">{{ upgrade }}</LightChip>
+        </div>
+      </div>
+
       <div v-if="params?.defenseLines.length" class="item-row__defense">
         <div v-for="line in params.defenseLines" :key="`${line.defense}_${line.durability}`" class="defense-cell">
           <span class="font-weight-medium">Защита: {{ line.defense }}</span>
@@ -420,20 +481,34 @@ const open = computed({
       >
         {{ paragraph }}
       </p>
-      <div v-if="mode === 'owned' && modifiers.length" class="item-row__mods">
+      <div v-if="mode === 'owned' && (modifiers.length || grantedEffects.length)" class="item-row__mods">
         <div class="d-flex align-center ga-2 flex-wrap">
           <span class="text-caption text-medium-emphasis">Модификаторы</span>
           <LightChip v-for="modifier in selectedEffects" :key="modifier.ruleCode" variant="outlined">
+            {{ modifier.name }}
+          </LightChip>
+          <LightChip
+            v-for="modifier in grantedEffects"
+            :key="`granted-${modifier.ruleCode}`"
+            variant="outlined"
+            color="secondary"
+          >
             {{ modifier.name }}
           </LightChip>
           <LightButton v-if="allowAbilityEdit" class="item-row__mods-btn" @click.stop="emit('open-modifiers')">
             {{ selectedEffects.length > 0 ? 'Изменить' : 'Выбрать' }}
           </LightButton>
         </div>
-        <div v-for="modifier in selectedEffects" :key="`${modifier.ruleCode}-fx`" class="item-row__mod-effect">
+        <div
+          v-for="modifier in [...selectedEffects, ...grantedEffects]"
+          :key="`${modifier.ruleCode}-fx`"
+          class="item-row__mod-effect"
+        >
           <strong>{{ modifier.name }}</strong>
           <span v-if="modifier.category" class="text-medium-emphasis"> · {{ modifier.category }}</span>
-          <span v-if="modifier.priceLabel" class="text-medium-emphasis"> · {{ modifier.priceLabel }}</span>
+          <span v-if="'priceLabel' in modifier && modifier.priceLabel" class="text-medium-emphasis">
+            · {{ modifier.priceLabel }}
+          </span>
           <div v-for="(text, index) in modifier.effects" :key="index">{{ text }}</div>
         </div>
       </div>
