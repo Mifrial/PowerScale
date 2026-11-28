@@ -57,9 +57,12 @@ function parameterValue(code: string): number {
 }
 
 function setParameterValue(code: string, value: number | null): void {
+  const raw = parameterValueFromInput(value);
+  const max = props.maxValues?.[code];
+
   emit('update:parameterValues', {
     ...props.parameterValues,
-    [code]: parameterValueFromInput(value),
+    [code]: max === undefined ? raw : Math.min(raw, max),
   });
 }
 
