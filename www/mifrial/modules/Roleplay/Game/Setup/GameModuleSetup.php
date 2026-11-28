@@ -23,6 +23,7 @@ use Mifrial\Roleplay\Game\Schema\GameNpcFolderSchema;
 use Mifrial\Roleplay\Game\Schema\GameNpcTagColorSchema;
 use Mifrial\Roleplay\Game\Schema\GameNpcTagSchema;
 use Mifrial\Roleplay\Game\Schema\GameProcessSchema;
+use Mifrial\Roleplay\Game\Schema\GameSceneSchema;
 use Mifrial\Roleplay\Game\Schema\GameSchema;
 
 /**
@@ -54,6 +55,7 @@ final class GameModuleSetup implements IModuleSetup
             GameAdmissionSchema::getTableClasses(),
             GameChronicleSchema::getTableClasses(),
             GameEconomySchema::getTableClasses(),
+            GameSceneSchema::getTableClasses(),
             GameBattleSchema::getTableClasses(),
             GameActiveSpellSchema::getTableClasses(),
             GameActiveEffectSchema::getTableClasses(),
@@ -80,6 +82,7 @@ final class GameModuleSetup implements IModuleSetup
             new DropUnidentifiedNpcStatesStep($this->smartTableGateway),
             new AlignGameActionColumnsStep($this->smartTableGateway),
             new AlignGameActionStrikeColumnsStep($this->smartTableGateway),
+            new AlignGameSceneColumnsStep($this->smartTableGateway),
             new AlignGameBattleColumnsStep($this->smartTableGateway),
             new AlignGameNpcColumnsStep($this->smartTableGateway),
         ];

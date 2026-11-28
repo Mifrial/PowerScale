@@ -33,6 +33,20 @@ final class GameBattleTable extends SmartTableDefinition
      */
     protected function defineFields(): array
     {
+        return array_merge(
+            $this->identityFields(),
+            $this->turnFields(),
+            $this->stateFields(),
+        );
+    }
+
+    /**
+     * Сессия, сцена и текущий ход.
+     *
+     * @return array Поля.
+     */
+    private function identityFields(): array
+    {
         return [
             new IdField(),
             new ReferenceField(
@@ -40,6 +54,23 @@ final class GameBattleTable extends SmartTableDefinition
                 FieldSettings::fromOptions(['required' => true]),
                 GameSessionTable::class,
             ),
+            new ReferenceField(
+                'scene_id',
+                FieldSettings::fromOptions(['indexed' => true]),
+                GameSceneTable::class,
+                'setNull',
+            ),
+        ];
+    }
+
+    /**
+     * Версия, очередь и счётчики.
+     *
+     * @return array Поля.
+     */
+    private function turnFields(): array
+    {
+        return [
             new IntField(
                 'state_version',
                 FieldSettings::fromOptions(['required' => true, 'default' => 1]),
@@ -51,6 +82,17 @@ final class GameBattleTable extends SmartTableDefinition
             new JsonField('pending_spell_cast', FieldSettings::fromOptions([])),
             new IntField('active_index', FieldSettings::fromOptions(['required' => true, 'default' => 0]), 0, null),
             new IntField('round', FieldSettings::fromOptions(['required' => true, 'default' => 0]), 0, null),
+        ];
+    }
+
+    /**
+     * Накопленные боевые пометки.
+     *
+     * @return array Поля.
+     */
+    private function stateFields(): array
+    {
+        return [
             new JsonField('action_debt', FieldSettings::fromOptions([])),
             new JsonField('concentration_cycle', FieldSettings::fromOptions([])),
             new JsonField('marks', FieldSettings::fromOptions([])),

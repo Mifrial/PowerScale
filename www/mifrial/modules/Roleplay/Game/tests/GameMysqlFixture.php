@@ -50,6 +50,7 @@ use Mifrial\Roleplay\Game\Schema\GameNpcFolderSchema;
 use Mifrial\Roleplay\Game\Schema\GameNpcTagColorSchema;
 use Mifrial\Roleplay\Game\Schema\GameNpcTagSchema;
 use Mifrial\Roleplay\Game\Schema\GameProcessSchema;
+use Mifrial\Roleplay\Game\Schema\GameSceneSchema;
 use Mifrial\Roleplay\Game\Schema\GameSchema;
 use Mifrial\Roleplay\Game\Table\GameActionStrikeTable;
 use Mifrial\Roleplay\Game\Table\GameActionTable;
@@ -71,7 +72,12 @@ use Mifrial\Roleplay\Game\Table\GameNpcFolderTable;
 use Mifrial\Roleplay\Game\Table\GameNpcTable;
 use Mifrial\Roleplay\Game\Table\GameNpcTagColorTable;
 use Mifrial\Roleplay\Game\Table\GameNpcTagTable;
+use Mifrial\Roleplay\Game\Table\GamePieceTable;
 use Mifrial\Roleplay\Game\Table\GameProcessTable;
+use Mifrial\Roleplay\Game\Table\GameSceneBoardTable;
+use Mifrial\Roleplay\Game\Table\GameSceneElementTable;
+use Mifrial\Roleplay\Game\Table\GameSceneEnclosureTable;
+use Mifrial\Roleplay\Game\Table\GameSceneTable;
 use Mifrial\Roleplay\Game\Table\GameSessionCharacterTable;
 use Mifrial\Roleplay\Game\Table\GameSessionTable;
 use Mifrial\Roleplay\Game\Table\GameShopPositionTable;
@@ -151,6 +157,7 @@ trait GameMysqlFixture
                 'character',
                 'game',
                 'game_battle_participant',
+                'game_piece',
             ],
             function (): void {
                 $this->installGameSchema();
@@ -531,6 +538,13 @@ trait GameMysqlFixture
         ))->install();
         (new GameProcessSchema(
             $gateway->open(GameProcessTable::class)->schema(),
+        ))->install();
+        (new GameSceneSchema(
+            $gateway->open(GameSceneTable::class)->schema(),
+            $gateway->open(GameSceneBoardTable::class)->schema(),
+            $gateway->open(GameSceneElementTable::class)->schema(),
+            $gateway->open(GameSceneEnclosureTable::class)->schema(),
+            $gateway->open(GamePieceTable::class)->schema(),
         ))->install();
         (new GameBattleSchema(
             $gateway->open(GameBattleTable::class)->schema(),

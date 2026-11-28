@@ -33,7 +33,12 @@ use Mifrial\Roleplay\Game\Table\GameNpcFolderTable;
 use Mifrial\Roleplay\Game\Table\GameNpcTable;
 use Mifrial\Roleplay\Game\Table\GameNpcTagColorTable;
 use Mifrial\Roleplay\Game\Table\GameNpcTagTable;
+use Mifrial\Roleplay\Game\Table\GamePieceTable;
 use Mifrial\Roleplay\Game\Table\GameProcessTable;
+use Mifrial\Roleplay\Game\Table\GameSceneBoardTable;
+use Mifrial\Roleplay\Game\Table\GameSceneElementTable;
+use Mifrial\Roleplay\Game\Table\GameSceneEnclosureTable;
+use Mifrial\Roleplay\Game\Table\GameSceneTable;
 use Mifrial\Roleplay\Game\Table\GameSessionCharacterTable;
 use Mifrial\Roleplay\Game\Table\GameSessionTable;
 use Mifrial\Roleplay\Game\Table\GameShopPositionTable;
@@ -73,8 +78,13 @@ final class GameMysqlTables
             GameCommandTable::class,
             GameActiveEffectTable::class,
             GameActiveSpellTable::class,
+            GamePieceTable::class,
             GameBattleParticipantTable::class,
             GameBattleTable::class,
+            GameSceneEnclosureTable::class,
+            GameSceneElementTable::class,
+            GameSceneBoardTable::class,
+            GameSceneTable::class,
             GameProcessTable::class,
             GameSessionCharacterTable::class,
             GameSessionTable::class,
