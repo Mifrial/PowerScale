@@ -1,7 +1,7 @@
 # План: `freeform`-срез battleground
 
-**Статус:** ~В РАБОТЕ~, 2026-11-28 — шаги 1–5 сделаны; дальше `game_piece`: ростер, фазы, права, CAS.
-**Реализация:** ~PHP~ — общий редактор, политика kind’ов, схема сцены, копия/запись/представление, `deploy_zone`; ~VUE~ и ~МОК~ — шаги 10+.
+**Статус:** ~В РАБОТЕ~, 2026-11-28 — шаги 1–6 сделаны; дальше коллизии и проверка зон развёртывания.
+**Реализация:** ~PHP~ — общий редактор, политика kind’ов, схема сцены, копия/запись/представление, `deploy_zone`, фигуры/ростер/фазы; ~VUE~ и ~МОК~ — шаги 10+.
 **Опираться на:** ~PHP~ (`Core/SmartTable`, `GameRepository`, `GameNpcRepository` с CAS, `GamePermissionKeys`, `GameAccess`, `GameBattleMutator`/`GameBattleParticipantTable`, `GameCommandTable`/`GameCommandRepository`, `GameDelivery`/`GameDeliverySync`, `SceneDetailService`, `SceneSaveValidator`, `SceneElementValidator`, `SceneViewAssembler`), ~МОК~ (`MockGameState`, `mockSceneApi`, `MockGameRealtimePortImplementation`), ~НЕ ОСНОВА~ (текущий preview-режим Scene как runtime-контракт; 8-байтовая occupancy-клетка до проверки; текущий `SceneObjectTemplate` как достаточная модель составного объекта).
 
 Канон: [`battleground-system.md`](battleground-system.md), [`battlegroundLockedDecisions.md`](../specs/battlegroundLockedDecisions.md), [`scene-system.md`](scene-system.md) §«Контракт копирования в Game».
@@ -318,6 +318,34 @@ Mount-тесты по правилам фронтенда не пишем; но�
   базовых kind’ов; `GameSceneCopyMysqlTest` — запись зоны через хранилище, CAS,
   запрет `deploy_zone` в локационной политике и обязательность сцены/версии.
 
+### 5.7 Статус шага 6
+
+**Статус:** ~СДЕЛАНО~, 2026-11-28; реализация ~PHP~.
+
+- `GamePieceRecord` и `GamePieceRepository` читают и пишут `game_piece`;
+  `updateVersioned()` делает CAS по `piece.version` и поднимает её на один.
+- `GameSceneRepository::advanceState()` атомарно поднимает `state_version`;
+  при несовпадении бросает `GameSceneConflictException` с текущими версиями.
+- `GameSceneState::setPhase()` ведёт цепочку `draft → preparing → active →
+  finished`; возврат из `preparing` в `draft` разрешён, `finished` терминальна.
+- `GameSceneRoster::setRoster()` принимает пары `{kind, id}` как ростер боя:
+  для `character` ищет активную строку `game_character` и пишет её id в
+  `actor_id`, для `npc` — `game_npc` этой игры. Новые фигуры не размещены,
+  повторный выбор сохраняет позицию, ушедшие из состава удаляются.
+- `GameScenePieces` добавляет, двигает, скрывает и удаляет фигуры.
+  `addPiece`/`removePiece` двигают `state_version`, `movePiece`/
+  `setVisibility` — только `piece.version`. Поля и координаты проверяются.
+- `GameScenePieceAccess`: ведущий видит и двигает любую фигуру; игрок —
+  свою строку `game_character` в `preparing`/`active`; объектами управляют по
+  `control_mode`/`control_user_ids`. Скрытую фигуру получают ведущий и
+  владелец, `visiblePieces()` фильтрует остальных.
+- `finished` — только чтение: фигуры и геометрия (`GameSceneWriter`) не пишут.
+- `GameScenePortFactory::createState()`, `createRoster()` и `createPieces()`
+  собирают игровую цепочку.
+- `GameScenePieceMysqlTest` проверяет состав, сохранение позиции, отказ дублей
+  и неактивных персонажей, права игрока и ведущего, режимы объектов,
+  скрытые фигуры, цепочку фаз, CAS состояния/фигуры и read-only `finished`.
+
 ## 6. Kind policy и `deploy_zone`
 
 **Статус:** ~СДЕЛАНО~, 2026-11-28 — политика и `deploy_zone` реализованы.
@@ -392,6 +420,8 @@ Mount-тесты по правилам фронтенда не пишем; но�
 
 ## 8. Ростер и развёртывание
 
+**Статус:** ~СДЕЛАНО~, 2026-11-28 — ростер, фигуры и права; проверка зон — шаг 7.
+
 - `sceneSetRoster` (ведущий) принимает `[{kind: 'character'|'npc', id}]` —
   как `setRoster` боя.
 - Для `character` создаётся фигура `is_placed=false`; для `npc` ведущий ставит
@@ -405,6 +435,8 @@ Mount-тесты по правилам фронтенда не пишем; но�
 - UI выбора состава — по образцу `InitiativeDialog.vue`/`CombatEntitySelect.vue`.
 
 ## 9. Права и версии
+
+**Статус:** ~СДЕЛАНО~, 2026-11-28 — права фигур и CAS трёх версий; HTTP — позже.
 
 - Ведущий: owner, `gm`, `game.edit_all`.
 - Игрок: двигает фигуру своего `character` (`game_character.status='active'`,
