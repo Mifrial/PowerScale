@@ -135,6 +135,40 @@ final class GameScenePieceMysqlTest extends TestCase
     }
 
     /**
+     * Во время сцены ведущий добавляет и снимает участников.
+     *
+     * @return void
+     */
+    public function testRosterChangesDuringActiveScene(): void
+    {
+        $world = $this->addWorldWithRevision('scene');
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, $this->ownerUserId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $locator = $this->gameApplication()->getLocator();
+        $state = $this->factory()->createState($locator);
+        $roster = $this->factory()->createRoster($locator);
+
+        $state->setPhase($this->actor(), $sceneId, 1, 'preparing');
+        $roster->setRoster($this->actor(), $sceneId, 2, [['kind' => 'character', 'id' => $characterId]]);
+        $state->setPhase($this->actor(), $sceneId, 3, 'active');
+
+        $added = $roster->setRoster($this->actor(), $sceneId, 4, [
+            ['kind' => 'character', 'id' => $characterId],
+            ['kind' => 'npc', 'id' => $npcId],
+        ]);
+        self::assertCount(2, $added);
+        self::assertSame(5, $this->stateVersion($sceneId));
+
+        $removed = $roster->setRoster($this->actor(), $sceneId, 5, [
+            ['kind' => 'character', 'id' => $characterId],
+        ]);
+        self::assertCount(1, $removed);
+        self::assertSame(6, $this->stateVersion($sceneId));
+    }
+
+    /**
      * Состав отвергает дубли, неактивных персонажей и чужих NPC.
      *
      * @return void

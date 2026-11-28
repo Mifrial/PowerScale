@@ -131,6 +131,13 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
 
   async function setRoster(data: SetGameSceneRosterData): Promise<void> {
     const result = await getGameSceneApi().setRoster(data);
+    const returned = new Set(result.roster.map((piece) => piece.id));
+    // Снятые участники удалены на сервере: локальные фигуры не должны остаться
+    // призраками до следующей загрузки.
+    const removedIds = Object.values(pieces.value)
+      .filter((piece) => piece.actorKind !== null && !returned.has(piece.id))
+      .map((piece) => piece.id);
+    if (removedIds.length > 0) applyRemoved(removedIds);
     roster.value = result.roster;
     for (const piece of result.roster) applyPiecePatch(piece);
     if (state.value?.sceneId === data.sceneId) state.value.stateVersion = result.stateVersion;

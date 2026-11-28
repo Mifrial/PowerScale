@@ -24,7 +24,7 @@ use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
  */
 final class GameSceneRoster
 {
-    private const EDITABLE_PHASES = ['draft', 'preparing'];
+    private const EDITABLE_PHASES = ['draft', 'preparing', 'active'];
 
     /**
      * Создаёт сервис.

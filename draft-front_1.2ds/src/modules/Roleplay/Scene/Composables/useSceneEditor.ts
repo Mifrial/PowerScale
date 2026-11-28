@@ -305,13 +305,6 @@ export function useSceneEditor(document: SceneEditorDocument) {
 
   /** Рисование начинает объект из палитры, иначе — обычный инструмент. */
   function onDraw(from: ScenePoint, to: ScenePoint): void {
-    const definition = toolDefinition.value;
-    if (definition?.target === 'piece') {
-      placeToolPoint(from, draft.value.activeBoardId ?? 0);
-
-      return;
-    }
-
     const pending = pendingObject.value;
     if (pending !== null) {
       placeObject(pending, from);
@@ -320,50 +313,6 @@ export function useSceneEditor(document: SceneEditorDocument) {
     }
 
     draw(from, to);
-  }
-
-  /**
-   * Клик инструментом, который ставит игровую фигуру, а не элемент геометрии.
-   *
-   * Редактор не знает, что именно ставится: решение остаётся за документом.
-   *
-   * @param point Точка в координатах активного поля.
-   * @param boardId Поле.
-   *
-   * @return Обработан ли клик.
-   */
-  function onToolPoint(point: ScenePoint, boardId: number): boolean {
-    const definition = toolDefinition.value;
-    if (definition?.target !== 'piece' || document.placeToolPoint === undefined) {
-      return false;
-    }
-
-    placeToolPoint(point, boardId);
-
-    return true;
-  }
-
-  /** Запускает постановку фигуры и показывает результат в общем снекбаре. */
-  let placingToolPoint = false;
-  function placeToolPoint(point: ScenePoint, boardId: number): void {
-    const definition = toolDefinition.value;
-    if (definition === null || document.placeToolPoint === undefined || placingToolPoint) {
-      return;
-    }
-
-    placingToolPoint = true;
-    void document
-      .placeToolPoint(definition.id, point, boardId)
-      .then(() => {
-        error.value = null;
-        notice.value = 'Фигура поставлена';
-      })
-      .catch((exception: unknown) => {
-        error.value = exception instanceof Error ? exception.message : 'Не удалось поставить фигуру';
-      })
-      .finally(() => {
-        placingToolPoint = false;
-      });
   }
 
   /** Начало перетаскивания: один шаг истории. */
@@ -590,7 +539,6 @@ export function useSceneEditor(document: SceneEditorDocument) {
     reload,
     archive,
     onDraw,
-    onToolPoint,
     onShape,
     onPath,
     onVertex,

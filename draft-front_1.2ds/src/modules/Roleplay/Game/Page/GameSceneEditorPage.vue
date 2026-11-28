@@ -1,18 +1,30 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, defineAsyncComponent, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import type { GameNpcListItem } from '@/modules/Roleplay/Game/Dto/GameNpcListItem';
+import type { AddGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/AddGameScenePieceData';
+import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
 import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
+import type { GameSceneRosterEntry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRosterEntry';
+import type { SceneElementProps } from '@/modules/Roleplay/Scene/Dto/SceneElementProps';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
-import GameScenePiecePalette from '@/modules/Roleplay/Game/Component/Scene/GameScenePiecePalette.vue';
+import GameSceneParticipantsPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneParticipantsPanel.vue';
+import GameScenePieceForm from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceForm.vue';
+import GameScenePieceList from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceList.vue';
+import GameSceneZonePanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneZonePanel.vue';
+import { GAME_SCENE_SETUP_TOOLS } from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_TOOLS';
 import { GameSceneEditorDocument } from '@/modules/Roleplay/Game/Service/GameSceneEditorDocument';
+import { gameSceneErrorMessage } from '@/modules/Roleplay/Game/Service/GameSceneErrorMessages';
 import { GameSceneMapper } from '@/modules/Roleplay/Game/Service/GameSceneMapper';
-import { getGameApi, getGameSceneApi } from '@/modules/Roleplay/Game/init';
+import { canStartPiecePlacement } from '@/modules/Roleplay/Game/Service/GameScenePlacementPolicy';
+import { useGameScenesStore } from '@/modules/Roleplay/Game/Store/gameScenes';
+import { getGameApi } from '@/modules/Roleplay/Game/init';
 import { useSceneEditor } from '@/modules/Roleplay/Scene/init';
 
 const SceneEditorSurface = defineAsyncComponent(
   () => import('@/modules/Roleplay/Scene/Component/Scene/SceneEditorSurface.vue'),
 );
+
+type EditorMode = 'map' | 'setup';
 
 const route = useRoute();
 const router = useRouter();
@@ -21,16 +33,42 @@ const gameId = Number(route.params.id);
 
 const document = new GameSceneEditorDocument(sceneId, router);
 const editor = reactive(useSceneEditor(document));
+const store = useGameScenesStore();
 const mapper = new GameSceneMapper();
 
-const pieces = ref<GamePiece[]>([]);
-const npcs = ref<GameNpcListItem[]>([]);
-const activeNpcId = ref<number | null>(null);
+const mode = ref<EditorMode>('setup');
+const characters = ref<GameCharacterMembership[]>([]);
+const piecesLoading = ref(false);
+const saving = ref(false);
 const pieceError = ref<string | null>(null);
 const dragPreview = ref<Record<number, { x: number; y: number }>>({});
+const placingPieceId = ref<number | null>(null);
 
+const state = computed(() => store.state);
+const canEdit = computed(() => state.value?.canEdit === true);
+const canManageParticipants = computed(() => canEdit.value && state.value?.status !== 'finished');
+const pieces = computed(() => Object.values(store.pieces));
+const participantPieces = computed(() =>
+  pieces.value.filter((piece) => piece.pieceKind === 'character' || piece.pieceKind === 'npc'),
+);
+const objectPieces = computed(() =>
+  pieces.value
+    .filter((piece) => piece.pieceKind === 'object' || piece.pieceKind === 'decor')
+    .slice()
+    .sort((left, right) => left.id - right.id),
+);
+const zones = computed(() => editor.draft.elements.filter((element) => element.kind === 'deploy_zone'));
+const selectedZoneId = computed(() =>
+  editor.selectedElement?.kind === 'deploy_zone' ? editor.selectedElement.id : null,
+);
+const characterNames = computed(
+  () => new Map(characters.value.map((character) => [character.characterId, character.characterName])),
+);
+
+const tools = computed(() => (mode.value === 'map' ? editor.tools : GAME_SCENE_SETUP_TOOLS));
+const pointMode = computed(() => placingPieceId.value !== null);
 const actors = computed(() =>
-  mapper.toActors(pieces.value).map((actor) => {
+  mapper.toActors(pieces.value.map(withDisplayName)).map((actor) => {
     const preview = dragPreview.value[actor.id];
 
     return preview === undefined ? actor : { ...actor, x: preview.x, y: preview.y };
@@ -41,63 +79,121 @@ const draggablePieceIds = computed(() =>
     .filter((piece) => piece.canMove && piece.isPlaced && piece.boardId === editor.draft.activeBoardId)
     .map((piece) => piece.id),
 );
-const placedNpcIds = computed(() =>
-  pieces.value
-    .filter((piece) => piece.pieceKind === 'npc' && piece.isPlaced && piece.actorId !== null)
-    .map((piece) => piece.actorId as number),
-);
-
-document.onPieceChanged = (piece) => {
-  upsertPiece(piece);
-  // Одна постановка — один выбор: следующий НПС ставится из панели заново.
-  cancelNpcPlacement();
-};
 
 onMounted(() => {
-  void loadPieces();
-  void loadNpcs();
+  setMode('setup');
+  void loadSceneData();
 });
 
-onBeforeUnmount(() => {
-  document.onPieceChanged = null;
-});
-
-async function loadPieces(): Promise<void> {
+async function loadSceneData(): Promise<void> {
+  piecesLoading.value = true;
   try {
-    pieces.value = (await getGameSceneApi().getPieces(sceneId)).pieces;
+    await store.fetchState(sceneId);
+    await Promise.all([store.fetchPieces(sceneId), store.fetchRoster(sceneId), loadCharacters()]);
   } catch (exception) {
-    const message = messageOf(exception);
-    pieceError.value = message;
-    editor.error = message;
+    pieceError.value = gameSceneErrorMessage(exception, 'Не удалось загрузить участников сцены');
+  } finally {
+    piecesLoading.value = false;
   }
 }
 
-async function loadNpcs(): Promise<void> {
+async function loadCharacters(): Promise<void> {
   try {
-    npcs.value = (await getGameApi().getNpcList({ gameId, limit: 100 })).items;
-  } catch (exception) {
-    const message = messageOf(exception);
-    pieceError.value = message;
-    editor.error = message;
+    characters.value = await getGameApi().getGameCharacters(gameId);
+  } catch {
+    characters.value = [];
   }
 }
 
-function upsertPiece(piece: GamePiece): void {
-  const exists = pieces.value.some((item) => item.id === piece.id);
-  pieces.value = exists ? pieces.value.map((item) => (item.id === piece.id ? piece : item)) : [...pieces.value, piece];
+/** Имя персонажа живёт в членстве игры, а у фигуры подпись пустая. */
+function withDisplayName(piece: GamePiece): GamePiece {
+  if (piece.pieceKind !== 'character' || piece.rosterId == null) return piece;
+  const name = characterNames.value.get(piece.rosterId);
+  if (name === undefined || name === '') return piece;
+
+  return { ...piece, label: name };
 }
 
-function pickNpc(npc: GameNpcListItem): void {
-  activeNpcId.value = npc.id;
-  document.setPendingNpc(npc.id);
-  editor.tool = 'piece-npc';
+/** Пара состава для обратной записи: у персонажа — Character id, у НПС — NPC id. */
+function entryOfPiece(piece: GamePiece): GameSceneRosterEntry | null {
+  if (piece.rosterId == null) return null;
+  if (piece.pieceKind === 'character') return { kind: 'character', id: piece.rosterId };
+  if (piece.pieceKind === 'npc') return { kind: 'npc', id: piece.rosterId };
+
+  return null;
+}
+
+const rosterEntries = computed<GameSceneRosterEntry[]>(() =>
+  pieces.value.map(entryOfPiece).filter((entry): entry is GameSceneRosterEntry => entry !== null),
+);
+
+async function addParticipants(entries: GameSceneRosterEntry[]): Promise<void> {
+  const scene = state.value;
+  if (scene === null || entries.length === 0) return;
+
+  const seen = new Set(rosterEntries.value.map((entry) => `${entry.kind}:${entry.id}`));
+  const next = [...rosterEntries.value, ...entries.filter((entry) => !seen.has(`${entry.kind}:${entry.id}`))];
+  await runAction(async () => {
+    await store.setRoster({ sceneId: scene.sceneId, expectedStateVersion: scene.stateVersion, roster: next });
+  });
+}
+
+async function removeParticipant(piece: GamePiece): Promise<void> {
+  const scene = state.value;
+  if (scene === null) return;
+  const entry = entryOfPiece(piece);
+  const next = rosterEntries.value.filter((item) => entry === null || item.kind !== entry.kind || item.id !== entry.id);
+  await runAction(async () => {
+    await store.setRoster({ sceneId: scene.sceneId, expectedStateVersion: scene.stateVersion, roster: next });
+  });
+}
+
+function placementAllowed(piece: GamePiece): boolean {
+  const scene = state.value;
+  if (scene === null) return false;
+
+  return canStartPiecePlacement(piece, { phase: scene.status, canEdit: canEdit.value });
+}
+
+function startPlacement(piece: GamePiece): void {
+  if (!placementAllowed(piece)) return;
+  if (mode.value === 'map') setMode('setup');
+  placingPieceId.value = piece.id;
   pieceError.value = null;
 }
 
-function cancelNpcPlacement(): void {
-  activeNpcId.value = null;
-  document.setPendingNpc(null);
-  if (editor.tool === 'piece-npc') editor.tool = 'select';
+function cancelPlacement(): void {
+  placingPieceId.value = null;
+}
+
+/** Клик по карте завершает постановку выбранной фигуры. */
+async function onMapPoint(point: ScenePoint, boardId: number): Promise<void> {
+  const pieceId = placingPieceId.value;
+  if (pieceId === null) return;
+  const piece = store.pieces[pieceId];
+  if (piece === undefined) {
+    placingPieceId.value = null;
+
+    return;
+  }
+
+  saving.value = true;
+  try {
+    await store.movePiece({
+      pieceId: piece.id,
+      expectedPieceVersion: piece.version,
+      boardId,
+      x: point[0],
+      y: point[1],
+    });
+    placingPieceId.value = null;
+    pieceError.value = null;
+    editor.notice = 'Фигура поставлена';
+  } catch (exception) {
+    pieceError.value = gameSceneErrorMessage(exception, 'Не удалось поставить фигуру');
+  } finally {
+    saving.value = false;
+  }
 }
 
 function onPieceDrag(actorId: number, point: ScenePoint): void {
@@ -105,29 +201,29 @@ function onPieceDrag(actorId: number, point: ScenePoint): void {
 }
 
 async function onPieceDragEnd(actorId: number, point: ScenePoint): Promise<void> {
-  const piece = pieces.value.find((item) => item.id === actorId);
-  if (piece === undefined || piece.boardId === null) {
+  const piece = store.pieces[actorId];
+  const boardId = piece?.boardId ?? editor.draft.activeBoardId;
+  if (piece === undefined || boardId === null) {
     clearDragPreview(actorId);
 
     return;
   }
 
   dragPreview.value = { ...dragPreview.value, [actorId]: { x: point[0], y: point[1] } };
+  saving.value = true;
   try {
-    const moved = await getGameSceneApi().movePiece({
-      pieceId: piece.id,
+    await store.movePiece({
+      pieceId: actorId,
       expectedPieceVersion: piece.version,
-      boardId: piece.boardId,
+      boardId,
       x: point[0],
       y: point[1],
     });
-    upsertPiece(moved.piece);
     pieceError.value = null;
   } catch (exception) {
-    const message = messageOf(exception);
-    pieceError.value = message;
-    editor.error = message;
+    pieceError.value = gameSceneErrorMessage(exception, 'Не удалось переставить фигуру');
   } finally {
+    saving.value = false;
     clearDragPreview(actorId);
   }
 }
@@ -142,39 +238,157 @@ function clearDragPreview(actorId: number): void {
   dragPreview.value = next;
 }
 
-function toScene(): void {
-  void router.push({ name: 'GameSceneDetail', params: { id: gameId, sceneId } });
+async function createObject(data: Omit<AddGameScenePieceData, 'sceneId' | 'expectedStateVersion'>): Promise<void> {
+  const scene = state.value;
+  if (scene === null) return;
+  await runAction(async () => {
+    await store.addPiece({
+      ...data,
+      sceneId: scene.sceneId,
+      expectedStateVersion: scene.stateVersion,
+    });
+  });
 }
 
-function messageOf(exception: unknown): string {
-  return exception instanceof Error ? exception.message : 'Не удалось выполнить действие';
+async function toggleObjectVisibility(piece: GamePiece): Promise<void> {
+  await runAction(async () => {
+    await store.setVisibility({
+      pieceId: piece.id,
+      expectedPieceVersion: piece.version,
+      isHidden: !piece.isHidden,
+    });
+  });
+}
+
+async function removeObject(piece: GamePiece): Promise<void> {
+  const scene = state.value;
+  if (scene === null) return;
+  await runAction(async () => {
+    await store.removePiece({ pieceId: piece.id, expectedStateVersion: scene.stateVersion });
+  });
+}
+
+function setMode(next: unknown): void {
+  if (next !== 'map' && next !== 'setup') return;
+  mode.value = next;
+  placingPieceId.value = null;
+  editor.tool = 'select';
+  editor.openPanels = next === 'setup' ? ['participants', 'zones', 'objects'] : ['board', 'element', 'zones'];
+}
+
+function selectZone(id: number): void {
+  editor.onSelection([id]);
+}
+
+function drawZone(): void {
+  setMode('map');
+  editor.tool = 'deploy-zone';
+}
+
+function removeZone(id: number): void {
+  editor.onSelection([id]);
+  editor.removeSelected();
+}
+
+function updateZone(id: number, patch: SceneElementProps): void {
+  const zone = zones.value.find((element) => element.id === id);
+  if (zone === undefined) return;
+  editor.state.updateElementProps(id, { ...zone.props, ...patch });
+}
+
+async function runAction(action: () => Promise<void>): Promise<void> {
+  saving.value = true;
+  pieceError.value = null;
+  try {
+    await action();
+  } catch (exception) {
+    pieceError.value = gameSceneErrorMessage(exception, 'Не удалось выполнить действие');
+  } finally {
+    saving.value = false;
+  }
+}
+
+function toScene(): void {
+  void router.push({ name: 'GameSceneDetail', params: { id: gameId, sceneId } });
 }
 </script>
 
 <template>
   <SceneEditorSurface
     :editor="editor"
+    :tools="tools"
+    :point-mode="pointMode"
     :actors="actors"
     :draggable-piece-ids="draggablePieceIds"
+    @point="onMapPoint"
     @piece-drag="onPieceDrag"
     @piece-drag-end="onPieceDragEnd"
     @piece-drag-cancel="onPieceDragCancel"
   >
     <template #extra-actions>
+      <v-btn-toggle
+        :model-value="mode"
+        mandatory
+        density="compact"
+        variant="outlined"
+        divided
+        @update:model-value="setMode"
+      >
+        <v-btn value="map" prepend-icon="mdi-map-outline">Карта</v-btn>
+        <v-btn value="setup" prepend-icon="mdi-account-group-outline">Расстановка</v-btn>
+      </v-btn-toggle>
       <v-btn variant="tonal" size="small" prepend-icon="mdi-arrow-left" @click="toScene">К сцене</v-btn>
     </template>
 
-    <template #objects-panel>
-      <v-expansion-panel value="npc">
-        <v-expansion-panel-title>НПС на сцене</v-expansion-panel-title>
+    <template #location-panel>
+      <v-expansion-panel value="participants">
+        <v-expansion-panel-title>Участники</v-expansion-panel-title>
         <v-expansion-panel-text>
-          <GameScenePiecePalette
-            :npcs="npcs"
-            :placed-npc-ids="placedNpcIds"
-            :active-npc-id="activeNpcId"
+          <GameSceneParticipantsPanel
+            :pieces="participantPieces"
+            :characters="characters"
+            :game-id="gameId"
+            :can-manage="canManageParticipants"
+            :can-place="placementAllowed"
+            :placing-piece-id="placingPieceId"
+            :saving="piecesLoading || saving"
             :error="pieceError"
-            @pick="pickNpc"
-            @cancel="cancelNpcPlacement"
+            @add="addParticipants"
+            @remove="removeParticipant"
+            @place="startPlacement"
+            @cancel-placement="cancelPlacement"
+          />
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+
+      <v-expansion-panel value="zones">
+        <v-expansion-panel-title>Зоны расстановки</v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <GameSceneZonePanel
+            :zones="zones"
+            :selected-id="selectedZoneId"
+            :can-edit="canEdit"
+            @select="selectZone"
+            @draw="drawZone"
+            @remove="removeZone"
+            @update="updateZone"
+          />
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+
+      <v-expansion-panel value="objects">
+        <v-expansion-panel-title>Объекты</v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <GameScenePieceForm :can-edit="canEdit" :saving="piecesLoading || saving" @add="createObject" />
+          <v-divider class="my-3" />
+          <GameScenePieceList
+            :pieces="objectPieces"
+            :can-edit="canEdit"
+            :can-place="placementAllowed"
+            :saving="piecesLoading || saving"
+            @visibility="toggleObjectVisibility"
+            @remove="removeObject"
+            @place="startPlacement"
           />
         </v-expansion-panel-text>
       </v-expansion-panel>

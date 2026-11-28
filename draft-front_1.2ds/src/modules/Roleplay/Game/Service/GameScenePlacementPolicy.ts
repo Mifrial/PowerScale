@@ -10,12 +10,14 @@ export interface GameScenePlacementContext {
 /**
  * Можно ли начать постановку неразмещённой фигуры.
  *
- * Ведущий ставит любые фигуры в черновике; в подготовке игрок ставит только
- * своего персонажа. Дальше сервер проверяет границы поля и зону.
+ * Ведущий ставит любые фигуры в любой незавершённой фазе. Игрок в
+ * расстановке ставит только своего персонажа; в игре — тоже своего, если
+ * фигура ещё не на карте. Точку проверяет сервер.
  */
 export function canStartPiecePlacement(piece: GamePiece, context: GameScenePlacementContext): boolean {
-  if (!piece.canMove || piece.isPlaced) return false;
-  if (context.phase === 'draft') return context.canEdit;
+  if (piece.isPlaced || !piece.canMove) return false;
+  if (context.phase === 'finished') return false;
+  if (context.canEdit) return true;
 
-  return context.phase === 'preparing' && piece.pieceKind === 'character';
+  return (context.phase === 'preparing' || context.phase === 'active') && piece.pieceKind === 'character';
 }

@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
+import type { SceneToolDefinition } from '@/modules/Roleplay/Scene/Dto/SceneToolDefinition';
 import SceneBoardSettings from '@/modules/Roleplay/Scene/Component/Scene/SceneBoardSettings.vue';
 import SceneBoardTabs from '@/modules/Roleplay/Scene/Component/Scene/SceneBoardTabs.vue';
 import SceneConflictDialog from '@/modules/Roleplay/Scene/Component/Scene/SceneConflictDialog.vue';
@@ -16,13 +17,23 @@ import type { SceneEditorController } from '@/modules/Roleplay/Scene/Dto/SceneEd
 
 const props = defineProps<{
   editor: SceneEditorController;
+  /** Инструменты документа; по умолчанию — все инструменты редактора. */
+  tools?: readonly SceneToolDefinition[];
   /** Игровые фигуры для отрисовки в режиме правки. */
   actors?: SceneActor[];
   /** Фигуры, которые можно тянуть мышью. */
   draggablePieceIds?: readonly number[];
+  /**
+   * Холст отдаёт клики наружу вместо рисования.
+   *
+   * Так хост ставит свои объекты (например, фигуры сцены), не добавляя
+   * игровых понятий в общий редактор локации.
+   */
+  pointMode?: boolean;
 }>();
 
 const emit = defineEmits<{
+  point: [point: ScenePoint, boardId: number];
   pieceDragStart: [actorId: number, point: ScenePoint];
   pieceDrag: [actorId: number, point: ScenePoint];
   pieceDragEnd: [actorId: number, point: ScenePoint];
@@ -41,26 +52,21 @@ function setCanvas(value: unknown): void {
   editor.canvas = (value as SceneCanvasHandle | null) ?? null;
 }
 
-/** Инструмент ставит игровую фигуру: клик не должен рисовать геометрию. */
-const placingPiece = computed(() => !editor.preview && editor.toolDefinition?.target === 'piece');
-
-/** Холст интерактивен для геометрии; постановка фигуры работает кликом. */
-const canvasInteractive = computed(() => !editor.preview && !placingPiece.value);
+/** Холст интерактивен для геометрии; в режиме точки клик отдаётся хосту. */
+const canvasInteractive = computed(() => !editor.preview && props.pointMode !== true);
 
 /** Фигуры режима правки: в предпросмотре ими управляет общий слой. */
 const canvasActors = computed<SceneActor[]>(() => (editor.preview ? editor.previewActorList : (props.actors ?? [])));
 
-/** Тянуть фигуру можно выбором или инструментом постановки. */
+/** Тянуть фигуру можно только выбором. */
 const canvasDraggablePieceIds = computed<readonly number[]>(() =>
-  editor.preview || (editor.tool !== 'select' && !placingPiece.value) ? [] : (props.draggablePieceIds ?? []),
+  editor.preview || editor.tool !== 'select' ? [] : (props.draggablePieceIds ?? []),
 );
 
-/**
- * Клик по холсту: сначала инструмент фигуры, затем предпросмотр.
- */
+/** Клик по холсту: хост забирает точку, иначе работает предпросмотр. */
 function onCanvasPoint(point: ScenePoint, under: boolean, at: ScenePoint, boardId: number): void {
-  if (placingPiece.value) {
-    editor.onToolPoint(point, boardId);
+  if (props.pointMode === true) {
+    emit('point', point, boardId);
 
     return;
   }
@@ -135,7 +141,7 @@ function onCanvasPoint(point: ScenePoint, under: boolean, at: ScenePoint, boardI
       </template>
     </v-snackbar>
 
-    <SceneToolbar v-if="!editor.preview" v-model:tool="editor.tool" :tools="editor.tools" />
+    <SceneToolbar v-if="!editor.preview" v-model:tool="editor.tool" :tools="props.tools ?? editor.tools" />
 
     <v-card v-if="!editor.preview && editor.tool === 'floor'" variant="outlined" class="scene-editor__floor-tool mt-2">
       <div class="scene-editor__floor-tool-row">
@@ -186,7 +192,7 @@ function onCanvasPoint(point: ScenePoint, under: boolean, at: ScenePoint, boardI
           :model="editor.renderModel"
           :board="editor.activeViewBoard"
           :tool="editor.tool"
-          :tools="editor.tools"
+          :tools="props.tools ?? editor.tools"
           :path-width="editor.pathWidth"
           :wall-width="editor.wallWidth"
           :scene-animation="editor.sceneAnimation"

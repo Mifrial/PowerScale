@@ -23,6 +23,7 @@ const GROUP_LABELS: Record<string, string> = {
   furniture: 'Мебель',
   structure: 'Конструкции',
   annotation: 'Декор и метки',
+  'deploy-zone': 'Зона расстановки',
 };
 
 /** Группы, у которых на кнопке виден активный вариант, а не имя группы. */
@@ -30,9 +31,8 @@ const VARIANT_LABEL_GROUPS = new Set(['select']);
 
 /** Инструменты, сгруппированные по общей кнопке с меню вариантов. */
 const entries = computed(() =>
-  (props.tools ?? SCENE_TOOLS)
-    .filter((item) => item.hidden !== true)
-    .reduce<{ key: string; label: string; icon: string; tools: SceneToolDefinition[] }[]>((list, item) => {
+  (props.tools ?? SCENE_TOOLS).reduce<{ key: string; label: string; icon: string; tools: SceneToolDefinition[] }[]>(
+    (list, item) => {
       if (item.group === undefined) {
         list.push({ key: item.id, label: item.label, icon: item.icon, tools: [item] });
 
@@ -54,7 +54,9 @@ const entries = computed(() =>
       group.tools.push(item);
 
       return list;
-    }, []),
+    },
+    [],
+  ),
 );
 
 /** Активный вариант группы; если выбрана другая группа — первый. */

@@ -27,14 +27,14 @@ function piece(overrides: Partial<GamePiece> = {}): GamePiece {
 }
 
 describe('canStartPiecePlacement', () => {
-  it('в черновике ведущий ставит НПС и объекты', () => {
+  it('ведущий ставит любые фигуры в черновике', () => {
     expect(canStartPiecePlacement(piece(), { phase: 'draft', canEdit: true })).toBe(true);
     expect(
       canStartPiecePlacement(piece({ pieceKind: 'object', actorKind: null }), { phase: 'draft', canEdit: true }),
     ).toBe(true);
   });
 
-  it('в черновике игрок не ставит фигуры', () => {
+  it('игрок в черновике не ставит фигуры', () => {
     expect(
       canStartPiecePlacement(piece({ pieceKind: 'character', actorKind: 'character' }), {
         phase: 'draft',
@@ -43,14 +43,26 @@ describe('canStartPiecePlacement', () => {
     ).toBe(false);
   });
 
-  it('в подготовке игрок ставит только своего персонажа', () => {
+  it('в подготовке и в игре игрок ставит только своего персонажа', () => {
+    for (const phase of ['preparing', 'active'] as const) {
+      expect(
+        canStartPiecePlacement(piece({ pieceKind: 'character', actorKind: 'character' }), {
+          phase,
+          canEdit: false,
+        }),
+      ).toBe(true);
+      expect(canStartPiecePlacement(piece(), { phase, canEdit: false })).toBe(false);
+    }
+  });
+
+  it('ведущий добавляет и ставит участников во время сцены', () => {
+    expect(canStartPiecePlacement(piece(), { phase: 'active', canEdit: true })).toBe(true);
     expect(
       canStartPiecePlacement(piece({ pieceKind: 'character', actorKind: 'character' }), {
-        phase: 'preparing',
-        canEdit: false,
+        phase: 'active',
+        canEdit: true,
       }),
     ).toBe(true);
-    expect(canStartPiecePlacement(piece(), { phase: 'preparing', canEdit: false })).toBe(false);
   });
 
   it('уже размещённую или неподвижную фигуру ставить нельзя', () => {
@@ -58,7 +70,7 @@ describe('canStartPiecePlacement', () => {
     expect(canStartPiecePlacement(piece({ canMove: false }), { phase: 'draft', canEdit: true })).toBe(false);
   });
 
-  it('в active новые фигуры не ставятся', () => {
-    expect(canStartPiecePlacement(piece(), { phase: 'active', canEdit: true })).toBe(false);
+  it('в завершённой сцене не ставится никто', () => {
+    expect(canStartPiecePlacement(piece(), { phase: 'finished', canEdit: true })).toBe(false);
   });
 });

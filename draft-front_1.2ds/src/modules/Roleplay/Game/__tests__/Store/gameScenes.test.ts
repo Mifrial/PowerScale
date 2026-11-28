@@ -39,6 +39,28 @@ describe('gameScenes store', () => {
     expect(moved.version).toBe(piece.version + 1);
   });
 
+  it('снимает участника вместе с фигурой, а не оставляет призрак', async () => {
+    const store = useGameScenesStore();
+    const geometry = await store.copy({ gameId: 1004, locationId: 1 });
+
+    await store.setRoster({
+      sceneId: geometry.id,
+      expectedStateVersion: store.state!.stateVersion,
+      roster: [{ kind: 'npc', id: 7 }],
+    });
+    const pieceId = store.roster[0].id;
+    expect(store.pieces[pieceId]).toBeDefined();
+
+    await store.setRoster({
+      sceneId: geometry.id,
+      expectedStateVersion: store.state!.stateVersion,
+      roster: [],
+    });
+
+    expect(store.pieces[pieceId]).toBeUndefined();
+    expect(store.roster).toHaveLength(0);
+  });
+
   it('применяет SSE-дескриптор: удаляет фигуру и обновляет версии', async () => {
     const store = useGameScenesStore();
     const geometry = await store.copy({ gameId: 1002, locationId: 2 });

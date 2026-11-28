@@ -1,18 +1,15 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import type { AddGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/AddGameScenePieceData';
 import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
-import type { GameNpcListItem } from '@/modules/Roleplay/Game/Dto/GameNpcListItem';
 import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
 import type { GameRealtimeEvent } from '@/modules/Roleplay/Game/Dto/GameRealtimeEvent';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
 import type { GameSceneRosterEntry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRosterEntry';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
 import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
-import GameScenePieceForm from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceForm.vue';
+import GameSceneParticipantsPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneParticipantsPanel.vue';
 import GameScenePieceList from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceList.vue';
-import GameSceneRosterPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneRosterPanel.vue';
 import { GAME_SCENE_PHASE_LABELS } from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_PHASE_LABELS';
 import {
   GAME_SCENE_STATUS_LABELS,
@@ -22,6 +19,7 @@ import { useGameScenesStore } from '@/modules/Roleplay/Game/Store/gameScenes';
 import { GameSceneMapper } from '@/modules/Roleplay/Game/Service/GameSceneMapper';
 import { canStartPiecePlacement } from '@/modules/Roleplay/Game/Service/GameScenePlacementPolicy';
 import { GameSceneChangeParser } from '@/modules/Roleplay/Game/Service/GameSceneChangeParser';
+import { gameSceneErrorMessage } from '@/modules/Roleplay/Game/Service/GameSceneErrorMessages';
 import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameRealtimeEventQueue';
 import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
 
@@ -47,9 +45,12 @@ const sceneId = computed(() => Number(route.params.sceneId));
 const geometry = computed(() => store.geometry);
 const state = computed(() => store.state);
 const canEdit = computed(() => state.value?.canEdit === true);
-const canEditGeometry = computed(() => canEdit.value && state.value?.status === 'draft');
-/** Постановка новых фигур — авторская фаза `draft`, не `preparing`. */
-const canPlacePieces = computed(() => canEdit.value && state.value?.status === 'draft');
+/** Геометрию правим в любой фазе, кроме завершённой. */
+const canEditGeometry = computed(() => canEdit.value && state.value?.status !== 'finished');
+/** Участников в просмотре ведёт ведущий, начиная с расстановки. */
+const canManageParticipants = computed(
+  () => canEdit.value && (state.value?.status === 'preparing' || state.value?.status === 'active'),
+);
 /** Зона расстановки нужна только в черновике и подготовке. */
 const showDeployZones = computed(
   () => state.value !== null && (state.value.status === 'draft' || state.value.status === 'preparing'),
@@ -67,12 +68,11 @@ const sceneStatusLabel = computed(() =>
 const sceneStatusColor = computed(() =>
   state.value !== null && gameSceneStatusOf(state.value.status) === 'ready' ? 'primary' : 'info',
 );
-const openPanels = ref<string[]>(['scene']);
+const openPanels = ref<string[]>(['scene', 'participants']);
 
 const activeBoardId = ref<number | null>(null);
 const canvas = ref<SceneCanvasHandle | null>(null);
 const characters = ref<GameCharacterMembership[]>([]);
-const npcs = ref<GameNpcListItem[]>([]);
 const actionLoading = ref(false);
 const actionError = ref<string | null>(null);
 const dragPreview = ref<Record<number, { x: number; y: number }>>({});
@@ -80,8 +80,17 @@ const dragPreview = ref<Record<number, { x: number; y: number }>>({});
 const placingPieceId = ref<number | null>(null);
 
 const pieces = computed(() => Object.values(store.pieces));
+const objectPieces = computed(() =>
+  pieces.value
+    .filter((piece) => piece.pieceKind === 'object' || piece.pieceKind === 'decor')
+    .slice()
+    .sort((left, right) => left.id - right.id),
+);
+const characterNames = computed(
+  () => new Map(characters.value.map((character) => [character.characterId, character.characterName])),
+);
 const actors = computed(() =>
-  mapper.toActors(pieces.value).map((actor) => {
+  mapper.toActors(pieces.value.map(withDisplayName)).map((actor) => {
     const preview = dragPreview.value[actor.id];
 
     return preview === undefined ? actor : { ...actor, x: preview.x, y: preview.y };
@@ -131,13 +140,39 @@ const phaseWarnings = computed(() => {
   }
   const unplacedNpc = pieces.value.filter((piece) => piece.pieceKind === 'npc' && !piece.isPlaced);
   if (unplacedNpc.length > 0) {
-    warnings.push(`Не размещены НПС: ${unplacedNpc.map((piece) => piece.label || `#${piece.id}`).join(', ')}.`);
+    warnings.push(`Не размещены НПС: ${unplacedNpc.map(nameOf).join(', ')}.`);
   }
 
   return warnings;
 });
 const phaseWarningOpen = ref(false);
 const pendingPhase = ref<GameScenePhase | null>(null);
+
+/** Имя персонажа живёт в членстве игры, а у фигуры подпись пустая. */
+function withDisplayName(piece: GamePiece): GamePiece {
+  if (piece.pieceKind !== 'character' || piece.rosterId == null) return piece;
+  const name = characterNames.value.get(piece.rosterId);
+  if (name === undefined || name === '') return piece;
+
+  return { ...piece, label: name };
+}
+
+function nameOf(piece: GamePiece): string {
+  return withDisplayName(piece).label || `#${piece.id}`;
+}
+
+/** Пара состава для обратной записи: у персонажа — Character id, у НПС — NPC id. */
+function entryOfPiece(piece: GamePiece): GameSceneRosterEntry | null {
+  if (piece.rosterId == null) return null;
+  if (piece.pieceKind === 'character') return { kind: 'character', id: piece.rosterId };
+  if (piece.pieceKind === 'npc') return { kind: 'npc', id: piece.rosterId };
+
+  return null;
+}
+
+const rosterEntries = computed<GameSceneRosterEntry[]>(() =>
+  pieces.value.map(entryOfPiece).filter((entry): entry is GameSceneRosterEntry => entry !== null),
+);
 
 let stopRealtime: (() => void) | null = null;
 const realtimeQueue = new GameRealtimeEventQueue(applyRealtimeEvent, missedRealtimeEvent);
@@ -158,39 +193,32 @@ async function boot(): Promise<void> {
 }
 
 async function loadRosterOptions(): Promise<void> {
-  if (!canEdit.value) {
-    characters.value = [];
-    npcs.value = [];
-
-    return;
-  }
-
   try {
-    const [loadedCharacters, loadedNpcs] = await Promise.all([
-      getGameApi().getGameCharacters(gameId.value),
-      getGameApi().getNpcList({ gameId: gameId.value, limit: 100 }),
-    ]);
-    characters.value = loadedCharacters;
-    npcs.value = loadedNpcs.items;
+    characters.value = await getGameApi().getGameCharacters(gameId.value);
   } catch {
     characters.value = [];
-    npcs.value = [];
   }
 }
 
-async function saveRoster(roster: GameSceneRosterEntry[]): Promise<void> {
+/** Добавляет участников, не теряя уже стоящих на карте. */
+async function addParticipants(entries: GameSceneRosterEntry[]): Promise<void> {
   const scene = state.value;
-  if (scene === null) return;
+  if (scene === null || entries.length === 0) return;
+
+  const seen = new Set(rosterEntries.value.map((entry) => `${entry.kind}:${entry.id}`));
+  const next = [...rosterEntries.value, ...entries.filter((entry) => !seen.has(`${entry.kind}:${entry.id}`))];
   await runAction(async () => {
-    await store.setRoster({ sceneId: scene.sceneId, expectedStateVersion: scene.stateVersion, roster });
+    await store.setRoster({ sceneId: scene.sceneId, expectedStateVersion: scene.stateVersion, roster: next });
   });
 }
 
-async function addPiece(data: Omit<AddGameScenePieceData, 'sceneId' | 'expectedStateVersion'>): Promise<void> {
+async function removeParticipant(piece: GamePiece): Promise<void> {
   const scene = state.value;
   if (scene === null) return;
+  const entry = entryOfPiece(piece);
+  const next = rosterEntries.value.filter((item) => entry === null || item.kind !== entry.kind || item.id !== entry.id);
   await runAction(async () => {
-    await store.addPiece({ ...data, sceneId: scene.sceneId, expectedStateVersion: scene.stateVersion });
+    await store.setRoster({ sceneId: scene.sceneId, expectedStateVersion: scene.stateVersion, roster: next });
   });
 }
 
@@ -215,12 +243,12 @@ async function removePiece(piece: GamePiece): Promise<void> {
 /**
  * Можно ли начать постановку фигуры.
  *
- * Ведущий ставит любые неразмещённые фигуры в черновике; в подготовке игрок
- * ставит только своего персонажа, и сервер проверит зону.
+ * В просмотре черновика авторством занимается редактор; в расстановке и игре
+ * ведущий ставит любую фигуру, игрок — своего персонажа.
  */
 function placementAllowed(piece: GamePiece): boolean {
   const scene = state.value;
-  if (scene === null) return false;
+  if (scene === null || scene.status === 'draft') return false;
 
   return canStartPiecePlacement(piece, { phase: scene.status, canEdit: canEdit.value });
 }
@@ -271,9 +299,15 @@ async function setPhase(phase: GameScenePhase): Promise<void> {
   });
 }
 
-/** Переход в расстановку предупреждает, но не блокирует: это ответственность ведущего. */
+/**
+ * Переход в расстановку — шаг выбора состава, как бросок инициативы.
+ *
+ * Диалог не блокирует переход: ведущий видит предупреждения, может добавить
+ * участников и подтвердить.
+ */
 function requestPhase(phase: GameScenePhase): void {
-  if (phase === 'preparing' && phaseWarnings.value.length > 0) {
+  if (phase === 'preparing') {
+    placingPieceId.value = null;
     pendingPhase.value = phase;
     phaseWarningOpen.value = true;
 
@@ -377,7 +411,7 @@ function toScenes(): void {
 }
 
 function messageOf(exception: unknown): string {
-  return exception instanceof Error ? exception.message : 'Не удалось выполнить действие';
+  return gameSceneErrorMessage(exception, 'Не удалось выполнить действие');
 }
 
 watch(
@@ -550,32 +584,38 @@ onBeforeUnmount(() => {
               </v-expansion-panel-text>
             </v-expansion-panel>
 
-            <v-expansion-panel value="roster">
-              <v-expansion-panel-title>Состав сцены</v-expansion-panel-title>
+            <v-expansion-panel value="participants">
+              <v-expansion-panel-title>Участники</v-expansion-panel-title>
               <v-expansion-panel-text>
-                <GameSceneRosterPanel
-                  :roster="store.roster"
+                <div v-if="!canManageParticipants" class="text-caption text-medium-emphasis mb-2">
+                  {{
+                    state.status === 'draft'
+                      ? 'Добавление и предрасстановка — в редакторе сцены.'
+                      : 'Состав сцены зафиксирован.'
+                  }}
+                </div>
+                <GameSceneParticipantsPanel
+                  :pieces="pieces"
                   :characters="characters"
-                  :npcs="npcs"
-                  :can-edit="canEdit"
+                  :game-id="gameId"
+                  :can-manage="canManageParticipants"
+                  :can-place="placementAllowed"
+                  :placing-piece-id="placingPieceId"
                   :saving="actionLoading"
-                  @save="saveRoster"
+                  :error="null"
+                  @add="addParticipants"
+                  @remove="removeParticipant"
+                  @place="startPlacement"
+                  @cancel-placement="cancelPlacement"
                 />
               </v-expansion-panel-text>
             </v-expansion-panel>
 
-            <v-expansion-panel v-if="canPlacePieces" value="piece-form">
-              <v-expansion-panel-title>Добавить фигуру</v-expansion-panel-title>
-              <v-expansion-panel-text>
-                <GameScenePieceForm :npcs="npcs" :can-edit="canPlacePieces" :saving="actionLoading" @add="addPiece" />
-              </v-expansion-panel-text>
-            </v-expansion-panel>
-
-            <v-expansion-panel value="pieces">
-              <v-expansion-panel-title>Фигуры</v-expansion-panel-title>
+            <v-expansion-panel v-if="objectPieces.length > 0" value="objects">
+              <v-expansion-panel-title>Объекты</v-expansion-panel-title>
               <v-expansion-panel-text>
                 <GameScenePieceList
-                  :pieces="pieces"
+                  :pieces="objectPieces"
                   :can-edit="canEdit"
                   :can-place="placementAllowed"
                   :saving="actionLoading"
@@ -593,13 +633,27 @@ onBeforeUnmount(() => {
     <v-dialog v-model="phaseWarningOpen" max-width="520">
       <v-card>
         <v-card-title>Начать расстановку?</v-card-title>
-        <v-card-text>
-          <v-alert type="warning" variant="tonal" density="compact" class="mb-3">
-            Проверьте сцену перед переходом в «Расстановку».
+        <v-card-text class="d-flex flex-column ga-3">
+          <v-alert v-if="phaseWarnings.length > 0" type="warning" variant="tonal" density="compact">
+            <div class="font-weight-medium mb-1">Проверьте сцену перед расстановкой:</div>
+            <ul class="text-body-2">
+              <li v-for="warning in phaseWarnings" :key="warning">{{ warning }}</li>
+            </ul>
           </v-alert>
-          <ul class="text-body-2">
-            <li v-for="warning in phaseWarnings" :key="warning">{{ warning }}</li>
-          </ul>
+
+          <GameSceneParticipantsPanel
+            :pieces="pieces"
+            :characters="characters"
+            :game-id="gameId"
+            :can-manage="canEdit"
+            :can-place="() => false"
+            :placing-piece-id="null"
+            :saving="actionLoading"
+            :error="actionError"
+            @add="addParticipants"
+            @remove="removeParticipant"
+            @cancel-placement="cancelPlacement"
+          />
         </v-card-text>
         <v-card-actions>
           <v-spacer />

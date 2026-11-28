@@ -43,7 +43,6 @@ export type SceneTool =
   | 'furniture-fireplace'
   | 'decor'
   | 'marker'
-  // Инструменты игровой сцены: зона расстановки и постановка НПС.
+  // Инструменты игровой сцены: зона расстановки.
   | 'deploy-zone'
-  | 'deploy-zone-polygon'
-  | 'piece-npc';
+  | 'deploy-zone-polygon';
