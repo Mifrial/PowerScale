@@ -1,7 +1,7 @@
 # План: `freeform`-срез battleground
 
-**Статус:** ~В РАБОТЕ~, 2026-11-28 — шаги 1–6 сделаны; дальше коллизии и проверка зон развёртывания.
-**Реализация:** ~PHP~ — общий редактор, политика kind’ов, схема сцены, копия/запись/представление, `deploy_zone`, фигуры/ростер/фазы; ~VUE~ и ~МОК~ — шаги 10+.
+**Статус:** ~В РАБОТЕ~, 2026-11-28 — шаги 1–7 сделаны; дальше связь с боем, SSE и HTTP.
+**Реализация:** ~PHP~ — общий редактор, политика kind’ов, схема сцены, копия/запись/представление, `deploy_zone`, фигуры/ростер/фазы, коллизии и зоны; ~VUE~ и ~МОК~ — шаги 10+.
 **Опираться на:** ~PHP~ (`Core/SmartTable`, `GameRepository`, `GameNpcRepository` с CAS, `GamePermissionKeys`, `GameAccess`, `GameBattleMutator`/`GameBattleParticipantTable`, `GameCommandTable`/`GameCommandRepository`, `GameDelivery`/`GameDeliverySync`, `SceneDetailService`, `SceneSaveValidator`, `SceneElementValidator`, `SceneViewAssembler`), ~МОК~ (`MockGameState`, `mockSceneApi`, `MockGameRealtimePortImplementation`), ~НЕ ОСНОВА~ (текущий preview-режим Scene как runtime-контракт; 8-байтовая occupancy-клетка до проверки; текущий `SceneObjectTemplate` как достаточная модель составного объекта).
 
 Канон: [`battleground-system.md`](battleground-system.md), [`battlegroundLockedDecisions.md`](../specs/battlegroundLockedDecisions.md), [`scene-system.md`](scene-system.md) §«Контракт копирования в Game».
@@ -41,7 +41,7 @@
 | `active` | расстановка закончена; идёт freeform-сцена или бой |
 | `finished` | сцена завершена, только чтение |
 
-Переходы: `draft → preparing → active → finished`. Возврат `preparing → draft` и `active → preparing` — только ведущий, с явным подтверждением.
+Переходы: `draft → preparing → active → finished`. Возврат `preparing → draft` разрешён ведущему; `active → preparing` в первом срезе нет — расстановка не переоткрывается.
 
 ### 2.2 Три версии
 
@@ -420,7 +420,7 @@ Mount-тесты по правилам фронтенда не пишем; но�
 
 ## 8. Ростер и развёртывание
 
-**Статус:** ~СДЕЛАНО~, 2026-11-28 — ростер, фигуры и права; проверка зон — шаг 7.
+**Статус:** ~СДЕЛАНО~, 2026-11-28 — ростер, фигуры, права и проверка зон (§10).
 
 - `sceneSetRoster` (ведущий) принимает `[{kind: 'character'|'npc', id}]` —
   как `setRoster` боя.
@@ -452,6 +452,30 @@ Mount-тесты по правилам фронтенда не пишем; но�
 - `movePiece` не меняет `geometry_version` и `state_version`.
 
 ## 10. Коллизии и зоны
+
+**Статус:** ~СДЕЛАНО~, 2026-11-28; реализация ~PHP~.
+
+- `SceneContour` разворачивает полигон с ручками Безье в полилинию;
+  `SceneGeometry` проверяет вписывание круга в `rect`/`polygon` и пересечение
+  с `rect`, `circle`, `wall`, `polygon`. Математика живёт в Scene, потому что
+  это геометрия сцены, а не игровая политика.
+- `GameScenePlacement` проверяет финальную точку при `movePiece`: круг целиком
+  в поле, препятствия, другие размещённые фигуры и зона развёртывания.
+  `GameScenePieces` больше не держит собственные проверки поля.
+- Препятствия: `obstacle` с `blocksMovement != false`; закрытый проём
+  `door`/`window`/`gate`; лестница и телепорт ход не блокируют. `allow_blocked_placement`
+  снимает только проверку препятствий — границы поля и фигуры остаются.
+- Зона: в `preparing` игрок ставит фигуру только при полном попадании круга в
+  хотя бы одну `deploy_zone` этого поля. Если зон нет, расстановка закрыта:
+  ведущий сначала рисует зону. Ведущий зону игнорирует, `active` двигает
+  свободно.
+- Другие фигуры блокируют точку по радиусам, включая скрытые: скрытость — не
+  призрачность. Неразмещённые фигуры не блокируют.
+- `footprint` пока равен `game_piece.radius`; части составного объекта и
+  точная форма — второй шаг шаблона объекта (§7).
+- `SceneGeometryTest` проверяет вписывание, касание и кривые Безье;
+  `GameScenePieceMysqlTest` — зону, препятствия, `allow_blocked_placement`,
+  чужие/скрытые фигуры и границы поля.
 
 - Сервер проверяет финальную точку фигуры:
   - статические препятствия (`obstacle`, закрытые `opening`, стены);
