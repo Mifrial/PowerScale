@@ -166,6 +166,38 @@ export class SpellCastUpgradeService {
     return codes.filter((code) => allowed.has(code));
   }
 
+  /** Что улучшение даёт выбранное число шагов: для заёма — сдвиг мощи и контроля. */
+  effectLabel(option: SpellCastUpgradeOption, parameterValue = 0): string {
+    const bits: string[] = [];
+    const spend = option.upgrade.resource_spend;
+    if (spend) {
+      const power = parameterValue * spend.power_per_spend;
+      const control = parameterValue * spend.control_per_spend;
+      if (power !== 0) bits.push(`+${power} к используемой мощи`);
+      if (control !== 0) bits.push(`${control} к доступному контролю`);
+    }
+    if (option.upgrade.action_point_delta) {
+      bits.push(`${option.upgrade.action_point_delta > 0 ? '+' : ''}${option.upgrade.action_point_delta} ОД`);
+    }
+    if (option.upgrade.check_advantage) {
+      bits.push(`${option.upgrade.check_advantage > 0 ? '+' : ''}${option.upgrade.check_advantage} к проверке`);
+    }
+    if (option.upgrade.chain) {
+      bits.push('цепь');
+    }
+    if (option.upgrade.resistance_penetration_per_step) {
+      bits.push(`пробитие ${parameterValue}`);
+    }
+    if (option.upgrade.range) {
+      bits.push(`дальность ${parameterValue} ипари`);
+    }
+    if (option.upgrade.state_permanence) {
+      bits.push('состояние остаётся');
+    }
+
+    return bits.join(', ');
+  }
+
   chipLabel(option: SpellCastUpgradeOption, parameterValue = 0): string {
     const bits: string[] = [];
     if (option.upgrade.action_point_delta) {

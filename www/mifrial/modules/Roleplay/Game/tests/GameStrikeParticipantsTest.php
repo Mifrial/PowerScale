@@ -73,6 +73,46 @@ final class GameStrikeParticipantsTest extends TestCase
     }
 
     /**
+     * Старый снимок NPC без `stateFields` пересчитывается перед проверкой.
+     *
+     * @return void
+     */
+    public function testNpcDocumentsRecomputeLegacySheetWithoutStateFields(): void
+    {
+        $sheets = $this->createMock(ICharacterSheets::class);
+        $sheets
+            ->expects(self::once())
+            ->method('compute')
+            ->with(
+                self::isInstanceOf(CharacterRuleSlice::class),
+                ['raceCode' => 'teron'],
+                ['states' => [['stateRuleCode' => 'burning']]],
+                [],
+                [],
+            )
+            ->willReturn(['stateFields' => []]);
+        $participants = $this->participants(
+            $this->createMock(ICharacters::class),
+            $sheets,
+            $this->createMock(ICharacterFormulaContexts::class),
+            $this->slice(),
+        );
+
+        $documents = $participants->attackerDocuments(
+            'npc',
+            9,
+            ['states' => [['stateRuleCode' => 'burning']]],
+            ['raceCode' => 'teron'],
+            5,
+            [],
+            13,
+            93,
+        );
+
+        self::assertSame(['stateFields' => []], $documents['sheet']);
+    }
+
+    /**
      * NPC без снимка листа не становится атакующим.
      *
      * @return void

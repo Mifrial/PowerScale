@@ -14,6 +14,8 @@ const props = defineProps<{
   sourceValues?: Record<string, string>;
   /** Максимум шагов заёма по коду улучшения. */
   maxValues?: Record<string, number>;
+  /** Пояснение под улучшением: что даёт и сколько стоит. */
+  hints?: Record<string, string>;
 }>();
 
 const emit = defineEmits<{
@@ -159,6 +161,12 @@ function chipLabel(option: SpellCastUpgradeOption): string {
                 @update:model-value="setParameterValue(option.ruleCode, $event)"
               />
             </template>
+            <div
+              v-if="isOn(option.ruleCode) && hints?.[option.ruleCode]"
+              class="text-caption text-medium-emphasis ms-8 mb-2"
+            >
+              {{ hints[option.ruleCode] }}
+            </div>
           </template>
         </v-card-text>
         <v-card-actions>

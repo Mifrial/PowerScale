@@ -409,7 +409,10 @@ final class GameStrikeParticipants
             throw new GameInvalidException('Game strike attacker is invalid');
         }
 
-        if ($runtimeStates !== [] && $spaceId !== null && $rulesRevision !== null) {
+        // Старый снимок NPC может не иметь `stateFields`; строгие проверки
+        // не читают сырые `states`, поэтому такой лист нужно посчитать заново.
+        $needsProjection = $runtimeStates !== [] || !is_array($npcSheet['stateFields'] ?? null);
+        if ($needsProjection && $spaceId !== null && $rulesRevision !== null) {
             $npcSheet = $this->applyRuntimeStates(
                 $this->slices->slice($spaceId, $rulesRevision),
                 $npcSheet,

@@ -476,6 +476,9 @@ describe('SpellCastUpgradeService — заём маны', () => {
     expect(spellCastUpgradeService.borrowCost({ base: 5, size: 0 }, 2, 2, 1)).toBe(20);
     expect(spellCastUpgradeService.borrowCost({ base: 5, size: 0 }, 3, 3, 1)).toBe(45);
     expect(spellCastUpgradeService.chipLabel(selected[0]!, 2)).toContain('заём × 2');
+    expect(spellCastUpgradeService.effectLabel(selected[0]!, 2)).toBe(
+      '+4 к используемой мощи, -2 к доступному контролю',
+    );
   });
 
   it('передаёт sourceKey и x в запрос', () => {

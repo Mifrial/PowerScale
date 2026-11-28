@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, ref, watch } from 'vue';
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
+import { CharacteristicNumber } from '@/modules/Roleplay/Rule/Value/CharacteristicNumber';
 import DimensionalNumberInput from '@/modules/Core/UI/Component/Input/DimensionalNumberInput.vue';
 import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
@@ -656,6 +657,30 @@ const borrowManaCost = computed(() =>
     0,
   ),
 );
+/** Что даст улучшение и сколько маны спишет: подсказка под строкой выбора. */
+const upgradeHints = computed<Record<string, string>>(() => {
+  const hints: Record<string, string> = {};
+  for (const option of upgradeOptions.value) {
+    const steps = Math.max(0, Math.floor(appliedUpgradeValues.value[option.ruleCode] ?? 1));
+    const effect = spellCastUpgradeService.effectLabel(option, steps);
+    let hint = effect;
+    if (option.upgrade.resource_spend) {
+      const sourceKey = appliedUpgradeSources.value[option.ruleCode] ?? borrowSources.value[0]?.key ?? '';
+      const source = borrowSources.value.find((row) => row.key === sourceKey);
+      const cost = spellCastUpgradeService.borrowCost(usedPower.value, steps, actionPointCost.value, turnApMax.value);
+      const price =
+        cost > 0
+          ? `Цена: ${steps > 0 ? cost / steps : 0} маны за шаг, всего ${cost}${
+              source ? ` из ${source.mana}, останется ${Math.max(0, source.mana - cost)}` : ''
+            }.`
+          : 'Цена недоступна: нужны ОД и лимит хода.';
+      hint = [effect, price].filter(Boolean).join('. ');
+    }
+    if (hint) hints[option.ruleCode] = hint;
+  }
+
+  return hints;
+});
 /**
  * Цена каста в мане: мощь × ceil(Создание в ОД / лимит ОД хода).
  * Каст через электрозаряд ману не тратит: сила уже оплачена поддержанием Генератора.
@@ -722,7 +747,22 @@ const controlStatName = computed(() => {
 
   return overview.value?.characteristics.find((entry) => entry.ruleCode === code)?.name ?? 'Контроль';
 });
-const usedPowerLabel = computed(() => (usedPower.value ? DimensionalNumber.from(usedPower.value).toString() : '—'));
+const effectiveUsedPower = computed(() =>
+  usedPower.value ? CharacteristicNumber.from(usedPower.value).modifyWith(borrowPowerDelta.value).value : null,
+);
+const effectiveAvailableControl = computed(() =>
+  availableControl.value
+    ? CharacteristicNumber.from(availableControl.value).modifyWith(availableControlDelta.value).value
+    : null,
+);
+const usedPowerLabel = computed(() => {
+  if (!usedPower.value) return '—';
+
+  const base = DimensionalNumber.from(usedPower.value).toString();
+  if (!borrowPowerDelta.value || !effectiveUsedPower.value) return base;
+
+  return `${base} → ${DimensionalNumber.from(effectiveUsedPower.value).toString()}`;
+});
 const fixedSpellPower = computed(() => {
   if (!spellSpec.value || powerIsParameter.value) {
     return null;
@@ -829,11 +869,14 @@ const preview = computed(() => {
   );
 });
 
-const controlLabel = computed(() =>
-  selectedPath.value?.noControl || !availableControl.value
-    ? '—'
-    : DimensionalNumber.from(availableControl.value).toString(),
-);
+const controlLabel = computed(() => {
+  if (selectedPath.value?.noControl || !availableControl.value) return '—';
+
+  const base = DimensionalNumber.from(availableControl.value).toString();
+  if (!availableControlDelta.value || !effectiveAvailableControl.value) return base;
+
+  return `${base} → ${DimensionalNumber.from(effectiveAvailableControl.value).toString()}`;
+});
 
 const checkCharacteristicCode = computed(() =>
   spellCastService.characteristicCodeForCheck(selectedPath.value?.checkCode ?? null, props.rules),
@@ -2475,6 +2518,7 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
               :options="upgradeOptions"
               :sources="borrowSources"
               :max-values="borrowMaxValues"
+              :hints="upgradeHints"
               class="mb-3"
             >
               <v-autocomplete
@@ -2639,6 +2683,10 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
                 · Мана: {{ manaCost }} / {{ selectedStorage.mana }}
               </template>
               <template v-if="borrowManaCost > 0"> · Заём: {{ borrowManaCost }} маны </template>
+            </div>
+            <div v-if="borrowPowerDelta || availableControlDelta" class="text-caption text-medium-emphasis mt-1">
+              Заём: используемая мощь {{ usedPowerLabel }}, доступный контроль {{ controlLabel
+              }}{{ borrowManaCost > 0 ? `, ${borrowManaCost} маны` : '' }}.
             </div>
             <div v-if="turnApMax < 1" class="text-caption text-warning mt-1">
               Лимит ОД 0 — персонаж не может действовать. Передайте ход.
