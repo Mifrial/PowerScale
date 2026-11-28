@@ -117,7 +117,10 @@ function signed(delta: number): string {
         <span class="text-medium-emphasis">Значение</span>
         <span class="font-weight-medium">{{ characteristic.valueLabel }}</span>
       </div>
-      <div v-if="!characteristic.derived" class="d-flex align-center justify-space-between py-1 text-body-2">
+      <div
+        v-if="!characteristic.derived && !storage"
+        class="d-flex align-center justify-space-between py-1 text-body-2"
+      >
         <span class="text-medium-emphasis">База</span>
         <span class="font-weight-medium">{{ characteristic.baseLabel }}</span>
       </div>

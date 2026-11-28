@@ -19,6 +19,14 @@ const rule = (code: string, type: Rule['type'], name: string, spec: Rule['spec']
 
 const rules: Rule[] = [
   rule('magic-power', 'characteristic', 'Магическая мощь', { type: 'characteristic', group: 'magic' }),
+  rule('skin', 'item', 'Кожа', {
+    category: 'equipment',
+    innate: true,
+    cost_gm: null,
+    weight: null,
+    special_rule_codes: [],
+    mana_capacity: 16,
+  }),
   rule('magic-crystal', 'item', 'Кристалл-хранилище', {
     category: 'equipment',
     innate: true,
@@ -62,5 +70,18 @@ describe('MagicSourcePowerService', () => {
   it('называет источник именем правила мира', () => {
     expect(magicSourcePowerService.sourceName(source(), rules)).toBe('Кристалл-хранилище');
     expect(magicSourcePowerService.sourceName(source({ ruleCode: 'unknown' }), rules)).toBe('unknown');
+  });
+
+  it('чистый накопитель показывает ману, а не магическую мощь', () => {
+    const characteristic = magicSourcePowerService.storageCharacteristicOf(
+      source({ ruleCode: 'skin', isSource: false, maxPower: dim(0), volume: 16, occupied: 0, mana: 16, manaMax: 16 }),
+      rules,
+    );
+
+    expect(characteristic.name).toBe('Кожа');
+    expect(characteristic.group).toBe('magic');
+    expect(characteristic.subtitle).toBe('Накопитель маны');
+    expect(characteristic.valueLabel).toBe('16 / 16');
+    expect(characteristic.modifiers).toEqual([]);
   });
 });

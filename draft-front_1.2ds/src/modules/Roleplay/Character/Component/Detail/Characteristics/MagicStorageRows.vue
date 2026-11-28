@@ -40,14 +40,14 @@ function submit(): void {
 <template>
   <v-divider class="my-2" />
   <div class="d-flex align-center justify-space-between ga-3 py-1 text-body-2">
-    <span class="text-medium-emphasis">Источник</span>
+    <span class="text-medium-emphasis">{{ storage.isSource === false ? 'Накопитель' : 'Источник' }}</span>
     <RuleLink :rule-code="storage.ruleCode" class="font-weight-medium">{{ name }}</RuleLink>
   </div>
   <div class="d-flex align-center justify-space-between ga-3 py-1 text-body-2">
     <span class="text-medium-emphasis">Мана</span>
     <span class="font-weight-medium">{{ mana }}</span>
   </div>
-  <div class="d-flex align-center justify-space-between ga-3 py-1 text-body-2">
+  <div v-if="storage.isSource !== false" class="d-flex align-center justify-space-between ga-3 py-1 text-body-2">
     <span class="text-medium-emphasis">Объём</span>
     <span class="font-weight-medium">{{ volume }}</span>
   </div>

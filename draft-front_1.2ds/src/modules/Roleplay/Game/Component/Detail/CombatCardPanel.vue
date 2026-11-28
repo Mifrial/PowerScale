@@ -614,7 +614,13 @@ const magicCharacteristics = computed(
   () => overview.value?.characteristics.filter((item) => item.group === 'magic') ?? [],
 );
 /** Источники магии: у ядра мощь — характеристика, у кристалла — своя Предельная мощь. */
-const magicSources = computed(() => effectiveVersion.value?.items ?? []);
+const magicSources = computed(() =>
+  (effectiveVersion.value?.items ?? []).filter((source) => source.isSource !== false),
+);
+/** Чистые накопители маны: без мощи и каста. */
+const manaStorages = computed(() =>
+  (effectiveVersion.value?.items ?? []).filter((source) => source.isSource === false),
+);
 const secondaryCharacteristics = computed(
   () => overview.value?.characteristics.filter((item) => item.group === 'secondary') ?? [],
 );
@@ -1364,35 +1370,56 @@ function onSheetToggleEquipped(itemId: number): void {
                     />
                   </div>
                 </template>
-                <template v-if="magicCharacteristics.length || magicSources.length">
-                  <div class="combat-card-section__subtitle">Магические</div>
-                  <div class="combat-card-characteristics">
-                    <CombatCardCharacteristicTile
-                      v-for="characteristic in magicCharacteristics"
-                      :key="characteristic.ruleCode"
-                      :characteristic="characteristic"
-                      :rules="rules"
-                      :senses="senses"
-                      :proficiency-levels="proficiencyLevels"
-                      :rollable="chatId !== null"
-                      :starred="isStarred(characteristic.ruleCode)"
-                      :star-enabled="model.canEdit"
-                      @roll="onTileRoll"
-                      @star-toggle="onStarToggle"
-                    />
-                    <CombatCardCharacteristicTile
-                      v-for="source in magicSources"
-                      :key="`source_${source.inventoryId}`"
-                      :characteristic="magicSourcePowerService.characteristicOf(source, rules)"
-                      :rules="rules"
-                      :rollable="chatId !== null"
-                      roll-name="Магическая мощь"
-                      :storage="source"
-                      :mana-editable="model.canEdit"
-                      @roll="onTileRoll"
-                      @apply-mana="setSourceMana"
-                    />
-                  </div>
+                <template v-if="magicCharacteristics.length || magicSources.length || manaStorages.length">
+                  <template v-if="magicCharacteristics.length || magicSources.length">
+                    <div class="combat-card-section__subtitle">Магические</div>
+                    <div class="combat-card-characteristics">
+                      <CombatCardCharacteristicTile
+                        v-for="characteristic in magicCharacteristics"
+                        :key="characteristic.ruleCode"
+                        :characteristic="characteristic"
+                        :rules="rules"
+                        :senses="senses"
+                        :proficiency-levels="proficiencyLevels"
+                        :rollable="chatId !== null"
+                        :starred="isStarred(characteristic.ruleCode)"
+                        :star-enabled="model.canEdit"
+                        @roll="onTileRoll"
+                        @star-toggle="onStarToggle"
+                      />
+                      <CombatCardCharacteristicTile
+                        v-for="source in magicSources"
+                        :key="`source_${source.inventoryId}`"
+                        :characteristic="magicSourcePowerService.characteristicOf(source, rules)"
+                        :rules="rules"
+                        :rollable="chatId !== null"
+                        roll-name="Магическая мощь"
+                        :storage="source"
+                        :mana-editable="model.canEdit"
+                        @roll="onTileRoll"
+                        @apply-mana="setSourceMana"
+                      />
+                    </div>
+                  </template>
+                  <template v-if="manaStorages.length">
+                    <div
+                      class="combat-card-section__subtitle"
+                      :class="{ 'mt-1': magicCharacteristics.length || magicSources.length }"
+                    >
+                      Накопители маны
+                    </div>
+                    <div class="combat-card-characteristics">
+                      <CombatCardCharacteristicTile
+                        v-for="storage in manaStorages"
+                        :key="`mana_${storage.inventoryId}`"
+                        :characteristic="magicSourcePowerService.storageCharacteristicOf(storage, rules)"
+                        :rules="rules"
+                        :storage="storage"
+                        :mana-editable="model.canEdit"
+                        @apply-mana="setSourceMana"
+                      />
+                    </div>
+                  </template>
                 </template>
                 <template v-if="importantCharacteristics.length">
                   <div class="combat-card-section__subtitle">Важные</div>

@@ -34,6 +34,34 @@ export class MagicSourcePowerService {
     };
   }
 
+  /**
+   * Плашка чистого накопителя: показывает ману, а не «Магическую мощь».
+   *
+   * У строки `isSource: false` нет мощи; значение — текущая и предельная мана.
+   */
+  storageCharacteristicOf(source: ItemStorageValue, rules: Rule[]): CharacteristicOverview {
+    const label = `${source.mana} / ${source.manaMax}`;
+    const zero = { base: 0, size: 0 };
+
+    return {
+      ruleCode: source.ruleCode,
+      name: this.sourceName(source, rules),
+      shortName: null,
+      base: zero,
+      baseLabel: label,
+      value: zero,
+      valueLabel: label,
+      delta: 0,
+      href: null,
+      isResolved: true,
+      group: 'magic',
+      subtitle: 'Накопитель маны',
+      modifiers: [],
+      conditionalModifiers: [],
+      derived: null,
+    };
+  }
+
   /** Имя предмета-хранилища. */
   sourceName(source: ItemStorageValue, rules: Rule[]): string {
     return rules.find((entry) => entry.code === source.ruleCode)?.name ?? source.ruleCode;
