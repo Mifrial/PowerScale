@@ -221,7 +221,7 @@
 
 ## Зависимости
 
-- **Зависит от:** [Core/Event](../Core/Event.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md), [Messages/Chat](../Messages/Chat.md), [Roleplay/Bestiary](Bestiary.md), [Roleplay/Character](Character.md), [Roleplay/Mechanic](Mechanic.md), [Roleplay/Rule](Rule.md), [Roleplay/RuleSpace](RuleSpace.md)
+- **Зависит от:** [Core/Event](../Core/Event.md), [Core/File](../Core/File.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md), [Messages/Chat](../Messages/Chat.md), [Roleplay/Bestiary](Bestiary.md), [Roleplay/Character](Character.md), [Roleplay/Mechanic](Mechanic.md), [Roleplay/Rule](Rule.md), [Roleplay/RuleSpace](RuleSpace.md)
 - **От него зависят:** [Roleplay/Bestiary](Bestiary.md)
 
 ## События

@@ -267,6 +267,18 @@ Mount-тесты по правилам фронтенда не пишем; но�
 Уникальность `(scene_id, actor_kind, actor_id)` для `character`/`npc` проверяется
 сервисом; объекты могут повторяться.
 
+### 5.4 Статус шага 3
+
+**Статус:** ~СДЕЛАНО~, 2026-11-28; реализация ~PHP~.
+
+- Таблицы `game_scene`, `game_scene_board`, `game_scene_element`,
+  `game_scene_enclosure`, `game_piece` и `GameSceneSchema`.
+- `AlignGameSceneColumnsStep` приводит все таблицы сцены к картам заголовка;
+  подключён в `GameModuleSetup::getDataSteps()`.
+- `game_battle.scene_id` — nullable reference на `game_scene` с `setNull`.
+- Таблицы подключены к `GameModuleSetup`, MySQL-фикстуре и списку сноса.
+- Контракты записи и HTTP — шаги 4–5.
+
 ## 6. Kind policy и `deploy_zone`
 
 - `SceneElementKindPolicy`:

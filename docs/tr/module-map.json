@@ -357,6 +357,7 @@
             "dependedOnBy": [
                 "Core/User",
                 "Library/Asset",
+                "Roleplay/Game",
                 "Roleplay/Map",
                 "Roleplay/Scene"
             ],
@@ -2665,6 +2666,7 @@
             "readme": false,
             "dependsOn": [
                 "Core/Event",
+                "Core/File",
                 "Core/Kernel",
                 "Core/SmartTable",
                 "Core/User",
