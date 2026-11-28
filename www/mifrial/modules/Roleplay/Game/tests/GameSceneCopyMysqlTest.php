@@ -7,9 +7,12 @@ namespace Mifrial\Roleplay\Game\Tests;
 use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Roleplay\Game\Dto\NewGame;
+use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameSceneConflictException;
 use Mifrial\Roleplay\Game\Service\GameScenePortFactory;
+use Mifrial\Roleplay\Scene\Exception\SceneInvalidException;
 use Mifrial\Roleplay\Scene\Schema\SceneSchema;
+use Mifrial\Roleplay\Scene\Service\ScenePortFactory;
 use Mifrial\Roleplay\Scene\Table\SceneBoardTable;
 use Mifrial\Roleplay\Scene\Table\SceneElementTable;
 use Mifrial\Roleplay\Scene\Table\SceneEnclosureTable;
@@ -192,6 +195,138 @@ final class GameSceneCopyMysqlTest extends TestCase
         } catch (GameSceneConflictException $exception) {
             self::assertSame(2, $exception->getErrorDetails()['currentGeometryVersion']);
         }
+    }
+
+    /**
+     * Хранилище пишет зону через общий валидатор и держит CAS.
+     *
+     * @return void
+     */
+    public function testDocumentStoreSavesDeployZone(): void
+    {
+        $gameId = $this->createGame();
+        $locationId = $this->createLocation();
+        $this->addBoard($locationId, 'Ground', 0);
+        $detail = $this->factory()->createCopy($this->gameApplication()->getLocator())
+            ->copy($this->actor(), $gameId, $locationId);
+        $sceneId = $detail->getScene()->getId();
+        $copyBoardId = $detail->getBoards()[0]->getId();
+        $locator = $this->gameApplication()->getLocator();
+        $data = $this->factory()->createSaveValidator($locator)->validate(
+            $this->snapshot($copyBoardId, [$this->zoneRow($copyBoardId)]),
+        );
+        $store = $this->factory()->createDocumentStore($locator);
+
+        self::assertSame($sceneId, $store->write($this->actor(), $sceneId, 1, $data));
+
+        $reloaded = $this->factory()->createDetail($locator)->load($this->actor(), $sceneId);
+        self::assertSame(2, $reloaded->getScene()->getGeometryVersion());
+        self::assertSame(1, $reloaded->getScene()->getStateVersion());
+        self::assertCount(1, $reloaded->getElements());
+        self::assertSame('deploy_zone', $reloaded->getElements()[0]->getKind());
+        self::assertSame('East', $reloaded->getElements()[0]->getProps()['label']);
+        self::assertSame('#00FFAA', $reloaded->getElements()[0]->getProps()['color']);
+
+        try {
+            $store->write($this->actor(), $sceneId, 1, $data);
+            self::fail('Stale geometry version must conflict');
+        } catch (GameSceneConflictException $exception) {
+            self::assertSame(2, $exception->getErrorDetails()['currentGeometryVersion']);
+        }
+    }
+
+    /**
+     * Локационная политика не знает зону развёртывания.
+     *
+     * @return void
+     */
+    public function testLocationPolicyRejectsDeployZone(): void
+    {
+        $gameId = $this->createGame();
+        $locationId = $this->createLocation();
+        $this->addBoard($locationId, 'Ground', 0);
+        $detail = $this->factory()->createCopy($this->gameApplication()->getLocator())
+            ->copy($this->actor(), $gameId, $locationId);
+        $copyBoardId = $detail->getBoards()[0]->getId();
+        $locator = $this->gameApplication()->getLocator();
+        $sceneFactory = new ScenePortFactory();
+        $validator = $sceneFactory->createSaveValidator(
+            $locator,
+            $sceneFactory->createElementKindPolicy($locator),
+        );
+
+        $this->expectException(SceneInvalidException::class);
+        $validator->validate($this->snapshot($copyBoardId, [$this->zoneRow($copyBoardId)]));
+    }
+
+    /**
+     * Хранилище не создаёт сцену и требует версию геометрии.
+     *
+     * @return void
+     */
+    public function testDocumentStoreRequiresSceneAndVersion(): void
+    {
+        $store = $this->factory()->createDocumentStore($this->gameApplication()->getLocator());
+
+        try {
+            $store->write($this->actor(), null, 1, []);
+            self::fail('New game scene must be rejected');
+        } catch (GameInvalidException) {
+            self::assertTrue(true);
+        }
+
+        try {
+            $store->write($this->actor(), 1, null, []);
+            self::fail('Missing geometry version must be rejected');
+        } catch (GameInvalidException) {
+            self::assertTrue(true);
+        }
+    }
+
+    /**
+     * Снимок игровой сцены с элементами.
+     *
+     * @param int $boardId Поле.
+     * @param array<int, array<string, mixed>> $elements Элементы.
+     *
+     * @return array<string, mixed> Снимок.
+     */
+    private function snapshot(int $boardId, array $elements): array
+    {
+        return [
+            'name' => 'Mill zones',
+            'description' => 'Deployment',
+            'resolution' => 64,
+            'schemaVersion' => 1,
+            'lighting' => 'day',
+            'weather' => 'none',
+            'boards' => [$this->boardRow($boardId, 'Ground')],
+            'elements' => $elements,
+            'enclosures' => [],
+        ];
+    }
+
+    /**
+     * Зона развёртывания.
+     *
+     * @param int $boardId Поле.
+     *
+     * @return array<string, mixed> Строка элемента.
+     */
+    private function zoneRow(int $boardId): array
+    {
+        return [
+            'id' => -1,
+            'boardId' => $boardId,
+            'kind' => 'deploy_zone',
+            'shape' => [
+                'type' => 'polygon',
+                'points' => [[10, 10], [110, 10], [110, 110]],
+            ],
+            'props' => ['label' => 'East', 'color' => '#00ffaa'],
+            'sortOrder' => 0,
+            'targetBoardId' => null,
+        ];
     }
 
     /**

@@ -20,10 +20,15 @@ use Mifrial\Roleplay\Game\Repository\GameSceneElementRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneEnclosureRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
+use Mifrial\Roleplay\Game\Service\ElementKind\DeployZoneElementProps;
+use Mifrial\Roleplay\Game\Service\ElementKind\GameElementKindPolicy;
 use Mifrial\Roleplay\Scene\Interface\Container\ISceneContainer;
 use Mifrial\Roleplay\Scene\Interface\Service\ISceneDetails;
 use Mifrial\Roleplay\Scene\Interface\Service\ISceneViews;
+use Mifrial\Roleplay\Scene\Service\ScenePortFactory;
+use Mifrial\Roleplay\Scene\Service\SceneSaveFields;
 use Mifrial\Roleplay\Scene\Service\SceneSaveRows;
+use Mifrial\Roleplay\Scene\Service\SceneSaveValidator;
 
 /**
  * Сборка сервисов игровой сцены из локатора.
@@ -109,6 +114,48 @@ final class GameScenePortFactory
         return new GameSceneViewAssembler(
             $this->port($serviceLocator, ISceneContainer::class, ISceneViews::class),
         );
+    }
+
+    /**
+     * Политика элементов игровой сцены.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameElementKindPolicy Политика.
+     */
+    public function createElementKindPolicy(IServiceLocator $serviceLocator): GameElementKindPolicy
+    {
+        return new GameElementKindPolicy(
+            (new ScenePortFactory())->createElementKindPolicy($serviceLocator),
+            new DeployZoneElementProps(new SceneSaveFields()),
+        );
+    }
+
+    /**
+     * Валидатор снимка игровой сцены.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return SceneSaveValidator Валидатор.
+     */
+    public function createSaveValidator(IServiceLocator $serviceLocator): SceneSaveValidator
+    {
+        return (new ScenePortFactory())->createSaveValidator(
+            $serviceLocator,
+            $this->createElementKindPolicy($serviceLocator),
+        );
+    }
+
+    /**
+     * Хранилище снимка игровой сцены.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameDocumentStore Хранилище.
+     */
+    public function createDocumentStore(IServiceLocator $serviceLocator): GameDocumentStore
+    {
+        return new GameDocumentStore($this->createWriter($serviceLocator));
     }
 
     /**

@@ -115,6 +115,49 @@ final class ScenePortFactory
     }
 
     /**
+     * Политика типов элементов локации для других модулей.
+     *
+     * Игровая политика оборачивает её и добавляет свои kind’ы.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return ISceneElementKindPolicy Политика.
+     */
+    public function createElementKindPolicy(IServiceLocator $serviceLocator): ISceneElementKindPolicy
+    {
+        return $this->elementKindPolicy($serviceLocator);
+    }
+
+    /**
+     * Валидатор снимка с переданной политикой типов элементов.
+     *
+     * Локация передаёт локационную политику, игра — свою; остальные проверки
+     * общие.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     * @param ISceneElementKindPolicy $policy Политика типов элементов.
+     *
+     * @return SceneSaveValidator Валидатор.
+     */
+    public function createSaveValidator(
+        IServiceLocator $serviceLocator,
+        ISceneElementKindPolicy $policy,
+    ): SceneSaveValidator {
+        $fields = new SceneSaveFields();
+        $files = new SceneSaveFileResolver($this->files($serviceLocator));
+        $bounds = new SceneBoardBounds();
+        $shapes = new SceneElementShapeValues();
+
+        return new SceneSaveValidator(
+            $fields,
+            new SceneSaveRows(),
+            $files,
+            new SceneElementValidator($fields, $bounds, $policy, $shapes),
+            $bounds,
+        );
+    }
+
+    /**
      * HTTP каталога из контейнера.
      *
      * @param IServiceLocator $serviceLocator Каталог.
@@ -226,35 +269,22 @@ final class ScenePortFactory
      */
     private function saveValidator(IServiceLocator $serviceLocator): SceneSaveValidator
     {
-        $fields = new SceneSaveFields();
-        $files = new SceneSaveFileResolver($this->files($serviceLocator));
-        $bounds = new SceneBoardBounds();
-        $shapes = new SceneElementShapeValues();
-        $policy = $this->elementKindPolicy($fields, $files, $shapes);
-
-        return new SceneSaveValidator(
-            $fields,
-            new SceneSaveRows(),
-            $files,
-            new SceneElementValidator($fields, $bounds, $policy, $shapes),
-            $bounds,
-        );
+        return $this->createSaveValidator($serviceLocator, $this->elementKindPolicy($serviceLocator));
     }
 
     /**
      * Политика типов элементов локации.
      *
-     * @param SceneSaveFields $fields Скалярные поля.
-     * @param SceneSaveFileResolver $files Файлы.
-     * @param SceneElementShapeValues $shapes Геометрические значения.
+     * @param IServiceLocator $serviceLocator Каталог.
      *
      * @return ISceneElementKindPolicy Политика.
      */
-    private function elementKindPolicy(
-        SceneSaveFields $fields,
-        SceneSaveFileResolver $files,
-        SceneElementShapeValues $shapes,
-    ): ISceneElementKindPolicy {
+    private function elementKindPolicy(IServiceLocator $serviceLocator): ISceneElementKindPolicy
+    {
+        $fields = new SceneSaveFields();
+        $files = new SceneSaveFileResolver($this->files($serviceLocator));
+        $shapes = new SceneElementShapeValues();
+
         return new LocationElementKindPolicy(
             new SupportElementProps($fields),
             new ObstacleElementProps($fields),

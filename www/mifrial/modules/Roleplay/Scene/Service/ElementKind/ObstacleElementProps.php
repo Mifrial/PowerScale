@@ -183,9 +183,9 @@ final class ObstacleElementProps extends AbstractElementProps
             'material' => $this->furnitureMaterial($props, $path, self::FURNITURE_DEFAULTS[$furniture]['material']),
         ];
 
-        $color = $this->fields->optionalStringValue($props, 'color', $path . '.color');
+        $color = $this->hexColor($props, 'color', $path . '.color');
         if ($color !== null) {
-            $normalized['color'] = $this->normalizeHexColor($color, $path . '.color');
+            $normalized['color'] = $color;
         }
 
         if ($furniture === 'rug') {
@@ -229,9 +229,9 @@ final class ObstacleElementProps extends AbstractElementProps
     private function rugProps(array $props, string $path): array
     {
         $normalized = [];
-        $accentColor = $this->fields->optionalStringValue($props, 'accentColor', $path . '.accentColor');
+        $accentColor = $this->hexColor($props, 'accentColor', $path . '.accentColor');
         if ($accentColor !== null) {
-            $normalized['accentColor'] = $this->normalizeHexColor($accentColor, $path . '.accentColor');
+            $normalized['accentColor'] = $accentColor;
         }
 
         $pattern = $this->fields->optionalStringValue($props, 'pattern', $path . '.pattern');
@@ -268,22 +268,4 @@ final class ObstacleElementProps extends AbstractElementProps
         return $material;
     }
 
-    /**
-     * Проверяет цвет мебели и приводит его к `#RRGGBB` верхнего регистра.
-     *
-     * @param string $color Проверяемое значение.
-     * @param string $path Путь до поля для сообщения об ошибке.
-     *
-     * @return string Нормализованный цвет.
-     *
-     * @throws SceneInvalidException Если значение не HEX.
-     */
-    private function normalizeHexColor(string $color, string $path): string
-    {
-        if (preg_match('/^#[0-9a-fA-F]{6}$/', $color) !== 1) {
-            throw new SceneInvalidException($path . ' is not a hex color');
-        }
-
-        return strtoupper($color);
-    }
 }

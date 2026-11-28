@@ -66,6 +66,31 @@ abstract class AbstractElementProps implements IElementPropsNormalizer
     }
 
     /**
+     * Необязательный цвет `#RRGGBB`.
+     *
+     * @param array<string|int, mixed> $props Свойства.
+     * @param string $key Ключ.
+     * @param string $path Путь.
+     *
+     * @return string|null Цвет в верхнем регистре или null.
+     *
+     * @throws SceneInvalidException Если значение не HEX-цвет.
+     */
+    protected function hexColor(array $props, string $key, string $path): ?string
+    {
+        $color = $this->fields->optionalStringValue($props, $key, $path);
+        if ($color === null) {
+            return null;
+        }
+
+        if (preg_match('/^#[0-9a-fA-F]{6}$/', $color) !== 1) {
+            throw new SceneInvalidException($path . ' is not a hex color');
+        }
+
+        return strtoupper($color);
+    }
+
+    /**
      * Подпись элемента.
      *
      * @param array<string|int, mixed> $props Свойства.

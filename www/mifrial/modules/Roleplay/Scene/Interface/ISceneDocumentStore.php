@@ -19,9 +19,10 @@ interface ISceneDocumentStore
      *
      * @param RequestActor $actor Актор.
      * @param int|null $documentId Документ или null для нового.
+     * @param int|null $expectedVersion Версия, которую загрузил клиент.
      * @param array<string, mixed> $data Нормализованные данные снимка.
      *
      * @return int Id документа.
      */
-    public function write(RequestActor $actor, ?int $documentId, array $data): int;
+    public function write(RequestActor $actor, ?int $documentId, ?int $expectedVersion, array $data): int;
 }

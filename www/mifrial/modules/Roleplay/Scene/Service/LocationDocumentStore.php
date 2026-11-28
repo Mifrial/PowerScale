@@ -44,16 +44,19 @@ final class LocationDocumentStore implements ISceneDocumentStore
     ) {
     }
 
+    // phpcs:disable Generic.CodeAnalysis.UnusedFunctionParameter -- версию проверяет SceneSaveService.
+
     /**
      * Пишет снимок локации.
      *
      * @param RequestActor $actor Актор.
      * @param int|null $sceneId Локация или null для новой.
+     * @param int|null $expectedVersion Версия клиента; локация проверяет её в сценарии.
      * @param array<string, mixed> $data Нормализованные данные.
      *
      * @return int Id локации.
      */
-    public function write(RequestActor $actor, ?int $sceneId, array $data): int
+    public function write(RequestActor $actor, ?int $sceneId, ?int $expectedVersion, array $data): int
     {
         $isNew = $sceneId === null;
         $sceneId = $this->writeScene($actor, $sceneId, $data);
@@ -70,6 +73,7 @@ final class LocationDocumentStore implements ISceneDocumentStore
 
         return $sceneId;
     }
+    // phpcs:enable Generic.CodeAnalysis.UnusedFunctionParameter
 
     /**
      * Создаёт или правит строку локации.

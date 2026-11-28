@@ -57,7 +57,7 @@ final class SceneSaveService
         $this->assertVersion($actor, $sceneId, $expectedVersion);
         $data = $this->validator->validate($payload);
         $savedId = $this->transactionRunner->run(
-            fn (): int => $this->writer->write($actor, $sceneId, $data),
+            fn (): int => $this->writer->write($actor, $sceneId, $expectedVersion, $data),
         );
 
         return $this->detailService->load($actor, $savedId);
