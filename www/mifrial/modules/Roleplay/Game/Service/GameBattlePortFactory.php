@@ -26,11 +26,14 @@ use Mifrial\Roleplay\Game\Interface\Service\IGames;
 use Mifrial\Roleplay\Game\Repository\GameActiveEffectRepository;
 use Mifrial\Roleplay\Game\Repository\GameActiveSpellRepository;
 use Mifrial\Roleplay\Game\Repository\GameBattleRepository;
+use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
 use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
 use Mifrial\Roleplay\Game\Repository\GameInvitationRepository;
 use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
+use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
 use Mifrial\Roleplay\Game\Repository\GameRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 use Mifrial\Roleplay\Mechanic\Interface\Container\IMechanicContainer;
 use Mifrial\Roleplay\Mechanic\Interface\Service\IMechanicRolls;
@@ -70,6 +73,7 @@ final class GameBattlePortFactory
                 $order,
                 new GameActiveSpellRepository($gateway),
                 new GameActiveEffectRepository($gateway),
+                $this->battleScene($serviceLocator, $gateway),
             ),
             $this->notices($serviceLocator),
             new GameDeliverySignal($this->events($serviceLocator)),
@@ -117,6 +121,32 @@ final class GameBattlePortFactory
                 $this->access($serviceLocator, $gateway),
                 $this->ledger($gateway),
             ),
+        );
+    }
+
+    /**
+     * Связь боя со сценой.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     * @param ISmartTableGateway $gateway Шлюз.
+     *
+     * @return GameBattleScene Сервис.
+     *
+     * @throws KernelException Если нет порта.
+     */
+    private function battleScene(IServiceLocator $serviceLocator, ISmartTableGateway $gateway): GameBattleScene
+    {
+        $scenes = new GameSceneRepository($gateway);
+        $access = new GameSceneAccess($this->access($serviceLocator, $gateway), $scenes);
+        $entries = new GameSceneRosterEntry(
+            new GameCharacterRepository($gateway),
+            new GameNpcRepository($gateway),
+        );
+
+        return new GameBattleScene(
+            $scenes,
+            new GameSceneState($access, $scenes),
+            new GameSceneParticipantSync($scenes, new GamePieceRepository($gateway), $entries),
         );
     }
 

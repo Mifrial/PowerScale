@@ -1,7 +1,7 @@
 # План: `freeform`-срез battleground
 
-**Статус:** ~В РАБОТЕ~, 2026-11-28 — шаги 1–7 сделаны; дальше связь с боем, SSE и HTTP.
-**Реализация:** ~PHP~ — общий редактор, политика kind’ов, схема сцены, копия/запись/представление, `deploy_zone`, фигуры/ростер/фазы, коллизии и зоны; ~VUE~ и ~МОК~ — шаги 10+.
+**Статус:** ~В РАБОТЕ~, 2026-11-28 — шаги 1–8 сделаны; дальше SSE и HTTP.
+**Реализация:** ~PHP~ — общий редактор, политика kind’ов, схема сцены, копия/запись/представление, `deploy_zone`, фигуры/ростер/фазы, коллизии и зоны, связь с боем; ~VUE~ и ~МОК~ — шаги 10+.
 **Опираться на:** ~PHP~ (`Core/SmartTable`, `GameRepository`, `GameNpcRepository` с CAS, `GamePermissionKeys`, `GameAccess`, `GameBattleMutator`/`GameBattleParticipantTable`, `GameCommandTable`/`GameCommandRepository`, `GameDelivery`/`GameDeliverySync`, `SceneDetailService`, `SceneSaveValidator`, `SceneElementValidator`, `SceneViewAssembler`), ~МОК~ (`MockGameState`, `mockSceneApi`, `MockGameRealtimePortImplementation`), ~НЕ ОСНОВА~ (текущий preview-режим Scene как runtime-контракт; 8-байтовая occupancy-клетка до проверки; текущий `SceneObjectTemplate` как достаточная модель составного объекта).
 
 Канон: [`battleground-system.md`](battleground-system.md), [`battlegroundLockedDecisions.md`](../specs/battlegroundLockedDecisions.md), [`scene-system.md`](scene-system.md) §«Контракт копирования в Game».
@@ -491,6 +491,23 @@ Mount-тесты по правилам фронтенда не пишем; но�
 
 ## 11. Бой ↔ сцена
 
+**Статус:** ~СДЕЛАНО~, 2026-11-28; реализация ~PHP~.
+
+- `game_battle.scene_id` читается и пишется; `game.startBattle` принимает
+  необязательный `sceneId`, ответ и снимок игры его возвращают.
+- `GameBattleScene::link()` проверяет игру и фазу: `draft` не привязывается,
+  `finished` закрыт; `preparing` переходит в `active`. `GameSceneState::activate()`
+  держит переход в одном месте.
+- `GameSceneParticipantSync` внутри транзакции боевой команды добавляет
+  неразмещённые фигуры новым участникам и снимает фигуры ушедших. Позиции
+  оставшихся и объекты/декор не меняются; состав без изменений не двигает
+  `state_version`.
+- Участник боя хранит `Character` id, фигура — `game_character.id`;
+  разбор пары общий с ручным составом сцены (`GameSceneRosterEntry`).
+- Повтор старта по ключу идемпотентен: второй комплект фигур не создаётся.
+- `GameBattleSceneMysqlTest` проверяет привязку и активацию, отказ `draft`,
+  добавление/снятие участников с сохранением позиций и объектов, повтор ключа.
+
 Сцена и бой независимы, связь опциональна.
 
 - `game_battle.scene_id` — nullable; добавляется в таблицу и существующий
@@ -663,7 +680,7 @@ Mount-тесты по правилам фронтенда не пишем; но�
 5. `deploy_zone` в Game-политике; редактор зон.
 6. `game_piece`: ростер, фазы, права, CAS.
 7. Коллизии и проверка зон.
-8. Связь с боем: `scene_id`, атомарный сервис, запрет `draft`.
+8. Связь с боем: `scene_id`, атомарный сервис, запрет `draft`. — ~СДЕЛАНО~
 9. SSE-дескрипторы и точечная загрузка.
 10. Frontend: API/mock/store, editor, battlemap, drag, realtime.
 11. Тесты, `composer stan`, `composer test:unit`, `npx vitest run`,

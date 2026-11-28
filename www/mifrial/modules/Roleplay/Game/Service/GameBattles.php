@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+// phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.ClassTooLong -- старт, состав и конец делят CAS, ключ и транзакцию.
+
 namespace Mifrial\Roleplay\Game\Service;
 
 use Closure;
@@ -49,6 +51,7 @@ final class GameBattles implements IGameBattles
      * @param string $idempotencyKey Ключ.
      * @param array $participants Состав.
      * @param array<mixed>|null $rolls Способы инициативы или null.
+     * @param int|null $sceneId Сцена или null.
      *
      * @return array<string, mixed> Итог.
      */
@@ -60,22 +63,17 @@ final class GameBattles implements IGameBattles
         string $idempotencyKey,
         array $participants,
         ?array $rolls = null,
+        ?int $sceneId = null,
     ): array {
-        $normalized = $this->normalize($participants);
-        $executed = $this->execute(
+        $executed = $this->startCommand(
             $gameId,
             $actorUserId,
             $editAll,
             $viewAll,
             $idempotencyKey,
-            $this->startBody($normalized, $rolls),
-            fn (int $sessionId): array => $this->writeStart(
-                $gameId,
-                $sessionId,
-                $idempotencyKey,
-                $normalized,
-                $rolls,
-            ),
+            $participants,
+            $rolls,
+            $sceneId,
         );
         $this->announceOpened($gameId, $actorUserId, $idempotencyKey, $executed);
 
@@ -166,6 +164,50 @@ final class GameBattles implements IGameBattles
     }
 
     /**
+     * Запись старта без сообщения и сигнала.
+     *
+     * @param int $gameId Игра.
+     * @param int $actorUserId Актор.
+     * @param bool $editAll Ключ game.edit_all.
+     * @param bool $viewAll Ключ game.view_all.
+     * @param string $idempotencyKey Ключ.
+     * @param array $participants Состав.
+     * @param array<mixed>|null $rolls Способы инициативы или null.
+     * @param int|null $sceneId Сцена или null.
+     *
+     * @return array{result: array<string, mixed>, sessionId: int, wrote: bool} Итог.
+     */
+    private function startCommand(
+        int $gameId,
+        int $actorUserId,
+        bool $editAll,
+        bool $viewAll,
+        string $idempotencyKey,
+        array $participants,
+        ?array $rolls,
+        ?int $sceneId,
+    ): array {
+        $normalized = $this->normalize($participants);
+
+        return $this->execute(
+            $gameId,
+            $actorUserId,
+            $editAll,
+            $viewAll,
+            $idempotencyKey,
+            $this->startBody($normalized, $rolls, $sceneId),
+            fn (int $sessionId): array => $this->writeStart(
+                $gameId,
+                $sessionId,
+                $idempotencyKey,
+                $normalized,
+                $rolls,
+                $sceneId,
+            ),
+        );
+    }
+
+    /**
      * Сообщение и сигнал, если бой действительно открыт.
      *
      * @param int $gameId Игра.
@@ -208,14 +250,19 @@ final class GameBattles implements IGameBattles
      *
      * @param list<array{type: string, id: int}> $participants Состав.
      * @param array<mixed>|null $rolls Способы или null.
+     * @param int|null $sceneId Сцена или null.
      *
      * @return array<string, mixed> Тело.
      */
-    private function startBody(array $participants, ?array $rolls): array
+    private function startBody(array $participants, ?array $rolls, ?int $sceneId): array
     {
         $body = ['participants' => $participants];
         if ($rolls !== null) {
             $body['rolls'] = $rolls;
+        }
+
+        if ($sceneId !== null) {
+            $body['sceneId'] = $sceneId;
         }
 
         return $body;
@@ -358,6 +405,11 @@ final class GameBattles implements IGameBattles
             $presented['order'] = $this->ordered($order);
         }
 
+        $sceneId = $result['sceneId'] ?? null;
+        if (is_int($sceneId)) {
+            $presented['sceneId'] = $sceneId;
+        }
+
         return $presented;
     }
 
@@ -456,6 +508,7 @@ final class GameBattles implements IGameBattles
      * @param string $idempotencyKey Ключ.
      * @param list<array{type: string, id: int}> $participants Состав.
      * @param array<mixed>|null $rolls Способы или null.
+     * @param int|null $sceneId Сцена или null.
      *
      * @return array<string, mixed> Итог.
      */
@@ -465,6 +518,7 @@ final class GameBattles implements IGameBattles
         string $idempotencyKey,
         array $participants,
         ?array $rolls,
+        ?int $sceneId,
     ): array {
         $game = $this->games->get($gameId);
 
@@ -476,6 +530,7 @@ final class GameBattles implements IGameBattles
             $game->getSpaceId(),
             $game->getRulesRevision(),
             $rolls,
+            $sceneId,
         );
     }
 

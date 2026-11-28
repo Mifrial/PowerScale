@@ -18,6 +18,7 @@ final class StartGameBattleInput implements IActionInput
      * @param string $idempotencyKey Ключ повтора.
      * @param array $participants Состав.
      * @param array<mixed>|null $rolls Способы инициативы или null.
+     * @param int|null $sceneId Сцена или null.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class StartGameBattleInput implements IActionInput
         public readonly string $idempotencyKey,
         public readonly array $participants,
         public readonly ?array $rolls = null,
+        public readonly ?int $sceneId = null,
     ) {
     }
 }

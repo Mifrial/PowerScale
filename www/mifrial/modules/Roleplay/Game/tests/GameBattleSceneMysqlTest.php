@@ -1,0 +1,676 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Mifrial\Roleplay\Game\Tests;
+
+use Mifrial\Core\Kernel\Dto\RequestActor;
+use Mifrial\Core\Kernel\Interface\Container\IKernelContainer;
+use Mifrial\Core\Kernel\Interface\Http\IRequestContext;
+use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
+use Mifrial\Roleplay\Character\Dto\NewCharacter;
+use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
+use Mifrial\Roleplay\Game\Dto\GamePieceRecord;
+use Mifrial\Roleplay\Game\Dto\NewGame;
+use Mifrial\Roleplay\Game\Repository\GameBattleRepository;
+use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
+use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
+use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
+use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
+use Mifrial\Roleplay\Game\Service\GameScenePieces;
+use Mifrial\Roleplay\Game\Service\GameScenePortFactory;
+use Mifrial\Roleplay\Scene\Schema\SceneSchema;
+use Mifrial\Roleplay\Rule\Dto\RuleCommitEntry;
+use Mifrial\Roleplay\Rule\Dto\RuleVersionBody;
+use Mifrial\Roleplay\RuleSpace\Dto\RuleSpaceRecord;
+use Mifrial\Roleplay\Scene\Table\SceneBoardTable;
+use Mifrial\Roleplay\Scene\Table\SceneLocationTable;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Связь боя со сценой: фазы, состав и позиции.
+ */
+final class GameBattleSceneMysqlTest extends TestCase
+{
+    use GameMysqlFixture;
+
+    private ?IRequestContext $requestContext = null;
+
+    /**
+     * MySQL, таблицы локаций и HTTP-актор.
+     *
+     * @return void
+     */
+    protected function setUp(): void
+    {
+        $this->connectGameMysql();
+        $this->installSceneTables();
+        $requestContext = $this->gameApplication()->getLocator()->get(IKernelContainer::class)->get(IRequestContext::class);
+        self::assertInstanceOf(IRequestContext::class, $requestContext);
+        $this->requestContext = $requestContext;
+    }
+
+    /**
+     * Снимает таблицы локаций, чтобы не мешать следующему классу.
+     *
+     * @return void
+     */
+    protected function tearDown(): void
+    {
+        $gateway = $this->smartTableGateway;
+        if (!$gateway instanceof ISmartTableGateway) {
+            return;
+        }
+
+        foreach (array_reverse(SceneSchema::getTableClasses()) as $tableClass) {
+            $schema = $gateway->open($tableClass)->schema();
+            if ($schema->exists()) {
+                $schema->deleteTable();
+            }
+        }
+    }
+
+    /**
+     * Старт боя привязывает `preparing`-сцену, активирует её и создаёт фигуры.
+     *
+     * @return void
+     */
+    public function testStartBattleLinksSceneAndCreatesPieces(): void
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $beforeVersion = $this->stateVersion($sceneId);
+
+        $battle = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'scene-battle',
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+
+        self::assertTrue($battle['success']);
+        self::assertSame($sceneId, $battle['data']['sceneId']);
+        self::assertSame('active', $this->sceneStatus($sceneId));
+        self::assertSame($sceneId, $this->battle($battle['data']['battleId'])->getSceneId());
+        self::assertGreaterThan($beforeVersion, $this->stateVersion($sceneId));
+
+        $pieces = $this->pieceMap($sceneId);
+        self::assertCount(2, $pieces);
+        $actorId = $this->characterRepository()->getByPair($gameId, $characterId)->getId();
+        self::assertArrayHasKey('character:' . $actorId, $pieces);
+        self::assertArrayHasKey('npc:' . $npcId, $pieces);
+        self::assertSame('Guard', $pieces['npc:' . $npcId]->getLabel());
+        self::assertSame('master', $pieces['npc:' . $npcId]->getControlMode());
+    }
+
+    /**
+     * `draft`-сцена не привязывается и не оставляет бой после отказа.
+     *
+     * @return void
+     */
+    public function testDraftSceneIsNotLinkable(): void
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $this->startSession($gameId);
+
+        $battle = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'draft-battle',
+            'participants' => [['type' => 'character', 'id' => $characterId]],
+            'sceneId' => $sceneId,
+        ]);
+
+        self::assertFalse($battle['success']);
+        self::assertSame('GAME_INVALID', $battle['error']['code']);
+        self::assertSame('draft', $this->sceneStatus($sceneId));
+        self::assertSame([], $this->pieceMap($sceneId));
+        self::assertSame([], $this->battleRepository()->findIdsBySession($this->sessionId($gameId)));
+    }
+
+    /**
+     * Смена состава боя добавляет и снимает фигуры, не трогая позиции и объекты.
+     *
+     * @return void
+     */
+    public function testRosterSyncAddsRemovesAndKeepsPlacement(): void
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $firstId = $this->admit($world->getId(), $gameId, 'First');
+        $secondId = $this->admit($world->getId(), $gameId, 'Second');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $battle = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'roster-battle',
+            'participants' => [
+                ['type' => 'character', 'id' => $firstId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($battle['success']);
+        $battleId = $battle['data']['battleId'];
+        $boardId = $this->sceneBoard($sceneId);
+        $pieces = $this->pieceMap($sceneId);
+        $firstKey = 'character:' . $this->characterRepository()->getByPair($gameId, $firstId)->getId();
+        $firstPiece = $pieces[$firstKey];
+        $this->scenePieces()->movePiece($this->actor(), $firstPiece->getId(), 1, $boardId, 100, 100);
+        $cart = $this->scenePieces()->addPiece(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            'object',
+            null,
+            'Cart',
+        );
+        $npcPiece = $pieces['npc:' . $npcId];
+        $this->scenePieces()->movePiece($this->actor(), $npcPiece->getId(), 1, $boardId, 200, 150);
+        $beforeVersion = $this->stateVersion($sceneId);
+
+        $changed = $this->dispatch('game.setBattleRoster', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'roster-1',
+            'participants' => [
+                ['type' => 'character', 'id' => $secondId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'expectedVersion' => $battle['data']['version'],
+        ]);
+
+        self::assertTrue($changed['success']);
+        self::assertSame(2, $changed['data']['version']);
+        self::assertGreaterThan($beforeVersion, $this->stateVersion($sceneId));
+        $after = $this->pieceMap($sceneId);
+        $secondKey = 'character:' . $this->characterRepository()->getByPair($gameId, $secondId)->getId();
+        self::assertArrayNotHasKey($firstKey, $after);
+        self::assertArrayHasKey($secondKey, $after);
+        self::assertSame($npcPiece->getId(), $after['npc:' . $npcId]->getId());
+        $byId = $this->piecesById($sceneId);
+        self::assertArrayHasKey($npcPiece->getId(), $byId);
+        self::assertSame([200, 150], [$byId[$npcPiece->getId()]->getX(), $byId[$npcPiece->getId()]->getY()]);
+        self::assertArrayHasKey($cart->getId(), $byId);
+        self::assertSame('Cart', $byId[$cart->getId()]->getLabel());
+
+        $stableVersion = $this->stateVersion($sceneId);
+        $same = $this->dispatch('game.setBattleRoster', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'roster-2',
+            'participants' => [
+                ['type' => 'character', 'id' => $secondId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'expectedVersion' => 2,
+        ]);
+        self::assertTrue($same['success']);
+        self::assertSame($stableVersion, $this->stateVersion($sceneId));
+        self::assertSame($npcPiece->getId(), $this->pieceMap($sceneId)['npc:' . $npcId]->getId());
+
+        $removed = $this->dispatch('game.setBattleRoster', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'roster-3',
+            'participants' => [['type' => 'character', 'id' => $secondId]],
+            'expectedVersion' => 3,
+        ]);
+        self::assertTrue($removed['success']);
+        self::assertArrayNotHasKey('npc:' . $npcId, $this->pieceMap($sceneId));
+        self::assertArrayHasKey($secondKey, $this->pieceMap($sceneId));
+    }
+
+    /**
+     * Повтор старта с тем же ключом не создаёт вторые фигуры.
+     *
+     * @return void
+     */
+    public function testStartReplayDoesNotDuplicatePieces(): void
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $body = [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'replay-battle',
+            'participants' => [['type' => 'character', 'id' => $characterId]],
+            'sceneId' => $sceneId,
+        ];
+
+        $first = $this->dispatch('game.startBattle', $body);
+        $second = $this->dispatch('game.startBattle', $body);
+
+        self::assertTrue($first['success']);
+        self::assertTrue($second['success']);
+        self::assertSame($first['data']['battleId'], $second['data']['battleId']);
+        self::assertCount(1, $this->pieceMap($sceneId));
+    }
+
+    /**
+     * Мир с расой на второй ревизии.
+     *
+     * @return RuleSpaceRecord Мир.
+     */
+    private function worldWithRace(): RuleSpaceRecord
+    {
+        $world = $this->addWorldWithRevision('razrabotka');
+        $this->gameRuleSpaces()->commit($world->getId(), [
+            RuleCommitEntry::put('human', new RuleVersionBody('race', 'Human', '', [
+                'characteristics' => [[
+                    'characteristic_code' => 'strength',
+                    'mode' => 'purchased',
+                    'base' => ['base' => 3, 'size' => 0],
+                    'purchase' => [['cost' => 2, 'value' => ['base' => 4, 'size' => 0]]],
+                ]],
+            ], [], [], 'needs_work')),
+        ]);
+
+        return $world;
+    }
+
+    /**
+     * Игра в процессе с всеобщей видимостью.
+     *
+     * @param int $spaceId Мир.
+     *
+     * @return int Игра.
+     */
+    private function createGame(int $spaceId): int
+    {
+        return $this->gameFacade()->add(NewGame::fromNormalized([
+            'ownerUserId' => $this->ownerUserId,
+            'name' => 'Scene game',
+            'status' => 'in_process',
+            'visibility' => 'all',
+            'joinPolicy' => 'anyone',
+            'spaceId' => $spaceId,
+            'rulesRevision' => 2,
+            'osPointsLimit' => null,
+            'olPointsLimit' => null,
+            'orPointsLimit' => null,
+            'moneyLimit' => null,
+        ]));
+    }
+
+    /**
+     * Сцена из локации.
+     *
+     * @param int $gameId Игра.
+     *
+     * @return int Id сцены.
+     */
+    private function createScene(int $gameId): int
+    {
+        $locationId = $this->gateway()->open(SceneLocationTable::class)->records()->add([
+            'owner_id' => $this->ownerUserId,
+            'name' => 'Mill',
+            'description' => '',
+            'resolution' => 64,
+            'schema_version' => 1,
+            'lighting' => 'day',
+            'weather' => 'none',
+            'is_archived' => false,
+            'version' => 1,
+        ]);
+        $this->gateway()->open(SceneBoardTable::class)->records()->add([
+            'location_id' => $locationId,
+            'name' => 'Ground',
+            'sort_order' => 0,
+            'base_file_id' => null,
+            'base_file_width' => null,
+            'base_file_height' => null,
+            'bound_width' => 640,
+            'bound_height' => 480,
+            'occupancy_cell' => 16,
+            'z_quantum' => 16,
+            'grid_step' => 32,
+        ]);
+
+        return $this->factory()->createCopy($this->gameApplication()->getLocator())
+            ->copy($this->actor(), $gameId, $locationId)
+            ->getScene()
+            ->getId();
+    }
+
+    /**
+     * Персонаж, допущенный в игру.
+     *
+     * @param int $spaceId Мир.
+     * @param int $gameId Игра.
+     * @param string $name Имя.
+     *
+     * @return int Id персонажа Character.
+     */
+    private function admit(int $spaceId, int $gameId, string $name): int
+    {
+        $characterId = $this->addCharacter($spaceId, $name);
+        $this->characterFacade()->replaceMigrated($characterId, $name, true, $this->storedChoices($name), [], 2, 1);
+        $this->membershipFacade()->submit($gameId, $characterId, $this->ownerUserId);
+        $this->membershipFacade()->approve($gameId, $characterId, 2, 1);
+
+        return $characterId;
+    }
+
+    /**
+     * Персонаж мира.
+     *
+     * @param int $spaceId Мир.
+     * @param string $name Имя.
+     *
+     * @return int Id.
+     */
+    private function addCharacter(int $spaceId, string $name): int
+    {
+        return $this->characterFacade()->add(NewCharacter::fromNormalized([
+            'ownerUserId' => $this->ownerUserId,
+            'spaceId' => $spaceId,
+            'rulesRevision' => 1,
+            'name' => $name,
+            'choices' => ['race' => 'human'],
+            'sheet' => ['hp' => 1],
+            'visibilityFields' => [],
+            'active' => true,
+        ]));
+    }
+
+    /**
+     * Выборы листа.
+     *
+     * @param string $name Имя.
+     *
+     * @return array<string, mixed> Выборы.
+     */
+    private function storedChoices(string $name): array
+    {
+        return [
+            'name' => $name,
+            'raceCode' => 'human',
+            'abilities' => [],
+            'inventory' => [],
+            'characteristicPurchases' => [['characteristicCode' => 'strength', 'cost' => 2]],
+            'customRules' => [],
+            'active' => true,
+        ];
+    }
+
+    /**
+     * NPC игры.
+     *
+     * @param int $gameId Игра.
+     * @param string $name Имя.
+     *
+     * @return int Id NPC.
+     */
+    private function addNpc(int $gameId, string $name): int
+    {
+        return (new GameNpcRepository($this->gateway()))->add(
+            $gameId,
+            $name,
+            ['name' => $name],
+            ['scope' => 'all', 'userIds' => [], 'sections' => []],
+        )->getId();
+    }
+
+    /**
+     * Открывает сессию.
+     *
+     * @param int $gameId Игра.
+     *
+     * @return void
+     */
+    private function startSession(int $gameId): void
+    {
+        self::assertTrue($this->dispatch('game.startSession', ['gameId' => $gameId])['success']);
+    }
+
+    /**
+     * Переводит сцену в фазу.
+     *
+     * @param int $sceneId Сцена.
+     * @param string $phase Фаза.
+     *
+     * @return void
+     */
+    private function setPhase(int $sceneId, string $phase): void
+    {
+        $this->factory()->createState($this->gameApplication()->getLocator())->setPhase(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            $phase,
+        );
+    }
+
+    /**
+     * Id сессии игры.
+     *
+     * @param int $gameId Игра.
+     *
+     * @return int Сессия.
+     */
+    private function sessionId(int $gameId): int
+    {
+        $sessionId = (new GameSessionRepository($this->gateway()))->findSessionId($gameId);
+        self::assertIsInt($sessionId);
+
+        return $sessionId;
+    }
+
+    /**
+     * Фигуры сцены по ключу `actorKind:actorId`.
+     *
+     * @param int $sceneId Сцена.
+     *
+     * @return array<string, GamePieceRecord> Фигуры.
+     */
+    private function pieceMap(int $sceneId): array
+    {
+        $pieces = [];
+        foreach ($this->pieces($sceneId) as $piece) {
+            $actorKind = $piece->getActorKind();
+            $actorId = $piece->getActorId();
+            if ($actorKind !== null && $actorId !== null) {
+                $pieces[$actorKind . ':' . $actorId] = $piece;
+            }
+        }
+
+        return $pieces;
+    }
+
+    /**
+     * Фигуры сцены по id.
+     *
+     * @param int $sceneId Сцена.
+     *
+     * @return array<int, GamePieceRecord> Фигуры.
+     */
+    private function piecesById(int $sceneId): array
+    {
+        $pieces = [];
+        foreach ($this->pieces($sceneId) as $piece) {
+            $pieces[$piece->getId()] = $piece;
+        }
+
+        return $pieces;
+    }
+
+    /**
+     * Все фигуры сцены.
+     *
+     * @param int $sceneId Сцена.
+     *
+     * @return array<int, GamePieceRecord> Фигуры.
+     */
+    private function pieces(int $sceneId): array
+    {
+        return (new GamePieceRepository($this->gateway()))->findByScene($sceneId);
+    }
+
+    /**
+     * Фигуры сцены как сервис.
+     *
+     * @return GameScenePieces Сервис.
+     */
+    private function scenePieces(): GameScenePieces
+    {
+        return $this->factory()->createPieces($this->gameApplication()->getLocator());
+    }
+
+    /**
+     * Первое поле сцены.
+     *
+     * @param int $sceneId Сцена.
+     *
+     * @return int Поле.
+     */
+    private function sceneBoard(int $sceneId): int
+    {
+        return $this->factory()->createDetail($this->gameApplication()->getLocator())
+            ->load($this->actor(), $sceneId)
+            ->getBoards()[0]
+            ->getId();
+    }
+
+    /**
+     * Фаза сцены.
+     *
+     * @param int $sceneId Сцена.
+     *
+     * @return string Фаза.
+     */
+    private function sceneStatus(int $sceneId): string
+    {
+        return (new GameSceneRepository($this->gateway()))->getById($sceneId)->getStatus();
+    }
+
+    /**
+     * Версия состояния сцены.
+     *
+     * @param int $sceneId Сцена.
+     *
+     * @return int Версия.
+     */
+    private function stateVersion(int $sceneId): int
+    {
+        return (new GameSceneRepository($this->gateway()))->getById($sceneId)->getStateVersion();
+    }
+
+    /**
+     * Строка боя.
+     *
+     * @param int $battleId Бой.
+     *
+     * @return GameBattleRecord Бой.
+     */
+    private function battle(int $battleId): GameBattleRecord
+    {
+        $battle = $this->battleRepository()->find($battleId);
+        self::assertNotNull($battle);
+
+        return $battle;
+    }
+
+    /**
+     * Репозиторий боёв.
+     *
+     * @return GameBattleRepository Репозиторий.
+     */
+    private function battleRepository(): GameBattleRepository
+    {
+        return new GameBattleRepository($this->gateway());
+    }
+
+    /**
+     * Репозиторий персонажей игры.
+     *
+     * @return GameCharacterRepository Репозиторий.
+     */
+    private function characterRepository(): GameCharacterRepository
+    {
+        return new GameCharacterRepository($this->gateway());
+    }
+
+    /**
+     * Устанавливает таблицы локаций.
+     *
+     * @return void
+     */
+    private function installSceneTables(): void
+    {
+        $gateway = $this->gateway();
+        foreach (SceneSchema::getTableClasses() as $tableClass) {
+            $schema = $gateway->open($tableClass)->schema();
+            if ($schema->exists()) {
+                $schema->forceUpdateTable();
+                continue;
+            }
+
+            $schema->createTable();
+        }
+    }
+
+    /**
+     * Шлюз SmartTable.
+     *
+     * @return ISmartTableGateway Шлюз.
+     */
+    private function gateway(): ISmartTableGateway
+    {
+        self::assertInstanceOf(ISmartTableGateway::class, $this->smartTableGateway);
+
+        return $this->smartTableGateway;
+    }
+
+    /**
+     * Фабрика сцены.
+     *
+     * @return GameScenePortFactory Фабрика.
+     */
+    private function factory(): GameScenePortFactory
+    {
+        return new GameScenePortFactory();
+    }
+
+    /**
+     * Актор-владелец с обходом ACL.
+     *
+     * @return RequestActor Актор.
+     */
+    private function actor(): RequestActor
+    {
+        return new RequestActor($this->ownerUserId, [], true);
+    }
+
+    /**
+     * Action.
+     *
+     * @param string $action Код.
+     * @param mixed $payload Тело.
+     *
+     * @return array<string, mixed> Конверт.
+     */
+    private function dispatch(string $action, mixed $payload): array
+    {
+        self::assertInstanceOf(IRequestContext::class, $this->requestContext);
+        $this->requestContext->setActor($this->actor());
+
+        return $this->gameApplication()->dispatch($action, $payload)->toArray();
+    }
+}

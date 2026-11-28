@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+// phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.TooManyPublicMethods -- чтение, CAS и запись строки боя.
+
 namespace Mifrial\Roleplay\Game\Repository;
 
 use Mifrial\Core\SmartTable\Dto\FilterCondition;
@@ -47,19 +49,25 @@ final class GameBattleRepository
      * Открывает бой с версией 1.
      *
      * @param int $sessionId Сессия.
+     * @param int|null $sceneId Привязанная сцена или null.
      *
      * @return GameBattleRecord Строка.
      *
      * @throws GameNotFoundException Если сессии нет.
      * @throws GameInvalidException Если поле.
      */
-    public function add(int $sessionId): GameBattleRecord
+    public function add(int $sessionId, ?int $sceneId = null): GameBattleRecord
     {
         try {
-            $id = $this->battleRecords->add([
+            $fields = [
                 'session_id' => $sessionId,
                 'state_version' => 1,
-            ]);
+            ];
+            if ($sceneId !== null) {
+                $fields['scene_id'] = $sceneId;
+            }
+
+            $id = $this->battleRecords->add($fields);
         } catch (ReferenceConstraintException $exception) {
             throw new GameNotFoundException('Game session was not found', $exception);
         } catch (

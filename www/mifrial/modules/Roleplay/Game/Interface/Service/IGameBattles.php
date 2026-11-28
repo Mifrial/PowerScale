@@ -19,6 +19,7 @@ interface IGameBattles
      * @param string $idempotencyKey Ключ повтора.
      * @param array $participants Пары type/id.
      * @param array<mixed>|null $rolls Способы инициативы или null.
+     * @param int|null $sceneId Сцена или null.
      *
      * @return array<string, mixed> Итог без листа.
      */
@@ -30,6 +31,7 @@ interface IGameBattles
         string $idempotencyKey,
         array $participants,
         ?array $rolls = null,
+        ?int $sceneId = null,
     ): array;
 
     /**

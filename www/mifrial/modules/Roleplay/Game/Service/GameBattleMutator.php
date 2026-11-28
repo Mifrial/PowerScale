@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+// phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.TooManyConstructorDependencies,MifrialCodingStandard.Metrics.ClassQuality.ClassTooLong,MifrialCodingStandard.Metrics.ClassQuality.ClassComplexityTooHigh -- запись боя: старт, состав и конец делят CAS и транзакцию.
+
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
@@ -34,6 +36,7 @@ final class GameBattleMutator
      * @param GameBattleOrder $order Порядок хода.
      * @param GameActiveSpellRepository $activeSpells Строки поддержания.
      * @param GameActiveEffectRepository $activeEffects Строки длительных эффектов.
+     * @param GameBattleScene $scene Связь со сценой.
      *
      * @return void
      */
@@ -46,6 +49,7 @@ final class GameBattleMutator
         private readonly GameBattleOrder $order,
         private readonly GameActiveSpellRepository $activeSpells,
         private readonly GameActiveEffectRepository $activeEffects,
+        private readonly GameBattleScene $scene,
     ) {
         $this->lookup = new GameBattleLookup($battles);
     }
@@ -60,6 +64,7 @@ final class GameBattleMutator
      * @param int $spaceId Мир.
      * @param int $rulesRevision Ревизия.
      * @param array<mixed>|null $rolls Способы инициативы или null.
+     * @param int|null $sceneId Сцена или null, если бой без сцены.
      *
      * @return array<string, mixed> Итог.
      *
@@ -75,12 +80,12 @@ final class GameBattleMutator
         int $spaceId,
         int $rulesRevision,
         ?array $rolls = null,
+        ?int $sceneId = null,
     ): array {
         $this->assertMembers($gameId, $participants);
-        $battle = $this->battles->add($sessionId);
-        $this->battles->participants->replace($battle->getId(), $participants);
+        $battle = $this->openBattle($gameId, $sessionId, $participants, $sceneId);
         [$version, $order] = $this->startOrder($battle->getId(), $spaceId, $rulesRevision, $participants, $rolls);
-        $result = $this->opened($battle->getId(), $version);
+        $result = $this->opened($battle->getId(), $version, $sceneId);
         if ($order !== null) {
             $result['order'] = $order;
         }
@@ -90,7 +95,7 @@ final class GameBattleMutator
             $sessionId,
             'battle',
             $idempotencyKey,
-            $this->bodyOf($participants, $rolls),
+            $this->bodyOf($participants, $rolls, $sceneId),
             $result,
         );
 
@@ -127,26 +132,17 @@ final class GameBattleMutator
     ): array {
         $current = $this->lookup->find($battleId, $sessionId);
         $this->assertMembers($gameId, $participants);
-        $turnOrder = $this->nextOrder($current, $participants, $spaceId, $rulesRevision, $expectedVersion);
-        $battle = $this->battles->advanceVersion($battleId, $expectedVersion);
-        $this->replaceRoster($current, $battleId, $participants, $turnOrder);
-        $result = $this->opened($battle->getId(), $battle->getStateVersion());
-        if ($turnOrder !== null) {
-            $result['order'] = $turnOrder;
-        }
-
-        $this->commands->add(
+        [$battle, $turnOrder] = $this->applyRoster(
             $gameId,
-            $sessionId,
-            'battle',
-            $idempotencyKey,
-            $this->rosterBody(
-                $battleId,
-                $participants,
-                $expectedVersion,
-            ),
-            $result,
+            $battleId,
+            $current,
+            $participants,
+            $expectedVersion,
+            $spaceId,
+            $rulesRevision,
         );
+        $result = $this->rosterResult($battle, $turnOrder, $current->getSceneId());
+        $this->recordRoster($gameId, $sessionId, $battleId, $idempotencyKey, $participants, $expectedVersion, $result);
 
         return $result;
     }
@@ -195,6 +191,92 @@ final class GameBattleMutator
     }
 
     /**
+     * Меняет состав, порядок и сцену внутри боя.
+     *
+     * @param int $gameId Игра.
+     * @param int $battleId Бой.
+     * @param GameBattleRecord $current Бой до записи.
+     * @param list<array{type: string, id: int}> $participants Новый состав.
+     * @param int $expectedVersion Ожидаемая версия.
+     * @param int $spaceId Мир.
+     * @param int $rulesRevision Ревизия.
+     *
+     * @return array{0: GameBattleRecord, 1: list<array<string, mixed>>|null} Бой и порядок.
+     *
+     * @throws GameInvalidException Если участник или сцена недопустимы.
+     * @throws GameBattleConflictException Если версия другая.
+     * @throws GameNotFoundException Если листа нет.
+     */
+    private function applyRoster(
+        int $gameId,
+        int $battleId,
+        GameBattleRecord $current,
+        array $participants,
+        int $expectedVersion,
+        int $spaceId,
+        int $rulesRevision,
+    ): array {
+        $before = $this->battles->participants->find($battleId);
+        $turnOrder = $this->nextOrder($current, $participants, $spaceId, $rulesRevision, $expectedVersion);
+        $battle = $this->battles->advanceVersion($battleId, $expectedVersion);
+        $this->replaceRoster($current, $battleId, $participants, $turnOrder);
+        $this->syncScene($gameId, $current, $before, $participants);
+
+        return [$battle, $turnOrder];
+    }
+
+    /**
+     * Итог смены состава с порядком.
+     *
+     * @param GameBattleRecord $battle Бой после записи.
+     * @param list<array<string, mixed>>|null $turnOrder Порядок или null.
+     * @param int|null $sceneId Сцена или null.
+     *
+     * @return array<string, mixed> Итог.
+     */
+    private function rosterResult(GameBattleRecord $battle, ?array $turnOrder, ?int $sceneId): array
+    {
+        $result = $this->opened($battle->getId(), $battle->getStateVersion(), $sceneId);
+        if ($turnOrder !== null) {
+            $result['order'] = $turnOrder;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Пишет команду смены состава.
+     *
+     * @param int $gameId Игра.
+     * @param int $sessionId Сессия.
+     * @param int $battleId Бой.
+     * @param string $idempotencyKey Ключ.
+     * @param list<array{type: string, id: int}> $participants Состав.
+     * @param int $expectedVersion Версия.
+     * @param array<string, mixed> $result Итог.
+     *
+     * @return void
+     */
+    private function recordRoster(
+        int $gameId,
+        int $sessionId,
+        int $battleId,
+        string $idempotencyKey,
+        array $participants,
+        int $expectedVersion,
+        array $result,
+    ): void {
+        $this->commands->add(
+            $gameId,
+            $sessionId,
+            'battle',
+            $idempotencyKey,
+            $this->rosterBody($battleId, $participants, $expectedVersion),
+            $result,
+        );
+    }
+
+    /**
      * Снимает заклинания выбывших участников.
      *
      * @param int $battleId Бой.
@@ -219,6 +301,64 @@ final class GameBattleMutator
             $this->activeSpells->deleteForCaster($battleId, $participant['type'], $participant['id']);
             $this->activeEffects->deleteForTarget($battleId, $participant['type'], $participant['id']);
         }
+    }
+
+    /**
+     * Вставляет бой, состав и, если задана, сцену.
+     *
+     * @param int $gameId Игра.
+     * @param int $sessionId Сессия.
+     * @param list<array{type: string, id: int}> $participants Состав.
+     * @param int|null $sceneId Сцена или null.
+     *
+     * @return GameBattleRecord Открытый бой.
+     *
+     * @throws GameInvalidException Если сцена не готова.
+     * @throws GameNotFoundException Если сессии нет.
+     */
+    private function openBattle(
+        int $gameId,
+        int $sessionId,
+        array $participants,
+        ?int $sceneId,
+    ): GameBattleRecord {
+        if ($sceneId !== null) {
+            $this->scene->link($gameId, $sceneId);
+        }
+
+        $battle = $this->battles->add($sessionId, $sceneId);
+        $this->battles->participants->replace($battle->getId(), $participants);
+        if ($sceneId !== null) {
+            $this->scene->syncParticipants($gameId, $sceneId, [], $participants);
+        }
+
+        return $battle;
+    }
+
+    /**
+     * Синхронизирует состав сцены, если бой к ней привязан.
+     *
+     * @param int $gameId Игра.
+     * @param GameBattleRecord $current Бой до записи.
+     * @param list<array{type: string, id: int}> $before Прежний состав.
+     * @param list<array{type: string, id: int}> $after Новый состав.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если сцена не готова.
+     */
+    private function syncScene(
+        int $gameId,
+        GameBattleRecord $current,
+        array $before,
+        array $after,
+    ): void {
+        $sceneId = $current->getSceneId();
+        if ($sceneId === null) {
+            return;
+        }
+
+        $this->scene->syncParticipants($gameId, $sceneId, $before, $after);
     }
 
     /**
@@ -289,14 +429,19 @@ final class GameBattleMutator
      *
      * @param list<array{type: string, id: int}> $participants Состав.
      * @param array<mixed>|null $rolls Способы или null.
+     * @param int|null $sceneId Сцена или null.
      *
      * @return array<string, mixed> Тело.
      */
-    private function bodyOf(array $participants, ?array $rolls): array
+    private function bodyOf(array $participants, ?array $rolls, ?int $sceneId): array
     {
         $body = ['participants' => $participants];
         if ($rolls !== null) {
             $body['rolls'] = $rolls;
+        }
+
+        if ($sceneId !== null) {
+            $body['sceneId'] = $sceneId;
         }
 
         return $body;
@@ -453,15 +598,21 @@ final class GameBattleMutator
      *
      * @param int $battleId Бой.
      * @param int $version Версия.
+     * @param int|null $sceneId Сцена или null.
      *
      * @return array<string, mixed> JSON.
      */
-    private function opened(int $battleId, int $version): array
+    private function opened(int $battleId, int $version, ?int $sceneId): array
     {
-        return [
+        $result = [
             'battleId' => $battleId,
             'version' => $version,
             'ended' => false,
         ];
+        if ($sceneId !== null) {
+            $result['sceneId'] = $sceneId;
+        }
+
+        return $result;
     }
 }

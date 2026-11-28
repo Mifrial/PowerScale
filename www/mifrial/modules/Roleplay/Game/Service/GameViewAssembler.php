@@ -101,6 +101,7 @@ final class GameViewAssembler
         return [
             'battleId' => $battle->getId(),
             'version' => $battle->getStateVersion(),
+            'sceneId' => $battle->getSceneId(),
             'order' => $battle->getTurnOrder(),
             'activeIndex' => $battle->getActiveIndex(),
             'round' => $battle->getRound(),

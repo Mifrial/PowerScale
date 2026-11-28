@@ -65,6 +65,31 @@ final class GameSceneState
     }
 
     /**
+     * Переводит сцену в `active` для старта боя.
+     *
+     * Бой привязывается только к `preparing`/`active`; `draft` ещё не имеет
+     * позиций, `finished` уже закрыт. Уже активную сцену не трогаем.
+     *
+     * @param int $sceneId Сцена.
+     *
+     * @return GameSceneRecord Сцена после записи.
+     *
+     * @throws GameInvalidException Если сцена не готова к бою.
+     * @throws GameSceneConflictException Если версия состояния устарела.
+     */
+    public function activate(int $sceneId): GameSceneRecord
+    {
+        $scene = $this->scenes->getById($sceneId);
+        if ($scene->getStatus() === 'active') {
+            return $scene;
+        }
+
+        $this->assertTransition($scene->getStatus(), 'active');
+
+        return $this->scenes->advanceState($sceneId, $scene->getStateVersion(), ['status' => 'active']);
+    }
+
+    /**
      * Проверяет переход между фазами.
      *
      * @param string $current Текущая фаза.

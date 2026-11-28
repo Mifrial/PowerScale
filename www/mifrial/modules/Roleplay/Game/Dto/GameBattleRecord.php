@@ -31,6 +31,7 @@ final class GameBattleRecord
      * @param array<string, mixed> $concentrationCycle Карта цикла концентрации.
      * @param array<int, array<string, mixed>> $marks Метки боя.
      * @param array<string, mixed>|null $pendingSpellCast Отложенный каст или null.
+     * @param int|null $sceneId Привязанная сцена или null.
      *
      * @return void
      */
@@ -46,6 +47,7 @@ final class GameBattleRecord
         private readonly array $concentrationCycle = [],
         private readonly array $marks = [],
         private readonly ?array $pendingSpellCast = null,
+        private readonly ?int $sceneId = null,
     ) {
     }
 
@@ -72,7 +74,18 @@ final class GameBattleRecord
             self::map($fields, 'concentration_cycle'),
             self::marks($fields['marks'] ?? []),
             self::nullableMap($fields, 'pending_spell_cast'),
+            GameRowFields::nullableInt($fields, 'scene_id', self::INVALID),
         );
+    }
+
+    /**
+     * Привязанная сцена или null.
+     *
+     * @return int|null Id сцены.
+     */
+    public function getSceneId(): ?int
+    {
+        return $this->sceneId;
     }
 
     /**
