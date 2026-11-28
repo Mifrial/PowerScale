@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 412,
-        "plans": 282,
+        "documents": 413,
+        "plans": 283,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 8,
             "specs": 22,
-            "tr": 314,
+            "tr": 315,
             "tz": 2
         },
         "byZoneState": {
@@ -73,7 +73,7 @@
                 "нет": 27,
                 "СДЕЛАНО": 202,
                 "ПЛАН": 13,
-                "В РАБОТЕ": 12,
+                "В РАБОТЕ": 13,
                 "ЧАСТИЧНО": 43,
                 "СНИМОК": 13,
                 "ОТМЕНЁН": 1,
@@ -89,7 +89,7 @@
             "нет": 58,
             "СДЕЛАНО": 204,
             "ПЛАН": 17,
-            "В РАБОТЕ": 13,
+            "В РАБОТЕ": 14,
             "ОТЛОЖЕН": 6,
             "ЧАСТИЧНО": 43,
             "ОТМЕНЁН": 1
@@ -337,21 +337,21 @@
             }
         },
         "—": {
-            "docs": 163,
+            "docs": 164,
             "state": {
                 "СНИМОК": 62,
                 "нет": 47,
                 "СДЕЛАНО": 31,
                 "ПЛАН": 8,
-                "В РАБОТЕ": 5,
+                "В РАБОТЕ": 6,
                 "ОТЛОЖЕН": 3,
                 "ЧАСТИЧНО": 7
             },
             "layer": {
-                "PHP": 29,
+                "PHP": 30,
                 "НИГДЕ": 7,
-                "VUE": 35,
-                "МОК": 21
+                "VUE": 36,
+                "МОК": 22
             }
         }
     },
@@ -10532,14 +10532,15 @@
             ],
             "basis": "МОК",
             "date": null,
-            "bytes": 8981,
+            "bytes": 9267,
             "lines": 76,
             "modules": [],
             "linksCount": 6,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/teron-concept.md",
-                "docs/tr/teron-plan-05-bark-and-armor.md"
+                "docs/tr/teron-plan-05-bark-and-armor.md",
+                "docs/tr/teron-plan-06-nodules.md"
             ]
         },
         {
@@ -10557,7 +10558,7 @@
             ],
             "basis": "МОК",
             "date": "2026-11-21",
-            "bytes": 18487,
+            "bytes": 18699,
             "lines": 133,
             "modules": [],
             "linksCount": 6,
@@ -10572,6 +10573,7 @@
                 "docs/tr/teron-plan-03-trance.md",
                 "docs/tr/teron-plan-04-woody-flesh.md",
                 "docs/tr/teron-plan-05-bark-and-armor.md",
+                "docs/tr/teron-plan-06-nodules.md",
                 "docs/tr/teron-roadmap.md"
             ]
         },
@@ -10704,6 +10706,31 @@
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/teron-concept-04-bark-and-armor.md",
+                "docs/tr/teron-plan-06-nodules.md",
+                "docs/tr/teron-roadmap.md"
+            ]
+        },
+        {
+            "path": "docs/tr/teron-plan-06-nodules.md",
+            "title": "T5a — Наросты",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~, 2026-11-28 — код PHP/TS готов, миграция 98 прошла dry-run; ждёт публикации ревизии.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-28",
+            "bytes": 14381,
+            "lines": 137,
+            "modules": [],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": [
                 "docs/tr/teron-roadmap.md"
             ]
         },
@@ -10714,7 +10741,7 @@
             "kind": "plan",
             "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~ — T0 закрыт 2026-11-22, T1 закрыт 2026-11-25, T2 (Транс) закрыт 2026-11-26 ревизией 86, T3 закрыт 2026-11-27 (ревизия 89, полный прогон), T4 закрыт ревизией 97 (T4a — 90, T4b — 91, T4c1 — 92, T4c2 — 93/94, T4d — 95–96, T4e — 97); T5 (Наросты, Восстанавливаемость, еда/сон/отдых) — следующий.",
+            "statusRaw": "~В РАБОТЕ~ — T0 закрыт 2026-11-22, T1 закрыт 2026-11-25, T2 (Транс) закрыт 2026-11-26 ревизией 86, T3 закрыт 2026-11-27 (ревизия 89, полный прогон), T4 закрыт ревизией 97 (T4a — 90, T4b — 91, T4c1 — 92, T4c2 — 93/94, T4d — 95–96, T4e — 97); T5 начат с T5a (Наросты).",
             "layers": [
                 "PHP",
                 "VUE",
@@ -10722,17 +10749,18 @@
             ],
             "basis": "МОК",
             "date": "2026-11-22",
-            "bytes": 26407,
-            "lines": 102,
+            "bytes": 26910,
+            "lines": 103,
             "modules": [],
-            "linksCount": 6,
+            "linksCount": 7,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/teron-plan-01-tree-and-fea.md",
                 "docs/tr/teron-plan-02-generic-primitives.md",
                 "docs/tr/teron-plan-03-trance.md",
                 "docs/tr/teron-plan-04-woody-flesh.md",
-                "docs/tr/teron-plan-05-bark-and-armor.md"
+                "docs/tr/teron-plan-05-bark-and-armor.md",
+                "docs/tr/teron-plan-06-nodules.md"
             ]
         },
         {
