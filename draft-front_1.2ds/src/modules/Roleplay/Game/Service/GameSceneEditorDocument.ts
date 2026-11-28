@@ -47,6 +47,9 @@ export class GameSceneEditorDocument implements SceneEditorDocument {
       return;
     }
 
-    await this.router.push({ name: 'GameDetail', params: { id: this.gameId } });
+    await this.router.push({
+      name: 'GameSceneDetail',
+      params: { id: this.gameId, sceneId: this.sceneId },
+    });
   }
 }

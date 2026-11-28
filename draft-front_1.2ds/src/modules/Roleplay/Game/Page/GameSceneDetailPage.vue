@@ -5,26 +5,31 @@ import type { AddGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/Ad
 import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
 import type { GameNpcListItem } from '@/modules/Roleplay/Game/Dto/GameNpcListItem';
 import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
-import type { GameSceneRosterEntry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRosterEntry';
 import type { GameRealtimeEvent } from '@/modules/Roleplay/Game/Dto/GameRealtimeEvent';
-import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
-import type { SceneSummary } from '@/modules/Roleplay/Scene/Dto/SceneSummary';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
-import GameSceneCreateDialog from '@/modules/Roleplay/Game/Component/Scene/GameSceneCreateDialog.vue';
+import type { GameSceneRosterEntry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRosterEntry';
+import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
+import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import GameScenePieceForm from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceForm.vue';
 import GameScenePieceList from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceList.vue';
 import GameSceneRosterPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneRosterPanel.vue';
+import { GAME_SCENE_STATUS_LABELS } from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_STATUS_LABELS';
 import { useGameScenesStore } from '@/modules/Roleplay/Game/Store/gameScenes';
 import { GameSceneMapper } from '@/modules/Roleplay/Game/Service/GameSceneMapper';
 import { GameSceneChangeParser } from '@/modules/Roleplay/Game/Service/GameSceneChangeParser';
 import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameRealtimeEventQueue';
 import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
-import { getSceneApi } from '@/modules/Roleplay/Scene/init';
 
 const SceneBoardTabs = defineAsyncComponent(
   () => import('@/modules/Roleplay/Scene/Component/Scene/SceneBoardTabs.vue'),
 );
 const SceneCanvas = defineAsyncComponent(() => import('@/modules/Roleplay/Scene/Component/Scene/SceneCanvas.vue'));
+
+/** Ручка холста: кнопки масштаба. */
+interface SceneCanvasHandle {
+  fit(): void;
+  zoomBy(factor: number): void;
+}
 
 const route = useRoute();
 const router = useRouter();
@@ -33,16 +38,24 @@ const mapper = new GameSceneMapper();
 const parser = new GameSceneChangeParser();
 
 const gameId = computed(() => Number(route.params.id));
+const sceneId = computed(() => Number(route.params.sceneId));
 const geometry = computed(() => store.geometry);
 const state = computed(() => store.state);
 const canEdit = computed(() => state.value?.canEdit === true);
+const canEditGeometry = computed(() => canEdit.value && state.value?.status === 'draft');
+const canSetCurrent = computed(
+  () =>
+    canEdit.value &&
+    state.value !== null &&
+    !state.value.isCurrent &&
+    ['preparing', 'active'].includes(state.value.status),
+);
+const sceneName = computed(() => geometry.value?.name ?? 'Сцена');
+
 const activeBoardId = ref<number | null>(null);
+const canvas = ref<SceneCanvasHandle | null>(null);
 const characters = ref<GameCharacterMembership[]>([]);
 const npcs = ref<GameNpcListItem[]>([]);
-const locations = ref<SceneSummary[]>([]);
-const createOpen = ref(false);
-const locationsLoading = ref(false);
-const locationsError = ref<string | null>(null);
 const actionLoading = ref(false);
 const actionError = ref<string | null>(null);
 const dragPreview = ref<Record<number, { x: number; y: number }>>({});
@@ -70,49 +83,50 @@ const model = computed<SceneRenderModel>(() => ({
   selection: [],
   mode: 'play',
 }));
-const sceneStyle = computed(() => ({
+const sceneStyle = computed<SceneStyle>(() => ({
   lighting: geometry.value?.lighting ?? 'day',
   weather: geometry.value?.weather ?? 'none',
 }));
-const currentScene = computed(() => store.scenes.find((scene) => scene.id === store.sceneId) ?? null);
-const canSetCurrent = computed(
-  () =>
-    canEdit.value &&
-    state.value !== null &&
-    !state.value.isCurrent &&
-    ['preparing', 'active'].includes(state.value.status),
-);
-const canEditGeometry = computed(() => canEdit.value && state.value?.status === 'draft');
+const phaseActions = computed<{ phase: GameScenePhase; label: string; color?: string }[]>(() => {
+  const phase = state.value?.status;
+  if (!canEdit.value || phase === undefined) return [];
+  if (phase === 'draft') return [{ phase: 'preparing', label: 'К расстановке' }];
+  if (phase === 'preparing') {
+    return [
+      { phase: 'draft', label: 'В черновик' },
+      { phase: 'active', label: 'Начать сцену', color: 'primary' },
+    ];
+  }
+  if (phase === 'active') return [{ phase: 'finished', label: 'Завершить', color: 'error' }];
+
+  return [];
+});
 
 let stopRealtime: (() => void) | null = null;
 const realtimeQueue = new GameRealtimeEventQueue(applyRealtimeEvent, missedRealtimeEvent);
 
-async function loadScene(sceneId: number): Promise<void> {
-  await store.load(sceneId);
-  activeBoardId.value = store.geometry?.boards[0]?.id ?? null;
-}
+async function boot(): Promise<void> {
+  store.clear();
+  if (!Number.isFinite(sceneId.value) || sceneId.value <= 0) {
+    actionError.value = 'Некорректный id сцены';
 
-async function refreshScenes(): Promise<void> {
-  try {
-    await store.fetchScenes(gameId.value);
-    const current = store.scenes.find((scene) => scene.isCurrent);
-    if (current !== undefined && current.id !== store.sceneId) {
-      await loadScene(current.id);
-
-      return;
-    }
-    if (store.sceneId === null && store.scenes.length > 0) await loadScene(store.scenes[0].id);
-  } catch (exception) {
-    actionError.value = messageOf(exception);
+    return;
   }
-}
 
-async function openScene(sceneId: unknown): Promise<void> {
-  if (typeof sceneId !== 'number') return;
-  await loadScene(sceneId);
+  await store.load(sceneId.value);
+  activeBoardId.value = store.geometry?.boards[0]?.id ?? null;
+  if (store.error !== null) actionError.value = store.error;
+  await loadRosterOptions();
 }
 
 async function loadRosterOptions(): Promise<void> {
+  if (!canEdit.value) {
+    characters.value = [];
+    npcs.value = [];
+
+    return;
+  }
+
   try {
     const [loadedCharacters, loadedNpcs] = await Promise.all([
       getGameApi().getGameCharacters(gameId.value),
@@ -123,40 +137,6 @@ async function loadRosterOptions(): Promise<void> {
   } catch {
     characters.value = [];
     npcs.value = [];
-  }
-}
-
-async function openCreateDialog(): Promise<void> {
-  createOpen.value = true;
-  if (locations.value.length > 0) return;
-  locationsLoading.value = true;
-  locationsError.value = null;
-  try {
-    const page = await getSceneApi().findPage({ limit: 100, offset: 0, isArchived: false });
-    locations.value = page.items;
-  } catch {
-    locationsError.value = 'Не удалось загрузить локации';
-  } finally {
-    locationsLoading.value = false;
-  }
-}
-
-async function createScene(locationId: number, name: string): Promise<void> {
-  actionLoading.value = true;
-  actionError.value = null;
-  try {
-    const created = await store.copy({
-      gameId: gameId.value,
-      locationId,
-      ...(name === '' ? {} : { name }),
-    });
-    createOpen.value = false;
-    await store.fetchScenes(gameId.value);
-    await loadScene(created.id);
-  } catch (exception) {
-    actionError.value = messageOf(exception);
-  } finally {
-    actionLoading.value = false;
   }
 }
 
@@ -189,7 +169,23 @@ async function toggleVisibility(piece: GamePiece): Promise<void> {
 async function removePiece(piece: GamePiece): Promise<void> {
   const scene = state.value;
   if (scene === null) return;
-  await runAction(() => store.removePiece({ pieceId: piece.id, expectedStateVersion: scene.stateVersion }));
+  await runAction(async () => {
+    await store.removePiece({ pieceId: piece.id, expectedStateVersion: scene.stateVersion });
+  });
+}
+
+async function placePiece(piece: GamePiece): Promise<void> {
+  const board = activeBoard.value;
+  if (board === null) return;
+  await runAction(async () => {
+    await store.movePiece({
+      pieceId: piece.id,
+      expectedPieceVersion: piece.version,
+      boardId: board.id,
+      x: Math.round(board.boundWidth / 2),
+      y: Math.round(board.boundHeight / 2),
+    });
+  });
 }
 
 async function setPhase(phase: GameScenePhase): Promise<void> {
@@ -205,7 +201,6 @@ async function makeCurrent(): Promise<void> {
   if (scene === null) return;
   await runAction(async () => {
     await store.setCurrent(scene.sceneId);
-    await store.fetchScenes(gameId.value);
   });
 }
 
@@ -213,11 +208,6 @@ async function applyRealtimeEvent(event: GameRealtimeEvent): Promise<boolean> {
   if (event.gameId !== gameId.value || event.source !== 'scene') return true;
   const change = parser.parse(event.keys);
   if (change === null) return true;
-  if (change.changed.current) {
-    await refreshScenes();
-
-    return true;
-  }
   if (change.sceneId !== store.sceneId) return true;
   await store.applyChanged(change);
 
@@ -225,7 +215,7 @@ async function applyRealtimeEvent(event: GameRealtimeEvent): Promise<boolean> {
 }
 
 function missedRealtimeEvent(): void {
-  void refreshScenes();
+  void boot();
 }
 
 async function runAction(action: () => Promise<void>): Promise<boolean> {
@@ -233,6 +223,7 @@ async function runAction(action: () => Promise<void>): Promise<boolean> {
   actionError.value = null;
   try {
     await action();
+    if (store.error !== null) actionError.value = store.error;
 
     return true;
   } catch (exception) {
@@ -276,28 +267,27 @@ function clearDragPreview(actorId: number): void {
   dragPreview.value = next;
 }
 
+function toEditor(): void {
+  void router.push({
+    name: 'GameSceneEditor',
+    params: { id: gameId.value, sceneId: sceneId.value },
+  });
+}
+
+function toScenes(): void {
+  void router.push({ name: 'GameDetail', params: { id: gameId.value, tab: 'scenes' } });
+}
+
 function messageOf(exception: unknown): string {
   return exception instanceof Error ? exception.message : 'Не удалось выполнить действие';
 }
 
-function toEditor(): void {
-  const sceneId = store.sceneId;
-  if (sceneId === null) return;
-  void router.push({ name: 'GameSceneEditor', params: { id: gameId.value, sceneId } });
-}
-
 watch(
-  () => route.params.id,
+  () => route.params.sceneId,
   () => {
     void boot();
   },
 );
-
-async function boot(): Promise<void> {
-  store.clear();
-  await refreshScenes();
-  await loadRosterOptions();
-}
 
 onMounted(() => {
   void boot();
@@ -318,102 +308,66 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <v-container fluid>
-    <div class="d-flex align-center flex-wrap ga-2 mb-3">
-      <div class="text-h6">Сцена игры</div>
-      <v-select
-        :model-value="store.sceneId"
-        :items="store.scenes"
-        item-title="name"
-        item-value="id"
-        density="compact"
-        hide-details
-        placeholder="Сцена"
-        style="max-width: 320px"
-        @update:model-value="openScene"
-      />
-      <v-btn variant="tonal" size="small" prepend-icon="mdi-plus" @click="openCreateDialog">Из локации</v-btn>
-      <v-spacer />
-      <v-btn v-if="canEditGeometry" variant="tonal" size="small" prepend-icon="mdi-pencil" @click="toEditor">
+  <v-container fluid class="pa-0 scene-detail">
+    <Teleport to="#editor-actions" defer>
+      <v-btn variant="tonal" size="small" prepend-icon="mdi-arrow-left" @click="toScenes">К сценам</v-btn>
+      <v-btn
+        v-if="canEditGeometry"
+        variant="tonal"
+        color="primary"
+        size="small"
+        prepend-icon="mdi-pencil"
+        @click="toEditor"
+      >
         Редактор
       </v-btn>
-    </div>
+    </Teleport>
 
-    <v-alert v-if="actionError || store.error" type="error" variant="tonal" density="compact" class="mb-3">
+    <v-progress-linear v-if="store.loading" indeterminate />
+
+    <v-alert v-if="actionError || store.error" type="error" variant="tonal" class="ma-4">
       {{ actionError ?? store.error }}
+      <v-btn variant="text" size="small" @click="boot">Повторить</v-btn>
     </v-alert>
 
-    <div v-if="store.loading" class="d-flex justify-center pa-8">
-      <v-progress-circular indeterminate color="primary" />
-    </div>
-
-    <v-card v-else-if="geometry === null || state === null" variant="outlined" class="pa-8 text-center">
-      <v-icon icon="mdi-map-outline" size="56" class="mb-3" />
-      <p class="text-body-1 mb-4">У игры ещё нет сцены.</p>
-      <v-btn color="primary" prepend-icon="mdi-plus" @click="openCreateDialog">Создать из локации</v-btn>
-    </v-card>
-
-    <template v-else>
-      <div class="d-flex align-center flex-wrap ga-2 mb-3">
-        <v-chip size="small" variant="tonal">{{ currentScene?.status ?? state.status }}</v-chip>
+    <template v-if="geometry !== null && state !== null">
+      <div class="d-flex align-center flex-wrap ga-2 px-4 py-3">
+        <div class="text-h6">{{ sceneName }}</div>
+        <v-chip size="small" variant="tonal">{{ GAME_SCENE_STATUS_LABELS[state.status] }}</v-chip>
         <v-chip v-if="state.isCurrent" size="small" color="primary" variant="tonal">текущая</v-chip>
+        <v-spacer />
         <v-btn
-          v-if="canEdit && state.status === 'draft'"
+          v-for="action in phaseActions"
+          :key="action.phase"
           size="small"
+          :color="action.color"
           variant="tonal"
           :loading="actionLoading"
-          @click="setPhase('preparing')"
+          @click="setPhase(action.phase)"
         >
-          К расстановке
-        </v-btn>
-        <v-btn
-          v-if="canEdit && state.status === 'preparing'"
-          size="small"
-          variant="tonal"
-          :loading="actionLoading"
-          @click="setPhase('draft')"
-        >
-          В черновик
-        </v-btn>
-        <v-btn
-          v-if="canEdit && state.status === 'preparing'"
-          size="small"
-          color="primary"
-          variant="tonal"
-          :loading="actionLoading"
-          @click="setPhase('active')"
-        >
-          Начать сцену
-        </v-btn>
-        <v-btn
-          v-if="canEdit && state.status === 'active'"
-          size="small"
-          color="error"
-          variant="tonal"
-          :loading="actionLoading"
-          @click="setPhase('finished')"
-        >
-          Завершить
+          {{ action.label }}
         </v-btn>
         <v-btn v-if="canSetCurrent" size="small" variant="tonal" :loading="actionLoading" @click="makeCurrent">
           Сделать текущей
         </v-btn>
-        <v-spacer />
         <div class="text-caption text-medium-emphasis">
           геометрия {{ state.geometryVersion }} · состояние {{ state.stateVersion }}
         </div>
       </div>
 
       <SceneBoardTabs
+        v-if="geometry.boards.length > 1"
         v-model="activeBoardId"
         :boards="geometry.boards"
         :enclosures="geometry.enclosures"
         :show-add="false"
+        class="px-4 mb-2"
       />
 
-      <div class="battlemap">
-        <div class="battlemap__canvas">
+      <div class="scene-workspace">
+        <div class="scene-viewer">
           <SceneCanvas
+            ref="canvas"
             :model="model"
             :board="activeBoard"
             :actors="actors"
@@ -423,8 +377,53 @@ onBeforeUnmount(() => {
             @piece-drag="onPieceDrag"
             @piece-drag-end="onPieceDragEnd"
           />
+          <div class="scene-detail__view-bar">
+            <v-btn
+              icon="mdi-magnify-minus"
+              size="small"
+              variant="flat"
+              color="surface-variant"
+              title="Уменьшить"
+              @click="canvas?.zoomBy(0.9)"
+            />
+            <v-btn
+              icon="mdi-magnify-plus"
+              size="small"
+              variant="flat"
+              color="surface-variant"
+              title="Увеличить"
+              @click="canvas?.zoomBy(1.1)"
+            />
+            <v-btn
+              icon="mdi-fit-to-screen"
+              size="small"
+              variant="flat"
+              color="surface-variant"
+              title="Вписать"
+              @click="canvas?.fit()"
+            />
+          </div>
         </div>
-        <div class="battlemap__side">
+
+        <aside class="scene-panel">
+          <v-card variant="outlined" class="mb-4">
+            <v-card-title class="text-subtitle-2">Сцена</v-card-title>
+            <v-card-text class="text-body-2 pt-0">
+              <div class="d-flex justify-space-between">
+                <span>Фаза</span><strong>{{ GAME_SCENE_STATUS_LABELS[state.status] }}</strong>
+              </div>
+              <div class="d-flex justify-space-between">
+                <span>Политика</span><strong>{{ geometry.battlegroundPolicy }}</strong>
+              </div>
+              <div class="d-flex justify-space-between">
+                <span>Текущая</span><strong>{{ state.isCurrent ? 'да' : 'нет' }}</strong>
+              </div>
+              <div class="d-flex justify-space-between">
+                <span>Поле</span><strong>{{ activeBoard?.name ?? 'не выбрано' }}</strong>
+              </div>
+            </v-card-text>
+          </v-card>
+
           <GameSceneRosterPanel
             :roster="store.roster"
             :characters="characters"
@@ -433,49 +432,79 @@ onBeforeUnmount(() => {
             :saving="actionLoading"
             @save="saveRoster"
           />
-          <GameScenePieceForm :npcs="npcs" :can-edit="canEdit" :saving="actionLoading" @add="addPiece" />
+          <GameScenePieceForm v-if="canEdit" :npcs="npcs" :can-edit="canEdit" :saving="actionLoading" @add="addPiece" />
           <GameScenePieceList
             :pieces="pieces"
             :can-edit="canEdit"
             :saving="actionLoading"
             @visibility="toggleVisibility"
             @remove="removePiece"
+            @place="placePiece"
           />
-        </div>
+        </aside>
       </div>
     </template>
-
-    <GameSceneCreateDialog
-      v-model="createOpen"
-      :locations="locations"
-      :loading="locationsLoading"
-      :error="locationsError"
-      @create="createScene"
-    />
   </v-container>
 </template>
 
 <style scoped>
-.battlemap {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+.scene-detail {
+  min-height: 100%;
+}
+
+.scene-detail__view-bar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  pointer-events: none;
+}
+
+.scene-detail__view-bar > * {
+  pointer-events: auto;
+}
+
+.scene-workspace {
+  display: flex;
   gap: 16px;
-  align-items: start;
+  padding: 0 16px 16px;
+  min-height: 0;
 }
 
-.battlemap__canvas {
-  min-height: 520px;
+.scene-viewer {
+  position: relative;
+  flex: 1 1 auto;
+  height: calc(100vh - 230px);
+  min-height: 420px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.25);
 }
 
-.battlemap__side {
+.scene-panel {
+  flex: 0 0 320px;
+  min-width: 280px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  overflow-y: auto;
+  max-height: calc(100vh - 230px);
 }
 
 @media (max-width: 900px) {
-  .battlemap {
-    grid-template-columns: minmax(0, 1fr);
+  .scene-workspace {
+    flex-direction: column;
+  }
+
+  .scene-panel {
+    flex-basis: auto;
+    max-height: none;
   }
 }
 </style>

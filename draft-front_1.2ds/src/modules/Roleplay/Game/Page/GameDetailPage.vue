@@ -20,6 +20,7 @@ import NpcsTab from '@/modules/Roleplay/Game/Component/Detail/NpcsTab.vue';
 import LootTab from '@/modules/Roleplay/Game/Component/Detail/LootTab.vue';
 import ChronicleTab from '@/modules/Roleplay/Game/Component/Detail/ChronicleTab.vue';
 import GameChatTab from '@/modules/Roleplay/Game/Component/Detail/GameChatTab.vue';
+import GameScenesTab from '@/modules/Roleplay/Game/Component/Scene/GameScenesTab.vue';
 import { ChatThread, chatInlineRendererContext } from '@/modules/Messages/Chat/init';
 import type { ChatRulesContext } from '@/modules/Messages/Chat/Dto/ChatRulesContext';
 import type { GameJoinRequest } from '@/modules/Roleplay/Game/Dto/GameJoinRequest';
@@ -35,7 +36,42 @@ const { currentUser } = useCurrentUser();
 const spaceRevision = useSpaceRevision();
 const { signal } = useAbortable();
 
-const activeTab = ref('overview');
+/** Вкладки карточки игры, у каждой свой путь `/games/:id/<tab>`. */
+const GAME_TABS = [
+  'overview',
+  'game-chat',
+  'members',
+  'characters',
+  'moderate',
+  'npcs',
+  'loot',
+  'chronicle',
+  'discussion',
+  'scenes',
+] as const;
+
+type GameTab = (typeof GAME_TABS)[number];
+
+const activeTab = computed<GameTab>({
+  get: () => {
+    const raw = route.params.tab;
+    const tab = typeof raw === 'string' ? raw : 'overview';
+
+    return (GAME_TABS as readonly string[]).includes(tab) ? (tab as GameTab) : 'overview';
+  },
+  set: (tab) => {
+    const id = route.params.id;
+    if (tab === 'overview') {
+      if (route.params.tab !== undefined) void router.replace({ name: 'GameDetail', params: { id } });
+
+      return;
+    }
+
+    if (route.params.tab !== tab) {
+      void router.replace({ name: 'GameDetail', params: { id, tab } });
+    }
+  },
+});
 
 const ownerSliderOpen = ref(false);
 const ownerSliderUserId = ref<number | null>(null);
@@ -244,6 +280,11 @@ watch(isMember, (member) => {
   if (!member && activeTab.value === 'game-chat') activeTab.value = 'overview';
 });
 
+// Сцены — инструмент ведущего: прямой URL без прав уводит на обзор.
+watch([detail, canManageMembers, activeTab], ([loaded, canManage, tab]) => {
+  if (loaded !== null && !canManage && tab === 'scenes') activeTab.value = 'overview';
+});
+
 watch(detail, (value) => {
   if (!value?.game) {
     spaceName.value = null;
@@ -286,15 +327,6 @@ watch(detail, (value) => {
           Заявка на рассмотрении
         </v-chip>
         <v-btn
-          v-if="isMember || canEdit"
-          variant="tonal"
-          size="small"
-          prepend-icon="mdi-map-outline"
-          :to="`/games/${detail.game.id}/battlemap`"
-        >
-          Сцена
-        </v-btn>
-        <v-btn
           v-if="canEdit"
           variant="tonal"
           color="primary"
@@ -308,7 +340,7 @@ watch(detail, (value) => {
 
       <v-alert v-if="joinError" type="error" variant="tonal" density="compact" class="mb-4">{{ joinError }}</v-alert>
 
-      <v-tabs v-model="activeTab" color="primary" class="mb-2" density="compact">
+      <v-tabs v-model="activeTab" color="primary" class="mb-2" density="compact" show-arrows>
         <v-tab value="overview">Обзор</v-tab>
         <v-tab v-if="isMember" value="game-chat">Чат игры</v-tab>
         <v-tab value="members">Участники</v-tab>
@@ -318,6 +350,7 @@ watch(detail, (value) => {
         <v-tab value="loot">Добыча</v-tab>
         <v-tab value="chronicle">Летопись</v-tab>
         <v-tab value="discussion">Обсуждение</v-tab>
+        <v-tab v-if="canManageMembers" value="scenes">Сцены</v-tab>
       </v-tabs>
 
       <v-window v-model="activeTab">
@@ -391,6 +424,10 @@ watch(detail, (value) => {
         </v-window-item>
         <v-window-item value="chronicle">
           <ChronicleTab :active="activeTab === 'chronicle'" :game-id="detail.game.id" :can-manage="canManageMembers" />
+        </v-window-item>
+        <v-window-item v-if="canManageMembers" value="scenes">
+          <!-- Сцены — инструмент ведущего; игроки увидят сцену на игре, когда она запущена. -->
+          <GameScenesTab v-if="activeTab === 'scenes'" :game-id="detail.game.id" :can-edit="canManageMembers" />
         </v-window-item>
         <v-window-item value="discussion">
           <!-- Чат живёт в глобальном чат-сторе; монтируем вкладку только при открытии, чтобы освобождать чат при уходе (D7) -->

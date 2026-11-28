@@ -14,15 +14,15 @@ const sceneId = Number(route.params.sceneId);
 const gameId = Number(route.params.id);
 const editor = reactive(useSceneEditor(new GameSceneEditorDocument(sceneId, router)));
 
-function toBattlemap(): void {
-  void router.push({ name: 'GameBattlemap', params: { id: gameId } });
+function toScene(): void {
+  void router.push({ name: 'GameSceneDetail', params: { id: gameId, sceneId } });
 }
 </script>
 
 <template>
   <SceneEditorSurface :editor="editor">
     <template #extra-actions>
-      <v-btn variant="tonal" size="small" prepend-icon="mdi-map-outline" @click="toBattlemap">К сцене</v-btn>
+      <v-btn variant="tonal" size="small" prepend-icon="mdi-arrow-left" @click="toScene">К сцене</v-btn>
     </template>
   </SceneEditorSurface>
 </template>

@@ -11,6 +11,7 @@ defineProps<{
 const emit = defineEmits<{
   visibility: [piece: GamePiece];
   remove: [piece: GamePiece];
+  place: [piece: GamePiece];
 }>();
 
 function where(piece: GamePiece): string {
@@ -28,6 +29,16 @@ function where(piece: GamePiece): string {
           <span v-if="piece.isHidden"> · скрыта</span>
         </template>
         <template #append>
+          <v-btn
+            v-if="!piece.isPlaced"
+            size="small"
+            variant="text"
+            prepend-icon="mdi-map-marker-plus-outline"
+            :disabled="!canEdit || saving || !piece.canMove"
+            @click="emit('place', piece)"
+          >
+            Разместить
+          </v-btn>
           <v-btn
             :icon="piece.isHidden ? 'mdi-eye-outline' : 'mdi-eye-off-outline'"
             size="small"

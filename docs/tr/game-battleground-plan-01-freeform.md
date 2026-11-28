@@ -639,14 +639,22 @@ Mount-тесты по правилам фронтенда не пишем; но�
 
 ### 14.3 Экран
 
-- `games/:id/battlemap` — `GameBattlemapPage.vue` для `preparing`/`active`.
+Вкладки карточки игры имеют собственный путь: `games/:id/<tab>`; вкладка
+«Сцены» (`scenes`) доступна только ведущему. Верхняя кнопка сцен убрана,
+наверху остаются «Настройки».
+
+- `games/:id/scenes` — вкладка `GameScenesTab.vue`: список сцен как список
+  локаций (фильтр по фазе, поиск, таблица, «Из локации», «Сделать текущей»).
+- `games/:id/scenes/:sceneId` — `GameSceneDetailPage.vue`: просмотр как
+  карточка локации (вкладки полей, холст, панель состава/фигур/фаз, drag).
 - `games/:id/scenes/:sceneId/edit` — `GameSceneEditorPage.vue` на общем
   `SceneEditorSurface` для `draft`.
-- `SceneRenderModel.mode = 'play'` для battlemap, `'edit'` для редактора.
+- Старый `games/:id/battlemap` редиректит на список сцен.
+- `SceneRenderModel.mode = 'play'` для страницы сцены, `'edit'` для редактора.
 - `SceneActor` расширяется: `pieceKind`, `assetId`, `pieceVersion`, `control`;
   первый срез — цветная фигура + подпись.
 - Панель состава (`GameSceneRosterPanel`), панель фигур, зоны, фазы.
-- Ссылка на battlemap из `GameDetailPage.vue`.
+- Неразмещённая фигура ставится в центр активного поля кнопкой «Разместить».
 
 ### 14.4 Drag и редактор
 

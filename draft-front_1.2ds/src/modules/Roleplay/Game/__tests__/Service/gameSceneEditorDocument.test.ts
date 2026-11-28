@@ -66,6 +66,9 @@ describe('GameSceneEditorDocument', () => {
     expect(saved.version).toBe(2);
 
     await document.archive();
-    expect(push).toHaveBeenCalledWith({ name: 'GameDetail', params: { id: 5 } });
+    expect(push).toHaveBeenCalledWith({
+      name: 'GameSceneDetail',
+      params: { id: 5, sceneId: 20 },
+    });
   });
 });
