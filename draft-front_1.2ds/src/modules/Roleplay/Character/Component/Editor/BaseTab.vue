@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { useCharacterDraftStore } from '@/modules/Roleplay/Character/Store/characterDraft';
 import { characterBuildService } from '@/modules/Roleplay/Character/Service/Instance/characterBuildService';
+import { abilityTreeService } from '@/modules/Roleplay/Character/Service/Instance/abilityTreeService';
 import { useFilteredRows } from '@/modules/Core/UI/Composables/useFilteredRows';
 import FilterBar from '@/modules/Core/UI/Component/FilterBar.vue';
 import VirtualList from '@/modules/Core/UI/Component/VirtualList.vue';
@@ -13,7 +14,7 @@ import type { EditorAbilityZone } from '@/modules/Roleplay/Character/Dto/Editor/
 import type { Keyword } from '@/modules/Roleplay/Keyword/Dto/Keyword';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import EditorAbilityGroupNode from '@/modules/Roleplay/Character/Component/Editor/EditorAbilityGroupNode.vue';
-import EditorAbilityRow from '@/modules/Roleplay/Character/Component/Editor/EditorAbilityRow.vue';
+import BaseAbilityNode from '@/modules/Roleplay/Character/Component/Editor/BaseAbilityNode.vue';
 import LightChip from '@/modules/Core/UI/Component/light/LightChip.vue';
 import DescriptionHtml from '@/modules/Core/UI/Component/DescriptionHtml.vue';
 import type { EditorAbilityGroup } from '@/modules/Roleplay/Character/Dto/Editor/EditorAbilityGroup';
@@ -58,7 +59,10 @@ const {
   searchFields: ['name'],
 });
 
-const abilitiesByName = computed<EditorAbility[]>(() => abilityRows.value as unknown as EditorAbility[]);
+/** Строки после поиска плюс их родители: улучшение не должно терять свою базовую черту. */
+const abilitiesByName = computed<EditorAbility[]>(() =>
+  abilityTreeService.withParents(abilityRows.value as unknown as EditorAbility[], osAbilities.value),
+);
 
 function applyCategory(list: EditorAbility[]): EditorAbility[] {
   let result = list;
@@ -88,6 +92,12 @@ const allAbilities = computed(() => {
   return applyCategory(list);
 });
 
+/** Улучшения без группы: родитель → дети; групповые участники остаются плоскими. */
+const childrenByParentKey = computed(() => abilityTreeService.childrenByParentKey(allAbilities.value));
+
+/** Корневые строки каталога: способности без родителя среди видимых одиночных карточек. */
+const rootAbilities = computed(() => abilityTreeService.roots(allAbilities.value));
+
 /** Верхний уровень каталога: секции-группы (с отфильтрованными участниками) и одиночные. */
 const catalogItems = computed<CatalogItem[]>(() => {
   const visibleIds = new Set(allAbilities.value.map((ability) => ability.ruleCode));
@@ -96,25 +106,28 @@ const catalogItems = computed<CatalogItem[]>(() => {
     const members = group.members.filter((member) => visibleIds.has(member.ruleCode));
     if (members.length) items.push({ kind: 'group', group, members });
   }
-  for (const ability of allAbilities.value) {
-    if (!ability.groupCode) items.push({ kind: 'ability', ability });
+  for (const ability of rootAbilities.value) {
+    items.push({ kind: 'ability', ability });
   }
 
   return items;
 });
 
 /**
- * Авто-раскрытие групп при поиске: группа совпавшего участника раскрывается
- * (оверлей к openSet, исчезает при очистке поиска).
+ * Авто-раскрытие при поиске: группа совпавшего участника и родители найденного
+ * улучшения раскрываются (оверлей к openSet, исчезает при очистке поиска).
  */
 const autoOpenSet = computed(() => {
   const result = new Set<string>();
-  const q = typeof appliedFilters.value.q === 'string' ? appliedFilters.value.q.trim() : '';
+  const q = typeof appliedFilters.value.q === 'string' ? appliedFilters.value.q.trim().toLowerCase() : '';
   if (!q) return result;
   for (const ability of allAbilities.value) {
     if (!ability.groupCode) continue;
     const group = props.model.groups.find((entry) => entry.code === ability.groupCode);
     if (group) result.add(group.ruleCode);
+  }
+  for (const code of abilityTreeService.parentCodesForSearch(allAbilities.value, q)) {
+    result.add(code);
   }
 
   return result;
@@ -300,17 +313,16 @@ const surchargeByRuleCode = computed<Map<string, number>>(() => {
           @remove-instance="removeInstance"
           @set-ability-domain="setAbilityDomain"
         />
-        <EditorAbilityRow
+        <BaseAbilityNode
           v-else
           :ability="item.ability"
+          :children-by-parent-key="childrenByParentKey"
           :keywords="keywords"
           :rules="rules"
           :locked-rule-codes="lockedRuleCodes"
-          zone-code="os"
-          zone-label="ОС"
-          :surcharge-amount="surchargeByRuleCode.get(item.ability.ruleCode)"
-          :open="effectiveOpenSet.has(item.ability.ruleCode)"
-          @update:open="setOpen(item.ability.ruleCode, $event)"
+          :surcharge-by-rule-code="surchargeByRuleCode"
+          :open-set="effectiveOpenSet"
+          @update:open="setOpen"
           @set-level="setLevel"
           @set-parameter="setParameter"
           @add-instance="addInstance"

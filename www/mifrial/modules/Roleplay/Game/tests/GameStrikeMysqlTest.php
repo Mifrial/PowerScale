@@ -623,6 +623,7 @@ final class GameStrikeMysqlTest extends TestCase
             'checkAdvantage' => 1,
             'resistancePenetration' => 0,
             'requiredPowerDelta' => 0,
+            'sourceKey' => null,
         ]], $cast['data']['cast']['upgrades']);
         $contents = array_map(
             static fn (MessageRecord $message): string => $message->getContent(),

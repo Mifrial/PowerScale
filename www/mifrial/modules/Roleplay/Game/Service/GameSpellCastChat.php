@@ -9,6 +9,7 @@ use Mifrial\Messages\Chat\Exception\ChatNotFoundException;
 use Mifrial\Messages\Chat\Interface\Service\IChats;
 use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
+use Mifrial\Roleplay\Game\Dto\GameSpellCastAppliedUpgrade;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastPrepared;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastSaturationResult;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
@@ -286,6 +287,10 @@ final class GameSpellCastChat
             $label = '[[rule:' . $upgrade->getRuleCode() . ']]';
             if ($upgrade->getResourceSpend() !== null) {
                 $label .= ' × ' . $upgrade->getValue() . ' (заём)';
+                $cost = $this->borrowCostOf($prepared, $upgrade);
+                if ($cost > 0) {
+                    $label .= ' за ' . $cost . ' ' . $this->plural($cost, 'ману', 'маны', 'маны');
+                }
             } elseif ($upgrade->getRequiredPowerDelta() > 0) {
                 $label .= ' × ' . $upgrade->getValue();
             }
@@ -299,6 +304,28 @@ final class GameSpellCastChat
             $token . ' применяет улучшения: ' . implode(', ', $rows) . '.',
             $attachments,
         );
+    }
+
+    /**
+     * Цена заёма конкретного улучшения по плану списания.
+     *
+     * @param GameSpellCastPrepared $prepared Подготовка.
+     * @param GameSpellCastAppliedUpgrade $upgrade Улучшение.
+     *
+     * @return int Мана.
+     */
+    private function borrowCostOf(GameSpellCastPrepared $prepared, GameSpellCastAppliedUpgrade $upgrade): int
+    {
+        foreach ($prepared->borrowSpends as $plan) {
+            if (
+                $plan['sourceKey'] === $upgrade->getSourceKey()
+                && $plan['steps'] === $upgrade->getValue()
+            ) {
+                return $plan['cost'];
+            }
+        }
+
+        return 0;
     }
 
     /**
