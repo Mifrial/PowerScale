@@ -82,6 +82,49 @@ final class GameSpellCastUpgradeResolution
     }
 
     /**
+     * Суммарный сдвиг используемой мощи от заёма.
+     *
+     * @return int Пункты.
+     */
+    public function getUsedPowerDelta(): int
+    {
+        $total = 0;
+        foreach ($this->applied as $upgrade) {
+            $total += $upgrade->getUsedPowerDelta();
+        }
+
+        return $total;
+    }
+
+    /**
+     * Суммарный сдвиг доступного контроля от заёма.
+     *
+     * @return int Пункты.
+     */
+    public function getAvailableControlDelta(): int
+    {
+        $total = 0;
+        foreach ($this->applied as $upgrade) {
+            $total += $upgrade->getAvailableControlDelta();
+        }
+
+        return $total;
+    }
+
+    /**
+     * Улучшения с заёмом ресурса.
+     *
+     * @return array<int, GameSpellCastAppliedUpgrade> Список.
+     */
+    public function getResourceSpends(): array
+    {
+        return array_values(array_filter(
+            $this->applied,
+            fn (GameSpellCastAppliedUpgrade $upgrade): bool => $upgrade->getResourceSpend() !== null,
+        ));
+    }
+
+    /**
      * Есть улучшение, заменяющее касание дальностью.
      *
      * @return bool true, если каст идёт на расстоянии.

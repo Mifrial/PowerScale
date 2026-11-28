@@ -35,11 +35,29 @@ final class GameSpellCastUpgradeBodyTest extends TestCase
         $parsed = (new GameSpellCastUpgradeBody())->parse([
             ['code' => 'first'],
             ['code' => 'second', 'value' => 2],
+            ['code' => 'third', 'sourceKey' => 'inventory:5', 'value' => 1],
         ]);
 
         self::assertSame([
-            ['code' => 'first', 'value' => null],
-            ['code' => 'second', 'value' => 2],
+            ['code' => 'first', 'value' => null, 'sourceKey' => null],
+            ['code' => 'second', 'value' => 2, 'sourceKey' => null],
+            ['code' => 'third', 'value' => 1, 'sourceKey' => 'inventory:5'],
+        ], $parsed);
+    }
+
+    /**
+     * Строка заёма несёт sourceKey.
+     *
+     * @return void
+     */
+    public function testNormalizesBorrowSource(): void
+    {
+        $parsed = (new GameSpellCastUpgradeBody())->parse([
+            ['code' => 'magic-skin', 'sourceKey' => 'inventory:5', 'value' => 2],
+        ]);
+
+        self::assertSame([
+            ['code' => 'magic-skin', 'value' => 2, 'sourceKey' => 'inventory:5'],
         ], $parsed);
     }
 
@@ -71,6 +89,8 @@ final class GameSpellCastUpgradeBodyTest extends TestCase
         yield 'extra key' => [[['code' => 'first', 'value' => 1, 'other' => 2]]];
         yield 'negative value' => [[['code' => 'first', 'value' => -1]]];
         yield 'float value' => [[['code' => 'first', 'value' => 1.5]]];
+        yield 'empty source' => [[['code' => 'first', 'sourceKey' => '']]];
+        yield 'non-string source' => [[['code' => 'first', 'sourceKey' => 1]]];
         yield 'duplicate code' => [[['code' => 'first'], ['code' => 'first']]];
     }
 }

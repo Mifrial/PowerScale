@@ -141,6 +141,7 @@ const sourceKey = ref('');
 const pathCode = ref('');
 const appliedUpgradeCodes = ref<string[]>([]);
 const appliedUpgradeValues = ref<Record<string, number>>({});
+const appliedUpgradeSources = ref<Record<string, string>>({});
 const activeSpells = ref<ActiveSpell[]>([]);
 const hopOpen = ref(false);
 const hopLastKey = ref<CombatEntityKey | null>(null);
@@ -600,6 +601,61 @@ const casterAp = computed(() => {
 /** Источник-хранилище выбранного источника: у него есть мана и цена каста. */
 const selectedStorage = computed(() => spellCastOptionsService.storageOf(casterVersion.value, sourceKey.value));
 const turnApMax = computed(() => electrochargeService.turnApMax(overview.value, props.rules));
+/** Строки маны для заёма: кожа, кристалл и другие накопители. */
+const borrowSources = computed(() => {
+  const rows = casterVersion.value?.items ?? [];
+
+  return rows
+    .filter((row) => row.mana > 0)
+    .map((row) => {
+      const name = props.rules.find((rule) => rule.code === row.ruleCode)?.name ?? row.ruleCode;
+
+      return {
+        key: `inventory:${row.inventoryId}`,
+        label: `${name} · ${row.mana}/${row.manaMax}`,
+        mana: row.mana,
+      };
+    });
+});
+/** Ходы каста: заём стоит мощь × x × ходы. */
+const borrowTurns = computed(() =>
+  actionPointCost.value > 0 && turnApMax.value > 0 ? Math.ceil(actionPointCost.value / turnApMax.value) : 0,
+);
+const borrowPowerUnits = computed(() => (usedPower.value ? DimensionalNumber.from(usedPower.value).toNumber() : 0));
+/** Максимум шагов заёма с выбранного источника. */
+const borrowMaxValues = computed<Record<string, number>>(() => {
+  const max: Record<string, number> = {};
+  const costPerStep = borrowPowerUnits.value * borrowTurns.value;
+  for (const option of upgradeOptions.value) {
+    if (!option.upgrade.resource_spend) continue;
+    const key = appliedUpgradeSources.value[option.ruleCode] ?? borrowSources.value[0]?.key ?? '';
+    const source = borrowSources.value.find((row) => row.key === key);
+    max[option.ruleCode] = source && costPerStep > 0 ? Math.floor(source.mana / costPerStep) : 0;
+  }
+
+  return max;
+});
+const borrowPowerDelta = computed(() =>
+  spellCastUpgradeService.usedPowerDelta(selectedUpgradeOptions.value, appliedUpgradeValues.value),
+);
+const availableControlDelta = computed(() =>
+  spellCastUpgradeService.availableControlDelta(selectedUpgradeOptions.value, appliedUpgradeValues.value),
+);
+const borrowManaCost = computed(() =>
+  selectedUpgradeOptions.value.reduce(
+    (sum, option) =>
+      option.upgrade.resource_spend
+        ? sum +
+          spellCastUpgradeService.borrowCost(
+            usedPower.value,
+            Math.max(0, Math.floor(appliedUpgradeValues.value[option.ruleCode] ?? 1)),
+            actionPointCost.value,
+            turnApMax.value,
+          )
+        : sum,
+    0,
+  ),
+);
 /**
  * Цена каста в мане: мощь × ceil(Создание в ОД / лимит ОД хода).
  * Каст через электрозаряд ману не тратит: сила уже оплачена поддержанием Генератора.
@@ -763,6 +819,8 @@ const preview = computed(() => {
       targetResistanceAmount: targetResistance.value,
       requiredPowerDelta: requiredPowerDelta.value,
       requiredControlDelta: requiredControlDelta.value,
+      usedPowerDelta: borrowPowerDelta.value,
+      availableControlDelta: availableControlDelta.value,
       resistancePenetration: resistancePenetration.value,
       trainingDifficultyDelta: actionEffectService.resolveForSpellCast(pendingSpellEffects.value, actionPointCost.value)
         .difficultyDelta,
@@ -801,6 +859,7 @@ const castCheckLine = computed(() => {
       resistanceModify: targetResistance.value,
       resistancePenetration: resistancePenetration.value,
       requiredPowerDelta: requiredPowerDelta.value,
+      usedPowerDelta: borrowPowerDelta.value,
       trainingDifficultyDelta: actionEffectService.resolveForSpellCast(pendingSpellEffects.value, actionPointCost.value)
         .difficultyDelta,
     });
@@ -954,6 +1013,25 @@ watch(sourceKey, () => {
 
 watch(upgradeOptions, (options) => {
   appliedUpgradeCodes.value = spellCastUpgradeService.pruneSelected(options, appliedUpgradeCodes.value);
+  const nextSources: Record<string, string> = {};
+  const fallback = borrowSources.value[0]?.key ?? '';
+  for (const option of options) {
+    if (!option.upgrade.resource_spend) continue;
+    if (!appliedUpgradeCodes.value.includes(option.ruleCode)) continue;
+    nextSources[option.ruleCode] = appliedUpgradeSources.value[option.ruleCode] || fallback;
+  }
+  appliedUpgradeSources.value = nextSources;
+});
+
+watch([borrowMaxValues, appliedUpgradeCodes], () => {
+  const next = { ...appliedUpgradeValues.value };
+  for (const code of appliedUpgradeCodes.value) {
+    const max = borrowMaxValues.value[code];
+    if (max !== undefined) {
+      next[code] = Math.min(Math.max(0, Math.floor(next[code] ?? 1)), max);
+    }
+  }
+  appliedUpgradeValues.value = next;
 });
 
 watch(rangeSelected, (range) => {
@@ -1366,7 +1444,11 @@ async function runPhpCast(): Promise<void> {
       ? { target, expectedTargetVersion: gamePhpBattleContext.sheetVersionByKey[targetKey.value] ?? 1 }
       : {}),
     ...(rangeSelected.value && distanceProposal.value ? { distance: distanceProposal.value } : {}),
-    upgrades: spellCastUpgradeService.requestOf(selectedUpgradeOptions.value, appliedUpgradeValues.value),
+    upgrades: spellCastUpgradeService.requestOf(
+      selectedUpgradeOptions.value,
+      appliedUpgradeValues.value,
+      appliedUpgradeSources.value,
+    ),
     ...(chargeSustain.value ? { chargeSpellId: chargeSustain.value.id } : {}),
   };
   const result = await getGameApi().castSpell(request);
@@ -1452,7 +1534,11 @@ async function runPhpTouchCast(caster: CombatEntityKey): Promise<void> {
       value: power,
     },
     ...(target ? { spellTarget: target } : {}),
-    upgrades: spellCastUpgradeService.requestOf(selectedUpgradeOptions.value, appliedUpgradeValues.value),
+    upgrades: spellCastUpgradeService.requestOf(
+      selectedUpgradeOptions.value,
+      appliedUpgradeValues.value,
+      appliedUpgradeSources.value,
+    ),
     ...(chargeSustain.value ? { chargeSpellId: chargeSustain.value.id } : {}),
   };
 
@@ -2385,7 +2471,10 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
             <SpellCastUpgradeList
               v-model="appliedUpgradeCodes"
               v-model:parameter-values="appliedUpgradeValues"
+              v-model:source-values="appliedUpgradeSources"
               :options="upgradeOptions"
+              :sources="borrowSources"
+              :max-values="borrowMaxValues"
               class="mb-3"
             >
               <v-autocomplete
@@ -2549,6 +2638,7 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
               <template v-if="selectedStorage && !chargeSustain">
                 · Мана: {{ manaCost }} / {{ selectedStorage.mana }}
               </template>
+              <template v-if="borrowManaCost > 0"> · Заём: {{ borrowManaCost }} маны </template>
             </div>
             <div v-if="turnApMax < 1" class="text-caption text-warning mt-1">
               Лимит ОД 0 — персонаж не может действовать. Передайте ход.

@@ -131,8 +131,8 @@ final class GameSpellCastBodyTest extends TestCase
         ]));
 
         self::assertSame([
-            ['code' => 'first', 'value' => null],
-            ['code' => 'second', 'value' => 2],
+            ['code' => 'first', 'value' => null, 'sourceKey' => null],
+            ['code' => 'second', 'value' => 2, 'sourceKey' => null],
         ], $body['upgrades']);
     }
 

@@ -46,7 +46,7 @@ final class GameSpellCastUpgrades
      * @param array<string, mixed> $abilityLevels Уровни способностей.
      * @param string $spellCode Заклинание.
      * @param string $pathCode Путь каста.
-     * @param array<int, array{code: string, value: int|null}> $selected Выбранные улучшения.
+     * @param array<int, array{code: string, value: int|null, sourceKey?: string|null}> $selected Выбранные улучшения.
      * @param array<int, string>|null $recordedCodes Коды улучшений записи источника; null — каст по изученным.
      *
      * @return GameSpellCastUpgradeResolution Разрешение.
@@ -100,7 +100,16 @@ final class GameSpellCastUpgrades
             }
 
             $value = $this->valueOf($upgrade, $row['value'] ?? null);
-            $applied[] = $this->appliedOf($rule, $upgrade, $value);
+            $sourceKey = $row['sourceKey'] ?? null;
+            if ($upgrade->getResourceSpend() !== null) {
+                if (!is_string($sourceKey) || $sourceKey === '') {
+                    throw new GameInvalidException('Game spell borrow source is missing');
+                }
+            } elseif ($sourceKey !== null) {
+                throw new GameInvalidException('Game spell borrow source is not allowed');
+            }
+
+            $applied[] = $this->appliedOf($rule, $upgrade, $value, $sourceKey);
 
             $advantage = $upgrade->getCheckAdvantage() ?? 0;
             if ($advantage !== 0) {
@@ -229,7 +238,7 @@ final class GameSpellCastUpgrades
             throw new GameInvalidException('Game spell upgrade is not recorded');
         }
 
-        if ($parent !== null && $parent !== '' && $parent !== $spellCode) {
+        if (!$upgrade->isAnySpell() && $parent !== null && $parent !== '' && $parent !== $spellCode) {
             throw new GameInvalidException('Game spell upgrade belongs to another spell');
         }
 
@@ -286,6 +295,10 @@ final class GameSpellCastUpgrades
     ): void {
         $this->assertSpellKeywords($slice, $upgrade, $spellCode);
         $this->assertRangeApplicable($slice, $upgrade, $spellCode);
+        if ($upgrade->isAnySpell()) {
+            return;
+        }
+
         if ($parent !== null && $parent !== '') {
             if ($parent !== $spellCode) {
                 throw new GameInvalidException('Game spell upgrade belongs to another spell');
@@ -407,6 +420,10 @@ final class GameSpellCastUpgrades
             throw new GameInvalidException('Game spell upgrade value is invalid');
         }
 
+        if ($upgrade->getResourceSpend() !== null) {
+            return $value ?? 1;
+        }
+
         if ($upgrade->getResistancePenetrationPerStep() === null && $upgrade->getRange() === null) {
             if ($value !== null && $value !== 0) {
                 throw new GameInvalidException('Game spell upgrade value is not allowed');
@@ -436,6 +453,7 @@ final class GameSpellCastUpgrades
         CharacterResolvedRule $rule,
         SpellUpgrade $upgrade,
         int $value,
+        ?string $sourceKey = null,
     ): GameSpellCastAppliedUpgrade {
         $perStep = $upgrade->getResistancePenetrationPerStep();
         $range = $upgrade->getRange();
@@ -453,6 +471,8 @@ final class GameSpellCastUpgrades
             $range === null ? 0 : $range->getControlBase(),
             $range !== null,
             $upgrade->isStatePermanence(),
+            $upgrade->getResourceSpend(),
+            $sourceKey,
         );
     }
 }

@@ -4,11 +4,15 @@ import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/Dimension
 export interface SpellCastResolveInput {
   spellCode: string;
   usedPower: DimensionalNumberValue;
+  /** Сдвиг используемой мощи от заёма ресурса. */
+  usedPowerDelta?: number;
   /** Дополнительные шаги Требуемой мощи от модификатора каста. */
   requiredPowerDelta?: number;
   /** Добавка к Требуемому контролю от модификатора каста (дальность). */
   requiredControlDelta?: number;
   availableControl: DimensionalNumberValue;
+  /** Сдвиг доступного контроля от заёма ресурса (обычно отрицательный). */
+  availableControlDelta?: number;
   parameterValues: Record<string, DimensionalNumberValue>;
   hasTarget: boolean;
   /** Явный тип урона для resistance (тест); иначе из `spell.damage`. */

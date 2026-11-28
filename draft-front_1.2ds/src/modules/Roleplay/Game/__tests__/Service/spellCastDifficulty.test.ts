@@ -229,6 +229,26 @@ describe('SpellCastDifficultyService', () => {
     expect(result.difficulty).toEqual({ base: 5, size: 0 });
   });
 
+  it('заём поднимает используемую мощь и ухудшает контроль', () => {
+    const spell = spellRule('borrow-bolt', 'arcane', { base: 3, size: 0 }, { base: 3, size: 0 }, true);
+    const result = spellCastDifficultyService.computeForSpell(
+      {
+        spellCode: 'borrow-bolt',
+        usedPower: { base: 5, size: 0 },
+        usedPowerDelta: 2,
+        availableControl: { base: 3, size: 0 },
+        availableControlDelta: -1,
+        parameterValues: {},
+        hasTarget: true,
+      },
+      [spell, ARCANE],
+    );
+
+    expect(result.powerShortage).toBe(-4);
+    expect(result.controlShortage).toBe(1);
+    expect(result.difficulty).toEqual({ base: 4, size: 0 });
+  });
+
   it('без resisted_by_magic сопротивление цели не влияет на сложность', () => {
     const spell = spellRule('discharge', 'electricity', { base: 3, size: 0 }, { base: 3, size: 0 });
     const result = spellCastDifficultyService.computeForSpell(

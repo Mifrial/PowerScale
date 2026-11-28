@@ -53,12 +53,15 @@ final class GameSpellCastView
                 'roll' => $check['roll'],
                 'castOk' => $check['castOk'],
                 'upgrades' => $this->upgrades($prepared),
+                'usedPower' => $this->pair($prepared->usedPower),
+                'usedPowerAtStart' => $this->pair($prepared->usedPowerAtStart),
             ],
             'saturation' => $this->saturationOf($plan, $saturation),
             'deviation' => $deviation,
             'nextCast' => $nextCast,
             'spent' => $prepared->spent,
             'mana' => $prepared->manaSpend,
+            'borrow' => $prepared->borrowSpends,
             'caster' => [
                 'type' => $prepared->casterKind,
                 'id' => $prepared->casterId,
@@ -129,7 +132,8 @@ final class GameSpellCastView
      *     actionPointDelta: int,
      *     checkAdvantage: int,
      *     resistancePenetration: int,
-     *     requiredPowerDelta: int
+     *     requiredPowerDelta: int,
+     *     sourceKey: string|null
      * }> Улучшения.
      */
     private function upgrades(GameSpellCastPrepared $prepared): array
@@ -144,6 +148,7 @@ final class GameSpellCastView
                 'checkAdvantage' => $upgrade->getCheckAdvantage(),
                 'resistancePenetration' => $upgrade->getResistancePenetration(),
                 'requiredPowerDelta' => $upgrade->getRequiredPowerDelta(),
+                'sourceKey' => $upgrade->getSourceKey(),
             ];
         }
 

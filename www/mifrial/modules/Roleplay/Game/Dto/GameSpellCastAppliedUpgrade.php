@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Dto;
 
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellChain;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellUpgradeResourceSpend;
 
 /**
  * Применённое улучшение каста.
@@ -25,6 +26,8 @@ final class GameSpellCastAppliedUpgrade
      * @param int $requiredControlDelta Добавка Требуемого контроля.
      * @param bool $range Дальность вместо касания.
      * @param bool $statePermanence Состояние остаётся после срока.
+     * @param SpellUpgradeResourceSpend|null $resourceSpend Заём ресурса или null.
+     * @param string|null $sourceKey Строка-источник заёма.
      *
      * @return void
      */
@@ -40,6 +43,8 @@ final class GameSpellCastAppliedUpgrade
         private readonly int $requiredControlDelta = 0,
         private readonly bool $range = false,
         private readonly bool $statePermanence = false,
+        private readonly ?SpellUpgradeResourceSpend $resourceSpend = null,
+        private readonly ?string $sourceKey = null,
     ) {
     }
 
@@ -151,5 +156,53 @@ final class GameSpellCastAppliedUpgrade
     public function isStatePermanence(): bool
     {
         return $this->statePermanence;
+    }
+
+    /**
+     * Заём ресурса.
+     *
+     * @return SpellUpgradeResourceSpend|null Форма или null.
+     */
+    public function getResourceSpend(): ?SpellUpgradeResourceSpend
+    {
+        return $this->resourceSpend;
+    }
+
+    /**
+     * Строка-источник заёма.
+     *
+     * @return string|null Ключ или null.
+     */
+    public function getSourceKey(): ?string
+    {
+        return $this->sourceKey;
+    }
+
+    /**
+     * Пункты используемой мощи от заёма.
+     *
+     * @return int Число.
+     */
+    public function getUsedPowerDelta(): int
+    {
+        if ($this->resourceSpend === null) {
+            return 0;
+        }
+
+        return $this->value * $this->resourceSpend->getPowerPerSpend();
+    }
+
+    /**
+     * Пункты доступного контроля от заёма.
+     *
+     * @return int Число.
+     */
+    public function getAvailableControlDelta(): int
+    {
+        if ($this->resourceSpend === null) {
+            return 0;
+        }
+
+        return $this->value * $this->resourceSpend->getControlPerSpend();
     }
 }

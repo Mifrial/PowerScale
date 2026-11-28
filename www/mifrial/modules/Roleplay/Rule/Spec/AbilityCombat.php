@@ -19,6 +19,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellSaturation;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellTouch;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellUpgrade;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellUpgradeRange;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellUpgradeResourceSpend;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\StrikeUpgrade;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\StrikeUpgradeMode;
 use Mifrial\Roleplay\Rule\Exception\RuleSpecShapeException;
@@ -213,6 +214,11 @@ final class AbilityCombat
             throw new RuleSpecShapeException('spell_upgrade.range');
         }
 
+        $resourceSpend = self::upgradeResourceSpend($row);
+        if ($resourceSpend !== null && ($penetration !== null || $range !== null)) {
+            throw new RuleSpecShapeException('spell_upgrade.resource_spend');
+        }
+
         return new SpellUpgrade(
             SpecShape::int($row, 'action_point_delta'),
             self::chargeCap($row),
@@ -224,7 +230,39 @@ final class AbilityCombat
             SpecShape::optionalString($row, 'check_advantage_source'),
             $range,
             SpecShape::bool($row, 'state_permanence'),
+            SpecShape::bool($row, 'any_spell'),
+            $resourceSpend,
         );
+    }
+
+    /**
+     * Заём ресурса предмета за шаги улучшения.
+     *
+     * @param array<string, mixed> $row Строка улучшения.
+     *
+     * @return SpellUpgradeResourceSpend|null Форма или null.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function upgradeResourceSpend(array $row): ?SpellUpgradeResourceSpend
+    {
+        $resource = SpecShape::object($row, 'resource_spend');
+        if ($resource === null) {
+            return null;
+        }
+
+        $kind = SpecShape::string($resource, 'resource_kind');
+        if ($kind !== 'item_mana') {
+            throw new RuleSpecShapeException('spell_upgrade.resource_spend');
+        }
+
+        $power = SpecShape::int($resource, 'power_per_spend');
+        $control = SpecShape::int($resource, 'control_per_spend');
+        if ($power < 1 || $control > 0) {
+            throw new RuleSpecShapeException('spell_upgrade.resource_spend');
+        }
+
+        return new SpellUpgradeResourceSpend($kind, $power, $control);
     }
 
     /**

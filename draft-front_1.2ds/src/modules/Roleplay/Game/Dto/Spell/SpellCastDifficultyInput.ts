@@ -6,10 +6,14 @@ export interface SpellCastDifficultyInput {
   /** Дополнительные шаги Требуемой мощи от выбранного модификатора каста. */
   requiredPowerDelta?: number;
   usedPower: DimensionalNumberValue;
+  /** Сдвиг используемой мощи от заёма ресурса. */
+  usedPowerDelta?: number;
   requiredControl: DimensionalNumberValue;
   /** Добавка к Требуемому контролю от выбранного модификатора каста (дальность). */
   requiredControlDelta?: number;
   availableControl: DimensionalNumberValue;
+  /** Сдвиг доступного контроля от заёма ресурса (обычно отрицательный). */
+  availableControlDelta?: number;
   /** Итоговое сопротивление магии цели, если заклинание помечено `resisted_by_magic`. */
   resistanceModify?: number;
   /** Сколько единиц сопротивления игнорируется выбранным модификатором каста. */

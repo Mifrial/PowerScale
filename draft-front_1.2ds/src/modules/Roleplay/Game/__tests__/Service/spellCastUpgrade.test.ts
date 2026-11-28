@@ -421,3 +421,76 @@ describe('SpellCastUpgradeService', () => {
     ]);
   });
 });
+
+const magicSkin: Rule = {
+  mechanics: [],
+  id: null,
+  code: 'magic-skin',
+  type: 'ability',
+  name: 'Волшебная кожа',
+  description: '',
+  spaceId: 1,
+  spec: {
+    type: 'trait',
+    zones: { os: { kind: 'array', levels_cost: [2] } },
+    requirements: [],
+    grants: [],
+    parent_ability_code: null,
+    spell_upgrade: {
+      action_point_delta: 0,
+      any_spell: true,
+      any_path: false,
+      keyword_codes: [],
+      state_permanence: false,
+      resource_spend: { resource_kind: 'item_mana', power_per_spend: 2, control_per_spend: -1 },
+    },
+  },
+  createdAt: 1,
+};
+
+describe('SpellCastUpgradeService — заём маны', () => {
+  it('any_spell доступен без родителя и домена', () => {
+    const abilities = [{ ruleCode: 'magic-skin', level: 1, domainCode: '' }];
+
+    expect(
+      spellCastUpgradeService
+        .listApplicable(abilities, 'arcanist', 'lightning-strike', [magicSkin])
+        .map((item) => item.ruleCode),
+    ).toEqual(['magic-skin']);
+  });
+
+  it('считает сдвиг мощи, контроля и стоимость заёма', () => {
+    const selected = spellCastUpgradeService.selectedOf(
+      spellCastUpgradeService.listApplicable(
+        [{ ruleCode: 'magic-skin', level: 1, domainCode: '' }],
+        'arcanist',
+        'lightning-strike',
+        [magicSkin],
+      ),
+      ['magic-skin'],
+    );
+
+    expect(spellCastUpgradeService.usedPowerDelta(selected, { 'magic-skin': 2 })).toBe(4);
+    expect(spellCastUpgradeService.availableControlDelta(selected, { 'magic-skin': 2 })).toBe(-2);
+    expect(spellCastUpgradeService.borrowCost({ base: 5, size: 0 }, 1, 1, 1)).toBe(5);
+    expect(spellCastUpgradeService.borrowCost({ base: 5, size: 0 }, 2, 2, 1)).toBe(20);
+    expect(spellCastUpgradeService.borrowCost({ base: 5, size: 0 }, 3, 3, 1)).toBe(45);
+    expect(spellCastUpgradeService.chipLabel(selected[0]!, 2)).toContain('заём × 2');
+  });
+
+  it('передаёт sourceKey и x в запрос', () => {
+    const selected = spellCastUpgradeService.selectedOf(
+      spellCastUpgradeService.listApplicable(
+        [{ ruleCode: 'magic-skin', level: 1, domainCode: '' }],
+        'arcanist',
+        'lightning-strike',
+        [magicSkin],
+      ),
+      ['magic-skin'],
+    );
+
+    expect(spellCastUpgradeService.requestOf(selected, { 'magic-skin': 2 }, { 'magic-skin': 'inventory:5' })).toEqual([
+      { code: 'magic-skin', sourceKey: 'inventory:5', value: 2 },
+    ]);
+  });
+});

@@ -2170,7 +2170,7 @@ export class RuleValidationService {
   private validateSpellUpgrade(rule: Rule, spec: AbilitySpec, rules: Rule[]): AbilityStructureError[] {
     if (spec.type === 'group' || !spec.spell_upgrade) return [];
     const errors: AbilityStructureError[] = [];
-    if (!spec.parent_ability_code && spec.multiple !== true) {
+    if (!spec.parent_ability_code && spec.multiple !== true && spec.spell_upgrade.any_spell !== true) {
       errors.push({
         ruleName: rule.name,
         ruleCode: rule.code,
@@ -2179,7 +2179,7 @@ export class RuleValidationService {
 
       return errors;
     }
-    if (spec.parent_ability_code) {
+    if (spec.parent_ability_code && spec.spell_upgrade.any_spell !== true) {
       const parent = rules.find((entry) => entry.code === spec.parent_ability_code && entry.type === 'ability');
       const parentSpec = parent?.spec as AbilitySpec | undefined;
       if (!parentSpec || parentSpec.type !== 'spell') {
@@ -2214,6 +2214,37 @@ export class RuleValidationService {
         ruleCode: rule.code,
         message: 'пробивание сопротивления за шаг должно быть целым числом больше нуля',
       });
+    }
+    const resourceSpend = spec.spell_upgrade.resource_spend;
+    if (resourceSpend) {
+      if (resourceSpend.resource_kind !== 'item_mana') {
+        errors.push({
+          ruleName: rule.name,
+          ruleCode: rule.code,
+          message: 'заём поддерживает только ману предмета',
+        });
+      }
+      if (!Number.isInteger(resourceSpend.power_per_spend) || resourceSpend.power_per_spend < 1) {
+        errors.push({
+          ruleName: rule.name,
+          ruleCode: rule.code,
+          message: 'заём требует целую прибавку мощи ≥ 1',
+        });
+      }
+      if (!Number.isInteger(resourceSpend.control_per_spend) || resourceSpend.control_per_spend > 0) {
+        errors.push({
+          ruleName: rule.name,
+          ruleCode: rule.code,
+          message: 'заём требует целый штраф контроля ≤ 0',
+        });
+      }
+      if (spec.spell_upgrade.resistance_penetration_per_step !== undefined || spec.spell_upgrade.range !== undefined) {
+        errors.push({
+          ruleName: rule.name,
+          ruleCode: rule.code,
+          message: 'заём не сочетается с пробитием или дальностью',
+        });
+      }
     }
     const chain = spec.spell_upgrade.chain;
     if (!chain) return errors;

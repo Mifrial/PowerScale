@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastPrepared;
+use Mifrial\Roleplay\Game\Dto\GameSpellCastUpgradeResolution;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 
@@ -100,6 +101,71 @@ final class GameSpellMana
     }
 
     /**
+     * Планы заёма маны предметов.
+     *
+     * @param array<string, mixed> $sheet Лист кастера.
+     * @param CharacterRuleSlice $slice Срез ревизии.
+     * @param GameSpellCastUpgradeResolution $upgrades Выбранные улучшения.
+     * @param CharacteristicNumber $power Используемая мощь до заёма.
+     * @param int $spent Создание в ОД.
+     * @param string $turnCode Код ресурса хода.
+     *
+     * @return list<array{sourceKey: string, cost: int, before: int, after: int, steps: int}> Планы.
+     *
+     * @throws GameInvalidException Если источника нет, ОД нулевые или маны мало.
+     */
+    public function borrowPlans(
+        array $sheet,
+        CharacterRuleSlice $slice,
+        GameSpellCastUpgradeResolution $upgrades,
+        CharacteristicNumber $power,
+        int $spent,
+        string $turnCode,
+    ): array {
+        $limit = $turnCode === ''
+            ? 0
+            : $this->charge->turnLimit($sheet, $slice, $turnCode);
+        $plans = [];
+        foreach ($upgrades->getResourceSpends() as $upgrade) {
+            $resource = $upgrade->getResourceSpend();
+            $sourceKey = $upgrade->getSourceKey();
+            $steps = $upgrade->getValue();
+            if ($resource === null || $sourceKey === null || $steps <= 0) {
+                continue;
+            }
+
+            if ($resource->getResourceKind() !== 'item_mana') {
+                throw new GameInvalidException('Game spell borrow resource is not supported');
+            }
+
+            if ($spent <= 0 || $limit <= 0) {
+                throw new GameInvalidException('Game spell borrow requires action cost');
+            }
+
+            $row = $this->row($sheet, $sourceKey);
+            if ($row === null) {
+                throw new GameInvalidException('Game spell borrow source is missing');
+            }
+
+            $before = is_int($row['mana'] ?? null) ? $row['mana'] : 0;
+            $cost = $this->cost($power, $spent, $limit) * $steps;
+            if ($cost > $before) {
+                throw new GameInvalidException('Game spell borrow mana is not enough');
+            }
+
+            $plans[] = [
+                'sourceKey' => $sourceKey,
+                'cost' => $cost,
+                'before' => $before,
+                'after' => $before - $cost,
+                'steps' => $steps,
+            ];
+        }
+
+        return $plans;
+    }
+
+    /**
      * Операции листа для списания маны.
      *
      * @param GameSpellCastPrepared $prepared Подготовка.
@@ -110,22 +176,36 @@ final class GameSpellMana
      */
     public function spendOperations(GameSpellCastPrepared $prepared): array
     {
-        $plan = $prepared->manaSpend;
-        if ($plan === null) {
-            return [];
+        /** @var array<string, int> $costs */
+        $costs = [];
+        if ($prepared->manaSpend !== null) {
+            $costs[$prepared->manaSpend['sourceKey']] = ($costs[$prepared->manaSpend['sourceKey']] ?? 0)
+                + $prepared->manaSpend['cost'];
+        }
+        foreach ($prepared->borrowSpends as $plan) {
+            $costs[$plan['sourceKey']] = ($costs[$plan['sourceKey']] ?? 0) + $plan['cost'];
         }
 
-        $row = $this->row($prepared->casterSheet, $plan['sourceKey']);
-        if ($row === null) {
-            throw new GameInvalidException('Game spell mana source is missing');
+        $operations = [];
+        foreach ($costs as $sourceKey => $cost) {
+            if ($cost <= 0) {
+                continue;
+            }
+
+            $row = $this->row($prepared->casterSheet, $sourceKey);
+            if ($row === null) {
+                throw new GameInvalidException('Game spell mana source is missing');
+            }
+
+            $before = is_int($row['mana'] ?? null) ? $row['mana'] : 0;
+            if ($cost > $before) {
+                throw new GameInvalidException('Game spell mana is not enough');
+            }
+
+            $operations = [...$operations, ...$this->operation($sourceKey, $cost)];
         }
 
-        $before = is_int($row['mana'] ?? null) ? $row['mana'] : 0;
-        if ($plan['cost'] > $before) {
-            throw new GameInvalidException('Game spell mana is not enough');
-        }
-
-        return $this->operation($plan['sourceKey'], $plan['cost']);
+        return $operations;
     }
 
     /**

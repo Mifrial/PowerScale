@@ -99,6 +99,9 @@ final class GameSpellCastChat
     private function manaText(GameSpellCastPrepared $prepared): string
     {
         $cost = $prepared->manaSpend['cost'] ?? 0;
+        foreach ($prepared->borrowSpends as $plan) {
+            $cost += $plan['cost'];
+        }
         if ($cost <= 0) {
             return '';
         }
@@ -281,7 +284,9 @@ final class GameSpellCastChat
         $rows = [];
         foreach ($prepared->upgrades->getApplied() as $upgrade) {
             $label = '[[rule:' . $upgrade->getRuleCode() . ']]';
-            if ($upgrade->getRequiredPowerDelta() > 0) {
+            if ($upgrade->getResourceSpend() !== null) {
+                $label .= ' × ' . $upgrade->getValue() . ' (заём)';
+            } elseif ($upgrade->getRequiredPowerDelta() > 0) {
                 $label .= ' × ' . $upgrade->getValue();
             }
 

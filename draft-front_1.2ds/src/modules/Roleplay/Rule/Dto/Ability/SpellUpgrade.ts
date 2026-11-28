@@ -25,5 +25,13 @@ export interface SpellUpgrade {
   range?: { power_per_step: number; control_base: number };
   /** Состояние остаётся после срока заклинания (постоянно). */
   state_permanence?: boolean;
+  /** Улучшение подходит к любому заклинанию, без родителя и домена. */
+  any_spell?: boolean;
+  /** Заём маны предмета: мощь растёт, контроль ухудшается за каждый шаг. */
+  resource_spend?: {
+    resource_kind: 'item_mana';
+    power_per_spend: number;
+    control_per_spend: number;
+  };
   chain?: SpellChain;
 }

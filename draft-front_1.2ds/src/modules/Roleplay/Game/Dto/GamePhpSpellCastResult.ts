@@ -13,6 +13,7 @@ export interface GamePhpSpellCastAppliedUpgrade {
   checkAdvantage: number;
   resistancePenetration: number;
   requiredPowerDelta: number;
+  sourceKey?: string | null;
 }
 
 /** Одна цель взрыва в ответе каста. */
@@ -57,7 +58,11 @@ export interface GamePhpSpellCastResult {
     roll: Record<string, unknown> | null;
     castOk?: boolean;
     upgrades?: GamePhpSpellCastAppliedUpgrade[];
+    usedPower?: DimensionalNumberValue;
+    usedPowerAtStart?: DimensionalNumberValue;
   };
+  /** Заём маны предметов: отдельные планы списания. */
+  borrow?: { sourceKey: string; cost: number; before: number; after: number; steps: number }[] | null;
   saturation?: GamePhpSpellCastSaturation | null;
   deviation?: GamePhpSpellDeviation | null;
   burst?: GamePhpSpellCastBurstRow[] | null;

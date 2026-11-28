@@ -22,6 +22,8 @@ final class SpellUpgrade
      * @param string|null $checkAdvantageSource Источник преимущества; одинаковый — одно преимущество.
      * @param SpellUpgradeRange|null $range Замена касания дальностью.
      * @param bool $statePermanence Состояние остаётся после срока заклинания.
+     * @param bool $anySpell Улучшение подходит к любому заклинанию.
+     * @param SpellUpgradeResourceSpend|null $resourceSpend Заём ресурса предмета.
      *
      * @return void
      */
@@ -36,6 +38,8 @@ final class SpellUpgrade
         private readonly ?string $checkAdvantageSource = null,
         private readonly ?SpellUpgradeRange $range = null,
         private readonly bool $statePermanence = false,
+        private readonly bool $anySpell = false,
+        private readonly ?SpellUpgradeResourceSpend $resourceSpend = null,
     ) {
     }
 
@@ -137,5 +141,25 @@ final class SpellUpgrade
     public function isStatePermanence(): bool
     {
         return $this->statePermanence;
+    }
+
+    /**
+     * Улучшение подходит к любому заклинанию.
+     *
+     * @return bool true, если any_spell.
+     */
+    public function isAnySpell(): bool
+    {
+        return $this->anySpell;
+    }
+
+    /**
+     * Заём ресурса предмета.
+     *
+     * @return SpellUpgradeResourceSpend|null Форма или null.
+     */
+    public function getResourceSpend(): ?SpellUpgradeResourceSpend
+    {
+        return $this->resourceSpend;
     }
 }

@@ -47,7 +47,8 @@ export class SpellCastUpgradeService {
         !spec.spell_upgrade.resistance_penetration_per_step &&
         !spec.spell_upgrade.range &&
         !spec.spell_upgrade.state_permanence &&
-        !spec.spell_upgrade.chain
+        !spec.spell_upgrade.chain &&
+        !spec.spell_upgrade.resource_spend
       ) {
         continue;
       }
@@ -79,7 +80,7 @@ export class SpellCastUpgradeService {
       const spec = this.upgradeSpec(rule);
       if (!rule || !spec) continue;
       const parent = spec.parent_ability_code;
-      if (parent && parent !== spellCode) continue;
+      if (parent && parent !== spellCode && spec.spell_upgrade.any_spell !== true) continue;
       if (!this.matchesKeywords(spec, spellCode, rules, keywords)) continue;
       if (spec.spell_upgrade.range && !this.isTouchSpell(spellCode, rules)) continue;
       if (spec.spell_upgrade.resistance_penetration_per_step && !this.spellUsesMagicResistance(spellCode, rules)) {
@@ -91,7 +92,8 @@ export class SpellCastUpgradeService {
         !spec.spell_upgrade.resistance_penetration_per_step &&
         !spec.spell_upgrade.range &&
         !spec.spell_upgrade.state_permanence &&
-        !spec.spell_upgrade.chain
+        !spec.spell_upgrade.chain &&
+        !spec.spell_upgrade.resource_spend
       ) {
         continue;
       }
@@ -130,9 +132,20 @@ export class SpellCastUpgradeService {
     return !option.upgrade.charge_cap;
   }
 
-  /** Запрос улучшений: value уходит только для улучшения с шагами (пробитие или дальность). */
-  requestOf(selected: SpellCastUpgradeOption[], values: Readonly<Record<string, number>>): GamePhpSpellCastUpgrade[] {
+  /** Запрос улучшений: value уходит только для улучшения с шагами, sourceKey — для заёма. */
+  requestOf(
+    selected: SpellCastUpgradeOption[],
+    values: Readonly<Record<string, number>>,
+    sources: Readonly<Record<string, string>> = {},
+  ): GamePhpSpellCastUpgrade[] {
     return selected.map((option) => {
+      if (option.upgrade.resource_spend) {
+        return {
+          code: option.ruleCode,
+          sourceKey: sources[option.ruleCode] ?? '',
+          value: this.parameterValue(option, values),
+        };
+      }
       if (!option.upgrade.resistance_penetration_per_step && !option.upgrade.range) {
         return { code: option.ruleCode };
       }
@@ -169,6 +182,9 @@ export class SpellCastUpgradeService {
     }
     if (option.upgrade.range) {
       bits.push(`дальность ${parameterValue} ипари`);
+    }
+    if (option.upgrade.resource_spend) {
+      bits.push(`заём × ${parameterValue}`);
     }
     if (option.upgrade.state_permanence) {
       bits.push('постоянно');
@@ -208,6 +224,38 @@ export class SpellCastUpgradeService {
     return selected.reduce((sum, option) => sum + (option.upgrade.range?.control_base ?? 0), 0);
   }
 
+  /** Сдвиг используемой мощи от заёма: `power_per_spend × x`. */
+  usedPowerDelta(selected: SpellCastUpgradeOption[], values: Readonly<Record<string, number>>): number {
+    return selected.reduce(
+      (sum, option) =>
+        sum + this.parameterValue(option, values) * (option.upgrade.resource_spend?.power_per_spend ?? 0),
+      0,
+    );
+  }
+
+  /** Сдвиг доступного контроля от заёма: `control_per_spend × x` (обычно отрицательный). */
+  availableControlDelta(selected: SpellCastUpgradeOption[], values: Readonly<Record<string, number>>): number {
+    return selected.reduce(
+      (sum, option) =>
+        sum + this.parameterValue(option, values) * (option.upgrade.resource_spend?.control_per_spend ?? 0),
+      0,
+    );
+  }
+
+  /** Цена заёма: мощь до заёма × `x` × ходы. */
+  borrowCost(
+    power: { base: number; size: number } | null,
+    steps: number,
+    creationAp: number,
+    turnApMax: number,
+  ): number {
+    if (!power || steps <= 0 || creationAp <= 0 || turnApMax <= 0) {
+      return 0;
+    }
+
+    return power.base * 2 ** power.size * steps * Math.ceil(creationAp / turnApMax);
+  }
+
   /** Дальность заменяет касание: каст становится целевым. */
   hasRange(selected: SpellCastUpgradeOption[]): boolean {
     return selected.some((option) => option.upgrade.range !== undefined);
@@ -243,13 +291,12 @@ export class SpellCastUpgradeService {
   }
 
   private parameterValue(option: SpellCastUpgradeOption, values: Readonly<Record<string, number>>): number {
-    if (!option.upgrade.resistance_penetration_per_step && !option.upgrade.range) {
+    if (!option.upgrade.resistance_penetration_per_step && !option.upgrade.range && !option.upgrade.resource_spend) {
       return 0;
     }
 
     return Math.max(0, Math.floor(values[option.ruleCode] ?? 1));
   }
-
   /** Дальность заменяет касание, поэтому нужен касательный способ доставки. */
   private isTouchSpell(spellCode: string, rules: Rule[]): boolean {
     const rule = rules.find((entry) => entry.code === spellCode && entry.type === 'ability');
@@ -313,6 +360,10 @@ export class SpellCastUpgradeService {
     spellCode: string,
     rules: Rule[],
   ): boolean {
+    if (spec.spell_upgrade.any_spell === true) {
+      return true;
+    }
+
     const parent = spec.parent_ability_code;
     if (parent) {
       if (parent !== spellCode) {

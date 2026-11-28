@@ -37,6 +37,7 @@ final class GameSpellCastPrepared
      *     Цель эффекта: заклинания или касания.
      * @param array<string, int|array{base: int, size: int}> $parameters Активационные параметры.
      * @param CharacteristicNumber $usedPower Используемая мощь.
+     * @param CharacteristicNumber $usedPowerAtStart Используемая мощь до заёма.
      * @param string $sourceKey Ключ источника мощи.
      * @param DimensionalNumber $spellPower Мощь заклинания для урона.
      * @param DimensionalNumber $requiredPower Требуемая мощь.
@@ -53,6 +54,7 @@ final class GameSpellCastPrepared
      * @param string|null $chargeSpellCode Код заклинания-держателя заряда.
      * @param array{stateCode: string, sourceKey: string, amount: int}|null $chargeSpend План траты заряда.
      * @param array{sourceKey: string, cost: int, before: int, after: int}|null $manaSpend План траты маны.
+     * @param list<array{sourceKey: string, cost: int, before: int, after: int, steps: int}> $borrowSpends Планы заёма.
      *
      * @return void
      */
@@ -72,6 +74,7 @@ final class GameSpellCastPrepared
         public readonly ?array $damageTarget,
         public readonly array $parameters,
         public readonly CharacteristicNumber $usedPower,
+        public readonly CharacteristicNumber $usedPowerAtStart,
         public readonly string $sourceKey,
         public readonly DimensionalNumber $spellPower,
         public readonly DimensionalNumber $requiredPower,
@@ -88,6 +91,7 @@ final class GameSpellCastPrepared
         public readonly ?string $chargeSpellCode = null,
         public readonly ?array $chargeSpend = null,
         public readonly ?array $manaSpend = null,
+        public readonly array $borrowSpends = [],
     ) {
     }
 }

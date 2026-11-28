@@ -26,7 +26,7 @@ final class GameSpellTouchBodyTest extends TestCase
         $parsed = (new GameSpellTouchBody())->parse($raw);
 
         self::assertNotNull($parsed);
-        self::assertSame([['code' => 'piercing', 'value' => 2]], $parsed['upgrades']);
+        self::assertSame([['code' => 'piercing', 'value' => 2, 'sourceKey' => null]], $parsed['upgrades']);
     }
 
     /**

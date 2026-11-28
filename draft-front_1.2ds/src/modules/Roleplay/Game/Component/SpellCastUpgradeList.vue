@@ -8,11 +8,18 @@ const props = defineProps<{
   options: SpellCastUpgradeOption[];
   modelValue: string[];
   parameterValues: Record<string, number>;
+  /** Строки `sheet.items` с маной для заёма. */
+  sources?: { key: string; label: string; mana: number }[];
+  /** Выбранный источник заёма по коду улучшения. */
+  sourceValues?: Record<string, string>;
+  /** Максимум шагов заёма по коду улучшения. */
+  maxValues?: Record<string, number>;
 }>();
 
 const emit = defineEmits<{
   'update:modelValue': [value: string[]];
   'update:parameterValues': [value: Record<string, number>];
+  'update:sourceValues': [value: Record<string, string>];
 }>();
 
 const open = ref(false);
@@ -22,16 +29,31 @@ function isOn(code: string): boolean {
   return props.modelValue.includes(code);
 }
 
-function toggle(code: string, on: boolean | null): void {
+function toggle(option: SpellCastUpgradeOption, on: boolean | null): void {
+  const code = option.ruleCode;
   const next = props.modelValue.filter((item) => item !== code);
   if (on) {
     next.push(code);
+    if (option.upgrade.resource_spend && !sourceValue(code) && (props.sources?.length ?? 0) > 0) {
+      emit('update:sourceValues', { ...(props.sourceValues ?? {}), [code]: props.sources?.[0]?.key ?? '' });
+    }
   }
   emit('update:modelValue', next);
 }
 
+function sourceValue(code: string): string {
+  return props.sourceValues?.[code] ?? '';
+}
+
+function setSource(code: string, value: string | null): void {
+  emit('update:sourceValues', { ...(props.sourceValues ?? {}), [code]: value ?? '' });
+}
+
 function parameterValue(code: string): number {
-  return Math.max(0, Math.floor(props.parameterValues[code] ?? 1));
+  const value = Math.max(0, Math.floor(props.parameterValues[code] ?? 1));
+  const max = props.maxValues?.[code];
+
+  return max === undefined ? value : Math.min(value, max);
 }
 
 function setParameterValue(code: string, value: number | null): void {
@@ -98,7 +120,7 @@ function chipLabel(option: SpellCastUpgradeOption): string {
               :label="chipLabel(option)"
               hide-details
               density="compact"
-              @update:model-value="toggle(option.ruleCode, $event)"
+              @update:model-value="toggle(option, $event)"
             />
             <ClampedNumberField
               v-if="(option.upgrade.resistance_penetration_per_step || option.upgrade.range) && isOn(option.ruleCode)"
@@ -111,6 +133,29 @@ function chipLabel(option: SpellCastUpgradeOption): string {
               class="mb-2 ms-8"
               @update:model-value="setParameterValue(option.ruleCode, $event)"
             />
+            <template v-if="option.upgrade.resource_spend && isOn(option.ruleCode)">
+              <v-select
+                :model-value="sourceValue(option.ruleCode)"
+                :items="sources ?? []"
+                item-title="label"
+                item-value="key"
+                label="Источник заёма"
+                density="compact"
+                hide-details
+                class="mb-2 ms-8"
+                @update:model-value="setSource(option.ruleCode, $event)"
+              />
+              <ClampedNumberField
+                :model-value="parameterValue(option.ruleCode)"
+                label="х (заём)"
+                :min="0"
+                :max="maxValues?.[option.ruleCode] ?? 0"
+                density="compact"
+                hide-details
+                class="mb-2 ms-8"
+                @update:model-value="setParameterValue(option.ruleCode, $event)"
+              />
+            </template>
           </template>
         </v-card-text>
         <v-card-actions>

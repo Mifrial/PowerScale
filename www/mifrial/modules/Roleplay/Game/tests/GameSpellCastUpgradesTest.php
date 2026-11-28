@@ -360,6 +360,105 @@ final class GameSpellCastUpgradesTest extends TestCase
     }
 
     /**
+     * any_spell снимает требование родителя и домена.
+     *
+     * @return void
+     */
+    public function testAllowsAnySpellWithoutParentOrDomain(): void
+    {
+        $resolution = $this->resolve(
+            [$this->upgradeRule('magic-skin', $this->anySpellUpgrade())],
+            [$this->ability('magic-skin', '')],
+            'arcanist',
+            [['code' => 'magic-skin', 'value' => 1, 'sourceKey' => 'inventory:5']],
+            'lightning-strike',
+        );
+
+        self::assertCount(1, $resolution->getApplied());
+        self::assertSame(2, $resolution->getUsedPowerDelta());
+        self::assertSame(-1, $resolution->getAvailableControlDelta());
+        self::assertCount(1, $resolution->getResourceSpends());
+        self::assertSame('inventory:5', $resolution->getResourceSpends()[0]->getSourceKey());
+        self::assertSame(1, $resolution->getResourceSpends()[0]->getValue());
+    }
+
+    /**
+     * Заём без sourceKey отклоняется.
+     *
+     * @return void
+     */
+    public function testRejectsBorrowWithoutSource(): void
+    {
+        $this->expectException(GameInvalidException::class);
+        $this->resolve(
+            [$this->upgradeRule('magic-skin', $this->anySpellUpgrade())],
+            [$this->ability('magic-skin', '')],
+            'arcanist',
+            [['code' => 'magic-skin', 'value' => 1]],
+            'lightning-strike',
+        );
+    }
+
+    /**
+     * sourceKey у улучшения без заёма отклоняется.
+     *
+     * @return void
+     */
+    public function testRejectsSourceOnNonBorrowUpgrade(): void
+    {
+        $this->expectException(GameInvalidException::class);
+        $this->resolve(
+            [$this->upgradeRule('careful', $this->pathUpgrade())],
+            [$this->ability('careful', 'arcanist')],
+            'arcanist',
+            [['code' => 'careful', 'sourceKey' => 'inventory:5']],
+        );
+    }
+
+    /**
+     * Значение заёма по умолчанию — один шаг.
+     *
+     * @return void
+     */
+    public function testBorrowDefaultsToOneStep(): void
+    {
+        $resolution = $this->resolve(
+            [$this->upgradeRule('magic-skin', $this->anySpellUpgrade())],
+            [$this->ability('magic-skin', '')],
+            'arcanist',
+            [['code' => 'magic-skin', 'sourceKey' => 'inventory:5']],
+            'lightning-strike',
+        );
+
+        self::assertSame(1, $resolution->getResourceSpends()[0]->getValue());
+    }
+
+    /**
+     * Карточка заёма.
+     *
+     * @param array<string, mixed> $extra Дополнительные поля формы.
+     *
+     * @return array<string, mixed> Spec.
+     */
+    private function anySpellUpgrade(array $extra = []): array
+    {
+        return $this->skill([
+            'spell_upgrade' => array_merge([
+                'action_point_delta' => 0,
+                'any_spell' => true,
+                'any_path' => false,
+                'keyword_codes' => [],
+                'state_permanence' => false,
+                'resource_spend' => [
+                    'resource_kind' => 'item_mana',
+                    'power_per_spend' => 2,
+                    'control_per_spend' => -1,
+                ],
+            ], $extra),
+        ]);
+    }
+
+    /**
      * Права даёт только экземпляр нужного пути.
      *
      * @return void
@@ -501,7 +600,7 @@ final class GameSpellCastUpgradesTest extends TestCase
      * @param array<int, CharacterResolvedRule> $rules Карточки.
      * @param array<int, CharacterAbilityChoice> $abilities Экземпляры.
      * @param string $pathCode Путь каста.
-     * @param array<int, array{code: string, value: int|null}> $selected Выбор.
+     * @param array<int, array{code: string, value: int|null, sourceKey?: string|null}> $selected Выбор.
      * @param string $spellCode Заклинание.
      * @param array<int, string>|null $recordedCodes Улучшения записи источника или null.
      *

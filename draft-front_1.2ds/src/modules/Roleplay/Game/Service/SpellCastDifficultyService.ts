@@ -70,11 +70,13 @@ export class SpellCastDifficultyService {
 
   compute(input: SpellCastDifficultyInput): SpellCastDifficultyResult {
     const requiredPower = CharacteristicNumber.from(input.requiredPower).modifyWith(input.requiredPowerDelta ?? 0);
-    const usedPower = CharacteristicNumber.from(input.usedPower);
+    const usedPower = CharacteristicNumber.from(input.usedPower).modifyWith(input.usedPowerDelta ?? 0);
     const requiredControl = CharacteristicNumber.from(input.requiredControl).modifyWith(
       input.requiredControlDelta ?? 0,
     );
-    const availableControl = CharacteristicNumber.from(input.availableControl);
+    const availableControl = CharacteristicNumber.from(input.availableControl).modifyWith(
+      input.availableControlDelta ?? 0,
+    );
     const powerShortage = requiredPower.modifyDiffTo(usedPower);
     const controlShortage = requiredControl.modifyDiffTo(availableControl);
     let delta = 0;
@@ -146,6 +148,8 @@ export class SpellCastDifficultyService {
       resistanceModify,
       requiredPowerDelta: input.requiredPowerDelta,
       requiredControlDelta: input.requiredControlDelta,
+      usedPowerDelta: input.usedPowerDelta,
+      availableControlDelta: input.availableControlDelta,
       resistancePenetration: input.resistancePenetration,
       trainingDifficultyDelta: input.trainingDifficultyDelta,
     });
@@ -160,6 +164,7 @@ export class SpellCastDifficultyService {
   controllessOutcome(input: {
     requiredPower: DimensionalNumberValue;
     usedPower: DimensionalNumberValue;
+    usedPowerDelta?: number;
     resistanceModify?: number;
     resistancePenetration?: number;
     requiredPowerDelta?: number;
@@ -174,7 +179,7 @@ export class SpellCastDifficultyService {
     const required = CharacteristicNumber.from(input.requiredPower).modifyWith(input.requiredPowerDelta ?? 0);
     const resistance = Math.max(0, (input.resistanceModify ?? 0) - (input.resistancePenetration ?? 0));
     const shift = resistance + (input.trainingDifficultyDelta ?? 0);
-    const used = CharacteristicNumber.from(input.usedPower);
+    const used = CharacteristicNumber.from(input.usedPower).modifyWith(input.usedPowerDelta ?? 0);
     const effective = shift === 0 ? used : used.modifyWith(-shift);
 
     return {

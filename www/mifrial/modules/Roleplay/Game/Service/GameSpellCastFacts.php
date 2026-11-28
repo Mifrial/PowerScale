@@ -203,8 +203,12 @@ final class GameSpellCastFacts
         $requiredControl = (new CharacteristicNumber($control->getBase(), $control->getSize()))
             ->modify($upgrades->getRequiredControlDelta());
         $characteristics = $this->characteristicsOf($caster['sheet']);
-        $usedPower = $power['value'];
+        $usedPowerAtStart = $power['value'];
+        $usedPower = $usedPowerAtStart->modify($upgrades->getUsedPowerDelta());
         $availableControl = $this->availableControl($path, $requiredControl, $characteristics);
+        if (!$path->isControlless() && $upgrades->getAvailableControlDelta() !== 0) {
+            $availableControl = $availableControl->modify($upgrades->getAvailableControlDelta());
+        }
 
         $spends = $this->resolver->resolve(
             $slice,
@@ -243,11 +247,21 @@ final class GameSpellCastFacts
                 $slice,
                 $caster['sheet'],
                 $power['key'],
-                $usedPower,
+                $usedPowerAtStart,
                 $spent,
                 $turnCode,
             )
             : null;
+        $borrowSpends = $charge === null
+            ? $this->mana->borrowPlans(
+                $caster['sheet'],
+                $slice,
+                $upgrades,
+                $usedPowerAtStart,
+                $spent,
+                $turnCode,
+            )
+            : [];
 
         return new GameSpellCastPrepared(
             $slice,
@@ -265,6 +279,7 @@ final class GameSpellCastFacts
             $damageTarget,
             $parameters,
             $usedPower,
+            $usedPowerAtStart,
             $power['key'],
             $spellPower,
             $requiredPower,
@@ -281,6 +296,7 @@ final class GameSpellCastFacts
             $charge['spellCode'] ?? null,
             $charge['spend'] ?? null,
             $mana,
+            $borrowSpends,
         );
     }
 
@@ -1173,7 +1189,7 @@ final class GameSpellCastFacts
      *
      * @param array<string, mixed> $body Тело.
      *
-     * @return array<int, array{code: string, value: int|null}> Выбор.
+     * @return array<int, array{code: string, value: int|null, sourceKey: string|null}> Выбор.
      *
      * @throws GameInvalidException Если форма списка чужая.
      */
@@ -1192,11 +1208,16 @@ final class GameSpellCastFacts
 
             $code = $row['code'] ?? null;
             $value = $row['value'] ?? null;
-            if (!is_string($code) || ($value !== null && !is_int($value))) {
+            $sourceKey = $row['sourceKey'] ?? null;
+            if (
+                !is_string($code)
+                || ($value !== null && !is_int($value))
+                || ($sourceKey !== null && (!is_string($sourceKey) || $sourceKey === ''))
+            ) {
                 throw new GameInvalidException('Game spell upgrades are invalid');
             }
 
-            $selected[] = ['code' => $code, 'value' => $value];
+            $selected[] = ['code' => $code, 'value' => $value, 'sourceKey' => $sourceKey];
         }
 
         return $selected;

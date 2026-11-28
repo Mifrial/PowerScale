@@ -16,7 +16,7 @@ final class GameSpellCastUpgradeBody
      *
      * @param mixed $raw Значение из запроса.
      *
-     * @return array<int, array{code: string, value: int|null}> Список.
+     * @return array<int, array{code: string, value: int|null, sourceKey: string|null}> Список.
      *
      * @throws ActionException INVALID_PARAMS.
      */
@@ -50,7 +50,7 @@ final class GameSpellCastUpgradeBody
      *
      * @param mixed $row Строка.
      *
-     * @return array{code: string, value: int|null} Строка.
+     * @return array{code: string, value: int|null, sourceKey: string|null} Строка.
      *
      * @throws ActionException INVALID_PARAMS.
      */
@@ -62,7 +62,12 @@ final class GameSpellCastUpgradeBody
 
         $keys = array_keys($row);
         sort($keys);
-        if ($keys !== ['code'] && $keys !== ['code', 'value']) {
+        if (
+            $keys !== ['code']
+            && $keys !== ['code', 'value']
+            && $keys !== ['code', 'sourceKey']
+            && $keys !== ['code', 'sourceKey', 'value']
+        ) {
             throw $this->invalid();
         }
 
@@ -76,7 +81,12 @@ final class GameSpellCastUpgradeBody
             throw $this->invalid();
         }
 
-        return ['code' => $code, 'value' => $value];
+        $sourceKey = $row['sourceKey'] ?? null;
+        if ($sourceKey !== null && (!is_string($sourceKey) || $sourceKey === '')) {
+            throw $this->invalid();
+        }
+
+        return ['code' => $code, 'value' => $value, 'sourceKey' => $sourceKey];
     }
 
     /**
