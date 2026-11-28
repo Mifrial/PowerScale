@@ -167,6 +167,12 @@ final class GameSceneHttpMysqlTest extends TestCase
             'sceneId' => $sceneId,
         ])['data']['stateVersion']);
 
+        $scenes = $this->dispatch('game.sceneList', ['gameId' => $gameId]);
+        self::assertTrue($scenes['success']);
+        self::assertCount(1, $scenes['data']['scenes']);
+        self::assertSame($sceneId, $scenes['data']['scenes'][0]['id']);
+        self::assertTrue($scenes['data']['scenes'][0]['isCurrent']);
+
         $roster = $this->dispatch('game.sceneSetRoster', [
             'sceneId' => $sceneId,
             'expectedStateVersion' => 2,

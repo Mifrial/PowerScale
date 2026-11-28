@@ -14,6 +14,7 @@ use Mifrial\Roleplay\Game\Dto\Action\CopyGameSceneInput;
 use Mifrial\Roleplay\Game\Dto\Action\GetGameSceneGeometryInput;
 use Mifrial\Roleplay\Game\Dto\Action\GetGameScenePiecesInput;
 use Mifrial\Roleplay\Game\Dto\Action\GetGameSceneRosterInput;
+use Mifrial\Roleplay\Game\Dto\Action\GetGameScenesInput;
 use Mifrial\Roleplay\Game\Dto\Action\GetGameSceneStateInput;
 use Mifrial\Roleplay\Game\Dto\Action\MoveGameScenePieceInput;
 use Mifrial\Roleplay\Game\Dto\Action\RemoveGameScenePieceInput;
@@ -23,6 +24,7 @@ use Mifrial\Roleplay\Game\Dto\Action\SetGameScenePhaseInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetGameScenePieceVisibilityInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetGameSceneRosterInput;
 use Mifrial\Roleplay\Game\Dto\GamePieceRecord;
+use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
 use Mifrial\Roleplay\Game\Exception\GameSceneConflictException;
@@ -67,6 +69,26 @@ final class GameSceneHttp
         private readonly GameScenePieceReader $reader,
         private readonly GameSceneViewAssembler $views,
     ) {
+    }
+
+    /**
+     * Сцены игры.
+     *
+     * @param GetGameScenesInput $input JSON.
+     *
+     * @return array<string, mixed> Список сцен.
+     *
+     * @throws GameNotFoundException Если игра скрыта.
+     */
+    public function list(GetGameScenesInput $input): array
+    {
+        $this->access->requireGameForView($this->actor(), $input->gameId);
+        $scenes = array_map(
+            fn (GameSceneRecord $scene): array => $this->views->assembleScene($scene),
+            $this->scenes->findByGame($input->gameId),
+        );
+
+        return ['gameId' => $input->gameId, 'scenes' => $scenes];
     }
 
     /**

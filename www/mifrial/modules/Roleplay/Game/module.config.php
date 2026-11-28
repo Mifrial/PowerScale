@@ -57,6 +57,7 @@ use Mifrial\Roleplay\Game\Action\GetGameRosterAction;
 use Mifrial\Roleplay\Game\Action\GetGameSceneGeometryAction;
 use Mifrial\Roleplay\Game\Action\GetGameScenePiecesAction;
 use Mifrial\Roleplay\Game\Action\GetGameSceneRosterAction;
+use Mifrial\Roleplay\Game\Action\GetGameScenesAction;
 use Mifrial\Roleplay\Game\Action\GetGameSceneStateAction;
 use Mifrial\Roleplay\Game\Action\GetGameSheetsAction;
 use Mifrial\Roleplay\Game\Action\GetGameShopAction;
@@ -266,6 +267,13 @@ return [
         },
         StartGameBattleAction::class => static function (IServiceLocator $serviceLocator): StartGameBattleAction {
             return new StartGameBattleAction((new GameBattlePortFactory())->createHttp($serviceLocator));
+        },
+        GetGameScenesAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameScenesAction {
+            return new GetGameScenesAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
         },
         GetGameSceneGeometryAction::class => static function (
             IServiceLocator $serviceLocator,
@@ -867,6 +875,10 @@ return [
         ],
         'game.deleteChronicleEntry' => [
             'handler' => DeleteGameChronicleEntryAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneList' => [
+            'handler' => GetGameScenesAction::class,
             'csrf' => true,
         ],
         'game.sceneGetGeometry' => [

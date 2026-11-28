@@ -48,6 +48,7 @@
 - `Mifrial\Roleplay\Game\Action\GetGameActiveEffectsAction`
 - `Mifrial\Roleplay\Game\Action\ResolveGameStrikeWindowAction`
 - `Mifrial\Roleplay\Game\Action\StartGameBattleAction`
+- `Mifrial\Roleplay\Game\Action\GetGameScenesAction`
 - `Mifrial\Roleplay\Game\Action\GetGameSceneGeometryAction`
 - `Mifrial\Roleplay\Game\Action\GetGameSceneStateAction`
 - `Mifrial\Roleplay\Game\Action\GetGameScenePiecesAction`
@@ -188,6 +189,7 @@
 | `game.createChronicleEntry` | `CreateGameChronicleEntryAction` | да |
 | `game.updateChronicleEntry` | `UpdateGameChronicleEntryAction` | да |
 | `game.deleteChronicleEntry` | `DeleteGameChronicleEntryAction` | да |
+| `game.sceneList` | `GetGameScenesAction` | да |
 | `game.sceneGetGeometry` | `GetGameSceneGeometryAction` | да |
 | `game.sceneGetState` | `GetGameSceneStateAction` | да |
 | `game.sceneGetPieces` | `GetGameScenePiecesAction` | да |

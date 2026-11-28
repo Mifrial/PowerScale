@@ -60,6 +60,25 @@ final class GameSceneAccess
     }
 
     /**
+     * Игра для чтения сцен.
+     *
+     * @param RequestActor $actor Актор.
+     * @param int $gameId Игра.
+     *
+     * @return GameRecord Строка.
+     *
+     * @throws GameNotFoundException Если игра скрыта.
+     */
+    public function requireGameForView(RequestActor $actor, int $gameId): GameRecord
+    {
+        return $this->gameAccess->visible(
+            $gameId,
+            $actor->getUserId(),
+            $actor->hasKey(GamePermissionKeys::VIEW_ALL),
+        );
+    }
+
+    /**
      * Сцена для просмотра.
      *
      * @param RequestActor $actor Актор.

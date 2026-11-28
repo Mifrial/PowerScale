@@ -2103,6 +2103,20 @@
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameActiveEffectsAction",
                 "Mifrial\\Roleplay\\Game\\Action\\ResolveGameStrikeWindowAction",
                 "Mifrial\\Roleplay\\Game\\Action\\StartGameBattleAction",
+                "Mifrial\\Roleplay\\Game\\Action\\GetGameScenesAction",
+                "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneGeometryAction",
+                "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneStateAction",
+                "Mifrial\\Roleplay\\Game\\Action\\GetGameScenePiecesAction",
+                "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneRosterAction",
+                "Mifrial\\Roleplay\\Game\\Action\\CopyGameSceneAction",
+                "Mifrial\\Roleplay\\Game\\Action\\SaveGameSceneAction",
+                "Mifrial\\Roleplay\\Game\\Action\\SetGameScenePhaseAction",
+                "Mifrial\\Roleplay\\Game\\Action\\SetCurrentGameSceneAction",
+                "Mifrial\\Roleplay\\Game\\Action\\SetGameSceneRosterAction",
+                "Mifrial\\Roleplay\\Game\\Action\\AddGameScenePieceAction",
+                "Mifrial\\Roleplay\\Game\\Action\\MoveGameScenePieceAction",
+                "Mifrial\\Roleplay\\Game\\Action\\SetGameScenePieceVisibilityAction",
+                "Mifrial\\Roleplay\\Game\\Action\\RemoveGameScenePieceAction",
                 "Mifrial\\Roleplay\\Game\\Action\\SetGameBattleRosterAction",
                 "Mifrial\\Roleplay\\Game\\Action\\EndGameBattleAction",
                 "Mifrial\\Roleplay\\Game\\Action\\RollGameInitiativeAction",
@@ -2457,6 +2471,76 @@
                 {
                     "action": "game.deleteChronicleEntry",
                     "handler": "Mifrial\\Roleplay\\Game\\Action\\DeleteGameChronicleEntryAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneList",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\GetGameScenesAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneGetGeometry",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneGeometryAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneGetState",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneStateAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneGetPieces",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\GetGameScenePiecesAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneGetRoster",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneRosterAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneCopy",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\CopyGameSceneAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneSave",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\SaveGameSceneAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneSetPhase",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\SetGameScenePhaseAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneSetCurrent",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\SetCurrentGameSceneAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneSetRoster",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\SetGameSceneRosterAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneAddPiece",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\AddGameScenePieceAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneMovePiece",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\MoveGameScenePieceAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneSetPieceVisibility",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\SetGameScenePieceVisibilityAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneRemovePiece",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\RemoveGameScenePieceAction",
                     "csrf": true
                 },
                 {

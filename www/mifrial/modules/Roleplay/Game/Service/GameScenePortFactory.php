@@ -260,6 +260,7 @@ final class GameScenePortFactory
             new GameScenePieceAccess($access, new GameCharacterRepository($gateway)),
             $this->pieceRepository($gateway),
             $this->createViewAssembler($serviceLocator),
+            new GameCharacterRepository($gateway),
         );
     }
 

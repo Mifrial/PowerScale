@@ -1,7 +1,7 @@
 # План: `freeform`-срез battleground
 
-**Статус:** ~В РАБОТЕ~, 2026-11-28 — шаги 1–10 (PHP) сделаны; дальше frontend.
-**Реализация:** ~PHP~ — общий редактор, политика kind’ов, схема сцены, копия/запись/представление, `deploy_zone`, фигуры/ростер/фазы, коллизии и зоны, связь с боем, SSE-дескриптор, точечная загрузка и HTTP-маршруты `game.scene*`; ~VUE~ и ~МОК~ — дальше.
+**Статус:** ~В РАБОТЕ~, 2026-11-28 — шаги 1–10 сделаны; дальше ручная проверка сцены.
+**Реализация:** ~PHP~ — общий редактор, политика kind’ов, схема сцены, копия/запись/представление, `deploy_zone`, фигуры/ростер/фазы, коллизии и зоны, связь с боем, SSE-дескриптор, точечная загрузка и HTTP-маршруты `game.scene*`; ~VUE~ и ~МОК~ — DTO/API/mock/store, страницы сцены и редактора, drag фигур.
 **Опираться на:** ~PHP~ (`Core/SmartTable`, `GameRepository`, `GameNpcRepository` с CAS, `GamePermissionKeys`, `GameAccess`, `GameBattleMutator`/`GameBattleParticipantTable`, `GameCommandTable`/`GameCommandRepository`, `GameDelivery`/`GameDeliverySync`, `SceneDetailService`, `SceneSaveValidator`, `SceneElementValidator`, `SceneViewAssembler`), ~МОК~ (`MockGameState`, `mockSceneApi`, `MockGameRealtimePortImplementation`), ~НЕ ОСНОВА~ (текущий preview-режим Scene как runtime-контракт; 8-байтовая occupancy-клетка до проверки; текущий `SceneObjectTemplate` как достаточная модель составного объекта).
 
 Канон: [`battleground-system.md`](battleground-system.md), [`battlegroundLockedDecisions.md`](../specs/battlegroundLockedDecisions.md), [`scene-system.md`](scene-system.md) §«Контракт копирования в Game».
@@ -533,6 +533,7 @@ Mount-тесты по правилам фронтенда не пишем; но�
 
 ### 12.1 Чтение
 
+- `game.sceneList` — сцены игры без геометрии; нужен, чтобы найти текущую.
 - `game.sceneGetGeometry` — поля, элементы, вложения, зоны; `geometryVersion`.
 - `game.sceneGetState` — статус, `stateVersion`, `isCurrent`.
 - `game.sceneGetPieces` — фигуры; по `ids` или все.
@@ -562,7 +563,8 @@ Mount-тесты по правилам фронтенда не пишем; но�
 
 `GameSceneViewAssembler` отдаёт camelCase; поля/элементы/вложения — через
 `SceneViewAssembler::filesForRecords` + `assembleBoard/Element/Enclosure`.
-Фигура: `id`, `pieceKind`, `actorKind`, `actorId`, `objectTemplateId`, `label`,
+Фигура: `id`, `pieceKind`, `actorKind`, `actorId`, `rosterId` (только в составе) ,
+`objectTemplateId`, `label`,
 `boardId`, `x`, `y`, `facing`, `radius`, `height`, `tint`, `isPlaced`,
 `isHidden`, `controlMode`, `version`, `canMove`.
 

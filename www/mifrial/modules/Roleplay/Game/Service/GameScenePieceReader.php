@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Core\Kernel\Dto\RequestActor;
+use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
 use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
 
 /**
@@ -27,6 +28,7 @@ final class GameScenePieceReader
      * @param GameScenePieceAccess $pieceAccess Права фигур.
      * @param GamePieceRepository $pieces Фигуры.
      * @param GameSceneViewAssembler $views JSON-представление.
+     * @param GameCharacterRepository $characters Строки персонажей игры.
      *
      * @return void
      */
@@ -35,6 +37,7 @@ final class GameScenePieceReader
         private readonly GameScenePieceAccess $pieceAccess,
         private readonly GamePieceRepository $pieces,
         private readonly GameSceneViewAssembler $views,
+        private readonly GameCharacterRepository $characters,
     ) {
     }
 
@@ -86,7 +89,8 @@ final class GameScenePieceReader
      */
     public function loadRoster(RequestActor $actor, int $sceneId): array
     {
-        return array_values(array_filter(
+        $scene = $this->access->requireSceneForView($actor, $sceneId);
+        $roster = array_values(array_filter(
             $this->load($actor, $sceneId),
             static fn (array $piece): bool => in_array(
                 $piece['pieceKind'] ?? null,
@@ -94,5 +98,50 @@ final class GameScenePieceReader
                 true,
             ),
         ));
+        $characterIds = $this->characterIds($scene->getGameId());
+        foreach ($roster as $index => $piece) {
+            $roster[$index]['rosterId'] = $this->rosterId($piece, $characterIds);
+        }
+
+        return $roster;
+    }
+
+    /**
+     * Id Character по id строки `game_character`.
+     *
+     * @param int $gameId Игра.
+     *
+     * @return array<int, int> Строка → персонаж.
+     */
+    private function characterIds(int $gameId): array
+    {
+        $ids = [];
+        foreach ($this->characters->getListByGame($gameId, null) as $record) {
+            $ids[$record->getId()] = $record->getCharacterId();
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Id для обратной записи состава.
+     *
+     * @param array<string, mixed> $piece JSON фигуры.
+     * @param array<int, int> $characterIds Строка → персонаж.
+     *
+     * @return int|null Id или null.
+     */
+    private function rosterId(array $piece, array $characterIds): ?int
+    {
+        $actorId = $piece['actorId'] ?? null;
+        if (!is_int($actorId)) {
+            return null;
+        }
+
+        if (($piece['actorKind'] ?? null) === 'npc') {
+            return $actorId;
+        }
+
+        return $characterIds[$actorId] ?? null;
     }
 }
