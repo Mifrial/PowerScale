@@ -3,7 +3,6 @@ import { onBeforeRouteLeave } from 'vue-router';
 import type { AssetItem } from '@/modules/Library/Asset/Dto/AssetItem';
 import type { ImageContentBox } from '@/modules/Core/File/Dto/ImageContentBox';
 import type { SceneBuilding } from '@/modules/Roleplay/Scene/Dto/SceneBuilding';
-import type { SceneConflict } from '@/modules/Roleplay/Scene/Dto/SceneConflict';
 import type { SceneDraftElement } from '@/modules/Roleplay/Scene/Dto/SceneDraftElement';
 import type { SceneElementProps } from '@/modules/Roleplay/Scene/Dto/SceneElementProps';
 import type { SceneOverlay } from '@/modules/Roleplay/Scene/Dto/SceneOverlay';
@@ -26,8 +25,10 @@ import { SCENE_EMPTY_DETAIL } from '@/modules/Roleplay/Scene/Constant/Scene/SCEN
 import { SCENE_FLOOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FLOOR';
 import { SCENE_WALL } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WALL';
 import { useSceneDraft } from '@/modules/Roleplay/Scene/Composables/useSceneDraft';
+import { useSceneDocumentSession } from '@/modules/Roleplay/Scene/Composables/useSceneDocumentSession';
 import { useSceneFullscreen } from '@/modules/Roleplay/Scene/Composables/useSceneFullscreen';
 import { useScenePreviewActors } from '@/modules/Roleplay/Scene/Composables/useScenePreviewActors';
+import { useSceneViewPreferences } from '@/modules/Roleplay/Scene/Composables/useSceneViewPreferences';
 import { getAssetApi } from '@/modules/Library/Asset/init';
 import { SceneApiError } from '@/modules/Roleplay/Scene/Service/SceneApiError';
 import { SceneDraftMapper } from '@/modules/Roleplay/Scene/Service/SceneDraftMapper';
@@ -60,10 +61,6 @@ export function useSceneEditor(document: SceneEditorDocument) {
   const state = useSceneDraft(SCENE_EMPTY_DETAIL);
   const canvas = ref<SceneCanvasHandle | null>(null);
   const tool = ref<SceneTool>('select');
-  const loading = ref(true);
-  const saving = ref(false);
-  const error = ref<string | null>(null);
-  const notice = ref<string | null>(null);
   /** Обводка основания выбранного декора: клики собираются в полигон. */
   const outlineTarget = ref<SceneDecorZone | null>(null);
   /** Сохранение декора как объекта библиотеки. */
@@ -75,9 +72,6 @@ export function useSceneEditor(document: SceneEditorDocument) {
   const objectListLoading = ref(false);
   const objectListError = ref<string | null>(null);
   const pendingObject = ref<AssetItem | null>(null);
-  const conflict = ref<SceneConflict | null>(null);
-  const archiveOpen = ref(false);
-  const archiving = ref(false);
   const viewport = ref<SceneViewport | null>(null);
   const boardPanelKey = ref(0);
   const openPanels = ref<string[]>(['board']);
@@ -99,9 +93,6 @@ export function useSceneEditor(document: SceneEditorDocument) {
       ? { costs: overlayCosts.value, visibility: overlayVisibility.value, observer: null, radius: null }
       : null,
   );
-  const sceneAnimation = ref(readSceneAnimation());
-  const waterAnimation = ref(readWaterAnimation());
-  const roofsHidden = ref(readRoofsHidden());
   /** Инструмент «Этаж»: вверх или вниз, высота и подпись нового этажа. */
   const floorUp = ref(true);
   const floorHeight = ref(Math.round(Math.max(1, SCENE_EMPTY_DETAIL.resolution) * SCENE_FLOOR.storeyIpari));
@@ -114,6 +105,23 @@ export function useSceneEditor(document: SceneEditorDocument) {
   }
 
   const draft = state.draft;
+  const {
+    loading,
+    saving,
+    error,
+    notice,
+    conflict,
+    archiveOpen,
+    archiving,
+    errorVisible,
+    noticeVisible,
+    canSave,
+    load,
+    save,
+    overwrite,
+    reload,
+    archive,
+  } = useSceneDocumentSession({ document, state, draft, tool, floorHeight });
   const selection = state.selection;
   const isDirty = state.isDirty;
   const activeBoard = state.activeBoard;
@@ -168,6 +176,16 @@ export function useSceneEditor(document: SceneEditorDocument) {
     enclosures: () => viewEnclosures.value,
     slabCutaway: () => previewCutaway.value,
   });
+
+  const {
+    sceneAnimation,
+    waterAnimation,
+    roofsHidden,
+    effectiveRoofsHidden,
+    setSceneAnimation,
+    setWaterAnimation,
+    toggleRoofs,
+  } = useSceneViewPreferences({ preview, selectedOnRoof: previewSelectedOnRoof });
   const boardTerrainKind = computed<string | null>(() => {
     const board = activeBoard.value;
     if (board === null) {
@@ -190,19 +208,6 @@ export function useSceneEditor(document: SceneEditorDocument) {
   const boardIndex = computed(() =>
     activeBoard.value === null ? -1 : draft.value.boards.findIndex((board) => board.id === activeBoard.value?.id),
   );
-  const errorVisible = computed({
-    get: () => error.value !== null,
-    set: (value: boolean) => {
-      if (!value) error.value = null;
-    },
-  });
-  const noticeVisible = computed({
-    get: () => notice.value !== null,
-    set: (value: boolean) => {
-      if (!value) notice.value = null;
-    },
-  });
-  const canSave = computed(() => draft.value.id !== null && !loading.value);
   const canUndo = state.canUndo;
   const canRedo = state.canRedo;
   const pathWidth = computed(() =>
@@ -412,72 +417,6 @@ export function useSceneEditor(document: SceneEditorDocument) {
 
     return window.confirm('В локации есть несохранённые изменения. Уйти без сохранения?');
   });
-
-  async function load(): Promise<void> {
-    loading.value = true;
-    error.value = null;
-    try {
-      const detail = await document.load();
-      state.reset(detail);
-      tool.value = 'select';
-      floorHeight.value = Math.round(Math.max(1, detail.resolution) * SCENE_FLOOR.storeyIpari);
-    } catch (exception) {
-      error.value = messageOf(exception);
-    } finally {
-      loading.value = false;
-    }
-  }
-
-  async function save(expectedVersion = draft.value.version): Promise<void> {
-    const id = draft.value.id;
-    if (id === null) return;
-
-    saving.value = true;
-    error.value = null;
-    notice.value = null;
-    try {
-      const detail = await document.saveGeometry(id, expectedVersion, state.snapshot());
-      state.reset(detail);
-      notice.value = 'Локация сохранена';
-    } catch (exception) {
-      const found = exception instanceof SceneApiError ? conflictOf(exception) : null;
-      if (found !== null) {
-        conflict.value = found;
-
-        return;
-      }
-
-      error.value = messageOf(exception);
-    } finally {
-      saving.value = false;
-    }
-  }
-
-  function overwrite(): void {
-    const current = conflict.value?.currentVersion ?? null;
-    conflict.value = null;
-    if (current !== null) {
-      void save(current);
-    }
-  }
-
-  function reload(): void {
-    conflict.value = null;
-    void load();
-  }
-
-  async function archive(): Promise<void> {
-    archiving.value = true;
-    error.value = null;
-    try {
-      await document.archive();
-      archiveOpen.value = false;
-    } catch (exception) {
-      error.value = messageOf(exception);
-    } finally {
-      archiving.value = false;
-    }
-  }
 
   function onDraw(from: ScenePoint, to: ScenePoint): void {
     const pending = pendingObject.value;
@@ -1331,110 +1270,11 @@ export function useSceneEditor(document: SceneEditorDocument) {
     }
   }
 
-  const SCENE_ANIMATION_KEY = 'scene.animation';
-
-  function readSceneAnimation(): boolean {
-    if (typeof window === 'undefined') {
-      return true;
-    }
-
-    const stored = window.localStorage.getItem(SCENE_ANIMATION_KEY);
-    if (stored === '0') {
-      return false;
-    }
-
-    if (stored === '1') {
-      return true;
-    }
-
-    return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
-
-  function setSceneAnimation(value: boolean | null): void {
-    sceneAnimation.value = value === true;
-    window.localStorage.setItem(SCENE_ANIMATION_KEY, sceneAnimation.value ? '1' : '0');
-  }
-
-  const WATER_ANIMATION_KEY = 'scene.waterAnimation';
-
-  function readWaterAnimation(): boolean {
-    if (typeof window === 'undefined') {
-      return true;
-    }
-
-    const stored = window.localStorage.getItem(WATER_ANIMATION_KEY);
-    if (stored === '0') {
-      return false;
-    }
-
-    if (stored === '1') {
-      return true;
-    }
-
-    return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
-
-  function setWaterAnimation(value: boolean | null): void {
-    waterAnimation.value = value === true;
-    window.localStorage.setItem(WATER_ANIMATION_KEY, waterAnimation.value ? '1' : '0');
-  }
-
-  const ROOFS_HIDDEN_KEY = 'scene.roofsHidden';
-
-  /**
-   * Крыши — настройка обзора: по умолчанию скрыты, чтобы добраться до комнат и
-   * пола.
-   */
-  function readRoofsHidden(): boolean {
-    if (typeof window === 'undefined') {
-      return true;
-    }
-
-    return window.localStorage.getItem(ROOFS_HIDDEN_KEY) !== '0';
-  }
-
-  /**
-   * Крыши для холста: в редакторе — как в настройке, в предпросмотре — ещё и
-   * сами, когда выбранный актор стоит на проходимой крыше.
-   */
-  const effectiveRoofsHidden = computed(() => roofsHidden.value && !(preview.value && previewSelectedOnRoof.value));
-
-  function setRoofsShown(value: boolean | null): void {
-    roofsHidden.value = value !== true;
-    window.localStorage.setItem(ROOFS_HIDDEN_KEY, roofsHidden.value ? '1' : '0');
-  }
-
-  /** Кнопка-иконка: показать или скрыть крыши. */
-  function toggleRoofs(): void {
-    setRoofsShown(roofsHidden.value);
-  }
-
   function onBeforeUnload(event: BeforeUnloadEvent): void {
     if (!isDirty.value) return;
 
     event.preventDefault();
     event.returnValue = '';
-  }
-
-  function conflictOf(exception: SceneApiError): SceneConflict | null {
-    const details = exception.details;
-    if (typeof details !== 'object' || details === null) return null;
-
-    const values = details as Record<string, unknown>;
-    if (typeof values.currentVersion !== 'number') return null;
-
-    return {
-      currentVersion: values.currentVersion,
-      updatedAt: typeof values.updatedAt === 'number' ? values.updatedAt : 0,
-      updatedBy: typeof values.updatedBy === 'number' ? values.updatedBy : null,
-    };
-  }
-
-  function messageOf(exception: unknown): string {
-    if (exception instanceof SceneApiError) return exception.message;
-    if (exception instanceof Error && exception.message !== '') return exception.message;
-
-    return 'Не удалось выполнить действие';
   }
 
   return {
