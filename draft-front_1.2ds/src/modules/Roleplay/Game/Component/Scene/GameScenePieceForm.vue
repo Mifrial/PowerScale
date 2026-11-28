@@ -34,26 +34,29 @@ function add(): void {
 </script>
 
 <template>
-  <v-card variant="outlined">
-    <v-card-title class="text-subtitle-2">Добавить фигуру</v-card-title>
-    <v-card-text class="d-flex flex-column ga-2">
-      <v-select v-model="pieceKind" :items="kindOptions" density="compact" label="Вид" hide-details />
-      <v-select
-        v-if="pieceKind === 'npc'"
-        v-model="npcId"
-        :items="npcs"
-        item-title="name"
-        item-value="id"
-        density="compact"
-        label="НПС"
-        hide-details
-      />
-      <v-text-field v-else v-model="label" density="compact" label="Подпись" maxlength="255" hide-details />
-    </v-card-text>
-    <v-card-actions>
-      <v-btn size="small" color="primary" variant="tonal" :disabled="!canAdd" :loading="saving" @click="add">
-        Добавить
-      </v-btn>
-    </v-card-actions>
-  </v-card>
+  <div class="d-flex flex-column ga-2">
+    <v-select v-model="pieceKind" :items="kindOptions" density="compact" label="Вид" hide-details />
+    <v-select
+      v-if="pieceKind === 'npc'"
+      v-model="npcId"
+      :items="npcs"
+      item-title="name"
+      item-value="id"
+      density="compact"
+      label="НПС"
+      hide-details
+    />
+    <v-text-field v-else v-model="label" density="compact" label="Подпись" maxlength="255" hide-details />
+    <v-btn
+      size="small"
+      color="primary"
+      variant="tonal"
+      class="align-self-start"
+      :disabled="!canAdd"
+      :loading="saving"
+      @click="add"
+    >
+      Добавить
+    </v-btn>
+  </div>
 </template>

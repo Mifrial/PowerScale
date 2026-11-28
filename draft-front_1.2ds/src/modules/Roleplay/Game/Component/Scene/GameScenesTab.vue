@@ -7,7 +7,11 @@ import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSce
 import type { SceneSummary } from '@/modules/Roleplay/Scene/Dto/SceneSummary';
 import GameSceneCreateDialog from '@/modules/Roleplay/Game/Component/Scene/GameSceneCreateDialog.vue';
 import { GAME_SCENE_FILTER_FIELDS } from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_FILTER_FIELDS';
-import { GAME_SCENE_STATUS_LABELS } from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_STATUS_LABELS';
+import { GAME_SCENE_PHASE_LABELS } from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_PHASE_LABELS';
+import {
+  GAME_SCENE_STATUS_LABELS,
+  gameSceneStatusOf,
+} from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_STATUS_LABELS';
 import { getGameSceneApi } from '@/modules/Roleplay/Game/init';
 import { getSceneApi } from '@/modules/Roleplay/Scene/init';
 
@@ -29,16 +33,16 @@ const locationsError = ref<string | null>(null);
 const currentLoadingId = ref<number | null>(null);
 
 const query = computed(() => (typeof filters.value.q === 'string' ? filters.value.q.trim().toLowerCase() : ''));
-const status = computed(() => (typeof filters.value.status === 'string' ? filters.value.status : ''));
+const phase = computed(() => (typeof filters.value.phase === 'string' ? filters.value.phase : ''));
 const visibleScenes = computed(() =>
   scenes.value.filter((scene) => {
-    const byStatus = status.value === '' || scene.status === status.value;
+    const byPhase = phase.value === '' || scene.status === phase.value;
     const byQuery =
       query.value === '' ||
       scene.name.toLowerCase().includes(query.value) ||
       scene.description.toLowerCase().includes(query.value);
 
-    return byStatus && byQuery;
+    return byPhase && byQuery;
   }),
 );
 
@@ -125,7 +129,7 @@ function onFilterChange(value: Record<string, FilterValue>): void {
 }
 
 function statusColor(scene: GameSceneSummary): string {
-  return scene.status === 'active' ? 'primary' : scene.status === 'finished' ? 'default' : 'info';
+  return gameSceneStatusOf(scene.status) === 'ready' ? 'primary' : 'info';
 }
 
 function formatDate(unix: number): string {
@@ -139,14 +143,12 @@ function messageOf(exception: unknown): string {
 
 <template>
   <div>
-    <div class="d-flex align-center flex-wrap ga-2 mb-3">
-      <div class="text-subtitle-1">Сцены игры</div>
-      <v-spacer />
+    <Teleport to="#editor-actions" defer>
       <v-btn variant="tonal" size="small" prepend-icon="mdi-refresh" :loading="loading" @click="load"> Обновить </v-btn>
       <v-btn v-if="canEdit" color="primary" size="small" prepend-icon="mdi-plus" @click="openCreateDialog">
         Из локации
       </v-btn>
-    </div>
+    </Teleport>
 
     <v-card>
       <v-card-text>
@@ -168,6 +170,7 @@ function messageOf(exception: unknown): string {
           <thead>
             <tr>
               <th>Название</th>
+              <th>Статус</th>
               <th>Фаза</th>
               <th>Текущая</th>
               <th>Геометрия</th>
@@ -184,8 +187,11 @@ function messageOf(exception: unknown): string {
               </td>
               <td>
                 <v-chip size="x-small" variant="tonal" :color="statusColor(scene)">
-                  {{ GAME_SCENE_STATUS_LABELS[scene.status] }}
+                  {{ GAME_SCENE_STATUS_LABELS[gameSceneStatusOf(scene.status)] }}
                 </v-chip>
+              </td>
+              <td>
+                <v-chip size="x-small" variant="text">{{ GAME_SCENE_PHASE_LABELS[scene.status] }}</v-chip>
               </td>
               <td>
                 <v-icon v-if="scene.isCurrent" icon="mdi-check-circle" color="primary" size="18" />

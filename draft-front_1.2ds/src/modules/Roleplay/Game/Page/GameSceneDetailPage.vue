@@ -13,7 +13,11 @@ import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import GameScenePieceForm from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceForm.vue';
 import GameScenePieceList from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceList.vue';
 import GameSceneRosterPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneRosterPanel.vue';
-import { GAME_SCENE_STATUS_LABELS } from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_STATUS_LABELS';
+import { GAME_SCENE_PHASE_LABELS } from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_PHASE_LABELS';
+import {
+  GAME_SCENE_STATUS_LABELS,
+  gameSceneStatusOf,
+} from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_STATUS_LABELS';
 import { useGameScenesStore } from '@/modules/Roleplay/Game/Store/gameScenes';
 import { GameSceneMapper } from '@/modules/Roleplay/Game/Service/GameSceneMapper';
 import { GameSceneChangeParser } from '@/modules/Roleplay/Game/Service/GameSceneChangeParser';
@@ -50,7 +54,13 @@ const canSetCurrent = computed(
     !state.value.isCurrent &&
     ['preparing', 'active'].includes(state.value.status),
 );
-const sceneName = computed(() => geometry.value?.name ?? 'Сцена');
+const sceneStatusLabel = computed(() =>
+  state.value === null ? '' : GAME_SCENE_STATUS_LABELS[gameSceneStatusOf(state.value.status)],
+);
+const sceneStatusColor = computed(() =>
+  state.value !== null && gameSceneStatusOf(state.value.status) === 'ready' ? 'primary' : 'info',
+);
+const openPanels = ref<string[]>(['scene']);
 
 const activeBoardId = ref<number | null>(null);
 const canvas = ref<SceneCanvasHandle | null>(null);
@@ -78,7 +88,7 @@ const model = computed<SceneRenderModel>(() => ({
   activeBoardId: activeBoardId.value ?? 0,
   resolution: geometry.value?.resolution ?? 64,
   boards: geometry.value?.boards ?? [],
-  elements: geometry.value?.elements ?? [],
+  elements: (geometry.value?.elements ?? []).filter((element) => element.kind !== 'marker'),
   enclosures: geometry.value?.enclosures ?? [],
   selection: [],
   mode: 'play',
@@ -331,29 +341,10 @@ onBeforeUnmount(() => {
     </v-alert>
 
     <template v-if="geometry !== null && state !== null">
-      <div class="d-flex align-center flex-wrap ga-2 px-4 py-3">
-        <div class="text-h6">{{ sceneName }}</div>
-        <v-chip size="small" variant="tonal">{{ GAME_SCENE_STATUS_LABELS[state.status] }}</v-chip>
+      <Teleport to="#editor-status" defer>
+        <v-chip size="small" variant="tonal" :color="sceneStatusColor">{{ sceneStatusLabel }}</v-chip>
         <v-chip v-if="state.isCurrent" size="small" color="primary" variant="tonal">текущая</v-chip>
-        <v-spacer />
-        <v-btn
-          v-for="action in phaseActions"
-          :key="action.phase"
-          size="small"
-          :color="action.color"
-          variant="tonal"
-          :loading="actionLoading"
-          @click="setPhase(action.phase)"
-        >
-          {{ action.label }}
-        </v-btn>
-        <v-btn v-if="canSetCurrent" size="small" variant="tonal" :loading="actionLoading" @click="makeCurrent">
-          Сделать текущей
-        </v-btn>
-        <div class="text-caption text-medium-emphasis">
-          геометрия {{ state.geometryVersion }} · состояние {{ state.stateVersion }}
-        </div>
-      </div>
+      </Teleport>
 
       <SceneBoardTabs
         v-if="geometry.boards.length > 1"
@@ -407,41 +398,97 @@ onBeforeUnmount(() => {
         </div>
 
         <aside class="scene-panel">
-          <v-card variant="outlined" class="mb-4">
-            <v-card-title class="text-subtitle-2">Сцена</v-card-title>
-            <v-card-text class="text-body-2 pt-0">
-              <div class="d-flex justify-space-between">
-                <span>Фаза</span><strong>{{ GAME_SCENE_STATUS_LABELS[state.status] }}</strong>
-              </div>
-              <div class="d-flex justify-space-between">
-                <span>Политика</span><strong>{{ geometry.battlegroundPolicy }}</strong>
-              </div>
-              <div class="d-flex justify-space-between">
-                <span>Текущая</span><strong>{{ state.isCurrent ? 'да' : 'нет' }}</strong>
-              </div>
-              <div class="d-flex justify-space-between">
-                <span>Поле</span><strong>{{ activeBoard?.name ?? 'не выбрано' }}</strong>
-              </div>
-            </v-card-text>
-          </v-card>
+          <v-expansion-panels v-model="openPanels" multiple variant="accordion">
+            <v-expansion-panel value="scene">
+              <v-expansion-panel-title>Сцена</v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <div class="d-flex flex-column ga-2 text-body-2">
+                  <div class="d-flex justify-space-between ga-2">
+                    <span>Статус</span><strong class="text-right">{{ sceneStatusLabel }}</strong>
+                  </div>
+                  <div class="d-flex justify-space-between ga-2">
+                    <span>Фаза</span><strong class="text-right">{{ GAME_SCENE_PHASE_LABELS[state.status] }}</strong>
+                  </div>
+                  <div class="d-flex justify-space-between ga-2">
+                    <span>Политика</span><strong class="text-right">{{ geometry.battlegroundPolicy }}</strong>
+                  </div>
+                  <div class="d-flex justify-space-between ga-2">
+                    <span>Текущая</span><strong class="text-right">{{ state.isCurrent ? 'да' : 'нет' }}</strong>
+                  </div>
+                  <div class="d-flex justify-space-between ga-2">
+                    <span>Поле</span><strong class="text-right">{{ activeBoard?.name ?? 'не выбрано' }}</strong>
+                  </div>
+                  <div class="d-flex justify-space-between ga-2">
+                    <span>Геометрия</span><strong class="text-right">{{ state.geometryVersion }}</strong>
+                  </div>
+                  <div class="d-flex justify-space-between ga-2">
+                    <span>Состояние</span><strong class="text-right">{{ state.stateVersion }}</strong>
+                  </div>
+                </div>
 
-          <GameSceneRosterPanel
-            :roster="store.roster"
-            :characters="characters"
-            :npcs="npcs"
-            :can-edit="canEdit"
-            :saving="actionLoading"
-            @save="saveRoster"
-          />
-          <GameScenePieceForm v-if="canEdit" :npcs="npcs" :can-edit="canEdit" :saving="actionLoading" @add="addPiece" />
-          <GameScenePieceList
-            :pieces="pieces"
-            :can-edit="canEdit"
-            :saving="actionLoading"
-            @visibility="toggleVisibility"
-            @remove="removePiece"
-            @place="placePiece"
-          />
+                <v-divider class="my-3" />
+
+                <div class="text-caption text-medium-emphasis mb-2">Временный сценарий для тестов: переходы фаз.</div>
+                <div class="d-flex flex-wrap ga-2">
+                  <v-btn
+                    v-for="action in phaseActions"
+                    :key="action.phase"
+                    size="small"
+                    :color="action.color"
+                    variant="tonal"
+                    :loading="actionLoading"
+                    @click="setPhase(action.phase)"
+                  >
+                    {{ action.label }}
+                  </v-btn>
+                  <v-btn
+                    v-if="canSetCurrent"
+                    size="small"
+                    variant="tonal"
+                    :loading="actionLoading"
+                    @click="makeCurrent"
+                  >
+                    Сделать текущей
+                  </v-btn>
+                </div>
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+
+            <v-expansion-panel value="roster">
+              <v-expansion-panel-title>Состав сцены</v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <GameSceneRosterPanel
+                  :roster="store.roster"
+                  :characters="characters"
+                  :npcs="npcs"
+                  :can-edit="canEdit"
+                  :saving="actionLoading"
+                  @save="saveRoster"
+                />
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+
+            <v-expansion-panel v-if="canEdit" value="piece-form">
+              <v-expansion-panel-title>Добавить фигуру</v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <GameScenePieceForm :npcs="npcs" :can-edit="canEdit" :saving="actionLoading" @add="addPiece" />
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+
+            <v-expansion-panel value="pieces">
+              <v-expansion-panel-title>Фигуры</v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <GameScenePieceList
+                  :pieces="pieces"
+                  :can-edit="canEdit"
+                  :saving="actionLoading"
+                  @visibility="toggleVisibility"
+                  @remove="removePiece"
+                  @place="placePiece"
+                />
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+          </v-expansion-panels>
         </aside>
       </div>
     </template>
@@ -481,7 +528,7 @@ onBeforeUnmount(() => {
 .scene-viewer {
   position: relative;
   flex: 1 1 auto;
-  height: calc(100vh - 230px);
+  height: calc(100vh - 180px);
   min-height: 420px;
   border-radius: 12px;
   overflow: hidden;
@@ -489,13 +536,12 @@ onBeforeUnmount(() => {
 }
 
 .scene-panel {
-  flex: 0 0 320px;
-  min-width: 280px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex: 0 0 clamp(320px, 30vw, 420px);
+  min-width: 300px;
+  /* Блок, а не flex: иначе раскрытые панели сжимаются под max-height. */
+  display: block;
   overflow-y: auto;
-  max-height: calc(100vh - 230px);
+  max-height: calc(100vh - 180px);
 }
 
 @media (max-width: 900px) {

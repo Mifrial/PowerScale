@@ -63,37 +63,43 @@ function save(): void {
 </script>
 
 <template>
-  <v-card variant="outlined">
-    <v-card-title class="text-subtitle-2">Состав сцены</v-card-title>
-    <v-card-text>
-      <div class="text-caption text-medium-emphasis mb-2">Персонажи</div>
-      <v-checkbox
-        v-for="character in characters"
-        :key="character.characterId"
-        :model-value="isSelected(`character:${character.characterId}`)"
-        :label="character.characterName"
-        density="compact"
-        hide-details
-        :disabled="!canEdit || character.membershipStatus !== 'active'"
-        @update:model-value="toggle(`character:${character.characterId}`, $event)"
-      />
-      <div v-if="characters.length === 0" class="text-caption text-medium-emphasis mb-2">Нет персонажей</div>
+  <div class="d-flex flex-column ga-2">
+    <div class="text-caption text-medium-emphasis">Персонажи</div>
+    <v-checkbox
+      v-for="character in characters"
+      :key="character.characterId"
+      :model-value="isSelected(`character:${character.characterId}`)"
+      :label="character.characterName"
+      density="compact"
+      hide-details
+      :disabled="!canEdit || character.membershipStatus !== 'active'"
+      @update:model-value="toggle(`character:${character.characterId}`, $event)"
+    />
+    <div v-if="characters.length === 0" class="text-caption text-medium-emphasis">Нет персонажей</div>
 
-      <div class="text-caption text-medium-emphasis mt-4 mb-2">НПС</div>
-      <v-checkbox
-        v-for="npc in npcs"
-        :key="npc.id"
-        :model-value="isSelected(`npc:${npc.id}`)"
-        :label="npc.name"
-        density="compact"
-        hide-details
-        :disabled="!canEdit"
-        @update:model-value="toggle(`npc:${npc.id}`, $event)"
-      />
-      <div v-if="npcs.length === 0" class="text-caption text-medium-emphasis">Нет НПС</div>
-    </v-card-text>
-    <v-card-actions v-if="canEdit">
-      <v-btn size="small" color="primary" variant="tonal" :loading="saving" @click="save">Сохранить состав</v-btn>
-    </v-card-actions>
-  </v-card>
+    <div class="text-caption text-medium-emphasis mt-2">НПС</div>
+    <v-checkbox
+      v-for="npc in npcs"
+      :key="npc.id"
+      :model-value="isSelected(`npc:${npc.id}`)"
+      :label="npc.name"
+      density="compact"
+      hide-details
+      :disabled="!canEdit"
+      @update:model-value="toggle(`npc:${npc.id}`, $event)"
+    />
+    <div v-if="npcs.length === 0" class="text-caption text-medium-emphasis">Нет НПС</div>
+
+    <v-btn
+      v-if="canEdit"
+      size="small"
+      color="primary"
+      variant="tonal"
+      class="align-self-start mt-2"
+      :loading="saving"
+      @click="save"
+    >
+      Сохранить состав
+    </v-btn>
+  </div>
 </template>
