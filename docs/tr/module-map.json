@@ -4408,6 +4408,21 @@
                     "name": "ISceneContainer",
                     "path": "Interface/Container/ISceneContainer.php",
                     "summary": "Публичный контейнер модуля Roleplay/Scene."
+                },
+                {
+                    "name": "IElementPropsNormalizer",
+                    "path": "Interface/IElementPropsNormalizer.php",
+                    "summary": "Нормализатор свойств одного типа элемента сцены."
+                },
+                {
+                    "name": "ISceneDocumentStore",
+                    "path": "Interface/ISceneDocumentStore.php",
+                    "summary": "Хранилище снимка документа сцены."
+                },
+                {
+                    "name": "ISceneElementKindPolicy",
+                    "path": "Interface/ISceneElementKindPolicy.php",
+                    "summary": "Политика допустимых типов элементов сцены."
                 }
             ],
             "readme": false,

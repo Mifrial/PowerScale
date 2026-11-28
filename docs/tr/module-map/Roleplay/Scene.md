@@ -33,6 +33,9 @@
 ## Контракты `Interface/`
 
 - `Interface/Container/ISceneContainer.php` — Публичный контейнер модуля Roleplay/Scene.
+- `Interface/IElementPropsNormalizer.php` — Нормализатор свойств одного типа элемента сцены.
+- `Interface/ISceneDocumentStore.php` — Хранилище снимка документа сцены.
+- `Interface/ISceneElementKindPolicy.php` — Политика допустимых типов элементов сцены.
 
 ## Зависимости
 

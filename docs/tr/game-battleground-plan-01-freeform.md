@@ -179,6 +179,20 @@ Mount-тесты по правилам фронтенда не пишем; но�
 `useSceneDraft` (1140) и `useScenePreviewActors` (1142) — отдельный долг, в шаг 1
 не входят.
 
+### 4.6 Шаг 2: политика kind’ов и запись документа
+
+**Статус:** ~СДЕЛАНО~, 2026-11-28; реализация ~PHP~.
+
+- `ISceneElementKindPolicy`: `getKinds()`, `getShapes()`, `normalize()`.
+- `LocationElementKindPolicy` и `Service/ElementKind/*` — отдельный
+  нормализатор на kind; `SceneElementValidator` больше не знает kind’ы и
+  props и сократился с 1267 до 346 строк.
+- `SceneElementShapeValues` — общие правила точек, смещений и ручек Безье;
+  не дублируются между валидатором фигур и нормализатором декора.
+- `ISceneDocumentStore` + `LocationDocumentStore`; `SceneDocumentWriter` —
+  общий писатель снимка. `GameDocumentStore` подключится вторым адаптером.
+- Локационное поведение не менялось: маршруты, снимок и таблицы те же.
+
 ## 5. Данные PHP
 
 Новые таблицы — `www/mifrial/modules/Roleplay/Game/Table/`. Внутри Game —
