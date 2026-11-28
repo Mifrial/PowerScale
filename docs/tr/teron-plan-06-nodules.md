@@ -1,6 +1,6 @@
 # T5a — Наросты
 
-**Статус:** ~В РАБОТЕ~, 2026-11-28 — код PHP/TS готов, миграция 98 прошла dry-run; ждёт публикации ревизии.
+**Статус:** ~В РАБОТЕ~, 2026-11-28 — ревизия 98 опубликована; ждёт ручной проверки.
 **Реализация:** ~PHP~ (миграция 98, тесты эффективных предметов), ~VUE~ (моки и подписи), ~МОК~ (карточки в каталоге).
 **Опираться на:** ~PHP~ (`ItemModifierSpec`, `ItemModifierOperation`/`MinStrengthOp`/`ActionStrengthOp`/`BlockOp`, `ItemModifierOperations`, `ItemModifierOperationItems`, `ItemModifierItemProfiles`, `ItemModificationGrant`, `CharacterEffectiveItems`, `CharacterCombatItemLayers`, `rule-migrate-96.php` как шаблон публикации карточки), ~МОК~ (`mockModsImport`/`mockItemImport` как образцы `item_modifier`, `mockRules`/`mockRaceImport`, `ItemModifierService`, `GrantedItemService`), ~НЕ ОСНОВА~ (текущая реализация фронта как эталон поведения).
 
@@ -133,4 +133,4 @@
 | Дата | Изменение |
 | --- | --- |
 | 2026-11-28 | T5 разрезан на T5a–T5d. Начат T5a: аудит показал, что `ruka` уже предмет с weapon/block-профилями, а операции `min_strength`/`action_strength`/`block` и грант `item_modification` готовы с T4b. Q113: новый `body_part_modify` не вводится. Q114: минимальная сила — требование +2. Q115–Q117: карточки `body-nodules`/`body-nodules-hands`, миграция 98, ссылка у `teron`. |
-| 2026-11-28 | Реализация T5a: миграция 98 (dry-run чистый), PHP-тест эффективного предмета, TS-тест модификатора. Найден и исправлен паритетный баг TS: пустые `profiles`/`damage_type_codes` у `action_strength` трактовались как «ничего не подходит», из-за чего урон не менялся. `composer stan`, `composer test:unit` (1572, 1 skip), `vue-tsc`, Rule+Character vitest (1067) — зелёные. |
+| 2026-11-28 | Реализация T5a: миграция 98 (dry-run чистый), PHP-тест эффективного предмета, TS-тест модификатора. Найден и исправлен паритетный баг TS: пустые `profiles`/`damage_type_codes` у `action_strength` трактовались как «ничего не подходит», из-за чего урон не менялся. `composer stan`, `composer test:unit` (1572, 1 skip), `vue-tsc`, Rule+Character vitest (1067) — зелёные. Ревизия 98 опубликована; на срезе 98 у Терона рука даёт min_strength 5, блок 6 и модификатор урона +1 от `perfection`. |
