@@ -1,15 +1,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
 import type { ImageContentBox } from '@/modules/Core/File/Dto/ImageContentBox';
-import type { SceneBuilding } from '@/modules/Roleplay/Scene/Dto/SceneBuilding';
-import type { SceneDraftElement } from '@/modules/Roleplay/Scene/Dto/SceneDraftElement';
 import type { SceneElementProps } from '@/modules/Roleplay/Scene/Dto/SceneElementProps';
 import type { SceneOverlay } from '@/modules/Roleplay/Scene/Dto/SceneOverlay';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
 import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { SceneRectHandle } from '@/modules/Roleplay/Scene/Dto/SceneRectHandle';
-import type { SceneRoom } from '@/modules/Roleplay/Scene/Dto/SceneRoom';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
 import type { SceneToolDefinition } from '@/modules/Roleplay/Scene/Dto/SceneToolDefinition';
 import type { SceneViewport } from '@/modules/Roleplay/Scene/Dto/SceneViewport';
@@ -27,11 +24,10 @@ import { useSceneDocumentSession } from '@/modules/Roleplay/Scene/Composables/us
 import { useSceneFullscreen } from '@/modules/Roleplay/Scene/Composables/useSceneFullscreen';
 import { useSceneObjectPalette } from '@/modules/Roleplay/Scene/Composables/useSceneObjectPalette';
 import { useScenePreviewActors } from '@/modules/Roleplay/Scene/Composables/useScenePreviewActors';
+import { useSceneRoomFloor } from '@/modules/Roleplay/Scene/Composables/useSceneRoomFloor';
 import { useSceneViewPreferences } from '@/modules/Roleplay/Scene/Composables/useSceneViewPreferences';
 import { SceneDraftMapper } from '@/modules/Roleplay/Scene/Service/SceneDraftMapper';
 import { sceneWallService } from '@/modules/Roleplay/Scene/Service/Instance/sceneWallService';
-import { sceneWallGraphService } from '@/modules/Roleplay/Scene/Service/Instance/sceneWallGraphService';
-import { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/sceneGeometryService';
 import { sceneRampAttachment, type SceneDeckEnd } from '@/modules/Roleplay/Scene/Service/SceneRampAttachment';
 import {
   sceneFootprintLocalPoint,
@@ -222,161 +218,33 @@ export function useSceneEditor(document: SceneEditorDocument) {
       Math.round(draft.value.resolution * (toolDefinition.value.wallWidthIpari ?? SCENE_WALL.thicknessIpari)),
     ),
   );
-  const rooms = computed<SceneRoom[]>(() => {
-    const board = activeBoard.value;
-    if (board === null) {
-      return [];
-    }
-
-    return sceneWallGraphService.rooms(draft.value.elements, board.id, {
-      x: 0,
-      y: 0,
-      width: board.boundWidth,
-      height: board.boundHeight,
-    });
-  });
-  const buildings = computed<SceneBuilding[]>(() => {
-    const board = activeBoard.value;
-    if (board === null) {
-      return [];
-    }
-
-    return sceneWallGraphService.buildings(draft.value.elements, board.id, {
-      x: 0,
-      y: 0,
-      width: board.boundWidth,
-      height: board.boundHeight,
-    });
-  });
-  const selectedRoom = computed<SceneRoom | null>(() => {
-    if (selection.value.length < 2) {
-      return null;
-    }
-
-    const wanted = new Set(selection.value);
-    for (const room of rooms.value) {
-      if (room.elementIds.length === wanted.size && room.elementIds.every((id) => wanted.has(id))) {
-        return room;
-      }
-    }
-
-    return null;
-  });
-  const selectedBuilding = computed<SceneBuilding | null>(() => {
-    if (selection.value.length < 2) {
-      return null;
-    }
-
-    const wanted = new Set(selection.value);
-    for (const building of buildings.value) {
-      if (building.elementIds.length === wanted.size && building.elementIds.every((id) => wanted.has(id))) {
-        return building;
-      }
-    }
-
-    return null;
-  });
-  const selectedRoomFloor = computed(() => {
-    const room = selectedRoom.value;
-    if (room === null) {
-      return null;
-    }
-
-    // Свой пол комнаты — тот, что по площади ближе всего к грани. Пол соседней
-    // комнаты или дома внутри двора заметно меньше или больше и не подходит.
-    let best: SceneDraftElement | null = null;
-    let bestDiff = Infinity;
-    for (const elementId of room.floorIds) {
-      const element = draft.value.elements.find((item) => item.id === elementId);
-      if (element === undefined) {
-        continue;
-      }
-
-      const diff = Math.abs(shapeArea(element.shape) - room.area);
-      if (diff < bestDiff && diff <= room.area * 0.15) {
-        best = element;
-        bestDiff = diff;
-      }
-    }
-
-    return best;
-  });
-  const roomFloorKind = computed({
-    get: () => selectedRoomFloor.value?.props.kind ?? 'dirt',
-    set: (kind: string) => setRoomFloor(kind),
-  });
-  const roomAreaText = computed(() => {
-    const room = selectedRoom.value;
-    if (room === null) {
-      return '';
-    }
-
-    return `${(room.area / (draft.value.resolution * draft.value.resolution)).toFixed(1)} ипари²`;
-  });
-  const selectionTitle = computed(() => {
-    if (selectedRoom.value !== null) {
-      return `Комната · ${roomAreaText.value}`;
-    }
-
-    if (selectedBuilding.value !== null) {
-      return `Строение · ${selection.value.length} элементов`;
-    }
-
-    return 'Элементы';
-  });
-  const roomOverWater = computed(() => {
-    const room = selectedRoom.value;
-    if (room === null) {
-      return false;
-    }
-
-    let x = 0;
-    let y = 0;
-    for (const point of room.points) {
-      x += point[0];
-      y += point[1];
-    }
-
-    const centroid: ScenePoint = [x / room.points.length, y / room.points.length];
-
-    return draft.value.elements.some(
-      (element) =>
-        element.kind === 'terrain' &&
-        element.props.overWater === true &&
-        sceneGeometryService.contains(element.shape, centroid, 0),
-    );
-  });
-  /** Грань, которой соответствует выделенный пол: комната или строение. */
-  const floorOwner = computed<{ kind: 'room' | 'building'; elementIds: number[] } | null>(() => {
-    const element = selectedElement.value;
-    const board = activeBoard.value;
-    if (element === null || element.kind !== 'terrain' || board === null) {
-      return null;
-    }
-
-    const ids = sceneWallGraphService.buildingOfTerrain(draft.value.elements, board.id, element.id, {
-      x: 0,
-      y: 0,
-      width: board.boundWidth,
-      height: board.boundHeight,
-    });
-    if (ids.length <= 1) {
-      return null;
-    }
-
-    const wanted = new Set(ids);
-    const matches = (candidate: { elementIds: number[] }): boolean =>
-      candidate.elementIds.length === wanted.size && candidate.elementIds.every((id) => wanted.has(id));
-
-    if (rooms.value.some(matches)) {
-      return { kind: 'room', elementIds: ids };
-    }
-
-    if (buildings.value.some(matches)) {
-      return { kind: 'building', elementIds: ids };
-    }
-
-    return null;
+  const {
+    rooms,
+    buildings,
+    selectedRoom,
+    selectedBuilding,
+    selectedRoomFloor,
+    roomFloorKind,
+    roomAreaText,
+    selectionTitle,
+    roomOverWater,
+    floorOwner,
+    selectBuilding,
+    onPick,
+    selectFloorOwner,
+    onBuilding,
+    setRoomFloor,
+    fitRoomFloor,
+  } = useSceneRoomFloor({
+    document,
+    state,
+    draft,
+    selection,
+    selectedElement,
+    activeBoard,
+    outlineTarget,
+    openPanels,
+    createPreset: (definition) => presetExtra(definition),
   });
   const elementTitle = computed(() =>
     selectedElement.value === null ? 'Элемент' : `Элемент · ${SCENE_ELEMENT_KIND_LABELS[selectedElement.value.kind]}`,
@@ -741,12 +609,6 @@ export function useSceneEditor(document: SceneEditorDocument) {
     state.setRectSize(selectedElement.value.id, width, height);
   }
 
-  /** Кнопка «Всё строение» у выбранной стены. */
-  function selectBuilding(): void {
-    if (selectedElement.value === null) return;
-    onBuilding(selectedElement.value.id);
-  }
-
   /** Вставляет дверь или окно в середину выбранной стены. */
   function insertWallOpening(kind: 'door' | 'window'): void {
     if (selectedElement.value === null) return;
@@ -813,158 +675,6 @@ export function useSceneEditor(document: SceneEditorDocument) {
   function onSelection(ids: number[]): void {
     outlineTarget.value = null;
     state.select(ids);
-  }
-
-  /** Клик областью выбора: комната или строение под точкой. */
-  function onPick(scope: 'room' | 'building', point: ScenePoint): void {
-    const board = activeBoard.value;
-    if (board === null) {
-      return;
-    }
-
-    let ids: number[];
-    if (scope === 'room') {
-      let best: SceneRoom | null = null;
-      for (const room of rooms.value) {
-        if (!sceneGeometryService.pointInPolygon(point, room.points)) {
-          continue;
-        }
-
-        if (best === null || room.area < best.area) {
-          best = room;
-        }
-      }
-
-      ids = best?.elementIds ?? [];
-    } else {
-      ids = sceneWallGraphService.buildingAt(draft.value.elements, board.id, point, {
-        x: 0,
-        y: 0,
-        width: board.boundWidth,
-        height: board.boundHeight,
-      });
-    }
-
-    outlineTarget.value = null;
-    state.select(ids);
-    if (ids.length > 1) {
-      openPanels.value = ['multi'];
-    } else if (ids.length === 1) {
-      openPanels.value = ['element'];
-    }
-  }
-
-  /** Выбрать грань, которой принадлежит выделенный пол. */
-  function selectFloorOwner(): void {
-    const owner = floorOwner.value;
-    if (owner === null) {
-      return;
-    }
-
-    outlineTarget.value = null;
-    state.select(owner.elementIds);
-    openPanels.value = ['multi'];
-  }
-
-  /** Строение: связная сеть стен и всё внутри внешнего контура. */
-  function onBuilding(wallId: number): void {
-    const board = activeBoard.value;
-    if (board === null) {
-      return;
-    }
-
-    const ids = sceneWallGraphService.building(draft.value.elements, board.id, wallId, {
-      x: 0,
-      y: 0,
-      width: board.boundWidth,
-      height: board.boundHeight,
-    });
-    if (ids.length === 0) {
-      return;
-    }
-
-    outlineTarget.value = null;
-    state.select(ids);
-    openPanels.value = ids.length > 1 ? ['multi'] : ['element'];
-  }
-
-  /** Площадь фигуры в единицах сцены²: для пола достаточно rect/circle/polygon. */
-  function shapeArea(shape: SceneShape): number {
-    if (shape.type === 'rect') {
-      return shape.w * shape.h;
-    }
-
-    if (shape.type === 'circle') {
-      return Math.PI * shape.r * shape.r;
-    }
-
-    if (shape.type !== 'polygon') {
-      return 0;
-    }
-
-    let area = 0;
-    for (let index = 0; index < shape.points.length; index += 1) {
-      const current = shape.points[index];
-      const next = shape.points[(index + 1) % shape.points.length];
-      area += current[0] * next[1] - next[0] * current[1];
-    }
-
-    return Math.abs(area) / 2;
-  }
-
-  /** Ставит пол комнаты: у существующего меняет тип, иначе создаёт полигон. */
-  function setRoomFloor(kind: string): void {
-    const room = selectedRoom.value;
-    if (room === null) {
-      return;
-    }
-
-    const floor = selectedRoomFloor.value;
-    if (floor !== null) {
-      state.updateElementProps(floor.id, { ...floor.props, kind });
-
-      return;
-    }
-
-    const definition = document.tools.find((item) => item.id === 'terrain-polygon');
-    if (definition === undefined) {
-      return;
-    }
-
-    const id = state.createElement(
-      definition,
-      { type: 'polygon', points: room.points },
-      { ...(presetExtra(definition) ?? {}), kind, overWater: roomOverWater.value },
-    );
-    if (id === null) {
-      return;
-    }
-
-    // Новый пол ложится под уже существующие полы внутри грани, иначе поверх
-    // базы. Так пол двора не перекрывает пол дома, стоящего во дворе.
-    const existing = draft.value.elements.filter((element) => room.floorIds.includes(element.id));
-    if (existing.length > 0) {
-      state.setSortOrder(id, Math.max(0, Math.min(...existing.map((element) => element.sortOrder)) - 1));
-    }
-
-    state.select([...room.elementIds, id]);
-  }
-
-  /** Подгоняет пол комнаты под текущий контур стен. */
-  function fitRoomFloor(): void {
-    const room = selectedRoom.value;
-    if (room === null) {
-      return;
-    }
-
-    const floor = selectedRoomFloor.value;
-    if (floor === null) {
-      setRoomFloor(roomFloorKind.value);
-
-      return;
-    }
-
-    state.updateElementShape(floor.id, { type: 'polygon', points: room.points });
   }
 
   function addBoard(): void {
