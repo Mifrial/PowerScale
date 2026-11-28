@@ -1,6 +1,6 @@
 # T4 — Кора и доспех
 
-**Статус:** ~В РАБОТЕ~, 2026-11-27 — решения Q75–Q96 закрыты; T4a закрыт ревизией 90, T4b — ревизией 91, T4c1 — ревизией 92, следующий шаг — T4c2.
+**Статус:** ~В РАБОТЕ~, 2026-11-28 — решения Q75–Q98 закрыты; T4a закрыт ревизией 90, T4b — ревизией 91, T4c1 — ревизией 92, следующий шаг — T4c2; в конец T4 добавлен T4e (шаблон тела, Q98).
 **Реализация:** ~PHP~, ~VUE~, ~МОК~ — шаг идёт в PHP+real, как T0–T3.
 **Опираться на:** ~PHP~ (`ItemGrant`, `ItemSpec`/`ArmorBlock`/`DefenseSlot`/`ResistanceSlot`, `ItemModifierSpec`, `ItemModifierOperations`, `ItemModifierOperationItems`, `CharacterItemInstances`, `CharacterSaveAssembly`, `CharacterSheetItems`, `CharacterCombatItemLayers`, `CharacterEquippedLive`, `FormulaContext`/`FormulaEvaluations`, `GameItemManaRefill`, `GameSpellCastFacts`/`GameSpellMana`), ~МОК~ (`ArmorBlock`, `DefenseSlot`, `ResistanceSlot`, `CharacteristicLimit`, `humanoid-body` как образец авто-гранта предметов), ~НЕ ОСНОВА~ (текущая реализация фронта как эталон поведения).
 
@@ -17,8 +17,9 @@
 5. **Большое покрытие** — улучшение за 1 ОС: надёжность доспеха 2→4, лимит Ловкости ужесточается до `Стойкость − 2`.
 6. **Магический доспех** — отдельный шаг T4d: поддерживаемое заклинание за 2 ОД, добавляющее к защите доспеха `[Сила поддержания]`.
 7. **Заёмная мощь кожи** — отдельный подшаг T4c2: кожа хранит ману, но не является источником каста; при касте её выбирают улучшением `spell_upgrade.resource_spend` и тратят ману, чтобы увеличить используемую мощь и ухудшить контроль (Q94).
+8. **Шаблон тела** — отдельный шаг T4e: кожа, руки и ноги выдаются шаблоном тела, а виды и расы переопределяют только отклонения (Q98).
 
-**Новые примитивы:** грант `item_modification`; операция `defense_slot`; расширение существующих `resistance` и `armor_reliability` (Q93); поле и операция `mana_capacity`; поле `inventory_visible`; узлы формулы `item_mana` и `from_scalar`; `spell_upgrade.resource_spend` и `spell_upgrade.any_spell` (T4c2). Всё остальное — контент и переиспользование существующего.
+**Новые примитивы:** грант `item_modification`; операция `defense_slot`; расширение существующих `resistance` и `armor_reliability` (Q93); поле и операция `mana_capacity`; поле `inventory_visible`; узлы формулы `item_mana` и `from_scalar`; `spell_upgrade.resource_spend` и `spell_upgrade.any_spell` (T4c2); правило `body_plan`, поля `body_plan_code`/`body_item_overrides` у вида и расы (T4e). Всё остальное — контент и переиспользование существующего.
 
 **В шаг не входит:** Наросты (`body_part_modify` — итерация 2), Восстанавливаемость, еда/питьё/сон/долгий отдых (T5), перевод `DefenseSlot.defense` на формулу, изменение шкалы характеристик, публикация ревизии без dry-run и подтверждения, полный гейт без явной просьбы.
 
@@ -47,6 +48,7 @@
 - **Q95. Ёмкость 16 и делитель 4; строка `skin` скрыта параметром спеки.** Волшебная кожа даёт ёмкость 16 м.е. и слой `{floor(мана/4)|0}`: при 0 — база 2, при 8 — 2, при 12 — 3, при 16 — 4. Потолок защиты остаётся 4, но запас маны удваивается и пример Q94 проходит без исключений. Скрытие — новое необязательное поле `ItemSpec.inventory_visible` (по умолчанию `true`); `skin` объявляет `false`. Фильтруются только поверхности показа — `InventoryTab` (`ownedList`) и `SheetCard` (`displayVersion.inventory`); данные `choices`, гранты и строка `sheet.items` не меняются, поэтому модификаторы и мана работают, а мана Волшебной кожи видна в строках хранилищ.
 - **Q96. Универсальное улучшение каста `any_spell`.** `any_path` ослабляет только покрытие пути, но `SpellCastUpgradeService::matches` и `GameSpellCastUpgrades::assertApplicable` всё равно требуют родителя-заклинание или экземпляр с непустым доменом; карточка-черта с пустым доменом не попадёт в список. Кожа должна предлагаться на любом касте, поэтому `SpellUpgrade` получает `any_spell: true`: при нём обе проверки пропускают родителя и домен. Это общий примитив, а не частная ветка; `any_path` остаётся для улучшений конкретного пути. Форма карточки должна содержать обязательные поля парсера `any_path`, `action_point_delta`, `keyword_codes`, `state_permanence` (см. §3).
 - **Q97. Чистая ёмкость — не магический источник.** Строка `sheet.items`, созданная только по `mana_capacity`, получает `isSource: false` и `maxPower {0|0}`: кожа хранит ману, но не даёт мощи и не участвует в касте. Обзор и краткая карточка показывают её отдельным блоком «Накопители маны»; боевая карточка — отдельным блоком с текущей маной. `SpellCastOptionsService::storageOf` такие строки не выбирает. Строки с блоком `storage` остаются `isSource: true`.
+- **Q98. Шаблон тела вместо авто-черт (T4e).** Врождённые `skin`/`ruka`/`noga` перестают выдаваться авто-способностями видов и рас. Вводится правило-шаблон `body_plan` со списком `items: [{item_code, quantity}]`; базовый `humanoid` — `skin: 1`, `ruka: 2`, `noga: 2`. `SpeciesSpec` и `RaceSpec` получают необязательные `body_plan_code` и `body_item_overrides` того же вида. Если у корневого вида шаблон не указан — действует `humanoid`; `body_plan_code: null` отключает шаблон. Раса наследует шаблон вида; собственный `body_plan_code` заменяет его, `body_item_overrides` применяются после шаблона: `0` убирает предмет, число заменяет количество, новый код добавляет часть тела. Другие предметы автоматически не выдаются. Гранты шаблона идут отдельным источником `body-plan:<code>` и дедуплицируются по коду предмета с существующими грантами; предметы остаются `innate` и `inventory_visible: false`. `natural-skin` и `humanoid-body` удаляются из ссылок видов и рас; служебные карточки авто-черт не показываются в каталоге и спеке расы. Миграция 95 переводит существующие виды и расы на шаблон, удаляет авто-ссылки и пересобирает привязки без дублей. PHP/TS: разбор `body_plan`, наследование species→race, материализация в `CharacterItemInstances`/TS `RacialInnateGearService`, эффективные предметы и боевые слои; в редакторе — выбор шаблона и таблица отклонений вместо ручного перечисления.
 
 ## 3. Форма
 
@@ -166,6 +168,8 @@
 - `modules/Roleplay/Rule/Spec/Formulas.php`, `modules/Roleplay/Rule/Service/FormulaEvaluations.php` — разбор и вычисление.
 - `modules/Roleplay/Rule/Dto/FormulaContext.php` — `itemMana`.
 - `modules/Roleplay/Character/Service/Save/CharacterItemInstances.php` — параметрless-гранты, множественные гранты, `quantity`, материализация.
+- `modules/Roleplay/Rule/Dto/Spec/Race/BodyPlanSpec.php`, `RaceSpec.php`, `SpeciesSpec.php`, `Rule/Spec/BodyPlans.php` — T4e: шаблон тела, `body_plan_code`, `body_item_overrides`.
+- `modules/Roleplay/Character/Service/Sheet/Spec/CharacterBodyPlanGrants.php` — T4e: сборка грантов шаблона и переопределений с дедупликацией по коду предмета.
 - `modules/Roleplay/Character/Service/Save/CharacterSaveAssembly.php`, `Character/Service/CharacterSheetEngine.php` — материализация в сборке.
 - `modules/Roleplay/Character/Service/Runtime/Character.php` — материализация при чтении.
 - `modules/Roleplay/Character/Service/Read/CharacterViewAssembler.php` — отдаёт нормализованные choices.
@@ -176,7 +180,7 @@
 - `modules/Roleplay/Character/Service/Sheet/CharacterLiveCharacteristics.php`, `Sheet/CharacterLiveDeltas.php` — `equippedOrInnate`, лимиты.
 - `modules/Roleplay/Game/Service/GameItemManaRefill.php` — врождённое хранилище по строке `sheet.items`.
 - `modules/Roleplay/Game/Service/GameSpellCastUpgrades.php`, `GameSpellCastUpgradeBody.php`, `GameSpellCastFacts.php`, `GameSpellMana.php`, `Game/Dto/GameSpellCastUpgradeResolution.php`, `GameSpellCastAppliedUpgrade.php`, `GameSpellCastPrepared.php`, `GameSpellCastView.php`, `GameSpellCastChat.php` — T4c2: заёмная мощь, источник `sourceKey`, `x`, сдвиг мощи/контроля и списание маны.
-- `tools/rule-migrate-90.php` … `-94.php` — по шагу; в каждом — правила и каталожные размещения.
+- `tools/rule-migrate-90.php` … `-95.php` — по шагу; в каждом — правила и каталожные размещения.
 
 ### Frontend (`draft-front_1.2ds/`)
 
@@ -187,6 +191,8 @@
 - `Rule/Service/FormulaValidationService.ts`, `Character/Service/FormulaEvaluationService.ts`, `Rule/Dto/Ability/DimensionalFormula.ts`/`ScalarFormula.ts` — `item_mana`, `from_scalar`.
 - `Character/Service/GrantedItemService.ts` — параметрless-гранты, множественные гранты, `quantity`.
 - `Character/Service/RacialInnateGearService.ts` — без изменений по автоматике, проверить паритет.
+- `Rule/Dto/Race/BodyPlanSpec.ts`, `RaceSpec.ts`, `SpeciesSpec.ts`, `Rule/Service/RaceSpecService.ts`, `Character/Service/RacialInnateGearService.ts`, `Character/Service/GrantedItemService.ts` — T4e: шаблон тела, наследование species→race, переопределения, дедупликация грантов.
+- `Character/Component/Editor/RaceTab.vue` — T4e: выбор шаблона и таблица отклонений вместо списка авто-черт.
 - `Character/Service/Overview/CharacterOverviewService.ts`, `CharacterEditorService.ts` — эффективный предмет и слои.
 - `Character/Component/Editor/InventoryTab.vue`, `Character/Component/SheetCard.vue` — показ строк инвентаря с учётом `inventory_visible`.
 - `Rule/Service/RuleViewLabelService.ts` — подписи гранта и операций.
@@ -216,6 +222,7 @@
 
 - **T4c2. Заёмная мощь кожи.** Парсер `spell_upgrade.resource_spend` и `any_spell`, обход родителя/домена в `matches`/`assertApplicable`, обновление карточки `magic-skin` из ревизии 92; выбор `sourceKey` кожи и `x`, сдвиг мощи `+2x` / контроля `−x`, расход `usedPowerAtStart.toInteger() × x × turns`, списание `spendItemMana`; тест на примере Q94 и на доступность улучшения при любом заклинании. Ревизия 93.
 - **T4d. Магический доспех.** Поддерживаемое заклинание и эффект на защиту доспеха; детальный план пишется при старте. Ревизия 94.
+- **T4e. Шаблон тела и переопределения.** Последний шаг T4: заменить авто-черты `natural-skin`/`humanoid-body` шаблоном `body_plan` по Q98. Базовый `humanoid` — `skin: 1`, `ruka: 2`, `noga: 2`; `SpeciesSpec`/`RaceSpec` получают `body_plan_code` и `body_item_overrides`; корневой вид без шаблона получает `humanoid`, `body_plan_code: null` отключает. Гранты — источник `body-plan:<code>`, `innate`, `inventory_visible: false`, дедупликация по коду предмета. PHP/TS: разбор и наследование species→race, материализация на save/read/combat, эффективные предметы, боевые слои и редактор расы. Миграция 95: добавить шаблон, перевести виды и расы, убрать авто-ссылки, пересобрать привязки; существующие персонажи не должны получить дубли. Тесты: гуманоид по умолчанию, 4 руки, 0 ног, `null` — ничего, модификаторы кожи продолжают работать, служебных карточек в каталоге нет. Детальный план пишется при старте. Ревизия 95.
 
 После каждого шага: `composer stan` + `composer test:unit` + затронутые модули; на фронте — `npx vitest run <файл>`; dry-run миграции, публикация только по подтверждению, затем ручная проверка. Полный гейт — после ручной проверки и явной просьбы.
 
@@ -230,7 +237,8 @@
 7. Большое покрытие: надёжность 2→4, лимит Ловкости `endurance − 2`.
 8. PHP и TS дают одинаковые слоты, ману и лимиты; миграции проходят `RuleRevisionSpecGuard`, dry-run чистый.
 9. T4c2: при `{5|0}` мощи и `{3|0}` контроля, 1 ход, `x=1` списывается 5 маны, мощь становится `{4|1}`, контроль `{5|-1}`; на источнике с достаточным запасом 2 хода дают 10 маны и тот же сдвиг, 3 — 15. Кожа с ёмкостью 16 отказывает в трате, если 5 × x × turns > 16 (например, 4 хода = 20 маны); карточка `magic-skin` доступна на любом касте (`any_spell`), но кожа не становится источником каста.
-10. Наросты и Восстанавливаемость не реализованы и не упоминаются как сделанные.
+10. T4e: у гуманоидного вида без переопределений есть `skin` 1, `ruka` 2, `noga` 2; раса с `body_item_overrides` получает 4 руки или 0 ног; у вида с `body_plan_code: null` — ничего; повторная сборка и старый персонаж не плодят дубли; карточек авто-черт в каталоге и спеке расы нет.
+11. Наросты и Восстанавливаемость не реализованы и не упоминаются как сделанные.
 
 ## 8. Открытые вопросы
 
@@ -249,3 +257,4 @@
 | 2026-11-27 | Q96: `spell_upgrade.any_spell` — универсальное улучшение каста; `any_path` сам по себе не снимает требование родителя/домена. Форма `magic-skin` дополнена обязательными `keyword_codes`/`state_permanence`; TS-фильтр «нет эффекта» учитывает `resource_spend`. |
 | 2026-11-27 | T4a закрыт: `skin`/`natural-skin` в ревизии 90; параметрless-гранты и несколько грантов одного донора в PHP/TS; материализация на save/read/combat; `inventory_visible` скрывает строку кожи. Ревизия 90 опубликована, проверено на `teron`, `ahtar`, `yappi`. |
 | 2026-11-27 | T4b закрыт: ревизия 91 — грант `item_modification`, резолвер `CharacterEffectiveItems`, `defense_slot`, расширенные `resistance`/`armor_reliability`, лимит-характеристика, `skin-source`, тип `racial`, карточки `bark-skin`/`wood-armor`/`great-coverage`. В PHP и TS: слои, источники, надёжность и лимит. Проверено на Тероне. |
+| 2026-11-28 | Q98: принят шаблон тела. T4e добавлен в конец T4: `body_plan` + `body_plan_code`/`body_item_overrides` у вида и расы, базовый `humanoid` (кожа 1, руки 2, ноги 2), `null` отключает; авто-черты `natural-skin`/`humanoid-body` уходят, миграция 95. |
