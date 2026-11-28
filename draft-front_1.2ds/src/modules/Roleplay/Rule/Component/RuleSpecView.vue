@@ -3,6 +3,7 @@ import type { Keyword } from '@/modules/Roleplay/Keyword/Dto/Keyword';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import AbilityCard from '@/modules/Roleplay/Rule/Component/Cards/AbilityCard.vue';
 import AgeCard from '@/modules/Roleplay/Rule/Component/Cards/AgeCard.vue';
+import BodyPlanCard from '@/modules/Roleplay/Rule/Component/Cards/BodyPlanCard.vue';
 import CharacteristicCard from '@/modules/Roleplay/Rule/Component/Cards/CharacteristicCard.vue';
 import CheckCard from '@/modules/Roleplay/Rule/Component/Cards/CheckCard.vue';
 import DamageTypeCard from '@/modules/Roleplay/Rule/Component/Cards/DamageTypeCard.vue';
@@ -37,6 +38,7 @@ const emit = defineEmits<{
   <AbilityCard v-if="rule.type === 'ability'" :rule="rule" :rules="rules" :keywords="keywords" />
   <RaceCard v-else-if="rule.type === 'race'" :rule="rule" :rules="rules" />
   <SpeciesCard v-else-if="rule.type === 'species'" :rule="rule" :rules="rules" />
+  <BodyPlanCard v-else-if="rule.type === 'body_plan'" :rule="rule" :rules="rules" />
   <PointsCard v-else-if="rule.type === 'points'" :rule="rule" />
   <StateCard v-else-if="rule.type === 'state'" :rule="rule" :rules="rules" />
   <PoisonCard v-else-if="rule.type === 'poison'" :rule="rule" :rules="rules" />

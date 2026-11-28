@@ -7,15 +7,22 @@ import type { RaceSpec } from '@/modules/Roleplay/Rule/Dto/Race/RaceSpec';
 import type { SpeciesSpec } from '@/modules/Roleplay/Rule/Dto/Race/SpeciesSpec';
 import type { RaceAbilityRef } from '@/modules/Roleplay/Rule/Dto/Race/RaceAbilityRef';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
+import { bodyPlanService } from '@/modules/Roleplay/Rule/init';
 import { raceSpecService } from '@/modules/Roleplay/Rule/init';
 
 const WEAPON_PROFICIENCY_CODE = 'vladenie-oruzhiem';
 
 export class RacialInnateGearService {
-  constructor(private readonly races = raceSpecService) {}
-  /** Item grants from automatic racial abilities: later (race) overrides earlier (species). */
+  constructor(
+    private readonly races = raceSpecService,
+    private readonly bodyPlan = bodyPlanService,
+  ) {}
+  /** Item grants from the body plan and automatic racial abilities; explicit ability grants win. */
   racialItemGrants(raceRuleCode: string | null, rules: Rule[]): Map<string, number> {
     const result = new Map<string, number>();
+    for (const item of this.bodyPlan.resolve(raceRuleCode, rules).items) {
+      result.set(item.itemCode, item.quantity);
+    }
     for (const ref of this.racialAutomaticRefs(raceRuleCode, rules)) {
       for (const grant of this.itemGrantsOf(ref.ability_code, rules)) {
         result.set(grant.item_code, grant.quantity ?? 1);
@@ -25,9 +32,9 @@ export class RacialInnateGearService {
     return result;
   }
 
-  /** Item codes that any species/race automatic ability grants — managed by reconcile. */
+  /** Item codes managed by the body plan or any species/race automatic ability — reconcile prunes them. */
   managedRacialItemCodes(rules: Rule[]): Set<string> {
-    const codes = new Set<string>();
+    const codes = this.bodyPlan.managedItemCodes(rules);
     for (const rule of rules) {
       if (rule.type !== 'race' && rule.type !== 'species') continue;
       const spec = rule.spec as { abilities?: RaceAbilityRef[] } | undefined;
@@ -50,6 +57,9 @@ export class RacialInnateGearService {
     const grants = this.racialItemGrants(sheet.raceRuleCode, rules);
     const managed = this.managedRacialItemCodes(rules);
     const byCode = new Map(rules.map((rule) => [rule.code, rule]));
+    const plan = this.bodyPlan.resolve(sheet.raceRuleCode, rules);
+    const planDonor = plan.donor;
+    const planCodes = new Set(plan.items.map((item) => item.itemCode));
 
     let inventory = sheet.inventory.map((item) => ({ ...item }));
     inventory = inventory.filter((item) => {
@@ -57,6 +67,9 @@ export class RacialInnateGearService {
       const rule = byCode.get(item.ruleCode);
       const spec = rule?.type === 'item' ? (rule.spec as ItemSpec | undefined) : undefined;
       if (!rule || !spec?.innate) return true;
+      const bodyDonor = item.grantedBy?.ruleCode;
+      // Строкой тела управляет шаблон: устаревшая часть не остаётся даже без сохранения.
+      if (bodyDonor && this.bodyPlan.isBodyDonor(bodyDonor)) return grants.has(rule.code);
       if (!managed.has(rule.code)) return true;
 
       return grants.has(rule.code);
@@ -71,10 +84,20 @@ export class RacialInnateGearService {
       if (existing) {
         existing.quantity = quantity;
         existing.equipped = true;
+        if (planCodes.has(rule.code) && planDonor) {
+          existing.grantedBy = { ruleCode: planDonor };
+        }
         continue;
       }
       nextId += 1;
-      inventory.push({ id: nextId, ruleCode: rule.code, quantity, equipped: true, modifierRuleCodes: [] });
+      inventory.push({
+        id: nextId,
+        ruleCode: rule.code,
+        quantity,
+        equipped: true,
+        modifierRuleCodes: [],
+        ...(planCodes.has(rule.code) && planDonor ? { grantedBy: { ruleCode: planDonor } } : {}),
+      });
     }
 
     const proficiencyRule = rules.find((rule) => rule.code === WEAPON_PROFICIENCY_CODE);

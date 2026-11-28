@@ -7,7 +7,7 @@ namespace Mifrial\Roleplay\Rule\Dto\Spec\Race;
 use Mifrial\Roleplay\Rule\Dto\Spec\RuleSpec;
 
 /**
- * Spec вида: предок, способности и таблица лет.
+ * Spec вида: предок, способности, шаблон тела и таблица лет.
  */
 final class SpeciesSpec implements RuleSpec
 {
@@ -17,6 +17,9 @@ final class SpeciesSpec implements RuleSpec
      * @param string|null $parentRaceCode Предок.
      * @param array<int, RaceAbilityRef> $abilities Способности.
      * @param array<int, AgeRange> $ageYears Таблица лет.
+     * @param string|null $bodyPlanCode Шаблон тела; null при указанном ключе отключает шаблон.
+     * @param bool $bodyPlanSpecified Ключ `body_plan_code` задан явно.
+     * @param array<int, BodyItemOverride> $bodyItemOverrides Отклонения от шаблона.
      *
      * @return void
      */
@@ -24,6 +27,9 @@ final class SpeciesSpec implements RuleSpec
         private readonly ?string $parentRaceCode,
         private readonly array $abilities,
         private readonly array $ageYears,
+        private readonly ?string $bodyPlanCode = null,
+        private readonly bool $bodyPlanSpecified = false,
+        private readonly array $bodyItemOverrides = [],
     ) {
     }
 
@@ -65,5 +71,35 @@ final class SpeciesSpec implements RuleSpec
     public function getAgeYears(): array
     {
         return $this->ageYears;
+    }
+
+    /**
+     * Шаблон тела. null при `bodyPlanSpecified` отключает шаблон.
+     *
+     * @return string|null Код или null.
+     */
+    public function getBodyPlanCode(): ?string
+    {
+        return $this->bodyPlanCode;
+    }
+
+    /**
+     * Ключ `body_plan_code` задан явно.
+     *
+     * @return bool true, если задан.
+     */
+    public function isBodyPlanSpecified(): bool
+    {
+        return $this->bodyPlanSpecified;
+    }
+
+    /**
+     * Отклонения от шаблона.
+     *
+     * @return array<int, BodyItemOverride> Список.
+     */
+    public function getBodyItemOverrides(): array
+    {
+        return $this->bodyItemOverrides;
     }
 }

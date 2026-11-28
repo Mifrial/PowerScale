@@ -52,6 +52,7 @@ export class MockRuleCatalogMigrationService {
       return 'abilities-acquired-mental-intellect';
     }
     if (rule.type === 'age') return 'races';
+    if (rule.type === 'body_plan') return 'races';
     if (rule.type === 'weapon_family') return 'items-equipment-weapons-melee';
     if (rule.type === 'item_modifier' || rule.type === 'item_modifier_type') return 'items-other';
     if (rule.type === 'item') return this.itemSection(rule, keywordCodeById);

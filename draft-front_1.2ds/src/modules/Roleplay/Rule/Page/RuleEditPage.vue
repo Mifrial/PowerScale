@@ -14,6 +14,7 @@ import CatalogPlacementEditor from '@/modules/Roleplay/Rule/Component/Editors/Ca
 import ItemEditor from '@/modules/Roleplay/Rule/Component/Editors/ItemEditor.vue';
 import RaceEditor from '@/modules/Roleplay/Rule/Component/Editors/RaceEditor.vue';
 import SpeciesEditor from '@/modules/Roleplay/Rule/Component/Editors/SpeciesEditor.vue';
+import BodyPlanEditor from '@/modules/Roleplay/Rule/Component/Editors/BodyPlanEditor.vue';
 import PointsEditor from '@/modules/Roleplay/Rule/Component/Editors/PointsEditor.vue';
 import DamageTypeEditor from '@/modules/Roleplay/Rule/Component/Editors/DamageTypeEditor.vue';
 import StateEditor from '@/modules/Roleplay/Rule/Component/Editors/StateEditor.vue';
@@ -426,6 +427,20 @@ async function save() {
             :keyword-options="keywordOptions"
             :space-id="spaceId"
             :rule-code="ruleCode"
+            :rules="ruleHost.effectiveRules"
+          />
+
+          <BodyPlanEditor
+            v-else-if="type === 'body_plan'"
+            :key="routeKey"
+            v-model:name="name"
+            v-model:code="ruleCode"
+            :code-disabled="isEdit"
+            v-model:description="description"
+            v-model:keywordIds="keywordIds"
+            v-model:spec="spec"
+            :mechanic-options="mechanicOptions"
+            :keyword-options="keywordOptions"
             :rules="ruleHost.effectiveRules"
           />
 

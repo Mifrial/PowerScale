@@ -4,8 +4,10 @@ import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { SpeciesSpec } from '@/modules/Roleplay/Rule/Dto/Race/SpeciesSpec';
 import type { RuleSpec } from '@/modules/Roleplay/Rule/Dto/RuleSpec';
 import type { AgeRange } from '@/modules/Roleplay/Rule/Dto/Race/AgeRange';
+import type { BodyPlanAssignment } from '@/modules/Roleplay/Rule/Dto/Race/BodyPlanSpec';
 import { raceSpecService } from '@/modules/Roleplay/Rule/Service/Instance/raceSpecService';
 import RuleEditorBase from '@/modules/Roleplay/Rule/Component/Editors/RuleEditorBase.vue';
+import BodyPlanFieldsEditor from '@/modules/Roleplay/Rule/Component/Editors/BodyPlanFieldsEditor.vue';
 import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 import { cloneData } from '@/modules/Core/UI/Utils/cloneData';
 
@@ -30,17 +32,32 @@ const emit = defineEmits<{
   'update:spec': [value: SpeciesSpec];
 }>();
 
-const expandedPanels = ref<string[]>(['general', 'parent', 'abilities', 'ageYears']);
+const expandedPanels = ref<string[]>(['general', 'parent', 'abilities', 'bodyPlan', 'ageYears']);
 
 function speciesFromSpec(value: RuleSpec | null): SpeciesSpec {
   if (!value) return raceSpecService.createEmptySpecies();
   const loaded = cloneData(value as SpeciesSpec);
-
-  return {
+  const spec: SpeciesSpec = {
     parent_race_code: loaded.parent_race_code ?? null,
     abilities: loaded.abilities ?? [],
     age_years: loaded.age_years ? cloneData(loaded.age_years) : undefined,
   };
+  if ('body_plan_code' in loaded) spec.body_plan_code = loaded.body_plan_code;
+  if (loaded.body_item_overrides?.length) spec.body_item_overrides = cloneData(loaded.body_item_overrides);
+
+  return spec;
+}
+
+/** Применяет патч шаблона тела, удаляя отсутствующие ключи (тройное состояние). */
+function applyBodyPlan(patch: BodyPlanAssignment): void {
+  const next = { ...innerSpec.value };
+  if ('body_plan_code' in patch) {
+    if (patch.body_plan_code === undefined) delete next.body_plan_code;
+    else next.body_plan_code = patch.body_plan_code;
+  }
+  if (patch.body_item_overrides === undefined) delete next.body_item_overrides;
+  else next.body_item_overrides = patch.body_item_overrides;
+  innerSpec.value = next;
 }
 
 const innerSpec = ref<SpeciesSpec>(speciesFromSpec(props.spec));
@@ -182,6 +199,13 @@ function removeAgeYear(index: number): void {
             <v-icon start>mdi-plus</v-icon>
             Добавить способность
           </v-btn>
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+
+      <v-expansion-panel value="bodyPlan">
+        <v-expansion-panel-title>Шаблон тела</v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <BodyPlanFieldsEditor :spec="innerSpec" :rules="spaceRules" @update:spec="applyBodyPlan" />
         </v-expansion-panel-text>
       </v-expansion-panel>
 

@@ -6,6 +6,7 @@ import type { RacePurchaseLevel } from '@/modules/Roleplay/Rule/Dto/Race/RacePur
 import type { RaceAbilityRef } from '@/modules/Roleplay/Rule/Dto/Race/RaceAbilityRef';
 import type { InheritedAbilityRef } from '@/modules/Roleplay/Rule/Dto/Race/InheritedAbilityRef';
 import { raceSpecService } from '@/modules/Roleplay/Rule/Service/Instance/raceSpecService';
+import { bodyPlanService } from '@/modules/Roleplay/Rule/Service/Spec/BodyPlanService';
 import { parameterLimitName } from '@/modules/Roleplay/Rule/Utils/parameterLimitName';
 
 const props = defineProps<{
@@ -34,6 +35,19 @@ const inheritedAbilities = computed<InheritedAbilityRef[]>(() => {
 
   return raceSpecService.collectInheritedAbilities(s.parent_race_code, rulesByCode.value);
 });
+
+const bodyPlan = computed(() => bodyPlanService.resolve(props.rule.code, props.rules));
+
+const bodyPlanName = computed(() => {
+  const code = bodyPlan.value.planCode;
+  if (!code) return 'отключён';
+
+  return rulesByCode.value.get(code)?.name ?? code;
+});
+
+const bodyPlanParts = computed(() =>
+  bodyPlan.value.items.map((item) => `${abilityName(item.itemCode)} ${item.quantity}`).join(', '),
+);
 
 const costLabel = computed(() => {
   const cost = spec.value?.cost_os;
@@ -116,6 +130,16 @@ function purchaseLabel(purchase: RacePurchaseLevel[]): string {
           {{ refLabel(ref.ability_code, ref.parameters) }}
           <v-chip v-if="!ref.automatic" size="x-small" variant="text" label> доступная </v-chip>
         </v-chip>
+      </v-card-text>
+    </v-card>
+
+    <v-card variant="tonal" class="mb-3">
+      <v-card-text>
+        <div class="text-subtitle-2 mb-1">Шаблон тела</div>
+        <div class="text-body-2">
+          <strong>{{ bodyPlanName }}</strong>
+          <span v-if="bodyPlanParts"> · {{ bodyPlanParts }}</span>
+        </div>
       </v-card-text>
     </v-card>
 

@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Rule\Spec;
 
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\AgeRange;
+use Mifrial\Roleplay\Rule\Dto\Spec\Race\BodyItemOverride;
+use Mifrial\Roleplay\Rule\Dto\Spec\Race\BodyPlanItem;
+use Mifrial\Roleplay\Rule\Dto\Spec\Race\BodyPlanSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\RaceAbilityRef;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\RaceCharacteristic;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\RacePurchaseLevel;
@@ -29,12 +32,17 @@ final class RaceSpecs
      */
     public static function race(array $document): RaceSpec
     {
+        $bodyPlan = self::bodyPlanRef($document);
+
         return new RaceSpec(
             SpecShape::optionalString($document, 'parent_race_code'),
             SpecShape::int($document, 'cost_os'),
             self::characteristics($document),
             self::abilities($document),
             DimensionalNumbers::optional($document, 'movement_step'),
+            $bodyPlan['code'],
+            $bodyPlan['specified'],
+            self::bodyItemOverrides($document),
         );
     }
 
@@ -49,11 +57,85 @@ final class RaceSpecs
      */
     public static function species(array $document): SpeciesSpec
     {
+        $bodyPlan = self::bodyPlanRef($document);
+
         return new SpeciesSpec(
             SpecShape::optionalString($document, 'parent_race_code'),
             self::abilities($document),
             self::ages($document),
+            $bodyPlan['code'],
+            $bodyPlan['specified'],
+            self::bodyItemOverrides($document),
         );
+    }
+
+    /**
+     * Шаблон тела.
+     *
+     * @param array<string|int, mixed> $document Документ.
+     *
+     * @return BodyPlanSpec Spec.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    public static function bodyPlan(array $document): BodyPlanSpec
+    {
+        $items = [];
+        foreach (SpecShape::list($document, 'items') as $row) {
+            $row = SpecShape::requireMap($row, 'items');
+            $items[] = new BodyPlanItem(
+                SpecShape::string($row, 'item_code'),
+                SpecShape::int($row, 'quantity'),
+            );
+        }
+
+        return new BodyPlanSpec($items);
+    }
+
+    /**
+     * Ключ `body_plan_code`: отсутствует, null или код.
+     *
+     * @param array<string|int, mixed> $document Документ.
+     *
+     * @return array{code: string|null, specified: bool} Значение и признак ключа.
+     *
+     * @throws RuleSpecShapeException Если значение не строка и не null.
+     */
+    private static function bodyPlanRef(array $document): array
+    {
+        if (!SpecShape::defined($document, 'body_plan_code')) {
+            return ['code' => null, 'specified' => false];
+        }
+
+        $value = $document['body_plan_code'];
+        if ($value !== null && !is_string($value)) {
+            throw new RuleSpecShapeException('body_plan_code');
+        }
+
+        return ['code' => is_string($value) && $value !== '' ? $value : null, 'specified' => true];
+    }
+
+    /**
+     * Отклонения от шаблона тела.
+     *
+     * @param array<string|int, mixed> $document Документ.
+     *
+     * @return array<int, BodyItemOverride> Строки.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function bodyItemOverrides(array $document): array
+    {
+        $overrides = [];
+        foreach (SpecShape::list($document, 'body_item_overrides') as $row) {
+            $row = SpecShape::requireMap($row, 'body_item_overrides');
+            $overrides[] = new BodyItemOverride(
+                SpecShape::string($row, 'item_code'),
+                SpecShape::int($row, 'quantity'),
+            );
+        }
+
+        return $overrides;
     }
 
     /**

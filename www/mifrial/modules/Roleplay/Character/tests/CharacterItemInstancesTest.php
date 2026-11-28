@@ -406,6 +406,321 @@ final class CharacterItemInstancesTest extends TestCase
     }
 
     /**
+     * Шаблон по умолчанию выдаёт кожу, две руки и две ноги.
+     *
+     * @return void
+     */
+    public function testBodyPlanGrantsDefaultHumanoid(): void
+    {
+        $slice = $this->bodyPlanSlice();
+        $result = (new CharacterItemInstances())->preview($slice, [
+            'raceCode' => 'test-race',
+            'inventory' => [],
+        ]);
+
+        $rows = $result['choices']['inventory'];
+        self::assertCount(3, $rows);
+        self::assertSame('skin', $rows[0]['ruleCode']);
+        self::assertSame(1, $rows[0]['quantity']);
+        self::assertSame(['ruleCode' => 'body-plan:humanoid'], $rows[0]['grantedBy']);
+        self::assertSame('ruka', $rows[1]['ruleCode']);
+        self::assertSame(2, $rows[1]['quantity']);
+        self::assertSame('noga', $rows[2]['ruleCode']);
+        self::assertSame(2, $rows[2]['quantity']);
+    }
+
+    /**
+     * Отклонения расы заменяют количество и убирают часть тела.
+     *
+     * @return void
+     */
+    public function testBodyPlanOverridesQuantityAndRemovesPart(): void
+    {
+        $slice = $this->bodyPlanSlice([
+            ['item_code' => 'ruka', 'quantity' => 4],
+            ['item_code' => 'noga', 'quantity' => 0],
+        ]);
+        $result = (new CharacterItemInstances())->preview($slice, [
+            'raceCode' => 'test-race',
+            'inventory' => [],
+        ]);
+
+        $rows = $result['choices']['inventory'];
+        self::assertCount(2, $rows);
+        self::assertSame('skin', $rows[0]['ruleCode']);
+        self::assertSame('ruka', $rows[1]['ruleCode']);
+        self::assertSame(4, $rows[1]['quantity']);
+    }
+
+    /**
+     * Явный null отключает шаблон: частей тела нет.
+     *
+     * @return void
+     */
+    public function testBodyPlanNullDisablesTemplate(): void
+    {
+        $slice = $this->bodyPlanSlice([], null, true);
+        $result = (new CharacterItemInstances())->preview($slice, [
+            'raceCode' => 'test-race',
+            'inventory' => [],
+        ]);
+
+        self::assertSame([], $result['choices']['inventory']);
+    }
+
+    /**
+     * Старая строка авто-черты принимается шаблоном без дубля и сохраняет модификаторы.
+     *
+     * @return void
+     */
+    public function testLegacyBodyDonorIsAdopted(): void
+    {
+        $slice = $this->bodyPlanSlice();
+        $result = (new CharacterItemInstances())->preview($slice, [
+            'raceCode' => 'test-race',
+            'inventory' => [[
+                'id' => 1,
+                'ruleCode' => 'skin',
+                'quantity' => 1,
+                'equipped' => true,
+                'grantedBy' => ['ruleCode' => 'natural-skin'],
+                'modifierRuleCodes' => ['bark-skin'],
+            ]],
+        ]);
+
+        $rows = $result['choices']['inventory'];
+        $skins = array_values(array_filter(
+            $rows,
+            static fn (mixed $row): bool => is_array($row) && ($row['ruleCode'] ?? null) === 'skin',
+        ));
+        self::assertCount(1, $skins);
+        self::assertSame(['ruleCode' => 'body-plan:humanoid'], $skins[0]['grantedBy']);
+        self::assertSame(['bark-skin'], $skins[0]['modifierRuleCodes']);
+        self::assertTrue($result['changed']);
+    }
+
+    /**
+     * Явный грант способности важнее шаблона: предмет не дублируется.
+     *
+     * @return void
+     */
+    public function testBodyPlanDoesNotDuplicateAbilityGrant(): void
+    {
+        $slice = $this->bodyPlanSlice([], null, false, [$this->skinAbility()]);
+        $result = (new CharacterItemInstances())->preview($slice, [
+            'raceCode' => 'test-race',
+            'abilities' => [['ruleCode' => 'skin-ability', 'level' => 1]],
+            'inventory' => [],
+        ]);
+
+        $rows = $result['choices']['inventory'];
+        $skins = array_values(array_filter(
+            $rows,
+            static fn (mixed $row): bool => is_array($row) && ($row['ruleCode'] ?? null) === 'skin',
+        ));
+        self::assertCount(1, $skins);
+        self::assertSame(['ruleCode' => 'skin-ability'], $skins[0]['grantedBy']);
+    }
+
+    /**
+     * Смена шаблона убирает лишнюю часть тела уже при чтении.
+     *
+     * @return void
+     */
+    public function testBodyPlanPrunesStalePartOnRead(): void
+    {
+        $slice = $this->bodyPlanSlice([['item_code' => 'noga', 'quantity' => 0]]);
+        $result = (new CharacterItemInstances())->preview($slice, [
+            'raceCode' => 'test-race',
+            'inventory' => [[
+                'id' => 1,
+                'ruleCode' => 'noga',
+                'quantity' => 2,
+                'equipped' => true,
+                'grantedBy' => ['ruleCode' => 'body-plan:old'],
+            ]],
+        ], false);
+
+        $rows = $result['choices']['inventory'];
+        self::assertCount(2, $rows);
+        foreach ($rows as $row) {
+            self::assertNotSame('noga', $row['ruleCode']);
+        }
+        self::assertTrue($result['changed']);
+    }
+
+    /**
+     * Строка шаблона в normalize не считается ссылкой на способность.
+     *
+     * @return void
+     */
+    public function testNormalizeAcceptsBodyPlanDonor(): void
+    {
+        $slice = $this->bodyPlanSlice();
+        $result = (new CharacterItemInstances())->normalize($slice, [
+            'raceCode' => 'test-race',
+            'inventory' => [[
+                'id' => 1,
+                'ruleCode' => 'skin',
+                'quantity' => 1,
+                'grantedBy' => ['ruleCode' => 'body-plan:humanoid'],
+            ]],
+        ]);
+
+        self::assertSame([], $result['problems']);
+        self::assertArrayNotHasKey('parameters', $result['choices']['inventory'][0]);
+    }
+
+    /**
+     * На старой ревизии без шаблона старый донор остаётся обычным грантом.
+     *
+     * @return void
+     */
+    public function testLegacyDonorStaysWhenTemplateMissing(): void
+    {
+        $slice = $this->slice([
+            $this->planRace(null, false, []),
+            $this->plainItem('skin'),
+            $this->naturalSkinAbility(),
+        ]);
+        $result = (new CharacterItemInstances())->preview($slice, [
+            'raceCode' => 'test-race',
+            'abilities' => [['ruleCode' => 'natural-skin', 'level' => 1]],
+            'inventory' => [[
+                'id' => 1,
+                'ruleCode' => 'skin',
+                'quantity' => 1,
+                'grantedBy' => ['ruleCode' => 'natural-skin'],
+            ]],
+        ], false);
+
+        $rows = $result['choices']['inventory'];
+        self::assertCount(1, $rows);
+        self::assertSame(1, $rows[0]['id']);
+        self::assertSame(['ruleCode' => 'natural-skin'], $rows[0]['grantedBy']);
+    }
+
+    /**
+     * Срез с шаблоном тела и частями.
+     *
+     * @param array<int, array{item_code: string, quantity: int}> $overrides Отклонения расы.
+     * @param string|null $planCode Код шаблона.
+     * @param bool $planSpecified Ключ задан явно.
+     * @param array<int, CharacterResolvedRule> $extra Дополнительные правила.
+     *
+     * @return CharacterRuleSlice Срез.
+     */
+    private function bodyPlanSlice(
+        array $overrides = [],
+        ?string $planCode = null,
+        bool $planSpecified = false,
+        array $extra = [],
+    ): CharacterRuleSlice {
+        return $this->slice([
+            $this->planRace($planCode, $planSpecified, $overrides),
+            $this->humanoidPlan(),
+            $this->plainItem('skin'),
+            $this->plainItem('ruka'),
+            $this->plainItem('noga'),
+            ...$extra,
+        ]);
+    }
+
+    /**
+     * Раса с шаблоном.
+     *
+     * @param string|null $planCode Код шаблона.
+     * @param bool $specified Ключ задан.
+     * @param array<int, array{item_code: string, quantity: int}> $overrides Отклонения.
+     *
+     * @return CharacterResolvedRule Правило.
+     */
+    private function planRace(?string $planCode, bool $specified, array $overrides): CharacterResolvedRule
+    {
+        $spec = [
+            'parent_race_code' => null,
+            'cost_os' => 0,
+            'characteristics' => [],
+            'abilities' => [],
+        ];
+        if ($specified) {
+            $spec['body_plan_code'] = $planCode;
+        }
+
+        if ($overrides !== []) {
+            $spec['body_item_overrides'] = $overrides;
+        }
+
+        return new CharacterResolvedRule(
+            new RuleVersionRecord(21, 1, 'test-race', true, 'race', 'Тест', '', $spec, [], [], 'needs_work', '', DateTime::now()),
+            [],
+        );
+    }
+
+    /**
+     * Базовый шаблон гуманоида.
+     *
+     * @return CharacterResolvedRule Правило.
+     */
+    private function humanoidPlan(): CharacterResolvedRule
+    {
+        return new CharacterResolvedRule(
+            new RuleVersionRecord(20, 1, 'humanoid', true, 'body_plan', 'Гуманоид', '', [
+                'items' => [
+                    ['item_code' => 'skin', 'quantity' => 1],
+                    ['item_code' => 'ruka', 'quantity' => 2],
+                    ['item_code' => 'noga', 'quantity' => 2],
+                ],
+            ], [], [], 'needs_work', '', DateTime::now()),
+            [],
+        );
+    }
+
+    /**
+     * Способность, выдающая кожу.
+     *
+     * @return CharacterResolvedRule Правило.
+     */
+    private function skinAbility(): CharacterResolvedRule
+    {
+        return new CharacterResolvedRule(
+            new RuleVersionRecord(22, 1, 'skin-ability', true, 'ability', 'Кожа', '', [
+                'type' => 'trait',
+                'zones' => ['os' => ['kind' => 'array', 'levels_cost' => [0]]],
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [['type' => 'item', 'item_code' => 'skin', 'quantity' => 1]],
+                ]],
+                'requirements' => [],
+                'parent_ability_code' => null,
+            ], [], [], 'needs_work', '', DateTime::now()),
+            [],
+        );
+    }
+
+    /**
+     * Прежняя авто-черта «Естественная кожа».
+     *
+     * @return CharacterResolvedRule Правило.
+     */
+    private function naturalSkinAbility(): CharacterResolvedRule
+    {
+        return new CharacterResolvedRule(
+            new RuleVersionRecord(23, 1, 'natural-skin', true, 'ability', 'Естественная кожа', '', [
+                'type' => 'trait',
+                'zones' => ['os' => ['kind' => 'array', 'levels_cost' => [0]]],
+                'grants' => [[
+                    'level' => 1,
+                    'grants' => [['type' => 'item', 'item_code' => 'skin', 'quantity' => 1]],
+                ]],
+                'requirements' => [],
+                'parent_ability_code' => null,
+            ], [], [], 'needs_work', '', DateTime::now()),
+            [],
+        );
+    }
+
+    /**
      * Срез с одной способностью.
      *
      * @param array<int, CharacterResolvedRule> $live Правила.

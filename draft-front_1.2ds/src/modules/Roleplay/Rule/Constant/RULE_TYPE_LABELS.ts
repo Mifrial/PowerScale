@@ -4,6 +4,7 @@ export const RULE_TYPE_LABELS: Record<RuleType, string> = {
   simple: 'Простое',
   race: 'Раса',
   species: 'Вид/Подвид',
+  body_plan: 'Шаблон тела',
   characteristic: 'Характеристика',
   resource: 'Ресурс',
   points: 'Очки',

@@ -279,6 +279,23 @@ final class SpecShape
     }
 
     /**
+     * Ключ есть, даже если значение null. Нужен для полей с тройным состоянием.
+     *
+     * @param array<string|int, mixed>|JsonObject $document Документ.
+     * @param string $key Ключ.
+     *
+     * @return bool true, если ключ задан.
+     */
+    public static function defined(array|JsonObject $document, string $key): bool
+    {
+        if ($document instanceof JsonObject) {
+            return $document->offsetExists($key);
+        }
+
+        return array_key_exists($key, $document);
+    }
+
+    /**
      * Число int или float. Нет ключа — 0.
      *
      * @param array<string|int, mixed> $document Документ.

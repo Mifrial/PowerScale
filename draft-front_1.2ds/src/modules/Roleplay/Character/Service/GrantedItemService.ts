@@ -6,6 +6,7 @@ import type { AbilityParameter } from '@/modules/Roleplay/Rule/Dto/Ability/Abili
 import type { AbilitySpecBase } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpecBase';
 import type { Grant } from '@/modules/Roleplay/Rule/Dto/Ability/Grant';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
+import { bodyPlanService } from '@/modules/Roleplay/Rule/init';
 import { raceSpecService } from '@/modules/Roleplay/Rule/init';
 
 type AbilityParameters = Record<string, DimensionalNumberValue | number>;
@@ -69,7 +70,7 @@ export class GrantedItemService {
     const kept: InventoryItem[] = [];
     for (const item of inventory) {
       const donor = item.grantedBy?.ruleCode;
-      if (!donor) {
+      if (!donor || bodyPlanService.isBodyDonor(donor)) {
         kept.push(item);
         continue;
       }

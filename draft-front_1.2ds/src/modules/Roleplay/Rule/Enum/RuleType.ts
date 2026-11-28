@@ -2,6 +2,7 @@ export type RuleType =
   | 'simple'
   | 'race'
   | 'species'
+  | 'body_plan'
   | 'characteristic'
   | 'resource'
   | 'points'

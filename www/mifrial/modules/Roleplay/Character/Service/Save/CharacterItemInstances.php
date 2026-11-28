@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Character\Service\Save;
 
 use Mifrial\Roleplay\Character\Dto\CharacterProblem;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterBodyPlan;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDonorGrants;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityWithBase;
@@ -25,6 +26,8 @@ final class CharacterItemInstances
 
     private readonly CharacterRaceAbilityCodes $raceAbilityCodes;
 
+    private readonly CharacterBodyPlan $bodyPlan;
+
     /**
      * Создаёт пересчёт экземпляров.
      *
@@ -34,6 +37,7 @@ final class CharacterItemInstances
     {
         $this->grants = new CharacterDonorGrants();
         $this->raceAbilityCodes = new CharacterRaceAbilityCodes();
+        $this->bodyPlan = new CharacterBodyPlan();
     }
 
     /**
@@ -60,6 +64,11 @@ final class CharacterItemInstances
             $donorCode = $this->donorCode($item);
             if ($donorCode === '') {
                 $inventory[$index] = $item;
+                continue;
+            }
+
+            if (CharacterBodyPlan::isBodyDonor($donorCode)) {
+                $inventory[$index] = $this->withoutParameters($item);
                 continue;
             }
 
@@ -164,7 +173,12 @@ final class CharacterItemInstances
     {
         $abilities = $this->abilities($slice, $choices);
         $automatic = $this->raceAbilityCodes->getAutomaticParameters($slice, $this->raceCode($choices));
-        $bindings = $this->bindings($slice, $abilities, $automatic);
+        $abilityBindings = $this->bindings($slice, $abilities, $automatic);
+        $plan = $this->bodyPlan->resolve($slice, $this->raceCode($choices));
+        $bodyBindings = $this->bodyBindings($plan, $abilityBindings);
+        // На старой ревизии шаблона ещё нет: старые доноры остаются обычными грантами.
+        $managesLegacy = $plan['code'] !== null && $slice->findLive($plan['code']) !== null;
+        $bindings = [...$abilityBindings, ...$bodyBindings];
         $records = $this->recordedBindings($slice, $abilities);
         $hasInventory = array_key_exists('inventory', $choices);
         $inventory = array_values(is_array($choices['inventory'] ?? null) ? $choices['inventory'] : []);
@@ -189,7 +203,23 @@ final class CharacterItemInstances
                 continue;
             }
 
-            $binding = $this->findBinding($bindings, $donorCode, $this->itemCode($item));
+            $itemCode = $this->itemCode($item);
+            if (CharacterBodyPlan::isBodyDonor($donorCode)) {
+                $isPlanDonor = str_starts_with($donorCode, CharacterBodyPlan::DONOR_PREFIX);
+                if ($isPlanDonor || $managesLegacy) {
+                    $binding = $this->findBindingByItem($bodyBindings, $itemCode);
+                    if ($binding === null) {
+                        // Части тела управляются шаблоном: устаревшая строка не ждёт сохранения.
+                        $changed = true;
+                        continue;
+                    }
+
+                    $kept[] = $this->applyBinding($item, $binding, $changed);
+                    continue;
+                }
+            }
+
+            $binding = $this->findBinding($bindings, $donorCode, $itemCode);
             if ($binding === null) {
                 if ($prune) {
                     $changed = true;
@@ -200,34 +230,7 @@ final class CharacterItemInstances
                 continue;
             }
 
-            if (($item['quantity'] ?? null) !== $binding['quantity']) {
-                $changed = true;
-            }
-
-            $item['quantity'] = $binding['quantity'];
-            if ($binding['parameters'] === []) {
-                if (array_key_exists('parameters', $item)) {
-                    $changed = true;
-                    unset($item['parameters']);
-                }
-            } else {
-                if (($item['parameters'] ?? []) !== $binding['parameters']) {
-                    $changed = true;
-                }
-
-                $item['parameters'] = $binding['parameters'];
-            }
-
-            if ($binding['payload'] !== []) {
-                $payload = is_array($item['payload'] ?? null) ? $item['payload'] : [];
-                if (array_intersect_key($payload, $binding['payload']) !== $binding['payload']) {
-                    $changed = true;
-                }
-
-                $item['payload'] = [...$payload, ...$binding['payload']];
-            }
-
-            $kept[] = $item;
+            $kept[] = $this->applyBinding($item, $binding, $changed);
         }
 
         foreach ($bindings as $binding) {
@@ -245,22 +248,7 @@ final class CharacterItemInstances
                     continue;
                 }
 
-                $item['quantity'] = $binding['quantity'];
-                $item['grantedBy'] = ['ruleCode' => $binding['donorCode']];
-                if ($binding['parameters'] !== []) {
-                    $item['parameters'] = $binding['parameters'];
-                } else {
-                    unset($item['parameters']);
-                }
-
-                if ($binding['payload'] !== []) {
-                    $item['payload'] = [
-                        ...(is_array($item['payload'] ?? null) ? $item['payload'] : []),
-                        ...$binding['payload'],
-                    ];
-                }
-
-                $kept[$index] = $item;
+                $kept[$index] = $this->applyBinding($item, $binding, $changed);
                 $adopted = true;
                 $changed = true;
                 break;
@@ -297,6 +285,143 @@ final class CharacterItemInstances
         }
 
         return ['choices' => $choices, 'changed' => $changed];
+    }
+
+    /**
+     * Применяет привязку к строке: количество, донор, параметры и payload.
+     *
+     * @param array<string, mixed> $item Строка.
+     * @param array{
+     *     donorCode: string,
+     *     itemCode: string,
+     *     quantity: int,
+     *     parameters: array<string, array{base: int, size: int}>,
+     *     payload: array<string, int>
+     * } $binding Привязка.
+     * @param bool $changed Признак правки.
+     *
+     * @return array<string, mixed> Строка.
+     */
+    private function applyBinding(array $item, array $binding, bool &$changed): array
+    {
+        if (($item['quantity'] ?? null) !== $binding['quantity']) {
+            $changed = true;
+        }
+
+        $item['quantity'] = $binding['quantity'];
+        if ($this->donorCode($item) !== $binding['donorCode']) {
+            $item['grantedBy'] = ['ruleCode' => $binding['donorCode']];
+            $changed = true;
+        }
+
+        if ($binding['parameters'] === []) {
+            if (array_key_exists('parameters', $item)) {
+                $changed = true;
+                unset($item['parameters']);
+            }
+        } else {
+            if (($item['parameters'] ?? []) !== $binding['parameters']) {
+                $changed = true;
+            }
+
+            $item['parameters'] = $binding['parameters'];
+        }
+
+        if ($binding['payload'] !== []) {
+            $payload = is_array($item['payload'] ?? null) ? $item['payload'] : [];
+            if (array_intersect_key($payload, $binding['payload']) !== $binding['payload']) {
+                $changed = true;
+            }
+
+            $item['payload'] = [...$payload, ...$binding['payload']];
+        }
+
+        return $item;
+    }
+
+    /**
+     * Привязка шаблона тела по коду предмета. Донор не важен: шаблон мог смениться.
+     *
+     * @param array<int, array{
+     *     donorCode: string,
+     *     itemCode: string,
+     *     quantity: int,
+     *     parameters: array<string, array{base: int, size: int}>,
+     *     payload: array<string, int>
+     * }> $bindings Привязки шаблона.
+     * @param string $itemCode Код предмета.
+     *
+     * @return array{
+     *     donorCode: string,
+     *     itemCode: string,
+     *     quantity: int,
+     *     parameters: array<string, array{base: int, size: int}>,
+     *     payload: array<string, int>
+     * }|null Привязка или null.
+     */
+    private function findBindingByItem(array $bindings, string $itemCode): ?array
+    {
+        foreach ($bindings as $binding) {
+            if ($binding['itemCode'] === $itemCode) {
+                return $binding;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Привязки шаблона тела: донор, предмет и количество.
+     *
+     * Предмет, который уже выдаёт способность, шаблон не дублирует: явный грант важнее.
+     *
+     * @param array{code: string|null, donor: string|null, items: array<int, array{itemCode: string, quantity: int}>} $plan
+     *        Эффективный шаблон.
+     * @param array<int, array{
+     *     donorCode: string,
+     *     itemCode: string,
+     *     quantity: int,
+     *     parameters: array<string, array{base: int, size: int}>,
+     *     payload: array<string, int>
+     * }> $abilityBindings Привязки способностей.
+     *
+     * @return array<int, array{
+     *     donorCode: string,
+     *     itemCode: string,
+     *     quantity: int,
+     *     parameters: array<string, array{base: int, size: int}>,
+     *     payload: array<string, int>
+     * }> Привязки шаблона.
+     */
+    private function bodyBindings(array $plan, array $abilityBindings): array
+    {
+        $donor = $plan['donor'];
+        if ($donor === null) {
+            return [];
+        }
+
+        $taken = [];
+        foreach ($abilityBindings as $binding) {
+            $taken[$binding['itemCode']] = true;
+        }
+
+        $rows = [];
+        foreach ($plan['items'] as $item) {
+            if (isset($taken[$item['itemCode']])) {
+                continue;
+            }
+
+            $taken[$item['itemCode']] = true;
+            $rows[] = [
+                'donorCode' => $donor,
+                'itemCode' => $item['itemCode'],
+                'quantity' => $item['quantity'],
+                'parameters' => [],
+                'payload' => [],
+            ];
+        }
+
+        return $rows;
     }
 
     /**

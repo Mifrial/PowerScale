@@ -5,6 +5,7 @@ export const RULE_TYPES: { title: string; value: RuleType }[] = [
   { title: 'Источник', value: 'source' },
   { title: 'Раса', value: 'race' },
   { title: 'Вид/Подвид', value: 'species' },
+  { title: 'Шаблон тела', value: 'body_plan' },
   { title: 'Характеристика', value: 'characteristic' },
   { title: 'Ресурс', value: 'resource' },
   { title: 'Очки', value: 'points' },

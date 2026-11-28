@@ -73,6 +73,7 @@ final class RuleSpecs
         return [
             'race' => RaceSpecs::race(...),
             'species' => RaceSpecs::species(...),
+            'body_plan' => RaceSpecs::bodyPlan(...),
             'ability' => AbilitySpecs::read(...),
             'item' => ItemSpecs::read(...),
             'magic_path' => MagicPathSpecs::read(...),

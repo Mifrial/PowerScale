@@ -8,7 +8,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\RuleSpec;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
- * Spec расы: родитель, цена ОС, характеристики и способности.
+ * Spec расы: родитель, цена ОС, характеристики, способности и шаблон тела.
  */
 final class RaceSpec implements RuleSpec
 {
@@ -20,6 +20,9 @@ final class RaceSpec implements RuleSpec
      * @param array<int, RaceCharacteristic> $characteristics Характеристики.
      * @param array<int, RaceAbilityRef> $abilities Способности.
      * @param DimensionalNumber|null $movementStep Шаг расы.
+     * @param string|null $bodyPlanCode Шаблон тела; null при указанном ключе отключает шаблон.
+     * @param bool $bodyPlanSpecified Ключ `body_plan_code` задан явно.
+     * @param array<int, BodyItemOverride> $bodyItemOverrides Отклонения от шаблона.
      *
      * @return void
      */
@@ -29,6 +32,9 @@ final class RaceSpec implements RuleSpec
         private readonly array $characteristics,
         private readonly array $abilities,
         private readonly ?DimensionalNumber $movementStep = null,
+        private readonly ?string $bodyPlanCode = null,
+        private readonly bool $bodyPlanSpecified = false,
+        private readonly array $bodyItemOverrides = [],
     ) {
     }
 
@@ -90,5 +96,35 @@ final class RaceSpec implements RuleSpec
     public function getMovementStep(): DimensionalNumber
     {
         return $this->movementStep ?? new DimensionalNumber(1, 0);
+    }
+
+    /**
+     * Шаблон тела. null при `bodyPlanSpecified` отключает шаблон.
+     *
+     * @return string|null Код или null.
+     */
+    public function getBodyPlanCode(): ?string
+    {
+        return $this->bodyPlanCode;
+    }
+
+    /**
+     * Ключ `body_plan_code` задан явно.
+     *
+     * @return bool true, если задан.
+     */
+    public function isBodyPlanSpecified(): bool
+    {
+        return $this->bodyPlanSpecified;
+    }
+
+    /**
+     * Отклонения от шаблона.
+     *
+     * @return array<int, BodyItemOverride> Список.
+     */
+    public function getBodyItemOverrides(): array
+    {
+        return $this->bodyItemOverrides;
     }
 }

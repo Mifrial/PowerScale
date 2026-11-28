@@ -6,6 +6,7 @@ import type { RuleSpec } from '@/modules/Roleplay/Rule/Dto/RuleSpec';
 import type { RaceCharacteristic } from '@/modules/Roleplay/Rule/Dto/Race/RaceCharacteristic';
 import type { RaceAbilityRef } from '@/modules/Roleplay/Rule/Dto/Race/RaceAbilityRef';
 import type { InheritedAbilityRef } from '@/modules/Roleplay/Rule/Dto/Race/InheritedAbilityRef';
+import type { BodyPlanAssignment } from '@/modules/Roleplay/Rule/Dto/Race/BodyPlanSpec';
 import type { AbilityParameter } from '@/modules/Roleplay/Rule/Dto/Ability/AbilityParameter';
 import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpec';
 import { raceSpecService } from '@/modules/Roleplay/Rule/Service/Instance/raceSpecService';
@@ -13,6 +14,7 @@ import { ruleReferenceService } from '@/modules/Roleplay/Rule/Service/Instance/r
 import RuleEditorBase from '@/modules/Roleplay/Rule/Component/Editors/RuleEditorBase.vue';
 import RaceCharacteristicsEditor from '@/modules/Roleplay/Rule/Component/Editors/RaceCharacteristicsEditor.vue';
 import RaceAbilitiesEditor from '@/modules/Roleplay/Rule/Component/Editors/RaceAbilitiesEditor.vue';
+import BodyPlanFieldsEditor from '@/modules/Roleplay/Rule/Component/Editors/BodyPlanFieldsEditor.vue';
 import InheritancePreview from '@/modules/Roleplay/Rule/Component/Editors/InheritancePreview.vue';
 import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 import { cloneData } from '@/modules/Core/UI/Utils/cloneData';
@@ -38,18 +40,33 @@ const emit = defineEmits<{
   'update:spec': [value: RaceSpec];
 }>();
 
-const expandedPanels = ref<string[]>(['general', 'race', 'characteristics', 'abilities', 'preview']);
+const expandedPanels = ref<string[]>(['general', 'race', 'characteristics', 'abilities', 'bodyPlan', 'preview']);
 
 function raceFromSpec(value: RuleSpec | null): RaceSpec {
   if (!value) return raceSpecService.createEmptyRace();
   const loaded = cloneData(value as RaceSpec);
-
-  return {
+  const spec: RaceSpec = {
     parent_race_code: loaded.parent_race_code ?? null,
     cost_os: loaded.cost_os ?? 0,
     characteristics: loaded.characteristics ?? [],
     abilities: loaded.abilities ?? [],
   };
+  if ('body_plan_code' in loaded) spec.body_plan_code = loaded.body_plan_code;
+  if (loaded.body_item_overrides?.length) spec.body_item_overrides = cloneData(loaded.body_item_overrides);
+
+  return spec;
+}
+
+/** Применяет патч шаблона тела, удаляя отсутствующие ключи (тройное состояние). */
+function applyBodyPlan(patch: BodyPlanAssignment): void {
+  const next = { ...innerSpec.value };
+  if ('body_plan_code' in patch) {
+    if (patch.body_plan_code === undefined) delete next.body_plan_code;
+    else next.body_plan_code = patch.body_plan_code;
+  }
+  if (patch.body_item_overrides === undefined) delete next.body_item_overrides;
+  else next.body_item_overrides = patch.body_item_overrides;
+  innerSpec.value = next;
 }
 
 const innerSpec = ref<RaceSpec>(raceFromSpec(props.spec));
@@ -176,6 +193,13 @@ watch(
             :abilities="abilityOptions"
             :ability-parameters="abilityParameters"
           />
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+
+      <v-expansion-panel value="bodyPlan">
+        <v-expansion-panel-title>Шаблон тела</v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <BodyPlanFieldsEditor :spec="innerSpec" :rules="spaceRules" @update:spec="applyBodyPlan" />
         </v-expansion-panel-text>
       </v-expansion-panel>
 

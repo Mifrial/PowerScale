@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useCharacterDraftStore } from '@/modules/Roleplay/Character/Store/characterDraft';
 import { characterBuildService } from '@/modules/Roleplay/Character/Service/Instance/characterBuildService';
 import { raceSpecService, parameterLimitName } from '@/modules/Roleplay/Rule/init';
+import { bodyPlanService } from '@/modules/Roleplay/Rule/init';
 import { buildRaceCharacteristicLabels } from '@/modules/Roleplay/Character/Utils/raceCharacteristicLabels';
 import { useFilteredRows } from '@/modules/Core/UI/Composables/useFilteredRows';
 import FilterBar from '@/modules/Core/UI/Component/FilterBar.vue';
@@ -249,6 +250,28 @@ const selectedAccessAbilities = computed<AbilityEntry[]>(() => {
 
 const isSelected = computed(() => props.build.raceRuleCode === selectedRaceId.value);
 
+const selectedBodyPlan = computed(() =>
+  selectedRule.value ? bodyPlanService.resolve(selectedRule.value.code, props.rules) : null,
+);
+
+const selectedBodyPlanName = computed(() => {
+  const plan = selectedBodyPlan.value;
+  if (!plan) return '';
+  if (!plan.planCode) return 'Без шаблона';
+
+  return byCode.value.get(plan.planCode)?.name ?? plan.planCode;
+});
+
+const selectedBodyPlanParts = computed(() => {
+  const plan = selectedBodyPlan.value;
+  if (!plan) return [];
+
+  return plan.items.map((item) => ({
+    name: byCode.value.get(item.itemCode)?.name ?? item.itemCode,
+    quantity: item.quantity,
+  }));
+});
+
 /** Что потеряется, если применить выбранную расу. Показывает конкретные способности и предметы. */
 function lossOf(ruleCode: string): RaceChangeLoss {
   const next = characterBuildService.applyRace(props.build, ruleCode, props.rules, props.config, props.keywords);
@@ -380,6 +403,16 @@ function applyRace(ruleCode: string): void {
               <div class="d-flex ga-2 flex-wrap mb-3">
                 <v-chip v-for="ability in selectedFreeAbilities" :key="ability.name" size="small" variant="outlined">
                   {{ ability.name }}<template v-if="ability.inheritedFrom"> (от {{ ability.inheritedFrom }})</template>
+                </v-chip>
+              </div>
+            </template>
+
+            <template v-if="selectedBodyPlan">
+              <div class="text-caption muted-text mb-1">Тело</div>
+              <div class="d-flex ga-2 flex-wrap mb-3">
+                <v-chip size="small" variant="outlined">{{ selectedBodyPlanName }}</v-chip>
+                <v-chip v-for="part in selectedBodyPlanParts" :key="part.name" size="small" variant="outlined">
+                  {{ part.name }} × {{ part.quantity }}
                 </v-chip>
               </div>
             </template>

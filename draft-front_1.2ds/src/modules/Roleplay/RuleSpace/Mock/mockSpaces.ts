@@ -53,6 +53,7 @@ function isAlwaysIncluded(rule: Rule): boolean {
     rule.type === 'item_modifier_type' ||
     rule.type === 'race' ||
     rule.type === 'species' ||
+    rule.type === 'body_plan' ||
     rule.type === 'source' ||
     rule.type === 'state' ||
     rule.type === 'poison' ||

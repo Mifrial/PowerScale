@@ -750,7 +750,7 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
       spaceId: 1,
       spec: {
         parent_race_code: null,
-        abilities: [{ ability_code: 'humanoid-body', automatic: true }],
+        abilities: [],
         age_years: [
           { age: 'Младенец', ageStart: 0, ageEnd: 3 },
           { age: 'Малыш', ageStart: 3, ageEnd: 6 },
@@ -1056,7 +1056,6 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
       spec: {
         parent_race_code: null,
         abilities: [
-          { ability_code: 'humanoid-body', automatic: true },
           { ability_code: 'fea', automatic: true },
         ],
         age_years: [
@@ -1767,6 +1766,24 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
       keywordIds: [],
       mechanics: [],
       createdAt: 1786615200,
+    },
+    {
+      id: 621,
+      code: 'humanoid',
+      type: 'body_plan',
+      name: 'Гуманоид',
+      description: 'Базовая кожа, две руки и две ноги. Виды и расы переопределяют только отклонения.',
+      spaceId: 1,
+      spec: {
+        items: [
+          { item_code: 'skin', quantity: 1 },
+          { item_code: 'ruka', quantity: 2 },
+          { item_code: 'noga', quantity: 2 },
+        ],
+      },
+      keywordIds: [],
+      mechanics: [],
+      createdAt: 1787652000,
     },
     {
       id: 608,

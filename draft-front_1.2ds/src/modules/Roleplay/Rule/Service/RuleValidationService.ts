@@ -15,6 +15,7 @@ import { checkResolutionService } from '@/modules/Roleplay/Rule/Service/Instance
 import { damageTypeSpecService } from '@/modules/Roleplay/Rule/Service/Instance/damageTypeSpecService';
 import type { RaceSpec } from '@/modules/Roleplay/Rule/Dto/Race/RaceSpec';
 import type { SpeciesSpec } from '@/modules/Roleplay/Rule/Dto/Race/SpeciesSpec';
+import type { BodyItemOverride, BodyPlanSpec } from '@/modules/Roleplay/Rule/Dto/Race/BodyPlanSpec';
 import type { CharacteristicSpec } from '@/modules/Roleplay/Rule/Dto/CharacteristicSpec';
 import type { ResourceSpec } from '@/modules/Roleplay/Rule/Dto/ResourceSpec';
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
@@ -73,6 +74,7 @@ export class RuleValidationService {
       ...this.validateAbilityStructure(effective, keywords),
       ...this.validateRaceStructure(effective),
       ...this.validateSpeciesStructure(effective),
+      ...this.validateBodyPlanStructure(effective),
       ...this.validateItemModifierStructure(effective),
       ...this.validateWeaponDodgeBenefit(effective),
       ...this.validateCheckStructure(effective),
@@ -1266,6 +1268,57 @@ export class RuleValidationService {
     return errors;
   }
 
+  /** Структурная валидация шаблонов тела и отклонений видов/рас. */
+  validateBodyPlanStructure(rules: Rule[]): RaceStructureError[] {
+    const errors: RaceStructureError[] = [];
+    for (const rule of rules) {
+      if (rule.type === 'body_plan') {
+        const spec = rule.spec as BodyPlanSpec | undefined;
+        if (!spec) continue;
+        const codes = (spec.items ?? []).map((item) => item?.item_code);
+        for (const code of this.duplicateCodes(codes)) {
+          errors.push({ ruleName: rule.name, ruleCode: rule.code, message: `часть тела «${code}» указана дважды` });
+        }
+        for (const item of spec.items ?? []) {
+          if (!item?.item_code) {
+            errors.push({ ruleName: rule.name, ruleCode: rule.code, message: 'у части тела не указан предмет' });
+          }
+          if (!Number.isInteger(item?.quantity) || item.quantity < 1) {
+            errors.push({
+              ruleName: rule.name,
+              ruleCode: rule.code,
+              message: `у части тела «${item?.item_code || 'без кода'}» количество должно быть целым и больше нуля`,
+            });
+          }
+        }
+        continue;
+      }
+
+      if (rule.type !== 'race' && rule.type !== 'species') continue;
+      const spec = rule.spec as RaceSpec | SpeciesSpec | undefined;
+      if (!spec) continue;
+      const overrides: BodyItemOverride[] = spec.body_item_overrides ?? [];
+      const codes = overrides.map((row) => row?.item_code);
+      for (const code of this.duplicateCodes(codes)) {
+        errors.push({ ruleName: rule.name, ruleCode: rule.code, message: `отклонение «${code}» указано дважды` });
+      }
+      for (const row of overrides) {
+        if (!row?.item_code) {
+          errors.push({ ruleName: rule.name, ruleCode: rule.code, message: 'у отклонения не указан предмет' });
+        }
+        if (!Number.isInteger(row?.quantity) || row.quantity < 0) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: `у отклонения «${row?.item_code || 'без кода'}» количество должно быть целым и неотрицательным`,
+          });
+        }
+      }
+    }
+
+    return errors;
+  }
+
   /** Структурная валидация видов/подвидов: пустые/дубли кодов способностей. */
   validateSpeciesStructure(rules: Rule[]): RaceStructureError[] {
     const errors: RaceStructureError[] = [];
@@ -1569,6 +1622,24 @@ export class RuleValidationService {
             collect({ code: ref.ability_code, type: 'ability' });
           }
         }
+        if ('body_plan_code' in species && species.body_plan_code) {
+          collect({ code: species.body_plan_code, type: 'body_plan' });
+        }
+        for (const row of species.body_item_overrides ?? []) {
+          if (row?.item_code) {
+            collect({ code: row.item_code, type: 'item' });
+          }
+        }
+        break;
+      }
+
+      case 'body_plan': {
+        const plan = spec as BodyPlanSpec;
+        for (const item of plan.items ?? []) {
+          if (item?.item_code) {
+            collect({ code: item.item_code, type: 'item' });
+          }
+        }
         break;
       }
 
@@ -1580,6 +1651,14 @@ export class RuleValidationService {
         for (const ref of species.abilities ?? []) {
           if (ref?.ability_code) {
             collect({ code: ref.ability_code, type: 'ability' });
+          }
+        }
+        if ('body_plan_code' in race && race.body_plan_code) {
+          collect({ code: race.body_plan_code, type: 'body_plan' });
+        }
+        for (const row of race.body_item_overrides ?? []) {
+          if (row?.item_code) {
+            collect({ code: row.item_code, type: 'item' });
           }
         }
         break;
