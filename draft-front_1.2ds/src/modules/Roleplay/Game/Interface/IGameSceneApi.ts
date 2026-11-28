@@ -1,0 +1,36 @@
+import type { AddGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/AddGameScenePieceData';
+import type { CopyGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/CopyGameSceneData';
+import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
+import type { GameSceneGeometry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneGeometry';
+import type { GameScenePieces } from '@/modules/Roleplay/Game/Dto/Scene/GameScenePieces';
+import type { GameSceneRoster } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRoster';
+import type { GameSceneState } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneState';
+import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
+import type { MoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameScenePieceData';
+import type { RemoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/RemoveGameScenePieceData';
+import type { SaveGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/SaveGameSceneData';
+import type { SetGameScenePhaseData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePhaseData';
+import type { SetGameScenePieceVisibilityData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePieceVisibilityData';
+import type { SetGameSceneRosterData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneRosterData';
+import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
+
+/** Контракт транспорта игровой сцены `game.scene*`. */
+export interface IGameSceneApi {
+  listScenes(gameId: number, signal?: AbortSignal): Promise<{ gameId: number; scenes: GameSceneSummary[] }>;
+  getGeometry(sceneId: number, signal?: AbortSignal): Promise<GameSceneGeometry>;
+  getState(sceneId: number, signal?: AbortSignal): Promise<GameSceneState>;
+  getPieces(sceneId: number, ids?: number[], signal?: AbortSignal): Promise<GameScenePieces>;
+  getRoster(sceneId: number, signal?: AbortSignal): Promise<GameSceneRoster>;
+  copy(data: CopyGameSceneData, signal?: AbortSignal): Promise<GameSceneGeometry>;
+  save(data: SaveGameSceneData, signal?: AbortSignal): Promise<{ geometryVersion: number }>;
+  setPhase(
+    data: SetGameScenePhaseData,
+    signal?: AbortSignal,
+  ): Promise<{ stateVersion: number; status: GameScenePhase }>;
+  setCurrent(sceneId: number, signal?: AbortSignal): Promise<{ sceneId: number; isCurrent: boolean }>;
+  setRoster(data: SetGameSceneRosterData, signal?: AbortSignal): Promise<{ stateVersion: number; roster: GamePiece[] }>;
+  addPiece(data: AddGameScenePieceData, signal?: AbortSignal): Promise<{ piece: GamePiece; stateVersion: number }>;
+  movePiece(data: MoveGameScenePieceData, signal?: AbortSignal): Promise<{ piece: GamePiece }>;
+  setPieceVisibility(data: SetGameScenePieceVisibilityData, signal?: AbortSignal): Promise<{ piece: GamePiece }>;
+  removePiece(data: RemoveGameScenePieceData, signal?: AbortSignal): Promise<{ stateVersion: number }>;
+}

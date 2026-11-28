@@ -3,6 +3,7 @@ import { defineAsyncComponent } from 'vue';
 import type { IMacroApi } from '@/modules/Roleplay/Game/Interface/IMacroApi';
 import type { IGameApi } from '@/modules/Roleplay/Game/Interface/IGameApi';
 import type { IGameRealtimePort } from '@/modules/Roleplay/Game/Interface/IGameRealtimePort';
+import type { IGameSceneApi } from '@/modules/Roleplay/Game/Interface/IGameSceneApi';
 import type { DiceRollSpec } from '@/modules/Roleplay/Game/Dto/DiceRollSpec';
 import type { DiceRollResult } from '@/modules/Roleplay/Game/Dto/DiceRollResult';
 import { rollService } from '@/modules/Roleplay/Game/Service/Instance/rollService';
@@ -77,6 +78,14 @@ export function getGameApi(): IGameApi {
 
 export function registerGameRealtimePort(port: IGameRealtimePort): void {
   serviceLocator.set('Roleplay.Game.Service.GameRealtimePort', port);
+}
+
+export function registerGameSceneApi(api: IGameSceneApi): void {
+  serviceLocator.set('Roleplay.Game.Service.GameSceneApi', api);
+}
+
+export function getGameSceneApi(): IGameSceneApi {
+  return serviceLocator.get('Roleplay.Game.Service.GameSceneApi');
 }
 
 export function getGameRealtimePort(): IGameRealtimePort {

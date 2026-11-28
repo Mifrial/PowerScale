@@ -57,6 +57,8 @@ const props = withDefaults(
     preview?: boolean;
     /** Акторы видимых этажей: позиции и выделение приходят снаружи. */
     actors?: SceneActor[];
+    /** Акторы, которые тянутся мышью; пусто — перетаскивание выключено. */
+    draggablePieceIds?: number[];
     /** Плита активного этажа полупрозрачна: сквозь неё виден этаж ниже. */
     slabCutaway?: boolean;
     /** Выбранный актор; от него считается туман и радиус обзора. */
@@ -83,6 +85,7 @@ const props = withDefaults(
     roofsHidden: false,
     preview: false,
     actors: () => [],
+    draggablePieceIds: () => [],
     slabCutaway: true,
     selectedActorId: null,
     observerOnRoof: false,
@@ -117,6 +120,9 @@ const emit = defineEmits<{
   editStart: [];
   editEnd: [];
   point: [point: ScenePoint, under: boolean, at: ScenePoint, boardId: number];
+  pieceDragStart: [actorId: number, point: ScenePoint];
+  pieceDrag: [actorId: number, point: ScenePoint];
+  pieceDragEnd: [actorId: number, point: ScenePoint];
   level: [level: number];
   pick: [scope: 'room' | 'building', point: ScenePoint];
   building: [elementId: number];
@@ -130,7 +136,8 @@ const shapeBuilder = new SceneToolShape();
 let renderer: ISceneRenderer | null = null;
 let viewport: SceneViewport | null = null;
 let observer: ResizeObserver | null = null;
-let gesture: 'none' | 'pan' | 'draw' | 'move' | 'vertex' | 'handle' | 'width' | 'resize' | 'rotate' = 'none';
+let gesture: 'none' | 'pan' | 'draw' | 'move' | 'vertex' | 'handle' | 'width' | 'resize' | 'rotate' | 'piece' = 'none';
+let pieceDragId: number | null = null;
 let lastX = 0;
 let lastY = 0;
 let drawStart: ScenePoint | null = null;
@@ -939,6 +946,23 @@ function zoomBy(factor: number): void {
   emit('viewport', viewport);
 }
 
+/**
+ * Фигура под точкой, которую разрешено тянуть.
+ *
+ * Берутся только фигуры активного поля: радиус — уже мировой footprint.
+ */
+function draggableActorAt(point: ScenePoint): SceneActor | null {
+  if (props.draggablePieceIds.length === 0) return null;
+  const boardId = props.board?.id ?? props.model.activeBoardId;
+  for (const actor of props.actors) {
+    if (!props.draggablePieceIds.includes(actor.id)) continue;
+    if ((actor.boardId ?? boardId) !== boardId) continue;
+    if (Math.hypot(point[0] - actor.x, point[1] - actor.y) <= actor.radius) return actor;
+  }
+
+  return null;
+}
+
 function onPointerDown(event: PointerEvent): void {
   if (viewport === null || host.value === null) return;
   lastX = event.clientX;
@@ -955,6 +979,25 @@ function onPointerDown(event: PointerEvent): void {
   if (event.button !== 0) return;
   const scenePoint = scenePointOf(event);
   if (scenePoint === null) return;
+
+  const draggable = draggableActorAt(scenePoint);
+  if (draggable !== null) {
+    pieceDragId = draggable.id;
+    emit('pieceDragStart', draggable.id, scenePoint);
+    gesture = 'piece';
+    capture(event);
+
+    return;
+  }
+
+  // В режиме игры элементы не выделяются и не рисуются: только панорама и фигуры.
+  if (props.model.mode === 'play') {
+    gesture = 'pan';
+    panMoved = false;
+    capture(event);
+
+    return;
+  }
 
   if (props.tool === 'room' || props.tool === 'building') {
     // Область выбирает грань и сразу готова её тащить: клик без движения
@@ -1171,6 +1214,12 @@ function onPointerMove(event: PointerEvent): void {
   const scenePoint = scenePointOf(event);
   if (scenePoint === null) return;
 
+  if (gesture === 'piece' && pieceDragId !== null) {
+    emit('pieceDrag', pieceDragId, clampPoint(scenePoint));
+
+    return;
+  }
+
   if (gesture === 'resize' && rectTarget !== null) {
     emit('resize', rectTarget.elementId, rectTarget.handle, clampPoint(scenePoint));
 
@@ -1258,6 +1307,15 @@ function panBy(event: PointerEvent): void {
 }
 
 function onPointerUp(event: PointerEvent): void {
+  if (gesture === 'piece' && pieceDragId !== null) {
+    const point = scenePointOf(event);
+    if (point !== null) emit('pieceDragEnd', pieceDragId, clampPoint(point));
+    pieceDragId = null;
+    gesture = 'none';
+
+    return;
+  }
+
   const editing =
     gesture === 'vertex' ||
     gesture === 'handle' ||
@@ -1293,7 +1351,9 @@ function onPointerUp(event: PointerEvent): void {
     stopEditing();
   }
 
+  if (gesture === 'piece' && pieceDragId !== null) emit('pieceDragEnd', pieceDragId, [0, 0]);
   gesture = 'none';
+  pieceDragId = null;
   drawStart = null;
   moveLast = null;
   handleTarget = null;

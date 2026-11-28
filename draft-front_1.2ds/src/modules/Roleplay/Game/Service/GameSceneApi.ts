@@ -1,0 +1,160 @@
+import type { Engine } from '@/modules/Core/Engine/Service/Engine';
+import type { AddGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/AddGameScenePieceData';
+import type { CopyGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/CopyGameSceneData';
+import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
+import type { GameSceneGeometry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneGeometry';
+import type { GameScenePieces } from '@/modules/Roleplay/Game/Dto/Scene/GameScenePieces';
+import type { GameSceneRoster } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRoster';
+import type { GameSceneState } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneState';
+import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
+import type { MoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameScenePieceData';
+import type { RemoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/RemoveGameScenePieceData';
+import type { SaveGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/SaveGameSceneData';
+import type { SetGameScenePhaseData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePhaseData';
+import type { SetGameScenePieceVisibilityData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePieceVisibilityData';
+import type { SetGameSceneRosterData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneRosterData';
+import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
+import type { IGameSceneApi } from '@/modules/Roleplay/Game/Interface/IGameSceneApi';
+import { GameApiError } from '@/modules/Roleplay/Game/Service/GameApiError';
+
+/** HTTP-клиент игровой сцены. */
+export class GameSceneApi implements IGameSceneApi {
+  constructor(private readonly engine: Engine) {}
+
+  async listScenes(gameId: number, signal?: AbortSignal): Promise<{ gameId: number; scenes: GameSceneSummary[] }> {
+    return this.requireData<{ gameId: number; scenes: GameSceneSummary[] }>('game.sceneList', { gameId }, signal);
+  }
+
+  async getGeometry(sceneId: number, signal?: AbortSignal): Promise<GameSceneGeometry> {
+    return this.requireData<GameSceneGeometry>('game.sceneGetGeometry', { sceneId }, signal);
+  }
+
+  async getState(sceneId: number, signal?: AbortSignal): Promise<GameSceneState> {
+    return this.requireData<GameSceneState>('game.sceneGetState', { sceneId }, signal);
+  }
+
+  async getPieces(sceneId: number, ids?: number[], signal?: AbortSignal): Promise<GameScenePieces> {
+    const payload: Record<string, unknown> = { sceneId };
+    if (ids !== undefined) payload.ids = ids;
+
+    return this.requireData<GameScenePieces>('game.sceneGetPieces', payload, signal);
+  }
+
+  async getRoster(sceneId: number, signal?: AbortSignal): Promise<GameSceneRoster> {
+    return this.requireData<GameSceneRoster>('game.sceneGetRoster', { sceneId }, signal);
+  }
+
+  async copy(data: CopyGameSceneData, signal?: AbortSignal): Promise<GameSceneGeometry> {
+    const payload: Record<string, unknown> = { gameId: data.gameId, locationId: data.locationId };
+    if (data.name !== undefined) payload.name = data.name;
+
+    return this.requireData<GameSceneGeometry>('game.sceneCopy', payload, signal);
+  }
+
+  async save(data: SaveGameSceneData, signal?: AbortSignal): Promise<{ geometryVersion: number }> {
+    return this.requireData<{ geometryVersion: number }>(
+      'game.sceneSave',
+      {
+        sceneId: data.sceneId,
+        expectedGeometryVersion: data.expectedGeometryVersion,
+        scene: data.scene,
+      },
+      signal,
+    );
+  }
+
+  async setPhase(
+    data: SetGameScenePhaseData,
+    signal?: AbortSignal,
+  ): Promise<{ stateVersion: number; status: GameScenePhase }> {
+    return this.requireData<{ stateVersion: number; status: GameScenePhase }>(
+      'game.sceneSetPhase',
+      {
+        sceneId: data.sceneId,
+        expectedStateVersion: data.expectedStateVersion,
+        phase: data.phase,
+      },
+      signal,
+    );
+  }
+
+  async setCurrent(sceneId: number, signal?: AbortSignal): Promise<{ sceneId: number; isCurrent: boolean }> {
+    return this.requireData<{ sceneId: number; isCurrent: boolean }>('game.sceneSetCurrent', { sceneId }, signal);
+  }
+
+  async setRoster(
+    data: SetGameSceneRosterData,
+    signal?: AbortSignal,
+  ): Promise<{ stateVersion: number; roster: GamePiece[] }> {
+    return this.requireData<{ stateVersion: number; roster: GamePiece[] }>(
+      'game.sceneSetRoster',
+      {
+        sceneId: data.sceneId,
+        expectedStateVersion: data.expectedStateVersion,
+        roster: data.roster,
+      },
+      signal,
+    );
+  }
+
+  async addPiece(
+    data: AddGameScenePieceData,
+    signal?: AbortSignal,
+  ): Promise<{ piece: GamePiece; stateVersion: number }> {
+    const payload: Record<string, unknown> = {
+      sceneId: data.sceneId,
+      expectedStateVersion: data.expectedStateVersion,
+      pieceKind: data.pieceKind,
+    };
+    if (data.npcId !== undefined) payload.npcId = data.npcId;
+    if (data.label !== undefined) payload.label = data.label;
+
+    return this.requireData<{ piece: GamePiece; stateVersion: number }>('game.sceneAddPiece', payload, signal);
+  }
+
+  async movePiece(data: MoveGameScenePieceData, signal?: AbortSignal): Promise<{ piece: GamePiece }> {
+    const payload: Record<string, unknown> = {
+      pieceId: data.pieceId,
+      expectedPieceVersion: data.expectedPieceVersion,
+      boardId: data.boardId,
+      x: data.x,
+      y: data.y,
+    };
+    if (data.facing !== undefined) payload.facing = data.facing;
+
+    return this.requireData<{ piece: GamePiece }>('game.sceneMovePiece', payload, signal);
+  }
+
+  async setPieceVisibility(data: SetGameScenePieceVisibilityData, signal?: AbortSignal): Promise<{ piece: GamePiece }> {
+    return this.requireData<{ piece: GamePiece }>(
+      'game.sceneSetPieceVisibility',
+      {
+        pieceId: data.pieceId,
+        expectedPieceVersion: data.expectedPieceVersion,
+        isHidden: data.isHidden,
+      },
+      signal,
+    );
+  }
+
+  async removePiece(data: RemoveGameScenePieceData, signal?: AbortSignal): Promise<{ stateVersion: number }> {
+    return this.requireData<{ stateVersion: number }>(
+      'game.sceneRemovePiece',
+      { pieceId: data.pieceId, expectedStateVersion: data.expectedStateVersion },
+      signal,
+    );
+  }
+
+  private async requireData<T>(action: string, payload: unknown, signal?: AbortSignal): Promise<T> {
+    const response = await this.engine.runAction<T>(action, payload, signal);
+    if (response.error) {
+      throw GameApiError.fromActionError(response.error);
+    }
+
+    if (response.data === null || response.data === undefined) {
+      throw new GameApiError('GAME_EMPTY_RESPONSE', 'Сервер не вернул данные сцены');
+    }
+
+    return response.data;
+  }
+}

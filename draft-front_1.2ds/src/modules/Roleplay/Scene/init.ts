@@ -18,6 +18,7 @@ export function registerSceneModule(): void {
   registerMenuItem(SCENES_MENU_ITEM);
 }
 
+export { useSceneEditor } from '@/modules/Roleplay/Scene/Composables/useSceneEditor';
 export { sceneViewportService } from '@/modules/Roleplay/Scene/Service/Instance/sceneViewportService';
 export { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/sceneGeometryService';
 export { sceneHitTestService } from '@/modules/Roleplay/Scene/Service/Instance/sceneHitTestService';

@@ -62,6 +62,20 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'Настройки игры', crumb: (to) => gameCrumb(to, 'Настройки') },
   },
   {
+    path: 'games/:id/battlemap',
+    name: 'GameBattlemap',
+    component: () => import('@/modules/Roleplay/Game/Page/GameBattlemapPage.vue'),
+    // Без route-perm: видимость игры проверяется загрузкой сцены.
+    meta: { title: 'Сцена игры', crumb: (to) => gameCrumb(to, 'Сцена') },
+  },
+  {
+    path: 'games/:id/scenes/:sceneId/edit',
+    name: 'GameSceneEditor',
+    component: () => import('@/modules/Roleplay/Game/Page/GameSceneEditorPage.vue'),
+    // Без route-perm: право редактирования сцены проверяется внутри страницы.
+    meta: { title: 'Редактор сцены', crumb: (to) => gameCrumb(to, 'Редактор сцены') },
+  },
+  {
     path: 'games/:id/npcs/:npcId',
     name: 'NpcDetail',
     component: () => import('@/modules/Roleplay/Game/Page/NpcDetailPage.vue'),

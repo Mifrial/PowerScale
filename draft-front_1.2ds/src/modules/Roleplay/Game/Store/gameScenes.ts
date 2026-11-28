@@ -1,0 +1,250 @@
+import { defineStore } from 'pinia';
+import { ref } from 'vue';
+import type { AddGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/AddGameScenePieceData';
+import type { CopyGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/CopyGameSceneData';
+import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
+import type { GameSceneChange } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChange';
+import type { GameSceneGeometry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneGeometry';
+import type { GameSceneState } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneState';
+import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
+import type { MoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameScenePieceData';
+import type { RemoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/RemoveGameScenePieceData';
+import type { SaveGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/SaveGameSceneData';
+import type { SetGameScenePhaseData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePhaseData';
+import type { SetGameScenePieceVisibilityData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePieceVisibilityData';
+import type { SetGameSceneRosterData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneRosterData';
+import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
+import { getGameSceneApi } from '@/modules/Roleplay/Game/init';
+
+/** Текущая игровая сцена: геометрия, фаза, фигуры и состав. */
+export const useGameScenesStore = defineStore('gameScenes', () => {
+  const sceneId = ref<number | null>(null);
+  const geometry = ref<GameSceneGeometry | null>(null);
+  const state = ref<GameSceneState | null>(null);
+  const pieces = ref<Record<number, GamePiece>>({});
+  const roster = ref<GamePiece[]>([]);
+  const scenes = ref<GameSceneSummary[]>([]);
+  const loading = ref(false);
+  const error = ref<string | null>(null);
+
+  async function load(id: number, signal?: AbortSignal): Promise<void> {
+    loading.value = true;
+    error.value = null;
+    try {
+      const [loadedState, loadedGeometry] = await Promise.all([
+        getGameSceneApi().getState(id, signal),
+        getGameSceneApi().getGeometry(id, signal),
+      ]);
+      sceneId.value = id;
+      state.value = loadedState;
+      geometry.value = loadedGeometry;
+      const [loadedPieces, loadedRoster] = await Promise.all([
+        getGameSceneApi().getPieces(id, undefined, signal),
+        getGameSceneApi().getRoster(id, signal),
+      ]);
+      pieces.value = Object.fromEntries(loadedPieces.pieces.map((piece) => [piece.id, piece]));
+      roster.value = loadedRoster.roster;
+    } catch (exception) {
+      if (exception instanceof DOMException && exception.name === 'AbortError') return;
+      error.value = 'Не удалось загрузить сцену';
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  async function fetchScenes(gameId: number, signal?: AbortSignal): Promise<GameSceneSummary[]> {
+    scenes.value = (await getGameSceneApi().listScenes(gameId, signal)).scenes;
+
+    return scenes.value;
+  }
+
+  async function fetchGeometry(id: number, signal?: AbortSignal): Promise<void> {
+    geometry.value = await getGameSceneApi().getGeometry(id, signal);
+    sceneId.value = id;
+  }
+
+  async function fetchState(id: number, signal?: AbortSignal): Promise<void> {
+    state.value = await getGameSceneApi().getState(id, signal);
+    sceneId.value = id;
+  }
+
+  async function fetchPieces(id: number, ids?: number[], signal?: AbortSignal): Promise<void> {
+    const result = await getGameSceneApi().getPieces(id, ids, signal);
+    const next = ids === undefined ? {} : { ...pieces.value };
+    for (const piece of result.pieces) {
+      if (next[piece.id] === undefined || piece.version >= next[piece.id].version) {
+        next[piece.id] = piece;
+      }
+    }
+    pieces.value = next;
+  }
+
+  async function fetchRoster(id: number, signal?: AbortSignal): Promise<void> {
+    roster.value = (await getGameSceneApi().getRoster(id, signal)).roster;
+  }
+
+  async function copy(data: CopyGameSceneData): Promise<GameSceneGeometry> {
+    const created = await getGameSceneApi().copy(data);
+    sceneId.value = created.id;
+    geometry.value = created;
+    state.value = {
+      sceneId: created.id,
+      gameId: created.gameId,
+      status: created.status,
+      stateVersion: created.stateVersion,
+      geometryVersion: created.geometryVersion,
+      isCurrent: created.isCurrent,
+      isEnabled: created.isEnabled,
+      canEdit: created.canEdit,
+    };
+    pieces.value = {};
+    roster.value = [];
+
+    return created;
+  }
+
+  async function saveGeometry(data: SaveGameSceneData): Promise<number> {
+    const result = await getGameSceneApi().save(data);
+    if (geometry.value?.id === data.sceneId) geometry.value.geometryVersion = result.geometryVersion;
+    if (state.value?.sceneId === data.sceneId) state.value.geometryVersion = result.geometryVersion;
+
+    return result.geometryVersion;
+  }
+
+  async function setPhase(data: SetGameScenePhaseData): Promise<void> {
+    const result = await getGameSceneApi().setPhase(data);
+    if (state.value?.sceneId === data.sceneId) {
+      state.value.status = result.status;
+      state.value.stateVersion = result.stateVersion;
+    }
+    if (geometry.value?.id === data.sceneId) {
+      geometry.value.status = result.status;
+      geometry.value.stateVersion = result.stateVersion;
+    }
+  }
+
+  async function setCurrent(id: number): Promise<void> {
+    const result = await getGameSceneApi().setCurrent(id);
+    if (state.value?.sceneId === result.sceneId) state.value.isCurrent = result.isCurrent;
+    if (geometry.value?.id === result.sceneId) geometry.value.isCurrent = result.isCurrent;
+  }
+
+  async function setRoster(data: SetGameSceneRosterData): Promise<void> {
+    const result = await getGameSceneApi().setRoster(data);
+    roster.value = result.roster;
+    for (const piece of result.roster) applyPiecePatch(piece);
+    if (state.value?.sceneId === data.sceneId) state.value.stateVersion = result.stateVersion;
+    if (geometry.value?.id === data.sceneId) geometry.value.stateVersion = result.stateVersion;
+  }
+
+  async function addPiece(data: AddGameScenePieceData): Promise<GamePiece> {
+    const result = await getGameSceneApi().addPiece(data);
+    applyPiecePatch(result.piece);
+    if (state.value?.sceneId === data.sceneId) state.value.stateVersion = result.stateVersion;
+    if (geometry.value?.id === data.sceneId) geometry.value.stateVersion = result.stateVersion;
+
+    return result.piece;
+  }
+
+  async function movePiece(data: MoveGameScenePieceData): Promise<GamePiece> {
+    const result = await getGameSceneApi().movePiece(data);
+    applyPiecePatch(result.piece);
+
+    return result.piece;
+  }
+
+  async function setVisibility(data: SetGameScenePieceVisibilityData): Promise<GamePiece> {
+    const result = await getGameSceneApi().setPieceVisibility(data);
+    applyPiecePatch(result.piece);
+
+    return result.piece;
+  }
+
+  async function removePiece(data: RemoveGameScenePieceData): Promise<void> {
+    const result = await getGameSceneApi().removePiece(data);
+    applyRemoved([data.pieceId]);
+    if (state.value !== null) state.value.stateVersion = result.stateVersion;
+    if (geometry.value !== null) geometry.value.stateVersion = result.stateVersion;
+  }
+
+  function applyPiecePatch(piece: GamePiece): void {
+    const current = pieces.value[piece.id];
+    if (current !== undefined && piece.version < current.version) return;
+    pieces.value = { ...pieces.value, [piece.id]: piece };
+    const rosterIndex = roster.value.findIndex((item) => item.id === piece.id);
+    if (rosterIndex >= 0) roster.value[rosterIndex] = piece;
+  }
+
+  function applyRemoved(ids: readonly number[]): void {
+    const next = { ...pieces.value };
+    for (const id of ids) delete next[id];
+    pieces.value = next;
+    roster.value = roster.value.filter((piece) => !ids.includes(piece.id));
+  }
+
+  async function applyChanged(change: GameSceneChange, signal?: AbortSignal): Promise<void> {
+    if (sceneId.value !== change.sceneId) return;
+
+    if (state.value !== null) {
+      state.value.stateVersion = change.stateVersion;
+      state.value.geometryVersion = change.geometryVersion;
+      state.value.status = change.phase;
+    }
+    if (geometry.value !== null) {
+      geometry.value.stateVersion = change.stateVersion;
+      geometry.value.geometryVersion = change.geometryVersion;
+      geometry.value.status = change.phase;
+    }
+
+    applyRemoved(change.changed.removed);
+    if (change.changed.pieces.length > 0) await fetchPieces(change.sceneId, change.changed.pieces, signal);
+    if (change.changed.geometry) await fetchGeometry(change.sceneId, signal);
+    if (change.changed.phase || change.changed.current) await fetchState(change.sceneId, signal);
+    if (change.changed.roster) await fetchRoster(change.sceneId, signal);
+  }
+
+  function clear(): void {
+    sceneId.value = null;
+    geometry.value = null;
+    state.value = null;
+    pieces.value = {};
+    roster.value = [];
+    scenes.value = [];
+    error.value = null;
+  }
+
+  function phaseOf(): GameScenePhase | null {
+    return state.value?.status ?? null;
+  }
+
+  return {
+    sceneId,
+    geometry,
+    state,
+    pieces,
+    roster,
+    scenes,
+    loading,
+    error,
+    load,
+    fetchScenes,
+    fetchGeometry,
+    fetchState,
+    fetchPieces,
+    fetchRoster,
+    copy,
+    saveGeometry,
+    setPhase,
+    setCurrent,
+    setRoster,
+    addPiece,
+    movePiece,
+    setVisibility,
+    removePiece,
+    applyPiecePatch,
+    applyRemoved,
+    applyChanged,
+    clear,
+    phaseOf,
+  };
+});

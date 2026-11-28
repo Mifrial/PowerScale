@@ -25,6 +25,7 @@ import {
   registerGameApi,
   registerGameModule,
   registerGameRealtimePort,
+  registerGameSceneApi,
 } from '@/modules/Roleplay/Game/init';
 import { registerUserModule } from '@/modules/Core/User/init';
 import { registerMapApi, registerMapModule } from '@/modules/Roleplay/Map/init';
@@ -63,6 +64,7 @@ async function registerApiLayer(): Promise<void> {
     const { mockMacroApi } = await import('@/modules/Roleplay/Game/Mock/mockMacroApi');
     const { mockGameApi } = await import('@/modules/Roleplay/Game/Mock/mockGameApi');
     const { mockGameRealtimePort } = await import('@/modules/Roleplay/Game/Mock/mockGameRealtimePort');
+    const { mockGameSceneApi } = await import('@/modules/Roleplay/Game/Mock/mockGameSceneApi');
     const { mockCharacterApi } = await import('@/modules/Roleplay/Character/Mock/mockCharacterApi');
     const { mockMapApi } = await import('@/modules/Roleplay/Map/Mock/mockMapApi');
     const { mockSceneApi } = await import('@/modules/Roleplay/Scene/Mock/mockSceneApi');
@@ -87,6 +89,7 @@ async function registerApiLayer(): Promise<void> {
     registerMacroApi(mockMacroApi);
     registerGameApi(mockGameApi);
     registerGameRealtimePort(mockGameRealtimePort);
+    registerGameSceneApi(mockGameSceneApi);
     registerCharacterApi(mockCharacterApi);
     registerMapApi(mockMapApi);
     registerSceneApi(mockSceneApi);
@@ -118,6 +121,7 @@ async function registerApiLayer(): Promise<void> {
     const { CharacterApi } = await import('@/modules/Roleplay/Character/Service/CharacterApi');
     const { MapApi } = await import('@/modules/Roleplay/Map/Service/MapApi');
     const { SceneApi } = await import('@/modules/Roleplay/Scene/Service/SceneApi');
+    const { GameSceneApi } = await import('@/modules/Roleplay/Game/Service/GameSceneApi');
     const { LoreApi } = await import('@/modules/Roleplay/Lore/Service/LoreApi');
 
     const csrfApi = new CsrfApi();
@@ -146,6 +150,7 @@ async function registerApiLayer(): Promise<void> {
     registerMacroApi(new MacroApi(engine));
     registerGameApi(new GameApi(engine));
     registerGameRealtimePort(new GameRealtimeApi(engine));
+    registerGameSceneApi(new GameSceneApi(engine));
     registerCharacterApi(new CharacterApi(engine));
     registerMapApi(new MapApi(engine));
     registerSceneApi(new SceneApi(engine));

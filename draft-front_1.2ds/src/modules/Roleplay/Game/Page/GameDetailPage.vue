@@ -286,6 +286,15 @@ watch(detail, (value) => {
           Заявка на рассмотрении
         </v-chip>
         <v-btn
+          v-if="isMember || canEdit"
+          variant="tonal"
+          size="small"
+          prepend-icon="mdi-map-outline"
+          :to="`/games/${detail.game.id}/battlemap`"
+        >
+          Сцена
+        </v-btn>
+        <v-btn
           v-if="canEdit"
           variant="tonal"
           color="primary"

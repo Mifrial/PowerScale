@@ -72,7 +72,7 @@ export function useSceneDocumentSession(options: SceneDocumentSessionOptions) {
       options.state.reset(detail);
       notice.value = 'Локация сохранена';
     } catch (exception) {
-      const found = exception instanceof SceneApiError ? conflictOf(exception) : null;
+      const found = conflictOf(exception);
       if (found !== null) {
         conflict.value = found;
 
@@ -130,15 +130,23 @@ export function useSceneDocumentSession(options: SceneDocumentSessionOptions) {
   };
 }
 
-function conflictOf(exception: SceneApiError): SceneConflict | null {
-  const details = exception.details;
+function conflictOf(exception: unknown): SceneConflict | null {
+  if (typeof exception !== 'object' || exception === null) return null;
+  const details = (exception as { details?: unknown }).details;
   if (typeof details !== 'object' || details === null) return null;
 
   const values = details as Record<string, unknown>;
-  if (typeof values.currentVersion !== 'number') return null;
+  // Локация отдаёт `currentVersion`, игровая сцена — `currentGeometryVersion`.
+  const currentVersion =
+    typeof values.currentVersion === 'number'
+      ? values.currentVersion
+      : typeof values.currentGeometryVersion === 'number'
+        ? values.currentGeometryVersion
+        : null;
+  if (currentVersion === null) return null;
 
   return {
-    currentVersion: values.currentVersion,
+    currentVersion,
     updatedAt: typeof values.updatedAt === 'number' ? values.updatedAt : 0,
     updatedBy: typeof values.updatedBy === 'number' ? values.updatedBy : null,
   };
