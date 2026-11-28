@@ -1,7 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
-import type { ImageContentBox } from '@/modules/Core/File/Dto/ImageContentBox';
-import type { SceneElementProps } from '@/modules/Roleplay/Scene/Dto/SceneElementProps';
 import type { SceneOverlay } from '@/modules/Roleplay/Scene/Dto/SceneOverlay';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
@@ -16,13 +14,13 @@ import { SCENE_FLOOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FLOOR
 import { useSceneDraft } from '@/modules/Roleplay/Scene/Composables/useSceneDraft';
 import { useSceneDocumentSession } from '@/modules/Roleplay/Scene/Composables/useSceneDocumentSession';
 import { useSceneDrawing } from '@/modules/Roleplay/Scene/Composables/useSceneDrawing';
+import { useSceneElementCommands } from '@/modules/Roleplay/Scene/Composables/useSceneElementCommands';
 import { useSceneFullscreen } from '@/modules/Roleplay/Scene/Composables/useSceneFullscreen';
 import { useSceneObjectPalette } from '@/modules/Roleplay/Scene/Composables/useSceneObjectPalette';
 import { useScenePreviewActors } from '@/modules/Roleplay/Scene/Composables/useScenePreviewActors';
 import { useSceneRoomFloor } from '@/modules/Roleplay/Scene/Composables/useSceneRoomFloor';
 import { useSceneViewPreferences } from '@/modules/Roleplay/Scene/Composables/useSceneViewPreferences';
 import { SceneDraftMapper } from '@/modules/Roleplay/Scene/Service/SceneDraftMapper';
-import { sceneRampAttachment, type SceneDeckEnd } from '@/modules/Roleplay/Scene/Service/SceneRampAttachment';
 
 /** Ручка холста, которой пользуется оболочка редактора. */
 interface SceneCanvasHandle {
@@ -334,161 +332,41 @@ export function useSceneEditor(document: SceneEditorDocument) {
     state.redo();
   }
 
-  /** Одна ширина на все вершины ленты, толщина стены или длина проёма. */
-  function setWidthAll(width: number): void {
-    if (selectedElement.value === null) return;
-    state.setPathWidthAll(selectedElement.value.id, width);
-  }
-
-  /** Размер прямоугольника из карточки: мост, настил, террейн. */
-  function setRectSize(width: number, height: number): void {
-    if (selectedElement.value === null) return;
-    state.setRectSize(selectedElement.value.id, width, height);
-  }
-
-  /** Вставляет дверь или окно в середину выбранной стены. */
-  function insertWallOpening(kind: 'door' | 'window'): void {
-    if (selectedElement.value === null) return;
-    const elementId = state.insertOpening(selectedElement.value.id, kind);
-    if (elementId === null) {
-      error.value = 'Дверь и окно ставятся в стену';
-
-      return;
-    }
-
-    notice.value = kind === 'window' ? 'Окно вставлено в стену' : 'Дверь вставлена в стену';
-    error.value = null;
-  }
-
-  /** Сглаживает выделенную фигуру. */
-  function smoothShape(): void {
-    if (selectedElement.value === null) return;
-    state.smoothShape(selectedElement.value.id);
-  }
-
-  /** Убирает кривизну выделенной фигуры. */
-  function cornerShape(): void {
-    if (selectedElement.value === null) return;
-    state.cornerShape(selectedElement.value.id);
-  }
-
-  /**
-   * Приставляет съезд к торцу выбранного моста.
-   *
-   * Геометрия считается по настилу: высокий конец съезда ложится ровно на торец,
-   * длина — 1:3 к подъёму, ширина и скорость наследуются. Так «горбатый» мост
-   * собирается из трёх элементов без ручной подгонки координат.
-   */
-  function attachRamp(end: SceneDeckEnd): void {
-    if (selectedElement.value === null) return;
-    const attachment = sceneRampAttachment(selectedElement.value, draft.value.elements, draft.value.resolution, end);
-    const definition = document.tools.find((item) => item.id === 'ramp');
-    if (attachment === null || definition === undefined) {
-      error.value = 'К этому торцу съезд не поставить: настил лежит на поверхности';
-
-      return;
-    }
-
-    state.createElement(definition, attachment.shape, attachment.props);
-    error.value = null;
-    notice.value = 'Съезд приставлен к торцу';
-  }
-
-  /** Заливка поля террейном выбранного шаблона. */
-  function fillTerrain(boardId: number, kind: string): void {
-    state.fillTerrain(kind, boardId);
-  }
-
-  /** Растягивает выделенный террейн на всё поле. */
-  function stretchTerrain(): void {
-    if (selectedElement.value === null) return;
-    state.stretchTerrain(selectedElement.value.id);
-  }
-
-  function onMove(delta: ScenePoint): void {
-    state.moveElements(selection.value, delta[0], delta[1]);
-  }
-
-  function onSelection(ids: number[]): void {
-    outlineTarget.value = null;
-    state.select(ids);
-  }
-
-  function addBoard(): void {
-    state.addBoard();
-    tool.value = 'select';
-  }
-
-  function removeBoard(boardId: number): void {
-    if (!state.removeBoard(boardId)) {
-      error.value = 'Нельзя удалить последнее поле';
-    }
-  }
-
-  function renameBoard(boardId: number, name: string): void {
-    if (!state.renameBoard(boardId, name)) {
-      error.value = 'Имя поля пустое или уже занято';
-      boardPanelKey.value += 1;
-    }
-  }
-
-  function updateBoard(boardId: number, patch: Parameters<typeof state.updateBoard>[1]): void {
-    state.updateBoard(boardId, patch);
-  }
-
-  function updateEnclosure(boardId: number, patch: Parameters<typeof state.updateEnclosure>[1]): void {
-    state.updateEnclosure(boardId, patch);
-  }
-
-  function updateBackdrop(boardId: number, publicId: string | null, width: number | null, height: number | null): void {
-    state.setBackdrop(boardId, publicId, width, height);
-  }
-
-  function updateElementProps(elementProps: SceneElementProps): void {
-    if (selectedElement.value === null) return;
-    state.updateElementProps(selectedElement.value.id, elementProps);
-  }
-
-  function updateElementScale(value: number): void {
-    if (selectedElement.value === null) return;
-    state.setScale(selectedElement.value.id, value);
-  }
-
-  function rescaleResolution(next: number): void {
-    if (state.setResolution(next)) {
-      notice.value = 'Точность изменена: координаты пересчитаны';
-      error.value = null;
-
-      return;
-    }
-
-    error.value = 'Точность должна быть степенью двойки от 16 до 1024';
-  }
-
-  function updateElementTarget(boardId: number | null): void {
-    if (selectedElement.value === null) return;
-    state.setElementTarget(selectedElement.value.id, boardId);
-  }
-
-  function updateElementAsset(
-    publicId: string | null,
-    contentBox: ImageContentBox | null,
-    preset: SceneElementProps | null,
-  ): void {
-    const element = selectedElement.value;
-    if (element === null) return;
-
-    state.beginEdit();
-    if (preset !== null) {
-      state.updateElementProps(element.id, { ...element.props, ...preset });
-    }
-    state.setElementAsset(element.id, publicId, contentBox);
-    state.endEdit();
-  }
-
-  function removeSelected(): void {
-    state.removeSelected();
-  }
+  const {
+    setWidthAll,
+    setRectSize,
+    insertWallOpening,
+    smoothShape,
+    cornerShape,
+    attachRamp,
+    fillTerrain,
+    stretchTerrain,
+    onMove,
+    onSelection,
+    addBoard,
+    removeBoard,
+    renameBoard,
+    updateBoard,
+    updateEnclosure,
+    updateBackdrop,
+    updateElementProps,
+    updateElementScale,
+    rescaleResolution,
+    updateElementTarget,
+    updateElementAsset,
+    removeSelected,
+  } = useSceneElementCommands({
+    document,
+    state,
+    draft,
+    tool,
+    selection,
+    selectedElement,
+    outlineTarget,
+    boardPanelKey,
+    error,
+    notice,
+  });
 
   function onViewport(next: SceneViewport): void {
     viewport.value = next;
