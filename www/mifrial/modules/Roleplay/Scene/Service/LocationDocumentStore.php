@@ -13,15 +13,16 @@ use Mifrial\Core\Kernel\Value\DateTime;
 use Mifrial\Roleplay\Scene\Dto\SceneBoardRecord;
 use Mifrial\Roleplay\Scene\Dto\SceneElementRecord;
 use Mifrial\Roleplay\Scene\Dto\SceneEnclosureRecord;
+use Mifrial\Roleplay\Scene\Interface\ISceneDocumentStore;
 use Mifrial\Roleplay\Scene\Repository\SceneBoardRepository;
 use Mifrial\Roleplay\Scene\Repository\SceneElementRepository;
 use Mifrial\Roleplay\Scene\Repository\SceneEnclosureRepository;
 use Mifrial\Roleplay\Scene\Repository\SceneLocationRepository;
 
 /**
- * Запись снимка локации: строка локации, поля, элементы и вложения.
+ * Запись снимка локации в таблицы `scene_*`: строка локации, поля, элементы и вложения.
  */
-final class SceneSaveWriter
+final class LocationDocumentStore implements ISceneDocumentStore
 {
     /**
      * Создаёт писатель.

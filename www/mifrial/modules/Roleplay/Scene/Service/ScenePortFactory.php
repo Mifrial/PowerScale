@@ -17,10 +17,18 @@ use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Library\Asset\Interface\Container\IAssetContainer;
 use Mifrial\Library\Asset\Interface\Service\IAssetCollections;
 use Mifrial\Roleplay\Scene\Interface\Container\ISceneContainer;
+use Mifrial\Roleplay\Scene\Interface\ISceneElementKindPolicy;
 use Mifrial\Roleplay\Scene\Repository\SceneBoardRepository;
 use Mifrial\Roleplay\Scene\Repository\SceneElementRepository;
 use Mifrial\Roleplay\Scene\Repository\SceneEnclosureRepository;
 use Mifrial\Roleplay\Scene\Repository\SceneLocationRepository;
+use Mifrial\Roleplay\Scene\Service\ElementKind\DecorElementProps;
+use Mifrial\Roleplay\Scene\Service\ElementKind\LocationElementKindPolicy;
+use Mifrial\Roleplay\Scene\Service\ElementKind\MarkerElementProps;
+use Mifrial\Roleplay\Scene\Service\ElementKind\ObstacleElementProps;
+use Mifrial\Roleplay\Scene\Service\ElementKind\OpeningElementProps;
+use Mifrial\Roleplay\Scene\Service\ElementKind\SupportElementProps;
+use Mifrial\Roleplay\Scene\Service\ElementKind\TerrainElementProps;
 use Mifrial\Roleplay\Scene\Setup\SceneModuleSetup;
 use Mifrial\Roleplay\Scene\Table\SceneBoardTable;
 use Mifrial\Roleplay\Scene\Table\SceneElementTable;
@@ -179,7 +187,7 @@ final class ScenePortFactory
         return new SceneSaveService(
             $this->accessService($serviceLocator),
             $this->saveValidator($serviceLocator),
-            $this->saveWriter($serviceLocator),
+            $this->documentWriter($serviceLocator),
             $this->transactionRunner($serviceLocator),
             $this->detailService($serviceLocator),
         );
@@ -197,30 +205,58 @@ final class ScenePortFactory
         $fields = new SceneSaveFields();
         $files = new SceneSaveFileResolver($this->files($serviceLocator));
         $bounds = new SceneBoardBounds();
+        $shapes = new SceneElementShapeValues();
+        $policy = $this->elementKindPolicy($fields, $files, $shapes);
 
         return new SceneSaveValidator(
             $fields,
             $files,
-            new SceneElementValidator($fields, $files, $bounds),
+            new SceneElementValidator($fields, $bounds, $policy, $shapes),
             $bounds,
         );
     }
 
     /**
-     * Писатель снимка.
+     * Политика типов элементов локации.
+     *
+     * @param SceneSaveFields $fields Скалярные поля.
+     * @param SceneSaveFileResolver $files Файлы.
+     * @param SceneElementShapeValues $shapes Геометрические значения.
+     *
+     * @return ISceneElementKindPolicy Политика.
+     */
+    private function elementKindPolicy(
+        SceneSaveFields $fields,
+        SceneSaveFileResolver $files,
+        SceneElementShapeValues $shapes,
+    ): ISceneElementKindPolicy {
+        return new LocationElementKindPolicy(
+            new SupportElementProps($fields),
+            new ObstacleElementProps($fields),
+            new OpeningElementProps($fields),
+            new TerrainElementProps($fields, $files),
+            new DecorElementProps($fields, $files, $shapes),
+            new MarkerElementProps($fields),
+        );
+    }
+
+    /**
+     * Писатель снимка через хранилище локации.
      *
      * @param IServiceLocator $serviceLocator Каталог.
      *
-     * @return SceneSaveWriter Писатель.
+     * @return SceneDocumentWriter Писатель.
      */
-    private function saveWriter(IServiceLocator $serviceLocator): SceneSaveWriter
+    private function documentWriter(IServiceLocator $serviceLocator): SceneDocumentWriter
     {
-        return new SceneSaveWriter(
-            $this->locationRepository($serviceLocator),
-            $this->boardRepository($serviceLocator),
-            $this->elementRepository($serviceLocator),
-            $this->enclosureRepository($serviceLocator),
-            new SceneSaveRows(),
+        return new SceneDocumentWriter(
+            new LocationDocumentStore(
+                $this->locationRepository($serviceLocator),
+                $this->boardRepository($serviceLocator),
+                $this->elementRepository($serviceLocator),
+                $this->enclosureRepository($serviceLocator),
+                new SceneSaveRows(),
+            ),
         );
     }
 

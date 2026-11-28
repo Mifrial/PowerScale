@@ -6,7 +6,15 @@ namespace Mifrial\Roleplay\Scene\Tests;
 
 use Mifrial\Core\File\Interface\Service\IFiles;
 use Mifrial\Roleplay\Scene\Exception\SceneInvalidException;
+use Mifrial\Roleplay\Scene\Service\ElementKind\DecorElementProps;
+use Mifrial\Roleplay\Scene\Service\ElementKind\LocationElementKindPolicy;
+use Mifrial\Roleplay\Scene\Service\ElementKind\MarkerElementProps;
+use Mifrial\Roleplay\Scene\Service\ElementKind\ObstacleElementProps;
+use Mifrial\Roleplay\Scene\Service\ElementKind\OpeningElementProps;
+use Mifrial\Roleplay\Scene\Service\ElementKind\SupportElementProps;
+use Mifrial\Roleplay\Scene\Service\ElementKind\TerrainElementProps;
 use Mifrial\Roleplay\Scene\Service\SceneBoardBounds;
+use Mifrial\Roleplay\Scene\Service\SceneElementShapeValues;
 use Mifrial\Roleplay\Scene\Service\SceneElementValidator;
 use Mifrial\Roleplay\Scene\Service\SceneSaveFields;
 use Mifrial\Roleplay\Scene\Service\SceneSaveFileResolver;
@@ -1250,11 +1258,19 @@ final class SceneElementValidatorTest extends TestCase
      */
     private function validate(array $row, ?array $boards = null): array
     {
-        $validator = new SceneElementValidator(
-            new SceneSaveFields(),
-            new SceneSaveFileResolver($this->files()),
-            new SceneBoardBounds(),
+        $fields = new SceneSaveFields();
+        $files = new SceneSaveFileResolver($this->files());
+        $shapes = new SceneElementShapeValues();
+        $policy = new LocationElementKindPolicy(
+            new SupportElementProps($fields),
+            new ObstacleElementProps($fields),
+            new OpeningElementProps($fields),
+            new TerrainElementProps($fields, $files),
+            new DecorElementProps($fields, $files, $shapes),
+            new MarkerElementProps($fields),
         );
+
+        $validator = new SceneElementValidator($fields, new SceneBoardBounds(), $policy, $shapes);
 
         $elements = $validator->validate([$row], $boards ?? [
             ['id' => 10, 'boundWidth' => 1000, 'boundHeight' => 800],

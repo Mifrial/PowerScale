@@ -20,7 +20,7 @@ final class SceneSaveService
      *
      * @param SceneAccessService $accessService Доступ.
      * @param SceneSaveValidator $validator Проверка снимка.
-     * @param SceneSaveWriter $writer Запись снимка.
+     * @param SceneDocumentWriter $writer Запись снимка.
      * @param ITransactionRunner $transactionRunner Единица работы.
      * @param SceneDetailService $detailService Снимок после записи.
      *
@@ -29,7 +29,7 @@ final class SceneSaveService
     public function __construct(
         private readonly SceneAccessService $accessService,
         private readonly SceneSaveValidator $validator,
-        private readonly SceneSaveWriter $writer,
+        private readonly SceneDocumentWriter $writer,
         private readonly ITransactionRunner $transactionRunner,
         private readonly SceneDetailService $detailService,
     ) {

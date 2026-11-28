@@ -130,6 +130,66 @@ final class SceneSaveFields
     }
 
     /**
+     * Строка с умолчанием.
+     *
+     * @param array<string|int, mixed> $row Строка.
+     * @param string $key Ключ.
+     * @param string $path Путь.
+     * @param string $default Умолчание.
+     *
+     * @return string Значение.
+     *
+     * @throws SceneInvalidException Если значение не строка.
+     */
+    public function stringOrDefault(array $row, string $key, string $path, string $default): string
+    {
+        $value = $this->optionalStringValue($row, $key, $path);
+
+        return $value ?? $default;
+    }
+
+    /**
+     * Bool с умолчанием.
+     *
+     * @param array<string|int, mixed> $row Строка.
+     * @param string $key Ключ.
+     * @param string $path Путь.
+     * @param bool $default Умолчание.
+     *
+     * @return bool Значение.
+     *
+     * @throws SceneInvalidException Если значение не bool.
+     */
+    public function boolOrDefault(array $row, string $key, string $path, bool $default): bool
+    {
+        if (!array_key_exists($key, $row) || $row[$key] === null) {
+            return $default;
+        }
+
+        return $this->boolValue($row, $key, $path);
+    }
+
+    /**
+     * Подпись элемента.
+     *
+     * @param array<string|int, mixed> $row Строка.
+     * @param string $path Путь.
+     *
+     * @return string Подпись.
+     *
+     * @throws SceneInvalidException Если подпись слишком длинная.
+     */
+    public function label(array $row, string $path): string
+    {
+        $label = $this->optionalStringValue($row, 'label', $path) ?? '';
+        if (mb_strlen($label) > 255) {
+            throw new SceneInvalidException($path . ' is too long');
+        }
+
+        return $label;
+    }
+
+    /**
      * Строковое поле.
      *
      * @param array<string|int, mixed> $row Строка.
