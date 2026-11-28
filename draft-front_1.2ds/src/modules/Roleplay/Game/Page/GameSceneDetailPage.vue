@@ -20,6 +20,7 @@ import {
 } from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_STATUS_LABELS';
 import { useGameScenesStore } from '@/modules/Roleplay/Game/Store/gameScenes';
 import { GameSceneMapper } from '@/modules/Roleplay/Game/Service/GameSceneMapper';
+import { canStartPiecePlacement } from '@/modules/Roleplay/Game/Service/GameScenePlacementPolicy';
 import { GameSceneChangeParser } from '@/modules/Roleplay/Game/Service/GameSceneChangeParser';
 import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameRealtimeEventQueue';
 import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
@@ -47,6 +48,12 @@ const geometry = computed(() => store.geometry);
 const state = computed(() => store.state);
 const canEdit = computed(() => state.value?.canEdit === true);
 const canEditGeometry = computed(() => canEdit.value && state.value?.status === 'draft');
+/** Постановка новых фигур — авторская фаза `draft`, не `preparing`. */
+const canPlacePieces = computed(() => canEdit.value && state.value?.status === 'draft');
+/** Зона расстановки нужна только в черновике и подготовке. */
+const showDeployZones = computed(
+  () => state.value !== null && (state.value.status === 'draft' || state.value.status === 'preparing'),
+);
 const canSetCurrent = computed(
   () =>
     canEdit.value &&
@@ -69,6 +76,8 @@ const npcs = ref<GameNpcListItem[]>([]);
 const actionLoading = ref(false);
 const actionError = ref<string | null>(null);
 const dragPreview = ref<Record<number, { x: number; y: number }>>({});
+/** Фигура, ожидающая клика по полю: постановка вместо центра. */
+const placingPieceId = ref<number | null>(null);
 
 const pieces = computed(() => Object.values(store.pieces));
 const actors = computed(() =>
@@ -88,7 +97,9 @@ const model = computed<SceneRenderModel>(() => ({
   activeBoardId: activeBoardId.value ?? 0,
   resolution: geometry.value?.resolution ?? 64,
   boards: geometry.value?.boards ?? [],
-  elements: (geometry.value?.elements ?? []).filter((element) => element.kind !== 'marker'),
+  elements: (geometry.value?.elements ?? []).filter(
+    (element) => element.kind !== 'marker' && (element.kind !== 'deploy_zone' || showDeployZones.value),
+  ),
   enclosures: geometry.value?.enclosures ?? [],
   selection: [],
   mode: 'play',
@@ -112,6 +123,22 @@ const phaseActions = computed<{ phase: GameScenePhase; label: string; color?: st
   return [];
 });
 
+/** Предупреждения перед расстановкой: без зоны игрок не встанет, НПС должны стоять. */
+const phaseWarnings = computed(() => {
+  const warnings: string[] = [];
+  if (!(geometry.value?.elements ?? []).some((element) => element.kind === 'deploy_zone')) {
+    warnings.push('Нет зоны расстановки: игроки не смогут поставить персонажей.');
+  }
+  const unplacedNpc = pieces.value.filter((piece) => piece.pieceKind === 'npc' && !piece.isPlaced);
+  if (unplacedNpc.length > 0) {
+    warnings.push(`Не размещены НПС: ${unplacedNpc.map((piece) => piece.label || `#${piece.id}`).join(', ')}.`);
+  }
+
+  return warnings;
+});
+const phaseWarningOpen = ref(false);
+const pendingPhase = ref<GameScenePhase | null>(null);
+
 let stopRealtime: (() => void) | null = null;
 const realtimeQueue = new GameRealtimeEventQueue(applyRealtimeEvent, missedRealtimeEvent);
 
@@ -125,6 +152,7 @@ async function boot(): Promise<void> {
 
   await store.load(sceneId.value);
   activeBoardId.value = store.geometry?.boards[0]?.id ?? null;
+  placingPieceId.value = null;
   if (store.error !== null) actionError.value = store.error;
   await loadRosterOptions();
 }
@@ -184,18 +212,55 @@ async function removePiece(piece: GamePiece): Promise<void> {
   });
 }
 
-async function placePiece(piece: GamePiece): Promise<void> {
-  const board = activeBoard.value;
-  if (board === null) return;
-  await runAction(async () => {
+/**
+ * Можно ли начать постановку фигуры.
+ *
+ * Ведущий ставит любые неразмещённые фигуры в черновике; в подготовке игрок
+ * ставит только своего персонажа, и сервер проверит зону.
+ */
+function placementAllowed(piece: GamePiece): boolean {
+  const scene = state.value;
+  if (scene === null) return false;
+
+  return canStartPiecePlacement(piece, { phase: scene.status, canEdit: canEdit.value });
+}
+
+function startPlacement(piece: GamePiece): void {
+  if (!placementAllowed(piece)) return;
+  placingPieceId.value = piece.id;
+  actionError.value = null;
+}
+
+function cancelPlacement(): void {
+  placingPieceId.value = null;
+}
+
+/** Клик по полю завершает постановку выбранной фигуры. */
+async function onCanvasPoint(
+  point: [number, number],
+  _under: boolean,
+  _at: [number, number],
+  boardId: number,
+): Promise<void> {
+  const pieceId = placingPieceId.value;
+  if (pieceId === null) return;
+  const piece = store.pieces[pieceId];
+  if (piece === undefined) {
+    placingPieceId.value = null;
+
+    return;
+  }
+
+  const placed = await runAction(async () => {
     await store.movePiece({
       pieceId: piece.id,
       expectedPieceVersion: piece.version,
-      boardId: board.id,
-      x: Math.round(board.boundWidth / 2),
-      y: Math.round(board.boundHeight / 2),
+      boardId,
+      x: point[0],
+      y: point[1],
     });
   });
+  if (placed) placingPieceId.value = null;
 }
 
 async function setPhase(phase: GameScenePhase): Promise<void> {
@@ -204,6 +269,29 @@ async function setPhase(phase: GameScenePhase): Promise<void> {
   await runAction(async () => {
     await store.setPhase({ sceneId: scene.sceneId, expectedStateVersion: scene.stateVersion, phase });
   });
+}
+
+/** Переход в расстановку предупреждает, но не блокирует: это ответственность ведущего. */
+function requestPhase(phase: GameScenePhase): void {
+  if (phase === 'preparing' && phaseWarnings.value.length > 0) {
+    pendingPhase.value = phase;
+    phaseWarningOpen.value = true;
+
+    return;
+  }
+
+  void setPhase(phase);
+}
+
+function cancelPhase(): void {
+  pendingPhase.value = null;
+  phaseWarningOpen.value = false;
+}
+
+function confirmPhase(): void {
+  const phase = pendingPhase.value;
+  cancelPhase();
+  if (phase !== null) void setPhase(phase);
 }
 
 async function makeCurrent(): Promise<void> {
@@ -355,6 +443,13 @@ onBeforeUnmount(() => {
         class="px-4 mb-2"
       />
 
+      <v-alert v-if="placingPieceId !== null" type="info" variant="tonal" density="compact" class="mx-4 mb-2">
+        Кликните по полю, чтобы поставить фигуру.
+        <template #append>
+          <v-btn size="small" variant="text" @click="cancelPlacement">Отмена</v-btn>
+        </template>
+      </v-alert>
+
       <div class="scene-workspace">
         <div class="scene-viewer">
           <SceneCanvas
@@ -368,6 +463,7 @@ onBeforeUnmount(() => {
             @piece-drag="onPieceDrag"
             @piece-drag-end="onPieceDragEnd"
             @piece-drag-cancel="clearDragPreview"
+            @point="onCanvasPoint"
           />
           <div class="scene-detail__view-bar">
             <v-btn
@@ -437,7 +533,7 @@ onBeforeUnmount(() => {
                     :color="action.color"
                     variant="tonal"
                     :loading="actionLoading"
-                    @click="setPhase(action.phase)"
+                    @click="requestPhase(action.phase)"
                   >
                     {{ action.label }}
                   </v-btn>
@@ -468,10 +564,10 @@ onBeforeUnmount(() => {
               </v-expansion-panel-text>
             </v-expansion-panel>
 
-            <v-expansion-panel v-if="canEdit" value="piece-form">
+            <v-expansion-panel v-if="canPlacePieces" value="piece-form">
               <v-expansion-panel-title>Добавить фигуру</v-expansion-panel-title>
               <v-expansion-panel-text>
-                <GameScenePieceForm :npcs="npcs" :can-edit="canEdit" :saving="actionLoading" @add="addPiece" />
+                <GameScenePieceForm :npcs="npcs" :can-edit="canPlacePieces" :saving="actionLoading" @add="addPiece" />
               </v-expansion-panel-text>
             </v-expansion-panel>
 
@@ -481,10 +577,11 @@ onBeforeUnmount(() => {
                 <GameScenePieceList
                   :pieces="pieces"
                   :can-edit="canEdit"
+                  :can-place="placementAllowed"
                   :saving="actionLoading"
                   @visibility="toggleVisibility"
                   @remove="removePiece"
-                  @place="placePiece"
+                  @place="startPlacement"
                 />
               </v-expansion-panel-text>
             </v-expansion-panel>
@@ -492,6 +589,25 @@ onBeforeUnmount(() => {
         </aside>
       </div>
     </template>
+
+    <v-dialog v-model="phaseWarningOpen" max-width="520">
+      <v-card>
+        <v-card-title>Начать расстановку?</v-card-title>
+        <v-card-text>
+          <v-alert type="warning" variant="tonal" density="compact" class="mb-3">
+            Проверьте сцену перед переходом в «Расстановку».
+          </v-alert>
+          <ul class="text-body-2">
+            <li v-for="warning in phaseWarnings" :key="warning">{{ warning }}</li>
+          </ul>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="cancelPhase">Отмена</v-btn>
+          <v-btn color="primary" variant="tonal" @click="confirmPhase">Продолжить</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-container>
 </template>
 

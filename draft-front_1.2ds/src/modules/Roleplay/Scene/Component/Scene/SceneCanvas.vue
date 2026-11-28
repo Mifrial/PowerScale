@@ -13,6 +13,7 @@ import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderM
 import type { SceneRectHandle } from '@/modules/Roleplay/Scene/Dto/SceneRectHandle';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
 import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
+import type { SceneToolDefinition } from '@/modules/Roleplay/Scene/Dto/SceneToolDefinition';
 import type { SceneVertexPart, SceneVertexTarget } from '@/modules/Roleplay/Scene/Dto/SceneVertexTarget';
 import type { SceneViewport } from '@/modules/Roleplay/Scene/Dto/SceneViewport';
 import type { SceneHandleSide } from '@/modules/Roleplay/Scene/Enum/SceneHandleSide';
@@ -40,6 +41,8 @@ const props = withDefaults(
     model: SceneRenderModel;
     board: SceneBoard | null;
     tool?: SceneTool;
+    /** Инструменты документа; по умолчанию — локационные. */
+    tools?: readonly SceneToolDefinition[];
     interactive?: boolean;
     /** Ширина ленты для превью, единицы сцены. */
     pathWidth?: number;
@@ -58,7 +61,7 @@ const props = withDefaults(
     /** Акторы видимых этажей: позиции и выделение приходят снаружи. */
     actors?: SceneActor[];
     /** Акторы, которые тянутся мышью; пусто — перетаскивание выключено. */
-    draggablePieceIds?: number[];
+    draggablePieceIds?: readonly number[];
     /** Плита активного этажа полупрозрачна: сквозь неё виден этаж ниже. */
     slabCutaway?: boolean;
     /** Выбранный актор; от него считается туман и радиус обзора. */
@@ -498,7 +501,9 @@ watch(
 );
 
 function toolDefinition() {
-  return SCENE_TOOLS.find((item) => item.id === props.tool) ?? null;
+  const tools = props.tools ?? SCENE_TOOLS;
+
+  return tools.find((item) => item.id === props.tool) ?? null;
 }
 
 function clickShape(): 'polygon' | 'path' | 'wall' | null {

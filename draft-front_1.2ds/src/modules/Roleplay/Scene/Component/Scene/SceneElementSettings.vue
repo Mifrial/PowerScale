@@ -798,6 +798,18 @@ function onAssetCleared(publicId: string | null): void {
       @update:model-value="(value) => patchText('label', value)"
     />
 
+    <v-text-field
+      v-if="props.element.kind === 'deploy_zone'"
+      :model-value="props.element.props.color ?? '#22c55e'"
+      label="Цвет зоны"
+      hint="Формат #RRGGBB"
+      persistent-hint
+      density="compact"
+      variant="outlined"
+      maxlength="7"
+      @update:model-value="(value) => patchText('color', value)"
+    />
+
     <template v-if="rectShape !== null">
       <template v-if="rectAsDeck">
         <SceneDistanceField

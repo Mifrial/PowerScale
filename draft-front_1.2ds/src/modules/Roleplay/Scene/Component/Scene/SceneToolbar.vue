@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { SceneTool } from '@/modules/Roleplay/Scene/Enum/SceneTool';
 import type { SceneToolDefinition } from '@/modules/Roleplay/Scene/Dto/SceneToolDefinition';
 import { SCENE_TOOLS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_TOOLS';
 
 const props = defineProps<{
   tool: SceneTool;
+  /** Инструменты документа; по умолчанию — локационные. */
+  tools?: readonly SceneToolDefinition[];
 }>();
 
 const emit = defineEmits<{
@@ -26,31 +29,32 @@ const GROUP_LABELS: Record<string, string> = {
 const VARIANT_LABEL_GROUPS = new Set(['select']);
 
 /** Инструменты, сгруппированные по общей кнопке с меню вариантов. */
-const entries = SCENE_TOOLS.reduce<{ key: string; label: string; icon: string; tools: SceneToolDefinition[] }[]>(
-  (list, item) => {
-    if (item.group === undefined) {
-      list.push({ key: item.id, label: item.label, icon: item.icon, tools: [item] });
+const entries = computed(() =>
+  (props.tools ?? SCENE_TOOLS)
+    .filter((item) => item.hidden !== true)
+    .reduce<{ key: string; label: string; icon: string; tools: SceneToolDefinition[] }[]>((list, item) => {
+      if (item.group === undefined) {
+        list.push({ key: item.id, label: item.label, icon: item.icon, tools: [item] });
+
+        return list;
+      }
+
+      const group = list.find((entry) => entry.key === item.group);
+      if (group === undefined) {
+        list.push({
+          key: item.group,
+          label: GROUP_LABELS[item.group] ?? item.label,
+          icon: item.icon,
+          tools: [item],
+        });
+
+        return list;
+      }
+
+      group.tools.push(item);
 
       return list;
-    }
-
-    const group = list.find((entry) => entry.key === item.group);
-    if (group === undefined) {
-      list.push({
-        key: item.group,
-        label: GROUP_LABELS[item.group] ?? item.label,
-        icon: item.icon,
-        tools: [item],
-      });
-
-      return list;
-    }
-
-    group.tools.push(item);
-
-    return list;
-  },
-  [],
+    }, []),
 );
 
 /** Активный вариант группы; если выбрана другая группа — первый. */

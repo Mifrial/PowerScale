@@ -5,6 +5,8 @@ import { GAME_PIECE_KIND_LABELS } from '@/modules/Roleplay/Game/Constant/Game/GA
 defineProps<{
   pieces: GamePiece[];
   canEdit: boolean;
+  /** Можно ли начать постановку этой фигуры: черновик или свой персонаж в подготовке. */
+  canPlace: (piece: GamePiece) => boolean;
   saving: boolean;
 }>();
 
@@ -32,7 +34,7 @@ function where(piece: GamePiece): string {
           size="small"
           variant="text"
           prepend-icon="mdi-map-marker-plus-outline"
-          :disabled="!canEdit || saving || !piece.canMove"
+          :disabled="!canPlace(piece) || saving"
           @click="emit('place', piece)"
         >
           Разместить

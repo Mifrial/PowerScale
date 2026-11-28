@@ -12,6 +12,15 @@ export interface SceneToolDefinition {
   /** Тип геометрии; null у выбора. */
   shapeType: 'rect' | 'circle' | 'wall' | 'point' | 'polygon' | 'path' | null;
   props: SceneElementProps;
+  /**
+   * Что делает клик по холсту: создаёт элемент или ставит игровую фигуру.
+   *
+   * `piece` обрабатывает документ сцены, а не геометрический движок: так
+   * `Scene` не знает про `game_piece`.
+   */
+  target?: 'element' | 'piece';
+  /** Не показывать в общей палитре: инструмент выбирается из своей панели. */
+  hidden?: boolean;
   /** Группа инструментов с общей кнопкой и меню вариантов. */
   group?: string;
   /** Подпись варианта внутри группы. */

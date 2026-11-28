@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
+import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import SceneBoardSettings from '@/modules/Roleplay/Scene/Component/Scene/SceneBoardSettings.vue';
 import SceneBoardTabs from '@/modules/Roleplay/Scene/Component/Scene/SceneBoardTabs.vue';
 import SceneConflictDialog from '@/modules/Roleplay/Scene/Component/Scene/SceneConflictDialog.vue';
@@ -11,7 +14,20 @@ import SceneToolbar from '@/modules/Roleplay/Scene/Component/Scene/SceneToolbar.
 import { SCENE_TERRAIN_KIND_OPTIONS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_TERRAIN_KIND_OPTIONS';
 import type { SceneEditorController } from '@/modules/Roleplay/Scene/Dto/SceneEditorController';
 
-const props = defineProps<{ editor: SceneEditorController }>();
+const props = defineProps<{
+  editor: SceneEditorController;
+  /** Игровые фигуры для отрисовки в режиме правки. */
+  actors?: SceneActor[];
+  /** Фигуры, которые можно тянуть мышью. */
+  draggablePieceIds?: readonly number[];
+}>();
+
+const emit = defineEmits<{
+  pieceDragStart: [actorId: number, point: ScenePoint];
+  pieceDrag: [actorId: number, point: ScenePoint];
+  pieceDragEnd: [actorId: number, point: ScenePoint];
+  pieceDragCancel: [actorId: number];
+}>();
 
 const editor = props.editor;
 
@@ -23,6 +39,33 @@ interface SceneCanvasHandle {
 
 function setCanvas(value: unknown): void {
   editor.canvas = (value as SceneCanvasHandle | null) ?? null;
+}
+
+/** Инструмент ставит игровую фигуру: клик не должен рисовать геометрию. */
+const placingPiece = computed(() => !editor.preview && editor.toolDefinition?.target === 'piece');
+
+/** Холст интерактивен для геометрии; постановка фигуры работает кликом. */
+const canvasInteractive = computed(() => !editor.preview && !placingPiece.value);
+
+/** Фигуры режима правки: в предпросмотре ими управляет общий слой. */
+const canvasActors = computed<SceneActor[]>(() => (editor.preview ? editor.previewActorList : (props.actors ?? [])));
+
+/** Тянуть фигуру можно выбором или инструментом постановки. */
+const canvasDraggablePieceIds = computed<readonly number[]>(() =>
+  editor.preview || (editor.tool !== 'select' && !placingPiece.value) ? [] : (props.draggablePieceIds ?? []),
+);
+
+/**
+ * Клик по холсту: сначала инструмент фигуры, затем предпросмотр.
+ */
+function onCanvasPoint(point: ScenePoint, under: boolean, at: ScenePoint, boardId: number): void {
+  if (placingPiece.value) {
+    editor.onToolPoint(point, boardId);
+
+    return;
+  }
+
+  editor.onPreviewClick(point, under, at, boardId);
 }
 </script>
 
@@ -92,7 +135,7 @@ function setCanvas(value: unknown): void {
       </template>
     </v-snackbar>
 
-    <SceneToolbar v-if="!editor.preview" v-model:tool="editor.tool" />
+    <SceneToolbar v-if="!editor.preview" v-model:tool="editor.tool" :tools="editor.tools" />
 
     <v-card v-if="!editor.preview && editor.tool === 'floor'" variant="outlined" class="scene-editor__floor-tool mt-2">
       <div class="scene-editor__floor-tool-row">
@@ -143,23 +186,25 @@ function setCanvas(value: unknown): void {
           :model="editor.renderModel"
           :board="editor.activeViewBoard"
           :tool="editor.tool"
+          :tools="editor.tools"
           :path-width="editor.pathWidth"
           :wall-width="editor.wallWidth"
           :scene-animation="editor.sceneAnimation"
           :water-animation="editor.waterAnimation"
           :scene-style="editor.sceneStyle"
           :roofs-hidden="editor.effectiveRoofsHidden"
-          :interactive="!editor.preview"
+          :interactive="canvasInteractive"
           :preview="editor.preview"
           :overlay="editor.overlay"
-          :actors="editor.previewActorList"
+          :actors="canvasActors"
+          :draggable-piece-ids="canvasDraggablePieceIds"
           :slab-cutaway="editor.preview ? editor.previewCutaway : true"
           :selected-actor-id="editor.previewSelectedId"
           :observer-on-roof="editor.previewSelectedOnRoof"
           :route="editor.previewRoute"
           :level-menu="editor.previewLevelMenu"
           :shape-override="editor.outlineTarget !== null ? 'polygon' : null"
-          @point="editor.onPreviewClick"
+          @point="onCanvasPoint"
           @level="editor.previewChooseLevel"
           @draw="editor.onDraw"
           @shape="editor.onShape"
@@ -178,6 +223,10 @@ function setCanvas(value: unknown): void {
           @pick="editor.onPick"
           @building="editor.onBuilding"
           @viewport="editor.onViewport"
+          @piece-drag-start="(actorId, point) => emit('pieceDragStart', actorId, point)"
+          @piece-drag="(actorId, point) => emit('pieceDrag', actorId, point)"
+          @piece-drag-end="(actorId, point) => emit('pieceDragEnd', actorId, point)"
+          @piece-drag-cancel="(actorId) => emit('pieceDragCancel', actorId)"
         />
         <SceneOverlayControls
           v-if="editor.preview"

@@ -8,4 +8,5 @@ export const SCENE_ELEMENT_KIND_LABELS: Record<SceneElementKind, string> = {
   terrain: 'Террейн',
   decor: 'Декор',
   marker: 'Маркер',
+  deploy_zone: 'Зона расстановки',
 };

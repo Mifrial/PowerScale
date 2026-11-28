@@ -655,6 +655,14 @@ export class SceneShapePainter {
     graphics.stroke({ color, width, alpha });
   }
 
+  /** `#RRGGBB` в число Pixi; неверное значение заменяется умолчанием. */
+  private hexColor(value: string | undefined, fallback: number): number {
+    if (value === undefined) return fallback;
+    const match = /^#?([0-9a-fA-F]{6})$/.exec(value.trim());
+
+    return match === null ? fallback : Number.parseInt(match[1] ?? '000000', 16);
+  }
+
   /** Стиль элемента по типу и террейну. */
   private styleFor(element: SceneElement, zoom: number): { fill: SceneFillStyle; stroke: SceneStrokeStyle } {
     if (element.kind === 'terrain') {
@@ -675,6 +683,15 @@ export class SceneShapePainter {
       return {
         fill: { color: 0x475569, alpha: 0.9 },
         stroke: { color: 0xf1f5f9, width: 2 / zoom, alpha: 0.9 },
+      };
+    }
+
+    if (element.kind === 'deploy_zone') {
+      const color = this.hexColor(element.props.color, 0x22c55e);
+
+      return {
+        fill: { color, alpha: 0.18 },
+        stroke: { color, width: 2 / zoom, alpha: 0.95 },
       };
     }
 
