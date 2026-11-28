@@ -25,8 +25,17 @@ export interface DefenseArmorOverview {
   itemName: string;
   href: string;
   lines: DefenseLineOverview[];
+  /** Прибавки от поддерживаемых заклинаний к слотам защиты этого предмета. */
+  runtimeBonuses?: DefenseRuntimeBonus[];
   /** Ступени защиты только внутри этого предмета (надёжность слоёв самого доспеха). */
   tiers: DefenseTierOverview[];
+}
+
+/** Прибавка заклинания к слотам защиты предмета; уже включена в `lines`. */
+export interface DefenseRuntimeBonus {
+  valueLabel: string;
+  sourceCode: string | null;
+  sourceLabel: string | null;
 }
 
 export interface DefenseShieldOverview {

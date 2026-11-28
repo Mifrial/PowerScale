@@ -16,6 +16,11 @@ use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
 final class GameScenePieceReader
 {
     /**
+     * Виды фигур, входящих в состав сцены.
+     */
+    private const ROSTER_KINDS = ['character', 'npc'];
+
+    /**
      * Создаёт чтение.
      *
      * @param GameSceneAccess $access Права сцены.
@@ -66,5 +71,28 @@ final class GameScenePieceReader
         }
 
         return $views;
+    }
+
+    /**
+     * Видимый состав сцены: персонажи и NPC.
+     *
+     * @param RequestActor $actor Актор.
+     * @param int $sceneId Сцена.
+     *
+     * @return array<int, array<string, mixed>> JSON фигур состава.
+     *
+     * @throws \Mifrial\Roleplay\Game\Exception\GameNotFoundException Если сцены нет.
+     * @throws \Mifrial\Roleplay\Game\Exception\GameInvalidException Если строка битая.
+     */
+    public function loadRoster(RequestActor $actor, int $sceneId): array
+    {
+        return array_values(array_filter(
+            $this->load($actor, $sceneId),
+            static fn (array $piece): bool => in_array(
+                $piece['pieceKind'] ?? null,
+                self::ROSTER_KINDS,
+                true,
+            ),
+        ));
     }
 }

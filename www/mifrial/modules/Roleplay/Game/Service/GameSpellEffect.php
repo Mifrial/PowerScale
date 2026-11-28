@@ -160,7 +160,7 @@ final class GameSpellEffect
      * @param array<int, GameActiveSpellRecord> $spells Строки кастера.
      * @param array<string, mixed> $sheet Пересчитанный лист кастера.
      *
-     * @return array<int, array{sourceCode: string, value: array{base: int, size: int}}> Слои.
+     * @return array<int, array{sourceCode: string, value: array{base: int, size: int}, targetItemCode?: string}> Слои.
      *
      * @throws GameInvalidException Если карточка или эффект битые.
      */
@@ -176,10 +176,15 @@ final class GameSpellEffect
 
                 $control = $this->effectControl($effect->getValue(), $slice, $spell, $sheet);
                 $value = $this->dimensional($effect->getValue(), $spell, $control);
-                $rows[] = [
+                $row = [
                     'sourceCode' => $effect->getSourceCode(),
                     'value' => ['base' => $value->getBase(), 'size' => $value->getSize()],
                 ];
+                $target = $effect->getTargetItemCode();
+                if ($target !== null) {
+                    $row['targetItemCode'] = $target;
+                }
+                $rows[] = $row;
             }
         }
 

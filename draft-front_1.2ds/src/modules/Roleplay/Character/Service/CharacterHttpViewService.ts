@@ -502,7 +502,12 @@ export class CharacterHttpViewService {
       const record = this.recordOf(row);
       const sourceCode = this.stringOf(record.sourceCode);
       if (sourceCode === '') continue;
-      rows.push({ sourceCode, value: this.dimOf(this.recordOf(record.value)) });
+      const targetItemCode = this.stringOf(record.targetItemCode);
+      rows.push({
+        sourceCode,
+        value: this.dimOf(this.recordOf(record.value)),
+        ...(targetItemCode !== '' ? { targetItemCode } : {}),
+      });
     }
 
     return rows.length > 0 ? rows : undefined;

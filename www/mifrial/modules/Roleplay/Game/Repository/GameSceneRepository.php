@@ -134,6 +134,38 @@ final class GameSceneRepository
     }
 
     /**
+     * Снимает `is_current` со всех сцен игры.
+     *
+     * @param int $gameId Игра.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если поле недопустимо.
+     */
+    public function clearCurrent(int $gameId): void
+    {
+        foreach ($this->findByGame($gameId) as $scene) {
+            if ($scene->isCurrent()) {
+                $this->update($scene->getId(), ['is_current' => false]);
+            }
+        }
+    }
+
+    /**
+     * Помечает сцену текущей без смены версий.
+     *
+     * @param int $sceneId Сцена.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если поле недопустимо.
+     */
+    public function markCurrent(int $sceneId): void
+    {
+        $this->update($sceneId, ['is_current' => true]);
+    }
+
+    /**
      * Поднимает `state_version`, если клиент загрузил актуальную.
      *
      * @param int $sceneId Сцена.

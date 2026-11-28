@@ -57,7 +57,7 @@ final class SpellSpecsTest extends TestCase
     }
 
     /**
-     * Эффект защиты разбирается с источником слоя.
+     * Эффект защиты разбирается с источником слоя и адресатом.
      *
      * @return void
      */
@@ -69,6 +69,7 @@ final class SpellSpecsTest extends TestCase
                 'effects' => [[
                     'type' => 'defense',
                     'source_code' => 'magic-reinforcement',
+                    'target_item_code' => 'wood-armor-item',
                     'value' => ['from' => 'sustain_power'],
                 ]],
             ],
@@ -78,6 +79,7 @@ final class SpellSpecsTest extends TestCase
         self::assertInstanceOf(SpellDefenseEffect::class, $effect);
         self::assertSame('defense', $effect->getType());
         self::assertSame('magic-reinforcement', $effect->getSourceCode());
+        self::assertSame('wood-armor-item', $effect->getTargetItemCode());
         self::assertSame('sustain_power', $effect->getValue()->getFrom());
     }
 

@@ -13,6 +13,7 @@ use Mifrial\Roleplay\Character\Service\CharacterPortFactory;
 use Mifrial\Roleplay\Game\Action\AbortGameAction;
 use Mifrial\Roleplay\Game\Action\AbortProcessGameAction;
 use Mifrial\Roleplay\Game\Action\AddGameMemberAction;
+use Mifrial\Roleplay\Game\Action\AddGameScenePieceAction;
 use Mifrial\Roleplay\Game\Action\AnswerGameCheckAction;
 use Mifrial\Roleplay\Game\Action\ApplyGameEconomyAction;
 use Mifrial\Roleplay\Game\Action\ApproveGameCharacterAction;
@@ -21,6 +22,7 @@ use Mifrial\Roleplay\Game\Action\CancelGameCheckAction;
 use Mifrial\Roleplay\Game\Action\CastGameSpellAction;
 use Mifrial\Roleplay\Game\Action\CheckBestiaryPackCompatibilityAction;
 use Mifrial\Roleplay\Game\Action\ContinueGameAction;
+use Mifrial\Roleplay\Game\Action\CopyGameSceneAction;
 use Mifrial\Roleplay\Game\Action\CreateGameAction;
 use Mifrial\Roleplay\Game\Action\CreateGameChronicleEntryAction;
 use Mifrial\Roleplay\Game\Action\CreateGameNpcAction;
@@ -52,6 +54,10 @@ use Mifrial\Roleplay\Game\Action\GetGameNpcAction;
 use Mifrial\Roleplay\Game\Action\GetGameNpcFoldersAction;
 use Mifrial\Roleplay\Game\Action\GetGameNpcListAction;
 use Mifrial\Roleplay\Game\Action\GetGameRosterAction;
+use Mifrial\Roleplay\Game\Action\GetGameSceneGeometryAction;
+use Mifrial\Roleplay\Game\Action\GetGameScenePiecesAction;
+use Mifrial\Roleplay\Game\Action\GetGameSceneRosterAction;
+use Mifrial\Roleplay\Game\Action\GetGameSceneStateAction;
 use Mifrial\Roleplay\Game\Action\GetGameSheetsAction;
 use Mifrial\Roleplay\Game\Action\GetGameShopAction;
 use Mifrial\Roleplay\Game\Action\GetGameWhitelistAction;
@@ -60,10 +66,12 @@ use Mifrial\Roleplay\Game\Action\InviteGameAction;
 use Mifrial\Roleplay\Game\Action\JoinGameWhitelistAction;
 use Mifrial\Roleplay\Game\Action\LeaveGameCharacterAction;
 use Mifrial\Roleplay\Game\Action\MoveGameNpcToFolderAction;
+use Mifrial\Roleplay\Game\Action\MoveGameScenePieceAction;
 use Mifrial\Roleplay\Game\Action\PreviewGameNpcTranslationAction;
 use Mifrial\Roleplay\Game\Action\ProposeGameCheckAction;
 use Mifrial\Roleplay\Game\Action\RejectGameCharacterAction;
 use Mifrial\Roleplay\Game\Action\RemoveGameMemberAction;
+use Mifrial\Roleplay\Game\Action\RemoveGameScenePieceAction;
 use Mifrial\Roleplay\Game\Action\ReorderGameNpcAction;
 use Mifrial\Roleplay\Game\Action\ReplaceGameShopAction;
 use Mifrial\Roleplay\Game\Action\RequestGameJoinAction;
@@ -75,10 +83,15 @@ use Mifrial\Roleplay\Game\Action\ReviseGameCheckAction;
 use Mifrial\Roleplay\Game\Action\RollGameInitiativeAction;
 use Mifrial\Roleplay\Game\Action\RunGameActionAction;
 use Mifrial\Roleplay\Game\Action\SaveGameNpcFoldersAction;
+use Mifrial\Roleplay\Game\Action\SaveGameSceneAction;
+use Mifrial\Roleplay\Game\Action\SetCurrentGameSceneAction;
 use Mifrial\Roleplay\Game\Action\SetGameBattleRosterAction;
 use Mifrial\Roleplay\Game\Action\SetGameCharacterBonusAction;
 use Mifrial\Roleplay\Game\Action\SetGameCharacterSectionVisibilityAction;
 use Mifrial\Roleplay\Game\Action\SetGameNpcTagColorsAction;
+use Mifrial\Roleplay\Game\Action\SetGameScenePhaseAction;
+use Mifrial\Roleplay\Game\Action\SetGameScenePieceVisibilityAction;
+use Mifrial\Roleplay\Game\Action\SetGameSceneRosterAction;
 use Mifrial\Roleplay\Game\Action\SetGameWhitelistAction;
 use Mifrial\Roleplay\Game\Action\SpawnBestiaryBatchAction;
 use Mifrial\Roleplay\Game\Action\StartGameBattleAction;
@@ -117,6 +130,7 @@ use Mifrial\Roleplay\Game\Service\GameNpcFolderPortFactory;
 use Mifrial\Roleplay\Game\Service\GamePortFactory;
 use Mifrial\Roleplay\Game\Service\GameProcessPortFactory;
 use Mifrial\Roleplay\Game\Service\GameProjectionPortFactory;
+use Mifrial\Roleplay\Game\Service\GameScenePortFactory;
 use Mifrial\Roleplay\Game\Service\GameStrikeHttpFactory;
 use Mifrial\Roleplay\Game\Service\GameStrikePortFactory;
 use Mifrial\Roleplay\Game\Setup\GameModuleSetup;
@@ -252,6 +266,97 @@ return [
         },
         StartGameBattleAction::class => static function (IServiceLocator $serviceLocator): StartGameBattleAction {
             return new StartGameBattleAction((new GameBattlePortFactory())->createHttp($serviceLocator));
+        },
+        GetGameSceneGeometryAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameSceneGeometryAction {
+            return new GetGameSceneGeometryAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        GetGameSceneStateAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameSceneStateAction {
+            return new GetGameSceneStateAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        GetGameScenePiecesAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameScenePiecesAction {
+            return new GetGameScenePiecesAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        GetGameSceneRosterAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameSceneRosterAction {
+            return new GetGameSceneRosterAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        CopyGameSceneAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): CopyGameSceneAction {
+            return new CopyGameSceneAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        SaveGameSceneAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SaveGameSceneAction {
+            return new SaveGameSceneAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        SetGameScenePhaseAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SetGameScenePhaseAction {
+            return new SetGameScenePhaseAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        SetCurrentGameSceneAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SetCurrentGameSceneAction {
+            return new SetCurrentGameSceneAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        SetGameSceneRosterAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SetGameSceneRosterAction {
+            return new SetGameSceneRosterAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        AddGameScenePieceAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): AddGameScenePieceAction {
+            return new AddGameScenePieceAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        MoveGameScenePieceAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): MoveGameScenePieceAction {
+            return new MoveGameScenePieceAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        SetGameScenePieceVisibilityAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SetGameScenePieceVisibilityAction {
+            return new SetGameScenePieceVisibilityAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        RemoveGameScenePieceAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): RemoveGameScenePieceAction {
+            return new RemoveGameScenePieceAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
         },
         SetGameBattleRosterAction::class => static function (
             IServiceLocator $serviceLocator,
@@ -762,6 +867,58 @@ return [
         ],
         'game.deleteChronicleEntry' => [
             'handler' => DeleteGameChronicleEntryAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneGetGeometry' => [
+            'handler' => GetGameSceneGeometryAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneGetState' => [
+            'handler' => GetGameSceneStateAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneGetPieces' => [
+            'handler' => GetGameScenePiecesAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneGetRoster' => [
+            'handler' => GetGameSceneRosterAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneCopy' => [
+            'handler' => CopyGameSceneAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneSave' => [
+            'handler' => SaveGameSceneAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneSetPhase' => [
+            'handler' => SetGameScenePhaseAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneSetCurrent' => [
+            'handler' => SetCurrentGameSceneAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneSetRoster' => [
+            'handler' => SetGameSceneRosterAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneAddPiece' => [
+            'handler' => AddGameScenePieceAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneMovePiece' => [
+            'handler' => MoveGameScenePieceAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneSetPieceVisibility' => [
+            'handler' => SetGameScenePieceVisibilityAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneRemovePiece' => [
+            'handler' => RemoveGameScenePieceAction::class,
             'csrf' => true,
         ],
         'game.startBattle' => [

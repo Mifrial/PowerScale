@@ -69,30 +69,37 @@ final class CharacterCombatLayers implements ICharacterCombatLayers
         $inventory = $this->inventory($choices);
         $this->assertIds($inventory);
         $itemMana = $this->itemMana($sheet);
-        $layers = $this->items->armor($slice, $choices, $inventory, $itemMana);
+        $runtime = is_array($sheet['runtimeDefense'] ?? null) ? $sheet['runtimeDefense'] : [];
+        $layers = $this->items->armor($slice, $choices, $inventory, $itemMana, $runtime);
         if ($blockInventoryId !== null) {
             array_push($layers, ...$this->items->block($slice, $choices, $inventory, $blockInventoryId));
         }
 
         array_push($layers, ...$this->grants->collect($slice, $sheet, $choices));
-        array_push($layers, ...$this->runtimeDefense($sheet));
+        array_push($layers, ...$this->runtimeDefense($runtime));
 
         return $layers;
     }
 
     /**
-     * Временные слои защиты из поддержанных заклинаний.
+     * Временные слои защиты из поддержанных заклинаний без адресата.
      *
-     * @param array<string, mixed> $sheet Лист.
+     * Прибавки к слотам предмета уже разложены по строкам брони.
+     *
+     * @param array<int, mixed> $rows Строки `sheet.runtimeDefense`.
      *
      * @return array<int, CharacterCombatLayer> Слои.
      */
-    private function runtimeDefense(array $sheet): array
+    private function runtimeDefense(array $rows): array
     {
-        $rows = is_array($sheet['runtimeDefense'] ?? null) ? $sheet['runtimeDefense'] : [];
         $layers = [];
         foreach ($rows as $row) {
             if (!is_array($row)) {
+                continue;
+            }
+
+            $target = $row['targetItemCode'] ?? null;
+            if (is_string($target) && $target !== '') {
                 continue;
             }
 

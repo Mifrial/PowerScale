@@ -52,6 +52,14 @@ function lineKey(line: DefenseLineOverview, index: number): string {
               </span>
               <span v-if="line.protectsInternal" class="text-medium-emphasis">· держит внутренний урон</span>
             </div>
+            <div
+              v-for="(bonus, index) in item.runtimeBonuses ?? []"
+              :key="`runtime_${index}`"
+              class="text-body-2 armor-tile__line text-medium-emphasis"
+            >
+              в том числе +{{ bonus.valueLabel }} к слотам защиты от
+              {{ bonus.sourceLabel ?? bonus.sourceCode ?? 'заклинания' }}
+            </div>
           </v-card-text>
         </v-card>
       </v-menu>

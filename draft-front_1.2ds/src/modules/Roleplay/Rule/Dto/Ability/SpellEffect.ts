@@ -32,6 +32,8 @@ export interface SpellDefenseEffectDto {
   type: 'defense';
   source_code: string;
   value: SpellEffectSource;
+  /** Предмет, чьи слоты защиты усиливаются; нет — отдельный слой. */
+  target_item_code?: string;
 }
 
 export type SpellEffectDto = SpellSenseEffectDto | SpellStateEffectDto | SpellDefenseEffectDto;

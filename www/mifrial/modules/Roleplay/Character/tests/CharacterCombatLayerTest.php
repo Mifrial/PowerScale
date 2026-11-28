@@ -132,6 +132,53 @@ final class CharacterCombatLayerTest extends TestCase
     }
 
     /**
+     * Прибавка с адресатом увеличивает слоты защиты предмета, сохраняя источник и надёжность.
+     *
+     * @return void
+     */
+    public function testRuntimeDefenseBoostsTargetArmorSlot(): void
+    {
+        $sheet = $this->sheet([]);
+        $sheet['runtimeDefense'] = [[
+            'sourceCode' => 'magic-reinforcement',
+            'value' => ['base' => 4, 'size' => 0],
+            'targetItemCode' => 'mail',
+        ]];
+        $layers = $this->project($this->rules(), [
+            'inventory' => [['id' => 1, 'ruleCode' => 'mail', 'equipped' => true]],
+        ], null, [], $sheet);
+
+        self::assertCount(2, $layers);
+        self::assertSame('defense', $layers[0]->getKind());
+        self::assertSame(6, $layers[0]->getValue()->getBase());
+        self::assertSame(0, $layers[0]->getValue()->getSize());
+        self::assertSame(4, $layers[0]->getDurability());
+        self::assertSame('mail', $layers[0]->getSourceCode());
+    }
+
+    /**
+     * Прибавка без адресата остаётся отдельным слоем.
+     *
+     * @return void
+     */
+    public function testRuntimeDefenseWithoutTargetStaysSeparateLayer(): void
+    {
+        $sheet = $this->sheet([]);
+        $sheet['runtimeDefense'] = [[
+            'sourceCode' => 'magic-reinforcement',
+            'value' => ['base' => 4, 'size' => 0],
+        ]];
+        $layers = $this->project($this->rules(), [
+            'inventory' => [['id' => 1, 'ruleCode' => 'mail', 'equipped' => true]],
+        ], null, [], $sheet);
+
+        self::assertCount(3, $layers);
+        self::assertSame(2, $layers[0]->getValue()->getBase());
+        self::assertSame('magic-reinforcement', $layers[2]->getSourceCode());
+        self::assertNull($layers[2]->getDurability());
+    }
+
+    /**
      * Грант сопротивления и параметр формулы. Одинаковые документы дают один список.
      *
      * @return void

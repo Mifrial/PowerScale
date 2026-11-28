@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Rule\Dto\Spec\Ability;
 
 /**
- * Эффект заклинания: временный слой защиты у кастера.
+ * Эффект заклинания: временный слой защиты у кастера или прибавка к слотам предмета.
  */
 final class SpellDefenseEffect implements SpellEffect
 {
@@ -14,12 +14,14 @@ final class SpellDefenseEffect implements SpellEffect
      *
      * @param string $sourceCode Источник слоя.
      * @param SpellEffectSource $value Источник величины.
+     * @param string|null $targetItemCode Предмет, чьи слоты защиты усиливаются.
      *
      * @return void
      */
     public function __construct(
         private readonly string $sourceCode,
         private readonly SpellEffectSource $value,
+        private readonly ?string $targetItemCode = null,
     ) {
     }
 
@@ -51,5 +53,15 @@ final class SpellDefenseEffect implements SpellEffect
     public function getValue(): SpellEffectSource
     {
         return $this->value;
+    }
+
+    /**
+     * Предмет, чьи слоты защиты усиливаются.
+     *
+     * @return string|null Код предмета или null для отдельного слоя.
+     */
+    public function getTargetItemCode(): ?string
+    {
+        return $this->targetItemCode;
     }
 }

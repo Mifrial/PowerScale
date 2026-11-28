@@ -1,7 +1,7 @@
 # План: `freeform`-срез battleground
 
-**Статус:** ~В РАБОТЕ~, 2026-11-28 — шаги 1–9 сделаны; дальше HTTP и frontend.
-**Реализация:** ~PHP~ — общий редактор, политика kind’ов, схема сцены, копия/запись/представление, `deploy_zone`, фигуры/ростер/фазы, коллизии и зоны, связь с боем, SSE-дескриптор и точечная загрузка; ~VUE~ и ~МОК~ — шаги 10+.
+**Статус:** ~В РАБОТЕ~, 2026-11-28 — шаги 1–10 (PHP) сделаны; дальше frontend.
+**Реализация:** ~PHP~ — общий редактор, политика kind’ов, схема сцены, копия/запись/представление, `deploy_zone`, фигуры/ростер/фазы, коллизии и зоны, связь с боем, SSE-дескриптор, точечная загрузка и HTTP-маршруты `game.scene*`; ~VUE~ и ~МОК~ — дальше.
 **Опираться на:** ~PHP~ (`Core/SmartTable`, `GameRepository`, `GameNpcRepository` с CAS, `GamePermissionKeys`, `GameAccess`, `GameBattleMutator`/`GameBattleParticipantTable`, `GameCommandTable`/`GameCommandRepository`, `GameDelivery`/`GameDeliverySync`, `SceneDetailService`, `SceneSaveValidator`, `SceneElementValidator`, `SceneViewAssembler`), ~МОК~ (`MockGameState`, `mockSceneApi`, `MockGameRealtimePortImplementation`), ~НЕ ОСНОВА~ (текущий preview-режим Scene как runtime-контракт; 8-байтовая occupancy-клетка до проверки; текущий `SceneObjectTemplate` как достаточная модель составного объекта).
 
 Канон: [`battleground-system.md`](battleground-system.md), [`battlegroundLockedDecisions.md`](../specs/battlegroundLockedDecisions.md), [`scene-system.md`](scene-system.md) §«Контракт копирования в Game».
@@ -529,6 +529,8 @@ Mount-тесты по правилам фронтенда не пишем; но�
 
 ## 12. HTTP и API
 
+**Статус:** ~СДЕЛАНО~, 2026-11-28; реализация ~PHP~.
+
 ### 12.1 Чтение
 
 - `game.sceneGetGeometry` — поля, элементы, вложения, зоны; `geometryVersion`.
@@ -552,7 +554,9 @@ Mount-тесты по правилам фронтенда не пишем; но�
 | `game.sceneRemovePiece` | убрать фигуру |
 
 Тонкие `Action/*` + `Dto/Action/*Input` по образцу `StartGameBattleAction`.
-`GameScenePortFactory` собирает порт и `GameSceneHttp`.
+`GameScenePortFactory` собирает порт и `GameSceneHttp`. `sceneSetCurrent`
+допускает только `preparing`/`active` и не меняет версии; `sceneSave` принимает
+снимок в поле `scene`, как `scene.save`.
 
 ### 12.3 Форма
 

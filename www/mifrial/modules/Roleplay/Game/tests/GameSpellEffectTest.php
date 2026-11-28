@@ -72,6 +72,7 @@ final class GameSpellEffectTest extends TestCase
         self::assertSame([[
             'sourceCode' => 'magic-reinforcement',
             'value' => ['base' => 4, 'size' => 0],
+            'targetItemCode' => 'wood-armor-item',
         ]], $rows);
     }
 
@@ -192,6 +193,7 @@ final class GameSpellEffectTest extends TestCase
                     'effects' => [[
                         'type' => 'defense',
                         'source_code' => 'magic-reinforcement',
+                        'target_item_code' => 'wood-armor-item',
                         'value' => ['from' => 'sustain_power'],
                     ]],
                 ],

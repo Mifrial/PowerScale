@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Core\Kernel\Dto\RequestActor;
+use Mifrial\Core\Kernel\Interface\Service\ITransactionRunner;
 use Mifrial\Roleplay\Game\Dto\GameSceneChange;
 use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
@@ -27,11 +28,17 @@ final class GameSceneState
     ];
 
     /**
+     * Фазы, которые могут быть текущими.
+     */
+    private const CURRENT_PHASES = ['preparing', 'active'];
+
+    /**
      * Создаёт сервис.
      *
      * @param GameSceneAccess $access Права сцены.
      * @param GameSceneRepository $scenes Сцены.
      * @param GameSceneMutator $mutator Журнал изменений.
+     * @param ITransactionRunner $transactionRunner Единица работы.
      *
      * @return void
      */
@@ -39,6 +46,7 @@ final class GameSceneState
         private readonly GameSceneAccess $access,
         private readonly GameSceneRepository $scenes,
         private readonly GameSceneMutator $mutator,
+        private readonly ITransactionRunner $transactionRunner,
     ) {
     }
 
@@ -97,6 +105,51 @@ final class GameSceneState
 
         $updated = $this->scenes->advanceState($sceneId, $scene->getStateVersion(), ['status' => 'active']);
         $this->announce($updated, $idempotencyKey);
+
+        return $updated;
+    }
+
+    /**
+     * Делает сцену текущей, не меняя версии.
+     *
+     * Текущей может быть только сцена в `preparing`/`active`: `draft` ещё
+     * редактируется, `finished` уже закрыта.
+     *
+     * @param RequestActor $actor Актор.
+     * @param int $sceneId Сцена.
+     * @param string|null $idempotencyKey Ключ клиента или null.
+     *
+     * @return GameSceneRecord Сцена после записи.
+     *
+     * @throws GameInvalidException Если фаза не допускает текущесть.
+     */
+    public function setCurrent(
+        RequestActor $actor,
+        int $sceneId,
+        ?string $idempotencyKey = null,
+    ): GameSceneRecord {
+        $scene = $this->access->requireSceneForEdit($actor, $sceneId);
+        if (!in_array($scene->getStatus(), self::CURRENT_PHASES, true)) {
+            throw new GameInvalidException('Game scene phase cannot be current');
+        }
+
+        if ($scene->isCurrent()) {
+            return $scene;
+        }
+
+        $updated = $this->transactionRunner->run(function () use ($scene): GameSceneRecord {
+            $this->scenes->clearCurrent($scene->getGameId());
+            $this->scenes->markCurrent($scene->getId());
+
+            return $this->scenes->getById($scene->getId());
+        });
+        $this->mutator->announce(
+            $updated->getGameId(),
+            null,
+            $idempotencyKey,
+            ['sceneId' => $updated->getId(), 'current' => true],
+            GameSceneChange::create($updated, [], [], [], current: true),
+        );
 
         return $updated;
     }

@@ -30,8 +30,10 @@ import type { OverviewModifier } from '@/modules/Roleplay/Character/Dto/Overview
 import type { DefenseOverview } from '@/modules/Roleplay/Character/Dto/Overview/DefenseOverview';
 import type { DefenseArmorOverview } from '@/modules/Roleplay/Character/Dto/Overview/DefenseOverview';
 import type { DefenseLineOverview } from '@/modules/Roleplay/Character/Dto/Overview/DefenseOverview';
+import type { DefenseRuntimeBonus } from '@/modules/Roleplay/Character/Dto/Overview/DefenseOverview';
 import type { DefenseShieldOverview } from '@/modules/Roleplay/Character/Dto/Overview/DefenseOverview';
 import type { DefenseTierOverview } from '@/modules/Roleplay/Character/Dto/Overview/DefenseOverview';
+import type { RuntimeDefenseValue } from '@/modules/Roleplay/Character/Dto/RuntimeDefenseValue';
 import type { AttackOverview } from '@/modules/Roleplay/Character/Dto/Overview/AttackOverview';
 import type { WeaponProfile } from '@/modules/Roleplay/Rule/Dto/Item/WeaponProfile';
 import type { FormulaContext } from '@/modules/Roleplay/Character/Dto/FormulaContext';
@@ -1125,15 +1127,28 @@ export class CharacterOverviewService {
     const resistances: DefenseLineOverview[] = [];
     let shield: DefenseShieldOverview | null = null;
 
+    // Поддерживаемые заклинания, усиливающие слоты конкретного предмета.
+    const runtimeByItem = new Map<string, RuntimeDefenseValue[]>();
+    for (const runtime of version.runtimeDefense ?? []) {
+      const code = runtime.targetItemCode;
+      if (!code) continue;
+      const rows = runtimeByItem.get(code) ?? [];
+      rows.push(runtime);
+      runtimeByItem.set(code, rows);
+    }
+
     for (const item of version.inventory) {
       if (!item.equipped || item.ruleCode === null) continue;
       const rule = reference.ruleByCode(item.ruleCode);
       const spec = this.effectiveSpecOf(item, reference, keywords, version);
       if (!spec) continue;
       if (spec.armor) {
+        const runtimeRows = item.ruleCode ? (runtimeByItem.get(item.ruleCode) ?? []) : [];
+        const runtimeBoost = this.runtimeBoostOf(runtimeRows);
         const lines: DefenseLineOverview[] = [];
         for (const slot of spec.armor.defense_slots) {
-          const defense = new DimensionalNumber(slot.defense);
+          const base = new DimensionalNumber(slot.defense);
+          const defense = runtimeBoost === null ? base : base.add(runtimeBoost);
           lines.push({
             kind: 'defense',
             value: defense.toNumber(),
@@ -1169,6 +1184,7 @@ export class CharacterOverviewService {
           itemName: rule?.name ?? item.ruleCode,
           href: reference.href(item.ruleCode),
           lines,
+          ...(runtimeRows.length > 0 ? { runtimeBonuses: this.runtimeBonusesOf(runtimeRows, reference) } : {}),
           tiers: [],
         };
         overview.tiers = this.defenseTiersOf([overview]);
@@ -1187,6 +1203,32 @@ export class CharacterOverviewService {
       }
     }
 
+    // Сопротивления одного источника и типа урона не складываются: в бою остаётся
+    // сильнейший бонус и сильнейший штраф. Карточка показывает то же самое, иначе
+    // автоматическая и купленная «Сопротивление магии» дают две одинаковые строки.
+    const grantedResistances = new Map<string, DefenseLineOverview[]>();
+    const addGrantedResistance = (row: DefenseLineOverview): void => {
+      // Пустой source в бою не схлопывается: такие слои суммируются.
+      if (!row.sourceCode) {
+        resistances.push(row);
+
+        return;
+      }
+      const key = `${row.damageTypeCode ?? ''}|${row.sourceCode}`;
+      const bucket = grantedResistances.get(key) ?? [];
+      const sign = row.value >= 0 ? 1 : -1;
+      const sameSign = bucket.find((entry) => (entry.value >= 0 ? 1 : -1) === sign);
+      if (!sameSign) {
+        bucket.push(row);
+        grantedResistances.set(key, bucket);
+
+        return;
+      }
+      if (sign > 0 ? row.value > sameSign.value : row.value < sameSign.value) {
+        bucket[bucket.indexOf(sameSign)] = row;
+      }
+    };
+
     for (const ability of version.abilities) {
       if (ability.level < 1) continue;
       const rule = reference.ruleByCode(ability.ruleCode);
@@ -1199,11 +1241,11 @@ export class CharacterOverviewService {
           const value = this.resistanceGrantValue(grant, ability.parameters ?? {});
           if (value === null) continue;
           const damageType = reference.ruleByCode(grant.damage_type_code);
-          resistances.push({
+          addGrantedResistance({
             kind: 'resistance',
             value,
             valueLabel: String(value),
-            durability: Number.MAX_SAFE_INTEGER,
+            durability: null,
             sourceCode: grant.source_code,
             sourceLabel: rule?.name ?? grant.source_code,
             damageTypeLabel: damageType?.name ?? null,
@@ -1232,11 +1274,11 @@ export class CharacterOverviewService {
             const value = this.resistanceGrantValue(grant, ref.parameters ?? {});
             if (value === null) continue;
             const damageType = reference.ruleByCode(grant.damage_type_code);
-            resistances.push({
+            addGrantedResistance({
               kind: 'resistance',
               value,
               valueLabel: String(value),
-              durability: Number.MAX_SAFE_INTEGER,
+              durability: null,
               sourceCode: grant.source_code,
               sourceLabel: abilityRule?.name ?? grant.source_code,
               damageTypeLabel: damageType?.name ?? null,
@@ -1249,7 +1291,12 @@ export class CharacterOverviewService {
       }
     }
 
+    for (const bucket of grantedResistances.values()) {
+      resistances.push(...bucket);
+    }
+
     for (const runtime of version.runtimeDefense ?? []) {
+      if (runtime.targetItemCode) continue;
       const value = new DimensionalNumber(runtime.value);
       const rule = reference.ruleByCode(runtime.sourceCode);
       const overview: DefenseArmorOverview = {
@@ -1302,6 +1349,39 @@ export class CharacterOverviewService {
     const units = typeof parameter === 'number' ? parameter : new DimensionalNumber(parameter).toNumber();
 
     return units * grant.value.per_unit;
+  }
+
+  /**
+   * Сумма временных прибавок к слотам защиты предмета.
+   *
+   * @param RuntimeDefenseValue[] rows Строки `sheet.runtimeDefense` с адресатом.
+   *
+   * @return DimensionalNumber | null Прибавка или null.
+   */
+  private runtimeBoostOf(rows: RuntimeDefenseValue[]): DimensionalNumber | null {
+    let boost: DimensionalNumber | null = null;
+    for (const row of rows) {
+      const value = new DimensionalNumber(row.value);
+      boost = boost === null ? value : boost.add(value);
+    }
+
+    return boost;
+  }
+
+  /**
+   * Подписи прибавок к слотам защиты предмета.
+   *
+   * @param RuntimeDefenseValue[] rows Строки `sheet.runtimeDefense` с адресатом.
+   * @param CharacterReferenceService reference Ссылки ревизии.
+   *
+   * @return DefenseRuntimeBonus[] Прибавки.
+   */
+  private runtimeBonusesOf(rows: RuntimeDefenseValue[], reference: CharacterReferenceService): DefenseRuntimeBonus[] {
+    return rows.map((row) => ({
+      valueLabel: new DimensionalNumber(row.value).toString(),
+      sourceCode: row.sourceCode,
+      sourceLabel: this.sourceLabelOf(row.sourceCode, reference) ?? row.sourceCode,
+    }));
   }
 
   /**

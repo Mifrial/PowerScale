@@ -112,7 +112,7 @@ final class GameScenePieces
      * @param int $expectedStateVersion Версия состояния у клиента.
      * @param string|null $idempotencyKey Ключ клиента или null.
      *
-     * @return void
+     * @return GameSceneRecord Сцена после записи.
      *
      * @throws GameInvalidException Если удалять нельзя.
      * @throws GameSceneConflictException Если версия состояния устарела.
@@ -122,18 +122,21 @@ final class GameScenePieces
         int $pieceId,
         int $expectedStateVersion,
         ?string $idempotencyKey = null,
-    ): void {
+    ): GameSceneRecord {
         $piece = $this->pieces->getById($pieceId);
         $scene = $this->access->requireSceneForEdit($actor, $piece->getSceneId());
         $this->assertWritable($scene);
-        $sceneAfter = null;
-        $this->transactionRunner->run(function () use ($piece, $expectedStateVersion, &$sceneAfter): void {
-            $sceneAfter = $this->scenes->advanceState($piece->getSceneId(), $expectedStateVersion, []);
-            $this->pieces->delete($piece->getId());
-        });
-        if ($sceneAfter instanceof GameSceneRecord) {
-            $this->announce($sceneAfter, [], [$piece], $idempotencyKey);
-        }
+        $sceneAfter = $this->transactionRunner->run(
+            function () use ($piece, $expectedStateVersion): GameSceneRecord {
+                $updated = $this->scenes->advanceState($piece->getSceneId(), $expectedStateVersion, []);
+                $this->pieces->delete($piece->getId());
+
+                return $updated;
+            },
+        );
+        $this->announce($sceneAfter, [], [$piece], $idempotencyKey);
+
+        return $sceneAfter;
     }
 
     /**

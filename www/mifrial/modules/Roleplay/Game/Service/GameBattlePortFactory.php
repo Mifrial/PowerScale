@@ -10,6 +10,7 @@ use Mifrial\Core\Kernel\Exception\KernelException;
 use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
 use Mifrial\Core\SmartTable\Interface\Container\ISmartTableContainer;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
+use Mifrial\Core\SmartTable\Service\SmartTableTransactionRunner;
 use Mifrial\Core\User\Interface\Container\IUserContainer;
 use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Messages\Chat\Interface\Container\IChatContainer;
@@ -146,7 +147,12 @@ final class GameBattlePortFactory
 
         return new GameBattleScene(
             $scenes,
-            new GameSceneState($access, $scenes, $mutator),
+            new GameSceneState(
+                $access,
+                $scenes,
+                $mutator,
+                new SmartTableTransactionRunner($gateway),
+            ),
             new GameSceneParticipantSync(
                 $scenes,
                 new GamePieceRepository($gateway),

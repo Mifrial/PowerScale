@@ -4,4 +4,6 @@ import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/Dimension
 export interface RuntimeDefenseValue {
   sourceCode: string;
   value: DimensionalNumberValue;
+  /** Предмет, чьи слоты защиты усиливаются; нет — отдельный слой. */
+  targetItemCode?: string;
 }

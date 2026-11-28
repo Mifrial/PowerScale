@@ -283,7 +283,13 @@ final class SpellSpecs
             throw new RuleSpecShapeException('value');
         }
 
-        return new SpellDefenseEffect($sourceCode, $value);
+        $targetItemCode = SpecShape::optionalString($row, 'target_item_code');
+
+        return new SpellDefenseEffect(
+            $sourceCode,
+            $value,
+            $targetItemCode === '' ? null : $targetItemCode,
+        );
     }
 
     /**

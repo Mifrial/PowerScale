@@ -48,6 +48,19 @@
 - `Mifrial\Roleplay\Game\Action\GetGameActiveEffectsAction`
 - `Mifrial\Roleplay\Game\Action\ResolveGameStrikeWindowAction`
 - `Mifrial\Roleplay\Game\Action\StartGameBattleAction`
+- `Mifrial\Roleplay\Game\Action\GetGameSceneGeometryAction`
+- `Mifrial\Roleplay\Game\Action\GetGameSceneStateAction`
+- `Mifrial\Roleplay\Game\Action\GetGameScenePiecesAction`
+- `Mifrial\Roleplay\Game\Action\GetGameSceneRosterAction`
+- `Mifrial\Roleplay\Game\Action\CopyGameSceneAction`
+- `Mifrial\Roleplay\Game\Action\SaveGameSceneAction`
+- `Mifrial\Roleplay\Game\Action\SetGameScenePhaseAction`
+- `Mifrial\Roleplay\Game\Action\SetCurrentGameSceneAction`
+- `Mifrial\Roleplay\Game\Action\SetGameSceneRosterAction`
+- `Mifrial\Roleplay\Game\Action\AddGameScenePieceAction`
+- `Mifrial\Roleplay\Game\Action\MoveGameScenePieceAction`
+- `Mifrial\Roleplay\Game\Action\SetGameScenePieceVisibilityAction`
+- `Mifrial\Roleplay\Game\Action\RemoveGameScenePieceAction`
 - `Mifrial\Roleplay\Game\Action\SetGameBattleRosterAction`
 - `Mifrial\Roleplay\Game\Action\EndGameBattleAction`
 - `Mifrial\Roleplay\Game\Action\RollGameInitiativeAction`
@@ -175,6 +188,19 @@
 | `game.createChronicleEntry` | `CreateGameChronicleEntryAction` | да |
 | `game.updateChronicleEntry` | `UpdateGameChronicleEntryAction` | да |
 | `game.deleteChronicleEntry` | `DeleteGameChronicleEntryAction` | да |
+| `game.sceneGetGeometry` | `GetGameSceneGeometryAction` | да |
+| `game.sceneGetState` | `GetGameSceneStateAction` | да |
+| `game.sceneGetPieces` | `GetGameScenePiecesAction` | да |
+| `game.sceneGetRoster` | `GetGameSceneRosterAction` | да |
+| `game.sceneCopy` | `CopyGameSceneAction` | да |
+| `game.sceneSave` | `SaveGameSceneAction` | да |
+| `game.sceneSetPhase` | `SetGameScenePhaseAction` | да |
+| `game.sceneSetCurrent` | `SetCurrentGameSceneAction` | да |
+| `game.sceneSetRoster` | `SetGameSceneRosterAction` | да |
+| `game.sceneAddPiece` | `AddGameScenePieceAction` | да |
+| `game.sceneMovePiece` | `MoveGameScenePieceAction` | да |
+| `game.sceneSetPieceVisibility` | `SetGameScenePieceVisibilityAction` | да |
+| `game.sceneRemovePiece` | `RemoveGameScenePieceAction` | да |
 | `game.startBattle` | `StartGameBattleAction` | да |
 | `game.setBattleRoster` | `SetGameBattleRosterAction` | да |
 | `game.endBattle` | `EndGameBattleAction` | да |

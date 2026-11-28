@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 // phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.TooManyPublicMethods -- порт собирает все чтения и записи одной сцены.
+// phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.ClassTooLong -- одна сборка сцены без дробления на фабрики.
 
 namespace Mifrial\Roleplay\Game\Service;
 
@@ -14,6 +15,8 @@ use Mifrial\Core\Kernel\Interface\Service\ITransactionRunner;
 use Mifrial\Core\SmartTable\Interface\Container\ISmartTableContainer;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Core\SmartTable\Service\SmartTableTransactionRunner;
+use Mifrial\Core\User\Interface\Container\IUserContainer;
+use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Roleplay\Game\Interface\Container\IGameContainer;
 use Mifrial\Roleplay\Game\Interface\Service\IGames;
 use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
@@ -184,6 +187,7 @@ final class GameScenePortFactory
             $this->access($serviceLocator, $gateway),
             $this->sceneRepository($gateway),
             $this->mutator($serviceLocator, $gateway),
+            $this->transactionRunner($serviceLocator),
         );
     }
 
@@ -255,6 +259,50 @@ final class GameScenePortFactory
             $access,
             new GameScenePieceAccess($access, new GameCharacterRepository($gateway)),
             $this->pieceRepository($gateway),
+            $this->createViewAssembler($serviceLocator),
+        );
+    }
+
+    /**
+     * Сохранение геометрии.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameSceneSaveService Сервис.
+     */
+    public function createSaveService(IServiceLocator $serviceLocator): GameSceneSaveService
+    {
+        return new GameSceneSaveService(
+            $this->createSaveValidator($serviceLocator),
+            $this->createWriter($serviceLocator),
+            $this->transactionRunner($serviceLocator),
+        );
+    }
+
+    /**
+     * HTTP-сценарий сцены.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameSceneHttp Сценарий.
+     *
+     * @throws KernelException Если нет порта пользователя.
+     */
+    public function createHttp(IServiceLocator $serviceLocator): GameSceneHttp
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+
+        return new GameSceneHttp(
+            $this->userAccess($serviceLocator),
+            $this->access($serviceLocator, $gateway),
+            $this->createCopy($serviceLocator),
+            $this->createSaveService($serviceLocator),
+            $this->createDetail($serviceLocator),
+            $this->sceneRepository($gateway),
+            $this->createState($serviceLocator),
+            $this->createRoster($serviceLocator),
+            $this->createPieces($serviceLocator),
+            $this->createPieceReader($serviceLocator),
             $this->createViewAssembler($serviceLocator),
         );
     }
@@ -341,6 +389,25 @@ final class GameScenePortFactory
         }
 
         return $events;
+    }
+
+    /**
+     * Актор запроса.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return IUserAccess Доступ.
+     *
+     * @throws KernelException Если порта нет.
+     */
+    private function userAccess(IServiceLocator $serviceLocator): IUserAccess
+    {
+        $userAccess = $serviceLocator->get(IUserContainer::class)->get(IUserAccess::class);
+        if (!$userAccess instanceof IUserAccess) {
+            throw new KernelException('PORT_TYPE', 'Game scene requires IUserAccess');
+        }
+
+        return $userAccess;
     }
 
     /**
