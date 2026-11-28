@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Tests;
 
+use Mifrial\Core\File\Table\FileTable;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Core\SmartTable\Tests\Support\TestDatabaseGuard;
 use Mifrial\Core\User\Tests\UserMysqlTables;
@@ -54,6 +55,10 @@ use Mifrial\Roleplay\RuleSpace\Table\RuleSpaceCatalogItemTable;
 use Mifrial\Roleplay\RuleSpace\Table\RuleSpaceCatalogSectionTable;
 use Mifrial\Roleplay\RuleSpace\Table\RuleSpaceMetaTable;
 use Mifrial\Roleplay\RuleSpace\Table\RuleSpaceRevisionCatalogTable;
+use Mifrial\Roleplay\Scene\Table\SceneBoardTable;
+use Mifrial\Roleplay\Scene\Table\SceneElementTable;
+use Mifrial\Roleplay\Scene\Table\SceneEnclosureTable;
+use Mifrial\Roleplay\Scene\Table\SceneLocationTable;
 
 /**
  * Снос таблиц Game и зависимых модулей перед DROP character/user.
@@ -101,6 +106,11 @@ final class GameMysqlTables
             GameChronicleEntryTable::class,
             GameMemberTable::class,
             GameTable::class,
+            SceneEnclosureTable::class,
+            SceneElementTable::class,
+            SceneBoardTable::class,
+            SceneLocationTable::class,
+            FileTable::class,
             CharacterViewerTable::class,
             CharacterTable::class,
             RuleSpaceCatalogItemTable::class,

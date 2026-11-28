@@ -6,16 +6,17 @@ namespace Mifrial\Roleplay\Scene\Service;
 
 use Mifrial\Core\File\Dto\FileRecord;
 use Mifrial\Core\File\Interface\Service\IFiles;
-use Mifrial\Roleplay\Scene\Dto\SceneBoardRecord;
 use Mifrial\Roleplay\Scene\Dto\SceneDetail;
-use Mifrial\Roleplay\Scene\Dto\SceneElementRecord;
-use Mifrial\Roleplay\Scene\Dto\SceneEnclosureRecord;
 use Mifrial\Roleplay\Scene\Dto\SceneRecord;
+use Mifrial\Roleplay\Scene\Interface\Record\ISceneBoardRecord;
+use Mifrial\Roleplay\Scene\Interface\Record\ISceneElementRecord;
+use Mifrial\Roleplay\Scene\Interface\Record\ISceneEnclosureRecord;
+use Mifrial\Roleplay\Scene\Interface\Service\ISceneViews;
 
 /**
  * JSON-представление локаций, полей, элементов и вложений.
  */
-final class SceneViewAssembler
+final class SceneViewAssembler implements ISceneViews
 {
     /**
      * Создаёт сборщик.
@@ -62,7 +63,7 @@ final class SceneViewAssembler
      */
     public function assembleDetail(SceneDetail $detail): array
     {
-        $files = $this->fileRecords($detail);
+        $files = $this->filesForRecords($detail->getBoards(), $detail->getElements());
 
         return $this->assembleSummary($detail->getScene()) + [
             'canEdit' => $detail->canEdit(),
@@ -77,12 +78,12 @@ final class SceneViewAssembler
     /**
      * Поле в JSON.
      *
-     * @param SceneBoardRecord $boardRecord Поле.
+     * @param ISceneBoardRecord $boardRecord Поле.
      * @param FileRecord|null $baseFile Запись подложки.
      *
      * @return array<string, mixed> JSON.
      */
-    public function assembleBoard(SceneBoardRecord $boardRecord, ?FileRecord $baseFile): array
+    public function assembleBoard(ISceneBoardRecord $boardRecord, ?FileRecord $baseFile): array
     {
         $baseView = null;
         if ($baseFile !== null) {
@@ -109,12 +110,12 @@ final class SceneViewAssembler
     /**
      * Элемент в JSON.
      *
-     * @param SceneElementRecord $elementRecord Элемент.
+     * @param ISceneElementRecord $elementRecord Элемент.
      * @param FileRecord|null $assetFile Запись ассета.
      *
      * @return array<string, mixed> JSON.
      */
-    public function assembleElement(SceneElementRecord $elementRecord, ?FileRecord $assetFile): array
+    public function assembleElement(ISceneElementRecord $elementRecord, ?FileRecord $assetFile): array
     {
         $asset = null;
         if ($assetFile !== null) {
@@ -139,11 +140,11 @@ final class SceneViewAssembler
     /**
      * Вложение в JSON.
      *
-     * @param SceneEnclosureRecord $enclosureRecord Вложение.
+     * @param ISceneEnclosureRecord $enclosureRecord Вложение.
      *
      * @return array<string, mixed> JSON.
      */
-    public function assembleEnclosure(SceneEnclosureRecord $enclosureRecord): array
+    public function assembleEnclosure(ISceneEnclosureRecord $enclosureRecord): array
     {
         return [
             'id' => $enclosureRecord->getId(),
@@ -154,6 +155,34 @@ final class SceneViewAssembler
             'label' => $enclosureRecord->getLabel(),
             'sortOrder' => $enclosureRecord->getSortOrder(),
         ];
+    }
+
+    /**
+     * Живые записи файлов подложек и ассетов.
+     *
+     * @param array<int, ISceneBoardRecord> $boards Поля.
+     * @param array<int, ISceneElementRecord> $elements Элементы.
+     *
+     * @return array<int, FileRecord> Id файла → запись.
+     */
+    public function filesForRecords(array $boards, array $elements): array
+    {
+        $fileIds = [];
+        foreach ($boards as $boardRecord) {
+            $fileId = $boardRecord->getBaseFileId();
+            if ($fileId !== null) {
+                $fileIds[$fileId] = true;
+            }
+        }
+
+        foreach ($elements as $elementRecord) {
+            $fileId = $elementRecord->getAssetFileId();
+            if ($fileId !== null) {
+                $fileIds[$fileId] = true;
+            }
+        }
+
+        return $fileIds === [] ? [] : $this->files->activeFiles(array_keys($fileIds));
     }
 
     /**
@@ -217,33 +246,6 @@ final class SceneViewAssembler
         }
 
         return $views;
-    }
-
-    /**
-     * Живые записи файлов снимка.
-     *
-     * @param SceneDetail $detail Снимок.
-     *
-     * @return array<int, FileRecord> Id файла → запись.
-     */
-    private function fileRecords(SceneDetail $detail): array
-    {
-        $fileIds = [];
-        foreach ($detail->getBoards() as $boardRecord) {
-            $fileId = $boardRecord->getBaseFileId();
-            if ($fileId !== null) {
-                $fileIds[$fileId] = true;
-            }
-        }
-
-        foreach ($detail->getElements() as $elementRecord) {
-            $fileId = $elementRecord->getAssetFileId();
-            if ($fileId !== null) {
-                $fileIds[$fileId] = true;
-            }
-        }
-
-        return $fileIds === [] ? [] : $this->files->activeFiles(array_keys($fileIds));
     }
 
     /**

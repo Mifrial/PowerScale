@@ -13,9 +13,9 @@ use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 
 /**
- * Видимость, права и текущая сессия боевой команды.
+ * Видимость, права записи и текущая сессия игры.
  */
-final class GameBattleAccess
+final class GameAccess
 {
     /**
      * Создаёт проверки.
@@ -85,11 +85,27 @@ final class GameBattleAccess
      */
     public function assertWriter(GameRecord $game, int $actorUserId, bool $editAll): void
     {
-        if ($game->getOwnerId() === $actorUserId || $editAll || $this->isGm($game->getId(), $actorUserId)) {
+        if ($this->canWrite($game, $actorUserId, $editAll)) {
             return;
         }
 
         throw new ActionException('AUTH_DENIED', 'Permission denied');
+    }
+
+    /**
+     * Может ли актор писать в игру.
+     *
+     * @param GameRecord $game Игра.
+     * @param int $actorUserId Актор.
+     * @param bool $editAll Ключ game.edit_all.
+     *
+     * @return bool Да, если владелец, gm или edit_all.
+     */
+    public function canWrite(GameRecord $game, int $actorUserId, bool $editAll): bool
+    {
+        return $game->getOwnerId() === $actorUserId
+            || $editAll
+            || $this->isGm($game->getId(), $actorUserId);
     }
 
     /**

@@ -24,7 +24,7 @@ final class GameBattles implements IGameBattles
      * @param GameBattleMutator $battleMutator Запись боя.
      * @param GameCombatNotices $notices Сообщения боя.
      * @param GameDeliverySignal $delivery Сигнал доставки.
-     * @param GameBattleAccess $access Права и сессия.
+     * @param GameAccess $access Права и сессия.
      * @param GameBattleLedger $ledger Журнал команд.
      *
      * @return void
@@ -34,7 +34,7 @@ final class GameBattles implements IGameBattles
         private readonly GameBattleMutator $battleMutator,
         private readonly GameCombatNotices $notices,
         private readonly GameDeliverySignal $delivery,
-        private readonly GameBattleAccess $access,
+        private readonly GameAccess $access,
         private readonly GameBattleLedger $ledger,
     ) {
     }

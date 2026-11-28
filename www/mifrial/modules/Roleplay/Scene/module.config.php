@@ -9,6 +9,8 @@ use Mifrial\Roleplay\Scene\Action\GetSceneAction;
 use Mifrial\Roleplay\Scene\Action\SaveSceneAction;
 use Mifrial\Roleplay\Scene\Container\SceneContainer;
 use Mifrial\Roleplay\Scene\Interface\Container\ISceneContainer;
+use Mifrial\Roleplay\Scene\Interface\Service\ISceneDetails;
+use Mifrial\Roleplay\Scene\Interface\Service\ISceneViews;
 use Mifrial\Roleplay\Scene\Service\SceneCatalogHttp;
 use Mifrial\Roleplay\Scene\Service\ScenePortFactory;
 use Mifrial\Roleplay\Scene\Service\SceneSaveHttp;
@@ -26,6 +28,12 @@ return [
         },
         SceneSaveHttp::class => static function (IServiceLocator $serviceLocator): SceneSaveHttp {
             return (new ScenePortFactory())->createSaveHttp($serviceLocator);
+        },
+        ISceneDetails::class => static function (IServiceLocator $serviceLocator): ISceneDetails {
+            return (new ScenePortFactory())->createDetailService($serviceLocator);
+        },
+        ISceneViews::class => static function (IServiceLocator $serviceLocator): ISceneViews {
+            return (new ScenePortFactory())->createViewAssembler($serviceLocator);
         },
         FindScenePageAction::class => static function (IServiceLocator $serviceLocator): FindScenePageAction {
             return new FindScenePageAction((new ScenePortFactory())->fromCatalogContainer($serviceLocator));

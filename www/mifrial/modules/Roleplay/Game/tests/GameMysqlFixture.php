@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Tests;
 
 use Mifrial\Core\Cache\Interface\Container\ICacheContainer;
+use Mifrial\Core\File\Schema\FileSchema;
+use Mifrial\Core\File\Table\FileTable;
 use Mifrial\Core\Cache\Interface\Service\ICacheStore;
 use Mifrial\Core\Kernel\Interface\Service\IApplication;
 use Mifrial\Core\Kernel\Service\ApplicationFactory;
@@ -149,6 +151,7 @@ trait GameMysqlFixture
             'game',
             [
                 'user',
+                'file',
                 'chat',
                 'keyword',
                 'mechanic',
@@ -476,6 +479,7 @@ trait GameMysqlFixture
             $gateway->open(UserGroupMemberTable::class)->schema(),
             $gateway->open(UserAvatarTable::class)->schema(),
         ))->install();
+        (new FileSchema($gateway->open(FileTable::class)->schema()))->install();
         (new ChatSchema(
             $gateway->open(ChatTable::class)->schema(),
             $gateway->open(ChatMemberTable::class)->schema(),

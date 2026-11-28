@@ -140,6 +140,68 @@ final class GameRowFields
     }
 
     /**
+     * Обязательный bool.
+     *
+     * @param array<string, mixed> $fields Колонки.
+     * @param string $key Колонка.
+     * @param string $message Текст ошибки.
+     *
+     * @return bool Значение.
+     *
+     * @throws GameInvalidException Если колонки нет или она не bool.
+     */
+    public static function bool(array $fields, string $key, string $message): bool
+    {
+        $value = $fields[$key] ?? null;
+        if (!is_bool($value)) {
+            throw new GameInvalidException($message);
+        }
+
+        return $value;
+    }
+
+    /**
+     * Обязательный JSON-массив.
+     *
+     * @param array<string, mixed> $fields Колонки.
+     * @param string $key Колонка.
+     * @param string $message Текст ошибки.
+     *
+     * @return array<string, mixed> Значение.
+     *
+     * @throws GameInvalidException Если колонки нет или она не массив.
+     */
+    public static function array(array $fields, string $key, string $message): array
+    {
+        $value = $fields[$key] ?? null;
+        if (!is_array($value)) {
+            throw new GameInvalidException($message);
+        }
+
+        return $value;
+    }
+
+    /**
+     * Массив или пустой массив.
+     *
+     * @param array<string, mixed> $fields Колонки.
+     * @param string $key Колонка.
+     * @param string $message Текст ошибки.
+     *
+     * @return array<string, mixed> Значение.
+     *
+     * @throws GameInvalidException Если значение не массив и не null.
+     */
+    public static function optionalArray(array $fields, string $key, string $message): array
+    {
+        if (($fields[$key] ?? null) === null) {
+            return [];
+        }
+
+        return self::array($fields, $key, $message);
+    }
+
+    /**
      * Строка, где null читается как пустая.
      *
      * @param array<string, mixed> $fields Колонки.

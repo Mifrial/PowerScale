@@ -7,6 +7,7 @@ namespace Mifrial\Roleplay\Scene\Service;
 use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Roleplay\Scene\Dto\SceneBoardRecord;
 use Mifrial\Roleplay\Scene\Dto\SceneDetail;
+use Mifrial\Roleplay\Scene\Interface\Service\ISceneDetails;
 use Mifrial\Roleplay\Scene\Repository\SceneBoardRepository;
 use Mifrial\Roleplay\Scene\Repository\SceneElementRepository;
 use Mifrial\Roleplay\Scene\Repository\SceneEnclosureRepository;
@@ -14,7 +15,7 @@ use Mifrial\Roleplay\Scene\Repository\SceneEnclosureRepository;
 /**
  * Собирает полный снимок локации без JSON-маппинга.
  */
-final class SceneDetailService
+final class SceneDetailService implements ISceneDetails
 {
     /**
      * Создаёт сервис.

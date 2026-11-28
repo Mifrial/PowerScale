@@ -41,7 +41,7 @@ final class GameBattleInitiatives
      *
      * @param GameBattleRepository $battles Строки боя.
      * @param GameBattleOrder $order Расчёт порядка.
-     * @param GameBattleAccess $access Права и сессия.
+     * @param GameAccess $access Права и сессия.
      * @param GameBattleLedger $ledger Журнал команд.
      *
      * @return void
@@ -49,7 +49,7 @@ final class GameBattleInitiatives
     public function __construct(
         private readonly GameBattleRepository $battles,
         private readonly GameBattleOrder $order,
-        private readonly GameBattleAccess $access,
+        private readonly GameAccess $access,
         private readonly GameBattleLedger $ledger,
     ) {
         $this->lookup = new GameBattleLookup($battles);

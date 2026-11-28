@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Mifrial\Roleplay\Game\Service;
+
+use Mifrial\Core\File\Dto\FileRecord;
+use Mifrial\Roleplay\Game\Dto\GameSceneBoardRecord;
+use Mifrial\Roleplay\Game\Dto\GameSceneDetail;
+use Mifrial\Roleplay\Game\Dto\GameSceneElementRecord;
+use Mifrial\Roleplay\Game\Dto\GameSceneEnclosureRecord;
+use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
+use Mifrial\Roleplay\Scene\Interface\Service\ISceneViews;
+
+/**
+ * JSON-представление игровой сцены: скаляры и общая геометрия.
+ */
+final class GameSceneViewAssembler
+{
+    /**
+     * Создаёт сборщик.
+     *
+     * @param ISceneViews $sceneViews Представление общих частей сцены.
+     *
+     * @return void
+     */
+    public function __construct(
+        private readonly ISceneViews $sceneViews,
+    ) {
+    }
+
+    /**
+     * Сцена без геометрии.
+     *
+     * @param GameSceneRecord $sceneRecord Сцена.
+     *
+     * @return array<string, mixed> JSON.
+     */
+    public function assembleScene(GameSceneRecord $sceneRecord): array
+    {
+        return [
+            'id' => $sceneRecord->getId(),
+            'gameId' => $sceneRecord->getGameId(),
+            'sourceLocationId' => $sceneRecord->getSourceLocationId(),
+            'sourceVersion' => $sceneRecord->getSourceVersion(),
+            'name' => $sceneRecord->getName(),
+            'description' => $sceneRecord->getDescription(),
+            'resolution' => $sceneRecord->getResolution(),
+            'schemaVersion' => $sceneRecord->getSchemaVersion(),
+            'lighting' => $sceneRecord->getLighting(),
+            'weather' => $sceneRecord->getWeather(),
+            'allowBlockedPlacement' => $sceneRecord->isAllowBlockedPlacement(),
+            'status' => $sceneRecord->getStatus(),
+            'battlegroundPolicy' => $sceneRecord->getBattlegroundPolicy(),
+            'isCurrent' => $sceneRecord->isCurrent(),
+            'isEnabled' => $sceneRecord->isEnabled(),
+            'geometryVersion' => $sceneRecord->getGeometryVersion(),
+            'stateVersion' => $sceneRecord->getStateVersion(),
+            'createdAt' => $sceneRecord->getCreatedAt()->toUnix(),
+            'updatedAt' => $sceneRecord->getUpdatedAt()->toUnix(),
+        ];
+    }
+
+    /**
+     * Сцена с полями, элементами и вложениями.
+     *
+     * @param GameSceneDetail $detail Снимок.
+     *
+     * @return array<string, mixed> JSON.
+     */
+    public function assembleGeometry(GameSceneDetail $detail): array
+    {
+        $files = $this->sceneViews->filesForRecords($detail->getBoards(), $detail->getElements());
+
+        return $this->assembleScene($detail->getScene()) + [
+            'canEdit' => $detail->canEdit(),
+            'boards' => $this->boardViews($detail->getBoards(), $files),
+            'elements' => $this->elementViews($detail->getElements(), $files),
+            'enclosures' => $this->enclosureViews($detail->getEnclosures()),
+        ];
+    }
+
+    /**
+     * Поля в JSON.
+     *
+     * @param array<int, GameSceneBoardRecord> $boards Поля.
+     * @param array<int, FileRecord> $files Id файла → запись.
+     *
+     * @return array<int, array<string, mixed>> JSON.
+     */
+    private function boardViews(array $boards, array $files): array
+    {
+        $views = [];
+        foreach ($boards as $boardRecord) {
+            $fileId = $boardRecord->getBaseFileId();
+
+            $views[] = $this->sceneViews->assembleBoard(
+                $boardRecord,
+                $fileId === null ? null : ($files[$fileId] ?? null),
+            );
+        }
+
+        return $views;
+    }
+
+    /**
+     * Элементы в JSON.
+     *
+     * @param array<int, GameSceneElementRecord> $elements Элементы.
+     * @param array<int, FileRecord> $files Id файла → запись.
+     *
+     * @return array<int, array<string, mixed>> JSON.
+     */
+    private function elementViews(array $elements, array $files): array
+    {
+        $views = [];
+        foreach ($elements as $elementRecord) {
+            $fileId = $elementRecord->getAssetFileId();
+
+            $views[] = $this->sceneViews->assembleElement(
+                $elementRecord,
+                $fileId === null ? null : ($files[$fileId] ?? null),
+            );
+        }
+
+        return $views;
+    }
+
+    /**
+     * Вложения в JSON.
+     *
+     * @param array<int, GameSceneEnclosureRecord> $enclosures Вложения.
+     *
+     * @return array<int, array<string, mixed>> JSON.
+     */
+    private function enclosureViews(array $enclosures): array
+    {
+        $views = [];
+        foreach ($enclosures as $enclosureRecord) {
+            $views[] = $this->sceneViews->assembleEnclosure($enclosureRecord);
+        }
+
+        return $views;
+    }
+}

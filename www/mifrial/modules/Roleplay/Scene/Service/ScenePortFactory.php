@@ -91,6 +91,30 @@ final class ScenePortFactory
     }
 
     /**
+     * Снимок локации для других модулей.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return SceneDetailService Сервис.
+     */
+    public function createDetailService(IServiceLocator $serviceLocator): SceneDetailService
+    {
+        return $this->detailService($serviceLocator);
+    }
+
+    /**
+     * Представление JSON для других модулей.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return SceneViewAssembler Сборщик.
+     */
+    public function createViewAssembler(IServiceLocator $serviceLocator): SceneViewAssembler
+    {
+        return $this->viewAssembler($serviceLocator);
+    }
+
+    /**
      * HTTP каталога из контейнера.
      *
      * @param IServiceLocator $serviceLocator Каталог.

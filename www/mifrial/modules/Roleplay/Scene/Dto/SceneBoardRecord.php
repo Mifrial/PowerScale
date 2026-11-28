@@ -8,11 +8,12 @@ namespace Mifrial\Roleplay\Scene\Dto;
 // phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.TooManyPublicMethods
 
 use Mifrial\Core\Kernel\Value\DateTime;
+use Mifrial\Roleplay\Scene\Interface\Record\ISceneBoardRecord;
 
 /**
  * Прочитанная строка `scene_board`.
  */
-final class SceneBoardRecord
+final class SceneBoardRecord implements ISceneBoardRecord
 {
     /**
      * Собирает запись.

@@ -126,13 +126,13 @@ final class GameBattlePortFactory
      * @param IServiceLocator $serviceLocator Каталог.
      * @param ISmartTableGateway $gateway Шлюз.
      *
-     * @return GameBattleAccess Проверки.
+     * @return GameAccess Проверки.
      *
      * @throws KernelException Если нет порта.
      */
-    private function access(IServiceLocator $serviceLocator, ISmartTableGateway $gateway): GameBattleAccess
+    private function access(IServiceLocator $serviceLocator, ISmartTableGateway $gateway): GameAccess
     {
-        return new GameBattleAccess(
+        return new GameAccess(
             $this->games($serviceLocator),
             $this->cardAccess($gateway),
             new GameMemberRepository($gateway),

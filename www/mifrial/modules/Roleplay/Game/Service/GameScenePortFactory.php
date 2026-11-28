@@ -1,0 +1,257 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Mifrial\Roleplay\Game\Service;
+
+use Mifrial\Core\Kernel\Exception\KernelException;
+use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
+use Mifrial\Core\Kernel\Interface\Service\ITransactionRunner;
+use Mifrial\Core\SmartTable\Interface\Container\ISmartTableContainer;
+use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
+use Mifrial\Core\SmartTable\Service\SmartTableTransactionRunner;
+use Mifrial\Roleplay\Game\Interface\Container\IGameContainer;
+use Mifrial\Roleplay\Game\Interface\Service\IGames;
+use Mifrial\Roleplay\Game\Repository\GameInvitationRepository;
+use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
+use Mifrial\Roleplay\Game\Repository\GameRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneBoardRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneElementRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneEnclosureRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
+use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
+use Mifrial\Roleplay\Scene\Interface\Container\ISceneContainer;
+use Mifrial\Roleplay\Scene\Interface\Service\ISceneDetails;
+use Mifrial\Roleplay\Scene\Interface\Service\ISceneViews;
+use Mifrial\Roleplay\Scene\Service\SceneSaveRows;
+
+/**
+ * Сборка сервисов игровой сцены из локатора.
+ */
+final class GameScenePortFactory
+{
+    /**
+     * Копирование локации в игру.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameSceneCopy Сервис.
+     */
+    public function createCopy(IServiceLocator $serviceLocator): GameSceneCopy
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+        $access = $this->access($serviceLocator, $gateway);
+        $boards = $this->boardRepository($gateway);
+        $elements = $this->elementRepository($gateway);
+        $enclosures = $this->enclosureRepository($gateway);
+
+        return new GameSceneCopy(
+            $access,
+            $this->port($serviceLocator, ISceneContainer::class, ISceneDetails::class),
+            $this->sceneRepository($gateway),
+            $boards,
+            $elements,
+            $enclosures,
+            new GameSceneDetailService($access, $boards, $elements, $enclosures),
+            $this->transactionRunner($serviceLocator),
+        );
+    }
+
+    /**
+     * Запись геометрии.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameSceneWriter Сервис.
+     */
+    public function createWriter(IServiceLocator $serviceLocator): GameSceneWriter
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+
+        return new GameSceneWriter(
+            $this->access($serviceLocator, $gateway),
+            $this->sceneRepository($gateway),
+            $this->boardRepository($gateway),
+            $this->elementRepository($gateway),
+            $this->enclosureRepository($gateway),
+            new SceneSaveRows(),
+        );
+    }
+
+    /**
+     * Снимок игровой сцены.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameSceneDetailService Сервис.
+     */
+    public function createDetail(IServiceLocator $serviceLocator): GameSceneDetailService
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+
+        return new GameSceneDetailService(
+            $this->access($serviceLocator, $gateway),
+            $this->boardRepository($gateway),
+            $this->elementRepository($gateway),
+            $this->enclosureRepository($gateway),
+        );
+    }
+
+    /**
+     * Представление JSON.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameSceneViewAssembler Сборщик.
+     */
+    public function createViewAssembler(IServiceLocator $serviceLocator): GameSceneViewAssembler
+    {
+        return new GameSceneViewAssembler(
+            $this->port($serviceLocator, ISceneContainer::class, ISceneViews::class),
+        );
+    }
+
+    /**
+     * Права сцены.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     * @param ISmartTableGateway $gateway Шлюз.
+     *
+     * @return GameSceneAccess Проверки.
+     */
+    private function access(IServiceLocator $serviceLocator, ISmartTableGateway $gateway): GameSceneAccess
+    {
+        return new GameSceneAccess(
+            new GameAccess(
+                $this->games($serviceLocator),
+                new GameCardAccess(
+                    new GameRepository($gateway),
+                    new GameMemberRepository($gateway),
+                    new GameInvitationRepository($gateway),
+                ),
+                new GameMemberRepository($gateway),
+                new GameSessionRepository($gateway),
+            ),
+            $this->sceneRepository($gateway),
+        );
+    }
+
+    /**
+     * Строка игры.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return IGames Фасад.
+     *
+     * @throws KernelException Если порта нет.
+     */
+    private function games(IServiceLocator $serviceLocator): IGames
+    {
+        $games = $serviceLocator->get(IGameContainer::class)->get(IGames::class);
+        if (!$games instanceof IGames) {
+            throw new KernelException('PORT_TYPE', 'Game scene requires IGames');
+        }
+
+        return $games;
+    }
+
+    /**
+     * Сцены.
+     *
+     * @param ISmartTableGateway $gateway Шлюз.
+     *
+     * @return GameSceneRepository Строки.
+     */
+    private function sceneRepository(ISmartTableGateway $gateway): GameSceneRepository
+    {
+        return new GameSceneRepository($gateway);
+    }
+
+    /**
+     * Поля.
+     *
+     * @param ISmartTableGateway $gateway Шлюз.
+     *
+     * @return GameSceneBoardRepository Строки.
+     */
+    private function boardRepository(ISmartTableGateway $gateway): GameSceneBoardRepository
+    {
+        return new GameSceneBoardRepository($gateway);
+    }
+
+    /**
+     * Элементы.
+     *
+     * @param ISmartTableGateway $gateway Шлюз.
+     *
+     * @return GameSceneElementRepository Строки.
+     */
+    private function elementRepository(ISmartTableGateway $gateway): GameSceneElementRepository
+    {
+        return new GameSceneElementRepository($gateway);
+    }
+
+    /**
+     * Вложения.
+     *
+     * @param ISmartTableGateway $gateway Шлюз.
+     *
+     * @return GameSceneEnclosureRepository Строки.
+     */
+    private function enclosureRepository(ISmartTableGateway $gateway): GameSceneEnclosureRepository
+    {
+        return new GameSceneEnclosureRepository($gateway);
+    }
+
+    /**
+     * Единица работы.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return ITransactionRunner Runner.
+     */
+    private function transactionRunner(IServiceLocator $serviceLocator): ITransactionRunner
+    {
+        return new SmartTableTransactionRunner($this->smartTableGateway($serviceLocator));
+    }
+
+    /**
+     * Порт соседнего модуля.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     * @param class-string $container Контейнер.
+     * @param class-string $port Порт.
+     *
+     * @return mixed Порт.
+     *
+     * @throws KernelException Если порта нет.
+     */
+    private function port(IServiceLocator $serviceLocator, string $container, string $port): mixed
+    {
+        $resolved = $serviceLocator->get($container)->get($port);
+        if (!$resolved instanceof $port) {
+            throw new KernelException('PORT_TYPE', 'Game scene requires ' . $port);
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * Шлюз таблиц.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return ISmartTableGateway Шлюз.
+     *
+     * @throws KernelException Если порта нет.
+     */
+    private function smartTableGateway(IServiceLocator $serviceLocator): ISmartTableGateway
+    {
+        $gateway = $serviceLocator->get(ISmartTableContainer::class)->get(ISmartTableGateway::class);
+        if (!$gateway instanceof ISmartTableGateway) {
+            throw new KernelException('PORT_TYPE', 'Game scene requires ISmartTableGateway');
+        }
+
+        return $gateway;
+    }
+}
