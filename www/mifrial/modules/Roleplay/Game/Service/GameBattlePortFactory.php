@@ -142,11 +142,18 @@ final class GameBattlePortFactory
             new GameCharacterRepository($gateway),
             new GameNpcRepository($gateway),
         );
+        $mutator = (new GameScenePortFactory())->createMutator($serviceLocator);
 
         return new GameBattleScene(
             $scenes,
-            new GameSceneState($access, $scenes),
-            new GameSceneParticipantSync($scenes, new GamePieceRepository($gateway), $entries),
+            new GameSceneState($access, $scenes, $mutator),
+            new GameSceneParticipantSync(
+                $scenes,
+                new GamePieceRepository($gateway),
+                $entries,
+                $mutator,
+                new GameScenePieceOwners(new GameCharacterRepository($gateway)),
+            ),
         );
     }
 

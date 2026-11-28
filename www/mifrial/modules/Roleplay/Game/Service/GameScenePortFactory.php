@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+// phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.TooManyPublicMethods -- порт собирает все чтения и записи одной сцены.
+
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Core\Event\Interface\Container\IEventContainer;
+use Mifrial\Core\Event\Interface\Service\IEventManager;
 use Mifrial\Core\Kernel\Exception\KernelException;
 use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
 use Mifrial\Core\Kernel\Interface\Service\ITransactionRunner;
@@ -13,6 +17,7 @@ use Mifrial\Core\SmartTable\Service\SmartTableTransactionRunner;
 use Mifrial\Roleplay\Game\Interface\Container\IGameContainer;
 use Mifrial\Roleplay\Game\Interface\Service\IGames;
 use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
+use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
 use Mifrial\Roleplay\Game\Repository\GameInvitationRepository;
 use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
@@ -85,6 +90,7 @@ final class GameScenePortFactory
             $this->elementRepository($gateway),
             $this->enclosureRepository($gateway),
             new SceneSaveRows(),
+            $this->mutator($serviceLocator, $gateway),
         );
     }
 
@@ -177,6 +183,7 @@ final class GameScenePortFactory
         return new GameSceneState(
             $this->access($serviceLocator, $gateway),
             $this->sceneRepository($gateway),
+            $this->mutator($serviceLocator, $gateway),
         );
     }
 
@@ -200,6 +207,8 @@ final class GameScenePortFactory
                 new GameNpcRepository($gateway),
             ),
             $this->transactionRunner($serviceLocator),
+            $this->mutator($serviceLocator, $gateway),
+            new GameScenePieceOwners(new GameCharacterRepository($gateway)),
         );
     }
 
@@ -225,7 +234,43 @@ final class GameScenePortFactory
             $this->placement($gateway),
             new GameNpcRepository($gateway),
             $this->transactionRunner($serviceLocator),
+            $this->mutator($serviceLocator, $gateway),
+            new GameScenePieceOwners(new GameCharacterRepository($gateway)),
         );
+    }
+
+    /**
+     * Точечное чтение фигур сцены.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameScenePieceReader Сервис.
+     */
+    public function createPieceReader(IServiceLocator $serviceLocator): GameScenePieceReader
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+        $access = $this->access($serviceLocator, $gateway);
+
+        return new GameScenePieceReader(
+            $access,
+            new GameScenePieceAccess($access, new GameCharacterRepository($gateway)),
+            $this->pieceRepository($gateway),
+            $this->createViewAssembler($serviceLocator),
+        );
+    }
+
+    /**
+     * Журнал изменений сцены.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameSceneMutator Сервис.
+     *
+     * @throws KernelException Если нет порта событий.
+     */
+    public function createMutator(IServiceLocator $serviceLocator): GameSceneMutator
+    {
+        return $this->mutator($serviceLocator, $this->smartTableGateway($serviceLocator));
     }
 
     /**
@@ -251,6 +296,51 @@ final class GameScenePortFactory
             ),
             $this->sceneRepository($gateway),
         );
+    }
+
+    /**
+     * Журнал изменений сцены.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     * @param ISmartTableGateway $gateway Шлюз.
+     *
+     * @return GameSceneMutator Сервис.
+     *
+     * @throws KernelException Если нет порта событий.
+     */
+    private function mutator(IServiceLocator $serviceLocator, ISmartTableGateway $gateway): GameSceneMutator
+    {
+        $events = $this->events($serviceLocator);
+        // Мутация может идти раньше, чем клиент откроет SSE: подписка нужна заранее.
+        GameDeliveryListener::register(
+            $events,
+            (new GameDeliveryPortFactory())->create($serviceLocator),
+        );
+
+        return new GameSceneMutator(
+            new GameCommandRepository($gateway),
+            new GameSessionRepository($gateway),
+            new GameDeliverySignal($events),
+        );
+    }
+
+    /**
+     * События приложения.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return IEventManager Менеджер.
+     *
+     * @throws KernelException Если порта нет.
+     */
+    private function events(IServiceLocator $serviceLocator): IEventManager
+    {
+        $events = $serviceLocator->get(IEventContainer::class)->get(IEventManager::class);
+        if (!$events instanceof IEventManager) {
+            throw new KernelException('PORT_TYPE', 'Game scene requires IEventManager');
+        }
+
+        return $events;
     }
 
     /**

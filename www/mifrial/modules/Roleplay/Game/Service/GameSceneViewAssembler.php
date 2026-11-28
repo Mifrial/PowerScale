@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Core\File\Dto\FileRecord;
+use Mifrial\Roleplay\Game\Dto\GamePieceRecord;
 use Mifrial\Roleplay\Game\Dto\GameSceneBoardRecord;
 use Mifrial\Roleplay\Game\Dto\GameSceneDetail;
 use Mifrial\Roleplay\Game\Dto\GameSceneElementRecord;
@@ -77,6 +78,38 @@ final class GameSceneViewAssembler
             'boards' => $this->boardViews($detail->getBoards(), $files),
             'elements' => $this->elementViews($detail->getElements(), $files),
             'enclosures' => $this->enclosureViews($detail->getEnclosures()),
+        ];
+    }
+
+    /**
+     * Фигура сцены в JSON.
+     *
+     * @param GamePieceRecord $piece Фигура.
+     * @param bool $canMove Может ли актор её двигать.
+     *
+     * @return array<string, mixed> JSON.
+     */
+    public function assemblePiece(GamePieceRecord $piece, bool $canMove): array
+    {
+        return [
+            'id' => $piece->getId(),
+            'pieceKind' => $piece->getPieceKind(),
+            'actorKind' => $piece->getActorKind(),
+            'actorId' => $piece->getActorId(),
+            'objectTemplateId' => $piece->getObjectTemplateId(),
+            'label' => $piece->getLabel(),
+            'boardId' => $piece->getBoardId(),
+            'x' => $piece->getX(),
+            'y' => $piece->getY(),
+            'facing' => $piece->getFacing(),
+            'radius' => $piece->getRadius(),
+            'height' => $piece->getHeight(),
+            'tint' => $piece->getTint(),
+            'isPlaced' => $piece->isPlaced(),
+            'isHidden' => $piece->isHidden(),
+            'controlMode' => $piece->getControlMode(),
+            'version' => $piece->getVersion(),
+            'canMove' => $canMove,
         ];
     }
 

@@ -10,6 +10,20 @@ namespace Mifrial\Roleplay\Game\Service;
 final class GameDeliveryKeys
 {
     /**
+     * Дескриптор изменения сцены из итога команды.
+     *
+     * @param array<string, mixed> $result Колонка result.
+     *
+     * @return array<int, array<string, mixed>> Один дескриптор.
+     */
+    public function fromScene(array $result): array
+    {
+        $scene = $result['scene'] ?? null;
+
+        return is_array($scene) ? [$scene] : [];
+    }
+
+    /**
      * Персонажи и NPC из result экономики.
      *
      * @param array<string, mixed> $result Колонка result.

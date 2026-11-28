@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+// phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.TooManyConstructorDependencies -- состав, фигуры и журнал одной сцены.
+
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Core\Kernel\Interface\Service\ITransactionRunner;
 use Mifrial\Roleplay\Game\Dto\GamePieceRecord;
+use Mifrial\Roleplay\Game\Dto\GameSceneChange;
 use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameSceneConflictException;
@@ -31,6 +34,8 @@ final class GameSceneRoster
      * @param GamePieceRepository $pieces Фигуры.
      * @param GameSceneRosterEntry $entries Разбор пары состава.
      * @param ITransactionRunner $transactionRunner Единица работы.
+     * @param GameSceneMutator $mutator Журнал изменений.
+     * @param GameScenePieceOwners $owners Владельцы строк персонажей.
      *
      * @return void
      */
@@ -40,6 +45,8 @@ final class GameSceneRoster
         private readonly GamePieceRepository $pieces,
         private readonly GameSceneRosterEntry $entries,
         private readonly ITransactionRunner $transactionRunner,
+        private readonly GameSceneMutator $mutator,
+        private readonly GameScenePieceOwners $owners,
     ) {
     }
 
@@ -50,6 +57,7 @@ final class GameSceneRoster
      * @param int $sceneId Сцена.
      * @param int $expectedStateVersion Версия состояния у клиента.
      * @param array<int, array{kind: string, id: int}> $roster Состав.
+     * @param string|null $idempotencyKey Ключ клиента или null.
      *
      * @return array<int, GamePieceRecord> Фигуры сцены после записи.
      *
@@ -61,6 +69,7 @@ final class GameSceneRoster
         int $sceneId,
         int $expectedStateVersion,
         array $roster,
+        ?string $idempotencyKey = null,
     ): array {
         $scene = $this->access->requireSceneForEdit($actor, $sceneId);
         if (!in_array($scene->getStatus(), self::EDITABLE_PHASES, true)) {
@@ -68,10 +77,75 @@ final class GameSceneRoster
         }
 
         $entries = $this->normalize($scene, $roster);
-
-        return $this->transactionRunner->run(
+        $before = $this->pieces->findByScene($sceneId);
+        $after = $this->transactionRunner->run(
             fn (): array => $this->replace($sceneId, $expectedStateVersion, $entries),
         );
+        $this->announce($sceneId, $before, $after, $idempotencyKey);
+
+        return $after;
+    }
+
+    /**
+     * Пишет изменение состава в журнал сцены.
+     *
+     * @param int $sceneId Сцена.
+     * @param array<int, GamePieceRecord> $before Фигуры до записи.
+     * @param array<int, GamePieceRecord> $after Фигуры после записи.
+     * @param string|null $idempotencyKey Ключ клиента или null.
+     *
+     * @return void
+     */
+    private function announce(
+        int $sceneId,
+        array $before,
+        array $after,
+        ?string $idempotencyKey,
+    ): void {
+        [$added, $removed] = $this->diff($before, $after);
+        $scene = $this->scenes->getById($sceneId);
+        $owners = $this->owners->map($scene->getGameId(), [...$added, ...$removed]);
+        $this->mutator->announce(
+            $scene->getGameId(),
+            null,
+            $idempotencyKey,
+            ['sceneId' => $sceneId, 'roster' => true],
+            GameSceneChange::create($scene, $added, $removed, $owners, roster: true),
+        );
+    }
+
+    /**
+     * Добавленные и снятые фигуры состава.
+     *
+     * @param array<int, GamePieceRecord> $before Фигуры до записи.
+     * @param array<int, GamePieceRecord> $after Фигуры после записи.
+     *
+     * @return array{0: array<int, GamePieceRecord>, 1: array<int, GamePieceRecord>} Части.
+     */
+    private function diff(array $before, array $after): array
+    {
+        $beforeById = [];
+        foreach ($before as $piece) {
+            $beforeById[$piece->getId()] = $piece;
+        }
+
+        $afterIds = [];
+        $added = [];
+        foreach ($after as $piece) {
+            $afterIds[$piece->getId()] = true;
+            if (!isset($beforeById[$piece->getId()])) {
+                $added[] = $piece;
+            }
+        }
+
+        $removed = [];
+        foreach ($beforeById as $id => $piece) {
+            if (!isset($afterIds[$id])) {
+                $removed[] = $piece;
+            }
+        }
+
+        return [$added, $removed];
     }
 
     /**

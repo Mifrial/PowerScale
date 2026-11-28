@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Roleplay\Game\Dto\GamePieceRecord;
+use Mifrial\Roleplay\Game\Dto\GameSceneChange;
 use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameSceneConflictException;
@@ -25,6 +27,8 @@ final class GameSceneParticipantSync
      * @param GameSceneRepository $scenes Сцены.
      * @param GamePieceRepository $pieces Фигуры.
      * @param GameSceneRosterEntry $entries Разбор пары состава.
+     * @param GameSceneMutator $mutator Журнал изменений.
+     * @param GameScenePieceOwners $owners Владельцы строк персонажей.
      *
      * @return void
      */
@@ -32,6 +36,8 @@ final class GameSceneParticipantSync
         private readonly GameSceneRepository $scenes,
         private readonly GamePieceRepository $pieces,
         private readonly GameSceneRosterEntry $entries,
+        private readonly GameSceneMutator $mutator,
+        private readonly GameScenePieceOwners $owners,
     ) {
     }
 
@@ -57,12 +63,43 @@ final class GameSceneParticipantSync
             return;
         }
 
-        $pieces = $this->pieceIds($scene->getId());
+        $pieces = $this->pieceRecords($scene->getId());
+        $beforePieces = $pieces;
         $changed = $this->remove($scene, $removed, $pieces);
         $changed = $this->add($scene, $added, $pieces) || $changed;
-        if ($changed) {
-            $this->scenes->advanceState($scene->getId(), $scene->getStateVersion(), []);
+        if (!$changed) {
+            return;
         }
+
+        $sceneAfter = $this->scenes->advanceState($scene->getId(), $scene->getStateVersion(), []);
+        $this->announce($sceneAfter, $beforePieces);
+    }
+
+    /**
+     * Пишет изменение состава фигур в журнал сцены.
+     *
+     * @param GameSceneRecord $sceneAfter Сцена после записи.
+     * @param array<string, GamePieceRecord> $beforePieces Фигуры до записи.
+     *
+     * @return void
+     */
+    private function announce(GameSceneRecord $sceneAfter, array $beforePieces): void
+    {
+        $afterPieces = $this->pieceRecords($sceneAfter->getId());
+        $added = array_values(array_diff_key($afterPieces, $beforePieces));
+        $removed = array_values(array_diff_key($beforePieces, $afterPieces));
+        $this->mutator->announce(
+            $sceneAfter->getGameId(),
+            null,
+            null,
+            ['sceneId' => $sceneAfter->getId(), 'participants' => count($afterPieces)],
+            GameSceneChange::create(
+                $sceneAfter,
+                $added,
+                $removed,
+                $this->owners->map($sceneAfter->getGameId(), [...$added, ...$removed]),
+            ),
+        );
     }
 
     /**
@@ -87,9 +124,9 @@ final class GameSceneParticipantSync
      *
      * @param int $sceneId Сцена.
      *
-     * @return array<string, int> Ключ → id фигуры.
+     * @return array<string, GamePieceRecord> Ключ → фигура.
      */
-    private function pieceIds(int $sceneId): array
+    private function pieceRecords(int $sceneId): array
     {
         $pieces = [];
         foreach ($this->pieces->findByScene($sceneId) as $piece) {
@@ -99,7 +136,7 @@ final class GameSceneParticipantSync
                 continue;
             }
 
-            $pieces[$actorKind . ':' . $actorId] = $piece->getId();
+            $pieces[$actorKind . ':' . $actorId] = $piece;
         }
 
         return $pieces;
@@ -110,7 +147,7 @@ final class GameSceneParticipantSync
      *
      * @param GameSceneRecord $scene Сцена.
      * @param array<string, array{type: string, id: int}> $removed Ушедшие.
-     * @param array<string, int> $pieces Фигуры по ключу.
+     * @param array<string, GamePieceRecord> $pieces Фигуры по ключу.
      *
      * @return bool Были ли изменения.
      */
@@ -128,7 +165,7 @@ final class GameSceneParticipantSync
                 continue;
             }
 
-            $this->pieces->delete($pieces[$key]);
+            $this->pieces->delete($pieces[$key]->getId());
             unset($pieces[$key]);
             $changed = true;
         }
@@ -141,7 +178,7 @@ final class GameSceneParticipantSync
      *
      * @param GameSceneRecord $scene Сцена.
      * @param array<string, array{type: string, id: int}> $added Пришедшие.
-     * @param array<string, int> $pieces Фигуры по ключу.
+     * @param array<string, GamePieceRecord> $pieces Фигуры по ключу.
      *
      * @return bool Были ли изменения.
      *

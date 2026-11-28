@@ -78,6 +78,45 @@ final class GamePieceRepository
     }
 
     /**
+     * Фигуры сцены по списку id.
+     *
+     * @param int $sceneId Сцена.
+     * @param array<int, mixed> $ids Id фигур.
+     *
+     * @return array<int, GamePieceRecord> Фигуры.
+     *
+     * @throws GameInvalidException Если строка битая.
+     */
+    public function findBySceneAndIds(int $sceneId, array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            $ids,
+            static fn (mixed $id): bool => is_int($id) && $id > 0,
+        )));
+        if ($ids === []) {
+            return [];
+        }
+
+        $listResult = $this->errors->list(
+            $this->pieceRecords,
+            ListQuery::fromOptions([
+                'filter' => ['=scene_id' => $sceneId, '=id' => $ids],
+                'sort' => ['id' => 'asc'],
+                'limit' => 10000,
+                'offset' => 0,
+                'countTotal' => false,
+            ]),
+            'Game piece query is invalid',
+        );
+        $records = [];
+        foreach ($listResult->rows() as $row) {
+            $records[] = GamePieceRecord::fromNormalized($row);
+        }
+
+        return $records;
+    }
+
+    /**
      * Фигура по id.
      *
      * @param int $pieceId Id.

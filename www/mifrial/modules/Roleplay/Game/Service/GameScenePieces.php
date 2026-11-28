@@ -10,6 +10,7 @@ namespace Mifrial\Roleplay\Game\Service;
 use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Core\Kernel\Interface\Service\ITransactionRunner;
 use Mifrial\Roleplay\Game\Dto\GamePieceRecord;
+use Mifrial\Roleplay\Game\Dto\GameSceneChange;
 use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
@@ -38,6 +39,8 @@ final class GameScenePieces
      * @param GameScenePlacement $placement Проверка точки.
      * @param GameNpcRepository $npcs NPC игры.
      * @param ITransactionRunner $transactionRunner Единица работы.
+     * @param GameSceneMutator $mutator Журнал изменений.
+     * @param GameScenePieceOwners $owners Владельцы строк персонажей.
      *
      * @return void
      */
@@ -49,6 +52,8 @@ final class GameScenePieces
         private readonly GameScenePlacement $placement,
         private readonly GameNpcRepository $npcs,
         private readonly ITransactionRunner $transactionRunner,
+        private readonly GameSceneMutator $mutator,
+        private readonly GameScenePieceOwners $owners,
     ) {
     }
 
@@ -63,6 +68,7 @@ final class GameScenePieces
      * @param string $pieceKind Вид: npc, object или decor.
      * @param int|null $npcId NPC для `npc`.
      * @param string $label Подпись.
+     * @param string|null $idempotencyKey Ключ клиента или null.
      *
      * @return GamePieceRecord Новая фигура.
      *
@@ -76,19 +82,26 @@ final class GameScenePieces
         string $pieceKind,
         ?int $npcId,
         string $label,
+        ?string $idempotencyKey = null,
     ): GamePieceRecord {
         $scene = $this->access->requireSceneForEdit($actor, $sceneId);
         $this->assertWritable($scene);
         $fields = $this->pieceFields($scene, $pieceKind, $npcId, $label);
 
-        return $this->transactionRunner->run(
-            function () use ($sceneId, $expectedStateVersion, $fields): GamePieceRecord {
-                $this->scenes->advanceState($sceneId, $expectedStateVersion, []);
+        $sceneAfter = null;
+        $piece = $this->transactionRunner->run(
+            function () use ($sceneId, $expectedStateVersion, $fields, &$sceneAfter): GamePieceRecord {
+                $sceneAfter = $this->scenes->advanceState($sceneId, $expectedStateVersion, []);
                 $this->assertUniqueActor($sceneId, $fields);
 
                 return $this->pieces->getById($this->pieces->add($sceneId, $fields));
             },
         );
+        if ($sceneAfter instanceof GameSceneRecord) {
+            $this->announce($sceneAfter, [$piece], [], $idempotencyKey);
+        }
+
+        return $piece;
     }
 
     /**
@@ -97,21 +110,30 @@ final class GameScenePieces
      * @param RequestActor $actor Актор.
      * @param int $pieceId Фигура.
      * @param int $expectedStateVersion Версия состояния у клиента.
+     * @param string|null $idempotencyKey Ключ клиента или null.
      *
      * @return void
      *
      * @throws GameInvalidException Если удалять нельзя.
      * @throws GameSceneConflictException Если версия состояния устарела.
      */
-    public function removePiece(RequestActor $actor, int $pieceId, int $expectedStateVersion): void
-    {
+    public function removePiece(
+        RequestActor $actor,
+        int $pieceId,
+        int $expectedStateVersion,
+        ?string $idempotencyKey = null,
+    ): void {
         $piece = $this->pieces->getById($pieceId);
         $scene = $this->access->requireSceneForEdit($actor, $piece->getSceneId());
         $this->assertWritable($scene);
-        $this->transactionRunner->run(function () use ($piece, $expectedStateVersion): void {
-            $this->scenes->advanceState($piece->getSceneId(), $expectedStateVersion, []);
+        $sceneAfter = null;
+        $this->transactionRunner->run(function () use ($piece, $expectedStateVersion, &$sceneAfter): void {
+            $sceneAfter = $this->scenes->advanceState($piece->getSceneId(), $expectedStateVersion, []);
             $this->pieces->delete($piece->getId());
         });
+        if ($sceneAfter instanceof GameSceneRecord) {
+            $this->announce($sceneAfter, [], [$piece], $idempotencyKey);
+        }
     }
 
     /**
@@ -124,6 +146,7 @@ final class GameScenePieces
      * @param int $x Координата.
      * @param int $y Координата.
      * @param int|null $facing Поворот или null — сохранить прежний.
+     * @param string|null $idempotencyKey Ключ клиента или null.
      *
      * @return GamePieceRecord Фигура после записи.
      *
@@ -138,6 +161,7 @@ final class GameScenePieces
         int $x,
         int $y,
         ?int $facing = null,
+        ?string $idempotencyKey = null,
     ): GamePieceRecord {
         $piece = $this->pieces->getById($pieceId);
         $scene = $this->access->requireSceneForView($actor, $piece->getSceneId());
@@ -147,13 +171,16 @@ final class GameScenePieces
         $isMaster = $this->pieceAccess->isMaster($actor, $scene);
         $this->placement->assertPlaceable($scene, $piece, $boardId, $x, $y, $isMaster);
 
-        return $this->pieces->updateVersioned($pieceId, $expectedPieceVersion, [
+        $updated = $this->pieces->updateVersioned($pieceId, $expectedPieceVersion, [
             'board_id' => $boardId,
             'x' => $x,
             'y' => $y,
             'facing' => $facing ?? $piece->getFacing(),
             'is_placed' => true,
         ]);
+        $this->announce($scene, [$updated], [], $idempotencyKey);
+
+        return $updated;
     }
 
     /**
@@ -163,6 +190,7 @@ final class GameScenePieces
      * @param int $pieceId Фигура.
      * @param int $expectedPieceVersion Версия фигуры у клиента.
      * @param bool $isHidden Скрыть ли.
+     * @param string|null $idempotencyKey Ключ клиента или null.
      *
      * @return GamePieceRecord Фигура после записи.
      *
@@ -173,6 +201,7 @@ final class GameScenePieces
         int $pieceId,
         int $expectedPieceVersion,
         bool $isHidden,
+        ?string $idempotencyKey = null,
     ): GamePieceRecord {
         $piece = $this->pieces->getById($pieceId);
         $scene = $this->access->requireSceneForView($actor, $piece->getSceneId());
@@ -180,9 +209,12 @@ final class GameScenePieces
         $owned = $this->pieceAccess->ownedCharacterIds($scene->getGameId(), $actor->getUserId());
         $this->pieceAccess->assertVisibility($actor, $scene, $piece, $owned);
 
-        return $this->pieces->updateVersioned($pieceId, $expectedPieceVersion, [
+        $updated = $this->pieces->updateVersioned($pieceId, $expectedPieceVersion, [
             'is_hidden' => $isHidden,
         ]);
+        $this->announce($scene, [$updated], [], $idempotencyKey);
+
+        return $updated;
     }
 
     /**
@@ -205,6 +237,38 @@ final class GameScenePieces
         }
 
         return $visible;
+    }
+
+    /**
+     * Пишет изменение фигур в журнал сцены.
+     *
+     * @param GameSceneRecord $scene Сцена после записи.
+     * @param array<int, GamePieceRecord> $pieces Добавленные или изменённые.
+     * @param array<int, GamePieceRecord> $removed Снятые.
+     * @param string|null $idempotencyKey Ключ клиента или null.
+     *
+     * @return void
+     */
+    private function announce(
+        GameSceneRecord $scene,
+        array $pieces,
+        array $removed,
+        ?string $idempotencyKey,
+    ): void {
+        $all = [...array_values($pieces), ...array_values($removed)];
+        $owners = $this->owners->map($scene->getGameId(), $all);
+        $change = GameSceneChange::create($scene, $pieces, $removed, $owners);
+        $this->mutator->announce(
+            $scene->getGameId(),
+            null,
+            $idempotencyKey,
+            [
+                'sceneId' => $scene->getId(),
+                'pieces' => array_map(static fn (GamePieceRecord $piece): int => $piece->getId(), $pieces),
+                'removed' => array_map(static fn (GamePieceRecord $piece): int => $piece->getId(), $removed),
+            ],
+            $change,
+        );
     }
 
     /**

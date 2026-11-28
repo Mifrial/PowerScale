@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Core\Event\Interface\Container\IEventContainer;
+use Mifrial\Core\Event\Interface\Service\IEventManager;
 use Mifrial\Core\Kernel\Exception\KernelException;
 use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
 use Mifrial\Core\SmartTable\Interface\Container\ISmartTableContainer;
@@ -34,8 +36,7 @@ final class GameDeliveryPortFactory
     public function create(IServiceLocator $serviceLocator): IGameDelivery
     {
         $gateway = $this->smartTableGateway($serviceLocator);
-
-        return new GameDelivery(
+        $delivery = new GameDelivery(
             $gateway,
             $this->games($serviceLocator),
             new GameCardAccess(
@@ -44,6 +45,10 @@ final class GameDeliveryPortFactory
                 new GameInvitationRepository($gateway),
             ),
         );
+        // Outbox нужен и сцене: сигнал без подписки молча теряет событие.
+        GameDeliveryListener::register($this->events($serviceLocator), $delivery);
+
+        return $delivery;
     }
 
     /**
@@ -62,6 +67,25 @@ final class GameDeliveryPortFactory
             $this->create($serviceLocator),
             new SystemGameSyncClock(),
         );
+    }
+
+    /**
+     * События приложения.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return IEventManager Менеджер.
+     *
+     * @throws KernelException Если порта нет.
+     */
+    private function events(IServiceLocator $serviceLocator): IEventManager
+    {
+        $events = $serviceLocator->get(IEventContainer::class)->get(IEventManager::class);
+        if (!$events instanceof IEventManager) {
+            throw new KernelException('PORT_TYPE', 'Game delivery requires IEventManager');
+        }
+
+        return $events;
     }
 
     /**

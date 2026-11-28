@@ -31,6 +31,8 @@ final class GameDelivery implements IGameDelivery
 
     private readonly GameDeliveryKeys $keys;
 
+    private readonly GameSceneDeliveryView $sceneView;
+
     /**
      * Создаёт фасад.
      *
@@ -50,6 +52,7 @@ final class GameDelivery implements IGameDelivery
         $this->commands = new GameCommandRepository($smartTableGateway);
         $this->npcs = new GameNpcRepository($smartTableGateway);
         $this->keys = new GameDeliveryKeys();
+        $this->sceneView = new GameSceneDeliveryView();
     }
 
     /**
@@ -120,7 +123,7 @@ final class GameDelivery implements IGameDelivery
 
         return [
             'cursor' => $stored[array_key_last($stored)]->getId(),
-            'events' => $this->eventsOf($game, $actorUserId, $stored),
+            'events' => $this->eventsOf($game, $actorUserId, $viewAll, $stored),
         ];
     }
 
@@ -158,6 +161,7 @@ final class GameDelivery implements IGameDelivery
             'wound' => ['source' => 'wound', 'keys' => []],
             'action' => ['source' => 'action', 'keys' => []],
             'manual_sheet' => ['source' => 'manual_sheet', 'keys' => $this->keys->fromManualSheet($command['result'])],
+            'scene' => ['source' => 'scene', 'keys' => $this->keys->fromScene($command['result'])],
             default => null,
         };
     }
@@ -184,16 +188,21 @@ final class GameDelivery implements IGameDelivery
     }
 
     /**
-     * Кадр без чужих NPC.
+     * Кадр без чужих NPC и скрытых фигур.
      *
      * @param GameRecord $game Игра.
      * @param int $actorUserId Актор.
+     * @param bool $viewAll Ключ game.view_all.
      * @param array<int, GameDeliveryRecord> $stored Хвост.
      *
      * @return array<int, array<string, mixed>> События.
      */
-    private function eventsOf(GameRecord $game, int $actorUserId, array $stored): array
-    {
+    private function eventsOf(
+        GameRecord $game,
+        int $actorUserId,
+        bool $viewAll,
+        array $stored,
+    ): array {
         $npcs = [];
         foreach ($this->npcs->getListByGame($game->getId()) as $npc) {
             $npcs[$npc->getId()] = $npc;
@@ -201,15 +210,64 @@ final class GameDelivery implements IGameDelivery
 
         $events = [];
         foreach ($stored as $row) {
-            $keys = $this->visibleKeys($game, $actorUserId, $row->getKeys(), $npcs);
-            if ($keys === [] && $row->getKeys() !== []) {
-                continue;
+            $event = $row->getSource() === 'scene'
+                ? $this->sceneEventOf($game, $actorUserId, $viewAll, $row)
+                : $this->sheetEventOf($game, $actorUserId, $row, $npcs);
+            if ($event !== null) {
+                $events[] = $event;
             }
-
-            $events[] = $this->eventOf($game, $row, $keys);
         }
 
         return $events;
+    }
+
+    /**
+     * Событие сцены или null, если актору нечего показать.
+     *
+     * @param GameRecord $game Игра.
+     * @param int $actorUserId Актор.
+     * @param bool $viewAll Ключ game.view_all.
+     * @param GameDeliveryRecord $row Строка.
+     *
+     * @return array<string, mixed>|null Событие.
+     */
+    private function sceneEventOf(
+        GameRecord $game,
+        int $actorUserId,
+        bool $viewAll,
+        GameDeliveryRecord $row,
+    ): ?array {
+        $scene = $this->sceneView->visible(
+            $this->isSceneMaster($game, $actorUserId, $viewAll),
+            $actorUserId,
+            $row->getKeys(),
+        );
+
+        return $scene === null ? null : $this->eventOf($game, $row, [$scene]);
+    }
+
+    /**
+     * Событие листа или null, если все ключи чужие.
+     *
+     * @param GameRecord $game Игра.
+     * @param int $actorUserId Актор.
+     * @param GameDeliveryRecord $row Строка.
+     * @param array<int, GameNpcRecord> $npcs NPC игры.
+     *
+     * @return array<string, mixed>|null Событие.
+     */
+    private function sheetEventOf(
+        GameRecord $game,
+        int $actorUserId,
+        GameDeliveryRecord $row,
+        array $npcs,
+    ): ?array {
+        $keys = $this->visibleKeys($game, $actorUserId, $row->getKeys(), $npcs);
+        if ($keys === [] && $row->getKeys() !== []) {
+            return null;
+        }
+
+        return $this->eventOf($game, $row, $keys);
     }
 
     /**
@@ -258,6 +316,24 @@ final class GameDelivery implements IGameDelivery
         $battleId = is_int($fromResult) ? $fromResult : $fromBody;
 
         return is_int($battleId) ? $battleId : null;
+    }
+
+    /**
+     * Ведущий ли актор для скрытых фигур.
+     *
+     * @param GameRecord $game Игра.
+     * @param int $actorUserId Актор.
+     * @param bool $viewAll Ключ game.view_all.
+     *
+     * @return bool Флаг.
+     */
+    private function isSceneMaster(GameRecord $game, int $actorUserId, bool $viewAll): bool
+    {
+        if ($viewAll || $game->getOwnerId() === $actorUserId) {
+            return true;
+        }
+
+        return $this->roleOf($game->getId(), $actorUserId) === 'gm';
     }
 
     /**

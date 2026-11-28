@@ -3964,7 +3964,7 @@
             "kind": "plan",
             "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-11-28 — шаги 1–8 сделаны; дальше SSE и HTTP.",
+            "statusRaw": "~В РАБОТЕ~, 2026-11-28 — шаги 1–9 сделаны; дальше HTTP и frontend.",
             "layers": [
                 "PHP",
                 "VUE",
@@ -3972,8 +3972,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-28",
-            "bytes": 46285,
-            "lines": 728,
+            "bytes": 47601,
+            "lines": 741,
             "modules": [
                 "Roleplay/Game"
             ],

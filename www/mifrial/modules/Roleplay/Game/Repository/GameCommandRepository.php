@@ -173,7 +173,7 @@ final class GameCommandRepository
      * @param array<string, mixed> $body Тело.
      * @param array<string, mixed> $result Итог.
      *
-     * @return void
+     * @return int Id команды.
      *
      * @throws GameBattleConflictException Если ключ уже есть.
      * @throws GameNotFoundException Если сессии нет.
@@ -186,9 +186,9 @@ final class GameCommandRepository
         string $idempotencyKey,
         array $body,
         array $result,
-    ): void {
+    ): int {
         try {
-            $this->commandRecords->add([
+            return $this->commandRecords->add([
                 'game_id' => $gameId,
                 'session_id' => $sessionId,
                 'source' => $source,

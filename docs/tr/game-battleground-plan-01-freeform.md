@@ -1,7 +1,7 @@
 # План: `freeform`-срез battleground
 
-**Статус:** ~В РАБОТЕ~, 2026-11-28 — шаги 1–8 сделаны; дальше SSE и HTTP.
-**Реализация:** ~PHP~ — общий редактор, политика kind’ов, схема сцены, копия/запись/представление, `deploy_zone`, фигуры/ростер/фазы, коллизии и зоны, связь с боем; ~VUE~ и ~МОК~ — шаги 10+.
+**Статус:** ~В РАБОТЕ~, 2026-11-28 — шаги 1–9 сделаны; дальше HTTP и frontend.
+**Реализация:** ~PHP~ — общий редактор, политика kind’ов, схема сцены, копия/запись/представление, `deploy_zone`, фигуры/ростер/фазы, коллизии и зоны, связь с боем, SSE-дескриптор и точечная загрузка; ~VUE~ и ~МОК~ — шаги 10+.
 **Опираться на:** ~PHP~ (`Core/SmartTable`, `GameRepository`, `GameNpcRepository` с CAS, `GamePermissionKeys`, `GameAccess`, `GameBattleMutator`/`GameBattleParticipantTable`, `GameCommandTable`/`GameCommandRepository`, `GameDelivery`/`GameDeliverySync`, `SceneDetailService`, `SceneSaveValidator`, `SceneElementValidator`, `SceneViewAssembler`), ~МОК~ (`MockGameState`, `mockSceneApi`, `MockGameRealtimePortImplementation`), ~НЕ ОСНОВА~ (текущий preview-режим Scene как runtime-контракт; 8-байтовая occupancy-клетка до проверки; текущий `SceneObjectTemplate` как достаточная модель составного объекта).
 
 Канон: [`battleground-system.md`](battleground-system.md), [`battlegroundLockedDecisions.md`](../specs/battlegroundLockedDecisions.md), [`scene-system.md`](scene-system.md) §«Контракт копирования в Game».
@@ -567,10 +567,14 @@ Mount-тесты по правилам фронтенда не пишем; но�
 
 ## 13. SSE
 
+**Статус:** ~СДЕЛАНО~, 2026-11-28; реализация ~PHP~.
+
 Готовый канал `/api/game/sync`, без отдельного entrypoint.
 
 - `GameSceneMutator` пишет `GameCommandTable` (`source='scene'`) и вызывает
   `GameDeliverySignal::recorded($gameId, 'scene', $commandId, $keys)`.
+  Служебный ключ генерируется, если клиентский не задан; `session_id` берётся
+  из текущей сессии игры, чтобы команда снималась вместе с ней.
 - `GameDeliveryKeys::fromScene` кладёт дескриптор изменений:
 
 ```json
@@ -584,18 +588,27 @@ Mount-тесты по правилам фронтенда не пишем; но�
     "removed": [99],
     "geometry": false,
     "phase": false,
-    "roster": false
+    "roster": false,
+    "current": false
   }
 }
 ```
 
 - `GameDelivery::deliveryOf()` — ветка `'scene'`; `battleIdOf()` игнорирует.
 - Скрытые фигуры: `pieces`/`removed` фильтруются per-recipient (ведущий +
-  владелец). Чужой игрок не узнаёт id.
+  владелец). Чужой игрок не узнаёт id. Для `removed` outbox хранит снимок
+  видимости: строки в `game_piece` уже нет. Фильтр — `GameSceneDeliveryView`;
+  он же выкидывает событие, где не осталось ни одной видимой фигуры и нет
+  флагов геометрии/фазы/состава.
+- Точечная загрузка: `GameScenePieceReader` отдаёт видимые фигуры по `ids`
+  или все; `canMove` считается на сервере по фазе и правам.
 - Клиент: `pieces` → `game.sceneGetPieces({ids})`; `removed` → убрать;
   `geometry`/`geometryVersion` → `game.sceneGetGeometry`; `phase` → обновить;
-  `roster` → `game.sceneGetRoster`.
+  `roster` → `game.sceneGetRoster`; `current` → `game.sceneGetState`.
 - Полный re-read — только при reconnect/missed, не на каждый чих.
+- `GameDeliverySceneTest` проверяет дескриптор, фильтрацию скрытых (включая
+  снятые), отбрасывание события «только чужая скрытая фигура» и точечное
+  чтение по id с `canMove`.
 
 ## 14. Frontend
 
@@ -681,7 +694,7 @@ Mount-тесты по правилам фронтенда не пишем; но�
 6. `game_piece`: ростер, фазы, права, CAS.
 7. Коллизии и проверка зон.
 8. Связь с боем: `scene_id`, атомарный сервис, запрет `draft`. — ~СДЕЛАНО~
-9. SSE-дескрипторы и точечная загрузка.
+9. SSE-дескрипторы и точечная загрузка. — ~СДЕЛАНО~
 10. Frontend: API/mock/store, editor, battlemap, drag, realtime.
 11. Тесты, `composer stan`, `composer test:unit`, `npx vitest run`,
     `docs-check`, `maps-check`.

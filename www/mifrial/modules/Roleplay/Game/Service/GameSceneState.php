@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Core\Kernel\Dto\RequestActor;
+use Mifrial\Roleplay\Game\Dto\GameSceneChange;
 use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameSceneConflictException;
@@ -30,12 +31,14 @@ final class GameSceneState
      *
      * @param GameSceneAccess $access Права сцены.
      * @param GameSceneRepository $scenes Сцены.
+     * @param GameSceneMutator $mutator Журнал изменений.
      *
      * @return void
      */
     public function __construct(
         private readonly GameSceneAccess $access,
         private readonly GameSceneRepository $scenes,
+        private readonly GameSceneMutator $mutator,
     ) {
     }
 
@@ -46,6 +49,7 @@ final class GameSceneState
      * @param int $sceneId Сцена.
      * @param int $expectedStateVersion Версия состояния у клиента.
      * @param string $phase Новая фаза.
+     * @param string|null $idempotencyKey Ключ клиента или null.
      *
      * @return GameSceneRecord Сцена после записи.
      *
@@ -57,11 +61,15 @@ final class GameSceneState
         int $sceneId,
         int $expectedStateVersion,
         string $phase,
+        ?string $idempotencyKey = null,
     ): GameSceneRecord {
         $scene = $this->access->requireSceneForEdit($actor, $sceneId);
         $this->assertTransition($scene->getStatus(), $phase);
 
-        return $this->scenes->advanceState($sceneId, $expectedStateVersion, ['status' => $phase]);
+        $updated = $this->scenes->advanceState($sceneId, $expectedStateVersion, ['status' => $phase]);
+        $this->announce($updated, $idempotencyKey);
+
+        return $updated;
     }
 
     /**
@@ -71,13 +79,14 @@ final class GameSceneState
      * позиций, `finished` уже закрыт. Уже активную сцену не трогаем.
      *
      * @param int $sceneId Сцена.
+     * @param string|null $idempotencyKey Ключ клиента или null.
      *
      * @return GameSceneRecord Сцена после записи.
      *
      * @throws GameInvalidException Если сцена не готова к бою.
      * @throws GameSceneConflictException Если версия состояния устарела.
      */
-    public function activate(int $sceneId): GameSceneRecord
+    public function activate(int $sceneId, ?string $idempotencyKey = null): GameSceneRecord
     {
         $scene = $this->scenes->getById($sceneId);
         if ($scene->getStatus() === 'active') {
@@ -86,7 +95,29 @@ final class GameSceneState
 
         $this->assertTransition($scene->getStatus(), 'active');
 
-        return $this->scenes->advanceState($sceneId, $scene->getStateVersion(), ['status' => 'active']);
+        $updated = $this->scenes->advanceState($sceneId, $scene->getStateVersion(), ['status' => 'active']);
+        $this->announce($updated, $idempotencyKey);
+
+        return $updated;
+    }
+
+    /**
+     * Пишет смену фазы в журнал сцены.
+     *
+     * @param GameSceneRecord $scene Сцена после записи.
+     * @param string|null $idempotencyKey Ключ клиента или null.
+     *
+     * @return void
+     */
+    private function announce(GameSceneRecord $scene, ?string $idempotencyKey): void
+    {
+        $this->mutator->announce(
+            $scene->getGameId(),
+            null,
+            $idempotencyKey,
+            ['sceneId' => $scene->getId(), 'phase' => $scene->getStatus()],
+            GameSceneChange::create($scene, [], [], [], phaseChanged: true),
+        );
     }
 
     /**

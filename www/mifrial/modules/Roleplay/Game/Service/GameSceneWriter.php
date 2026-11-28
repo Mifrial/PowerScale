@@ -2,11 +2,14 @@
 
 declare(strict_types=1);
 
+// phpcs:disable MifrialCodingStandard.Metrics.ClassQuality.TooManyConstructorDependencies -- репозитории полей, элементов и вложений одной геометрии.
+
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Core\Kernel\Value\DateTime;
 use Mifrial\Roleplay\Game\Dto\GameSceneBoardRecord;
+use Mifrial\Roleplay\Game\Dto\GameSceneChange;
 use Mifrial\Roleplay\Game\Dto\GameSceneElementRecord;
 use Mifrial\Roleplay\Game\Dto\GameSceneEnclosureRecord;
 use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
@@ -36,6 +39,7 @@ final class GameSceneWriter
      * @param GameSceneElementRepository $elements Элементы.
      * @param GameSceneEnclosureRepository $enclosures Вложения.
      * @param SceneSaveRows $rows Общие операции над строками снимка.
+     * @param GameSceneMutator $mutator Журнал изменений.
      *
      * @return void
      */
@@ -46,6 +50,7 @@ final class GameSceneWriter
         private readonly GameSceneElementRepository $elements,
         private readonly GameSceneEnclosureRepository $enclosures,
         private readonly SceneSaveRows $rows,
+        private readonly GameSceneMutator $mutator,
     ) {
     }
 
@@ -56,6 +61,7 @@ final class GameSceneWriter
      * @param int $sceneId Сцена.
      * @param int $expectedGeometryVersion Версия, которую загрузил клиент.
      * @param array<string, mixed> $data Нормализованный снимок.
+     * @param string|null $idempotencyKey Ключ клиента или null.
      *
      * @return int Новая версия геометрии.
      *
@@ -67,6 +73,7 @@ final class GameSceneWriter
         int $sceneId,
         int $expectedGeometryVersion,
         array $data,
+        ?string $idempotencyKey = null,
     ): int {
         $scene = $this->access->requireSceneForEdit($actor, $sceneId);
         if ($scene->getStatus() === 'finished') {
@@ -74,6 +81,31 @@ final class GameSceneWriter
         }
 
         $this->assertVersion($scene, $expectedGeometryVersion);
+        $this->writeRows($sceneId, $data);
+        $version = $scene->getGeometryVersion() + 1;
+        $this->scenes->update($sceneId, $this->sceneFields($data, $version));
+        $updated = $this->scenes->getById($sceneId);
+        $this->mutator->announce(
+            $scene->getGameId(),
+            null,
+            $idempotencyKey,
+            ['sceneId' => $sceneId, 'geometryVersion' => $version],
+            GameSceneChange::create($updated, [], [], [], geometry: true),
+        );
+
+        return $version;
+    }
+
+    /**
+     * Пишет поля, элементы и вложения снимка.
+     *
+     * @param int $sceneId Сцена.
+     * @param array<string, mixed> $data Нормализованный снимок.
+     *
+     * @return void
+     */
+    private function writeRows(int $sceneId, array $data): void
+    {
         $existingBoards = $this->boards->findByScene($sceneId);
         $boardIds = $this->boardIds($existingBoards);
         $existingElements = $this->elements->findByBoardIds($boardIds);
@@ -83,10 +115,6 @@ final class GameSceneWriter
         $boardMap = $this->writeBoards($sceneId, $data['boards'], $existingBoards);
         $this->writeElements($data['elements'], $existingElements, $boardMap);
         $this->writeEnclosures($sceneId, $data['enclosures'], $existingEnclosures, $boardMap);
-        $version = $scene->getGeometryVersion() + 1;
-        $this->scenes->update($sceneId, $this->sceneFields($data, $version));
-
-        return $version;
     }
 
     /**
