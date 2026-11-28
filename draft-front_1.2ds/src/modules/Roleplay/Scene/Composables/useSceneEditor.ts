@@ -1,6 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
-import type { AssetItem } from '@/modules/Library/Asset/Dto/AssetItem';
 import type { ImageContentBox } from '@/modules/Core/File/Dto/ImageContentBox';
 import type { SceneBuilding } from '@/modules/Roleplay/Scene/Dto/SceneBuilding';
 import type { SceneDraftElement } from '@/modules/Roleplay/Scene/Dto/SceneDraftElement';
@@ -20,17 +19,15 @@ import type { SceneHandleSide } from '@/modules/Roleplay/Scene/Enum/SceneHandleS
 import type { SceneTool } from '@/modules/Roleplay/Scene/Enum/SceneTool';
 import type { SceneEditorDocument } from '@/modules/Roleplay/Scene/Interface/SceneEditorDocument';
 import { SCENE_ELEMENT_KIND_LABELS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_ELEMENT_KIND_LABELS';
-import { SCENE_ASSET_COLLECTIONS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_ASSET_COLLECTIONS';
 import { SCENE_EMPTY_DETAIL } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_EMPTY_DETAIL';
 import { SCENE_FLOOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FLOOR';
 import { SCENE_WALL } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WALL';
 import { useSceneDraft } from '@/modules/Roleplay/Scene/Composables/useSceneDraft';
 import { useSceneDocumentSession } from '@/modules/Roleplay/Scene/Composables/useSceneDocumentSession';
 import { useSceneFullscreen } from '@/modules/Roleplay/Scene/Composables/useSceneFullscreen';
+import { useSceneObjectPalette } from '@/modules/Roleplay/Scene/Composables/useSceneObjectPalette';
 import { useScenePreviewActors } from '@/modules/Roleplay/Scene/Composables/useScenePreviewActors';
 import { useSceneViewPreferences } from '@/modules/Roleplay/Scene/Composables/useSceneViewPreferences';
-import { getAssetApi } from '@/modules/Library/Asset/init';
-import { SceneApiError } from '@/modules/Roleplay/Scene/Service/SceneApiError';
 import { SceneDraftMapper } from '@/modules/Roleplay/Scene/Service/SceneDraftMapper';
 import { sceneWallService } from '@/modules/Roleplay/Scene/Service/Instance/sceneWallService';
 import { sceneWallGraphService } from '@/modules/Roleplay/Scene/Service/Instance/sceneWallGraphService';
@@ -40,11 +37,6 @@ import {
   sceneFootprintLocalPoint,
   sceneSilhouetteLocalPoint,
 } from '@/modules/Roleplay/Scene/Service/SceneDecorFootprint';
-import {
-  sceneObjectMeta,
-  sceneObjectTemplateOf,
-  sceneObjectTemplateProps,
-} from '@/modules/Roleplay/Scene/Service/SceneObjectTemplate';
 
 /** Ручка холста, которой пользуется оболочка редактора. */
 interface SceneCanvasHandle {
@@ -63,15 +55,6 @@ export function useSceneEditor(document: SceneEditorDocument) {
   const tool = ref<SceneTool>('select');
   /** Обводка основания выбранного декора: клики собираются в полигон. */
   const outlineTarget = ref<SceneDecorZone | null>(null);
-  /** Сохранение декора как объекта библиотеки. */
-  const objectSaveOpen = ref(false);
-  /** Выбор готового объекта из библиотеки. */
-  const objectApplyOpen = ref(false);
-  /** Готовые объекты палитры и объект, ждущий клика по карте. */
-  const objectList = ref<AssetItem[]>([]);
-  const objectListLoading = ref(false);
-  const objectListError = ref<string | null>(null);
-  const pendingObject = ref<AssetItem | null>(null);
   const viewport = ref<SceneViewport | null>(null);
   const boardPanelKey = ref(0);
   const openPanels = ref<string[]>(['board']);
@@ -156,6 +139,26 @@ export function useSceneEditor(document: SceneEditorDocument) {
   const selectedElement = computed(() =>
     selection.value.length === 1 ? (state.selectedElements.value[0] ?? null) : null,
   );
+  const {
+    objectSaveOpen,
+    objectApplyOpen,
+    objectList,
+    objectListLoading,
+    objectListError,
+    pendingObject,
+    objectTemplate,
+    objectMeta,
+    objectFileId,
+    objectSuggestedName,
+    startSaveObject,
+    startApplyObject,
+    onObjectSaved,
+    loadObjects,
+    pickObject,
+    cancelObject,
+    placeObject,
+    onObjectPicked,
+  } = useSceneObjectPalette({ document, state, draft, activeBoard, selectedElement, tool, error, notice });
   const {
     actors: previewActorList,
     selectedId: previewSelectedId,
@@ -705,158 +708,6 @@ export function useSceneEditor(document: SceneEditorDocument) {
   function cornerZone(zone: SceneDecorZone): void {
     if (selectedElement.value === null) return;
     state.cornerZone(selectedElement.value.id, zone);
-  }
-
-  /** Шаблон выбранного декора: снимок основания, силуэта и скорости. */
-  const objectTemplate = computed(() =>
-    selectedElement.value === null ? null : sceneObjectTemplateOf(selectedElement.value, draft.value.resolution),
-  );
-  const objectMeta = computed(() => (objectTemplate.value === null ? null : sceneObjectMeta(objectTemplate.value)));
-  const objectFileId = computed(() => selectedElement.value?.assetPublicId ?? null);
-  const objectSuggestedName = computed(() => {
-    const label = selectedElement.value?.props.label?.trim() ?? '';
-
-    return label === '' ? 'Объект' : label;
-  });
-
-  /** Открывает диалог сохранения объекта. */
-  function startSaveObject(): void {
-    if (selectedElement.value === null) return;
-    if (selectedElement.value.assetPublicId === null) {
-      error.value = 'У декора нет ассета: сначала выберите спрайт';
-
-      return;
-    }
-
-    error.value = null;
-    objectSaveOpen.value = true;
-  }
-
-  /** Открывает библиотеку готовых объектов. */
-  function startApplyObject(): void {
-    if (selectedElement.value === null) return;
-    error.value = null;
-    objectApplyOpen.value = true;
-  }
-
-  function onObjectSaved(item: AssetItem): void {
-    notice.value = `Объект «${item.name}» сохранён в библиотеку`;
-    void loadObjects();
-  }
-
-  /**
-   * Готовые объекты коллекции декора.
-   *
-   * Палитра показывает и общие, и личные записи: объект — это шаблон, а не
-   * файл, поэтому делить его по владельцу незачем. Библиотека отдаёт только
-   * записи с `meta`, без шаблона ставить нечего.
-   */
-  async function loadObjects(): Promise<void> {
-    objectListLoading.value = true;
-    objectListError.value = null;
-    try {
-      const collection = SCENE_ASSET_COLLECTIONS.decor;
-      const [personal, shared] = await Promise.all([
-        getAssetApi().findPage({
-          collectionModule: collection.module,
-          collectionCode: collection.code,
-          scope: 'personal',
-          hasMeta: true,
-          limit: 100,
-          offset: 0,
-        }),
-        getAssetApi().findPage({
-          collectionModule: collection.module,
-          collectionCode: collection.code,
-          scope: 'shared',
-          hasMeta: true,
-          limit: 100,
-          offset: 0,
-        }),
-      ]);
-      objectList.value = [...personal.items, ...shared.items].sort((left, right) =>
-        left.name.localeCompare(right.name, 'ru'),
-      );
-    } catch (caught) {
-      objectListError.value =
-        caught instanceof SceneApiError ? caught.message : 'Не удалось загрузить объекты библиотеки';
-    } finally {
-      objectListLoading.value = false;
-    }
-  }
-
-  /** Вооружает постановку выбранным объектом. */
-  function pickObject(item: AssetItem): void {
-    if (sceneObjectTemplateProps(item.meta, draft.value.resolution) === null) {
-      error.value = `У ассета «${item.name}» нет шаблона объекта`;
-
-      return;
-    }
-
-    pendingObject.value = item;
-    tool.value = 'decor';
-    error.value = null;
-    notice.value = `Клик по карте поставит «${item.name}»; Esc — отмена`;
-  }
-
-  /** Снимает вооружённую постановку. */
-  function cancelObject(): void {
-    pendingObject.value = null;
-    if (tool.value === 'decor') {
-      tool.value = 'select';
-    }
-
-    notice.value = null;
-  }
-
-  /** Ставит объект в точку карты: спрайт и физика одним шагом истории. */
-  function placeObject(item: AssetItem, point: ScenePoint): void {
-    const definition = document.tools.find((entry) => entry.id === 'decor');
-    const props = sceneObjectTemplateProps(item.meta, draft.value.resolution);
-    const board = activeBoard.value;
-    if (definition === undefined || props === null || board === null) {
-      cancelObject();
-
-      return;
-    }
-
-    const shape: SceneShape = {
-      type: 'point',
-      x: Math.min(board.boundWidth, Math.max(0, Math.round(point[0]))),
-      y: Math.min(board.boundHeight, Math.max(0, Math.round(point[1]))),
-    };
-
-    state.beginEdit();
-    const elementId = state.createElement(definition, shape, props);
-    if (elementId !== null && item.filePublicId !== null) {
-      state.setElementAsset(elementId, item.filePublicId, item.contentBox ?? null);
-    }
-    state.endEdit();
-
-    pendingObject.value = null;
-    tool.value = 'select';
-    notice.value = `Объект «${item.name}» поставлен`;
-  }
-
-  /** Применяет шаблон объекта: спрайт и физику одним шагом истории. */
-  function onObjectPicked(item: AssetItem): void {
-    const element = selectedElement.value;
-    if (element === null) return;
-    const props = sceneObjectTemplateProps(item.meta, draft.value.resolution);
-    if (props === null) {
-      error.value = `У ассета «${item.name}» нет шаблона объекта`;
-
-      return;
-    }
-
-    state.beginEdit();
-    state.updateElementProps(element.id, { ...element.props, ...props });
-    if (item.filePublicId !== null) {
-      state.setElementAsset(element.id, item.filePublicId, item.contentBox ?? null);
-    }
-    state.endEdit();
-    error.value = null;
-    notice.value = `Объект «${item.name}» применён`;
   }
 
   /** Начало перетаскивания: один шаг истории. */
