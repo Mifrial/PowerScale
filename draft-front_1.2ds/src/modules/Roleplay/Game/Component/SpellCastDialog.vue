@@ -669,11 +669,13 @@ const upgradeHints = computed<Record<string, string>>(() => {
       const source = borrowSources.value.find((row) => row.key === sourceKey);
       const cost = spellCastUpgradeService.borrowCost(usedPower.value, steps, actionPointCost.value, turnApMax.value);
       const price =
-        cost > 0
-          ? `Цена: ${steps > 0 ? cost / steps : 0} маны за шаг, всего ${cost}${
-              source ? ` из ${source.mana}, останется ${Math.max(0, source.mana - cost)}` : ''
-            }.`
-          : 'Цена недоступна: нужны ОД и лимит хода.';
+        steps === 0
+          ? 'Шагов нет.'
+          : cost > 0
+            ? `Цена: ${cost / steps} маны за шаг, всего ${cost}${
+                source ? ` из ${source.mana}, останется ${Math.max(0, source.mana - cost)}` : ''
+              }.`
+            : 'Цена недоступна: нужны ОД и лимит хода.';
       hint = [effect, price].filter(Boolean).join('. ');
     }
     if (hint) hints[option.ruleCode] = hint;
