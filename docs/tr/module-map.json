@@ -2675,7 +2675,8 @@
                 "Roleplay/Character",
                 "Roleplay/Mechanic",
                 "Roleplay/Rule",
-                "Roleplay/RuleSpace"
+                "Roleplay/RuleSpace",
+                "Roleplay/Scene"
             ],
             "dependedOnBy": [
                 "Roleplay/Bestiary"
@@ -2685,7 +2686,7 @@
                     "path": "docs/tr/game-battleground-plan-01-freeform.md",
                     "title": "План: `freeform`-срез battleground",
                     "kind": "plan",
-                    "state": "ПЛАН",
+                    "state": "В РАБОТЕ",
                     "date": "2026-11-28",
                     "hasStatus": true
                 },
@@ -4377,6 +4378,8 @@
             "ports": [
                 "Mifrial\\Roleplay\\Scene\\Service\\SceneCatalogHttp",
                 "Mifrial\\Roleplay\\Scene\\Service\\SceneSaveHttp",
+                "Mifrial\\Roleplay\\Scene\\Interface\\Service\\ISceneDetails",
+                "Mifrial\\Roleplay\\Scene\\Interface\\Service\\ISceneViews",
                 "Mifrial\\Roleplay\\Scene\\Action\\FindScenePageAction",
                 "Mifrial\\Roleplay\\Scene\\Action\\GetSceneAction",
                 "Mifrial\\Roleplay\\Scene\\Action\\ArchiveSceneAction",
@@ -4425,6 +4428,31 @@
                     "name": "ISceneElementKindPolicy",
                     "path": "Interface/ISceneElementKindPolicy.php",
                     "summary": "Политика допустимых типов элементов сцены."
+                },
+                {
+                    "name": "ISceneBoardRecord",
+                    "path": "Interface/Record/ISceneBoardRecord.php",
+                    "summary": "Поле сцены в объёме, нужном представлению и копированию."
+                },
+                {
+                    "name": "ISceneElementRecord",
+                    "path": "Interface/Record/ISceneElementRecord.php",
+                    "summary": "Элемент сцены в объёме, нужном представлению и копированию."
+                },
+                {
+                    "name": "ISceneEnclosureRecord",
+                    "path": "Interface/Record/ISceneEnclosureRecord.php",
+                    "summary": "Вложение поля сцены в объёме, нужном представлению и копированию."
+                },
+                {
+                    "name": "ISceneDetails",
+                    "path": "Interface/Service/ISceneDetails.php",
+                    "summary": "Чтение полного снимка локации для других модулей."
+                },
+                {
+                    "name": "ISceneViews",
+                    "path": "Interface/Service/ISceneViews.php",
+                    "summary": "JSON-представление общих частей локации и игровой сцены."
                 }
             ],
             "readme": false,
@@ -4435,7 +4463,9 @@
                 "Core/User",
                 "Library/Asset"
             ],
-            "dependedOnBy": [],
+            "dependedOnBy": [
+                "Roleplay/Game"
+            ],
             "plans": [
                 {
                     "path": "docs/tr/scene-renderer.md",

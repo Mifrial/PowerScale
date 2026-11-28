@@ -221,7 +221,7 @@
 
 ## Зависимости
 
-- **Зависит от:** [Core/Event](../Core/Event.md), [Core/File](../Core/File.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md), [Messages/Chat](../Messages/Chat.md), [Roleplay/Bestiary](Bestiary.md), [Roleplay/Character](Character.md), [Roleplay/Mechanic](Mechanic.md), [Roleplay/Rule](Rule.md), [Roleplay/RuleSpace](RuleSpace.md)
+- **Зависит от:** [Core/Event](../Core/Event.md), [Core/File](../Core/File.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md), [Messages/Chat](../Messages/Chat.md), [Roleplay/Bestiary](Bestiary.md), [Roleplay/Character](Character.md), [Roleplay/Mechanic](Mechanic.md), [Roleplay/Rule](Rule.md), [Roleplay/RuleSpace](RuleSpace.md), [Roleplay/Scene](Scene.md)
 - **От него зависят:** [Roleplay/Bestiary](Bestiary.md)
 
 ## События
@@ -232,7 +232,7 @@
 
 | Документ | Тип | Состояние | Дата |
 |---|---|---|---|
-| [game-battleground-plan-01-freeform.md](../../game-battleground-plan-01-freeform.md) | план | `~ПЛАН~` | 2026-11-28 |
+| [game-battleground-plan-01-freeform.md](../../game-battleground-plan-01-freeform.md) | план | `~В РАБОТЕ~` | 2026-11-28 |
 | [game-plan-49-mass-npc-translate.md](../../game-plan-49-mass-npc-translate.md) | план | `~В РАБОТЕ~` | 2026-11-20 |
 | [game-roadmap.md](../../game-roadmap.md) | план | `~В РАБОТЕ~` | 2026-10-05 |
 | [game-plan-01.md](../../game-plan-01.md) | план | `~ЧАСТИЧНО~` | 2026-10-04 |

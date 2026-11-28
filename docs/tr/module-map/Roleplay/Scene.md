@@ -16,6 +16,8 @@
 
 - `Mifrial\Roleplay\Scene\Service\SceneCatalogHttp`
 - `Mifrial\Roleplay\Scene\Service\SceneSaveHttp`
+- `Mifrial\Roleplay\Scene\Interface\Service\ISceneDetails`
+- `Mifrial\Roleplay\Scene\Interface\Service\ISceneViews`
 - `Mifrial\Roleplay\Scene\Action\FindScenePageAction`
 - `Mifrial\Roleplay\Scene\Action\GetSceneAction`
 - `Mifrial\Roleplay\Scene\Action\ArchiveSceneAction`
@@ -36,11 +38,16 @@
 - `Interface/IElementPropsNormalizer.php` — Нормализатор свойств одного типа элемента сцены.
 - `Interface/ISceneDocumentStore.php` — Хранилище снимка документа сцены.
 - `Interface/ISceneElementKindPolicy.php` — Политика допустимых типов элементов сцены.
+- `Interface/Record/ISceneBoardRecord.php` — Поле сцены в объёме, нужном представлению и копированию.
+- `Interface/Record/ISceneElementRecord.php` — Элемент сцены в объёме, нужном представлению и копированию.
+- `Interface/Record/ISceneEnclosureRecord.php` — Вложение поля сцены в объёме, нужном представлению и копированию.
+- `Interface/Service/ISceneDetails.php` — Чтение полного снимка локации для других модулей.
+- `Interface/Service/ISceneViews.php` — JSON-представление общих частей локации и игровой сцены.
 
 ## Зависимости
 
 - **Зависит от:** [Core/File](../Core/File.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md), [Library/Asset](../Library/Asset.md)
-- **От него зависят:** —
+- **От него зависят:** [Roleplay/Game](Game.md)
 
 ## События
 

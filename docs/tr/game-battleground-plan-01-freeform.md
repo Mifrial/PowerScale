@@ -1,8 +1,8 @@
 # План: `freeform`-срез battleground
 
-**Статус:** ~ПЛАН~, 2026-11-28 — решения Фазы 0 и развилок закрыты; код не начат.
-**Реализация:** ~НИГДЕ~ — только план.
-**Опираться на:** ~PHP~ (`Core/SmartTable`, `GameRepository`, `GameNpcRepository` с CAS, `GamePermissionKeys`, `GameBattleAccess`, `GameBattleMutator`/`GameBattleParticipantTable`, `GameCommandTable`/`GameCommandRepository`, `GameDelivery`/`GameDeliverySync`, `SceneDetailService`, `SceneSaveValidator`, `SceneElementValidator`, `SceneViewAssembler`), ~МОК~ (`MockGameState`, `mockSceneApi`, `MockGameRealtimePortImplementation`), ~НЕ ОСНОВА~ (текущий preview-режим Scene как runtime-контракт; 8-байтовая occupancy-клетка до проверки; текущий `SceneObjectTemplate` как достаточная модель составного объекта).
+**Статус:** ~В РАБОТЕ~, 2026-11-28 — шаги 1–4 сделаны; дальше `deploy_zone` и `GameDocumentStore`.
+**Реализация:** ~PHP~ — общий редактор, политика kind’ов, схема сцены, копия/запись/представление; ~VUE~ и ~МОК~ — шаги 10+.
+**Опираться на:** ~PHP~ (`Core/SmartTable`, `GameRepository`, `GameNpcRepository` с CAS, `GamePermissionKeys`, `GameAccess`, `GameBattleMutator`/`GameBattleParticipantTable`, `GameCommandTable`/`GameCommandRepository`, `GameDelivery`/`GameDeliverySync`, `SceneDetailService`, `SceneSaveValidator`, `SceneElementValidator`, `SceneViewAssembler`), ~МОК~ (`MockGameState`, `mockSceneApi`, `MockGameRealtimePortImplementation`), ~НЕ ОСНОВА~ (текущий preview-режим Scene как runtime-контракт; 8-байтовая occupancy-клетка до проверки; текущий `SceneObjectTemplate` как достаточная модель составного объекта).
 
 Канон: [`battleground-system.md`](battleground-system.md), [`battlegroundLockedDecisions.md`](../specs/battlegroundLockedDecisions.md), [`scene-system.md`](scene-system.md) §«Контракт копирования в Game».
 
@@ -278,6 +278,24 @@ Mount-тесты по правилам фронтенда не пишем; но�
 - `game_battle.scene_id` — nullable reference на `game_scene` с `setNull`.
 - Таблицы подключены к `GameModuleSetup`, MySQL-фикстуре и списку сноса.
 - Контракты записи и HTTP — шаги 4–5.
+
+### 5.5 Статус шага 4
+
+**Статус:** ~СДЕЛАНО~, 2026-11-28; реализация ~PHP~.
+
+- `GameSceneCopy` копирует локацию в независимую сцену `draft`: сохраняет
+  `source_location_id`/`source_version`, переносит поля, элементы и вложения,
+  пересобирает ссылки `target_board_id` и `parent/child_board_id`.
+- `GameSceneWriter` пишет нормализованный снимок геометрии, удаляет пропавшие
+  строки и поднимает `geometry_version` с CAS.
+- `GameSceneViewAssembler` отдаёт camelCase; поля, элементы и вложения идут
+  через `SceneViewAssembler::filesForRecords`/`assembleBoard/Element/Enclosure`.
+- В `Scene` добавлены порты `ISceneDetails`/`ISceneViews` и общие интерфейсы
+  записей `ISceneBoardRecord`/`ISceneElementRecord`/`ISceneEnclosureRecord`;
+  `GameBattleAccess` переименован в `GameAccess`.
+- `GameScenePortFactory` собирает сервисы; HTTP и SSE — шаги 6–9.
+- `GameSceneCopyMysqlTest` проверяет копию, независимость от исходной локации,
+  запись геометрии и конфликт устаревшей версии.
 
 ## 6. Kind policy и `deploy_zone`
 
