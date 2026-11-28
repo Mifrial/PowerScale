@@ -1,4 +1,5 @@
+import type { UnwrapNestedRefs } from 'vue';
 import type { useSceneEditor } from '@/modules/Roleplay/Scene/Composables/useSceneEditor';
 
-/** Состояние и операции общего редактора сцены. */
-export type SceneEditorController = ReturnType<typeof useSceneEditor>;
+/** Реактивное состояние и операции общего редактора сцены. */
+export type SceneEditorController = UnwrapNestedRefs<ReturnType<typeof useSceneEditor>>;
