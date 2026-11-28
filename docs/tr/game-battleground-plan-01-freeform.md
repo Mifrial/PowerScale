@@ -1,484 +1,521 @@
 # План: `freeform`-срез battleground
 
-**Статус:** ~ПЛАН~, 2026-11-27 — решения Фазы 0 закрыты; код не начат.
+**Статус:** ~ПЛАН~, 2026-11-28 — решения Фазы 0 и развилок закрыты; код не начат.
 **Реализация:** ~НИГДЕ~ — только план.
-**Опираться на:** ~PHP~ (`Core/SmartTable`, `GameRepository`, `GameNpcRepository` с CAS, `GamePermissionKeys`, `GameBattleAccess`, `GameCommandTable`/`GameCommandRepository`, `GameDelivery`/`GameDeliverySync`, `SceneDetailService`/`SceneViewAssembler`), ~МОК~ (`MockGameState`, `mockSceneApi`, `MockGameRealtimePortImplementation`), ~НЕ ОСНОВА~ (текущий preview-режим Scene как runtime-контракт; 8-байтовая occupancy-клетка до проверки).
+**Опираться на:** ~PHP~ (`Core/SmartTable`, `GameRepository`, `GameNpcRepository` с CAS, `GamePermissionKeys`, `GameBattleAccess`, `GameBattleMutator`/`GameBattleParticipantTable`, `GameCommandTable`/`GameCommandRepository`, `GameDelivery`/`GameDeliverySync`, `SceneDetailService`, `SceneSaveValidator`, `SceneElementValidator`, `SceneViewAssembler`), ~МОК~ (`MockGameState`, `mockSceneApi`, `MockGameRealtimePortImplementation`), ~НЕ ОСНОВА~ (текущий preview-режим Scene как runtime-контракт; 8-байтовая occupancy-клетка до проверки; текущий `SceneObjectTemplate` как достаточная модель составного объекта).
 
-Канон: [`battleground-system.md`](battleground-system.md), [`battlegroundLockedDecisions.md`](../specs/battlegroundLockedDecisions.md), [`scene-system.md`](scene-system.md) §«Контракт копирования в Game». Решения Фазы 0 — в первых двух документах.
+Канон: [`battleground-system.md`](battleground-system.md), [`battlegroundLockedDecisions.md`](../specs/battlegroundLockedDecisions.md), [`scene-system.md`](scene-system.md) §«Контракт копирования в Game».
 
 ## 1. Цель и границы
 
-Первый вертикальный срез `freeform`:
+Первый вертикальный срез `freeform` — **редактируемая игровая сцена**:
 
-1. Ведущий копирует `SceneLocation` в игру и получает независимый `GameScene`.
-2. Игра помнит сцену и токены, переживает reload.
-3. Игроки и ведущий видят battlemap и двигают доступные токены.
-4. Права, версия и фильтрация скрытого — на сервере.
-5. Изменения приходят другим клиентам по SSE.
+1. Ведущий копирует `SceneLocation` в игру и получает `GameScene` в статусе `draft`.
+2. `GameScene` редактируется как локация: геометрия, поля, элементы, вложения.
+3. Дополнительно ведущий ставит фигуры NPC/объектов и рисует зоны развёртывания.
+4. Ведущий выбирает состав сцены (как состав инициативы) и запускает подготовку.
+5. Игроки расставляют своих персонажей в зонах; ведущий доводит NPC.
+6. После подготовки стартует сцена или бой; позиции, права, версия и SSE — на сервере.
+7. Во время сцены ведущий может добавить NPC/персонажа/объект; это идёт через общий слой фигур.
 
-`GameScene` — **сущность внутри `Roleplay/Game`**, не отдельный модуль. Права,
-версия, SSE и ход общие с игрой. `Roleplay/Scene` — authoring-слой и read-only
-источник копирования; зависимость только `Game → Scene`.
+`GameScene` — **сущность внутри `Roleplay/Game`**, не отдельный модуль. `Roleplay/Scene` — authoring-слой и источник копирования; зависимость только `Game → Scene`.
 
-**Не входит в срез:**
+**Не входит в первый срез:**
 
 - occupancy-блоб, navmesh, LOS, туман, `mapVis`;
-- маршрут и ОД, проверка препятствий и footprint;
+- маршрут и ОД, проверка дистанции/фланга;
+- составные части телеги (настил/перила/обзор) — второй шаг;
+- авторский редактор шаблонов объектов — позже;
+- split scenes (разные персонажи на разных сценах) — позже;
 - `assisted`-политика и переход `freeform → assisted`;
-- cover, факелы, стекло, `InstanceLayer` леса;
-- редактирование геометрии `GameScene` после копирования;
 - шаринг локаций и публичная видимость.
 
-## 2. Инварианты
+## 2. Модель сцены
 
-- `GameScene` — независимый snapshot; правка `SceneLocation` после копирования
-  игру не меняет.
-- Перемещение в `freeform` мгновенное: один drag — одна команда на drop.
-- Позиция токена — `{boardId, x, y, supportId?, altitude}`; в `freeform`
-  `supportId` и `altitude` не проверяются, но поля есть сразу.
-- Структурные мутации несут версию сцены; перемещение токена — версию токена.
-- Скрытые токены не уходят игроку; фильтрация на сервере, не в клиенте.
-- Копирование и `seedTokens` не строят occupancy/navmesh.
-- `Scene` не импортирует `Game`.
+### 2.1 Статусы
 
-## 3. Модель данных PHP
+| Статус | Что происходит |
+|---|---|
+| `draft` | ведущий редактирует геометрию, ставит NPC/объекты, рисует зоны |
+| `preparing` | ведущий выбрал состав; игроки расставляют своих в зонах, ведущий доводит NPC |
+| `active` | расстановка закончена; идёт freeform-сцена или бой |
+| `finished` | сцена завершена, только чтение |
 
-Новые таблицы — в `www/mifrial/modules/Roleplay/Game/Table/`. Ссылки на
-`Scene`-таблицы **не** объявляются: `source_*` — обычные `IntField`, чтобы не
-тянуть DDL `scene_*` в схему Game. Внутри Game ссылки — `ReferenceField`.
+Переходы: `draft → preparing → active → finished`. Возврат `preparing → draft` и `active → preparing` — только ведущий, с явным подтверждением.
 
-### 3.1 `game_scene`
+### 2.2 Три версии
+
+- `geometry_version` — геометрия и зоны; растёт на `sceneSave`.
+- `state_version` — статус, состав сцены; растёт на `setPhase`, `setRoster`, `addPiece`/`removePiece`.
+- `piece.version` — позиция, видимость, состояние фигуры; растёт на `movePiece`, `setPieceVisibility`, `setPieceState`.
+
+`setCurrent` **не** меняет ни одну версию сцены: это указатель игры на текущую сцену, а не изменение её содержимого.
+
+### 2.3 Одна текущая сцена
+
+У игры несколько сцен, ровно одна `is_current`. Split scenes не поддерживаем в первом срезе; `game_piece.scene_id` уже позволяет позже добавить `game_scene_participant` без миграции фигур.
+
+## 3. Границы Scene ↔ Game
+
+- `Scene` **не импортирует** `Game`; `Game` импортирует `Scene` — канон `Game → Scene`.
+- Общие контракты живут в `Scene`:
+  - `SceneEditorDocument` — `load`, `saveGeometry`, `capabilities`, `tools`, `kindPolicy`;
+  - `SceneEditorSurface` — canvas, toolbar, board tabs, settings slots;
+  - `SceneElementKindPolicy` — допустимые kind’ы, shape’ы и нормализация props;
+  - `SceneDocumentStore` — абстракция записи снимка (локация или игра).
+- `Game` реализует:
+  - `GameEditorDocument` (через `GameSceneApi`);
+  - `GameElementKindPolicy` (добавляет `deploy_zone`);
+  - `GameDocumentStore` (таблицы `game_scene_*`);
+  - `GameSceneViewAssembler`, `GameSceneHttp`, `GameScenePortFactory`.
+- `SceneElementValidator` получает политику в конструкторе; `ScenePortFactory` передаёт локационную, `GameScenePortFactory` — игровую. Так `Scene` не знает `deploy_zone`.
+- `SceneSaveWriter` обобщается до `SceneDocumentWriter` над `SceneDocumentStore`; локационное поведение не меняется, игровое — второй адаптер.
+
+## 4. Общий редактор
+
+Сейчас `SceneEditorPage.vue` — 2099 строк с прямыми вызовами `getSceneApi()`. Выносим оболочку.
+
+### 4.1 Слои
+
+| Слой | Ответственность |
+|---|---|
+| `SceneEditorDocument` | загрузка/сохранение геометрии, версия, capabilities, tools, kind policy |
+| `useSceneEditor` | черновик, инструмент, выделение, клавиатура, conflict/save flow |
+| `SceneEditorSurface` | `SceneCanvas`, `SceneToolbar`, `SceneBoardTabs`, `SceneElementSettings`, conflict dialog |
+| `LocationEditorDocument` | `getSceneApi()` / `scene.save`; инструменты локации |
+| `GameEditorDocument` | `GameSceneApi` / `game.sceneSave`; инструменты игры; фигуры отдельно |
+
+`SceneEditorSurface` не знает про `GameScene` и `game_piece`. Игровые панели приходят слотами:
+`GameSceneSettings` (статус/политика), `GameSceneRosterPanel`, `GamePieceSettings`,
+`DeployZoneSettings`.
+
+### 4.2 Инструменты
+
+- Базовые — `SCENE_TOOLS` без изменений.
+- Игровые — `GAME_SCENE_TOOLS`: `piece` (поставить NPC/объект), `deploy-zone` (полигон).
+- `SceneToolDefinition` получает `target: 'element' | 'piece' | 'mode'`, чтобы
+  `SceneEditorSurface` не разбирал игровые id.
+- `SceneTool` расширяется до `SceneTool | GameSceneTool`; `SceneCanvas` обрабатывает
+  только геометрию, игровые инструменты — адаптер через `@point`/`@pick`.
+
+### 4.3 Сохранение
+
+- Геометрия и зоны — полный снимок `game.sceneSave` с `expectedGeometryVersion`.
+- Фигуры — отдельные команды (`setRoster`, `addPiece`, `movePiece`, …).
+- Ход игрока **не** тащит геометрию и не конфликтует по `geometryVersion`.
+- Undo/redo — только геометрия; действия фигур — отдельная история позже.
+
+### 4.4 Порядок рефакторинга
+
+1. Вынести `useSceneEditor` из страницы, поведение не менять.
+2. Вынести `SceneEditorSurface`, Location-адаптер; тесты локаций зелёные.
+3. Ввести `SceneEditorDocument` и `SceneElementKindPolicy`.
+4. Добавить `GameEditorDocument`, `game.sceneSave`, game-инструменты и панели.
+5. Добавить фигуры, зоны, фазы.
+
+## 5. Данные PHP
+
+Новые таблицы — `www/mifrial/modules/Roleplay/Game/Table/`. Внутри Game —
+`ReferenceField`; ссылки на `Scene`-таблицы — обычные `IntField`.
+
+### 5.1 `game_scene`
 
 `GameSceneTable`:
 
 | Поле | Тип | Заметки |
 |---|---|---|
 | `id` | `IdField` | |
-| `game_id` | `ReferenceField` → `GameTable` | обязательное |
-| `source_location_id` | `IntField` | id `SceneLocation`, без FK |
-| `source_version` | `IntField` | версия локации на момент копии |
+| `game_id` | `ReferenceField` → `GameTable` | |
+| `source_location_id` | `IntField` | без FK |
+| `source_version` | `IntField` | |
 | `name` | `StringField(255)` | |
 | `description` | `TextField` | |
 | `resolution` | `IntField` | default `64`, `1…1024` |
-| `schema_version` | `IntField` | default `1`, `1…1000` |
-| `lighting` | `StringField(16)` | `day\|dusk\|night`, default `day` |
-| `weather` | `StringField(16)` | `none\|rain`, default `none` |
-| `battleground_policy` | `StringField(16)` | default `freeform`; в срезе только он |
-| `is_current` | `BoolField` | default `false`; ровно одна на игру |
+| `schema_version` | `IntField` | default `1` |
+| `lighting` | `StringField(16)` | `day\|dusk\|night` |
+| `weather` | `StringField(16)` | `none\|rain` |
+| `battleground_policy` | `StringField(16)` | `freeform` в срезе |
+| `status` | `StringField(16)` | `draft\|preparing\|active\|finished` |
+| `geometry_version` | `IntField` | default `1` |
+| `state_version` | `IntField` | default `1` |
+| `is_current` | `BoolField` | default `false` |
 | `is_enabled` | `BoolField` | default `true` |
-| `version` | `IntField` | default `1`; версия сцены |
-| `created_at`/`updated_at` | `DateTimeField` | `DateTimeNow::instance()` |
-
-### 3.2 `game_scene_board`
-
-`GameSceneBoardTable`:
-
-| Поле | Тип | Заметки |
-|---|---|---|
-| `id` | `IdField` | |
-| `scene_id` | `ReferenceField` → `GameSceneTable` | |
-| `source_board_id` | `IntField` | id `SceneBoard` |
-| `name` | `StringField(255)` | |
-| `sort_order` | `IntField` | default `0` |
-| `base_file_id` | `IntField` | nullable |
-| `base_file_width`/`base_file_height` | `IntField` | default `0` |
-| `bound_width`/`bound_height` | `IntField` | default `0` |
-| `occupancy_cell` | `IntField` | при копировании `resolution / 4` |
-| `z_quantum` | `IntField` | при копировании равен `occupancy_cell` |
-| `grid_step` | `IntField` | default `0` |
-| `created_at` | `DateTimeField` | |
-
-### 3.3 `game_scene_element`
-
-`GameSceneElementTable`:
-
-| Поле | Тип | Заметки |
-|---|---|---|
-| `id` | `IdField` | |
-| `board_id` | `ReferenceField` → `GameSceneBoardTable` | |
-| `source_element_id` | `IntField` | id `SceneElement` |
-| `kind` | `StringField(32)` | `support\|obstacle\|opening\|terrain\|decor\|marker` |
-| `shape` | `JsonField` | обязательное |
-| `props` | `JsonField` | default `[]` |
-| `sort_order` | `IntField` | default `0` |
-| `target_board_id` | `IntField` | nullable, id уже нового поля |
-| `asset_file_id` | `IntField` | nullable |
-| `created_at` | `DateTimeField` | |
-
-### 3.4 `game_scene_enclosure`
-
-`GameSceneEnclosureTable`:
-
-| Поле | Тип | Заметки |
-|---|---|---|
-| `id` | `IdField` | |
-| `scene_id` | `ReferenceField` → `GameSceneTable` | |
-| `parent_board_id` | `IntField` | id нового поля |
-| `child_board_id` | `IntField` | id нового поля |
-| `footprint` | `JsonField` | обязательное |
-| `elevation` | `IntField` | default `0` |
-| `label` | `StringField(255)` | default `''` |
-| `sort_order` | `IntField` | default `0` |
-| `created_at` | `DateTimeField` | |
-
-### 3.5 `game_token`
-
-`GameTokenTable`:
-
-| Поле | Тип | Заметки |
-|---|---|---|
-| `id` | `IdField` | |
-| `scene_id` | `ReferenceField` → `GameSceneTable` | |
-| `board_id` | `IntField` | id нового поля |
-| `actor_kind` | `StringField(16)` | `character\|npc\|decor` |
-| `actor_id` | `IntField` | nullable; id `game_character`/`game_npc` |
-| `label` | `StringField(255)` | default `''` |
-| `x`/`y` | `IntField` | единицы сцены, `0…bound` |
-| `facing` | `IntField` | `0…359`, default `0` |
-| `radius` | `IntField` | default `32`, `1…` |
-| `height` | `IntField` | nullable |
-| `tint` | `IntField` | nullable |
-| `support_id` | `IntField` | nullable; в `freeform` не проверяется |
-| `altitude` | `IntField` | default `0` |
-| `is_hidden` | `BoolField` | default `false` |
-| `version` | `IntField` | default `1`; версия токена для CAS |
+| `allow_blocked_placement` | `BoolField` | default `false` |
 | `created_at`/`updated_at` | `DateTimeField` | |
 
-## 4. Схема и setup
+### 5.2 `game_scene_board`, `game_scene_element`, `game_scene_enclosure`
 
-- `Schema/GameSceneSchema.php` — `getTableClasses()` возвращает пять таблиц в
-  порядке зависимостей: `game_scene`, `game_scene_board`,
-  `game_scene_element`, `game_scene_enclosure`, `game_token`.
-- `Setup/AlignGameSceneColumnsStep.php` — по образцу
-  `AlignGameBattleColumnsStep`: `open(...)->schema()->forceUpdateTable()`,
-  ошибки DDL → `KernelException('SETUP_FAILED', ...)`.
-- `Setup/GameModuleSetup.php` — добавить `GameSceneSchema::getTableClasses()` в
-  `getTableClasses()` и `new AlignGameSceneColumnsStep(...)` в `getDataSteps()`.
-- Отдельного SQL-файла нет: DDL через SmartTable, как у остальных таблиц Game.
+Повторяют `scene_board`/`scene_element`/`scene_enclosure`:
 
-## 5. Порты и чтение Scene
+- `game_scene_board`: `scene_id`, `source_board_id`, `name`, `sort_order`,
+  `base_file_id`, `base_file_width/height`, `bound_width/height`,
+  `occupancy_cell`, `z_quantum`, `grid_step`, `created_at`.
+- `game_scene_element`: `board_id`, `source_element_id`, `kind`, `shape`, `props`,
+  `sort_order`, `target_board_id`, `asset_file_id`, `created_at`.
+- `game_scene_enclosure`: `scene_id`, `parent_board_id`, `child_board_id`,
+  `footprint`, `elevation`, `label`, `sort_order`, `created_at`.
 
-Копирование читает `SceneDetail` через новый порт Scene-модуля.
+### 5.3 `game_piece`
 
-### 5.1 Scene-модуль
+Единая таблица фигур; заменяет ранний `game_token`.
 
-- `Interface/Service/ISceneSnapshots.php`:
-  - `loadForCopy(RequestActor $actor, int $locationId): SceneDetail;`
-- `Service/SceneSnapshots.php` — обёртка над `SceneDetailService::load`; так
-  доступ к локации проверяется её же правилами (`scene.view`, владелец,
-  `scene.view_all`).
-- `ScenePortFactory` — метод `createSnapshots(IServiceLocator)`.
-- `Scene/module.config.php` — зарегистрировать `ISceneSnapshots` в `'ports'`.
+| Поле | Тип | Заметки |
+|---|---|---|
+| `id` | `IdField` | |
+| `scene_id` | `ReferenceField` → `GameSceneTable` | |
+| `piece_kind` | `StringField(16)` | `character\|npc\|object\|decor` |
+| `actor_kind` | `StringField(16)` | `character\|npc`, nullable |
+| `actor_id` | `IntField` | nullable; `game_character.id`/`game_npc.id` |
+| `object_template_id` | `IntField` | nullable; asset/template |
+| `object_template_version` | `IntField` | nullable |
+| `object_props` | `JsonField` | nullable; snapshot/override |
+| `label` | `StringField(255)` | default `''` |
+| `board_id` | `IntField` | nullable, пока не размещён |
+| `x`/`y` | `IntField` | nullable, пока не размещён |
+| `facing` | `IntField` | default `0`, `0…359` |
+| `radius` | `IntField` | default `32` |
+| `height` | `IntField` | nullable |
+| `tint` | `IntField` | nullable |
+| `is_placed` | `BoolField` | default `false` |
+| `is_hidden` | `BoolField` | default `false` |
+| `control_mode` | `StringField(16)` | `master\|users\|anyone`, для object/decor |
+| `control_user_ids` | `JsonField` | список userIds |
+| `piece_state` | `JsonField` | HP/груз/открыто — позже |
+| `version` | `IntField` | default `1`, CAS |
+| `created_at`/`updated_at` | `DateTimeField` | |
 
-Ограничение среза: копировать может тот, кому локация видна по правилам Scene
-(владелец или администратор). Шаринг локаций — вне среза.
+Уникальность `(scene_id, actor_kind, actor_id)` для `character`/`npc` проверяется
+сервисом; объекты могут повторяться.
 
-### 5.2 Переиспользование JSON
+## 6. Kind policy и `deploy_zone`
 
-`SceneViewAssembler` уже отдаёт нужные формы. Чтобы не дублировать резолв
-файлов:
+- `SceneElementKindPolicy`:
+  - `kinds(): array<string>`;
+  - `shapes(string $kind): array<string>`;
+  - `normalize(string $kind, array $shape, array $props, string $path): array`.
+- `LocationElementKindPolicy` — шесть текущих kind’ов (`support`, `obstacle`,
+  `opening`, `terrain`, `decor`, `marker`) и текущие shape/props.
+- `GameElementKindPolicy` — те же плюс `deploy_zone`.
+- `SceneElementValidator` получает политику; `self::KINDS`/`self::SHAPES`/
+  `normalizeProps` уходят в политику.
+- `deploy_zone`: shape `polygon` (и, при желании, `rect`); props `label`,
+  `color`, `sortOrder`. Не участвует в surface/nav/vis; используется только
+  для проверки развёртывания и отрисовки в `preparing`.
+- `object` — **базовый** Scene-kind (составной объект), а не игровой: телегу
+  можно ставить и в локации. Игровая политика его не добавляет, Game только
+  интерпретирует как движимую фигуру.
 
-- вынести приватный `fileRecords(SceneDetail)` в публичный
-  `filesForRecords(array $boards, array $elements): array`;
-- `GameSceneViewAssembler` собирает `SceneBoardRecord`,
-  `SceneElementRecord`, `SceneEnclosureRecord` из строк Game и вызывает
-  публичные `assembleBoard()/assembleElement()/assembleEnclosure()`.
+## 7. Шаблон объекта и телега — поэтапно
 
-Так JSON полей, элементов и вложений совпадает с authoring-слоем, а фронт
-переиспользует те же DTO.
+### 7.1 Модель
 
-## 6. Копирование
-
-`Service/GameSceneCopy.php`:
-
-1. `GameBattleAccess::visible()` + `assertOpen()` + `assertWriter()`.
-2. `ISceneSnapshots::loadForCopy($actor, $locationId)`.
-3. В одной транзакции `ISmartTableGateway::transaction()`:
-   - вставить `game_scene` с `source_location_id`/`source_version`,
-     `is_current = true`, `version = 1`;
-   - снять `is_current` у прежней сцены игры;
-   - вставить поля, запомнив `oldId → newId`;
-   - вставить элементы, заменив `targetBoardId` по карте;
-   - вставить enclosure, заменив `parentBoardId`/`childBoardId`;
-   - ссылки на файлы (`baseFileId`, `assetFileId`) сохранить как есть.
-4. Не строить occupancy/navmesh и не вызывать Scene-сервисы поверх снимка.
-
-Идемпотентность — через `GameCommandTable` (`source = 'scene'`,
-`idempotency_key`): повтор возвращает сохранённый `result`, второй сцены не
-создаёт.
-
-## 7. Токены, права, версии
-
-### 7.1 `seedTokens`
-
-`Service/GameSceneSeed.php` — отдельное действие ведущего после копирования:
-
-- берёт `game_character` со статусом `active` и все `game_npc` игры;
-- ищет маркеры `player_start`/`npc_spawn` в `props.role` элементов сцены;
-- создаёт `game_token` с `actor_kind`/`actor_id` на первом свободном маркере
-  своего типа; без маркера — на первом поле у нижнего края с детерминированным
-  шагом, чтобы токены не совпали;
-- идемпотентен: актор, у которого уже есть токен в сцене, пропускается;
-- возвращает `placed` и `unplaced` (кого не удалось поставить), без молчаливой
-  телепортации поверх препятствий.
-
-`addToken` остаётся ручным путём для декора и точечной расстановки.
-
-### 7.2 Права
-
-`Service/GameSceneAccess.php`:
-
-- `visible()`/`assertWriter()` делегируют `GameBattleAccess`;
-- `assertCanMove(GameRecord $game, GameTokenRecord $token, int $actorUserId, bool $editAll)`:
-  - ведущий (owner, `gm`, `edit_all`) — любой токен;
-  - игрок — только `actor_kind = 'character'`, где `game_character.status =
-    'active'` и `character_owner_id = $actorUserId`;
-  - иначе `ActionException('AUTH_DENIED', ...)`.
-- `get` фильтрует `is_hidden` для не-ведущего; `canMove` считается на сервере
-  для каждого токена.
-
-### 7.3 Версии
-
-- `game_scene.version` растёт на `copy`, `setCurrent`, `addToken`,
-  `removeToken`.
-- `game_token.version` растёт на `moveToken`, `setTokenVisibility`;
-  `expectedTokenVersion` проверяется через
-  `IConditionalOpenedRecords::updateConditional(new ConditionalCas('version',
-  $expected))`.
-- Stale — типизированное исключение (`GameSceneConflictException`) с
-  `currentVersion` и актуальным токеном; HTTP отдаёт конфликт, клиент
-  перечитывает и повторяет с явным UI.
-- `moveToken` не меняет `game_scene.version`.
-
-## 8. HTTP, маршруты, DTO
-
-### 8.1 Порт
-
-`Interface/Service/IGameScenes.php`:
-
-- `get(RequestActor $actor, int $gameId, ?int $sceneId): array`
-- `copy(RequestActor $actor, int $gameId, int $locationId, string $idempotencyKey): array`
-- `seedTokens(RequestActor $actor, int $gameId, int $sceneId): array`
-- `addToken(RequestActor $actor, AddGameTokenData $data): array`
-- `moveToken(RequestActor $actor, MoveGameTokenData $data): array`
-- `setTokenVisibility(RequestActor $actor, SetGameTokenVisibilityData $data): array`
-- `removeToken(RequestActor $actor, RemoveGameTokenData $data): array`
-- `setCurrent(RequestActor $actor, int $gameId, int $sceneId, int $expectedVersion): array`
-
-`GameScenePortFactory` собирает порт и `GameSceneHttp` по образцу
-`GameBattlePortFactory`; зависимости — gateway, `IGames`, `GameBattleAccess`,
-`ISceneSnapshots`, `SceneViewAssembler` (`IFiles`), репозитории,
-`GameCommandRepository`, `GameDeliverySignal`.
-
-### 8.2 Действия и маршруты
-
-Тонкие `Action/*` + `Dto/Action/*Input` по образцу `StartGameBattleAction` /
-`StartGameBattleInput`. Маршруты в `Game/module.config.php`, `csrf: true`:
-
-| Маршрут | Смысл |
-|---|---|
-| `game.sceneGet` | текущая или указанная сцена |
-| `game.sceneCopy` | копия локации в игру |
-| `game.sceneSeedTokens` | расстановка PC/NPC по маркерам |
-| `game.sceneAddToken` | добавить токен (ведущий) |
-| `game.sceneMoveToken` | переместить токен |
-| `game.sceneSetTokenVisibility` | скрыть/показать (ведущий) |
-| `game.sceneRemoveToken` | убрать токен (ведущий) |
-| `game.sceneSetCurrent` | сделать сцену текущей |
-
-### 8.3 Форма ответа
-
-`GameSceneViewAssembler` отдаёт camelCase:
+`SceneObjectTemplate` v2 (asset meta `sceneObject`, версия 2):
 
 ```json
 {
-  "id": 7,
-  "gameId": 12,
-  "sourceLocationId": 3,
-  "sourceVersion": 5,
-  "name": "Таверна",
-  "description": "",
+  "version": 2,
+  "kind": "object",
   "resolution": 64,
-  "schemaVersion": 1,
-  "lighting": "day",
-  "weather": "none",
-  "policy": "freeform",
-  "isCurrent": true,
-  "version": 1,
-  "canEdit": true,
-  "boards": [],
-  "elements": [],
-  "enclosures": [],
-  "tokens": []
+  "footprint": { "shape": "polygon", "points": [[...]] },
+  "silhouette": { "shape": "polygon", "bottom": 0, "top": 64 },
+  "parts": [
+    { "kind": "support", "shape": {...}, "props": { "kind": "deck", "elevation": 16 } },
+    { "kind": "obstacle", "shape": {...}, "props": { "blocksMovement": true, "height": 32 } },
+    { "kind": "decor", "shape": {...}, "props": { "assetPublicId": "..." } }
+  ],
+  "control": { "mode": "master", "userIds": [] }
 }
 ```
 
-Токен: `id`, `boardId`, `actorKind`, `actorId`, `label`, `x`, `y`, `facing`,
-`radius`, `height`, `tint`, `isHidden`, `version`, `canMove`.
+- Статическая постановка в `SceneLocation` — `SceneElement` `kind='object'`,
+  `props.templateId`/`templateVersion`/`template` (снимок) + transform.
+- Движимая фигура в `GameScene` — `game_piece` `piece_kind='object'`,
+  `object_template_id`/`object_template_version`, transform.
+- `SceneObjectExpander` разворачивает шаблон в плоские `SceneElement[]` с
+  мировыми координатами для surface/nav/vis/коллизий.
+- `game_piece.object_props` хранит override (например, открытая телега).
 
-Ответы мутаций:
+### 7.2 Этапы
 
-- `copy` → полный снимок;
-- `moveToken`/`addToken`/`setTokenVisibility` → `{token, sceneVersion}`;
-- `removeToken` → `{sceneId, sceneVersion, removedTokenId}`;
-- `setCurrent` → `{sceneId, sceneVersion}`.
+1. **Первый freeform-срез:** `piece_kind='object'`, `object_template_id`,
+   transform, drag, версия, SSE. Шаблон вырожденный — одна часть
+   (footprint/silhouette). Телега двигается, но настил/перила ещё не развёрнуты.
+2. **Второй шаг:** `parts[]`, `SceneObjectExpander`, настил/перила/обзор,
+   коллизии по частям. Телега становится «настоящей».
+3. **Позже:** авторский редактор шаблонов («выделить части → сохранить как
+   объект»), груз/HP/пассажиры, навес.
 
-## 9. SSE
+Так модель фигур и позиций не меняется между этапами.
 
-Используется готовый канал `/api/game/sync`, отдельного entrypoint не нужно.
+### 7.3 Управление
 
-- `GameSceneMutator` после commit пишет `GameCommandTable` (`source = 'scene'`,
-  `result` содержит `sceneId`, `sceneVersion`, `tokenId?`) и вызывает
+`control_mode`:
+
+- `master` — только ведущий (по умолчанию);
+- `users` — `control_user_ids`;
+- `anyone` — любой участник игры.
+
+Персонажи/NPC управляются владельцем/ролью, а не `control_mode`.
+
+## 8. Ростер и развёртывание
+
+- `sceneSetRoster` (ведущий) принимает `[{kind: 'character'|'npc', id}]` —
+  как `setRoster` боя.
+- Для `character` создаётся фигура `is_placed=false`; для `npc` ведущий ставит
+  сразу в `draft`/`preparing`.
+- `preparing`: игрок двигает свои фигуры только внутри `deploy_zone`; ведущий —
+  любые, в том числе вне зоны.
+- `active`: игрок двигает своего персонажа свободно (с проверкой препятствий);
+  ведущий — любых.
+- Неразмещённые фигуры не блокируют `preparing → active`; остаются в панели.
+- Несколько персонажей у игрока — несколько фигур.
+- UI выбора состава — по образцу `InitiativeDialog.vue`/`CombatEntitySelect.vue`.
+
+## 9. Права и версии
+
+- Ведущий: owner, `gm`, `game.edit_all`.
+- Игрок: двигает фигуру своего `character` (`game_character.status='active'`,
+  `character_owner_id = actorUserId`).
+- Объект: по `control_mode`/`control_user_ids`.
+- Скрытая фигура: ведущий и владелец; остальные не получают её ни в снимке,
+  ни в SSE.
+- CAS:
+  - геометрия — `expectedGeometryVersion`;
+  - статус/состав — `expectedStateVersion`;
+  - фигура — `expectedPieceVersion`.
+- Stale — конфликт с актуальной версией и данными; re-read и повтор с явным UI.
+- `movePiece` не меняет `geometry_version` и `state_version`.
+
+## 10. Коллизии и зоны
+
+- Сервер проверяет финальную точку фигуры:
+  - статические препятствия (`obstacle`, закрытые `opening`, стены);
+  - footprint объектов (`piece_kind='object'`);
+  - границы поля.
+- `allow_blocked_placement`: `false` по умолчанию; `true` разрешает ставить
+  в стены/препятствия — «совсем свободная» сцена.
+- `deploy_zone`: полное попадание круга фигуры в хотя бы одну зону; центр
+  внутри полигона и расстояние до каждой стороны ≥ радиуса; поле фигуры
+  совпадает с полем зоны.
+- Маршрут, ОД, LOS и фланг в `freeform` не проверяются.
+- Клиент во время drag показывает невалидную точку; сервер всё равно проверяет.
+
+## 11. Бой ↔ сцена
+
+Сцена и бой независимы, связь опциональна.
+
+- `game_battle.scene_id` — nullable; добавляется в таблицу и существующий
+  `AlignGameBattleColumnsStep`.
+- `draft → preparing → active`; бросок инициативы стартует бой и переводит
+  сцену в `active`.
+- Бой на сцене требует `preparing`/`active`: позиции уже есть. `draft` не
+  привязывается.
+- Сцена без боя: ведущий переводит `preparing → active` вручную.
+- Бой без сцены: как сейчас.
+- Freeform-сцена как наглядная карта в бою: допустима, связь опциональна.
+- Источник истины:
+  - **сцена** — позиции (`game_piece`);
+  - **бой** — боевое состояние (`game_battle`, участники, инициатива).
+- При связи один сервис атомарно обновляет и бой, и сцену при добавлении/
+  удалении участника. Ручной «пересинхронизировать» — только аварийное
+  действие, не основной путь.
+- `assisted` позже делает связь обязательной и добавляет ОД/LOS.
+
+## 12. HTTP и API
+
+### 12.1 Чтение
+
+- `game.sceneGetGeometry` — поля, элементы, вложения, зоны; `geometryVersion`.
+- `game.sceneGetState` — статус, `stateVersion`, `isCurrent`.
+- `game.sceneGetPieces` — фигуры; по `ids` или все.
+- `game.sceneGetRoster` — состав сцены (character/npc).
+
+### 12.2 Запись
+
+| Маршрут | Смысл |
+|---|---|
+| `game.sceneCopy` | копия локации в игру (`draft`) |
+| `game.sceneSave` | геометрия и зоны |
+| `game.sceneSetPhase` | `draft/preparing/active/finished` |
+| `game.sceneSetCurrent` | текущая сцена, без смены версий |
+| `game.sceneSetRoster` | состав сцены |
+| `game.sceneAddPiece` | NPC/объект/декор |
+| `game.sceneMovePiece` | позиция фигуры |
+| `game.sceneSetPieceVisibility` | скрыть/показать |
+| `game.sceneSetPieceState` | HP/груз/открыто — позже |
+| `game.sceneRemovePiece` | убрать фигуру |
+
+Тонкие `Action/*` + `Dto/Action/*Input` по образцу `StartGameBattleAction`.
+`GameScenePortFactory` собирает порт и `GameSceneHttp`.
+
+### 12.3 Форма
+
+`GameSceneViewAssembler` отдаёт camelCase; поля/элементы/вложения — через
+`SceneViewAssembler::filesForRecords` + `assembleBoard/Element/Enclosure`.
+Фигура: `id`, `pieceKind`, `actorKind`, `actorId`, `objectTemplateId`, `label`,
+`boardId`, `x`, `y`, `facing`, `radius`, `height`, `tint`, `isPlaced`,
+`isHidden`, `controlMode`, `version`, `canMove`.
+
+Ответы мутаций — минимальные: `{piece, stateVersion}` / `{geometryVersion}` /
+`{stateVersion}`.
+
+## 13. SSE
+
+Готовый канал `/api/game/sync`, без отдельного entrypoint.
+
+- `GameSceneMutator` пишет `GameCommandTable` (`source='scene'`) и вызывает
   `GameDeliverySignal::recorded($gameId, 'scene', $commandId, $keys)`.
-- `GameDeliveryKeys::fromScene(array $result)`:
-  `[['type' => 'scene', 'id' => $sceneId, 'sceneVersion' => $sceneVersion]]`.
-- `GameDelivery::deliveryOf()` — ветка `'scene'`; `battleIdOf()` источник
-  `'scene'` игнорирует.
-- Кадр получает `source: 'scene'` и `keys`; отдельные поля `sceneId` не
-  обязательны — клиент читает `event.keys`.
-- Токены в `keys` **не** передаются: игрок перечитывает снимок, а сервер уже
-  отфильтровал скрытые. Инкрементальные token-дельты — позже.
-- `GameDelivery::visibleKeys()` для `scene` не пропускает скрытые токены,
-  потому что их там нет.
+- `GameDeliveryKeys::fromScene` кладёт дескриптор изменений:
 
-## 10. Frontend
+```json
+{
+  "sceneId": 7,
+  "geometryVersion": 4,
+  "stateVersion": 9,
+  "phase": "preparing",
+  "changed": {
+    "pieces": [101, 102],
+    "removed": [99],
+    "geometry": false,
+    "phase": false,
+    "roster": false
+  }
+}
+```
 
-### 10.1 DTO, API, mock
+- `GameDelivery::deliveryOf()` — ветка `'scene'`; `battleIdOf()` игнорирует.
+- Скрытые фигуры: `pieces`/`removed` фильтруются per-recipient (ведущий +
+  владелец). Чужой игрок не узнаёт id.
+- Клиент: `pieces` → `game.sceneGetPieces({ids})`; `removed` → убрать;
+  `geometry`/`geometryVersion` → `game.sceneGetGeometry`; `phase` → обновить;
+  `roster` → `game.sceneGetRoster`.
+- Полный re-read — только при reconnect/missed, не на каждый чих.
 
-`src/modules/Roleplay/Game/Dto/`:
+## 14. Frontend
 
-- `GameScene`, `GameSceneBoard`, `GameSceneElement`, `GameSceneEnclosure`,
-  `GameToken`, `GameSceneDetail`;
-- входы: `CopyGameSceneData`, `AddGameTokenData`, `MoveGameTokenData`,
-  `SetGameTokenVisibilityData`, `RemoveGameTokenData`.
+### 14.1 DTO, API, mock
 
-`Interface/IGameSceneApi.ts` + `Service/GameSceneApi.ts` (по образцу
-`SceneApi`: `engine.runAction`, `requireData`) + `Mock/mockGameSceneApi.ts`.
-Регистрация — `Game/init.ts` (`registerGameSceneApi`/`getGameSceneApi`) и
-`main.ts` в обеих ветках (mock и real).
+`Game/Dto/`: `GameScene`, `GameSceneBoard`, `GameSceneElement`,
+`GameSceneEnclosure`, `GamePiece`, `GameSceneGeometry`, `GameSceneState`,
+`GameSceneRoster`; входы команд.
 
-### 10.2 Стор
+`Interface/IGameSceneApi.ts`, `Service/GameSceneApi.ts`,
+`Mock/mockGameSceneApi.ts`; регистрация в `Game/init.ts` и `main.ts`.
 
-`Store/gameScenes.ts` (отдельно от `games.ts`):
+### 14.2 Стор
 
-- `currentScene`, `loading`, `error`;
-- `fetchCurrent(gameId)`, `fetchScene(gameId, sceneId)`;
-- `copy`, `seedTokens`, `addToken`, `moveToken`, `setVisibility`, `removeToken`,
-  `setCurrent`;
-- `applyTokenPatch(token)` — точечно обновляет токен после команды;
-- `clear()`.
+`Store/gameScenes.ts`:
 
-### 10.3 Экран
+- `geometry`, `state`, `pieces`, `roster`;
+- `fetchGeometry`, `fetchState`, `fetchPieces`, `fetchRoster`;
+- `copy`, `saveGeometry`, `setPhase`, `setCurrent`, `setRoster`,
+  `addPiece`, `movePiece`, `setVisibility`, `removePiece`;
+- `applyPiecePatch`, `applyRemoved`, `clear`.
 
-- `routes.ts`: `games/:id/battlemap`, name `GameBattlemap`, title «Карта боя»,
-  crumb `gameCrumb(to, 'Карта боя')`.
-- `Page/GameBattlemapPage.vue`:
-  - `store.fetchGame(id)` для прав и состава, затем `sceneStore.fetchCurrent`;
-  - пусто → ведущему диалог «Скопировать локацию» (`getSceneApi().findPage`);
-  - `SceneRenderModel` из сцены, `mode: 'play'`, `selection: []`;
-  - `SceneCanvas` с `actors`, `interactive`, `preview=false`,
-    `scene-style` из `lighting`/`weather`;
-  - панель токенов/досок, кнопка «Расставить токены» для ведущего;
-  - ссылка/кнопка на battlemap из `GameDetailPage.vue`.
-- Маппер `Service/GameSceneActorMapper.ts`: `GameToken → SceneActor`, тинт по
-  `actorKind`, `label`, `hidden` только у ведущего (сервер уже отфильтровал).
+### 14.3 Экран
 
-### 10.4 Перетаскивание
+- `games/:id/battlemap` — `GameBattlemapPage.vue` для `preparing`/`active`.
+- `games/:id/scenes/:sceneId/edit` — `GameSceneEditorPage.vue` на общем
+  `SceneEditorSurface` для `draft`.
+- `SceneRenderModel.mode = 'play'` для battlemap, `'edit'` для редактора.
+- `SceneActor` расширяется: `pieceKind`, `assetId`, `pieceVersion`, `control`;
+  первый срез — цветная фигура + подпись.
+- Панель состава (`GameSceneRosterPanel`), панель фигур, зоны, фазы.
+- Ссылка на battlemap из `GameDetailPage.vue`.
 
-`SceneCanvas` сейчас не умеет тащить акторов. Минимальное расширение Scene:
+### 14.4 Drag и редактор
 
-- новый prop `draggableActorIds?: number[]` (default `[]`);
-- новые emits `actorDragStart(id)`, `actorDrag(id, boardId, point)`,
-  `actorDragEnd(id, boardId, point)`;
-- при `model.mode === 'play'` выбор элементов не запускается: работают pan,
-  zoom и actor drag;
-- в `onPointerDown` при `tool === 'select'` сначала hit-test по
-  `props.actors` (круг радиуса токена в единицах сцены, фильтр по `boardId`);
-  при попадании — жест `actor`, capture, без выделения элементов;
-- на `pointerup` — один `actorDragEnd`; страница отправляет **одну**
-  `sceneMoveToken` на drop;
-- во время drag страница подменяет позицию актора в `actors`, чтобы токен шёл
-  за курсором; после ответа сервера — `applyTokenPatch`.
+- `SceneCanvas`: `draggablePieceIds`, `pieceDragStart/Drag/End`; hit-test по
+  кругу/полигону, фильтр по `boardId`; в `mode='play'` выбор элементов не
+  запускается.
+- Один drop — одна `sceneMovePiece`; во время drag — локальный preview.
+- В редакторе те же события двигают фигуры через `GameSceneApi`, а не через
+  `sceneSave`.
 
-Если расширение `SceneCanvas` окажется инвазивным, допустимый fallback —
-клик по токену + клик по точке (та же команда на drop), но контракт команды не
-меняется.
+### 14.5 Realtime
 
-### 10.5 Realtime
+- Подписка через `getGameRealtimePort().subscribe`.
+- `event.source === 'scene'` → разобрать `changed` и загрузить только нужное.
+- Курсор/очередь — как в `GameChatTab`; `onMissed` → полный re-fetch.
+- Своя команда применяется сразу, SSE-эхо идемпотентно.
 
-- На `GameBattlemapPage` подписка через `getGameRealtimePort().subscribe`.
-- `event.source === 'scene'` → `sceneStore.fetchCurrent(gameId)`.
-- Курсор и очередь — как в `GameChatTab`: `cursor > lastCursor`,
-  `GameRealtimeEventQueue`, `onMissed` → полный re-fetch.
-- Своя команда не ждёт SSE: ответ применяется сразу, событие с тем же курсором
-  просто перечитает снимок.
-
-## 11. Тесты
+## 15. Тесты
 
 ### PHP
 
-- `tests/GameSceneCopyTest.php` — пересоздание id, `targetBoardId`, файлы,
-  `sourceLocationId/sourceVersion`, отсутствие occupancy.
-- `tests/GameSceneSeedTest.php` — маркеры, идемпотентность, `unplaced`.
-- `tests/GameSceneAccessTest.php` — ведущий/игрок/чужой, скрытые токены.
-- `tests/GameSceneTokenMoveTest.php` — CAS, stale, границы, `sceneVersion` не
-  растёт.
-- `tests/GameDeliverySceneTest.php` — кадр `source='scene'`, keys, нет скрытых
-  токенов.
-- `tests/GameSceneMysqlTest.php` — копия → чтение → reload, `is_current`.
-- `tests/GameSceneHttpMysqlTest.php` — права на маршрутах, конфликт версии.
-- Точечно: `composer test:unit -- --filter GameScene`, затем MySQL-набор.
+- `GameSceneCopyTest` — id, файлы, `sourceLocationId/sourceVersion`, `draft`.
+- `GameSceneGeometryTest` — сохранение геометрии, `geometryVersion`, конфликт.
+- `GameElementKindPolicyTest` — базовые kind’ы и `deploy_zone` через Game-политику.
+- `GameScenePhaseTest` — переходы, права, `stateVersion`.
+- `GameSceneRosterTest` — выбор состава, `is_placed`, несколько персонажей.
+- `GameScenePieceTest` — CAS, права, объект `control_mode`.
+- `GameSceneDeployTest` — полное попадание в зону, `allow_blocked_placement`.
+- `GameSceneBattleLinkTest` — атомарное добавление/удаление, источник истины.
+- `GameDeliverySceneTest` — дескриптор, фильтрация скрытых.
+- `GameSceneMysqlTest` / `GameSceneHttpMysqlTest` — reload, права, конфликты.
 
 ### Frontend
 
-- `__tests__/Service/gameSceneActorMapper.test.ts` — токен → `SceneActor`.
-- `__tests__/Store/gameScenes.test.ts` — fetch/copy/move/applyTokenPatch.
-- `__tests__/Service/gameSceneApi.test.ts` — payload и ошибки.
-- `__tests__/Service/sceneActorDrag.test.ts` — hit-test и границы (если
-  выносим helper из `SceneCanvas`).
-- Точечно: `npx vitest run <файл>`, затем затронутые Scene/Game наборы.
+- `sceneEditorDocument.test.ts` — Location/Game адаптеры.
+- `gameSceneMapper.test.ts` — фигура → `SceneActor`.
+- `gameScenesStore.test.ts` — fetch/copy/move/applyChanged.
+- `gameSceneApi.test.ts` — payload/ошибки.
+- `scenePieceDrag.test.ts` — hit-test/границы.
+- Точечно: `npx vitest run <файл>`.
 
-## 12. Порядок работ
+## 16. Порядок работ
 
-1. `GameSceneSchema`, пять таблиц, `AlignGameSceneColumnsStep`,
-   `GameModuleSetup`.
-2. DTO записей, репозитории, CAS-методы.
-3. `ISceneSnapshots` + `SceneSnapshots` + регистрация порта; рефактор
-   `SceneViewAssembler::filesForRecords`.
-4. `GameSceneCopy`, `GameSceneSeed`, `GameSceneAccess`.
-5. `IGameScenes`, `GameScenePortFactory`, `GameSceneHttp`, actions, routes.
-6. `GameSceneViewAssembler`, `GameSceneMutator`, `GameDeliveryKeys::fromScene`,
-   ветка `scene` в `GameDelivery`.
-7. PHP-тесты (unit + MySQL).
-8. Frontend DTO/API/mock/store, регистрация.
-9. `SceneCanvas` actor-drag, `GameSceneActorMapper`, `GameBattlemapPage`,
-   маршрут, ссылка из `GameDetailPage`.
-10. Realtime на странице, reload.
-11. Документация: `battleground-system.md` → `~В РАБОТЕ~`; снять `GameScene`
-    из `DEFERRED` в `scene-system.md`; `composer docs-map` и `composer maps`.
+1. Рефакторинг Scene-редактора: `useSceneEditor`, `SceneEditorSurface`,
+   `SceneEditorDocument`; локации работают как раньше.
+2. `SceneElementKindPolicy`, `SceneDocumentStore`; `SceneDocumentWriter`.
+3. Game-схема: `game_scene*`, `game_piece`; `AlignGameSceneColumnsStep`;
+   `game_battle.scene_id`.
+4. `GameSceneCopy`, `GameSceneWriter`, `GameSceneViewAssembler`.
+5. `deploy_zone` в Game-политике; редактор зон.
+6. `game_piece`: ростер, фазы, права, CAS.
+7. Коллизии и проверка зон.
+8. Связь с боем: `scene_id`, атомарный сервис, запрет `draft`.
+9. SSE-дескрипторы и точечная загрузка.
+10. Frontend: API/mock/store, editor, battlemap, drag, realtime.
+11. Тесты, `composer stan`, `composer test:unit`, `npx vitest run`,
+    `docs-check`, `maps-check`.
+12. Документация: `battleground-system.md` → `~В РАБОТЕ~`, снять `GameScene`
+    из `DEFERRED`, `composer maps`.
 
-## 13. Критерии приёмки
+## 17. Критерии приёмки
 
-- Ведущий копирует локацию; появляется `GameScene` с `sourceLocationId` и
-  `sourceVersion`, поля/элементы/enclosure с новыми id.
-- После reload позиции токенов сохраняются.
-- Ведущий двигает любой токен, игрок — только своего персонажа; чужой токен
-  сервер отклоняет.
-- Скрытый токен не приходит игроку ни в снимке, ни в SSE.
-- Stale `expectedTokenVersion` → конфликт, не молчаливый перенос.
-- Второй клиент видит перемещение по SSE без полного reload.
-- `moveToken` не меняет `game_scene.version`; структурные действия меняют.
-- occupancy/navmesh не строятся и не вызываются.
-- `composer stan`, затронутые PHP-тесты, `npx vitest run` по затронутым файлам,
-  `docs-check` и `maps-check` зелёные; полный `bash tools/test-full.sh` — только
-  после ручной проверки и отдельной просьбы.
+- Копия локации создаёт `GameScene` в `draft` с независимой геометрией.
+- Геометрия и зоны редактируются в игре; reload сохраняет.
+- `deploy_zone` не влияет на nav/vis; виден только в `preparing`.
+- Ведущий выбирает состав; игроки ставят своих в зоны; ведущий может любого.
+- Неразмещённые не блокируют старт.
+- В `active` игрок двигает своего, ведущий — любого; объект — по `control`.
+- Скрытая фигура не приходит чужому игроку ни в снимке, ни в SSE.
+- Stale версия → конфликт, не молчаливый перенос.
+- Бой привязывается только к `preparing/active`; `draft` отклоняется.
+- Добавление участника в связанном бою атомарно обновляет и бой, и сцену.
+- SSE присылает дескриптор, клиент грузит только изменённое.
+- occupancy/navmesh/LOS не строятся.
+- `composer stan`, затронутые PHP-тесты, `npx vitest run`, `docs-check`,
+  `maps-check` зелёные; полный `bash tools/test-full.sh` — только после ручной
+  проверки и отдельной просьбы.
 
-## 14. Открытые вопросы
+## 18. Позже
 
-- Точные имена маршрутов/таблиц до реализации (в плане — рабочие).
-- Нужен ли `scene.copy` как отдельное право вместо `scene.view`, если ведущий
-  не владелец локации.
-- Авто-`seedTokens` после `copy` в UI или отдельная кнопка (в плане — отдельная,
-  UI может вызывать автоматически).
-- Инкрементальные token-дельты в SSE вместо перечитывания снимка.
-- Поведение `is_enabled` и список сцен в UI — за пределами первого среза.
+- Составные части телеги: настил/перила/обзор, `SceneObjectExpander`,
+  коллизии по частям.
+- Авторский редактор шаблонов объектов.
+- Груз/HP/пассажиры, навес, открывание.
+- Split scenes: `game_scene_participant`/`scene_id` у участника.
+- `assisted`: маршрут/ОД, occupancy/LOS/туман, spatial context боя.
+- Инкрементальные SSE-дельты вместо дескриптора.
+- Шаринг локаций и шаблонов объектов.
+
+## 19. Открытые вопросы
+
+- Точные имена маршрутов/таблиц до реализации.
+- Прятать ли `deploy_zone` в `active` полностью или оставлять бледным.
+- Нужен ли `scene.copy` как отдельное право при шаринге локаций.
+- Формат `object_props` override для телеги.
+- Когда именно `sceneActivate` вызывается при старте боя: отдельным действием
+  или внутри `startBattle`.
