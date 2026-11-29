@@ -59,6 +59,9 @@ const entries = computed(() =>
   ),
 );
 
+/** Один «Выбор» — это не выбор инструмента, а пустая строка панели. */
+const hasChoices = computed(() => entries.value.length > 1 || entries.value[0]?.key !== 'select');
+
 /** Активный вариант группы; если выбрана другая группа — первый. */
 function groupTool(entry: { tools: SceneToolDefinition[] }): SceneToolDefinition {
   return entry.tools.find((item) => item.id === props.tool) ?? entry.tools[0];
@@ -70,7 +73,7 @@ function isGroupActive(entry: { tools: SceneToolDefinition[] }): boolean {
 </script>
 
 <template>
-  <div class="scene-toolbar">
+  <div v-if="hasChoices" class="scene-toolbar">
     <div class="scene-toolbar__tools">
       <template v-for="entry in entries" :key="entry.key">
         <v-btn

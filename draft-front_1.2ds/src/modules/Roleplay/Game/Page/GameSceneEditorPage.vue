@@ -43,6 +43,7 @@ const saving = ref(false);
 const pieceError = ref<string | null>(null);
 const dragPreview = ref<Record<number, { x: number; y: number }>>({});
 const placingPieceId = ref<number | null>(null);
+const selectedPieceId = ref<number | null>(null);
 
 const state = computed(() => store.state);
 const canEdit = computed(() => state.value?.canEdit === true);
@@ -66,12 +67,17 @@ const characterNames = computed(
 );
 
 const tools = computed(() => (mode.value === 'map' ? editor.tools : GAME_SCENE_SETUP_TOOLS));
-const pointMode = computed(() => placingPieceId.value !== null);
+/** В расстановке холст не трогает геометрию: клики и выбор токенов остаются хосту. */
+const pointMode = computed(() => mode.value === 'setup' || placingPieceId.value !== null);
 const actors = computed(() =>
   mapper.toActors(pieces.value.map(withDisplayName)).map((actor) => {
     const preview = dragPreview.value[actor.id];
 
-    return preview === undefined ? actor : { ...actor, x: preview.x, y: preview.y };
+    return {
+      ...actor,
+      ...(preview === undefined ? {} : { x: preview.x, y: preview.y }),
+      selected: actor.id === selectedPieceId.value,
+    };
   }),
 );
 const draggablePieceIds = computed(() =>
@@ -169,7 +175,11 @@ function cancelPlacement(): void {
 /** Клик по карте завершает постановку выбранной фигуры. */
 async function onMapPoint(point: ScenePoint, boardId: number): Promise<void> {
   const pieceId = placingPieceId.value;
-  if (pieceId === null) return;
+  if (pieceId === null) {
+    selectedPieceId.value = null;
+
+    return;
+  }
   const piece = store.pieces[pieceId];
   if (piece === undefined) {
     placingPieceId.value = null;
@@ -187,6 +197,7 @@ async function onMapPoint(point: ScenePoint, boardId: number): Promise<void> {
       y: point[1],
     });
     placingPieceId.value = null;
+    selectedPieceId.value = piece.id;
     pieceError.value = null;
     editor.notice = 'Фигура поставлена';
   } catch (exception) {
@@ -194,6 +205,11 @@ async function onMapPoint(point: ScenePoint, boardId: number): Promise<void> {
   } finally {
     saving.value = false;
   }
+}
+
+function onPieceDragStart(actorId: number, point: ScenePoint): void {
+  selectedPieceId.value = actorId;
+  onPieceDrag(actorId, point);
 }
 
 function onPieceDrag(actorId: number, point: ScenePoint): void {
@@ -272,6 +288,10 @@ function setMode(next: unknown): void {
   if (next !== 'map' && next !== 'setup') return;
   mode.value = next;
   placingPieceId.value = null;
+  selectedPieceId.value = null;
+  // В расстановке объекты карты не выбираются: снимаем выделение, чтобы
+  // панель свойств не продолжала показывать элемент карты.
+  if (next === 'setup') editor.onSelection([]);
   editor.tool = 'select';
   editor.openPanels = next === 'setup' ? ['participants', 'zones', 'objects'] : ['board', 'element', 'zones'];
 }
@@ -314,6 +334,21 @@ function toScene(): void {
 </script>
 
 <template>
+  <Teleport to="#editor-mode" defer>
+    <v-btn-toggle
+      class="scene-mode-toggle"
+      :model-value="mode"
+      mandatory
+      density="compact"
+      variant="outlined"
+      divided
+      @update:model-value="setMode"
+    >
+      <v-btn value="map" prepend-icon="mdi-map-outline">Карта</v-btn>
+      <v-btn value="setup" prepend-icon="mdi-account-group-outline">Расстановка</v-btn>
+    </v-btn-toggle>
+  </Teleport>
+
   <SceneEditorSurface
     :editor="editor"
     :tools="tools"
@@ -321,22 +356,12 @@ function toScene(): void {
     :actors="actors"
     :draggable-piece-ids="draggablePieceIds"
     @point="onMapPoint"
+    @piece-drag-start="onPieceDragStart"
     @piece-drag="onPieceDrag"
     @piece-drag-end="onPieceDragEnd"
     @piece-drag-cancel="onPieceDragCancel"
   >
     <template #extra-actions>
-      <v-btn-toggle
-        :model-value="mode"
-        mandatory
-        density="compact"
-        variant="outlined"
-        divided
-        @update:model-value="setMode"
-      >
-        <v-btn value="map" prepend-icon="mdi-map-outline">Карта</v-btn>
-        <v-btn value="setup" prepend-icon="mdi-account-group-outline">Расстановка</v-btn>
-      </v-btn-toggle>
       <v-btn variant="tonal" size="small" prepend-icon="mdi-arrow-left" @click="toScene">К сцене</v-btn>
     </template>
 
@@ -395,3 +420,28 @@ function toScene(): void {
     </template>
   </SceneEditorSurface>
 </template>
+
+<style scoped>
+/* Кнопки режима живут в глобальном топбаре: стили доезжают через :deep(). */
+.scene-mode-toggle {
+  height: 28px;
+}
+
+.scene-mode-toggle :deep(.v-btn) {
+  height: 28px !important;
+  min-width: 0;
+  padding-inline: 10px;
+  font-size: 13px;
+  border-radius: 0 !important;
+}
+
+.scene-mode-toggle :deep(.v-btn:first-child) {
+  border-top-left-radius: 4px !important;
+  border-bottom-left-radius: 4px !important;
+}
+
+.scene-mode-toggle :deep(.v-btn:last-child) {
+  border-top-right-radius: 4px !important;
+  border-bottom-right-radius: 4px !important;
+}
+</style>

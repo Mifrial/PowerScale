@@ -13,6 +13,7 @@ export interface SceneActorPaint {
   /** Зум, под который нарисована толщина кольца. */
   zoom: number;
   selected: boolean;
+  hovered: boolean;
   ghost: boolean;
 }
 
@@ -62,7 +63,17 @@ export class SceneActorService {
     sprite.tint = actor.tint;
     node.addChild(sprite);
 
-    const painted: SceneActorPaint = { node, ring, arrow, sprite, radius, zoom: 0, selected: false, ghost: false };
+    const painted: SceneActorPaint = {
+      node,
+      ring,
+      arrow,
+      sprite,
+      radius,
+      zoom: 0,
+      selected: false,
+      hovered: false,
+      ghost: false,
+    };
     this.update(painted, actor, zoom);
 
     return painted;
@@ -79,12 +90,19 @@ export class SceneActorService {
     const looksLeft = actor.facing > 90 && actor.facing < 270;
     painted.sprite.scale.x = Math.abs(painted.sprite.scale.x) * (looksLeft ? -1 : 1);
     const selected = actor.selected === true;
+    const hovered = actor.hovered === true;
     const ghost = actor.ghost === true;
-    if (Math.abs(painted.zoom - zoom) > 0.0001 || painted.selected !== selected || painted.ghost !== ghost) {
+    if (
+      Math.abs(painted.zoom - zoom) > 0.0001 ||
+      painted.selected !== selected ||
+      painted.hovered !== hovered ||
+      painted.ghost !== ghost
+    ) {
       painted.zoom = zoom;
       painted.selected = selected;
+      painted.hovered = hovered;
       painted.ghost = ghost;
-      this.drawRing(painted, zoom, selected);
+      this.drawRing(painted, zoom, selected, hovered);
     }
 
     const underDeck = actor.underDeck === true;
@@ -94,14 +112,29 @@ export class SceneActorService {
   }
 
   /** Кольцо footprint: радиус в сцене, толщина — постоянная на экране. */
-  private drawRing(painted: SceneActorPaint, zoom: number, selected: boolean): void {
+  private drawRing(painted: SceneActorPaint, zoom: number, selected: boolean, hovered: boolean): void {
     painted.ring.clear();
+    const width = SCENE_ACTOR.ringPixels / Math.max(0.001, zoom);
+    if (hovered) {
+      painted.ring.circle(0, 0, painted.radius);
+      painted.ring.stroke({
+        color: SCENE_ACTOR.hoverGlowColor,
+        width: width + SCENE_ACTOR.hoverGlowPixels / Math.max(0.001, zoom),
+        alpha: SCENE_ACTOR.hoverGlowAlpha,
+      });
+    }
     painted.ring.circle(0, 0, painted.radius);
-    painted.ring.stroke({
-      color: selected ? SCENE_ACTOR.selectedRingColor : SCENE_ACTOR.ringColor,
-      width: SCENE_ACTOR.ringPixels / Math.max(0.001, zoom),
-      alpha: selected ? SCENE_ACTOR.selectedRingAlpha : SCENE_ACTOR.ringAlpha,
-    });
+    const color = hovered
+      ? SCENE_ACTOR.hoverRingColor
+      : selected
+        ? SCENE_ACTOR.selectedRingColor
+        : SCENE_ACTOR.ringColor;
+    const alpha = hovered
+      ? SCENE_ACTOR.hoverRingAlpha
+      : selected
+        ? SCENE_ACTOR.selectedRingAlpha
+        : SCENE_ACTOR.ringAlpha;
+    painted.ring.stroke({ color, width, alpha });
   }
 
   /** Мягкая тень под ногами. */

@@ -200,6 +200,7 @@ function onCanvasPoint(point: ScenePoint, under: boolean, at: ScenePoint, boardI
           :scene-style="editor.sceneStyle"
           :roofs-hidden="editor.effectiveRoofsHidden"
           :interactive="canvasInteractive"
+          :pick-elements="!props.pointMode"
           :preview="editor.preview"
           :overlay="editor.overlay"
           :actors="canvasActors"

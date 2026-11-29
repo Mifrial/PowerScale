@@ -18,6 +18,8 @@ const unreadCount = computed(() => notificationStore.unreadCount);
 
     <div id="editor-status" class="d-flex align-center ga-2 ml-2"></div>
 
+    <div id="editor-mode" class="topbar-mode"></div>
+
     <v-spacer />
 
     <div id="editor-actions" class="d-flex align-center ga-2 mr-2"></div>
@@ -29,3 +31,18 @@ const unreadCount = computed(() => notificationStore.unreadCount);
     </v-btn>
   </v-app-bar>
 </template>
+
+<style scoped>
+.topbar-mode {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.topbar-mode > * {
+  pointer-events: auto;
+}
+</style>

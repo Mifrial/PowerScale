@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
+import { SCENE_ACTOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_ACTOR';
 import { SceneActorService } from '@/modules/Roleplay/Scene/Service/SceneActorService';
 
 /** Толщина обводки кольца из инструкций Pixi. */
@@ -8,6 +9,11 @@ const strokeWidth = (painted: ReturnType<SceneActorService['paint']>): number =>
 
   return instruction.action === 'stroke' ? instruction.data.style.width : 0;
 };
+
+const ringStrokes = (painted: ReturnType<SceneActorService['paint']>) =>
+  painted.ring.context.instructions
+    .filter((instruction) => instruction.action === 'stroke')
+    .map((instruction) => instruction.data.style);
 
 const actor = (overrides: Partial<SceneActor> = {}): SceneActor => ({
   id: 1,
@@ -56,6 +62,21 @@ describe('SceneActorService', () => {
     expect(painted.sprite.scale.x).toBeLessThan(0);
     service.update(painted, actor({ facing: 0 }), 1);
     expect(painted.sprite.scale.x).toBeGreaterThan(0);
+  });
+
+  it('по-разному подсвечивает актора под курсором и выбранного', () => {
+    const painted = service.paint(actor(), 64, 1);
+
+    service.update(painted, actor({ hovered: true }), 1);
+    const hovered = ringStrokes(painted);
+    expect(hovered).toHaveLength(2);
+    expect(hovered[0].width).toBeGreaterThan(hovered[1].width);
+    expect(hovered[1].color).toBe(SCENE_ACTOR.hoverRingColor);
+
+    service.update(painted, actor({ selected: true }), 1);
+    const selected = ringStrokes(painted);
+    expect(selected).toHaveLength(1);
+    expect(selected[0].color).toBe(SCENE_ACTOR.selectedRingColor);
   });
 
   it('прячет актора за перекрытием чужого этажа', () => {

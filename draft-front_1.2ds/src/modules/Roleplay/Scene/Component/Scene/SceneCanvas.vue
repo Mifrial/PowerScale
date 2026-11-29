@@ -60,6 +60,8 @@ const props = withDefaults(
     preview?: boolean;
     /** Акторы видимых этажей: позиции и выделение приходят снаружи. */
     actors?: SceneActor[];
+    /** Клик по неактивному холсту выделяет элемент карты. */
+    pickElements?: boolean;
     /** Акторы, которые тянутся мышью; пусто — перетаскивание выключено. */
     draggablePieceIds?: readonly number[];
     /** Плита активного этажа полупрозрачна: сквозь неё виден этаж ниже. */
@@ -88,6 +90,7 @@ const props = withDefaults(
     roofsHidden: false,
     preview: false,
     actors: () => [],
+    pickElements: true,
     draggablePieceIds: () => [],
     slabCutaway: true,
     selectedActorId: null,
@@ -134,6 +137,7 @@ const emit = defineEmits<{
 
 const host = ref<HTMLElement | null>(null);
 const selection = ref<number[]>([]);
+const hoveredActorId = ref<number | null>(null);
 const renderError = ref<string | null>(null);
 const legendOpen = ref(false);
 const shapeBuilder = new SceneToolShape();
@@ -230,6 +234,15 @@ function hitAt(screenPoint: { x: number; y: number }): SceneElement | null {
 }
 
 const selectedActor = computed(() => (props.actors ?? []).find((actor) => actor.id === props.selectedActorId) ?? null);
+
+/** Подсветка под курсором — состояние холста, а не игры: в DTO его не пишем. */
+const renderActors = computed<SceneActor[]>(() => {
+  const actors = props.actors ?? [];
+  const hoveredId = hoveredActorId.value;
+  if (hoveredId === null) return actors;
+
+  return actors.map((actor) => (actor.id === hoveredId ? { ...actor, hovered: true } : actor));
+});
 
 /** Актор, с которого строится обзор: выбранный, иначе первый на активном поле. */
 function observerActor(): SceneActor | null {
@@ -350,7 +363,7 @@ onMounted(async () => {
   sceneRenderer.setSceneStyle(props.sceneStyle);
   sceneRenderer.setRoofsHidden(props.roofsHidden);
   sceneRenderer.setSelection(props.model.selection);
-  sceneRenderer.setActors(props.actors ?? []);
+  sceneRenderer.setActors(renderActors.value);
   sceneRenderer.setSlabCutaway(props.slabCutaway);
   sceneRenderer.setRoute(props.route ?? null);
   refreshOverlay();
@@ -388,7 +401,7 @@ watch(
       renderer.setViewport(viewport);
     }
 
-    renderer.setActors(props.actors ?? []);
+    renderer.setActors(renderActors.value);
     renderer.setRoute(props.route ?? null);
     refreshOverlayNow();
   },
@@ -402,13 +415,10 @@ watch(
   { deep: true },
 );
 
-watch(
-  () => props.actors,
-  () => {
-    renderer?.setActors(props.actors ?? []);
-    refreshFog();
-  },
-);
+watch(renderActors, (actors) => {
+  renderer?.setActors(actors);
+  refreshFog();
+});
 
 watch(
   () => props.slabCutaway,
@@ -992,6 +1002,7 @@ function onPointerDown(event: PointerEvent): void {
   // Фигуру можно тянуть и в просмотре: для этого не нужен режим правки.
   const draggable = draggableActorAt(scenePoint);
   if (draggable !== null) {
+    hoveredActorId.value = draggable.id;
     pieceDragId = draggable.id;
     pieceDragMoved = false;
     pieceStartX = event.clientX;
@@ -1208,6 +1219,11 @@ function onPointerMove(event: PointerEvent): void {
     renderer?.setHoverPoint(scenePoint);
   }
 
+  if (gesture === 'none' && !props.preview && viewport !== null) {
+    const scenePoint = scenePointOf(event);
+    hoveredActorId.value = scenePoint === null ? null : (draggableActorAt(scenePoint)?.id ?? null);
+  }
+
   if (gesture === 'none' && clickShape() !== null && clickPoints.length > 0) {
     const scenePoint = scenePointOf(event);
     if (scenePoint !== null) {
@@ -1361,7 +1377,7 @@ function onPointerUp(event: PointerEvent): void {
     const target = previewTarget(event);
     // Выделение элемента живёт на активном поле: клик по другому этажу не
     // должен выбирать то, что на активном оказалось под той же точкой экрана.
-    if (target !== null && target.boardId === props.model.activeBoardId) {
+    if (props.pickElements && target !== null && target.boardId === props.model.activeBoardId) {
       const hit = hitAt(screenPointOf(event));
       applySelection(hit === null ? [] : [hit.id]);
     }
@@ -1407,6 +1423,7 @@ function cancelPointer(): void {
   panMoved = false;
   renderer?.setDraft(null);
   renderer?.setHoverPoint(null);
+  hoveredActorId.value = null;
   if (editing) {
     stopEditing();
   }
