@@ -90,6 +90,7 @@ use Mifrial\Roleplay\Game\Action\SetGameBattleRosterAction;
 use Mifrial\Roleplay\Game\Action\SetGameCharacterBonusAction;
 use Mifrial\Roleplay\Game\Action\SetGameCharacterSectionVisibilityAction;
 use Mifrial\Roleplay\Game\Action\SetGameNpcTagColorsAction;
+use Mifrial\Roleplay\Game\Action\SetGameSceneGridOptionsAction;
 use Mifrial\Roleplay\Game\Action\SetGameScenePhaseAction;
 use Mifrial\Roleplay\Game\Action\SetGameScenePieceVisibilityAction;
 use Mifrial\Roleplay\Game\Action\SetGameSceneRosterAction;
@@ -314,6 +315,13 @@ return [
             IServiceLocator $serviceLocator,
         ): SaveGameSceneAction {
             return new SaveGameSceneAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        SetGameSceneGridOptionsAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SetGameSceneGridOptionsAction {
+            return new SetGameSceneGridOptionsAction(
                 (new GameScenePortFactory())->createHttp($serviceLocator),
             );
         },
@@ -903,6 +911,10 @@ return [
         ],
         'game.sceneSave' => [
             'handler' => SaveGameSceneAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneSetGridOptions' => [
+            'handler' => SetGameSceneGridOptionsAction::class,
             'csrf' => true,
         ],
         'game.sceneSetPhase' => [

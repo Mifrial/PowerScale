@@ -55,6 +55,8 @@ final class GameSceneViewAssembler
             'battlegroundPolicy' => $sceneRecord->getBattlegroundPolicy(),
             'isCurrent' => $sceneRecord->isCurrent(),
             'isEnabled' => $sceneRecord->isEnabled(),
+            'showGrid' => $sceneRecord->isShowGrid(),
+            'snapToGrid' => $sceneRecord->isSnapToGrid(),
             'geometryVersion' => $sceneRecord->getGeometryVersion(),
             'stateVersion' => $sceneRecord->getStateVersion(),
             'createdAt' => $sceneRecord->getCreatedAt()->toUnix(),

@@ -13,6 +13,8 @@ import GameScenePieceList from '@/modules/Roleplay/Game/Component/Scene/GameScen
 import GameSceneZonePanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneZonePanel.vue';
 import { GAME_SCENE_SETUP_TOOLS } from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_TOOLS';
 import { GameSceneEditorDocument } from '@/modules/Roleplay/Game/Service/GameSceneEditorDocument';
+import { GameSceneGridSnapService } from '@/modules/Roleplay/Game/Service/GameSceneGridSnapService';
+import { GameScenePlacementValidator } from '@/modules/Roleplay/Game/Service/GameScenePlacementValidator';
 import { gameSceneErrorMessage } from '@/modules/Roleplay/Game/Service/GameSceneErrorMessages';
 import { GameSceneMapper } from '@/modules/Roleplay/Game/Service/GameSceneMapper';
 import { canStartPiecePlacement } from '@/modules/Roleplay/Game/Service/GameScenePlacementPolicy';
@@ -41,7 +43,7 @@ const characters = ref<GameCharacterMembership[]>([]);
 const piecesLoading = ref(false);
 const saving = ref(false);
 const pieceError = ref<string | null>(null);
-const dragPreview = ref<Record<number, { x: number; y: number }>>({});
+const dragPreview = ref<Record<number, { x: number; y: number; invalid?: boolean }>>({});
 const placingPieceId = ref<number | null>(null);
 const selectedPieceId = ref<number | null>(null);
 
@@ -75,7 +77,7 @@ const actors = computed(() =>
 
     return {
       ...actor,
-      ...(preview === undefined ? {} : { x: preview.x, y: preview.y }),
+      ...(preview === undefined ? {} : { x: preview.x, y: preview.y, invalid: preview.invalid }),
       selected: actor.id === selectedPieceId.value,
     };
   }),
@@ -212,8 +214,35 @@ function onPieceDragStart(actorId: number): void {
   selectedPieceId.value = actorId;
 }
 
+const gridSnap = new GameSceneGridSnapService();
+const placementValidator = new GameScenePlacementValidator();
+
+function snapDragPoint(boardId: number, point: ScenePoint): ScenePoint {
+  const board = store.geometry?.boards.find((item) => item.id === boardId);
+
+  return gridSnap.snap(board, store.geometry?.snapToGrid === true, point);
+}
+
+function isPlacementValid(piece: GamePiece, boardId: number, point: ScenePoint): boolean {
+  return placementValidator.isValid({
+    board: store.geometry?.boards.find((item) => item.id === boardId),
+    elements: store.geometry?.elements ?? [],
+    pieces: Object.values(store.pieces),
+    point,
+    radius: piece.radius,
+    draggedPieceId: piece.id,
+    allowBlockedPlacement: store.geometry?.allowBlockedPlacement === true,
+    canEdit: canEdit.value,
+    phase: state.value?.status ?? 'draft',
+  });
+}
+
 function onPieceDrag(actorId: number, point: ScenePoint): void {
-  dragPreview.value = { ...dragPreview.value, [actorId]: { x: point[0], y: point[1] } };
+  const piece = store.pieces[actorId];
+  const boardId = piece?.boardId ?? editor.draft.activeBoardId;
+  const snapped = boardId === null ? point : snapDragPoint(boardId, point);
+  const invalid = piece !== undefined && boardId !== null && !isPlacementValid(piece, boardId, snapped);
+  dragPreview.value = { ...dragPreview.value, [actorId]: { x: snapped[0], y: snapped[1], invalid } };
 }
 
 async function onPieceDragEnd(actorId: number, point: ScenePoint): Promise<void> {
@@ -225,7 +254,8 @@ async function onPieceDragEnd(actorId: number, point: ScenePoint): Promise<void>
     return;
   }
 
-  dragPreview.value = { ...dragPreview.value, [actorId]: { x: point[0], y: point[1] } };
+  const snapped = snapDragPoint(boardId, point);
+  dragPreview.value = { ...dragPreview.value, [actorId]: { x: snapped[0], y: snapped[1] } };
   saving.value = true;
   try {
     await store.movePiece({

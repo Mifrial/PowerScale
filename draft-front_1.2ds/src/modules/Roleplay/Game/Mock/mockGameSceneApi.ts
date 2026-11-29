@@ -9,6 +9,7 @@ import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSce
 import type { MoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameScenePieceData';
 import type { RemoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/RemoveGameScenePieceData';
 import type { SaveGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/SaveGameSceneData';
+import type { SetGameSceneGridOptionsData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneGridOptionsData';
 import type { SetGameScenePhaseData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePhaseData';
 import type { SetGameScenePieceVisibilityData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePieceVisibilityData';
 import type { SetGameSceneRosterData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneRosterData';
@@ -23,7 +24,7 @@ const PHASE_TRANSITIONS: Record<GameScenePhase, GameScenePhase[]> = {
   draft: ['preparing'],
   preparing: ['draft', 'active'],
   active: ['finished'],
-  finished: [],
+  finished: ['preparing'],
 };
 let nextSceneId = 900;
 let nextBoardId = 9000;
@@ -74,6 +75,8 @@ export const mockGameSceneApi: IGameSceneApi = {
         battlegroundPolicy: scene.battlegroundPolicy,
         isCurrent: scene.isCurrent,
         isEnabled: scene.isEnabled,
+        showGrid: scene.showGrid,
+        snapToGrid: scene.snapToGrid,
         geometryVersion: scene.geometryVersion,
         stateVersion: scene.stateVersion,
         createdAt: scene.createdAt,
@@ -165,6 +168,8 @@ export const mockGameSceneApi: IGameSceneApi = {
       battlegroundPolicy: 'freeform',
       isCurrent: false,
       isEnabled: true,
+      showGrid: true,
+      snapToGrid: true,
       geometryVersion: 1,
       stateVersion: 1,
       createdAt: now,
@@ -246,6 +251,19 @@ export const mockGameSceneApi: IGameSceneApi = {
     scene.stateVersion += 1;
 
     return { stateVersion: scene.stateVersion, status: scene.status };
+  },
+
+  async setGridOptions(
+    data: SetGameSceneGridOptionsData,
+  ): Promise<{ stateVersion: number; showGrid: boolean; snapToGrid: boolean }> {
+    const scene = sceneOf(data.sceneId);
+    if (scene.stateVersion !== data.expectedStateVersion) conflict(scene);
+
+    scene.showGrid = data.showGrid;
+    scene.snapToGrid = data.snapToGrid;
+    scene.stateVersion += 1;
+
+    return { stateVersion: scene.stateVersion, showGrid: scene.showGrid, snapToGrid: scene.snapToGrid };
   },
 
   async setCurrent(sceneId: number): Promise<{ sceneId: number; isCurrent: boolean }> {

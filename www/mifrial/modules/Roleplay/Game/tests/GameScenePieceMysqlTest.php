@@ -590,16 +590,19 @@ final class GameScenePieceMysqlTest extends TestCase
         self::assertSame(5, $state->setPhase($this->actor(), $sceneId, 4, 'active')->getStateVersion());
         self::assertSame(6, $state->setPhase($this->actor(), $sceneId, 5, 'finished')->getStateVersion());
 
-        $this->assertInvalid(fn () => $state->setPhase($this->actor(), $sceneId, 6, 'preparing'));
+        $restarted = $state->setPhase($this->actor(), $sceneId, 6, 'preparing');
+        self::assertSame(7, $restarted->getStateVersion());
+        self::assertSame('preparing', $restarted->getStatus());
         $this->assertDenied(fn () => $state->setPhase(new RequestActor($this->player('nobody'), [], false), $sceneId, 6, 'draft'));
-        $this->assertInvalid(fn () => $this->factory()->createPieces($locator)->addPiece(
+        $banner = $this->factory()->createPieces($locator)->addPiece(
             $this->actor(),
             $sceneId,
-            6,
+            7,
             'decor',
             null,
             'Banner',
-        ));
+        );
+        self::assertSame('Banner', $banner->getLabel());
     }
 
     /**

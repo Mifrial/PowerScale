@@ -12,6 +12,9 @@ export interface SceneRenderModel {
   enclosures: SceneEnclosure[];
   /** Сетка рисуется поверх содержимого, а не под террейном. */
   gridOnTop?: boolean;
+  /** Явно включённая сетка сцены (в любом режиме просмотра). */
+  showGrid?: boolean;
+  snapToGrid?: boolean;
   selection: number[];
   mode: 'edit' | 'preview' | 'play';
 }

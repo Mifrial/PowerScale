@@ -164,6 +164,19 @@ final class GameBattles implements IGameBattles
     }
 
     /**
+     * Закрывает бой, привязанный к завершённой сцене.
+     *
+     * @param int $gameId Игра.
+     * @param int $sceneId Сцена.
+     *
+     * @return void
+     */
+    public function endByScene(int $gameId, int $sceneId): void
+    {
+        $this->battleMutator->endByScene($gameId, $sceneId);
+    }
+
+    /**
      * Запись старта без сообщения и сигнала.
      *
      * @param int $gameId Игра.

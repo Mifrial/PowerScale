@@ -73,7 +73,7 @@ final class GameSceneTable extends SmartTableDefinition
     }
 
     /**
-     * Фаза, политика и текущесть.
+     * Фаза, политика, режим сетки и текущесть.
      *
      * @return array Поля.
      */
@@ -96,6 +96,8 @@ final class GameSceneTable extends SmartTableDefinition
                 'indexed' => true,
             ])),
             new BoolField('is_enabled', FieldSettings::fromOptions(['required' => true, 'default' => true])),
+            new BoolField('show_grid', FieldSettings::fromOptions(['required' => true, 'default' => false])),
+            new BoolField('snap_to_grid', FieldSettings::fromOptions(['required' => true, 'default' => false])),
         ];
     }
 

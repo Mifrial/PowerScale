@@ -24,7 +24,8 @@ final class GameSceneState
         'draft' => ['preparing'],
         'preparing' => ['draft', 'active'],
         'active' => ['finished'],
-        'finished' => [],
+        // Завершённая сцена перезапускается в расстановку без отката позиций.
+        'finished' => ['preparing'],
     ];
 
     /**
@@ -76,6 +77,45 @@ final class GameSceneState
 
         $updated = $this->scenes->advanceState($sceneId, $expectedStateVersion, ['status' => $phase]);
         $this->announce($updated, $idempotencyKey);
+
+        return $updated;
+    }
+
+    /**
+     * Меняет настройки сетки сцены и поднимает `state_version`.
+     *
+     * @param RequestActor $actor Актор.
+     * @param int $sceneId Сцена.
+     * @param int $expectedStateVersion Версия состояния у клиента.
+     * @param bool $showGrid Показывать сетку.
+     * @param bool $snapToGrid Привязка фигур к сетке.
+     * @param string|null $idempotencyKey Ключ клиента или null.
+     *
+     * @return GameSceneRecord Сцена после записи.
+     *
+     * @throws GameSceneConflictException Если версия состояния устарела.
+     */
+    public function setGridOptions(
+        RequestActor $actor,
+        int $sceneId,
+        int $expectedStateVersion,
+        bool $showGrid,
+        bool $snapToGrid,
+        ?string $idempotencyKey = null,
+    ): GameSceneRecord {
+        $this->access->requireSceneForEdit($actor, $sceneId);
+        $updated = $this->scenes->advanceState($sceneId, $expectedStateVersion, [
+            'show_grid' => $showGrid,
+            'snap_to_grid' => $snapToGrid,
+        ]);
+        // Флаги живут в геометрии ответа: заставляем подписчиков перечитать её.
+        $this->mutator->announce(
+            $updated->getGameId(),
+            null,
+            $idempotencyKey,
+            ['sceneId' => $updated->getId(), 'gridOptions' => true],
+            GameSceneChange::create($updated, [], [], [], geometry: true),
+        );
 
         return $updated;
     }

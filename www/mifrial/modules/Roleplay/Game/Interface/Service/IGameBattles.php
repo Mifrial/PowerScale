@@ -81,4 +81,14 @@ interface IGameBattles
         string $idempotencyKey,
         int $expectedVersion,
     ): array;
+
+    /**
+     * Закрывает бой, привязанный к сцене, когда сцена завершается.
+     *
+     * @param int $gameId Игра.
+     * @param int $sceneId Сцена.
+     *
+     * @return void
+     */
+    public function endByScene(int $gameId, int $sceneId): void;
 }

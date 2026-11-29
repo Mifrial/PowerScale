@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
+import { GameScenePlacementValidator } from '@/modules/Roleplay/Game/Service/GameScenePlacementValidator';
+import type { SceneBoard } from '@/modules/Roleplay/Scene/Dto/SceneBoard';
+import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
+
+const board = (): SceneBoard => ({
+  id: 1,
+  name: 'Поле',
+  sortOrder: 0,
+  baseFile: null,
+  boundWidth: 1000,
+  boundHeight: 800,
+  occupancyCell: 16,
+  zQuantum: 16,
+  gridStep: 64,
+});
+
+const element = (overrides: Partial<SceneElement> = {}): SceneElement => ({
+  id: 1,
+  boardId: 1,
+  kind: 'obstacle',
+  shape: { type: 'rect', x: 400, y: 400, w: 100, h: 100 },
+  props: {},
+  sortOrder: 0,
+  targetBoardId: null,
+  asset: null,
+  ...overrides,
+});
+
+const piece = (overrides: Partial<GamePiece> = {}): GamePiece => ({
+  id: 7,
+  pieceKind: 'npc',
+  actorKind: 'npc',
+  actorId: 3,
+  objectTemplateId: null,
+  label: 'Стражник',
+  boardId: 1,
+  x: 500,
+  y: 500,
+  facing: 0,
+  radius: 16,
+  height: null,
+  tint: null,
+  isPlaced: true,
+  isHidden: false,
+  controlMode: 'master',
+  version: 1,
+  canMove: true,
+  ...overrides,
+});
+
+const context = (overrides: Partial<Parameters<GameScenePlacementValidator['isValid']>[0]> = {}) => ({
+  board: board(),
+  elements: [],
+  pieces: [piece({ id: 7 })],
+  point: [500, 500] as [number, number],
+  radius: 16,
+  draggedPieceId: 7,
+  allowBlockedPlacement: false,
+  canEdit: true,
+  phase: 'draft' as const,
+  ...overrides,
+});
+
+describe('GameScenePlacementValidator', () => {
+  const validator = new GameScenePlacementValidator();
+
+  it('пропускает свободную точку', () => {
+    expect(validator.isValid(context())).toBe(true);
+  });
+
+  it('отвергает точку за краем поля', () => {
+    expect(validator.isValid(context({ point: [4, 500] }))).toBe(false);
+  });
+
+  it('отвергает пересечение с препятствием', () => {
+    const obstacle = element();
+    expect(validator.isValid(context({ elements: [obstacle], point: [410, 450] }))).toBe(false);
+    expect(validator.isValid(context({ elements: [obstacle], allowBlockedPlacement: true, point: [410, 450] }))).toBe(
+      true,
+    );
+    expect(
+      validator.isValid(context({ elements: [element({ props: { blocksMovement: false } })], point: [410, 450] })),
+    ).toBe(true);
+  });
+
+  it('отвергает пересечение с другой фигурой', () => {
+    expect(validator.isValid(context({ pieces: [piece({ id: 7 }), piece({ id: 8, x: 520, y: 500 })] }))).toBe(false);
+  });
+
+  it('требует зону расстановки игроку в подготовке', () => {
+    const base = context({ canEdit: false, phase: 'preparing' });
+    expect(validator.isValid(base)).toBe(false);
+    const zone = element({ kind: 'deploy_zone', shape: { type: 'rect', x: 450, y: 450, w: 200, h: 200 } });
+    expect(validator.isValid({ ...base, elements: [zone] })).toBe(true);
+    expect(validator.isValid({ ...base, elements: [zone], point: [440, 500] })).toBe(false);
+  });
+});

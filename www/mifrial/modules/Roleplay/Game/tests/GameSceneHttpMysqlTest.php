@@ -140,6 +140,49 @@ final class GameSceneHttpMysqlTest extends TestCase
     }
 
     /**
+     * Настройки сетки меняются CAS по версии состояния и видны в геометрии.
+     *
+     * @return void
+     */
+    public function testGridOptions(): void
+    {
+        $world = $this->addWorldWithRevision('scene-http');
+        $gameId = $this->createGame($world->getId());
+        $locationId = $this->createLocation();
+        $copied = $this->dispatch('game.sceneCopy', [
+            'gameId' => $gameId,
+            'locationId' => $locationId,
+        ]);
+        self::assertTrue($copied['success']);
+        $sceneId = $copied['data']['id'];
+        self::assertTrue($copied['data']['showGrid']);
+        self::assertTrue($copied['data']['snapToGrid']);
+
+        $changed = $this->dispatch('game.sceneSetGridOptions', [
+            'sceneId' => $sceneId,
+            'expectedStateVersion' => 1,
+            'showGrid' => false,
+            'snapToGrid' => false,
+        ]);
+        self::assertTrue($changed['success']);
+        self::assertSame(2, $changed['data']['stateVersion']);
+        self::assertFalse($changed['data']['showGrid']);
+
+        $geometry = $this->dispatch('game.sceneGetGeometry', ['sceneId' => $sceneId]);
+        self::assertFalse($geometry['data']['showGrid']);
+        self::assertFalse($geometry['data']['snapToGrid']);
+
+        $stale = $this->dispatch('game.sceneSetGridOptions', [
+            'sceneId' => $sceneId,
+            'expectedStateVersion' => 1,
+            'showGrid' => true,
+            'snapToGrid' => true,
+        ]);
+        self::assertFalse($stale['success']);
+        self::assertSame('GAME_CONFLICT', $stale['error']['code']);
+    }
+
+    /**
      * Фазы, текущая сцена, состав и фигуры через HTTP.
      *
      * @return void

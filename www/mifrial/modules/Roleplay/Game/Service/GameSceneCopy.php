@@ -119,6 +119,8 @@ final class GameSceneCopy
             'battleground_policy' => 'freeform',
             'is_current' => false,
             'is_enabled' => true,
+            'show_grid' => true,
+            'snap_to_grid' => true,
             'geometry_version' => 1,
             'state_version' => 1,
             'created_at' => $now,

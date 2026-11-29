@@ -59,6 +59,8 @@ export class SceneDraftMapper {
       lighting,
       weather,
       gridOnTop: detail.gridOnTop === true,
+      showGrid: detail.showGrid,
+      snapToGrid: detail.snapToGrid,
       boards: detail.boards.map((board) => ({
         id: board.id,
         name: board.name,

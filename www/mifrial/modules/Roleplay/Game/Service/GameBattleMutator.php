@@ -191,6 +191,32 @@ final class GameBattleMutator
     }
 
     /**
+     * Закрывает бой по завершении сцены.
+     *
+     * @param int $gameId Игра.
+     * @param int $sceneId Сцена.
+     *
+     * @return void
+     *
+     * @throws GameBattleConflictException Если версия боя устарела.
+     */
+    public function endByScene(int $gameId, int $sceneId): void
+    {
+        $battle = $this->battles->findByScene($sceneId);
+        if ($battle === null) {
+            return;
+        }
+
+        $this->end(
+            $gameId,
+            $battle->getSessionId(),
+            $battle->getId(),
+            sprintf('scene-finish-%d-%d-%d', $sceneId, $battle->getId(), $battle->getStateVersion()),
+            $battle->getStateVersion(),
+        );
+    }
+
+    /**
      * Меняет состав, порядок и сцену внутри боя.
      *
      * @param int $gameId Игра.

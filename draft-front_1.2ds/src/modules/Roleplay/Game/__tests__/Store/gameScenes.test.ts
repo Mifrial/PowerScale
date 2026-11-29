@@ -35,7 +35,8 @@ describe('gameScenes store', () => {
       x: 100,
       y: 120,
     });
-    expect(store.pieces[piece.id]?.x).toBe(100);
+    const step = geometry.boards[0].gridStep;
+    expect(store.pieces[piece.id]?.x).toBe(Math.round(100 / step) * step);
     expect(moved.version).toBe(piece.version + 1);
   });
 

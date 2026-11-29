@@ -19,6 +19,10 @@ export interface GameSceneSummary {
   battlegroundPolicy: string;
   isCurrent: boolean;
   isEnabled: boolean;
+  /** Показывать сетку поверх сцены. */
+  showGrid: boolean;
+  /** Привязывать фигуры к сетке при постановке и перемещении. */
+  snapToGrid: boolean;
   geometryVersion: number;
   stateVersion: number;
   createdAt: number;

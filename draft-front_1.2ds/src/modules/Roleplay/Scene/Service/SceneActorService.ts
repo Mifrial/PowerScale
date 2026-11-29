@@ -14,6 +14,7 @@ export interface SceneActorPaint {
   zoom: number;
   selected: boolean;
   hovered: boolean;
+  invalid: boolean;
   ghost: boolean;
 }
 
@@ -72,6 +73,7 @@ export class SceneActorService {
       zoom: 0,
       selected: false,
       hovered: false,
+      invalid: false,
       ghost: false,
     };
     this.update(painted, actor, zoom);
@@ -91,18 +93,21 @@ export class SceneActorService {
     painted.sprite.scale.x = Math.abs(painted.sprite.scale.x) * (looksLeft ? -1 : 1);
     const selected = actor.selected === true;
     const hovered = actor.hovered === true;
+    const invalid = actor.invalid === true;
     const ghost = actor.ghost === true;
     if (
       Math.abs(painted.zoom - zoom) > 0.0001 ||
       painted.selected !== selected ||
       painted.hovered !== hovered ||
+      painted.invalid !== invalid ||
       painted.ghost !== ghost
     ) {
       painted.zoom = zoom;
       painted.selected = selected;
       painted.hovered = hovered;
+      painted.invalid = invalid;
       painted.ghost = ghost;
-      this.drawRing(painted, zoom, selected, hovered);
+      this.drawRing(painted, zoom, { selected, hovered, invalid });
     }
 
     const underDeck = actor.underDeck === true;
@@ -112,28 +117,36 @@ export class SceneActorService {
   }
 
   /** Кольцо footprint: радиус в сцене, толщина — постоянная на экране. */
-  private drawRing(painted: SceneActorPaint, zoom: number, selected: boolean, hovered: boolean): void {
+  private drawRing(
+    painted: SceneActorPaint,
+    zoom: number,
+    state: { selected: boolean; hovered: boolean; invalid: boolean },
+  ): void {
     painted.ring.clear();
-    const width = SCENE_ACTOR.ringPixels / Math.max(0.001, zoom);
-    if (hovered) {
+    const scale = Math.max(0.001, zoom);
+    const width = SCENE_ACTOR.ringPixels / scale;
+    const glowColor = state.invalid ? SCENE_ACTOR.invalidGlowColor : state.hovered ? SCENE_ACTOR.hoverGlowColor : null;
+    if (glowColor !== null) {
+      const glowWidth = state.invalid ? SCENE_ACTOR.invalidGlowPixels : SCENE_ACTOR.hoverGlowPixels;
+      const glowAlpha = state.invalid ? SCENE_ACTOR.invalidGlowAlpha : SCENE_ACTOR.hoverGlowAlpha;
       painted.ring.circle(0, 0, painted.radius);
-      painted.ring.stroke({
-        color: SCENE_ACTOR.hoverGlowColor,
-        width: width + SCENE_ACTOR.hoverGlowPixels / Math.max(0.001, zoom),
-        alpha: SCENE_ACTOR.hoverGlowAlpha,
-      });
+      painted.ring.stroke({ color: glowColor, width: width + glowWidth / scale, alpha: glowAlpha });
     }
+    const color = state.invalid
+      ? SCENE_ACTOR.invalidRingColor
+      : state.hovered
+        ? SCENE_ACTOR.hoverRingColor
+        : state.selected
+          ? SCENE_ACTOR.selectedRingColor
+          : SCENE_ACTOR.ringColor;
+    const alpha = state.invalid
+      ? SCENE_ACTOR.invalidRingAlpha
+      : state.hovered
+        ? SCENE_ACTOR.hoverRingAlpha
+        : state.selected
+          ? SCENE_ACTOR.selectedRingAlpha
+          : SCENE_ACTOR.ringAlpha;
     painted.ring.circle(0, 0, painted.radius);
-    const color = hovered
-      ? SCENE_ACTOR.hoverRingColor
-      : selected
-        ? SCENE_ACTOR.selectedRingColor
-        : SCENE_ACTOR.ringColor;
-    const alpha = hovered
-      ? SCENE_ACTOR.hoverRingAlpha
-      : selected
-        ? SCENE_ACTOR.selectedRingAlpha
-        : SCENE_ACTOR.ringAlpha;
     painted.ring.stroke({ color, width, alpha });
   }
 

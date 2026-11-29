@@ -1039,6 +1039,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       'selection',
       'gizmos',
       'gridTop',
+      'tokens',
     ];
     const layers: Partial<Record<SceneLayerName, Container>> = {};
     const serviceStart = order.indexOf('overlay');
@@ -1129,13 +1130,16 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.boardBounds =
       activeBoard === undefined ? null : { x: 0, y: 0, width: activeBoard.boundWidth, height: activeBoard.boundHeight };
 
-    if (activeBoard !== undefined && this.isEdit()) {
-      if (model.gridOnTop === true) {
+    if (activeBoard !== undefined) {
+      const showGrid = model.showGrid ?? model.gridOnTop === true;
+      if (showGrid) {
         this.drawTopGrid(activeBoard);
-      } else {
+      } else if (this.isEdit()) {
         this.drawGrid(activeBoard);
         this.drawGridOverlay(activeBoard);
       }
+    }
+    if (activeBoard !== undefined && this.isEdit()) {
       this.drawEnclosures(activeBoard);
     }
 
@@ -2014,11 +2018,12 @@ export class PixiSceneRenderer implements ISceneRenderer {
   }
 
   /**
-   * Акторы видимых этажей поверх статики: вставка по `y` между детьми слоя.
+   * Акторы видимых этажей поверх статики и тактической сетки.
    *
-   * Актор принадлежит полю (`boardId`) и живёт в координатах этого поля:
-   * группа этажа сама переводит его в мир корня. Акторы невидимых этажей не
-   * рисуются.
+   * Слой `tokens` идёт после `gridTop`, поэтому фигуры не скрываются линиями
+   * и травой; внутри слоя сохраняется сортировка по `y`. Актор принадлежит
+   * полю (`boardId`) и живёт в координатах этого поля. Акторы невидимых
+   * этажей не рисуются.
    */
   private paintActors(): void {
     if (this.model === null) {
@@ -2038,7 +2043,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
     for (const actor of this.actors) {
       const field = this.fieldOf(actor.boardId ?? this.model.activeBoardId);
-      const layer = field?.layers.decor;
+      const layer = field?.layers.tokens ?? field?.layers.decor;
       if (field === null || layer === undefined) {
         continue;
       }

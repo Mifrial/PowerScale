@@ -14,6 +14,10 @@ export interface SceneDetail extends SceneSummary {
   weather: SceneWeather;
   /** Сетка рисуется поверх содержимого: важно для тактической расстановки. */
   gridOnTop?: boolean;
+  /** Явно включённая сетка сцены; без значения — обычная сетка локации. */
+  showGrid?: boolean;
+  /** Привязка фигур к сетке. */
+  snapToGrid?: boolean;
   boards: SceneBoard[];
   elements: SceneElement[];
   enclosures: SceneEnclosure[];

@@ -20,6 +20,7 @@ use Mifrial\Roleplay\Game\Dto\Action\MoveGameScenePieceInput;
 use Mifrial\Roleplay\Game\Dto\Action\RemoveGameScenePieceInput;
 use Mifrial\Roleplay\Game\Dto\Action\SaveGameSceneInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetCurrentGameSceneInput;
+use Mifrial\Roleplay\Game\Dto\Action\SetGameSceneGridOptionsInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetGameScenePhaseInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetGameScenePieceVisibilityInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetGameSceneRosterInput;
@@ -28,6 +29,7 @@ use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
 use Mifrial\Roleplay\Game\Exception\GameSceneConflictException;
+use Mifrial\Roleplay\Game\Interface\Service\IGameBattles;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Scene\Exception\SceneInvalidException;
 
@@ -53,6 +55,7 @@ final class GameSceneHttp
      * @param GameScenePieces $pieces Фигуры.
      * @param GameScenePieceReader $reader Чтение фигур.
      * @param GameSceneViewAssembler $views JSON.
+     * @param IGameBattles $battles Бои.
      *
      * @return void
      */
@@ -68,6 +71,7 @@ final class GameSceneHttp
         private readonly GameScenePieces $pieces,
         private readonly GameScenePieceReader $reader,
         private readonly GameSceneViewAssembler $views,
+        private readonly IGameBattles $battles,
     ) {
     }
 
@@ -218,8 +222,37 @@ final class GameSceneHttp
             $input->expectedStateVersion,
             $input->phase,
         );
+        if ($input->phase === 'finished') {
+            $this->battles->endByScene($scene->getGameId(), $scene->getId());
+        }
 
         return ['stateVersion' => $scene->getStateVersion(), 'status' => $scene->getStatus()];
+    }
+
+    /**
+     * Настройки сетки.
+     *
+     * @param SetGameSceneGridOptionsInput $input JSON.
+     *
+     * @return array<string, mixed> Итог.
+     *
+     * @throws GameSceneConflictException Если версия состояния устарела.
+     */
+    public function setGridOptions(SetGameSceneGridOptionsInput $input): array
+    {
+        $scene = $this->state->setGridOptions(
+            $this->actor(),
+            $input->sceneId,
+            $input->expectedStateVersion,
+            $input->showGrid,
+            $input->snapToGrid,
+        );
+
+        return [
+            'stateVersion' => $scene->getStateVersion(),
+            'showGrid' => $scene->isShowGrid(),
+            'snapToGrid' => $scene->isSnapToGrid(),
+        ];
     }
 
     /**

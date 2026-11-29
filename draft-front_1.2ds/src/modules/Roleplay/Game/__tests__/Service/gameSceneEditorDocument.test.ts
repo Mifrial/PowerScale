@@ -22,6 +22,8 @@ function geometry(version: number): GameSceneGeometry {
     battlegroundPolicy: 'freeform',
     isCurrent: false,
     isEnabled: true,
+    showGrid: true,
+    snapToGrid: true,
     geometryVersion: version,
     stateVersion: 1,
     createdAt: 1,

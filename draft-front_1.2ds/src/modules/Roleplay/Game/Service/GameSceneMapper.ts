@@ -40,6 +40,8 @@ export class GameSceneMapper {
       lighting: geometry.lighting,
       weather: geometry.weather,
       gridOnTop: geometry.battlegroundPolicy === 'freeform',
+      showGrid: geometry.showGrid,
+      snapToGrid: geometry.snapToGrid,
       isArchived: false,
       version: geometry.geometryVersion,
       updatedBy: null,

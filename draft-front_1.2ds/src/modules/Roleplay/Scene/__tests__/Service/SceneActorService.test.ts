@@ -79,6 +79,16 @@ describe('SceneActorService', () => {
     expect(selected[0].color).toBe(SCENE_ACTOR.selectedRingColor);
   });
 
+  it('показывает недопустимую позицию красным поверх наведения', () => {
+    const painted = service.paint(actor(), 64, 1);
+
+    service.update(painted, actor({ hovered: true, invalid: true }), 1);
+    const strokes = ringStrokes(painted);
+    expect(strokes).toHaveLength(2);
+    expect(strokes[1].color).toBe(SCENE_ACTOR.invalidRingColor);
+    expect(strokes[0].alpha).toBe(SCENE_ACTOR.invalidGlowAlpha);
+  });
+
   it('прячет актора за перекрытием чужого этажа', () => {
     const painted = service.paint(actor({ hidden: true }), 64, 1);
 

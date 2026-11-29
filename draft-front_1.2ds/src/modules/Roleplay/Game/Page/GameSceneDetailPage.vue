@@ -8,6 +8,7 @@ import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase
 import type { GameSceneRosterEntry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRosterEntry';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
 import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
+import GameSceneGridSettings from '@/modules/Roleplay/Game/Component/Scene/GameSceneGridSettings.vue';
 import GameSceneParticipantsPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneParticipantsPanel.vue';
 import GameScenePieceList from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceList.vue';
 import { GAME_SCENE_PHASE_LABELS } from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_PHASE_LABELS';
@@ -19,6 +20,8 @@ import { useGameScenesStore } from '@/modules/Roleplay/Game/Store/gameScenes';
 import { GameSceneMapper } from '@/modules/Roleplay/Game/Service/GameSceneMapper';
 import { canStartPiecePlacement } from '@/modules/Roleplay/Game/Service/GameScenePlacementPolicy';
 import { GameSceneChangeParser } from '@/modules/Roleplay/Game/Service/GameSceneChangeParser';
+import { GameSceneGridSnapService } from '@/modules/Roleplay/Game/Service/GameSceneGridSnapService';
+import { GameScenePlacementValidator } from '@/modules/Roleplay/Game/Service/GameScenePlacementValidator';
 import { gameSceneErrorMessage } from '@/modules/Roleplay/Game/Service/GameSceneErrorMessages';
 import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameRealtimeEventQueue';
 import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
@@ -75,7 +78,7 @@ const canvas = ref<SceneCanvasHandle | null>(null);
 const characters = ref<GameCharacterMembership[]>([]);
 const actionLoading = ref(false);
 const actionError = ref<string | null>(null);
-const dragPreview = ref<Record<number, { x: number; y: number }>>({});
+const dragPreview = ref<Record<number, { x: number; y: number; invalid?: boolean }>>({});
 /** Фигура, ожидающая клика по полю: постановка вместо центра. */
 const placingPieceId = ref<number | null>(null);
 
@@ -93,7 +96,7 @@ const actors = computed(() =>
   mapper.toActors(pieces.value.map(withDisplayName)).map((actor) => {
     const preview = dragPreview.value[actor.id];
 
-    return preview === undefined ? actor : { ...actor, x: preview.x, y: preview.y };
+    return preview === undefined ? actor : { ...actor, x: preview.x, y: preview.y, invalid: preview.invalid };
   }),
 );
 const draggablePieceIds = computed(() =>
@@ -111,6 +114,8 @@ const model = computed<SceneRenderModel>(() => ({
   ),
   enclosures: geometry.value?.enclosures ?? [],
   gridOnTop: geometry.value?.battlegroundPolicy === 'freeform',
+  showGrid: geometry.value?.showGrid,
+  snapToGrid: geometry.value?.snapToGrid,
   selection: [],
   mode: 'play',
 }));
@@ -129,6 +134,7 @@ const phaseActions = computed<{ phase: GameScenePhase; label: string; color?: st
     ];
   }
   if (phase === 'active') return [{ phase: 'finished', label: 'Завершить', color: 'error' }];
+  if (phase === 'finished') return [{ phase: 'preparing', label: 'Перезапустить сцену', color: 'primary' }];
 
   return [];
 });
@@ -300,6 +306,20 @@ async function setPhase(phase: GameScenePhase): Promise<void> {
   });
 }
 
+async function updateGridOptions(patch: { showGrid?: boolean; snapToGrid?: boolean }): Promise<void> {
+  const scene = state.value;
+  const sceneGeometry = geometry.value;
+  if (scene === null || sceneGeometry === null) return;
+  await runAction(async () => {
+    await store.setGridOptions({
+      sceneId: scene.sceneId,
+      expectedStateVersion: scene.stateVersion,
+      showGrid: patch.showGrid ?? sceneGeometry.showGrid,
+      snapToGrid: patch.snapToGrid ?? sceneGeometry.snapToGrid,
+    });
+  });
+}
+
 /**
  * Переход в расстановку — шаг выбора состава, как бросок инициативы.
  *
@@ -368,8 +388,35 @@ async function runAction(action: () => Promise<void>): Promise<boolean> {
   }
 }
 
+const gridSnap = new GameSceneGridSnapService();
+const placementValidator = new GameScenePlacementValidator();
+
+function snapDragPoint(boardId: number, point: [number, number]): [number, number] {
+  const board = geometry.value?.boards.find((item) => item.id === boardId);
+
+  return gridSnap.snap(board, geometry.value?.snapToGrid === true, point);
+}
+
+function isPlacementValid(piece: GamePiece, boardId: number, point: [number, number]): boolean {
+  return placementValidator.isValid({
+    board: geometry.value?.boards.find((item) => item.id === boardId),
+    elements: geometry.value?.elements ?? [],
+    pieces: Object.values(store.pieces),
+    point,
+    radius: piece.radius,
+    draggedPieceId: piece.id,
+    allowBlockedPlacement: geometry.value?.allowBlockedPlacement === true,
+    canEdit: canEdit.value,
+    phase: state.value?.status ?? 'draft',
+  });
+}
+
 function onPieceDrag(actorId: number, point: [number, number]): void {
-  dragPreview.value = { ...dragPreview.value, [actorId]: { x: point[0], y: point[1] } };
+  const piece = store.pieces[actorId];
+  const boardId = piece?.boardId ?? activeBoardId.value;
+  const snapped = boardId === null ? point : snapDragPoint(boardId, point);
+  const invalid = piece !== undefined && boardId !== null && !isPlacementValid(piece, boardId, snapped);
+  dragPreview.value = { ...dragPreview.value, [actorId]: { x: snapped[0], y: snapped[1], invalid } };
 }
 
 async function onPieceDragEnd(actorId: number, point: [number, number]): Promise<void> {
@@ -381,7 +428,8 @@ async function onPieceDragEnd(actorId: number, point: [number, number]): Promise
     return;
   }
 
-  dragPreview.value = { ...dragPreview.value, [actorId]: { x: point[0], y: point[1] } };
+  const snapped = snapDragPoint(boardId, point);
+  dragPreview.value = { ...dragPreview.value, [actorId]: { x: snapped[0], y: snapped[1] } };
   await runAction(async () => {
     await store.movePiece({
       pieceId: actorId,
@@ -556,6 +604,15 @@ onBeforeUnmount(() => {
                     <span>Состояние</span><strong class="text-right">{{ state.stateVersion }}</strong>
                   </div>
                 </div>
+
+                <v-divider class="my-3" />
+
+                <GameSceneGridSettings
+                  :show-grid="geometry.showGrid"
+                  :snap-to-grid="geometry.snapToGrid"
+                  :disabled="!canEdit || actionLoading"
+                  @change="updateGridOptions"
+                />
 
                 <v-divider class="my-3" />
 

@@ -131,6 +131,34 @@ final class GameBattleRepository
     }
 
     /**
+     * Бой, привязанный к сцене.
+     *
+     * @param int $sceneId Сцена.
+     *
+     * @return GameBattleRecord|null Бой.
+     *
+     * @throws GameInvalidException Если строка битая.
+     */
+    public function findByScene(int $sceneId): ?GameBattleRecord
+    {
+        $result = $this->battleRecords->getList(new ListQuery(
+            new FilterGroup('AND', [
+                new FilterCondition('scene_id', '=', $sceneId),
+            ]),
+            ['id' => 'DESC'],
+            1,
+            0,
+            false,
+            null,
+        ));
+        foreach ($result->rows() as $row) {
+            return GameBattleRecord::fromNormalized($row);
+        }
+
+        return null;
+    }
+
+    /**
      * Увеличивает версию, если она совпала.
      *
      * @param int $battleId Бой.

@@ -10,11 +10,15 @@ import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSce
 import type { MoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameScenePieceData';
 import type { RemoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/RemoveGameScenePieceData';
 import type { SaveGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/SaveGameSceneData';
+import type { SetGameSceneGridOptionsData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneGridOptionsData';
 import type { SetGameScenePhaseData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePhaseData';
 import type { SetGameScenePieceVisibilityData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePieceVisibilityData';
 import type { SetGameSceneRosterData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneRosterData';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
 import { getGameSceneApi } from '@/modules/Roleplay/Game/init';
+import { GameSceneGridSnapService } from '@/modules/Roleplay/Game/Service/GameSceneGridSnapService';
+
+const gridSnap = new GameSceneGridSnapService();
 
 /** Текущая игровая сцена: геометрия, фаза, фигуры и состав. */
 export const useGameScenesStore = defineStore('gameScenes', () => {
@@ -123,6 +127,16 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
     }
   }
 
+  async function setGridOptions(data: SetGameSceneGridOptionsData): Promise<void> {
+    const result = await getGameSceneApi().setGridOptions(data);
+    if (geometry.value?.id === data.sceneId) {
+      geometry.value.showGrid = result.showGrid;
+      geometry.value.snapToGrid = result.snapToGrid;
+      geometry.value.stateVersion = result.stateVersion;
+    }
+    if (state.value?.sceneId === data.sceneId) state.value.stateVersion = result.stateVersion;
+  }
+
   async function setCurrent(id: number): Promise<void> {
     const result = await getGameSceneApi().setCurrent(id);
     if (state.value?.sceneId === result.sceneId) state.value.isCurrent = result.isCurrent;
@@ -154,7 +168,9 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
   }
 
   async function movePiece(data: MoveGameScenePieceData): Promise<GamePiece> {
-    const result = await getGameSceneApi().movePiece(data);
+    const board = geometry.value?.boards.find((item) => item.id === data.boardId);
+    const [x, y] = gridSnap.snap(board, geometry.value?.snapToGrid === true, [data.x, data.y]);
+    const result = await getGameSceneApi().movePiece({ ...data, x, y });
     applyPiecePatch(result.piece);
 
     return result.piece;
@@ -242,6 +258,7 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
     copy,
     saveGeometry,
     setPhase,
+    setGridOptions,
     setCurrent,
     setRoster,
     addPiece,

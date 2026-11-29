@@ -10,6 +10,7 @@ import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSce
 import type { MoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameScenePieceData';
 import type { RemoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/RemoveGameScenePieceData';
 import type { SaveGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/SaveGameSceneData';
+import type { SetGameSceneGridOptionsData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneGridOptionsData';
 import type { SetGameScenePhaseData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePhaseData';
 import type { SetGameScenePieceVisibilityData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePieceVisibilityData';
 import type { SetGameSceneRosterData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneRosterData';
@@ -73,6 +74,22 @@ export class GameSceneApi implements IGameSceneApi {
         sceneId: data.sceneId,
         expectedStateVersion: data.expectedStateVersion,
         phase: data.phase,
+      },
+      signal,
+    );
+  }
+
+  async setGridOptions(
+    data: SetGameSceneGridOptionsData,
+    signal?: AbortSignal,
+  ): Promise<{ stateVersion: number; showGrid: boolean; snapToGrid: boolean }> {
+    return this.requireData<{ stateVersion: number; showGrid: boolean; snapToGrid: boolean }>(
+      'game.sceneSetGridOptions',
+      {
+        sceneId: data.sceneId,
+        expectedStateVersion: data.expectedStateVersion,
+        showGrid: data.showGrid,
+        snapToGrid: data.snapToGrid,
       },
       signal,
     );

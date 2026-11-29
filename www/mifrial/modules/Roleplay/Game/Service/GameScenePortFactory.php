@@ -18,6 +18,7 @@ use Mifrial\Core\SmartTable\Service\SmartTableTransactionRunner;
 use Mifrial\Core\User\Interface\Container\IUserContainer;
 use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Roleplay\Game\Interface\Container\IGameContainer;
+use Mifrial\Roleplay\Game\Interface\Service\IGameBattles;
 use Mifrial\Roleplay\Game\Interface\Service\IGames;
 use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
 use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
@@ -305,6 +306,7 @@ final class GameScenePortFactory
             $this->createPieces($serviceLocator),
             $this->createPieceReader($serviceLocator),
             $this->createViewAssembler($serviceLocator),
+            $this->battles($serviceLocator),
         );
     }
 
@@ -409,6 +411,25 @@ final class GameScenePortFactory
         }
 
         return $userAccess;
+    }
+
+    /**
+     * Бои игры.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return IGameBattles Фасад.
+     *
+     * @throws KernelException Если порта нет.
+     */
+    private function battles(IServiceLocator $serviceLocator): IGameBattles
+    {
+        $battles = $serviceLocator->get(IGameContainer::class)->get(IGameBattles::class);
+        if (!$battles instanceof IGameBattles) {
+            throw new KernelException('PORT_TYPE', 'Game scene requires IGameBattles');
+        }
+
+        return $battles;
     }
 
     /**

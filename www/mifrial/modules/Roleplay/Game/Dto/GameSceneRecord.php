@@ -36,6 +36,8 @@ final class GameSceneRecord
      * @param string $battlegroundPolicy Политика.
      * @param bool $isCurrent Текущая сцена.
      * @param bool $isEnabled Включена.
+     * @param bool $showGrid Показывать сетку.
+     * @param bool $snapToGrid Привязка фигур к сетке.
      * @param int $geometryVersion Версия геометрии.
      * @param int $stateVersion Версия состояния.
      * @param DateTime $createdAt Создана.
@@ -59,6 +61,8 @@ final class GameSceneRecord
         private readonly string $battlegroundPolicy,
         private readonly bool $isCurrent,
         private readonly bool $isEnabled,
+        private readonly bool $showGrid,
+        private readonly bool $snapToGrid,
         private readonly int $geometryVersion,
         private readonly int $stateVersion,
         private readonly DateTime $createdAt,
@@ -93,6 +97,8 @@ final class GameSceneRecord
             GameRowFields::string($fields, 'battleground_policy', self::INVALID),
             GameRowFields::bool($fields, 'is_current', self::INVALID),
             GameRowFields::bool($fields, 'is_enabled', self::INVALID),
+            GameRowFields::bool($fields, 'show_grid', self::INVALID),
+            GameRowFields::bool($fields, 'snap_to_grid', self::INVALID),
             GameRowFields::int($fields, 'geometry_version', self::INVALID),
             GameRowFields::int($fields, 'state_version', self::INVALID),
             GameRowFields::dateTime($fields, 'created_at', self::INVALID),
@@ -248,6 +254,26 @@ final class GameSceneRecord
     public function isEnabled(): bool
     {
         return $this->isEnabled;
+    }
+
+    /**
+     * Показывать ли сетку поверх сцены.
+     *
+     * @return bool Флаг.
+     */
+    public function isShowGrid(): bool
+    {
+        return $this->showGrid;
+    }
+
+    /**
+     * Привязывать ли постановку и перемещение фигур к сетке.
+     *
+     * @return bool Флаг.
+     */
+    public function isSnapToGrid(): bool
+    {
+        return $this->snapToGrid;
     }
 
     /**
