@@ -207,9 +207,9 @@ async function onMapPoint(point: ScenePoint, boardId: number): Promise<void> {
   }
 }
 
-function onPieceDragStart(actorId: number, point: ScenePoint): void {
+/** Нажатие выбирает фигуру; preview запускается только настоящим движением. */
+function onPieceDragStart(actorId: number): void {
   selectedPieceId.value = actorId;
-  onPieceDrag(actorId, point);
 }
 
 function onPieceDrag(actorId: number, point: ScenePoint): void {

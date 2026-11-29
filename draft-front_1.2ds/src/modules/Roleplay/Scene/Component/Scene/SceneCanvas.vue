@@ -147,6 +147,8 @@ let observer: ResizeObserver | null = null;
 let gesture: 'none' | 'pan' | 'draw' | 'move' | 'vertex' | 'handle' | 'width' | 'resize' | 'rotate' | 'piece' = 'none';
 let pieceDragId: number | null = null;
 let pieceDragMoved = false;
+/** Смещение точки захвата от центра фигуры: клик по кольцу не должен её дёргать. */
+let pieceDragOffset: ScenePoint = [0, 0];
 let pieceStartX = 0;
 let pieceStartY = 0;
 let lastX = 0;
@@ -982,6 +984,11 @@ function draggableActorAt(point: ScenePoint): SceneActor | null {
   return null;
 }
 
+/** Позиция фигуры при перетаскивании: курсор держит ту же точку кольца. */
+function piecePointAt(point: ScenePoint): ScenePoint {
+  return clampPoint([point[0] - pieceDragOffset[0], point[1] - pieceDragOffset[1]]);
+}
+
 function onPointerDown(event: PointerEvent): void {
   if (viewport === null || host.value === null) return;
   lastX = event.clientX;
@@ -1005,6 +1012,7 @@ function onPointerDown(event: PointerEvent): void {
     hoveredActorId.value = draggable.id;
     pieceDragId = draggable.id;
     pieceDragMoved = false;
+    pieceDragOffset = [scenePoint[0] - draggable.x, scenePoint[1] - draggable.y];
     pieceStartX = event.clientX;
     pieceStartY = event.clientY;
     emit('pieceDragStart', draggable.id, scenePoint);
@@ -1255,7 +1263,7 @@ function onPointerMove(event: PointerEvent): void {
     if (Math.abs(event.clientX - pieceStartX) + Math.abs(event.clientY - pieceStartY) > 2) {
       pieceDragMoved = true;
     }
-    if (pieceDragMoved) emit('pieceDrag', pieceDragId, clampPoint(scenePoint));
+    if (pieceDragMoved) emit('pieceDrag', pieceDragId, piecePointAt(scenePoint));
 
     return;
   }
@@ -1349,7 +1357,7 @@ function panBy(event: PointerEvent): void {
 function onPointerUp(event: PointerEvent): void {
   if (gesture === 'piece' && pieceDragId !== null) {
     const point = scenePointOf(event);
-    if (pieceDragMoved && point !== null) emit('pieceDragEnd', pieceDragId, clampPoint(point));
+    if (pieceDragMoved && point !== null) emit('pieceDragEnd', pieceDragId, piecePointAt(point));
     pieceDragId = null;
     pieceDragMoved = false;
     gesture = 'none';
