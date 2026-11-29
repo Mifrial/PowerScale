@@ -355,9 +355,10 @@ export const mockGameSceneApi: IGameSceneApi = {
     }
 
     piece.boardId = data.boardId;
-    piece.x = data.x;
-    piece.y = data.y;
-    if (data.facing !== undefined) piece.facing = data.facing;
+    // Сервер хранит целые координаты сцены; mock повторяет этот контракт.
+    piece.x = Math.round(data.x);
+    piece.y = Math.round(data.y);
+    if (data.facing !== undefined) piece.facing = Math.round(data.facing);
     piece.isPlaced = true;
     piece.version += 1;
 

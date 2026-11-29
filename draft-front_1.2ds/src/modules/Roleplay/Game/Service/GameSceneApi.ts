@@ -113,14 +113,16 @@ export class GameSceneApi implements IGameSceneApi {
   }
 
   async movePiece(data: MoveGameScenePieceData, signal?: AbortSignal): Promise<{ piece: GamePiece }> {
+    // Холст отдаёт точку в масштабе экрана с дробной частью, а `sceneMovePiece`
+    // принимает целые координаты сцены: округляем один раз на границе API.
     const payload: Record<string, unknown> = {
       pieceId: data.pieceId,
       expectedPieceVersion: data.expectedPieceVersion,
       boardId: data.boardId,
-      x: data.x,
-      y: data.y,
+      x: Math.round(data.x),
+      y: Math.round(data.y),
     };
-    if (data.facing !== undefined) payload.facing = data.facing;
+    if (data.facing !== undefined) payload.facing = Math.round(data.facing);
 
     return this.requireData<{ piece: GamePiece }>('game.sceneMovePiece', payload, signal);
   }

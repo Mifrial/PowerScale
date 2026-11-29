@@ -48,6 +48,21 @@ describe('GameSceneApi', () => {
     expect(calls[1].payload).toMatchObject({ facing: 45 });
   });
 
+  it('округляет дробную точку холста до целых координат сцены', async () => {
+    const { api, calls } = apiWith({ piece: {} });
+
+    await api.movePiece({
+      pieceId: 9,
+      expectedPieceVersion: 2,
+      boardId: 1,
+      x: 2749.7194971572976,
+      y: 2365.046020847061,
+      facing: 44.6,
+    });
+
+    expect(calls[0].payload).toMatchObject({ x: 2750, y: 2365, facing: 45 });
+  });
+
   it('переводит отказ конверта в GameApiError', async () => {
     const engine = {
       runAction: vi.fn(async () => ({
