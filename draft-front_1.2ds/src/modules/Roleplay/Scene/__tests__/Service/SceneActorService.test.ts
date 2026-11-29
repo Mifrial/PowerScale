@@ -32,7 +32,7 @@ describe('SceneActorService', () => {
   it('собирает группу: тень, кольцо, стрелка и стендалка', () => {
     const painted = service.paint(actor(), 64, 1);
 
-    expect(painted.node.children.length).toBe(4);
+    expect(painted.node.children.length).toBe(5);
     expect(painted.node.position.x).toBe(10);
     expect(painted.node.position.y).toBe(20);
   });
@@ -62,6 +62,16 @@ describe('SceneActorService', () => {
     expect(painted.sprite.scale.x).toBeLessThan(0);
     service.update(painted, actor({ facing: 0 }), 1);
     expect(painted.sprite.scale.x).toBeGreaterThan(0);
+  });
+
+  it('показывает подпись и обновляет её', () => {
+    const painted = service.paint(actor({ label: 'Стражник' }), 64, 1);
+
+    expect(painted.label.text).toBe('Стражник');
+    service.update(painted, actor({ label: 'Капитан' }), 1);
+    expect(painted.label.text).toBe('Капитан');
+    service.update(painted, actor({ label: '' }), 1);
+    expect(painted.label.visible).toBe(false);
   });
 
   it('по-разному подсвечивает актора под курсором и выбранного', () => {

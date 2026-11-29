@@ -83,6 +83,7 @@ final class GameModuleSetup implements IModuleSetup
             new AlignGameActionColumnsStep($this->smartTableGateway),
             new AlignGameActionStrikeColumnsStep($this->smartTableGateway),
             new AlignGameSceneColumnsStep($this->smartTableGateway),
+            new EnableGridForFreeformScenesStep($this->smartTableGateway),
             new AlignGameBattleColumnsStep($this->smartTableGateway),
             new AlignGameNpcColumnsStep($this->smartTableGateway),
         ];

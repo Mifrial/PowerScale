@@ -146,6 +146,17 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   private activeField: SceneFieldRender | null = null;
 
+  /** Зоны, сетка и фигуры живут над всеми этажами, а не в слое активного поля. */
+  private zoneLayer: Container | null = null;
+
+  private gridTopLayer: Container | null = null;
+
+  private tokenLayer: Container | null = null;
+
+  private readonly zoneFieldLayers = new Map<number, Container>();
+
+  private readonly tokenFieldLayers = new Map<number, Container>();
+
   /** Масштаб текущего этажа в мире корня: от него зависят толщины линий. */
   private fieldScale = 1;
 
@@ -996,6 +1007,12 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.world = new Container();
     this.world.label = 'scene-world';
     this.app.stage.addChild(this.world);
+    this.zoneLayer = new Container();
+    this.zoneLayer.label = 'scene-zones';
+    this.gridTopLayer = new Container();
+    this.gridTopLayer.label = 'scene-grid-top';
+    this.tokenLayer = new Container();
+    this.tokenLayer.label = 'scene-tokens';
     this.layers = {};
     this.fields = [];
     this.activeField = null;
@@ -1038,8 +1055,6 @@ export class PixiSceneRenderer implements ISceneRenderer {
       'route',
       'selection',
       'gizmos',
-      'gridTop',
-      'tokens',
     ];
     const layers: Partial<Record<SceneLayerName, Container>> = {};
     const serviceStart = order.indexOf('overlay');
@@ -1103,6 +1118,41 @@ export class PixiSceneRenderer implements ISceneRenderer {
    * помощниками, что и раньше: они работают в координатах поля, а группа несёт
    * преобразование вложения.
    */
+  /**
+   * Готовит верхние контейнеры: сетка и токены поверх всех этажей.
+   *
+   * Порядок важен: поля добавляются в `world` при сборке, поэтому контейнеры
+   * переприкрепляются в конец после каждой пересборки сцены.
+   */
+  private prepareOverlayLayers(): void {
+    if (this.world === null || this.zoneLayer === null || this.gridTopLayer === null || this.tokenLayer === null) {
+      return;
+    }
+
+    for (const layer of [this.zoneLayer, this.gridTopLayer, this.tokenLayer]) {
+      for (const child of layer.removeChildren()) {
+        child.destroy({ children: true, texture: false, textureSource: false });
+      }
+      this.world.addChild(layer);
+    }
+
+    this.zoneFieldLayers.clear();
+    this.tokenFieldLayers.clear();
+    for (const field of this.fields) {
+      const zoneGroup = new Container();
+      zoneGroup.position.set(field.group.position.x, field.group.position.y);
+      zoneGroup.scale.set(field.group.scale.x, field.group.scale.y);
+      this.zoneLayer.addChild(zoneGroup);
+      this.zoneFieldLayers.set(field.boardId, zoneGroup);
+
+      const tokenGroup = new Container();
+      tokenGroup.position.set(field.group.position.x, field.group.position.y);
+      tokenGroup.scale.set(field.group.scale.x, field.group.scale.y);
+      this.tokenLayer.addChild(tokenGroup);
+      this.tokenFieldLayers.set(field.boardId, tokenGroup);
+    }
+  }
+
   private rebuild(): void {
     this.clearAll();
     this.water.resetStyleAppliers();
@@ -1123,6 +1173,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
         this.activeField = field;
       }
     }
+    this.prepareOverlayLayers();
 
     const activeBoard = model.boards.find((board) => board.id === model.activeBoardId);
     this.layers = this.activeField?.layers ?? {};
@@ -1131,6 +1182,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       activeBoard === undefined ? null : { x: 0, y: 0, width: activeBoard.boundWidth, height: activeBoard.boundHeight };
 
     if (activeBoard !== undefined) {
+      this.drawZones(activeBoard);
       const showGrid = model.showGrid ?? model.gridOnTop === true;
       if (showGrid) {
         this.drawTopGrid(activeBoard);
@@ -1327,6 +1379,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
         continue;
       }
 
+      if (element.kind === 'deploy_zone') continue;
       this.drawElement(element, walls);
     }
 
@@ -2043,7 +2096,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
     for (const actor of this.actors) {
       const field = this.fieldOf(actor.boardId ?? this.model.activeBoardId);
-      const layer = field?.layers.tokens ?? field?.layers.decor;
+      const boardId = actor.boardId ?? this.model.activeBoardId;
+      const layer = this.tokenFieldLayers.get(boardId) ?? field?.layers.decor;
       if (field === null || layer === undefined) {
         continue;
       }
@@ -2133,6 +2187,14 @@ export class PixiSceneRenderer implements ISceneRenderer {
       field.group.removeFromParent();
       field.group.destroy({ children: true, texture: false, textureSource: false });
     }
+    for (const layer of [this.zoneLayer, this.gridTopLayer, this.tokenLayer]) {
+      if (layer === null) continue;
+      for (const child of layer.removeChildren()) {
+        child.destroy({ children: true, texture: false, textureSource: false });
+      }
+    }
+    this.zoneFieldLayers.clear();
+    this.tokenFieldLayers.clear();
 
     this.fields = [];
     this.activeField = null;
@@ -2314,18 +2376,30 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.paintGrid(layer, board, 1, 0x94a3b8);
   }
 
-  /** Тактическая сетка: поверх фигур, декора и подсветки выделения. */
-  private drawTopGrid(board: SceneBoard): void {
-    if (board.gridStep <= 0) {
-      return;
-    }
-
-    const layer = this.layers.gridTop;
+  /** Зоны рисуются вне тонировки мира, чтобы цвет палитры совпадал с экраном. */
+  private drawZones(board: SceneBoard): void {
+    const layer = this.zoneFieldLayers.get(board.id);
     if (layer === undefined) {
       return;
     }
 
-    this.paintGrid(layer, board, 1.2, 0xf8fafc);
+    for (const element of this.model?.elements ?? []) {
+      if (element.boardId !== board.id || element.kind !== 'deploy_zone') continue;
+      layer.addChild(this.painter.paintElement(element, SCENE_DRAW_ZOOM));
+    }
+  }
+
+  /** Тактическая сетка: поверх всех этажей, но под фигурами. */
+  private drawTopGrid(board: SceneBoard): void {
+    if (board.gridStep <= 0 || this.gridTopLayer === null || this.activeField === null) {
+      return;
+    }
+
+    const overlay = new Container();
+    overlay.position.set(this.activeField.group.position.x, this.activeField.group.position.y);
+    overlay.scale.set(this.activeField.group.scale.x, this.activeField.group.scale.y);
+    this.paintGrid(overlay, board, 1.2, 0xf8fafc);
+    this.gridTopLayer.addChild(overlay);
   }
 
   /** Сетка поверх террейна: под непрозрачным материалом нижняя сетка не видна. */

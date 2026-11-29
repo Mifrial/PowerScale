@@ -1,4 +1,4 @@
-import { Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
 import { SCENE_ACTOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_ACTOR';
 
@@ -8,6 +8,8 @@ export interface SceneActorPaint {
   ring: Graphics;
   arrow: Graphics;
   sprite: Sprite;
+  label: Text;
+  labelValue: string;
   /** Радиус кольца в единицах сцены. */
   radius: number;
   /** Зум, под который нарисована толщина кольца. */
@@ -64,11 +66,26 @@ export class SceneActorService {
     sprite.tint = actor.tint;
     node.addChild(sprite);
 
+    const label = new Text({
+      text: actor.label,
+      style: {
+        fontFamily: 'Arial, sans-serif',
+        fontSize: SCENE_ACTOR.labelFontSize,
+        fill: SCENE_ACTOR.labelColor,
+        stroke: { color: SCENE_ACTOR.labelStrokeColor, width: SCENE_ACTOR.labelStrokeWidth },
+        align: 'center',
+      },
+    });
+    label.anchor.set(0.5, 1);
+    node.addChild(label);
+
     const painted: SceneActorPaint = {
       node,
       ring,
       arrow,
       sprite,
+      label,
+      labelValue: actor.label,
       radius,
       zoom: 0,
       selected: false,
@@ -114,6 +131,17 @@ export class SceneActorService {
     const alpha = ghost ? SCENE_ACTOR.ghostAlpha : underDeck ? SCENE_ACTOR.underDeckAlpha : 1;
     painted.sprite.alpha = alpha;
     painted.arrow.alpha = alpha;
+
+    const label = actor.label ?? '';
+    if (painted.labelValue !== label) {
+      painted.label.text = label;
+      painted.labelValue = label;
+    }
+    painted.label.visible = label !== '';
+    painted.label.position.set(0, -painted.sprite.height - SCENE_ACTOR.labelOffset);
+    // Размер подписи остаётся одинаковым на экране при любом зуме карты.
+    painted.label.scale.set(1 / Math.max(0.001, zoom));
+    painted.label.alpha = alpha;
   }
 
   /** Кольцо footprint: радиус в сцене, толщина — постоянная на экране. */

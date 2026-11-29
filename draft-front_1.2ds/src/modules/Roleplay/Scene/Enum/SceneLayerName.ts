@@ -21,8 +21,4 @@ export type SceneLayerName =
   | 'fog'
   | 'route'
   | 'selection'
-  | 'gizmos'
-  /** Сетка тактической сцены: над декором, но под фигурами. */
-  | 'gridTop'
-  /** Фигуры: всегда читаются поверх сетки и декора. */
-  | 'tokens';
+  | 'gizmos';
