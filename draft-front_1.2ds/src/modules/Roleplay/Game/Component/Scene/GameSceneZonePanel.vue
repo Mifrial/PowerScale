@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import ColorField from '@/modules/Core/UI/Component/Input/ColorField.vue';
 import type { SceneDraftElement } from '@/modules/Roleplay/Scene/Dto/SceneDraftElement';
 import type { SceneElementProps } from '@/modules/Roleplay/Scene/Dto/SceneElementProps';
+import { GAME_DEPLOY_ZONE_COLOR } from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_TOOLS';
 
 const props = defineProps<{
   zones: SceneDraftElement[];
@@ -40,7 +42,7 @@ function patch(id: number, key: 'label' | 'color', value: string | null): void {
         @click="emit('select', zone.id)"
       >
         <template #prepend>
-          <span class="zone-color" :style="{ background: zone.props.color ?? '#22c55e' }" />
+          <span class="zone-color" :style="{ background: zone.props.color ?? GAME_DEPLOY_ZONE_COLOR }" />
         </template>
         <template #append>
           <v-btn
@@ -67,14 +69,10 @@ function patch(id: number, key: 'label' | 'color', value: string | null): void {
         hide-details
         @update:model-value="(value) => patch(selected!.id, 'label', value)"
       />
-      <v-text-field
-        :model-value="selected.props.color ?? '#22c55e'"
-        label="Цвет"
-        hint="Формат #RRGGBB"
-        persistent-hint
-        density="compact"
-        variant="outlined"
-        maxlength="7"
+      <ColorField
+        :model-value="selected.props.color ?? GAME_DEPLOY_ZONE_COLOR"
+        label="Цвет зоны"
+        :random="false"
         @update:model-value="(value) => patch(selected!.id, 'color', value)"
       />
     </template>
@@ -86,6 +84,7 @@ function patch(id: number, key: 'label' | 'color', value: string | null): void {
   display: inline-block;
   width: 14px;
   height: 14px;
+  margin-inline-end: 12px;
   border-radius: 4px;
   border: 1px solid rgba(15, 23, 42, 0.35);
 }
