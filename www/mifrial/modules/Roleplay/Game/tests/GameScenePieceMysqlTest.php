@@ -15,6 +15,7 @@ use Mifrial\Roleplay\Game\Exception\GameSceneConflictException;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
 use Mifrial\Roleplay\Game\Service\GameScenePortFactory;
 use Mifrial\Roleplay\Game\Table\GamePieceTable;
+use Mifrial\Roleplay\Game\Table\GameSceneBoardTable;
 use Mifrial\Roleplay\Game\Table\GameSceneElementTable;
 use Mifrial\Roleplay\Game\Table\GameSceneTable;
 use Mifrial\Roleplay\Scene\Schema\SceneSchema;
@@ -606,6 +607,57 @@ final class GameScenePieceMysqlTest extends TestCase
     }
 
     /**
+     * Фигура переносится между полями сцены; зона проверяется на целевом поле.
+     *
+     * @return void
+     */
+    public function testPieceMovesBetweenSceneBoards(): void
+    {
+        $world = $this->addWorldWithRevision('scene');
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $groundBoardId = $this->sceneBoard($sceneId);
+        $upperBoardId = $this->addSceneBoard($sceneId, 'Upper');
+        $locator = $this->gameApplication()->getLocator();
+        $pieces = $this->factory()->createPieces($locator);
+        $object = $pieces->addPiece($this->actor(), $sceneId, 1, 'object', null, 'Cart');
+
+        $onGround = $pieces->movePiece($this->actor(), $object->getId(), 1, $groundBoardId, 100, 100);
+        $onUpper = $pieces->movePiece($this->actor(), $object->getId(), 2, $upperBoardId, 200, 200);
+        self::assertSame([$groundBoardId, 100, 100], [
+            $onGround->getBoardId(),
+            $onGround->getX(),
+            $onGround->getY(),
+        ]);
+        self::assertSame([$upperBoardId, 200, 200], [
+            $onUpper->getBoardId(),
+            $onUpper->getX(),
+            $onUpper->getY(),
+        ]);
+
+        $playerId = $this->player('walker');
+        $characterId = $this->admit($world->getId(), $gameId, $playerId, 'Walker');
+        $this->addDeployZone($groundBoardId, ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 640, 'h' => 480]);
+        $this->factory()->createState($locator)->setPhase($this->actor(), $sceneId, 2, 'preparing');
+        $roster = $this->factory()->createRoster($locator)->setRoster(
+            $this->actor(),
+            $sceneId,
+            3,
+            [['kind' => 'character', 'id' => $characterId]],
+        );
+        $character = array_values(array_filter(
+            $roster,
+            static fn (GamePieceRecord $piece): bool => $piece->getPieceKind() === 'character',
+        ))[0];
+        $player = new RequestActor($playerId, [], false);
+
+        $this->assertInvalid(fn () => $pieces->movePiece($player, $character->getId(), 1, $upperBoardId, 100, 100));
+        $this->addDeployZone($upperBoardId, ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 640, 'h' => 480]);
+        $crossed = $pieces->movePiece($player, $character->getId(), 1, $upperBoardId, 100, 100);
+        self::assertSame([$upperBoardId, 100, 100], [$crossed->getBoardId(), $crossed->getX(), $crossed->getY()]);
+    }
+
+    /**
      * Добавление и удаление фигуры двигают версию состояния.
      *
      * @return void
@@ -835,6 +887,28 @@ final class GameScenePieceMysqlTest extends TestCase
     private function addDeployZone(int $boardId, array $shape): void
     {
         $this->addElement($boardId, 'deploy_zone', $shape, ['label' => 'Deploy']);
+    }
+
+    /**
+     * Дополнительное поле сцены.
+     *
+     * @param int $sceneId Сцена.
+     * @param string $name Имя.
+     *
+     * @return int Id поля.
+     */
+    private function addSceneBoard(int $sceneId, string $name): int
+    {
+        return $this->gateway()->open(GameSceneBoardTable::class)->records()->add([
+            'scene_id' => $sceneId,
+            'name' => $name,
+            'sort_order' => 1,
+            'bound_width' => 640,
+            'bound_height' => 480,
+            'occupancy_cell' => 16,
+            'z_quantum' => 16,
+            'grid_step' => 32,
+        ]);
     }
 
     /**

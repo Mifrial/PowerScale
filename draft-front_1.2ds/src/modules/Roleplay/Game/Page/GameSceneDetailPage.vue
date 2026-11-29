@@ -10,6 +10,7 @@ import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderM
 import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import GameSceneGridSettings from '@/modules/Roleplay/Game/Component/Scene/GameSceneGridSettings.vue';
 import GameSceneParticipantsPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneParticipantsPanel.vue';
+import GameScenePieceBoardControl from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceBoardControl.vue';
 import GameScenePieceList from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceList.vue';
 import { GAME_SCENE_PHASE_LABELS } from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_PHASE_LABELS';
 import {
@@ -71,18 +72,22 @@ const sceneStatusLabel = computed(() =>
 const sceneStatusColor = computed(() =>
   state.value !== null && gameSceneStatusOf(state.value.status) === 'ready' ? 'primary' : 'info',
 );
-const openPanels = ref<string[]>(['scene', 'participants']);
+const openPanels = ref<string[]>(['scene', 'piece', 'participants']);
 
 const activeBoardId = ref<number | null>(null);
 const canvas = ref<SceneCanvasHandle | null>(null);
 const characters = ref<GameCharacterMembership[]>([]);
 const actionLoading = ref(false);
 const actionError = ref<string | null>(null);
-const dragPreview = ref<Record<number, { x: number; y: number; invalid?: boolean }>>({});
+const dragPreview = ref<Record<number, { x: number; y: number; boardId?: number; invalid?: boolean }>>({});
 /** Фигура, ожидающая клика по полю: постановка вместо центра. */
 const placingPieceId = ref<number | null>(null);
+const selectedPieceId = ref<number | null>(null);
 
 const pieces = computed(() => Object.values(store.pieces));
+const selectedPiece = computed(() =>
+  selectedPieceId.value === null ? null : (store.pieces[selectedPieceId.value] ?? null),
+);
 const objectPieces = computed(() =>
   pieces.value
     .filter((piece) => piece.pieceKind === 'object' || piece.pieceKind === 'decor')
@@ -96,7 +101,18 @@ const actors = computed(() =>
   mapper.toActors(pieces.value.map(withDisplayName)).map((actor) => {
     const preview = dragPreview.value[actor.id];
 
-    return preview === undefined ? actor : { ...actor, x: preview.x, y: preview.y, invalid: preview.invalid };
+    return {
+      ...actor,
+      ...(preview === undefined
+        ? {}
+        : {
+            x: preview.x,
+            y: preview.y,
+            ...(preview.boardId === undefined ? {} : { boardId: preview.boardId }),
+            invalid: preview.invalid,
+          }),
+      selected: actor.id === selectedPieceId.value,
+    };
   }),
 );
 const draggablePieceIds = computed(() =>
@@ -278,7 +294,11 @@ async function onCanvasPoint(
   boardId: number,
 ): Promise<void> {
   const pieceId = placingPieceId.value;
-  if (pieceId === null) return;
+  if (pieceId === null) {
+    selectedPieceId.value = null;
+
+    return;
+  }
   const piece = store.pieces[pieceId];
   if (piece === undefined) {
     placingPieceId.value = null;
@@ -411,25 +431,28 @@ function isPlacementValid(piece: GamePiece, boardId: number, point: [number, num
   });
 }
 
-function onPieceDrag(actorId: number, point: [number, number]): void {
-  const piece = store.pieces[actorId];
-  const boardId = piece?.boardId ?? activeBoardId.value;
-  const snapped = boardId === null ? point : snapDragPoint(boardId, point);
-  const invalid = piece !== undefined && boardId !== null && !isPlacementValid(piece, boardId, snapped);
-  dragPreview.value = { ...dragPreview.value, [actorId]: { x: snapped[0], y: snapped[1], invalid } };
+function onPieceDragStart(actorId: number): void {
+  selectedPieceId.value = actorId;
 }
 
-async function onPieceDragEnd(actorId: number, point: [number, number]): Promise<void> {
+function onPieceDrag(actorId: number, point: [number, number], boardId: number): void {
   const piece = store.pieces[actorId];
-  const boardId = activeBoardId.value ?? piece?.boardId ?? null;
-  if (piece === undefined || boardId === null) {
+  if (piece === undefined) return;
+  const snapped = snapDragPoint(boardId, point);
+  const invalid = !isPlacementValid(piece, boardId, snapped);
+  dragPreview.value = { ...dragPreview.value, [actorId]: { boardId, x: snapped[0], y: snapped[1], invalid } };
+}
+
+async function onPieceDragEnd(actorId: number, point: [number, number], boardId: number): Promise<void> {
+  const piece = store.pieces[actorId];
+  if (piece === undefined) {
     clearDragPreview(actorId);
 
     return;
   }
 
   const snapped = snapDragPoint(boardId, point);
-  dragPreview.value = { ...dragPreview.value, [actorId]: { x: snapped[0], y: snapped[1] } };
+  dragPreview.value = { ...dragPreview.value, [actorId]: { boardId, x: snapped[0], y: snapped[1] } };
   await runAction(async () => {
     await store.movePiece({
       pieceId: actorId,
@@ -440,6 +463,28 @@ async function onPieceDragEnd(actorId: number, point: [number, number]): Promise
     });
   });
   clearDragPreview(actorId);
+}
+
+/** Явный перенос выбранной фигуры на другое поле сцены. */
+async function moveSelectedToBoard(boardId: number): Promise<void> {
+  const piece = selectedPiece.value;
+  if (piece === null || !piece.isPlaced || piece.boardId === boardId) return;
+  const point: [number, number] = [piece.x, piece.y];
+  if (!isPlacementValid(piece, boardId, point)) {
+    actionError.value = 'В этой точке нельзя поставить фигуру на выбранном поле';
+
+    return;
+  }
+
+  await runAction(async () => {
+    await store.movePiece({
+      pieceId: piece.id,
+      expectedPieceVersion: piece.version,
+      boardId,
+      x: point[0],
+      y: point[1],
+    });
+  });
 }
 
 function clearDragPreview(actorId: number): void {
@@ -543,6 +588,7 @@ onBeforeUnmount(() => {
             :draggable-piece-ids="draggablePieceIds"
             :scene-style="sceneStyle"
             :interactive="false"
+            @piece-drag-start="onPieceDragStart"
             @piece-drag="onPieceDrag"
             @piece-drag-end="onPieceDragEnd"
             @piece-drag-cancel="clearDragPreview"
@@ -639,6 +685,19 @@ onBeforeUnmount(() => {
                     Сделать текущей
                   </v-btn>
                 </div>
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+
+            <v-expansion-panel value="piece">
+              <v-expansion-panel-title>Фигура</v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <GameScenePieceBoardControl
+                  :piece="selectedPiece"
+                  :boards="geometry.boards"
+                  :disabled="!canEdit || state.status === 'finished'"
+                  :saving="actionLoading"
+                  @change="moveSelectedToBoard"
+                />
               </v-expansion-panel-text>
             </v-expansion-panel>
 

@@ -33,6 +33,7 @@ import { sceneCanRotate, sceneRotateGrip, sceneRotation } from '@/modules/Rolepl
 import { sceneVertexService } from '@/modules/Roleplay/Scene/Service/Instance/sceneVertexService';
 import { sceneViewportService } from '@/modules/Roleplay/Scene/Service/Instance/sceneViewportService';
 import { sceneFloorPlanService } from '@/modules/Roleplay/Scene/Service/Instance/sceneFloorPlanService';
+import { scenePieceDragService } from '@/modules/Roleplay/Scene/Service/Instance/scenePieceDragService';
 import { isSceneRoof } from '@/modules/Roleplay/Scene/Service/SceneHeight';
 import { SCENE_FLOOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FLOOR';
 
@@ -127,8 +128,8 @@ const emit = defineEmits<{
   editEnd: [];
   point: [point: ScenePoint, under: boolean, at: ScenePoint, boardId: number];
   pieceDragStart: [actorId: number, point: ScenePoint];
-  pieceDrag: [actorId: number, point: ScenePoint];
-  pieceDragEnd: [actorId: number, point: ScenePoint];
+  pieceDrag: [actorId: number, point: ScenePoint, boardId: number];
+  pieceDragEnd: [actorId: number, point: ScenePoint, boardId: number];
   pieceDragCancel: [actorId: number];
   level: [level: number];
   pick: [scope: 'room' | 'building', point: ScenePoint];
@@ -146,6 +147,8 @@ let viewport: SceneViewport | null = null;
 let observer: ResizeObserver | null = null;
 let gesture: 'none' | 'pan' | 'draw' | 'move' | 'vertex' | 'handle' | 'width' | 'resize' | 'rotate' | 'piece' = 'none';
 let pieceDragId: number | null = null;
+/** Поле, в координатах которого начат драг; в колодце фигура переходит на нижнее. */
+let pieceDragBoardId: number | null = null;
 let pieceDragMoved = false;
 /** Смещение точки захвата от центра фигуры: клик по кольцу не должен её дёргать. */
 let pieceDragOffset: ScenePoint = [0, 0];
@@ -984,9 +987,20 @@ function draggableActorAt(point: ScenePoint): SceneActor | null {
   return null;
 }
 
-/** Позиция фигуры при перетаскивании: курсор держит ту же точку кольца. */
-function piecePointAt(point: ScenePoint): ScenePoint {
-  return clampPoint([point[0] - pieceDragOffset[0], point[1] - pieceDragOffset[1]]);
+/**
+ * Куда дотянули фигуру: поле и точка в его координатах.
+ *
+ * Драг начинается на активном поле. Если курсор дошёл до колодца срезанной
+ * плиты, фигура переходит на поле, видимое сквозь вырез. В остальных случаях
+ * остаёмся на исходном поле — иначе верхний этаж перехватил бы перетаскивание нижнего.
+ * Правило выбора поля живёт в `ScenePieceDragService`.
+ */
+function pieceDragTarget(event: PointerEvent): { point: ScenePoint; boardId: number } | null {
+  if (viewport === null || pieceDragBoardId === null) return null;
+  const world = sceneViewportService.screenToScene(viewport, screenPointOf(event));
+  const target = scenePieceDragService.resolveTarget(props.model, world, pieceDragBoardId, pieceDragOffset);
+
+  return target.boardId === pieceDragBoardId ? { point: clampPoint(target.point), boardId: target.boardId } : target;
 }
 
 function onPointerDown(event: PointerEvent): void {
@@ -1011,6 +1025,7 @@ function onPointerDown(event: PointerEvent): void {
   if (draggable !== null) {
     hoveredActorId.value = draggable.id;
     pieceDragId = draggable.id;
+    pieceDragBoardId = props.board?.id ?? props.model.activeBoardId;
     pieceDragMoved = false;
     pieceDragOffset = [scenePoint[0] - draggable.x, scenePoint[1] - draggable.y];
     pieceStartX = event.clientX;
@@ -1263,7 +1278,10 @@ function onPointerMove(event: PointerEvent): void {
     if (Math.abs(event.clientX - pieceStartX) + Math.abs(event.clientY - pieceStartY) > 2) {
       pieceDragMoved = true;
     }
-    if (pieceDragMoved) emit('pieceDrag', pieceDragId, piecePointAt(scenePoint));
+    if (pieceDragMoved) {
+      const target = pieceDragTarget(event);
+      if (target !== null) emit('pieceDrag', pieceDragId, target.point, target.boardId);
+    }
 
     return;
   }
@@ -1356,9 +1374,12 @@ function panBy(event: PointerEvent): void {
 
 function onPointerUp(event: PointerEvent): void {
   if (gesture === 'piece' && pieceDragId !== null) {
-    const point = scenePointOf(event);
-    if (pieceDragMoved && point !== null) emit('pieceDragEnd', pieceDragId, piecePointAt(point));
+    if (pieceDragMoved) {
+      const target = pieceDragTarget(event);
+      if (target !== null) emit('pieceDragEnd', pieceDragId, target.point, target.boardId);
+    }
     pieceDragId = null;
+    pieceDragBoardId = null;
     pieceDragMoved = false;
     gesture = 'none';
 
@@ -1403,6 +1424,7 @@ function onPointerUp(event: PointerEvent): void {
   if (gesture === 'piece' && pieceDragId !== null) emit('pieceDragCancel', pieceDragId);
   gesture = 'none';
   pieceDragId = null;
+  pieceDragBoardId = null;
   pieceDragMoved = false;
   drawStart = null;
   moveLast = null;

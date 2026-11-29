@@ -35,8 +35,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   point: [point: ScenePoint, boardId: number];
   pieceDragStart: [actorId: number, point: ScenePoint];
-  pieceDrag: [actorId: number, point: ScenePoint];
-  pieceDragEnd: [actorId: number, point: ScenePoint];
+  pieceDrag: [actorId: number, point: ScenePoint, boardId: number];
+  pieceDragEnd: [actorId: number, point: ScenePoint, boardId: number];
   pieceDragCancel: [actorId: number];
 }>();
 
@@ -231,8 +231,8 @@ function onCanvasPoint(point: ScenePoint, under: boolean, at: ScenePoint, boardI
           @building="editor.onBuilding"
           @viewport="editor.onViewport"
           @piece-drag-start="(actorId, point) => emit('pieceDragStart', actorId, point)"
-          @piece-drag="(actorId, point) => emit('pieceDrag', actorId, point)"
-          @piece-drag-end="(actorId, point) => emit('pieceDragEnd', actorId, point)"
+          @piece-drag="(actorId, point, boardId) => emit('pieceDrag', actorId, point, boardId)"
+          @piece-drag-end="(actorId, point, boardId) => emit('pieceDragEnd', actorId, point, boardId)"
           @piece-drag-cancel="(actorId) => emit('pieceDragCancel', actorId)"
         />
         <SceneOverlayControls
