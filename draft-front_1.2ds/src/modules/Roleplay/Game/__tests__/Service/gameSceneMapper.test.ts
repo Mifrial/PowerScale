@@ -76,5 +76,36 @@ describe('GameSceneMapper', () => {
     expect(detail.version).toBe(3);
     expect(detail.isArchived).toBe(false);
     expect(detail.canEdit).toBe(true);
+    expect(detail.gridOnTop).toBe(true);
+  });
+
+  it('не поднимает сетку в сцене с другой политикой', () => {
+    const detail = new GameSceneMapper().toDetail({
+      id: 21,
+      gameId: 5,
+      sourceLocationId: 1,
+      sourceVersion: 2,
+      name: 'Арена',
+      description: '',
+      resolution: 64,
+      schemaVersion: 1,
+      lighting: 'day',
+      weather: 'none',
+      allowBlockedPlacement: false,
+      status: 'draft',
+      battlegroundPolicy: 'grid',
+      isCurrent: false,
+      isEnabled: true,
+      geometryVersion: 1,
+      stateVersion: 1,
+      createdAt: 1,
+      updatedAt: 2,
+      canEdit: true,
+      boards: [],
+      elements: [],
+      enclosures: [],
+    });
+
+    expect(detail.gridOnTop).toBe(false);
   });
 });

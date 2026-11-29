@@ -21,4 +21,6 @@ export type SceneLayerName =
   | 'fog'
   | 'route'
   | 'selection'
-  | 'gizmos';
+  | 'gizmos'
+  /** Сетка тактической сцены: выше фигур и выделения. */
+  | 'gridTop';

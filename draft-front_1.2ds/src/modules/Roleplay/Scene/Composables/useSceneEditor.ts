@@ -118,6 +118,7 @@ export function useSceneEditor(document: SceneEditorDocument) {
     boards: viewBoards.value,
     elements: viewElements.value,
     enclosures: viewEnclosures.value,
+    gridOnTop: draft.value.gridOnTop === true,
     selection: selection.value,
     mode: preview.value ? 'preview' : 'edit',
   }));

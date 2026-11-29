@@ -1038,6 +1038,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       'route',
       'selection',
       'gizmos',
+      'gridTop',
     ];
     const layers: Partial<Record<SceneLayerName, Container>> = {};
     const serviceStart = order.indexOf('overlay');
@@ -1129,8 +1130,12 @@ export class PixiSceneRenderer implements ISceneRenderer {
       activeBoard === undefined ? null : { x: 0, y: 0, width: activeBoard.boundWidth, height: activeBoard.boundHeight };
 
     if (activeBoard !== undefined && this.isEdit()) {
-      this.drawGrid(activeBoard);
-      this.drawGridOverlay(activeBoard);
+      if (model.gridOnTop === true) {
+        this.drawTopGrid(activeBoard);
+      } else {
+        this.drawGrid(activeBoard);
+        this.drawGridOverlay(activeBoard);
+      }
       this.drawEnclosures(activeBoard);
     }
 
@@ -2302,6 +2307,20 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
 
     this.paintGrid(layer, board, 1, 0x94a3b8);
+  }
+
+  /** Тактическая сетка: поверх фигур, декора и подсветки выделения. */
+  private drawTopGrid(board: SceneBoard): void {
+    if (board.gridStep <= 0) {
+      return;
+    }
+
+    const layer = this.layers.gridTop;
+    if (layer === undefined) {
+      return;
+    }
+
+    this.paintGrid(layer, board, 1.2, 0xf8fafc);
   }
 
   /** Сетка поверх террейна: под непрозрачным материалом нижняя сетка не видна. */

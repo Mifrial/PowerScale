@@ -58,6 +58,7 @@ export class SceneDraftMapper {
       schemaVersion: detail.schemaVersion,
       lighting,
       weather,
+      gridOnTop: detail.gridOnTop === true,
       boards: detail.boards.map((board) => ({
         id: board.id,
         name: board.name,

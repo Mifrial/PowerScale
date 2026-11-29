@@ -110,6 +110,7 @@ const model = computed<SceneRenderModel>(() => ({
     (element) => element.kind !== 'marker' && (element.kind !== 'deploy_zone' || showDeployZones.value),
   ),
   enclosures: geometry.value?.enclosures ?? [],
+  gridOnTop: geometry.value?.battlegroundPolicy === 'freeform',
   selection: [],
   mode: 'play',
 }));

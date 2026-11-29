@@ -10,6 +10,8 @@ export interface SceneRenderModel {
   boards: SceneBoard[];
   elements: SceneElement[];
   enclosures: SceneEnclosure[];
+  /** Сетка рисуется поверх содержимого, а не под террейном. */
+  gridOnTop?: boolean;
   selection: number[];
   mode: 'edit' | 'preview' | 'play';
 }

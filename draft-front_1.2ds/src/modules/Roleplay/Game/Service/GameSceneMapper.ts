@@ -39,6 +39,7 @@ export class GameSceneMapper {
       schemaVersion: geometry.schemaVersion,
       lighting: geometry.lighting,
       weather: geometry.weather,
+      gridOnTop: geometry.battlegroundPolicy === 'freeform',
       isArchived: false,
       version: geometry.geometryVersion,
       updatedBy: null,

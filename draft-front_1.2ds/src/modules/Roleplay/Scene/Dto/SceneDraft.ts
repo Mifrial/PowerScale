@@ -19,6 +19,8 @@ export interface SceneDraft {
   lighting: SceneLighting;
   /** Погода локации. */
   weather: SceneWeather;
+  /** Сетка поверх содержимого — свойство сцены, в снимок геометрии не входит. */
+  gridOnTop?: boolean;
   boards: SceneDraftBoard[];
   elements: SceneDraftElement[];
   enclosures: SceneSaveEnclosure[];
