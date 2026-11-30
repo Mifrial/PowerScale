@@ -462,8 +462,10 @@ export class PixiSceneRenderer implements ISceneRenderer {
           continue;
         }
 
-        const field = this.fieldOf(actor.boardId ?? this.model?.activeBoardId ?? 0);
+        const boardId = actor.boardId ?? this.model?.activeBoardId ?? 0;
+        const field = this.fieldOf(boardId);
         this.actorService.update(painted, actor, viewport.zoom * (field?.scale ?? 1));
+        this.applyActorOcclusion(painted, actor, boardId);
       }
     }
 
@@ -2102,11 +2104,10 @@ export class PixiSceneRenderer implements ISceneRenderer {
         continue;
       }
 
-      const occluded = this.isActorOccluded(actor, boardId);
       const painted = this.actorNodes.get(actor.id);
       if (painted === undefined) {
         const created = this.actorService.paint(actor, resolution, viewZoom * field.scale);
-        created.node.visible = !occluded;
+        this.applyActorOcclusion(created, actor, boardId);
         layer.addChild(created.node);
         this.actorNodes.set(actor.id, created);
         this.placeActor(created.node, this.actorSortY(actor), layer);
@@ -2118,9 +2119,14 @@ export class PixiSceneRenderer implements ISceneRenderer {
       }
 
       this.actorService.update(painted, actor, viewZoom * field.scale);
-      painted.node.visible = !occluded;
+      this.applyActorOcclusion(painted, actor, boardId);
       this.placeActor(painted.node, this.actorSortY(actor), layer);
     }
+  }
+
+  /** Применяет окклюзию после любого обновления актора, включая смену зума. */
+  private applyActorOcclusion(painted: SceneActorPaint, actor: SceneActor, boardId: number): void {
+    painted.node.visible = !this.isActorOccluded(actor, boardId);
   }
 
   /**
