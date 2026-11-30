@@ -72,6 +72,7 @@ import { sceneCurveService } from '@/modules/Roleplay/Scene/Service/Instance/sce
 import { sceneRibbonService } from '@/modules/Roleplay/Scene/Service/Instance/sceneRibbonService';
 import { sceneFloorPlanService } from '@/modules/Roleplay/Scene/Service/Instance/sceneFloorPlanService';
 import { sceneCanRotate, sceneRotateGrip, sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
+import { sceneSurfaceSpecOf } from '@/modules/Roleplay/Scene/Service/SceneSurfaceSpec';
 import type { SceneFloor, SceneFloorPlan } from '@/modules/Roleplay/Scene/Service/SceneFloorPlanService';
 
 /** Вода и её анимация на видимом этаже. */
@@ -2142,7 +2143,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
   private isActorOccluded(actor: SceneActor, boardId: number): boolean {
     if (this.model === null) return true;
     const level = actor.level ?? 0;
-    if (this.roofsHidden && level > 0) return true;
+    if (this.roofsHidden && level > 0 && this.isOnHiddenRoof(actor, boardId)) return true;
     if (!this.roofsHidden && level === 0 && this.isUnderWalkableRoof(actor, boardId)) return true;
     if (boardId === this.model.activeBoardId) return false;
 
@@ -2154,6 +2155,35 @@ export class PixiSceneRenderer implements ISceneRenderer {
     const visible = sceneFloorPlanService.targetAt(this.model, world, this.slabCutaway);
 
     return visible !== null && visible.boardId !== boardId;
+  }
+
+  /**
+   * Стоит ли фигура именно на скрытой крыше.
+   *
+   * `level > 0` теперь бывает и у стола, и у лестницы, поэтому по одному
+   * уровню крышу определять нельзя: если в точке есть иная поверхность той же
+   * отметки (марш под крышей), фигура остаётся видна.
+   */
+  private isOnHiddenRoof(actor: SceneActor, boardId: number): boolean {
+    const model = this.model;
+    if (model === null || (actor.level ?? 0) <= 0) return false;
+    const point: ScenePoint = [actor.x, actor.y];
+    const own = model.elements.filter((element) => element.boardId === boardId);
+    const surfaces = own
+      .map((element) => ({
+        element,
+        spec: sceneSurfaceSpecOf(element, own, model.resolution),
+      }))
+      .filter(
+        ({ element, spec }) =>
+          spec.walkable && sceneGeometryService.contains(element.shape, point, 1, sceneRotation(element)),
+      );
+    const roofs = surfaces.filter(({ element }) => isWalkableRoof(element));
+    if (roofs.length === 0) return false;
+
+    return roofs.some(
+      ({ spec }) => !surfaces.some((other) => other.spec !== spec && other.spec.elevation === spec.elevation),
+    );
   }
 
   /** Лежит ли над фигурой показанная проходимая крыша любого поля. */
