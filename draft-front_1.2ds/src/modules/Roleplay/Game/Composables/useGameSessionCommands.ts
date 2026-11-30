@@ -3,8 +3,29 @@ import type { GameSessionCommandInput } from '@/modules/Roleplay/Game/Interface/
 import type { SessionCommand } from '@/modules/Roleplay/Game/Dto/Session/SessionCommand';
 import { SESSION_PANEL_META } from '@/modules/Roleplay/Game/Constant/Session/SESSION_PANEL_META';
 
-/** Команды рейла: игровые действия, команды карты и переключатели панелей. */
+/**
+ * Команды рейла: жизненный цикл сессии, игровые действия, команды сцены
+ * и переключатели панелей.
+ */
 export function useGameSessionCommands(input: GameSessionCommandInput) {
+  const lifecycleCommands = computed<SessionCommand[]>(() => {
+    const model = input.combatModel;
+    const commands: SessionCommand[] = [
+      {
+        id: 'stop-session',
+        group: 'session',
+        title: 'Остановить сессию',
+        icon: 'mdi-stop-circle-outline',
+        color: 'error',
+        visible: model.canEdit && model.sessionRunning,
+        disabled: model.statusUpdating,
+        run: () => void input.combatActions.stopSession(),
+      },
+    ];
+
+    return commands.filter((command) => command.visible);
+  });
+
   const gameCommands = computed<SessionCommand[]>(() => {
     const model = input.combatModel;
     const actions = input.combatActions;
@@ -41,15 +62,6 @@ export function useGameSessionCommands(input: GameSessionCommandInput) {
         visible: model.chatId !== null,
         run: () => void actions.openActionLaunch(),
       },
-      {
-        id: 'stop-session',
-        group: 'game',
-        title: 'Остановить сессию',
-        icon: 'mdi-stop-circle-outline',
-        visible: model.canEdit && model.sessionRunning,
-        disabled: model.statusUpdating,
-        run: () => void actions.stopSession(),
-      },
     ];
 
     return commands.filter((command) => command.visible);
@@ -57,14 +69,43 @@ export function useGameSessionCommands(input: GameSessionCommandInput) {
 
   const selectedScene = computed(() => input.scenes.value.find((scene) => scene.id === input.sceneId.value) ?? null);
 
-  const mapCommands = computed<SessionCommand[]>(() => {
+  const sceneCommands = computed<SessionCommand[]>(() => {
     const editable = input.combatModel.canEdit;
     const scenes = input.scenes.value;
     const selected = selectedScene.value;
+    const workspace = input.sceneWorkspace.value;
+    const sceneOpen = input.panelLayout.value.some((panel) => panel.id === 'scene' && panel.visible);
+    const mode = workspace?.actionMode ?? 'select';
     const commands: SessionCommand[] = [
       {
+        id: 'scene-action-mode',
+        group: 'scene',
+        title: 'Действия',
+        icon: mode === 'move' ? 'mdi-translate' : 'mdi-cursor-default',
+        visible: sceneOpen && input.sceneId.value !== null && workspace !== null,
+        hoverMenu: true,
+        compactMenu: true,
+        items: [
+          {
+            id: 'select',
+            title: 'Выделение',
+            icon: 'mdi-cursor-default',
+            active: mode === 'select',
+            run: () => workspace?.setActionMode('select'),
+          },
+          {
+            id: 'move',
+            title: 'Движение',
+            icon: 'mdi-translate',
+            active: mode === 'move',
+            disabled: workspace?.canMove === false,
+            run: () => workspace?.setActionMode('move'),
+          },
+        ],
+      },
+      {
         id: 'scenes',
-        group: 'map',
+        group: 'scene',
         title: 'Сцены',
         icon: 'mdi-map-marker-path',
         visible: editable && scenes.length > 0,
@@ -77,7 +118,7 @@ export function useGameSessionCommands(input: GameSessionCommandInput) {
       },
       {
         id: 'make-current',
-        group: 'map',
+        group: 'scene',
         title: 'Сделать текущей',
         icon: 'mdi-check-decagram-outline',
         visible:
@@ -89,11 +130,12 @@ export function useGameSessionCommands(input: GameSessionCommandInput) {
       },
       {
         id: 'roof',
-        group: 'map',
+        group: 'scene',
         title: 'Крыша',
         icon: 'mdi-home-roof',
         visible:
-          input.panelLayout.value.some((panel) => panel.id === 'map' && panel.visible) && input.sceneId.value !== null,
+          input.panelLayout.value.some((panel) => panel.id === 'scene' && panel.visible) &&
+          input.sceneId.value !== null,
         run: input.toggleRoof,
       },
     ];
@@ -113,5 +155,5 @@ export function useGameSessionCommands(input: GameSessionCommandInput) {
     })),
   );
 
-  return { gameCommands, mapCommands, panelToggles };
+  return { lifecycleCommands, gameCommands, sceneCommands, panelToggles };
 }

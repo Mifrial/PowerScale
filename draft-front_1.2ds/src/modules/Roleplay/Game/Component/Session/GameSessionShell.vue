@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { toRef } from 'vue';
+import { computed, toRef } from 'vue';
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
 import { useGameSessionShell } from '@/modules/Roleplay/Game/Composables/useGameSessionShell';
 import GameChatPanel from '@/modules/Roleplay/Game/Component/Detail/GameChatPanel.vue';
@@ -19,24 +19,42 @@ const {
   scenesLoading,
   scenesError,
   sceneId,
-  mapWorkspace,
+  sceneWorkspace,
+  selectedScene,
   panels,
+  lifecycleCommands,
   gameCommands,
-  mapCommands,
+  sceneCommands,
   panelToggles,
   onSceneChangeRequest,
   exit,
   reloadScenes,
 } = useGameSessionShell(gameId, detail);
 
-const { layout: panelLayout, toggle: togglePanel, startResize } = panels;
+const { layout: panelLayout, startResize } = panels;
+
+/** Плашка сцены вместо шапки панели: название и фаза, без интерактива. */
+const scenePhase = computed(() => sceneWorkspace.value?.phase ?? null);
+const scenePhaseLabel = computed(() => sceneWorkspace.value?.phaseLabel ?? '');
+const scenePhaseColor = computed(() => {
+  if (scenePhase.value === 'active') return 'success';
+  if (scenePhase.value === 'finished') return 'secondary';
+
+  return 'info';
+});
 </script>
 
 <template>
   <div class="game-session-shell">
-    <SessionRail :game-commands="gameCommands" :map-commands="mapCommands" :panel-toggles="panelToggles" @exit="exit" />
+    <SessionRail
+      :lifecycle-commands="lifecycleCommands"
+      :game-commands="gameCommands"
+      :scene-commands="sceneCommands"
+      :panel-toggles="panelToggles"
+      @exit="exit"
+    />
 
-    <SessionWorkspace :panels="panelLayout" @resize-start="startResize" @close="togglePanel">
+    <SessionWorkspace :panels="panelLayout" @resize-start="startResize">
       <template #initiative>
         <GameCombatPanel
           :model="combat.model"
@@ -51,25 +69,34 @@ const { layout: panelLayout, toggle: togglePanel, startResize } = panels;
         <GameChatPanel :model="chat.model.value" :actions="chat.actions" :active="true" embedded />
       </template>
 
-      <template #map>
-        <v-progress-linear v-if="scenesLoading" indeterminate />
-        <v-alert v-if="scenesError" type="error" variant="tonal" density="compact" class="ma-2">
-          {{ scenesError }}
-          <template #append>
-            <v-btn size="small" variant="text" @click="reloadScenes">Повторить</v-btn>
-          </template>
-        </v-alert>
-        <GameSceneWorkspace
-          v-if="sceneId !== null"
-          ref="mapWorkspace"
-          :game-id="gameId"
-          :scene-id="sceneId"
-          embedded
-          @scene-change-request="onSceneChangeRequest"
-        />
-        <v-alert v-else-if="!scenesLoading" type="info" variant="tonal" density="compact" class="ma-2">
-          Нет доступной сцены для показа.
-        </v-alert>
+      <template #scene>
+        <div class="session-scene">
+          <div v-if="selectedScene" class="session-scene__badge">
+            <span class="session-scene__name">{{ selectedScene.name }}</span>
+            <v-chip v-if="scenePhaseLabel" size="x-small" variant="tonal" :color="scenePhaseColor">
+              {{ scenePhaseLabel }}
+            </v-chip>
+          </div>
+
+          <v-progress-linear v-if="scenesLoading" indeterminate />
+          <v-alert v-if="scenesError" type="error" variant="tonal" density="compact" class="ma-2">
+            {{ scenesError }}
+            <template #append>
+              <v-btn size="small" variant="text" @click="reloadScenes">Повторить</v-btn>
+            </template>
+          </v-alert>
+          <GameSceneWorkspace
+            v-if="sceneId !== null"
+            ref="sceneWorkspace"
+            :game-id="gameId"
+            :scene-id="sceneId"
+            embedded
+            @scene-change-request="onSceneChangeRequest"
+          />
+          <v-alert v-else-if="!scenesLoading" type="info" variant="tonal" density="compact" class="ma-2">
+            Сцена не выбрана.
+          </v-alert>
+        </div>
       </template>
     </SessionWorkspace>
   </div>
@@ -84,5 +111,37 @@ const { layout: panelLayout, toggle: togglePanel, startResize } = panels;
   min-height: 0;
   overflow: hidden;
   background: rgb(var(--v-theme-background));
+}
+
+.session-scene {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.session-scene__badge {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 120px);
+  padding: 4px 6px 4px 10px;
+  border-radius: 10px;
+  background: rgba(var(--v-theme-surface), 0.92);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+  pointer-events: none;
+}
+
+.session-scene__name {
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>

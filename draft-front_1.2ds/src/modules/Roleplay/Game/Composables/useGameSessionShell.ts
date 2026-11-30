@@ -14,7 +14,7 @@ import type { GameSceneChangeRequest } from '@/modules/Roleplay/Game/Dto/Scene/G
 import type { GameSceneWorkspaceHandle } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceHandle';
 
 /**
- * Полноэкранная игровая сессия: боевая панель, чат, карта, рейл команд и панели.
+ * Полноэкранная игровая сессия: боевая панель, чат, сцена, рейл команд и панели.
  * Логика загрузки сцен и выбора текущей локации живёт здесь, а не в SFC.
  */
 export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>) {
@@ -47,7 +47,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
   const sceneId = ref<number | null>(null);
   const scenesLoading = ref(false);
   const scenesError = ref<string | null>(null);
-  const mapWorkspace = ref<GameSceneWorkspaceHandle | null>(null);
+  const sceneWorkspace = ref<GameSceneWorkspaceHandle | null>(null);
 
   const selectedScene = computed(() => scenes.value.find((scene) => scene.id === sceneId.value) ?? null);
 
@@ -95,7 +95,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
   }
 
   function toggleRoof(): void {
-    mapWorkspace.value?.toggleRoof();
+    sceneWorkspace.value?.toggleRoof();
   }
 
   function onSceneChangeRequest(request: GameSceneChangeRequest): void {
@@ -112,6 +112,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     scenes,
     sceneId,
     panelLayout: panels.layout,
+    sceneWorkspace,
     selectScene,
     makeCurrent: () => void makeCurrent(),
     toggleRoof,
@@ -130,10 +131,11 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     scenesLoading,
     scenesError,
     sceneId,
-    mapWorkspace,
+    sceneWorkspace,
     panels,
+    lifecycleCommands: commands.lifecycleCommands,
     gameCommands: commands.gameCommands,
-    mapCommands: commands.mapCommands,
+    sceneCommands: commands.sceneCommands,
     panelToggles: commands.panelToggles,
     onSceneChangeRequest,
     toggleRoof,

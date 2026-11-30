@@ -2,6 +2,7 @@ import type { ComputedRef, Ref } from 'vue';
 import type { GameCombatPanelActions } from '@/modules/Roleplay/Game/Dto/CombatPanel/GameCombatPanelActions';
 import type { GameCombatPanelModel } from '@/modules/Roleplay/Game/Dto/CombatPanel/GameCombatPanelModel';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
+import type { GameSceneWorkspaceHandle } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceHandle';
 import type { SessionPanelId } from '@/modules/Roleplay/Game/Dto/Session/SessionPanelId';
 import type { SessionPanelLayout } from '@/modules/Roleplay/Game/Dto/Session/SessionPanelLayout';
 
@@ -12,6 +13,8 @@ export interface GameSessionCommandInput {
   scenes: Ref<GameSceneSummary[]>;
   sceneId: Ref<number | null>;
   panelLayout: ComputedRef<SessionPanelLayout[]>;
+  /** Рабочая область сцены: режим действий читается у неё, а не хранится в рейле. */
+  sceneWorkspace: Ref<GameSceneWorkspaceHandle | null>;
   selectScene: (scene: GameSceneSummary) => void;
   makeCurrent: () => void;
   toggleRoof: () => void;

@@ -7,5 +7,5 @@ export const SESSION_PANEL_META: Record<
 > = {
   initiative: { title: 'Инициатива', icon: 'mdi-account-group-outline', width: 340, visible: false },
   chat: { title: 'Чат', icon: 'mdi-forum-outline', width: 420, visible: true },
-  map: { title: 'Карта', icon: 'mdi-map-outline', width: 0, visible: true },
+  scene: { title: 'Сцена', icon: 'mdi-floor-plan', width: 0, visible: true },
 };

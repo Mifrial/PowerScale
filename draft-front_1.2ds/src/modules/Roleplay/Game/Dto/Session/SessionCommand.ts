@@ -11,6 +11,12 @@ export interface SessionCommand {
   disabled?: boolean;
   /** Команда-переключатель: подсвечивается, когда включена. */
   active?: boolean;
+  /** Цвет иконки команды, если он отличается от обычного. */
+  color?: string;
   run?: () => void;
   items?: SessionCommandMenuItem[];
+  /** Меню раскрывается при наведении, а не по клику. */
+  hoverMenu?: boolean;
+  /** Пункты меню — компактный ряд иконок, а не список строк. */
+  compactMenu?: boolean;
 }

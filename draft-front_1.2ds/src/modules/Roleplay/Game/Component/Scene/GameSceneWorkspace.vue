@@ -2,7 +2,10 @@
 import { defineAsyncComponent, reactive, ref, watch } from 'vue';
 import type { GameSceneChangeRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChangeRequest';
 import type { GameSceneWorkspaceProps } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceProps';
-import type { GameSceneWorkspaceHandle } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceHandle';
+import type {
+  GameSceneActionMode,
+  GameSceneWorkspaceHandle,
+} from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceHandle';
 import type { SceneCanvasHandle } from '@/modules/Roleplay/Game/Dto/Scene/SceneCanvasHandle';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
 import { useGameScenePlay } from '@/modules/Roleplay/Game/Composables/useGameScenePlay';
@@ -29,7 +32,29 @@ function toggleRoof(): void {
   play.roofVisible = !play.roofVisible;
 }
 
-const exposed: GameSceneWorkspaceHandle = { requestSceneChange, toggleRoof };
+/** Режим действий переключается из рейла: в оболочке у сцены нет своей панели. */
+function setActionMode(mode: GameSceneActionMode): void {
+  play.setActionMode(mode);
+}
+
+/** Состояние отдаём геттерами: рейл читает его реактивно. */
+const exposed: GameSceneWorkspaceHandle = {
+  requestSceneChange,
+  toggleRoof,
+  setActionMode,
+  get actionMode() {
+    return play.actionMode;
+  },
+  get canMove() {
+    return play.selectedPiece !== null;
+  },
+  get phase() {
+    return play.state?.status ?? null;
+  },
+  get phaseLabel() {
+    return play.phaseLabel;
+  },
+};
 defineExpose(exposed);
 
 const play = reactive(useGameScenePlay(props));
@@ -74,11 +99,17 @@ watch(
         class="px-4 mb-2"
       />
 
-      <div v-if="play.roofElements.length > 0" class="d-flex align-center px-4 mb-2">
+      <div v-if="play.roofElements.length > 0 && !props.embedded" class="d-flex align-center px-4 mb-2">
         <v-switch v-model="play.roofVisible" label="Крыша" density="compact" color="primary" hide-details />
       </div>
 
-      <v-alert v-if="play.placingPieceId !== null" type="info" variant="tonal" density="compact" class="mx-4 mb-2">
+      <v-alert
+        v-if="play.placingPieceId !== null && !props.embedded"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="mx-4 mb-2"
+      >
         Кликните по полю, чтобы поставить фигуру.
         <template #append>
           <v-btn size="small" variant="text" @click="play.cancelPlacement">Отмена</v-btn>
@@ -130,9 +161,14 @@ watch(
               @click="play.canvas?.fit()"
             />
           </div>
+
+          <div v-if="props.embedded && play.placingPieceId !== null" class="scene-viewer__placement">
+            <span class="text-body-2">Кликните по полю, чтобы поставить фигуру.</span>
+            <v-btn size="small" variant="text" color="primary" @click="play.cancelPlacement">Отмена</v-btn>
+          </div>
         </div>
 
-        <aside class="scene-panel">
+        <aside v-if="!props.embedded" class="scene-panel">
           <GameSceneWorkspacePanels
             v-model:open-panels="openPanels"
             v-model:warning-open="warningOpen"
@@ -199,6 +235,21 @@ watch(
   pointer-events: auto;
 }
 
+.scene-viewer__placement {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border-radius: 10px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+  transform: translateX(-50%);
+}
+
 .scene-workspace__body {
   display: flex;
   gap: 16px;
@@ -250,12 +301,6 @@ watch(
 .scene-workspace--embedded .scene-viewer {
   height: 100%;
   min-height: 0;
-}
-
-.scene-workspace--embedded .scene-panel {
-  flex-basis: clamp(240px, 22vw, 340px);
-  min-width: 240px;
-  max-height: none;
 }
 
 @media (max-width: 900px) {

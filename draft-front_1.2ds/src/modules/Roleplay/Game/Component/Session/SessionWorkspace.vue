@@ -8,7 +8,6 @@ const props = defineProps<{ panels: SessionPanelLayout[] }>();
 
 const emit = defineEmits<{
   resizeStart: [id: SessionPanelId, event: PointerEvent];
-  close: [id: SessionPanelId];
 }>();
 </script>
 
@@ -18,11 +17,10 @@ const emit = defineEmits<{
       <SessionPanelFrame
         :id="panel.id"
         :title="SESSION_PANEL_META[panel.id].title"
-        :icon="SESSION_PANEL_META[panel.id].icon"
         :width="panel.width"
         :grow="panel.grow"
         :hidden="!panel.visible"
-        @close="emit('close', panel.id)"
+        :padded="panel.id !== 'scene'"
       >
         <slot :name="panel.id" />
       </SessionPanelFrame>

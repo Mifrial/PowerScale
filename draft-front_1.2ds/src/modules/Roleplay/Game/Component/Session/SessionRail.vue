@@ -3,8 +3,9 @@ import type { SessionCommand } from '@/modules/Roleplay/Game/Dto/Session/Session
 import SessionRailCommand from '@/modules/Roleplay/Game/Component/Session/SessionRailCommand.vue';
 
 const props = defineProps<{
+  lifecycleCommands: SessionCommand[];
   gameCommands: SessionCommand[];
-  mapCommands: SessionCommand[];
+  sceneCommands: SessionCommand[];
   panelToggles: SessionCommand[];
 }>();
 
@@ -18,6 +19,7 @@ const emit = defineEmits<{ exit: [] }>();
         <v-icon size="20">mdi-arrow-left</v-icon>
         <v-tooltip activator="parent" location="end">Выйти в карточку игры</v-tooltip>
       </v-btn>
+      <SessionRailCommand v-for="command in props.lifecycleCommands" :key="command.id" :command="command" />
     </div>
 
     <v-divider class="my-2" />
@@ -26,10 +28,10 @@ const emit = defineEmits<{ exit: [] }>();
       <SessionRailCommand v-for="command in props.gameCommands" :key="command.id" :command="command" />
     </div>
 
-    <template v-if="props.mapCommands.length > 0">
+    <template v-if="props.sceneCommands.length > 0">
       <v-divider class="my-2" />
       <div class="session-rail__group">
-        <SessionRailCommand v-for="command in props.mapCommands" :key="command.id" :command="command" />
+        <SessionRailCommand v-for="command in props.sceneCommands" :key="command.id" :command="command" />
       </div>
     </template>
 
