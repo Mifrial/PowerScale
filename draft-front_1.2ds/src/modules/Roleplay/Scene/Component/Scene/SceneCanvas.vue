@@ -131,8 +131,8 @@ const emit = defineEmits<{
   pieceDrag: [actorId: number, point: ScenePoint, boardId: number];
   pieceDragEnd: [actorId: number, point: ScenePoint, boardId: number];
   pieceDragCancel: [actorId: number];
-  /** ПКМ по фигуре: выделить её и перейти к движению. */
-  pieceAction: [actorId: number];
+  /** ПКМ по фигуре: выделить её, перейти к движению и поставить точку. */
+  pieceAction: [actorId: number, point: ScenePoint, boardId: number];
   level: [level: number];
   pick: [scope: 'room' | 'building', point: ScenePoint];
   building: [elementId: number];
@@ -1012,7 +1012,7 @@ function onContextMenu(event: MouseEvent): void {
   const actor = draggableActorAt(point);
   if (actor === null) return;
   event.preventDefault();
-  emit('pieceAction', actor.id);
+  emit('pieceAction', actor.id, point, props.board?.id ?? props.model.activeBoardId);
 }
 
 function onPointerDown(event: PointerEvent): void {

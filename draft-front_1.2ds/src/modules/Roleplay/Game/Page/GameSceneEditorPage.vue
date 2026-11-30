@@ -417,7 +417,7 @@ function toScene(): void {
             :can-place="placementAllowed"
             :placing-piece-id="placingPieceId"
             :saving="piecesLoading || saving"
-            :error="pieceError"
+            :error="null"
             @add="addParticipants"
             @remove="removeParticipant"
             @place="startPlacement"
@@ -459,6 +459,22 @@ function toScene(): void {
       </v-expansion-panel>
     </template>
   </SceneEditorSurface>
+
+  <v-snackbar
+    :model-value="pieceError !== null"
+    :timeout="6000"
+    color="error"
+    location="top right"
+    @update:model-value="pieceError = null"
+  >
+    <div class="d-flex align-center ga-2">
+      <v-icon icon="mdi-alert-circle-outline" size="20" />
+      <span class="text-body-2">{{ pieceError }}</span>
+    </div>
+    <template #actions>
+      <v-btn icon="mdi-close" variant="text" size="small" aria-label="Закрыть" @click="pieceError = null" />
+    </template>
+  </v-snackbar>
 </template>
 
 <style scoped>

@@ -495,12 +495,13 @@ function setActionMode(value: unknown): void {
   actionError.value = null;
 }
 
-/** Правый клик по токену: выделить и сразу перейти к движению. */
-function onPieceAction(actorId: number): void {
+/** Правый клик по токену: выделить, включить движение и поставить точку. */
+function onPieceAction(actorId: number, point: ScenePoint, boardId: number): void {
   selectedPieceId.value = actorId;
   actionMode.value = 'move';
   moveTarget.value = null;
   actionError.value = null;
+  onMovePoint(point, boardId);
 }
 
 function onPieceDragStart(actorId: number): void {
@@ -673,8 +674,8 @@ onBeforeUnmount(() => {
 
     <v-progress-linear v-if="store.loading" indeterminate />
 
-    <v-alert v-if="actionError || store.error" type="error" variant="tonal" class="ma-4">
-      {{ actionError ?? store.error }}
+    <v-alert v-if="store.error" type="error" variant="tonal" class="ma-4">
+      {{ store.error }}
       <v-btn variant="text" size="small" @click="boot">Повторить</v-btn>
     </v-alert>
 
@@ -775,9 +776,6 @@ onBeforeUnmount(() => {
                   <template #append>
                     <v-btn size="small" variant="text" @click="moveTarget = null">Сбросить</v-btn>
                   </template>
-                </v-alert>
-                <v-alert v-if="actionError" type="error" variant="tonal" density="compact" class="mt-2">
-                  {{ actionError }}
                 </v-alert>
               </v-expansion-panel-text>
             </v-expansion-panel>
@@ -925,6 +923,22 @@ onBeforeUnmount(() => {
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <v-snackbar
+      :model-value="actionError !== null"
+      :timeout="6000"
+      color="error"
+      location="top right"
+      @update:model-value="actionError = null"
+    >
+      <div class="d-flex align-center ga-2">
+        <v-icon icon="mdi-alert-circle-outline" size="20" />
+        <span class="text-body-2">{{ actionError }}</span>
+      </div>
+      <template #actions>
+        <v-btn icon="mdi-close" variant="text" size="small" aria-label="Закрыть" @click="actionError = null" />
+      </template>
+    </v-snackbar>
   </v-container>
 </template>
 

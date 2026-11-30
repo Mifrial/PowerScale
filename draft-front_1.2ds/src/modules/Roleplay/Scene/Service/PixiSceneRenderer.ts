@@ -2102,9 +2102,11 @@ export class PixiSceneRenderer implements ISceneRenderer {
         continue;
       }
 
+      const occluded = this.isActorOccluded(actor, boardId);
       const painted = this.actorNodes.get(actor.id);
       if (painted === undefined) {
         const created = this.actorService.paint(actor, resolution, viewZoom * field.scale);
+        created.node.visible = !occluded;
         layer.addChild(created.node);
         this.actorNodes.set(actor.id, created);
         this.placeActor(created.node, this.actorSortY(actor), layer);
@@ -2116,8 +2118,28 @@ export class PixiSceneRenderer implements ISceneRenderer {
       }
 
       this.actorService.update(painted, actor, viewZoom * field.scale);
+      painted.node.visible = !occluded;
       this.placeActor(painted.node, this.actorSortY(actor), layer);
     }
+  }
+
+  /**
+   * Закрыт ли актор плитой вышележащего этажа.
+   *
+   * Своя плита актора не закрывает. Чужой этаж закрывает, если точка не видна
+   * сквозь вырез-колодец; скрытая крыша скрывает стоящих на ней фигур.
+   */
+  private isActorOccluded(actor: SceneActor, boardId: number): boolean {
+    if (this.model === null || boardId === this.model.activeBoardId) return false;
+    if (this.roofsHidden && (actor.level ?? 0) > 0) return true;
+    const field = this.fieldOf(boardId);
+    if (field === null) return true;
+
+    const transform = sceneFloorPlanService.transform(this.model, boardId);
+    const world = sceneFloorPlanService.toRoot(transform, [actor.x, actor.y]);
+    const visible = sceneFloorPlanService.targetAt(this.model, world, this.slabCutaway);
+
+    return visible !== null && visible.boardId !== boardId;
   }
 
   /** Этаж по id поля; null — поле не видно. */
