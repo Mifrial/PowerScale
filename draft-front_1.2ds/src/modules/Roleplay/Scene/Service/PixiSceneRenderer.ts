@@ -45,7 +45,12 @@ import { SceneGrassShader } from '@/modules/Roleplay/Scene/Service/SceneGrassSha
 import type { SceneGrassShaderHandle } from '@/modules/Roleplay/Scene/Service/SceneGrassShader';
 import { SceneGrassTextureService } from '@/modules/Roleplay/Scene/Service/SceneGrassTextureService';
 import { SceneGrassTrailService } from '@/modules/Roleplay/Scene/Service/SceneGrassTrailService';
-import { isSceneRoof, isWalkableRoof, sceneWaterDepth } from '@/modules/Roleplay/Scene/Service/SceneHeight';
+import {
+  isSceneRoof,
+  isWalkableRoof,
+  sceneSurfaceElevation,
+  sceneWaterDepth,
+} from '@/modules/Roleplay/Scene/Service/SceneHeight';
 import type { SceneRoofHatch } from '@/modules/Roleplay/Scene/Service/SceneRoofHatch';
 import { sceneRoofHatches } from '@/modules/Roleplay/Scene/Service/SceneRoofHatch';
 import { SceneTerrainBlendService } from '@/modules/Roleplay/Scene/Service/SceneTerrainBlendService';
@@ -2136,15 +2141,20 @@ export class PixiSceneRenderer implements ISceneRenderer {
    * Закрыт ли актор плитой этажа или показанной крышей.
    *
    * Своя плита этажа не закрывает, но показанная проходимая крыша скрывает
-   * всех напольных фигур под ней — в том числе в колодце лестницы. Чужой
-   * этаж закрывает, если точка не видна сквозь вырез-колодец; скрытая крыша
-   * скрывает стоящих на ней фигур.
+   * любую поверхность ниже её — пол, стол, колодец. Чужой этаж закрывает,
+   * если точка не видна сквозь вырез-колодец; скрытая крыша скрывает только
+   * стоящих именно на ней.
    */
   private isActorOccluded(actor: SceneActor, boardId: number): boolean {
     if (this.model === null) return true;
     const level = actor.level ?? 0;
     if (this.roofsHidden && level > 0 && this.isOnHiddenRoof(actor, boardId)) return true;
-    if (!this.roofsHidden && level === 0 && this.isUnderWalkableRoof(actor, boardId)) return true;
+    if (!this.roofsHidden) {
+      const roof = this.roofElevationAt(actor, boardId);
+      const surface = this.surfaceElevationOf(actor, boardId);
+      // Показанная крыша закрывает все поверхности ниже её, включая стол.
+      if (roof !== null && surface !== null && surface < roof) return true;
+    }
     if (boardId === this.model.activeBoardId) return false;
 
     const field = this.fieldOf(boardId);
@@ -2186,20 +2196,52 @@ export class PixiSceneRenderer implements ISceneRenderer {
     );
   }
 
-  /** Лежит ли над фигурой показанная проходимая крыша любого поля. */
-  private isUnderWalkableRoof(actor: SceneActor, boardId: number): boolean {
+  /** Отметка показанной проходимой крыши над фигурой; null — крыши нет. */
+  private roofElevationAt(actor: SceneActor, boardId: number): number | null {
     const model = this.model;
-    if (model === null) return false;
+    if (model === null) return null;
     const transform = sceneFloorPlanService.transform(model, boardId);
     const world = sceneFloorPlanService.toRoot(transform, [actor.x, actor.y]);
+    let best: number | null = null;
 
-    return model.elements.some((element) => {
-      if (!isWalkableRoof(element)) return false;
+    for (const element of model.elements) {
+      if (!isWalkableRoof(element)) continue;
       const roofTransform = sceneFloorPlanService.transform(model, element.boardId);
       const local = sceneFloorPlanService.toLocal(roofTransform, world);
+      if (!sceneGeometryService.contains(element.shape, local, 0, sceneRotation(element))) continue;
+      const elevation = sceneSurfaceElevation(element);
+      best = best === null ? elevation : Math.max(best, elevation);
+    }
 
-      return sceneGeometryService.contains(element.shape, local, 0, sceneRotation(element));
-    });
+    return best;
+  }
+
+  /** Отметка поверхности, на которой стоит фигура; null — уровня нет. */
+  private surfaceElevationOf(actor: SceneActor, boardId: number): number | null {
+    const model = this.model;
+    if (model === null) return null;
+    const point: ScenePoint = [actor.x, actor.y];
+    const own = model.elements.filter((element) => element.boardId === boardId);
+    let ground = 0;
+    for (const element of own) {
+      if (
+        element.kind !== 'terrain' ||
+        !sceneGeometryService.contains(element.shape, point, 1, sceneRotation(element))
+      ) {
+        continue;
+      }
+      ground = Math.max(ground, sceneSurfaceElevation(element));
+    }
+
+    const elevations = new Set<number>();
+    for (const element of own) {
+      const spec = sceneSurfaceSpecOf(element, own, model.resolution);
+      if (!spec.walkable || !sceneGeometryService.contains(element.shape, point, 1, sceneRotation(element))) continue;
+      if (spec.elevation > ground) elevations.add(spec.elevation);
+    }
+    const levels = [ground, ...[...elevations].sort((left, right) => left - right)];
+
+    return levels[actor.level ?? 0] ?? null;
   }
 
   /** Этаж по id поля; null — поле не видно. */
