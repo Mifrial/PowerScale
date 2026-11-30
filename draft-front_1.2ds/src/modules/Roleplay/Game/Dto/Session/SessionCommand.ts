@@ -1,0 +1,16 @@
+import type { SessionCommandGroup } from '@/modules/Roleplay/Game/Dto/Session/SessionCommandGroup';
+import type { SessionCommandMenuItem } from '@/modules/Roleplay/Game/Dto/Session/SessionCommandMenuItem';
+
+/** Команда левого рейла: обычная кнопка или меню с пунктами. */
+export interface SessionCommand {
+  id: string;
+  group: SessionCommandGroup;
+  title: string;
+  icon: string;
+  visible: boolean;
+  disabled?: boolean;
+  /** Команда-переключатель: подсвечивается, когда включена. */
+  active?: boolean;
+  run?: () => void;
+  items?: SessionCommandMenuItem[];
+}

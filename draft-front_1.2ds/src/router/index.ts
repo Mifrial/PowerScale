@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '@/modules/Core/Auth/Store/auth';
 import { useCurrentUser } from '@/modules/Core/User/init';
 import { standaloneRoutes } from '@/modules/Core/Auth/routes';
+import { sessionRoutes } from '@/modules/Roleplay/Game/routes';
 import { moduleChildren } from '@/router/moduleRoutes';
 import { evaluateRouteAccess } from '@/router/access';
 
@@ -9,6 +10,7 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     ...standaloneRoutes,
+    ...sessionRoutes,
     {
       path: '/',
       component: () => import('@/shell/AppShell.vue'),

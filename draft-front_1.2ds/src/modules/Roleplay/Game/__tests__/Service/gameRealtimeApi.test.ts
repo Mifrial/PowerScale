@@ -101,14 +101,47 @@ describe('GameRealtimeApi', () => {
     expect(openSse).toHaveBeenCalledTimes(1);
   });
 
-  it('ignores frames of a stale stream after resubscribe', () => {
+  it('доставляет кадры всем подписчикам одной игры', () => {
     const openSse = vi.fn().mockReturnValue({ close: vi.fn() });
     const api = new GameRealtimeApi({ runAction: vi.fn(), openSse } as unknown as Engine);
-    const stale = vi.fn();
-    const fresh = vi.fn();
+    const combat = vi.fn();
+    const scene = vi.fn();
 
-    api.subscribe(7, stale);
-    api.subscribe(7, fresh);
+    api.subscribe(7, combat);
+    api.subscribe(7, scene);
+
+    expect(openSse).toHaveBeenCalledTimes(1);
+    handlersOf(openSse, 0).onEvent('sync', {
+      cursor: 3,
+      events: [{ eventId: 'e1', cursor: 3, source: 'strike', sourceId: 1, keys: [] }],
+    });
+
+    expect(combat).toHaveBeenCalledWith(expect.objectContaining({ eventId: 'e1' }));
+    expect(scene).toHaveBeenCalledWith(expect.objectContaining({ eventId: 'e1' }));
+  });
+
+  it('закрывает поток только после последней отписки', () => {
+    const close = vi.fn();
+    const openSse = vi.fn().mockReturnValue({ close });
+    const api = new GameRealtimeApi({ runAction: vi.fn(), openSse } as unknown as Engine);
+
+    const stopCombat = api.subscribe(7, vi.fn());
+    const stopScene = api.subscribe(7, vi.fn());
+
+    stopCombat();
+    expect(close).not.toHaveBeenCalled();
+    stopScene();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('не доставляет кадры слушателю прежней игры после смены игры', () => {
+    const openSse = vi.fn().mockReturnValue({ close: vi.fn() });
+    const api = new GameRealtimeApi({ runAction: vi.fn(), openSse } as unknown as Engine);
+    const oldGame = vi.fn();
+    const newGame = vi.fn();
+
+    api.subscribe(7, oldGame);
+    api.subscribe(8, newGame);
 
     handlersOf(openSse, 0).onEvent('sync', {
       cursor: 3,
@@ -119,7 +152,7 @@ describe('GameRealtimeApi', () => {
       events: [{ eventId: 'new', cursor: 4, source: 'strike', sourceId: 2, keys: [] }],
     });
 
-    expect(stale).not.toHaveBeenCalled();
-    expect(fresh).toHaveBeenCalledWith(expect.objectContaining({ eventId: 'new' }));
+    expect(oldGame).not.toHaveBeenCalled();
+    expect(newGame).toHaveBeenCalledWith(expect.objectContaining({ eventId: 'new' }));
   });
 });

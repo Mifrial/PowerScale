@@ -2,6 +2,7 @@
 import { defineAsyncComponent, reactive, ref, watch } from 'vue';
 import type { GameSceneChangeRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChangeRequest';
 import type { GameSceneWorkspaceProps } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceProps';
+import type { GameSceneWorkspaceHandle } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceHandle';
 import type { SceneCanvasHandle } from '@/modules/Roleplay/Game/Dto/Scene/SceneCanvasHandle';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
 import { useGameScenePlay } from '@/modules/Roleplay/Game/Composables/useGameScenePlay';
@@ -23,7 +24,13 @@ function requestSceneChange(request: GameSceneChangeRequest): void {
   emit('sceneChangeRequest', request);
 }
 
-defineExpose({ requestSceneChange });
+/** Тумблер крыши в рейле: состояние живёт в рабочей области сцены. */
+function toggleRoof(): void {
+  play.roofVisible = !play.roofVisible;
+}
+
+const exposed: GameSceneWorkspaceHandle = { requestSceneChange, toggleRoof };
+defineExpose(exposed);
 
 const play = reactive(useGameScenePlay(props));
 const openPanels = ref<string[]>(['actions', 'scene', 'participants']);
@@ -227,8 +234,28 @@ watch(
   max-height: 320px;
 }
 
+.scene-workspace--embedded {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
 .scene-workspace--embedded .scene-workspace__body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 0;
+}
+
+.scene-workspace--embedded .scene-viewer {
+  height: 100%;
+  min-height: 0;
+}
+
+.scene-workspace--embedded .scene-panel {
+  flex-basis: clamp(240px, 22vw, 340px);
+  min-width: 240px;
+  max-height: none;
 }
 
 @media (max-width: 900px) {

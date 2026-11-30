@@ -15,6 +15,8 @@ const props = defineProps<{
   actions: GameCombatPanelActions;
   topbarTarget: string | null;
   onTurn: (participantId: string | null) => void;
+  /** Панель встроена в оболочку: занимает высоту контейнера. */
+  embedded?: boolean;
 }>();
 
 const tokenAsk = useConcentrationTokenAsk();
@@ -118,7 +120,7 @@ provide(CONCENTRATION_TOKEN_ASK_INJECT_KEY, (input) => tokenAsk.askTokenSpend(in
     {{ props.model.statusError }}
   </v-alert>
 
-  <div class="game-chat-sidebar">
+  <div class="game-chat-sidebar" :class="{ 'game-chat-sidebar--embedded': props.embedded }">
     <InitiativeTrack
       :game-id="props.model.gameId"
       :space-id="props.model.spaceId"
@@ -222,6 +224,12 @@ provide(CONCENTRATION_TOKEN_ASK_INJECT_KEY, (input) => tokenAsk.askTokenSpend(in
 }
 .game-chat-sidebar__quickrolls {
   flex: 1 1;
+  min-height: 0;
+}
+
+.game-chat-sidebar--embedded {
+  flex: 1 1 0;
+  height: auto;
   min-height: 0;
 }
 </style>

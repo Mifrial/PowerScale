@@ -7,6 +7,8 @@ const props = defineProps<{
   model: GameChatPanelModel;
   actions: GameChatPanelActions;
   active: boolean;
+  /** Панель встроена в оболочку: высота берётся у контейнера, а не у окна. */
+  embedded?: boolean;
 }>();
 </script>
 
@@ -36,9 +38,14 @@ const props = defineProps<{
     :live-fold-ids="props.model.liveFoldIds"
     empty-label="Чат игры доступен в мессенджере"
     class="game-chat-thread"
+    :class="{ 'game-chat-thread--embedded': props.embedded }"
     @update:active-speaker-key="props.actions.onSpeakerKeyChange"
   />
-  <v-card v-else-if="props.model.chatId === null" class="game-chat-empty">
+  <v-card
+    v-else-if="props.model.chatId === null"
+    class="game-chat-empty"
+    :class="{ 'game-chat-empty--embedded': props.embedded }"
+  >
     <v-card-text class="text-medium-emphasis text-center pa-8">Игровой чат ещё не создан</v-card-text>
   </v-card>
 
@@ -75,5 +82,16 @@ const props = defineProps<{
   flex: 79 1 0;
   min-width: 0;
   border: 1px dashed rgba(var(--v-theme-divider), var(--v-border-opacity));
+}
+
+.game-chat-thread--embedded {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+
+.game-chat-empty--embedded {
+  flex: 1 1 auto;
+  height: auto;
 }
 </style>

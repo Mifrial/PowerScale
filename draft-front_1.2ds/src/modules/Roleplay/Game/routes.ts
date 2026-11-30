@@ -64,6 +64,16 @@ function npcCrumb(to: RouteLocationNormalizedLoaded, suffix: string | null): Bre
   return crumbs;
 }
 
+/** Полноэкранная игровая сессия живёт вне AppShell: без топбара, меню и мессенджера. */
+export const sessionRoutes: RouteRecordRaw[] = [
+  {
+    path: '/games/:id/play',
+    name: 'GameSession',
+    component: () => import('@/modules/Roleplay/Game/Page/GameSessionPage.vue'),
+    meta: { title: 'Игровая сессия' },
+  },
+];
+
 export const routes: RouteRecordRaw[] = [
   {
     path: 'games',

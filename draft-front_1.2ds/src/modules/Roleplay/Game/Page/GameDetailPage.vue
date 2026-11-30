@@ -309,6 +309,16 @@ watch(detail, (value) => {
 
     <template v-else-if="canView && detail">
       <Teleport to="#editor-actions" defer>
+        <v-btn
+          v-if="isMember && detail.game.sessionRunning"
+          variant="flat"
+          color="primary"
+          size="small"
+          prepend-icon="mdi-play-circle-outline"
+          :to="{ name: 'GameSession', params: { id: detail.game.id } }"
+        >
+          Играть
+        </v-btn>
         <v-btn variant="tonal" size="small" prepend-icon="mdi-note-text-outline" @click="notesOpen = true">
           Заметки
         </v-btn>
