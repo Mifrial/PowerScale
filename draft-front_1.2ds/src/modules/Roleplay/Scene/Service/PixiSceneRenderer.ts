@@ -77,7 +77,7 @@ import { sceneCurveService } from '@/modules/Roleplay/Scene/Service/Instance/sce
 import { sceneRibbonService } from '@/modules/Roleplay/Scene/Service/Instance/sceneRibbonService';
 import { sceneFloorPlanService } from '@/modules/Roleplay/Scene/Service/Instance/sceneFloorPlanService';
 import { sceneCanRotate, sceneRotateGrip, sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
-import { sceneSurfaceSpecOf } from '@/modules/Roleplay/Scene/Service/SceneSurfaceSpec';
+import { sceneSurfaceSpecOf, surfaceIsRoofAt } from '@/modules/Roleplay/Scene/Service/SceneSurfaceSpec';
 import type { SceneFloor, SceneFloorPlan } from '@/modules/Roleplay/Scene/Service/SceneFloorPlanService';
 
 /** Вода и её анимация на видимом этаже. */
@@ -2170,9 +2170,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
   /**
    * Стоит ли фигура именно на скрытой крыше.
    *
-   * `level > 0` бывает и у стола, и у лестницы. Крыша накрывает стол, но
-   * фигура стоит ниже неё, поэтому сравниваем отметку её поверхности с
-   * отметкой крыши, а не только наличие крыши в точке.
+   * `level > 0` бывает и у стола, и у лестницы. Крыша чужого поля накрывает
+   * лестницу в мировых координатах и имеет ту же отметку, поэтому смотрим только
+   * поверхности своего поля.
    */
   private isOnHiddenRoof(actor: SceneActor, boardId: number): boolean {
     const model = this.model;
@@ -2180,17 +2180,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     const surface = this.surfaceElevationOf(actor, boardId);
     if (surface === null) return false;
 
-    const transform = sceneFloorPlanService.transform(model, boardId);
-    const world = sceneFloorPlanService.toRoot(transform, [actor.x, actor.y]);
-
-    return model.elements.some((element) => {
-      if (!isWalkableRoof(element)) return false;
-      const roofTransform = sceneFloorPlanService.transform(model, element.boardId);
-      const local = sceneFloorPlanService.toLocal(roofTransform, world);
-      if (!sceneGeometryService.contains(element.shape, local, 0, sceneRotation(element))) return false;
-
-      return sceneSurfaceElevation(element) === surface;
-    });
+    return surfaceIsRoofAt(model.elements, boardId, [actor.x, actor.y], surface, model.resolution);
   }
 
   /** Отметка показанной проходимой крыши над фигурой; null — крыши нет. */

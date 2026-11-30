@@ -8,10 +8,13 @@ import { SCENE_SURFACE } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_SUR
 import {
   isSceneDeck,
   isSceneRamp,
+  isWalkableRoof,
   sceneRampSlope,
   sceneSlopeElevation,
   sceneSurfaceElevation,
 } from '@/modules/Roleplay/Scene/Service/SceneHeight';
+import { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/sceneGeometryService';
+import { sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
 
 /** Как попадают на поверхность. */
 export type SceneSurfaceEntry = 'walk' | 'climb' | 'ramp' | 'portal';
@@ -110,4 +113,33 @@ export function sceneSurfaceSpecOf(
 /** Отметка верхушки в точке: у наклона она меняется вдоль марша. */
 export function sceneSurfaceTopAt(spec: SceneSurfaceSpec, point: ScenePoint): number {
   return spec.slope === null ? spec.elevation : sceneSlopeElevation(spec.slope, point);
+}
+
+/**
+ * Даёт ли поверхность под фигурой именно крыша.
+ *
+ * Смотрим только элементы своего поля: крыша чужого поля накрывает лестницу в
+ * мировых координатах и может иметь ту же отметку. По одному совпадению отметки
+ * фигуру на лестнице нельзя принимать за фигуру на крыше.
+ */
+export function surfaceIsRoofAt(
+  elements: readonly SceneElement[],
+  boardId: number,
+  point: ScenePoint,
+  elevation: number,
+  resolution: number,
+): boolean {
+  const own = elements.filter((element) => element.boardId === boardId);
+  const surfaces = own
+    .map((element) => ({ element, spec: sceneSurfaceSpecOf(element, own, resolution) }))
+    .filter(
+      ({ element, spec }) =>
+        spec.walkable &&
+        spec.elevation === elevation &&
+        sceneGeometryService.contains(element.shape, point, 1, sceneRotation(element)),
+    );
+  // Лестница или настил на той же отметке — фигура стоит на них.
+  if (surfaces.some(({ element }) => !isWalkableRoof(element))) return false;
+
+  return surfaces.some(({ element }) => isWalkableRoof(element));
 }

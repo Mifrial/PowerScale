@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
-import { sceneSurfaceSpecOf, sceneSurfaceTopAt } from '@/modules/Roleplay/Scene/Service/SceneSurfaceSpec';
+import {
+  sceneSurfaceSpecOf,
+  sceneSurfaceTopAt,
+  surfaceIsRoofAt,
+} from '@/modules/Roleplay/Scene/Service/SceneSurfaceSpec';
 
 const element = (overrides: Partial<SceneElement>): SceneElement => ({
   id: 1,
@@ -56,5 +60,28 @@ describe('SceneSurfaceSpec', () => {
     expect(spec.slope).not.toBeNull();
     expect(spec.entry).toBe('ramp');
     expect(sceneSurfaceTopAt(spec, [256, 64])).toBeCloseTo(64, 0);
+  });
+
+  it('лестница под крышей не считается крышей, даже если отметки совпадают', () => {
+    const stairs = element({
+      id: 26,
+      boardId: 1,
+      kind: 'support',
+      props: { kind: 'stairs', elevation: 128, height: 16, rotation: 180 },
+      shape: { type: 'rect', x: 3039, y: 1927, w: 88, h: 522 },
+    });
+    const roof = element({
+      id: 45,
+      boardId: 2,
+      kind: 'support',
+      props: { kind: 'roof', elevation: 128, height: 16, walkable: true },
+      shape: { type: 'rect', x: 232, y: 232, w: 944, h: 752 },
+    });
+    const elements = [stairs, roof];
+
+    // Фигура стоит на лестнице первого этажа; крыша второго её накрывает.
+    expect(surfaceIsRoofAt(elements, 1, [3072, 2112], 128, 64)).toBe(false);
+    // На самой крыше — true, она скрывается при выключенном тумблере.
+    expect(surfaceIsRoofAt(elements, 2, [500, 500], 128, 64)).toBe(true);
   });
 });
