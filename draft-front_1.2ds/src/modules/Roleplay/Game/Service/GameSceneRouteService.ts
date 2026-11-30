@@ -53,15 +53,23 @@ export class GameSceneRouteService {
   }
 
   /**
-   * Расстояние с подъёмами и спусками в ипари.
+   * Расстояние с подъёмами и спусками, ипари числом.
    *
    * Берём `cost`, а не `distance`: в `distance` входит только горизонтальная
    * полилиния, а подъём на настил и спуск с него там не видны.
    */
-  distance(route: SceneNavRoute | null, resolution: number): string | null {
+  distanceIpari(route: SceneNavRoute | null, resolution: number): number | null {
     if (route === null) return null;
+    const exact = this.units.toIpari(Math.round(route.cost), Math.max(1, resolution));
 
-    return `${this.units.formatUnits(route.cost, resolution)} ипари`;
+    return exact.base * 2 ** exact.size;
+  }
+
+  /** Человекочитаемая подпись: `2.5 ипари`, а не `{5|-1} ипари`. */
+  distance(route: SceneNavRoute | null, resolution: number): string | null {
+    const ipari = this.distanceIpari(route, resolution);
+
+    return ipari === null ? null : `${Number(ipari.toFixed(1))} ипари`;
   }
 
   /** Уровень навигации, соответствующий уровню поверхности фигуры. */

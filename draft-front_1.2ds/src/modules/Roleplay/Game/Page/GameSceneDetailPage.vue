@@ -494,12 +494,9 @@ function isPlacementValid(piece: GamePiece, boardId: number, point: ScenePoint, 
   });
 }
 
-/** Уровень точки: при показанной крыше клик по ней ставит фигуру на крышу. */
+/** Уровень точки: лестница и настил доступны и при скрытой крыше. */
 function surfaceLevelAt(boardId: number, point: ScenePoint): number {
-  if (!roofVisible.value || surfaces.roofs(geometry.value?.elements ?? [], boardId).length === 0) return 0;
-  const levels = surfaces.levels(geometry.value?.elements ?? [], point);
-
-  return levels.length > 1 ? levels.length - 1 : 0;
+  return surfaces.levelAtPoint(geometry.value?.elements ?? [], boardId, point, roofVisible.value);
 }
 
 function setActionMode(value: unknown): void {
@@ -821,7 +818,7 @@ onBeforeUnmount(() => {
                   сбрасывает фигуру. В freeform маршрут информационный: расстояние и линия не ограничивают перенос.
                 </div>
                 <v-alert v-if="moveTarget !== null" type="info" variant="tonal" density="compact" class="mt-2">
-                  <div>Точка: {{ moveTarget.x }}, {{ moveTarget.y }} · уровень {{ moveTarget.surfaceLevel }}</div>
+                  <div>Точка выбрана — повторный клик по ней подтверждает перенос.</div>
                   <div v-if="isFreeform" class="mt-1">
                     <template v-if="routeDistance !== null">Маршрут: {{ routeDistance }}</template>
                     <template v-else>Маршрут не найден — перенос в freeform не ограничен</template>

@@ -3,11 +3,9 @@ import type { SceneBoard } from '@/modules/Roleplay/Scene/Dto/SceneBoard';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { SceneEnclosure } from '@/modules/Roleplay/Scene/Dto/SceneEnclosure';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
-import { SceneUnits } from '@/modules/Roleplay/Scene/init';
 import { GameSceneRouteService } from '@/modules/Roleplay/Game/Service/GameSceneRouteService';
 
 const service = new GameSceneRouteService();
-const units = new SceneUnits();
 
 function board(id: number, width: number, height: number): SceneBoard {
   return {
@@ -113,6 +111,7 @@ describe('GameSceneRouteService', () => {
     });
 
     expect(route).toBeNull();
+    expect(service.distanceIpari(route, 64)).toBeNull();
     expect(service.distance(route, 64)).toBeNull();
   });
 
@@ -126,8 +125,8 @@ describe('GameSceneRouteService', () => {
 
     expect(route).not.toBeNull();
     expect(route!.cost).toBeGreaterThan(0);
-    expect(service.distance(route, 64)).toBe(`${units.formatUnits(route!.cost, 64)} ипари`);
-    expect(service.distance(route, 64)).toMatch(/ ипари$/);
+    expect(service.distanceIpari(route, 64)).toBeCloseTo(route!.cost / 64, 3);
+    expect(service.distance(route, 64)).toMatch(/^\d+(?:\.\d+)? ипари$/);
   });
 
   it('включает подъём на настил в стоимость, а не только в длину', () => {
@@ -141,8 +140,11 @@ describe('GameSceneRouteService', () => {
     expect(route).not.toBeNull();
     expect(route!.cost).toBeGreaterThan(route!.distance);
     expect(route!.segments.some((segment) => segment.transition?.type === 'climb')).toBe(true);
-    expect(service.distance(route, 64)).toBe(`${units.formatUnits(route!.cost, 64)} ипари`);
-    expect(service.distance(route, 64)).not.toBe(`${units.formatUnits(route!.distance, 64)} ипари`);
+    expect(service.distanceIpari(route, 64)!).toBeGreaterThan(
+      service.distanceIpari({ ...route!, cost: route!.distance }, 64)!,
+    );
+    expect(service.distance(route, 64)).toMatch(/^\d+(?:\.\d+)? ипари$/);
+    expect(service.distance(route, 64)).not.toContain('{');
   });
 
   it('при равной отметке выбирает настил, а не крышу над ним', () => {

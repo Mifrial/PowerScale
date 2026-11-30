@@ -60,4 +60,53 @@ describe('GameSceneSurfaceService', () => {
 
     expect(service.levels(elements, [100, 100])).toEqual([0]);
   });
+
+  it('скрытая крыша не мешает встать на лестницу на той же отметке', () => {
+    const elements = [
+      element({}),
+      element({
+        id: 2,
+        kind: 'support',
+        shape: { type: 'rect', x: 400, y: 300, w: 100, h: 200 },
+        props: { kind: 'stairs', elevation: 128 },
+      }),
+      element({
+        id: 3,
+        kind: 'support',
+        props: { kind: 'roof', walkable: true, elevation: 128 },
+      }),
+    ];
+
+    expect(service.levels(elements, [450, 400])).toEqual([0, 128]);
+    expect(service.levelAtPoint(elements, 1, [450, 400], false)).toBe(1);
+    expect(service.levelAtPoint(elements, 1, [450, 400], true)).toBe(1);
+  });
+
+  it('при скрытой крыше без настила клик идёт на пол', () => {
+    const elements = [
+      element({}),
+      element({
+        id: 2,
+        kind: 'support',
+        props: { kind: 'roof', walkable: true, elevation: 128 },
+      }),
+    ];
+
+    expect(service.levelAtPoint(elements, 1, [500, 400], false)).toBe(0);
+    expect(service.levelAtPoint(elements, 1, [500, 400], true)).toBe(1);
+  });
+
+  it('не берёт настил чужого поля', () => {
+    const elements = [
+      element({}),
+      element({
+        id: 2,
+        boardId: 2,
+        kind: 'support',
+        props: { kind: 'stairs', elevation: 128 },
+      }),
+    ];
+
+    expect(service.levelAtPoint(elements, 1, [500, 400], false)).toBe(0);
+  });
 });
