@@ -30,6 +30,7 @@ export class GameScenePlacementValidator {
     allowBlockedPlacement: boolean;
     canEdit: boolean;
     phase: GameScenePhase;
+    resolution?: number;
   }): boolean {
     const { board, point, radius } = context;
     if (board === undefined) return false;
@@ -43,7 +44,7 @@ export class GameScenePlacementValidator {
       return false;
     }
 
-    const elevation = this.surfaces.elevationAt(context.elements, point, context.surfaceLevel);
+    const elevation = this.surfaces.elevationAt(context.elements, point, context.surfaceLevel, context.resolution);
     if (elevation === null) return false;
 
     if (!context.allowBlockedPlacement && this.touchesObstacle(context, elevation)) return false;
@@ -68,6 +69,7 @@ export class GameScenePlacementValidator {
       radius: number;
       bodyHeight: number;
       board: SceneBoard | undefined;
+      resolution?: number;
     },
     elevation: number,
   ): boolean {
@@ -82,6 +84,10 @@ export class GameScenePlacementValidator {
             GAME_SCENE_BLOCKING_OPENINGS.has(props.kind ?? '');
       if (!blocking) return false;
       if (!sceneGeometryService.contains(element.shape, context.point, context.radius)) return false;
+
+      // Стоя на собственной верхушке предмета, фигура не пересекает его тело.
+      const spec = this.surfaces.specOf(context.elements, element, context.resolution);
+      if (spec.walkable && spec.body !== null && elevation >= spec.body.top) return false;
 
       const bottom = typeof props.elevation === 'number' ? props.elevation : 0;
       const top = bottom + Math.max(context.bodyHeight, typeof props.height === 'number' ? props.height : 0);

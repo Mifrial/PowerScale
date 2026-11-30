@@ -12,6 +12,13 @@ export interface SceneElementProps {
   elevation?: number;
   blocksMovement?: boolean;
   blocksVision?: boolean;
+  /**
+   * У предмета есть верхушка, по которой можно ходить: на него можно забраться.
+   *
+   * Без значения для низкой мебели вычисляется из высоты; `false` явно
+   * запрещает подъём, `true` включает поверхность у любого препятствия.
+   */
+  climbable?: boolean;
   state?: 'open' | 'closed';
   label?: string;
   rotation?: number;

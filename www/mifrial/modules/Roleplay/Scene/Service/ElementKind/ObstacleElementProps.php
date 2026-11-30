@@ -140,8 +140,7 @@ final class ObstacleElementProps extends AbstractElementProps
     private function baseProps(array $props, string $path, ?string $furniture): array
     {
         $defaults = $furniture === null ? null : self::FURNITURE_DEFAULTS[$furniture];
-
-        return [
+        $normalized = [
             'blocksMovement' => $this->boolOrDefault(
                 $props,
                 'blocksMovement',
@@ -162,7 +161,16 @@ final class ObstacleElementProps extends AbstractElementProps
                 0,
                 100000,
             ),
+            'speed' => $this->fields->intOrDefault($props, 'speed', $path . '.speed', 100, 0, 10000),
         ];
+
+        // Ключ пишется только если задан: без него подъём выводится из высоты
+        // известной мебели, а явный false его запрещает.
+        if (array_key_exists('climbable', $props)) {
+            $normalized['climbable'] = $this->fields->boolValue($props, 'climbable', $path . '.climbable');
+        }
+
+        return $normalized;
     }
 
     /**

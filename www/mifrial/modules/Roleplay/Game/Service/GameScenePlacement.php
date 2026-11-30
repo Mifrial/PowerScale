@@ -77,13 +77,14 @@ final class GameScenePlacement
         $this->assertInsideBoard($board, $x, $y, $radius);
 
         $elements = $this->elements->findByBoardIds([$boardId]);
-        $elevation = $this->surfaces->elevationAt($elements, $x, $y, $surfaceLevel);
+        $resolution = $scene->getResolution();
+        $elevation = $this->surfaces->elevationAt($elements, $x, $y, $surfaceLevel, $resolution);
         if ($elevation === null) {
             throw new GameInvalidException('Game piece surface level is missing');
         }
         $bodyHeight = $piece->getHeight() ?? $scene->getResolution();
         if (!$scene->isAllowBlockedPlacement()) {
-            $this->assertFreeOfObstacles($elements, $x, $y, $radius, $elevation, $bodyHeight);
+            $this->assertFreeOfObstacles($elements, $x, $y, $radius, $elevation, $bodyHeight, $resolution);
         }
 
         $this->assertFreeOfPieces($scene, $piece, $boardId, $surfaceLevel, $x, $y, $radius);
@@ -125,6 +126,7 @@ final class GameScenePlacement
      * @param int $radius Радиус.
      * @param int $elevation Отметка поверхности фигуры.
      * @param int $bodyHeight Высота фигуры.
+     * @param int $resolution Разрешение сцены, единицы в ипари.
      *
      * @return void
      *
@@ -137,6 +139,7 @@ final class GameScenePlacement
         int $radius,
         int $elevation,
         int $bodyHeight,
+        int $resolution,
     ): void {
         foreach ($elements as $element) {
             if (!$this->blocksMovement($element)) {
@@ -144,6 +147,12 @@ final class GameScenePlacement
             }
 
             if (!$this->geometry->circleTouches($element->getShape(), $x, $y, $radius)) {
+                continue;
+            }
+
+            // Стоя на верхушке предмета, фигура не задевает его тело.
+            $top = $this->surfaces->walkableTop($element, $resolution);
+            if ($top !== null && $elevation >= $top) {
                 continue;
             }
 

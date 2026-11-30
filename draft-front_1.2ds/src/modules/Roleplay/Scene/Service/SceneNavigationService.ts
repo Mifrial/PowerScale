@@ -33,7 +33,6 @@ import {
 import { SceneGeometryService } from '@/modules/Roleplay/Scene/Service/SceneGeometryService';
 import { sceneRoofHatches } from '@/modules/Roleplay/Scene/Service/SceneRoofHatch';
 import { sceneObstacleTop, sceneWallTop } from '@/modules/Roleplay/Scene/Service/SceneCeiling';
-import { SCENE_FURNITURE_OPTIONS, sceneFurnitureKind } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FURNITURE';
 import type { SceneRampSlope } from '@/modules/Roleplay/Scene/Dto/SceneRampSlope';
 import {
   isSceneDeck,
@@ -46,6 +45,7 @@ import {
   sceneSurfaceElevation,
 } from '@/modules/Roleplay/Scene/Service/SceneHeight';
 import { sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
+import { sceneSurfaceSpecOf } from '@/modules/Roleplay/Scene/Service/SceneSurfaceSpec';
 
 const { difference, intersection, union } = polygonClipping;
 
@@ -518,11 +518,18 @@ export class SceneNavigationService {
     const levelBlockers: { elevation: number; polygon: Polygon }[] = [];
     /** Препятствия с верхом: стены и мебель, которые нельзя пройти по настилу. */
     const obstacleTops: { top: number; polygon: Polygon }[] = [];
-    /** Верх мебели, на который можно забраться. */
+    /** Верхимые верхушки предметов: стол, кровать, ящик с `climbable`. */
     const furnitureTops: { element: SceneElement; top: number; speed: number }[] = [];
 
     for (const element of elements) {
       if (element.kind === 'obstacle') {
+        // Верхушка выводится из spec, а не из подтипа мебели: произвольному
+        // препятствию достаточно `props.climbable`, новый тип не нужен.
+        const spec = sceneSurfaceSpecOf(element, elements, resolution);
+        if (spec.walkable && spec.slope === null && spec.elevation > 0) {
+          furnitureTops.push({ element, top: spec.elevation, speed: spec.speed });
+        }
+
         if (element.props.blocksMovement !== false) {
           const blocker = this.polygonOf(element, resolution, agentRadius);
           if (blocker !== null) {
@@ -534,26 +541,16 @@ export class SceneNavigationService {
             const top =
               element.shape.type === 'wall' ? sceneWallTop(element, elements, resolution) : sceneObstacleTop(element);
             obstacleTops.push({ top, polygon: blocker });
-
-            // Мебель ниже порога лазания даёт проходимый верх: на стол можно
-            // забраться, но не пройти сквозь него. Шкаф и камин выше порога
-            // остаются только препятствием.
-            const furniture = sceneFurnitureKind(element.props.kind);
-            const height = element.props.height ?? 0;
-            const climb = base * SCENE_NAVIGATION.climbIpari;
-            if (furniture !== null && height > 0 && height <= climb) {
-              furnitureTops.push({
-                element,
-                top: sceneSurfaceElevation(element) + height,
-                speed: this.furnitureSpeed(furniture),
-              });
-            }
           }
         }
         continue;
       }
 
       if (element.kind === 'decor') {
+        const spec = sceneSurfaceSpecOf(element, elements, resolution);
+        if (spec.walkable && spec.slope === null && spec.elevation > 0) {
+          furnitureTops.push({ element, top: spec.elevation, speed: spec.speed });
+        }
         const blocker = this.decorBlocker(element, resolution, agentRadius);
         if (blocker !== null) blockers.push(blocker);
         continue;
@@ -1766,6 +1763,7 @@ export class SceneNavigationService {
   private measure(mesh: SceneNavMesh, segments: readonly SceneNavSegment[]): SceneNavRoute {
     const points: ScenePoint[] = [];
     let distance = 0;
+    let spatialDistance = 0;
     let cost = 0;
     const step = Math.max(1, this.sampleStep(mesh));
     for (const segment of segments) {
@@ -1781,6 +1779,10 @@ export class SceneNavigationService {
         const to = segment.points[index];
         const length = this.distance(from, to);
         distance += length;
+        // В подписи freeform показываем длину пути с учётом высоты: у съезда
+        // она больше горизонтальной проекции, у подъёма добавляет перепад.
+        const rise = this.elevationAtLevel(mesh, segment.level, to) - this.elevationAtLevel(mesh, segment.level, from);
+        spatialDistance += Math.hypot(length, rise);
         const steps = Math.max(1, Math.ceil(length / step));
         const piece = length / steps;
         const fallback = this.speedAt(mesh, from, segment.level) || this.speedAt(mesh, to, segment.level);
@@ -1802,11 +1804,22 @@ export class SceneNavigationService {
         continue;
       }
       const resolution = Math.max(1, mesh.resolution);
+      spatialDistance += Math.abs(transition.delta);
       cost +=
         resolution * (transition.type === 'climb' ? SCENE_NAVIGATION.climbCostIpari : SCENE_NAVIGATION.dropCostIpari);
     }
 
-    return { points, segments: [...segments], distance, cost };
+    return { points, segments: [...segments], distance, spatialDistance, cost };
+  }
+
+  /** Отметка уровня в точке: у съезда и лестницы она меняется вдоль марша. */
+  private elevationAtLevel(mesh: SceneNavMesh, level: number, point: ScenePoint): number {
+    const region =
+      mesh.regions.find((item) => item.level === level && this.regionContains(item, point)) ??
+      mesh.regions.find((item) => item.level === level);
+    if (region === undefined) return 0;
+
+    return region.slope === null ? region.elevation : sceneSlopeElevation(region.slope, point);
   }
 
   /** Скорость в точке на уровне. */
@@ -2022,11 +2035,6 @@ export class SceneNavigationService {
     const ring = this.normalizeRing(offset ?? area.points);
 
     return ring.length >= 3 ? [ring] : null;
-  }
-
-  /** Скорость хождения по верху мебели: мягкая мебель дороже пола. */
-  private furnitureSpeed(kind: string): number {
-    return SCENE_FURNITURE_OPTIONS.find((option) => option.value === kind)?.navSpeed ?? SCENE_SURFACE.speeds.furniture;
   }
 
   /** Скорость декора: явная или непроходимость по умолчанию. */

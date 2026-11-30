@@ -129,7 +129,7 @@ describe('GameSceneRouteService', () => {
     expect(service.distance(route, 64)).toMatch(/^\d+(?:\.\d+)? ипари$/);
   });
 
-  it('включает подъём на настил в стоимость, а не только в длину', () => {
+  it('включает подъём на настил в расстояние, а не только в стоимость A*', () => {
     const route = service.route({
       model: modelOf([grass(1, 1, 1000, 800), deck(2, 1, 64, 200, 0, 200, 400)]),
       from: { boardId: 1, point: [64, 100], surfaceLevel: 0 },
@@ -140,8 +140,9 @@ describe('GameSceneRouteService', () => {
     expect(route).not.toBeNull();
     expect(route!.cost).toBeGreaterThan(route!.distance);
     expect(route!.segments.some((segment) => segment.transition?.type === 'climb')).toBe(true);
+    expect(route!.spatialDistance).toBeGreaterThan(route!.distance);
     expect(service.distanceIpari(route, 64)!).toBeGreaterThan(
-      service.distanceIpari({ ...route!, cost: route!.distance }, 64)!,
+      service.distanceIpari({ ...route!, spatialDistance: route!.distance }, 64)!,
     );
     expect(service.distance(route, 64)).toMatch(/^\d+(?:\.\d+)? ипари$/);
     expect(service.distance(route, 64)).not.toContain('{');

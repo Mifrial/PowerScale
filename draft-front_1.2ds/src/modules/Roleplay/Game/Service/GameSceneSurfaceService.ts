@@ -1,13 +1,14 @@
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
-import { sceneGeometryService } from '@/modules/Roleplay/Scene/init';
+import type { SceneSurfaceSpec } from '@/modules/Roleplay/Scene/init';
+import { sceneGeometryService, sceneSurfaceSpecOf } from '@/modules/Roleplay/Scene/init';
 
 /**
  * Уровни поверхностей под точкой поля.
  *
- * Ноль — пол (вода даёт отрицательную отметку), дальше идут настилы и
- * проходимая крыша по возрастанию отметки. Сервер считает так же; клиенту
- * нужен только для подсветки недопустимой точки.
+ * Ноль — пол (вода даёт отрицательную отметку), дальше идут настилы, верхушки
+ * предметов и проходимая крыша по возрастанию отметки. Правило одной поверхности
+ * живёт в `Scene`; сервер считает так же.
  */
 export class GameSceneSurfaceService {
   /** Проходимая крыша поля: её видимость решает, доступен ли верхний уровень. */
@@ -21,20 +22,31 @@ export class GameSceneSurfaceService {
     );
   }
 
+  /** Spec ходимой верхушки элемента; `walkable: false` — поверхности нет. */
+  specOf(elements: readonly SceneElement[], element: SceneElement, resolution = 64): SceneSurfaceSpec {
+    return sceneSurfaceSpecOf(element, elements, resolution);
+  }
+
   /** Отметка запрошенного уровня или null, если его нет. */
-  elevationAt(elements: readonly SceneElement[], point: ScenePoint, surfaceLevel: number): number | null {
-    const levels = this.levels(elements, point);
+  elevationAt(
+    elements: readonly SceneElement[],
+    point: ScenePoint,
+    surfaceLevel: number,
+    resolution = 64,
+  ): number | null {
+    const levels = this.levels(elements, point, resolution);
 
     return levels[surfaceLevel] ?? null;
   }
 
-  /** Отметки уровней: пол, затем настилы выше пола. */
-  levels(elements: readonly SceneElement[], point: ScenePoint): number[] {
+  /** Отметки уровней: пол, затем поверхности выше пола. */
+  levels(elements: readonly SceneElement[], point: ScenePoint, resolution = 64): number[] {
     const ground = this.groundElevation(elements, point);
     const decks: number[] = [];
     for (const element of elements) {
-      if (!this.isDeck(element) || !this.covers(element, point)) continue;
-      const elevation = this.intProp(element.props.elevation, 0);
+      const spec = this.specOf(elements, element, resolution);
+      if (!spec.walkable || !this.covers(element, point)) continue;
+      const elevation = spec.elevation;
       if (elevation <= ground || decks.includes(elevation)) continue;
       decks.push(elevation);
     }
@@ -46,24 +58,32 @@ export class GameSceneSurfaceService {
    * Уровень, куда попадает клик по точке поля.
    *
    * Показанная крыша — верхний уровень. Скрытая крыша не выбирается: если под
-   * ней есть настил (в том числе лестница на той же отметке), клик идёт на
-   * него, иначе — на пол. Индексы уровней остаются теми же, что у сервера:
-   * крыша не удаляется из списка, а только пропускается при выборе.
+   * ней есть другая поверхность (лестница, настил, предмет), клик идёт на неё,
+   * иначе — на пол. Индексы уровней остаются теми же, что у сервера.
    */
-  levelAtPoint(elements: readonly SceneElement[], boardId: number, point: ScenePoint, roofVisible: boolean): number {
+  levelAtPoint(
+    elements: readonly SceneElement[],
+    boardId: number,
+    point: ScenePoint,
+    roofVisible: boolean,
+    resolution = 64,
+  ): number {
     const own = elements.filter((element) => element.boardId === boardId);
-    const levels = this.levels(own, point);
+    const levels = this.levels(own, point, resolution);
     if (levels.length <= 1 || roofVisible) return Math.max(0, levels.length - 1);
 
     for (let level = levels.length - 1; level > 0; level -= 1) {
-      const deck = own.some(
-        (element) =>
-          this.isDeck(element) &&
+      const surfaced = own.some((element) => {
+        const spec = this.specOf(own, element, resolution);
+
+        return (
+          spec.walkable &&
           element.props.kind !== 'roof' &&
           this.covers(element, point) &&
-          this.intProp(element.props.elevation, 0) === levels[level],
-      );
-      if (deck) return level;
+          spec.elevation === levels[level]
+        );
+      });
+      if (surfaced) return level;
     }
 
     return 0;
@@ -81,14 +101,6 @@ export class GameSceneSurfaceService {
     }
 
     return ground ?? 0;
-  }
-
-  /** Настил, по которому может стоять фигура: мост, съезд, лестница, крыша. */
-  private isDeck(element: SceneElement): boolean {
-    if (element.kind !== 'support') return false;
-    const kind = element.props.kind ?? '';
-
-    return ['bridge', 'ramp', 'stairs'].includes(kind) || (kind === 'roof' && element.props.walkable === true);
   }
 
   private covers(element: SceneElement, point: ScenePoint): boolean {

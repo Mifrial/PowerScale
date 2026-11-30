@@ -53,14 +53,15 @@ export class GameSceneRouteService {
   }
 
   /**
-   * Расстояние с подъёмами и спусками, ипари числом.
+   * Расстояние маршрута, ипари числом.
    *
-   * Берём `cost`, а не `distance`: в `distance` входит только горизонтальная
-   * полилиния, а подъём на настил и спуск с него там не видны.
+   * Берём `spatialDistance`: это длина пути вместе с вертикалью, включая
+   * наклон лестницы и перепад подъёма. `cost` — только эвристика A*, её игроку
+   * не показываем.
    */
   distanceIpari(route: SceneNavRoute | null, resolution: number): number | null {
     if (route === null) return null;
-    const exact = this.units.toIpari(Math.round(route.cost), Math.max(1, resolution));
+    const exact = this.units.toIpari(Math.round(route.spatialDistance), Math.max(1, resolution));
 
     return exact.base * 2 ** exact.size;
   }
@@ -85,7 +86,12 @@ export class GameSceneRouteService {
     const mesh = this.navigation.build(board, model.elements, model.resolution, { agentRadius });
     if (mesh === null) return result;
 
-    const elevation = this.surfaces.elevationAt(model.elements, endpoint.point, endpoint.surfaceLevel);
+    const elevation = this.surfaces.elevationAt(
+      model.elements,
+      endpoint.point,
+      endpoint.surfaceLevel,
+      model.resolution,
+    );
     if (elevation === null) return result;
 
     let best: number | undefined;

@@ -491,12 +491,19 @@ function isPlacementValid(piece: GamePiece, boardId: number, point: ScenePoint, 
     allowBlockedPlacement: geometry.value?.allowBlockedPlacement === true,
     canEdit: canEdit.value,
     phase: state.value?.status ?? 'draft',
+    resolution: geometry.value?.resolution ?? 64,
   });
 }
 
 /** Уровень точки: лестница и настил доступны и при скрытой крыше. */
 function surfaceLevelAt(boardId: number, point: ScenePoint): number {
-  return surfaces.levelAtPoint(geometry.value?.elements ?? [], boardId, point, roofVisible.value);
+  return surfaces.levelAtPoint(
+    geometry.value?.elements ?? [],
+    boardId,
+    point,
+    roofVisible.value,
+    geometry.value?.resolution ?? 64,
+  );
 }
 
 function setActionMode(value: unknown): void {

@@ -181,6 +181,7 @@ export class SceneRouteService {
 
     const segments: SceneNavSegment[] = [];
     let distance = 0;
+    let spatialDistance = 0;
     let cost = 0;
     for (const edge of path) {
       if (edge.route === null) {
@@ -189,6 +190,7 @@ export class SceneRouteService {
 
       segments.push(...edge.route.segments);
       distance += edge.route.distance;
+      spatialDistance += edge.route.spatialDistance;
       cost += edge.route.cost;
     }
 
@@ -196,7 +198,7 @@ export class SceneRouteService {
       return null;
     }
 
-    return { points: segments.flatMap((segment) => segment.points), segments, distance, cost };
+    return { points: segments.flatMap((segment) => segment.points), segments, distance, spatialDistance, cost };
   }
 
   /**

@@ -48,6 +48,7 @@ import type { SceneDecorZone } from '@/modules/Roleplay/Scene/Dto/SceneVertexTar
 import type { SceneFootprint, SceneSilhouette } from '@/modules/Roleplay/Scene/Dto/SceneFootprint';
 import { sceneUnits } from '@/modules/Roleplay/Scene/Service/Instance/sceneUnits';
 import { sceneWallCeiling } from '@/modules/Roleplay/Scene/Service/SceneCeiling';
+import { sceneSurfaceSpecOf } from '@/modules/Roleplay/Scene/Service/SceneSurfaceSpec';
 
 const AssetLibraryField = defineAsyncComponent(() => import('@/modules/Library/Asset/Component/AssetLibraryField.vue'));
 
@@ -133,6 +134,13 @@ const isFurniture = computed(
 
 /** Цветная деталь выбранного предмета: подписи и умолчания берём из константы. */
 const furnitureColor = computed(() => sceneFurnitureColor(props.element.props.kind));
+
+/** Верхушка предмета пригодна для ходьбы: из props или из пресета мебели. */
+const climbable = computed(() => {
+  const spec = sceneSurfaceSpecOf({ ...props.element, asset: null }, [], props.resolution);
+
+  return spec.walkable && props.element.kind !== 'support';
+});
 
 /** Пол из досок или плитки: у него есть потолок. */
 const isFloorElement = computed(
@@ -593,7 +601,7 @@ function patchShoreKind(value: string | null): void {
   patch({ shoreKind });
 }
 
-function patchFlag(key: 'blocksMovement' | 'blocksVision' | 'overWater', value: boolean | null): void {
+function patchFlag(key: 'blocksMovement' | 'blocksVision' | 'overWater' | 'climbable', value: boolean | null): void {
   patch({ [key]: value === true });
 }
 
@@ -1077,6 +1085,14 @@ function onAssetCleared(publicId: string | null): void {
         density="compact"
         hide-details
         @update:model-value="(value) => patchFlag('blocksVision', value)"
+      />
+      <v-switch
+        :model-value="climbable"
+        label="Можно встать сверху"
+        density="compact"
+        :hint="`Верхушка на высоте ${props.element.props.height ?? 0} единиц; подъём доступен, если высота не больше порога.`"
+        persistent-hint
+        @update:model-value="(value) => patchFlag('climbable', value)"
       />
       <v-text-field
         v-if="isWallElement && wallCeiling !== null"

@@ -105,6 +105,11 @@ export interface SceneNavRoute {
   segments: SceneNavSegment[];
   /** Длина полилинии в единицах сцены. */
   distance: number;
+  /**
+   * Длина пути с учётом высоты: для наклона и подъёма больше горизонтальной.
+   * Именно её показывает freeform как расстояние маршрута.
+   */
+  spatialDistance: number;
   /** Стоимость прохода: длина с поправкой на скорость и переходы. */
   cost: number;
 }

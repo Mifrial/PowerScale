@@ -693,6 +693,33 @@ final class GameScenePieceMysqlTest extends TestCase
     }
 
     /**
+     * Стол блокирует пол, но на его верхушку можно встать.
+     *
+     * @return void
+     */
+    public function testPieceCanStandOnTableTop(): void
+    {
+        $world = $this->addWorldWithRevision('scene');
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $boardId = $this->sceneBoard($sceneId);
+        $this->addElement($boardId, 'obstacle', [
+            'type' => 'rect',
+            'x' => 200,
+            'y' => 200,
+            'w' => 200,
+            'h' => 200,
+        ], ['kind' => 'table', 'blocksMovement' => true, 'height' => 51]);
+        $locator = $this->gameApplication()->getLocator();
+        $pieces = $this->factory()->createPieces($locator);
+        $object = $pieces->addPiece($this->actor(), $sceneId, 1, 'object', null, 'Cart');
+
+        $this->assertInvalid(fn () => $pieces->movePiece($this->actor(), $object->getId(), 1, $boardId, 300, 300, null, 0));
+        $onTable = $pieces->movePiece($this->actor(), $object->getId(), 1, $boardId, 300, 300, null, 1);
+        self::assertSame([1, 300, 300], [$onTable->getSurfaceLevel(), $onTable->getX(), $onTable->getY()]);
+    }
+
+    /**
      * Добавление и удаление фигуры двигают версию состояния.
      *
      * @return void

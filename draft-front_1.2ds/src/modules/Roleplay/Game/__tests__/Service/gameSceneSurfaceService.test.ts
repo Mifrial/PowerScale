@@ -109,4 +109,29 @@ describe('GameSceneSurfaceService', () => {
 
     expect(service.levelAtPoint(elements, 1, [500, 400], false)).toBe(0);
   });
+
+  it('добавляет стол как поверхность и позволяет встать на неё', () => {
+    const table = element({
+      id: 2,
+      kind: 'obstacle',
+      shape: { type: 'rect', x: 100, y: 100, w: 200, h: 200 },
+      props: { kind: 'table', height: 51, blocksMovement: true },
+    });
+    const elements = [element({}), table];
+
+    expect(service.levels(elements, [200, 200])).toEqual([0, 51]);
+    expect(service.elevationAt(elements, [200, 200], 1)).toBe(51);
+    expect(service.levelAtPoint(elements, 1, [200, 200], false)).toBe(1);
+  });
+
+  it('climbable включает верхушку произвольного предмета', () => {
+    const crate = element({
+      id: 2,
+      kind: 'obstacle',
+      shape: { type: 'rect', x: 100, y: 100, w: 200, h: 200 },
+      props: { kind: 'my_new_crate', height: 60, climbable: true },
+    });
+
+    expect(service.levels([element({}), crate], [200, 200])).toEqual([0, 60]);
+  });
 });

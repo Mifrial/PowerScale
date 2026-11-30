@@ -54,6 +54,25 @@ final class GameElementKindPolicyTest extends TestCase
     }
 
     /**
+     * Произвольное препятствие сохраняет признак подъёма и скорость верха.
+     *
+     * @return void
+     */
+    public function testObstacleKeepsClimbableAndSpeed(): void
+    {
+        $result = $this->policy()->normalize(
+            'obstacle',
+            ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 100, 'h' => 100],
+            ['height' => 60, 'climbable' => true, 'speed' => 70],
+            'elements[0].props',
+        );
+
+        self::assertSame(60, $result['props']['height']);
+        self::assertTrue($result['props']['climbable']);
+        self::assertSame(70, $result['props']['speed']);
+    }
+
+    /**
      * Подпись и цвет зоны нормализуются.
      *
      * @return void

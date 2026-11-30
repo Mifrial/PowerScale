@@ -117,4 +117,17 @@ describe('GameScenePlacementValidator', () => {
     expect(validator.isValid({ ...base, elements: [zone] })).toBe(true);
     expect(validator.isValid({ ...base, elements: [zone], point: [440, 500] })).toBe(false);
   });
+
+  it('позволяет встать на верхушку стола, но не внутрь него', () => {
+    const table = element({ props: { kind: 'table', height: 51, blocksMovement: true } });
+    const point = [410, 450] as [number, number];
+    expect(validator.isValid(context({ elements: [table], point }))).toBe(false);
+    expect(validator.isValid(context({ elements: [table], point, surfaceLevel: 1 }))).toBe(true);
+  });
+
+  it('climbable позволяет встать на верхушку произвольного препятствия', () => {
+    const crate = element({ props: { kind: 'my_new_crate', height: 60, climbable: true, blocksMovement: true } });
+    const point = [410, 450] as [number, number];
+    expect(validator.isValid(context({ elements: [crate], point, surfaceLevel: 1 }))).toBe(true);
+  });
 });
