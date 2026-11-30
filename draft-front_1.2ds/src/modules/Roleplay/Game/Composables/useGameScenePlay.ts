@@ -1,0 +1,636 @@
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
+import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
+import type { GameRealtimeEvent } from '@/modules/Roleplay/Game/Dto/GameRealtimeEvent';
+import type { GameSceneMoveTarget } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneMoveTarget';
+import type { GameSceneRosterEntry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRosterEntry';
+import type { GameSceneWorkspaceProps } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceProps';
+import type { SceneCanvasHandle } from '@/modules/Roleplay/Game/Dto/Scene/SceneCanvasHandle';
+import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
+import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
+import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
+import { useGameScenesStore } from '@/modules/Roleplay/Game/Store/gameScenes';
+import { canStartPiecePlacement } from '@/modules/Roleplay/Game/Service/GameScenePlacementPolicy';
+import { GameSceneChangeParser } from '@/modules/Roleplay/Game/Service/GameSceneChangeParser';
+import { gameSceneErrorMessage } from '@/modules/Roleplay/Game/Service/GameSceneErrorMessages';
+import { GameSceneGridSnapService } from '@/modules/Roleplay/Game/Service/GameSceneGridSnapService';
+import { GameScenePlacementValidator } from '@/modules/Roleplay/Game/Service/GameScenePlacementValidator';
+import { GameSceneRouteService } from '@/modules/Roleplay/Game/Service/GameSceneRouteService';
+import { GameSceneSurfaceService } from '@/modules/Roleplay/Game/Service/GameSceneSurfaceService';
+import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameRealtimeEventQueue';
+import { gameScenePlayModelService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayModelService';
+import { gameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayRosterService';
+import { gameScenePlayStateService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayStateService';
+import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
+
+/** Состояние просмотра сцены: загрузка, CAS-действия, SSE, фазы, движение и проекции. */
+export function useGameScenePlay(props: Pick<GameSceneWorkspaceProps, 'gameId' | 'sceneId'>) {
+  const store = useGameScenesStore();
+  const parser = new GameSceneChangeParser();
+  const gridSnap = new GameSceneGridSnapService();
+  const placementValidator = new GameScenePlacementValidator();
+  const routeService = new GameSceneRouteService();
+  const surfaces = new GameSceneSurfaceService();
+  const stateService = gameScenePlayStateService;
+  const rosterService = gameScenePlayRosterService;
+  const modelService = gameScenePlayModelService;
+
+  const geometry = computed(() => store.geometry);
+  const state = computed(() => store.state);
+  const pieces = computed(() => Object.values(store.pieces));
+  const loading = computed(() => store.loading);
+  const loadError = computed(() => store.error);
+
+  const canEdit = computed(() => stateService.canEdit(state.value));
+  const canEditGeometry = computed(() => stateService.canEditGeometry(state.value));
+  const canManageParticipants = computed(() => stateService.canManageParticipants(state.value));
+  const showDeployZones = computed(() => stateService.showDeployZones(state.value));
+  const canSetCurrent = computed(() => stateService.canSetCurrent(state.value));
+  const sceneStatusLabel = computed(() => stateService.statusLabel(state.value));
+  const sceneStatusColor = computed(() => stateService.statusColor(state.value));
+  const phaseLabel = computed(() => stateService.phaseLabel(state.value));
+
+  const activeBoardId = ref<number | null>(null);
+  const canvas = ref<SceneCanvasHandle | null>(null);
+  const characters = ref<GameCharacterMembership[]>([]);
+  const actionLoading = ref(false);
+  const actionError = ref<string | null>(null);
+  const dragPreview = ref<Record<number, { x: number; y: number; boardId?: number; invalid?: boolean }>>({});
+  /** Фигура, ожидающая клика по полю: постановка вместо центра. */
+  const placingPieceId = ref<number | null>(null);
+  const selectedPieceId = ref<number | null>(null);
+  const actionMode = ref<'select' | 'move'>('select');
+  const moveTarget = ref<GameSceneMoveTarget | null>(null);
+  /** Крыша скрыта по умолчанию: её видимость решает, доступен ли верхний уровень. */
+  const roofVisible = ref(false);
+  const pendingPhase = ref<GameScenePhase | null>(null);
+  /** Информационный маршрут: только линия и подпись, перенос им не ограничивается. */
+  const moveRoute = ref<SceneNavRoute | null>(null);
+
+  const characterNames = computed(
+    () => new Map(characters.value.map((character) => [character.characterId, character.characterName])),
+  );
+  const selectedPiece = computed(() =>
+    selectedPieceId.value === null ? null : (store.pieces[selectedPieceId.value] ?? null),
+  );
+  const objectPieces = computed(() =>
+    pieces.value
+      .filter((piece) => piece.pieceKind === 'object' || piece.pieceKind === 'decor')
+      .slice()
+      .sort((left, right) => left.id - right.id),
+  );
+  const rosterEntries = computed(() => rosterService.rosterEntries(pieces.value));
+  const activeBoard = computed(() => geometry.value?.boards.find((board) => board.id === activeBoardId.value) ?? null);
+  const activeBoardName = computed(() => activeBoard.value?.name ?? 'не выбрано');
+  const roofElements = computed(() => modelService.roofElements(geometry.value, activeBoardId.value));
+  const actors = computed(() =>
+    modelService.actors(
+      pieces.value,
+      characterNames.value,
+      dragPreview.value,
+      selectedPieceId.value,
+      selectedPiece.value,
+      moveTarget.value,
+    ),
+  );
+  // Фигура в колодце лестницы видна с верхнего этажа — её тоже можно выбрать.
+  const draggablePieceIds = computed(() => modelService.draggablePieceIds(pieces.value));
+  const model = computed(() => modelService.model(geometry.value, activeBoardId.value, showDeployZones.value));
+  const sceneStyle = computed(() => modelService.sceneStyle(geometry.value));
+  const phaseActions = computed(() => stateService.phaseActions(state.value));
+  const phaseWarnings = computed(() =>
+    stateService.phaseWarnings(geometry.value?.elements ?? [], pieces.value, characterNames.value),
+  );
+  const isFreeform = computed(() => geometry.value?.battlegroundPolicy === 'freeform');
+  const routeDistance = computed(() => routeService.distance(moveRoute.value, geometry.value?.resolution ?? 64));
+
+  let stopRealtime: (() => void) | null = null;
+  const realtimeQueue = new GameRealtimeEventQueue(applyRealtimeEvent, missedRealtimeEvent);
+
+  async function boot(): Promise<void> {
+    store.clear();
+    if (!Number.isFinite(props.sceneId) || props.sceneId <= 0) {
+      actionError.value = 'Некорректный id сцены';
+
+      return;
+    }
+
+    await store.load(props.sceneId);
+    activeBoardId.value = store.geometry?.boards[0]?.id ?? null;
+    placingPieceId.value = null;
+    if (store.error !== null) actionError.value = store.error;
+    await loadRosterOptions();
+  }
+
+  async function loadRosterOptions(): Promise<void> {
+    try {
+      characters.value = await getGameApi().getGameCharacters(props.gameId);
+    } catch {
+      characters.value = [];
+    }
+  }
+
+  /** Добавляет участников, не теряя уже стоящих на карте. */
+  async function addParticipants(entries: GameSceneRosterEntry[]): Promise<void> {
+    const scene = state.value;
+    if (scene === null || entries.length === 0) return;
+
+    const roster = rosterService.addEntries(rosterEntries.value, entries);
+    await runAction(async () => {
+      await store.setRoster({ sceneId: scene.sceneId, expectedStateVersion: scene.stateVersion, roster });
+    });
+  }
+
+  async function removeParticipant(piece: GamePiece): Promise<void> {
+    const scene = state.value;
+    if (scene === null) return;
+    const entry = rosterService.entryOfPiece(piece);
+    const roster = rosterEntries.value.filter(
+      (item) => entry === null || item.kind !== entry.kind || item.id !== entry.id,
+    );
+    await runAction(async () => {
+      await store.setRoster({ sceneId: scene.sceneId, expectedStateVersion: scene.stateVersion, roster });
+    });
+  }
+
+  async function toggleVisibility(piece: GamePiece): Promise<void> {
+    await runAction(async () => {
+      await store.setVisibility({
+        pieceId: piece.id,
+        expectedPieceVersion: piece.version,
+        isHidden: !piece.isHidden,
+      });
+    });
+  }
+
+  async function removePiece(piece: GamePiece): Promise<void> {
+    const scene = state.value;
+    if (scene === null) return;
+    await runAction(async () => {
+      await store.removePiece({ pieceId: piece.id, expectedStateVersion: scene.stateVersion });
+    });
+  }
+
+  /**
+   * Можно ли начать постановку фигуры.
+   *
+   * В просмотре черновика авторством занимается редактор; в расстановке и игре
+   * ведущий ставит любую фигуру, игрок — своего персонажа.
+   */
+  function placementAllowed(piece: GamePiece): boolean {
+    const scene = state.value;
+    if (scene === null || scene.status === 'draft') return false;
+
+    return canStartPiecePlacement(piece, { phase: scene.status, canEdit: canEdit.value });
+  }
+
+  function startPlacement(piece: GamePiece): void {
+    if (!placementAllowed(piece)) return;
+    placingPieceId.value = piece.id;
+    clearMoveTarget();
+    actionError.value = null;
+  }
+
+  function cancelPlacement(): void {
+    placingPieceId.value = null;
+  }
+
+  /** Сброс точки вместе с её маршрутом и линией на карте. */
+  function clearMoveTarget(): void {
+    moveTarget.value = null;
+    moveRoute.value = null;
+  }
+
+  /** Клик по полю: режим движения ставит/подтверждает точку, иначе — постановка. */
+  async function onCanvasPoint(
+    point: [number, number],
+    _under: boolean,
+    _at: [number, number],
+    boardId: number,
+  ): Promise<void> {
+    if (placingPieceId.value === null && actionMode.value === 'move') {
+      onMovePoint(point, boardId);
+
+      return;
+    }
+
+    const pieceId = placingPieceId.value;
+    if (pieceId === null) {
+      selectedPieceId.value = null;
+
+      return;
+    }
+    const piece = store.pieces[pieceId];
+    if (piece === undefined) {
+      placingPieceId.value = null;
+
+      return;
+    }
+
+    const placed = await runAction(async () => {
+      await store.movePiece({
+        pieceId: piece.id,
+        expectedPieceVersion: piece.version,
+        boardId,
+        x: point[0],
+        y: point[1],
+        surfaceLevel: surfaceLevelAt(boardId, point),
+      });
+    });
+    if (placed) placingPieceId.value = null;
+  }
+
+  async function setPhase(phase: GameScenePhase): Promise<void> {
+    const scene = state.value;
+    if (scene === null) return;
+    await runAction(async () => {
+      await store.setPhase({ sceneId: scene.sceneId, expectedStateVersion: scene.stateVersion, phase });
+    });
+  }
+
+  async function updateGridOptions(patch: { showGrid?: boolean; snapToGrid?: boolean }): Promise<void> {
+    const scene = state.value;
+    const sceneGeometry = geometry.value;
+    if (scene === null || sceneGeometry === null) return;
+    await runAction(async () => {
+      await store.setGridOptions({
+        sceneId: scene.sceneId,
+        expectedStateVersion: scene.stateVersion,
+        showGrid: patch.showGrid ?? sceneGeometry.showGrid,
+        snapToGrid: patch.snapToGrid ?? sceneGeometry.snapToGrid,
+      });
+    });
+  }
+
+  /**
+   * Переход в расстановку — шаг выбора состава, как бросок инициативы.
+   *
+   * Диалог не блокирует переход: ведущий видит предупреждения, может добавить
+   * участников и подтвердить.
+   *
+   * @return true, если переход требует подтверждения в диалоге.
+   */
+  function requestPhase(phase: GameScenePhase): boolean {
+    if (phase === 'preparing') {
+      placingPieceId.value = null;
+      pendingPhase.value = phase;
+
+      return true;
+    }
+
+    void setPhase(phase);
+
+    return false;
+  }
+
+  function cancelPhase(): void {
+    pendingPhase.value = null;
+  }
+
+  function confirmPhase(): void {
+    const phase = pendingPhase.value;
+    cancelPhase();
+    if (phase !== null) void setPhase(phase);
+  }
+
+  async function makeCurrent(): Promise<void> {
+    const scene = state.value;
+    if (scene === null) return;
+    await runAction(async () => {
+      await store.setCurrent(scene.sceneId);
+    });
+  }
+
+  async function applyRealtimeEvent(event: GameRealtimeEvent): Promise<boolean> {
+    if (event.gameId !== props.gameId || event.source !== 'scene') return true;
+    const change = parser.parse(event.keys);
+    if (change === null) return true;
+    if (change.sceneId !== store.sceneId) return true;
+    await store.applyChanged(change);
+
+    return true;
+  }
+
+  function missedRealtimeEvent(): void {
+    void boot();
+  }
+
+  async function runAction(action: () => Promise<void>): Promise<boolean> {
+    actionLoading.value = true;
+    actionError.value = null;
+    try {
+      await action();
+      if (store.error !== null) actionError.value = store.error;
+
+      return true;
+    } catch (exception) {
+      actionError.value = messageOf(exception);
+
+      return false;
+    } finally {
+      actionLoading.value = false;
+    }
+  }
+
+  function snapDragPoint(boardId: number, point: [number, number]): [number, number] {
+    const board = geometry.value?.boards.find((item) => item.id === boardId);
+
+    return gridSnap.snap(board, geometry.value?.snapToGrid === true, point);
+  }
+
+  function isPlacementValid(piece: GamePiece, boardId: number, point: ScenePoint, surfaceLevel: number): boolean {
+    return placementValidator.isValid({
+      board: geometry.value?.boards.find((item) => item.id === boardId),
+      elements: geometry.value?.elements ?? [],
+      pieces: Object.values(store.pieces),
+      point,
+      radius: piece.radius,
+      bodyHeight: piece.height ?? geometry.value?.resolution ?? 64,
+      surfaceLevel,
+      draggedPieceId: piece.id,
+      allowBlockedPlacement: geometry.value?.allowBlockedPlacement === true,
+      canEdit: canEdit.value,
+      phase: state.value?.status ?? 'draft',
+      resolution: geometry.value?.resolution ?? 64,
+    });
+  }
+
+  /** Уровень точки: лестница и настил доступны и при скрытой крыше. */
+  function surfaceLevelAt(boardId: number, point: ScenePoint): number {
+    return surfaces.levelAtPoint(
+      geometry.value?.elements ?? [],
+      boardId,
+      point,
+      roofVisible.value,
+      geometry.value?.resolution ?? 64,
+    );
+  }
+
+  function setActionMode(value: unknown): void {
+    if (value !== 'select' && value !== 'move') return;
+    if (value === 'move' && selectedPiece.value === null) return;
+    actionMode.value = value;
+    clearMoveTarget();
+    actionError.value = null;
+  }
+
+  /**
+   * Правый клик: по ещё не выделенной фигуре — выделить и включить движение без
+   * маркера; по карте при выделенной фигуре — поставить/подтвердить точку так же,
+   * как левый клик в режиме движения.
+   */
+  function onCanvasContext(point: ScenePoint, boardId: number, actorId: number | null): void {
+    if (actorId !== null && actorId !== selectedPieceId.value) {
+      selectedPieceId.value = actorId;
+      actionMode.value = 'move';
+      clearMoveTarget();
+      actionError.value = null;
+
+      return;
+    }
+
+    if (selectedPiece.value === null) return;
+    actionMode.value = 'move';
+    onMovePoint(point, boardId);
+  }
+
+  function onPieceDragStart(actorId: number): void {
+    selectedPieceId.value = actorId;
+  }
+
+  /** Выбор из списка участников: показываем зону фигуры и сбрасываем маркер. */
+  function onPieceSelected(piece: GamePiece): void {
+    selectedPieceId.value = piece.id;
+    if (piece.boardId !== null) activeBoardId.value = piece.boardId;
+    actionMode.value = 'select';
+    clearMoveTarget();
+    actionError.value = null;
+  }
+
+  /** Первый клик ставит маркер, второй по той же точке подтверждает перенос. */
+  function onMovePoint(point: ScenePoint, boardId: number): void {
+    const piece = selectedPiece.value;
+    if (piece === null || !piece.isPlaced) return;
+
+    const target: GameSceneMoveTarget = {
+      boardId,
+      x: Math.round(point[0]),
+      y: Math.round(point[1]),
+      surfaceLevel: surfaceLevelAt(boardId, point),
+      invalid: false,
+    };
+    const previous = moveTarget.value;
+    const same =
+      previous !== null &&
+      previous.boardId === target.boardId &&
+      previous.x === target.x &&
+      previous.y === target.y &&
+      previous.surfaceLevel === target.surfaceLevel;
+    if (same) {
+      void confirmMove();
+
+      return;
+    }
+
+    target.invalid = !isPlacementValid(piece, target.boardId, [target.x, target.y], target.surfaceLevel);
+    moveTarget.value = target;
+    refreshMoveRoute(piece, target);
+    actionError.value = target.invalid ? 'В этой точке поставить фигуру нельзя' : null;
+  }
+
+  /** Маршрут считается только после постановки точки; отсутствие пути не мешает переносу. */
+  function refreshMoveRoute(piece: GamePiece, target: GameSceneMoveTarget): void {
+    if (!isFreeform.value || piece.boardId === null) {
+      moveRoute.value = null;
+
+      return;
+    }
+
+    moveRoute.value = routeService.route({
+      model: model.value,
+      from: { boardId: piece.boardId, point: [piece.x, piece.y], surfaceLevel: piece.surfaceLevel },
+      to: {
+        boardId: target.boardId,
+        point: [target.x, target.y],
+        surfaceLevel: target.surfaceLevel,
+      },
+      agentRadius: piece.radius,
+    });
+  }
+
+  async function confirmMove(): Promise<void> {
+    const piece = selectedPiece.value;
+    const target = moveTarget.value;
+    if (piece === null || target === null) return;
+    if (target.invalid) {
+      actionError.value = 'В этой точке поставить фигуру нельзя';
+
+      return;
+    }
+
+    const moved = await runAction(async () => {
+      await store.movePiece({
+        pieceId: piece.id,
+        expectedPieceVersion: piece.version,
+        boardId: target.boardId,
+        x: target.x,
+        y: target.y,
+        surfaceLevel: target.surfaceLevel,
+      });
+    });
+    if (moved) {
+      clearMoveTarget();
+      actionMode.value = 'select';
+    }
+  }
+
+  function onPieceDrag(actorId: number, point: [number, number], boardId: number): void {
+    const piece = store.pieces[actorId];
+    if (piece === undefined) return;
+    const snapped = snapDragPoint(boardId, point);
+    const surfaceLevel = surfaceLevelAt(boardId, snapped);
+    const invalid = !isPlacementValid(piece, boardId, snapped, surfaceLevel);
+    dragPreview.value = { ...dragPreview.value, [actorId]: { boardId, x: snapped[0], y: snapped[1], invalid } };
+  }
+
+  async function onPieceDragEnd(actorId: number, point: [number, number], boardId: number): Promise<void> {
+    const piece = store.pieces[actorId];
+    if (piece === undefined) {
+      clearDragPreview(actorId);
+
+      return;
+    }
+
+    const snapped = snapDragPoint(boardId, point);
+    dragPreview.value = { ...dragPreview.value, [actorId]: { boardId, x: snapped[0], y: snapped[1] } };
+    await runAction(async () => {
+      await store.movePiece({
+        pieceId: actorId,
+        expectedPieceVersion: piece.version,
+        boardId,
+        x: point[0],
+        y: point[1],
+        surfaceLevel: surfaceLevelAt(boardId, snapped),
+      });
+    });
+    clearDragPreview(actorId);
+  }
+
+  function clearDragPreview(actorId: number): void {
+    const next = { ...dragPreview.value };
+    delete next[actorId];
+    dragPreview.value = next;
+  }
+
+  function messageOf(exception: unknown): string {
+    return gameSceneErrorMessage(exception, 'Не удалось выполнить действие');
+  }
+
+  /** При смене сцены старые фигуры и маркеры не должны переехать в новую сцену. */
+  function resetTransientState(): void {
+    selectedPieceId.value = null;
+    actionMode.value = 'select';
+    clearMoveTarget();
+    dragPreview.value = {};
+    placingPieceId.value = null;
+    pendingPhase.value = null;
+    actionError.value = null;
+  }
+
+  watch(
+    () => props.sceneId,
+    () => {
+      resetTransientState();
+      void boot();
+    },
+  );
+  watch(selectedPiece, (piece) => {
+    if (piece !== null) return;
+    actionMode.value = 'select';
+    clearMoveTarget();
+  });
+
+  onMounted(() => {
+    void boot();
+    stopRealtime = getGameRealtimePort().subscribe(
+      props.gameId,
+      (event) => realtimeQueue.enqueue(event),
+      (error) => {
+        actionError.value = error.message;
+      },
+    );
+  });
+
+  onBeforeUnmount(() => {
+    stopRealtime?.();
+    stopRealtime = null;
+    store.clear();
+  });
+
+  return {
+    geometry,
+    state,
+    loading,
+    loadError,
+    canEdit,
+    canEditGeometry,
+    canManageParticipants,
+    canSetCurrent,
+    showDeployZones,
+    sceneStatusLabel,
+    sceneStatusColor,
+    phaseLabel,
+    activeBoardId,
+    activeBoard,
+    activeBoardName,
+    canvas,
+    characters,
+    actionLoading,
+    actionError,
+    placingPieceId,
+    selectedPiece,
+    actionMode,
+    moveTarget,
+    roofVisible,
+    pendingPhase,
+    pieces,
+    objectPieces,
+    characterNames,
+    rosterEntries,
+    roofElements,
+    actors,
+    draggablePieceIds,
+    model,
+    sceneStyle,
+    phaseActions,
+    phaseWarnings,
+    moveRoute,
+    isFreeform,
+    routeDistance,
+    boot,
+    addParticipants,
+    removeParticipant,
+    toggleVisibility,
+    removePiece,
+    placementAllowed,
+    startPlacement,
+    cancelPlacement,
+    clearMoveTarget,
+    onCanvasPoint,
+    setPhase,
+    updateGridOptions,
+    requestPhase,
+    cancelPhase,
+    confirmPhase,
+    makeCurrent,
+    setActionMode,
+    onCanvasContext,
+    onPieceDragStart,
+    onPieceSelected,
+    onMovePoint,
+    confirmMove,
+    onPieceDrag,
+    onPieceDragEnd,
+    clearDragPreview,
+  };
+}

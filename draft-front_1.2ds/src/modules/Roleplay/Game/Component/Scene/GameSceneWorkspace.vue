@@ -1,0 +1,244 @@
+<script setup lang="ts">
+import { defineAsyncComponent, reactive, ref, watch } from 'vue';
+import type { GameSceneChangeRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChangeRequest';
+import type { GameSceneWorkspaceProps } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceProps';
+import type { SceneCanvasHandle } from '@/modules/Roleplay/Game/Dto/Scene/SceneCanvasHandle';
+import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
+import { useGameScenePlay } from '@/modules/Roleplay/Game/Composables/useGameScenePlay';
+import GameSceneWorkspacePanels from '@/modules/Roleplay/Game/Component/Scene/Workspace/GameSceneWorkspacePanels.vue';
+
+const SceneBoardTabs = defineAsyncComponent(
+  () => import('@/modules/Roleplay/Scene/Component/Scene/SceneBoardTabs.vue'),
+);
+const SceneCanvas = defineAsyncComponent(() => import('@/modules/Roleplay/Scene/Component/Scene/SceneCanvas.vue'));
+
+const props = defineProps<GameSceneWorkspaceProps>();
+
+const emit = defineEmits<{
+  sceneChangeRequest: [request: GameSceneChangeRequest];
+}>();
+
+/** Внешний рейл вызывает этот метод через ref, чтобы переключить локацию. */
+function requestSceneChange(request: GameSceneChangeRequest): void {
+  emit('sceneChangeRequest', request);
+}
+
+defineExpose({ requestSceneChange });
+
+const play = reactive(useGameScenePlay(props));
+const openPanels = ref<string[]>(['actions', 'scene', 'participants']);
+const warningOpen = ref(false);
+
+function setCanvas(value: unknown): void {
+  play.canvas = (value as SceneCanvasHandle | null) ?? null;
+}
+
+function onPhaseRequest(phase: GameScenePhase): void {
+  warningOpen.value = play.requestPhase(phase);
+}
+
+watch(
+  () => props.sceneId,
+  () => {
+    warningOpen.value = false;
+  },
+);
+</script>
+
+<template>
+  <div
+    class="scene-workspace"
+    :class="{ 'scene-workspace--compact': props.compact, 'scene-workspace--embedded': props.embedded }"
+  >
+    <v-progress-linear v-if="play.loading" indeterminate />
+
+    <v-alert v-if="play.loadError" type="error" variant="tonal" class="ma-4">
+      {{ play.loadError }}
+      <v-btn variant="text" size="small" @click="play.boot">Повторить</v-btn>
+    </v-alert>
+
+    <template v-if="play.geometry !== null && play.state !== null">
+      <SceneBoardTabs
+        v-if="play.geometry.boards.length > 1"
+        v-model="play.activeBoardId"
+        :boards="play.geometry.boards"
+        :enclosures="play.geometry.enclosures"
+        :show-add="false"
+        class="px-4 mb-2"
+      />
+
+      <div v-if="play.roofElements.length > 0" class="d-flex align-center px-4 mb-2">
+        <v-switch v-model="play.roofVisible" label="Крыша" density="compact" color="primary" hide-details />
+      </div>
+
+      <v-alert v-if="play.placingPieceId !== null" type="info" variant="tonal" density="compact" class="mx-4 mb-2">
+        Кликните по полю, чтобы поставить фигуру.
+        <template #append>
+          <v-btn size="small" variant="text" @click="play.cancelPlacement">Отмена</v-btn>
+        </template>
+      </v-alert>
+
+      <div class="scene-workspace__body">
+        <div class="scene-viewer">
+          <SceneCanvas
+            :ref="setCanvas"
+            :model="play.model"
+            :board="play.activeBoard"
+            :actors="play.actors"
+            :draggable-piece-ids="play.draggablePieceIds"
+            :route="play.moveRoute"
+            :scene-style="play.sceneStyle"
+            :interactive="false"
+            :roofs-hidden="!play.roofVisible"
+            @context-action="play.onCanvasContext"
+            @piece-drag-start="play.onPieceDragStart"
+            @piece-drag="play.onPieceDrag"
+            @piece-drag-end="play.onPieceDragEnd"
+            @piece-drag-cancel="play.clearDragPreview"
+            @point="play.onCanvasPoint"
+          />
+          <div class="scene-detail__view-bar">
+            <v-btn
+              icon="mdi-magnify-minus"
+              size="small"
+              variant="flat"
+              color="surface-variant"
+              title="Уменьшить"
+              @click="play.canvas?.zoomBy(0.9)"
+            />
+            <v-btn
+              icon="mdi-magnify-plus"
+              size="small"
+              variant="flat"
+              color="surface-variant"
+              title="Увеличить"
+              @click="play.canvas?.zoomBy(1.1)"
+            />
+            <v-btn
+              icon="mdi-fit-to-screen"
+              size="small"
+              variant="flat"
+              color="surface-variant"
+              title="Вписать"
+              @click="play.canvas?.fit()"
+            />
+          </div>
+        </div>
+
+        <aside class="scene-panel">
+          <GameSceneWorkspacePanels
+            v-model:open-panels="openPanels"
+            v-model:warning-open="warningOpen"
+            :play="play"
+            :geometry="play.geometry"
+            :state="play.state"
+            :game-id="props.gameId"
+            :phase-label="play.phaseLabel"
+            :scene-status-label="play.sceneStatusLabel"
+            :active-board-name="play.activeBoardName"
+            @request-phase="onPhaseRequest"
+            @cancel-phase="play.cancelPhase"
+            @confirm-phase="play.confirmPhase"
+            @update-grid-options="play.updateGridOptions"
+            @make-current="play.makeCurrent"
+            @clear-move-target="play.clearMoveTarget"
+            @set-action-mode="play.setActionMode"
+            @add-participants="play.addParticipants"
+            @select-piece="play.onPieceSelected"
+            @remove-participant="play.removeParticipant"
+            @start-placement="play.startPlacement"
+            @cancel-placement="play.cancelPlacement"
+            @toggle-visibility="play.toggleVisibility"
+            @remove-piece="play.removePiece"
+          />
+        </aside>
+      </div>
+    </template>
+
+    <v-snackbar
+      :model-value="play.actionError !== null"
+      :timeout="6000"
+      color="error"
+      location="top right"
+      @update:model-value="play.actionError = null"
+    >
+      <div class="d-flex align-center ga-2">
+        <v-icon icon="mdi-alert-circle-outline" size="20" />
+        <span class="text-body-2">{{ play.actionError }}</span>
+      </div>
+      <template #actions>
+        <v-btn icon="mdi-close" variant="text" size="small" aria-label="Закрыть" @click="play.actionError = null" />
+      </template>
+    </v-snackbar>
+  </div>
+</template>
+
+<style scoped>
+.scene-detail__view-bar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  pointer-events: none;
+}
+
+.scene-detail__view-bar > * {
+  pointer-events: auto;
+}
+
+.scene-workspace__body {
+  display: flex;
+  gap: 16px;
+  padding: 0 16px 16px;
+  min-height: 0;
+}
+
+.scene-viewer {
+  position: relative;
+  flex: 1 1 auto;
+  height: calc(100vh - 180px);
+  min-height: 420px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.scene-panel {
+  flex: 0 0 clamp(320px, 30vw, 420px);
+  min-width: 300px;
+  /* Блок, а не flex: иначе раскрытые панели сжимаются под max-height. */
+  display: block;
+  overflow-y: auto;
+  max-height: calc(100vh - 180px);
+}
+
+.scene-workspace--compact .scene-viewer {
+  height: 320px;
+  min-height: 260px;
+}
+
+.scene-workspace--compact .scene-panel {
+  max-height: 320px;
+}
+
+.scene-workspace--embedded .scene-workspace__body {
+  padding: 0;
+}
+
+@media (max-width: 900px) {
+  .scene-workspace__body {
+    flex-direction: column;
+  }
+
+  .scene-panel {
+    flex-basis: auto;
+    max-height: none;
+  }
+}
+</style>
