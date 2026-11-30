@@ -2124,14 +2124,19 @@ export class PixiSceneRenderer implements ISceneRenderer {
   }
 
   /**
-   * Закрыт ли актор плитой вышележащего этажа.
+   * Закрыт ли актор плитой этажа или показанной крышей.
    *
-   * Своя плита актора не закрывает. Чужой этаж закрывает, если точка не видна
-   * сквозь вырез-колодец; скрытая крыша скрывает стоящих на ней фигур.
+   * Своя плита этажа не закрывает, но показанная проходимная крыша скрывает
+   * стоящих под ней фигур. Чужой этаж закрывает, если точка не видна сквозь
+   * вырез-колодец; скрытая крыша скрывает стоящих на ней фигур.
    */
   private isActorOccluded(actor: SceneActor, boardId: number): boolean {
-    if (this.model === null || boardId === this.model.activeBoardId) return false;
-    if (this.roofsHidden && (actor.level ?? 0) > 0) return true;
+    if (this.model === null) return true;
+    const level = actor.level ?? 0;
+    if (this.roofsHidden && level > 0) return true;
+    if (!this.roofsHidden && level === 0 && this.isUnderWalkableRoof(actor, boardId)) return true;
+    if (boardId === this.model.activeBoardId) return false;
+
     const field = this.fieldOf(boardId);
     if (field === null) return true;
 
@@ -2140,6 +2145,19 @@ export class PixiSceneRenderer implements ISceneRenderer {
     const visible = sceneFloorPlanService.targetAt(this.model, world, this.slabCutaway);
 
     return visible !== null && visible.boardId !== boardId;
+  }
+
+  /** Стоит ли напольная фигура под показанной проходимой крышей её поля. */
+  private isUnderWalkableRoof(actor: SceneActor, boardId: number): boolean {
+    if (this.model === null) return false;
+    const point: ScenePoint = [actor.x, actor.y];
+
+    return this.model.elements.some(
+      (element) =>
+        element.boardId === boardId &&
+        isWalkableRoof(element) &&
+        sceneGeometryService.contains(element.shape, point, 0, sceneRotation(element)),
+    );
   }
 
   /** Этаж по id поля; null — поле не видно. */
