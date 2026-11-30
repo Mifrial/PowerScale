@@ -56,6 +56,9 @@ const NpcSelectSlider = defineAsyncComponent(
  * способ определения значения (характеристика / свободный бросок / фиксированное значение),
  * «Бросить инициативу» → порядок по убыванию, тай-брейк случайно; результаты — в чат,
  * шкала активируется на первом по инициативе.
+ *
+ * В режиме `join` то же окно добавляет участников в идущий бой: уже стоящие в шкале
+ * скрыты, сервер сохраняет их места и бросает только новых.
  */
 const props = defineProps<{
   open: boolean;
@@ -70,10 +73,14 @@ const props = defineProps<{
   characters: GameCharacterMembership[];
   npcs: GameNpc[];
   sessionRunning: boolean;
-  /** Кого отметить при открытии: состав сцены при старте боя. */
+  /** Кого отметить при открытии: состав сцены при старте боя или новые участники. */
   preselectKeys?: CombatEntityKey[] | null;
   /** Текущая сцена: бой привязывается к ней, сервер сам синхронизирует фигуры. */
   sceneId?: number | null;
+  /** `join` — добавление в уже идущую шкалу, `start` — новый бой. */
+  mode?: 'start' | 'join';
+  /** Идущая шкала: её участники не выбираются и не бросают повторно. */
+  joinScale?: GameInitiative | null;
 }>();
 
 const emit = defineEmits<{
@@ -149,7 +156,9 @@ async function onCreaturesSpawned(): Promise<void> {
 }
 
 function onNpcsSelected(candidates: GameParticipantCandidate[]): void {
+  const existing = new Set(existingKeys.value);
   for (const candidate of candidates) {
+    if (existing.has(candidate.entityKey)) continue;
     if (!candidateSummaries.value.some((item) => item.entityKey === candidate.entityKey)) {
       candidateSummaries.value = [...candidateSummaries.value, candidate];
     }
@@ -163,6 +172,10 @@ function onNpcsSelected(candidates: GameParticipantCandidate[]): void {
 
 const poolDefaults = computed(() => rollPoolDefaults(props.rules));
 const defaultCharacteristicCode = computed(() => gameInitiativeSpecService.defaultCharacteristicCode(props.rules));
+const isJoin = computed(() => props.mode === 'join');
+const existingKeys = computed<CombatEntityKey[]>(
+  () => (props.joinScale?.participants ?? []).map((participant) => participant.id as CombatEntityKey),
+);
 
 const candidates = computed<CandidateOption[]>(() =>
   candidateSummaries.value.map((candidate) => {
@@ -180,16 +193,28 @@ const candidates = computed<CandidateOption[]>(() =>
   }),
 );
 
-/** Автокомплит — только персонажи; НПС выбираются отдельным слайдером. */
-const candidateSelectItems = computed(() =>
-  candidates.value
-    .filter((candidate) => candidate.participant.kind === 'character')
+/**
+ * Автокомплит — только персонажи; НПС выбираются отдельным слайдером.
+ *
+ * Уже выбранные НПС остаются в items, иначе чипы показывают сырой ключ
+ * `npc:1` вместо имени.
+ */
+const candidateSelectItems = computed(() => {
+  const existing = new Set(existingKeys.value);
+
+  return candidates.value
+    .filter(
+      (candidate) =>
+        !existing.has(candidate.participant.id as CombatEntityKey)
+        && (candidate.participant.kind === 'character'
+          || selectedIds.value.includes(candidate.participant.id)),
+    )
     .map((candidate) => ({
       value: candidate.participant.id,
       title: candidate.participant.name,
       kind: candidate.participant.kind,
-    })),
-);
+    }));
+});
 
 watch(
   () => props.open,
@@ -204,10 +229,15 @@ onUnmounted(() => {
   if (searchTimer) clearTimeout(searchTimer);
 });
 
-/** По умолчанию только допущенные персонажи. НПС ищутся в автокомплите и не отмечаются сами. */
+/**
+ * По умолчанию только допущенные персонажи. НПС ищутся в автокомплите и не отмечаются сами.
+ * При добавлении в идущий бой ничего не отмечаем без явного предзаполнения.
+ */
 function defaultSelectedIds(): string[] {
-  const preselected = props.preselectKeys ?? [];
-  if (preselected.length > 0) return [...preselected];
+  const existing = new Set(existingKeys.value);
+  const preselected = (props.preselectKeys ?? []).filter((key) => !existing.has(key));
+  if (preselected.length > 0) return preselected;
+  if (isJoin.value) return [];
 
   return candidateSummaries.value
     .filter((candidate) => candidate.kind === 'character')
@@ -219,8 +249,9 @@ function defaultSelectedIds(): string[] {
  * без кандидата строка броска для них не создастся.
  */
 function seedPreselectedCandidates(): void {
+  const existing = new Set(existingKeys.value);
   const seeded = initiativeCandidateService.preselected(
-    (props.preselectKeys ?? []) as CombatEntityKey[],
+    (props.preselectKeys ?? []).filter((key) => !existing.has(key)),
     props.characters,
     props.npcs,
   );
@@ -275,9 +306,12 @@ function characterRosterCandidates(): GameParticipantCandidate[] {
 
 async function phpRosterCandidates(query: string): Promise<GameParticipantCandidate[]> {
   const needle = query.trim().toLocaleLowerCase();
+  const existing = new Set(existingKeys.value);
 
   return characterRosterCandidates().filter(
-    (candidate) => needle === '' || candidate.name.toLocaleLowerCase().includes(needle),
+    (candidate) =>
+      !existing.has(candidate.entityKey)
+      && (needle === '' || candidate.name.toLocaleLowerCase().includes(needle)),
   );
 }
 
@@ -336,6 +370,7 @@ function onCandidateMenuChange(isOpen: boolean): void {
 }
 
 function addEntry(id: string): void {
+  if (existingKeys.value.includes(id as CombatEntityKey)) return;
   const candidate = candidateOf(id);
   if (!candidate || entries.value.some((entry) => entry.participant.id === id)) return;
   const projection = runtimeProjections.get(id as CombatEntityKey);
@@ -608,6 +643,28 @@ async function rollOnServer(): Promise<void> {
   emit('update:open', false);
 }
 
+/**
+ * Добавление в идущую шкалу: прежние участники сохраняют места, сервер
+ * бросает инициативу только новым выбранным способом.
+ */
+async function joinOnServer(): Promise<void> {
+  const base = props.joinScale;
+  if (!base) {
+    error.value = 'Шкала инициативы не загружена';
+
+    return;
+  }
+  const participants = [...base.participants, ...entries.value.map((entry) => entry.participant)];
+  const saved = await getGameApi().saveInitiative(
+    props.gameId,
+    { ...base, active: true, participants },
+    undefined,
+    serverRolls(),
+  );
+  emit('saved', [...runtimeProjections.values()], saved);
+  emit('update:open', false);
+}
+
 async function roll(): Promise<void> {
   if (entries.value.length === 0) {
     error.value = 'Выберите хотя бы одного участника';
@@ -653,6 +710,11 @@ async function roll(): Promise<void> {
   rolling.value = true;
   error.value = null;
   try {
+    if (isJoin.value) {
+      await joinOnServer();
+
+      return;
+    }
     if (gamePhpMode.isEnabled()) {
       await rollOnServer();
 
@@ -726,7 +788,7 @@ async function roll(): Promise<void> {
     <v-card>
       <v-card-title class="text-subtitle-1 d-flex align-center">
         <v-icon icon="mdi-format-list-numbered" class="mr-2" />
-        Проверка на инициативу
+        {{ isJoin ? 'Добавить в инициативу' : 'Проверка на инициативу' }}
         <v-spacer />
         <v-btn size="small" variant="tonal" prepend-icon="mdi-account-group" @click="openPicker">
           Создать существо
@@ -894,7 +956,7 @@ async function roll(): Promise<void> {
           :disabled="entries.length === 0 || candidateLoading || projectionLoadingCount > 0"
           @click="roll"
         >
-          Бросить инициативу
+          {{ isJoin ? 'Добавить и бросить' : 'Бросить инициативу' }}
         </v-btn>
         <v-btn variant="text" @click="emit('update:open', false)">Отмена</v-btn>
       </v-card-actions>

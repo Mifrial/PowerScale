@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, inject, onMounted, ref, watch } from 'vue';
 import { createRandomId } from '@/modules/Core/Engine/Utils/createRandomId';
 import { useCurrentUser } from '@/modules/Core/User/init';
 import { useChatChannel } from '@/modules/Messages/Chat/init';
@@ -9,7 +9,6 @@ import { gamePhpMode } from '@/modules/Roleplay/Game/Service/Instance/gamePhpMod
 import { gamePhpBattleContext } from '@/modules/Roleplay/Game/Service/Instance/gamePhpBattleContext';
 import { gamePhpCommandService } from '@/modules/Roleplay/Game/Service/Instance/gamePhpCommandService';
 import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
-import type { GameParticipantCandidate } from '@/modules/Roleplay/Game/Dto/GameParticipantCandidate';
 import type { GameRuntimeEntityProjection } from '@/modules/Roleplay/Game/Dto/GameRuntimeEntityProjection';
 import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
 import type { GameInitiative, GameInitiativeParticipant } from '@/modules/Roleplay/Game/Dto/GameInitiative';
@@ -124,9 +123,19 @@ const error = ref<string | null>(null);
 const dialogOpen = ref(false);
 /** Состав сцены, которым предзаполняется окно броска. */
 const preselectKeys = ref<CombatEntityKey[] | null>(null);
+/** Новый бой или добавление в уже идущую шкалу. */
+const dialogMode = ref<'start' | 'join'>('start');
 
 /** Открыть окно броска; из рейла приходит предзаполненный состав сцены. */
 function openDialog(keys: CombatEntityKey[] = []): void {
+  dialogMode.value = 'start';
+  preselectKeys.value = keys.length > 0 ? keys : null;
+  dialogOpen.value = true;
+}
+
+/** Добавить новых участников в идущий бой тем же окном проверки. */
+function openJoinDialog(keys: CombatEntityKey[] = []): void {
+  dialogMode.value = 'join';
   preselectKeys.value = keys.length > 0 ? keys : null;
   dialogOpen.value = true;
 }
@@ -196,25 +205,6 @@ async function addBattleParticipants(keys: CombatEntityKey[]): Promise<boolean> 
   return true;
 }
 
-/**
- * Влить состав сцены в уже идущий бой.
- *
- * Сервер сохраняет места прежних участников и бросает инициативу только
- * новым, ставя их в конец шкалы.
- */
-async function joinBattleParticipants(keys: CombatEntityKey[]): Promise<boolean> {
-  const data = initiative.value;
-  if (!data || !data.active) return false;
-  const existing = new Set(data.participants.map((participant) => participant.id));
-  const added = keys
-    .filter((key) => !existing.has(key))
-    .map(participantOf)
-    .filter((participant): participant is GameInitiativeParticipant => participant !== null);
-  if (added.length === 0) return true;
-
-  return save({ ...data, participants: [...data.participants, ...added] });
-}
-
 /** Убрать участника из шкалы и из фигур связанной сцены. */
 async function removeBattleParticipant(key: CombatEntityKey): Promise<boolean> {
   const data = initiative.value;
@@ -245,22 +235,12 @@ function isBattleActive(): boolean {
 
 defineExpose({
   openDialog,
+  openJoinDialog,
   addBattleParticipants,
-  joinBattleParticipants,
   removeBattleParticipant,
   isBattleActive,
 });
 
-const addMenuOpen = ref(false);
-const addCandidateQuery = ref('');
-const addCandidates = ref<GameParticipantCandidate[]>([]);
-const addCandidateNextCursor = ref<string | null>(null);
-const addCandidateLoading = ref(false);
-const selectedAddEntityKeys = ref<string[]>([]);
-const addCandidateError = ref<string | null>(null);
-const addProjectionLoading = ref(false);
-let addSearchTimer: ReturnType<typeof setTimeout> | null = null;
-let addSearchSequence = 0;
 const waitDialogOpen = ref(false);
 const waitBusy = ref(false);
 const waitError = ref<string | null>(null);
@@ -273,9 +253,6 @@ onMounted(() => {
   if (keywords.value.length === 0) {
     void fetchTags();
   }
-});
-onUnmounted(() => {
-  if (addSearchTimer) clearTimeout(addSearchTimer);
 });
 const processSessions = ref<Record<CombatEntityKey, ProcessSession>>({});
 const committedSessions = ref<Record<CombatEntityKey, CommittedActionSession>>({});
@@ -379,114 +356,6 @@ const canPass = computed(() => {
   const membership = props.characters.find((item) => item.characterId === participant.entityId);
 
   return membership?.characterOwnerId === user.id;
-});
-
-const addOptions = computed(() => {
-  const existing = new Set(initiative.value?.participants.map((participant) => participant.id) ?? []);
-
-  return addCandidates.value
-    .filter((candidate) => !existing.has(candidate.entityKey))
-    .map((candidate) => ({
-      id: candidate.entityKey,
-      name: candidate.name,
-      kind: candidate.kind,
-      entityId: candidate.id,
-    }));
-});
-
-async function phpAddCandidates(): Promise<GameParticipantCandidate[]> {
-  const characters = props.characters
-    .filter((membership) => membership.membershipStatus !== 'left')
-    .map((membership) => ({
-      entityKey: `character:${membership.characterId}` as CombatEntityKey,
-      kind: 'character' as const,
-      id: membership.characterId,
-      name: membership.characterName,
-      status: 'active' as const,
-      availability: 'admissible' as const,
-    }));
-  let npcs = props.npcs
-    .filter((npc) => npc.status === 'active' && npc.id > 0)
-    .map((npc) => ({
-      entityKey: `npc:${npc.id}` as CombatEntityKey,
-      kind: 'npc' as const,
-      id: npc.id,
-      name: npc.name,
-      status: 'active' as const,
-      availability: 'admissible' as const,
-    }));
-  try {
-    const summaries = await getGameApi().getNpcList({ gameId: props.gameId, limit: 200 });
-    if (summaries.items.length > 0) {
-      npcs = summaries.items
-        .filter((npc) => npc.id > 0)
-        .map((npc) => ({
-          entityKey: `npc:${npc.id}` as CombatEntityKey,
-          kind: 'npc' as const,
-          id: npc.id,
-          name: npc.name,
-          status: 'active' as const,
-          availability: 'admissible' as const,
-        }));
-    }
-  } catch {
-    // props.npcs
-  }
-
-  return [...characters, ...npcs];
-}
-
-async function loadAddCandidates(query = '', append = false): Promise<void> {
-  const sequence = ++addSearchSequence;
-  addCandidateLoading.value = true;
-  addCandidateError.value = null;
-  try {
-    const result = gamePhpMode.isEnabled()
-      ? {
-          items: await phpAddCandidates(),
-          nextCursor: null as string | null,
-        }
-      : await getGameApi().getParticipantCandidates({
-          gameId: props.gameId,
-          query,
-          cursor: append ? (addCandidateNextCursor.value ?? undefined) : undefined,
-          limit: 50,
-        });
-    if (sequence !== addSearchSequence) return;
-    const selectedKeys = new Set(selectedAddEntityKeys.value);
-    const retained = append
-      ? [...addCandidates.value]
-      : addCandidates.value.filter((candidate) => selectedKeys.has(candidate.entityKey));
-    addCandidates.value = [
-      ...retained,
-      ...result.items.filter((candidate) => !retained.some((item) => item.entityKey === candidate.entityKey)),
-    ];
-    addCandidateNextCursor.value = result.nextCursor;
-  } catch (caught) {
-    if (sequence === addSearchSequence) {
-      addCandidateError.value = caught instanceof Error ? caught.message : 'Не удалось загрузить участников';
-    }
-  } finally {
-    if (sequence === addSearchSequence) addCandidateLoading.value = false;
-  }
-}
-
-function onAddCandidateQueryChange(query: string): void {
-  addCandidateQuery.value = query;
-  addCandidateNextCursor.value = null;
-  if (addSearchTimer) clearTimeout(addSearchTimer);
-  addSearchTimer = setTimeout(() => {
-    void loadAddCandidates(query);
-  }, 250);
-}
-
-watch(addMenuOpen, (isOpen) => {
-  if (isOpen) {
-    addCandidateNextCursor.value = null;
-    void loadAddCandidates(addCandidateQuery.value);
-  } else {
-    selectedAddEntityKeys.value = [];
-  }
 });
 
 async function load(): Promise<void> {
@@ -1360,21 +1229,6 @@ function continueScale(): void {
   });
 }
 
-async function addToBattle(): Promise<void> {
-  addProjectionLoading.value = true;
-  error.value = null;
-  try {
-    const saved = await addBattleParticipants(selectedAddEntityKeys.value as CombatEntityKey[]);
-    if (!saved) return;
-    selectedAddEntityKeys.value = [];
-    addMenuOpen.value = false;
-  } catch (caught) {
-    error.value = caught instanceof Error ? caught.message : 'Не удалось добавить участников';
-  } finally {
-    addProjectionLoading.value = false;
-  }
-}
-
 watch(
   () => props.gameId,
   () => {
@@ -1509,67 +1363,18 @@ function kindIcon(kind: 'character' | 'npc'): string {
             >
               Передать ход
             </v-btn>
-            <v-menu v-if="canEdit" v-model="addMenuOpen" :close-on-content-click="false">
-              <template #activator="{ props: menuProps }">
-                <v-btn size="small" variant="tonal" color="success" block prepend-icon="mdi-plus" v-bind="menuProps">
-                  Добавить
-                </v-btn>
-              </template>
-              <v-card min-width="240" max-width="300" elevation="8" border>
-                <v-card-text class="pa-2">
-                  <v-autocomplete
-                    v-model="selectedAddEntityKeys"
-                    v-model:search="addCandidateQuery"
-                    :items="addOptions"
-                    item-title="name"
-                    item-value="id"
-                    label="Участник"
-                    multiple
-                    chips
-                    closable-chips
-                    density="compact"
-                    variant="outlined"
-                    hide-details
-                    clearable
-                    :loading="addCandidateLoading"
-                    no-data-text="Некого добавить"
-                    @update:search="onAddCandidateQueryChange"
-                  />
-                  <v-btn
-                    v-if="addCandidateNextCursor"
-                    size="small"
-                    variant="text"
-                    :loading="addCandidateLoading"
-                    :disabled="addCandidateLoading"
-                    @click="loadAddCandidates(addCandidateQuery, true)"
-                  >
-                    Загрузить ещё участников
-                  </v-btn>
-                  <v-alert v-if="addCandidateError" type="error" variant="tonal" density="compact" class="mt-2">
-                    <div class="d-flex align-center ga-2">
-                      <span>{{ addCandidateError }}</span>
-                      <v-btn size="small" variant="text" @click="loadAddCandidates(addCandidateQuery)">
-                        Повторить
-                      </v-btn>
-                    </div>
-                  </v-alert>
-                  <v-btn
-                    class="mt-2"
-                    size="small"
-                    color="success"
-                    variant="tonal"
-                    block
-                    :disabled="
-                      selectedAddEntityKeys.length === 0 || addCandidateLoading || addProjectionLoading || saving
-                    "
-                    :loading="addProjectionLoading"
-                    @click="addToBattle"
-                  >
-                    Добавить выбранных
-                  </v-btn>
-                </v-card-text>
-              </v-card>
-            </v-menu>
+            <v-btn
+              v-if="canEdit"
+              size="small"
+              variant="tonal"
+              color="success"
+              block
+              prepend-icon="mdi-plus"
+              :disabled="saving"
+              @click="openJoinDialog()"
+            >
+              Добавить
+            </v-btn>
             <v-btn
               v-if="canEdit"
               size="small"
@@ -1620,6 +1425,8 @@ function kindIcon(kind: 'character' | 'npc'): string {
     :session-running="sessionRunning"
     :preselect-keys="preselectKeys"
     :scene-id="sceneId"
+    :mode="dialogMode"
+    :join-scale="dialogMode === 'join' ? initiative : null"
     @saved="onInitiativeSaved"
   />
 

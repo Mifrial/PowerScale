@@ -27,8 +27,8 @@ const props = defineProps<{
 /** Что умеет шкала снаружи: состав боя меняет оболочка одним действием со сценой. */
 interface InitiativeTrackHandle {
   openDialog: (keys: CombatEntityKey[]) => void;
+  openJoinDialog: (keys: CombatEntityKey[]) => void;
   addBattleParticipants: (keys: CombatEntityKey[]) => Promise<boolean>;
-  joinBattleParticipants: (keys: CombatEntityKey[]) => Promise<boolean>;
   removeBattleParticipant: (key: CombatEntityKey) => Promise<boolean>;
   isBattleActive: () => boolean;
 }
@@ -38,8 +38,8 @@ const initiativeTrack = ref<InitiativeTrackHandle | null>(null);
 /** Рейл открывает окно броска с составом сцены вместо кнопки внутри шкалы. */
 defineExpose({
   openInitiative: (keys: CombatEntityKey[]) => initiativeTrack.value?.openDialog(keys),
+  openJoinInitiative: (keys: CombatEntityKey[]) => initiativeTrack.value?.openJoinDialog(keys),
   addToBattle: async (keys: CombatEntityKey[]) => (await initiativeTrack.value?.addBattleParticipants(keys)) ?? false,
-  joinBattle: async (keys: CombatEntityKey[]) => (await initiativeTrack.value?.joinBattleParticipants(keys)) ?? false,
   removeFromBattle: async (key: CombatEntityKey) =>
     (await initiativeTrack.value?.removeBattleParticipant(key)) ?? false,
   isBattleActive: () => initiativeTrack.value?.isBattleActive() ?? false,

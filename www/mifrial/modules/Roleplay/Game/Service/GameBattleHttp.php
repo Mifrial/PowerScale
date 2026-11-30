@@ -77,6 +77,7 @@ final class GameBattleHttp
             $input->idempotencyKey,
             $input->participants,
             $input->expectedVersion,
+            $input->rolls,
         );
     }
 

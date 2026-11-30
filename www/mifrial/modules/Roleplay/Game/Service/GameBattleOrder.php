@@ -70,10 +70,11 @@ final class GameBattleOrder
      * @param int $rulesRevision Ревизия.
      * @param array<int, array<string, mixed>> $turnOrder Уже записанный порядок.
      * @param list<array{type: string, id: int}> $participants Новый состав.
+     * @param array<mixed>|null $rolls Способы инициативы только новых участников или null.
      *
      * @return list<array<string, mixed>> Порядок.
      *
-     * @throws GameInvalidException Если новых несколько и карточка чужая.
+     * @throws GameInvalidException Если способ не совпадает с новыми или карточка чужая.
      * @throws GameNotFoundException Если ревизии или листа нет.
      */
     public function appendJoined(
@@ -81,9 +82,20 @@ final class GameBattleOrder
         int $rulesRevision,
         array $turnOrder,
         array $participants,
+        ?array $rolls = null,
     ): array {
         $kept = $this->roster->kept($turnOrder, $participants);
         $joined = $this->roster->joined($turnOrder, $participants);
+        if ($joined === []) {
+            return $kept;
+        }
+
+        if ($rolls !== null) {
+            return array_merge($kept, $this->sortRolled(
+                $this->rolledByMethod($spaceId, $rulesRevision, $joined, $rolls),
+            ));
+        }
+
         if (count($joined) < 2) {
             return array_merge($kept, $this->unrolled($joined));
         }

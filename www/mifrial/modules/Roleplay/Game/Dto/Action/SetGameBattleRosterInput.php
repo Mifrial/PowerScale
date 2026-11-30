@@ -19,6 +19,7 @@ final class SetGameBattleRosterInput implements IActionInput
      * @param string $idempotencyKey Ключ повтора.
      * @param array $participants Состав.
      * @param int $expectedVersion Версия боя.
+     * @param array<mixed>|null $rolls Способы инициативы новых участников или null.
      *
      * @return void
      */
@@ -28,6 +29,7 @@ final class SetGameBattleRosterInput implements IActionInput
         public readonly string $idempotencyKey,
         public readonly array $participants,
         public readonly int $expectedVersion,
+        public readonly ?array $rolls = null,
     ) {
     }
 }

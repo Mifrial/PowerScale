@@ -91,6 +91,7 @@ final class GameBattles implements IGameBattles
      * @param string $idempotencyKey Ключ.
      * @param array $participants Состав.
      * @param int $expectedVersion Версия.
+     * @param array<mixed>|null $rolls Способы инициативы новых участников или null.
      *
      * @return array<string, mixed> Итог.
      */
@@ -103,6 +104,7 @@ final class GameBattles implements IGameBattles
         string $idempotencyKey,
         array $participants,
         int $expectedVersion,
+        ?array $rolls = null,
     ): array {
         $normalized = $this->normalize($participants);
 
@@ -112,7 +114,7 @@ final class GameBattles implements IGameBattles
             $editAll,
             $viewAll,
             $idempotencyKey,
-            $this->rosterBody($battleId, $normalized, $expectedVersion),
+            $this->rosterBody($battleId, $normalized, $expectedVersion, $rolls),
             fn (int $sessionId): array => $this->writeRoster(
                 $gameId,
                 $sessionId,
@@ -120,6 +122,7 @@ final class GameBattles implements IGameBattles
                 $idempotencyKey,
                 $normalized,
                 $expectedVersion,
+                $rolls,
             ),
         )['result'];
     }
@@ -250,12 +253,22 @@ final class GameBattles implements IGameBattles
      * @param int $battleId Бой.
      * @param list<array{type: string, id: int}> $participants Состав.
      * @param int $expectedVersion Версия.
+     * @param array<mixed>|null $rolls Способы инициативы новых участников или null.
      *
      * @return array<string, mixed> Тело.
      */
-    private function rosterBody(int $battleId, array $participants, int $expectedVersion): array
-    {
-        return ['battleId' => $battleId, 'participants' => $participants, 'expectedVersion' => $expectedVersion];
+    private function rosterBody(
+        int $battleId,
+        array $participants,
+        int $expectedVersion,
+        ?array $rolls = null,
+    ): array {
+        $body = ['battleId' => $battleId, 'participants' => $participants, 'expectedVersion' => $expectedVersion];
+        if ($rolls !== null) {
+            $body['rolls'] = $rolls;
+        }
+
+        return $body;
     }
 
     /**
@@ -556,6 +569,7 @@ final class GameBattles implements IGameBattles
      * @param string $idempotencyKey Ключ.
      * @param list<array{type: string, id: int}> $participants Состав.
      * @param int $expectedVersion Версия.
+     * @param array<mixed>|null $rolls Способы инициативы новых участников или null.
      *
      * @return array<string, mixed> Итог.
      */
@@ -566,6 +580,7 @@ final class GameBattles implements IGameBattles
         string $idempotencyKey,
         array $participants,
         int $expectedVersion,
+        ?array $rolls = null,
     ): array {
         $game = $this->games->get($gameId);
 
@@ -578,6 +593,7 @@ final class GameBattles implements IGameBattles
             $expectedVersion,
             $game->getSpaceId(),
             $game->getRulesRevision(),
+            $rolls,
         );
     }
 }

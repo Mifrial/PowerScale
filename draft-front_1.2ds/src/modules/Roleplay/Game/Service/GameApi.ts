@@ -96,6 +96,7 @@ import type { GamePhpRunActionResult } from '@/modules/Roleplay/Game/Dto/GamePhp
 import type { GamePhpSpellCastRequest } from '@/modules/Roleplay/Game/Dto/GamePhpSpellCastRequest';
 import type { GamePhpSpellCastResult } from '@/modules/Roleplay/Game/Dto/GamePhpSpellCastResult';
 import type { GamePhpSpellChainDistance, GamePhpSpellChainResult } from '@/modules/Roleplay/Game/Dto/GamePhpSpellChain';
+import type { GameInitiativeRoll } from '@/modules/Roleplay/Game/Dto/GameInitiativeRoll';
 import type { GameInitiativeRollRequest } from '@/modules/Roleplay/Game/Dto/GameInitiativeRollRequest';
 import type { GameInitiativeRollResult } from '@/modules/Roleplay/Game/Dto/GameInitiativeRollResult';
 import type { GameInitiativeOrderEntry } from '@/modules/Roleplay/Game/Dto/GameInitiativeOrderEntry';
@@ -932,7 +933,12 @@ export class GameApi implements IGameApi {
     };
   }
 
-  async saveInitiative(gameId: number, data: GameInitiative, signal?: AbortSignal): Promise<GameInitiative> {
+  async saveInitiative(
+    gameId: number,
+    data: GameInitiative,
+    signal?: AbortSignal,
+    rolls?: GameInitiativeRoll[],
+  ): Promise<GameInitiative> {
     const battleId = gamePhpBattleContext.battleId;
     if (battleId === null || !data.active) {
       this.throwPhpUnsupported();
@@ -954,6 +960,7 @@ export class GameApi implements IGameApi {
         idempotencyKey: createRandomId(),
         participants,
         expectedVersion: gamePhpBattleContext.battleVersion,
+        ...(rolls !== undefined ? { rolls } : {}),
       },
       signal,
     );
@@ -962,7 +969,8 @@ export class GameApi implements IGameApi {
     gamePhpBattleContext.rememberBattle(res.data.battleId, res.data.version);
     if (res.data.order !== undefined) {
       gamePhpBattleContext.rememberOrder(res.data.order);
-      const scale = this.scaleOf(gameId, res.data.order, 0, data.round);
+      const names = new Map(data.participants.map((participant) => [participant.id, participant.name]));
+      const scale = this.scaleOf(gameId, res.data.order, data.activeIndex ?? 0, data.round, names);
       gamePhpBattleContext.rememberScale(scale);
 
       return scale;
@@ -2504,16 +2512,21 @@ export class GameApi implements IGameApi {
     order: GameInitiativeOrderEntry[],
     activeIndex: number,
     round: number,
+    names?: ReadonlyMap<string, string>,
   ): GameInitiative {
     return {
       gameId,
       active: order.length > 0,
-      participants: order.map((entry) => ({
-        id: `${entry.type}:${entry.id}`,
-        name: `${entry.type}:${entry.id}`,
-        kind: entry.type,
-        entityId: entry.id,
-      })),
+      participants: order.map((entry) => {
+        const key = `${entry.type}:${entry.id}`;
+
+        return {
+          id: key,
+          name: names?.get(key) ?? key,
+          kind: entry.type,
+          entityId: entry.id,
+        };
+      }),
       activeIndex,
       round,
       updatedAt: '',

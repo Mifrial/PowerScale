@@ -125,6 +125,60 @@ final class GameInitiativeMysqlTest extends TestCase
     }
 
     /**
+     * Добавление в идущий бой: прежний порядок на месте, новые брошены своим способом.
+     *
+     * @return void
+     */
+    public function testRosterWithRollsKeepsOrderAndRollsOnlyJoined(): void
+    {
+        $world = $this->worldWithInitiative(true);
+        $gameId = $this->addGame($world->getId());
+        $hero = $this->admit($world->getId(), $gameId, 'Hero');
+        $ally = $this->admit($world->getId(), $gameId, 'Ally');
+        $first = $this->admit($world->getId(), $gameId, 'First');
+        $second = $this->admit($world->getId(), $gameId, 'Second');
+        $this->setActor($this->ownerUserId, [GamePermissionKeys::CREATE]);
+        self::assertTrue($this->dispatch('game.startSession', ['gameId' => $gameId])['success']);
+
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'with-order',
+            'participants' => [
+                ['type' => 'character', 'id' => $hero],
+                ['type' => 'character', 'id' => $ally],
+            ],
+            'rolls' => [
+                ['type' => 'character', 'id' => $hero, 'method' => 'fixed', 'value' => ['base' => 10, 'size' => 0]],
+                ['type' => 'character', 'id' => $ally, 'method' => 'fixed', 'value' => ['base' => 20, 'size' => 0]],
+            ],
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        self::assertSame([$ally, $hero], array_column($started['data']['order'], 'id'));
+
+        $changed = $this->dispatch('game.setBattleRoster', [
+            'gameId' => $gameId,
+            'battleId' => $started['data']['battleId'],
+            'idempotencyKey' => 'joined',
+            'participants' => [
+                ['type' => 'character', 'id' => $hero],
+                ['type' => 'character', 'id' => $ally],
+                ['type' => 'character', 'id' => $first],
+                ['type' => 'character', 'id' => $second],
+            ],
+            'expectedVersion' => $started['data']['version'],
+            'rolls' => [
+                ['type' => 'character', 'id' => $first, 'method' => 'fixed', 'value' => ['base' => 5, 'size' => 0]],
+                ['type' => 'character', 'id' => $second, 'method' => 'fixed', 'value' => ['base' => 15, 'size' => 0]],
+            ],
+        ]);
+        self::assertTrue($changed['success'], json_encode($changed));
+        self::assertSame(
+            [$ally, $hero, $second, $first],
+            array_column($changed['data']['order'], 'id'),
+        );
+    }
+
+    /**
      * Старт с joint-карточкой бой не оставляет.
      *
      * @return void

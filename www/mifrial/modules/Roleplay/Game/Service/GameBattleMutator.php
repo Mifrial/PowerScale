@@ -113,6 +113,7 @@ final class GameBattleMutator
      * @param int $expectedVersion Ожидаемая версия.
      * @param int $spaceId Мир.
      * @param int $rulesRevision Ревизия.
+     * @param array<mixed>|null $rolls Способы инициативы новых участников или null.
      *
      * @return array<string, mixed> Итог.
      *
@@ -129,6 +130,7 @@ final class GameBattleMutator
         int $expectedVersion,
         int $spaceId,
         int $rulesRevision,
+        ?array $rolls = null,
     ): array {
         $current = $this->lookup->find($battleId, $sessionId);
         $this->assertMembers($gameId, $participants);
@@ -140,6 +142,7 @@ final class GameBattleMutator
             $expectedVersion,
             $spaceId,
             $rulesRevision,
+            $rolls,
         );
         $result = $this->rosterResult($battle, $turnOrder, $current->getSceneId());
         $this->recordRoster($gameId, $sessionId, $battleId, $idempotencyKey, $participants, $expectedVersion, $result);
@@ -226,6 +229,7 @@ final class GameBattleMutator
      * @param int $expectedVersion Ожидаемая версия.
      * @param int $spaceId Мир.
      * @param int $rulesRevision Ревизия.
+     * @param array<mixed>|null $rolls Способы инициативы новых участников или null.
      *
      * @return array{0: GameBattleRecord, 1: list<array<string, mixed>>|null} Бой и порядок.
      *
@@ -241,9 +245,10 @@ final class GameBattleMutator
         int $expectedVersion,
         int $spaceId,
         int $rulesRevision,
+        ?array $rolls = null,
     ): array {
         $before = $this->battles->participants->find($battleId);
-        $turnOrder = $this->nextOrder($current, $participants, $spaceId, $rulesRevision, $expectedVersion);
+        $turnOrder = $this->nextOrder($current, $participants, $spaceId, $rulesRevision, $expectedVersion, $rolls);
         $battle = $this->battles->advanceVersion($battleId, $expectedVersion);
         $this->replaceRoster($current, $battleId, $participants, $turnOrder);
         $this->syncScene($gameId, $current, $before, $participants);
@@ -499,6 +504,7 @@ final class GameBattleMutator
      * @param int $spaceId Мир.
      * @param int $rulesRevision Ревизия.
      * @param int $expectedVersion Ожидаемая версия.
+     * @param array<mixed>|null $rolls Способы инициативы новых участников или null.
      *
      * @return list<array<string, mixed>>|null Порядок.
      *
@@ -512,6 +518,7 @@ final class GameBattleMutator
         int $spaceId,
         int $rulesRevision,
         int $expectedVersion,
+        ?array $rolls = null,
     ): ?array {
         if ($current->getStateVersion() !== $expectedVersion) {
             throw new GameBattleConflictException($current->getStateVersion());
@@ -522,7 +529,7 @@ final class GameBattleMutator
             return null;
         }
 
-        return $this->order->appendJoined($spaceId, $rulesRevision, $turnOrder, $participants);
+        return $this->order->appendJoined($spaceId, $rulesRevision, $turnOrder, $participants, $rolls);
     }
 
     /**

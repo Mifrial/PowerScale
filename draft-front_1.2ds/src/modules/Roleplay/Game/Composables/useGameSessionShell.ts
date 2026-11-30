@@ -20,9 +20,9 @@ import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase
 /** Что умеет боевая панель снаружи: открыть бросок и менять состав боя. */
 export interface GameCombatPanelHandle {
   openInitiative: (keys: CombatEntityKey[]) => void;
+  /** Открыть проверку для новых участников идущего боя. */
+  openJoinInitiative: (keys: CombatEntityKey[]) => void;
   addToBattle: (keys: CombatEntityKey[]) => Promise<boolean>;
-  /** Влить состав сцены в идущий бой: прежние места сохраняются, новые бросают. */
-  joinBattle: (keys: CombatEntityKey[]) => Promise<boolean>;
   removeFromBattle: (key: CombatEntityKey) => Promise<boolean>;
   isBattleActive: () => boolean;
 }
@@ -248,8 +248,14 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
       const keys = gameScenePlayRosterService.combatKeys(roster.roster);
 
       if (snapshot.battle !== null) {
-        const joined = await combatPanel.value?.joinBattle(keys);
-        if (joined !== true) throw new Error('Не удалось добавить участников сцены в бой');
+        const existing = new Set(combat.model.initiativeKeys);
+        const missing = keys.filter((key) => !existing.has(key));
+        if (missing.length > 0 && combatPanel.value !== null) {
+          combatPanel.value.openJoinInitiative(missing);
+
+          return;
+        }
+
         await loadScenes();
         const refreshed = scenes.value.find((item) => item.id === scene.id) ?? fresh;
         if (refreshed.status === 'preparing') {

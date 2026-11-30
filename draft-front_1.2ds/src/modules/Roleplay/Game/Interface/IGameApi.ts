@@ -82,6 +82,7 @@ import type { GamePhpSpellCastResult } from '@/modules/Roleplay/Game/Dto/GamePhp
 import type { GamePhpSpellChainDistance, GamePhpSpellChainResult } from '@/modules/Roleplay/Game/Dto/GamePhpSpellChain';
 import type { GameManualSheetRequest } from '@/modules/Roleplay/Game/Dto/GameManualSheetRequest';
 import type { GameManualSheetResult } from '@/modules/Roleplay/Game/Dto/GameManualSheetResult';
+import type { GameInitiativeRoll } from '@/modules/Roleplay/Game/Dto/GameInitiativeRoll';
 import type { GameInitiativeRollRequest } from '@/modules/Roleplay/Game/Dto/GameInitiativeRollRequest';
 import type { GameInitiativeRollResult } from '@/modules/Roleplay/Game/Dto/GameInitiativeRollResult';
 
@@ -234,7 +235,12 @@ export interface IGameApi {
   distributeLoot(lootId: number, data: DistributeLootData, signal?: AbortSignal): Promise<GameLoot>;
   deleteLoot(lootId: number, signal?: AbortSignal): Promise<void>;
   getInitiative(gameId: number, signal?: AbortSignal): Promise<GameInitiative>;
-  saveInitiative(gameId: number, data: GameInitiative, signal?: AbortSignal): Promise<GameInitiative>;
+  saveInitiative(
+    gameId: number,
+    data: GameInitiative,
+    signal?: AbortSignal,
+    rolls?: GameInitiativeRoll[],
+  ): Promise<GameInitiative>;
   rollInitiative(body: GameInitiativeRollRequest, signal?: AbortSignal): Promise<GameInitiativeRollResult>;
   getCombatOverlays(gameId: number, signal?: AbortSignal): Promise<GameCombatOverlay[]>;
   getActionModifiers(gameId: number, actorKey: CombatEntityKey, signal?: AbortSignal): Promise<GameActionModifier[]>;

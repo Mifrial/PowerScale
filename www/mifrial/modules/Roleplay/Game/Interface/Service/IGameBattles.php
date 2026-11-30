@@ -45,6 +45,7 @@ interface IGameBattles
      * @param string $idempotencyKey Ключ повтора.
      * @param array $participants Пары type/id.
      * @param int $expectedVersion Ожидаемая версия боя.
+     * @param array<mixed>|null $rolls Способы инициативы новых участников или null.
      *
      * @return array<string, mixed> Итог без листа.
      */
@@ -57,6 +58,7 @@ interface IGameBattles
         string $idempotencyKey,
         array $participants,
         int $expectedVersion,
+        ?array $rolls = null,
     ): array;
 
     /**
