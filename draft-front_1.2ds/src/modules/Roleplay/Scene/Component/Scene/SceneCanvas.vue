@@ -131,8 +131,8 @@ const emit = defineEmits<{
   pieceDrag: [actorId: number, point: ScenePoint, boardId: number];
   pieceDragEnd: [actorId: number, point: ScenePoint, boardId: number];
   pieceDragCancel: [actorId: number];
-  /** ПКМ по фигуре: выделить её, перейти к движению и поставить точку. */
-  pieceAction: [actorId: number, point: ScenePoint, boardId: number];
+  /** ПКМ по холсту: точка и фигура под курсором, если она есть. */
+  contextAction: [point: ScenePoint, boardId: number, actorId: number | null];
   level: [level: number];
   pick: [scope: 'room' | 'building', point: ScenePoint];
   building: [elementId: number];
@@ -1005,14 +1005,14 @@ function pieceDragTarget(event: PointerEvent): { point: ScenePoint; boardId: num
   return target.boardId === pieceDragBoardId ? { point: clampPoint(target.point), boardId: target.boardId } : target;
 }
 
-/** Правый клик по фигуре — быстрый переход к действию над ней. */
+/** Правый клик по холсту: действие над точкой или выделение фигуры. */
 function onContextMenu(event: MouseEvent): void {
-  const point = scenePointOf(event);
-  if (point === null) return;
-  const actor = draggableActorAt(point);
-  if (actor === null) return;
+  const target = previewTarget(event);
+  if (target === null) return;
   event.preventDefault();
-  emit('pieceAction', actor.id, point, props.board?.id ?? props.model.activeBoardId);
+  const actor = draggableActorAt(scenePointOf(event) ?? target.point);
+
+  emit('contextAction', target.point, target.boardId, actor?.id ?? null);
 }
 
 function onPointerDown(event: PointerEvent): void {

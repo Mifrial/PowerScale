@@ -495,12 +495,23 @@ function setActionMode(value: unknown): void {
   actionError.value = null;
 }
 
-/** Правый клик по токену: выделить, включить движение и поставить точку. */
-function onPieceAction(actorId: number, point: ScenePoint, boardId: number): void {
-  selectedPieceId.value = actorId;
+/**
+ * Правый клик: по ещё не выделенной фигуре — выделить и включить движение без
+ * маркера; по карте при выделенной фигуре — поставить/подтвердить точку так же,
+ * как левый клик в режиме движения.
+ */
+function onCanvasContext(point: ScenePoint, boardId: number, actorId: number | null): void {
+  if (actorId !== null && actorId !== selectedPieceId.value) {
+    selectedPieceId.value = actorId;
+    actionMode.value = 'move';
+    moveTarget.value = null;
+    actionError.value = null;
+
+    return;
+  }
+
+  if (selectedPiece.value === null) return;
   actionMode.value = 'move';
-  moveTarget.value = null;
-  actionError.value = null;
   onMovePoint(point, boardId);
 }
 
@@ -716,7 +727,7 @@ onBeforeUnmount(() => {
             :scene-style="sceneStyle"
             :interactive="false"
             :roofs-hidden="!roofVisible"
-            @piece-action="onPieceAction"
+            @context-action="onCanvasContext"
             @piece-drag-start="onPieceDragStart"
             @piece-drag="onPieceDrag"
             @piece-drag-end="onPieceDragEnd"
@@ -768,8 +779,9 @@ onBeforeUnmount(() => {
                   <v-btn value="move" prepend-icon="mdi-translate" :disabled="selectedPiece === null">Движение</v-btn>
                 </v-btn-toggle>
                 <div class="text-caption text-medium-emphasis mt-2">
-                  Правый клик по фигуре — выделить и перейти к движению. Клик по карте ставит точку, повторный по ней —
-                  подтверждает перенос. Выбор зоны вкладкой не сбрасывает фигуру.
+                  ЛКМ по фигуре — выделить; ПКМ по фигуре — выделить и включить движение. При выделенной фигуре ЛКМ или
+                  ПКМ по карте ставят точку, повторный клик по ней подтверждает перенос. Выбор зоны вкладкой не
+                  сбрасывает фигуру.
                 </div>
                 <v-alert v-if="moveTarget !== null" type="info" variant="tonal" density="compact" class="mt-2">
                   Точка: {{ moveTarget.x }}, {{ moveTarget.y }} · уровень {{ moveTarget.surfaceLevel }}
