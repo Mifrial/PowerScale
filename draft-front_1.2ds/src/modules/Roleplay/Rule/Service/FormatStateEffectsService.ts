@@ -36,6 +36,7 @@ export class FormatStateEffectsService {
   private scopeLabel(effect: Extract<StateEffect, { type: 'characteristic_modify' }>): string {
     const parts: string[] = [];
     if (effect.check_codes?.length) parts.push(`проверки: ${effect.check_codes.join(', ')}`);
+    if (effect.check_keywords?.length) parts.push(`признаки проверки: ${effect.check_keywords.join(', ')}`);
     if (effect.damage_type_codes?.length) parts.push(`урон: ${effect.damage_type_codes.join(', ')}`);
     if (effect.damage_type_groups?.length) parts.push(`группы урона: ${effect.damage_type_groups.join(', ')}`);
 

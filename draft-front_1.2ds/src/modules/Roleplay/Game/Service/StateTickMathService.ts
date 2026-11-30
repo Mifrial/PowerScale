@@ -334,9 +334,7 @@ export class StateTickMathService {
     const numeric = this.numeric(value);
     if (numeric === null) return;
     const next =
-      typeof numeric === 'number'
-        ? numeric - step.toNumber()
-        : new DimensionalNumber(numeric).subtract(step).value;
+      typeof numeric === 'number' ? numeric - step.toNumber() : new DimensionalNumber(numeric).subtract(step).value;
     if (typeof next === 'number' ? next <= 0 : next.base <= 0) {
       this.removeRow(input, working, row, operations);
 
@@ -383,6 +381,11 @@ export class StateTickMathService {
     if (!spec) throw new Error(`Тик адресует неизвестное состояние «${code}»`);
     const rows = working.fields[code]?.rows ?? [];
     const stored = rows.find((row) => row.derived !== true && typeof row.id === 'number') ?? rows[0] ?? null;
+    if (spec.aggregation === 'set') {
+      this.putSet(input, working, code, spec, value, parameters, maim, stored, operations);
+
+      return;
+    }
     if (stored === null || spec.value_type === 'flag' || (spec.aggregation !== 'sum' && spec.aggregation !== 'max')) {
       const row: CharacterStateValue = {
         stateRuleCode: code,
@@ -409,6 +412,47 @@ export class StateTickMathService {
       { value: this.clamp(next, spec), ...(parameters ? { parameters } : {}), ...(maim ? { maim } : {}) },
       operations,
     );
+  }
+
+  /** set: абсолютная замена одной строки, ноль снимает состояние. */
+  private putSet(
+    input: StateTickInput,
+    working: StateTickWorkingCopy,
+    code: string,
+    spec: StateSpec,
+    value: number | null,
+    parameters: Record<string, unknown> | null,
+    maim: StateMutation['maim'] | undefined,
+    stored: StateFieldRow | null,
+    operations: StateMutation[],
+  ): void {
+    if (value === null) return;
+    const clamped = this.clamp(value, spec);
+    if (typeof clamped !== 'number') return;
+    if (clamped === 0) {
+      if (stored !== null) this.removeRow(input, working, stored, operations);
+
+      return;
+    }
+    if (stored !== null) {
+      this.patchRow(
+        input,
+        working,
+        stored,
+        { value: clamped, ...(parameters ? { parameters } : {}), ...(maim ? { maim } : {}) },
+        operations,
+      );
+
+      return;
+    }
+    const row: CharacterStateValue = {
+      stateRuleCode: code,
+      value: clamped,
+      ...(parameters ? { parameters } : {}),
+      ...(maim ? { maim } : {}),
+    };
+    this.refresh(input, working, { ...working.version, states: [...working.version.states, row] });
+    operations.push({ kind: 'putState', stateRuleCode: code, value: clamped });
   }
 
   private patchRow(

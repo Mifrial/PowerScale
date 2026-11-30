@@ -28,6 +28,7 @@ const props = defineProps<{
   keywordIds: number[];
   spec: RuleSpec | null;
   keywordOptions: { title: string; value: number }[];
+  keywordCodeOptions?: { title: string; value: string }[];
   spaceId: number;
   rules: Rule[];
 }>();
@@ -68,6 +69,7 @@ function stateFromSpec(value: RuleSpec | null): StateSpec {
         ? {
             ...effect,
             check_codes: effect.check_codes ?? [],
+            check_keywords: effect.check_keywords ?? [],
             damage_type_codes: effect.damage_type_codes ?? [],
             damage_type_groups: effect.damage_type_groups ?? [],
           }
@@ -102,6 +104,7 @@ const aggregationOptions: { title: string; value: StateAggregation }[] = [
   { title: 'Суммируется', value: 'sum' },
   { title: 'Берётся наибольшее', value: 'max' },
   { title: 'Каждая отдельно', value: 'independent' },
+  { title: 'Заменяется последним', value: 'set' },
 ];
 const checkOptions = computed(() =>
   props.rules.filter((rule) => rule.type === 'check').map((rule) => ({ title: rule.name, value: rule.code })),
@@ -184,6 +187,7 @@ function addEffect(): void {
     characteristic_code: '',
     amount: 0,
     check_codes: [],
+    check_keywords: [],
     damage_type_codes: [],
     damage_type_groups: [],
   });
@@ -481,6 +485,20 @@ function effectTitle(effect: StateEffect): string {
                     clearable
                   />
                 </v-col>
+                <v-col cols="6">
+                  <v-autocomplete
+                    v-model="effect.check_keywords"
+                    :items="keywordCodeOptions ?? []"
+                    label="Признаки проверки (scope)"
+                    multiple
+                    chips
+                    density="compact"
+                    hide-details
+                    clearable
+                  />
+                </v-col>
+              </v-row>
+              <v-row dense>
                 <v-col cols="6">
                   <v-autocomplete
                     v-model="effect.damage_type_codes"

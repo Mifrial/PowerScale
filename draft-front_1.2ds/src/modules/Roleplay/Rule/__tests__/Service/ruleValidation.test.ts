@@ -1786,6 +1786,31 @@ describe('scoped characteristic_modify', () => {
       }),
     ]);
   });
+
+  it('отклоняет check_keywords вместе с damage-скоупом', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'keyword-effect', 'state', {
+        value_type: 'number',
+        aggregation: 'sum',
+        effects: [
+          {
+            type: 'characteristic_modify',
+            characteristic_code: 'endurance',
+            amount: 1,
+            check_keywords: ['pain'],
+            damage_type_groups: ['poison'],
+          },
+        ],
+      }),
+    ];
+
+    expect(ruleValidationService.validateScopedCharacteristicModify(rules)).toEqual([
+      expect.objectContaining({
+        ruleCode: 'keyword-effect',
+        message: 'эффект.characteristic_modify: check_keywords и damage-скоуп несовместимы',
+      }),
+    ]);
+  });
 });
 
 describe('formula validation', () => {
@@ -1951,6 +1976,24 @@ describe('validateSenseStructure', () => {
     expect(errors).toHaveLength(2);
     expect(errors.some((error) => error.ruleCode === 'missing-sense')).toBe(true);
     expect(errors.some((error) => error.ruleCode === 'negative-sense')).toBe(true);
+  });
+});
+
+describe('validateStateStructure set', () => {
+  it('set допустим только у number', () => {
+    const errors = ruleValidationService.validateStateStructure([
+      baseRule(null, 'trance', 'state', { value_type: 'flag', aggregation: 'set' }),
+    ]);
+
+    expect(errors.some((error) => error.message.includes('агрегация set только для number'))).toBe(true);
+  });
+
+  it('set у number проходит', () => {
+    const errors = ruleValidationService.validateStateStructure([
+      baseRule(null, 'trance', 'state', { value_type: 'number', aggregation: 'set', value_min: 0, value_max: 3 }),
+    ]);
+
+    expect(errors).toEqual([]);
   });
 });
 

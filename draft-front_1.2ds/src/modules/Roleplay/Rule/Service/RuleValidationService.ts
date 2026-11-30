@@ -601,6 +601,9 @@ export class RuleValidationService {
       if (spec.value_type !== 'number' && (spec.value_min != null || spec.value_max != null)) {
         fail('диапазон значения допустим только для number');
       }
+      if (spec.aggregation === 'set' && spec.value_type !== 'number') {
+        fail('агрегация set только для number');
+      }
       if (typeof spec.value_min === 'number' && typeof spec.value_max === 'number' && spec.value_min > spec.value_max) {
         fail('минимум значения больше максимума');
       }
@@ -891,16 +894,25 @@ export class RuleValidationService {
       rule: Rule,
       owner: string,
       checkCodes: string[] | undefined,
+      checkKeywords: string[] | undefined,
       damageCodes: string[] | undefined,
       groups: string[] | undefined,
     ): void => {
-      if ((checkCodes?.length ?? 0) === 0) return;
       if ((damageCodes?.length ?? 0) === 0 && (groups?.length ?? 0) === 0) return;
-      errors.push({
-        ruleCode: rule.code,
-        ruleName: rule.name,
-        message: `${owner}.characteristic_modify: check_codes и damage-скоуп несовместимы`,
-      });
+      if ((checkCodes?.length ?? 0) > 0) {
+        errors.push({
+          ruleCode: rule.code,
+          ruleName: rule.name,
+          message: `${owner}.characteristic_modify: check_codes и damage-скоуп несовместимы`,
+        });
+      }
+      if ((checkKeywords?.length ?? 0) > 0) {
+        errors.push({
+          ruleCode: rule.code,
+          ruleName: rule.name,
+          message: `${owner}.characteristic_modify: check_keywords и damage-скоуп несовместимы`,
+        });
+      }
     };
 
     for (const rule of rules) {
@@ -910,7 +922,7 @@ export class RuleValidationService {
         for (const entry of entries) {
           for (const grant of entry.grants ?? []) {
             if (grant.type === 'characteristic_modify') {
-              check(rule, 'грант', grant.check_codes, grant.damage_type_codes, grant.damage_type_groups);
+              check(rule, 'грант', grant.check_codes, undefined, grant.damage_type_codes, grant.damage_type_groups);
             }
           }
         }
@@ -919,7 +931,14 @@ export class RuleValidationService {
         const state = rule.spec as StateSpec | undefined;
         for (const effect of state?.effects ?? []) {
           if (effect.type === 'characteristic_modify') {
-            check(rule, 'эффект', effect.check_codes, effect.damage_type_codes, effect.damage_type_groups);
+            check(
+              rule,
+              'эффект',
+              effect.check_codes,
+              effect.check_keywords,
+              effect.damage_type_codes,
+              effect.damage_type_groups,
+            );
           }
         }
       }
@@ -1575,6 +1594,9 @@ export class RuleValidationService {
           }
         }
         if ('process' in ability) {
+          for (const code of ability.process?.close_state_codes ?? []) {
+            collect({ code, type: 'state' });
+          }
           for (const step of ability.process?.steps ?? []) {
             for (const cost of step.costs ?? []) {
               if (cost.resource_code) {
@@ -1624,6 +1646,27 @@ export class RuleValidationService {
             collect({ code: ref.ability_code, type: 'ability' });
           }
         }
+        if ('body_plan_code' in race && race.body_plan_code) {
+          collect({ code: race.body_plan_code, type: 'body_plan' });
+        }
+        for (const row of race.body_item_overrides ?? []) {
+          if (row?.item_code) {
+            collect({ code: row.item_code, type: 'item' });
+          }
+        }
+        break;
+      }
+
+      case 'species': {
+        const species = spec as SpeciesSpec;
+        if (species.parent_race_code) {
+          collect({ code: species.parent_race_code, type: 'species' });
+        }
+        for (const ref of species.abilities ?? []) {
+          if (ref?.ability_code) {
+            collect({ code: ref.ability_code, type: 'ability' });
+          }
+        }
         if ('body_plan_code' in species && species.body_plan_code) {
           collect({ code: species.body_plan_code, type: 'body_plan' });
         }
@@ -1640,27 +1683,6 @@ export class RuleValidationService {
         for (const item of plan.items ?? []) {
           if (item?.item_code) {
             collect({ code: item.item_code, type: 'item' });
-          }
-        }
-        break;
-      }
-
-      case 'species': {
-        const species = spec as SpeciesSpec;
-        if (species.parent_race_code) {
-          collect({ code: species.parent_race_code, type: 'species' });
-        }
-        for (const ref of species.abilities ?? []) {
-          if (ref?.ability_code) {
-            collect({ code: ref.ability_code, type: 'ability' });
-          }
-        }
-        if ('body_plan_code' in race && race.body_plan_code) {
-          collect({ code: race.body_plan_code, type: 'body_plan' });
-        }
-        for (const row of race.body_item_overrides ?? []) {
-          if (row?.item_code) {
-            collect({ code: row.item_code, type: 'item' });
           }
         }
         break;
@@ -1685,6 +1707,9 @@ export class RuleValidationService {
             collect({ code: effect.characteristic_code, type: 'characteristic' });
             for (const code of effect.check_codes ?? []) {
               collect({ code, type: 'check' });
+            }
+            for (const code of effect.check_keywords ?? []) {
+              collect({ code, type: 'keyword' });
             }
             for (const code of effect.damage_type_codes ?? []) {
               collect({ code, type: 'damage_type' });

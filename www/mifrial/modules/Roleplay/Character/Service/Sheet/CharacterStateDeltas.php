@@ -130,7 +130,7 @@ final class CharacterStateDeltas
     }
 
     /**
-     * Эффект ограничен проверками или типами урона.
+     * Эффект ограничен проверками, признаками или типами урона.
      *
      * @param CharacteristicModifyEffect $effect Эффект.
      *
@@ -139,6 +139,7 @@ final class CharacterStateDeltas
     private function isScoped(CharacteristicModifyEffect $effect): bool
     {
         return $effect->getCheckCodes() !== []
+            || $effect->getCheckKeywords() !== []
             || $effect->getDamageTypeCodes() !== []
             || $effect->getDamageTypeGroups() !== [];
     }

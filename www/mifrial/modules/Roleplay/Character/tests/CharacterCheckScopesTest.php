@@ -261,6 +261,73 @@ final class CharacterCheckScopesTest extends TestCase
     }
 
     /**
+     * characteristic_modify с check_keywords матчится по признаку проверки.
+     *
+     * @return void
+     */
+    public function testCharacteristicDeltaMatchesCheckKeyword(): void
+    {
+        $scopes = new CharacterCheckScopes();
+        $slice = $this->slice(
+            [$this->state('trance', [
+                'type' => 'characteristic_modify',
+                'characteristic_code' => 'will',
+                'amount' => 3,
+                'per_unit' => true,
+                'check_keywords' => ['pain', 'emotion', 'desire'],
+            ])],
+            [],
+            [
+                $this->check('check-pain', ['willpower', 'pain']),
+                $this->check('check-willpower', ['willpower']),
+            ],
+        );
+        $sheet = $this->sheet(['trance' => 2]);
+
+        self::assertSame(
+            ['will' => [['source' => 'trance', 'delta' => 6]]],
+            $scopes->characteristicDeltas($slice, $sheet, 'check-pain'),
+        );
+        self::assertSame([], $scopes->characteristicDeltas($slice, $sheet, 'check-willpower'));
+    }
+
+    /**
+     * check_codes и check_keywords объединяются по OR.
+     *
+     * @return void
+     */
+    public function testCharacteristicDeltaCodeOrKeyword(): void
+    {
+        $scopes = new CharacterCheckScopes();
+        $slice = $this->slice(
+            [$this->state('trance', [
+                'type' => 'characteristic_modify',
+                'characteristic_code' => 'will',
+                'amount' => 1,
+                'check_codes' => ['check-fear'],
+                'check_keywords' => ['pain'],
+            ])],
+            [],
+            [
+                $this->check('check-fear', []),
+                $this->check('check-pain', ['pain']),
+                $this->check('check-desire', ['desire']),
+            ],
+        );
+        $sheet = $this->sheet(['trance' => 1]);
+
+        self::assertSame(
+            ['will' => [['source' => 'trance', 'delta' => 1]]],
+            $scopes->characteristicDeltas($slice, $sheet, 'check-fear'),
+        );
+        self::assertSame(
+            ['will' => [['source' => 'trance', 'delta' => 1]]],
+            $scopes->characteristicDeltas($slice, $sheet, 'check-pain'),
+        );
+        self::assertSame([], $scopes->characteristicDeltas($slice, $sheet, 'check-desire'));
+    }
+
+    /**
      * Scoped-дельта переносит размер и не меняет плоский лист.
      *
      * @return void
@@ -368,12 +435,31 @@ final class CharacterCheckScopesTest extends TestCase
      *
      * @param array<int, CharacterResolvedRule> $states Состояния.
      * @param array<int, CharacterResolvedRule> $characteristics Характеристики.
+     * @param array<int, CharacterResolvedRule> $checks Проверки.
      *
      * @return CharacterRuleSlice Срез.
      */
-    private function slice(array $states, array $characteristics = []): CharacterRuleSlice
+    private function slice(array $states, array $characteristics = [], array $checks = []): CharacterRuleSlice
     {
-        return new CharacterRuleSlice(1, 1, 'world', [...$characteristics, ...$states], []);
+        return new CharacterRuleSlice(1, 1, 'world', [...$characteristics, ...$states, ...$checks], []);
+    }
+
+    /**
+     * Проверка с признаками.
+     *
+     * @param string $code Код.
+     * @param array<int, string> $keywords Признаки.
+     *
+     * @return CharacterResolvedRule Правило.
+     */
+    private function check(string $code, array $keywords): CharacterResolvedRule
+    {
+        return new CharacterResolvedRule(
+            new RuleVersionRecord(1, 1, $code, true, 'check', $code, '', [
+                'difficulty_input' => ['kind' => 'ask'],
+            ], [], [], 'needs_work', '', DateTime::now()),
+            $keywords,
+        );
     }
 
     /**

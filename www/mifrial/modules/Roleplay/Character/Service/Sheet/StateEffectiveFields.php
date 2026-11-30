@@ -857,6 +857,10 @@ final class StateEffectiveFields
      */
     private function mergedValue(int|array $current, int|array $incoming, StateSpec $spec): int|array
     {
+        if ($spec->getAggregation() === 'set') {
+            return $incoming;
+        }
+
         if (is_int($current) && is_int($incoming)) {
             return $spec->getAggregation() === 'max' ? max($current, $incoming) : $current + $incoming;
         }
@@ -911,12 +915,19 @@ final class StateEffectiveFields
             return null;
         }
 
+        $aggregation = $spec->getAggregation();
         $total = 0;
         foreach ($rows as $row) {
             $value = $row['value'] ?? 0;
-            if (is_int($value)) {
-                $total = $spec->getAggregation() === 'max' ? max($total, $value) : $total + $value;
+            if (!is_int($value)) {
+                continue;
             }
+
+            $total = match ($aggregation) {
+                'max' => max($total, $value),
+                'set' => $value,
+                default => $total + $value,
+            };
         }
 
         return $total;
@@ -949,6 +960,10 @@ final class StateEffectiveFields
                 $units = is_int($row['value'] ?? null) ? $row['value'] : 1;
                 foreach ($entry['spec']->getEffects() as $effect) {
                     if ($effect instanceof StateModifyEffect) {
+                        if ($effect->getModify()->isPerUnit() && $units === 0) {
+                            continue;
+                        }
+
                         $sources[] = [
                             'modify' => $effect->getModify(),
                             'source' => $row,

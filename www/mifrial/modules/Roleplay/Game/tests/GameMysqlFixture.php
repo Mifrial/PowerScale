@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Tests;
 
 use Mifrial\Core\Cache\Interface\Container\ICacheContainer;
+use Mifrial\Core\Cache\Interface\Service\ICacheStore;
 use Mifrial\Core\File\Schema\FileSchema;
 use Mifrial\Core\File\Table\FileTable;
-use Mifrial\Core\Cache\Interface\Service\ICacheStore;
 use Mifrial\Core\Kernel\Interface\Service\IApplication;
 use Mifrial\Core\Kernel\Service\ApplicationFactory;
 use Mifrial\Core\SmartTable\Dto\ListQuery;

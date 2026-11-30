@@ -158,6 +158,17 @@ final class StateSpecReferences
             }
         }
 
+        if (
+            $spec->getAggregation() !== ''
+            && !in_array($spec->getAggregation(), ['sum', 'max', 'independent', 'set'], true)
+        ) {
+            $messages[] = 'state.aggregation: допустимо sum/max/independent/set';
+        }
+
+        if ($spec->getAggregation() === 'set' && $spec->getValueType() !== 'number') {
+            $messages[] = 'state.aggregation: set только у number';
+        }
+
         if ($spec->getValueType() !== 'number') {
             if ($spec->getValueMin() !== null || $spec->getValueMax() !== null) {
                 $messages[] = 'state.value_min: границы допустимы только для number';
@@ -217,6 +228,7 @@ final class StateSpecReferences
                         'state.effects.characteristic_modify',
                         $effect->getCharacteristicCode(),
                         $effect->getCheckCodes(),
+                        $effect->getCheckKeywords(),
                         $effect->getDamageTypeCodes(),
                         $effect->getDamageTypeGroups(),
                         $types,
@@ -857,6 +869,14 @@ final class StateSpecReferences
     private function abilityMessages(array $spec, array $types, array $specs, array $states): array
     {
         $messages = [];
+        if (($spec['type'] ?? null) === 'process' && is_array($spec['process'] ?? null)) {
+            foreach ($this->stringList($spec['process']['close_state_codes'] ?? []) as $stateCode) {
+                if (($types[$stateCode] ?? null) !== 'state') {
+                    $messages[] = 'process.close_state_codes: состояние «' . $stateCode . '» не найдено';
+                }
+            }
+        }
+
         foreach ($this->grantsOf($spec) as $grant) {
             $type = $grant['type'] ?? null;
             if ($type === 'check_advantage') {
@@ -883,6 +903,7 @@ final class StateSpecReferences
                         'grant.characteristic_modify',
                         is_string($characteristic) ? $characteristic : '',
                         $this->stringList($grant['check_codes'] ?? []),
+                        [],
                         $this->stringList($grant['damage_type_codes'] ?? []),
                         $this->stringList($grant['damage_type_groups'] ?? []),
                         $types,
@@ -935,11 +956,12 @@ final class StateSpecReferences
     }
 
     /**
-     * Ссылки scoped characteristic_modify: характеристика, проверки, типы урона.
+     * Ссылки scoped characteristic_modify: характеристика, проверки, признаки, типы урона.
      *
      * @param string $prefix Префикс сообщения.
      * @param string $characteristicCode Характеристика.
      * @param array $checkCodes Коды проверок.
+     * @param array $checkKeywords Признаки проверок.
      * @param array $damageTypeCodes Коды типов урона.
      * @param array $damageTypeGroups Группы типов урона.
      * @param array<string, string> $types Типы.
@@ -951,6 +973,7 @@ final class StateSpecReferences
         string $prefix,
         string $characteristicCode,
         array $checkCodes,
+        array $checkKeywords,
         array $damageTypeCodes,
         array $damageTypeGroups,
         array $types,
@@ -959,6 +982,10 @@ final class StateSpecReferences
         $messages = [];
         if ($checkCodes !== [] && ($damageTypeCodes !== [] || $damageTypeGroups !== [])) {
             $messages[] = $prefix . ': check_codes и damage-скоуп несовместимы';
+        }
+
+        if ($checkKeywords !== [] && ($damageTypeCodes !== [] || $damageTypeGroups !== [])) {
+            $messages[] = $prefix . ': check_keywords и damage-скоуп несовместимы';
         }
 
         $messages = [

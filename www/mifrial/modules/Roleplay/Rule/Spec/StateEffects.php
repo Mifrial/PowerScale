@@ -74,6 +74,7 @@ final class StateEffects
                 SpecShape::stringList($row, 'check_codes'),
                 SpecShape::stringList($row, 'damage_type_codes'),
                 SpecShape::stringList($row, 'damage_type_groups'),
+                SpecShape::stringList($row, 'check_keywords'),
             ),
             'damage_over_time' => self::damage($row),
             'resource_limit_modify' => new ResourceLimitModifyEffect(

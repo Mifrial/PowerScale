@@ -104,8 +104,9 @@ final class CharacterCheckScopes
     /**
      * Scoped-дельты характеристик от состояний для проверки.
      *
-     * Эффект входит, только если его `check_codes` содержит код проверки;
-     * плоские эффекты без `check_codes` уже посчитаны в листе. Дельта ложится
+     * Эффект входит, если его `check_codes` содержит код проверки или
+     * `check_keywords` пересекается с признаками проверки (OR); плоские
+     * эффекты без обоих списков уже посчитаны в листе. Дельта ложится
      * на `characteristic_code` эффекта и операнды его формулы.
      *
      * @param CharacterRuleSlice $slice Срез ревизии.
@@ -122,6 +123,7 @@ final class CharacterCheckScopes
             return [];
         }
 
+        $keywords = $slice->findLive($checkCode)?->getKeywordCodes() ?? [];
         $raw = [];
         foreach (StateEffectiveFields::effectiveRows($sheet) as $row) {
             if (($row['suppressed'] ?? false) === true) {
@@ -142,7 +144,7 @@ final class CharacterCheckScopes
             foreach ($spec->getEffects() as $effect) {
                 if (
                     !$effect instanceof CharacteristicModifyEffect
-                    || !in_array($checkCode, $effect->getCheckCodes(), true)
+                    || !$this->matchesCharacteristic($effect, $checkCode, $keywords)
                 ) {
                     continue;
                 }
@@ -374,6 +376,36 @@ final class CharacterCheckScopes
         }
 
         return false;
+    }
+
+    /**
+     * characteristic_modify входит в проверку по коду или по признаку.
+     *
+     * Пустые `check_codes` и `check_keywords` — плоский эффект, он уже в листе.
+     * Непустой список сторону открывает; стороны объединяются по OR.
+     *
+     * @param CharacteristicModifyEffect $effect Эффект.
+     * @param string $checkCode Код проверки.
+     * @param array<int, string> $keywords Признаки проверки.
+     *
+     * @return bool true, если эффект входит.
+     */
+    private function matchesCharacteristic(
+        CharacteristicModifyEffect $effect,
+        string $checkCode,
+        array $keywords,
+    ): bool {
+        $codes = $effect->getCheckCodes();
+        $scopeKeywords = $effect->getCheckKeywords();
+        if ($codes === [] && $scopeKeywords === []) {
+            return false;
+        }
+
+        if (in_array($checkCode, $codes, true)) {
+            return true;
+        }
+
+        return $scopeKeywords !== [] && array_intersect($scopeKeywords, $keywords) !== [];
     }
 
     /**

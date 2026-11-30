@@ -13,7 +13,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 
 `doc-index.json` — машинный источник для `show.php`; целиком его не читать.
 Карточки `module-map/` — факты из кода; здесь — заявленные статусы документов.
-Документов: 415, планов: 285.
+Документов: 416, планов: 285.
 
 ## Схема статусов
 
@@ -39,7 +39,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | `old` | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
 | `promts` | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | `review` | 63 | 1 | 0 | 0 | 2 | 0 | 0 | 49 | 11 |
-| `rule` | 8 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 6 |
+| `rule` | 9 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 7 |
 | `specs` | 22 | 3 | 0 | 0 | 0 | 3 | 0 | 5 | 11 |
 | `tr` | 317 | 13 | 11 | 43 | 205 | 4 | 1 | 13 | 27 |
 | `tz` | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
@@ -69,7 +69,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | [Roleplay/RuleSpace](module-map/Roleplay/RuleSpace.md) | 8 | 0 | 0 | 8 | 0 | 0 | 6 | 3 | 0 |
 | [Roleplay/Scene](module-map/Roleplay/Scene.md) | 12 | 0 | 2 | 0 | 10 | 0 | 10 | 11 | 4 |
 | [Versioning/Space](module-map/Versioning/Space.md) | 2 | 0 | 0 | 0 | 2 | 0 | 2 | 0 | 0 |
-| — | 166 | 8 | 4 | 7 | 34 | 47 | 32 | 38 | 24 |
+| — | 167 | 8 | 4 | 7 | 34 | 48 | 32 | 38 | 24 |
 
 ## Реализация: где есть PHP и где только мок
 

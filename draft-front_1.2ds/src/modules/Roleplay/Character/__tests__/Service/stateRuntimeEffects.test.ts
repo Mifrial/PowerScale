@@ -4,6 +4,7 @@ import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { StateFields } from '@/modules/Roleplay/Character/Dto/State/StateFields';
+import type { Keyword } from '@/modules/Roleplay/Keyword/Dto/Keyword';
 
 function characteristic(code: string, formula?: string): Rule {
   return {
@@ -29,6 +30,21 @@ function state(code: string, effects: StateSpec['effects']): Rule {
     description: '',
     spaceId: 1,
     spec: { value_type: 'number', aggregation: 'sum', effects },
+    createdAt: 0,
+  };
+}
+
+function check(code: string, keywordIds: number[] = []): Rule {
+  return {
+    mechanics: [],
+    id: null,
+    code,
+    type: 'check',
+    name: code,
+    description: '',
+    spaceId: 1,
+    spec: { type: 'check', difficulty_input: { kind: 'ask' }, allowed_modes: 'both' },
+    keywordIds,
     createdAt: 0,
   };
 }
@@ -201,12 +217,7 @@ describe('stateRuntimeEffectsService scoped characteristic_modify', () => {
     const version = versionOf([{ stateRuleCode: 'focus', value: 1 }]);
 
     expect(
-      stateRuntimeEffectsService.checkCharacteristicModifiersFromStates(
-        version,
-        rules,
-        'willpower-check',
-        'willpower',
-      ),
+      stateRuntimeEffectsService.checkCharacteristicModifiersFromStates(version, rules, 'willpower-check', 'willpower'),
     ).toEqual([
       {
         source_code: 'focus',
@@ -217,6 +228,46 @@ describe('stateRuntimeEffectsService scoped characteristic_modify', () => {
     ]);
     expect(
       stateRuntimeEffectsService.checkCharacteristicModifiersFromStates(version, rules, 'other-check', 'willpower'),
+    ).toEqual([]);
+  });
+
+  it('check_keywords матчит проверку по признакам', () => {
+    const pain: Keyword = { id: 235, code: 'pain', name: 'Боль', description: '', active: true };
+    const emotion: Keyword = { id: 236, code: 'emotion', name: 'Эмоции', description: '', active: true };
+    const rules = [
+      characteristic('willpower'),
+      state('trance', [
+        {
+          type: 'characteristic_modify',
+          characteristic_code: 'willpower',
+          amount: 3,
+          per_unit: true,
+          check_keywords: ['pain'],
+        },
+      ]),
+      check('check-pain', [235]),
+      check('check-fear', [236]),
+    ];
+    const version = versionOf([{ stateRuleCode: 'trance', value: 2 }]);
+
+    expect(
+      stateRuntimeEffectsService.checkCharacteristicModifiersFromStates(version, rules, 'check-pain', 'willpower', [
+        pain,
+        emotion,
+      ]),
+    ).toEqual([
+      {
+        source_code: 'trance',
+        source_label: 'Состояние (trance)',
+        delta: 6,
+        target_code: 'willpower',
+      },
+    ]);
+    expect(
+      stateRuntimeEffectsService.checkCharacteristicModifiersFromStates(version, rules, 'check-fear', 'willpower', [
+        pain,
+        emotion,
+      ]),
     ).toEqual([]);
   });
 

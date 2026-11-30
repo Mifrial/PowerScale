@@ -2,10 +2,7 @@ import type { AbilitySpecBase } from '@/modules/Roleplay/Rule/Dto/Ability/Abilit
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
-import {
-  MAIM_THRESHOLD_DEFAULTS,
-  MAIM_THRESHOLD_KEYS,
-} from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
+import { MAIM_THRESHOLD_DEFAULTS, MAIM_THRESHOLD_KEYS } from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
 import type { MaimThresholdKey, MaimThresholds } from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
 import { raceSpecService } from '@/modules/Roleplay/Rule/init';
 

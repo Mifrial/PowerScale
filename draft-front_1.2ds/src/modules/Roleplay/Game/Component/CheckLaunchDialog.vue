@@ -599,6 +599,7 @@ function poolSpec(
           props.rules,
           checkCode.value,
           code,
+          keywords.value,
         ),
         ...abilityCheckAdvantagesService.checkCharacteristicModifiersFromAbilities(
           version,

@@ -28,6 +28,7 @@ const aggregationLabels: Record<StateSpec['aggregation'], string> = {
   sum: 'повторы суммируются',
   max: 'берётся наибольшее',
   independent: 'повторы действуют отдельно',
+  set: 'заменяется последним',
 };
 
 function nameByCode(code: string): string {

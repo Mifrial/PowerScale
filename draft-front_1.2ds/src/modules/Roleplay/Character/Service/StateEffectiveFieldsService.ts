@@ -190,6 +190,7 @@ export class StateEffectiveFieldsService {
         const units = typeof row.value === 'number' ? row.value : 1;
         for (const effect of group.spec.effects ?? []) {
           if (effect.type !== 'state_modify') continue;
+          if (effect.per_unit === true && units === 0) continue;
           sources.push({ modify: effect, row, units, parameters: {} });
         }
       }
@@ -376,6 +377,7 @@ export class StateEffectiveFieldsService {
   }
 
   private mergedValue(current: FieldValue, incoming: FieldValue, spec: StateSpec): FieldValue {
+    if (spec.aggregation === 'set') return incoming;
     if (typeof current === 'number' && typeof incoming === 'number') {
       return spec.aggregation === 'max' ? Math.max(current, incoming) : current + incoming;
     }
@@ -400,7 +402,8 @@ export class StateEffectiveFieldsService {
     let total = 0;
     for (const row of rows) {
       if (typeof row.value !== 'number') continue;
-      total = spec.aggregation === 'max' ? Math.max(total, row.value) : total + row.value;
+      if (spec.aggregation === 'set') total = row.value;
+      else total = spec.aggregation === 'max' ? Math.max(total, row.value) : total + row.value;
     }
 
     return total;

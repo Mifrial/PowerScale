@@ -63,6 +63,50 @@ final class StateEffectiveFieldsTest extends TestCase
     }
 
     /**
+     * set берёт последнюю строку, а не сумму.
+     *
+     * @return void
+     */
+    public function testSetTakesLastRow(): void
+    {
+        $fields = $this->fields(
+            [$this->state('trance', ['aggregation' => 'set', 'value_min' => 0, 'value_max' => 3])],
+            ['states' => [
+                ['stateRuleCode' => 'trance', 'value' => 1, 'id' => 1],
+                ['stateRuleCode' => 'trance', 'value' => 3, 'id' => 2],
+            ]],
+        );
+
+        self::assertSame(3, $fields['trance']['total']);
+        self::assertCount(1, $fields['trance']['rows']);
+        self::assertSame(3, $fields['trance']['rows'][0]['value']);
+    }
+
+    /**
+     * per_unit от нулевого источника не трогает цель.
+     *
+     * @return void
+     */
+    public function testPerUnitZeroSourceIsNoOp(): void
+    {
+        $fields = $this->fields(
+            [
+                $this->state('target', ['aggregation' => 'sum']),
+                $this->state('source', ['aggregation' => 'set'], [
+                    ['type' => 'state_modify', 'target_state_code' => 'target', 'target' => 'value',
+                        'operation' => 'multiply', 'value' => ['type' => 'fixed', 'value' => 3], 'per_unit' => true],
+                ]),
+            ],
+            ['states' => [
+                ['stateRuleCode' => 'target', 'value' => 2, 'id' => 1],
+                ['stateRuleCode' => 'source', 'value' => 0, 'id' => 2],
+            ]],
+        );
+
+        self::assertSame(2, $fields['target']['total']);
+    }
+
+    /**
      * Границы клампят и строку, и агрегат.
      *
      * @return void

@@ -286,8 +286,7 @@ export class CharacterEditorService {
       if (rule.type !== 'ability' || existingRuleIds.has(rule.code)) continue;
       const spec = rule.spec as AbilitySpec | undefined;
       if (!spec || spec.type === 'group') continue;
-      const isAutomaticZone =
-        Object.values(spec.zones ?? {}).find((cost) => cost?.kind === 'automatic') !== undefined;
+      const isAutomaticZone = Object.values(spec.zones ?? {}).find((cost) => cost?.kind === 'automatic') !== undefined;
       const isRacialAutomatic =
         racialAutomaticCodes.has(rule.code) &&
         (spec.type === 'action' || spec.type === 'process' || spec.type === 'spell');

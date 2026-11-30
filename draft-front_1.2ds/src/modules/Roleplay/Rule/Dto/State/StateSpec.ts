@@ -6,7 +6,7 @@ import type { MaimThresholds } from '@/modules/Roleplay/Rule/Dto/State/MaimThres
 export type StateValueType = 'flag' | 'number' | 'dimensional';
 
 /** Как объединяются повторы одного правила в списке состояний персонажа. */
-export type StateAggregation = 'sum' | 'max' | 'independent';
+export type StateAggregation = 'sum' | 'max' | 'independent' | 'set';
 
 /**
  * Спека состояния (type='state'): как хранится текущее значение на персонаже
@@ -27,6 +27,7 @@ export interface StateSpec {
    * sum        — значения суммируются (Горение)
    * max        — берётся наибольшее (Слабость)
    * independent— каждая запись действует отдельно (Раны, каждая со своим значением)
+   * set        — последнее применение заменяет значение (стадия Транса)
    */
   aggregation: StateAggregation;
   /**

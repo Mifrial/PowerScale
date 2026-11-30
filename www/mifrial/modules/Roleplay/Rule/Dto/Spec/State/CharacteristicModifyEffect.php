@@ -18,6 +18,7 @@ final class CharacteristicModifyEffect implements StateEffect
      * @param array<int, string> $checkCodes Коды проверок.
      * @param array<int, string> $damageTypeCodes Коды типов урона.
      * @param array<int, string> $damageTypeGroups Группы типов урона.
+     * @param array<int, string> $checkKeywords Признаки проверок.
      *
      * @return void
      */
@@ -28,6 +29,7 @@ final class CharacteristicModifyEffect implements StateEffect
         private readonly array $checkCodes = [],
         private readonly array $damageTypeCodes = [],
         private readonly array $damageTypeGroups = [],
+        private readonly array $checkKeywords = [],
     ) {
     }
 
@@ -99,5 +101,15 @@ final class CharacteristicModifyEffect implements StateEffect
     public function getDamageTypeGroups(): array
     {
         return $this->damageTypeGroups;
+    }
+
+    /**
+     * Признаки проверок.
+     *
+     * @return array<int, string> Значение.
+     */
+    public function getCheckKeywords(): array
+    {
+        return $this->checkKeywords;
     }
 }

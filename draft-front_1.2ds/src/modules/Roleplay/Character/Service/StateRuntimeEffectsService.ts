@@ -16,6 +16,7 @@ import { stateEffectiveFieldsService } from '@/modules/Roleplay/Character/Servic
 import type { AdvantageModifier } from '@/modules/Roleplay/Rule/Dto/AdvantageModifier';
 import type { CharacteristicScopeModifier } from '@/modules/Roleplay/Character/Dto/CharacteristicScopeModifier';
 import type { CharacteristicSpec } from '@/modules/Roleplay/Rule/Dto/CharacteristicSpec';
+import type { Keyword } from '@/modules/Roleplay/Keyword/Dto/Keyword';
 
 type SourceDelta = { source_code: string | null; delta: number };
 
@@ -32,17 +33,20 @@ export class StateRuntimeEffectsService {
   /**
    * Scoped-дельты характеристик от состояний для проверки.
    *
-   * Входят только эффекты с `check_codes`, содержащими код проверки; плоские
-   * эффекты уже посчитаны в листе. Дельта адресует `characteristic_code`
-   * эффекта и операнды его формулы.
+   * Входят только эффекты с `check_codes`, содержащими код проверки, или с
+   * `check_keywords`, пересекающимися с признаками проверки; плоские эффекты
+   * уже посчитаны в листе. Дельта адресует `characteristic_code` эффекта и
+   * операнды его формулы.
    */
   checkCharacteristicModifiersFromStates(
     version: CharacterVersion | null | undefined,
     rules: Rule[],
     checkCode: string,
     characteristicCode: string,
+    keywords: readonly Keyword[] = [],
   ): CharacteristicScopeModifier[] {
     if (!version) return [];
+    const checkKeywords = this.checkKeywordCodes(rules, checkCode, keywords);
     const entries = new Map<string, AdvantageModifier[]>();
     for (const state of this.effectiveStates(version, rules)) {
       const rule = this.ruleByCode(rules, state.stateRuleCode);
@@ -50,7 +54,11 @@ export class StateRuntimeEffectsService {
       if (!rule || !spec) continue;
       const magnitude = this.stateMagnitude(state, spec);
       for (const effect of spec.effects ?? []) {
-        if (effect.type !== 'characteristic_modify' || !effect.check_codes?.includes(checkCode)) continue;
+        if (
+          effect.type !== 'characteristic_modify' ||
+          !this.matchesCharacteristicScope(effect, checkCode, checkKeywords)
+        )
+          continue;
         const delta = this.scaledAmount(effect, magnitude);
         if (!delta) continue;
         const targets = this.derivedCharacteristics.targetCodes(effect.characteristic_code, rules);
@@ -319,6 +327,32 @@ export class StateRuntimeEffectsService {
     );
   }
 
+  /** Признаки проверки кодами через каталог признаков. */
+  private checkKeywordCodes(rules: Rule[], checkCode: string, keywords: readonly Keyword[]): string[] {
+    const rule = rules.find((entry) => entry.code === checkCode && entry.type === 'check');
+    const ids = rule?.keywordIds ?? [];
+    if (ids.length === 0 || keywords.length === 0) return [];
+
+    return keywords.filter((keyword) => ids.includes(keyword.id)).map((keyword) => keyword.code);
+  }
+
+  /**
+   * characteristic_modify входит по коду или по признаку; стороны — OR.
+   * Пустые оба списка — плоский эффект, уже в листе.
+   */
+  private matchesCharacteristicScope(
+    effect: { check_codes?: string[]; check_keywords?: string[] },
+    checkCode: string,
+    checkKeywords: readonly string[],
+  ): boolean {
+    const codes = effect.check_codes ?? [];
+    const scopeKeywords = effect.check_keywords ?? [];
+    if (codes.length === 0 && scopeKeywords.length === 0) return false;
+    if (codes.includes(checkCode)) return true;
+
+    return scopeKeywords.some((code) => checkKeywords.includes(code));
+  }
+
   /** Эффективные строки листа: проекция `stateFields`, иначе сырые states. */
   private effectiveStates(version: CharacterVersion, rules: Rule[]): CharacterStateValue[] {
     const fields =
@@ -412,6 +446,7 @@ export class StateRuntimeEffectsService {
     if (effect.type === 'characteristic_modify') {
       const scoped =
         (effect.check_codes?.length ?? 0) > 0 ||
+        (effect.check_keywords?.length ?? 0) > 0 ||
         (effect.damage_type_codes?.length ?? 0) > 0 ||
         (effect.damage_type_groups?.length ?? 0) > 0;
       if (scoped) return;

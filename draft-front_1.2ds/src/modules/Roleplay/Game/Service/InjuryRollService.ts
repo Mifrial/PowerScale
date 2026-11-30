@@ -210,7 +210,9 @@ export class InjuryRollService {
     const rating = rolled.totalSuccesses - difficulty;
     const passed = rating >= 0;
     const strength = passed ? 0 : -rating;
-    const flags = passed ? { permanent: false, lethal: false, disfiguring: false } : this.flagsOf(rolled.adjustedRolls, thresholds);
+    const flags = passed
+      ? { permanent: false, lethal: false, disfiguring: false }
+      : this.flagsOf(rolled.adjustedRolls, thresholds);
     let heal: InjuryHealRoll | undefined;
     if (!flags.permanent && strength > 0) {
       const spec = this.healSpec(strength);

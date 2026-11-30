@@ -33,14 +33,14 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 415,
+        "documents": 416,
         "plans": 285,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
             "promts": 2,
             "review": 63,
-            "rule": 8,
+            "rule": 9,
             "specs": 22,
             "tr": 317,
             "tz": 2
@@ -59,7 +59,7 @@
                 "ПЛАН": 1
             },
             "rule": {
-                "нет": 6,
+                "нет": 7,
                 "СНИМОК": 1,
                 "В РАБОТЕ": 1
             },
@@ -86,7 +86,7 @@
         },
         "byState": {
             "СНИМОК": 70,
-            "нет": 58,
+            "нет": 59,
             "СДЕЛАНО": 207,
             "ПЛАН": 17,
             "В РАБОТЕ": 12,
@@ -337,10 +337,10 @@
             }
         },
         "—": {
-            "docs": 166,
+            "docs": 167,
             "state": {
                 "СНИМОК": 62,
-                "нет": 47,
+                "нет": 48,
                 "СДЕЛАНО": 34,
                 "ПЛАН": 8,
                 "В РАБОТЕ": 4,
@@ -1685,6 +1685,24 @@
             "date": null,
             "bytes": 18434,
             "lines": 267,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/rule/race/draconic/groghaar/[AI] Дракониды/AI.md",
+            "title": "Дракониды — старый профиль (перевод `AI.html`)",
+            "zone": "rule",
+            "kind": "rule",
+            "state": null,
+            "stateSource": "none",
+            "statusRaw": "",
+            "layers": [],
+            "basis": null,
+            "date": null,
+            "bytes": 23247,
+            "lines": 118,
             "modules": [],
             "linksCount": 0,
             "brokenLinks": [],
@@ -3973,8 +3991,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-28",
-            "bytes": 54111,
-            "lines": 813,
+            "bytes": 57524,
+            "lines": 845,
             "modules": [
                 "Roleplay/Game"
             ],

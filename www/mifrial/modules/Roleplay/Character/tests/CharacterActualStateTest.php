@@ -58,6 +58,106 @@ final class CharacterActualStateTest extends TestCase
     }
 
     /**
+     * set заменяет значение в единственной строке, id сохраняется.
+     *
+     * @return void
+     */
+    public function testPutSetReplacesValueInOneRow(): void
+    {
+        $mutations = $this->mutations($this->slice([
+            $this->state('trance', 'number', ['aggregation' => 'set', 'value_min' => 0, 'value_max' => 3]),
+        ]));
+        $first = $mutations->applyToDocument(1, 1, [], [], [
+            ['kind' => 'putState', 'stateRuleCode' => 'trance', 'value' => 1],
+        ]);
+        $second = $mutations->applyToDocument(1, 1, [], $first['sheet'], [
+            ['kind' => 'putState', 'stateRuleCode' => 'trance', 'value' => 3],
+        ]);
+
+        self::assertSame([
+            ['stateRuleCode' => 'trance', 'value' => 3, 'id' => 1],
+        ], $second['sheet']['states']);
+    }
+
+    /**
+     * Ноль для set снимает состояние, соседние строки остаются.
+     *
+     * @return void
+     */
+    public function testPutSetZeroRemovesState(): void
+    {
+        $mutations = $this->mutations($this->slice([
+            $this->state('trance', 'number', ['aggregation' => 'set', 'value_min' => 0, 'value_max' => 3]),
+            $this->state('tired', 'flag'),
+        ]));
+        $created = $mutations->applyToDocument(1, 1, [], [], [
+            ['kind' => 'putState', 'stateRuleCode' => 'trance', 'value' => 2],
+            ['kind' => 'putState', 'stateRuleCode' => 'tired'],
+        ]);
+        $removed = $mutations->applyToDocument(1, 1, [], $created['sheet'], [
+            ['kind' => 'putState', 'stateRuleCode' => 'trance', 'value' => 0],
+        ]);
+
+        self::assertSame([
+            ['stateRuleCode' => 'tired', 'id' => 2],
+        ], $removed['sheet']['states']);
+    }
+
+    /**
+     * set схлопывает старые дубли строк в одну.
+     *
+     * @return void
+     */
+    public function testPutSetCollapsesDuplicateRows(): void
+    {
+        $mutations = $this->mutations($this->slice([
+            $this->state('trance', 'number', ['aggregation' => 'set', 'value_max' => 3]),
+        ]));
+        $patched = $mutations->applyToDocument(1, 1, [], [
+            'states' => [
+                ['stateRuleCode' => 'trance', 'value' => 1, 'id' => 1],
+                ['stateRuleCode' => 'trance', 'value' => 2, 'id' => 2],
+            ],
+        ], [
+            ['kind' => 'putState', 'stateRuleCode' => 'trance', 'value' => 3],
+        ]);
+
+        self::assertSame([
+            ['stateRuleCode' => 'trance', 'value' => 3, 'id' => 1],
+        ], $patched['sheet']['states']);
+    }
+
+    /**
+     * patchState нулём снимает set-строку, ненулевой схлопывает дубли.
+     *
+     * @return void
+     */
+    public function testPatchSetZeroRemovesAndValueCollapses(): void
+    {
+        $slice = $this->slice([
+            $this->state('trance', 'number', ['aggregation' => 'set', 'value_max' => 3]),
+        ]);
+        $mutations = $this->mutations($slice);
+        $sheet = [
+            'states' => [
+                ['stateRuleCode' => 'trance', 'value' => 1, 'id' => 1],
+                ['stateRuleCode' => 'trance', 'value' => 2, 'id' => 2],
+            ],
+        ];
+        $collapsed = $mutations->applyToDocument(1, 1, [], $sheet, [
+            ['kind' => 'patchState', 'id' => 2, 'value' => 3],
+        ]);
+        $removed = $mutations->applyToDocument(1, 1, [], $collapsed['sheet'], [
+            ['kind' => 'patchState', 'id' => 2, 'value' => 0],
+        ]);
+
+        self::assertSame([
+            ['stateRuleCode' => 'trance', 'value' => 3, 'id' => 2],
+        ], $collapsed['sheet']['states']);
+        self::assertSame([], $removed['sheet']['states']);
+    }
+
+    /**
      * Привязка к источнику сохраняется в строке состояния.
      *
      * @return void

@@ -89,6 +89,7 @@ const baseLoaded = ref<string | null>(null);
 
 const mechanicOptions = ref<{ title: string; value: number }[]>([]);
 const keywordOptions = computed(() => keywords.value.map((t) => ({ title: t.name, value: t.id })));
+const keywordCodeOptions = computed(() => keywords.value.map((t) => ({ title: t.name, value: t.code })));
 const keywordCodeById = computed(() => new Map(keywords.value.map((k) => [k.id, k.code])));
 const modifierTypeOptions = computed(() =>
   ruleHost.value.effectiveRules
@@ -481,6 +482,7 @@ async function save() {
             v-model:spec="spec"
             :mechanic-options="mechanicOptions"
             :keyword-options="keywordOptions"
+            :keyword-code-options="keywordCodeOptions"
             :space-id="spaceId"
             :rules="ruleHost.effectiveRules"
           />

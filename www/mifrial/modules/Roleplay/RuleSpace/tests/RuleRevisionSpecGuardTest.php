@@ -162,6 +162,76 @@ final class RuleRevisionSpecGuardTest extends TestCase
     }
 
     /**
+     * set допустим только у number.
+     *
+     * @return void
+     */
+    public function testSetAggregationOnlyForNumber(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('trance', new RuleVersionBody('state', 'Trance', '', [
+                    'value_type' => 'flag',
+                    'aggregation' => 'set',
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('set on flag must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            self::assertSame('trance', $exception->getErrorDetails()['problems'][0]['ruleCode']);
+            self::assertSame(
+                ['state.aggregation: set только у number'],
+                $exception->getErrorDetails()['problems'][0]['messages'],
+            );
+        }
+    }
+
+    /**
+     * Неизвестная агрегация не публикуется.
+     *
+     * @return void
+     */
+    public function testUnknownAggregationRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('trance', new RuleVersionBody('state', 'Trance', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'last',
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('unknown aggregation must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            self::assertSame('trance', $exception->getErrorDetails()['problems'][0]['ruleCode']);
+            self::assertSame(
+                ['state.aggregation: допустимо sum/max/independent/set'],
+                $exception->getErrorDetails()['problems'][0]['messages'],
+            );
+        }
+    }
+
+    /**
+     * set на number с границами публикуется.
+     *
+     * @return void
+     */
+    public function testSetAggregationOnNumberPasses(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        $guard->assertEntries(1, [
+            RuleCommitEntry::put('trance', new RuleVersionBody('state', 'Trance', '', [
+                'value_type' => 'number',
+                'aggregation' => 'set',
+                'value_min' => 0,
+                'value_max' => 3,
+            ], [], [], 'needs_work')),
+        ], null);
+
+        self::assertTrue(true);
+    }
+
+    /**
      * Броня со скалярным resistance_slots не публикуется.
      *
      * @return void
@@ -856,6 +926,69 @@ final class RuleRevisionSpecGuardTest extends TestCase
                 $messages,
             );
         }
+    }
+
+    /**
+     * check_keywords и damage-скоуп несовместимы.
+     *
+     * @return void
+     */
+    public function testCheckKeywordsWithDamageScopeRejects(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        try {
+            $guard->assertEntries(1, [
+                RuleCommitEntry::put('fatigue', new RuleVersionBody('characteristic', 'Fatigue', '', [], [], [], 'needs_work')),
+                RuleCommitEntry::put('scoped', new RuleVersionBody('state', 'Scoped', '', [
+                    'value_type' => 'number',
+                    'aggregation' => 'sum',
+                    'effects' => [[
+                        'type' => 'characteristic_modify',
+                        'characteristic_code' => 'fatigue',
+                        'amount' => 1,
+                        'check_keywords' => ['pain'],
+                        'damage_type_codes' => ['slash'],
+                    ]],
+                ], [], [], 'needs_work')),
+            ], null);
+            self::fail('check_keywords with damage scope must reject');
+        } catch (RuleSpaceSpecRejectedException $exception) {
+            $messages = [];
+            foreach ($exception->getErrorDetails()['problems'] as $problem) {
+                $messages = [...$messages, ...$problem['messages']];
+            }
+
+            self::assertContains(
+                'state.effects.characteristic_modify: check_keywords и damage-скоуп несовместимы',
+                $messages,
+            );
+        }
+    }
+
+    /**
+     * check_keywords без damage-скоупа публикуется: каталог признаков здесь не читается.
+     *
+     * @return void
+     */
+    public function testCheckKeywordsOnlyPasses(): void
+    {
+        $guard = new RuleRevisionSpecGuard($this->createMock(IRules::class));
+        $guard->assertEntries(1, [
+            RuleCommitEntry::put('willpower', new RuleVersionBody('characteristic', 'Willpower', '', [], [], [], 'needs_work')),
+            RuleCommitEntry::put('trance', new RuleVersionBody('state', 'Trance', '', [
+                'value_type' => 'number',
+                'aggregation' => 'set',
+                'effects' => [[
+                    'type' => 'characteristic_modify',
+                    'characteristic_code' => 'willpower',
+                    'amount' => 3,
+                    'per_unit' => true,
+                    'check_keywords' => ['pain', 'emotion', 'desire'],
+                ]],
+            ], [], [], 'needs_work')),
+        ], null);
+
+        self::assertTrue(true);
     }
 
     /**

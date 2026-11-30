@@ -9,8 +9,19 @@ const props = defineProps<{
 
 const open = ref(false);
 
+const aggregationLabels: Record<string, string> = {
+  sum: 'сумма',
+  max: 'наибольшее',
+  independent: 'независимо',
+  set: 'последнее',
+};
+
 function label(): string {
   return props.state.name;
+}
+
+function aggregationLabel(): string {
+  return aggregationLabels[props.state.aggregation] ?? props.state.aggregation;
 }
 </script>
 
@@ -47,7 +58,7 @@ function label(): string {
           class="d-flex align-center justify-space-between py-1 text-body-2"
         >
           <span class="text-medium-emphasis">Объединение</span>
-          <span class="font-weight-medium">{{ state.aggregation }}</span>
+          <span class="font-weight-medium">{{ aggregationLabel() }}</span>
         </div>
         <div v-if="state.dotLabel" class="py-1">
           <div class="text-medium-emphasis text-body-2">Профиль урона</div>

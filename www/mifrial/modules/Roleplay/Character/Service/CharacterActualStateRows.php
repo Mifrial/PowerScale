@@ -246,6 +246,10 @@ final class CharacterActualStateRows
 
         $row = $this->row($code, $operation, $spec);
         $aggregation = $spec->getAggregation();
+        if ($aggregation === 'set') {
+            return $this->putUnique($sheet, $rows, $code, $row, $operation, $spec);
+        }
+
         $index = ($aggregation === 'sum' || $aggregation === 'max') ? $this->firstRow($rows, $code) : null;
         if ($index !== null) {
             $existing = $rows[$index];
@@ -283,6 +287,79 @@ final class CharacterActualStateRows
         $sheet['states'] = $rows;
 
         return $sheet;
+    }
+
+    /**
+     * putState для set: значение заменяет строку, ноль снимает состояние.
+     *
+     * @param array<string, mixed> $sheet Снимок.
+     * @param array<int, mixed> $rows Строки листа.
+     * @param string $code Код.
+     * @param array<string, mixed> $row Новая строка.
+     * @param array $operation Операция.
+     * @param StateSpec $spec Карточка.
+     *
+     * @return array<string, mixed> Sheet.
+     *
+     * @throws CharacterInvalidException Если параметры неверны.
+     */
+    private function putUnique(
+        array $sheet,
+        array $rows,
+        string $code,
+        array $row,
+        array $operation,
+        StateSpec $spec,
+    ): array {
+        $index = $this->firstRow($rows, $code);
+        $existing = $index === null ? null : $rows[$index];
+        $existingId = is_array($existing) ? ($existing['id'] ?? null) : null;
+        $row['id'] = is_int($existingId) && $existingId >= 1 ? $existingId : $this->nextId($rows);
+        $row = $this->withParameters(
+            $row,
+            $operation['parameters'] ?? null,
+            $spec,
+            is_array($existing['parameters'] ?? null) ? $existing['parameters'] : [],
+            $index === null,
+        );
+
+        $value = $row['value'] ?? null;
+        $sheet['states'] = $this->replaceCodeRows($rows, $code, $row, is_int($value) && $value === 0);
+
+        return $sheet;
+    }
+
+    /**
+     * Одна строка кода: замена на месте первой, дубли удаляются; drop снимает.
+     *
+     * @param array<int, mixed> $rows Строки.
+     * @param string $code Код.
+     * @param array<string, mixed> $row Новая строка.
+     * @param bool $drop true — снять состояние.
+     *
+     * @return array<int, mixed> Строки.
+     */
+    private function replaceCodeRows(array $rows, string $code, array $row, bool $drop): array
+    {
+        $result = [];
+        $placed = false;
+        foreach ($rows as $existing) {
+            if (!is_array($existing) || ($existing['stateRuleCode'] ?? null) !== $code) {
+                $result[] = $existing;
+                continue;
+            }
+
+            if (!$drop && !$placed) {
+                $result[] = $row;
+                $placed = true;
+            }
+        }
+
+        if (!$drop && !$placed) {
+            $result[] = $row;
+        }
+
+        return $result;
     }
 
     /**
@@ -1149,6 +1226,16 @@ final class CharacterActualStateRows
             $existingParameters,
             false,
         );
+
+        if ($spec->getAggregation() === 'set') {
+            $value = $rows[$index]['value'] ?? null;
+            $rows = $this->replaceCodeRows(
+                $rows,
+                $code,
+                $rows[$index],
+                is_int($value) && $value === 0,
+            );
+        }
 
         $sheet['states'] = $rows;
 
