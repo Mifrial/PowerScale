@@ -3,6 +3,7 @@ import { useRouter } from 'vue-router';
 import { useCurrentUser } from '@/modules/Core/User/init';
 import { getGameApi, getGameSceneApi } from '@/modules/Roleplay/Game/init';
 import { gameAccessService } from '@/modules/Roleplay/Game/Service/Instance/gameAccessService';
+import { gameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayRosterService';
 import { useGameCombatPanel } from '@/modules/Roleplay/Game/Composables/useGameCombatPanel';
 import { useGameChatPanel } from '@/modules/Roleplay/Game/Composables/useGameChatPanel';
 import { useGameSessionCommands } from '@/modules/Roleplay/Game/Composables/useGameSessionCommands';
@@ -20,6 +21,8 @@ import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase
 export interface GameCombatPanelHandle {
   openInitiative: (keys: CombatEntityKey[]) => void;
   addToBattle: (keys: CombatEntityKey[]) => Promise<boolean>;
+  /** Влить состав сцены в идущий бой: прежние места сохраняются, новые бросают. */
+  joinBattle: (keys: CombatEntityKey[]) => Promise<boolean>;
   removeFromBattle: (key: CombatEntityKey) => Promise<boolean>;
   isBattleActive: () => boolean;
 }
@@ -241,15 +244,23 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
       }
       const fresh = scenes.value.find((item) => item.id === scene.id) ?? scene;
       const snapshot = await getGameApi().getGameStateSnapshot(gameId.value);
+      const roster = await getGameSceneApi().getRoster(scene.id);
+      const keys = gameScenePlayRosterService.combatKeys(roster.roster);
+
       if (snapshot.battle !== null) {
-        await setScenePhase(fresh, 'active');
+        const joined = await combatPanel.value?.joinBattle(keys);
+        if (joined !== true) throw new Error('Не удалось добавить участников сцены в бой');
+        await loadScenes();
+        const refreshed = scenes.value.find((item) => item.id === scene.id) ?? fresh;
+        if (refreshed.status === 'preparing') {
+          await setScenePhase(refreshed, 'active');
+        } else {
+          await sceneWorkspace.value?.reload();
+        }
 
         return;
       }
-      const roster = await getGameSceneApi().getRoster(scene.id);
-      const keys = roster.roster
-        .filter((piece) => piece.pieceKind === 'character' && piece.actorId !== null)
-        .map((piece) => `character:${piece.actorId}` as CombatEntityKey);
+
       if (combatPanel.value === null) return;
       combatPanel.value.openInitiative(keys);
     } catch {

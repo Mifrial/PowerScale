@@ -36,6 +36,7 @@ import { combatCardModelService } from '@/modules/Roleplay/Game/Service/Instance
 import { gamePhpMode } from '@/modules/Roleplay/Game/Service/Instance/gamePhpMode';
 import { gameInitiativeSpecService } from '@/modules/Roleplay/Game/Service/Instance/gameInitiativeSpecService';
 import { gameInitiativeLaunchService } from '@/modules/Roleplay/Game/Service/Instance/gameInitiativeLaunchService';
+import { initiativeCandidateService } from '@/modules/Roleplay/Game/Service/Instance/initiativeCandidateService';
 import { gameInitiativeSheetPreviewService } from '@/modules/Roleplay/Game/Service/Instance/gameInitiativeSheetPreviewService';
 import { characterHttpViewService } from '@/modules/Roleplay/Character/init';
 import type { SpawnBestiaryData } from '@/modules/Roleplay/Game/Dto/SpawnBestiaryData';
@@ -213,6 +214,23 @@ function defaultSelectedIds(): string[] {
     .map((candidate) => candidate.entityKey);
 }
 
+/**
+ * Предзаполненный состав приходит и НПС, которых автокомплит не перечисляет:
+ * без кандидата строка броска для них не создастся.
+ */
+function seedPreselectedCandidates(): void {
+  const seeded = initiativeCandidateService.preselected(
+    (props.preselectKeys ?? []) as CombatEntityKey[],
+    props.characters,
+    props.npcs,
+  );
+  for (const candidate of seeded) {
+    if (!candidateSummaries.value.some((item) => item.entityKey === candidate.entityKey)) {
+      candidateSummaries.value = [...candidateSummaries.value, candidate];
+    }
+  }
+}
+
 function reset(): void {
   entries.value = [];
   selectedIds.value = [];
@@ -292,6 +310,7 @@ async function loadCandidates(query: string, append = false): Promise<void> {
     candidateNextCursor.value = result.nextCursor;
     if (!append && entries.value.length === 0) {
       selectedIds.value = defaultSelectedIds();
+      seedPreselectedCandidates();
       await nextTick();
       await hydrateSelectedEntries();
     }

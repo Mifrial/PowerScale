@@ -16,6 +16,8 @@ const props = defineProps<{
   scenes: GameSceneSummary[];
   folders: GameSceneFolder[];
   previewSceneId: number | null;
+  /** Сцена, открытая в рабочей области: предлагать её просмотр бессмысленно. */
+  activeSceneId: number | null;
   currentScene: GameSceneSummary | null;
   canEdit: boolean;
   busy: boolean;
@@ -136,6 +138,12 @@ function fileIsPreview(file: ExplorerFile): boolean {
   const scene = sceneOfFile(file);
 
   return scene !== null && isPreview(scene);
+}
+
+function fileIsOpen(file: ExplorerFile): boolean {
+  const scene = sceneOfFile(file);
+
+  return scene !== null && scene.id === props.activeSceneId;
 }
 
 function filePhaseLabel(file: ExplorerFile): string {
@@ -370,7 +378,7 @@ function confirmStart(): void {
                 <v-tooltip activator="parent" location="top">Запустить</v-tooltip>
               </v-btn>
               <v-btn
-                v-if="!fileIsCurrent(file) && !fileIsPreview(file)"
+                v-if="!fileIsCurrent(file) && !fileIsPreview(file) && !fileIsOpen(file)"
                 icon="mdi-eye-outline"
                 size="small"
                 variant="text"

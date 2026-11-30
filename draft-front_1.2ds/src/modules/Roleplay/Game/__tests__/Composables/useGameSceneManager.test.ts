@@ -86,11 +86,14 @@ describe('useGameSceneManager', () => {
     expect(manager.canStart(scenes.value[0]!)).toBe(false);
   });
 
-  it('запуск доступен черновику и расстановке, но не завершённой', () => {
+  it('запуск есть у черновика и чужой расстановки, но не у текущей', () => {
     const manager = setup();
+    const otherPreparing = scene(5, 'Другая расстановка', { status: 'preparing', isCurrent: false });
 
     expect(manager.canStart(scenes.value[0]!)).toBe(true);
-    expect(manager.canStart(scenes.value[1]!)).toBe(true);
+    expect(manager.canStart(otherPreparing)).toBe(true);
+    expect(manager.canStart(scenes.value[1]!)).toBe(false);
+    expect(manager.canStart(scenes.value[2]!)).toBe(false);
     expect(manager.canStart(scenes.value[3]!)).toBe(false);
   });
 });

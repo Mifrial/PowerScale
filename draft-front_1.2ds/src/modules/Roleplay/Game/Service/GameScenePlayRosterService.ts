@@ -1,3 +1,4 @@
+import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
 import type { GameSceneRosterEntry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRosterEntry';
 
@@ -31,6 +32,24 @@ export class GameScenePlayRosterService {
     return pieces
       .map((piece) => this.entryOfPiece(piece))
       .filter((entry): entry is GameSceneRosterEntry => entry !== null);
+  }
+
+  /**
+   * Ключи боя по фигурам состава.
+   *
+   * Персонаж адресуется Character id (`rosterId`), а не строкой `game_character`;
+   * НПС — тем же id, что и в составе сцены.
+   */
+  combatKeys(pieces: readonly GamePiece[]): CombatEntityKey[] {
+    const keys = new Set<CombatEntityKey>();
+    for (const piece of pieces) {
+      if (piece.pieceKind !== 'character' && piece.pieceKind !== 'npc') continue;
+      const id = piece.rosterId ?? (piece.pieceKind === 'npc' ? piece.actorId : null);
+      if (typeof id !== 'number') continue;
+      keys.add(`${piece.pieceKind}:${id}` as CombatEntityKey);
+    }
+
+    return [...keys];
   }
 
   /** Добавляет новые пары, не теряя уже стоящих на карте. */

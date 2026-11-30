@@ -130,6 +130,7 @@ const scenePhaseColor = computed(() => {
       :scenes="scenes"
       :folders="sceneFolders"
       :preview-scene-id="previewSceneId"
+      :active-scene-id="sceneId"
       :current-scene="currentScene"
       :can-edit="canEdit"
       :busy="scenesBusy"

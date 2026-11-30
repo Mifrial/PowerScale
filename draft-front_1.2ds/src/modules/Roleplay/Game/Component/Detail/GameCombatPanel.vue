@@ -28,6 +28,7 @@ const props = defineProps<{
 interface InitiativeTrackHandle {
   openDialog: (keys: CombatEntityKey[]) => void;
   addBattleParticipants: (keys: CombatEntityKey[]) => Promise<boolean>;
+  joinBattleParticipants: (keys: CombatEntityKey[]) => Promise<boolean>;
   removeBattleParticipant: (key: CombatEntityKey) => Promise<boolean>;
   isBattleActive: () => boolean;
 }
@@ -38,6 +39,7 @@ const initiativeTrack = ref<InitiativeTrackHandle | null>(null);
 defineExpose({
   openInitiative: (keys: CombatEntityKey[]) => initiativeTrack.value?.openDialog(keys),
   addToBattle: async (keys: CombatEntityKey[]) => (await initiativeTrack.value?.addBattleParticipants(keys)) ?? false,
+  joinBattle: async (keys: CombatEntityKey[]) => (await initiativeTrack.value?.joinBattleParticipants(keys)) ?? false,
   removeFromBattle: async (key: CombatEntityKey) =>
     (await initiativeTrack.value?.removeBattleParticipant(key)) ?? false,
   isBattleActive: () => initiativeTrack.value?.isBattleActive() ?? false,

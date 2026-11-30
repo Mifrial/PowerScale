@@ -75,9 +75,17 @@ export function useGameSceneManager(input: GameSceneManagerInput) {
     return [];
   }
 
-  /** Запуск доступен черновику и расстановке; завершённую сначала продолжают. */
+  /**
+   * «Запустить» переводит черновик в расстановку и назначает сцену текущей.
+   *
+   * У текущей расстановки кнопки нет: игру начинает «Начать игру» в рейле,
+   * а повторный «Запустить» ничего бы не изменил. Чужую расстановку запуск
+   * возвращает на поле.
+   */
   function canStart(scene: GameSceneSummary): boolean {
-    return input.canEdit.value && scene.isEnabled && (scene.status === 'draft' || scene.status === 'preparing');
+    if (!input.canEdit.value || !scene.isEnabled) return false;
+
+    return scene.status === 'draft' || (scene.status === 'preparing' && !isCurrent(scene));
   }
 
   function isCurrent(scene: GameSceneSummary): boolean {

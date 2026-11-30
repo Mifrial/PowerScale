@@ -196,6 +196,25 @@ async function addBattleParticipants(keys: CombatEntityKey[]): Promise<boolean> 
   return true;
 }
 
+/**
+ * Влить состав сцены в уже идущий бой.
+ *
+ * Сервер сохраняет места прежних участников и бросает инициативу только
+ * новым, ставя их в конец шкалы.
+ */
+async function joinBattleParticipants(keys: CombatEntityKey[]): Promise<boolean> {
+  const data = initiative.value;
+  if (!data || !data.active) return false;
+  const existing = new Set(data.participants.map((participant) => participant.id));
+  const added = keys
+    .filter((key) => !existing.has(key))
+    .map(participantOf)
+    .filter((participant): participant is GameInitiativeParticipant => participant !== null);
+  if (added.length === 0) return true;
+
+  return save({ ...data, participants: [...data.participants, ...added] });
+}
+
 /** Убрать участника из шкалы и из фигур связанной сцены. */
 async function removeBattleParticipant(key: CombatEntityKey): Promise<boolean> {
   const data = initiative.value;
@@ -227,6 +246,7 @@ function isBattleActive(): boolean {
 defineExpose({
   openDialog,
   addBattleParticipants,
+  joinBattleParticipants,
   removeBattleParticipant,
   isBattleActive,
 });
