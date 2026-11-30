@@ -2134,9 +2134,10 @@ export class PixiSceneRenderer implements ISceneRenderer {
   /**
    * Закрыт ли актор плитой этажа или показанной крышей.
    *
-   * Своя плита этажа не закрывает, но показанная проходимная крыша скрывает
-   * стоящих под ней фигур. Чужой этаж закрывает, если точка не видна сквозь
-   * вырез-колодец; скрытая крыша скрывает стоящих на ней фигур.
+   * Своя плита этажа не закрывает, но показанная проходимая крыша скрывает
+   * всех напольных фигур под ней — в том числе в колодце лестницы. Чужой
+   * этаж закрывает, если точка не видна сквозь вырез-колодец; скрытая крыша
+   * скрывает стоящих на ней фигур.
    */
   private isActorOccluded(actor: SceneActor, boardId: number): boolean {
     if (this.model === null) return true;
@@ -2155,17 +2156,20 @@ export class PixiSceneRenderer implements ISceneRenderer {
     return visible !== null && visible.boardId !== boardId;
   }
 
-  /** Стоит ли напольная фигура под показанной проходимой крышей её поля. */
+  /** Лежит ли над фигурой показанная проходимая крыша любого поля. */
   private isUnderWalkableRoof(actor: SceneActor, boardId: number): boolean {
-    if (this.model === null) return false;
-    const point: ScenePoint = [actor.x, actor.y];
+    const model = this.model;
+    if (model === null) return false;
+    const transform = sceneFloorPlanService.transform(model, boardId);
+    const world = sceneFloorPlanService.toRoot(transform, [actor.x, actor.y]);
 
-    return this.model.elements.some(
-      (element) =>
-        element.boardId === boardId &&
-        isWalkableRoof(element) &&
-        sceneGeometryService.contains(element.shape, point, 0, sceneRotation(element)),
-    );
+    return model.elements.some((element) => {
+      if (!isWalkableRoof(element)) return false;
+      const roofTransform = sceneFloorPlanService.transform(model, element.boardId);
+      const local = sceneFloorPlanService.toLocal(roofTransform, world);
+
+      return sceneGeometryService.contains(element.shape, local, 0, sceneRotation(element));
+    });
   }
 
   /** Этаж по id поля; null — поле не видно. */
