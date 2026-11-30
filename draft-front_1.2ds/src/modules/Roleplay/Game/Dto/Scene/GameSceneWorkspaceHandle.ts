@@ -13,6 +13,8 @@ export interface GameSceneWorkspaceHandle {
   requestStart: () => void;
   /** Перечитать сцену после внешней команды. */
   reload: () => Promise<void>;
+  /** Открыть единый блок участников: добавление, снятие и постановка на поле. */
+  openParticipants: () => void;
   /** Текущий режим действий: выделение или перенос фигур. */
   readonly actionMode: GameSceneActionMode;
   /** Перенос доступен только при выделенной фигуре. */

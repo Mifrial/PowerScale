@@ -49,6 +49,7 @@ function workspace(overrides: Partial<GameSceneWorkspaceHandle> = {}): GameScene
     setActionMode: vi.fn(),
     requestStart: vi.fn(),
     reload: vi.fn().mockResolvedValue(undefined),
+    openParticipants: vi.fn(),
     actionMode: 'select',
     canMove: false,
     phase: 'preparing',
@@ -90,6 +91,7 @@ function setup(
     stopSession: vi.fn(),
   } as unknown as GameCombatPanelActions;
   const openManager = vi.fn();
+  const openParticipants = vi.fn();
   const startScene = vi.fn();
   const returnToCurrent = vi.fn();
 
@@ -103,13 +105,14 @@ function setup(
     scenesBusy: computed(() => overrides.busy ?? false),
     previewActive: computed(() => overrides.preview ?? false),
     openManager,
+    openParticipants,
     startScene,
     returnToCurrent,
     toggleRoof: vi.fn(),
     togglePanel: vi.fn(),
   });
 
-  return { commands, actions, scenes, sceneId, openManager, startScene, returnToCurrent };
+  return { commands, actions, scenes, sceneId, openManager, openParticipants, startScene, returnToCurrent };
 }
 
 describe('useGameSessionCommands', () => {
@@ -126,6 +129,20 @@ describe('useGameSessionCommands', () => {
     commands.sceneCommands.value.find((command) => command.id === 'manage-scenes')?.run?.();
 
     expect(openManager).toHaveBeenCalledTimes(1);
+  });
+
+  it('единый блок участников доступен ведущему при открытой сцене', () => {
+    const master = setup({ canEdit: true, sceneVisible: true });
+    const command = master.commands.sceneCommands.value.find((item) => item.id === 'manage-participants');
+    expect(command?.group).toBe('scene');
+    command?.run?.();
+    expect(master.openParticipants).toHaveBeenCalledTimes(1);
+
+    const player = setup({ canEdit: false, sceneVisible: true });
+    expect(player.commands.sceneCommands.value.some((item) => item.id === 'manage-participants')).toBe(false);
+
+    const closed = setup({ canEdit: true, sceneVisible: false });
+    expect(closed.commands.sceneCommands.value.some((item) => item.id === 'manage-participants')).toBe(false);
   });
 
   it('яркая кнопка старта видна только на расстановке у ведущего', () => {

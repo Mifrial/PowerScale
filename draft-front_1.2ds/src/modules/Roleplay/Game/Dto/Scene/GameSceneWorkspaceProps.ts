@@ -1,3 +1,5 @@
+import type { GameSceneBattleRosterBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneBattleRosterBridge';
+
 /** Входные данные рабочей области игровой сцены. */
 export interface GameSceneWorkspaceProps {
   gameId: number;
@@ -8,4 +10,6 @@ export interface GameSceneWorkspaceProps {
   embedded?: boolean;
   /** Фаза, состав или текущая сцена изменились: владельцу пора перечитать список. */
   onStateChanged?: () => void;
+  /** Бой связан со сценой: состав меняется через бой. */
+  battleRoster?: GameSceneBattleRosterBridge | null;
 }

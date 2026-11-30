@@ -179,6 +179,7 @@ export class GameApi implements IGameApi {
         idempotencyKey: command.commandId,
         participants,
         ...(command.rolls !== undefined ? { rolls: command.rolls } : {}),
+        ...(command.sceneId != null ? { sceneId: command.sceneId } : {}),
       },
       signal,
     );

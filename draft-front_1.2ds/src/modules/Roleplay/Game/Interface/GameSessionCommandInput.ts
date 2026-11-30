@@ -18,6 +18,8 @@ export interface GameSessionCommandInput {
   scenesBusy: Readonly<Ref<boolean>>;
   previewActive: Readonly<Ref<boolean>>;
   openManager: () => void;
+  /** Единый блок участников сцены и боя. */
+  openParticipants: () => void;
   startScene: () => void;
   returnToCurrent: () => void;
   toggleRoof: () => void;

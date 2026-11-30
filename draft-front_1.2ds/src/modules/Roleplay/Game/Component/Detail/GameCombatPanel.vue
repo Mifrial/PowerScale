@@ -20,13 +20,27 @@ const props = defineProps<{
   onInitiativeLaunched?: () => void;
   /** Панель встроена в оболочку: занимает высоту контейнера. */
   embedded?: boolean;
+  /** Текущая сцена: бой привязывается к ней при старте. */
+  sceneId?: number | null;
 }>();
 
-const initiativeTrack = ref<{ openDialog: (keys: CombatEntityKey[]) => void } | null>(null);
+/** Что умеет шкала снаружи: состав боя меняет оболочка одним действием со сценой. */
+interface InitiativeTrackHandle {
+  openDialog: (keys: CombatEntityKey[]) => void;
+  addBattleParticipants: (keys: CombatEntityKey[]) => Promise<boolean>;
+  removeBattleParticipant: (key: CombatEntityKey) => Promise<boolean>;
+  isBattleActive: () => boolean;
+}
+
+const initiativeTrack = ref<InitiativeTrackHandle | null>(null);
 
 /** Рейл открывает окно броска с составом сцены вместо кнопки внутри шкалы. */
 defineExpose({
   openInitiative: (keys: CombatEntityKey[]) => initiativeTrack.value?.openDialog(keys),
+  addToBattle: async (keys: CombatEntityKey[]) => (await initiativeTrack.value?.addBattleParticipants(keys)) ?? false,
+  removeFromBattle: async (key: CombatEntityKey) =>
+    (await initiativeTrack.value?.removeBattleParticipant(key)) ?? false,
+  isBattleActive: () => initiativeTrack.value?.isBattleActive() ?? false,
 });
 
 const tokenAsk = useConcentrationTokenAsk();
@@ -148,6 +162,7 @@ provide(CONCENTRATION_TOKEN_ASK_INJECT_KEY, (input) => tokenAsk.askTokenSpend(in
       :ensure-runtime-projections="props.model.ensureRuntimeProjectionsForInitiative"
       :session-running="props.model.sessionRunning"
       :on-launched="props.onInitiativeLaunched"
+      :scene-id="props.sceneId"
       class="game-chat-sidebar__initiative"
       @turn="props.onTurn"
       @open-card="props.actions.onOpenCard"

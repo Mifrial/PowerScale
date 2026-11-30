@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { defineAsyncComponent, reactive, ref } from 'vue';
+import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
 import type { GameSceneChangeRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChangeRequest';
 import type { GameSceneWorkspaceProps } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceProps';
 import type {
@@ -8,6 +9,7 @@ import type {
 } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceHandle';
 import type { SceneCanvasHandle } from '@/modules/Roleplay/Game/Dto/Scene/SceneCanvasHandle';
 import { useGameScenePlay } from '@/modules/Roleplay/Game/Composables/useGameScenePlay';
+import GameSceneParticipantsPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneParticipantsPanel.vue';
 import GameSceneStartDialog from '@/modules/Roleplay/Game/Component/Scene/GameSceneStartDialog.vue';
 import GameSceneWorkspacePanels from '@/modules/Roleplay/Game/Component/Scene/Workspace/GameSceneWorkspacePanels.vue';
 
@@ -37,6 +39,19 @@ function setActionMode(mode: GameSceneActionMode): void {
   play.setActionMode(mode);
 }
 
+/** Единый блок участников: оболочка открывает его из рейла. */
+const participantsOpen = ref(false);
+
+function openParticipants(): void {
+  participantsOpen.value = true;
+}
+
+/** Постановка из диалога: закрываем его, чтобы клик по полю попал на карту. */
+function placeFromDialog(piece: GamePiece): void {
+  participantsOpen.value = false;
+  play.startPlacement(piece);
+}
+
 /** Состояние отдаём геттерами: рейл читает его реактивно. */
 const exposed: GameSceneWorkspaceHandle = {
   requestSceneChange,
@@ -44,6 +59,7 @@ const exposed: GameSceneWorkspaceHandle = {
   setActionMode,
   requestStart: () => play.requestSceneStart(),
   reload: () => play.reload(),
+  openParticipants,
   get actionMode() {
     return play.actionMode;
   },
@@ -207,6 +223,40 @@ function setCanvas(value: unknown): void {
       @remove-participant="play.removeParticipant"
       @confirm="play.confirmPhase"
     />
+
+    <v-dialog v-model="participantsOpen" max-width="560" scrollable>
+      <v-card>
+        <v-card-title class="d-flex align-center ga-2">
+          <v-icon size="20">mdi-account-multiple-outline</v-icon>
+          <span>Участники сцены</span>
+          <v-spacer />
+          <v-btn
+            icon="mdi-close"
+            size="small"
+            variant="text"
+            aria-label="Закрыть участников"
+            @click="participantsOpen = false"
+          />
+        </v-card-title>
+        <v-card-text>
+          <GameSceneParticipantsPanel
+            :pieces="play.pieces"
+            :characters="play.characters"
+            :game-id="props.gameId"
+            :can-manage="play.canEdit"
+            :can-place="play.placementAllowed"
+            :placing-piece-id="play.placingPieceId"
+            :saving="play.actionLoading"
+            :error="play.actionError"
+            @add="play.addParticipants"
+            @select="play.onPieceSelected"
+            @remove="play.removeParticipant"
+            @place="placeFromDialog"
+            @cancel-placement="play.cancelPlacement"
+          />
+        </v-card-text>
+      </v-card>
+    </v-dialog>
 
     <v-snackbar
       :model-value="play.actionError !== null"

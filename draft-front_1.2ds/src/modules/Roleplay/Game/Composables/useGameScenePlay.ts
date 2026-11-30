@@ -1,5 +1,6 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
+import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
 import type { GameRealtimeEvent } from '@/modules/Roleplay/Game/Dto/GameRealtimeEvent';
 import type { GameSceneMoveTarget } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneMoveTarget';
@@ -24,7 +25,9 @@ import { gameScenePlayStateService } from '@/modules/Roleplay/Game/Service/Insta
 import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
 
 /** Состояние просмотра сцены: загрузка, CAS-действия, SSE, фазы, движение и проекции. */
-export function useGameScenePlay(props: Pick<GameSceneWorkspaceProps, 'gameId' | 'sceneId' | 'onStateChanged'>) {
+export function useGameScenePlay(
+  props: Pick<GameSceneWorkspaceProps, 'gameId' | 'sceneId' | 'onStateChanged' | 'battleRoster'>,
+) {
   const store = useGameScenesStore();
   const parser = new GameSceneChangeParser();
   const gridSnap = new GameSceneGridSnapService();
@@ -142,22 +145,67 @@ export function useGameScenePlay(props: Pick<GameSceneWorkspaceProps, 'gameId' |
     const scene = state.value;
     if (scene === null || entries.length === 0) return;
 
+    const bridge = battleRosterBridge();
+    if (bridge !== null) {
+      const keys = entries.map((entry) => `${entry.kind}:${entry.id}` as CombatEntityKey);
+      const done = await runAction(async () => {
+        const added = await bridge.add(keys);
+        if (!added) throw new Error('Не удалось добавить участников в бой');
+      });
+      if (done) await afterRosterChange();
+
+      return;
+    }
+
     const roster = rosterService.addEntries(rosterEntries.value, entries);
-    await runAction(async () => {
+    const done = await runAction(async () => {
       await store.setRoster({ sceneId: scene.sceneId, expectedStateVersion: scene.stateVersion, roster });
     });
+    if (done) props.onStateChanged?.();
   }
 
   async function removeParticipant(piece: GamePiece): Promise<void> {
     const scene = state.value;
     if (scene === null) return;
+
+    const bridge = battleRosterBridge();
+    if (bridge !== null && piece.actorKind !== null && piece.actorId !== null) {
+      const key = `${piece.actorKind}:${piece.actorId}` as CombatEntityKey;
+      const done = await runAction(async () => {
+        const removed = await bridge.remove(key);
+        if (!removed) throw new Error('Не удалось убрать участника из боя');
+      });
+      if (done) await afterRosterChange();
+
+      return;
+    }
+
     const entry = rosterService.entryOfPiece(piece);
     const roster = rosterEntries.value.filter(
       (item) => entry === null || item.kind !== entry.kind || item.id !== entry.id,
     );
-    await runAction(async () => {
+    const done = await runAction(async () => {
       await store.setRoster({ sceneId: scene.sceneId, expectedStateVersion: scene.stateVersion, roster });
     });
+    if (done) props.onStateChanged?.();
+  }
+
+  /**
+   * Бой открыт: сервер уже переписал фигуры, читаем сцену заново.
+   *
+   * Позиции оставшихся участников сервер сохраняет; добавленный приходит
+   * неразмещённым, и ведущий ставит его сам.
+   */
+  async function afterRosterChange(): Promise<void> {
+    await reload();
+    props.onStateChanged?.();
+  }
+
+  /** Мост в бой, если он открыт; иначе состав меняется обычным составом сцены. */
+  function battleRosterBridge() {
+    const bridge = props.battleRoster ?? null;
+
+    return bridge !== null && bridge.isActive() ? bridge : null;
   }
 
   async function toggleVisibility(piece: GamePiece): Promise<void> {

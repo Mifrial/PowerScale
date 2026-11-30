@@ -94,6 +94,8 @@ const props = defineProps<{
   sessionRunning: boolean;
   /** Инициатива сохранена: оболочке пора перевести сцену в игру. */
   onLaunched?: () => void;
+  /** Текущая сцена: бой привязывается к ней при старте. */
+  sceneId?: number | null;
 }>();
 
 const emit = defineEmits<{
@@ -129,7 +131,105 @@ function openDialog(keys: CombatEntityKey[] = []): void {
   dialogOpen.value = true;
 }
 
-defineExpose({ openDialog });
+/** Участник шкалы по ключу: имя и вид из списков игры. */
+function participantOf(key: CombatEntityKey): GameInitiativeParticipant | null {
+  const [kind, rawId] = key.split(':');
+  const entityId = Number(rawId);
+  if (!Number.isInteger(entityId)) return null;
+  if (kind === 'character') {
+    const membership = props.characters.find((item) => item.characterId === entityId);
+
+    return { id: key, name: membership?.characterName ?? key, kind: 'character', entityId };
+  }
+  if (kind === 'npc') {
+    const npc = props.npcs.find((item) => item.id === entityId);
+
+    return { id: key, name: npc?.name ?? key, kind: 'npc', entityId };
+  }
+
+  return null;
+}
+
+/**
+ * Добавить участников в шкалу боя по ключам.
+ *
+ * Оболочка зовёт это вместе с добавлением в сцену: бой связан со сценой, и
+ * сервер сам создаёт неразмещённую фигуру, которую ведущий ставит на поле.
+ */
+async function addBattleParticipants(keys: CombatEntityKey[]): Promise<boolean> {
+  const data = initiative.value;
+  if (!data || keys.length === 0) return false;
+  const existing = new Set(data.participants.map((participant) => participant.id));
+  const added = keys
+    .filter((key) => !existing.has(key))
+    .map(participantOf)
+    .filter((participant): participant is GameInitiativeParticipant => participant !== null);
+  if (added.length === 0) return true;
+
+  if (!gamePhpMode.isEnabled()) {
+    await props.ensureRuntimeProjections?.(added.map((participant) => participant.id));
+    const unresolved = added.filter(
+      (participant) => runtimeProjectionOf(participant.id as CombatEntityKey)?.projectionLevel !== 'full',
+    );
+    if (unresolved.length > 0) {
+      error.value = `Не удалось загрузить листы: ${unresolved.map((participant) => participant.name).join(', ')}`;
+
+      return false;
+    }
+  }
+
+  const saved = await save({ ...data, participants: [...data.participants, ...added] });
+  if (!saved) return false;
+
+  await refillParticipants(added.map((participant) => participant.id));
+  if (props.chatId !== null) {
+    for (const participant of added) {
+      await chatStore.postSystemMessage(
+        `${participant.name} присоединяется к шкале инициативы.`,
+        props.chatId,
+        'default',
+        combatThread.stamp(),
+      );
+    }
+  }
+
+  return true;
+}
+
+/** Убрать участника из шкалы и из фигур связанной сцены. */
+async function removeBattleParticipant(key: CombatEntityKey): Promise<boolean> {
+  const data = initiative.value;
+  if (!data) return false;
+  const index = data.participants.findIndex((participant) => participant.id === key);
+  if (index < 0) return false;
+
+  const participants = data.participants.filter((participant) => participant.id !== key);
+  let activeIndex = data.activeIndex;
+  if (activeIndex !== null) {
+    if (index < activeIndex) activeIndex -= 1;
+    if (index === activeIndex && participants.length > 0) {
+      activeIndex = Math.min(activeIndex, participants.length - 1);
+    }
+  }
+
+  return save({
+    ...data,
+    participants,
+    activeIndex: participants.length === 0 ? null : activeIndex,
+  });
+}
+
+/** Открыт ли бой с числовым id: только тогда состав синхронизируется со сценой. */
+function isBattleActive(): boolean {
+  return gamePhpMode.isEnabled() && gamePhpBattleContext.battleId !== null;
+}
+
+defineExpose({
+  openDialog,
+  addBattleParticipants,
+  removeBattleParticipant,
+  isBattleActive,
+});
 
 const addMenuOpen = ref(false);
 const addCandidateQuery = ref('');
@@ -1241,53 +1341,11 @@ function continueScale(): void {
 }
 
 async function addToBattle(): Promise<void> {
-  const data = initiative.value;
-  const options = selectedAddEntityKeys.value.flatMap((entityKey) => {
-    const option = addOptions.value.find((candidate) => candidate.id === entityKey);
-
-    return option ? [option] : [];
-  });
-  if (!data || options.length === 0) return;
-
   addProjectionLoading.value = true;
   error.value = null;
   try {
-    if (!gamePhpMode.isEnabled()) {
-      await props.ensureRuntimeProjections?.(options.map((option) => option.id));
-      const unresolved = options.filter(
-        (option) => runtimeProjectionOf(option.id as CombatEntityKey)?.projectionLevel !== 'full',
-      );
-      if (unresolved.length > 0) {
-        throw new Error(`Не удалось загрузить листы: ${unresolved.map((option) => option.name).join(', ')}`);
-      }
-    }
-
-    const saved = await save({
-      ...data,
-      participants: [
-        ...data.participants,
-        ...options.map((option) => ({
-          id: option.id,
-          name: option.name,
-          kind: option.kind,
-          entityId: option.entityId,
-        })),
-      ],
-    });
+    const saved = await addBattleParticipants(selectedAddEntityKeys.value as CombatEntityKey[]);
     if (!saved) return;
-
-    const addedKeys = options.map((option) => option.id);
-    await refillParticipants(addedKeys);
-    if (props.chatId !== null) {
-      for (const option of options) {
-        await chatStore.postSystemMessage(
-          `${option.name} присоединяется к шкале инициативы.`,
-          props.chatId,
-          'default',
-          combatThread.stamp(),
-        );
-      }
-    }
     selectedAddEntityKeys.value = [];
     addMenuOpen.value = false;
   } catch (caught) {
@@ -1541,6 +1599,7 @@ function kindIcon(kind: 'character' | 'npc'): string {
     :npcs="npcs"
     :session-running="sessionRunning"
     :preselect-keys="preselectKeys"
+    :scene-id="sceneId"
     @saved="onInitiativeSaved"
   />
 

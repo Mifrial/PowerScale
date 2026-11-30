@@ -71,6 +71,8 @@ const props = defineProps<{
   sessionRunning: boolean;
   /** Кого отметить при открытии: состав сцены при старте боя. */
   preselectKeys?: CombatEntityKey[] | null;
+  /** Текущая сцена: бой привязывается к ней, сервер сам синхронизирует фигуры. */
+  sceneId?: number | null;
 }>();
 
 const emit = defineEmits<{
@@ -581,6 +583,7 @@ async function rollOnServer(): Promise<void> {
     props.sessionRunning,
     serverRolls(),
     names,
+    props.sceneId ?? null,
   );
   emit('saved', [...runtimeProjections.values()], launched.scale);
   emit('update:open', false);

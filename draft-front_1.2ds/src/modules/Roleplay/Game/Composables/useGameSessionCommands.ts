@@ -122,6 +122,14 @@ export function useGameSessionCommands(input: GameSessionCommandInput) {
         run: input.openManager,
       },
       {
+        id: 'manage-participants',
+        group: 'scene',
+        title: 'Участники',
+        icon: 'mdi-account-multiple-outline',
+        visible: editable && sceneOpen && input.sceneId.value !== null,
+        run: input.openParticipants,
+      },
+      {
         id: 'back-to-current',
         group: 'scene',
         title: 'К текущей сцене',

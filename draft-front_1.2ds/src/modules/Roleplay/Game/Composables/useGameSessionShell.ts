@@ -9,14 +9,18 @@ import { useGameSessionCommands } from '@/modules/Roleplay/Game/Composables/useG
 import { useGameSessionPanels } from '@/modules/Roleplay/Game/Composables/useGameSessionPanels';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
+import type { GameSceneBattleRosterBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneBattleRosterBridge';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
 import type { GameSceneChangeRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChangeRequest';
 import type { GameSceneWorkspaceHandle } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceHandle';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
 
-/** Что умеет боевая панель снаружи: открыть бросок инициативы с составом. */
+/** Что умеет боевая панель снаружи: открыть бросок и менять состав боя. */
 export interface GameCombatPanelHandle {
   openInitiative: (keys: CombatEntityKey[]) => void;
+  addToBattle: (keys: CombatEntityKey[]) => Promise<boolean>;
+  removeFromBattle: (key: CombatEntityKey) => Promise<boolean>;
+  isBattleActive: () => boolean;
 }
 
 /**
@@ -59,14 +63,33 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
   const combatPanel = ref<GameCombatPanelHandle | null>(null);
   /** Старт из управления: диалог откроется, когда сцена догрузится. */
   const pendingStart = ref(false);
-  /** Сквозь управление стартует бой: инициатива сохранится — сцену в игру. */
-  const pendingActivation = ref(false);
 
   const selectedScene = computed(() => scenes.value.find((scene) => scene.id === sceneId.value) ?? null);
   const currentScene = computed(() => scenes.value.find((scene) => scene.isCurrent) ?? null);
   const previewActive = computed(
     () => previewSceneId.value !== null && previewSceneId.value !== currentScene.value?.id,
   );
+
+  /**
+   * Сцена, к которой привязывается новый бой: только текущая и готовая.
+   *
+   * Сервер переводит её в «Идёт» и создаёт фигуры участников сам, поэтому
+   * отдельный перевод фазы после броска не нужен.
+   */
+  const combatSceneId = computed(() => {
+    const scene = currentScene.value;
+    if (scene === null || !scene.isEnabled) return null;
+    if (scene.status !== 'preparing' && scene.status !== 'active') return null;
+
+    return scene.id;
+  });
+
+  /** Бой связан со сценой: участники добавляются и снимаются одним действием. */
+  const battleRoster = computed<GameSceneBattleRosterBridge>(() => ({
+    isActive: () => combatPanel.value?.isBattleActive() === true,
+    add: async (keys) => (await combatPanel.value?.addToBattle(keys)) === true,
+    remove: async (key) => (await combatPanel.value?.removeFromBattle(key)) === true,
+  }));
 
   function preferredScene(list: GameSceneSummary[]): GameSceneSummary | null {
     return (
@@ -193,9 +216,8 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
       const keys = roster.roster
         .filter((piece) => piece.pieceKind === 'character' && piece.actorId !== null)
         .map((piece) => `character:${piece.actorId}` as CombatEntityKey);
-      pendingActivation.value = true;
-      combatPanel.value?.openInitiative(keys);
-      if (combatPanel.value === null) pendingActivation.value = false;
+      if (combatPanel.value === null) return;
+      combatPanel.value.openInitiative(keys);
     } catch {
       scenesError.value = 'Не удалось начать игру';
     } finally {
@@ -203,13 +225,25 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     }
   }
 
-  /** Инициатива сохранена: расстановку закрываем, сцену переводим в игру. */
+  /**
+   * Инициатива сохранена.
+   *
+   * Связанная сцена уже переведена сервером в «Идёт» вместе с фигурами
+   * участников; если привязки не было (мок или сцена без боя), переводим
+   * расстановку в игру вручную. Список сцен и сцену читаем заново.
+   */
   function onInitiativeLaunched(): void {
-    if (!pendingActivation.value) return;
-    pendingActivation.value = false;
     const scene = selectedScene.value;
-    if (scene === null || scene.status !== 'preparing') return;
-    void setScenePhase(scene, 'active');
+    if (scene === null) return;
+    void (async () => {
+      await loadScenes();
+      const fresh = scenes.value.find((item) => item.id === scene.id);
+      if (fresh !== undefined && fresh.status === 'preparing') {
+        await setScenePhase(fresh, 'active');
+      } else {
+        await sceneWorkspace.value?.reload();
+      }
+    })();
   }
 
   function toggleRoof(): void {
@@ -236,6 +270,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     openManager: () => {
       managerOpen.value = true;
     },
+    openParticipants: () => sceneWorkspace.value?.openParticipants(),
     startScene: () => void startScenePlay(),
     returnToCurrent,
     toggleRoof,
@@ -259,6 +294,8 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     currentScene,
     previewActive,
     previewSceneId,
+    combatSceneId,
+    battleRoster,
     scenesLoading,
     scenesBusy,
     scenesError,

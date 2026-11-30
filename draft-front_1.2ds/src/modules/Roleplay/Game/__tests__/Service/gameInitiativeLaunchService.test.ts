@@ -76,4 +76,47 @@ describe('gameInitiativeLaunchService', () => {
     expect(launched.scale.participants[0]?.name).toBe('Герой');
     expect(launched.orderMessage).toContain('Герой');
   });
+
+  it('привязывает бой к сцене, если она передана', async () => {
+    const startGameBattle = vi.fn(async (_command: GameLifecycleCommand): Promise<GameLifecycleResult> => {
+      gamePhpBattleContext.rememberBattle(7, 1);
+      gamePhpBattleContext.rememberOrder([
+        { type: 'character', id: 10, difficulty: null, roll: { base: 5, size: 0 }, success: true, rating: 5 },
+      ]);
+
+      return lifecycleResult();
+    });
+
+    await gameInitiativeLaunchService.launch(
+      api({ startGameBattle }),
+      3,
+      true,
+      [{ type: 'character', id: 10, method: 'characteristic' }],
+      new Map([['character:10', 'Герой']]),
+      42,
+    );
+
+    expect(startGameBattle.mock.calls[0]?.[0]).toMatchObject({ sceneId: 42 });
+  });
+
+  it('не передаёт сцену, если её нет', async () => {
+    const startGameBattle = vi.fn(async (_command: GameLifecycleCommand): Promise<GameLifecycleResult> => {
+      gamePhpBattleContext.rememberBattle(7, 1);
+      gamePhpBattleContext.rememberOrder([
+        { type: 'character', id: 10, difficulty: null, roll: { base: 5, size: 0 }, success: true, rating: 5 },
+      ]);
+
+      return lifecycleResult();
+    });
+
+    await gameInitiativeLaunchService.launch(
+      api({ startGameBattle }),
+      3,
+      true,
+      [{ type: 'character', id: 10, method: 'characteristic' }],
+      new Map([['character:10', 'Герой']]),
+    );
+
+    expect(startGameBattle.mock.calls[0]?.[0]).not.toHaveProperty('sceneId');
+  });
 });

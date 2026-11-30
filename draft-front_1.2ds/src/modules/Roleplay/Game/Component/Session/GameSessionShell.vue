@@ -27,6 +27,8 @@ const {
   previewSceneId,
   previewActive,
   currentScene,
+  combatSceneId,
+  battleRoster,
   sceneWorkspace,
   managerOpen,
   selectedScene,
@@ -77,6 +79,7 @@ const scenePhaseColor = computed(() => {
           :topbar-target="null"
           :on-turn="chat.onTurn"
           :on-initiative-launched="onInitiativeLaunched"
+          :scene-id="combatSceneId"
           embedded
         />
       </template>
@@ -108,6 +111,7 @@ const scenePhaseColor = computed(() => {
             :game-id="gameId"
             :scene-id="sceneId"
             :on-state-changed="reloadScenes"
+            :battle-roster="battleRoster"
             embedded
             @scene-change-request="onSceneChangeRequest"
           />

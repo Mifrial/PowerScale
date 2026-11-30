@@ -17,6 +17,7 @@ export class GameInitiativeLaunchService {
     sessionRunning: boolean,
     rolls: GameInitiativeRoll[],
     names: Map<string, string>,
+    sceneId: number | null = null,
   ): Promise<{
     scale: GameInitiative;
     orderMessage: string;
@@ -57,6 +58,7 @@ export class GameInitiativeLaunchService {
       payload: {},
       participants,
       rolls,
+      ...(sceneId !== null ? { sceneId } : {}),
     });
     if (battleResult.kind === 'conflict') {
       throw new Error(battleResult.conflict.code);

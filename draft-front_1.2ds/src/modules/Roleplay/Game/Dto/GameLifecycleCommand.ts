@@ -23,6 +23,8 @@ interface StartBattleCommand extends GameLifecycleCommandBase {
   expectedSessionStateVersion: number;
   participants?: GamePhpParticipant[];
   rolls?: GameInitiativeRoll[];
+  /** Сцена, к которой привязывается бой: состав и фигуры синхронизирует сервер. */
+  sceneId?: number | null;
 }
 
 interface EndBattleCommand extends GameLifecycleCommandBase {
