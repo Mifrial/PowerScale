@@ -1,12 +1,15 @@
 import type { AddGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/AddGameScenePieceData';
 import type { CopyGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/CopyGameSceneData';
 import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
+import type { GameSceneFolder } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFolder';
+import type { GameSceneFolderListResult } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFolderListResult';
 import type { GameSceneGeometry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneGeometry';
 import type { GameScenePieces } from '@/modules/Roleplay/Game/Dto/Scene/GameScenePieces';
 import type { GameSceneRoster } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRoster';
 import type { GameSceneState } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneState';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
 import type { MoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameScenePieceData';
+import type { MoveGameSceneToFolderData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameSceneToFolderData';
 import type { RemoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/RemoveGameScenePieceData';
 import type { SaveGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/SaveGameSceneData';
 import type { SetGameSceneGridOptionsData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneGridOptionsData';
@@ -20,6 +23,13 @@ import { mockGetScene } from '@/modules/Roleplay/Scene/Mock/mockGetScene';
 
 const scenes = new Map<number, GameSceneGeometry>();
 const pieces = new Map<number, GamePiece[]>();
+/** Дерево папок сцен по игре: мок хранит те же контракты, что game_scene_folder. */
+const sceneFoldersByGame = new Map<number, GameSceneFolder[]>();
+/** Стартовые папки демо-игры. */
+const demoSceneFolders: GameSceneFolder[] = [
+  { code: 'city', name: 'Город', description: '', parentCode: '', sortOrder: 0, icon: 'mdi-city' },
+  { code: 'dungeon', name: 'Подземелье', description: '', parentCode: '', sortOrder: 1, icon: 'mdi-cave' },
+];
 const PHASE_TRANSITIONS: Record<GameScenePhase, GameScenePhase[]> = {
   draft: ['preparing'],
   preparing: ['draft', 'active'],
@@ -40,6 +50,15 @@ function sceneOf(sceneId: number): GameSceneGeometry {
 
 function piecesOf(sceneId: number): GamePiece[] {
   return pieces.get(sceneId) ?? [];
+}
+
+/** Папки сцен игры; демо-дерево появляется при первом чтении. */
+function foldersOfGame(gameId: number): GameSceneFolder[] {
+  if (!sceneFoldersByGame.has(gameId)) {
+    sceneFoldersByGame.set(gameId, demoSceneFolders.map((folder) => ({ ...folder })));
+  }
+
+  return sceneFoldersByGame.get(gameId) ?? [];
 }
 
 function conflict(scene: GameSceneGeometry): never {
@@ -65,6 +84,7 @@ export const mockGameSceneApi: IGameSceneApi = {
         sourceLocationId: scene.sourceLocationId,
         sourceVersion: scene.sourceVersion,
         name: scene.name,
+        folderCode: scene.folderCode,
         description: scene.description,
         resolution: scene.resolution,
         schemaVersion: scene.schemaVersion,
@@ -85,6 +105,37 @@ export const mockGameSceneApi: IGameSceneApi = {
     }
 
     return { gameId, scenes: scenesOfGame };
+  },
+
+  async getSceneFolders(gameId: number): Promise<GameSceneFolderListResult> {
+    return { folders: foldersOfGame(gameId).map((folder) => ({ ...folder })) };
+  },
+
+  async saveSceneFolders(gameId: number, folders: GameSceneFolder[]): Promise<void> {
+    const known = new Set(folders.map((folder) => folder.code));
+    sceneFoldersByGame.set(
+      gameId,
+      folders.map((folder) => ({ ...folder })),
+    );
+    for (const scene of scenes.values()) {
+      if (scene.gameId === gameId && scene.folderCode !== '' && !known.has(scene.folderCode)) {
+        scene.folderCode = '';
+      }
+    }
+  },
+
+  async moveSceneToFolder(
+    gameId: number,
+    data: MoveGameSceneToFolderData,
+  ): Promise<{ sceneId: number; folderCode: string }> {
+    if (data.folderCode !== '' && !foldersOfGame(gameId).some((folder) => folder.code === data.folderCode)) {
+      throw new GameApiError('INVALID_PARAMS', 'Папка не найдена');
+    }
+    const scene = sceneOf(data.sceneId);
+    if (scene.gameId !== gameId) throw new GameApiError('GAME_NOT_FOUND', 'Сцена не найдена');
+    scene.folderCode = data.folderCode;
+
+    return { sceneId: scene.id, folderCode: scene.folderCode };
   },
 
   async getGeometry(sceneId: number): Promise<GameSceneGeometry> {
@@ -158,6 +209,7 @@ export const mockGameSceneApi: IGameSceneApi = {
       sourceLocationId: source.id,
       sourceVersion: source.version,
       name: data.name?.trim() || source.name,
+      folderCode: '',
       description: source.description,
       resolution: source.resolution,
       schemaVersion: source.schemaVersion,

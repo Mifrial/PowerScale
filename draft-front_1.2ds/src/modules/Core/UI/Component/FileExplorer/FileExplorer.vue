@@ -351,6 +351,7 @@ function onRootDrop(event: DragEvent, code: string | null): void {
             <span>{{ file.name }}</span>
             <slot name="file-extra" :file="file" />
           </v-list-item-title>
+          <v-list-item-subtitle v-if="file.subtitle">{{ file.subtitle }}</v-list-item-subtitle>
           <template #append>
             <v-btn
               v-if="canWrite"

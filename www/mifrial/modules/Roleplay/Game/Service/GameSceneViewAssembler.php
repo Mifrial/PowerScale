@@ -45,6 +45,7 @@ final class GameSceneViewAssembler
             'sourceLocationId' => $sceneRecord->getSourceLocationId(),
             'sourceVersion' => $sceneRecord->getSourceVersion(),
             'name' => $sceneRecord->getName(),
+            'folderCode' => $sceneRecord->getFolderCode(),
             'description' => $sceneRecord->getDescription(),
             'resolution' => $sceneRecord->getResolution(),
             'schemaVersion' => $sceneRecord->getSchemaVersion(),

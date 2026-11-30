@@ -23,6 +23,7 @@ use Mifrial\Roleplay\Game\Schema\GameNpcFolderSchema;
 use Mifrial\Roleplay\Game\Schema\GameNpcTagColorSchema;
 use Mifrial\Roleplay\Game\Schema\GameNpcTagSchema;
 use Mifrial\Roleplay\Game\Schema\GameProcessSchema;
+use Mifrial\Roleplay\Game\Schema\GameSceneFolderSchema;
 use Mifrial\Roleplay\Game\Schema\GameSceneSchema;
 use Mifrial\Roleplay\Game\Schema\GameSchema;
 
@@ -56,6 +57,7 @@ final class GameModuleSetup implements IModuleSetup
             GameChronicleSchema::getTableClasses(),
             GameEconomySchema::getTableClasses(),
             GameSceneSchema::getTableClasses(),
+            GameSceneFolderSchema::getTableClasses(),
             GameBattleSchema::getTableClasses(),
             GameActiveSpellSchema::getTableClasses(),
             GameActiveEffectSchema::getTableClasses(),

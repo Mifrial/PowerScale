@@ -1,13 +1,20 @@
 <script setup lang="ts">
 import { computed, ref, toRef, watch } from 'vue';
+import type { ExplorerFile } from '@/modules/Core/UI/Dto/FileExplorer/ExplorerFile';
+import type { ExplorerLabels } from '@/modules/Core/UI/Dto/FileExplorer/ExplorerLabels';
+import type { GameFolder } from '@/modules/Roleplay/Game/Dto/Folder/GameFolder';
+import type { GameSceneFolder } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFolder';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
 import type { SceneStatusAction } from '@/modules/Roleplay/Game/Composables/useGameSceneManager';
 import { useGameSceneManager } from '@/modules/Roleplay/Game/Composables/useGameSceneManager';
+import { sceneFolderTreeService } from '@/modules/Roleplay/Game/Service/Instance/sceneFolderTreeService';
+import GameFolderExplorer from '@/modules/Roleplay/Game/Component/Folder/GameFolderExplorer.vue';
 
 const props = defineProps<{
   open: boolean;
   scenes: GameSceneSummary[];
+  folders: GameSceneFolder[];
   previewSceneId: number | null;
   currentScene: GameSceneSummary | null;
   canEdit: boolean;
@@ -21,6 +28,8 @@ const emit = defineEmits<{
   start: [scene: GameSceneSummary];
   setPhase: [scene: GameSceneSummary, phase: GameScenePhase];
   updateGrid: [scene: GameSceneSummary, patch: { showGrid: boolean; snapToGrid: boolean }];
+  saveFolders: [folders: GameSceneFolder[]];
+  moveScene: [scene: GameSceneSummary, folderCode: string];
   refresh: [];
 }>();
 
@@ -42,6 +51,19 @@ const {
   isPreview,
 } = useGameSceneManager({ scenes, previewSceneId, currentSceneId, canEdit });
 
+const labels: ExplorerLabels = {
+  allLabel: 'Все сцены',
+  rootLabel: 'Без папки',
+  createLabel: 'Новая папка',
+  editLabel: 'Редактировать папку',
+  moveLabel: 'Переместить в папку',
+  deleteLabel: '',
+  emptyText: 'В игре пока нет сцен.',
+  searchEmptyText: 'Ничего не найдено',
+};
+
+/** '' — корень «Без папки» (по умолчанию), null — до выхода из всех папок. */
+const activeFolderCode = ref<string | null>('');
 const settingsScene = ref<GameSceneSummary | null>(null);
 const settingsOpen = ref(false);
 const gridShow = ref(true);
@@ -49,16 +71,120 @@ const gridSnap = ref(true);
 /** Запуск при идущей текущей сцене спрашивает подтверждение. */
 const conflictScene = ref<GameSceneSummary | null>(null);
 const conflictOpen = ref(false);
+const moveScene = ref<GameSceneSummary | null>(null);
+const moveFolderCode = ref('');
+const moveOpen = ref(false);
+
+const folderCounts = computed<Record<string, number>>(() => {
+  const counts: Record<string, number> = {};
+  for (const scene of filtered.value) {
+    counts[scene.folderCode] = (counts[scene.folderCode] ?? 0) + 1;
+  }
+
+  return counts;
+});
+const explorerFiles = computed<ExplorerFile[]>(() => {
+  const active = activeFolderCode.value;
+
+  return filtered.value
+    .filter((scene) => active === null || scene.folderCode === active)
+    .map((scene) => ({
+      id: String(scene.id),
+      name: scene.name,
+      subtitle: scene.description || 'Без описания',
+      folderCode: scene.folderCode,
+      sortOrder: scene.id,
+    }));
+});
+const folderOptions = computed(() => sceneFolderTreeService.selectOptions(props.folders));
 
 watch(
   () => props.open,
   (open) => {
     if (open) {
       query.value = '';
+      activeFolderCode.value = '';
       emit('refresh');
     }
   },
 );
+watch(
+  () => props.folders,
+  (folders) => {
+    const active = activeFolderCode.value;
+    if (active !== null && active !== '' && !folders.some((folder) => folder.code === active)) {
+      activeFolderCode.value = '';
+    }
+  },
+);
+
+function sceneOfFile(file: ExplorerFile): GameSceneSummary | null {
+  return sceneOfId(Number(file.id));
+}
+
+function sceneOfId(sceneId: number): GameSceneSummary | null {
+  return props.scenes.find((scene) => scene.id === sceneId) ?? null;
+}
+
+function fileIsCurrent(file: ExplorerFile): boolean {
+  const scene = sceneOfFile(file);
+
+  return scene !== null && isCurrent(scene);
+}
+
+function fileIsPreview(file: ExplorerFile): boolean {
+  const scene = sceneOfFile(file);
+
+  return scene !== null && isPreview(scene);
+}
+
+function filePhaseLabel(file: ExplorerFile): string {
+  const scene = sceneOfFile(file);
+
+  return scene === null ? '' : phaseLabel(scene);
+}
+
+function filePhaseColor(file: ExplorerFile): string | undefined {
+  const scene = sceneOfFile(file);
+
+  return scene === null ? undefined : phaseColor(scene);
+}
+
+function fileStatusActions(file: ExplorerFile): SceneStatusAction[] {
+  const scene = sceneOfFile(file);
+
+  return scene === null ? [] : statusActions(scene);
+}
+
+function fileCanStart(file: ExplorerFile): boolean {
+  const scene = sceneOfFile(file);
+
+  return scene !== null && canStart(scene);
+}
+
+function fileName(file: ExplorerFile): string {
+  return sceneOfFile(file)?.name ?? file.name;
+}
+
+function onFileStatusAction(file: ExplorerFile, action: SceneStatusAction): void {
+  const scene = sceneOfFile(file);
+  if (scene !== null) onStatusAction(scene, action);
+}
+
+function openFileSettings(file: ExplorerFile): void {
+  const scene = sceneOfFile(file);
+  if (scene !== null) openSettings(scene);
+}
+
+function previewFile(file: ExplorerFile): void {
+  const scene = sceneOfFile(file);
+  if (scene !== null) emit('preview', scene);
+}
+
+function startFile(file: ExplorerFile): void {
+  const scene = sceneOfFile(file);
+  if (scene !== null) requestStart(scene);
+}
 
 function openSettings(scene: GameSceneSummary): void {
   settingsScene.value = scene;
@@ -77,6 +203,37 @@ function saveSettings(): void {
 
 function onStatusAction(scene: GameSceneSummary, action: SceneStatusAction): void {
   emit('setPhase', scene, action.phase);
+}
+
+function onFolderChange(code: string | null): void {
+  activeFolderCode.value = code;
+}
+
+function onSaveFolders(folders: GameFolder[]): void {
+  emit('saveFolders', folders);
+}
+
+function onMoveFile(fileId: string, folderCode: string): void {
+  const scene = sceneOfId(Number(fileId));
+  if (scene !== null) emit('moveScene', scene, folderCode);
+}
+
+function onPreviewFile(fileId: string): void {
+  const scene = sceneOfId(Number(fileId));
+  if (scene !== null) emit('preview', scene);
+}
+
+function openMove(fileId: string): void {
+  const scene = sceneOfId(Number(fileId));
+  if (scene === null) return;
+  moveScene.value = scene;
+  moveFolderCode.value = scene.folderCode;
+  moveOpen.value = true;
+}
+
+function confirmMove(): void {
+  if (moveScene.value !== null) emit('moveScene', moveScene.value, moveFolderCode.value);
+  moveOpen.value = false;
 }
 
 /** Запуск новой сцены при идущей текущей: сначала предупреждение. */
@@ -99,7 +256,7 @@ function confirmStart(): void {
 </script>
 
 <template>
-  <v-dialog :model-value="props.open" max-width="780" scrollable @update:model-value="emit('update:open', $event)">
+  <v-dialog :model-value="props.open" max-width="860" scrollable @update:model-value="emit('update:open', $event)">
     <v-card>
       <v-card-title class="d-flex align-center ga-2">
         <v-icon size="20">mdi-tune-variant</v-icon>
@@ -143,90 +300,100 @@ function confirmStart(): void {
           </v-chip>
         </v-chip-group>
 
-        <div v-if="filtered.length === 0" class="text-medium-emphasis text-center py-8">
-          {{ props.scenes.length === 0 ? 'В игре пока нет сцен.' : 'Ничего не найдено.' }}
+        <div v-if="filtered.length === 0 && query.trim() !== ''" class="text-medium-emphasis text-center py-4">
+          Ничего не найдено.
         </div>
 
-        <v-list v-else lines="two" density="compact">
-          <v-list-item v-for="scene in filtered" :key="scene.id">
-            <template #prepend>
-              <v-icon size="20" class="mr-2">mdi-floor-plan</v-icon>
-            </template>
+        <GameFolderExplorer
+          :folders="props.folders"
+          :files="explorerFiles"
+          :counts="folderCounts"
+          :active-code="activeFolderCode"
+          :can-manage="props.canEdit"
+          :labels="labels"
+          :toolbar-inset="false"
+          :can-reorder-files="false"
+          @folder-change="onFolderChange"
+          @move="onMoveFile"
+          @open-file="onPreviewFile"
+          @request-move-file="openMove"
+          @save-folders="onSaveFolders"
+        >
+          <template #file-icon>
+            <v-icon size="20">mdi-floor-plan</v-icon>
+          </template>
+          <template #file-extra="{ file }">
+            <v-chip v-if="fileIsCurrent(file)" size="x-small" color="primary" variant="tonal">текущая</v-chip>
+            <v-chip v-else-if="fileIsPreview(file)" size="x-small" variant="tonal">просмотр</v-chip>
+          </template>
+          <template #file-actions="{ file }">
+            <div class="d-flex align-center ga-1">
+              <v-menu v-if="fileStatusActions(file).length > 0" location="bottom end">
+                <template #activator="{ props: menuProps }">
+                  <v-chip
+                    v-bind="menuProps"
+                    size="small"
+                    variant="tonal"
+                    :color="filePhaseColor(file)"
+                    :disabled="props.busy"
+                    class="mr-1"
+                    @click.stop
+                  >
+                    {{ filePhaseLabel(file) }}
+                    <v-icon end size="14">mdi-menu-down</v-icon>
+                  </v-chip>
+                </template>
+                <v-list density="compact">
+                  <v-list-item
+                    v-for="action in fileStatusActions(file)"
+                    :key="action.phase"
+                    :title="action.label"
+                    @click="onFileStatusAction(file, action)"
+                  />
+                </v-list>
+              </v-menu>
+              <v-chip v-else size="small" variant="tonal" :color="filePhaseColor(file)" class="mr-1">
+                {{ filePhaseLabel(file) }}
+              </v-chip>
 
-            <v-list-item-title class="d-flex align-center flex-wrap ga-1">
-              <span>{{ scene.name }}</span>
-              <v-chip v-if="isCurrent(scene)" size="x-small" color="primary" variant="tonal">текущая</v-chip>
-              <v-chip v-else-if="isPreview(scene)" size="x-small" variant="tonal">просмотр</v-chip>
-            </v-list-item-title>
-            <v-list-item-subtitle>
-              {{ scene.description || 'Без описания' }}
-            </v-list-item-subtitle>
-
-            <template #append>
-              <div class="d-flex align-center ga-1">
-                <v-menu v-if="statusActions(scene).length > 0" location="bottom end">
-                  <template #activator="{ props: menuProps }">
-                    <v-chip
-                      v-bind="menuProps"
-                      size="small"
-                      variant="tonal"
-                      :color="phaseColor(scene)"
-                      :disabled="props.busy"
-                      class="mr-1"
-                    >
-                      {{ phaseLabel(scene) }}
-                      <v-icon end size="14">mdi-menu-down</v-icon>
-                    </v-chip>
-                  </template>
-                  <v-list density="compact">
-                    <v-list-item
-                      v-for="action in statusActions(scene)"
-                      :key="action.phase"
-                      :title="action.label"
-                      @click="onStatusAction(scene, action)"
-                    />
-                  </v-list>
-                </v-menu>
-                <v-chip v-else size="small" variant="tonal" :color="phaseColor(scene)" class="mr-1">
-                  {{ phaseLabel(scene) }}
-                </v-chip>
-
-                <v-btn
-                  v-if="canStart(scene)"
-                  icon="mdi-play"
-                  size="small"
-                  variant="flat"
-                  color="primary"
-                  :disabled="props.busy"
-                  :aria-label="`Запустить сцену «${scene.name}»`"
-                  @click="requestStart(scene)"
-                >
-                  <v-tooltip activator="parent" location="top">Запустить</v-tooltip>
-                </v-btn>
-                <v-btn
-                  v-if="!isCurrent(scene) && !isPreview(scene)"
-                  icon="mdi-eye-outline"
-                  size="small"
-                  variant="text"
-                  :aria-label="`Открыть сцену «${scene.name}» для просмотра`"
-                  @click="emit('preview', scene)"
-                >
-                  <v-tooltip activator="parent" location="top">Просмотр</v-tooltip>
-                </v-btn>
-                <v-btn
-                  v-if="props.canEdit"
-                  icon="mdi-cog-outline"
-                  size="small"
-                  variant="text"
-                  :aria-label="`Настройки сцены «${scene.name}»`"
-                  @click="openSettings(scene)"
-                >
-                  <v-tooltip activator="parent" location="top">Сетка и привязка</v-tooltip>
-                </v-btn>
-              </div>
-            </template>
-          </v-list-item>
-        </v-list>
+              <v-btn
+                v-if="fileCanStart(file)"
+                icon="mdi-play"
+                size="small"
+                variant="flat"
+                color="primary"
+                :disabled="props.busy"
+                :aria-label="`Запустить сцену «${fileName(file)}»`"
+                @click.stop="startFile(file)"
+              >
+                <v-icon>mdi-play</v-icon>
+                <v-tooltip activator="parent" location="top">Запустить</v-tooltip>
+              </v-btn>
+              <v-btn
+                v-if="!fileIsCurrent(file) && !fileIsPreview(file)"
+                icon="mdi-eye-outline"
+                size="small"
+                variant="text"
+                :aria-label="`Открыть сцену «${fileName(file)}» для просмотра`"
+                @click.stop="previewFile(file)"
+              >
+                <v-icon>mdi-eye-outline</v-icon>
+                <v-tooltip activator="parent" location="top">Просмотр</v-tooltip>
+              </v-btn>
+              <v-btn
+                v-if="props.canEdit"
+                icon="mdi-cog-outline"
+                size="small"
+                variant="text"
+                :aria-label="`Настройки сцены «${fileName(file)}»`"
+                @click.stop="openFileSettings(file)"
+              >
+                <v-icon>mdi-cog-outline</v-icon>
+                <v-tooltip activator="parent" location="top">Сетка и привязка</v-tooltip>
+              </v-btn>
+            </div>
+          </template>
+        </GameFolderExplorer>
       </v-card-text>
     </v-card>
 
@@ -248,6 +415,30 @@ function confirmStart(): void {
           <v-spacer />
           <v-btn variant="text" @click="settingsOpen = false">Отмена</v-btn>
           <v-btn color="primary" variant="tonal" :loading="props.busy" @click="saveSettings">Сохранить</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="moveOpen" max-width="420">
+      <v-card>
+        <v-card-title class="text-body-1">Переместить сцену</v-card-title>
+        <v-card-text class="d-flex flex-column ga-2">
+          <div class="text-caption text-medium-emphasis">{{ moveScene?.name }}</div>
+          <v-select
+            v-model="moveFolderCode"
+            :items="folderOptions"
+            item-title="label"
+            item-value="value"
+            label="Папка"
+            variant="outlined"
+            density="comfortable"
+            hide-details
+          />
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="moveOpen = false">Отмена</v-btn>
+          <v-btn color="primary" variant="tonal" :loading="props.busy" @click="confirmMove">Переместить</v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>

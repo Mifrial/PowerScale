@@ -69,6 +69,11 @@ final class GameSceneTable extends SmartTableDefinition
             new IntField('source_location_id', FieldSettings::fromOptions([]), 1, null),
             new IntField('source_version', FieldSettings::fromOptions([]), 1, null),
             new StringField('name', FieldSettings::fromOptions(['required' => true]), 255),
+            new StringField(
+                'folder_code',
+                FieldSettings::fromOptions(['required' => true, 'default' => '', 'indexed' => true]),
+                64,
+            ),
         ];
     }
 

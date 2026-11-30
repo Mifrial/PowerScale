@@ -10,6 +10,7 @@ function scene(id: number, name: string, overrides: Partial<GameSceneSummary> = 
     sourceLocationId: null,
     sourceVersion: null,
     name,
+    folderCode: '',
     description: '',
     resolution: 64,
     schemaVersion: 1,

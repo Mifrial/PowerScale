@@ -9,6 +9,8 @@ export interface GameSceneSummary {
   sourceLocationId: number | null;
   sourceVersion: number | null;
   name: string;
+  /** Код папки сцены; '' — корень («Без папки»). */
+  folderCode: string;
   description: string;
   resolution: number;
   schemaVersion: number;

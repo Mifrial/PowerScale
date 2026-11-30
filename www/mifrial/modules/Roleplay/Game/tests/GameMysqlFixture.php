@@ -52,6 +52,7 @@ use Mifrial\Roleplay\Game\Schema\GameNpcFolderSchema;
 use Mifrial\Roleplay\Game\Schema\GameNpcTagColorSchema;
 use Mifrial\Roleplay\Game\Schema\GameNpcTagSchema;
 use Mifrial\Roleplay\Game\Schema\GameProcessSchema;
+use Mifrial\Roleplay\Game\Schema\GameSceneFolderSchema;
 use Mifrial\Roleplay\Game\Schema\GameSceneSchema;
 use Mifrial\Roleplay\Game\Schema\GameSchema;
 use Mifrial\Roleplay\Game\Table\GameActionStrikeTable;
@@ -79,6 +80,7 @@ use Mifrial\Roleplay\Game\Table\GameProcessTable;
 use Mifrial\Roleplay\Game\Table\GameSceneBoardTable;
 use Mifrial\Roleplay\Game\Table\GameSceneElementTable;
 use Mifrial\Roleplay\Game\Table\GameSceneEnclosureTable;
+use Mifrial\Roleplay\Game\Table\GameSceneFolderTable;
 use Mifrial\Roleplay\Game\Table\GameSceneTable;
 use Mifrial\Roleplay\Game\Table\GameSessionCharacterTable;
 use Mifrial\Roleplay\Game\Table\GameSessionTable;
@@ -515,6 +517,7 @@ trait GameMysqlFixture
         (new GameNpcTagColorSchema($gateway->open(GameNpcTagColorTable::class)->schema()))->install();
         (new GameNpcTagSchema($gateway->open(GameNpcTagTable::class)->schema()))->install();
         (new GameNpcFolderSchema($gateway->open(GameNpcFolderTable::class)->schema()))->install();
+        (new GameSceneFolderSchema($gateway->open(GameSceneFolderTable::class)->schema()))->install();
         (new GameBestiaryPackSchema($gateway->open(GameBestiaryPackTable::class)->schema()))->install();
         (new GameAdmissionSchema(
             $gateway->open(GameInvitationTable::class)->schema(),

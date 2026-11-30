@@ -2,12 +2,15 @@ import type { Engine } from '@/modules/Core/Engine/Service/Engine';
 import type { AddGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/AddGameScenePieceData';
 import type { CopyGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/CopyGameSceneData';
 import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
+import type { GameSceneFolder } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFolder';
+import type { GameSceneFolderListResult } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFolderListResult';
 import type { GameSceneGeometry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneGeometry';
 import type { GameScenePieces } from '@/modules/Roleplay/Game/Dto/Scene/GameScenePieces';
 import type { GameSceneRoster } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRoster';
 import type { GameSceneState } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneState';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
 import type { MoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameScenePieceData';
+import type { MoveGameSceneToFolderData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameSceneToFolderData';
 import type { RemoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/RemoveGameScenePieceData';
 import type { SaveGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/SaveGameSceneData';
 import type { SetGameSceneGridOptionsData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneGridOptionsData';
@@ -24,6 +27,26 @@ export class GameSceneApi implements IGameSceneApi {
 
   async listScenes(gameId: number, signal?: AbortSignal): Promise<{ gameId: number; scenes: GameSceneSummary[] }> {
     return this.requireData<{ gameId: number; scenes: GameSceneSummary[] }>('game.sceneList', { gameId }, signal);
+  }
+
+  async getSceneFolders(gameId: number, signal?: AbortSignal): Promise<GameSceneFolderListResult> {
+    return this.requireData<GameSceneFolderListResult>('game.getSceneFolders', { gameId }, signal);
+  }
+
+  async saveSceneFolders(gameId: number, folders: GameSceneFolder[], signal?: AbortSignal): Promise<void> {
+    await this.requireData<unknown>('game.saveSceneFolders', { gameId, folders }, signal);
+  }
+
+  async moveSceneToFolder(
+    gameId: number,
+    data: MoveGameSceneToFolderData,
+    signal?: AbortSignal,
+  ): Promise<{ sceneId: number; folderCode: string }> {
+    return this.requireData<{ sceneId: number; folderCode: string }>(
+      'game.moveSceneToFolder',
+      { gameId, sceneId: data.sceneId, folderCode: data.folderCode },
+      signal,
+    );
   }
 
   async getGeometry(sceneId: number, signal?: AbortSignal): Promise<GameSceneGeometry> {

@@ -13,7 +13,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 
 `doc-index.json` — машинный источник для `show.php`; целиком его не читать.
 Карточки `module-map/` — факты из кода; здесь — заявленные статусы документов.
-Документов: 416, планов: 285.
+Документов: 417, планов: 285.
 
 ## Схема статусов
 
@@ -41,7 +41,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | `review` | 63 | 1 | 0 | 0 | 2 | 0 | 0 | 49 | 11 |
 | `rule` | 9 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 7 |
 | `specs` | 22 | 3 | 0 | 0 | 0 | 3 | 0 | 5 | 11 |
-| `tr` | 317 | 13 | 11 | 43 | 205 | 4 | 1 | 13 | 27 |
+| `tr` | 318 | 14 | 11 | 43 | 205 | 4 | 1 | 13 | 27 |
 | `tz` | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 
 ## Модуль × состояние × слой
@@ -69,7 +69,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | [Roleplay/RuleSpace](module-map/Roleplay/RuleSpace.md) | 8 | 0 | 0 | 8 | 0 | 0 | 6 | 3 | 0 |
 | [Roleplay/Scene](module-map/Roleplay/Scene.md) | 12 | 0 | 2 | 0 | 10 | 0 | 10 | 11 | 4 |
 | [Versioning/Space](module-map/Versioning/Space.md) | 2 | 0 | 0 | 0 | 2 | 0 | 2 | 0 | 0 |
-| — | 167 | 8 | 4 | 7 | 34 | 48 | 32 | 38 | 24 |
+| — | 168 | 9 | 4 | 7 | 34 | 48 | 33 | 39 | 25 |
 
 ## Реализация: где есть PHP и где только мок
 
@@ -86,8 +86,10 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 - **Статус прозой, но не распознан** (22, `docs/tr`): [TR.md](TR.md), [architecture.md](architecture.md), [auth-system.md](auth-system.md), [character-system.md](character-system.md), [chat-system.md](chat-system.md), [combat-layers-prerequisite.md](combat-layers-prerequisite.md), [contract-status.md](contract-status.md), [cross-domain.md](cross-domain.md), и ещё 14.
 - Полный список: `show.php --unrecognized --zone=tr --limit=0`.
 - **Планы без строки статуса** (0): нет.
-- **Битые ссылки** (3):
+- **Битые ссылки** (5):
 - `docs/review/tr-code-reconciliation-2026-08.md` -> `tr-audit-2026-08.md` — исключение: снимок 2026-08-30: ссылается на документ аудита, который в репозиторий не попал
+- `docs/tr/groghar-concept.md` -> `../rule/race/draconic/groghaar/[AI]%20Дракониды/AI.html` — **не в исключениях**
+- `docs/tr/groghar-concept.md` -> `../rule/race/draconic/groghaar/[AI]%20Дракониды/AI.md` — **не в исключениях**
 - `docs/tr/smarttable-plan-01-connection.md` -> `../../.cursor/plans` — исключение: внешний каталог планировщика, в репозитории его нет
 - `docs/tr/spell-roadmap.md` -> `spell-plan-10-backend.md` — исключение: документ запланирован (веха M10, статус TODO), ещё не написан
 

@@ -49,12 +49,16 @@
 - `Mifrial\Roleplay\Game\Action\ResolveGameStrikeWindowAction`
 - `Mifrial\Roleplay\Game\Action\StartGameBattleAction`
 - `Mifrial\Roleplay\Game\Action\GetGameScenesAction`
+- `Mifrial\Roleplay\Game\Action\GetGameSceneFoldersAction`
+- `Mifrial\Roleplay\Game\Action\SaveGameSceneFoldersAction`
+- `Mifrial\Roleplay\Game\Action\MoveGameSceneToFolderAction`
 - `Mifrial\Roleplay\Game\Action\GetGameSceneGeometryAction`
 - `Mifrial\Roleplay\Game\Action\GetGameSceneStateAction`
 - `Mifrial\Roleplay\Game\Action\GetGameScenePiecesAction`
 - `Mifrial\Roleplay\Game\Action\GetGameSceneRosterAction`
 - `Mifrial\Roleplay\Game\Action\CopyGameSceneAction`
 - `Mifrial\Roleplay\Game\Action\SaveGameSceneAction`
+- `Mifrial\Roleplay\Game\Action\SetGameSceneGridOptionsAction`
 - `Mifrial\Roleplay\Game\Action\SetGameScenePhaseAction`
 - `Mifrial\Roleplay\Game\Action\SetCurrentGameSceneAction`
 - `Mifrial\Roleplay\Game\Action\SetGameSceneRosterAction`
@@ -190,12 +194,16 @@
 | `game.updateChronicleEntry` | `UpdateGameChronicleEntryAction` | да |
 | `game.deleteChronicleEntry` | `DeleteGameChronicleEntryAction` | да |
 | `game.sceneList` | `GetGameScenesAction` | да |
+| `game.getSceneFolders` | `GetGameSceneFoldersAction` | да |
+| `game.saveSceneFolders` | `SaveGameSceneFoldersAction` | да |
+| `game.moveSceneToFolder` | `MoveGameSceneToFolderAction` | да |
 | `game.sceneGetGeometry` | `GetGameSceneGeometryAction` | да |
 | `game.sceneGetState` | `GetGameSceneStateAction` | да |
 | `game.sceneGetPieces` | `GetGameScenePiecesAction` | да |
 | `game.sceneGetRoster` | `GetGameSceneRosterAction` | да |
 | `game.sceneCopy` | `CopyGameSceneAction` | да |
 | `game.sceneSave` | `SaveGameSceneAction` | да |
+| `game.sceneSetGridOptions` | `SetGameSceneGridOptionsAction` | да |
 | `game.sceneSetPhase` | `SetGameScenePhaseAction` | да |
 | `game.sceneSetCurrent` | `SetCurrentGameSceneAction` | да |
 | `game.sceneSetRoster` | `SetGameSceneRosterAction` | да |
@@ -260,7 +268,7 @@
 
 | Документ | Тип | Состояние | Дата |
 |---|---|---|---|
-| [game-battleground-plan-01-freeform.md](../../game-battleground-plan-01-freeform.md) | план | `~В РАБОТЕ~` | 2026-11-28 |
+| [game-battleground-plan-01-freeform.md](../../game-battleground-plan-01-freeform.md) | план | `~В РАБОТЕ~` | 2026-11-30 |
 | [game-plan-49-mass-npc-translate.md](../../game-plan-49-mass-npc-translate.md) | план | `~В РАБОТЕ~` | 2026-11-20 |
 | [game-roadmap.md](../../game-roadmap.md) | план | `~В РАБОТЕ~` | 2026-10-05 |
 | [game-plan-01.md](../../game-plan-01.md) | план | `~ЧАСТИЧНО~` | 2026-10-04 |

@@ -12,6 +12,7 @@ function geometry(version: number): GameSceneGeometry {
     sourceLocationId: 1,
     sourceVersion: 2,
     name: 'Мельница',
+    folderCode: '',
     description: '',
     resolution: 64,
     schemaVersion: 1,

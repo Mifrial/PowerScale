@@ -166,6 +166,24 @@ final class GameSceneRepository
     }
 
     /**
+     * Переносит сцену в папку без смены версий.
+     *
+     * @param int $sceneId Сцена.
+     * @param string $folderCode Код папки или '' для корня.
+     *
+     * @return GameSceneRecord Сцена после записи.
+     *
+     * @throws GameInvalidException Если поле недопустимо.
+     * @throws GameNotFoundException Если сцены нет.
+     */
+    public function setFolder(int $sceneId, string $folderCode): GameSceneRecord
+    {
+        $this->update($sceneId, ['folder_code' => $folderCode]);
+
+        return $this->getById($sceneId);
+    }
+
+    /**
      * Поднимает `state_version`, если клиент загрузил актуальную.
      *
      * @param int $sceneId Сцена.

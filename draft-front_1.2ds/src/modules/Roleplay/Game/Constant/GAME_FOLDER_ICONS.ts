@@ -1,5 +1,5 @@
-/** Варианты иконки папки НПС; значения — mdi-иконки Vuetify. */
-export const NPC_FOLDER_ICONS: { title: string; value: string }[] = [
+/** Варианты иконки папки игры; значения — mdi-иконки Vuetify. */
+export const GAME_FOLDER_ICONS: { title: string; value: string }[] = [
   { title: 'Без иконки', value: '' },
   { title: 'Папка', value: 'mdi-folder' },
   { title: 'Город', value: 'mdi-city' },

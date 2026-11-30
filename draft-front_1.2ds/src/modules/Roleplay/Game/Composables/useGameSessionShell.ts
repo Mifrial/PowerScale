@@ -10,6 +10,7 @@ import { useGameSessionPanels } from '@/modules/Roleplay/Game/Composables/useGam
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
 import type { GameSceneBattleRosterBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneBattleRosterBridge';
+import type { GameSceneFolder } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFolder';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
 import type { GameSceneChangeRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChangeRequest';
 import type { GameSceneWorkspaceHandle } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceHandle';
@@ -53,6 +54,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
   const panels = useGameSessionPanels(gameId);
 
   const scenes = ref<GameSceneSummary[]>([]);
+  const sceneFolders = ref<GameSceneFolder[]>([]);
   const sceneId = ref<number | null>(null);
   const previewSceneId = ref<number | null>(null);
   const scenesLoading = ref(false);
@@ -106,18 +108,50 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     scenesLoading.value = true;
     scenesError.value = null;
     try {
-      const list = (await getGameSceneApi().listScenes(gameId.value)).scenes;
-      scenes.value = list;
-      if (previewSceneId.value !== null && !list.some((scene) => scene.id === previewSceneId.value)) {
+      const [list, folders] = await Promise.all([
+        getGameSceneApi().listScenes(gameId.value),
+        getGameSceneApi().getSceneFolders(gameId.value),
+      ]);
+      scenes.value = list.scenes;
+      sceneFolders.value = folders.folders;
+      if (previewSceneId.value !== null && !list.scenes.some((scene) => scene.id === previewSceneId.value)) {
         previewSceneId.value = null;
       }
-      if (sceneId.value === null || !list.some((scene) => scene.id === sceneId.value)) {
-        sceneId.value = previewSceneId.value ?? preferredScene(list)?.id ?? null;
+      if (sceneId.value === null || !list.scenes.some((scene) => scene.id === sceneId.value)) {
+        sceneId.value = previewSceneId.value ?? preferredScene(list.scenes)?.id ?? null;
       }
     } catch {
       scenesError.value = 'Не удалось загрузить сцены';
     } finally {
       scenesLoading.value = false;
+    }
+  }
+
+  /** Сохраняет дерево папок сцен; исчезнувшие папки возвращают сцены в корень. */
+  async function saveSceneFolders(folders: GameSceneFolder[]): Promise<void> {
+    scenesBusy.value = true;
+    scenesError.value = null;
+    try {
+      await getGameSceneApi().saveSceneFolders(gameId.value, folders);
+      await loadScenes();
+    } catch {
+      scenesError.value = 'Не удалось сохранить папки сцен';
+    } finally {
+      scenesBusy.value = false;
+    }
+  }
+
+  /** Переносит сцену в папку и обновляет список. */
+  async function moveSceneToFolder(scene: GameSceneSummary, folderCode: string): Promise<void> {
+    scenesBusy.value = true;
+    scenesError.value = null;
+    try {
+      await getGameSceneApi().moveSceneToFolder(gameId.value, { sceneId: scene.id, folderCode });
+      await loadScenes();
+    } catch {
+      scenesError.value = 'Не удалось переместить сцену в папку';
+    } finally {
+      scenesBusy.value = false;
     }
   }
 
@@ -290,6 +324,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     chat,
     combatPanel,
     scenes,
+    sceneFolders,
     selectedScene,
     currentScene,
     previewActive,
@@ -311,6 +346,8 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     returnToCurrent,
     setScenePhase,
     updateSceneGrid,
+    saveSceneFolders,
+    moveSceneToFolder,
     startScene,
     onInitiativeLaunched,
     onSceneChangeRequest,

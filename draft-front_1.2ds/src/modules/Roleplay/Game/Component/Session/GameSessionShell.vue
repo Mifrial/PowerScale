@@ -20,6 +20,7 @@ const {
   chat,
   combatPanel,
   scenes,
+  sceneFolders,
   scenesLoading,
   scenesBusy,
   scenesError,
@@ -40,6 +41,8 @@ const {
   previewScene,
   setScenePhase,
   updateSceneGrid,
+  saveSceneFolders,
+  moveSceneToFolder,
   startScene,
   onInitiativeLaunched,
   onSceneChangeRequest,
@@ -125,6 +128,7 @@ const scenePhaseColor = computed(() => {
     <SessionSceneManager
       v-model:open="managerOpen"
       :scenes="scenes"
+      :folders="sceneFolders"
       :preview-scene-id="previewSceneId"
       :current-scene="currentScene"
       :can-edit="canEdit"
@@ -134,6 +138,8 @@ const scenePhaseColor = computed(() => {
       @start="startScene"
       @set-phase="setScenePhase"
       @update-grid="updateSceneGrid"
+      @save-folders="saveSceneFolders"
+      @move-scene="moveSceneToFolder"
       @refresh="reloadScenes"
     />
   </div>

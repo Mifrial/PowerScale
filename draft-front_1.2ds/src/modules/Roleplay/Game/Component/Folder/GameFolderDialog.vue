@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { NPC_FOLDER_ICONS } from '@/modules/Roleplay/Game/Constant/NPC_FOLDER_ICONS';
-import type { GameNpcFolder } from '@/modules/Roleplay/Game/Dto/GameNpcFolder';
+import { GAME_FOLDER_ICONS } from '@/modules/Roleplay/Game/Constant/GAME_FOLDER_ICONS';
+import type { GameFolder } from '@/modules/Roleplay/Game/Dto/Folder/GameFolder';
 import { slugify } from '@/modules/Roleplay/Rule/init';
 
-/** Диалог создания/редактирования папки НПС по образцу раздела бестиария. */
+/** Диалог создания/редактирования папки игры: одинаковая форма для НПС и сцен. */
 const open = defineModel<boolean>('open', { default: false });
 const props = defineProps<{
   mode: 'create' | 'edit';
-  folder: GameNpcFolder | null;
+  folder: GameFolder | null;
   parentCode: string;
   parentPath: string;
   parentOptions: { value: string; title: string }[];
@@ -123,7 +123,7 @@ function save(): void {
         <v-textarea v-model="description" label="Описание" rows="2" auto-grow class="mb-2" />
         <v-select
           v-model="icon"
-          :items="NPC_FOLDER_ICONS"
+          :items="GAME_FOLDER_ICONS"
           item-title="title"
           item-value="value"
           label="Иконка"

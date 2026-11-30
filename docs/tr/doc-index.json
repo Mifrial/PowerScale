@@ -33,16 +33,16 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 416,
+        "documents": 417,
         "plans": 285,
-        "brokenLinks": 3,
+        "brokenLinks": 5,
         "byZone": {
             "old": 1,
             "promts": 2,
             "review": 63,
             "rule": 9,
             "specs": 22,
-            "tr": 317,
+            "tr": 318,
             "tz": 2
         },
         "byZoneState": {
@@ -72,7 +72,7 @@
             "tr": {
                 "нет": 27,
                 "СДЕЛАНО": 205,
-                "ПЛАН": 13,
+                "ПЛАН": 14,
                 "В РАБОТЕ": 11,
                 "ЧАСТИЧНО": 43,
                 "СНИМОК": 13,
@@ -88,7 +88,7 @@
             "СНИМОК": 70,
             "нет": 59,
             "СДЕЛАНО": 207,
-            "ПЛАН": 17,
+            "ПЛАН": 18,
             "В РАБОТЕ": 12,
             "ОТЛОЖЕН": 7,
             "ЧАСТИЧНО": 43,
@@ -337,21 +337,21 @@
             }
         },
         "—": {
-            "docs": 167,
+            "docs": 168,
             "state": {
                 "СНИМОК": 62,
                 "нет": 48,
                 "СДЕЛАНО": 34,
-                "ПЛАН": 8,
+                "ПЛАН": 9,
                 "В РАБОТЕ": 4,
                 "ОТЛОЖЕН": 4,
                 "ЧАСТИЧНО": 7
             },
             "layer": {
-                "PHP": 32,
-                "НИГДЕ": 7,
-                "VUE": 38,
-                "МОК": 24
+                "PHP": 33,
+                "НИГДЕ": 8,
+                "VUE": 39,
+                "МОК": 25
             }
         }
     },
@@ -3983,16 +3983,16 @@
             "kind": "plan",
             "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-11-28 — шаги 1–10 сделаны; дальше ручная проверка сцены.",
+            "statusRaw": "~В РАБОТЕ~, 2026-11-30 — шаги 1–10 сделаны; режим «Действия» и уровни поверхностей требуют ручной проверки.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-11-28",
-            "bytes": 57524,
-            "lines": 845,
+            "date": "2026-11-30",
+            "bytes": 69441,
+            "lines": 955,
             "modules": [
                 "Roleplay/Game"
             ],
@@ -5560,6 +5560,32 @@
                 "docs/tr/game-roadmap.md",
                 "docs/tr/game-space-fork-plan-01.md"
             ]
+        },
+        {
+            "path": "docs/tr/groghar-concept.md",
+            "title": "Концепт расы «Грогхаар» (дракониды)",
+            "zone": "tr",
+            "kind": "canon",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~ — концепт, включая лорный миф клана, согласован 2026-11-30; реализация не начата.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК",
+                "НИГДЕ"
+            ],
+            "basis": "PHP",
+            "date": "2026-11-30",
+            "bytes": 21180,
+            "lines": 164,
+            "modules": [],
+            "linksCount": 3,
+            "brokenLinks": [
+                "../rule/race/draconic/groghaar/[AI]%20Дракониды/AI.html",
+                "../rule/race/draconic/groghaar/[AI]%20Дракониды/AI.md"
+            ],
+            "backlinks": []
         },
         {
             "path": "docs/tr/history.md",
@@ -8188,6 +8214,7 @@
                 "docs/tr/game-plan-24.md",
                 "docs/tr/game-plan-27.md",
                 "docs/tr/game-space-fork-plan-01.md",
+                "docs/tr/groghar-concept.md",
                 "docs/tr/keyword-plan-01.md",
                 "docs/tr/mechanic-plan-01.md",
                 "docs/tr/mechanic-plan-02.md",
@@ -8769,8 +8796,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-17",
-            "bytes": 78073,
-            "lines": 824,
+            "bytes": 79172,
+            "lines": 833,
             "modules": [
                 "Roleplay/Scene"
             ],

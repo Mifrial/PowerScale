@@ -54,6 +54,7 @@ use Mifrial\Roleplay\Game\Action\GetGameNpcAction;
 use Mifrial\Roleplay\Game\Action\GetGameNpcFoldersAction;
 use Mifrial\Roleplay\Game\Action\GetGameNpcListAction;
 use Mifrial\Roleplay\Game\Action\GetGameRosterAction;
+use Mifrial\Roleplay\Game\Action\GetGameSceneFoldersAction;
 use Mifrial\Roleplay\Game\Action\GetGameSceneGeometryAction;
 use Mifrial\Roleplay\Game\Action\GetGameScenePiecesAction;
 use Mifrial\Roleplay\Game\Action\GetGameSceneRosterAction;
@@ -68,6 +69,7 @@ use Mifrial\Roleplay\Game\Action\JoinGameWhitelistAction;
 use Mifrial\Roleplay\Game\Action\LeaveGameCharacterAction;
 use Mifrial\Roleplay\Game\Action\MoveGameNpcToFolderAction;
 use Mifrial\Roleplay\Game\Action\MoveGameScenePieceAction;
+use Mifrial\Roleplay\Game\Action\MoveGameSceneToFolderAction;
 use Mifrial\Roleplay\Game\Action\PreviewGameNpcTranslationAction;
 use Mifrial\Roleplay\Game\Action\ProposeGameCheckAction;
 use Mifrial\Roleplay\Game\Action\RejectGameCharacterAction;
@@ -85,6 +87,7 @@ use Mifrial\Roleplay\Game\Action\RollGameInitiativeAction;
 use Mifrial\Roleplay\Game\Action\RunGameActionAction;
 use Mifrial\Roleplay\Game\Action\SaveGameNpcFoldersAction;
 use Mifrial\Roleplay\Game\Action\SaveGameSceneAction;
+use Mifrial\Roleplay\Game\Action\SaveGameSceneFoldersAction;
 use Mifrial\Roleplay\Game\Action\SetCurrentGameSceneAction;
 use Mifrial\Roleplay\Game\Action\SetGameBattleRosterAction;
 use Mifrial\Roleplay\Game\Action\SetGameCharacterBonusAction;
@@ -132,6 +135,7 @@ use Mifrial\Roleplay\Game\Service\GameNpcFolderPortFactory;
 use Mifrial\Roleplay\Game\Service\GamePortFactory;
 use Mifrial\Roleplay\Game\Service\GameProcessPortFactory;
 use Mifrial\Roleplay\Game\Service\GameProjectionPortFactory;
+use Mifrial\Roleplay\Game\Service\GameSceneFolderPortFactory;
 use Mifrial\Roleplay\Game\Service\GameScenePortFactory;
 use Mifrial\Roleplay\Game\Service\GameStrikeHttpFactory;
 use Mifrial\Roleplay\Game\Service\GameStrikePortFactory;
@@ -274,6 +278,27 @@ return [
         ): GetGameScenesAction {
             return new GetGameScenesAction(
                 (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        GetGameSceneFoldersAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameSceneFoldersAction {
+            return new GetGameSceneFoldersAction(
+                (new GameSceneFolderPortFactory())->createHttp($serviceLocator),
+            );
+        },
+        SaveGameSceneFoldersAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SaveGameSceneFoldersAction {
+            return new SaveGameSceneFoldersAction(
+                (new GameSceneFolderPortFactory())->createHttp($serviceLocator),
+            );
+        },
+        MoveGameSceneToFolderAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): MoveGameSceneToFolderAction {
+            return new MoveGameSceneToFolderAction(
+                (new GameSceneFolderPortFactory())->createHttp($serviceLocator),
             );
         },
         GetGameSceneGeometryAction::class => static function (
@@ -887,6 +912,18 @@ return [
         ],
         'game.sceneList' => [
             'handler' => GetGameScenesAction::class,
+            'csrf' => true,
+        ],
+        'game.getSceneFolders' => [
+            'handler' => GetGameSceneFoldersAction::class,
+            'csrf' => true,
+        ],
+        'game.saveSceneFolders' => [
+            'handler' => SaveGameSceneFoldersAction::class,
+            'csrf' => true,
+        ],
+        'game.moveSceneToFolder' => [
+            'handler' => MoveGameSceneToFolderAction::class,
             'csrf' => true,
         ],
         'game.sceneGetGeometry' => [

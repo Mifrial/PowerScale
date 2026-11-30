@@ -2104,12 +2104,16 @@
                 "Mifrial\\Roleplay\\Game\\Action\\ResolveGameStrikeWindowAction",
                 "Mifrial\\Roleplay\\Game\\Action\\StartGameBattleAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameScenesAction",
+                "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneFoldersAction",
+                "Mifrial\\Roleplay\\Game\\Action\\SaveGameSceneFoldersAction",
+                "Mifrial\\Roleplay\\Game\\Action\\MoveGameSceneToFolderAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneGeometryAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneStateAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameScenePiecesAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneRosterAction",
                 "Mifrial\\Roleplay\\Game\\Action\\CopyGameSceneAction",
                 "Mifrial\\Roleplay\\Game\\Action\\SaveGameSceneAction",
+                "Mifrial\\Roleplay\\Game\\Action\\SetGameSceneGridOptionsAction",
                 "Mifrial\\Roleplay\\Game\\Action\\SetGameScenePhaseAction",
                 "Mifrial\\Roleplay\\Game\\Action\\SetCurrentGameSceneAction",
                 "Mifrial\\Roleplay\\Game\\Action\\SetGameSceneRosterAction",
@@ -2479,6 +2483,21 @@
                     "csrf": true
                 },
                 {
+                    "action": "game.getSceneFolders",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneFoldersAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.saveSceneFolders",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\SaveGameSceneFoldersAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.moveSceneToFolder",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\MoveGameSceneToFolderAction",
+                    "csrf": true
+                },
+                {
                     "action": "game.sceneGetGeometry",
                     "handler": "Mifrial\\Roleplay\\Game\\Action\\GetGameSceneGeometryAction",
                     "csrf": true
@@ -2506,6 +2525,11 @@
                 {
                     "action": "game.sceneSave",
                     "handler": "Mifrial\\Roleplay\\Game\\Action\\SaveGameSceneAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.sceneSetGridOptions",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\SetGameSceneGridOptionsAction",
                     "csrf": true
                 },
                 {
@@ -2771,7 +2795,7 @@
                     "title": "План: `freeform`-срез battleground",
                     "kind": "plan",
                     "state": "В РАБОТЕ",
-                    "date": "2026-11-28",
+                    "date": "2026-11-30",
                     "hasStatus": true
                 },
                 {

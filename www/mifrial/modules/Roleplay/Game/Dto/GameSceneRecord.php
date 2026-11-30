@@ -26,6 +26,7 @@ final class GameSceneRecord
      * @param int|null $sourceLocationId Исходная локация.
      * @param int|null $sourceVersion Версия исходной локации.
      * @param string $name Имя.
+     * @param string $folderCode Код папки сцены.
      * @param string $description Описание.
      * @param int $resolution Единиц сцены на ипари.
      * @param int $schemaVersion Версия формы снимка.
@@ -51,6 +52,7 @@ final class GameSceneRecord
         private readonly ?int $sourceLocationId,
         private readonly ?int $sourceVersion,
         private readonly string $name,
+        private readonly string $folderCode,
         private readonly string $description,
         private readonly int $resolution,
         private readonly int $schemaVersion,
@@ -87,6 +89,7 @@ final class GameSceneRecord
             GameRowFields::nullableInt($fields, 'source_location_id', self::INVALID),
             GameRowFields::nullableInt($fields, 'source_version', self::INVALID),
             GameRowFields::string($fields, 'name', self::INVALID),
+            GameRowFields::string($fields, 'folder_code', self::INVALID),
             GameRowFields::text($fields, 'description', self::INVALID),
             GameRowFields::int($fields, 'resolution', self::INVALID),
             GameRowFields::int($fields, 'schema_version', self::INVALID),
@@ -154,6 +157,16 @@ final class GameSceneRecord
     public function getName(): string
     {
         return $this->name;
+    }
+
+    /**
+     * Код папки сцены.
+     *
+     * @return string Код или '' для корня.
+     */
+    public function getFolderCode(): string
+    {
+        return $this->folderCode;
     }
 
     /**
