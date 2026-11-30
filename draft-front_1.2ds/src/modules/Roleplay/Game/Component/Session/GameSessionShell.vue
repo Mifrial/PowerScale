@@ -6,6 +6,7 @@ import GameChatPanel from '@/modules/Roleplay/Game/Component/Detail/GameChatPane
 import GameCombatPanel from '@/modules/Roleplay/Game/Component/Detail/GameCombatPanel.vue';
 import GameSceneWorkspace from '@/modules/Roleplay/Game/Component/Scene/GameSceneWorkspace.vue';
 import SessionRail from '@/modules/Roleplay/Game/Component/Session/SessionRail.vue';
+import SessionSceneManager from '@/modules/Roleplay/Game/Component/Session/SessionSceneManager.vue';
 import SessionWorkspace from '@/modules/Roleplay/Game/Component/Session/SessionWorkspace.vue';
 
 const props = defineProps<{ gameId: number; detail: GameDetail }>();
@@ -14,18 +15,31 @@ const gameId = toRef(props, 'gameId');
 const detail = toRef(props, 'detail');
 
 const {
+  canEdit,
   combat,
   chat,
+  combatPanel,
+  scenes,
   scenesLoading,
+  scenesBusy,
   scenesError,
   sceneId,
+  previewSceneId,
+  previewActive,
+  currentScene,
   sceneWorkspace,
+  managerOpen,
   selectedScene,
   panels,
   lifecycleCommands,
   gameCommands,
   sceneCommands,
   panelToggles,
+  previewScene,
+  setScenePhase,
+  updateSceneGrid,
+  startScene,
+  onInitiativeLaunched,
   onSceneChangeRequest,
   exit,
   reloadScenes,
@@ -57,10 +71,12 @@ const scenePhaseColor = computed(() => {
     <SessionWorkspace :panels="panelLayout" @resize-start="startResize">
       <template #initiative>
         <GameCombatPanel
+          ref="combatPanel"
           :model="combat.model"
           :actions="combat.actions"
           :topbar-target="null"
           :on-turn="chat.onTurn"
+          :on-initiative-launched="onInitiativeLaunched"
           embedded
         />
       </template>
@@ -76,6 +92,7 @@ const scenePhaseColor = computed(() => {
             <v-chip v-if="scenePhaseLabel" size="x-small" variant="tonal" :color="scenePhaseColor">
               {{ scenePhaseLabel }}
             </v-chip>
+            <v-chip v-if="previewActive" size="x-small" variant="tonal" color="warning">просмотр</v-chip>
           </div>
 
           <v-progress-linear v-if="scenesLoading" indeterminate />
@@ -90,6 +107,7 @@ const scenePhaseColor = computed(() => {
             ref="sceneWorkspace"
             :game-id="gameId"
             :scene-id="sceneId"
+            :on-state-changed="reloadScenes"
             embedded
             @scene-change-request="onSceneChangeRequest"
           />
@@ -99,6 +117,21 @@ const scenePhaseColor = computed(() => {
         </div>
       </template>
     </SessionWorkspace>
+
+    <SessionSceneManager
+      v-model:open="managerOpen"
+      :scenes="scenes"
+      :preview-scene-id="previewSceneId"
+      :current-scene="currentScene"
+      :can-edit="canEdit"
+      :busy="scenesBusy"
+      :error="scenesError"
+      @preview="previewScene"
+      @start="startScene"
+      @set-phase="setScenePhase"
+      @update-grid="updateSceneGrid"
+      @refresh="reloadScenes"
+    />
   </div>
 </template>
 

@@ -76,8 +76,8 @@ function runItem(item: SessionCommandMenuItem): void {
     v-else
     icon
     size="small"
-    :variant="props.command.active ? 'tonal' : 'text'"
-    :color="props.command.color ?? (props.command.active ? 'primary' : undefined)"
+    :variant="props.command.accent ? 'flat' : props.command.active ? 'tonal' : 'text'"
+    :color="props.command.color ?? (props.command.accent || props.command.active ? 'primary' : undefined)"
     :disabled="props.command.disabled"
     :aria-label="props.command.title"
     type="button"

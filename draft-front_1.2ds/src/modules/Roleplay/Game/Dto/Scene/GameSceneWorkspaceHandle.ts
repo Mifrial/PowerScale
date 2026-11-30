@@ -9,10 +9,16 @@ export interface GameSceneWorkspaceHandle {
   requestSceneChange: (request: GameSceneChangeRequest) => void;
   toggleRoof: () => void;
   setActionMode: (mode: GameSceneActionMode) => void;
+  /** Открыть диалог старта: состав, предупреждения, затем расстановка. */
+  requestStart: () => void;
+  /** Перечитать сцену после внешней команды. */
+  reload: () => Promise<void>;
   /** Текущий режим действий: выделение или перенос фигур. */
   readonly actionMode: GameSceneActionMode;
   /** Перенос доступен только при выделенной фигуре. */
   readonly canMove: boolean;
   readonly phase: GameScenePhase | null;
   readonly phaseLabel: string;
+  /** Сцена, реально загруженная в область: может отставать от выбранной при загрузке. */
+  readonly sceneId: number | null;
 }

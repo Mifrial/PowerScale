@@ -6,4 +6,6 @@ export interface GameSceneWorkspaceProps {
   compact?: boolean;
   /** Рабочая область встроена в другую страницу без верхней панели. */
   embedded?: boolean;
+  /** Фаза, состав или текущая сцена изменились: владельцу пора перечитать список. */
+  onStateChanged?: () => void;
 }

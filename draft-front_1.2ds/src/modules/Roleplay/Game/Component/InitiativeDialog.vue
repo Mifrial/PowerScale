@@ -69,6 +69,8 @@ const props = defineProps<{
   characters: GameCharacterMembership[];
   npcs: GameNpc[];
   sessionRunning: boolean;
+  /** Кого отметить при открытии: состав сцены при старте боя. */
+  preselectKeys?: CombatEntityKey[] | null;
 }>();
 
 const emit = defineEmits<{
@@ -201,6 +203,9 @@ onUnmounted(() => {
 
 /** По умолчанию только допущенные персонажи. НПС ищутся в автокомплите и не отмечаются сами. */
 function defaultSelectedIds(): string[] {
+  const preselected = props.preselectKeys ?? [];
+  if (preselected.length > 0) return [...preselected];
+
   return candidateSummaries.value
     .filter((candidate) => candidate.kind === 'character')
     .map((candidate) => candidate.entityKey);

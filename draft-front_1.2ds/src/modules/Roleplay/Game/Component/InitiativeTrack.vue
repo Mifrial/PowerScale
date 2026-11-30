@@ -92,6 +92,8 @@ const props = defineProps<{
   /** Загрузить full projections выбранных новых участников одним batch-запросом. */
   ensureRuntimeProjections?: (entityKeys: string[]) => Promise<void>;
   sessionRunning: boolean;
+  /** Инициатива сохранена: оболочке пора перевести сцену в игру. */
+  onLaunched?: () => void;
 }>();
 
 const emit = defineEmits<{
@@ -118,6 +120,17 @@ const saving = ref(false);
 const error = ref<string | null>(null);
 
 const dialogOpen = ref(false);
+/** Состав сцены, которым предзаполняется окно броска. */
+const preselectKeys = ref<CombatEntityKey[] | null>(null);
+
+/** Открыть окно броска; из рейла приходит предзаполненный состав сцены. */
+function openDialog(keys: CombatEntityKey[] = []): void {
+  preselectKeys.value = keys.length > 0 ? keys : null;
+  dialogOpen.value = true;
+}
+
+defineExpose({ openDialog });
+
 const addMenuOpen = ref(false);
 const addCandidateQuery = ref('');
 const addCandidates = ref<GameParticipantCandidate[]>([]);
@@ -576,6 +589,7 @@ async function onInitiativeSaved(projections: GameRuntimeEntityProjection[], sca
     await props.ensureRuntimeProjections?.(keys);
     await refillParticipants(keys);
     gameStore.applyGameUpdate(await getGameApi().getGame(props.gameId));
+    props.onLaunched?.();
 
     return;
   }
@@ -584,6 +598,7 @@ async function onInitiativeSaved(projections: GameRuntimeEntityProjection[], sca
   const keys = initiative.value?.participants.map((participant) => participant.id) ?? [];
   await props.ensureRuntimeProjections?.(keys);
   await refillParticipants(keys);
+  props.onLaunched?.();
 }
 
 async function save(next: GameInitiative): Promise<boolean> {
@@ -1357,7 +1372,7 @@ function kindIcon(kind: 'character' | 'npc'): string {
             block
             prepend-icon="mdi-dice-d6"
             :disabled="saving"
-            @click="dialogOpen = true"
+            @click="openDialog()"
           >
             НАЧАТЬ
           </v-btn>
@@ -1505,7 +1520,7 @@ function kindIcon(kind: 'character' | 'npc'): string {
           >
             Продолжить
           </v-btn>
-          <v-btn v-if="canEdit" size="small" variant="outlined" color="primary" block @click="dialogOpen = true">
+          <v-btn v-if="canEdit" size="small" variant="outlined" color="primary" block @click="openDialog()">
             Новый бросок
           </v-btn>
         </div>
@@ -1525,6 +1540,7 @@ function kindIcon(kind: 'character' | 'npc'): string {
     :characters="characters"
     :npcs="npcs"
     :session-running="sessionRunning"
+    :preselect-keys="preselectKeys"
     @saved="onInitiativeSaved"
   />
 

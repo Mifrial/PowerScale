@@ -15,8 +15,11 @@ export interface GameSessionCommandInput {
   panelLayout: ComputedRef<SessionPanelLayout[]>;
   /** Рабочая область сцены: режим действий читается у неё, а не хранится в рейле. */
   sceneWorkspace: Ref<GameSceneWorkspaceHandle | null>;
-  selectScene: (scene: GameSceneSummary) => void;
-  makeCurrent: () => void;
+  scenesBusy: Readonly<Ref<boolean>>;
+  previewActive: Readonly<Ref<boolean>>;
+  openManager: () => void;
+  startScene: () => void;
+  returnToCurrent: () => void;
   toggleRoof: () => void;
   togglePanel: (id: SessionPanelId) => void;
 }

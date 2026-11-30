@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent, reactive, ref, watch } from 'vue';
+import { defineAsyncComponent, reactive, ref } from 'vue';
 import type { GameSceneChangeRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChangeRequest';
 import type { GameSceneWorkspaceProps } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceProps';
 import type {
@@ -7,8 +7,8 @@ import type {
   GameSceneWorkspaceHandle,
 } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceHandle';
 import type { SceneCanvasHandle } from '@/modules/Roleplay/Game/Dto/Scene/SceneCanvasHandle';
-import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
 import { useGameScenePlay } from '@/modules/Roleplay/Game/Composables/useGameScenePlay';
+import GameSceneStartDialog from '@/modules/Roleplay/Game/Component/Scene/GameSceneStartDialog.vue';
 import GameSceneWorkspacePanels from '@/modules/Roleplay/Game/Component/Scene/Workspace/GameSceneWorkspacePanels.vue';
 
 const SceneBoardTabs = defineAsyncComponent(
@@ -42,6 +42,8 @@ const exposed: GameSceneWorkspaceHandle = {
   requestSceneChange,
   toggleRoof,
   setActionMode,
+  requestStart: () => play.requestSceneStart(),
+  reload: () => play.reload(),
   get actionMode() {
     return play.actionMode;
   },
@@ -54,27 +56,18 @@ const exposed: GameSceneWorkspaceHandle = {
   get phaseLabel() {
     return play.phaseLabel;
   },
+  get sceneId() {
+    return play.state?.sceneId ?? null;
+  },
 };
 defineExpose(exposed);
 
 const play = reactive(useGameScenePlay(props));
 const openPanels = ref<string[]>(['actions', 'scene', 'participants']);
-const warningOpen = ref(false);
 
 function setCanvas(value: unknown): void {
   play.canvas = (value as SceneCanvasHandle | null) ?? null;
 }
-
-function onPhaseRequest(phase: GameScenePhase): void {
-  warningOpen.value = play.requestPhase(phase);
-}
-
-watch(
-  () => props.sceneId,
-  () => {
-    warningOpen.value = false;
-  },
-);
 </script>
 
 <template>
@@ -171,7 +164,6 @@ watch(
         <aside v-if="!props.embedded" class="scene-panel">
           <GameSceneWorkspacePanels
             v-model:open-panels="openPanels"
-            v-model:warning-open="warningOpen"
             :play="play"
             :geometry="play.geometry"
             :state="play.state"
@@ -179,9 +171,7 @@ watch(
             :phase-label="play.phaseLabel"
             :scene-status-label="play.sceneStatusLabel"
             :active-board-name="play.activeBoardName"
-            @request-phase="onPhaseRequest"
-            @cancel-phase="play.cancelPhase"
-            @confirm-phase="play.confirmPhase"
+            @request-phase="play.requestPhase"
             @update-grid-options="play.updateGridOptions"
             @make-current="play.makeCurrent"
             @clear-move-target="play.clearMoveTarget"
@@ -197,6 +187,26 @@ watch(
         </aside>
       </div>
     </template>
+
+    <GameSceneStartDialog
+      :open="play.pendingPhase === 'preparing'"
+      :pieces="play.pieces"
+      :characters="play.characters"
+      :game-id="props.gameId"
+      :warnings="play.phaseWarnings"
+      :loading="play.actionLoading"
+      :error="play.actionError"
+      :can-manage="play.canEdit"
+      :confirm-label="play.pendingMakeCurrent ? 'Запустить' : 'Продолжить'"
+      @update:open="
+        (open) => {
+          if (!open) play.cancelPhase();
+        }
+      "
+      @add-participants="play.addParticipants"
+      @remove-participant="play.removeParticipant"
+      @confirm="play.confirmPhase"
+    />
 
     <v-snackbar
       :model-value="play.actionError !== null"

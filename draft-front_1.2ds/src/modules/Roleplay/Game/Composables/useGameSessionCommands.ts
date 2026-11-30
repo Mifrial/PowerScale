@@ -71,12 +71,22 @@ export function useGameSessionCommands(input: GameSessionCommandInput) {
 
   const sceneCommands = computed<SessionCommand[]>(() => {
     const editable = input.combatModel.canEdit;
-    const scenes = input.scenes.value;
     const selected = selectedScene.value;
     const workspace = input.sceneWorkspace.value;
     const sceneOpen = input.panelLayout.value.some((panel) => panel.id === 'scene' && panel.visible);
     const mode = workspace?.actionMode ?? 'select';
     const commands: SessionCommand[] = [
+      {
+        id: 'start-scene',
+        group: 'scene',
+        title: 'Начать игру',
+        icon: 'mdi-play-circle',
+        accent: true,
+        color: 'primary',
+        visible: editable && selected !== null && selected.isEnabled && selected.status === 'preparing',
+        disabled: input.scenesBusy.value,
+        run: input.startScene,
+      },
       {
         id: 'scene-action-mode',
         group: 'scene',
@@ -104,38 +114,27 @@ export function useGameSessionCommands(input: GameSessionCommandInput) {
         ],
       },
       {
-        id: 'scenes',
+        id: 'manage-scenes',
         group: 'scene',
-        title: 'Сцены',
-        icon: 'mdi-map-marker-path',
-        visible: editable && scenes.length > 0,
-        items: scenes.map((scene) => ({
-          id: String(scene.id),
-          title: scene.name,
-          active: scene.id === input.sceneId.value,
-          run: () => input.selectScene(scene),
-        })),
+        title: 'Управление сценами',
+        icon: 'mdi-tune-variant',
+        visible: editable,
+        run: input.openManager,
       },
       {
-        id: 'make-current',
+        id: 'back-to-current',
         group: 'scene',
-        title: 'Сделать текущей',
-        icon: 'mdi-check-decagram-outline',
-        visible:
-          editable &&
-          selected !== null &&
-          !selected.isCurrent &&
-          (selected.status === 'preparing' || selected.status === 'active'),
-        run: input.makeCurrent,
+        title: 'К текущей сцене',
+        icon: 'mdi-map-marker-check-outline',
+        visible: input.previewActive.value,
+        run: input.returnToCurrent,
       },
       {
         id: 'roof',
         group: 'scene',
         title: 'Крыша',
         icon: 'mdi-home-roof',
-        visible:
-          input.panelLayout.value.some((panel) => panel.id === 'scene' && panel.visible) &&
-          input.sceneId.value !== null,
+        visible: sceneOpen && input.sceneId.value !== null,
         run: input.toggleRoof,
       },
     ];

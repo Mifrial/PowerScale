@@ -18,15 +18,11 @@ const props = defineProps<{
   sceneStatusLabel: string;
   activeBoardName: string;
   openPanels: string[];
-  warningOpen: boolean;
 }>();
 
 const emit = defineEmits<{
   'update:openPanels': [value: string[]];
-  'update:warningOpen': [value: boolean];
   requestPhase: [phase: GameScenePhase];
-  cancelPhase: [];
-  confirmPhase: [];
   updateGridOptions: [patch: { showGrid?: boolean; snapToGrid?: boolean }];
   makeCurrent: [];
   clearMoveTarget: [];
@@ -40,20 +36,12 @@ const emit = defineEmits<{
   removePiece: [piece: GamePiece];
 }>();
 
-function cannotPlace(): boolean {
-  return false;
-}
-
 function onPanelsChange(value: unknown): void {
   if (!Array.isArray(value)) return;
   emit(
     'update:openPanels',
     value.filter((panel): panel is string => typeof panel === 'string'),
   );
-}
-
-function onWarningChange(value: unknown): void {
-  emit('update:warningOpen', value === true);
 }
 
 function onActionModeChange(value: unknown): void {
@@ -204,37 +192,4 @@ function onActionModeChange(value: unknown): void {
       </v-expansion-panel-text>
     </v-expansion-panel>
   </v-expansion-panels>
-
-  <v-dialog :model-value="props.warningOpen" max-width="520" @update:model-value="onWarningChange">
-    <v-card>
-      <v-card-title>Начать расстановку?</v-card-title>
-      <v-card-text class="d-flex flex-column ga-3">
-        <v-alert v-if="props.play.phaseWarnings.length > 0" type="warning" variant="tonal" density="compact">
-          <div class="font-weight-medium mb-1">Проверьте сцену перед расстановкой:</div>
-          <ul class="text-body-2">
-            <li v-for="warning in props.play.phaseWarnings" :key="warning">{{ warning }}</li>
-          </ul>
-        </v-alert>
-
-        <GameSceneParticipantsPanel
-          :pieces="props.play.pieces"
-          :characters="props.play.characters"
-          :game-id="props.gameId"
-          :can-manage="props.play.canEdit"
-          :can-place="cannotPlace"
-          :placing-piece-id="null"
-          :saving="props.play.actionLoading"
-          :error="props.play.actionError"
-          @add="(entries) => emit('addParticipants', entries)"
-          @remove="(piece) => emit('removeParticipant', piece)"
-          @cancel-placement="emit('cancelPlacement')"
-        />
-      </v-card-text>
-      <v-card-actions>
-        <v-spacer />
-        <v-btn variant="text" @click="emit('cancelPhase')">Отмена</v-btn>
-        <v-btn color="primary" variant="tonal" @click="emit('confirmPhase')">Продолжить</v-btn>
-      </v-card-actions>
-    </v-card>
-  </v-dialog>
 </template>

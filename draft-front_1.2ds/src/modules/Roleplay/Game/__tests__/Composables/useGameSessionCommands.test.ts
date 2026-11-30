@@ -47,10 +47,13 @@ function workspace(overrides: Partial<GameSceneWorkspaceHandle> = {}): GameScene
     requestSceneChange: vi.fn(),
     toggleRoof: vi.fn(),
     setActionMode: vi.fn(),
+    requestStart: vi.fn(),
+    reload: vi.fn().mockResolvedValue(undefined),
     actionMode: 'select',
     canMove: false,
     phase: 'preparing',
     phaseLabel: 'Расстановка',
+    sceneId: 2,
     ...overrides,
   };
 }
@@ -62,6 +65,8 @@ function setup(
     sceneId?: number;
     sceneVisible?: boolean;
     handle?: GameSceneWorkspaceHandle | null;
+    busy?: boolean;
+    preview?: boolean;
   } = {},
 ) {
   const scenes = ref(overrides.scenes ?? [scene(1, { isCurrent: true }), scene(2, { status: 'preparing' })]);
@@ -84,6 +89,9 @@ function setup(
     openActionLaunch: vi.fn(),
     stopSession: vi.fn(),
   } as unknown as GameCombatPanelActions;
+  const openManager = vi.fn();
+  const startScene = vi.fn();
+  const returnToCurrent = vi.fn();
 
   const commands = useGameSessionCommands({
     combatModel,
@@ -92,39 +100,67 @@ function setup(
     sceneId,
     panelLayout,
     sceneWorkspace,
-    selectScene: vi.fn(),
-    makeCurrent: vi.fn(),
+    scenesBusy: computed(() => overrides.busy ?? false),
+    previewActive: computed(() => overrides.preview ?? false),
+    openManager,
+    startScene,
+    returnToCurrent,
     toggleRoof: vi.fn(),
     togglePanel: vi.fn(),
   });
 
-  return { commands, actions, scenes, sceneId };
+  return { commands, actions, scenes, sceneId, openManager, startScene, returnToCurrent };
 }
 
 describe('useGameSessionCommands', () => {
-  it('ведущему показывает список сцен и «Сделать текущей» для не текущей сцены', () => {
-    const { commands } = setup({ canEdit: true, sceneId: 2 });
+  it('ведущему показывает управление сценами, игроку — нет', () => {
+    const master = setup({ canEdit: true });
+    expect(master.commands.sceneCommands.value.some((command) => command.id === 'manage-scenes')).toBe(true);
 
-    const sceneCommand = commands.sceneCommands.value.find((command) => command.id === 'scenes');
-    expect(sceneCommand?.items?.map((item) => item.id)).toEqual(['1', '2']);
-    expect(sceneCommand?.items?.find((item) => item.id === '2')?.active).toBe(true);
-    expect(commands.sceneCommands.value.some((command) => command.id === 'make-current')).toBe(true);
+    const player = setup({ canEdit: false });
+    expect(player.commands.sceneCommands.value.some((command) => command.id === 'manage-scenes')).toBe(false);
   });
 
-  it('игроку не показывает выбор сцен и «Сделать текущей»', () => {
-    const { commands } = setup({ canEdit: false, sceneId: 2 });
+  it('открывает управление сценами по команде рейла', () => {
+    const { commands, openManager } = setup();
+    commands.sceneCommands.value.find((command) => command.id === 'manage-scenes')?.run?.();
 
-    expect(commands.sceneCommands.value.some((command) => command.id === 'scenes')).toBe(false);
-    expect(commands.sceneCommands.value.some((command) => command.id === 'make-current')).toBe(false);
-    expect(commands.sceneCommands.value.some((command) => command.id === 'roof')).toBe(true);
+    expect(openManager).toHaveBeenCalledTimes(1);
   });
 
-  it('не предлагает «Сделать текущей» для уже текущей или черновой сцены', () => {
-    const { commands } = setup({ canEdit: true, scenes: [scene(1, { isCurrent: true })], sceneId: 1 });
-    expect(commands.sceneCommands.value.some((command) => command.id === 'make-current')).toBe(false);
+  it('яркая кнопка старта видна только на расстановке у ведущего', () => {
+    const preparing = setup({ sceneId: 2, canEdit: true });
+    const start = preparing.commands.sceneCommands.value.find((command) => command.id === 'start-scene');
+    expect(start?.accent).toBe(true);
+    expect(start?.disabled).toBe(false);
 
-    const draft = setup({ canEdit: true, scenes: [scene(3, { status: 'draft' })], sceneId: 3 });
-    expect(draft.commands.sceneCommands.value.some((command) => command.id === 'make-current')).toBe(false);
+    const active = setup({ scenes: [scene(4, { status: 'active', isCurrent: true })], sceneId: 4 });
+    expect(active.commands.sceneCommands.value.some((command) => command.id === 'start-scene')).toBe(false);
+
+    const player = setup({ sceneId: 2, canEdit: false });
+    expect(player.commands.sceneCommands.value.some((command) => command.id === 'start-scene')).toBe(false);
+  });
+
+  it('яркая кнопка блокируется, пока идёт запуск', () => {
+    const { commands } = setup({ sceneId: 2, busy: true });
+    expect(commands.sceneCommands.value.find((command) => command.id === 'start-scene')?.disabled).toBe(true);
+  });
+
+  it('яркая кнопка вызывает запуск, а не смену фазы напрямую', () => {
+    const { commands, startScene } = setup({ sceneId: 2 });
+    commands.sceneCommands.value.find((command) => command.id === 'start-scene')?.run?.();
+
+    expect(startScene).toHaveBeenCalledTimes(1);
+  });
+
+  it('возврат к текущей сцене виден только в режиме просмотра', () => {
+    const preview = setup({ preview: true });
+    expect(preview.commands.sceneCommands.value.some((command) => command.id === 'back-to-current')).toBe(true);
+    preview.commands.sceneCommands.value.find((command) => command.id === 'back-to-current')?.run?.();
+    expect(preview.returnToCurrent).toHaveBeenCalledTimes(1);
+
+    const normal = setup({ preview: false });
+    expect(normal.commands.sceneCommands.value.some((command) => command.id === 'back-to-current')).toBe(false);
   });
 
   it('команды игры вызывают обработчики боевой панели', () => {

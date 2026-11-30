@@ -13,6 +13,8 @@ export interface SessionCommand {
   active?: boolean;
   /** Цвет иконки команды, если он отличается от обычного. */
   color?: string;
+  /** Акцентная команда: заливка вместо прозрачной кнопки. */
+  accent?: boolean;
   run?: () => void;
   items?: SessionCommandMenuItem[];
   /** Меню раскрывается при наведении, а не по клику. */

@@ -24,7 +24,7 @@ import { gameScenePlayStateService } from '@/modules/Roleplay/Game/Service/Insta
 import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
 
 /** Состояние просмотра сцены: загрузка, CAS-действия, SSE, фазы, движение и проекции. */
-export function useGameScenePlay(props: Pick<GameSceneWorkspaceProps, 'gameId' | 'sceneId'>) {
+export function useGameScenePlay(props: Pick<GameSceneWorkspaceProps, 'gameId' | 'sceneId' | 'onStateChanged'>) {
   const store = useGameScenesStore();
   const parser = new GameSceneChangeParser();
   const gridSnap = new GameSceneGridSnapService();
@@ -64,6 +64,8 @@ export function useGameScenePlay(props: Pick<GameSceneWorkspaceProps, 'gameId' |
   /** Крыша скрыта по умолчанию: её видимость решает, доступен ли верхний уровень. */
   const roofVisible = ref(false);
   const pendingPhase = ref<GameScenePhase | null>(null);
+  /** Старт из оболочки: после расстановки сцена должна стать текущей. */
+  const pendingMakeCurrent = ref(false);
   /** Информационный маршрут: только линия и подпись, перенос им не ограничивается. */
   const moveRoute = ref<SceneNavRoute | null>(null);
 
@@ -120,6 +122,11 @@ export function useGameScenePlay(props: Pick<GameSceneWorkspaceProps, 'gameId' |
     placingPieceId.value = null;
     if (store.error !== null) actionError.value = store.error;
     await loadRosterOptions();
+  }
+
+  /** Перечитать сцену после внешней команды: смена фазы, настроек, состава. */
+  async function reload(): Promise<void> {
+    await boot();
   }
 
   async function loadRosterOptions(): Promise<void> {
@@ -240,12 +247,15 @@ export function useGameScenePlay(props: Pick<GameSceneWorkspaceProps, 'gameId' |
     if (placed) placingPieceId.value = null;
   }
 
-  async function setPhase(phase: GameScenePhase): Promise<void> {
+  async function setPhase(phase: GameScenePhase): Promise<boolean> {
     const scene = state.value;
-    if (scene === null) return;
-    await runAction(async () => {
+    if (scene === null) return false;
+    const done = await runAction(async () => {
       await store.setPhase({ sceneId: scene.sceneId, expectedStateVersion: scene.stateVersion, phase });
     });
+    if (done) props.onStateChanged?.();
+
+    return done;
   }
 
   async function updateGridOptions(patch: { showGrid?: boolean; snapToGrid?: boolean }): Promise<void> {
@@ -270,10 +280,11 @@ export function useGameScenePlay(props: Pick<GameSceneWorkspaceProps, 'gameId' |
    *
    * @return true, если переход требует подтверждения в диалоге.
    */
-  function requestPhase(phase: GameScenePhase): boolean {
+  function requestPhase(phase: GameScenePhase, options?: { makeCurrent?: boolean }): boolean {
     if (phase === 'preparing') {
       placingPieceId.value = null;
       pendingPhase.value = phase;
+      pendingMakeCurrent.value = options?.makeCurrent === true;
 
       return true;
     }
@@ -283,22 +294,43 @@ export function useGameScenePlay(props: Pick<GameSceneWorkspaceProps, 'gameId' |
     return false;
   }
 
-  function cancelPhase(): void {
-    pendingPhase.value = null;
+  /**
+   * Старт сцены из рейла: черновик и расстановка идут через диалог состава,
+   * после подтверждения сцена становится текущей. Готовая сцена просто
+   * становится текущей.
+   */
+  function requestSceneStart(): void {
+    const scene = state.value;
+    if (scene === null) return;
+    if (scene.status === 'draft' || scene.status === 'preparing') {
+      requestPhase('preparing', { makeCurrent: true });
+
+      return;
+    }
+    if (!scene.isCurrent) void makeCurrent();
   }
 
-  function confirmPhase(): void {
+  function cancelPhase(): void {
+    pendingPhase.value = null;
+    pendingMakeCurrent.value = false;
+  }
+
+  async function confirmPhase(): Promise<void> {
     const phase = pendingPhase.value;
+    const makeCurrentAfter = pendingMakeCurrent.value;
     cancelPhase();
-    if (phase !== null) void setPhase(phase);
+    if (phase === null) return;
+    const done = await setPhase(phase);
+    if (done && makeCurrentAfter) await makeCurrent();
   }
 
   async function makeCurrent(): Promise<void> {
     const scene = state.value;
     if (scene === null) return;
-    await runAction(async () => {
+    const done = await runAction(async () => {
       await store.setCurrent(scene.sceneId);
     });
+    if (done) props.onStateChanged?.();
   }
 
   async function applyRealtimeEvent(event: GameRealtimeEvent): Promise<boolean> {
@@ -593,6 +625,7 @@ export function useGameScenePlay(props: Pick<GameSceneWorkspaceProps, 'gameId' |
     moveTarget,
     roofVisible,
     pendingPhase,
+    pendingMakeCurrent,
     pieces,
     objectPieces,
     characterNames,
@@ -608,6 +641,8 @@ export function useGameScenePlay(props: Pick<GameSceneWorkspaceProps, 'gameId' |
     isFreeform,
     routeDistance,
     boot,
+    reload,
+    requestSceneStart,
     addParticipants,
     removeParticipant,
     toggleVisibility,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { provide } from 'vue';
+import { provide, ref } from 'vue';
 import InitiativeTrack from '@/modules/Roleplay/Game/Component/InitiativeTrack.vue';
 import CombatQuickRolls from '@/modules/Roleplay/Game/Component/CombatQuickRolls.vue';
 import CombatCardPanel from '@/modules/Roleplay/Game/Component/Detail/CombatCardPanel.vue';
@@ -7,6 +7,7 @@ import GameCombatDialogs from '@/modules/Roleplay/Game/Component/Detail/Combat/G
 import ConcentrationTokenAskDialog from '@/modules/Roleplay/Game/Component/ConcentrationTokenAskDialog.vue';
 import { useConcentrationTokenAsk } from '@/modules/Roleplay/Game/Composables/useConcentrationTokenAsk';
 import { CONCENTRATION_TOKEN_ASK_INJECT_KEY } from '@/modules/Roleplay/Game/Constant/CONCENTRATION_TOKEN_ASK_INJECT_KEY';
+import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GameCombatPanelModel } from '@/modules/Roleplay/Game/Dto/CombatPanel/GameCombatPanelModel';
 import type { GameCombatPanelActions } from '@/modules/Roleplay/Game/Dto/CombatPanel/GameCombatPanelActions';
 
@@ -15,9 +16,18 @@ const props = defineProps<{
   actions: GameCombatPanelActions;
   topbarTarget: string | null;
   onTurn: (participantId: string | null) => void;
+  /** Инициатива сохранена: оболочка запускает сцену. */
+  onInitiativeLaunched?: () => void;
   /** Панель встроена в оболочку: занимает высоту контейнера. */
   embedded?: boolean;
 }>();
+
+const initiativeTrack = ref<{ openDialog: (keys: CombatEntityKey[]) => void } | null>(null);
+
+/** Рейл открывает окно броска с составом сцены вместо кнопки внутри шкалы. */
+defineExpose({
+  openInitiative: (keys: CombatEntityKey[]) => initiativeTrack.value?.openDialog(keys),
+});
 
 const tokenAsk = useConcentrationTokenAsk();
 provide(CONCENTRATION_TOKEN_ASK_INJECT_KEY, (input) => tokenAsk.askTokenSpend(input.maxSpend, input.remaining));
@@ -122,6 +132,7 @@ provide(CONCENTRATION_TOKEN_ASK_INJECT_KEY, (input) => tokenAsk.askTokenSpend(in
 
   <div class="game-chat-sidebar" :class="{ 'game-chat-sidebar--embedded': props.embedded }">
     <InitiativeTrack
+      ref="initiativeTrack"
       :game-id="props.model.gameId"
       :space-id="props.model.spaceId"
       :chat-id="props.model.chatId"
@@ -136,6 +147,7 @@ provide(CONCENTRATION_TOKEN_ASK_INJECT_KEY, (input) => tokenAsk.askTokenSpend(in
       :ensure-session="props.model.ensureSessionForInitiative"
       :ensure-runtime-projections="props.model.ensureRuntimeProjectionsForInitiative"
       :session-running="props.model.sessionRunning"
+      :on-launched="props.onInitiativeLaunched"
       class="game-chat-sidebar__initiative"
       @turn="props.onTurn"
       @open-card="props.actions.onOpenCard"

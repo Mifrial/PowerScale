@@ -1,25 +1,30 @@
 import { computed, onMounted, reactive, ref, watch, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCurrentUser } from '@/modules/Core/User/init';
-import { useGameScenesStore } from '@/modules/Roleplay/Game/Store/gameScenes';
-import { getGameSceneApi } from '@/modules/Roleplay/Game/init';
+import { getGameApi, getGameSceneApi } from '@/modules/Roleplay/Game/init';
 import { gameAccessService } from '@/modules/Roleplay/Game/Service/Instance/gameAccessService';
 import { useGameCombatPanel } from '@/modules/Roleplay/Game/Composables/useGameCombatPanel';
 import { useGameChatPanel } from '@/modules/Roleplay/Game/Composables/useGameChatPanel';
 import { useGameSessionCommands } from '@/modules/Roleplay/Game/Composables/useGameSessionCommands';
 import { useGameSessionPanels } from '@/modules/Roleplay/Game/Composables/useGameSessionPanels';
+import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
 import type { GameSceneChangeRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChangeRequest';
 import type { GameSceneWorkspaceHandle } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceHandle';
+import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
+
+/** Что умеет боевая панель снаружи: открыть бросок инициативы с составом. */
+export interface GameCombatPanelHandle {
+  openInitiative: (keys: CombatEntityKey[]) => void;
+}
 
 /**
  * Полноэкранная игровая сессия: боевая панель, чат, сцена, рейл команд и панели.
- * Логика загрузки сцен и выбора текущей локации живёт здесь, а не в SFC.
+ * Логика загрузки сцен, предпросмотра и запуска живёт здесь, а не в SFC.
  */
 export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>) {
   const router = useRouter();
-  const scenesStore = useGameScenesStore();
   const { currentUser } = useCurrentUser();
 
   const canEdit = computed(() => gameAccessService.canEditGame(currentUser.value, detail.value));
@@ -45,17 +50,30 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
 
   const scenes = ref<GameSceneSummary[]>([]);
   const sceneId = ref<number | null>(null);
+  const previewSceneId = ref<number | null>(null);
   const scenesLoading = ref(false);
+  const scenesBusy = ref(false);
   const scenesError = ref<string | null>(null);
+  const managerOpen = ref(false);
   const sceneWorkspace = ref<GameSceneWorkspaceHandle | null>(null);
+  const combatPanel = ref<GameCombatPanelHandle | null>(null);
+  /** Старт из управления: диалог откроется, когда сцена догрузится. */
+  const pendingStart = ref(false);
+  /** Сквозь управление стартует бой: инициатива сохранится — сцену в игру. */
+  const pendingActivation = ref(false);
 
   const selectedScene = computed(() => scenes.value.find((scene) => scene.id === sceneId.value) ?? null);
+  const currentScene = computed(() => scenes.value.find((scene) => scene.isCurrent) ?? null);
+  const previewActive = computed(
+    () => previewSceneId.value !== null && previewSceneId.value !== currentScene.value?.id,
+  );
 
   function preferredScene(list: GameSceneSummary[]): GameSceneSummary | null {
     return (
       list.find((scene) => scene.isCurrent && scene.isEnabled) ??
-      list.find((scene) => scene.status === 'active') ??
-      list.find((scene) => scene.status === 'preparing') ??
+      list.find((scene) => scene.status === 'active' && scene.isEnabled) ??
+      list.find((scene) => scene.status === 'preparing' && scene.isEnabled) ??
+      list.find((scene) => scene.isEnabled) ??
       list[0] ??
       null
     );
@@ -67,8 +85,11 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     try {
       const list = (await getGameSceneApi().listScenes(gameId.value)).scenes;
       scenes.value = list;
+      if (previewSceneId.value !== null && !list.some((scene) => scene.id === previewSceneId.value)) {
+        previewSceneId.value = null;
+      }
       if (sceneId.value === null || !list.some((scene) => scene.id === sceneId.value)) {
-        sceneId.value = preferredScene(list)?.id ?? null;
+        sceneId.value = previewSceneId.value ?? preferredScene(list)?.id ?? null;
       }
     } catch {
       scenesError.value = 'Не удалось загрузить сцены';
@@ -77,21 +98,118 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     }
   }
 
-  function selectScene(scene: GameSceneSummary): void {
+  /** Показать сцену, не делая её текущей: предпросмотр ведущего. */
+  function previewScene(scene: GameSceneSummary): void {
+    previewSceneId.value = scene.id;
     sceneId.value = scene.id;
+    managerOpen.value = false;
   }
 
-  async function makeCurrent(): Promise<void> {
-    const id = sceneId.value;
-    const scene = selectedScene.value;
-    if (id === null || scene === null || !canEdit.value) return;
+  function returnToCurrent(): void {
+    previewSceneId.value = null;
+    sceneId.value = currentScene.value?.id ?? preferredScene(scenes.value)?.id ?? null;
+  }
+
+  /** Перечитать список и загруженную сцену после внешнего изменения. */
+  async function afterSceneChange(changedId: number): Promise<void> {
+    await loadScenes();
+    if (sceneId.value === changedId) await sceneWorkspace.value?.reload();
+  }
+
+  async function setScenePhase(scene: GameSceneSummary, phase: GameScenePhase): Promise<void> {
+    scenesBusy.value = true;
+    scenesError.value = null;
     try {
-      await getGameSceneApi().setCurrent(id);
-      await loadScenes();
-      if (scenesStore.sceneId === id) await scenesStore.fetchState(id);
+      await getGameSceneApi().setPhase({
+        sceneId: scene.id,
+        expectedStateVersion: scene.stateVersion,
+        phase,
+      });
+      await afterSceneChange(scene.id);
     } catch {
-      scenesError.value = 'Не удалось сделать сцену текущей';
+      scenesError.value = 'Не удалось изменить состояние сцены';
+    } finally {
+      scenesBusy.value = false;
     }
+  }
+
+  async function updateSceneGrid(
+    scene: GameSceneSummary,
+    patch: { showGrid: boolean; snapToGrid: boolean },
+  ): Promise<void> {
+    scenesBusy.value = true;
+    scenesError.value = null;
+    try {
+      await getGameSceneApi().setGridOptions({
+        sceneId: scene.id,
+        expectedStateVersion: scene.stateVersion,
+        showGrid: patch.showGrid,
+        snapToGrid: patch.snapToGrid,
+      });
+      await afterSceneChange(scene.id);
+    } catch {
+      scenesError.value = 'Не удалось сохранить настройки сетки';
+    } finally {
+      scenesBusy.value = false;
+    }
+  }
+
+  /** Запуск из управления: показываем сцену и открываем диалог состава. */
+  function startScene(scene: GameSceneSummary): void {
+    managerOpen.value = false;
+    previewSceneId.value = null;
+    sceneId.value = scene.id;
+    pendingStart.value = true;
+    tryStartPending();
+  }
+
+  function tryStartPending(): void {
+    if (!pendingStart.value) return;
+    const workspace = sceneWorkspace.value;
+    if (workspace === null || workspace.sceneId !== sceneId.value || workspace.phase === null) return;
+    pendingStart.value = false;
+    workspace.requestStart();
+  }
+
+  /** Яркая кнопка расстановки: бросок инициативы с составом сцены, затем игра. */
+  async function startScenePlay(): Promise<void> {
+    const scene = selectedScene.value;
+    if (scene === null || !canEdit.value) return;
+    scenesBusy.value = true;
+    scenesError.value = null;
+    try {
+      if (!scene.isCurrent) {
+        await getGameSceneApi().setCurrent(scene.id);
+        await loadScenes();
+      }
+      const fresh = scenes.value.find((item) => item.id === scene.id) ?? scene;
+      const snapshot = await getGameApi().getGameStateSnapshot(gameId.value);
+      if (snapshot.battle !== null) {
+        await setScenePhase(fresh, 'active');
+
+        return;
+      }
+      const roster = await getGameSceneApi().getRoster(scene.id);
+      const keys = roster.roster
+        .filter((piece) => piece.pieceKind === 'character' && piece.actorId !== null)
+        .map((piece) => `character:${piece.actorId}` as CombatEntityKey);
+      pendingActivation.value = true;
+      combatPanel.value?.openInitiative(keys);
+      if (combatPanel.value === null) pendingActivation.value = false;
+    } catch {
+      scenesError.value = 'Не удалось начать игру';
+    } finally {
+      scenesBusy.value = false;
+    }
+  }
+
+  /** Инициатива сохранена: расстановку закрываем, сцену переводим в игру. */
+  function onInitiativeLaunched(): void {
+    if (!pendingActivation.value) return;
+    pendingActivation.value = false;
+    const scene = selectedScene.value;
+    if (scene === null || scene.status !== 'preparing') return;
+    void setScenePhase(scene, 'active');
   }
 
   function toggleRoof(): void {
@@ -113,30 +231,51 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     sceneId,
     panelLayout: panels.layout,
     sceneWorkspace,
-    selectScene,
-    makeCurrent: () => void makeCurrent(),
+    scenesBusy,
+    previewActive,
+    openManager: () => {
+      managerOpen.value = true;
+    },
+    startScene: () => void startScenePlay(),
+    returnToCurrent,
     toggleRoof,
     togglePanel: panels.toggle,
   });
 
   watch(gameId, () => void loadScenes());
+  watch(
+    () => [sceneWorkspace.value?.sceneId, sceneWorkspace.value?.phase],
+    () => tryStartPending(),
+  );
   onMounted(() => void loadScenes());
 
   return {
     canEdit,
     combat,
     chat,
+    combatPanel,
     scenes,
     selectedScene,
+    currentScene,
+    previewActive,
+    previewSceneId,
     scenesLoading,
+    scenesBusy,
     scenesError,
     sceneId,
     sceneWorkspace,
+    managerOpen,
     panels,
     lifecycleCommands: commands.lifecycleCommands,
     gameCommands: commands.gameCommands,
     sceneCommands: commands.sceneCommands,
     panelToggles: commands.panelToggles,
+    previewScene,
+    returnToCurrent,
+    setScenePhase,
+    updateSceneGrid,
+    startScene,
+    onInitiativeLaunched,
     onSceneChangeRequest,
     toggleRoof,
     exit,
