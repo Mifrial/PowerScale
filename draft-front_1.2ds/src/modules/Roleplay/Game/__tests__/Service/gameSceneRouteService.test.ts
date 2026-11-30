@@ -164,6 +164,48 @@ describe('GameSceneRouteService', () => {
     expect(route!.segments[route!.segments.length - 1]?.level).toBe(1);
   });
 
+  it('строит маршрут от фигуры у кромки узкой лестницы', () => {
+    const boards = [board(1, 1000, 800), board(2, 400, 400)];
+    const enclosures = [enclosure(1, 2, { x: 200, y: 200, w: 400, h: 400 })];
+    const stairs = (): SceneElement => ({
+      id: 40,
+      boardId: 1,
+      kind: 'support',
+      shape: { type: 'rect', x: 400, y: 300, w: 100, h: 400 },
+      props: { kind: 'stairs', elevation: 128, height: 16, speed: 100, rotation: 180 },
+      sortOrder: 40,
+      targetBoardId: 2,
+      asset: null,
+    });
+    const generated = (id: number, elementBoard: number, target: number, x: number, y: number): SceneElement => ({
+      ...landing(id, elementBoard, target, x, y),
+      shape: { type: 'rect', x, y, w: 100, h: 100 },
+      props: { kind: 'stairs', state: 'open', generatedByStairs: 40 },
+    });
+    const model = modelOf(
+      [
+        grass(1, 1, 1000, 800),
+        grass(2, 2, 400, 400),
+        stairs(),
+        generated(41, 1, 2, 400, 300),
+        generated(42, 2, 1, 200, 100),
+      ],
+      boards,
+      enclosures,
+    );
+
+    // Радиус 32 сужает проходимую полосу лестницы; figure стоит у самой кромки.
+    const route = service.route({
+      model,
+      from: { boardId: 1, point: [480, 400], surfaceLevel: 1 },
+      to: { boardId: 2, point: [300, 300], surfaceLevel: 0 },
+      agentRadius: 32,
+    });
+
+    expect(route).not.toBeNull();
+    expect(route!.segments.some((segment) => segment.boardId === 2)).toBe(true);
+  });
+
   it('строит маршрут между полями через площадки', () => {
     const boards = [board(1, 1000, 800), board(2, 400, 400)];
     const enclosures = [enclosure(1, 2, { x: 200, y: 200, w: 400, h: 400 })];

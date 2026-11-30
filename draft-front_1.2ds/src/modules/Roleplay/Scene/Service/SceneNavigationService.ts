@@ -1922,6 +1922,28 @@ export class SceneNavigationService {
       .sort((left, right) => right.elevation - left.elevation || right.level - left.level);
   }
 
+  /**
+   * Уровень ближайшей проходимой поверхности, если в точке её нет.
+   *
+   * Сетка сужает поверхность на радиус агента, поэтому фигура, поставленная
+   * у самой кромки лестницы, может оказаться вне triangles. Маршрут всё равно
+   * должен строиться: старт берётся с ближайшей точки той же поверхности.
+   */
+  nearestLevel(mesh: SceneNavMesh, point: ScenePoint): number | undefined {
+    let best: number | undefined;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    for (const triangle of mesh.triangles) {
+      if (triangle.rail) continue;
+      const distance = this.distanceToTriangle(point, triangle.points);
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = triangle.level;
+      }
+    }
+
+    return bestDistance <= mesh.agentRadius * 2 ? best : undefined;
+  }
+
   /** Ближайший треугольник уровня в пределах радиуса агента. */
   private nearestTriangle(mesh: SceneNavMesh, point: ScenePoint, level: number): number {
     let best = -1;

@@ -106,6 +106,13 @@ export class GameSceneRouteService {
       }
     }
 
+    // Фигура у кромки узкой лестницы может стоять вне суженной сетки: по
+    // радиусу агента в её точке поверхности нет. Берём уровень ближайшей
+    // проходимой точки — маршрут начинается с неё, а не обрывается.
+    if (best === undefined) {
+      best = this.navigation.nearestLevel(mesh, endpoint.point);
+    }
+
     return best === undefined ? result : { ...result, level: best };
   }
 }

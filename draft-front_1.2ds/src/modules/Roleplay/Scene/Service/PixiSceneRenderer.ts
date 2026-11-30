@@ -2152,8 +2152,19 @@ export class PixiSceneRenderer implements ISceneRenderer {
     if (!this.roofsHidden) {
       const roof = this.roofElevationAt(actor, boardId);
       const surface = this.surfaceElevationOf(actor, boardId);
-      // Показанная крыша закрывает все поверхности ниже её, включая стол.
-      if (roof !== null && surface !== null && surface < roof) return true;
+      // Показанная крыша закрывает все поверхности ниже её, включая стол и
+      // лестницу. Отметки могут совпадать (марш под крышей), поэтому смотрим,
+      // что поверхность — именно крыша, а не просто той же высоты.
+      if (roof !== null && surface !== null && surface <= roof) {
+        const onRoof = surfaceIsRoofAt(
+          this.model.elements,
+          boardId,
+          [actor.x, actor.y],
+          surface,
+          this.model.resolution,
+        );
+        if (!onRoof) return true;
+      }
     }
     if (boardId === this.model.activeBoardId) return false;
 
