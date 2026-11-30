@@ -257,4 +257,21 @@ describe('SceneFloorPlanService', () => {
     expect(service.slabBounds(scene, 4)).toEqual({ x: 256, y: 256, width: 1044, height: 844 });
     expect(service.slabBounds(scene, 3)).toBeNull();
   });
+
+  it('отдаёт клик этажу ниже за пятном плиты, даже если точка внутри поля верхнего этажа', () => {
+    const root = board(3, 5120, 5120);
+    const floor = board(4, 1408, 1216);
+    const scene = model([root, floor], [enclosure(3, 4, 128, { x: 1983, y: 1614, w: 1408, h: 1216 })], 4);
+    scene.elements = [
+      element(79, 3, { type: 'rect', x: 0, y: 0, w: 5120, h: 5120 }, { kind: 'grass' }),
+      // Плита верхнего этажа — только дом; ниже её края видна дорога корня.
+      element(80, 4, { type: 'rect', x: 256, y: 256, w: 896, h: 704 }, { kind: 'wood' }),
+    ];
+
+    // Мир (2559, 2702) — это (576, 1088) верхнего поля: внутри поля, но вне
+    // пятна плиты. Клик принадлежит дороге корня, а не невидимому полу.
+    expect(service.targetAt(scene, [2559, 2702], true)).toEqual({ point: [2559, 2702], boardId: 3 });
+    // Внутри пятна плиты клик остаётся на верхнем этаже.
+    expect(service.targetAt(scene, [2559, 2200], true)).toEqual({ point: [576, 586], boardId: 4 });
+  });
 });

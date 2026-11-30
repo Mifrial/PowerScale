@@ -172,6 +172,17 @@ export class SceneFloorPlanService {
         continue;
       }
 
+      // Поле шире нарисованного пола: за пятном плиты лежит обзорная пустота,
+      // сквозь которую виден этаж ниже. Клик по дороге под краем верхнего поля
+      // должен принадлежать дороге, а не невидимому полу верхнего этажа.
+      const slab = this.slabBounds(model, floor.boardId);
+      if (
+        slab !== null &&
+        (point[0] < slab.x || point[1] < slab.y || point[0] > slab.x + slab.width || point[1] > slab.y + slab.height)
+      ) {
+        continue;
+      }
+
       if (this.insideSlabHole(model, floor, point, plan.slabBoardId, cutaway)) {
         continue;
       }
