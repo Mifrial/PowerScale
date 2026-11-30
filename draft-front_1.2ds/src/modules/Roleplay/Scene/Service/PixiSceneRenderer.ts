@@ -720,6 +720,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
       }
     }
 
+    // Видимость figures зависит от показа крыши: обновляем её сразу, без ожидания зума.
+    this.paintActors();
     this.requestFrame();
   }
 
