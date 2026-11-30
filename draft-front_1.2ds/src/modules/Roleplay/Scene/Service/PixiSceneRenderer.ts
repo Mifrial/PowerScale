@@ -2170,30 +2170,27 @@ export class PixiSceneRenderer implements ISceneRenderer {
   /**
    * Стоит ли фигура именно на скрытой крыше.
    *
-   * `level > 0` теперь бывает и у стола, и у лестницы, поэтому по одному
-   * уровню крышу определять нельзя: если в точке есть иная поверхность той же
-   * отметки (марш под крышей), фигура остаётся видна.
+   * `level > 0` бывает и у стола, и у лестницы. Крыша накрывает стол, но
+   * фигура стоит ниже неё, поэтому сравниваем отметку её поверхности с
+   * отметкой крыши, а не только наличие крыши в точке.
    */
   private isOnHiddenRoof(actor: SceneActor, boardId: number): boolean {
     const model = this.model;
     if (model === null || (actor.level ?? 0) <= 0) return false;
-    const point: ScenePoint = [actor.x, actor.y];
-    const own = model.elements.filter((element) => element.boardId === boardId);
-    const surfaces = own
-      .map((element) => ({
-        element,
-        spec: sceneSurfaceSpecOf(element, own, model.resolution),
-      }))
-      .filter(
-        ({ element, spec }) =>
-          spec.walkable && sceneGeometryService.contains(element.shape, point, 1, sceneRotation(element)),
-      );
-    const roofs = surfaces.filter(({ element }) => isWalkableRoof(element));
-    if (roofs.length === 0) return false;
+    const surface = this.surfaceElevationOf(actor, boardId);
+    if (surface === null) return false;
 
-    return roofs.some(
-      ({ spec }) => !surfaces.some((other) => other.spec !== spec && other.spec.elevation === spec.elevation),
-    );
+    const transform = sceneFloorPlanService.transform(model, boardId);
+    const world = sceneFloorPlanService.toRoot(transform, [actor.x, actor.y]);
+
+    return model.elements.some((element) => {
+      if (!isWalkableRoof(element)) return false;
+      const roofTransform = sceneFloorPlanService.transform(model, element.boardId);
+      const local = sceneFloorPlanService.toLocal(roofTransform, world);
+      if (!sceneGeometryService.contains(element.shape, local, 0, sceneRotation(element))) return false;
+
+      return sceneSurfaceElevation(element) === surface;
+    });
   }
 
   /** Отметка показанной проходимой крыши над фигурой; null — крыши нет. */
