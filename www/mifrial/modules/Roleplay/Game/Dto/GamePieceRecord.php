@@ -61,6 +61,7 @@ final class GamePieceRecord
         private readonly ?int $boardId,
         private readonly ?int $x,
         private readonly ?int $y,
+        private readonly int $surfaceLevel,
         private readonly int $facing,
         private readonly int $radius,
         private readonly ?int $height,
@@ -100,6 +101,7 @@ final class GamePieceRecord
             GameRowFields::nullableInt($fields, 'board_id', self::INVALID),
             GameRowFields::nullableInt($fields, 'x', self::INVALID),
             GameRowFields::nullableInt($fields, 'y', self::INVALID),
+            GameRowFields::int($fields, 'surface_level', self::INVALID),
             GameRowFields::int($fields, 'facing', self::INVALID),
             GameRowFields::int($fields, 'radius', self::INVALID),
             GameRowFields::nullableInt($fields, 'height', self::INVALID),
@@ -233,6 +235,16 @@ final class GamePieceRecord
     public function getY(): ?int
     {
         return $this->y;
+    }
+
+    /**
+     * Уровень поверхности: 0 — пол поля, больше — настилы и проходимая крыша.
+     *
+     * @return int Уровень.
+     */
+    public function getSurfaceLevel(): int
+    {
+        return $this->surfaceLevel;
     }
 
     /**

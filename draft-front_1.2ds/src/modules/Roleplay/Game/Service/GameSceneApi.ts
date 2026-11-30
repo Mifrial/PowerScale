@@ -140,6 +140,7 @@ export class GameSceneApi implements IGameSceneApi {
       y: Math.round(data.y),
     };
     if (data.facing !== undefined) payload.facing = Math.round(data.facing);
+    if (data.surfaceLevel !== undefined) payload.surfaceLevel = Math.round(data.surfaceLevel);
 
     return this.requireData<{ piece: GamePiece }>('game.sceneMovePiece', payload, signal);
   }

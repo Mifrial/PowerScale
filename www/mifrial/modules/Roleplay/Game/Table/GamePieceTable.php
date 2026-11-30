@@ -91,6 +91,12 @@ final class GamePieceTable extends SmartTableDefinition
             new IntField('board_id', FieldSettings::fromOptions(['indexed' => true]), 1, null),
             new IntField('x', FieldSettings::fromOptions([]), 0, null),
             new IntField('y', FieldSettings::fromOptions([]), 0, null),
+            new IntField(
+                'surface_level',
+                FieldSettings::fromOptions(['required' => true, 'default' => 0]),
+                0,
+                1000,
+            ),
             new IntField('facing', FieldSettings::fromOptions(['required' => true, 'default' => 0]), 0, 359),
             new IntField('radius', FieldSettings::fromOptions(['required' => true, 'default' => 32]), 1, 100000),
             new IntField('height', FieldSettings::fromOptions([]), 0, 100000),

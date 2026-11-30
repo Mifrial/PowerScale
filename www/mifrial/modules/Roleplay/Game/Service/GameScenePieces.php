@@ -149,6 +149,7 @@ final class GameScenePieces
      * @param int $x Координата.
      * @param int $y Координата.
      * @param int|null $facing Поворот или null — сохранить прежний.
+     * @param int|null $surfaceLevel Уровень поверхности или null — сохранить прежний.
      * @param string|null $idempotencyKey Ключ клиента или null.
      *
      * @return GamePieceRecord Фигура после записи.
@@ -164,6 +165,7 @@ final class GameScenePieces
         int $x,
         int $y,
         ?int $facing = null,
+        ?int $surfaceLevel = null,
         ?string $idempotencyKey = null,
     ): GamePieceRecord {
         $piece = $this->pieces->getById($pieceId);
@@ -172,12 +174,14 @@ final class GameScenePieces
         $owned = $this->pieceAccess->ownedCharacterIds($scene->getGameId(), $actor->getUserId());
         $this->pieceAccess->assertControl($actor, $scene, $piece, $owned);
         $isMaster = $this->pieceAccess->isMaster($actor, $scene);
-        $this->placement->assertPlaceable($scene, $piece, $boardId, $x, $y, $isMaster);
+        $level = $surfaceLevel ?? $piece->getSurfaceLevel();
+        $this->placement->assertPlaceable($scene, $piece, $boardId, $x, $y, $level, $isMaster);
 
         $updated = $this->pieces->updateVersioned($pieceId, $expectedPieceVersion, [
             'board_id' => $boardId,
             'x' => $x,
             'y' => $y,
+            'surface_level' => $level,
             'facing' => $facing ?? $piece->getFacing(),
             'is_placed' => true,
         ]);

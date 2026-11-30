@@ -16,6 +16,8 @@ export interface GamePiece {
   boardId: number | null;
   x: number;
   y: number;
+  /** Уровень поверхности: 0 — пол, больше — настилы и проходимая крыша. */
+  surfaceLevel: number;
   facing: number;
   radius: number;
   height: number | null;

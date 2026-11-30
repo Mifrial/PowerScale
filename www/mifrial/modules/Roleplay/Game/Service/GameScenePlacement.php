@@ -35,6 +35,7 @@ final class GameScenePlacement
      * @param GameSceneElementRepository $elements Элементы сцены.
      * @param GamePieceRepository $pieces Фигуры сцены.
      * @param SceneGeometry $geometry Плоская геометрия.
+     * @param GameSceneSurfaceResolver $surfaces Уровни поверхностей.
      *
      * @return void
      */
@@ -43,6 +44,7 @@ final class GameScenePlacement
         private readonly GameSceneElementRepository $elements,
         private readonly GamePieceRepository $pieces,
         private readonly SceneGeometry $geometry,
+        private readonly GameSceneSurfaceResolver $surfaces,
     ) {
     }
 
@@ -54,6 +56,7 @@ final class GameScenePlacement
      * @param int $boardId Поле.
      * @param int $x Координата.
      * @param int $y Координата.
+     * @param int $surfaceLevel Уровень поверхности.
      * @param bool $isMaster Двигает ли ведущий.
      *
      * @return void
@@ -66,6 +69,7 @@ final class GameScenePlacement
         int $boardId,
         int $x,
         int $y,
+        int $surfaceLevel,
         bool $isMaster,
     ): void {
         $board = $this->board($scene, $boardId);
@@ -73,11 +77,16 @@ final class GameScenePlacement
         $this->assertInsideBoard($board, $x, $y, $radius);
 
         $elements = $this->elements->findByBoardIds([$boardId]);
+        $elevation = $this->surfaces->elevationAt($elements, $x, $y, $surfaceLevel);
+        if ($elevation === null) {
+            throw new GameInvalidException('Game piece surface level is missing');
+        }
+        $bodyHeight = $piece->getHeight() ?? $scene->getResolution();
         if (!$scene->isAllowBlockedPlacement()) {
-            $this->assertFreeOfObstacles($elements, $x, $y, $radius);
+            $this->assertFreeOfObstacles($elements, $x, $y, $radius, $elevation, $bodyHeight);
         }
 
-        $this->assertFreeOfPieces($scene, $piece, $boardId, $x, $y, $radius);
+        $this->assertFreeOfPieces($scene, $piece, $boardId, $surfaceLevel, $x, $y, $radius);
         if (!$isMaster && $scene->getStatus() === 'preparing') {
             $this->assertInsideDeployZone($elements, $x, $y, $radius);
         }
@@ -114,22 +123,53 @@ final class GameScenePlacement
      * @param int $x Координата.
      * @param int $y Координата.
      * @param int $radius Радиус.
+     * @param int $elevation Отметка поверхности фигуры.
+     * @param int $bodyHeight Высота фигуры.
      *
      * @return void
      *
      * @throws GameInvalidException Если точка занята препятствием.
      */
-    private function assertFreeOfObstacles(array $elements, int $x, int $y, int $radius): void
-    {
+    private function assertFreeOfObstacles(
+        array $elements,
+        int $x,
+        int $y,
+        int $radius,
+        int $elevation,
+        int $bodyHeight,
+    ): void {
         foreach ($elements as $element) {
             if (!$this->blocksMovement($element)) {
                 continue;
             }
 
-            if ($this->geometry->circleTouches($element->getShape(), $x, $y, $radius)) {
+            if (!$this->geometry->circleTouches($element->getShape(), $x, $y, $radius)) {
+                continue;
+            }
+
+            $props = $element->getProps();
+            $bottom = $this->intProp($props, 'elevation', 0);
+            $top = $bottom + max($bodyHeight, $this->intProp($props, 'height', 0));
+            if ($top > $elevation && $bottom < $elevation + $bodyHeight) {
                 throw new GameInvalidException('Game piece overlaps an obstacle');
             }
         }
+    }
+
+    /**
+     * Целое число в свойствах элемента.
+     *
+     * @param array<string|int, mixed> $props Свойства.
+     * @param string $name Ключ.
+     * @param int $default Значение по умолчанию.
+     *
+     * @return int Значение.
+     */
+    private function intProp(array $props, string $name, int $default): int
+    {
+        $value = $props[$name] ?? null;
+
+        return is_numeric($value) ? (int) $value : $default;
     }
 
     /**
@@ -172,6 +212,7 @@ final class GameScenePlacement
      * @param GameSceneRecord $scene Сцена.
      * @param GamePieceRecord $piece Двигаемая фигура.
      * @param int $boardId Поле.
+     * @param int $surfaceLevel Уровень поверхности.
      * @param int $x Координата.
      * @param int $y Координата.
      * @param int $radius Радиус.
@@ -184,12 +225,13 @@ final class GameScenePlacement
         GameSceneRecord $scene,
         GamePieceRecord $piece,
         int $boardId,
+        int $surfaceLevel,
         int $x,
         int $y,
         int $radius,
     ): void {
         foreach ($this->pieces->findByScene($scene->getId()) as $other) {
-            if ($this->overlaps($piece, $other, $boardId, $x, $y, $radius)) {
+            if ($this->overlaps($piece, $other, $boardId, $surfaceLevel, $x, $y, $radius)) {
                 throw new GameInvalidException('Game piece overlaps another piece');
             }
         }
@@ -201,6 +243,7 @@ final class GameScenePlacement
      * @param GamePieceRecord $piece Двигаемая фигура.
      * @param GamePieceRecord $other Другая фигура.
      * @param int $boardId Поле.
+     * @param int $surfaceLevel Уровень поверхности.
      * @param int $x Координата.
      * @param int $y Координата.
      * @param int $radius Радиус.
@@ -211,12 +254,18 @@ final class GameScenePlacement
         GamePieceRecord $piece,
         GamePieceRecord $other,
         int $boardId,
+        int $surfaceLevel,
         int $x,
         int $y,
         int $radius,
     ): bool {
         $position = $this->position($other);
-        if ($other->getId() === $piece->getId() || $other->getBoardId() !== $boardId || $position === null) {
+        if (
+            $other->getId() === $piece->getId()
+            || $other->getBoardId() !== $boardId
+            || $other->getSurfaceLevel() !== $surfaceLevel
+            || $position === null
+        ) {
             return false;
         }
 

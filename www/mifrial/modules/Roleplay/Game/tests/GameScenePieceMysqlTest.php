@@ -658,6 +658,41 @@ final class GameScenePieceMysqlTest extends TestCase
     }
 
     /**
+     * Мебель блокирует пол, но не проходимую крышу над ним.
+     *
+     * @return void
+     */
+    public function testPieceCanStandOnWalkableRoof(): void
+    {
+        $world = $this->addWorldWithRevision('scene');
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $boardId = $this->sceneBoard($sceneId);
+        $this->addElement($boardId, 'support', [
+            'type' => 'rect',
+            'x' => 0,
+            'y' => 0,
+            'w' => 640,
+            'h' => 480,
+        ], ['kind' => 'roof', 'walkable' => true, 'elevation' => 128, 'height' => 16]);
+        $this->addElement($boardId, 'obstacle', [
+            'type' => 'rect',
+            'x' => 200,
+            'y' => 200,
+            'w' => 200,
+            'h' => 200,
+        ], ['blocksMovement' => true, 'height' => 120]);
+        $locator = $this->gameApplication()->getLocator();
+        $pieces = $this->factory()->createPieces($locator);
+        $object = $pieces->addPiece($this->actor(), $sceneId, 1, 'object', null, 'Cart');
+
+        $this->assertInvalid(fn () => $pieces->movePiece($this->actor(), $object->getId(), 1, $boardId, 300, 300, null, 0));
+        $roof = $pieces->movePiece($this->actor(), $object->getId(), 1, $boardId, 300, 300, null, 1);
+        self::assertSame([1, 300, 300], [$roof->getSurfaceLevel(), $roof->getX(), $roof->getY()]);
+        $this->assertInvalid(fn () => $pieces->movePiece($this->actor(), $object->getId(), 2, $boardId, 300, 300, null, 2));
+    }
+
+    /**
      * Добавление и удаление фигуры двигают версию состояния.
      *
      * @return void

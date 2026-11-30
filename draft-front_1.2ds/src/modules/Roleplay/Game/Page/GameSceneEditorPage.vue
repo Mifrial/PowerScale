@@ -8,7 +8,6 @@ import type { GameSceneRosterEntry } from '@/modules/Roleplay/Game/Dto/Scene/Gam
 import type { SceneElementProps } from '@/modules/Roleplay/Scene/Dto/SceneElementProps';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import GameSceneParticipantsPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneParticipantsPanel.vue';
-import GameScenePieceBoardControl from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceBoardControl.vue';
 import GameScenePieceForm from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceForm.vue';
 import GameScenePieceList from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceList.vue';
 import GameSceneZonePanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneZonePanel.vue';
@@ -52,9 +51,6 @@ const state = computed(() => store.state);
 const canEdit = computed(() => state.value?.canEdit === true);
 const canManageParticipants = computed(() => canEdit.value && state.value?.status !== 'finished');
 const pieces = computed(() => Object.values(store.pieces));
-const selectedPiece = computed(() =>
-  selectedPieceId.value === null ? null : (store.pieces[selectedPieceId.value] ?? null),
-);
 const participantPieces = computed(() =>
   pieces.value.filter((piece) => piece.pieceKind === 'character' || piece.pieceKind === 'npc'),
 );
@@ -208,6 +204,7 @@ async function onMapPoint(point: ScenePoint, boardId: number): Promise<void> {
       boardId,
       x: point[0],
       y: point[1],
+      surfaceLevel: piece.surfaceLevel,
     });
     placingPieceId.value = null;
     selectedPieceId.value = piece.id;
@@ -241,6 +238,8 @@ function isPlacementValid(piece: GamePiece, boardId: number, point: ScenePoint):
     pieces: Object.values(store.pieces),
     point,
     radius: piece.radius,
+    bodyHeight: piece.height ?? store.geometry?.resolution ?? 64,
+    surfaceLevel: piece.surfaceLevel,
     draggedPieceId: piece.id,
     allowBlockedPlacement: store.geometry?.allowBlockedPlacement === true,
     canEdit: canEdit.value,
@@ -274,6 +273,7 @@ async function onPieceDragEnd(actorId: number, point: ScenePoint, boardId: numbe
       boardId,
       x: point[0],
       y: point[1],
+      surfaceLevel: piece.surfaceLevel,
     });
     pieceError.value = null;
   } catch (exception) {
@@ -282,28 +282,6 @@ async function onPieceDragEnd(actorId: number, point: ScenePoint, boardId: numbe
     saving.value = false;
     clearDragPreview(actorId);
   }
-}
-
-/** Явный перенос выбранной фигуры на другое поле сцены. */
-async function moveSelectedToBoard(boardId: number): Promise<void> {
-  const piece = selectedPiece.value;
-  if (piece === null || !piece.isPlaced || piece.boardId === boardId) return;
-  const point: ScenePoint = [piece.x, piece.y];
-  if (!isPlacementValid(piece, boardId, point)) {
-    pieceError.value = 'В этой точке нельзя поставить фигуру на выбранном поле';
-
-    return;
-  }
-
-  await runAction(async () => {
-    await store.movePiece({
-      pieceId: piece.id,
-      expectedPieceVersion: piece.version,
-      boardId,
-      x: point[0],
-      y: point[1],
-    });
-  });
 }
 
 function onPieceDragCancel(actorId: number): void {
@@ -355,7 +333,7 @@ function setMode(next: unknown): void {
   // панель свойств не продолжала показывать элемент карты.
   if (next === 'setup') editor.onSelection([]);
   editor.tool = 'select';
-  editor.openPanels = next === 'setup' ? ['piece', 'participants', 'zones', 'objects'] : ['board', 'element', 'zones'];
+  editor.openPanels = next === 'setup' ? ['participants', 'zones', 'objects'] : ['board', 'element', 'zones'];
 }
 
 function selectZone(id: number): void {
@@ -428,19 +406,6 @@ function toScene(): void {
     </template>
 
     <template #location-panel>
-      <v-expansion-panel value="piece">
-        <v-expansion-panel-title>Фигура</v-expansion-panel-title>
-        <v-expansion-panel-text>
-          <GameScenePieceBoardControl
-            :piece="selectedPiece"
-            :boards="editor.draft.boards"
-            :disabled="!canEdit || state?.status === 'finished'"
-            :saving="piecesLoading || saving"
-            @change="moveSelectedToBoard"
-          />
-        </v-expansion-panel-text>
-      </v-expansion-panel>
-
       <v-expansion-panel value="participants">
         <v-expansion-panel-title>Участники</v-expansion-panel-title>
         <v-expansion-panel-text>

@@ -89,6 +89,16 @@ describe('SceneActorService', () => {
     expect(selected[0].color).toBe(SCENE_ACTOR.selectedRingColor);
   });
 
+  it('подсвечивает целевую точку отдельным кольцом', () => {
+    const painted = service.paint(actor(), 64, 1);
+
+    service.update(painted, actor({ target: true }), 1);
+    const strokes = ringStrokes(painted);
+    expect(strokes).toHaveLength(2);
+    expect(strokes[1].color).toBe(SCENE_ACTOR.targetRingColor);
+    expect(strokes[0].alpha).toBe(SCENE_ACTOR.targetGlowAlpha);
+  });
+
   it('показывает недопустимую позицию красным поверх наведения', () => {
     const painted = service.paint(actor(), 64, 1);
 

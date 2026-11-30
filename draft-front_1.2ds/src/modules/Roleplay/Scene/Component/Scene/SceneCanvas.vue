@@ -131,6 +131,8 @@ const emit = defineEmits<{
   pieceDrag: [actorId: number, point: ScenePoint, boardId: number];
   pieceDragEnd: [actorId: number, point: ScenePoint, boardId: number];
   pieceDragCancel: [actorId: number];
+  /** ПКМ по фигуре: выделить её и перейти к движению. */
+  pieceAction: [actorId: number];
   level: [level: number];
   pick: [scope: 'room' | 'building', point: ScenePoint];
   building: [elementId: number];
@@ -1003,6 +1005,16 @@ function pieceDragTarget(event: PointerEvent): { point: ScenePoint; boardId: num
   return target.boardId === pieceDragBoardId ? { point: clampPoint(target.point), boardId: target.boardId } : target;
 }
 
+/** Правый клик по фигуре — быстрый переход к действию над ней. */
+function onContextMenu(event: MouseEvent): void {
+  const point = scenePointOf(event);
+  if (point === null) return;
+  const actor = draggableActorAt(point);
+  if (actor === null) return;
+  event.preventDefault();
+  emit('pieceAction', actor.id);
+}
+
 function onPointerDown(event: PointerEvent): void {
   if (viewport === null || host.value === null) return;
   lastX = event.clientX;
@@ -1560,6 +1572,7 @@ defineExpose({ fit, zoomBy });
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
     @pointerleave="cancelPointer"
+    @contextmenu="onContextMenu"
     @dblclick="onDoubleClick"
     @wheel="onWheel"
   >

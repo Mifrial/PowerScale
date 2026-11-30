@@ -21,6 +21,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   add: [entries: GameSceneRosterEntry[]];
+  select: [piece: GamePiece];
   remove: [piece: GamePiece];
   place: [piece: GamePiece];
   cancelPlacement: [];
@@ -82,7 +83,7 @@ function kindOf(piece: GamePiece): string {
     </v-alert>
 
     <v-list v-if="participants.length > 0" density="compact" class="py-0">
-      <v-list-item v-for="piece in participants" :key="piece.id" :title="nameOf(piece)">
+      <v-list-item v-for="piece in participants" :key="piece.id" :title="nameOf(piece)" @click="emit('select', piece)">
         <template #subtitle>
           {{ kindOf(piece) }} · {{ statusOf(piece) }}
           <span v-if="piece.isHidden"> · скрыт</span>
@@ -94,7 +95,7 @@ function kindOf(piece: GamePiece): string {
             variant="text"
             prepend-icon="mdi-map-marker-plus-outline"
             :disabled="saving || !canPlace(piece)"
-            @click="emit('place', piece)"
+            @click.stop="emit('place', piece)"
           >
             Поставить
           </v-btn>
@@ -105,7 +106,7 @@ function kindOf(piece: GamePiece): string {
             variant="text"
             title="Убрать из сцены"
             :disabled="saving"
-            @click="emit('remove', piece)"
+            @click.stop="emit('remove', piece)"
           />
         </template>
       </v-list-item>

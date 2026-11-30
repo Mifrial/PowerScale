@@ -54,6 +54,21 @@ export const SCENE_ACTOR = {
   /** Прозрачность кольца выбранного актора. */
   selectedRingAlpha: 0.95,
 
+  /** Цвет кольца целевой точки. */
+  targetRingColor: 0xfacc15,
+
+  /** Прозрачность кольца целевой точки. */
+  targetRingAlpha: 1,
+
+  /** Цвет свечения целевой точки. */
+  targetGlowColor: 0xfacc15,
+
+  /** Прозрачность свечения целевой точки. */
+  targetGlowAlpha: 0.35,
+
+  /** Дополнительная толщина свечения целевой точки, пиксели. */
+  targetGlowPixels: 6,
+
   /** Цвет кольца актора под курсором. */
   hoverRingColor: 0xfbbf24,
 

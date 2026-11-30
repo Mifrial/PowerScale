@@ -13,6 +13,7 @@ function piece(overrides: Partial<GamePiece> = {}): GamePiece {
     boardId: null,
     x: 0,
     y: 0,
+    surfaceLevel: 0,
     facing: 0,
     radius: 16,
     height: null,

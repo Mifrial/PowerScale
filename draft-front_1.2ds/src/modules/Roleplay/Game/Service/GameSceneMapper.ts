@@ -15,6 +15,7 @@ export class GameSceneMapper {
       facing: piece.facing,
       radius: piece.radius,
       height: piece.height ?? undefined,
+      level: piece.surfaceLevel,
       tint: piece.tint ?? GAME_PIECE_TINTS[piece.pieceKind],
       label: piece.label,
       pieceKind: piece.pieceKind,

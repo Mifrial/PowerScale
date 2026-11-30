@@ -305,6 +305,7 @@ export const mockGameSceneApi: IGameSceneApi = {
         boardId: null,
         x: 0,
         y: 0,
+        surfaceLevel: 0,
         facing: 0,
         radius: 16,
         height: null,
@@ -348,6 +349,7 @@ export const mockGameSceneApi: IGameSceneApi = {
       boardId: null,
       x: 0,
       y: 0,
+      surfaceLevel: 0,
       facing: 0,
       radius: 16,
       height: null,
@@ -377,6 +379,7 @@ export const mockGameSceneApi: IGameSceneApi = {
     piece.x = Math.round(data.x);
     piece.y = Math.round(data.y);
     if (data.facing !== undefined) piece.facing = Math.round(data.facing);
+    if (data.surfaceLevel !== undefined) piece.surfaceLevel = Math.round(data.surfaceLevel);
     piece.isPlaced = true;
     piece.version += 1;
 

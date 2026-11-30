@@ -103,6 +103,7 @@ final class GameSceneViewAssembler
             'boardId' => $piece->getBoardId(),
             'x' => $piece->getX(),
             'y' => $piece->getY(),
+            'surfaceLevel' => $piece->getSurfaceLevel(),
             'facing' => $piece->getFacing(),
             'radius' => $piece->getRadius(),
             'height' => $piece->getHeight(),

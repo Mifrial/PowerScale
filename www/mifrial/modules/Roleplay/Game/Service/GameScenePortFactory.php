@@ -520,11 +520,14 @@ final class GameScenePortFactory
      */
     private function placement(ISmartTableGateway $gateway): GameScenePlacement
     {
+        $geometry = new SceneGeometry(new SceneContour());
+
         return new GameScenePlacement(
             $this->boardRepository($gateway),
             $this->elementRepository($gateway),
             $this->pieceRepository($gateway),
-            new SceneGeometry(new SceneContour()),
+            $geometry,
+            new GameSceneSurfaceResolver($geometry),
         );
     }
 

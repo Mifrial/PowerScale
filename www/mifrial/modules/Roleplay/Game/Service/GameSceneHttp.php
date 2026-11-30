@@ -344,6 +344,7 @@ final class GameSceneHttp
             $input->x,
             $input->y,
             $input->facing,
+            $input->surfaceLevel,
         );
 
         return ['piece' => $this->assembleOwned($piece)];

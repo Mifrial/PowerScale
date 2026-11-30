@@ -6,4 +6,5 @@ export interface MoveGameScenePieceData {
   x: number;
   y: number;
   facing?: number;
+  surfaceLevel?: number;
 }

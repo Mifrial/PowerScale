@@ -6,11 +6,12 @@ import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
 import type { GameRealtimeEvent } from '@/modules/Roleplay/Game/Dto/GameRealtimeEvent';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
 import type { GameSceneRosterEntry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRosterEntry';
+import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
+import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
 import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import GameSceneGridSettings from '@/modules/Roleplay/Game/Component/Scene/GameSceneGridSettings.vue';
 import GameSceneParticipantsPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneParticipantsPanel.vue';
-import GameScenePieceBoardControl from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceBoardControl.vue';
 import GameScenePieceList from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceList.vue';
 import { GAME_SCENE_PHASE_LABELS } from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_PHASE_LABELS';
 import {
@@ -23,6 +24,7 @@ import { canStartPiecePlacement } from '@/modules/Roleplay/Game/Service/GameScen
 import { GameSceneChangeParser } from '@/modules/Roleplay/Game/Service/GameSceneChangeParser';
 import { GameSceneGridSnapService } from '@/modules/Roleplay/Game/Service/GameSceneGridSnapService';
 import { GameScenePlacementValidator } from '@/modules/Roleplay/Game/Service/GameScenePlacementValidator';
+import { GameSceneSurfaceService } from '@/modules/Roleplay/Game/Service/GameSceneSurfaceService';
 import { gameSceneErrorMessage } from '@/modules/Roleplay/Game/Service/GameSceneErrorMessages';
 import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameRealtimeEventQueue';
 import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
@@ -31,6 +33,16 @@ const SceneBoardTabs = defineAsyncComponent(
   () => import('@/modules/Roleplay/Scene/Component/Scene/SceneBoardTabs.vue'),
 );
 const SceneCanvas = defineAsyncComponent(() => import('@/modules/Roleplay/Scene/Component/Scene/SceneCanvas.vue'));
+
+type ActionMode = 'select' | 'move';
+
+interface MoveTarget {
+  boardId: number;
+  x: number;
+  y: number;
+  surfaceLevel: number;
+  invalid: boolean;
+}
 
 /** Ручка холста: кнопки масштаба. */
 interface SceneCanvasHandle {
@@ -72,7 +84,7 @@ const sceneStatusLabel = computed(() =>
 const sceneStatusColor = computed(() =>
   state.value !== null && gameSceneStatusOf(state.value.status) === 'ready' ? 'primary' : 'info',
 );
-const openPanels = ref<string[]>(['scene', 'piece', 'participants']);
+const openPanels = ref<string[]>(['actions', 'scene', 'participants']);
 
 const activeBoardId = ref<number | null>(null);
 const canvas = ref<SceneCanvasHandle | null>(null);
@@ -83,6 +95,10 @@ const dragPreview = ref<Record<number, { x: number; y: number; boardId?: number;
 /** Фигура, ожидающая клика по полю: постановка вместо центра. */
 const placingPieceId = ref<number | null>(null);
 const selectedPieceId = ref<number | null>(null);
+const actionMode = ref<ActionMode>('select');
+const moveTarget = ref<MoveTarget | null>(null);
+/** Крыша скрыта по умолчанию: её видимость решает, доступен ли верхний уровень. */
+const roofVisible = ref(false);
 
 const pieces = computed(() => Object.values(store.pieces));
 const selectedPiece = computed(() =>
@@ -97,8 +113,12 @@ const objectPieces = computed(() =>
 const characterNames = computed(
   () => new Map(characters.value.map((character) => [character.characterId, character.characterName])),
 );
-const actors = computed(() =>
-  mapper.toActors(pieces.value.map(withDisplayName)).map((actor) => {
+const surfaces = new GameSceneSurfaceService();
+const roofElements = computed(() =>
+  activeBoardId.value === null ? [] : surfaces.roofs(geometry.value?.elements ?? [], activeBoardId.value),
+);
+const actors = computed<SceneActor[]>(() => {
+  const list: SceneActor[] = mapper.toActors(pieces.value.map(withDisplayName)).map((actor) => {
     const preview = dragPreview.value[actor.id];
 
     return {
@@ -113,8 +133,27 @@ const actors = computed(() =>
           }),
       selected: actor.id === selectedPieceId.value,
     };
-  }),
-);
+  });
+  const target = moveTarget.value;
+  if (target !== null) {
+    list.push({
+      id: -1,
+      boardId: target.boardId,
+      x: target.x,
+      y: target.y,
+      facing: 0,
+      radius: selectedPiece.value?.radius ?? 16,
+      tint: 0xfacc15,
+      label: '',
+      ghost: true,
+      target: true,
+      invalid: target.invalid,
+      level: target.surfaceLevel,
+    });
+  }
+
+  return list;
+});
 const draggablePieceIds = computed(() =>
   pieces.value
     .filter((piece) => piece.canMove && piece.isPlaced && piece.boardId === activeBoardId.value)
@@ -286,13 +325,19 @@ function cancelPlacement(): void {
   placingPieceId.value = null;
 }
 
-/** Клик по полю завершает постановку выбранной фигуры. */
+/** Клик по полю: режим движения ставит/подтверждает точку, иначе — постановка. */
 async function onCanvasPoint(
   point: [number, number],
   _under: boolean,
   _at: [number, number],
   boardId: number,
 ): Promise<void> {
+  if (placingPieceId.value === null && actionMode.value === 'move') {
+    onMovePoint(point, boardId);
+
+    return;
+  }
+
   const pieceId = placingPieceId.value;
   if (pieceId === null) {
     selectedPieceId.value = null;
@@ -313,6 +358,7 @@ async function onCanvasPoint(
       boardId,
       x: point[0],
       y: point[1],
+      surfaceLevel: surfaceLevelAt(boardId, point),
     });
   });
   if (placed) placingPieceId.value = null;
@@ -417,13 +463,15 @@ function snapDragPoint(boardId: number, point: [number, number]): [number, numbe
   return gridSnap.snap(board, geometry.value?.snapToGrid === true, point);
 }
 
-function isPlacementValid(piece: GamePiece, boardId: number, point: [number, number]): boolean {
+function isPlacementValid(piece: GamePiece, boardId: number, point: ScenePoint, surfaceLevel: number): boolean {
   return placementValidator.isValid({
     board: geometry.value?.boards.find((item) => item.id === boardId),
     elements: geometry.value?.elements ?? [],
     pieces: Object.values(store.pieces),
     point,
     radius: piece.radius,
+    bodyHeight: piece.height ?? geometry.value?.resolution ?? 64,
+    surfaceLevel,
     draggedPieceId: piece.id,
     allowBlockedPlacement: geometry.value?.allowBlockedPlacement === true,
     canEdit: canEdit.value,
@@ -431,15 +479,105 @@ function isPlacementValid(piece: GamePiece, boardId: number, point: [number, num
   });
 }
 
+/** Уровень точки: при показанной крыше клик по ней ставит фигуру на крышу. */
+function surfaceLevelAt(boardId: number, point: ScenePoint): number {
+  if (!roofVisible.value || surfaces.roofs(geometry.value?.elements ?? [], boardId).length === 0) return 0;
+  const levels = surfaces.levels(geometry.value?.elements ?? [], point);
+
+  return levels.length > 1 ? levels.length - 1 : 0;
+}
+
+function setActionMode(value: unknown): void {
+  if (value !== 'select' && value !== 'move') return;
+  if (value === 'move' && selectedPiece.value === null) return;
+  actionMode.value = value;
+  moveTarget.value = null;
+  actionError.value = null;
+}
+
+/** Правый клик по токену: выделить и сразу перейти к движению. */
+function onPieceAction(actorId: number): void {
+  selectedPieceId.value = actorId;
+  actionMode.value = 'move';
+  moveTarget.value = null;
+  actionError.value = null;
+}
+
 function onPieceDragStart(actorId: number): void {
   selectedPieceId.value = actorId;
+}
+
+/** Выбор из списка участников: показываем зону фигуры и сбрасываем маркер. */
+function onPieceSelected(piece: GamePiece): void {
+  selectedPieceId.value = piece.id;
+  if (piece.boardId !== null) activeBoardId.value = piece.boardId;
+  actionMode.value = 'select';
+  moveTarget.value = null;
+  actionError.value = null;
+}
+
+/** Первый клик ставит маркер, второй по той же точке подтверждает перенос. */
+function onMovePoint(point: ScenePoint, boardId: number): void {
+  const piece = selectedPiece.value;
+  if (piece === null || !piece.isPlaced) return;
+
+  const target: MoveTarget = {
+    boardId,
+    x: Math.round(point[0]),
+    y: Math.round(point[1]),
+    surfaceLevel: surfaceLevelAt(boardId, point),
+    invalid: false,
+  };
+  const previous = moveTarget.value;
+  const same =
+    previous !== null &&
+    previous.boardId === target.boardId &&
+    previous.x === target.x &&
+    previous.y === target.y &&
+    previous.surfaceLevel === target.surfaceLevel;
+  if (same) {
+    void confirmMove();
+
+    return;
+  }
+
+  target.invalid = !isPlacementValid(piece, target.boardId, [target.x, target.y], target.surfaceLevel);
+  moveTarget.value = target;
+  actionError.value = target.invalid ? 'В этой точке поставить фигуру нельзя' : null;
+}
+
+async function confirmMove(): Promise<void> {
+  const piece = selectedPiece.value;
+  const target = moveTarget.value;
+  if (piece === null || target === null) return;
+  if (target.invalid) {
+    actionError.value = 'В этой точке поставить фигуру нельзя';
+
+    return;
+  }
+
+  const moved = await runAction(async () => {
+    await store.movePiece({
+      pieceId: piece.id,
+      expectedPieceVersion: piece.version,
+      boardId: target.boardId,
+      x: target.x,
+      y: target.y,
+      surfaceLevel: target.surfaceLevel,
+    });
+  });
+  if (moved) {
+    moveTarget.value = null;
+    actionMode.value = 'select';
+  }
 }
 
 function onPieceDrag(actorId: number, point: [number, number], boardId: number): void {
   const piece = store.pieces[actorId];
   if (piece === undefined) return;
   const snapped = snapDragPoint(boardId, point);
-  const invalid = !isPlacementValid(piece, boardId, snapped);
+  const surfaceLevel = surfaceLevelAt(boardId, snapped);
+  const invalid = !isPlacementValid(piece, boardId, snapped, surfaceLevel);
   dragPreview.value = { ...dragPreview.value, [actorId]: { boardId, x: snapped[0], y: snapped[1], invalid } };
 }
 
@@ -460,31 +598,10 @@ async function onPieceDragEnd(actorId: number, point: [number, number], boardId:
       boardId,
       x: point[0],
       y: point[1],
+      surfaceLevel: surfaceLevelAt(boardId, snapped),
     });
   });
   clearDragPreview(actorId);
-}
-
-/** Явный перенос выбранной фигуры на другое поле сцены. */
-async function moveSelectedToBoard(boardId: number): Promise<void> {
-  const piece = selectedPiece.value;
-  if (piece === null || !piece.isPlaced || piece.boardId === boardId) return;
-  const point: [number, number] = [piece.x, piece.y];
-  if (!isPlacementValid(piece, boardId, point)) {
-    actionError.value = 'В этой точке нельзя поставить фигуру на выбранном поле';
-
-    return;
-  }
-
-  await runAction(async () => {
-    await store.movePiece({
-      pieceId: piece.id,
-      expectedPieceVersion: piece.version,
-      boardId,
-      x: point[0],
-      y: point[1],
-    });
-  });
 }
 
 function clearDragPreview(actorId: number): void {
@@ -514,6 +631,11 @@ watch(
     void boot();
   },
 );
+watch(selectedPiece, (piece) => {
+  if (piece !== null) return;
+  actionMode.value = 'select';
+  moveTarget.value = null;
+});
 
 onMounted(() => {
   void boot();
@@ -571,6 +693,10 @@ onBeforeUnmount(() => {
         class="px-4 mb-2"
       />
 
+      <div v-if="roofElements.length > 0" class="d-flex align-center px-4 mb-2">
+        <v-switch v-model="roofVisible" label="Крыша" density="compact" color="primary" hide-details />
+      </div>
+
       <v-alert v-if="placingPieceId !== null" type="info" variant="tonal" density="compact" class="mx-4 mb-2">
         Кликните по полю, чтобы поставить фигуру.
         <template #append>
@@ -588,6 +714,8 @@ onBeforeUnmount(() => {
             :draggable-piece-ids="draggablePieceIds"
             :scene-style="sceneStyle"
             :interactive="false"
+            :roofs-hidden="!roofVisible"
+            @piece-action="onPieceAction"
             @piece-drag-start="onPieceDragStart"
             @piece-drag="onPieceDrag"
             @piece-drag-end="onPieceDragEnd"
@@ -624,6 +752,36 @@ onBeforeUnmount(() => {
 
         <aside class="scene-panel">
           <v-expansion-panels v-model="openPanels" multiple variant="accordion">
+            <v-expansion-panel value="actions">
+              <v-expansion-panel-title>Действия</v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <v-btn-toggle
+                  :model-value="actionMode"
+                  mandatory
+                  density="compact"
+                  variant="outlined"
+                  divided
+                  @update:model-value="setActionMode"
+                >
+                  <v-btn value="select" prepend-icon="mdi-cursor-default">Выделение</v-btn>
+                  <v-btn value="move" prepend-icon="mdi-translate" :disabled="selectedPiece === null">Движение</v-btn>
+                </v-btn-toggle>
+                <div class="text-caption text-medium-emphasis mt-2">
+                  Правый клик по фигуре — выделить и перейти к движению. Клик по карте ставит точку, повторный по ней —
+                  подтверждает перенос. Выбор зоны вкладкой не сбрасывает фигуру.
+                </div>
+                <v-alert v-if="moveTarget !== null" type="info" variant="tonal" density="compact" class="mt-2">
+                  Точка: {{ moveTarget.x }}, {{ moveTarget.y }} · уровень {{ moveTarget.surfaceLevel }}
+                  <template #append>
+                    <v-btn size="small" variant="text" @click="moveTarget = null">Сбросить</v-btn>
+                  </template>
+                </v-alert>
+                <v-alert v-if="actionError" type="error" variant="tonal" density="compact" class="mt-2">
+                  {{ actionError }}
+                </v-alert>
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+
             <v-expansion-panel value="scene">
               <v-expansion-panel-title>Сцена</v-expansion-panel-title>
               <v-expansion-panel-text>
@@ -688,19 +846,6 @@ onBeforeUnmount(() => {
               </v-expansion-panel-text>
             </v-expansion-panel>
 
-            <v-expansion-panel value="piece">
-              <v-expansion-panel-title>Фигура</v-expansion-panel-title>
-              <v-expansion-panel-text>
-                <GameScenePieceBoardControl
-                  :piece="selectedPiece"
-                  :boards="geometry.boards"
-                  :disabled="!canEdit || state.status === 'finished'"
-                  :saving="actionLoading"
-                  @change="moveSelectedToBoard"
-                />
-              </v-expansion-panel-text>
-            </v-expansion-panel>
-
             <v-expansion-panel value="participants">
               <v-expansion-panel-title>Участники</v-expansion-panel-title>
               <v-expansion-panel-text>
@@ -721,6 +866,7 @@ onBeforeUnmount(() => {
                   :saving="actionLoading"
                   :error="null"
                   @add="addParticipants"
+                  @select="onPieceSelected"
                   @remove="removeParticipant"
                   @place="startPlacement"
                   @cancel-placement="cancelPlacement"

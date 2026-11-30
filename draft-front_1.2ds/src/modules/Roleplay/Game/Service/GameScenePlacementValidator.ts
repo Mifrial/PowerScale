@@ -1,6 +1,7 @@
 import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
 import { GAME_SCENE_BLOCKING_OPENINGS } from '@/modules/Roleplay/Game/Constant/Game/GAME_SCENE_BLOCKING_OPENINGS';
+import { GameSceneSurfaceService } from '@/modules/Roleplay/Game/Service/GameSceneSurfaceService';
 import type { SceneBoard } from '@/modules/Roleplay/Scene/Dto/SceneBoard';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
@@ -15,12 +16,16 @@ import { sceneGeometryService } from '@/modules/Roleplay/Scene/init';
  * остаётся авторитетным — здесь только подсказка, куда нельзя встать.
  */
 export class GameScenePlacementValidator {
+  private readonly surfaces = new GameSceneSurfaceService();
+
   isValid(context: {
     board: SceneBoard | undefined;
     elements: readonly SceneElement[];
     pieces: readonly GamePiece[];
     point: ScenePoint;
     radius: number;
+    bodyHeight: number;
+    surfaceLevel: number;
     draggedPieceId: number;
     allowBlockedPlacement: boolean;
     canEdit: boolean;
@@ -38,8 +43,11 @@ export class GameScenePlacementValidator {
       return false;
     }
 
-    if (!context.allowBlockedPlacement && this.touchesObstacle(context)) return false;
-    if (this.touchesPiece(context)) return false;
+    const elevation = this.surfaces.elevationAt(context.elements, point, context.surfaceLevel);
+    if (elevation === null) return false;
+
+    if (!context.allowBlockedPlacement && this.touchesObstacle(context, elevation)) return false;
+    if (this.touchesPiece(context, context.surfaceLevel)) return false;
 
     if (!context.canEdit && context.phase === 'preparing') {
       const zones = context.elements.filter(
@@ -53,12 +61,16 @@ export class GameScenePlacementValidator {
     return true;
   }
 
-  private touchesObstacle(context: {
-    elements: readonly SceneElement[];
-    point: ScenePoint;
-    radius: number;
-    board: SceneBoard | undefined;
-  }): boolean {
+  private touchesObstacle(
+    context: {
+      elements: readonly SceneElement[];
+      point: ScenePoint;
+      radius: number;
+      bodyHeight: number;
+      board: SceneBoard | undefined;
+    },
+    elevation: number,
+  ): boolean {
     return context.elements.some((element) => {
       if (element.boardId !== context.board?.id) return false;
       const props = element.props;
@@ -69,19 +81,33 @@ export class GameScenePlacementValidator {
             props.state === 'closed' &&
             GAME_SCENE_BLOCKING_OPENINGS.has(props.kind ?? '');
       if (!blocking) return false;
+      if (!sceneGeometryService.contains(element.shape, context.point, context.radius)) return false;
 
-      return sceneGeometryService.contains(element.shape, context.point, context.radius);
+      const bottom = typeof props.elevation === 'number' ? props.elevation : 0;
+      const top = bottom + Math.max(context.bodyHeight, typeof props.height === 'number' ? props.height : 0);
+
+      return top > elevation && bottom < elevation + context.bodyHeight;
     });
   }
 
-  private touchesPiece(context: {
-    pieces: readonly GamePiece[];
-    point: ScenePoint;
-    radius: number;
-    draggedPieceId: number;
-  }): boolean {
+  private touchesPiece(
+    context: {
+      pieces: readonly GamePiece[];
+      point: ScenePoint;
+      radius: number;
+      draggedPieceId: number;
+    },
+    surfaceLevel: number,
+  ): boolean {
     return context.pieces.some((piece) => {
-      if (piece.id === context.draggedPieceId || !piece.isPlaced || piece.boardId === null) return false;
+      if (
+        piece.id === context.draggedPieceId ||
+        !piece.isPlaced ||
+        piece.boardId === null ||
+        piece.surfaceLevel !== surfaceLevel
+      ) {
+        return false;
+      }
 
       return Math.hypot(piece.x - context.point[0], piece.y - context.point[1]) < piece.radius + context.radius;
     });

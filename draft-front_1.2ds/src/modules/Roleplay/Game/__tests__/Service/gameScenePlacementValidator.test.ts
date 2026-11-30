@@ -38,6 +38,7 @@ const piece = (overrides: Partial<GamePiece> = {}): GamePiece => ({
   boardId: 1,
   x: 500,
   y: 500,
+  surfaceLevel: 0,
   facing: 0,
   radius: 16,
   height: null,
@@ -56,6 +57,8 @@ const context = (overrides: Partial<Parameters<GameScenePlacementValidator['isVa
   pieces: [piece({ id: 7 })],
   point: [500, 500] as [number, number],
   radius: 16,
+  bodyHeight: 64,
+  surfaceLevel: 0,
   draggedPieceId: 7,
   allowBlockedPlacement: false,
   canEdit: true,
@@ -87,6 +90,24 @@ describe('GameScenePlacementValidator', () => {
 
   it('отвергает пересечение с другой фигурой', () => {
     expect(validator.isValid(context({ pieces: [piece({ id: 7 }), piece({ id: 8, x: 520, y: 500 })] }))).toBe(false);
+  });
+
+  it('препятствие не мешает фигуре на крыше', () => {
+    const roof = element({
+      id: 2,
+      kind: 'support',
+      props: { kind: 'roof', walkable: true, elevation: 128 },
+    });
+    const furniture = element({ props: { blocksMovement: true, height: 120 } });
+    expect(validator.isValid(context({ elements: [furniture, roof], point: [410, 450] }))).toBe(false);
+    expect(validator.isValid(context({ elements: [furniture, roof], point: [410, 450], surfaceLevel: 1 }))).toBe(true);
+    expect(validator.isValid(context({ elements: [furniture, roof], surfaceLevel: 2 }))).toBe(false);
+  });
+
+  it('фигуры на разных уровнях не сталкиваются', () => {
+    const other = piece({ id: 8, x: 510, y: 500, surfaceLevel: 1 });
+    expect(validator.isValid(context({ pieces: [piece({ id: 7 }), other] }))).toBe(true);
+    expect(validator.isValid(context({ pieces: [piece({ id: 7 }), other], surfaceLevel: 1 }))).toBe(false);
   });
 
   it('требует зону расстановки игроку в подготовке', () => {

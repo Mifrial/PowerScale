@@ -13,6 +13,7 @@ const piece: GamePiece = {
   boardId: 11,
   x: 100,
   y: 120,
+  surfaceLevel: 0,
   facing: 90,
   radius: 18,
   height: null,
