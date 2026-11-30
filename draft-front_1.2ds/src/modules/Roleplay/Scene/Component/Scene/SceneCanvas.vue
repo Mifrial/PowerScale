@@ -975,11 +975,11 @@ function zoomBy(factor: number): void {
 /**
  * Фигура под точкой, которую разрешено тянуть.
  *
- * Берутся только фигуры активного поля: радиус — уже мировой footprint.
+ * Точка уже переведена в координаты поля, видимого под курсором: так figure
+ * в колодце лестницы выбирается с верхнего этажа. Радиус — в единицах поля.
  */
-function draggableActorAt(point: ScenePoint): SceneActor | null {
+function draggableActorAt(point: ScenePoint, boardId: number): SceneActor | null {
   if (props.draggablePieceIds.length === 0) return null;
-  const boardId = props.board?.id ?? props.model.activeBoardId;
   for (const actor of props.actors) {
     if (!props.draggablePieceIds.includes(actor.id)) continue;
     if ((actor.boardId ?? boardId) !== boardId) continue;
@@ -1010,7 +1010,7 @@ function onContextMenu(event: MouseEvent): void {
   const target = previewTarget(event);
   if (target === null) return;
   event.preventDefault();
-  const actor = draggableActorAt(scenePointOf(event) ?? target.point);
+  const actor = draggableActorAt(target.point, target.boardId);
 
   emit('contextAction', target.point, target.boardId, actor?.id ?? null);
 }
@@ -1029,20 +1029,20 @@ function onPointerDown(event: PointerEvent): void {
   }
 
   if (event.button !== 0) return;
-  const scenePoint = scenePointOf(event);
-  if (scenePoint === null) return;
+  const target = previewTarget(event);
+  if (target === null) return;
 
   // Фигуру можно тянуть и в просмотре: для этого не нужен режим правки.
-  const draggable = draggableActorAt(scenePoint);
+  const draggable = draggableActorAt(target.point, target.boardId);
   if (draggable !== null) {
     hoveredActorId.value = draggable.id;
     pieceDragId = draggable.id;
-    pieceDragBoardId = props.board?.id ?? props.model.activeBoardId;
+    pieceDragBoardId = target.boardId;
     pieceDragMoved = false;
-    pieceDragOffset = [scenePoint[0] - draggable.x, scenePoint[1] - draggable.y];
+    pieceDragOffset = [target.point[0] - draggable.x, target.point[1] - draggable.y];
     pieceStartX = event.clientX;
     pieceStartY = event.clientY;
-    emit('pieceDragStart', draggable.id, scenePoint);
+    emit('pieceDragStart', draggable.id, target.point);
     gesture = 'piece';
     capture(event);
 
@@ -1065,6 +1065,9 @@ function onPointerDown(event: PointerEvent): void {
 
     return;
   }
+
+  const scenePoint = scenePointOf(event);
+  if (scenePoint === null) return;
 
   if (props.tool === 'room' || props.tool === 'building') {
     // Область выбирает грань и сразу готова её тащить: клик без движения
@@ -1255,8 +1258,8 @@ function onPointerMove(event: PointerEvent): void {
   }
 
   if (gesture === 'none' && !props.preview && viewport !== null) {
-    const scenePoint = scenePointOf(event);
-    hoveredActorId.value = scenePoint === null ? null : (draggableActorAt(scenePoint)?.id ?? null);
+    const target = previewTarget(event);
+    hoveredActorId.value = target === null ? null : (draggableActorAt(target.point, target.boardId)?.id ?? null);
   }
 
   if (gesture === 'none' && clickShape() !== null && clickPoints.length > 0) {

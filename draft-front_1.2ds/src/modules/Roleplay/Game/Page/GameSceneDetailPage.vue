@@ -154,10 +154,9 @@ const actors = computed<SceneActor[]>(() => {
 
   return list;
 });
+// Фигура в колодце лестницы видна с верхнего этажа — её тоже можно выбрать.
 const draggablePieceIds = computed(() =>
-  pieces.value
-    .filter((piece) => piece.canMove && piece.isPlaced && piece.boardId === activeBoardId.value)
-    .map((piece) => piece.id),
+  pieces.value.filter((piece) => piece.canMove && piece.isPlaced).map((piece) => piece.id),
 );
 const activeBoard = computed(() => geometry.value?.boards.find((board) => board.id === activeBoardId.value) ?? null);
 const model = computed<SceneRenderModel>(() => ({
