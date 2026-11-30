@@ -6,6 +6,7 @@ import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
 import type { GameRealtimeEvent } from '@/modules/Roleplay/Game/Dto/GameRealtimeEvent';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
 import type { GameSceneRosterEntry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRosterEntry';
+import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
@@ -24,6 +25,7 @@ import { canStartPiecePlacement } from '@/modules/Roleplay/Game/Service/GameScen
 import { GameSceneChangeParser } from '@/modules/Roleplay/Game/Service/GameSceneChangeParser';
 import { GameSceneGridSnapService } from '@/modules/Roleplay/Game/Service/GameSceneGridSnapService';
 import { GameScenePlacementValidator } from '@/modules/Roleplay/Game/Service/GameScenePlacementValidator';
+import { GameSceneRouteService } from '@/modules/Roleplay/Game/Service/GameSceneRouteService';
 import { GameSceneSurfaceService } from '@/modules/Roleplay/Game/Service/GameSceneSurfaceService';
 import { gameSceneErrorMessage } from '@/modules/Roleplay/Game/Service/GameSceneErrorMessages';
 import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameRealtimeEventQueue';
@@ -317,11 +319,18 @@ function placementAllowed(piece: GamePiece): boolean {
 function startPlacement(piece: GamePiece): void {
   if (!placementAllowed(piece)) return;
   placingPieceId.value = piece.id;
+  clearMoveTarget();
   actionError.value = null;
 }
 
 function cancelPlacement(): void {
   placingPieceId.value = null;
+}
+
+/** Сброс точки вместе с её маршрутом и линией на карте. */
+function clearMoveTarget(): void {
+  moveTarget.value = null;
+  moveRoute.value = null;
 }
 
 /** Клик по полю: режим движения ставит/подтверждает точку, иначе — постановка. */
@@ -455,6 +464,13 @@ async function runAction(action: () => Promise<void>): Promise<boolean> {
 
 const gridSnap = new GameSceneGridSnapService();
 const placementValidator = new GameScenePlacementValidator();
+const routeService = new GameSceneRouteService();
+/** Информационный маршрут: только линия и подпись, перенос им не ограничивается. */
+const moveRoute = ref<SceneNavRoute | null>(null);
+const isFreeform = computed(() => geometry.value?.battlegroundPolicy === 'freeform');
+const routeDistance = computed(() =>
+  moveRoute.value === null ? null : routeService.distance(moveRoute.value, geometry.value?.resolution ?? 64),
+);
 
 function snapDragPoint(boardId: number, point: [number, number]): [number, number] {
   const board = geometry.value?.boards.find((item) => item.id === boardId);
@@ -490,7 +506,7 @@ function setActionMode(value: unknown): void {
   if (value !== 'select' && value !== 'move') return;
   if (value === 'move' && selectedPiece.value === null) return;
   actionMode.value = value;
-  moveTarget.value = null;
+  clearMoveTarget();
   actionError.value = null;
 }
 
@@ -503,7 +519,7 @@ function onCanvasContext(point: ScenePoint, boardId: number, actorId: number | n
   if (actorId !== null && actorId !== selectedPieceId.value) {
     selectedPieceId.value = actorId;
     actionMode.value = 'move';
-    moveTarget.value = null;
+    clearMoveTarget();
     actionError.value = null;
 
     return;
@@ -523,7 +539,7 @@ function onPieceSelected(piece: GamePiece): void {
   selectedPieceId.value = piece.id;
   if (piece.boardId !== null) activeBoardId.value = piece.boardId;
   actionMode.value = 'select';
-  moveTarget.value = null;
+  clearMoveTarget();
   actionError.value = null;
 }
 
@@ -554,7 +570,28 @@ function onMovePoint(point: ScenePoint, boardId: number): void {
 
   target.invalid = !isPlacementValid(piece, target.boardId, [target.x, target.y], target.surfaceLevel);
   moveTarget.value = target;
+  refreshMoveRoute(piece, target);
   actionError.value = target.invalid ? 'В этой точке поставить фигуру нельзя' : null;
+}
+
+/** Маршрут считается только после постановки точки; отсутствие пути не мешает переносу. */
+function refreshMoveRoute(piece: GamePiece, target: MoveTarget): void {
+  if (!isFreeform.value || piece.boardId === null) {
+    moveRoute.value = null;
+
+    return;
+  }
+
+  moveRoute.value = routeService.route({
+    model: model.value,
+    from: { boardId: piece.boardId, point: [piece.x, piece.y], surfaceLevel: piece.surfaceLevel },
+    to: {
+      boardId: target.boardId,
+      point: [target.x, target.y],
+      surfaceLevel: target.surfaceLevel,
+    },
+    agentRadius: piece.radius,
+  });
 }
 
 async function confirmMove(): Promise<void> {
@@ -578,7 +615,7 @@ async function confirmMove(): Promise<void> {
     });
   });
   if (moved) {
-    moveTarget.value = null;
+    clearMoveTarget();
     actionMode.value = 'select';
   }
 }
@@ -645,7 +682,7 @@ watch(
 watch(selectedPiece, (piece) => {
   if (piece !== null) return;
   actionMode.value = 'select';
-  moveTarget.value = null;
+  clearMoveTarget();
 });
 
 onMounted(() => {
@@ -723,6 +760,7 @@ onBeforeUnmount(() => {
             :board="activeBoard"
             :actors="actors"
             :draggable-piece-ids="draggablePieceIds"
+            :route="moveRoute"
             :scene-style="sceneStyle"
             :interactive="false"
             :roofs-hidden="!roofVisible"
@@ -780,12 +818,16 @@ onBeforeUnmount(() => {
                 <div class="text-caption text-medium-emphasis mt-2">
                   ЛКМ по фигуре — выделить; ПКМ по фигуре — выделить и включить движение. При выделенной фигуре ЛКМ или
                   ПКМ по карте ставят точку, повторный клик по ней подтверждает перенос. Выбор зоны вкладкой не
-                  сбрасывает фигуру.
+                  сбрасывает фигуру. В freeform маршрут информационный: расстояние и линия не ограничивают перенос.
                 </div>
                 <v-alert v-if="moveTarget !== null" type="info" variant="tonal" density="compact" class="mt-2">
-                  Точка: {{ moveTarget.x }}, {{ moveTarget.y }} · уровень {{ moveTarget.surfaceLevel }}
+                  <div>Точка: {{ moveTarget.x }}, {{ moveTarget.y }} · уровень {{ moveTarget.surfaceLevel }}</div>
+                  <div v-if="isFreeform" class="mt-1">
+                    <template v-if="routeDistance !== null">Маршрут: {{ routeDistance }}</template>
+                    <template v-else>Маршрут не найден — перенос в freeform не ограничен</template>
+                  </div>
                   <template #append>
-                    <v-btn size="small" variant="text" @click="moveTarget = null">Сбросить</v-btn>
+                    <v-btn size="small" variant="text" @click="clearMoveTarget">Сбросить</v-btn>
                   </template>
                 </v-alert>
               </v-expansion-panel-text>

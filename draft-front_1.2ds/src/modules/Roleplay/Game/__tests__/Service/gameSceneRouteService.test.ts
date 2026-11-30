@@ -1,0 +1,184 @@
+import { describe, expect, it } from 'vitest';
+import type { SceneBoard } from '@/modules/Roleplay/Scene/Dto/SceneBoard';
+import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
+import type { SceneEnclosure } from '@/modules/Roleplay/Scene/Dto/SceneEnclosure';
+import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
+import { SceneUnits } from '@/modules/Roleplay/Scene/init';
+import { GameSceneRouteService } from '@/modules/Roleplay/Game/Service/GameSceneRouteService';
+
+const service = new GameSceneRouteService();
+const units = new SceneUnits();
+
+function board(id: number, width: number, height: number): SceneBoard {
+  return {
+    id,
+    name: `Поле ${id}`,
+    sortOrder: id,
+    baseFile: null,
+    boundWidth: width,
+    boundHeight: height,
+    occupancyCell: 16,
+    zQuantum: 16,
+    gridStep: 0,
+  };
+}
+
+function enclosure(
+  parentBoardId: number,
+  childBoardId: number,
+  footprint: { x: number; y: number; w: number; h: number },
+): SceneEnclosure {
+  return {
+    id: childBoardId,
+    parentBoardId,
+    childBoardId,
+    footprint: { type: 'rect', ...footprint },
+    elevation: 128,
+    label: null,
+    sortOrder: 0,
+  };
+}
+
+function grass(id: number, boardId: number, width: number, height: number): SceneElement {
+  return {
+    id,
+    boardId,
+    kind: 'terrain',
+    shape: { type: 'rect', x: 0, y: 0, w: width, h: height },
+    props: { kind: 'grass', speed: 100 },
+    sortOrder: id,
+    targetBoardId: null,
+    asset: null,
+  };
+}
+
+function deck(
+  id: number,
+  boardId: number,
+  elevation: number,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  kind: 'bridge' | 'roof' = 'bridge',
+): SceneElement {
+  return {
+    id,
+    boardId,
+    kind: 'support',
+    shape: { type: 'rect', x, y, w, h },
+    props: { kind, elevation, height: 16, speed: 100, ...(kind === 'roof' ? { walkable: true } : {}) },
+    sortOrder: id,
+    targetBoardId: null,
+    asset: null,
+  };
+}
+
+function landing(id: number, boardId: number, targetBoardId: number, x: number, y: number): SceneElement {
+  return {
+    id,
+    boardId,
+    kind: 'opening',
+    shape: { type: 'rect', x, y, w: 60, h: 60 },
+    props: { kind: 'stairs', state: 'open' },
+    sortOrder: id,
+    targetBoardId,
+    asset: null,
+  };
+}
+
+function modelOf(
+  elements: SceneElement[],
+  boards: SceneBoard[] = [board(1, 1000, 800)],
+  enclosures: SceneEnclosure[] = [],
+): SceneRenderModel {
+  return {
+    activeBoardId: boards[0]?.id ?? 1,
+    resolution: 64,
+    boards,
+    elements,
+    enclosures,
+    selection: [],
+    mode: 'play',
+  };
+}
+
+describe('GameSceneRouteService', () => {
+  it('не даёт маршрута без навигационной сетки и не ломает перенос', () => {
+    const route = service.route({
+      model: modelOf([]),
+      from: { boardId: 1, point: [50, 50], surfaceLevel: 0 },
+      to: { boardId: 1, point: [500, 50], surfaceLevel: 0 },
+      agentRadius: 16,
+    });
+
+    expect(route).toBeNull();
+    expect(service.distance(route, 64)).toBeNull();
+  });
+
+  it('считает маршрут по полю и подписывает стоимость в ипари', () => {
+    const route = service.route({
+      model: modelOf([grass(1, 1, 1000, 800)]),
+      from: { boardId: 1, point: [64, 100], surfaceLevel: 0 },
+      to: { boardId: 1, point: [448, 100], surfaceLevel: 0 },
+      agentRadius: 16,
+    });
+
+    expect(route).not.toBeNull();
+    expect(route!.cost).toBeGreaterThan(0);
+    expect(service.distance(route, 64)).toBe(`${units.formatUnits(route!.cost, 64)} ипари`);
+    expect(service.distance(route, 64)).toMatch(/ ипари$/);
+  });
+
+  it('включает подъём на настил в стоимость, а не только в длину', () => {
+    const route = service.route({
+      model: modelOf([grass(1, 1, 1000, 800), deck(2, 1, 64, 200, 0, 200, 400)]),
+      from: { boardId: 1, point: [64, 100], surfaceLevel: 0 },
+      to: { boardId: 1, point: [300, 100], surfaceLevel: 1 },
+      agentRadius: 16,
+    });
+
+    expect(route).not.toBeNull();
+    expect(route!.cost).toBeGreaterThan(route!.distance);
+    expect(route!.segments.some((segment) => segment.transition?.type === 'climb')).toBe(true);
+    expect(service.distance(route, 64)).toBe(`${units.formatUnits(route!.cost, 64)} ипари`);
+    expect(service.distance(route, 64)).not.toBe(`${units.formatUnits(route!.distance, 64)} ипари`);
+  });
+
+  it('при равной отметке выбирает настил, а не крышу над ним', () => {
+    const route = service.route({
+      model: modelOf([
+        grass(1, 1, 1000, 800),
+        deck(2, 1, 64, 200, 0, 200, 400),
+        deck(3, 1, 64, 250, 0, 750, 800, 'roof'),
+      ]),
+      from: { boardId: 1, point: [64, 100], surfaceLevel: 0 },
+      to: { boardId: 1, point: [300, 100], surfaceLevel: 1 },
+      agentRadius: 16,
+    });
+
+    expect(route).not.toBeNull();
+    expect(route!.segments[route!.segments.length - 1]?.level).toBe(1);
+  });
+
+  it('строит маршрут между полями через площадки', () => {
+    const boards = [board(1, 1000, 800), board(2, 400, 400)];
+    const enclosures = [enclosure(1, 2, { x: 200, y: 200, w: 400, h: 400 })];
+    const elements = [
+      grass(1, 1, 1000, 800),
+      grass(2, 2, 400, 400),
+      landing(10, 1, 2, 300, 300),
+      landing(11, 2, 1, 100, 100),
+    ];
+    const route = service.route({
+      model: modelOf(elements, boards, enclosures),
+      from: { boardId: 1, point: [50, 50], surfaceLevel: 0 },
+      to: { boardId: 2, point: [300, 300], surfaceLevel: 0 },
+      agentRadius: 16,
+    });
+
+    expect(route).not.toBeNull();
+    expect(route!.segments.some((segment) => segment.boardId === 2)).toBe(true);
+    expect(service.distance(route, 64)).toMatch(/ ипари$/);
+  });
+});

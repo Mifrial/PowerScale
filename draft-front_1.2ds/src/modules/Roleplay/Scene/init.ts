@@ -19,6 +19,9 @@ export function registerSceneModule(): void {
 }
 
 export { useSceneEditor } from '@/modules/Roleplay/Scene/Composables/useSceneEditor';
+export { SceneNavigationService } from '@/modules/Roleplay/Scene/Service/SceneNavigationService';
+export { SceneRouteService, type SceneRoutePoint } from '@/modules/Roleplay/Scene/Service/SceneRouteService';
+export { SceneUnits } from '@/modules/Roleplay/Scene/Service/SceneUnits';
 export { sceneViewportService } from '@/modules/Roleplay/Scene/Service/Instance/sceneViewportService';
 export { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/sceneGeometryService';
 export { sceneHitTestService } from '@/modules/Roleplay/Scene/Service/Instance/sceneHitTestService';

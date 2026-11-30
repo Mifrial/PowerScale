@@ -1,0 +1,97 @@
+import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
+import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
+import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
+import {
+  SceneNavigationService,
+  SceneRouteService,
+  SceneUnits,
+  type SceneRoutePoint,
+} from '@/modules/Roleplay/Scene/init';
+import { GameSceneSurfaceService } from '@/modules/Roleplay/Game/Service/GameSceneSurfaceService';
+
+/** Точка информационного маршрута: уровень хранится как `surface_level` фигуры. */
+export interface GameSceneRouteEndpoint {
+  boardId: number;
+  point: ScenePoint;
+  surfaceLevel: number;
+}
+
+export interface GameSceneRouteInput {
+  model: SceneRenderModel;
+  from: GameSceneRouteEndpoint;
+  to: GameSceneRouteEndpoint;
+  /** Радиус фигуры в единицах сцены. */
+  agentRadius: number;
+}
+
+/**
+ * Информационный маршрут фигуры freeform-сцены.
+ *
+ * Маршрут ничего не ограничивает: он нужен только для линии на карте и подписи
+ * расстояния. Геометрия, этажи и переходы живут в `Scene`; `Game` переводит
+ * `surface_level` в уровень навигации и форматирует стоимость пути в ипари.
+ */
+export class GameSceneRouteService {
+  private readonly navigation = new SceneNavigationService();
+
+  private readonly routes = new SceneRouteService(this.navigation);
+
+  private readonly surfaces = new GameSceneSurfaceService();
+
+  private readonly units = new SceneUnits();
+
+  /** Маршрут между фигурой и точкой; null — пути нет, перенос это не блокирует. */
+  route(input: GameSceneRouteInput): SceneNavRoute | null {
+    const agentRadius = Math.max(1, input.agentRadius);
+
+    return this.routes.route(
+      input.model,
+      this.endpoint(input.from, agentRadius, input.model),
+      this.endpoint(input.to, agentRadius, input.model),
+      { agentRadius },
+    );
+  }
+
+  /**
+   * Расстояние с подъёмами и спусками в ипари.
+   *
+   * Берём `cost`, а не `distance`: в `distance` входит только горизонтальная
+   * полилиния, а подъём на настил и спуск с него там не видны.
+   */
+  distance(route: SceneNavRoute | null, resolution: number): string | null {
+    if (route === null) return null;
+
+    return `${this.units.formatUnits(route.cost, resolution)} ипари`;
+  }
+
+  /** Уровень навигации, соответствующий уровню поверхности фигуры. */
+  private endpoint(endpoint: GameSceneRouteEndpoint, agentRadius: number, model: SceneRenderModel): SceneRoutePoint {
+    const result: SceneRoutePoint = {
+      boardId: endpoint.boardId,
+      point: endpoint.point,
+      level: endpoint.surfaceLevel,
+    };
+    const board = model.boards.find((item) => item.id === endpoint.boardId);
+    if (board === undefined) return result;
+
+    const mesh = this.navigation.build(board, model.elements, model.resolution, { agentRadius });
+    if (mesh === null) return result;
+
+    const elevation = this.surfaces.elevationAt(model.elements, endpoint.point, endpoint.surfaceLevel);
+    if (elevation === null) return result;
+
+    let best: number | undefined;
+    let bestScore = Number.POSITIVE_INFINITY;
+    for (const level of this.navigation.levelsAt(mesh, endpoint.point)) {
+      // Настил и крыша могут стоять на одной отметке: фигура на настиле не
+      // «взбирается» на крышу над ним.
+      const score = Math.abs(level.elevation - elevation) + (level.surface === 'roof' ? 0.5 : 0);
+      if (score < bestScore) {
+        best = level.level;
+        bestScore = score;
+      }
+    }
+
+    return best === undefined ? result : { ...result, level: best };
+  }
+}
