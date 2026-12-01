@@ -263,6 +263,8 @@ Typed `EconomyOperation`: buy, sell, discard, transfer_item, transfer_money, loo
 
 Список NPC с поиском и тегами — отдельный action `game.getNpcList` из плана [game-plan-47-npc-tags.md](game-plan-47-npc-tags.md); `game.getRoster` кратким остаётся.
 
+Стоимость чтения этой границы — отдельный шаг [game-plan-51-battle-sheets-performance.md](game-plan-51-battle-sheets-performance.md) (`~В РАБОТЕ~`, только P0: срез ревизии и ключевые слова грузятся один раз на запрос). Контракты G14 он не меняет.
+
 ### G15. Доставка — `DONE` (`BACKEND_OPEN`)
 
 План: `[game-plan-15.md](game-plan-15.md)`.
@@ -407,6 +409,17 @@ Return отменяет незакрытые process этой строки пе�
   (`DONE`).** Канон — [`game-plan-37-wide-strike-owner-actions.md`](game-plan-37-wide-strike-owner-actions.md).
   `game_action` / `game_action_target`, накопление ответов по целям,
   атомарное разрешение последним ответом.
+11. **`game-plan-51` — производительность чтения состава боя (`В РАБОТЕ`,
+  только P0).** Канон —
+  [`game-plan-51-battle-sheets-performance.md`](game-plan-51-battle-sheets-performance.md).
+  P0a и P0b сделаны: один срез ревизии на запрос (порт
+  `ICharacterRuleSlices` с кэшем) и батч ключевых слов
+  (`IKeywords::getMany()`). Замеры на dev-базе: `game.getBattleSheets` с 4 NPC
+  было 3,16 s и ~1 850 запросов, стало ~0,5 s и 52 запроса. Остаток — холодная
+  загрузка среза ревизии (120–140 ms на запрос) и сборка листов; см. §1.1
+  плана. Не входят: пересборка листа NPC на чтении (P1), профиль `compute()`
+  (P2), кэш ответа по версиям строк (P3) и дедупликация HTTP-запросов на фронте.
+  Впереди полный гейт.
 
 Зависимости: `game-plan-29` принят после полного P1 из 28 и только для
 backend принятого scope. `game-plan-30` принят после 28–29 и только для

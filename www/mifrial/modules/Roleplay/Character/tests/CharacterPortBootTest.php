@@ -13,7 +13,11 @@ use Mifrial\Roleplay\Character\Interface\Service\ICharacterOsSteps;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacters;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
+use Mifrial\Roleplay\Character\Service\CharacterPortFactory;
+use Mifrial\Roleplay\Character\Service\CharacterRuleSliceCache;
+use Mifrial\Roleplay\Character\Service\CharacterSheetEngine;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 final class CharacterPortBootTest extends TestCase
 {
@@ -58,5 +62,42 @@ final class CharacterPortBootTest extends TestCase
         }
 
         self::assertTrue($loadedCharacter);
+    }
+
+    /**
+     * Порт среза кэширует, и сборка листа берёт тот же экземпляр.
+     *
+     * @return void
+     */
+    public function testRuleSlicePortIsSharedWithSheetEngine(): void
+    {
+        $application = (new ApplicationFactory())->boot(dirname(__DIR__, 4));
+        $locator = $application->getLocator();
+        $ruleSlices = $locator->get(ICharacterContainer::class)->get(ICharacterRuleSlices::class);
+        self::assertInstanceOf(CharacterRuleSliceCache::class, $ruleSlices);
+        self::assertSame(
+            $ruleSlices,
+            $locator->get(ICharacterContainer::class)->get(ICharacterRuleSlices::class),
+        );
+
+        $engine = (new CharacterPortFactory())->createSheetEngine($locator);
+        self::assertInstanceOf(CharacterSheetEngine::class, $engine);
+        self::assertSame($ruleSlices, $this->engineRuleSlices($engine));
+    }
+
+    /**
+     * Срез, с которым собран движок листа.
+     *
+     * @param CharacterSheetEngine $engine Движок.
+     *
+     * @return ICharacterRuleSlices Срез движка.
+     */
+    private function engineRuleSlices(CharacterSheetEngine $engine): ICharacterRuleSlices
+    {
+        $property = new ReflectionProperty(CharacterSheetEngine::class, 'ruleSlices');
+        $ruleSlices = $property->getValue($engine);
+        self::assertInstanceOf(ICharacterRuleSlices::class, $ruleSlices);
+
+        return $ruleSlices;
     }
 }

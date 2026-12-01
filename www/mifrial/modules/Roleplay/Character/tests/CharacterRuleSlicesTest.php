@@ -42,19 +42,10 @@ final class CharacterRuleSlicesTest extends TestCase
             ]),
         );
         $keywords = $this->createMock(IKeywords::class);
-        $keywords->expects(self::exactly(2))->method('get')->willReturnCallback(
-            function (int $keywordId): KeywordRecord {
-                if ($keywordId === 3) {
-                    return $this->keyword(3, 'fire', false);
-                }
-
-                if ($keywordId === 8) {
-                    return $this->keyword(8, 'ice', true);
-                }
-
-                throw new KeywordNotFoundException();
-            },
-        );
+        $keywords->expects(self::once())->method('getMany')->with([3, 8])->willReturn([
+            3 => $this->keyword(3, 'fire', false),
+            8 => $this->keyword(8, 'ice', true),
+        ]);
         $slice = (new CharacterRuleSlices($ruleSpaces, $keywords))->get(5, 2);
         self::assertSame(5, $slice->getSpaceId());
         self::assertSame(2, $slice->getRevision());
@@ -86,7 +77,7 @@ final class CharacterRuleSlicesTest extends TestCase
         $ruleSpaces->expects(self::once())->method('get')->with(5)->willReturn($this->world(false));
         $ruleSpaces->expects(self::never())->method('getRevision');
         $keywords = $this->createMock(IKeywords::class);
-        $keywords->expects(self::never())->method('get');
+        $keywords->expects(self::never())->method('getMany');
         try {
             (new CharacterRuleSlices($ruleSpaces, $keywords))->get(5, 1);
             self::fail('inactive world must fail');
@@ -161,7 +152,7 @@ final class CharacterRuleSlicesTest extends TestCase
             $this->revisionSlice([$this->rule('bolt', true, [4])]),
         );
         $keywords = $this->createMock(IKeywords::class);
-        $keywords->method('get')->willThrowException(new KeywordNotFoundException());
+        $keywords->method('getMany')->willThrowException(new KeywordNotFoundException());
         try {
             (new CharacterRuleSlices($ruleSpaces, $keywords))->get(5, 2);
             self::fail('missing keyword must fail');
@@ -183,7 +174,7 @@ final class CharacterRuleSlicesTest extends TestCase
             $this->revisionSlice([$this->rule('bolt', true, [4])]),
         );
         $keywords = $this->createMock(IKeywords::class);
-        $keywords->method('get')->willThrowException(new KeywordInvalidException());
+        $keywords->method('getMany')->willThrowException(new KeywordInvalidException());
         try {
             (new CharacterRuleSlices($ruleSpaces, $keywords))->get(5, 2);
             self::fail('invalid keyword must fail');

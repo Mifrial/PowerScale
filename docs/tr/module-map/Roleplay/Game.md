@@ -270,6 +270,7 @@
 |---|---|---|---|
 | [game-battleground-plan-01-freeform.md](../../game-battleground-plan-01-freeform.md) | план | `~В РАБОТЕ~` | 2026-11-30 |
 | [game-plan-49-mass-npc-translate.md](../../game-plan-49-mass-npc-translate.md) | план | `~В РАБОТЕ~` | 2026-11-20 |
+| [game-plan-51-battle-sheets-performance.md](../../game-plan-51-battle-sheets-performance.md) | план | `~В РАБОТЕ~` | 2026-12-01 |
 | [game-roadmap.md](../../game-roadmap.md) | план | `~В РАБОТЕ~` | 2026-10-05 |
 | [game-plan-01.md](../../game-plan-01.md) | план | `~ЧАСТИЧНО~` | 2026-10-04 |
 | [game-plan-43-processes.md](../../game-plan-43-processes.md) | план | `~ЧАСТИЧНО~` | — |

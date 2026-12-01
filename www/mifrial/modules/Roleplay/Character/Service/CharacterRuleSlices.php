@@ -161,9 +161,14 @@ final class CharacterRuleSlices implements ICharacterRuleSlices
      */
     private function resolveKeywordCodesById(array $liveRules): array
     {
+        $keywordIds = $this->collectUniqueKeywordIds($liveRules);
+        if ($keywordIds === []) {
+            return [];
+        }
+
         $codeByKeywordId = [];
-        foreach ($this->collectUniqueKeywordIds($liveRules) as $keywordId) {
-            $codeByKeywordId[$keywordId] = $this->keywords->get($keywordId)->getCode();
+        foreach ($this->keywords->getMany($keywordIds) as $keywordId => $record) {
+            $codeByKeywordId[$keywordId] = $record->getCode();
         }
 
         return $codeByKeywordId;

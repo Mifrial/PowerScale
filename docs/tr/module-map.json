@@ -2807,6 +2807,14 @@
                     "hasStatus": true
                 },
                 {
+                    "path": "docs/tr/game-plan-51-battle-sheets-performance.md",
+                    "title": "План 51 — производительность чтения состава боя",
+                    "kind": "plan",
+                    "state": "В РАБОТЕ",
+                    "date": "2026-12-01",
+                    "hasStatus": true
+                },
+                {
                     "path": "docs/tr/game-roadmap.md",
                     "title": "Нарезка Roleplay/Game",
                     "kind": "plan",

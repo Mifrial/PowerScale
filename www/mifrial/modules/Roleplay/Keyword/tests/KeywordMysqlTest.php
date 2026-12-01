@@ -118,6 +118,40 @@ final class KeywordMysqlTest extends TestCase
     }
 
     /**
+     * Набор id читается одним запросом.
+     *
+     * @return void
+     */
+    public function testGetManyReadsBySetOfIds(): void
+    {
+        $keywords = $this->keywords();
+        $firstId = $keywords->add('alpha', 'Alpha');
+        $secondId = $keywords->add('beta', 'Beta');
+        $keywords->add('gamma', 'Gamma');
+
+        $found = $keywords->getMany([$firstId, $secondId, $firstId]);
+        self::assertCount(2, $found);
+        self::assertSame('alpha', $found[$firstId]->getCode());
+        self::assertSame('beta', $found[$secondId]->getCode());
+
+        self::assertSame([], $keywords->getMany([]));
+
+        try {
+            $keywords->getMany([$firstId, 999]);
+            self::fail('missing keyword must fail');
+        } catch (KeywordNotFoundException $exception) {
+            self::assertSame('KEYWORD_NOT_FOUND', $exception->getErrorCode());
+        }
+
+        try {
+            $keywords->getMany([0]);
+            self::fail('invalid keyword id must fail');
+        } catch (KeywordInvalidException $exception) {
+            self::assertSame('KEYWORD_INVALID', $exception->getErrorCode());
+        }
+    }
+
+    /**
      * Дубль code — KEYWORD_INVALID.
      *
      * @return void

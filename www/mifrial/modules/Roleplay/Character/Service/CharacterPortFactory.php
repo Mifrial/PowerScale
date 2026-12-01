@@ -11,6 +11,7 @@ use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Core\User\Interface\Container\IUserContainer;
 use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Core\User\Interface\Service\IUserAccounts;
+use Mifrial\Roleplay\Character\Interface\Container\ICharacterContainer;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterActualMutations;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacters;
@@ -242,7 +243,7 @@ final class CharacterPortFactory
     }
 
     /**
-     * Срез правил.
+     * Срез правил: общий порт модуля, чтобы кэш на запрос был один.
      *
      * @param IServiceLocator $serviceLocator Каталог.
      *
@@ -252,7 +253,12 @@ final class CharacterPortFactory
      */
     private function ruleSlices(IServiceLocator $serviceLocator): ICharacterRuleSlices
     {
-        return (new CharacterRuleSlicePortFactory())->create($serviceLocator);
+        $ruleSlices = $serviceLocator->get(ICharacterContainer::class)->get(ICharacterRuleSlices::class);
+        if (!$ruleSlices instanceof ICharacterRuleSlices) {
+            throw new KernelException('PORT_TYPE', 'Character requires ICharacterRuleSlices');
+        }
+
+        return $ruleSlices;
     }
 
     /**

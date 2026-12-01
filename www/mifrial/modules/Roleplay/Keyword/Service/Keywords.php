@@ -65,6 +65,21 @@ final class Keywords implements IKeywords
     }
 
     /**
+     * Возвращает признаки по набору id одним чтением.
+     *
+     * @param array<int, int> $ids Идентификаторы; дубли схлопываются.
+     *
+     * @return array<int, KeywordRecord> Признаки по id; порядок не задан.
+     *
+     * @throws KeywordInvalidException Если id битый или выборка битая.
+     * @throws KeywordNotFoundException Если хотя бы одного id нет.
+     */
+    public function getMany(array $ids): array
+    {
+        return $this->keywordRepository->getMany($ids);
+    }
+
+    /**
      * Возвращает признак по коду.
      *
      * @param string $code Семантический ключ.

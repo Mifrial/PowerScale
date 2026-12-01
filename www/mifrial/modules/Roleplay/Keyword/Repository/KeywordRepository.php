@@ -80,6 +80,85 @@ final class KeywordRepository
     }
 
     /**
+     * Строки по набору id одним чтением.
+     *
+     * @param array<int, int> $keywordIds Идентификаторы; дубли схлопываются.
+     *
+     * @return array<int, KeywordRecord> Строки по id; порядок не задан.
+     *
+     * @throws KeywordInvalidException Если id битый или выборка битая.
+     * @throws KeywordNotFoundException Если хотя бы одной строки нет.
+     */
+    public function getMany(array $keywordIds): array
+    {
+        $ids = $this->uniqueIds($keywordIds);
+        if ($ids === []) {
+            return [];
+        }
+
+        $records = $this->readByIds($ids);
+        foreach ($ids as $keywordId) {
+            if (!isset($records[$keywordId])) {
+                throw new KeywordNotFoundException();
+            }
+        }
+
+        return $records;
+    }
+
+    /**
+     * Уникальные непустые id в порядке первого появления.
+     *
+     * @param array<int, mixed> $keywordIds Кандидаты из порта.
+     *
+     * @return list<int> Идентификаторы.
+     *
+     * @throws KeywordInvalidException Если id не положительное число.
+     */
+    private function uniqueIds(array $keywordIds): array
+    {
+        $uniqueIds = [];
+        foreach ($keywordIds as $keywordId) {
+            if (!is_int($keywordId) || $keywordId < 1) {
+                throw new KeywordInvalidException('Keyword id is invalid');
+            }
+
+            $uniqueIds[$keywordId] = true;
+        }
+
+        return array_keys($uniqueIds);
+    }
+
+    /**
+     * Строки одним запросом IN.
+     *
+     * @param list<int> $ids Идентификаторы.
+     *
+     * @return array<int, KeywordRecord> Строки по id.
+     *
+     * @throws KeywordInvalidException Если выборка или строка битая.
+     */
+    private function readByIds(array $ids): array
+    {
+        try {
+            $listResult = $this->keywordRecords->getList(ListQuery::fromOptions([
+                'filter' => ['=id' => $ids],
+                'limit' => count($ids),
+            ]));
+        } catch (FieldInvalidException | MapInvalidException $exception) {
+            throw new KeywordInvalidException('Keyword list is invalid', $exception);
+        }
+
+        $records = [];
+        foreach ($listResult->rows() as $row) {
+            $record = KeywordRecord::fromNormalized($row);
+            $records[$record->getId()] = $record;
+        }
+
+        return $records;
+    }
+
+    /**
      * Строка по коду.
      *
      * @param string $code Уже trim, непустой.

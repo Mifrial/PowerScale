@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 417,
-        "plans": 285,
+        "documents": 418,
+        "plans": 286,
         "brokenLinks": 5,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 9,
             "specs": 22,
-            "tr": 318,
+            "tr": 319,
             "tz": 2
         },
         "byZoneState": {
@@ -73,7 +73,7 @@
                 "нет": 27,
                 "СДЕЛАНО": 205,
                 "ПЛАН": 14,
-                "В РАБОТЕ": 11,
+                "В РАБОТЕ": 12,
                 "ЧАСТИЧНО": 43,
                 "СНИМОК": 13,
                 "ОТМЕНЁН": 1,
@@ -89,7 +89,7 @@
             "нет": 59,
             "СДЕЛАНО": 207,
             "ПЛАН": 18,
-            "В РАБОТЕ": 12,
+            "В РАБОТЕ": 13,
             "ОТЛОЖЕН": 7,
             "ЧАСТИЧНО": 43,
             "ОТМЕНЁН": 1
@@ -239,17 +239,17 @@
             }
         },
         "Roleplay/Game": {
-            "docs": 59,
+            "docs": 60,
             "state": {
                 "СНИМОК": 4,
-                "В РАБОТЕ": 3,
+                "В РАБОТЕ": 4,
                 "ЧАСТИЧНО": 3,
                 "СДЕЛАНО": 47,
                 "ОТМЕНЁН": 1,
                 "нет": 1
             },
             "layer": {
-                "PHP": 51,
+                "PHP": 52,
                 "VUE": 19,
                 "МОК": 10
             }
@@ -3331,7 +3331,8 @@
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/character-roadmap.md",
-                "docs/tr/game-plan-49-mass-npc-translate.md"
+                "docs/tr/game-plan-49-mass-npc-translate.md",
+                "docs/tr/game-plan-51-battle-sheets-performance.md"
             ]
         },
         {
@@ -5025,6 +5026,7 @@
                 "docs/tr/game-plan-13.md",
                 "docs/tr/game-plan-19.md",
                 "docs/tr/game-plan-36-strike-owner-actions.md",
+                "docs/tr/game-plan-51-battle-sheets-performance.md",
                 "docs/tr/game-roadmap.md",
                 "docs/tr/game-system.md"
             ]
@@ -5182,6 +5184,7 @@
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/game-plan-45-strike-phases.md",
+                "docs/tr/game-plan-51-battle-sheets-performance.md",
                 "docs/tr/game-roadmap.md",
                 "docs/tr/rule-content-plan-16-melee-tactics.md",
                 "docs/tr/teron-plan-03-trance.md"
@@ -5395,6 +5398,30 @@
             ]
         },
         {
+            "path": "docs/tr/game-plan-51-battle-sheets-performance.md",
+            "title": "План 51 — производительность чтения состава боя",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~, 2026-12-01 — P0a и P0b сделаны: срез ревизии грузится",
+            "layers": [
+                "PHP"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-01",
+            "bytes": 20101,
+            "lines": 255,
+            "modules": [
+                "Roleplay/Game"
+            ],
+            "linksCount": 5,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/game-roadmap.md"
+            ]
+        },
+        {
             "path": "docs/tr/game-roadmap.md",
             "title": "Нарезка Roleplay/Game",
             "zone": "tr",
@@ -5405,12 +5432,12 @@
             "layers": [],
             "basis": null,
             "date": "2026-10-05",
-            "bytes": 58523,
-            "lines": 523,
+            "bytes": 59932,
+            "lines": 536,
             "modules": [
                 "Roleplay/Game"
             ],
-            "linksCount": 47,
+            "linksCount": 48,
             "brokenLinks": [],
             "backlinks": [
                 "docs/review/plan-game-plan-29-physical-profiles-2026-10-11.md",
@@ -5458,6 +5485,7 @@
                 "docs/tr/game-plan-48-npc-tag-colors.md",
                 "docs/tr/game-plan-49-mass-npc-translate.md",
                 "docs/tr/game-plan-50-npc-folders.md",
+                "docs/tr/game-plan-51-battle-sheets-performance.md",
                 "docs/tr/mechanic-roadmap.md"
             ]
         },
@@ -5568,7 +5596,7 @@
             "kind": "canon",
             "state": "ПЛАН",
             "stateSource": "token",
-            "statusRaw": "~ПЛАН~ — концепт, включая лорный миф клана, согласован 2026-11-30; реализация не начата.",
+            "statusRaw": "~ПЛАН~ — концепт, включая лорный миф клана и черновую цену (−10 / 3 / 15), согласован 2026-12-01; точный баланс — до модуля балансировщика. Реализация не начата.",
             "layers": [
                 "PHP",
                 "VUE",
@@ -5576,9 +5604,9 @@
                 "НИГДЕ"
             ],
             "basis": "PHP",
-            "date": "2026-11-30",
-            "bytes": 21180,
-            "lines": 164,
+            "date": "2026-12-01",
+            "bytes": 27794,
+            "lines": 219,
             "modules": [],
             "linksCount": 3,
             "brokenLinks": [
@@ -7088,6 +7116,7 @@
                 "docs/tr/game-plan-48-npc-tag-colors.md",
                 "docs/tr/game-plan-49-mass-npc-translate.md",
                 "docs/tr/game-plan-50-npc-folders.md",
+                "docs/tr/game-plan-51-battle-sheets-performance.md",
                 "docs/tr/game-roadmap.md",
                 "docs/tr/game-space-fork-plan-01.md",
                 "docs/tr/image-plan-01.md",

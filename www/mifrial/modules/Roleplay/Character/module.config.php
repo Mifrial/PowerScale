@@ -27,6 +27,7 @@ use Mifrial\Roleplay\Character\Service\CharacterCombatLayerPortFactory;
 use Mifrial\Roleplay\Character\Service\CharacterFormulaContextPortFactory;
 use Mifrial\Roleplay\Character\Service\CharacterOsStepsPortFactory;
 use Mifrial\Roleplay\Character\Service\CharacterPortFactory;
+use Mifrial\Roleplay\Character\Service\CharacterRuleSliceCache;
 use Mifrial\Roleplay\Character\Service\CharacterRuleSlicePortFactory;
 use Mifrial\Roleplay\Character\Service\CharacterSheetPortFactory;
 use Mifrial\Roleplay\Character\Setup\CharacterModuleSetup;
@@ -47,7 +48,7 @@ return [
             return (new CharacterPortFactory())->create($serviceLocator);
         },
         ICharacterRuleSlices::class => static function (IServiceLocator $serviceLocator): ICharacterRuleSlices {
-            return (new CharacterRuleSlicePortFactory())->create($serviceLocator);
+            return new CharacterRuleSliceCache((new CharacterRuleSlicePortFactory())->create($serviceLocator));
         },
         ICharacterOsSteps::class => static function (IServiceLocator $serviceLocator): ICharacterOsSteps {
             return (new CharacterOsStepsPortFactory())->create($serviceLocator);
