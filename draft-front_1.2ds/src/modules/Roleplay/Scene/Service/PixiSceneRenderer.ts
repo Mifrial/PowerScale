@@ -172,6 +172,15 @@ export class PixiSceneRenderer implements ISceneRenderer {
   /** План видимых этажей текущей сборки. */
   private floorPlan: SceneFloorPlan | null = null;
 
+  /**
+   * Последняя посчитанная окклюзия актора.
+   *
+   * Перекрытие зависит от точки, уровня и видимости крыши, но не от зума и не
+   * от наведения: по одному ключу на актора хватает, чтобы не перебирать
+   * элементы сцены на каждое событие колеса и каждое движение мыши.
+   */
+  private readonly occlusionByActor = new Map<number, { key: string; occluded: boolean }>();
+
   private model: SceneRenderModel | null = null;
 
   /** Границы активного поля: по ним открываются концы рек, упёршиеся в край. */
@@ -470,8 +479,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
         const boardId = actor.boardId ?? this.model?.activeBoardId ?? 0;
         const field = this.fieldOf(boardId);
+        // Окклюзия от зума не зависит: перекрытие считается по точке, уровню
+        // и видимости крыши, поэтому здесь только толщина кольца и подпись.
         this.actorService.update(painted, actor, viewport.zoom * (field?.scale ?? 1));
-        this.applyActorOcclusion(painted, actor, boardId);
       }
     }
 
@@ -2100,6 +2110,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       if (!ids.has(id)) {
         painted.node.destroy({ children: true });
         this.actorNodes.delete(id);
+        this.occlusionByActor.delete(id);
         this.propY.delete(painted.node);
       }
     }
@@ -2132,9 +2143,25 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
   }
 
-  /** Применяет окклюзию после любого обновления актора, включая смену зума. */
+  /**
+   * Применяет окклюзию после обновления актора.
+   *
+   * Пересчёт идёт только при смене ключа: точка, уровень, поле и видимость
+   * крыш. Зум и наведение ключ не меняют, поэтому перебор элементов сцены на
+   * каждое движение мыши и колеса не повторяется.
+   */
   private applyActorOcclusion(painted: SceneActorPaint, actor: SceneActor, boardId: number): void {
-    painted.node.visible = !this.isActorOccluded(actor, boardId);
+    const key = `${boardId}|${actor.x}|${actor.y}|${actor.level ?? 0}|${this.roofsHidden ? 1 : 0}`;
+    const cached = this.occlusionByActor.get(actor.id);
+    if (cached !== undefined && cached.key === key) {
+      painted.node.visible = !cached.occluded;
+
+      return;
+    }
+
+    const occluded = this.isActorOccluded(actor, boardId);
+    this.occlusionByActor.set(actor.id, { key, occluded });
+    painted.node.visible = !occluded;
   }
 
   /**
@@ -2300,6 +2327,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.carpet = null;
     this.propY.clear();
     this.actorNodes.clear();
+    this.occlusionByActor.clear();
     this.pointNodes.clear();
     this.draftGraphics = null;
     this.hoverGraphics = null;

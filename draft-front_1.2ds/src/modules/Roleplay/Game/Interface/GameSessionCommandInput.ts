@@ -20,6 +20,8 @@ export interface GameSessionCommandInput {
   openManager: () => void;
   /** Единый блок участников сцены и боя. */
   openParticipants: () => void;
+  /** Личные настройки вида сцены: анимации и разрешение карты. */
+  openSceneViewSettings: () => void;
   startScene: () => void;
   returnToCurrent: () => void;
   /** Оверлей на весь экран: состояние нужно заголовку и иконке команды. */

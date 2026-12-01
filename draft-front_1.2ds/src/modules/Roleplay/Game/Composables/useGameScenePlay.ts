@@ -23,6 +23,7 @@ import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameReal
 import { gameScenePlayModelService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayModelService';
 import { gameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayRosterService';
 import { gameScenePlayStateService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayStateService';
+import { useSceneRenderPreferences } from '@/modules/Roleplay/Scene/init';
 import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
 
 /** Состояние просмотра сцены: загрузка, CAS-действия, SSE, фазы, движение и проекции. */
@@ -67,6 +68,10 @@ export function useGameScenePlay(
   const moveTarget = ref<GameSceneMoveTarget | null>(null);
   /** Крыша скрыта по умолчанию: её видимость решает, доступен ли верхний уровень. */
   const roofVisible = ref(false);
+  /** Личные настройки вида: анимации и разрешение карты, общие с редактором. */
+  const viewPreferences = useSceneRenderPreferences();
+  /** Окно настроек вида открывается из рейла команд. */
+  const viewSettingsOpen = ref(false);
   const pendingPhase = ref<GameScenePhase | null>(null);
   /** Старт из оболочки: после расстановки сцена должна стать текущей. */
   const pendingMakeCurrent = ref(false);
@@ -479,6 +484,11 @@ export function useGameScenePlay(
     actionError.value = null;
   }
 
+  /** Окно настроек вида открывается из рейла: анимации и разрешение карты. */
+  function openViewSettings(): void {
+    viewSettingsOpen.value = true;
+  }
+
   /**
    * Камера следует за ходящим.
    *
@@ -773,6 +783,14 @@ export function useGameScenePlay(
     actionMode,
     moveTarget,
     roofVisible,
+    sceneAnimation: viewPreferences.sceneAnimation,
+    waterAnimation: viewPreferences.waterAnimation,
+    renderScale: viewPreferences.renderScale,
+    viewSettingsOpen,
+    setSceneAnimation: viewPreferences.setSceneAnimation,
+    setWaterAnimation: viewPreferences.setWaterAnimation,
+    setRenderScale: viewPreferences.setRenderScale,
+    openViewSettings,
     pendingPhase,
     pendingMakeCurrent,
     pieces,

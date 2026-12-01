@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue';
 import type { Ref } from 'vue';
+import { useSceneRenderPreferences } from '@/modules/Roleplay/Scene/Composables/useSceneRenderPreferences';
 
 /** Зависимости настроек просмотра. */
 interface SceneViewPreferencesOptions {
@@ -7,33 +8,21 @@ interface SceneViewPreferencesOptions {
   selectedOnRoof: Ref<boolean>;
 }
 
-const SCENE_ANIMATION_KEY = 'scene.animation';
-const WATER_ANIMATION_KEY = 'scene.waterAnimation';
 const ROOFS_HIDDEN_KEY = 'scene.roofsHidden';
 
 /**
  * Настройки просмотра сцены, сохраняемые в localStorage.
  *
+ * Анимации общие с игровой оболочкой и лежат в `useSceneRenderPreferences`.
  * Крыши зависят ещё и от предпросмотра: когда выбранный актор стоит на
  * проходимой крыше, она скрыта независимо от настройки.
  */
 export function useSceneViewPreferences(options: SceneViewPreferencesOptions) {
-  const sceneAnimation = ref(readSceneAnimation());
-  const waterAnimation = ref(readWaterAnimation());
+  const render = useSceneRenderPreferences();
   const roofsHidden = ref(readRoofsHidden());
   const effectiveRoofsHidden = computed(
     () => roofsHidden.value && !(options.preview.value && options.selectedOnRoof.value),
   );
-
-  function setSceneAnimation(value: boolean | null): void {
-    sceneAnimation.value = value === true;
-    window.localStorage.setItem(SCENE_ANIMATION_KEY, sceneAnimation.value ? '1' : '0');
-  }
-
-  function setWaterAnimation(value: boolean | null): void {
-    waterAnimation.value = value === true;
-    window.localStorage.setItem(WATER_ANIMATION_KEY, waterAnimation.value ? '1' : '0');
-  }
 
   function setRoofsShown(value: boolean | null): void {
     roofsHidden.value = value !== true;
@@ -46,49 +35,17 @@ export function useSceneViewPreferences(options: SceneViewPreferencesOptions) {
   }
 
   return {
-    sceneAnimation,
-    waterAnimation,
+    sceneAnimation: render.sceneAnimation,
+    waterAnimation: render.waterAnimation,
+    renderScale: render.renderScale,
     roofsHidden,
     effectiveRoofsHidden,
-    setSceneAnimation,
-    setWaterAnimation,
+    setSceneAnimation: render.setSceneAnimation,
+    setWaterAnimation: render.setWaterAnimation,
+    setRenderScale: render.setRenderScale,
     setRoofsShown,
     toggleRoofs,
   };
-}
-
-function readSceneAnimation(): boolean {
-  if (typeof window === 'undefined') {
-    return true;
-  }
-
-  const stored = window.localStorage.getItem(SCENE_ANIMATION_KEY);
-  if (stored === '0') {
-    return false;
-  }
-
-  if (stored === '1') {
-    return true;
-  }
-
-  return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-function readWaterAnimation(): boolean {
-  if (typeof window === 'undefined') {
-    return true;
-  }
-
-  const stored = window.localStorage.getItem(WATER_ANIMATION_KEY);
-  if (stored === '0') {
-    return false;
-  }
-
-  if (stored === '1') {
-    return true;
-  }
-
-  return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 /**

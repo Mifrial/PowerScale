@@ -130,6 +130,14 @@ export function useGameSessionCommands(input: GameSessionCommandInput) {
         run: input.openManager,
       },
       {
+        id: 'scene-view-settings',
+        group: 'scene',
+        title: 'Настройки сцены',
+        icon: 'mdi-eye-settings-outline',
+        visible: sceneOpen && input.sceneId.value !== null && workspace !== null,
+        run: input.openSceneViewSettings,
+      },
+      {
         id: 'manage-participants',
         group: 'scene',
         title: 'Участники',

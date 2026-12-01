@@ -476,6 +476,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
       managerOpen.value = true;
     },
     openParticipants: () => sceneWorkspace.value?.openParticipants(),
+    openSceneViewSettings: () => sceneWorkspace.value?.openViewSettings(),
     startScene: () => void startScenePlay(),
     returnToCurrent,
     fullscreen: shellFullscreen.full,

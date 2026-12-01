@@ -16,6 +16,8 @@ export interface GameSceneWorkspaceHandle {
   reload: () => Promise<void>;
   /** Открыть единый блок участников: добавление, снятие и постановка на поле. */
   openParticipants: () => void;
+  /** Открыть личные настройки вида: анимации и разрешение карты. */
+  openViewSettings: () => void;
   /** Показать ходящего: его этаж, крышу и место в кадре; масштаб не меняет. */
   followTurn: (key: CombatEntityKey | null) => void;
   /** Выбрать фигуру для управления, если сервер разрешает ей движение. */

@@ -13,6 +13,7 @@ import { useGameScenePlay } from '@/modules/Roleplay/Game/Composables/useGameSce
 import { useFullscreen } from '@/modules/Core/UI/Composables/useFullscreen';
 import GameSceneParticipantsPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneParticipantsPanel.vue';
 import GameSceneStartDialog from '@/modules/Roleplay/Game/Component/Scene/GameSceneStartDialog.vue';
+import GameSceneViewSettingsDialog from '@/modules/Roleplay/Game/Component/Scene/GameSceneViewSettingsDialog.vue';
 import GameSceneWorkspacePanels from '@/modules/Roleplay/Game/Component/Scene/Workspace/GameSceneWorkspacePanels.vue';
 
 const SceneBoardTabs = defineAsyncComponent(
@@ -65,6 +66,7 @@ const exposed: GameSceneWorkspaceHandle = {
   openParticipants,
   followTurn: (key) => play.followTurn(key),
   selectPieceForControl: (pieceId) => play.selectPieceForControl(pieceId),
+  openViewSettings: () => play.openViewSettings(),
   describeActor: (actorId, screen) => play.describeActor(actorId, screen),
   get actionMode() {
     return play.actionMode;
@@ -184,6 +186,9 @@ function setCanvas(value: unknown): void {
             :draggable-piece-ids="play.draggablePieceIds"
             :route="play.moveRoute"
             :scene-style="play.sceneStyle"
+            :scene-animation="play.sceneAnimation"
+            :water-animation="play.waterAnimation"
+            :render-scale="play.renderScale"
             :interactive="false"
             :roofs-hidden="!play.roofVisible"
             :legend="!props.embedded"
@@ -355,6 +360,16 @@ function setCanvas(value: unknown): void {
         <v-btn icon="mdi-close" variant="text" size="small" aria-label="Закрыть" @click="play.actionError = null" />
       </template>
     </v-snackbar>
+
+    <GameSceneViewSettingsDialog
+      v-model:open="play.viewSettingsOpen"
+      :scene-animation="play.sceneAnimation"
+      :water-animation="play.waterAnimation"
+      :render-scale="play.renderScale"
+      @update:scene-animation="play.setSceneAnimation"
+      @update:water-animation="play.setWaterAnimation"
+      @update:render-scale="play.setRenderScale"
+    />
   </div>
 </template>
 

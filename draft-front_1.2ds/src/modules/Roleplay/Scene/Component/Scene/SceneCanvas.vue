@@ -56,6 +56,8 @@ const props = withDefaults(
     sceneAnimation?: boolean;
     /** Специализированная настройка тяжёлой анимации воды. */
     waterAnimation?: boolean;
+    /** Доля плотности пикселей экрана: меньше единицы — дешевле и мягче картинка. */
+    renderScale?: number;
     /** Освещение и погода локации. */
     sceneStyle?: SceneStyle;
     /** Крыши скрыты: тумблер обзора в редакторе и на карте. */
@@ -92,6 +94,7 @@ const props = withDefaults(
     wallWidth: 16,
     sceneAnimation: true,
     waterAnimation: true,
+    renderScale: 1,
     sceneStyle: () => ({ lighting: 'day', weather: 'none' }),
     roofsHidden: false,
     preview: false,
@@ -370,7 +373,7 @@ onMounted(async () => {
 
   const size = sizeOf(element);
   viewport = fitViewport(size);
-  sceneRenderer.resize(size.width, size.height, window.devicePixelRatio || 1);
+  sceneRenderer.resize(size.width, size.height, pixelRatio());
   sceneRenderer.setViewport(viewport);
   await sceneRenderer.setScene(props.model);
   sceneRenderer.setSceneAnimation(props.sceneAnimation);
@@ -498,6 +501,11 @@ watch(
   (enabled) => {
     renderer?.setWaterAnimation(enabled);
   },
+);
+
+watch(
+  () => props.renderScale,
+  () => handleResize(),
 );
 
 watch(
@@ -897,9 +905,16 @@ function handleResize(): void {
   if (renderer === null || host.value === null) return;
   const size = sizeOf(host.value);
   viewport = viewport === null ? fitViewport(size) : sceneViewportService.resize(viewport, size);
-  renderer.resize(size.width, size.height, window.devicePixelRatio || 1);
+  renderer.resize(size.width, size.height, pixelRatio());
   renderer.setViewport(viewport);
   emit('viewport', viewport);
+}
+
+/** Плотность пикселей буфера: экранная, урезанная настройкой разрешения карты. */
+function pixelRatio(): number {
+  const scale = Math.min(1, Math.max(0.25, props.renderScale));
+
+  return (window.devicePixelRatio || 1) * scale;
 }
 
 function sizeOf(element: HTMLElement): { width: number; height: number } {

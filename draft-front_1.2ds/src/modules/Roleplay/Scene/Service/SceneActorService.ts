@@ -116,7 +116,9 @@ export class SceneActorService {
     const ghost = actor.ghost === true;
     const target = actor.target === true;
     if (
-      Math.abs(painted.zoom - zoom) > 0.0001 ||
+      // Кольцо перерисовывается при заметной смене зума: на каждый тик колеса
+      // геометрия окружности не нужна, на экране разница долей пикселя.
+      Math.abs(painted.zoom - zoom) > Math.max(0.0001, zoom * 0.02) ||
       painted.selected !== selected ||
       painted.hovered !== hovered ||
       painted.invalid !== invalid ||

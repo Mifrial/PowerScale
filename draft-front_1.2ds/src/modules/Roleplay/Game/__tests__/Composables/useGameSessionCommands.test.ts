@@ -50,6 +50,7 @@ function workspace(overrides: Partial<GameSceneWorkspaceHandle> = {}): GameScene
     requestStart: vi.fn(),
     reload: vi.fn().mockResolvedValue(undefined),
     openParticipants: vi.fn(),
+    openViewSettings: vi.fn(),
     followTurn: vi.fn(),
     selectPieceForControl: vi.fn(),
     describeActor: vi.fn().mockReturnValue(null),
@@ -97,6 +98,7 @@ function setup(
   } as unknown as GameCombatPanelActions;
   const openManager = vi.fn();
   const openParticipants = vi.fn();
+  const openSceneViewSettings = vi.fn();
   const startScene = vi.fn();
   const returnToCurrent = vi.fn();
   const toggleFullscreen = vi.fn();
@@ -112,6 +114,7 @@ function setup(
     previewActive: computed(() => overrides.preview ?? false),
     openManager,
     openParticipants,
+    openSceneViewSettings,
     startScene,
     returnToCurrent,
     fullscreen: computed(() => overrides.fullscreen ?? false),
@@ -126,6 +129,7 @@ function setup(
     sceneId,
     openManager,
     openParticipants,
+    openSceneViewSettings,
     startScene,
     returnToCurrent,
     toggleFullscreen,
@@ -254,6 +258,20 @@ describe('useGameSessionCommands', () => {
     const { commands } = setup();
 
     expect(commands.panelToggles.value.map((command) => command.panelId)).toEqual(['initiative', 'chat', 'scene']);
+  });
+
+  it('настройки сцены доступны и ведущему, и игроку при открытой сцене', () => {
+    const master = setup({ canEdit: true, sceneVisible: true });
+    const command = master.commands.sceneCommands.value.find((item) => item.id === 'scene-view-settings');
+    expect(command?.group).toBe('scene');
+    command?.run?.();
+    expect(master.openSceneViewSettings).toHaveBeenCalledTimes(1);
+
+    const player = setup({ canEdit: false, sceneVisible: true });
+    expect(player.commands.sceneCommands.value.some((item) => item.id === 'scene-view-settings')).toBe(true);
+
+    const closed = setup({ sceneVisible: false });
+    expect(closed.commands.sceneCommands.value.some((item) => item.id === 'scene-view-settings')).toBe(false);
   });
 
   it('крыша живёт в управлении картой, а не в рейле', () => {
