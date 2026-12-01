@@ -79,6 +79,17 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
   const pendingStart = ref(false);
 
   const selectedScene = computed(() => scenes.value.find((scene) => scene.id === sceneId.value) ?? null);
+  /** Ключ ходящего: во время игры плашка показывает его имя вместо названия локации. */
+  const turnKey = ref<CombatEntityKey | null>(null);
+  const turnName = computed(() => {
+    const key = turnKey.value;
+    if (key === null) return '';
+    const [kind, rawId] = key.split(':');
+    const id = Number(rawId);
+    if (!Number.isInteger(id)) return '';
+
+    return combat.model.strikeActorName(kind, id);
+  });
   const currentScene = computed(() => scenes.value.find((scene) => scene.isCurrent) ?? null);
   const previewActive = computed(
     () => previewSceneId.value !== null && previewSceneId.value !== currentScene.value?.id,
@@ -319,6 +330,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
    * крышу и место в кадре.
    */
   function onTurn(participantId: string | null): void {
+    turnKey.value = (participantId as CombatEntityKey | null) ?? null;
     chat.onTurn(participantId);
     sceneWorkspace.value?.followTurn(participantId as CombatEntityKey | null);
   }
@@ -378,6 +390,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     previewSceneId,
     combatSceneId,
     battleRoster,
+    turnName,
     scenesLoading,
     scenesBusy,
     scenesError,

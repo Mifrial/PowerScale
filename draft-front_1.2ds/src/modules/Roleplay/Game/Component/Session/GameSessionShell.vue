@@ -30,6 +30,7 @@ const {
   currentScene,
   combatSceneId,
   battleRoster,
+  turnName,
   sceneWorkspace,
   managerOpen,
   selectedScene,
@@ -62,6 +63,11 @@ const scenePhaseColor = computed(() => {
 
   return 'info';
 });
+
+/** Во время игры плашка показывает ход, вне игры — статус и название локации. */
+const turnBadge = computed(() => scenePhase.value === 'active' && turnName.value !== '');
+const badgeLabel = computed(() => (turnBadge.value ? 'Ходит' : scenePhaseLabel.value));
+const badgeName = computed(() => (turnBadge.value ? turnName.value : (selectedScene.value?.name ?? '')));
 </script>
 
 <template>
@@ -96,10 +102,10 @@ const scenePhaseColor = computed(() => {
       <template #scene>
         <div class="session-scene">
           <div v-if="selectedScene" class="session-scene__badge">
-            <span class="session-scene__name">{{ selectedScene.name }}</span>
-            <v-chip v-if="scenePhaseLabel" size="x-small" variant="tonal" :color="scenePhaseColor">
-              {{ scenePhaseLabel }}
+            <v-chip v-if="badgeLabel" size="x-small" variant="tonal" :color="scenePhaseColor">
+              {{ badgeLabel }}
             </v-chip>
+            <span class="session-scene__name">{{ badgeName }}</span>
             <v-chip v-if="previewActive" size="x-small" variant="tonal" color="warning">просмотр</v-chip>
           </div>
 
@@ -185,6 +191,8 @@ const scenePhaseColor = computed(() => {
   border-radius: 10px;
   background: rgba(var(--v-theme-surface), 0.92);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+  /* Плашка не заслоняет поле: как и кнопки, она приглушена. */
+  opacity: 0.75;
   pointer-events: none;
 }
 
