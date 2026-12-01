@@ -50,4 +50,19 @@ describe('GameScenePlayRosterService', () => {
 
     expect(keys).toEqual(['character:100']);
   });
+
+  it('в идущую шкалу добавляет только тех, кого в ней нет', () => {
+    const missing = service.missingInScale(
+      ['character:100', 'npc:20', 'character:300'],
+      ['character:100', 'npc:20'],
+    );
+
+    expect(missing).toEqual(['character:300']);
+  });
+
+  it('при полном совпадении со шкалой ничего не добавляет', () => {
+    const missing = service.missingInScale(['character:100', 'npc:20'], ['npc:20', 'character:100']);
+
+    expect(missing).toEqual([]);
+  });
 });

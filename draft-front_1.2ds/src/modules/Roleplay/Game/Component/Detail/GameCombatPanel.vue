@@ -31,6 +31,7 @@ interface InitiativeTrackHandle {
   addBattleParticipants: (keys: CombatEntityKey[]) => Promise<boolean>;
   removeBattleParticipant: (key: CombatEntityKey) => Promise<boolean>;
   isBattleActive: () => boolean;
+  activeScaleKeys: () => CombatEntityKey[];
 }
 
 const initiativeTrack = ref<InitiativeTrackHandle | null>(null);
@@ -43,6 +44,7 @@ defineExpose({
   removeFromBattle: async (key: CombatEntityKey) =>
     (await initiativeTrack.value?.removeBattleParticipant(key)) ?? false,
   isBattleActive: () => initiativeTrack.value?.isBattleActive() ?? false,
+  activeScaleKeys: () => initiativeTrack.value?.activeScaleKeys() ?? [],
 });
 
 const tokenAsk = useConcentrationTokenAsk();

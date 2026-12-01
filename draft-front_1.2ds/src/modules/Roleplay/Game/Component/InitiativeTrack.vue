@@ -134,7 +134,15 @@ function openDialog(keys: CombatEntityKey[] = []): void {
 }
 
 /** Добавить новых участников в идущий бой тем же окном проверки. */
-function openJoinDialog(keys: CombatEntityKey[] = []): void {
+async function openJoinDialog(keys: CombatEntityKey[] = []): Promise<void> {
+  if (initiative.value === null) {
+    await load();
+    if (initiative.value === null) {
+      error.value = 'Шкала инициативы не загружена';
+
+      return;
+    }
+  }
   dialogMode.value = 'join';
   preselectKeys.value = keys.length > 0 ? keys : null;
   dialogOpen.value = true;
@@ -233,12 +241,21 @@ function isBattleActive(): boolean {
   return gamePhpMode.isEnabled() && gamePhpBattleContext.battleId !== null;
 }
 
+/** Ключи идущей шкалы: их не предлагаем повторно и не бросаем заново. */
+function activeScaleKeys(): CombatEntityKey[] {
+  const scale = initiative.value;
+  if (!scale || !scale.active) return [];
+
+  return scale.participants.map((participant) => participant.id as CombatEntityKey);
+}
+
 defineExpose({
   openDialog,
   openJoinDialog,
   addBattleParticipants,
   removeBattleParticipant,
   isBattleActive,
+  activeScaleKeys,
 });
 
 const waitDialogOpen = ref(false);

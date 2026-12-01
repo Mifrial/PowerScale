@@ -25,6 +25,8 @@ export interface GameCombatPanelHandle {
   addToBattle: (keys: CombatEntityKey[]) => Promise<boolean>;
   removeFromBattle: (key: CombatEntityKey) => Promise<boolean>;
   isBattleActive: () => boolean;
+  /** Ключи идущей шкалы: их не предлагаем повторно. */
+  activeScaleKeys: () => CombatEntityKey[];
 }
 
 /**
@@ -246,11 +248,17 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
       const snapshot = await getGameApi().getGameStateSnapshot(gameId.value);
       const roster = await getGameSceneApi().getRoster(scene.id);
       const keys = gameScenePlayRosterService.combatKeys(roster.roster);
+      // В PHP-режиме снимок состояния — заглушка без боя, поэтому наличие боя
+      // спрашиваем у боевой панели; снимок остаётся для мока.
+      const battleActive = (combatPanel.value?.isBattleActive() ?? false) || snapshot.battle !== null;
 
-      if (snapshot.battle !== null) {
-        const existing = new Set(combat.model.initiativeKeys);
-        const missing = keys.filter((key) => !existing.has(key));
-        if (missing.length > 0 && combatPanel.value !== null) {
+      if (battleActive) {
+        const inScale = combatPanel.value?.activeScaleKeys() ?? combat.model.initiativeKeys;
+        const missing = gameScenePlayRosterService.missingInScale(keys, inScale);
+        if (missing.length > 0) {
+          if (combatPanel.value === null) {
+            throw new Error('Боевая панель не готова');
+          }
           combatPanel.value.openJoinInitiative(missing);
 
           return;

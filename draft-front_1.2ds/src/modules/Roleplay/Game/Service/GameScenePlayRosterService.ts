@@ -61,4 +61,11 @@ export class GameScenePlayRosterService {
 
     return [...current, ...incoming.filter((entry) => !seen.has(`${entry.kind}:${entry.id}`))];
   }
+
+  /** Ключи состава, которых ещё нет в идущей шкале: только их добавляем и бросаем. */
+  missingInScale(keys: readonly CombatEntityKey[], inScale: readonly CombatEntityKey[]): CombatEntityKey[] {
+    const existing = new Set(inScale);
+
+    return keys.filter((key) => !existing.has(key));
+  }
 }
