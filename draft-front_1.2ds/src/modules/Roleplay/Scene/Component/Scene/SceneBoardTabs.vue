@@ -181,7 +181,7 @@ const tabs = computed<FloorTab[]>(() => {
 
 .scene-board-tabs--buttons {
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 4px;
   max-width: 100%;
 }

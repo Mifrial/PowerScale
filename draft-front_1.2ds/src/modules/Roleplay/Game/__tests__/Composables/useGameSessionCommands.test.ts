@@ -69,6 +69,7 @@ function setup(
     handle?: GameSceneWorkspaceHandle | null;
     busy?: boolean;
     preview?: boolean;
+    fullscreen?: boolean;
   } = {},
 ) {
   const scenes = ref(overrides.scenes ?? [scene(1, { isCurrent: true }), scene(2, { status: 'preparing' })]);
@@ -95,6 +96,7 @@ function setup(
   const openParticipants = vi.fn();
   const startScene = vi.fn();
   const returnToCurrent = vi.fn();
+  const toggleFullscreen = vi.fn();
 
   const commands = useGameSessionCommands({
     combatModel,
@@ -109,10 +111,22 @@ function setup(
     openParticipants,
     startScene,
     returnToCurrent,
+    fullscreen: computed(() => overrides.fullscreen ?? false),
+    toggleFullscreen,
     togglePanel: vi.fn(),
   });
 
-  return { commands, actions, scenes, sceneId, openManager, openParticipants, startScene, returnToCurrent };
+  return {
+    commands,
+    actions,
+    scenes,
+    sceneId,
+    openManager,
+    openParticipants,
+    startScene,
+    returnToCurrent,
+    toggleFullscreen,
+  };
 }
 
 describe('useGameSessionCommands', () => {
@@ -201,7 +215,7 @@ describe('useGameSessionCommands', () => {
   it('игроку не показывает остановку сессии', () => {
     const { commands } = setup({ canEdit: false });
 
-    expect(commands.lifecycleCommands.value).toHaveLength(0);
+    expect(commands.lifecycleCommands.value.some((command) => command.id === 'stop-session')).toBe(false);
   });
 
   it('режим действий доступен только при открытой сцене', () => {
@@ -243,5 +257,19 @@ describe('useGameSessionCommands', () => {
     const { commands } = setup({ sceneVisible: true });
 
     expect(commands.sceneCommands.value.some((command) => command.id === 'roof')).toBe(false);
+  });
+
+  it('переключатель оверлея меняет иконку и доступен игроку', () => {
+    const player = setup({ canEdit: false });
+    const command = player.commands.lifecycleCommands.value.find((item) => item.id === 'fullscreen');
+
+    expect(command?.icon).toBe('mdi-fullscreen');
+    command?.run?.();
+    expect(player.toggleFullscreen).toHaveBeenCalled();
+
+    const full = setup({ fullscreen: true });
+    expect(full.commands.lifecycleCommands.value.find((item) => item.id === 'fullscreen')?.icon).toBe(
+      'mdi-fullscreen-exit',
+    );
   });
 });

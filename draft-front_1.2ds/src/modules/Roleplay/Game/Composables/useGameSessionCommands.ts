@@ -12,6 +12,14 @@ export function useGameSessionCommands(input: GameSessionCommandInput) {
     const model = input.combatModel;
     const commands: SessionCommand[] = [
       {
+        id: 'fullscreen',
+        group: 'session',
+        title: input.fullscreen.value ? 'Выйти из полноэкранного режима' : 'На весь экран',
+        icon: input.fullscreen.value ? 'mdi-fullscreen-exit' : 'mdi-fullscreen',
+        visible: true,
+        run: input.toggleFullscreen,
+      },
+      {
         id: 'stop-session',
         group: 'session',
         title: 'Остановить сессию',

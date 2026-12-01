@@ -22,5 +22,8 @@ export interface GameSessionCommandInput {
   openParticipants: () => void;
   startScene: () => void;
   returnToCurrent: () => void;
+  /** Оверлей на весь экран: состояние нужно заголовку и иконке команды. */
+  fullscreen: Readonly<Ref<boolean>>;
+  toggleFullscreen: () => void;
   togglePanel: (id: SessionPanelId) => void;
 }

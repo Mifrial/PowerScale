@@ -9,6 +9,7 @@ import type {
 } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceHandle';
 import type { SceneCanvasHandle } from '@/modules/Roleplay/Game/Dto/Scene/SceneCanvasHandle';
 import { useGameScenePlay } from '@/modules/Roleplay/Game/Composables/useGameScenePlay';
+import { useFullscreen } from '@/modules/Core/UI/Composables/useFullscreen';
 import GameSceneParticipantsPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneParticipantsPanel.vue';
 import GameSceneStartDialog from '@/modules/Roleplay/Game/Component/Scene/GameSceneStartDialog.vue';
 import GameSceneWorkspacePanels from '@/modules/Roleplay/Game/Component/Scene/Workspace/GameSceneWorkspacePanels.vue';
@@ -80,6 +81,16 @@ defineExpose(exposed);
 
 const play = reactive(useGameScenePlay(props));
 const openPanels = ref<string[]>(['actions', 'scene', 'participants']);
+/** Карта на весь экран: разворачиваем сам просмотр, а не всю оболочку. */
+const viewer = ref<HTMLElement | null>(null);
+const { full: mapFull, toggle: toggleViewerFullscreen } = useFullscreen(() => viewer.value);
+
+/** После разворота вписываем поле в новый размер; при выходе вид не трогаем. */
+async function toggleMapFullscreen(): Promise<void> {
+  const expanding = !mapFull.value;
+  await toggleViewerFullscreen();
+  if (expanding) window.requestAnimationFrame(() => play.canvas?.fit());
+}
 
 function setCanvas(value: unknown): void {
   play.canvas = (value as SceneCanvasHandle | null) ?? null;
@@ -126,7 +137,7 @@ function setCanvas(value: unknown): void {
       </v-alert>
 
       <div class="scene-workspace__body">
-        <div class="scene-viewer">
+        <div ref="viewer" class="scene-viewer" :class="{ 'scene-viewer--full': mapFull }">
           <SceneCanvas
             :ref="setCanvas"
             :model="play.model"
@@ -144,15 +155,20 @@ function setCanvas(value: unknown): void {
             @piece-drag-cancel="play.clearDragPreview"
             @point="play.onCanvasPoint"
           />
-          <div class="scene-detail__view-bar">
+          <div
+            v-if="props.embedded && play.geometry.boards.length > 1"
+            class="scene-overlay-bar scene-overlay-bar--left"
+          >
             <SceneBoardTabs
-              v-if="props.embedded && play.geometry.boards.length > 1"
               v-model="play.activeBoardId"
               variant="buttons"
               :boards="play.geometry.boards"
               :enclosures="play.geometry.enclosures"
               :show-add="false"
             />
+          </div>
+
+          <div class="scene-overlay-bar scene-overlay-bar--right">
             <v-btn
               v-if="props.embedded && play.roofElements.length > 0"
               icon="mdi-home-roof"
@@ -179,6 +195,16 @@ function setCanvas(value: unknown): void {
               @click="play.canvas?.zoomBy(1.1)"
             />
             <v-btn
+              v-if="props.embedded"
+              :icon="mapFull ? 'mdi-fullscreen-exit' : 'mdi-fullscreen'"
+              size="small"
+              variant="flat"
+              color="surface-variant"
+              :title="mapFull ? 'Выйти из полноэкранного режима' : 'На весь экран'"
+              @click="toggleMapFullscreen"
+            />
+            <v-btn
+              v-else
               icon="mdi-fit-to-screen"
               size="small"
               variant="flat"
@@ -294,22 +320,37 @@ function setCanvas(value: unknown): void {
 </template>
 
 <style scoped>
-.scene-detail__view-bar {
+.scene-overlay-bar {
   position: absolute;
   top: 12px;
-  right: 12px;
   z-index: 3;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
   max-width: calc(100% - 24px);
-  pointer-events: none;
 }
 
-.scene-detail__view-bar > * {
-  pointer-events: auto;
+/* Этажи — слева, управление картой — справа, на одной высоте. */
+.scene-overlay-bar--left {
+  left: 12px;
+  justify-content: flex-start;
+}
+
+.scene-overlay-bar--right {
+  right: 12px;
+  justify-content: flex-end;
+}
+
+/* Кнопки не заслоняют поле: плотность возвращается под курсором. */
+.scene-overlay-bar :deep(.v-btn) {
+  opacity: 0.7;
+  transition: opacity 0.15s ease;
+}
+
+.scene-overlay-bar :deep(.v-btn:hover),
+.scene-overlay-bar :deep(.v-btn:focus-visible) {
+  opacity: 1;
 }
 
 .scene-viewer__placement {
@@ -378,6 +419,19 @@ function setCanvas(value: unknown): void {
 .scene-workspace--embedded .scene-viewer {
   height: 100%;
   min-height: 0;
+}
+
+/* Карта на весь экран: разворачивается сам просмотр, панели остаются скрытыми. */
+.scene-viewer.scene-viewer--full {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  width: auto;
+  height: 100dvh;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: #0b1220;
 }
 
 @media (max-width: 900px) {

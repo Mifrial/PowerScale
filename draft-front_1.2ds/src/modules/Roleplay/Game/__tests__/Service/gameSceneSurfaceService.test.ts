@@ -134,4 +134,50 @@ describe('GameSceneSurfaceService', () => {
 
     expect(service.levels([element({}), crate], [200, 200])).toEqual([0, 60]);
   });
+
+  it('крышу признаёт только уровнем самой крыши, а не настилом под ней', () => {
+    const elements = [
+      element({}),
+      element({
+        id: 2,
+        kind: 'support',
+        shape: { type: 'rect', x: 400, y: 300, w: 200, h: 200 },
+        props: { kind: 'stairs', elevation: 64 },
+      }),
+      element({
+        id: 3,
+        kind: 'support',
+        props: { kind: 'roof', walkable: true, elevation: 128 },
+      }),
+    ];
+
+    expect(service.levels(elements.filter((item) => item.boardId === 1), [500, 400])).toEqual([0, 64, 128]);
+    expect(service.onRoof(elements, 1, [500, 400], 2)).toBe(true);
+    expect(service.onRoof(elements, 1, [500, 400], 1)).toBe(false);
+    expect(service.onRoof(elements, 1, [500, 400], 0)).toBe(false);
+  });
+
+  it('крышу не признаёт на чужом поле и без проходимой кровли', () => {
+    const elements = [
+      element({}),
+      element({
+        id: 2,
+        kind: 'support',
+        props: { kind: 'roof', walkable: false, elevation: 128 },
+      }),
+    ];
+
+    expect(service.onRoof(elements, 1, [500, 400], 1)).toBe(false);
+    expect(
+      service.onRoof(
+        [
+          element({}),
+          element({ id: 2, kind: 'support', props: { kind: 'roof', walkable: true, elevation: 128 } }),
+        ],
+        2,
+        [500, 400],
+        1,
+      ),
+    ).toBe(false);
+  });
 });

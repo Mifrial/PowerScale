@@ -89,6 +89,33 @@ export class GameSceneSurfaceService {
     return 0;
   }
 
+  /**
+   * Фигура стоит на проходимой крыше, а не на поверхности под ней.
+   *
+   * Камера показывает кровлю, только когда ходящий действительно на ней:
+   * фигура на нижнем этаже иначе скрылась бы под крышей. Уровень сверяем по
+   * отметке: настил и лестницу под крышей за неё не считаем.
+   */
+  onRoof(
+    elements: readonly SceneElement[],
+    boardId: number,
+    point: ScenePoint,
+    surfaceLevel: number,
+    resolution = 64,
+  ): boolean {
+    if (surfaceLevel <= 0) return false;
+    const own = elements.filter((element) => element.boardId === boardId);
+    const elevation = this.levels(own, point, resolution)[surfaceLevel];
+    if (elevation === undefined) return false;
+
+    return own.some((element) => {
+      if (element.kind !== 'support' || element.props.kind !== 'roof') return false;
+      const spec = this.specOf(own, element, resolution);
+
+      return spec.walkable && spec.elevation === elevation && this.covers(element, point);
+    });
+  }
+
   private groundElevation(elements: readonly SceneElement[], point: ScenePoint): number {
     let ground: number | null = null;
     for (const element of elements) {

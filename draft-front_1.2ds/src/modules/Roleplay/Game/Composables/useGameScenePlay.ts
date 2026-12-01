@@ -457,8 +457,8 @@ export function useGameScenePlay(
   /**
    * Камера следует за ходящим.
    *
-   * Показывает этаж фигуры, приподнимает крышу, если фигура стоит на настиле, и
-   * центрирует её, только когда она вне кадра. Масштаб не меняет.
+   * Показывает этаж фигуры, крышу — только если фигура стоит на ней, и
+   * центрирует её, когда она вне кадра. Масштаб не меняет.
    */
   function followTurn(key: CombatEntityKey | null): void {
     if (key === null) return;
@@ -469,12 +469,18 @@ export function useGameScenePlay(
     if (piece.boardId !== null && piece.boardId !== activeBoardId.value) {
       activeBoardId.value = piece.boardId;
     }
-    if (piece.surfaceLevel > 0) {
-      roofVisible.value = true;
-    }
     const boardId = piece.boardId ?? activeBoardId.value;
     if (boardId === null) return;
     const point: ScenePoint = [piece.x, piece.y];
+    // Кровлю показываем только для того, кто стоит на ней: фигура на нижнем
+    // этаже под крышей иначе скрылась бы за ней.
+    roofVisible.value = surfaces.onRoof(
+      geometry.value?.elements ?? [],
+      boardId,
+      point,
+      piece.surfaceLevel,
+      geometry.value?.resolution ?? 64,
+    );
     void nextTick(() => canvas.value?.reveal(boardId, point));
   }
 

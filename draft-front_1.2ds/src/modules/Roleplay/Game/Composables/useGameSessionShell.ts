@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCurrentUser } from '@/modules/Core/User/init';
+import { useFullscreen } from '@/modules/Core/UI/Composables/useFullscreen';
 import { getGameApi, getGameSceneApi } from '@/modules/Roleplay/Game/init';
 import { gameAccessService } from '@/modules/Roleplay/Game/Service/Instance/gameAccessService';
 import { gameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayRosterService';
@@ -60,6 +61,9 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
   );
 
   const panels = useGameSessionPanels(gameId);
+  // Весь оверлей на весь экран: разворачиваем корень документа, чтобы диалоги
+  // и меню на body оставались внутри полноэкранного слоя.
+  const shellFullscreen = useFullscreen(() => document.documentElement);
 
   const scenes = ref<GameSceneSummary[]>([]);
   const sceneFolders = ref<GameSceneFolder[]>([]);
@@ -349,6 +353,8 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     openParticipants: () => sceneWorkspace.value?.openParticipants(),
     startScene: () => void startScenePlay(),
     returnToCurrent,
+    fullscreen: shellFullscreen.full,
+    toggleFullscreen: () => void shellFullscreen.toggle(),
     togglePanel: panels.toggle,
   });
 
