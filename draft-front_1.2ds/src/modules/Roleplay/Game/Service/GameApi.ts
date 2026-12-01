@@ -123,7 +123,6 @@ export class GameApi implements IGameApi {
   async getGame(id: number, signal?: AbortSignal): Promise<GameDetail> {
     const row = await this.requireData<unknown>('game.get', { id }, signal);
     this.rememberPhpBattle(id, row);
-    await this.applyPhpBattleNames(id, signal);
 
     return this.detailWithMembers(gamePhpCardService.detailOf(row), signal);
   }
@@ -2522,7 +2521,7 @@ export class GameApi implements IGameApi {
 
         return {
           id: key,
-          name: names?.get(key) ?? key,
+          name: names?.get(key) ?? entry.name ?? key,
           kind: entry.type,
           entityId: entry.id,
         };
@@ -2531,29 +2530,5 @@ export class GameApi implements IGameApi {
       round,
       updatedAt: '',
     };
-  }
-
-  private async applyPhpBattleNames(gameId: number, signal?: AbortSignal): Promise<void> {
-    const scale = gamePhpBattleContext.getScale();
-    if (scale === null) return;
-    try {
-      const roster = await this.getRoster({ gameId }, signal);
-      const names = new Map<string, string>();
-      for (const character of roster.characters) {
-        names.set(`character:${character.id}`, character.name);
-      }
-      for (const npc of roster.npcs) {
-        names.set(`npc:${npc.id}`, npc.name);
-      }
-      gamePhpBattleContext.rememberScale({
-        ...scale,
-        participants: scale.participants.map((participant) => ({
-          ...participant,
-          name: names.get(participant.id) || participant.name,
-        })),
-      });
-    } catch {
-      // Имена состава недоступны — в шкале остаётся ключ type:id.
-    }
   }
 }

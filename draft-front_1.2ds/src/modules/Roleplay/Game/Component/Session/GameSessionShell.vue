@@ -45,6 +45,7 @@ const {
   moveSceneToFolder,
   startScene,
   onInitiativeLaunched,
+  onTurn,
   onSceneChangeRequest,
   exit,
   reloadScenes,
@@ -80,7 +81,7 @@ const scenePhaseColor = computed(() => {
           :model="combat.model"
           :actions="combat.actions"
           :topbar-target="null"
-          :on-turn="chat.onTurn"
+          :on-turn="onTurn"
           :on-initiative-launched="onInitiativeLaunched"
           :scene-id="combatSceneId"
           embedded

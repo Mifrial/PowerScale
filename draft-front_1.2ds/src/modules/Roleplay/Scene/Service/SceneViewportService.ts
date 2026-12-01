@@ -39,6 +39,30 @@ export class SceneViewportService {
     };
   }
 
+  /**
+   * Держит точку в кадре, не меняя масштаб.
+   *
+   * @param viewport Текущий вид.
+   * @param point Координата сцены.
+   * @param margin Экранный запас от краёв, пиксели.
+   *
+   * @returns Тот же вид, если точка видна, иначе вид, центрированный по ней.
+   */
+  reveal(viewport: SceneViewport, point: ScenePoint, margin = 48): SceneViewport {
+    const screen = this.sceneToScreen(viewport, point);
+    const inset = Math.min(margin, viewport.width / 4, viewport.height / 4);
+    const inside =
+      screen.x >= inset
+      && screen.x <= viewport.width - inset
+      && screen.y >= inset
+      && screen.y <= viewport.height - inset;
+    if (inside) {
+      return viewport;
+    }
+
+    return { ...viewport, x: point[0], y: point[1] };
+  }
+
   /** Масштаб вокруг экранной точки. */
   zoomAt(viewport: SceneViewport, screenPoint: { x: number; y: number }, factor: number): SceneViewport {
     const zoom = this.clampZoom(viewport.zoom * factor);

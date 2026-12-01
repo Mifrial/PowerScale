@@ -1,5 +1,6 @@
 import type { GameSceneChangeRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChangeRequest';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
+import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 
 /** Режим работы с фигурами сцены. */
 export type GameSceneActionMode = 'select' | 'move';
@@ -15,6 +16,8 @@ export interface GameSceneWorkspaceHandle {
   reload: () => Promise<void>;
   /** Открыть единый блок участников: добавление, снятие и постановка на поле. */
   openParticipants: () => void;
+  /** Показать ходящего: его этаж, крышу и место в кадре; масштаб не меняет. */
+  followTurn: (key: CombatEntityKey | null) => void;
   /** Текущий режим действий: выделение или перенос фигур. */
   readonly actionMode: GameSceneActionMode;
   /** Перенос доступен только при выделенной фигуре. */

@@ -60,6 +60,7 @@ const exposed: GameSceneWorkspaceHandle = {
   requestStart: () => play.requestSceneStart(),
   reload: () => play.reload(),
   openParticipants,
+  followTurn: (key) => play.followTurn(key),
   get actionMode() {
     return play.actionMode;
   },

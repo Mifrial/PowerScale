@@ -48,6 +48,36 @@ describe('SceneViewportService', () => {
     expect(service.pan(viewport, 100, -50)).toEqual({ x: -50, y: 25, zoom: 2, width: 800, height: 600 });
   });
 
+  it('не двигает вид, если точка уже в кадре', () => {
+    const viewport = { x: 0, y: 0, zoom: 2, width: 800, height: 600 };
+
+    // Точка [0, 0] — центр вида: экран (400, 300).
+    expect(service.reveal(viewport, [0, 0])).toBe(viewport);
+  });
+
+  it('центрирует по точке за краем кадра, не меняя масштаб', () => {
+    const viewport = { x: 0, y: 0, zoom: 2, width: 800, height: 600 };
+
+    const revealed = service.reveal(viewport, [1000, 0]);
+
+    expect(revealed.x).toBe(1000);
+    expect(revealed.y).toBe(0);
+    expect(revealed.zoom).toBe(2);
+    expect(revealed.width).toBe(800);
+    expect(revealed.height).toBe(600);
+  });
+
+  it('центрирует по точке, которая близко к краю, если запас не соблюдён', () => {
+    const viewport = { x: 0, y: 0, zoom: 1, width: 800, height: 600 };
+
+    // Экран x = 380 — в кадре, но ближе к краю, чем запас: край кадра для
+    // запаса 48 пикселей начинается с 48.
+    expect(service.reveal(viewport, [-20, 0])).toBe(viewport);
+
+    // Экран x = 40 — уже внутри запаса.
+    expect(service.reveal(viewport, [-360, 0]).x).toBe(-360);
+  });
+
   it('does not let the board leave the viewport entirely', () => {
     const viewport = service.constrain(
       { x: 100000, y: 100000, zoom: 1, width: 800, height: 600 },

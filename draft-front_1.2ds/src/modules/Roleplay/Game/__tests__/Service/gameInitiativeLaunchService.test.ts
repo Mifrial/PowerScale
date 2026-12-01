@@ -99,6 +99,18 @@ describe('gameInitiativeLaunchService', () => {
     expect(startGameBattle.mock.calls[0]?.[0]).toMatchObject({ sceneId: 42 });
   });
 
+  it('берёт имя из записи порядка, если сервер его прислал', () => {
+    const participants = gameInitiativeLaunchService.participantsOf(
+      [
+        { type: 'npc', id: 8, name: 'Стражник', difficulty: null, roll: null, success: null, rating: null },
+        { type: 'character', id: 10, difficulty: null, roll: null, success: null, rating: null },
+      ],
+      new Map(),
+    );
+
+    expect(participants.map((participant) => participant.name)).toEqual(['Стражник', 'character:10']);
+  });
+
   it('не передаёт сцену, если её нет', async () => {
     const startGameBattle = vi.fn(async (_command: GameLifecycleCommand): Promise<GameLifecycleResult> => {
       gamePhpBattleContext.rememberBattle(7, 1);

@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
@@ -455,6 +455,30 @@ export function useGameScenePlay(
   }
 
   /**
+   * Камера следует за ходящим.
+   *
+   * Показывает этаж фигуры, приподнимает крышу, если фигура стоит на настиле, и
+   * центрирует её, только когда она вне кадра. Масштаб не меняет.
+   */
+  function followTurn(key: CombatEntityKey | null): void {
+    if (key === null) return;
+    const piece = pieces.value.find((item) => rosterService.combatKeys([item])[0] === key);
+    if (piece === undefined || !piece.isPlaced) return;
+    // Скрытую от игроков фигуру камера не выдаёт.
+    if (!canEdit.value && piece.isHidden) return;
+    if (piece.boardId !== null && piece.boardId !== activeBoardId.value) {
+      activeBoardId.value = piece.boardId;
+    }
+    if (piece.surfaceLevel > 0) {
+      roofVisible.value = true;
+    }
+    const boardId = piece.boardId ?? activeBoardId.value;
+    if (boardId === null) return;
+    const point: ScenePoint = [piece.x, piece.y];
+    void nextTick(() => canvas.value?.reveal(boardId, point));
+  }
+
+  /**
    * Правый клик: по ещё не выделенной фигуре — выделить и включить движение без
    * маркера; по карте при выделенной фигуре — поставить/подтвердить точку так же,
    * как левый клик в режиме движения.
@@ -707,6 +731,7 @@ export function useGameScenePlay(
     confirmPhase,
     makeCurrent,
     setActionMode,
+    followTurn,
     onCanvasContext,
     onPieceDragStart,
     onPieceSelected,

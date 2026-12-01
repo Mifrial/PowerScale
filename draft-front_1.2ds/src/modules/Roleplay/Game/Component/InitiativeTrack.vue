@@ -375,6 +375,36 @@ const canPass = computed(() => {
   return membership?.characterOwnerId === user.id;
 });
 
+/**
+ * Дополняет шкалу именами из списков игры.
+ *
+ * Сервер кладёт имя в каждую запись порядка; ключ вместо имени может остаться
+ * у записей, сохранённых до этого. Их и лечим по составу персонажей и НПС.
+ */
+function withParticipantNames(scale: GameInitiative | null): GameInitiative | null {
+  if (scale === null) return null;
+  const names = new Map<string, string>();
+  for (const membership of props.characters) {
+    names.set(`character:${membership.characterId}`, membership.characterName);
+  }
+  for (const npc of props.npcs) {
+    names.set(`npc:${npc.id}`, npc.name);
+  }
+  if (names.size === 0) return scale;
+
+  let healed = false;
+  const participants = scale.participants.map((participant) => {
+    if (participant.name !== participant.id) return participant;
+    const name = names.get(participant.id);
+    if (name === undefined || name === '') return participant;
+    healed = true;
+
+    return { ...participant, name };
+  });
+
+  return healed ? { ...scale, participants } : scale;
+}
+
 async function load(): Promise<void> {
   loading.value = true;
   error.value = null;
@@ -395,7 +425,7 @@ async function load(): Promise<void> {
         .getCommittedActionSessions(props.gameId)
         .catch(() => ({})),
     ]);
-    initiative.value = nextInitiative;
+    initiative.value = withParticipantNames(nextInitiative);
     processSessions.value = nextProcesses;
     pendingEffectsByEntity.value = nextPendingEffects;
     committedSessions.value = nextCommitted;
@@ -589,7 +619,7 @@ async function refillParticipants(keys: string[]): Promise<void> {
 async function onInitiativeSaved(projections: GameRuntimeEntityProjection[], scale?: GameInitiative): Promise<void> {
   emit('runtime-projections', projections);
   if (gamePhpMode.isEnabled() && scale) {
-    initiative.value = scale;
+    initiative.value = withParticipantNames(scale) ?? scale;
     const keys = scale.participants.map((participant) => participant.id);
     emit('participants', keys);
     await props.ensureRuntimeProjections?.(keys);

@@ -304,6 +304,7 @@ final class GameBattleOrder
         return [[
             'type' => $participant['type'],
             'id' => $participant['id'],
+            'name' => $this->nameOf($participant),
             'difficulty' => null,
             'roll' => null,
             'success' => null,

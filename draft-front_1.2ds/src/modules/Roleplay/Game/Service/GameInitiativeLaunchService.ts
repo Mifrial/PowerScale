@@ -98,7 +98,7 @@ export class GameInitiativeLaunchService {
 
       return {
         id: key,
-        name: names.get(key) ?? key,
+        name: names.get(key) ?? entry.name ?? key,
         kind: entry.type,
         entityId: entry.id,
       };

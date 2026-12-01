@@ -37,6 +37,9 @@ import { scenePieceDragService } from '@/modules/Roleplay/Scene/Service/Instance
 import { isSceneRoof } from '@/modules/Roleplay/Scene/Service/SceneHeight';
 import { SCENE_FLOOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FLOOR';
 
+/** Запас от краёв кадра, при котором точка считается видимой. */
+const REVEAL_MARGIN_PX = 48;
+
 const props = withDefaults(
   defineProps<{
     model: SceneRenderModel;
@@ -973,6 +976,30 @@ function zoomBy(factor: number): void {
 }
 
 /**
+ * Показать точку поля, не меняя масштаб.
+ *
+ * Точка — координата поля, а камера живёт в мире корня: сначала переводим её
+ * преобразованием этажа. Если точка уже в кадре (с запасом от краёв), вид не
+ * трогаем — иначе просто центрируем по ней.
+ */
+function reveal(boardId: number, point: ScenePoint): void {
+  if (renderer === null || viewport === null || host.value === null) return;
+  const transform = sceneFloorPlanService.transform(props.model, boardId);
+  const world: ScenePoint = [
+    transform.x + point[0] * transform.scaleX,
+    transform.y + point[1] * transform.scaleY,
+  ];
+  const next = sceneViewportService.reveal(viewport, world, REVEAL_MARGIN_PX);
+  if (next === viewport) {
+    return;
+  }
+
+  viewport = next;
+  renderer.setViewport(viewport);
+  emit('viewport', viewport);
+}
+
+/**
  * Фигура под точкой, которую разрешено тянуть.
  *
  * Точка уже переведена в координаты поля, видимого под курсором: так figure
@@ -1563,7 +1590,7 @@ function localViewport(): SceneViewport | null {
   };
 }
 
-defineExpose({ fit, zoomBy });
+defineExpose({ fit, zoomBy, reveal });
 </script>
 
 <template>

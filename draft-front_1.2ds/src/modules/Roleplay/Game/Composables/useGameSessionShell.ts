@@ -305,6 +305,17 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     })();
   }
 
+  /**
+   * Ход перешёл к другому участнику.
+   *
+   * Чат переключает говорящего, сцена показывает фигуру ходящего: его этаж,
+   * крышу и место в кадре.
+   */
+  function onTurn(participantId: string | null): void {
+    chat.onTurn(participantId);
+    sceneWorkspace.value?.followTurn(participantId as CombatEntityKey | null);
+  }
+
   function toggleRoof(): void {
     sceneWorkspace.value?.toggleRoof();
   }
@@ -375,6 +386,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     moveSceneToFolder,
     startScene,
     onInitiativeLaunched,
+    onTurn,
     onSceneChangeRequest,
     toggleRoof,
     exit,

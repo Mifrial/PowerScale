@@ -51,6 +51,7 @@ function workspace(overrides: Partial<GameSceneWorkspaceHandle> = {}): GameScene
     requestStart: vi.fn(),
     reload: vi.fn().mockResolvedValue(undefined),
     openParticipants: vi.fn(),
+    followTurn: vi.fn(),
     actionMode: 'select',
     canMove: false,
     phase: 'preparing',
