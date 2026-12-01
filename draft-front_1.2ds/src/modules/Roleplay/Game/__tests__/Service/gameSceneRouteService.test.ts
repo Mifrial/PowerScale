@@ -226,4 +226,9 @@ describe('GameSceneRouteService', () => {
     expect(route!.segments.some((segment) => segment.boardId === 2)).toBe(true);
     expect(service.distance(route, 64)).toMatch(/ ипари$/);
   });
+
+  it('считает прямую между точками в тех же единицах, что и маршрут', () => {
+    expect(service.straightDistance([0, 0], [64, 0], 64)).toBe('1 ипари');
+    expect(service.straightDistance([0, 0], [32, 0], 64)).toBe('0.5 ипари');
+  });
 });

@@ -33,6 +33,8 @@ import { resolveLaunchLoad } from '@/modules/Roleplay/Game/Utils/launchLoadState
 import { checkResolutionService } from '@/modules/Roleplay/Rule/init';
 import { spellCastDifficultyService } from '@/modules/Roleplay/Game/Service/Instance/spellCastDifficultyService';
 import { spellCastOptionsService } from '@/modules/Roleplay/Game/Service/Instance/spellCastOptionsService';
+import { spellTargetAvailabilityService } from '@/modules/Roleplay/Game/Service/Instance/spellTargetAvailabilityService';
+import type { SpellTargetKind } from '@/modules/Roleplay/Game/Service/SpellTargetAvailabilityService';
 import { spellCastService } from '@/modules/Roleplay/Game/Service/Instance/spellCastService';
 import { spellCastExecutionService } from '@/modules/Roleplay/Game/Service/Instance/spellCastExecutionService';
 import { attackDamageService } from '@/modules/Roleplay/Game/Service/Instance/attackDamageService';
@@ -115,6 +117,8 @@ const props = defineProps<{
   canEdit: boolean;
   currentUserId: number | null;
   launchContext?: SpellCastLaunchContext | null;
+  /** Тип цели из меню фигуры: окно оставляет только подходящие заклинания. */
+  targetKind?: SpellTargetKind | null;
   initiativeKeys?: string[];
   runtimeProjections?: Record<CombatEntityKey, GameRuntimeEntityProjection>;
   ensureRuntimeProjection?: (entityKey: CombatEntityKey) => Promise<void>;
@@ -138,6 +142,8 @@ let loadGeneration = 0;
 let loadAbort: AbortController | null = null;
 const spendConcentration = ref(0);
 const spellCode = ref('');
+/** Фильтр списка по цели клика: null — показываем все заклинания. */
+const spellTargetFilter = ref<SpellTargetKind | null>(null);
 const sourceKey = ref('');
 const pathCode = ref('');
 const appliedUpgradeCodes = ref<string[]>([]);
@@ -306,13 +312,13 @@ function defaultTouchActionCode(): string {
 
 touchActionCode.value = defaultTouchActionCode();
 
-const spells = computed(() => {
+const allSpells = computed(() => {
   const recorded = spellCastOptionsService.listRecordedSpells(casterVersion.value, props.rules, sourceKey.value);
   const owned = spellCastOptionsService.listOwnedSpells(overview.value, props.rules);
-  const list =
-    selectedPath.value?.recordedCasting === true
-      ? recorded
-      : [...owned, ...recorded.filter((spell) => !owned.some((entry) => entry.ruleCode === spell.ruleCode))];
+  // Список не сужается при смене пути: запись в предмете не должна прятать
+  // изученные заклинания — иначе выбранное «Магическое укрепление» оставляет
+  // в списке только записи и вернуться к остальным можно лишь переоткрытием.
+  const list = [...owned, ...recorded.filter((spell) => !owned.some((entry) => entry.ruleCode === spell.ruleCode))];
   const sustain = chargeSustain.value;
   const spec = sustain ? electrochargeService.chargeSpec(sustain.spellCode, props.rules) : null;
   if (!sustain || !spec) {
@@ -327,6 +333,32 @@ const spells = computed(() => {
     spec,
   );
 });
+/**
+ * Заклинания под цель клика.
+ *
+ * Фильтр нужен только для удобства: крестик рядом с полем снимает его и
+ * возвращает полный список. Без фильтра видны все заклинания листа.
+ */
+const spells = computed(() => {
+  const filter = spellTargetFilter.value;
+  if (filter === null) return allSpells.value;
+
+  return allSpells.value.filter(
+    (spell) =>
+      spellTargetAvailabilityService.targetKindOf(props.rules.find((rule) => rule.code === spell.ruleCode)) === filter,
+  );
+});
+/** Подпись активного фильтра: объясняет, почему список короче. */
+const spellTargetFilterLabel = computed(() => {
+  if (spellTargetFilter.value === 'self') return 'На себя';
+  if (spellTargetFilter.value === 'entity') return 'По цели';
+
+  return '';
+});
+
+function clearSpellTargetFilter(): void {
+  spellTargetFilter.value = null;
+}
 const sources = computed(() => spellCastOptionsService.listSources(casterVersion.value, props.rules, keywords.value));
 const paths = computed(() => spellCastOptionsService.listPaths(casterVersion.value, props.rules));
 function recordCarrierName(key: string): string | null {
@@ -964,6 +996,8 @@ async function loadCastContext(open: boolean): Promise<void> {
   lastMilk.value = false;
   lastAutoFail.value = false;
   showCastOptions.value = false;
+  // Цель клика задаёт стартовый фильтр; крестик рядом с полем его снимает.
+  spellTargetFilter.value = props.targetKind ?? null;
   const keywordTask = keywords.value.length === 0 ? fetchTags().catch(() => undefined) : Promise.resolve();
   const signal = controller.signal;
   try {
@@ -1048,6 +1082,13 @@ watch(
   () => props.open,
   (open) => {
     void loadCastContext(open);
+  },
+);
+
+watch(
+  () => props.targetKind,
+  (kind) => {
+    if (props.open) spellTargetFilter.value = kind ?? null;
   },
 );
 
@@ -2443,7 +2484,7 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
   <v-dialog
     :model-value="open"
     :persistent="Boolean(phpPendingCast)"
-    max-width="520"
+    max-width="600"
     @update:model-value="onDialogOpen"
   >
     <v-card>
@@ -2553,35 +2594,51 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
               :hints="upgradeHints"
               class="mb-3"
             >
-              <v-autocomplete
-                v-model="spellCode"
-                :items="spellItems"
-                item-title="name"
-                item-value="ruleCode"
-                label="Заклинание"
-                density="compact"
-                hide-details
-                single-line
-                auto-select-first
-              >
-                <template #item="{ props: itemProps, item }">
-                  <v-list-item v-bind="itemProps">
-                    <template #append>
-                      <SpellCastSpellRequirementMarks
-                        :power-label="item.raw.powerLabel"
-                        :control-label="item.raw.controlLabel"
-                      />
-                    </template>
-                  </v-list-item>
-                </template>
-                <template #append-inner>
-                  <SpellCastSpellRequirementMarks
-                    v-if="selectedSpellItem"
-                    :power-label="selectedSpellItem.powerLabel"
-                    :control-label="selectedSpellItem.controlLabel"
-                  />
-                </template>
-              </v-autocomplete>
+              <div class="d-flex align-center ga-1">
+                <v-autocomplete
+                  v-model="spellCode"
+                  :items="spellItems"
+                  item-title="name"
+                  item-value="ruleCode"
+                  label="Заклинание"
+                  density="compact"
+                  hide-details
+                  single-line
+                  auto-select-first
+                  class="flex-grow-1"
+                >
+                  <template #item="{ props: itemProps, item }">
+                    <v-list-item v-bind="itemProps">
+                      <template #append>
+                        <SpellCastSpellRequirementMarks
+                          :power-label="item.raw.powerLabel"
+                          :control-label="item.raw.controlLabel"
+                        />
+                      </template>
+                    </v-list-item>
+                  </template>
+                  <template #append-inner>
+                    <SpellCastSpellRequirementMarks
+                      v-if="selectedSpellItem"
+                      :power-label="selectedSpellItem.powerLabel"
+                      :control-label="selectedSpellItem.controlLabel"
+                    />
+                  </template>
+                </v-autocomplete>
+                <v-chip
+                  v-if="spellTargetFilter !== null"
+                  size="small"
+                  variant="tonal"
+                  color="primary"
+                  closable
+                  close-icon="mdi-close"
+                  class="flex-shrink-0"
+                  :title="`Показать все заклинания (сейчас: ${spellTargetFilterLabel})`"
+                  @click:close="clearSpellTargetFilter"
+                >
+                  {{ spellTargetFilterLabel }}
+                </v-chip>
+              </div>
             </SpellCastUpgradeList>
             <div v-if="showCastOptions" class="d-flex ga-2 mb-3">
               <v-select

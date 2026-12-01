@@ -51,6 +51,7 @@ export class GameScenePlayModelService {
     selectedPieceId: number | null,
     selectedPiece: GamePiece | null,
     moveTarget: GameSceneMoveTarget | null,
+    moveLabel: string | null = null,
   ): SceneActor[] {
     const list: SceneActor[] = this.mapper
       .toActors(pieces.map((piece) => this.roster.withDisplayName(piece, characterNames)))
@@ -79,7 +80,7 @@ export class GameScenePlayModelService {
         facing: 0,
         radius: selectedPiece?.radius ?? 16,
         tint: 0xfacc15,
-        label: '',
+        label: moveLabel ?? '',
         ghost: true,
         target: true,
         invalid: moveTarget.invalid,

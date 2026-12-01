@@ -16,9 +16,15 @@ export interface GameCombatPanelActions {
   stopSession: () => Promise<void>;
   openCheckLaunch: () => Promise<void>;
   openNewCheck: () => void;
+  /** Проверка от лица фигуры по цели клика: другой — совместная, сам — одиночная. */
+  openCheckFor: (actorKey: CombatEntityKey, targetKey: CombatEntityKey) => Promise<void>;
   openActionLaunch: () => Promise<void>;
   openAttackLaunch: () => Promise<void>;
+  /** Атака от лица фигуры по цели клика: цель подставляется в окно. */
+  openAttackFor: (actorKey: CombatEntityKey, targetKey: CombatEntityKey) => Promise<void>;
   openSpellLaunch: () => Promise<void>;
+  /** Сотворение от лица фигуры по цели клика. */
+  openSpellFor: (actorKey: CombatEntityKey, targetKey: CombatEntityKey) => Promise<void>;
   openReactionFromMenu: () => void;
   toggleQuickRoll: (entityKey: string, ruleCode: string) => Promise<void>;
   onOpenCard: (entityKey: string) => Promise<void>;

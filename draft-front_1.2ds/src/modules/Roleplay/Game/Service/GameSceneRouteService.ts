@@ -73,6 +73,20 @@ export class GameSceneRouteService {
     return ipari === null ? null : `${Number(ipari.toFixed(1))} ипари`;
   }
 
+  /**
+   * Расстояние по прямой между двумя точками: сцена без маршрута.
+   *
+   * Единицы те же, что у маршрута: длина в единицах сцены переводится
+   * `SceneUnits.toIpari`, иначе при нестандартном разрешении подпись врёт.
+   */
+  straightDistance(from: ScenePoint, to: ScenePoint, resolution: number): string {
+    const units = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const exact = this.units.toIpari(Math.round(units), Math.max(1, resolution));
+    const ipari = exact.base * 2 ** exact.size;
+
+    return `${Number(ipari.toFixed(1))} ипари`;
+  }
+
   /** Уровень навигации, соответствующий уровню поверхности фигуры. */
   private endpoint(endpoint: GameSceneRouteEndpoint, agentRadius: number, model: SceneRenderModel): SceneRoutePoint {
     const result: SceneRoutePoint = {

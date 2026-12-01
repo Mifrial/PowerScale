@@ -71,6 +71,9 @@ import type { GameCombatBridge } from '@/modules/Roleplay/Game/Dto/ChatPanel/Gam
 import { gameChatSpeakerService } from '@/modules/Roleplay/Game/Service/Instance/gameChatSpeakerService';
 import { gamePendingOfferService } from '@/modules/Roleplay/Game/Service/Instance/gamePendingOfferService';
 import { gameCombatRefreshService } from '@/modules/Roleplay/Game/Service/Instance/gameCombatRefreshService';
+import { spellTargetAvailabilityService } from '@/modules/Roleplay/Game/Service/Instance/spellTargetAvailabilityService';
+import type { SpellTargetKind } from '@/modules/Roleplay/Game/Service/SpellTargetAvailabilityService';
+import { useLastTargetsStore } from '@/modules/Roleplay/Game/Store/lastTargets';
 
 /** Загрузка, SSE и боевые действия игровой вкладки: всё состояние вне компонента. */
 export function useGameCombatPanel(props: GameCombatPanelInput) {
@@ -78,6 +81,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
   const store = useGameStore();
   const chatStore = useChatStore();
   const spaceRevision = useSpaceRevision();
+  const lastTargets = useLastTargetsStore();
 
   const chatId = computed(() => props.detail.gameChatId);
   const gameId = computed(() => props.detail.game.id);
@@ -1693,6 +1697,9 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
   });
 
   const checkOpen = ref(false);
+  /** Преднастроенная пара проверки из меню фигуры: цель клика. */
+  const checkInitiatorKey = ref<CombatEntityKey | null>(null);
+  const checkOpponentKey = ref<CombatEntityKey | null>(null);
   const actionOpen = ref(false);
   const actionLaunchHint = ref<ActionLaunchHint | null>(null);
   const attackOpen = ref(false);
@@ -1715,6 +1722,8 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
   });
   const spellCasterKey = ref<CombatEntityKey | null>(null);
   const spellLaunchContext = ref<SpellCastLaunchContext>({ kind: 'free' });
+  /** Кого выбрал клик по фигуре: окно покажет только заклинания этого типа. */
+  const spellTargetKind = ref<SpellTargetKind | null>(null);
   const resumeOffer = ref<CheckOffer | null>(null);
   const hitResumeOffer = ref<CheckOffer | null>(null);
   const hitAttackerKey = ref<CombatEntityKey | null>(null);
@@ -1931,7 +1940,88 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
   function openNewCheck(): void {
     resumeOffer.value = null;
     boundCheckOfferId.value = null;
+    checkInitiatorKey.value = null;
+    checkOpponentKey.value = null;
     checkOpen.value = true;
+  }
+
+  /**
+   * Атака от выбранного лица по конкретной фигуре.
+   *
+   * Цель запоминается в `lastTargets`: окно атаки само подставит её, если она
+   * есть среди доступных целей, и оставит возможность сменить.
+   */
+  async function openAttackFor(actorKey: CombatEntityKey, targetKey: CombatEntityKey): Promise<void> {
+    await loadRuntimeProjections([actorKey]);
+    lastTargets.setTarget(gameId.value, actorKey, targetKey);
+    attackActorKey.value = actorKey;
+    attackOpen.value = true;
+  }
+
+  /** Сотворение от выбранного лица с подстановкой цели клика. */
+  async function openSpellFor(actorKey: CombatEntityKey, targetKey: CombatEntityKey): Promise<void> {
+    await loadRuntimeProjections([actorKey]);
+    lastTargets.setTarget(gameId.value, actorKey, targetKey);
+    spellCasterKey.value = actorKey;
+    spellLaunchContext.value = { kind: 'free' };
+    // Цель клика решает, какие заклинания показывать: на себя — только self,
+    // на другого — целевые и касания.
+    spellTargetKind.value = actorKey === targetKey ? 'self' : 'entity';
+    spellOpen.value = true;
+  }
+
+  /**
+   * Проверка из меню фигуры: по другому — совместная, по себе — одиночная.
+   *
+   * Сброс `resumeOffer`/`boundCheckOfferId` обязателен: иначе окно покажет
+   * ранее привязанное предложение вместо выбранной цели.
+   */
+  async function openCheckFor(actorKey: CombatEntityKey, targetKey: CombatEntityKey): Promise<void> {
+    if (revisionRules.value.length === 0) return;
+    await loadRuntimeProjections([actorKey]);
+    resumeOffer.value = null;
+    boundCheckOfferId.value = null;
+    checkInitiatorKey.value = actorKey;
+    checkOpponentKey.value = targetKey === actorKey ? null : targetKey;
+    checkOpen.value = true;
+  }
+
+  /** Есть ли у действующего лица заклинание под выбранный тип цели. */
+  function canCastSpellAt(casterKey: CombatEntityKey, targetKey: CombatEntityKey): boolean {
+    // Сначала живой лист: проекция может быть частичной и без инвентаря,
+    // а записанные заклинания живут именно в строках предметов.
+    const version =
+      versionOfEntityKey(casterKey) ??
+      runtimeByKey.value[casterKey]?.version ??
+      combatCardModelService.combatCardModel(
+        casterKey,
+        memberships.value,
+        npcs.value,
+        props.canEdit,
+        currentUser.value?.id ?? null,
+        null,
+        runtimeByKey.value[casterKey] ?? null,
+      ).effectiveVersion;
+
+    return spellTargetAvailabilityService.hasSpellForTarget(
+      version,
+      revisionRules.value,
+      casterKey === targetKey ? 'self' : 'entity',
+    );
+  }
+
+  /** Может ли пользователь говорить от лица фигуры: источник речи из чата. */
+  function canActAs(key: string): boolean {
+    return gameChatSpeakerService.canSpeakAsEntity(
+      key,
+      gameChatSpeakerService.buildOptions({
+        user: currentUser.value,
+        memberships: memberships.value,
+        moderationByCharacterId: moderationByCharacterId.value,
+        npcs: npcs.value,
+        canEdit: props.canEdit,
+      }),
+    );
   }
 
   async function openActionLaunch(): Promise<void> {
@@ -1958,6 +2048,8 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     if (resumeOffer.value) dismissedOfferIds.value = new Set([...dismissedOfferIds.value, resumeOffer.value.id]);
     resumeOffer.value = null;
     boundCheckOfferId.value = null;
+    checkInitiatorKey.value = null;
+    checkOpponentKey.value = null;
     checkOpen.value = false;
     void refreshPendingOffers();
   }
@@ -2071,6 +2163,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     if (speakerEntityKey.value) await loadRuntimeProjections([speakerEntityKey.value]);
     spellCasterKey.value = null;
     spellLaunchContext.value = { kind: 'free' };
+    spellTargetKind.value = null;
     spellOpen.value = true;
   }
 
@@ -2078,6 +2171,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     await loadRuntimeProjections([payload.casterKey]);
     spellCasterKey.value = payload.casterKey;
     spellLaunchContext.value = { kind: 'charge_spend', sustainId: payload.sustainId };
+    spellTargetKind.value = null;
     spellOpen.value = true;
   }
 
@@ -2154,6 +2248,8 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     cardOpen,
     cardKey,
     checkOpen,
+    checkInitiatorKey,
+    checkOpponentKey,
     actionOpen,
     attackOpen,
     hitOpen,
@@ -2181,11 +2277,14 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     processActionContext,
     spellCasterKey,
     spellLaunchContext,
+    spellTargetKind,
     ensureSessionForInitiative,
     ensureRuntimeProjection,
     ensureRuntimeProjectionsForInitiative,
     maneuverOptionLabel,
     strikeActorName,
+    canCastSpellAt,
+    canActAs,
     setActiveSpeakerKey,
   }) as unknown as GameCombatPanelModel;
 
@@ -2215,9 +2314,12 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     stopSession,
     openCheckLaunch,
     openNewCheck,
+    openCheckFor,
     openActionLaunch,
     openAttackLaunch,
+    openAttackFor,
     openSpellLaunch,
+    openSpellFor,
     openReactionFromMenu,
     toggleQuickRoll,
     onOpenCard,

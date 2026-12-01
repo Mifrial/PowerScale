@@ -73,6 +73,10 @@ const props = defineProps<{
   currentUserId: number | null;
   activeSpeakerKey: string | null;
   resumeOffer: CheckOffer | null;
+  /** Меню фигуры задаёт инициатора проверки; undefined — обычный запуск. */
+  defaultInitiatorKey?: CombatEntityKey | null;
+  /** Цель клика; null — проверка на себя (соло), undefined — без подстановки. */
+  defaultOpponentKey?: CombatEntityKey | null;
   initiativeKeys?: string[];
   runtimeProjections?: Record<CombatEntityKey, GameRuntimeEntityProjection>;
   ensureRuntimeProjection?: (entityKey: CombatEntityKey) => Promise<void>;
@@ -415,9 +419,24 @@ async function hydrateNew(generation: number): Promise<void> {
   opponentFreeSize.value = defaults.dieFaces;
   const root = checks.value.find((rule) => checkResolutionService.asCheckSpec(rule)?.ordinary_root === true);
   checkCode.value = root?.code ?? checks.value[0]?.code ?? '';
-  initiatorKey.value = speakerEntity.value ?? entityOptions.value[0]?.value ?? null;
-  opponentKey.value = opponentOptions.value[0]?.value ?? null;
+  // Меню фигуры передаёт готовую пару: инициатор — действующее лицо, оппонент — цель.
+  const preferredInitiator =
+    props.defaultInitiatorKey != null && entityOptions.value.some((item) => item.value === props.defaultInitiatorKey)
+      ? props.defaultInitiatorKey
+      : null;
+  initiatorKey.value = preferredInitiator ?? speakerEntity.value ?? entityOptions.value[0]?.value ?? null;
+  const preferredOpponent =
+    props.defaultOpponentKey != null && opponentOptions.value.some((item) => item.value === props.defaultOpponentKey)
+      ? props.defaultOpponentKey
+      : null;
+  opponentKey.value = preferredOpponent ?? opponentOptions.value[0]?.value ?? null;
+  opponentTouched.value = props.defaultOpponentKey != null;
   applyCheckKind();
+  if (props.defaultOpponentKey === null) {
+    if (canSolo.value) launchKind.value = 'solo';
+  } else if (preferredOpponent !== null && preferredOpponent !== initiatorKey.value && canPair.value) {
+    launchKind.value = 'pairwise';
+  }
   await loadChars(initiatorKey.value, initiatorChars);
   if (generation !== loadGeneration) return;
   initiatorUseFree.value = initiatorChars.value.size === 0;

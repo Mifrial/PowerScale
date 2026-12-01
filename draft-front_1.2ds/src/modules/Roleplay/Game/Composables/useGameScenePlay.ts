@@ -5,6 +5,7 @@ import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
 import type { GameRealtimeEvent } from '@/modules/Roleplay/Game/Dto/GameRealtimeEvent';
 import type { GameSceneMoveTarget } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneMoveTarget';
 import type { GameSceneRosterEntry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRosterEntry';
+import type { GameSceneActorSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneActorSummary';
 import type { GameSceneWorkspaceProps } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceProps';
 import type { SceneCanvasHandle } from '@/modules/Roleplay/Game/Dto/Scene/SceneCanvasHandle';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
@@ -88,6 +89,30 @@ export function useGameScenePlay(
   const activeBoard = computed(() => geometry.value?.boards.find((board) => board.id === activeBoardId.value) ?? null);
   const activeBoardName = computed(() => activeBoard.value?.name ?? 'не выбрано');
   const roofElements = computed(() => modelService.roofElements(geometry.value, activeBoardId.value));
+  const isFreeform = computed(() => geometry.value?.battlegroundPolicy === 'freeform');
+  /** Выбранная фигура в терминах боя: по нему открываются действия. */
+  const selectedCombatKey = computed<CombatEntityKey | null>(() => {
+    const piece = selectedPiece.value;
+
+    return piece === null ? null : (rosterService.combatKeys([piece])[0] ?? null);
+  });
+  /**
+   * Расстояние до поставленного силуэта: только во время игры.
+   *
+   * Для freeform берём маршрут; без маршрута и без навигации — прямую между
+   * точками в тех же единицах. Пока маркер не поставлен, подписи нет.
+   */
+  const moveDistanceLabel = computed<string | null>(() => {
+    if (state.value?.status !== 'active') return null;
+    const resolution = geometry.value?.resolution ?? 64;
+    if (moveRoute.value !== null) return routeService.distance(moveRoute.value, resolution);
+    const piece = selectedPiece.value;
+    const target = moveTarget.value;
+    if (piece === null || target === null) return null;
+    if (isFreeform.value || piece.boardId !== target.boardId) return null;
+
+    return routeService.straightDistance([piece.x, piece.y], [target.x, target.y], resolution);
+  });
   const actors = computed(() =>
     modelService.actors(
       pieces.value,
@@ -96,6 +121,7 @@ export function useGameScenePlay(
       selectedPieceId.value,
       selectedPiece.value,
       moveTarget.value,
+      moveDistanceLabel.value,
     ),
   );
   // Фигура в колодце лестницы видна с верхнего этажа — её тоже можно выбрать.
@@ -106,7 +132,6 @@ export function useGameScenePlay(
   const phaseWarnings = computed(() =>
     stateService.phaseWarnings(geometry.value?.elements ?? [], pieces.value, characterNames.value),
   );
-  const isFreeform = computed(() => geometry.value?.battlegroundPolicy === 'freeform');
   const routeDistance = computed(() => routeService.distance(moveRoute.value, geometry.value?.resolution ?? 64));
 
   let stopRealtime: (() => void) | null = null;
@@ -458,7 +483,9 @@ export function useGameScenePlay(
    * Камера следует за ходящим.
    *
    * Показывает этаж фигуры, крышу — только если фигура стоит на ней, и
-   * центрирует её, когда она вне кадра. Масштаб не меняет.
+   * центрирует её, когда она вне кадра. Масштаб не меняет. Неуправляемую
+   * фигуру экран не показывает и не выбирает: игрок не должен попасть в чужой
+   * ход, даже если сервер прислал его ключ.
    */
   function followTurn(key: CombatEntityKey | null): void {
     if (key === null) return;
@@ -466,6 +493,7 @@ export function useGameScenePlay(
     if (piece === undefined || !piece.isPlaced) return;
     // Скрытую от игроков фигуру камера не выдаёт.
     if (!canEdit.value && piece.isHidden) return;
+    if (!piece.canMove) return;
     if (piece.boardId !== null && piece.boardId !== activeBoardId.value) {
       activeBoardId.value = piece.boardId;
     }
@@ -482,6 +510,38 @@ export function useGameScenePlay(
       geometry.value?.resolution ?? 64,
     );
     void nextTick(() => canvas.value?.reveal(boardId, point));
+    selectPieceForControl(piece.id);
+  }
+
+  /**
+   * Выбрать фигуру для управления: двигать и действовать от её лица.
+   *
+   * Права не пересчитываем: `canMove` приходит с сервера. Клик по чужой фигуре
+   * в неактивной сцене не должен включать режим движения — иначе серверный отказ.
+   */
+  function selectPieceForControl(pieceId: number): void {
+    const piece = store.pieces[pieceId];
+    if (piece === undefined || !piece.isPlaced || !piece.canMove) return;
+    selectedPieceId.value = piece.id;
+    if (piece.boardId !== null) activeBoardId.value = piece.boardId;
+    actionMode.value = 'move';
+    clearMoveTarget();
+    actionError.value = null;
+  }
+
+  /** Что известно о фигуре под кликом: имя, адрес боя и доступность выбора. */
+  function describeActor(actorId: number, screen: { clientX: number; clientY: number }): GameSceneActorSummary | null {
+    const piece = store.pieces[actorId];
+    if (piece === undefined || !piece.isPlaced) return null;
+
+    return {
+      pieceId: piece.id,
+      key: rosterService.combatKeys([piece])[0] ?? null,
+      name: rosterService.nameOf(piece, characterNames.value),
+      canSelect: piece.canMove && piece.id !== selectedPieceId.value,
+      clientX: screen.clientX,
+      clientY: screen.clientY,
+    };
   }
 
   /**
@@ -502,10 +562,6 @@ export function useGameScenePlay(
     if (selectedPiece.value === null) return;
     actionMode.value = 'move';
     onMovePoint(point, boardId);
-  }
-
-  function onPieceDragStart(actorId: number): void {
-    selectedPieceId.value = actorId;
   }
 
   /** Выбор из списка участников: показываем зону фигуры и сбрасываем маркер. */
@@ -597,6 +653,11 @@ export function useGameScenePlay(
   function onPieceDrag(actorId: number, point: [number, number], boardId: number): void {
     const piece = store.pieces[actorId];
     if (piece === undefined) return;
+    // Клик без движения выбор не делает: его решает меню или `actorClick`.
+    if (selectedPieceId.value !== actorId) {
+      selectedPieceId.value = actorId;
+      clearMoveTarget();
+    }
     const snapped = snapDragPoint(boardId, point);
     const surfaceLevel = surfaceLevelAt(boardId, snapped);
     const invalid = !isPlacementValid(piece, boardId, snapped, surfaceLevel);
@@ -659,6 +720,16 @@ export function useGameScenePlay(
     actionMode.value = 'select';
     clearMoveTarget();
   });
+  /**
+   * Крыша принадлежит конкретному этажу.
+   *
+   * Переключение на этаж без крыши гасит тумблер: иначе показанная крыша
+   * верхнего этажа накрывает фигуры нижнего, а выключить её было бы нечем —
+   * кнопка видна только там, где крыша есть.
+   */
+  watch(roofElements, (elements) => {
+    if (elements.length === 0) roofVisible.value = false;
+  });
 
   onMounted(() => {
     void boot();
@@ -718,6 +789,8 @@ export function useGameScenePlay(
     moveRoute,
     isFreeform,
     routeDistance,
+    moveDistanceLabel,
+    selectedCombatKey,
     boot,
     reload,
     requestSceneStart,
@@ -738,8 +811,9 @@ export function useGameScenePlay(
     makeCurrent,
     setActionMode,
     followTurn,
+    selectPieceForControl,
+    describeActor,
     onCanvasContext,
-    onPieceDragStart,
     onPieceSelected,
     onMovePoint,
     confirmMove,

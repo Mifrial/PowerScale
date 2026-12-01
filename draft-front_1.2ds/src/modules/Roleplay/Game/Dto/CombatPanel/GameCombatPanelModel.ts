@@ -24,6 +24,7 @@ import type { AttackAction } from '@/modules/Roleplay/Game/Dto/AttackAction';
 import type { ProcessActionContext } from '@/modules/Roleplay/Game/Dto/ProcessActionContext';
 import type { ProcessSession } from '@/modules/Roleplay/Game/Dto/ProcessSession';
 import type { SpellCastLaunchContext } from '@/modules/Roleplay/Game/Dto/Spell/SpellCastLaunchContext';
+import type { SpellTargetKind } from '@/modules/Roleplay/Game/Service/SpellTargetAvailabilityService';
 import type { StrikeManeuverOption } from '@/modules/Roleplay/Game/Service/StrikeManeuverService';
 
 /** Готовые данные боевой панели: шкала инициативы, карточка, статусы и окна диалогов. */
@@ -72,6 +73,9 @@ export interface GameCombatPanelModel {
   cardOpen: boolean;
   cardKey: CombatEntityKey | null;
   checkOpen: boolean;
+  /** Преднастроенная пара проверки из меню фигуры; null — обычный запуск. */
+  checkInitiatorKey: CombatEntityKey | null;
+  checkOpponentKey: CombatEntityKey | null;
   actionOpen: boolean;
   attackOpen: boolean;
   hitOpen: boolean;
@@ -103,11 +107,17 @@ export interface GameCombatPanelModel {
   processActionContext: ProcessActionContext | null;
   spellCasterKey: CombatEntityKey | null;
   spellLaunchContext: SpellCastLaunchContext;
+  /** Тип цели, по которой кликнули: окно фильтрует заклинания под неё. */
+  spellTargetKind: SpellTargetKind | null;
 
   ensureSessionForInitiative: (participantKeys?: CombatEntityKey[]) => Promise<void>;
   ensureRuntimeProjection: (key: CombatEntityKey) => Promise<void>;
   ensureRuntimeProjectionsForInitiative: (keys: string[]) => Promise<void>;
   maneuverOptionLabel: (option: GamePhpStrikeAwaitingOption) => string;
   strikeActorName: (type: string, id: number) => string;
+  /** Есть ли у лица заклинание под цель: себя или другую фигуру. */
+  canCastSpellAt: (casterKey: CombatEntityKey, targetKey: CombatEntityKey) => boolean;
+  /** Можно ли говорить от лица фигуры. */
+  canActAs: (key: string) => boolean;
   setActiveSpeakerKey: (key: string | null) => void;
 }

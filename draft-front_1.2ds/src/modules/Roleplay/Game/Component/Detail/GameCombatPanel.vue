@@ -32,6 +32,7 @@ interface InitiativeTrackHandle {
   removeBattleParticipant: (key: CombatEntityKey) => Promise<boolean>;
   isBattleActive: () => boolean;
   activeScaleKeys: () => CombatEntityKey[];
+  metricsOf: (key: CombatEntityKey) => { exhaustion: number | null; maim: number | null };
 }
 
 const initiativeTrack = ref<InitiativeTrackHandle | null>(null);
@@ -45,6 +46,7 @@ defineExpose({
     (await initiativeTrack.value?.removeBattleParticipant(key)) ?? false,
   isBattleActive: () => initiativeTrack.value?.isBattleActive() ?? false,
   activeScaleKeys: () => initiativeTrack.value?.activeScaleKeys() ?? [],
+  combatMetrics: (key: CombatEntityKey) => initiativeTrack.value?.metricsOf(key) ?? { exhaustion: null, maim: null },
 });
 
 const tokenAsk = useConcentrationTokenAsk();

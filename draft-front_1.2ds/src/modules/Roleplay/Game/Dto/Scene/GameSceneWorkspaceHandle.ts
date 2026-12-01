@@ -1,6 +1,7 @@
 import type { GameSceneChangeRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChangeRequest';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
+import type { GameSceneActorSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneActorSummary';
 
 /** Режим работы с фигурами сцены. */
 export type GameSceneActionMode = 'select' | 'move';
@@ -17,8 +18,14 @@ export interface GameSceneWorkspaceHandle {
   openParticipants: () => void;
   /** Показать ходящего: его этаж, крышу и место в кадре; масштаб не меняет. */
   followTurn: (key: CombatEntityKey | null) => void;
+  /** Выбрать фигуру для управления, если сервер разрешает ей движение. */
+  selectPieceForControl: (pieceId: number) => void;
+  /** Данные фигуры под кликом: для меню действий оболочки. */
+  describeActor: (actorId: number, screen: { clientX: number; clientY: number }) => GameSceneActorSummary | null;
   /** Текущий режим действий: выделение или перенос фигур. */
   readonly actionMode: GameSceneActionMode;
+  /** Выбранная фигура в терминах боя: от неё открываются действия. */
+  readonly selectedCombatKey: CombatEntityKey | null;
   /** Перенос доступен только при выделенной фигуре. */
   readonly canMove: boolean;
   readonly phase: GameScenePhase | null;

@@ -2,8 +2,11 @@
 import { computed, toRef } from 'vue';
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
 import { useGameSessionShell } from '@/modules/Roleplay/Game/Composables/useGameSessionShell';
+import { combatCardModelService } from '@/modules/Roleplay/Game/Service/Instance/combatCardModelService';
+import CombatConditionMarks from '@/modules/Roleplay/Game/Component/CombatConditionMarks.vue';
 import GameChatPanel from '@/modules/Roleplay/Game/Component/Detail/GameChatPanel.vue';
 import GameCombatPanel from '@/modules/Roleplay/Game/Component/Detail/GameCombatPanel.vue';
+import GameSceneActorMenu from '@/modules/Roleplay/Game/Component/Scene/GameSceneActorMenu.vue';
 import GameSceneWorkspace from '@/modules/Roleplay/Game/Component/Scene/GameSceneWorkspace.vue';
 import SessionRail from '@/modules/Roleplay/Game/Component/Session/SessionRail.vue';
 import SessionSceneManager from '@/modules/Roleplay/Game/Component/Session/SessionSceneManager.vue';
@@ -31,6 +34,9 @@ const {
   combatSceneId,
   battleRoster,
   turnName,
+  turnKey,
+  turnMetrics,
+  actorMenu,
   sceneWorkspace,
   managerOpen,
   selectedScene,
@@ -48,6 +54,9 @@ const {
   onInitiativeLaunched,
   onTurn,
   onSceneChangeRequest,
+  onActorClick,
+  onActorMenuSelect,
+  closeActorMenu,
   exit,
   reloadScenes,
 } = useGameSessionShell(gameId, detail);
@@ -68,6 +77,26 @@ const scenePhaseColor = computed(() => {
 const turnBadge = computed(() => scenePhase.value === 'active' && turnName.value !== '');
 const badgeLabel = computed(() => (turnBadge.value ? 'Ходит' : scenePhaseLabel.value));
 const badgeName = computed(() => (turnBadge.value ? turnName.value : (selectedScene.value?.name ?? '')));
+
+/** Карточка ходящего: плашка кликабельна только если она открывается. */
+const turnCardKey = computed(() => (turnBadge.value ? turnKey.value : null));
+const turnCardAvailable = computed(() => {
+  const key = turnCardKey.value;
+  if (key === null) return false;
+
+  return combatCardModelService.combatCardCanEdit(
+    key,
+    combat.model.canEdit,
+    combat.model.currentUserId,
+    combat.model.memberships,
+  );
+});
+
+function openTurnCard(): void {
+  const key = turnCardKey.value;
+  if (key === null || !turnCardAvailable.value) return;
+  void combat.actions.onOpenCard(key);
+}
 </script>
 
 <template>
@@ -101,11 +130,17 @@ const badgeName = computed(() => (turnBadge.value ? turnName.value : (selectedSc
 
       <template #scene>
         <div class="session-scene">
-          <div v-if="selectedScene" class="session-scene__badge">
+          <div
+            v-if="selectedScene"
+            class="session-scene__badge"
+            :class="{ 'session-scene__badge--link': turnCardAvailable }"
+            @click="openTurnCard"
+          >
             <v-chip v-if="badgeLabel" size="x-small" variant="tonal" :color="scenePhaseColor">
               {{ badgeLabel }}
             </v-chip>
             <span class="session-scene__name">{{ badgeName }}</span>
+            <CombatConditionMarks v-if="turnBadge" :exhaustion="turnMetrics.exhaustion" :maim="turnMetrics.maim" />
             <v-chip v-if="previewActive" size="x-small" variant="tonal" color="warning">просмотр</v-chip>
           </div>
 
@@ -125,6 +160,7 @@ const badgeName = computed(() => (turnBadge.value ? turnName.value : (selectedSc
             :battle-roster="battleRoster"
             embedded
             @scene-change-request="onSceneChangeRequest"
+            @actor-click="onActorClick"
           />
           <v-alert v-else-if="!scenesLoading" type="info" variant="tonal" density="compact" class="ma-2">
             Сцена не выбрана.
@@ -150,6 +186,16 @@ const badgeName = computed(() => (turnBadge.value ? turnName.value : (selectedSc
       @save-folders="saveSceneFolders"
       @move-scene="moveSceneToFolder"
       @refresh="reloadScenes"
+    />
+
+    <GameSceneActorMenu
+      :open="actorMenu !== null"
+      :x="actorMenu?.summary.clientX ?? 0"
+      :y="actorMenu?.summary.clientY ?? 0"
+      :title="actorMenu?.summary.name ?? ''"
+      :items="actorMenu?.items ?? []"
+      @select="onActorMenuSelect"
+      @close="closeActorMenu"
     />
   </div>
 </template>
@@ -194,6 +240,16 @@ const badgeName = computed(() => (turnBadge.value ? turnName.value : (selectedSc
   /* Плашка не заслоняет поле: как и кнопки, она приглушена. */
   opacity: 0.75;
   pointer-events: none;
+}
+
+/* Плашка ходящего кликабельна только при доступе к его карточке. */
+.session-scene__badge--link {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.session-scene__badge:hover {
+  opacity: 1;
 }
 
 .session-scene__name {

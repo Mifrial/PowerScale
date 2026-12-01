@@ -8,6 +8,12 @@ export interface FullscreenHandle {
   close(): Promise<void>;
 }
 
+/** Настройки режима: `native: false` оставляет только CSS-оверлей на весь viewport. */
+export interface FullscreenOptions {
+  /** Запрашивать нативный fullscreen браузера; по умолчанию да. */
+  native?: boolean;
+}
+
 /**
  * Полноэкранный режим элемента.
  *
@@ -18,13 +24,21 @@ export interface FullscreenHandle {
  *
  * @param target Элемент для нативного fullscreen.
  * @param onChange Перестройка вида после смены размера.
+ * @param options Нативный запрос можно выключить: CSS-оверлей не прячет
+ *   меню и диалоги, которые живут в `body`.
  */
-export function useFullscreen(target: () => HTMLElement | null, onChange?: () => void): FullscreenHandle {
+export function useFullscreen(
+  target: () => HTMLElement | null,
+  onChange?: () => void,
+  options: FullscreenOptions = {},
+): FullscreenHandle {
+  const native = options.native !== false;
   const full = ref(false);
 
   async function open(): Promise<void> {
     full.value = true;
     onChange?.();
+    if (!native) return;
     try {
       // Не ждём промис: оверлей на весь viewport уже работает.
       void target()
@@ -37,7 +51,7 @@ export function useFullscreen(target: () => HTMLElement | null, onChange?: () =>
 
   async function close(): Promise<void> {
     full.value = false;
-    if (document.fullscreenElement) {
+    if (native && document.fullscreenElement) {
       try {
         await document.exitFullscreen();
       } catch {
@@ -64,7 +78,10 @@ export function useFullscreen(target: () => HTMLElement | null, onChange?: () =>
     onChange?.();
   }
 
-  onMounted(() => document.addEventListener('fullscreenchange', onFullscreenChange));
+  onMounted(() => {
+    if (!native) return;
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+  });
   onBeforeUnmount(() => document.removeEventListener('fullscreenchange', onFullscreenChange));
 
   return { full, toggle, open, close };

@@ -137,6 +137,8 @@ const emit = defineEmits<{
   pieceDrag: [actorId: number, point: ScenePoint, boardId: number];
   pieceDragEnd: [actorId: number, point: ScenePoint, boardId: number];
   pieceDragCancel: [actorId: number];
+  /** Клик по фигуре без перетаскивания: id и экранная точка клика для меню. */
+  actorClick: [actorId: number, screen: { clientX: number; clientY: number }];
   /** ПКМ по холсту: точка и фигура под курсором, если она есть. */
   contextAction: [point: ScenePoint, boardId: number, actorId: number | null];
   level: [level: number];
@@ -988,10 +990,7 @@ function zoomBy(factor: number): void {
 function reveal(boardId: number, point: ScenePoint): void {
   if (renderer === null || viewport === null || host.value === null) return;
   const transform = sceneFloorPlanService.transform(props.model, boardId);
-  const world: ScenePoint = [
-    transform.x + point[0] * transform.scaleX,
-    transform.y + point[1] * transform.scaleY,
-  ];
+  const world: ScenePoint = [transform.x + point[0] * transform.scaleX, transform.y + point[1] * transform.scaleY];
   const next = sceneViewportService.reveal(viewport, world, REVEAL_MARGIN_PX);
   if (next === viewport) {
     return;
@@ -1000,6 +999,24 @@ function reveal(boardId: number, point: ScenePoint): void {
   viewport = next;
   renderer.setViewport(viewport);
   emit('viewport', viewport);
+}
+
+/**
+ * Любая фигура под точкой, включая тех, кем нельзя управлять.
+ *
+ * Нужна для клика по НПС и чужим персонажам: меню действий открывается и для
+ * них. Маркер силуэта (`id < 0`) не фигура, его пропускаем. Скрытость не
+ * проверяем: игровые акторы её не выставляют, а ведущему нужен клик и по
+ * скрытой от игроков фигуре.
+ */
+function actorAt(point: ScenePoint, boardId: number): SceneActor | null {
+  for (const actor of props.actors) {
+    if (actor.id < 0) continue;
+    if ((actor.boardId ?? boardId) !== boardId) continue;
+    if (Math.hypot(point[0] - actor.x, point[1] - actor.y) <= actor.radius) return actor;
+  }
+
+  return null;
 }
 
 /**
@@ -1289,7 +1306,7 @@ function onPointerMove(event: PointerEvent): void {
 
   if (gesture === 'none' && !props.preview && viewport !== null) {
     const target = previewTarget(event);
-    hoveredActorId.value = target === null ? null : (draggableActorAt(target.point, target.boardId)?.id ?? null);
+    hoveredActorId.value = target === null ? null : (actorAt(target.point, target.boardId)?.id ?? null);
   }
 
   if (gesture === 'none' && clickShape() !== null && clickPoints.length > 0) {
@@ -1422,6 +1439,8 @@ function onPointerUp(event: PointerEvent): void {
     if (pieceDragMoved) {
       const target = pieceDragTarget(event);
       if (target !== null) emit('pieceDragEnd', pieceDragId, target.point, target.boardId);
+    } else {
+      emit('actorClick', pieceDragId, { clientX: event.clientX, clientY: event.clientY });
     }
     pieceDragId = null;
     pieceDragBoardId = null;
@@ -1449,16 +1468,21 @@ function onPointerUp(event: PointerEvent): void {
 
   if (gesture === 'pan' && !props.interactive && !panMoved && viewport !== null) {
     const target = previewTarget(event);
-    // Выделение элемента живёт на активном поле: клик по другому этажу не
-    // должен выбирать то, что на активном оказалось под той же точкой экрана.
-    if (props.pickElements && target !== null && target.boardId === props.model.activeBoardId) {
-      const hit = hitAt(screenPointOf(event));
-      applySelection(hit === null ? [] : [hit.id]);
-    }
+    const actor = target === null ? null : actorAt(target.point, target.boardId);
+    if (target !== null && actor !== null) {
+      emit('actorClick', actor.id, { clientX: event.clientX, clientY: event.clientY });
+    } else {
+      // Выделение элемента живёт на активном поле: клик по другому этажу не
+      // должен выбирать то, что на активном оказалось под той же точкой экрана.
+      if (props.pickElements && target !== null && target.boardId === props.model.activeBoardId) {
+        const hit = hitAt(screenPointOf(event));
+        applySelection(hit === null ? [] : [hit.id]);
+      }
 
-    if (target !== null) {
-      const at = screenPointOf(event);
-      emit('point', target.point, event.altKey, [at.x, at.y], target.boardId);
+      if (target !== null) {
+        const at = screenPointOf(event);
+        emit('point', target.point, event.altKey, [at.x, at.y], target.boardId);
+      }
     }
   }
 

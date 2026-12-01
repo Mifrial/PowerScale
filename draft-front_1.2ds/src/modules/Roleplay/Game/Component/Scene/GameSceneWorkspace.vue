@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { defineAsyncComponent, reactive, ref } from 'vue';
+import { defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
 import type { GameSceneChangeRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChangeRequest';
+import type { GameSceneActorSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneActorSummary';
 import type { GameSceneWorkspaceProps } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceProps';
 import type {
   GameSceneActionMode,
@@ -23,6 +24,8 @@ const props = defineProps<GameSceneWorkspaceProps>();
 
 const emit = defineEmits<{
   sceneChangeRequest: [request: GameSceneChangeRequest];
+  /** Клик по фигуре в игре: оболочка решает, открыть меню или выбрать. */
+  actorClick: [summary: GameSceneActorSummary];
 }>();
 
 /** Внешний рейл вызывает этот метод через ref, чтобы переключить локацию. */
@@ -61,8 +64,13 @@ const exposed: GameSceneWorkspaceHandle = {
   reload: () => play.reload(),
   openParticipants,
   followTurn: (key) => play.followTurn(key),
+  selectPieceForControl: (pieceId) => play.selectPieceForControl(pieceId),
+  describeActor: (actorId, screen) => play.describeActor(actorId, screen),
   get actionMode() {
     return play.actionMode;
+  },
+  get selectedCombatKey() {
+    return play.selectedCombatKey;
   },
   get canMove() {
     return play.selectedPiece !== null;
@@ -83,13 +91,43 @@ const play = reactive(useGameScenePlay(props));
 const openPanels = ref<string[]>(['actions', 'scene', 'participants']);
 /** Карта на весь экран: разворачиваем сам просмотр, а не всю оболочку. */
 const viewer = ref<HTMLElement | null>(null);
-const { full: mapFull, toggle: toggleViewerFullscreen } = useFullscreen(() => viewer.value);
+// Только CSS-оверлей: нативный fullscreen скрыл бы меню и диалоги, которые живут в `body`.
+const {
+  full: mapFull,
+  toggle: toggleViewerFullscreen,
+  close: closeViewerFullscreen,
+} = useFullscreen(() => viewer.value, undefined, { native: false });
 
 /** После разворота вписываем поле в новый размер; при выходе вид не трогаем. */
 async function toggleMapFullscreen(): Promise<void> {
   const expanding = !mapFull.value;
   await toggleViewerFullscreen();
   if (expanding) window.requestAnimationFrame(() => play.canvas?.fit());
+}
+
+/** Esc снимает полноэкранную карту, если сверху нет диалога или меню. */
+function onViewerKeydown(event: KeyboardEvent): void {
+  if (!mapFull.value || event.key !== 'Escape') return;
+  if (document.querySelector('.v-overlay--active, [data-scene-actor-menu]') !== null) return;
+  void closeViewerFullscreen();
+}
+
+onMounted(() => window.addEventListener('keydown', onViewerKeydown));
+onBeforeUnmount(() => window.removeEventListener('keydown', onViewerKeydown));
+
+/**
+ * Клик по фигуре: в игре оболочка открывает меню, вне игры — выбирает фигуру.
+ *
+ * В `active` клик сам по себе не выбирает: выбор — отдельный пункт меню.
+ */
+function onActorClick(actorId: number, screen: { clientX: number; clientY: number }): void {
+  if (props.embedded && play.state?.status === 'active') {
+    const summary = play.describeActor(actorId, screen);
+    if (summary !== null) emit('actorClick', summary);
+
+    return;
+  }
+  play.selectPieceForControl(actorId);
 }
 
 function setCanvas(value: unknown): void {
@@ -150,7 +188,7 @@ function setCanvas(value: unknown): void {
             :roofs-hidden="!play.roofVisible"
             :legend="!props.embedded"
             @context-action="play.onCanvasContext"
-            @piece-drag-start="play.onPieceDragStart"
+            @actor-click="onActorClick"
             @piece-drag="play.onPieceDrag"
             @piece-drag-end="play.onPieceDragEnd"
             @piece-drag-cancel="play.clearDragPreview"
@@ -435,7 +473,8 @@ function setCanvas(value: unknown): void {
 .scene-viewer.scene-viewer--full {
   position: fixed;
   inset: 0;
-  z-index: 4000;
+  /* Ниже стека Vuetify (диалоги от 2000): меню и окна остаются поверх карты. */
+  z-index: 1900;
   width: auto;
   height: 100dvh;
   max-height: none;

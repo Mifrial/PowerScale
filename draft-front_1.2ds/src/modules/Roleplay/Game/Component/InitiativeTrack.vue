@@ -16,6 +16,7 @@ import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import { magicPathSpecService } from '@/modules/Roleplay/Rule/init';
 import type { Mechanic } from '@/modules/Roleplay/Mechanic/Dto/Mechanic';
 import InitiativeDialog from '@/modules/Roleplay/Game/Component/InitiativeDialog.vue';
+import CombatConditionMarks from '@/modules/Roleplay/Game/Component/CombatConditionMarks.vue';
 import type { ChatMessage } from '@/modules/Messages/Chat/Dto/ChatMessage';
 import type { GameCombatOverlay } from '@/modules/Roleplay/Game/Dto/GameCombatOverlay';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
@@ -249,6 +250,14 @@ function activeScaleKeys(): CombatEntityKey[] {
   return scale.participants.map((participant) => participant.id as CombatEntityKey);
 }
 
+/** Метрики участника для плашки хода: те же значения, что в строке шкалы. */
+function metricsOf(key: CombatEntityKey): { exhaustion: number | null; maim: number | null } {
+  return {
+    exhaustion: exhaustionByEntity.value.get(key) ?? null,
+    maim: maimByEntity.value.get(key) ?? null,
+  };
+}
+
 defineExpose({
   openDialog,
   openJoinDialog,
@@ -256,6 +265,7 @@ defineExpose({
   removeBattleParticipant,
   isBattleActive,
   activeScaleKeys,
+  metricsOf,
 });
 
 const waitDialogOpen = ref(false);
@@ -1380,20 +1390,10 @@ function kindIcon(kind: 'character' | 'npc'): string {
                 >
                   {{ actionPointsByEntity.get(participant.id) }} ОД
                 </span>
-                <span
-                  v-if="exhaustionByEntity.has(participant.id)"
-                  class="initiative-track__exhaustion"
-                  :title="`Истощение: ${exhaustionByEntity.get(participant.id)}`"
-                >
-                  {{ exhaustionByEntity.get(participant.id) }}
-                </span>
-                <span
-                  v-if="maimByEntity.has(participant.id)"
-                  class="initiative-track__maim"
-                  :title="`Увечья: ${maimByEntity.get(participant.id)}`"
-                >
-                  {{ maimByEntity.get(participant.id) }}
-                </span>
+                <CombatConditionMarks
+                  :exhaustion="exhaustionByEntity.get(participant.id) ?? null"
+                  :maim="maimByEntity.get(participant.id) ?? null"
+                />
               </span>
             </div>
           </div>
@@ -1610,34 +1610,6 @@ function kindIcon(kind: 'character' | 'npc'): string {
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
-}
-.initiative-track__exhaustion {
-  min-width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 1px solid rgb(var(--v-theme-warning));
-  color: rgb(var(--v-theme-warning));
-  font-size: 11px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 4px;
-  flex-shrink: 0;
-}
-.initiative-track__maim {
-  min-width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 1px solid rgb(var(--v-theme-error));
-  color: rgb(var(--v-theme-error));
-  font-size: 11px;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 4px;
-  flex-shrink: 0;
 }
 .initiative-track__actions {
   display: flex;

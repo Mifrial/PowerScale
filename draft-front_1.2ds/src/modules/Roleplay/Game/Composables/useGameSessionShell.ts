@@ -9,8 +9,16 @@ import { useGameCombatPanel } from '@/modules/Roleplay/Game/Composables/useGameC
 import { useGameChatPanel } from '@/modules/Roleplay/Game/Composables/useGameChatPanel';
 import { useGameSessionCommands } from '@/modules/Roleplay/Game/Composables/useGameSessionCommands';
 import { useGameSessionPanels } from '@/modules/Roleplay/Game/Composables/useGameSessionPanels';
+import { combatCardModelService } from '@/modules/Roleplay/Game/Service/Instance/combatCardModelService';
+import { gameSceneActorMenuService } from '@/modules/Roleplay/Game/Service/Instance/gameSceneActorMenuService';
+import type {
+  GameSceneActorMenuCode,
+  GameSceneActorMenuItem,
+} from '@/modules/Roleplay/Game/Service/GameSceneActorMenuService';
+import { checkLaunchService } from '@/modules/Roleplay/Rule/init';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
+import type { GameSceneActorSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneActorSummary';
 import type { GameSceneBattleRosterBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneBattleRosterBridge';
 import type { GameSceneFolder } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFolder';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
@@ -28,6 +36,15 @@ export interface GameCombatPanelHandle {
   isBattleActive: () => boolean;
   /** Ключи идущей шкалы: их не предлагаем повторно. */
   activeScaleKeys: () => CombatEntityKey[];
+  /** Истощение и увечья участника: для плашки хода. */
+  combatMetrics: (key: CombatEntityKey) => { exhaustion: number | null; maim: number | null };
+}
+
+/** Открытое меню действий по фигуре: цель, действующее лицо и готовые пункты. */
+interface GameSceneActorMenuState {
+  summary: GameSceneActorSummary;
+  actingKey: CombatEntityKey | null;
+  items: GameSceneActorMenuItem[];
 }
 
 /** Класс на <html>: у полноэкранной оболочки не должно быть полосы прокрутки. */
@@ -90,6 +107,16 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
 
     return combat.model.strikeActorName(kind, id);
   });
+  /** Метки ходящего для плашки: пустые, пока бой не загрузил шкалу. */
+  const turnMetrics = computed<{ exhaustion: number | null; maim: number | null }>(() => {
+    const key = turnKey.value;
+    if (key === null) return { exhaustion: null, maim: null };
+
+    return combatPanel.value?.combatMetrics(key) ?? { exhaustion: null, maim: null };
+  });
+  const actorMenu = ref<GameSceneActorMenuState | null>(null);
+  /** Защита от гонки: меню открывает последний клик, а не самый медленный запрос листа. */
+  let actorMenuSequence = 0;
   const currentScene = computed(() => scenes.value.find((scene) => scene.isCurrent) ?? null);
   const previewActive = computed(
     () => previewSceneId.value !== null && previewSceneId.value !== currentScene.value?.id,
@@ -339,6 +366,92 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     if (request.sceneId !== sceneId.value) sceneId.value = request.sceneId;
   }
 
+  /**
+   * От лица кого действуем: активный собеседник, затем ходящий, затем выбранный.
+   *
+   * Выбор фигуры и смена хода переводят собеседника, поэтому порядок совпадает
+   * с тем, кого игрок видит действующим.
+   */
+  const actingActorKey = computed<CombatEntityKey | null>(() => {
+    const speaker = combat.model.activeSpeakerKey;
+    if (speaker !== null && speaker !== 'gm') return speaker as CombatEntityKey;
+
+    return turnKey.value ?? sceneWorkspace.value?.selectedCombatKey ?? null;
+  });
+
+  /** Есть ли запускаемая проверка нужного режима: совместная или одиночная. */
+  function canLaunchCheck(mode: 'solo' | 'pairwise'): boolean {
+    return checkLaunchService
+      .launchableChecks(combat.model.revisionRules)
+      .some((rule) =>
+        mode === 'pairwise' ? checkLaunchService.checkAllowsPairwise(rule) : checkLaunchService.checkAllowsSolo(rule),
+      );
+  }
+
+  /** Клик по фигуре в игре: собираем меню под курсором, если есть что предложить. */
+  async function onActorClick(summary: GameSceneActorSummary): Promise<void> {
+    const actorKey = actingActorKey.value;
+    // Действовать можно только от доступного лица: ведущий — от любого, игрок — от своего.
+    const canAct = actorKey !== null && (combat.model.canEdit || combat.model.canActAs(actorKey));
+    const actingKey = canAct ? actorKey : null;
+    const targetKey = summary.key;
+    // Записанные заклинания живут в полном листе: без проекции меню решит,
+    // что заклинаний на себя нет, хотя они есть в предмете-носителе.
+    const sequence = ++actorMenuSequence;
+    await Promise.all(
+      [actingKey, targetKey]
+        .filter((key): key is CombatEntityKey => key !== null)
+        .map((key) => combat.model.ensureRuntimeProjection(key).catch(() => undefined)),
+    );
+    if (sequence !== actorMenuSequence) return;
+    const items = gameSceneActorMenuService.items({
+      canSelect: summary.canSelect,
+      canOpenCard:
+        targetKey !== null &&
+        combatCardModelService.combatCardCanEdit(
+          targetKey,
+          combat.model.canEdit,
+          combat.model.currentUserId,
+          combat.model.memberships,
+        ),
+      actingKey,
+      targetKey,
+      canPairwiseCheck: canLaunchCheck('pairwise'),
+      canSoloCheck: canLaunchCheck('solo'),
+      canCastSpell: targetKey !== null && actingKey !== null && combat.model.canCastSpellAt(actingKey, targetKey),
+    });
+    actorMenu.value = items.length === 0 ? null : { summary, actingKey, items };
+  }
+
+  function closeActorMenu(): void {
+    actorMenu.value = null;
+  }
+
+  /** Пункт меню: закрываем меню и открываем окно с уже подставленной целью. */
+  function onActorMenuSelect(code: GameSceneActorMenuCode): void {
+    const menu = actorMenu.value;
+    actorMenu.value = null;
+    if (menu === null) return;
+    const target = menu.summary.key;
+    switch (code) {
+      case 'select':
+        sceneWorkspace.value?.selectPieceForControl(menu.summary.pieceId);
+        break;
+      case 'card':
+        if (target !== null) void combat.actions.onOpenCard(target);
+        break;
+      case 'attack':
+        if (menu.actingKey !== null && target !== null) void combat.actions.openAttackFor(menu.actingKey, target);
+        break;
+      case 'spell':
+        if (menu.actingKey !== null && target !== null) void combat.actions.openSpellFor(menu.actingKey, target);
+        break;
+      case 'check':
+        if (menu.actingKey !== null && target !== null) void combat.actions.openCheckFor(menu.actingKey, target);
+        break;
+    }
+  }
+
   onMounted(() => {
     document.documentElement.classList.add(SESSION_ROOT_CLASS);
   });
@@ -390,7 +503,10 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     previewSceneId,
     combatSceneId,
     battleRoster,
+    turnKey,
     turnName,
+    turnMetrics,
+    actorMenu,
     scenesLoading,
     scenesBusy,
     scenesError,
@@ -412,6 +528,9 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     onInitiativeLaunched,
     onTurn,
     onSceneChangeRequest,
+    onActorClick,
+    onActorMenuSelect,
+    closeActorMenu,
     exit,
     reloadScenes: loadScenes,
   };
