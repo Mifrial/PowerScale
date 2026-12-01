@@ -47,6 +47,11 @@ final class MapTable extends SmartTableDefinition
             new StringField('name', $required, 255),
             new TextField('description', $required),
             new StringField('visibility', FieldSettings::fromOptions(['required' => true, 'default' => 'private']), 16),
+            new StringField(
+                'folder_code',
+                FieldSettings::fromOptions(['required' => true, 'default' => '', 'indexed' => true]),
+                64,
+            ),
             new IntField('fill_opacity', FieldSettings::fromOptions([
                 'required' => true,
                 'default' => 55,

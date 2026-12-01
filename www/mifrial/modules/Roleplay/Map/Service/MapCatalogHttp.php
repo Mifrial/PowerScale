@@ -47,6 +47,7 @@ final class MapCatalogHttp
             $input->offset,
             $input->q->isPresent() ? $input->q->getValue() : null,
             $input->ownerId->isPresent() ? $input->ownerId->getValue() : null,
+            $input->folderCode->isPresent() ? $input->folderCode->getValue() : null,
             $input->isArchived->isPresent() && $input->isArchived->getValue() === true,
         );
         $items = [];

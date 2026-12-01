@@ -6,8 +6,30 @@ export const routes: RouteRecordRaw[] = [
     name: 'Maps',
     component: () => import('@/modules/Roleplay/Map/Page/MapsListPage.vue'),
     meta: {
-      title: 'Карты',
+      title: 'Моя библиотека карт',
       crumb: () => [{ title: 'Карты', to: '/maps' }],
+    },
+  },
+  {
+    path: 'maps/libraries',
+    name: 'MapLibraries',
+    component: () => import('@/modules/Roleplay/Map/Page/MapLibrariesPage.vue'),
+    meta: {
+      title: 'Библиотеки карт',
+      crumb: () => [{ title: 'Карты', to: '/maps' }, { title: 'Библиотеки' }],
+    },
+  },
+  {
+    path: 'maps/library/:ownerId',
+    name: 'MapLibrary',
+    component: () => import('@/modules/Roleplay/Map/Page/MapLibraryPage.vue'),
+    meta: {
+      title: 'Библиотека карт',
+      crumb: (to) => [
+        { title: 'Карты', to: '/maps' },
+        { title: 'Библиотеки', to: '/maps/libraries' },
+        { title: `Библиотека #${to.params.ownerId ?? ''}` },
+      ],
     },
   },
   {

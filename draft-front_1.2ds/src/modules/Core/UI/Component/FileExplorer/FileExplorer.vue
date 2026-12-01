@@ -307,7 +307,16 @@ function onRootDrop(event: DragEvent, code: string | null): void {
           <v-icon v-if="canWrite && canDragFolders" class="file-row__handle">mdi-drag-vertical</v-icon>
           <v-icon :icon="folder.icon || 'mdi-folder'" />
         </template>
-        <v-list-item-title>{{ folder.name }}</v-list-item-title>
+        <v-list-item-title>
+          {{ folder.name }}
+          <v-icon
+            v-if="folder.badge"
+            :icon="folder.badge"
+            :title="folder.badgeTitle"
+            size="14"
+            class="ml-1 text-medium-emphasis"
+          />
+        </v-list-item-title>
         <v-list-item-subtitle>{{ folder.countLabel }}</v-list-item-subtitle>
         <template #append>
           <v-btn

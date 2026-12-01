@@ -14,10 +14,13 @@ use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Core\SmartTable\Service\SmartTableTransactionRunner;
 use Mifrial\Core\User\Interface\Container\IUserContainer;
 use Mifrial\Core\User\Interface\Service\IUserAccess;
+use Mifrial\Core\User\Interface\Service\IUserAccounts;
 use Mifrial\Roleplay\Map\Interface\Container\IMapContainer;
 use Mifrial\Roleplay\Map\Repository\MapAreaGroupRepository;
 use Mifrial\Roleplay\Map\Repository\MapAreaRepository;
 use Mifrial\Roleplay\Map\Repository\MapAreaShapeRepository;
+use Mifrial\Roleplay\Map\Repository\MapFolderRepository;
+use Mifrial\Roleplay\Map\Repository\MapLibraryRepository;
 use Mifrial\Roleplay\Map\Repository\MapLineRepository;
 use Mifrial\Roleplay\Map\Repository\MapNodeRepository;
 use Mifrial\Roleplay\Map\Repository\MapPlacementRepository;
@@ -25,6 +28,8 @@ use Mifrial\Roleplay\Map\Repository\MapRepository;
 use Mifrial\Roleplay\Map\Repository\MapVariantRepository;
 use Mifrial\Roleplay\Map\Table\MapAreaGroupTable;
 use Mifrial\Roleplay\Map\Table\MapAreaTable;
+use Mifrial\Roleplay\Map\Table\MapFolderTable;
+use Mifrial\Roleplay\Map\Table\MapLibraryTable;
 use Mifrial\Roleplay\Map\Table\MapNodeTable;
 use Mifrial\Roleplay\Map\Table\MapTable;
 use Mifrial\Roleplay\Map\Table\MapVariantAreaTable;
@@ -87,6 +92,25 @@ final class MapPortFactory
     }
 
     /**
+     * HTTP библиотеки карт.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return MapLibraryHttp Сценарий.
+     */
+    public function createLibraryHttp(IServiceLocator $serviceLocator): MapLibraryHttp
+    {
+        return new MapLibraryHttp(
+            $this->accessService($serviceLocator),
+            $this->getLibraryAccess($serviceLocator),
+            $this->getLibraryService($serviceLocator),
+            $this->getMapFolders($serviceLocator),
+            $this->mapRepository($serviceLocator),
+            $this->viewAssembler($serviceLocator),
+        );
+    }
+
+    /**
      * HTTP каталога из контейнера.
      *
      * @param IServiceLocator $serviceLocator Каталог.
@@ -144,6 +168,25 @@ final class MapPortFactory
     }
 
     /**
+     * HTTP библиотеки из контейнера.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return MapLibraryHttp Сценарий.
+     *
+     * @throws KernelException Если порт неверного типа.
+     */
+    public function fromLibraryContainer(IServiceLocator $serviceLocator): MapLibraryHttp
+    {
+        $service = $serviceLocator->get(IMapContainer::class)->get(MapLibraryHttp::class);
+        if (!$service instanceof MapLibraryHttp) {
+            throw new KernelException('PORT_TYPE', 'Map library HTTP has a wrong type');
+        }
+
+        return $service;
+    }
+
+    /**
      * Доступ.
      *
      * @param IServiceLocator $serviceLocator Каталог.
@@ -155,6 +198,7 @@ final class MapPortFactory
         return new MapAccessService(
             $this->userAccess($serviceLocator),
             $this->mapRepository($serviceLocator),
+            $this->getLibraryAccess($serviceLocator),
         );
     }
 
@@ -182,6 +226,8 @@ final class MapPortFactory
         return new MapCatalogService(
             $this->mapRepository($serviceLocator),
             $this->accessService($serviceLocator),
+            $this->getLibraryAccess($serviceLocator),
+            $this->getLibraryService($serviceLocator),
         );
     }
 
@@ -200,6 +246,7 @@ final class MapPortFactory
             $this->saveWriter($serviceLocator),
             $this->transactionRunner($serviceLocator),
             $this->detailService($serviceLocator),
+            $this->getMapFolders($serviceLocator),
         );
     }
 
@@ -371,6 +418,58 @@ final class MapPortFactory
     }
 
     /**
+     * Доступ к библиотекам.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return MapLibraryAccess Сервис.
+     */
+    private function getLibraryAccess(IServiceLocator $serviceLocator): MapLibraryAccess
+    {
+        return new MapLibraryAccess(
+            $this->getMapLibraryRepository($serviceLocator),
+            $this->getMapFolderRepository($serviceLocator),
+        );
+    }
+
+    /**
+     * Библиотеки карт.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return MapLibraryService Сервис.
+     */
+    private function getLibraryService(IServiceLocator $serviceLocator): MapLibraryService
+    {
+        return new MapLibraryService(
+            $this->getMapLibraryRepository($serviceLocator),
+            $this->getLibraryAccess($serviceLocator),
+            $this->mapRepository($serviceLocator),
+            $this->getUserAccounts($serviceLocator),
+        );
+    }
+
+    /**
+     * Папки библиотеки.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return MapFolders Сервис.
+     */
+    private function getMapFolders(IServiceLocator $serviceLocator): MapFolders
+    {
+        $normalizer = new MapFolderNormalizer();
+
+        return new MapFolders(
+            $this->getMapFolderRepository($serviceLocator),
+            new MapFolderTreeValidator($normalizer),
+            $normalizer,
+            $this->smartTableGateway($serviceLocator),
+            $this->getLibraryService($serviceLocator),
+        );
+    }
+
+    /**
      * Карты.
      *
      * @param IServiceLocator $serviceLocator Каталог.
@@ -382,6 +481,51 @@ final class MapPortFactory
         return new MapRepository(
             $this->smartTableGateway($serviceLocator)->open(MapTable::class)->records(),
         );
+    }
+
+    /**
+     * Библиотеки.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return MapLibraryRepository Строки.
+     */
+    private function getMapLibraryRepository(IServiceLocator $serviceLocator): MapLibraryRepository
+    {
+        return new MapLibraryRepository(
+            $this->smartTableGateway($serviceLocator)->open(MapLibraryTable::class)->records(),
+        );
+    }
+
+    /**
+     * Папки.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return MapFolderRepository Строки.
+     */
+    private function getMapFolderRepository(IServiceLocator $serviceLocator): MapFolderRepository
+    {
+        return new MapFolderRepository($this->smartTableGateway($serviceLocator));
+    }
+
+    /**
+     * Профили пользователей.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return IUserAccounts Порт.
+     *
+     * @throws KernelException Если порт неверного типа.
+     */
+    private function getUserAccounts(IServiceLocator $serviceLocator): IUserAccounts
+    {
+        $accounts = $serviceLocator->get(IUserContainer::class)->get(IUserAccounts::class);
+        if (!$accounts instanceof IUserAccounts) {
+            throw new KernelException('PORT_TYPE', 'Map requires IUserAccounts');
+        }
+
+        return $accounts;
     }
 
     /**

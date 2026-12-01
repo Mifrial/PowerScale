@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Map\Setup;
 
 use Mifrial\Core\Kernel\Interface\Service\IModuleSetup;
 use Mifrial\Core\Kernel\Interface\Service\ISetupStep;
+use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Core\SmartTable\Table\SmartTableDefinition;
 use Mifrial\Roleplay\Map\Schema\MapSchema;
 
@@ -14,6 +15,18 @@ use Mifrial\Roleplay\Map\Schema\MapSchema;
  */
 final class MapModuleSetup implements IModuleSetup
 {
+    /**
+     * Создаёт setup.
+     *
+     * @param ISmartTableGateway $smartTableGateway Шлюз таблиц.
+     *
+     * @return void
+     */
+    public function __construct(
+        private readonly ISmartTableGateway $smartTableGateway,
+    ) {
+    }
+
     /**
      * Возвращает карты модуля.
      *
@@ -25,12 +38,14 @@ final class MapModuleSetup implements IModuleSetup
     }
 
     /**
-     * Данных для досева нет.
+     * Возвращает шаги данных.
      *
-     * @return array<int, ISetupStep> Пустой список.
+     * @return array<int, ISetupStep> Шаги.
      */
     public function getDataSteps(): array
     {
-        return [];
+        return [
+            new BackfillMapLibrariesStep($this->smartTableGateway),
+        ];
     }
 }

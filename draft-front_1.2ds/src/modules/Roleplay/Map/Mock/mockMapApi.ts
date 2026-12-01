@@ -7,4 +7,9 @@ export const mockMapApi: IMapApi = {
   save: mock.mockSaveMap,
   archive: mock.mockArchiveMap,
   route: mock.mockRouteMap,
+  getLibrary: mock.mockGetMapLibrary,
+  saveLibrary: mock.mockSaveMapLibrary,
+  findLibraries: mock.mockFindMapLibraries,
+  saveFolders: mock.mockSaveMapFolders,
+  moveToFolder: mock.mockMoveMapToFolder,
 };

@@ -15,6 +15,7 @@ function detail(overrides: Partial<MapDetail> = {}): MapDetail {
     name: 'Аустан',
     description: '',
     visibility: 'private',
+    folderCode: '',
     fillOpacity: 55,
     isArchived: false,
     version: 1,
@@ -70,6 +71,11 @@ const api: IMapApi = {
   },
   archive: () => Promise.resolve(),
   route: () => Promise.reject(new Error('unused')),
+  getLibrary: () => Promise.reject(new Error('unused')),
+  saveLibrary: () => Promise.reject(new Error('unused')),
+  findLibraries: () => Promise.reject(new Error('unused')),
+  saveFolders: () => Promise.reject(new Error('unused')),
+  moveToFolder: () => Promise.reject(new Error('unused')),
 };
 
 describe('useMapDraft', () => {

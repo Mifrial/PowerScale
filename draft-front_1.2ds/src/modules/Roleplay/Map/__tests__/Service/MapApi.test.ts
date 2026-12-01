@@ -127,4 +127,55 @@ describe('MapApi', () => {
 
     await expect(api.get(1)).rejects.toBeInstanceOf(MapApiError);
   });
+
+  it('sends library filters and folderCode', async () => {
+    const { engine, calls } = fakeEngine({ success: true, data: { items: [], total: 0 } });
+    const api = new MapApi(engine);
+
+    await api.findPage({ limit: 20, offset: 0, ownerId: 7, folderCode: 'cities' });
+    await api.getLibrary({ ownerId: 7, q: 'порт', isArchived: true });
+    await api.moveToFolder(5, 'ports');
+
+    expect(calls[0].payload).toEqual({ limit: 20, offset: 0, ownerId: 7, folderCode: 'cities' });
+    expect(calls[1]).toEqual({
+      action: 'map.getLibrary',
+      payload: { ownerId: 7, q: 'порт', isArchived: true },
+    });
+    expect(calls[2]).toEqual({ action: 'map.moveToFolder', payload: { id: 5, folderCode: 'ports' } });
+  });
+
+  it('sends library settings, folder tree and catalog page', async () => {
+    const { engine, calls } = fakeEngine({ success: true, data: { id: 1 } });
+    const api = new MapApi(engine);
+
+    await api.saveLibrary({ name: 'Мир', description: '', visibility: 'public' });
+    await api.saveFolders([
+      {
+        code: 'cities',
+        name: 'Города',
+        description: '',
+        parentCode: '',
+        sortOrder: 0,
+        icon: '',
+        visibility: 'public',
+      },
+    ]);
+    await api.findLibraries({ limit: 10, offset: 20, q: 'Мир' });
+
+    expect(calls[0]).toEqual({
+      action: 'map.saveLibrary',
+      payload: { name: 'Мир', description: '', visibility: 'public' },
+    });
+    expect(calls[1].action).toBe('map.saveFolders');
+    expect(calls[2]).toEqual({ action: 'map.findLibraries', payload: { limit: 10, offset: 20, q: 'Мир' } });
+  });
+
+  it('sends folderCode only when creating a map', async () => {
+    const { engine, calls } = fakeEngine({ success: true, data: { id: 1 } });
+    const api = new MapApi(engine);
+
+    await api.save({ folderCode: 'cities', map: snapshot });
+
+    expect(calls[0].payload).toEqual({ folderCode: 'cities', map: snapshot });
+  });
 });

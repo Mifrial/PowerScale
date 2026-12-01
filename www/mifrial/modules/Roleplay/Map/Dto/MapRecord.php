@@ -21,8 +21,9 @@ final class MapRecord
      * @param int $ownerId Владелец.
      * @param string $name Имя.
      * @param string $description Описание.
-     * @param string $visibility public|private.
+     * @param string $visibility Видимость: public или private.
      * @param int $fillOpacity Плотность заливки объектов, 0–100.
+     * @param string $folderCode Папка или '' для корня.
      * @param bool $isArchived Архив.
      * @param int $version Версия публикации.
      * @param int|null $updatedBy Кто опубликовал.
@@ -38,6 +39,7 @@ final class MapRecord
         private readonly string $description,
         private readonly string $visibility,
         private readonly int $fillOpacity,
+        private readonly string $folderCode,
         private readonly bool $isArchived,
         private readonly int $version,
         private readonly ?int $updatedBy,
@@ -62,6 +64,7 @@ final class MapRecord
             MapValues::requireString($fields, 'description'),
             MapValues::requireString($fields, 'visibility'),
             MapValues::optionalInt($fields, 'fill_opacity') ?? 55,
+            MapValues::optionalString($fields, 'folder_code') ?? '',
             MapValues::requireBool($fields, 'is_archived'),
             MapValues::requireInt($fields, 'version'),
             MapValues::optionalInt($fields, 'updated_by'),
@@ -128,6 +131,16 @@ final class MapRecord
     public function getFillOpacity(): int
     {
         return $this->fillOpacity;
+    }
+
+    /**
+     * Папка карты.
+     *
+     * @return string Код папки или '' для корня.
+     */
+    public function getFolderCode(): string
+    {
+        return $this->folderCode;
     }
 
     /**

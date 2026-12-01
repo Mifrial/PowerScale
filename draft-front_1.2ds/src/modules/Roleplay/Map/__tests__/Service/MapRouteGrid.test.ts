@@ -23,6 +23,7 @@ function detail(areas: MapArea[] = [], lines: MapLine[] = []): MapDetail {
     name: 'Тест',
     description: '',
     visibility: 'private',
+    folderCode: '',
     fillOpacity: 55,
     isArchived: false,
     version: 1,

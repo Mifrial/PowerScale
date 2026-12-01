@@ -47,13 +47,14 @@ final class MapSaveWriter
      * @param RequestActor $actor Актор.
      * @param int|null $mapId Карта или null для новой.
      * @param array<string, mixed> $data Нормализованные данные.
+     * @param string $folderCode Папка новой карты или ''.
      *
      * @return int Id карты.
      */
-    public function write(RequestActor $actor, ?int $mapId, array $data): int
+    public function write(RequestActor $actor, ?int $mapId, array $data, string $folderCode = ''): int
     {
         $isNew = $mapId === null;
-        $mapId = $this->writeMap($actor, $mapId, $data);
+        $mapId = $this->writeMap($actor, $mapId, $data, $folderCode);
         $variantMap = $this->variantWriter->write($mapId, $data['variants'], $isNew);
         $nodeMap = $this->nodeWriter->write($mapId, $data['nodes']);
         $groupMap = $this->groupWriter->write($mapId, $data['groups']);
@@ -72,10 +73,11 @@ final class MapSaveWriter
      * @param RequestActor $actor Актор.
      * @param int|null $mapId Карта.
      * @param array<string, mixed> $data Данные.
+     * @param string $folderCode Папка новой карты или ''.
      *
      * @return int Id карты.
      */
-    private function writeMap(RequestActor $actor, ?int $mapId, array $data): int
+    private function writeMap(RequestActor $actor, ?int $mapId, array $data, string $folderCode): int
     {
         if ($mapId !== null) {
             $this->mapRepository->update($mapId, $this->mapFields($data));
@@ -89,6 +91,7 @@ final class MapSaveWriter
             $data['description'],
             $data['visibility'],
             $data['fillOpacity'],
+            $folderCode,
         );
     }
 

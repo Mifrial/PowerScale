@@ -101,14 +101,14 @@ final class MapHttpMysqlTest extends TestCase
         self::assertFalse($privateView['success']);
         self::assertSame('MAP_DENIED', $privateView['error']['code']);
 
-        $page = $this->dispatch('map.findPage', ['limit' => 10, 'offset' => 0]);
+        $page = $this->dispatch('map.findPage', ['ownerId' => $alice, 'limit' => 10, 'offset' => 0]);
         self::assertSame(1, $page['data']['total']);
 
         $this->setActor($bob, ['map.view_all']);
         $allView = $this->dispatch('map.get', ['id' => $private['data']['id']]);
         self::assertTrue($allView['success']);
         self::assertFalse($allView['data']['canEdit']);
-        $allPage = $this->dispatch('map.findPage', ['limit' => 10, 'offset' => 0]);
+        $allPage = $this->dispatch('map.findPage', ['ownerId' => $alice, 'limit' => 10, 'offset' => 0]);
         self::assertSame(2, $allPage['data']['total']);
     }
 
@@ -682,9 +682,12 @@ final class MapHttpMysqlTest extends TestCase
 
         $archived = $this->dispatch('map.archive', ['id' => $mapId]);
         self::assertTrue($archived['success']);
-        $page = $this->dispatch('map.findPage', ['limit' => 10, 'offset' => 0]);
+        $page = $this->dispatch('map.findPage', ['ownerId' => $alice, 'limit' => 10, 'offset' => 0]);
         self::assertSame(0, $page['data']['total']);
-        $archivePage = $this->dispatch('map.findPage', ['limit' => 10, 'offset' => 0, 'isArchived' => true]);
+        $archivePage = $this->dispatch(
+            'map.findPage',
+            ['ownerId' => $alice, 'limit' => 10, 'offset' => 0, 'isArchived' => true],
+        );
         self::assertSame(1, $archivePage['data']['total']);
     }
 
@@ -798,6 +801,175 @@ final class MapHttpMysqlTest extends TestCase
         self::assertCount(600, $again['data']['areas']);
         self::assertSame($saved['data']['areas'][0]['id'], $again['data']['areas'][0]['id']);
         self::assertSame($saved['data']['areas'][599]['id'], $again['data']['areas'][599]['id']);
+    }
+
+    /**
+     * Библиотека, дерево папок, перенос и сброс удалённой папки.
+     *
+     * @return void
+     */
+    public function testLibraryFoldersAndMove(): void
+    {
+        $alice = $this->addUser('alice');
+        $bob = $this->addUser('bob');
+        $this->setActor($alice, ['map.edit']);
+
+        $library = $this->dispatch('map.getLibrary', []);
+        self::assertTrue($library['success']);
+        self::assertSame($alice, $library['data']['library']['ownerId']);
+        self::assertSame('public', $library['data']['library']['visibility']);
+        self::assertSame([], $library['data']['folders']);
+        self::assertSame(0, $library['data']['totalMaps']);
+
+        $folders = [
+            ['code' => 'cities', 'name' => 'Города', 'parentCode' => '', 'sortOrder' => 0, 'icon' => 'mdi-city'],
+            ['code' => 'ports', 'name' => 'Порты', 'parentCode' => 'cities', 'sortOrder' => 0, 'icon' => ''],
+        ];
+        self::assertTrue($this->dispatch('map.saveFolders', ['folders' => $folders])['success']);
+
+        $created = $this->dispatch('map.save', [
+            'folderCode' => 'cities',
+            'map' => $this->emptyPayload('Порт', 'public'),
+        ]);
+        self::assertTrue($created['success']);
+        self::assertSame('cities', $created['data']['folderCode']);
+
+        $counts = $this->dispatch('map.getLibrary', []);
+        self::assertSame(1, $counts['data']['totalMaps']);
+        self::assertSame(1, $counts['data']['folders'][0]['count']);
+        self::assertSame(0, $counts['data']['folders'][1]['count']);
+
+        $moved = $this->dispatch('map.moveToFolder', ['id' => $created['data']['id'], 'folderCode' => 'ports']);
+        self::assertTrue($moved['success']);
+        self::assertSame('ports', $moved['data']['folderCode']);
+
+        self::assertTrue($this->dispatch('map.saveFolders', ['folders' => [$folders[0]]])['success']);
+        $afterRemove = $this->dispatch('map.get', ['id' => $created['data']['id']]);
+        self::assertTrue($afterRemove['success']);
+        self::assertSame('', $afterRemove['data']['folderCode']);
+
+        $this->setActor($bob);
+        $denied = $this->dispatch('map.saveFolders', ['ownerId' => $alice, 'folders' => []]);
+        self::assertFalse($denied['success']);
+        self::assertSame('MAP_DENIED', $denied['error']['code']);
+
+        $this->setActor($alice, ['map.edit']);
+        $unknown = $this->dispatch('map.moveToFolder', ['id' => $created['data']['id'], 'folderCode' => 'nope']);
+        self::assertFalse($unknown['success']);
+        self::assertSame('MAP_INVALID', $unknown['error']['code']);
+    }
+
+    /**
+     * Цепочка видимости библиотеки, папок и карт.
+     *
+     * @return void
+     */
+    public function testLibraryFolderVisibilityChain(): void
+    {
+        $alice = $this->addUser('alice');
+        $bob = $this->addUser('bob');
+        $this->setActor($alice, ['map.edit']);
+
+        $folders = [
+            ['code' => 'open', 'name' => 'Открытое', 'visibility' => 'public'],
+            ['code' => 'secret', 'name' => 'Секретное', 'visibility' => 'private'],
+            ['code' => 'secret-child', 'name' => 'Глубина', 'parentCode' => 'secret', 'visibility' => 'public'],
+        ];
+        self::assertTrue($this->dispatch('map.saveFolders', ['folders' => $folders])['success']);
+
+        $openMap = $this->dispatch('map.save', [
+            'folderCode' => 'open',
+            'map' => $this->emptyPayload('Открытая', 'public'),
+        ]);
+        $secretMap = $this->dispatch('map.save', [
+            'folderCode' => 'secret-child',
+            'map' => $this->emptyPayload('Глубина', 'public'),
+        ]);
+        $privateMap = $this->dispatch('map.save', [
+            'folderCode' => 'open',
+            'map' => $this->emptyPayload('Приватная', 'private'),
+        ]);
+        self::assertTrue($openMap['success']);
+        self::assertTrue($secretMap['success']);
+        self::assertTrue($privateMap['success']);
+
+        $this->setActor($bob);
+        $library = $this->dispatch('map.getLibrary', ['ownerId' => $alice]);
+        self::assertTrue($library['success']);
+        self::assertCount(1, $library['data']['folders']);
+        self::assertSame('open', $library['data']['folders'][0]['code']);
+        self::assertSame(1, $library['data']['totalMaps']);
+
+        $page = $this->dispatch('map.findPage', ['ownerId' => $alice, 'limit' => 50, 'offset' => 0]);
+        self::assertSame(1, $page['data']['total']);
+        self::assertSame($openMap['data']['id'], $page['data']['items'][0]['id']);
+
+        self::assertTrue($this->dispatch('map.get', ['id' => $openMap['data']['id']])['success']);
+        self::assertSame(
+            'MAP_DENIED',
+            $this->dispatch('map.get', ['id' => $secretMap['data']['id']])['error']['code'],
+        );
+        self::assertSame(
+            'MAP_DENIED',
+            $this->dispatch('map.get', ['id' => $privateMap['data']['id']])['error']['code'],
+        );
+
+        $this->setActor($alice, ['map.edit']);
+        self::assertTrue($this->dispatch(
+            'map.saveLibrary',
+            ['name' => 'Секретная', 'description' => '', 'visibility' => 'private'],
+        )['success']);
+
+        $this->setActor($bob);
+        self::assertSame('MAP_DENIED', $this->dispatch('map.getLibrary', ['ownerId' => $alice])['error']['code']);
+        self::assertSame(
+            'MAP_DENIED',
+            $this->dispatch('map.get', ['id' => $openMap['data']['id']])['error']['code'],
+        );
+
+        $this->setActor($bob, ['map.view_all']);
+        $all = $this->dispatch('map.getLibrary', ['ownerId' => $alice]);
+        self::assertTrue($all['success']);
+        self::assertCount(3, $all['data']['folders']);
+        self::assertSame(3, $all['data']['totalMaps']);
+        self::assertTrue($this->dispatch('map.get', ['id' => $secretMap['data']['id']])['success']);
+    }
+
+    /**
+     * Каталог библиотек: только публичные, с числом видимых карт.
+     *
+     * @return void
+     */
+    public function testLibraryCatalog(): void
+    {
+        $alice = $this->addUser('alice');
+        $bob = $this->addUser('bob');
+        $this->setActor($alice, ['map.edit']);
+        $this->dispatch('map.save', ['map' => $this->emptyPayload('Публичная', 'public')]);
+        $this->dispatch('map.save', ['map' => $this->emptyPayload('Приватная', 'private')]);
+        $this->dispatch('map.saveLibrary', [
+            'name' => 'Библиотека Алисы',
+            'description' => 'Мир',
+            'visibility' => 'public',
+        ]);
+
+        $this->setActor($bob, ['map.edit']);
+        $this->dispatch('map.save', ['map' => $this->emptyPayload('Боб', 'private')]);
+        $this->dispatch('map.saveLibrary', [
+            'name' => 'Библиотека Боба',
+            'description' => '',
+            'visibility' => 'private',
+        ]);
+
+        $this->setActor($bob);
+        $catalog = $this->dispatch('map.findLibraries', ['limit' => 20, 'offset' => 0]);
+        self::assertTrue($catalog['success']);
+        self::assertSame(1, $catalog['data']['total']);
+        self::assertSame('Библиотека Алисы', $catalog['data']['items'][0]['name']);
+        self::assertSame(1, $catalog['data']['items'][0]['mapCount']);
+
+        $filtered = $this->dispatch('map.findLibraries', ['limit' => 20, 'offset' => 0, 'q' => 'Боба']);
+        self::assertSame(0, $filtered['data']['total']);
     }
 
     /**

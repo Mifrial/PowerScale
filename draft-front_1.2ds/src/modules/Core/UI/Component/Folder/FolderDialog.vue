@@ -1,22 +1,43 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { GAME_FOLDER_ICONS } from '@/modules/Roleplay/Game/Constant/GAME_FOLDER_ICONS';
-import type { GameFolder } from '@/modules/Roleplay/Game/Dto/Folder/GameFolder';
-import { slugify } from '@/modules/Roleplay/Rule/init';
+import { FOLDER_ICONS } from '@/modules/Core/UI/Constant/FOLDER_ICONS';
+import { FOLDER_VISIBILITY_OPTIONS } from '@/modules/Core/UI/Constant/FOLDER_VISIBILITY_OPTIONS';
+import type { Folder } from '@/modules/Core/UI/Dto/Folder/Folder';
+import type { FolderVisibility } from '@/modules/Core/UI/Dto/Folder/FolderVisibility';
+import { slugify } from '@/modules/Core/UI/Utils/Text/slugify';
 
-/** Диалог создания/редактирования папки игры: одинаковая форма для НПС и сцен. */
+/** Диалог создания/редактирования папки: общая форма для НПС, сцен и библиотек карт. */
 const open = defineModel<boolean>('open', { default: false });
-const props = defineProps<{
-  mode: 'create' | 'edit';
-  folder: GameFolder | null;
-  parentCode: string;
-  parentPath: string;
-  parentOptions: { value: string; title: string }[];
-  existingCodes: string[];
-  removeBlocked: string | null;
-}>();
+const props = withDefaults(
+  defineProps<{
+    mode: 'create' | 'edit';
+    folder: Folder | null;
+    parentCode: string;
+    parentPath: string;
+    parentOptions: { value: string; title: string }[];
+    existingCodes: string[];
+    removeBlocked: string | null;
+    icons?: { title: string; value: string }[];
+    showVisibility?: boolean;
+    visibilityOptions?: { value: FolderVisibility; title: string }[];
+  }>(),
+  {
+    icons: () => FOLDER_ICONS,
+    showVisibility: false,
+    visibilityOptions: () => FOLDER_VISIBILITY_OPTIONS,
+  },
+);
 const emit = defineEmits<{
-  save: [payload: { code: string; name: string; description: string; icon: string; parentCode: string }];
+  save: [
+    payload: {
+      code: string;
+      name: string;
+      description: string;
+      icon: string;
+      parentCode: string;
+      visibility: FolderVisibility;
+    },
+  ];
   remove: [];
 }>();
 
@@ -25,6 +46,7 @@ const code = ref('');
 const description = ref('');
 const icon = ref('');
 const selectedParent = ref('');
+const visibility = ref<FolderVisibility>('public');
 const error = ref<string | null>(null);
 
 const title = computed(() => (props.mode === 'create' ? 'Новая папка' : 'Папка'));
@@ -41,6 +63,7 @@ watch(
       description.value = props.folder.description;
       icon.value = props.folder.icon;
       selectedParent.value = props.folder.parentCode;
+      visibility.value = props.folder.visibility ?? 'public';
 
       return;
     }
@@ -49,6 +72,7 @@ watch(
     description.value = '';
     icon.value = '';
     selectedParent.value = props.parentCode;
+    visibility.value = 'public';
   },
   { immediate: true },
 );
@@ -76,6 +100,7 @@ function save(): void {
     description: description.value.trim(),
     icon: icon.value.trim(),
     parentCode: selectedParent.value,
+    visibility: visibility.value,
   });
 }
 </script>
@@ -123,13 +148,14 @@ function save(): void {
         <v-textarea v-model="description" label="Описание" rows="2" auto-grow class="mb-2" />
         <v-select
           v-model="icon"
-          :items="GAME_FOLDER_ICONS"
+          :items="props.icons"
           item-title="title"
           item-value="value"
           label="Иконка"
           variant="outlined"
           density="comfortable"
           hide-details="auto"
+          class="mb-2"
         >
           <template #selection="{ item }">
             <span class="d-flex align-center ga-2">
@@ -145,6 +171,19 @@ function save(): void {
             </v-list-item>
           </template>
         </v-select>
+        <v-select
+          v-if="props.showVisibility"
+          v-model="visibility"
+          :items="props.visibilityOptions"
+          item-title="title"
+          item-value="value"
+          label="Видимость"
+          hint="Приватная папка и всё внутри скрыты от посетителей"
+          variant="outlined"
+          density="comfortable"
+          persistent-hint
+          class="mb-2"
+        />
         <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mt-2">{{ error }}</v-alert>
         <v-alert v-if="props.removeBlocked" type="info" variant="tonal" density="compact" class="mt-2">
           {{ props.removeBlocked }}

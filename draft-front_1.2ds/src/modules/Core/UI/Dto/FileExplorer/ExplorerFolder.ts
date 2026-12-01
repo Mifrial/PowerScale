@@ -8,4 +8,8 @@ export interface ExplorerFolder {
   sortOrder: number;
   /** Готовая подпись с числом, включая(filter-)совпадения. */
   countLabel: string;
+  /** mdi-иконка статуса рядом с именем, например замок приватной папки. */
+  badge?: string;
+  /** Подсказка к badge. */
+  badgeTitle?: string;
 }

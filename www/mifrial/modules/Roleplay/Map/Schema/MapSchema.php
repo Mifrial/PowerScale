@@ -7,6 +7,8 @@ namespace Mifrial\Roleplay\Map\Schema;
 use Mifrial\Core\SmartTable\Table\SmartTableDefinition;
 use Mifrial\Roleplay\Map\Table\MapAreaGroupTable;
 use Mifrial\Roleplay\Map\Table\MapAreaTable;
+use Mifrial\Roleplay\Map\Table\MapFolderTable;
+use Mifrial\Roleplay\Map\Table\MapLibraryTable;
 use Mifrial\Roleplay\Map\Table\MapNodeTable;
 use Mifrial\Roleplay\Map\Table\MapTable;
 use Mifrial\Roleplay\Map\Table\MapVariantAreaTable;
@@ -27,6 +29,8 @@ final class MapSchema
     public static function getTableClasses(): array
     {
         return [
+            MapLibraryTable::class,
+            MapFolderTable::class,
             MapTable::class,
             MapVariantTable::class,
             MapNodeTable::class,

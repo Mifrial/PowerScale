@@ -20,6 +20,8 @@ final class MapPageQuery
      * @param int $offset Сдвиг.
      * @param string|null $searchQuery Подстрока имени.
      * @param int|null $ownerId Фильтр владельца.
+     * @param string|null $folderCode Папка или null без фильтра; '' — корень.
+     * @param array<int, string>|null $allowedFolderCodes Доступные папки или null без ограничения.
      * @param bool $isArchived Архивные.
      *
      * @return void
@@ -31,6 +33,8 @@ final class MapPageQuery
         private readonly int $offset,
         private readonly ?string $searchQuery,
         private readonly ?int $ownerId,
+        private readonly ?string $folderCode,
+        private readonly ?array $allowedFolderCodes,
         private readonly bool $isArchived,
     ) {
     }
@@ -93,6 +97,26 @@ final class MapPageQuery
     public function getOwnerId(): ?int
     {
         return $this->ownerId;
+    }
+
+    /**
+     * Папка.
+     *
+     * @return string|null Код папки, '' для корня или null без фильтра.
+     */
+    public function getFolderCode(): ?string
+    {
+        return $this->folderCode;
+    }
+
+    /**
+     * Доступные папки.
+     *
+     * @return array<int, string>|null Коды или null без ограничения.
+     */
+    public function getAllowedFolderCodes(): ?array
+    {
+        return $this->allowedFolderCodes;
     }
 
     /**

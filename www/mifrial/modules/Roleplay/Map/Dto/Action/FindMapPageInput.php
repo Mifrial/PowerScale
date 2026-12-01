@@ -21,6 +21,7 @@ final class FindMapPageInput implements IActionInput
      * @param int $offset Сдвиг.
      * @param OptionalString $q Подстрока имени.
      * @param OptionalInt $ownerId Владелец.
+     * @param OptionalString $folderCode Папка или отсутствие без фильтра.
      * @param OptionalBool $isArchived Архив.
      *
      * @return void
@@ -30,6 +31,7 @@ final class FindMapPageInput implements IActionInput
         public readonly int $offset,
         public readonly OptionalString $q,
         public readonly OptionalInt $ownerId,
+        public readonly OptionalString $folderCode,
         public readonly OptionalBool $isArchived,
     ) {
     }

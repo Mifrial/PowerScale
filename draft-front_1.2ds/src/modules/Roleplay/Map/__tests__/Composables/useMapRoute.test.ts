@@ -10,6 +10,7 @@ function detail(id = 1): MapDetail {
     name: 'Аустан',
     description: '',
     visibility: 'private',
+    folderCode: '',
     fillOpacity: 55,
     isArchived: false,
     version: 1,

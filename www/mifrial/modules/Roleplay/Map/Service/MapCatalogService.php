@@ -13,7 +13,7 @@ use Mifrial\Roleplay\Map\Exception\MapInvalidException;
 use Mifrial\Roleplay\Map\Repository\MapRepository;
 
 /**
- * Карты: каталог и архив. Создание и правка — в `map.save`.
+ * Карты: каталог библиотеки и архив. Создание и правка — в `map.save`.
  */
 final class MapCatalogService
 {
@@ -21,24 +21,29 @@ final class MapCatalogService
      * Создаёт сервис.
      *
      * @param MapRepository $mapRepository Строки карт.
-     * @param MapAccessService $accessService Доступ.
+     * @param MapAccessService $accessService Доступ к картам.
+     * @param MapLibraryAccess $libraryAccess Доступ к библиотекам.
+     * @param MapLibraryService $libraryService Библиотеки.
      *
      * @return void
      */
     public function __construct(
         private readonly MapRepository $mapRepository,
         private readonly MapAccessService $accessService,
+        private readonly MapLibraryAccess $libraryAccess,
+        private readonly MapLibraryService $libraryService,
     ) {
     }
 
     /**
-     * Страница карт.
+     * Страница карт библиотеки.
      *
      * @param RequestActor $actor Актор.
      * @param int $limit Размер страницы.
      * @param int $offset Сдвиг.
      * @param string|null $searchQuery Подстрока имени.
-     * @param int|null $ownerId Владелец.
+     * @param int|null $ownerId Библиотека или своя.
+     * @param string|null $folderCode Папка или null без фильтра.
      * @param bool $isArchived Архив.
      *
      * @return MapPage Страница.
@@ -51,25 +56,39 @@ final class MapCatalogService
         int $offset,
         ?string $searchQuery,
         ?int $ownerId,
+        ?string $folderCode,
         bool $isArchived,
     ): MapPage {
-        if ($limit < 1 || $limit > 100 || $offset < 0) {
+        if ($limit < 1 || $limit > 200 || $offset < 0) {
             throw new MapInvalidException('Map page bounds are invalid');
         }
 
-        if ($ownerId !== null && $ownerId < 1) {
+        $libraryOwnerId = $ownerId ?? $actor->getUserId();
+        if ($libraryOwnerId < 1) {
             throw new MapInvalidException('Map owner filter is invalid');
+        }
+
+        $library = $this->libraryService->getForView($actor, $libraryOwnerId);
+        $allowedFolderCodes = $this->libraryAccess->visibleFolderCodes($actor, $library);
+        if (
+            $folderCode !== null
+            && $allowedFolderCodes !== null
+            && !in_array($folderCode, $allowedFolderCodes, true)
+        ) {
+            return new MapPage([], 0);
         }
 
         $trimmedQuery = $searchQuery === null ? null : trim($searchQuery);
 
         return $this->mapRepository->findPage(new MapPageQuery(
             $actor->getUserId(),
-            $this->accessService->canViewAll($actor),
+            $this->accessService->canViewAll($actor) || $library->getOwnerId() === $actor->getUserId(),
             $limit,
             $offset,
             $trimmedQuery === '' ? null : $trimmedQuery,
-            $ownerId,
+            $libraryOwnerId,
+            $folderCode,
+            $allowedFolderCodes,
             $isArchived,
         ));
     }

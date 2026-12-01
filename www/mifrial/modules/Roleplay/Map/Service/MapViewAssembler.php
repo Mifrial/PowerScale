@@ -8,6 +8,9 @@ use Mifrial\Core\File\Interface\Service\IFiles;
 use Mifrial\Roleplay\Map\Dto\MapAreaRecord;
 use Mifrial\Roleplay\Map\Dto\MapAreaShapeRecord;
 use Mifrial\Roleplay\Map\Dto\MapDetail;
+use Mifrial\Roleplay\Map\Dto\MapFolderRecord;
+use Mifrial\Roleplay\Map\Dto\MapLibraryCatalogItem;
+use Mifrial\Roleplay\Map\Dto\MapLibraryRecord;
 use Mifrial\Roleplay\Map\Dto\MapLineRecord;
 use Mifrial\Roleplay\Map\Dto\MapNodeRecord;
 use Mifrial\Roleplay\Map\Dto\MapPlacementRecord;
@@ -47,6 +50,7 @@ final class MapViewAssembler
             'name' => $mapRecord->getName(),
             'description' => $mapRecord->getDescription(),
             'visibility' => $mapRecord->getVisibility(),
+            'folderCode' => $mapRecord->getFolderCode(),
             'fillOpacity' => $mapRecord->getFillOpacity(),
             'isArchived' => $mapRecord->isArchived(),
             'version' => $mapRecord->getVersion(),
@@ -72,6 +76,72 @@ final class MapViewAssembler
             'areas' => $this->areaViews($detail),
             'groups' => $this->groupViews($detail),
             'lines' => $this->lineViews($detail),
+        ];
+    }
+
+    /**
+     * Библиотека карт.
+     *
+     * @param MapLibraryRecord $library Библиотека.
+     * @param int $actorId Актор.
+     * @param bool $canEdit Можно ли менять.
+     *
+     * @return array<string, mixed> JSON.
+     */
+    public function assembleLibrary(MapLibraryRecord $library, int $actorId, bool $canEdit): array
+    {
+        return [
+            'ownerId' => $library->getOwnerId(),
+            'name' => $library->getName(),
+            'description' => $library->getDescription(),
+            'visibility' => $library->getVisibility(),
+            'isOwner' => $library->getOwnerId() === $actorId,
+            'canEdit' => $canEdit,
+            'createdAt' => $library->getCreatedAt()->toUnix(),
+            'updatedAt' => $library->getUpdatedAt()->toUnix(),
+        ];
+    }
+
+    /**
+     * Папка библиотеки.
+     *
+     * @param MapFolderRecord $folder Папка.
+     * @param int $count Прямых карт.
+     *
+     * @return array<string, mixed> JSON.
+     */
+    public function assembleFolder(MapFolderRecord $folder, int $count): array
+    {
+        return [
+            'code' => $folder->getCode(),
+            'name' => $folder->getName(),
+            'description' => $folder->getDescription(),
+            'parentCode' => $folder->getParentCode(),
+            'sortOrder' => $folder->getSortOrder(),
+            'icon' => $folder->getIcon(),
+            'visibility' => $folder->getVisibility(),
+            'count' => $count,
+        ];
+    }
+
+    /**
+     * Публичная библиотека в каталоге.
+     *
+     * @param MapLibraryCatalogItem $item Элемент.
+     *
+     * @return array<string, mixed> JSON.
+     */
+    public function assembleLibraryCatalogItem(MapLibraryCatalogItem $item): array
+    {
+        $library = $item->getLibrary();
+
+        return [
+            'ownerId' => $library->getOwnerId(),
+            'name' => $library->getName(),
+            'description' => $library->getDescription(),
+            'ownerName' => $item->getOwnerName(),
+            'mapCount' => $item->getMapCount(),
+            'updatedAt' => $library->getUpdatedAt()->toUnix(),
         ];
     }
 

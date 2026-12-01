@@ -1,10 +1,18 @@
 import type { MapDetail } from '@/modules/Roleplay/Map/Dto/MapDetail';
 import type { MapFindPageQuery } from '@/modules/Roleplay/Map/Dto/MapFindPageQuery';
+import type { MapFolder } from '@/modules/Roleplay/Map/Dto/MapFolder';
+import type { MapLibrariesQuery } from '@/modules/Roleplay/Map/Dto/MapLibrariesQuery';
+import type { MapLibrary } from '@/modules/Roleplay/Map/Dto/MapLibrary';
+import type { MapLibraryCatalogItem } from '@/modules/Roleplay/Map/Dto/MapLibraryCatalogItem';
+import type { MapLibraryPage } from '@/modules/Roleplay/Map/Dto/MapLibraryPage';
+import type { MapLibraryQuery } from '@/modules/Roleplay/Map/Dto/MapLibraryQuery';
+import type { MapLibraryView } from '@/modules/Roleplay/Map/Dto/MapLibraryView';
 import type { MapPage } from '@/modules/Roleplay/Map/Dto/MapPage';
 import type { MapRoute } from '@/modules/Roleplay/Map/Dto/MapRoute';
 import type { MapSaveResult } from '@/modules/Roleplay/Map/Dto/MapSaveResult';
 import type { MapSnapshot } from '@/modules/Roleplay/Map/Dto/MapSnapshot';
 import type { SaveMapData } from '@/modules/Roleplay/Map/Dto/SaveMapData';
+import type { SaveMapLibraryData } from '@/modules/Roleplay/Map/Dto/SaveMapLibraryData';
 import type { RouteMapData } from '@/modules/Roleplay/Map/Dto/RouteMapData';
 import { MapApiError } from '@/modules/Roleplay/Map/Service/MapApiError';
 import { MapRouteGrid } from '@/modules/Roleplay/Map/Service/MapRouteGrid';
@@ -16,6 +24,41 @@ let nextId = 100;
 
 const nowSeconds = (): number => Math.floor(Date.now() / 1000);
 
+const libraries: MapLibrary[] = [
+  {
+    ownerId: CURRENT_USER_ID,
+    name: 'Библиотека карт',
+    description: 'Демонстрационная библиотека.',
+    visibility: 'public',
+    isOwner: true,
+    canEdit: true,
+    createdAt: nowSeconds() - 864000,
+    updatedAt: nowSeconds() - 3600,
+  },
+];
+
+const folders: MapFolder[] = [
+  {
+    code: 'cities',
+    name: 'Города',
+    description: '',
+    parentCode: '',
+    sortOrder: 0,
+    icon: 'mdi-city',
+    visibility: 'public',
+  },
+  {
+    code: 'dungeons',
+    name: 'Подземелья',
+    description: '',
+    parentCode: '',
+    sortOrder: 1,
+    icon: 'mdi-cave',
+    visibility: 'private',
+    count: 0,
+  },
+];
+
 const maps: MapDetail[] = [
   {
     id: 1,
@@ -23,6 +66,7 @@ const maps: MapDetail[] = [
     name: 'Аустан',
     description: 'Город на перекрёстке трактов. Демонстрационная карта.',
     visibility: 'public',
+    folderCode: 'cities',
     fillOpacity: 55,
     isArchived: false,
     version: 3,
@@ -322,10 +366,13 @@ function mapVariants(map: MapDetail, snapshot: MapSnapshot): void {
 }
 
 export async function mockFindMapPage(query: MapFindPageQuery): Promise<MapPage> {
+  const ownerId = query.ownerId ?? CURRENT_USER_ID;
   const search = (query.q ?? '').trim().toLowerCase();
   const items = maps
     .filter((map) => map.isArchived === (query.isArchived ?? false))
-    .filter((map) => (query.ownerId === undefined ? true : map.ownerId === query.ownerId))
+    .filter((map) => map.ownerId === ownerId)
+    .filter((map) => (ownerId === CURRENT_USER_ID ? true : map.visibility === 'public'))
+    .filter((map) => (query.folderCode === undefined ? true : (map.folderCode ?? '') === query.folderCode))
     .filter((map) => (search === '' ? true : map.name.toLowerCase().includes(search)))
     .sort((left, right) => right.updatedAt - left.updatedAt);
 
@@ -333,6 +380,121 @@ export async function mockFindMapPage(query: MapFindPageQuery): Promise<MapPage>
     items: items.slice(query.offset, query.offset + query.limit),
     total: items.length,
   });
+}
+
+export async function mockGetMapLibrary(query: MapLibraryQuery): Promise<MapLibraryView> {
+  const ownerId = query.ownerId ?? CURRENT_USER_ID;
+  const library = libraries.find((item) => item.ownerId === ownerId);
+  if (!library) {
+    throw new MapApiError('MAP_NOT_FOUND', 'Библиотека карт не найдена');
+  }
+  if (ownerId !== CURRENT_USER_ID && library.visibility !== 'public') {
+    throw new MapApiError('MAP_DENIED', 'Библиотека карт закрыта');
+  }
+
+  const search = (query.q ?? '').trim().toLowerCase();
+  const isArchived = query.isArchived === true;
+  const visibleFolders = ownerId === CURRENT_USER_ID ? folders : publicFolderChain(folders);
+  const counts: Record<string, number> = {};
+  for (const map of maps) {
+    if (map.ownerId !== ownerId || map.isArchived !== isArchived) continue;
+    if (ownerId !== CURRENT_USER_ID && map.visibility !== 'public') continue;
+    const code = map.folderCode ?? '';
+    if (ownerId !== CURRENT_USER_ID && code !== '' && !visibleFolders.some((folder) => folder.code === code)) {
+      continue;
+    }
+    if (search !== '' && !map.name.toLowerCase().includes(search)) continue;
+    counts[code] = (counts[code] ?? 0) + 1;
+  }
+
+  return structuredClone({
+    library: { ...library, isOwner: ownerId === CURRENT_USER_ID, canEdit: ownerId === CURRENT_USER_ID },
+    folders: visibleFolders.map((folder) => ({ ...folder, count: counts[folder.code] ?? 0 })),
+    totalMaps: Object.values(counts).reduce((sum, count) => sum + count, 0),
+  });
+}
+
+export async function mockSaveMapLibrary(data: SaveMapLibraryData): Promise<MapLibrary> {
+  let library = libraries.find((item) => item.ownerId === CURRENT_USER_ID);
+  if (!library) {
+    library = {
+      ownerId: CURRENT_USER_ID,
+      name: data.name,
+      description: data.description,
+      visibility: data.visibility,
+      isOwner: true,
+      canEdit: true,
+      createdAt: nowSeconds(),
+      updatedAt: nowSeconds(),
+    };
+    libraries.push(library);
+  }
+  library.name = data.name;
+  library.description = data.description;
+  library.visibility = data.visibility;
+  library.updatedAt = nowSeconds();
+
+  return structuredClone(library);
+}
+
+export async function mockFindMapLibraries(query: MapLibrariesQuery): Promise<MapLibraryPage> {
+  const search = (query.q ?? '').trim().toLowerCase();
+  const items: MapLibraryCatalogItem[] = libraries
+    .filter((library) => library.visibility === 'public')
+    .filter((library) => (search === '' ? true : library.name.toLowerCase().includes(search)))
+    .map((library) => ({
+      ownerId: library.ownerId,
+      name: library.name,
+      description: library.description,
+      ownerName: library.ownerId === CURRENT_USER_ID ? 'Вы' : `Пользователь #${library.ownerId}`,
+      mapCount: maps.filter((map) => map.ownerId === library.ownerId && map.visibility === 'public' && !map.isArchived)
+        .length,
+      updatedAt: library.updatedAt,
+    }))
+    .sort((left, right) => right.updatedAt - left.updatedAt);
+
+  return structuredClone({
+    items: items.slice(query.offset, query.offset + query.limit),
+    total: items.length,
+  });
+}
+
+export async function mockSaveMapFolders(nextFolders: MapFolder[]): Promise<void> {
+  const nextCodes = new Set(nextFolders.map((folder) => folder.code));
+  folders.splice(0, folders.length, ...structuredClone(nextFolders));
+  for (const map of maps) {
+    if ((map.folderCode ?? '') !== '' && !nextCodes.has(map.folderCode)) {
+      map.folderCode = '';
+    }
+  }
+}
+
+export async function mockMoveMapToFolder(id: number, folderCode: string): Promise<void> {
+  const map = requireMap(id);
+  if (folderCode !== '' && !folders.some((folder) => folder.code === folderCode)) {
+    throw new MapApiError('MAP_INVALID', 'Папка не найдена');
+  }
+  map.folderCode = folderCode;
+}
+
+/**
+ * Оставляет папки с публичной цепочкой предков.
+ */
+function publicFolderChain(source: readonly MapFolder[]): MapFolder[] {
+  const visible = new Set<string>(['']);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const folder of source) {
+      if (folder.visibility !== 'public' || visible.has(folder.code)) continue;
+      if (visible.has(folder.parentCode)) {
+        visible.add(folder.code);
+        changed = true;
+      }
+    }
+  }
+
+  return source.filter((folder) => visible.has(folder.code));
 }
 
 export async function mockGetMap(id: number): Promise<MapDetail> {
@@ -347,6 +509,7 @@ export async function mockSaveMap(data: SaveMapData): Promise<MapSaveResult> {
       name: data.map.name,
       description: data.map.description,
       visibility: data.map.visibility,
+      folderCode: data.folderCode ?? '',
       fillOpacity: data.map.fillOpacity,
       isArchived: false,
       version: 1,

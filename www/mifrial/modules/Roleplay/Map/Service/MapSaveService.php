@@ -29,6 +29,7 @@ final class MapSaveService
      * @param MapSaveWriter $writer Запись снимка.
      * @param ITransactionRunner $transactionRunner Единица работы.
      * @param MapDetailService $detailService Снимок после записи.
+     * @param MapFolders $folders Папки библиотеки.
      *
      * @return void
      */
@@ -38,6 +39,7 @@ final class MapSaveService
         private readonly MapSaveWriter $writer,
         private readonly ITransactionRunner $transactionRunner,
         private readonly MapDetailService $detailService,
+        private readonly MapFolders $folders,
     ) {
     }
 
@@ -49,6 +51,7 @@ final class MapSaveService
      * @param int|null $expectedVersion Версия, которую загрузил клиент.
      * @param bool $force Перезаписать без сверки.
      * @param array<string|int, mixed> $payload Тело `map`.
+     * @param string|null $folderCode Папка только для новой карты.
      *
      * @return array{detail: MapDetail, warnings: array<int, array<string, mixed>>} Снимок и предупреждения.
      *
@@ -61,12 +64,16 @@ final class MapSaveService
         ?int $expectedVersion,
         bool $force,
         array $payload,
+        ?string $folderCode = null,
     ): array {
         $this->ensureMemoryLimit();
         $this->assertVersion($actor, $mapId, $expectedVersion, $force);
         $data = $this->validator->validate($payload);
+        $targetFolder = $mapId === null
+            ? $this->folders->assertCode($actor->getUserId(), $folderCode ?? '')
+            : '';
         $savedId = $this->transactionRunner->run(
-            fn (): int => $this->writer->write($actor, $mapId, $data),
+            fn (): int => $this->writer->write($actor, $mapId, $data, $targetFolder),
         );
 
         $detail = $this->detailService->load($actor, $savedId);

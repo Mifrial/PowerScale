@@ -43,6 +43,7 @@ final class MapSaveHttp
             $this->expectedVersion($input),
             $input->force->isPresent() && $input->force->getValue() === true,
             $input->map,
+            $input->folderCode->isPresent() ? $input->folderCode->getValue() : null,
         );
 
         return $this->viewAssembler->assembleDetail($result['detail']) + ['warnings' => $result['warnings']];
