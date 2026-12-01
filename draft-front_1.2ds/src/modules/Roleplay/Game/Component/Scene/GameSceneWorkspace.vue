@@ -148,6 +148,7 @@ function setCanvas(value: unknown): void {
             :scene-style="play.sceneStyle"
             :interactive="false"
             :roofs-hidden="!play.roofVisible"
+            :legend="!props.embedded"
             @context-action="play.onCanvasContext"
             @piece-drag-start="play.onPieceDragStart"
             @piece-drag="play.onPieceDrag"
@@ -343,13 +344,18 @@ function setCanvas(value: unknown): void {
 }
 
 /* Кнопки не заслоняют поле: плотность возвращается под курсором.
-   Подсветку наведения Vuetify отключаем — она затемняла кнопку поверх
-   проявления прозрачности, из-за чего получалось мерцание. */
+   Подсветку наведения Vuetify отключаем: глобальное правило плоских кнопок
+   затемняет их поверх проявления прозрачности, из-за чего получается мерцание. */
 .scene-overlay-bar :deep(.v-btn) {
   --v-hover-opacity: 0;
   --v-focus-opacity: 0;
   opacity: 0.7;
   transition: opacity 0.15s ease;
+}
+
+.scene-overlay-bar :deep(.v-btn:hover .v-btn__overlay),
+.scene-overlay-bar :deep(.v-btn:focus-visible .v-btn__overlay) {
+  opacity: 0;
 }
 
 .scene-overlay-bar :deep(.v-btn:hover),

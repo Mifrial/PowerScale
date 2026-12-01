@@ -80,6 +80,8 @@ const props = withDefaults(
     overlay?: SceneOverlay | null;
     /** Меню выбора уровня под точкой клика; null — скрыто. */
     levelMenu?: SceneLevelMenu | null;
+    /** Кнопка «?» с легендой поверхностей; в игровой оболочке не нужна. */
+    legend?: boolean;
     /** Принудительный сбор полигона кликами: обводка основания декора. */
     shapeOverride?: 'polygon' | null;
   }>(),
@@ -102,6 +104,7 @@ const props = withDefaults(
     route: null,
     overlay: null,
     levelMenu: null,
+    legend: true,
     shapeOverride: null,
   },
 );
@@ -1608,7 +1611,7 @@ defineExpose({ fit, zoomBy, reveal });
   >
     <div v-if="renderError" class="scene-canvas__error">{{ renderError }}</div>
 
-    <div class="scene-canvas__legend" @pointerdown.stop @wheel.stop>
+    <div v-if="props.legend" class="scene-canvas__legend" @pointerdown.stop @wheel.stop>
       <button class="scene-canvas__legend-toggle" type="button" @click="legendOpen = !legendOpen">?</button>
       <ul v-if="legendOpen" class="scene-canvas__legend-list">
         <li v-for="entry in legendEntries" :key="entry.label">
