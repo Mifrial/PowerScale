@@ -113,6 +113,87 @@ final class MapHttpMysqlTest extends TestCase
     }
 
     /**
+     * Ссылки узлов: видимость цели, самоссылка и несуществующая цель.
+     *
+     * @return void
+     */
+    public function testLinkedMapVisibilityAndValidation(): void
+    {
+        $alice = $this->addUser('alice');
+        $this->setActor($alice, ['map.edit']);
+        $target = $this->dispatch('map.save', ['map' => $this->emptyPayload('Аустан', 'private')]);
+        $targetId = $target['data']['id'];
+
+        $payload = $this->graphPayload();
+        $payload['name'] = 'Регион';
+        $payload['nodes'][0]['linkedMapId'] = $targetId;
+        $source = $this->dispatch('map.save', ['map' => $payload]);
+        self::assertTrue($source['success']);
+        self::assertSame($targetId, $source['data']['nodes'][0]['linkedMapId']);
+        self::assertSame(
+            ['id' => $targetId, 'name' => 'Аустан', 'isArchived' => false],
+            $source['data']['nodes'][0]['linkedMap'],
+        );
+        $sourceId = $source['data']['id'];
+
+        $selfPayload = $this->withIds($payload, $source['data']);
+        $selfPayload['nodes'][0]['linkedMapId'] = $sourceId;
+        $self = $this->dispatch('map.save', [
+            'id' => $sourceId,
+            'expectedVersion' => $source['data']['version'],
+            'map' => $selfPayload,
+        ]);
+        self::assertFalse($self['success']);
+        self::assertSame('MAP_INVALID', $self['error']['code']);
+
+        $missingPayload = $this->withIds($payload, $source['data']);
+        $missingPayload['nodes'][0]['linkedMapId'] = 999999;
+        $missing = $this->dispatch('map.save', [
+            'id' => $sourceId,
+            'expectedVersion' => $source['data']['version'],
+            'map' => $missingPayload,
+        ]);
+        self::assertFalse($missing['success']);
+        self::assertSame('MAP_INVALID', $missing['error']['code']);
+
+        $publicPayload = $this->withIds($payload, $source['data']);
+        $publicPayload['visibility'] = 'public';
+        $public = $this->dispatch('map.save', [
+            'id' => $sourceId,
+            'expectedVersion' => $source['data']['version'],
+            'map' => $publicPayload,
+        ]);
+        self::assertTrue($public['success']);
+
+        $bob = $this->addUser('bob');
+        $this->setActor($bob);
+        $bobView = $this->dispatch('map.get', ['id' => $sourceId]);
+        self::assertTrue($bobView['success']);
+        self::assertNull($bobView['data']['nodes'][0]['linkedMap']);
+        self::assertSame($targetId, $bobView['data']['nodes'][0]['linkedMapId']);
+
+        $this->setActor($bob, ['map.edit']);
+        $bobPayload = $this->graphPayload();
+        $bobPayload['nodes'][0]['linkedMapId'] = $targetId;
+        $bobSave = $this->dispatch('map.save', ['map' => $bobPayload]);
+        self::assertFalse($bobSave['success']);
+        self::assertSame('MAP_INVALID', $bobSave['error']['code']);
+
+        $this->setActor($alice, ['map.edit']);
+        $targetPublic = $this->dispatch('map.save', [
+            'id' => $targetId,
+            'expectedVersion' => $target['data']['version'],
+            'map' => $this->emptyPayload('Аустан', 'public'),
+        ]);
+        self::assertTrue($targetPublic['success']);
+
+        $this->setActor($bob);
+        $bobView = $this->dispatch('map.get', ['id' => $sourceId]);
+        self::assertTrue($bobView['success']);
+        self::assertSame('Аустан', $bobView['data']['nodes'][0]['linkedMap']['name']);
+    }
+
+    /**
      * Скорость, сегменты и маршрут по зоне.
      *
      * @return void

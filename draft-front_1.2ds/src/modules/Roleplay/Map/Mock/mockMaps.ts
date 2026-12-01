@@ -7,6 +7,7 @@ import type { MapLibraryCatalogItem } from '@/modules/Roleplay/Map/Dto/MapLibrar
 import type { MapLibraryPage } from '@/modules/Roleplay/Map/Dto/MapLibraryPage';
 import type { MapLibraryQuery } from '@/modules/Roleplay/Map/Dto/MapLibraryQuery';
 import type { MapLibraryView } from '@/modules/Roleplay/Map/Dto/MapLibraryView';
+import type { MapLinkTarget } from '@/modules/Roleplay/Map/Dto/MapLinkTarget';
 import type { MapPage } from '@/modules/Roleplay/Map/Dto/MapPage';
 import type { MapRoute } from '@/modules/Roleplay/Map/Dto/MapRoute';
 import type { MapSaveResult } from '@/modules/Roleplay/Map/Dto/MapSaveResult';
@@ -93,6 +94,7 @@ const maps: MapDetail[] = [
         publicInfo: 'Здесь торгуют всем, что привозят с трактов.',
         gmInfo: 'Под базаром есть старый подвал контрабандистов.',
         linkedMapId: null,
+        linkedMap: null,
         icon: 'mdi-storefront-outline',
         placements: [{ variantId: 1, x: 300, y: 320, isPresent: true, labelOverride: '' }],
       },
@@ -103,6 +105,7 @@ const maps: MapDetail[] = [
         publicInfo: 'Совет собирается по праздникам.',
         gmInfo: 'Архив совета хранит карты старых границ.',
         linkedMapId: null,
+        linkedMap: null,
         icon: 'mdi-bank-outline',
         placements: [{ variantId: 1, x: 620, y: 260, isPresent: true, labelOverride: '' }],
       },
@@ -113,6 +116,7 @@ const maps: MapDetail[] = [
         publicInfo: 'Стража проверяет всех, кто входит в город.',
         gmInfo: 'Ночью ворота закрыты, но у стражи есть цена.',
         linkedMapId: null,
+        linkedMap: null,
         icon: 'mdi-gate',
         placements: [{ variantId: 1, x: 880, y: 520, isPresent: true, labelOverride: '' }],
       },
@@ -123,6 +127,7 @@ const maps: MapDetail[] = [
         publicInfo: 'Часть складов арендует гильдия.',
         gmInfo: 'В одном из складов спрятан груз без хозяина.',
         linkedMapId: null,
+        linkedMap: null,
         icon: 'mdi-package-variant-closed',
         placements: [{ variantId: 1, x: 240, y: 620, isPresent: true, labelOverride: '' }],
       },
@@ -133,6 +138,7 @@ const maps: MapDetail[] = [
         publicInfo: 'По тракту идут караваны.',
         gmInfo: 'Караваны часто пропадают на третьем перегоне.',
         linkedMapId: 2,
+        linkedMap: null,
         icon: 'mdi-road-variant',
         placements: [{ variantId: 1, x: 1050, y: 700, isPresent: true, labelOverride: '' }],
       },
@@ -143,6 +149,7 @@ const maps: MapDetail[] = [
         publicInfo: '',
         gmInfo: '',
         linkedMapId: null,
+        linkedMap: null,
         icon: '',
         placements: [{ variantId: 1, x: 480, y: 380, isPresent: true, labelOverride: '' }],
       },
@@ -153,6 +160,7 @@ const maps: MapDetail[] = [
         publicInfo: '',
         gmInfo: '',
         linkedMapId: null,
+        linkedMap: null,
         icon: '',
         placements: [{ variantId: 1, x: 700, y: 600, isPresent: true, labelOverride: '' }],
       },
@@ -498,7 +506,26 @@ function publicFolderChain(source: readonly MapFolder[]): MapFolder[] {
 }
 
 export async function mockGetMap(id: number): Promise<MapDetail> {
-  return structuredClone(requireMap(id));
+  return withLinks(requireMap(id));
+}
+
+/** Цель ссылки, видимая текущему пользователю, или null. */
+function visibleLinkTarget(mapId: number): MapLinkTarget | null {
+  const target = maps.find((candidate) => candidate.id === mapId);
+  if (!target) return null;
+  if (target.ownerId !== CURRENT_USER_ID && target.visibility !== 'public') return null;
+
+  return { id: target.id, name: target.name, isArchived: target.isArchived };
+}
+
+/** Копия карты с разрешёнными ссылками узлов, как это делает сервер. */
+function withLinks(map: MapDetail): MapDetail {
+  const copy = structuredClone(map);
+  for (const node of copy.nodes) {
+    node.linkedMap = node.linkedMapId === null ? null : visibleLinkTarget(node.linkedMapId);
+  }
+
+  return copy;
 }
 
 export async function mockSaveMap(data: SaveMapData): Promise<MapSaveResult> {
@@ -526,7 +553,7 @@ export async function mockSaveMap(data: SaveMapData): Promise<MapSaveResult> {
     mapVariants(map, data.map);
     maps.push(map);
 
-    return { ...structuredClone(map), warnings: [] };
+    return { ...withLinks(map), warnings: [] };
   }
 
   const map = requireMap(data.id);
@@ -541,7 +568,7 @@ export async function mockSaveMap(data: SaveMapData): Promise<MapSaveResult> {
   mapVariants(map, data.map);
   touch(map);
 
-  return { ...structuredClone(map), warnings: [] };
+  return { ...withLinks(map), warnings: [] };
 }
 
 export async function mockArchiveMap(id: number): Promise<void> {

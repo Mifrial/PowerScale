@@ -20,6 +20,7 @@ final class MapCatalogHttp
      * @param MapCatalogService $catalogService Карты.
      * @param MapDetailService $detailService Снимок карты.
      * @param MapViewAssembler $viewAssembler JSON.
+     * @param MapLinkResolver $linkResolver Связанные карты.
      *
      * @return void
      */
@@ -28,6 +29,7 @@ final class MapCatalogHttp
         private readonly MapCatalogService $catalogService,
         private readonly MapDetailService $detailService,
         private readonly MapViewAssembler $viewAssembler,
+        private readonly MapLinkResolver $linkResolver,
     ) {
     }
 
@@ -97,6 +99,11 @@ final class MapCatalogHttp
      */
     private function detail(RequestActor $actor, int $mapId): array
     {
-        return $this->viewAssembler->assembleDetail($this->detailService->load($actor, $mapId));
+        $detail = $this->detailService->load($actor, $mapId);
+
+        return $this->viewAssembler->assembleDetail(
+            $detail,
+            $this->linkResolver->resolve($actor, $detail->getNodes()),
+        );
     }
 }

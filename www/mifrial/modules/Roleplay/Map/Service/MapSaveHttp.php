@@ -17,6 +17,7 @@ final class MapSaveHttp
      * @param MapAccessService $accessService Доступ.
      * @param MapSaveService $saveService Публикация.
      * @param MapViewAssembler $viewAssembler JSON.
+     * @param MapLinkResolver $linkResolver Связанные карты.
      *
      * @return void
      */
@@ -24,6 +25,7 @@ final class MapSaveHttp
         private readonly MapAccessService $accessService,
         private readonly MapSaveService $saveService,
         private readonly MapViewAssembler $viewAssembler,
+        private readonly MapLinkResolver $linkResolver,
     ) {
     }
 
@@ -46,7 +48,10 @@ final class MapSaveHttp
             $input->folderCode->isPresent() ? $input->folderCode->getValue() : null,
         );
 
-        return $this->viewAssembler->assembleDetail($result['detail']) + ['warnings' => $result['warnings']];
+        return $this->viewAssembler->assembleDetail(
+            $result['detail'],
+            $this->linkResolver->resolve($actor, $result['detail']->getNodes()),
+        ) + ['warnings' => $result['warnings']];
     }
 
     /**

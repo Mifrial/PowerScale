@@ -82,7 +82,7 @@ describe('MapDecorService', () => {
 
   it('mixes symbols by their shares in a set', () => {
     const points = service.layout(8, square, decor({ set: 'mixed', density: 30, jitter: 90 }));
-    const counts = { grass: 0, tree: 0, pine: 0, field: 0 };
+    const counts = { grass: 0, tree: 0, pine: 0, field: 0, stump: 0, dead: 0 };
     for (const point of points) {
       counts[point.kind] += 1;
     }

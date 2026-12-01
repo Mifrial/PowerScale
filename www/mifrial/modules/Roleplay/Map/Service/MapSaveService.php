@@ -68,7 +68,7 @@ final class MapSaveService
     ): array {
         $this->ensureMemoryLimit();
         $this->assertVersion($actor, $mapId, $expectedVersion, $force);
-        $data = $this->validator->validate($payload);
+        $data = $this->validator->validate($payload, $actor, $mapId);
         $targetFolder = $mapId === null
             ? $this->folders->assertCode($actor->getUserId(), $folderCode ?? '')
             : '';

@@ -7,6 +7,7 @@ namespace Mifrial\Roleplay\Map\Service;
 use Mifrial\Core\File\Dto\FileRecord;
 use Mifrial\Core\File\Exception\FileException;
 use Mifrial\Core\File\Interface\Service\IFiles;
+use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Roleplay\Map\Exception\MapInvalidException;
 
 /**
@@ -23,6 +24,7 @@ final class MapSaveValidator
      * @param MapSaveSets $sets Коллекции снимка.
      * @param IFiles $files Файлы подложек.
      * @param MapGraphSaveValidator $graphValidator Области и ленты.
+     * @param MapLinkValidator $linkValidator Ссылки узлов на карты.
      *
      * @return void
      */
@@ -31,6 +33,7 @@ final class MapSaveValidator
         private readonly MapSaveSets $sets,
         private readonly IFiles $files,
         private readonly MapGraphSaveValidator $graphValidator,
+        private readonly MapLinkValidator $linkValidator,
     ) {
     }
 
@@ -38,15 +41,18 @@ final class MapSaveValidator
      * Проверяет снимок.
      *
      * @param array<string|int, mixed> $payload Тело `map`.
+     * @param RequestActor $actor Автор публикации.
+     * @param int|null $mapId Публикуемая карта или null для новой.
      *
      * @return array<string, mixed> Нормализованные данные.
      *
      * @throws MapInvalidException Если снимок недопустим.
      */
-    public function validate(array $payload): array
+    public function validate(array $payload, RequestActor $actor, ?int $mapId): array
     {
         $variants = $this->variants($payload);
         $nodes = $this->nodes($payload, $variants);
+        $this->linkValidator->validate($actor, $mapId, $nodes);
         $groups = $this->graphValidator->groups($payload);
 
         return $this->mapFields($payload) + [

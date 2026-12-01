@@ -24,6 +24,8 @@ export const MAP_DECOR_SYMBOL_SIZE: Record<MapDecorSymbol, number> = {
   tree: 26,
   pine: 26,
   field: 13,
+  stump: 12,
+  dead: 28,
 };
 
 /** Наборы: одиночные символы и типовые смеси. */
@@ -74,6 +76,37 @@ export const MAP_DECOR_SETS: Record<MapDecorSet, MapDecorSetInfo> = {
       { symbol: 'tree', share: 0.15 },
     ],
     density: 30,
+    jitter: 90,
+    scale: 100,
+  },
+  thicket: {
+    title: 'Чаща',
+    layers: [
+      { symbol: 'pine', share: 0.45 },
+      { symbol: 'tree', share: 0.35 },
+      { symbol: 'grass', share: 0.2 },
+    ],
+    density: 55,
+    jitter: 92,
+    scale: 100,
+  },
+  felling: {
+    title: 'Вырубка',
+    layers: [
+      { symbol: 'stump', share: 0.6 },
+      { symbol: 'grass', share: 0.4 },
+    ],
+    density: 28,
+    jitter: 90,
+    scale: 100,
+  },
+  burnt: {
+    title: 'Гарь',
+    layers: [
+      { symbol: 'dead', share: 0.45 },
+      { symbol: 'grass', share: 0.55 },
+    ],
+    density: 16,
     jitter: 90,
     scale: 100,
   },

@@ -7,6 +7,7 @@ import type { MapLineEdit } from '@/modules/Roleplay/Map/Dto/MapLineEdit';
 import type { MapLineDecor } from '@/modules/Roleplay/Map/Dto/MapLineDecor';
 import type { MapGroupEdit } from '@/modules/Roleplay/Map/Dto/MapGroupEdit';
 import type { MapMeta } from '@/modules/Roleplay/Map/Dto/MapMeta';
+import type { MapLinkBack } from '@/modules/Roleplay/Map/Dto/MapLinkBack';
 import type { MapNodeEdit } from '@/modules/Roleplay/Map/Dto/MapNodeEdit';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapSize } from '@/modules/Roleplay/Map/Dto/MapSize';
@@ -65,6 +66,8 @@ const helpOpen = ref(false);
 /** Показывать подписи всех областей; по умолчанию только крупные. */
 const showAreaLabels = ref(false);
 const notice = ref<string | null>(null);
+/** Родительская карта, с которой пришли по ссылке; null — перехода не было. */
+const backMap = ref<MapLinkBack | null>(null);
 const pendingLineDefaults = ref<{
   color: string;
   speed: number;
@@ -542,6 +545,35 @@ function openMapList(): void {
   void router.push({ name: 'Maps' });
 }
 
+/** Переход по ссылке узла: запоминаем текущую карту для возврата. */
+function openLinkedMap(mapId: number): void {
+  const current = draft.value;
+  if (!current || mapId === current.id) return;
+  void router.push({
+    name: 'MapDetail',
+    params: { id: mapId },
+    state: { fromMap: { id: current.id, name: current.name } },
+  });
+}
+
+/** Возврат на карту, с которой пришли по ссылке. */
+function goBackMap(): void {
+  const target = backMap.value;
+  if (!target) return;
+  void router.push({ name: 'MapDetail', params: { id: target.id }, state: {} });
+}
+
+/** Читает родителя из state текущей записи истории. */
+function syncBackMap(): void {
+  const state = window.history.state as { fromMap?: MapLinkBack } | null;
+  const from = state?.fromMap;
+  const currentId = Number(route.params.id);
+  backMap.value =
+    from && Number.isFinite(from.id) && from.id !== currentId && from.name.trim() !== ''
+      ? { id: from.id, name: from.name }
+      : null;
+}
+
 async function loadDetail(): Promise<void> {
   const mapId = Number(route.params.id);
   if (!Number.isFinite(mapId)) return;
@@ -660,7 +692,10 @@ watch(
 
 watch(
   () => route.params.id,
-  () => loadDetail(),
+  () => {
+    syncBackMap();
+    loadDetail();
+  },
 );
 
 onBeforeRouteLeave(() => {
@@ -670,6 +705,7 @@ onBeforeRouteLeave(() => {
 });
 
 onMounted(() => {
+  syncBackMap();
   loadDetail();
   window.addEventListener('beforeunload', onBeforeUnload);
   window.addEventListener('keydown', onKeydown);
@@ -685,6 +721,16 @@ onUnmounted(() => {
   <v-container fluid class="d-flex flex-column map-page">
     <div class="d-flex flex-wrap align-center ga-3 mb-3">
       <v-btn variant="text" prepend-icon="mdi-arrow-left" @click="openMapList">Карты</v-btn>
+      <v-btn
+        v-if="backMap"
+        variant="text"
+        size="small"
+        prepend-icon="mdi-arrow-u-left-top"
+        :title="`Вернуться на «${backMap.name}»`"
+        @click="goBackMap"
+      >
+        {{ backMap.name }}
+      </v-btn>
       <h1 class="text-h6">{{ draft?.name ?? 'Карта' }}</h1>
       <v-chip v-if="draft" size="small" variant="tonal">
         {{ draft.visibility === 'public' ? 'Публичная' : 'Приватная' }}
@@ -849,6 +895,7 @@ onUnmounted(() => {
           @raise="moveSelected(1)"
           @lower="moveSelected(-1)"
           @close="selectHit(null)"
+          @open-linked-map="openLinkedMap"
         />
         <v-alert v-else-if="mode !== 'edit' && !loading" type="info" variant="tonal" class="mt-3">
           Выберите место, объект, поверхность или ленту на карте.

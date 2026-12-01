@@ -238,6 +238,7 @@ export function useMapDraft() {
     node.shortInfo = edit.shortInfo;
     node.publicInfo = edit.publicInfo;
     node.gmInfo = edit.gmInfo;
+    if (node.linkedMapId !== edit.linkedMapId) node.linkedMap = edit.linkedMap ?? null;
     node.linkedMapId = edit.linkedMapId;
     node.icon = edit.icon;
   }
@@ -251,6 +252,7 @@ export function useMapDraft() {
       publicInfo: edit.publicInfo,
       gmInfo: edit.gmInfo,
       linkedMapId: edit.linkedMapId,
+      linkedMap: edit.linkedMap ?? null,
       icon: edit.icon,
       placements: [{ variantId, x: point[0], y: point[1], isPresent: true, labelOverride: '' }],
     };

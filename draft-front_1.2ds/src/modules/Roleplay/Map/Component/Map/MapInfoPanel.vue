@@ -21,6 +21,7 @@ const emit = defineEmits<{
   raise: [];
   lower: [];
   close: [];
+  openLinkedMap: [mapId: number];
 }>();
 
 const node = computed(() =>
@@ -40,6 +41,20 @@ const linkedNode = computed(() =>
     ? null
     : (props.map.nodes.find((item) => item.id === area.value?.nodeId) ?? null),
 );
+
+/** Узел, к которому относится выбранный объект: сама точка или место области. */
+const placeNode = computed(() => node.value ?? linkedNode.value);
+
+/** Видимая цель ссылки выбранного места. */
+const linkedMap = computed(() => placeNode.value?.linkedMap ?? null);
+
+/** Ссылка задана, но цель недоступна: показываем только автору. */
+const hasMissingLink = computed(() => {
+  const place = placeNode.value;
+  if (!place || !props.map.canEdit) return false;
+
+  return place.linkedMapId !== null && place.linkedMap === null;
+});
 
 const lineWidthRange = computed(() => {
   if (!line.value || line.value.widths.length === 0) return '—';
@@ -189,6 +204,26 @@ function remove(): void {
           </template>
           <template v-else>Ширина меняется по точкам вдоль осевой линии.</template>
         </div>
+      </template>
+      <template v-if="linkedMap">
+        <v-divider class="my-2" />
+        <div class="text-caption text-medium-emphasis">Связанная карта</div>
+        <v-btn
+          class="mt-1"
+          size="small"
+          variant="tonal"
+          color="primary"
+          prepend-icon="mdi-map-search-outline"
+          append-icon="mdi-arrow-top-right"
+          @click="emit('openLinkedMap', linkedMap.id)"
+        >
+          {{ linkedMap.name }}
+        </v-btn>
+        <div v-if="linkedMap.isArchived" class="text-caption text-medium-emphasis mt-1">Карта в архиве</div>
+      </template>
+      <template v-else-if="hasMissingLink">
+        <v-divider class="my-2" />
+        <div class="text-caption text-warning">Связанная карта недоступна</div>
       </template>
     </v-card-text>
     <v-card-actions v-if="props.map.canEdit" class="flex-wrap">

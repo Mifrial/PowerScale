@@ -27,6 +27,7 @@ import {
   mapGeometryService,
   mapRenderService,
   mapRibbonService,
+  mapNodeIconService,
 } from '@/modules/Roleplay/Map/init';
 import { getFileApi } from '@/modules/Core/File/init';
 
@@ -1381,22 +1382,78 @@ function drawNodes(context: CanvasRenderingContext2D): void {
     if (linked.has(node.id)) continue;
     const screen = toScreen(point);
     const isSelected = props.selected?.kind === 'node' && props.selected.id === node.id;
-    context.beginPath();
-    context.arc(screen.x, screen.y, MAP_CANVAS_CONFIG.nodeRadius, 0, Math.PI * 2);
-    context.fillStyle = '#ffffff';
-    context.fill();
-    context.lineWidth = isSelected ? 3 : 2;
-    context.strokeStyle = isSelected ? '#1e88e5' : '#455a64';
-    context.stroke();
+    const hasLink = node.linkedMap !== null;
+    const glyph = mapNodeIconService.getGlyph(node.icon);
+    if (glyph) {
+      drawNodeIcon(context, screen, glyph, isSelected, hasLink);
+    } else {
+      drawNodeDot(context, screen, isSelected, hasLink);
+    }
     const placement = node.placements.find((candidate) => candidate.variantId === variant.id && candidate.isPresent);
     const label = placement?.labelOverride || node.name;
     if (label) {
+      const offset = glyph ? MAP_CANVAS_CONFIG.nodeIconSize / 2 + 3 : MAP_CANVAS_CONFIG.nodeRadius + 4;
       context.font = '12px Roboto, sans-serif';
       context.fillStyle = '#263238';
       context.textBaseline = 'middle';
-      context.fillText(label, screen.x + MAP_CANVAS_CONFIG.nodeRadius + 4, screen.y);
+      context.fillText(label, screen.x + offset, screen.y);
     }
   }
+}
+
+/** Обычный маркер узла; ссылка на другую карту добавляет акцентное кольцо. */
+function drawNodeDot(
+  context: CanvasRenderingContext2D,
+  point: CanvasPoint,
+  isSelected: boolean,
+  hasLink: boolean,
+): void {
+  context.beginPath();
+  context.arc(point.x, point.y, MAP_CANVAS_CONFIG.nodeRadius, 0, Math.PI * 2);
+  context.fillStyle = '#ffffff';
+  context.fill();
+  context.lineWidth = isSelected ? 3 : 2;
+  context.strokeStyle = isSelected ? '#1e88e5' : '#455a64';
+  context.stroke();
+  if (hasLink) drawLinkRing(context, point, MAP_CANVAS_CONFIG.nodeRadius + 3.5);
+}
+
+/** Значок типа места вместо точки; halo держит его читаемым на любом фоне. */
+function drawNodeIcon(
+  context: CanvasRenderingContext2D,
+  point: CanvasPoint,
+  glyph: string,
+  isSelected: boolean,
+  hasLink: boolean,
+): void {
+  const size = MAP_CANVAS_CONFIG.nodeIconSize;
+  context.save();
+  context.font = `${size}px "Material Design Icons"`;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.lineWidth = 3;
+  context.strokeStyle = '#ffffff';
+  context.strokeText(glyph, point.x, point.y + 1);
+  context.fillStyle = '#263238';
+  context.fillText(glyph, point.x, point.y + 1);
+  context.restore();
+  if (hasLink) drawLinkRing(context, point, size / 2 + 1);
+  if (isSelected) {
+    context.beginPath();
+    context.arc(point.x, point.y, size / 2 + 3, 0, Math.PI * 2);
+    context.lineWidth = 2;
+    context.strokeStyle = '#1e88e5';
+    context.stroke();
+  }
+}
+
+/** Кольцо связи: видно до клика, но не спорит с выделением. */
+function drawLinkRing(context: CanvasRenderingContext2D, point: CanvasPoint, radius: number): void {
+  context.beginPath();
+  context.arc(point.x, point.y, radius, 0, Math.PI * 2);
+  context.lineWidth = 2;
+  context.strokeStyle = '#1e88e5';
+  context.stroke();
 }
 
 function drawEditorHandles(context: CanvasRenderingContext2D): void {
@@ -1867,6 +1924,12 @@ function mount(): void {
   resizeObserver.observe(container);
   document.addEventListener('visibilitychange', onVisibilityChange);
   resizeCanvas();
+  // Иконки узлов рисуются шрифтом mdi: после его загрузки кэш символов
+  // перечитывается, иначе первый кадр может остаться с «тофу».
+  void document.fonts?.ready.then(() => {
+    mapNodeIconService.clear();
+    scheduleDraw();
+  });
 }
 
 function unmount(): void {

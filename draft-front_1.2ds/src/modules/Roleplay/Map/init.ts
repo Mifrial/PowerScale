@@ -26,3 +26,4 @@ export { mapDecorService } from '@/modules/Roleplay/Map/Service/Instance/mapDeco
 export { mapDecorPainter } from '@/modules/Roleplay/Map/Service/Instance/mapDecorPainter';
 export { mapHitTestService } from '@/modules/Roleplay/Map/Service/Instance/mapHitTestService';
 export { mapRecognitionService } from '@/modules/Roleplay/Map/Service/Instance/mapRecognitionService';
+export { mapNodeIconService } from '@/modules/Roleplay/Map/Service/Instance/mapNodeIconService';

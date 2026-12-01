@@ -64,15 +64,16 @@ final class MapViewAssembler
      * Полная карта.
      *
      * @param MapDetail $detail Снимок.
+     * @param array<int, MapRecord> $linkedMaps Видимые цели ссылок: id → запись.
      *
      * @return array<string, mixed> JSON.
      */
-    public function assembleDetail(MapDetail $detail): array
+    public function assembleDetail(MapDetail $detail, array $linkedMaps = []): array
     {
         return $this->assembleSummary($detail->getMap()) + [
             'canEdit' => $detail->canEdit(),
             'variants' => $this->variantViews($detail),
-            'nodes' => $this->nodeViews($detail),
+            'nodes' => $this->nodeViews($detail, $linkedMaps),
             'areas' => $this->areaViews($detail),
             'groups' => $this->groupViews($detail),
             'lines' => $this->lineViews($detail),
@@ -181,16 +182,26 @@ final class MapViewAssembler
      * @param MapNodeRecord $nodeRecord Узел.
      * @param array<int, MapPlacementRecord> $placements Размещения.
      * @param bool $canEdit Можно ли видеть секреты.
+     * @param MapRecord|null $linkedMap Видимая цель ссылки или null.
      *
      * @return array<string, mixed> JSON.
      */
-    public function assembleNode(MapNodeRecord $nodeRecord, array $placements, bool $canEdit): array
-    {
+    public function assembleNode(
+        MapNodeRecord $nodeRecord,
+        array $placements,
+        bool $canEdit,
+        ?MapRecord $linkedMap = null,
+    ): array {
         $view = [
             'id' => $nodeRecord->getId(),
             'name' => $nodeRecord->getName(),
             'shortInfo' => $nodeRecord->getShortInfo(),
             'linkedMapId' => $nodeRecord->getLinkedMapId(),
+            'linkedMap' => $linkedMap === null ? null : [
+                'id' => $linkedMap->getId(),
+                'name' => $linkedMap->getName(),
+                'isArchived' => $linkedMap->isArchived(),
+            ],
             'icon' => $nodeRecord->getIcon(),
             'placements' => $this->placementViews($placements),
         ];
@@ -307,18 +318,21 @@ final class MapViewAssembler
      * Узлы в JSON.
      *
      * @param MapDetail $detail Снимок.
+     * @param array<int, MapRecord> $linkedMaps Видимые цели ссылок.
      *
      * @return array<int, array<string, mixed>> JSON.
      */
-    private function nodeViews(MapDetail $detail): array
+    private function nodeViews(MapDetail $detail, array $linkedMaps): array
     {
         $placements = $this->groupPlacements($detail->getPlacements());
         $views = [];
         foreach ($detail->getNodes() as $nodeRecord) {
+            $linkedMapId = $nodeRecord->getLinkedMapId();
             $views[] = $this->assembleNode(
                 $nodeRecord,
                 $placements[$nodeRecord->getId()] ?? [],
                 $detail->canEdit(),
+                $linkedMapId === null ? null : ($linkedMaps[$linkedMapId] ?? null),
             );
         }
 

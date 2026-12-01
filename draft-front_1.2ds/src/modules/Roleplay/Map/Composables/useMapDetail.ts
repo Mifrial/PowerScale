@@ -52,11 +52,11 @@ export function useMapDetail(params: { map: Ref<MapDetail | null> }) {
     loading.value = true;
     error.value = null;
     try {
-      const [detail, page] = await Promise.all([
-        getMapApi().get(mapId, controller.signal),
-        getMapApi().findPage({ limit: 100, offset: 0 }, controller.signal),
-      ]);
-      catalog.value = page.items;
+      const detail = await getMapApi().get(mapId, controller.signal);
+      const page = detail.canEdit
+        ? await getMapApi().findPage({ ownerId: detail.ownerId, limit: 200, offset: 0 }, controller.signal)
+        : null;
+      catalog.value = page?.items ?? [];
       selected.value = null;
 
       return detail;

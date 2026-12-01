@@ -5,9 +5,11 @@ import type { MapAreaDecor, MapDecorSet } from '@/modules/Roleplay/Map/Dto/MapAr
 import type { MapAreaEdit } from '@/modules/Roleplay/Map/Dto/MapAreaEdit';
 import type { MapAreaGroup } from '@/modules/Roleplay/Map/Dto/MapAreaGroup';
 import type { MapAreaLayer } from '@/modules/Roleplay/Map/Enum/MapAreaLayer';
+import type { MapLinkTarget } from '@/modules/Roleplay/Map/Dto/MapLinkTarget';
 import type { MapNode } from '@/modules/Roleplay/Map/Dto/MapNode';
 import type { MapSummary } from '@/modules/Roleplay/Map/Dto/MapSummary';
 import { MAP_AREA_PRESETS } from '@/modules/Roleplay/Map/Constant/Map/MAP_AREA_PRESETS';
+import { MAP_NODE_ICON_OPTIONS } from '@/modules/Roleplay/Map/Constant/Map/MAP_NODE_ICON_OPTIONS';
 import {
   MAP_DECOR_LIMITS,
   MAP_DECOR_OPTIONS,
@@ -81,6 +83,27 @@ const presetOptions = computed(() =>
     subtitle: item.layer === 'object' ? 'объект' : 'поверхность',
   })),
 );
+
+const linkOptions = computed<MapLinkTarget[]>(() => {
+  const options = props.mapOptions.map((candidate) => ({
+    id: candidate.id,
+    name: candidate.name,
+    isArchived: candidate.isArchived,
+  }));
+  const current = props.node?.linkedMap;
+  if (current && !options.some((candidate) => candidate.id === current.id)) options.push(current);
+
+  return options;
+});
+
+/** Видимая цель для немедленного показа в панели до сохранения. */
+function getSelectedLink(): MapLinkTarget | null {
+  const id = form.linkedMapId;
+  if (typeof id !== 'number') return null;
+  const found = linkOptions.value.find((candidate) => candidate.id === id);
+
+  return found ?? null;
+}
 
 const layerOptions: { title: string; value: MapAreaLayer }[] = [
   { title: 'Объект', value: 'object' },
@@ -206,7 +229,8 @@ function submit(): void {
           publicInfo: form.publicInfo.trim(),
           gmInfo: form.gmInfo.trim(),
           icon: form.icon.trim(),
-          linkedMapId: form.linkedMapId,
+          linkedMapId: typeof form.linkedMapId === 'number' ? form.linkedMapId : null,
+          linkedMap: getSelectedLink(),
         }
       : null,
   });
@@ -409,12 +433,16 @@ function remove(): void {
               <v-text-field v-model="form.placeName" label="Имя места" variant="outlined" density="comfortable" />
             </v-col>
             <v-col cols="12" sm="4">
-              <v-text-field
+              <v-combobox
                 v-model="form.icon"
-                label="Иконка (mdi-…)"
+                :items="MAP_NODE_ICON_OPTIONS"
+                item-title="title"
+                item-value="value"
+                label="Иконка"
                 variant="outlined"
                 density="comfortable"
-                placeholder="mdi-map-marker"
+                clearable
+                hide-details
               />
             </v-col>
           </v-row>
@@ -442,15 +470,16 @@ function remove(): void {
             rows="2"
             class="mt-2"
           />
-          <v-select
+          <v-autocomplete
             v-model="form.linkedMapId"
-            :items="props.mapOptions"
+            :items="linkOptions"
             item-title="name"
             item-value="id"
             label="Связанная карта"
             variant="outlined"
             density="comfortable"
             clearable
+            hide-details
             class="mt-2"
           />
         </template>

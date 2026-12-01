@@ -28,7 +28,6 @@ use Mifrial\Roleplay\Map\Repository\MapRepository;
 use Mifrial\Roleplay\Map\Repository\MapVariantRepository;
 use Mifrial\Roleplay\Map\Table\MapAreaGroupTable;
 use Mifrial\Roleplay\Map\Table\MapAreaTable;
-use Mifrial\Roleplay\Map\Table\MapFolderTable;
 use Mifrial\Roleplay\Map\Table\MapLibraryTable;
 use Mifrial\Roleplay\Map\Table\MapNodeTable;
 use Mifrial\Roleplay\Map\Table\MapTable;
@@ -56,6 +55,7 @@ final class MapPortFactory
             $this->catalogService($serviceLocator),
             $this->detailService($serviceLocator),
             $this->viewAssembler($serviceLocator),
+            $this->linkResolver($serviceLocator),
         );
     }
 
@@ -72,6 +72,7 @@ final class MapPortFactory
             $this->accessService($serviceLocator),
             $this->saveService($serviceLocator),
             $this->viewAssembler($serviceLocator),
+            $this->linkResolver($serviceLocator),
         );
     }
 
@@ -203,6 +204,21 @@ final class MapPortFactory
     }
 
     /**
+     * Связанные карты узлов.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return MapLinkResolver Резолвер.
+     */
+    private function linkResolver(IServiceLocator $serviceLocator): MapLinkResolver
+    {
+        return new MapLinkResolver(
+            $this->mapRepository($serviceLocator),
+            $this->accessService($serviceLocator),
+        );
+    }
+
+    /**
      * Варианты.
      *
      * @param IServiceLocator $serviceLocator Каталог.
@@ -270,6 +286,10 @@ final class MapPortFactory
                 new MapSaveSets(),
                 new MapSaveGeometryFields($fields),
                 new MapSaveDecorFields($fields),
+            ),
+            new MapLinkValidator(
+                $this->mapRepository($serviceLocator),
+                $this->accessService($serviceLocator),
             ),
         );
     }
