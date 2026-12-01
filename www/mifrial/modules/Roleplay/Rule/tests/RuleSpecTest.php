@@ -16,6 +16,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Component\TurnAmount;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ItemGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MoneyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Operation\MovementOperation;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Operation\TurnOperation;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellSourcePower;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Zone\ParameterSumTablesZone;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Zone\ParameterTableZone;
@@ -714,6 +715,52 @@ final class RuleSpecTest extends TestCase
         self::assertInstanceOf(CurrentMovementStepNode::class, $axis->getMax());
         self::assertSame(90, $operation->getMaxDegrees());
         self::assertTrue($operation->isFree());
+    }
+
+    /**
+     * Поворот читает maxDegrees.
+     *
+     * @return void
+     */
+    public function testTurnOperationReadsMaxDegrees(): void
+    {
+        $record = $this->record('ability', [
+            'type' => 'action',
+            'operations' => [[
+                'type' => 'turn',
+                'maxDegrees' => 180,
+            ]],
+        ]);
+        $spec = $record->getSpec();
+
+        self::assertFalse($record->isSpecBroken());
+        self::assertInstanceOf(AbilityActionSpec::class, $spec);
+        $operation = $spec->getOperations()[0] ?? null;
+        self::assertInstanceOf(TurnOperation::class, $operation);
+        self::assertSame(180, $operation->getMaxDegrees());
+    }
+
+    /**
+     * Старые ревизии читают запасной max_degrees.
+     *
+     * @return void
+     */
+    public function testTurnOperationReadsLegacyMaxDegrees(): void
+    {
+        $record = $this->record('ability', [
+            'type' => 'action',
+            'operations' => [[
+                'type' => 'turn',
+                'max_degrees' => 90,
+            ]],
+        ]);
+        $spec = $record->getSpec();
+
+        self::assertFalse($record->isSpecBroken());
+        self::assertInstanceOf(AbilityActionSpec::class, $spec);
+        $operation = $spec->getOperations()[0] ?? null;
+        self::assertInstanceOf(TurnOperation::class, $operation);
+        self::assertSame(90, $operation->getMaxDegrees());
     }
 
     /**
