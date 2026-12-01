@@ -46,7 +46,6 @@ function layout(initiative: boolean, chat: boolean, sceneVisible: boolean): Sess
 function workspace(overrides: Partial<GameSceneWorkspaceHandle> = {}): GameSceneWorkspaceHandle {
   return {
     requestSceneChange: vi.fn(),
-    toggleRoof: vi.fn(),
     setActionMode: vi.fn(),
     requestStart: vi.fn(),
     reload: vi.fn().mockResolvedValue(undefined),
@@ -110,7 +109,6 @@ function setup(
     openParticipants,
     startScene,
     returnToCurrent,
-    toggleRoof: vi.fn(),
     togglePanel: vi.fn(),
   });
 
@@ -233,5 +231,17 @@ describe('useGameSessionCommands', () => {
 
     modeCommand?.items?.find((item) => item.id === 'move')?.run();
     expect(setActionMode).toHaveBeenCalledWith('move');
+  });
+
+  it('переключатели панелей идут в порядке раскладки и знают свою панель', () => {
+    const { commands } = setup();
+
+    expect(commands.panelToggles.value.map((command) => command.panelId)).toEqual(['initiative', 'chat', 'scene']);
+  });
+
+  it('крыша живёт в управлении картой, а не в рейле', () => {
+    const { commands } = setup({ sceneVisible: true });
+
+    expect(commands.sceneCommands.value.some((command) => command.id === 'roof')).toBe(false);
   });
 });

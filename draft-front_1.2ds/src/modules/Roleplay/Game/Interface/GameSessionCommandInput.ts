@@ -22,6 +22,5 @@ export interface GameSessionCommandInput {
   openParticipants: () => void;
   startScene: () => void;
   returnToCurrent: () => void;
-  toggleRoof: () => void;
   togglePanel: (id: SessionPanelId) => void;
 }

@@ -1,10 +1,13 @@
 import type { SessionCommandGroup } from '@/modules/Roleplay/Game/Dto/Session/SessionCommandGroup';
 import type { SessionCommandMenuItem } from '@/modules/Roleplay/Game/Dto/Session/SessionCommandMenuItem';
+import type { SessionPanelId } from '@/modules/Roleplay/Game/Dto/Session/SessionPanelId';
 
 /** Команда левого рейла: обычная кнопка или меню с пунктами. */
 export interface SessionCommand {
   id: string;
   group: SessionCommandGroup;
+  /** Панель, которой управляет переключатель: по ней иконка переставляется. */
+  panelId?: SessionPanelId;
   title: string;
   icon: string;
   visible: boolean;

@@ -1,4 +1,4 @@
-import { computed, onMounted, reactive, ref, watch, type Ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, type Ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useCurrentUser } from '@/modules/Core/User/init';
 import { getGameApi, getGameSceneApi } from '@/modules/Roleplay/Game/init';
@@ -28,6 +28,9 @@ export interface GameCombatPanelHandle {
   /** Ключи идущей шкалы: их не предлагаем повторно. */
   activeScaleKeys: () => CombatEntityKey[];
 }
+
+/** Класс на <html>: у полноэкранной оболочки не должно быть полосы прокрутки. */
+const SESSION_ROOT_CLASS = 'game-session-active';
 
 /**
  * Полноэкранная игровая сессия: боевая панель, чат, сцена, рейл команд и панели.
@@ -316,13 +319,16 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     sceneWorkspace.value?.followTurn(participantId as CombatEntityKey | null);
   }
 
-  function toggleRoof(): void {
-    sceneWorkspace.value?.toggleRoof();
-  }
-
   function onSceneChangeRequest(request: GameSceneChangeRequest): void {
     if (request.sceneId !== sceneId.value) sceneId.value = request.sceneId;
   }
+
+  onMounted(() => {
+    document.documentElement.classList.add(SESSION_ROOT_CLASS);
+  });
+  onBeforeUnmount(() => {
+    document.documentElement.classList.remove(SESSION_ROOT_CLASS);
+  });
 
   function exit(): void {
     void router.push({ name: 'GameDetail', params: { id: gameId.value } });
@@ -343,7 +349,6 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     openParticipants: () => sceneWorkspace.value?.openParticipants(),
     startScene: () => void startScenePlay(),
     returnToCurrent,
-    toggleRoof,
     togglePanel: panels.toggle,
   });
 
@@ -388,7 +393,6 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     onInitiativeLaunched,
     onTurn,
     onSceneChangeRequest,
-    toggleRoof,
     exit,
     reloadScenes: loadScenes,
   };

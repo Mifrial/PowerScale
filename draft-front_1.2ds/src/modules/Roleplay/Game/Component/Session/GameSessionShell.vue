@@ -71,6 +71,7 @@ const scenePhaseColor = computed(() => {
       :game-commands="gameCommands"
       :scene-commands="sceneCommands"
       :panel-toggles="panelToggles"
+      @reorder-panel="panels.movePanel"
       @exit="exit"
     />
 
@@ -148,6 +149,11 @@ const scenePhaseColor = computed(() => {
 </template>
 
 <style scoped>
+/* Полноэкранная оболочка не прокручивается: убираем полосу справа от карты. */
+:global(html.game-session-active) {
+  overflow-y: hidden;
+}
+
 .game-session-shell {
   display: flex;
   align-items: stretch;

@@ -8,7 +8,6 @@ export type GameSceneActionMode = 'select' | 'move';
 /** Публичные действия и состояние рабочей области сцены, доступные оболочке через ref. */
 export interface GameSceneWorkspaceHandle {
   requestSceneChange: (request: GameSceneChangeRequest) => void;
-  toggleRoof: () => void;
   setActionMode: (mode: GameSceneActionMode) => void;
   /** Открыть диалог старта: состав, предупреждения, затем расстановка. */
   requestStart: () => void;

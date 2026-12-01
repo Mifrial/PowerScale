@@ -29,7 +29,7 @@ function requestSceneChange(request: GameSceneChangeRequest): void {
   emit('sceneChangeRequest', request);
 }
 
-/** Тумблер крыши в рейле: состояние живёт в рабочей области сцены. */
+/** Тумблер крыши поверх карты: состояние живёт в рабочей области сцены. */
 function toggleRoof(): void {
   play.roofVisible = !play.roofVisible;
 }
@@ -55,7 +55,6 @@ function placeFromDialog(piece: GamePiece): void {
 /** Состояние отдаём геттерами: рейл читает его реактивно. */
 const exposed: GameSceneWorkspaceHandle = {
   requestSceneChange,
-  toggleRoof,
   setActionMode,
   requestStart: () => play.requestSceneStart(),
   reload: () => play.reload(),
@@ -101,7 +100,7 @@ function setCanvas(value: unknown): void {
 
     <template v-if="play.geometry !== null && play.state !== null">
       <SceneBoardTabs
-        v-if="play.geometry.boards.length > 1"
+        v-if="!props.embedded && play.geometry.boards.length > 1"
         v-model="play.activeBoardId"
         :boards="play.geometry.boards"
         :enclosures="play.geometry.enclosures"
@@ -146,6 +145,23 @@ function setCanvas(value: unknown): void {
             @point="play.onCanvasPoint"
           />
           <div class="scene-detail__view-bar">
+            <SceneBoardTabs
+              v-if="props.embedded && play.geometry.boards.length > 1"
+              v-model="play.activeBoardId"
+              variant="buttons"
+              :boards="play.geometry.boards"
+              :enclosures="play.geometry.enclosures"
+              :show-add="false"
+            />
+            <v-btn
+              v-if="props.embedded && play.roofElements.length > 0"
+              icon="mdi-home-roof"
+              size="small"
+              variant="flat"
+              :color="play.roofVisible ? 'primary' : 'surface-variant'"
+              title="Крыша"
+              @click="toggleRoof"
+            />
             <v-btn
               icon="mdi-magnify-minus"
               size="small"

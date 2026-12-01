@@ -137,14 +137,6 @@ export function useGameSessionCommands(input: GameSessionCommandInput) {
         visible: input.previewActive.value,
         run: input.returnToCurrent,
       },
-      {
-        id: 'roof',
-        group: 'scene',
-        title: 'Крыша',
-        icon: 'mdi-home-roof',
-        visible: sceneOpen && input.sceneId.value !== null,
-        run: input.toggleRoof,
-      },
     ];
 
     return commands.filter((command) => command.visible);
@@ -154,6 +146,7 @@ export function useGameSessionCommands(input: GameSessionCommandInput) {
     input.panelLayout.value.map((panel) => ({
       id: `panel-${panel.id}`,
       group: 'panel',
+      panelId: panel.id,
       title: SESSION_PANEL_META[panel.id].title,
       icon: SESSION_PANEL_META[panel.id].icon,
       visible: true,

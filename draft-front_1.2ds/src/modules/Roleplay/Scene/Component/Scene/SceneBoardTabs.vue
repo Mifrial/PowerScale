@@ -23,8 +23,10 @@ const props = withDefaults(
     modelValue: number | null;
     /** Кнопка «добавить поле»: в предпросмотре локации не нужна. */
     showAdd?: boolean;
+    /** Вкладки или компактные кнопки поверх карты. */
+    variant?: 'tabs' | 'buttons';
   }>(),
-  { enclosures: () => [], showAdd: true },
+  { enclosures: () => [], showAdd: true, variant: 'tabs' },
 );
 
 const emit = defineEmits<{
@@ -115,7 +117,32 @@ const tabs = computed<FloorTab[]>(() => {
 </script>
 
 <template>
-  <div class="scene-board-tabs">
+  <div v-if="props.variant === 'buttons'" class="scene-board-tabs scene-board-tabs--buttons">
+    <v-btn
+      v-for="tab in tabs"
+      :key="tab.board.id"
+      size="small"
+      variant="flat"
+      :color="tab.board.id === props.modelValue ? 'primary' : 'surface-variant'"
+      :title="`Строение: ${tab.building}`"
+      @click="emit('update:modelValue', tab.board.id)"
+    >
+      <v-icon v-if="!tab.root" size="16" class="mr-1">
+        {{ tab.elevation < 0 ? 'mdi-arrow-down' : 'mdi-arrow-up' }}
+      </v-icon>
+      {{ tab.label }}
+    </v-btn>
+    <v-btn
+      v-if="props.showAdd"
+      icon="mdi-plus"
+      variant="text"
+      size="small"
+      title="Добавить поле"
+      @click="emit('add')"
+    />
+  </div>
+
+  <div v-else class="scene-board-tabs">
     <v-tabs
       :model-value="props.modelValue"
       density="compact"
@@ -150,5 +177,12 @@ const tabs = computed<FloorTab[]>(() => {
 
 .scene-board-tabs :deep(.v-tabs) {
   min-width: 0;
+}
+
+.scene-board-tabs--buttons {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 100%;
 }
 </style>

@@ -8,6 +8,9 @@ import { SESSION_PANEL_STORAGE_PREFIX } from '@/modules/Roleplay/Game/Constant/S
 const MIN_PANEL_WIDTH = 260;
 const MAX_PANEL_WIDTH = 720;
 
+/** Версия записи раскладки: старые массивы не знали порядка панелей. */
+const PANEL_STORAGE_VERSION = 2;
+
 function defaultPanels(): SessionPanelLayout[] {
   return SESSION_PANEL_ORDER.map((id) => ({
     id,
@@ -30,8 +33,9 @@ function isStoredPanel(value: unknown): value is { id: SessionPanelId; visible: 
 }
 
 /**
- * Видимость и ширина панелей оболочки. Последняя видимая панель растягивается,
- * остальные держат пиксельную ширину; размеры переживают перезагрузку.
+ * Видимость, порядок и ширина панелей оболочки. Сцена забирает остаток ширины,
+ * остальные держат пиксельную ширину. Порядок задаётся перестановкой иконок
+ * панелей в рейле; раскладка переживает перезагрузку.
  */
 export function useGameSessionPanels(gameId: Ref<number>) {
   const panels = ref<SessionPanelLayout[]>(defaultPanels());
@@ -39,9 +43,10 @@ export function useGameSessionPanels(gameId: Ref<number>) {
 
   const layout = computed<SessionPanelLayout[]>(() => {
     const visible = panels.value.filter((panel) => panel.visible);
-    const lastVisibleId = visible.at(-1)?.id ?? null;
+    // Сцена — главный кусок: растягивается всегда, где бы ни стояла.
+    const growId = visible.find((panel) => panel.id === 'scene')?.id ?? visible.at(-1)?.id ?? null;
 
-    return panels.value.map((panel) => ({ ...panel, grow: panel.id === lastVisibleId }));
+    return panels.value.map((panel) => ({ ...panel, grow: panel.id === growId }));
   });
 
   function storageKey(): string {
@@ -53,16 +58,31 @@ export function useGameSessionPanels(gameId: Ref<number>) {
       const raw = localStorage.getItem(storageKey());
       if (raw === null) return;
       const parsed: unknown = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return;
-      const stored = parsed.filter(isStoredPanel);
-      panels.value = defaultPanels().map((panel) => {
-        const saved = stored.find((item) => item.id === panel.id);
+      const legacy = Array.isArray(parsed);
+      const rows: unknown = legacy ? parsed : (parsed as { panels?: unknown } | null)?.panels;
+      if (!Array.isArray(rows)) return;
+      const stored = rows.filter(isStoredPanel);
+      // Старая запись не знала порядка: его задаёт новый канон, а ширины и видимость берём.
+      const ordered = legacy ? [...SESSION_PANEL_ORDER] : [...new Set(stored.map((panel) => panel.id))];
+      const defaults = defaultPanels();
+      const defaultsById = new Map(defaults.map((panel) => [panel.id, panel]));
+      for (const panel of defaults) {
+        if (!ordered.includes(panel.id)) ordered.push(panel.id);
+      }
+      panels.value = ordered.flatMap((id) => {
+        const panel = defaultsById.get(id);
+        if (panel === undefined) return [];
+        const saved = stored.find((item) => item.id === id);
+        if (saved === undefined) return [panel];
+        // Сцена не держит пиксельную ширину: её всё равно растягивает раскладка.
+        const width = id === 'scene' || saved.width <= 0 ? panel.width : clampWidth(saved.width);
 
-        return saved === undefined ? panel : { ...panel, visible: saved.visible, width: clampWidth(saved.width) };
+        return [{ ...panel, visible: saved.visible, width }];
       });
       if (!panels.value.some((panel) => panel.visible)) {
         panels.value = defaultPanels();
       }
+      if (legacy) save();
     } catch {
       panels.value = defaultPanels();
     }
@@ -72,7 +92,14 @@ export function useGameSessionPanels(gameId: Ref<number>) {
     try {
       localStorage.setItem(
         storageKey(),
-        JSON.stringify(panels.value.map(({ id, visible, width }) => ({ id, visible, width }))),
+        JSON.stringify({
+          version: PANEL_STORAGE_VERSION,
+          panels: panels.value.map(({ id, visible, width }) => ({
+            id,
+            visible,
+            width: id === 'scene' ? 0 : width,
+          })),
+        }),
       );
     } catch {
       // Приватный режим браузера: размеры просто не переживут перезагрузку.
@@ -82,6 +109,19 @@ export function useGameSessionPanels(gameId: Ref<number>) {
   function toggle(id: SessionPanelId): void {
     const next = panels.value.map((panel) => (panel.id === id ? { ...panel, visible: !panel.visible } : panel));
     if (!next.some((panel) => panel.visible)) return;
+    panels.value = next;
+    save();
+  }
+
+  /** Переставляет панель на место другой: порядок панелей и иконок общий. */
+  function movePanel(from: SessionPanelId, to: SessionPanelId): void {
+    if (from === to) return;
+    const next = [...panels.value];
+    const fromIndex = next.findIndex((panel) => panel.id === from);
+    const toIndex = next.findIndex((panel) => panel.id === to);
+    if (fromIndex < 0 || toIndex < 0) return;
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
     panels.value = next;
     save();
   }
@@ -124,5 +164,5 @@ export function useGameSessionPanels(gameId: Ref<number>) {
   );
   onBeforeUnmount(stopResize);
 
-  return { layout, toggle, startResize };
+  return { layout, toggle, startResize, movePanel };
 }
