@@ -18,6 +18,10 @@ const { library, folders, maps, activeFolderCode, loading, error, counts, load, 
   useMapLibrary(() => ownerId.value);
 const filters = ref<Record<string, FilterValue>>({});
 
+// Крошка папки на карте ведёт сюда с `?folder=`: сразу открываем ту же папку.
+const requestedFolder = typeof route.query.folder === 'string' ? route.query.folder : '';
+if (requestedFolder !== '') activeFolderCode.value = requestedFolder;
+
 const labels: ExplorerLabels = {
   allLabel: 'Все карты',
   rootLabel: 'Без папки',
@@ -53,8 +57,17 @@ function onFilterChange(value: Record<string, FilterValue>): void {
   applyFilters(typeof value.q === 'string' ? value.q.trim() : '', value.isArchived === true);
 }
 
+/** Переключает папку и держит её в адресе: ссылка на папку и «назад» работают. */
+function onFolderChange(code: string | null): void {
+  setFolder(code);
+  const query = { ...route.query };
+  if (code === null || code === '') delete query.folder;
+  else query.folder = code;
+  void router.replace({ name: 'MapLibrary', params: { ownerId: route.params.ownerId }, query });
+}
+
 watch(library, (value) => {
-  if (value?.isOwner) void router.replace({ name: 'Maps' });
+  if (value?.isOwner) void router.replace({ name: 'Maps', query: route.query });
 });
 onMounted(load);
 </script>
@@ -104,7 +117,7 @@ onMounted(load);
           :labels="labels"
           :icons="FOLDER_ICONS"
           :can-reorder-files="false"
-          @folder-change="setFolder"
+          @folder-change="onFolderChange"
           @open-file="openFile"
         >
           <template #file-extra="{ file }">

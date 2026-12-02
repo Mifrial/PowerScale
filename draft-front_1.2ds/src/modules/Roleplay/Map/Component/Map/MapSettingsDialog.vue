@@ -53,7 +53,11 @@ function submit(): void {
 <template>
   <v-dialog v-model="open" max-width="520" :persistent="props.submitting">
     <v-card>
-      <v-card-title class="text-body-1 font-weight-medium">Настройки карты</v-card-title>
+      <v-card-title class="d-flex align-center text-body-1 font-weight-medium">
+        Настройки карты
+        <v-spacer />
+        <span class="text-caption text-medium-emphasis">Версия {{ props.map.version }}</span>
+      </v-card-title>
       <v-card-text>
         <v-text-field v-model="form.name" label="Название" variant="outlined" density="comfortable" />
         <v-textarea

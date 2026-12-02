@@ -745,6 +745,11 @@ onUnmounted(() => {
       </v-btn>
     </Teleport>
 
+    <Teleport to="#editor-status" defer>
+      <v-chip v-if="loading" size="small" variant="tonal">Загрузка…</v-chip>
+      <v-chip v-if="draft && !canEdit" size="small" variant="tonal" color="info">Только просмотр</v-chip>
+    </Teleport>
+
     <Teleport to="#editor-mode" defer>
       <v-chip
         v-if="draft"
@@ -756,13 +761,6 @@ onUnmounted(() => {
         {{ draft.visibility === 'public' ? 'Публичная' : 'Приватная' }}
       </v-chip>
     </Teleport>
-
-    <div class="d-flex flex-wrap align-center ga-3 mb-3">
-      <h1 class="text-h6">{{ draft?.name ?? 'Карта' }}</h1>
-      <span class="text-caption text-medium-emphasis">Версия {{ draft?.version ?? '—' }}</span>
-      <v-chip v-if="draft && !canEdit" size="small" variant="tonal" color="info">Только просмотр</v-chip>
-      <v-chip v-if="loading" size="small" variant="tonal">Загрузка…</v-chip>
-    </div>
 
     <MapToolbar
       v-model:mode="mode"

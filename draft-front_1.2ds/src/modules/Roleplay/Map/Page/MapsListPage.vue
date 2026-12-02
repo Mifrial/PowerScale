@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import FilterBar from '@/modules/Core/UI/Component/FilterBar.vue';
 import type { ExplorerFile } from '@/modules/Core/UI/Dto/FileExplorer/ExplorerFile';
 import type { ExplorerLabels } from '@/modules/Core/UI/Dto/FileExplorer/ExplorerLabels';
@@ -22,6 +22,7 @@ import type { SaveMapLibraryData } from '@/modules/Roleplay/Map/Dto/SaveMapLibra
 import { MapApiError } from '@/modules/Roleplay/Map/Service/MapApiError';
 
 const router = useRouter();
+const route = useRoute();
 const { currentUser } = useCurrentUser();
 const {
   library,
@@ -53,6 +54,10 @@ const settingsOpen = ref(false);
 const settingsSaving = ref(false);
 const settingsError = ref<string | null>(null);
 const actionError = ref<string | null>(null);
+
+// Крошка папки на карте ведёт сюда с `?folder=`: сразу открываем ту же папку.
+const requestedFolder = typeof route.query.folder === 'string' ? route.query.folder : '';
+if (requestedFolder !== '') activeFolderCode.value = requestedFolder;
 
 const labels: ExplorerLabels = {
   allLabel: 'Все карты',
@@ -125,6 +130,15 @@ function onFilterChange(value: Record<string, FilterValue>): void {
   const query = typeof value.q === 'string' ? value.q.trim() : '';
   const archived = value.isArchived === true;
   applyFilters(query, archived);
+}
+
+/** Переключает папку и держит её в адресе: ссылка на папку и «назад» работают. */
+function onFolderChange(code: string | null): void {
+  setFolder(code);
+  const query = { ...route.query };
+  if (code === null || code === '') delete query.folder;
+  else query.folder = code;
+  void router.replace({ name: 'Maps', query });
 }
 
 /** Создаёт карту в активной папке. */
@@ -249,7 +263,7 @@ onMounted(load);
           :icons="FOLDER_ICONS"
           :show-folder-visibility="true"
           :can-reorder-files="false"
-          @folder-change="setFolder"
+          @folder-change="onFolderChange"
           @move="onMove"
           @open-file="openFile"
           @request-move-file="requestMove"
