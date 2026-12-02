@@ -112,6 +112,64 @@ final class GameScenePlacement
     }
 
     /**
+     * Последняя допустимая точка на прямом отрезке.
+     *
+     * Стартовая точка тоже проверяется: фигура, застрявшая в препятствии,
+     * не может начать движение. Проверка идёт с шагом не больше радиуса.
+     *
+     * @param GameSceneRecord $scene Сцена.
+     * @param GamePieceRecord $piece Фигура.
+     * @param int $boardId Поле.
+     * @param int $fromX Начало.
+     * @param int $fromY Начало.
+     * @param int $surfaceLevel Уровень поверхности.
+     * @param int $toX Цель.
+     * @param int $toY Цель.
+     *
+     * @return array{x: int, y: int, blocked: bool} Точка и признак остановки.
+     *
+     * @throws GameInvalidException Если старт уже недопустим.
+     */
+    public function lastReachable(
+        GameSceneRecord $scene,
+        GamePieceRecord $piece,
+        int $boardId,
+        int $fromX,
+        int $fromY,
+        int $surfaceLevel,
+        int $toX,
+        int $toY,
+    ): array {
+        $start = $this->conflict($scene, $piece, $boardId, $fromX, $fromY, $surfaceLevel, true, true);
+        if ($start !== null) {
+            throw new GameInvalidException($this->conflictMessage($start));
+        }
+
+        $distance = hypot($toX - $fromX, $toY - $fromY);
+        $step = max(1, max(0, $piece->getRadius()));
+        $count = max(1, (int) ceil($distance / $step));
+        $lastX = $fromX;
+        $lastY = $fromY;
+        for ($index = 1; $index <= $count; $index++) {
+            $x = $index === $count ? $toX : (int) round($fromX + ($toX - $fromX) * $index / $count);
+            $y = $index === $count ? $toY : (int) round($fromY + ($toY - $fromY) * $index / $count);
+            if ($x === $lastX && $y === $lastY) {
+                continue;
+            }
+
+            $conflict = $this->conflict($scene, $piece, $boardId, $x, $y, $surfaceLevel, true, true);
+            if ($conflict !== null) {
+                return ['x' => $lastX, 'y' => $lastY, 'blocked' => true];
+            }
+
+            $lastX = $x;
+            $lastY = $y;
+        }
+
+        return ['x' => $lastX, 'y' => $lastY, 'blocked' => false];
+    }
+
+    /**
      * Код конфликта точки или null, если фигура может здесь стоять.
      *
      * `forMovement` включает проверку препятствий независимо от

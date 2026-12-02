@@ -220,6 +220,18 @@ final class GameScenePortFactory
     }
 
     /**
+     * Проверка точки фигуры.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameScenePlacement Сервис.
+     */
+    public function createPlacement(IServiceLocator $serviceLocator): GameScenePlacement
+    {
+        return $this->placement($this->smartTableGateway($serviceLocator));
+    }
+
+    /**
      * Политика сцены.
      *
      * @param IServiceLocator $serviceLocator Каталог.

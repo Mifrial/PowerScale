@@ -89,6 +89,10 @@ final class GameRunAction
      */
     private function recordSpeed(array $parsed, GameRunActionCall $call): void
     {
+        if (($parsed['context']['movement'] ?? null) !== null || ($parsed['context']['turn'] ?? null) !== null) {
+            return;
+        }
+
         foreach ($this->speedActors($parsed) as $actor) {
             $this->movement->recordZero($call->battleId, $actor['type'] . ':' . $actor['id']);
         }

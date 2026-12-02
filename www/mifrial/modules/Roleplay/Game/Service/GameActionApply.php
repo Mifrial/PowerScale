@@ -24,6 +24,7 @@ final class GameActionApply
      * @param GameActionDebtStep $debt Шаг долга.
      * @param GameActionOutcome $outcome Исполнение и итог.
      * @param GameActionManeuver $maneuver Манёвр после удара.
+     * @param GameSceneMovementAction $movement Движение по правилам.
      *
      * @return void
      */
@@ -35,6 +36,7 @@ final class GameActionApply
         private readonly GameActionDebtStep $debt,
         private readonly GameActionOutcome $outcome,
         private readonly GameActionManeuver $maneuver,
+        private readonly GameSceneMovementAction $movement,
     ) {
     }
 
@@ -196,6 +198,9 @@ final class GameActionApply
         $slice = $this->ports->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
         $step = $this->outcome->stepOf($process);
         $descriptive = $step !== null && $step->getExecution()->isNone();
+        $movement = $input['movement'] === null && $input['turn'] === null
+            ? null
+            : $this->movement->plan($game, $battle, $input, $process);
         if ($this->maneuver->isManeuver($game, $input['actionRuleCode'])) {
             if ($process !== null || $step !== null) {
                 throw new GameInvalidException('Game strike maneuver cannot be a process step');
@@ -212,9 +217,17 @@ final class GameActionApply
             }
         }
 
-        return $descriptive
+        $applied = $descriptive
             ? $this->descriptiveApply($game, $input, $battle, $process, $step, $state, $paid)
             : $this->performedApply($game, $input, $battle, $actorUserId, $viewAll, $followUp, $process, $step, $paid);
+        if ($movement !== null && $applied['debt'] !== true) {
+            $spent = is_array($applied['performed'] ?? null)
+                ? (int) ($applied['performed']['spent'] ?? 0)
+                : 0;
+            $applied['movement'] = $this->movement->apply($battle, $movement, $spent)->toArray();
+        }
+
+        return $applied;
     }
 
     /**

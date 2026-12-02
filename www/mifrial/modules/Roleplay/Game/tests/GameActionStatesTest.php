@@ -148,14 +148,18 @@ final class GameActionStatesTest extends TestCase
      *
      * @return void
      */
-    public function testForeignOperationIsRejected(): void
+    /**
+     * Поворот не является операцией листа и не мешает действию.
+     *
+     * @return void
+     */
+    public function testTurnOperationIsIgnored(): void
     {
         $slice = $this->slice($this->action([
-            'operations' => [['type' => 'turn', 'max_degrees' => 90]],
+            'operations' => [['type' => 'turn', 'maxDegrees' => 90]],
         ]));
 
-        $this->expectException(GameInvalidException::class);
-        (new GameActionStates())->operations($slice, [], $this->spec($slice));
+        self::assertSame([], (new GameActionStates())->operations($slice, [], $this->spec($slice)));
     }
 
     /**
