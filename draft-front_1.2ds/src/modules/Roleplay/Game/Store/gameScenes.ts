@@ -12,6 +12,7 @@ import type { RemoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene
 import type { SaveGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/SaveGameSceneData';
 import type { SetGameSceneGridOptionsData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneGridOptionsData';
 import type { SetGameScenePhaseData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePhaseData';
+import type { SetGameScenePolicyData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePolicyData';
 import type { SetGameScenePieceVisibilityData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePieceVisibilityData';
 import type { SetGameSceneRosterData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneRosterData';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
@@ -137,6 +138,15 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
     if (state.value?.sceneId === data.sceneId) state.value.stateVersion = result.stateVersion;
   }
 
+  async function setPolicy(data: SetGameScenePolicyData): Promise<void> {
+    const result = await getGameSceneApi().setPolicy(data);
+    if (geometry.value?.id === data.sceneId) {
+      geometry.value.battlegroundPolicy = result.battlegroundPolicy;
+      geometry.value.stateVersion = result.stateVersion;
+    }
+    if (state.value?.sceneId === data.sceneId) state.value.stateVersion = result.stateVersion;
+  }
+
   async function setCurrent(id: number): Promise<void> {
     const result = await getGameSceneApi().setCurrent(id);
     if (state.value?.sceneId === result.sceneId) state.value.isCurrent = result.isCurrent;
@@ -222,6 +232,7 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
     applyRemoved(change.changed.removed);
     if (change.changed.pieces.length > 0) await fetchPieces(change.sceneId, change.changed.pieces, signal);
     if (change.changed.geometry) await fetchGeometry(change.sceneId, signal);
+    if (change.changed.policy) await fetchGeometry(change.sceneId, signal);
     if (change.changed.phase || change.changed.current) await fetchState(change.sceneId, signal);
     if (change.changed.roster) await fetchRoster(change.sceneId, signal);
   }
@@ -258,6 +269,7 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
     copy,
     saveGeometry,
     setPhase,
+    setPolicy,
     setGridOptions,
     setCurrent,
     setRoster,

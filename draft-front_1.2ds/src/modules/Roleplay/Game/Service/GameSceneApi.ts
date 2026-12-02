@@ -15,6 +15,7 @@ import type { RemoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene
 import type { SaveGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/SaveGameSceneData';
 import type { SetGameSceneGridOptionsData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneGridOptionsData';
 import type { SetGameScenePhaseData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePhaseData';
+import type { SetGameScenePolicyData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePolicyData';
 import type { SetGameScenePieceVisibilityData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePieceVisibilityData';
 import type { SetGameSceneRosterData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneRosterData';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
@@ -118,6 +119,21 @@ export class GameSceneApi implements IGameSceneApi {
     );
   }
 
+  async setPolicy(
+    data: SetGameScenePolicyData,
+    signal?: AbortSignal,
+  ): Promise<{ stateVersion: number; battlegroundPolicy: string }> {
+    return this.requireData<{ stateVersion: number; battlegroundPolicy: string }>(
+      'game.sceneSetPolicy',
+      {
+        sceneId: data.sceneId,
+        expectedStateVersion: data.expectedStateVersion,
+        policy: data.policy,
+      },
+      signal,
+    );
+  }
+
   async setCurrent(sceneId: number, signal?: AbortSignal): Promise<{ sceneId: number; isCurrent: boolean }> {
     return this.requireData<{ sceneId: number; isCurrent: boolean }>('game.sceneSetCurrent', { sceneId }, signal);
   }
@@ -164,6 +180,7 @@ export class GameSceneApi implements IGameSceneApi {
     };
     if (data.facing !== undefined) payload.facing = Math.round(data.facing);
     if (data.surfaceLevel !== undefined) payload.surfaceLevel = Math.round(data.surfaceLevel);
+    if (data.override === true) payload.override = true;
 
     return this.requireData<{ piece: GamePiece }>('game.sceneMovePiece', payload, signal);
   }

@@ -13,5 +13,6 @@ export interface GameSceneChange {
     phase: boolean;
     roster: boolean;
     current: boolean;
+    policy: boolean;
   };
 }

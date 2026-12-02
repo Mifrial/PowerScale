@@ -29,6 +29,7 @@ final class GameSceneChange
      * @param bool $phaseChanged Фаза изменилась.
      * @param bool $roster Состав изменился.
      * @param bool $current Текущая сцена изменилась.
+     * @param bool $policy Политика сцены изменилась.
      *
      * @return void
      */
@@ -44,6 +45,7 @@ final class GameSceneChange
         private readonly bool $phaseChanged,
         private readonly bool $roster,
         private readonly bool $current,
+        private readonly bool $policy,
     ) {
     }
 
@@ -58,6 +60,7 @@ final class GameSceneChange
      * @param bool $phaseChanged Фаза изменилась.
      * @param bool $roster Состав изменился.
      * @param bool $current Текущая сцена изменилась.
+     * @param bool $policy Политика сцены изменилась.
      *
      * @return self Изменение.
      */
@@ -70,6 +73,7 @@ final class GameSceneChange
         bool $phaseChanged = false,
         bool $roster = false,
         bool $current = false,
+        bool $policy = false,
     ): self {
         [$ids, $removedIds, $visibility] = self::collect($pieces, $removed, $ownerUserIds);
 
@@ -85,6 +89,7 @@ final class GameSceneChange
             $phaseChanged,
             $roster,
             $current,
+            $policy,
         );
     }
 
@@ -107,6 +112,7 @@ final class GameSceneChange
                 'phase' => $this->phaseChanged,
                 'roster' => $this->roster,
                 'current' => $this->current,
+                'policy' => $this->policy,
             ],
         ];
     }

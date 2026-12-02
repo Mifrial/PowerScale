@@ -21,6 +21,7 @@ final class MoveGameScenePieceInput implements IActionInput
      * @param int $y Координата.
      * @param int|null $facing Поворот или null — сохранить прежний.
      * @param int|null $surfaceLevel Уровень поверхности или null — сохранить прежний.
+     * @param bool $override Намеренный перенос ведущего вне правил.
      *
      * @return void
      */
@@ -32,6 +33,7 @@ final class MoveGameScenePieceInput implements IActionInput
         public readonly int $y,
         public readonly ?int $facing = null,
         public readonly ?int $surfaceLevel = null,
+        public readonly bool $override = false,
     ) {
     }
 }

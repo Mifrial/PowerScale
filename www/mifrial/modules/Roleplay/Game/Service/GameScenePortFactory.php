@@ -21,11 +21,13 @@ use Mifrial\Roleplay\Game\Interface\Container\IGameContainer;
 use Mifrial\Roleplay\Game\Interface\Service\IGameBattles;
 use Mifrial\Roleplay\Game\Interface\Service\IGames;
 use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
+use Mifrial\Roleplay\Game\Repository\GameBattleRepository;
 use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
 use Mifrial\Roleplay\Game\Repository\GameInvitationRepository;
 use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
 use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
+use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
 use Mifrial\Roleplay\Game\Repository\GameRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneBoardRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneElementRepository;
@@ -218,6 +220,60 @@ final class GameScenePortFactory
     }
 
     /**
+     * Политика сцены.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameScenePolicy Сервис.
+     */
+    public function createPolicy(IServiceLocator $serviceLocator): GameScenePolicy
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+
+        return new GameScenePolicy(
+            $this->access($serviceLocator, $gateway),
+            $this->sceneRepository($gateway),
+            $this->pieceRepository($gateway),
+            $this->placement($gateway),
+            $this->mutator($serviceLocator, $gateway),
+            new GameBattleRepository($gateway),
+            new GameProcessRepository($gateway),
+            new GameSessionRepository($gateway),
+        );
+    }
+
+    /**
+     * Перенос ведущего.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameSceneMasterMove Сервис.
+     */
+    public function createMasterMove(IServiceLocator $serviceLocator): GameSceneMasterMove
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+        $battles = new GameBattleRepository($gateway);
+        $sessions = new GameSessionRepository($gateway);
+
+        return new GameSceneMasterMove(
+            $this->access($serviceLocator, $gateway),
+            $this->pieceRepository($gateway),
+            $this->placement($gateway),
+            new GameProcessRepository($gateway),
+            $battles,
+            $sessions,
+            new GameMovementState($battles),
+            $this->mutator($serviceLocator, $gateway),
+            new GameScenePieceOwners(new GameCharacterRepository($gateway)),
+            new GameManualSheetChat(
+                (new GameChatPortFactory($serviceLocator, $gateway))->chats(),
+                $sessions,
+                $battles,
+            ),
+        );
+    }
+
+    /**
      * Фигуры сцены.
      *
      * @param IServiceLocator $serviceLocator Каталог.
@@ -307,6 +363,8 @@ final class GameScenePortFactory
             $this->createPieceReader($serviceLocator),
             $this->createViewAssembler($serviceLocator),
             $this->battles($serviceLocator),
+            $this->createPolicy($serviceLocator),
+            $this->createMasterMove($serviceLocator),
         );
     }
 

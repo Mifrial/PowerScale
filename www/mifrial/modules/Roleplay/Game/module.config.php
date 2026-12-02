@@ -95,6 +95,7 @@ use Mifrial\Roleplay\Game\Action\SetGameCharacterSectionVisibilityAction;
 use Mifrial\Roleplay\Game\Action\SetGameNpcTagColorsAction;
 use Mifrial\Roleplay\Game\Action\SetGameSceneGridOptionsAction;
 use Mifrial\Roleplay\Game\Action\SetGameScenePhaseAction;
+use Mifrial\Roleplay\Game\Action\SetGameScenePolicyAction;
 use Mifrial\Roleplay\Game\Action\SetGameScenePieceVisibilityAction;
 use Mifrial\Roleplay\Game\Action\SetGameSceneRosterAction;
 use Mifrial\Roleplay\Game\Action\SetGameWhitelistAction;
@@ -354,6 +355,13 @@ return [
             IServiceLocator $serviceLocator,
         ): SetGameScenePhaseAction {
             return new SetGameScenePhaseAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        SetGameScenePolicyAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SetGameScenePolicyAction {
+            return new SetGameScenePolicyAction(
                 (new GameScenePortFactory())->createHttp($serviceLocator),
             );
         },
@@ -956,6 +964,10 @@ return [
         ],
         'game.sceneSetPhase' => [
             'handler' => SetGameScenePhaseAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneSetPolicy' => [
+            'handler' => SetGameScenePolicyAction::class,
             'csrf' => true,
         ],
         'game.sceneSetCurrent' => [
