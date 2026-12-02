@@ -34,11 +34,13 @@ import MapVariantDialog from '@/modules/Roleplay/Map/Component/Map/MapVariantDia
 import MapCalibrationDialog from '@/modules/Roleplay/Map/Component/Map/MapCalibrationDialog.vue';
 import MapSettingsDialog from '@/modules/Roleplay/Map/Component/Map/MapSettingsDialog.vue';
 import { MAP_FILL_OPACITY } from '@/modules/Roleplay/Map/Constant/Map/MAP_FILL_OPACITY';
+import { useMapBreadcrumbsStore } from '@/modules/Roleplay/Map/Store/mapBreadcrumbs';
 import MapConflictDialog from '@/modules/Roleplay/Map/Component/Map/MapConflictDialog.vue';
 import MapHelpDialog from '@/modules/Roleplay/Map/Component/Map/MapHelpDialog.vue';
 
 const route = useRoute();
 const router = useRouter();
+const breadcrumbs = useMapBreadcrumbsStore();
 const draftState = useMapDraft();
 const detail = useMapDetail({ map: draftState.draft });
 const { draft, saving, conflict, dirty, canEdit, error: saveError } = draftState;
@@ -577,11 +579,13 @@ function syncBackMap(): void {
 async function loadDetail(): Promise<void> {
   const mapId = Number(route.params.id);
   if (!Number.isFinite(mapId)) return;
+  if (breadcrumbs.id !== mapId) breadcrumbs.clear();
   const loaded = await detail.load(mapId);
   if (!loaded) return;
   draftState.setBaseline(loaded);
   detail.resetVariant(loaded);
   notice.value = null;
+  void breadcrumbs.loadFor(loaded);
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -671,6 +675,14 @@ watch(canEdit, (value) => {
   if (!value && mode.value === 'edit') mode.value = 'view';
 });
 
+watch(
+  () => draft.value?.name,
+  (value) => {
+    const current = draft.value;
+    if (current && value !== undefined) breadcrumbs.rename(current.id, value);
+  },
+);
+
 watch(mode, (value) => {
   if (value !== 'edit') {
     editor.cancelDraft();
@@ -712,6 +724,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  breadcrumbs.clear();
   window.removeEventListener('beforeunload', onBeforeUnload);
   window.removeEventListener('keydown', onKeydown);
 });
@@ -719,26 +732,36 @@ onUnmounted(() => {
 
 <template>
   <v-container fluid class="d-flex flex-column map-page">
-    <div class="d-flex flex-wrap align-center ga-3 mb-3">
-      <v-btn variant="text" prepend-icon="mdi-arrow-left" @click="openMapList">Карты</v-btn>
+    <Teleport to="#editor-actions" defer>
       <v-btn
         v-if="backMap"
-        variant="text"
+        variant="tonal"
         size="small"
-        prepend-icon="mdi-arrow-u-left-top"
+        prepend-icon="mdi-arrow-left"
         :title="`Вернуться на «${backMap.name}»`"
         @click="goBackMap"
       >
         {{ backMap.name }}
       </v-btn>
-      <h1 class="text-h6">{{ draft?.name ?? 'Карта' }}</h1>
-      <v-chip v-if="draft" size="small" variant="tonal">
+    </Teleport>
+
+    <Teleport to="#editor-mode" defer>
+      <v-chip
+        v-if="draft"
+        size="small"
+        variant="tonal"
+        :color="draft.visibility === 'public' ? 'success' : 'warning'"
+        :prepend-icon="draft.visibility === 'public' ? 'mdi-earth' : 'mdi-lock-outline'"
+      >
         {{ draft.visibility === 'public' ? 'Публичная' : 'Приватная' }}
       </v-chip>
+    </Teleport>
+
+    <div class="d-flex flex-wrap align-center ga-3 mb-3">
+      <h1 class="text-h6">{{ draft?.name ?? 'Карта' }}</h1>
+      <span class="text-caption text-medium-emphasis">Версия {{ draft?.version ?? '—' }}</span>
       <v-chip v-if="draft && !canEdit" size="small" variant="tonal" color="info">Только просмотр</v-chip>
       <v-chip v-if="loading" size="small" variant="tonal">Загрузка…</v-chip>
-      <v-spacer />
-      <span class="text-caption text-medium-emphasis">Версия {{ draft?.version ?? '—' }}</span>
     </div>
 
     <MapToolbar

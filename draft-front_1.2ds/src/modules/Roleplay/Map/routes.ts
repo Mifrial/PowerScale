@@ -1,4 +1,17 @@
-import type { RouteRecordRaw } from 'vue-router';
+import type { RouteLocationNormalizedLoaded, RouteRecordRaw } from 'vue-router';
+import type { BreadcrumbItem } from '@/router/BreadcrumbItem';
+import { useMapBreadcrumbsStore } from '@/modules/Roleplay/Map/Store/mapBreadcrumbs';
+
+/** Крошки карты: библиотека → папка → карта; подписи приходят после загрузки. */
+function mapDetailCrumb(to: RouteLocationNormalizedLoaded): BreadcrumbItem[] {
+  const crumbs: BreadcrumbItem[] = [{ title: 'Карты', to: '/maps' }];
+  const store = useMapBreadcrumbsStore();
+  const known = store.id === Number(to.params.id) && store.name !== '';
+  if (known && store.folderName !== '') crumbs.push({ title: store.folderName });
+  crumbs.push({ title: known ? store.name : `Карта #${to.params.id ?? ''}` });
+
+  return crumbs;
+}
 
 export const routes: RouteRecordRaw[] = [
   {
@@ -39,7 +52,7 @@ export const routes: RouteRecordRaw[] = [
     // Доступ проверяется внутри страницы: чужая приватная карта отвечает MAP_DENIED.
     meta: {
       title: 'Карта',
-      crumb: (to) => [{ title: 'Карты', to: '/maps' }, { title: `Карта #${to.params.id ?? ''}` }],
+      crumb: mapDetailCrumb,
     },
   },
 ];
