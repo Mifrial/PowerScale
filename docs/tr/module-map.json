@@ -2115,6 +2115,7 @@
                 "Mifrial\\Roleplay\\Game\\Action\\SaveGameSceneAction",
                 "Mifrial\\Roleplay\\Game\\Action\\SetGameSceneGridOptionsAction",
                 "Mifrial\\Roleplay\\Game\\Action\\SetGameScenePhaseAction",
+                "Mifrial\\Roleplay\\Game\\Action\\SetGameScenePolicyAction",
                 "Mifrial\\Roleplay\\Game\\Action\\SetCurrentGameSceneAction",
                 "Mifrial\\Roleplay\\Game\\Action\\SetGameSceneRosterAction",
                 "Mifrial\\Roleplay\\Game\\Action\\AddGameScenePieceAction",
@@ -2538,6 +2539,11 @@
                     "csrf": true
                 },
                 {
+                    "action": "game.sceneSetPolicy",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\SetGameScenePolicyAction",
+                    "csrf": true
+                },
+                {
                     "action": "game.sceneSetCurrent",
                     "handler": "Mifrial\\Roleplay\\Game\\Action\\SetCurrentGameSceneAction",
                     "csrf": true
@@ -2851,6 +2857,14 @@
                     "title": "План Game 19 — широкий удар",
                     "kind": "plan",
                     "state": "ОТМЕНЁН",
+                    "date": null,
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-battleground-plan-02-assisted-movement.md",
+                    "title": "План: проверяемая сцена (`assisted`) — политика и движение по правилам",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
                     "date": null,
                     "hasStatus": true
                 },
@@ -3460,17 +3474,23 @@
             "namespace": "Mifrial\\Roleplay\\Map",
             "container": "Mifrial\\Roleplay\\Map\\Container\\MapContainer",
             "locator": "Mifrial\\Roleplay\\Map\\Interface\\Container\\IMapContainer",
-            "setup": "Mifrial\\Roleplay\\Map\\Setup\\MapModuleSetup",
+            "setup": "Closure(IServiceLocator)",
             "requestBind": null,
             "ports": [
                 "Mifrial\\Roleplay\\Map\\Service\\MapCatalogHttp",
+                "Mifrial\\Roleplay\\Map\\Service\\MapLibraryHttp",
                 "Mifrial\\Roleplay\\Map\\Service\\MapSaveHttp",
                 "Mifrial\\Roleplay\\Map\\Service\\MapRouteHttp",
                 "Mifrial\\Roleplay\\Map\\Action\\FindMapPageAction",
                 "Mifrial\\Roleplay\\Map\\Action\\GetMapAction",
                 "Mifrial\\Roleplay\\Map\\Action\\ArchiveMapAction",
                 "Mifrial\\Roleplay\\Map\\Action\\SaveMapAction",
-                "Mifrial\\Roleplay\\Map\\Action\\RouteMapAction"
+                "Mifrial\\Roleplay\\Map\\Action\\RouteMapAction",
+                "Mifrial\\Roleplay\\Map\\Action\\GetMapLibraryAction",
+                "Mifrial\\Roleplay\\Map\\Action\\SaveMapLibraryAction",
+                "Mifrial\\Roleplay\\Map\\Action\\FindMapLibrariesAction",
+                "Mifrial\\Roleplay\\Map\\Action\\SaveMapFoldersAction",
+                "Mifrial\\Roleplay\\Map\\Action\\MoveMapToFolderAction"
             ],
             "routes": [
                 {
@@ -3497,6 +3517,31 @@
                     "action": "map.route",
                     "handler": "Mifrial\\Roleplay\\Map\\Action\\RouteMapAction",
                     "csrf": true
+                },
+                {
+                    "action": "map.getLibrary",
+                    "handler": "Mifrial\\Roleplay\\Map\\Action\\GetMapLibraryAction",
+                    "csrf": true
+                },
+                {
+                    "action": "map.saveLibrary",
+                    "handler": "Mifrial\\Roleplay\\Map\\Action\\SaveMapLibraryAction",
+                    "csrf": true
+                },
+                {
+                    "action": "map.findLibraries",
+                    "handler": "Mifrial\\Roleplay\\Map\\Action\\FindMapLibrariesAction",
+                    "csrf": true
+                },
+                {
+                    "action": "map.saveFolders",
+                    "handler": "Mifrial\\Roleplay\\Map\\Action\\SaveMapFoldersAction",
+                    "csrf": true
+                },
+                {
+                    "action": "map.moveToFolder",
+                    "handler": "Mifrial\\Roleplay\\Map\\Action\\MoveMapToFolderAction",
+                    "csrf": true
                 }
             ],
             "events": [],
@@ -3516,6 +3561,14 @@
             ],
             "dependedOnBy": [],
             "plans": [
+                {
+                    "path": "docs/tr/map-plan-03.md",
+                    "title": "Карты: библиотеки и папки",
+                    "kind": "plan",
+                    "state": "В РАБОТЕ",
+                    "date": "2026-12-01",
+                    "hasStatus": true
+                },
                 {
                     "path": "docs/tr/spatial-roadmap.md",
                     "title": "Пространственный слой: карты, локации сцен, сцены",
@@ -3774,7 +3827,8 @@
             "dependedOnBy": [
                 "Roleplay/Character",
                 "Roleplay/Game",
-                "Roleplay/RuleSpace"
+                "Roleplay/RuleSpace",
+                "Roleplay/Scene"
             ],
             "plans": [
                 {
@@ -4577,7 +4631,8 @@
                 "Core/Kernel",
                 "Core/SmartTable",
                 "Core/User",
-                "Library/Asset"
+                "Library/Asset",
+                "Roleplay/Rule"
             ],
             "dependedOnBy": [
                 "Roleplay/Game"

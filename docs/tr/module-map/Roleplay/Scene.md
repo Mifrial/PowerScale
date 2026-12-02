@@ -46,7 +46,7 @@
 
 ## Зависимости
 
-- **Зависит от:** [Core/File](../Core/File.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md), [Library/Asset](../Library/Asset.md)
+- **Зависит от:** [Core/File](../Core/File.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md), [Library/Asset](../Library/Asset.md), [Roleplay/Rule](Rule.md)
 - **От него зависят:** [Roleplay/Game](Game.md)
 
 ## События
