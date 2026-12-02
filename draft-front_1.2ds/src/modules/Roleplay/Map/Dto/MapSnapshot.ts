@@ -11,6 +11,8 @@ export interface MapSnapshot {
   name: string;
   description: string;
   visibility: MapVisibility;
+  /** Вид карты: art или region. */
+  kind?: 'art' | 'region';
   /** Плотность заливки объектов по умолчанию, 0–100. */
   fillOpacity: number;
   variants: MapSaveVariant[];

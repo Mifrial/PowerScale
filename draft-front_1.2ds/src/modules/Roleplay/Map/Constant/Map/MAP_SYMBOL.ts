@@ -7,6 +7,30 @@ export const MAP_SYMBOL_DEFAULT_SIZE = 120;
 /** Пределы масштаба штампа, %. */
 export const MAP_SYMBOL_SCALE = { min: 10, max: 800 } as const;
 
+/** Коллекция библиотеки, из которой берутся штампы. */
+export const MAP_SYMBOL_COLLECTION = {
+  module: 'Roleplay/Map',
+  code: 'symbols',
+  title: 'Символы карт',
+} as const;
+
+/** Кисть штампов: шаг между отпечатками в долях высоты спрайта. */
+export const MAP_SYMBOL_BRUSH = {
+  spacing: 60,
+  spacingMin: 15,
+  spacingMax: 200,
+} as const;
+
+/** Подписи зеркала для панели. */
+export const MAP_SYMBOL_MIRROR_OPTIONS: { value: MapSymbolMirror; title: string }[] = [
+  { value: 'none', title: 'Нет' },
+  { value: 'x', title: '⇆' },
+  { value: 'y', title: '⇅' },
+];
+
+/** Быстрые углы поворота, градусы. */
+export const MAP_SYMBOL_ROTATION_STEPS = [0, 90, 180, 270] as const;
+
 /** Тень под штампом. */
 export const MAP_SYMBOL_SHADOW = {
   /** Радиус по X в долях ширины. */

@@ -57,6 +57,19 @@ function areaEdit(): MapAreaEdit {
   };
 }
 
+function symbolFields() {
+  return {
+    assetId: 7,
+    assetPublicId: 'pub-city',
+    assetMeta: { code: 'settle.city-01', kind: 'settlement', size: 200 },
+    x: 100,
+    y: 200,
+    scale: 100,
+    rotation: 0,
+    mirror: 'none' as const,
+  };
+}
+
 let savedPayload: SaveMapData | null = null;
 let saveResponse: MapSaveResult = { ...detail({ version: 2 }), warnings: [] };
 let saveError: Error | null = null;
@@ -815,8 +828,59 @@ describe('useMapDraft', () => {
     expect(state.draft.value?.areas.find((area) => area.id === second)?.groupId).toBe(groupId);
   });
 
-  it('saves a copy without an id and adopts the new map', async () => {
+  it('adds, moves and removes stamps with one history step per stroke', () => {
     const state = useMapDraft();
+    state.setBaseline(detail());
+
+    state.beginHistory();
+    const first = state.addSymbol(symbolFields());
+    const second = state.addSymbol({ ...symbolFields(), x: 140 });
+    state.endHistory();
+
+    expect(first).toBeLessThan(0);
+    expect(second).toBeLessThan(0);
+    expect(state.draft.value?.symbols.map((symbol) => symbol.sortOrder)).toEqual([0, 1]);
+    expect(state.canUndo.value).toBe(true);
+
+    state.beginHistory();
+    state.updateSymbol(first, { x: 300, y: 400, scale: 150, rotation: 90, mirror: 'x' });
+    state.endHistory();
+    expect(state.draft.value?.symbols.find((symbol) => symbol.id === first)).toMatchObject({
+      x: 300,
+      y: 400,
+      scale: 150,
+      rotation: 90,
+      mirror: 'x',
+    });
+
+    state.undo();
+    expect(state.draft.value?.symbols.find((symbol) => symbol.id === first)).toMatchObject({
+      x: 100,
+      y: 200,
+      scale: 100,
+      rotation: 0,
+      mirror: 'none',
+    });
+
+    state.beginHistory();
+    state.removeSymbols([first, second]);
+    state.endHistory();
+    expect(state.draft.value?.symbols).toHaveLength(0);
+  });
+
+  it('rounds stamp coordinates before map.save', async () => {
+    const state = useMapDraft();
+    state.setBaseline(detail());
+    state.addSymbol({ ...symbolFields(), x: 10.4, y: 20.6 });
+
+    await state.save(false);
+
+    expect(savedPayload?.map.symbols).toEqual([
+      expect.objectContaining({ assetId: 7, x: 10, y: 21, scale: 100, rotation: 0, mirror: 'none' }),
+    ]);
+  });
+
+  it('saves a copy without an id and adopts the new map', async () => {    const state = useMapDraft();
     state.setBaseline(detail());
     state.updateMeta({ name: 'Аустан 2', description: '', visibility: 'public', fillOpacity: 55 });
     saveResponse = { ...detail({ id: 7, version: 1, name: 'Аустан 2 (копия)', visibility: 'private' }), warnings: [] };

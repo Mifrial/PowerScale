@@ -21,10 +21,12 @@ import { useMapDraft } from '@/modules/Roleplay/Map/Composables/useMapDraft';
 import { useMapEditor } from '@/modules/Roleplay/Map/Composables/useMapEditor';
 import { useMapRecognition } from '@/modules/Roleplay/Map/Composables/useMapRecognition';
 import { useMapRoute } from '@/modules/Roleplay/Map/Composables/useMapRoute';
+import { useMapSymbols } from '@/modules/Roleplay/Map/Composables/useMapSymbols';
 import { mapCityStampService, mapGeometryService } from '@/modules/Roleplay/Map/init';
 import MapCanvas from '@/modules/Roleplay/Map/Component/Map/MapCanvas.vue';
 import MapToolbar from '@/modules/Roleplay/Map/Component/Map/MapToolbar.vue';
 import MapSidebar from '@/modules/Roleplay/Map/Component/Map/MapSidebar.vue';
+import MapSymbolPanel from '@/modules/Roleplay/Map/Component/Map/MapSymbolPanel.vue';
 import MapRecognitionPanel from '@/modules/Roleplay/Map/Component/Map/MapRecognitionPanel.vue';
 import MapRoutePanel from '@/modules/Roleplay/Map/Component/Map/MapRoutePanel.vue';
 import MapInfoPanel from '@/modules/Roleplay/Map/Component/Map/MapInfoPanel.vue';
@@ -125,6 +127,10 @@ const editor = useMapEditor({
   },
 });
 
+const symbolState = useMapSymbols({ map: draft, draft: draftState });
+/** Указатель занят кистью штампов: движения не уходят в панораму. */
+const symbolPointer = ref(false);
+
 const recognition = useMapRecognition({
   variant,
   viewport: editor.viewport,
@@ -218,6 +224,21 @@ function onCanvasPointerDown(
 
     return;
   }
+  if (mode.value === 'edit' && editor.tool.value === 'symbol') {
+    if (button === 0) {
+      symbolPointer.value = true;
+      selected.value = null;
+      editor.clearTarget();
+      editor.clearSelection();
+      symbolState.onPointerDown(point, alt);
+
+      return;
+    }
+    // Правая и средняя кнопки остаются панорамой.
+    editor.onPointerDown(point, screen, button, alt, shift);
+
+    return;
+  }
   if (mode.value === 'edit' && editor.tool.value === 'recognize') {
     recognitionPress.value = point;
   }
@@ -226,11 +247,22 @@ function onCanvasPointerDown(
 
 function onCanvasPointerMove(point: MapPoint, screen: { x: number; y: number }, alt: boolean, shift: boolean): void {
   if (mode.value === 'route') return;
+  if (mode.value === 'edit' && editor.tool.value === 'symbol' && symbolPointer.value) {
+    symbolState.onPointerMove(point);
+
+    return;
+  }
   editor.onPointerMove(point, screen, alt, shift);
 }
 
 function onCanvasPointerUp(point: MapPoint): void {
   if (mode.value === 'route') return;
+  if (mode.value === 'edit' && editor.tool.value === 'symbol' && symbolPointer.value) {
+    symbolPointer.value = false;
+    symbolState.onPointerUp();
+
+    return;
+  }
   if (mode.value === 'edit' && editor.tool.value === 'recognize') {
     const pressed = recognitionPress.value;
     const moved = editor.isMoved.value;
@@ -744,6 +776,21 @@ function onKeydown(event: KeyboardEvent): void {
     return;
   }
 
+  if (editor.tool.value === 'symbol' && symbolState.selectedId.value !== null) {
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      symbolState.removeSelected();
+
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      symbolState.select(null);
+
+      return;
+    }
+  }
+
   if (event.key === '[' || event.key === ']') {
     if (selected.value === null) return;
     if (selected.value.kind !== 'area' && selected.value.kind !== 'line') return;
@@ -827,6 +874,8 @@ watch(mode, (value) => {
     // клик по карте в новый объект, поэтому возвращаем выбор.
     if (editor.tool.value !== 'view') editor.setTool('view');
     pendingLineDefaults.value = null;
+    symbolPointer.value = false;
+    symbolState.cancel();
   }
   if (value !== 'route') routeState.clear();
 });
@@ -839,6 +888,8 @@ watch(
   () => editor.tool.value,
   (value, previous) => {
     if (previous === 'line' && value !== 'line') pendingLineDefaults.value = null;
+    if (previous === 'symbol' && value !== 'symbol') symbolState.cancel();
+    if (value === 'symbol' && previous !== 'symbol') void symbolState.load();
   },
 );
 
@@ -914,6 +965,7 @@ onUnmounted(() => {
       :can-undo="draftState.canUndo.value"
       :can-redo="draftState.canRedo.value"
       :labels="showAreaLabels"
+      :map-kind="draft?.kind ?? 'art'"
       @update:tool="editor.setTool($event)"
       @update:variant-id="detail.selectVariant($event)"
       @toggle-labels="showAreaLabels = !showAreaLabels"
@@ -975,6 +1027,9 @@ onUnmounted(() => {
           :selected-ids="editor.selectedIds.value"
           :marquee="editor.marquee.value"
           :live-drag="editor.liveDrag.value"
+          :selected-symbol-id="symbolState.selectedId.value"
+          :live-symbol="symbolState.liveSymbol.value"
+          :symbol-tick="symbolState.tick.value"
           :route="routeState.route.value"
           :draft-area="editor.draftArea.value"
           :draft-line="editor.draftLine.value"
@@ -998,8 +1053,29 @@ onUnmounted(() => {
       </div>
 
       <div class="map-workbench__panel">
+        <MapSymbolPanel
+          v-if="mode === 'edit' && draft && editor.tool.value === 'symbol'"
+          :items="symbolState.items.value"
+          :loading="symbolState.loading.value"
+          :error="symbolState.error.value"
+          :asset="symbolState.asset.value"
+          :selected="symbolState.selected.value"
+          :scale="symbolState.scale.value"
+          :rotation="symbolState.rotation.value"
+          :mirror="symbolState.mirror.value"
+          :spacing="symbolState.spacing.value"
+          @pick="symbolState.pick"
+          @reload="symbolState.load"
+          @set-scale="symbolState.setScale"
+          @set-rotation="symbolState.setRotation"
+          @set-mirror="symbolState.setMirror"
+          @set-spacing="symbolState.setSpacing"
+          @update-selected="symbolState.updateSelected"
+          @remove="symbolState.removeSelected"
+          @deselect="symbolState.select(null)"
+        />
         <MapSidebar
-          v-if="mode === 'edit' && draft && editor.tool.value !== 'recognize'"
+          v-else-if="mode === 'edit' && draft && editor.tool.value !== 'recognize'"
           :map="draft"
           :variant="variant"
           :selected="selected"

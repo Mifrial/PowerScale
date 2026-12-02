@@ -96,6 +96,9 @@ final class MapSymbolImport
                 $this->dir . '/' . $code . '.webp',
                 $code . '.webp',
             );
+            // Файл создан от имени CLI-пользователя, а байты отдаёт веб-сервер:
+            // без общей читаемости картинка отвечает 500.
+            @chmod($this->storageRoot($app->getLocator()) . '/' . $fileRecord->getStoragePath(), 0644);
             $created = $this->createAsset($app, $fileRecord->getPublicId(), $asset);
             printf("%-22s создан: id=%d\n", $code, (int) ($created['id'] ?? 0));
         }
@@ -135,6 +138,27 @@ final class MapSymbolImport
         }
 
         return (array) ($result['data'] ?? []);
+    }
+
+    /**
+     * Корень шардов файлов из настроек.
+     *
+     * @param IServiceLocator $locator Каталог.
+     *
+     * @return string Абсолютный путь.
+     *
+     * @throws RuntimeException Если настроек нет.
+     */
+    private function storageRoot(IServiceLocator $locator): string
+    {
+        $runtimeConfig = $locator->get(IKernelContainer::class)->get(IRuntimeConfig::class);
+        if (!$runtimeConfig instanceof IRuntimeConfig) {
+            throw new RuntimeException('Нет настроек приложения');
+        }
+
+        $section = $runtimeConfig->section('files');
+
+        return (string) ($section['path'] ?? dirname(__DIR__, 2) . '/var/file');
     }
 
     /**

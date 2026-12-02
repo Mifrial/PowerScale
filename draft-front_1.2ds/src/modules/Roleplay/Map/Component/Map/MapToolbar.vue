@@ -19,6 +19,8 @@ const props = defineProps<{
   canRedo: boolean;
   /** Подписи всех областей, а не только крупных. */
   labels: boolean;
+  /** Вид карты: на регионе город — штамп, а не процедурный знак. */
+  mapKind?: 'art' | 'region';
 }>();
 
 const emit = defineEmits<{
@@ -44,6 +46,16 @@ const emit = defineEmits<{
 }>();
 
 const variantOptions = computed(() => props.variants.map((variant) => ({ title: variant.label, value: variant.id })));
+
+/**
+ * Инструменты для вида карты.
+ *
+ * На регионе поселение — штамп из библиотеки: процедурный «Город» рисовал бы
+ * поверх спрайта вторую стену и кварталы. На художественной карте он остаётся.
+ */
+const toolOptions = computed(() =>
+  props.mapKind === 'region' ? MAP_TOOL_OPTIONS.filter((option) => option.value !== 'city') : MAP_TOOL_OPTIONS,
+);
 
 const variantModel = computed({
   get: () => props.variantId,
@@ -98,7 +110,7 @@ function changeTool(value: unknown): void {
     <template v-if="props.mode === 'edit' && props.canEdit">
       <v-select
         :model-value="props.tool"
-        :items="MAP_TOOL_OPTIONS"
+        :items="toolOptions"
         item-title="title"
         item-value="value"
         label="Инструмент"

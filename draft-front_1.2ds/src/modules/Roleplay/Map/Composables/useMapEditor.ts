@@ -198,6 +198,7 @@ export function useMapEditor(params: {
     if (tool.value === 'view' && !params.editing.value) return 'grab';
     if (tool.value === 'node') return 'copy';
     if (tool.value === 'city') return 'crosshair';
+    if (tool.value === 'symbol') return 'crosshair';
     if (tool.value === 'area' || tool.value === 'rect' || tool.value === 'line' || tool.value === 'calibrate') {
       return 'crosshair';
     }
@@ -243,6 +244,9 @@ export function useMapEditor(params: {
 
     if (tool.value === 'node') return 'Клик — новая точка; тяните точку — перенос';
     if (tool.value === 'city') return 'Клик — место города; дальше параметры стен и застройки';
+    if (tool.value === 'symbol') {
+      return 'Штамп: клик — поставить; клик по штампу — выбрать; тяните — перенести; Alt+клик — поставить поверх; Delete — удалить';
+    }
     if (tool.value === 'area') {
       return draftArea.value.length === 0
         ? 'Полигон: кликните первую вершину'

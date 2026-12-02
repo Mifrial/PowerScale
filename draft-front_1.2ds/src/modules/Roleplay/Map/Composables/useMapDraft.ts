@@ -77,6 +77,8 @@ export function useMapDraft() {
     draft.value = structuredClone(raw);
     if (!copy.groups) copy.groups = [];
     if (!draft.value.groups) draft.value.groups = [];
+    if (!copy.symbols) copy.symbols = [];
+    if (!draft.value.symbols) draft.value.symbols = [];
     for (const area of draft.value.areas) {
       area.shapes.forEach(normalizeAreaShape);
       if (area.groupId === undefined) area.groupId = null;
@@ -618,6 +620,56 @@ export function useMapDraft() {
     current.lines = current.lines.filter((line) => line.id !== lineId);
   }
 
+  /** Ставит штамп: ассет, место и параметры. */
+  function addSymbol(fields: Omit<MapSymbol, 'id' | 'sortOrder'>): number {
+    record();
+    const current = draft.value;
+    if (!current) return 0;
+    const symbol: MapSymbol = {
+      ...fields,
+      id: nextTempId(),
+      sortOrder: nextSortOrder(current.symbols),
+    };
+    current.symbols.push(symbol);
+
+    return symbol.id;
+  }
+
+  /** Меняет место или параметры штампа. */
+  function updateSymbol(
+    symbolId: number,
+    fields: Partial<Pick<MapSymbol, 'x' | 'y' | 'scale' | 'rotation' | 'mirror' | 'sortOrder'>>,
+  ): void {
+    const symbol = draft.value?.symbols.find((candidate) => candidate.id === symbolId);
+    if (!symbol) return;
+    record();
+    Object.assign(symbol, fields);
+  }
+
+  function removeSymbol(symbolId: number): void {
+    const current = draft.value;
+    if (!current) return;
+    const before = current.symbols.length;
+    const remaining = current.symbols.filter((symbol) => symbol.id !== symbolId);
+    if (remaining.length === before) return;
+    record();
+    current.symbols = remaining;
+  }
+
+  /** Удаляет пачку штампов одним шагом истории. */
+  function removeSymbols(symbolIds: number[]): number {
+    const current = draft.value;
+    if (!current || symbolIds.length === 0) return 0;
+    const ids = new Set(symbolIds);
+    const before = current.symbols.length;
+    const remaining = current.symbols.filter((symbol) => !ids.has(symbol.id));
+    if (remaining.length === before) return 0;
+    record();
+    current.symbols = remaining;
+
+    return before - remaining.length;
+  }
+
   function translateLine(lineId: number, delta: MapPoint): void {
     const line = findLine(lineId);
     if (!line) return;
@@ -1006,6 +1058,10 @@ export function useMapDraft() {
     smoothLine,
     insertLineVertex,
     removeLineVertex,
+    addSymbol,
+    updateSymbol,
+    removeSymbol,
+    removeSymbols,
     updateVariant,
     addVariant,
     removeVariant,
@@ -1022,6 +1078,7 @@ function snapshotOf(detail: MapDetail): MapSnapshot {
     name: detail.name,
     description: detail.description,
     visibility: detail.visibility,
+    kind: detail.kind ?? 'art',
     fillOpacity: detail.fillOpacity,
     variants: detail.variants.map((variant) => ({
       id: variant.id,
@@ -1056,7 +1113,7 @@ function snapshotOf(detail: MapDetail): MapSnapshot {
       }),
     })),
     lines: raw.lines.map((line) => lineForSave(line, boundsFor(bounds, line.variantId))),
-    symbols: raw.symbols.map((symbol) => symbolForSave(symbol)),
+    symbols: (raw.symbols ?? []).map((symbol) => symbolForSave(symbol)),
   };
 }
 

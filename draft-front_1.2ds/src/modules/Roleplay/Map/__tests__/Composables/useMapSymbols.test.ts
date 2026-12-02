@@ -1,0 +1,161 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { AssetItem } from '@/modules/Library/Asset/Dto/AssetItem';
+import type { IFileApi } from '@/modules/Core/File/Interface/IFileApi';
+import type { MapDetail } from '@/modules/Roleplay/Map/Dto/MapDetail';
+import { registerFileApi } from '@/modules/Core/File/init';
+import { useMapDraft } from '@/modules/Roleplay/Map/Composables/useMapDraft';
+import { useMapSymbols } from '@/modules/Roleplay/Map/Composables/useMapSymbols';
+
+const fileApi: IFileApi = {
+  upload: () => Promise.reject(new Error('unused')),
+  findPage: () => Promise.reject(new Error('unused')),
+  findOwnImages: () => Promise.reject(new Error('unused')),
+  get: () => Promise.reject(new Error('unused')),
+  getViewUrl: (publicId) => `/api/file/${publicId}`,
+};
+
+function detail(): MapDetail {
+  return {
+    id: 1,
+    ownerId: 1,
+    name: 'Аустан',
+    description: '',
+    visibility: 'private',
+    folderCode: '',
+    fillOpacity: 55,
+    isArchived: false,
+    version: 1,
+    updatedBy: 1,
+    createdAt: 0,
+    updatedAt: 0,
+    canEdit: true,
+    variants: [
+      {
+        id: 1,
+        label: 'Основная',
+        fromMinutes: null,
+        sortOrder: 0,
+        baseFile: null,
+        millimetersPerPixel: 1000,
+        isDefault: true,
+      },
+    ],
+    nodes: [],
+    areas: [],
+    groups: [],
+    lines: [],
+    symbols: [],
+  };
+}
+
+function asset(overrides: Partial<AssetItem> = {}): AssetItem {
+  return {
+    id: 7,
+    collectionModule: 'Roleplay/Map',
+    collectionCode: 'symbols',
+    collectionTitle: 'Символы карт',
+    filePublicId: 'pub-tree',
+    previewPublicId: null,
+    originalName: 'tree.webp',
+    name: 'Кипарис',
+    meta: { code: 'tree.cypress-01', kind: 'tree', size: 100 },
+    width: 512,
+    height: 512,
+    contentBox: null,
+    mime: 'image/webp',
+    size: 1000,
+    isShared: true,
+    ownerId: null,
+    isArchived: false,
+    createdAt: 0,
+    ...overrides,
+  };
+}
+
+function setup() {
+  const draft = useMapDraft();
+  draft.setBaseline(detail());
+  const symbols = useMapSymbols({ map: draft.draft, draft });
+
+  return { draft, symbols };
+}
+
+describe('useMapSymbols', () => {
+  beforeEach(() => {
+    registerFileApi(fileApi);
+  });
+
+  it('ставит штамп кликом и отменяет жест одним шагом истории', () => {
+    const { draft, symbols } = setup();
+    symbols.pick(asset());
+
+    symbols.onPointerDown([50, 60]);
+    symbols.onPointerUp();
+
+    expect(draft.draft.value?.symbols).toHaveLength(1);
+    expect(draft.draft.value?.symbols[0]).toMatchObject({ assetId: 7, x: 50, y: 60, scale: 100 });
+    expect(draft.canUndo.value).toBe(true);
+
+    draft.undo();
+    expect(draft.draft.value?.symbols).toHaveLength(0);
+  });
+
+  it('мажет с шагом кисти и не ставит лишних отпечатков', () => {
+    const { draft, symbols } = setup();
+    symbols.pick(asset());
+
+    symbols.onPointerDown([0, 0]);
+    symbols.onPointerMove([200, 0]);
+    symbols.onPointerUp();
+
+    expect(draft.draft.value?.symbols.map((symbol) => symbol.x)).toEqual([0, 60, 120, 180]);
+
+    draft.undo();
+    expect(draft.draft.value?.symbols).toHaveLength(0);
+  });
+
+  it('выбирает существующий штамп и переносит его', () => {
+    const { draft, symbols } = setup();
+    const id = draft.addSymbol({
+      assetId: 7,
+      assetPublicId: null,
+      assetMeta: { code: 'tree.cypress-01', kind: 'tree', size: 100 },
+      x: 100,
+      y: 100,
+      scale: 100,
+      rotation: 0,
+      mirror: 'none',
+    });
+
+    symbols.onPointerDown([100, 50]);
+    expect(symbols.selectedId.value).toBe(id);
+    expect(symbols.liveSymbol.value?.id).toBe(id);
+    symbols.onPointerMove([150, 80]);
+    symbols.onPointerUp();
+
+    expect(draft.draft.value?.symbols[0]).toMatchObject({ x: 150, y: 130 });
+    expect(symbols.liveSymbol.value).toBeNull();
+  });
+
+  it('меняет параметры выбранного штампа и удаляет его', () => {
+    const { draft, symbols } = setup();
+    const id = draft.addSymbol({
+      assetId: 7,
+      assetPublicId: null,
+      assetMeta: { code: 'tree.cypress-01', kind: 'tree', size: 100 },
+      x: 100,
+      y: 100,
+      scale: 100,
+      rotation: 0,
+      mirror: 'none',
+    });
+    symbols.select(id);
+
+    symbols.updateSelected({ scale: 250, rotation: 95 });
+    expect(draft.draft.value?.symbols[0]).toMatchObject({ scale: 250, rotation: 95 });
+
+    symbols.removeSelected();
+    expect(draft.draft.value?.symbols).toHaveLength(0);
+    expect(symbols.selectedId.value).toBeNull();
+  });
+});

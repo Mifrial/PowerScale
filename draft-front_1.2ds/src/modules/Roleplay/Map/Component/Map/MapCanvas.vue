@@ -13,6 +13,7 @@ import type { MapNode } from '@/modules/Roleplay/Map/Dto/MapNode';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapRoute } from '@/modules/Roleplay/Map/Dto/MapRoute';
 import type { MapSize } from '@/modules/Roleplay/Map/Dto/MapSize';
+import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapVariant } from '@/modules/Roleplay/Map/Dto/MapVariant';
 import type { MapViewport } from '@/modules/Roleplay/Map/Dto/MapViewport';
 import type { MapToolMode } from '@/modules/Roleplay/Map/Enum/MapToolMode';
@@ -56,6 +57,12 @@ const props = defineProps<{
   marquee: { start: MapPoint; end: MapPoint } | null;
   /** Объект под перетаскиванием: рисуется поверх без пересборки статичного слоя. */
   liveDrag: MapHit | null;
+  /** Выбранный штамп. */
+  selectedSymbolId: number | null;
+  /** Штамп под перетаскиванием: динамический слой рисует его поверх. */
+  liveSymbol: MapSymbol | null;
+  /** Счётчик движения штампа: перерисовка без пересборки статичного слоя. */
+  symbolTick: number;
   route: MapRoute | null;
   draftArea: MapPoint[];
   draftLine: MapPoint[];
@@ -517,6 +524,8 @@ function draw(timestamp = performance.now()): void {
   // бессмысленно, а на картах с десятками рек это лишний полный проход.
   if (props.liveDrag === null) drawFlow(context);
   drawSelection(context);
+  drawSymbolSelection(context);
+  drawLiveSymbol(context);
   drawMarquee(context);
   drawRecognition(context);
   context.restore();
@@ -659,6 +668,7 @@ function paintStaticLayer(width: number, height: number, dpr: number): void {
   // а роща у подножия горы — её склон. Порядок внутри painter'а — по Y.
   mapSymbolPainter.paint(context, renderMap?.symbols ?? [], {
     onImageLoad: () => invalidateStatic(),
+    skipId: props.liveSymbol?.id ?? null,
   });
   drawRoute(context);
   context.restore();
@@ -1114,6 +1124,22 @@ function drawSelection(context: CanvasRenderingContext2D): void {
     if (!line) return;
     drawPolyline(context, mapRibbonService.layout(line).flat.points, '#1e88e5', 2 / props.viewport.scale);
   }
+}
+
+/** Обводка выбранного штампа. */
+function drawSymbolSelection(context: CanvasRenderingContext2D): void {
+  const id = props.selectedSymbolId;
+  if (id === null) return;
+  const symbol = rawMap()?.symbols.find((candidate) => candidate.id === id);
+  if (!symbol) return;
+  mapSymbolPainter.paintSelection(context, symbol, 1.5 / (props.viewport.scale || 1));
+}
+
+/** Штамп под перетаскиванием: статичный слой его пропускает. */
+function drawLiveSymbol(context: CanvasRenderingContext2D): void {
+  const symbol = props.liveSymbol;
+  if (symbol === null) return;
+  mapSymbolPainter.paintOne(context, symbol, () => scheduleDraw());
 }
 
 /** Рамка массового выделения. */
@@ -2044,6 +2070,11 @@ watch(
   () => [props.selectedIds, props.marquee],
   () => scheduleDraw(),
 );
+// Штамп под перетаскиванием: при старте и конце статичный слой пересобирается
+// без него и с ним, а движение рисует только динамический слой.
+watch(() => props.liveSymbol?.id ?? null, invalidateStatic);
+watch(() => props.symbolTick, scheduleDraw);
+watch(() => props.selectedSymbolId, scheduleDraw);
 watch(() => props.showLabels, invalidateStatic);
 // Вид — отдельно и неглубоко: панорама не должна обходить весь граф карты.
 watch(

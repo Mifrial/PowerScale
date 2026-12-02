@@ -97,6 +97,7 @@ final class MapSaveWriter
             $data['visibility'],
             $data['fillOpacity'],
             $folderCode,
+            $data['kind'] ?? 'art',
         );
     }
 
@@ -109,13 +110,18 @@ final class MapSaveWriter
      */
     private function mapFields(array $data): array
     {
-        return [
+        $fields = [
             'name' => $data['name'],
             'description' => $data['description'],
             'visibility' => $data['visibility'],
-            'kind' => $data['kind'],
             'fill_opacity' => $data['fillOpacity'],
         ];
+        // Поле не пришло — не трогаем: старый клиент не должен сбрасывать вид.
+        if (array_key_exists('kind', $data)) {
+            $fields['kind'] = $data['kind'];
+        }
+
+        return $fields;
     }
 
     /**

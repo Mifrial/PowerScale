@@ -94,15 +94,22 @@ final class MapSaveValidator
             throw new MapInvalidException('map.visibility is invalid');
         }
 
-        return [
+        $fields = [
             'name' => $name,
             'description' => trim($this->fields->stringValue($payload, 'description', 'map.description')),
             'visibility' => $visibility,
-            'kind' => $this->mapKind($payload),
             'fillOpacity' => array_key_exists('fillOpacity', $payload)
                 ? $this->fields->intValue($payload, 'fillOpacity', 'map.fillOpacity', 0, 100)
                 : 55,
         ];
+        // Вид необязателен: старый клиент его не знает и не должен сбрасывать
+        // регион в art. Пустая строка — легаси-значение, оно нормализуется.
+        $kind = $this->mapKind($payload);
+        if ($kind !== null) {
+            $fields['kind'] = $kind;
+        }
+
+        return $fields;
     }
 
     /**
@@ -110,12 +117,16 @@ final class MapSaveValidator
      *
      * @param array<string|int, mixed> $payload Тело.
      *
-     * @return string art|region.
+     * @return string|null art|region или null, если поля нет.
      *
      * @throws MapInvalidException Если значение неизвестно.
      */
-    private function mapKind(array $payload): string
+    private function mapKind(array $payload): ?string
     {
+        if (!array_key_exists('kind', $payload)) {
+            return null;
+        }
+
         $kind = (string) $this->fields->optionalStringValue($payload, 'kind', 'map.kind');
         if ($kind === '') {
             return 'art';

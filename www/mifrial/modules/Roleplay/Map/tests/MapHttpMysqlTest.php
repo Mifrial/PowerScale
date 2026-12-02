@@ -113,6 +113,29 @@ final class MapHttpMysqlTest extends TestCase
     }
 
     /**
+     * Вид карты: создаётся регионом, а снимок без kind его не сбрасывает.
+     *
+     * @return void
+     */
+    public function testSaveKeepsMapKindWhenOmitted(): void
+    {
+        $alice = $this->addUser('alice');
+        $this->setActor($alice, ['map.edit']);
+
+        $created = $this->dispatch('map.save', ['map' => $this->emptyPayload('Регион') + ['kind' => 'region']]);
+        self::assertTrue($created['success']);
+        self::assertSame('region', $created['data']['kind']);
+
+        $saved = $this->dispatch('map.save', [
+            'id' => $created['data']['id'],
+            'expectedVersion' => $created['data']['version'],
+            'map' => $this->emptyPayload('Регион'),
+        ]);
+        self::assertTrue($saved['success']);
+        self::assertSame('region', $saved['data']['kind']);
+    }
+
+    /**
      * Ссылки узлов: видимость цели, самоссылка и несуществующая цель.
      *
      * @return void

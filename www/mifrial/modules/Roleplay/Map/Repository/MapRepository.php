@@ -46,6 +46,7 @@ final class MapRepository
      * @param string $visibility Видимость public|private.
      * @param int $fillOpacity Плотность заливки объектов, 0–100.
      * @param string $folderCode Папка или '' для корня.
+     * @param string $kind Вид карты art|region.
      *
      * @return int Id.
      *
@@ -58,6 +59,7 @@ final class MapRepository
         string $visibility,
         int $fillOpacity,
         string $folderCode = '',
+        string $kind = 'art',
     ): int {
         try {
             return $this->mapRecords->add([
@@ -66,6 +68,7 @@ final class MapRepository
                 'description' => $description,
                 'visibility' => $visibility,
                 'folder_code' => $folderCode,
+                'kind' => $kind,
                 'fill_opacity' => $fillOpacity,
                 'is_archived' => false,
                 'version' => 1,
