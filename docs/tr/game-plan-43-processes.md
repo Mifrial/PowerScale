@@ -865,6 +865,12 @@ game.get / getRoster    краткая сводка для карточки и �
   срезом (`process_distance_multiplier` не читается) — новых полей не вводить.
 - Публикация — следующей ревизией (`rule-migrate-30.php`), не правкой 29.
 
+> Примечание (ревизия 106): `run-start`/`run-continue` и
+> `sprint-start`/`sprint-continue` объединены в один повторяемый шаг процесса
+> с self-edge `step → step`. Этот раздел описывает прежний срез и оставлен как
+> история; актуальная модель — в
+> [`game-battleground-plan-02-assisted-movement.md`](game-battleground-plan-02-assisted-movement.md).
+
 ### Тесты
 
 - MySQL: `run-start` списывает 1 ОД, пишет строку действия в чат и открывает

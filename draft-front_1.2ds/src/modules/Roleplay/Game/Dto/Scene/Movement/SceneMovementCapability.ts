@@ -29,6 +29,10 @@ export interface SceneMovementCapability {
   turnDegrees: number | null;
   /** Карточка требует предыдущей скорости (спринт). */
   requiresPreviousSpeed: boolean;
+  /** Шаг является стартовым шагом процесса. */
+  processStart?: boolean;
+  /** Процесс можно продолжать этим же шагом (self-edge). */
+  processRepeatable?: boolean;
   /** Требования карточки сейчас не выполнены. */
   disabled: boolean;
 }

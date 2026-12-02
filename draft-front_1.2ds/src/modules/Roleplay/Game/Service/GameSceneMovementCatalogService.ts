@@ -85,6 +85,7 @@ export class GameSceneMovementCatalogService {
     input: SceneMovementCatalogInput,
   ): SceneMovementCapability[] {
     const capabilities: SceneMovementCapability[] = [];
+    const startCode = process.start_step_code || process.steps[0]?.code || '';
     for (const step of process.steps) {
       const capability = this.fromOperations({
         key: `${rule.code}:${step.code}`,
@@ -93,6 +94,8 @@ export class GameSceneMovementCatalogService {
         kind: 'process-step',
         processRuleCode: rule.code,
         processStepCode: step.code,
+        processStart: step.code === startCode,
+        processRepeatable: this.repeatable(process.transition, step.code),
         operations: step.operations ?? [],
         odCost: this.stepCost(step.costs, resourceCode),
         requirement,
@@ -105,6 +108,13 @@ export class GameSceneMovementCatalogService {
     return capabilities;
   }
 
+  /** Шаг можно выполнить повторно в открытом процессе. */
+  private repeatable(transition: ProcessSpec['transition'], stepCode: string): boolean {
+    if (transition.mode !== 'custom') return false;
+
+    return transition.edges.some((edge) => edge.from === stepCode && edge.to === stepCode);
+  }
+
   /** Одна возможность из операций карточки или шага. */
   private fromOperations(input: {
     key: string;
@@ -113,6 +123,8 @@ export class GameSceneMovementCatalogService {
     kind: 'action' | 'process-step';
     processRuleCode?: string;
     processStepCode?: string;
+    processStart?: boolean;
+    processRepeatable?: boolean;
     operations: ActionOperation[];
     odCost: number;
     requirement: Requirement[];
@@ -132,6 +144,8 @@ export class GameSceneMovementCatalogService {
         kind: input.kind,
         processRuleCode: input.processRuleCode,
         processStepCode: input.processStepCode,
+        processStart: input.processStart,
+        processRepeatable: input.processRepeatable,
         odCost: input.odCost,
         directions: [],
         minDistance: { base: 0, size: 0 },
@@ -153,6 +167,8 @@ export class GameSceneMovementCatalogService {
       kind: input.kind,
       processRuleCode: input.processRuleCode,
       processStepCode: input.processStepCode,
+      processStart: input.processStart,
+      processRepeatable: input.processRepeatable,
       odCost: input.odCost,
       directions: movement.directions,
       minDistance: movement.min,

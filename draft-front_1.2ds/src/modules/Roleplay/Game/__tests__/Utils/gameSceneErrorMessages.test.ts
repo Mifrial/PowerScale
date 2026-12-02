@@ -25,6 +25,12 @@ describe('gameSceneErrorMessage', () => {
     expect(gameSceneErrorMessage(new Error('Game movement actor is not active'), 'fallback')).toBe(
       'Сейчас ходит другой участник',
     );
+    expect(gameSceneErrorMessage(new Error('Game process is already open'), 'fallback')).toBe(
+      'Предыдущее движение ещё не завершено',
+    );
+    expect(gameSceneErrorMessage(new Error('Game process step is not available'), 'fallback')).toBe(
+      'Этот шаг движения сейчас недоступен',
+    );
   });
 
   it('не показывает английский текст незнакомой ошибки', () => {

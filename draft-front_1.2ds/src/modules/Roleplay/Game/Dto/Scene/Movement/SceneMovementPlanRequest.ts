@@ -1,4 +1,5 @@
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
+import type { CurrentSpeed } from '@/modules/Roleplay/Game/Dto/CurrentSpeed';
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { SceneMovementCapability } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementCapability';
 import type { SceneMovementPose } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPose';
@@ -14,6 +15,8 @@ export interface SceneMovementPlanRequest {
   /** Разрешение сцены: единиц сцены в ипари. */
   resolution: number;
   characteristics: ReadonlyMap<string, DimensionalNumberValue>;
+  /** Скорость перед первым действием: спринт может быть первым. */
+  currentSpeed: CurrentSpeed;
   actionPoints: { current: number; limit: number; refill: boolean };
   capabilities: SceneMovementCapability[];
   /** Ключи возможностей, выключенных снаружи. */

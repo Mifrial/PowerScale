@@ -9,6 +9,10 @@ export interface SceneMovementPlanStep {
   kind: 'action' | 'process-step';
   processRuleCode?: string;
   processStepCode?: string;
+  /** Шаг открывает процесс или продолжает уже открытый. */
+  processStart?: boolean;
+  /** Процесс можно продолжать этим же шагом (self-edge). */
+  processRepeatable?: boolean;
   /** Стоимость действия в ОД. */
   odCost: number;
   /** Пройденная дистанция в целых единицах сцены; у поворота 0. */

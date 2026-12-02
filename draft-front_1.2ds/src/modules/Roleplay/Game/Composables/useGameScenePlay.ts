@@ -791,6 +791,7 @@ export function useGameScenePlay(
       movementStep: bridge.movementStep,
       resolution: geometry.value?.resolution ?? 64,
       characteristics: bridge.characteristics,
+      currentSpeed: bridge.currentSpeed,
       actionPoints: bridge.actionPoints,
       capabilities: capabilities.capabilities,
     });
@@ -882,7 +883,7 @@ export function useGameScenePlay(
   async function continueMovement(): Promise<void> {
     const pending = movementPending.value;
     if (pending === null || actionLoading.value) return;
-    await executeMovement(pending.plan, pending, true, true);
+    await executeMovement(pending.plan, pending, true, pending.openProcess == null);
   }
 
   /** Отмена выбора и остатка: маршрут с карты убирается, процесс не трогаем. */
@@ -917,6 +918,7 @@ export function useGameScenePlay(
           battleVersion: execution.battleVersion,
           sheetVersion: execution.sheetVersion,
           pieceVersion: execution.pieceVersion,
+          openProcess: execution.process,
           plan: rest,
         };
         movementPlan.value = { plan: rest, reason: null };

@@ -39,6 +39,8 @@ function actionRule(
 }
 
 function processRule(code: string, steps: unknown[], requirements: Requirement[] = []): Rule {
+  const first = steps[0] as { code?: string } | undefined;
+
   return {
     mechanics: [],
     id: null,
@@ -55,7 +57,7 @@ function processRule(code: string, steps: unknown[], requirements: Requirement[]
       grants: [],
       parent_ability_code: null,
       process: {
-        start_step_code: 'start',
+        start_step_code: first?.code ?? 'start',
         steps,
         transition: { mode: 'chain', max_shift: 1, direction: 'forward' },
       },
@@ -132,6 +134,23 @@ describe('GameSceneMovementCatalogService', () => {
     expect(result.capabilities[0].kind).toBe('process-step');
     expect(result.capabilities[0].processRuleCode).toBe('run');
     expect(result.capabilities[0].processStepCode).toBe('run-start');
+    expect(result.capabilities[0].processStart).toBe(true);
+    expect(result.capabilities[0].processRepeatable).toBe(false);
+    expect(result.capabilities[1].processStart).toBe(false);
+  });
+
+  it('видит повторяемый шаг по self-edge', () => {
+    const rule = processRule('run', [step('run', [movement(['front'], 1, 2)])]);
+    const spec = rule.spec as { process?: { transition?: unknown } };
+    if (spec.process !== undefined) {
+      spec.process.transition = { mode: 'custom', edges: [{ from: 'run', to: 'run' }] };
+    }
+
+    const [capability] = catalog([rule]).capabilities;
+
+    expect(capability.processStart).toBe(true);
+    expect(capability.processRepeatable).toBe(true);
+    expect(capability.processStepCode).toBe('run');
   });
 
   it('оставляет спринт в каталоге, но выключает до разгона', () => {

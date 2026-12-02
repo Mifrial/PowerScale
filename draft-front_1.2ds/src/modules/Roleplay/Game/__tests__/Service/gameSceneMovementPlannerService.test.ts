@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
+import type { CurrentSpeed } from '@/modules/Roleplay/Game/Dto/CurrentSpeed';
 import type { SceneMovementCapability } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementCapability';
 import type { SceneMovementPlanRequest } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanRequest';
 import { GameSceneMovementPlannerService } from '@/modules/Roleplay/Game/Service/GameSceneMovementPlannerService';
+
+const stopped: CurrentSpeed = {
+  horizontal: { stepsPerActionPoint: 0, direction: null },
+  vertical: { stepsPerActionPoint: 0, direction: null },
+};
+
+const fast: CurrentSpeed = {
+  horizontal: { stepsPerActionPoint: 2, direction: 'front' },
+  vertical: { stepsPerActionPoint: 0, direction: null },
+};
 
 /** Движение на один шаг вперёд. */
 function walk(overrides: Partial<SceneMovementCapability> = {}): SceneMovementCapability {
@@ -14,7 +25,7 @@ function walk(overrides: Partial<SceneMovementCapability> = {}): SceneMovementCa
     kind: 'action',
     odCost: 1,
     directions: ['front'],
-    minDistance: { base: 1, size: 0 },
+    minDistance: { base: 0, size: 0 },
     maxDistance: { base: 1, size: 0 },
     freeTurnDegrees: 90,
     turnDegrees: null,
@@ -24,33 +35,49 @@ function walk(overrides: Partial<SceneMovementCapability> = {}): SceneMovementCa
   };
 }
 
-/** Бег: до двух шагов за действие. */
-function run(): SceneMovementCapability {
+/** Бег: до двух шагов за действие, повторяемый шаг процесса. */
+function run(overrides: Partial<SceneMovementCapability> = {}): SceneMovementCapability {
   return walk({
-    key: 'run',
+    key: 'run:run',
     ruleCode: 'run',
     name: 'Бег',
     kind: 'process-step',
     processRuleCode: 'run',
-    processStepCode: 'run-start',
+    processStepCode: 'run',
+    processStart: true,
+    processRepeatable: true,
     minDistance: { base: 1, size: 0 },
     maxDistance: { base: 2, size: 0 },
+    ...overrides,
+  });
+}
+
+/** Старый continuation-шаг: планировщик не должен его брать. */
+function runContinue(): SceneMovementCapability {
+  return run({
+    key: 'run:run-continue',
+    processStepCode: 'run-continue',
+    processStart: false,
+    processRepeatable: false,
   });
 }
 
 /** Спринт: от двух до четырёх шагов, только после разгона. */
-function sprint(): SceneMovementCapability {
+function sprint(overrides: Partial<SceneMovementCapability> = {}): SceneMovementCapability {
   return walk({
-    key: 'sprint:sprint-start',
+    key: 'sprint:sprint',
     ruleCode: 'sprint',
     name: 'Спринт',
     kind: 'process-step',
     processRuleCode: 'sprint',
-    processStepCode: 'sprint-start',
+    processStepCode: 'sprint',
+    processStart: true,
+    processRepeatable: true,
     minDistance: { base: 2, size: 0 },
     maxDistance: { base: 4, size: 0 },
     requiresPreviousSpeed: true,
     disabled: true,
+    ...overrides,
   });
 }
 
@@ -117,6 +144,7 @@ function request(overrides: Partial<SceneMovementPlanRequest> = {}): SceneMoveme
     movementStep: { base: 1, size: 0 },
     resolution: 64,
     characteristics: new Map(),
+    currentSpeed: stopped,
     actionPoints: { current: 3, limit: 3, refill: true },
     capabilities: [walk()],
     ...overrides,
@@ -199,7 +227,7 @@ describe('GameSceneMovementPlannerService', () => {
     );
 
     expect(result.plan?.totalDistance).toBe(416);
-    expect(result.plan?.steps.map((step) => step.distanceUnits)).toEqual([128, 128, 96, 64]);
+    expect(result.plan?.steps.map((step) => step.distanceUnits)).toEqual([128, 128, 128, 32]);
     expect(result.plan?.totalOd).toBe(4);
     expect(result.plan?.steps.every((step) => Number.isInteger(step.distanceUnits))).toBe(true);
   });
@@ -215,17 +243,76 @@ describe('GameSceneMovementPlannerService', () => {
 
     expect(result.plan?.steps.map((step) => [step.ruleCode, step.distanceUnits])).toEqual([
       ['run', 128],
-      ['sprint', 224],
-      ['run', 64],
+      ['sprint', 256],
+      ['walk', 32],
     ]);
+    expect(result.plan?.steps[0].processStart).toBe(true);
+    expect(result.plan?.steps[0].processRepeatable).toBe(true);
+    expect(result.plan?.steps[1].processStepCode).toBe('sprint');
     expect(result.plan?.totalDistance).toBe(416);
     expect(result.plan?.totalOd).toBe(3);
   });
 
-  it('отказывает, когда ОД меньше одного действия', () => {
-    const result = planner.plan(request({ actionPoints: { current: 0, limit: 3, refill: true } }));
+  it('не берёт continuation-шаг старой ревизии', () => {
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [256, 0],
+        ]),
+        capabilities: [walk(), run(), runContinue()],
+      }),
+    );
+
+    expect(result.plan?.steps.every((step) => step.processStepCode !== 'run-continue')).toBe(true);
+    expect(result.plan?.totalOd).toBe(2);
+  });
+
+  it('разрешает спринт первым, если скорость уже есть', () => {
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [384, 0],
+        ]),
+        currentSpeed: fast,
+        capabilities: [walk(), run(), sprint()],
+      }),
+    );
+
+    expect(result.plan?.steps[0].ruleCode).toBe('sprint');
+    expect(result.plan?.totalOd).toBe(2);
+  });
+
+  it('сбрасывает скорость на границе хода', () => {
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [384, 0],
+        ]),
+        actionPoints: { current: 1, limit: 1, refill: true },
+        capabilities: [walk(), run(), sprint()],
+      }),
+    );
+
+    expect(result.plan?.totalOd).toBe(3);
+    expect(result.plan?.steps.map((step) => step.turn)).toEqual([0, 1, 2]);
+    expect(result.plan?.steps.filter((step) => step.turn > 0).every((step) => step.ruleCode !== 'sprint')).toBe(true);
+  });
+
+  it('отказывает, когда текущий ход пуст и новых ходов нет', () => {
+    const result = planner.plan(request({ actionPoints: { current: 0, limit: 3, refill: false } }));
 
     expect(result.reason).toBe('not_enough_od');
+  });
+
+  it('строит план следующего хода с нуля ОД', () => {
+    const result = planner.plan(request({ actionPoints: { current: 0, limit: 3, refill: true } }));
+
+    expect(result.reason).toBeNull();
+    expect(result.plan?.steps.map((step) => step.turn)).toEqual([1, 1]);
+    expect(result.plan?.turns).toBe(2);
   });
 
   it('раскладывает маршрут на два хода и помечает границу', () => {
@@ -288,7 +375,7 @@ describe('GameSceneMovementPlannerService', () => {
     expect(result.plan?.totalOd).toBe(2);
   });
 
-  it('не разворачивает осторожное движение больше freeTurn', () => {
+  it('идёт назад осторожным движением, не разворачиваясь', () => {
     const result = planner.plan(
       request({
         route: route([
@@ -299,6 +386,23 @@ describe('GameSceneMovementPlannerService', () => {
       }),
     );
 
+    expect(result.plan?.steps).toHaveLength(1);
+    expect(result.plan?.steps[0].ruleCode).toBe('careful');
+    expect(result.plan?.steps[0].facingAfter).toBe(0);
+    expect(result.plan?.totalOd).toBe(2);
+  });
+
+  it('отказывает без карточки движения назад', () => {
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [-64, 0],
+        ]),
+        capabilities: [walk()],
+      }),
+    );
+
     expect(result.reason).toBe('no_turn');
   });
 
@@ -306,5 +410,37 @@ describe('GameSceneMovementPlannerService', () => {
     const result = planner.plan(request({ capabilities: [] }));
 
     expect(result.reason).toBe('no_movement');
+  });
+
+  it('считает длинный маршрут без перебора лишних состояний', () => {
+    const points = Array.from({ length: 129 }, (_, index): ScenePoint => [index * 32, 0]);
+    const started = performance.now();
+    const result = planner.plan(
+      request({
+        route: route(points),
+        actionPoints: { current: 5, limit: 5, refill: true },
+        capabilities: [walk(), run(), sprint()],
+      }),
+    );
+
+    expect(result.plan?.totalDistance).toBe(4096);
+    expect(performance.now() - started).toBeLessThan(5000);
+  });
+
+  it('держит фактические дистанции округлённых точек', () => {
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [128, 128],
+        ]),
+        capabilities: [walk(), run()],
+      }),
+    );
+
+    for (const step of result.plan?.steps ?? []) {
+      const actual = Math.round(Math.hypot(step.to.x - step.from.x, step.to.y - step.from.y));
+      expect(actual).toBe(step.distanceUnits);
+    }
   });
 });

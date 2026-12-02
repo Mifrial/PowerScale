@@ -36,6 +36,11 @@ const MESSAGES: Record<string, string> = {
   'Game movement free turn is too large': 'Поворот больше свободного',
   'Game movement path is blocked': 'Путь перекрыт',
   'Game movement between boards or levels is not supported': 'Переходы между полями и уровнями пока не поддерживаются',
+  'Game process is already open': 'Предыдущее движение ещё не завершено',
+  'Game process step is not available': 'Этот шаг движения сейчас недоступен',
+  'Game process step is invalid': 'Некорректный шаг процесса движения',
+  'Game movement operation is missing or ambiguous': 'У карточки нет операции движения',
+  'Game process interruption is invalid': 'Не удалось закрыть процесс движения',
   'Permission denied': 'Нет прав на это действие',
 };
 

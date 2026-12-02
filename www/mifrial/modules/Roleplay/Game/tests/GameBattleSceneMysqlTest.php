@@ -239,6 +239,140 @@ final class GameBattleSceneMysqlTest extends TestCase
     }
 
     /**
+     * Повторяемый шаг процесса продолжается без закрытия процесса.
+     *
+     * @return void
+     */
+    public function testAssistedMovementRepeatsSelfEdgeStep(): void
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'loop-battle',
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        $battleId = $started['data']['battleId'];
+        $boardId = $this->sceneBoard($sceneId);
+        $pieceMap = $this->pieceMap($sceneId);
+        $actorId = $this->characterRepository()->getByPair($gameId, $characterId)->getId();
+        $heroPiece = $pieceMap['character:' . $actorId];
+        $npcPiece = $pieceMap['npc:' . $npcId];
+        $heroPiece = $this->scenePieces()->movePiece(
+            $this->actor(),
+            $heroPiece->getId(),
+            $heroPiece->getVersion(),
+            $boardId,
+            100,
+            100,
+            0,
+            0,
+        );
+        $this->scenePieces()->movePiece(
+            $this->actor(),
+            $npcPiece->getId(),
+            $npcPiece->getVersion(),
+            $boardId,
+            300,
+            300,
+            0,
+            0,
+        );
+        $this->factory()->createPolicy($this->gameApplication()->getLocator())->set(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            'assisted',
+        );
+        $this->battleRepository()->replaceTurnOrder($battleId, [
+            ['type' => 'character', 'id' => $characterId, 'initiative' => 10],
+            ['type' => 'npc', 'id' => $npcId, 'initiative' => 5],
+        ], 0, 1);
+
+        $first = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'loop-first',
+            'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'run-loop',
+                'actor' => ['type' => 'character', 'id' => $characterId],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'processRuleCode' => 'run-loop',
+                    'processStepCode' => 'run-loop',
+                    'movement' => [
+                        'pieceId' => $heroPiece->getId(),
+                        'expectedPieceVersion' => $heroPiece->getVersion(),
+                        'to' => [
+                            'boardId' => $boardId,
+                            'x' => 164,
+                            'y' => 100,
+                            'surfaceLevel' => 0,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        self::assertTrue($first['success'], json_encode($first));
+        self::assertSame(164, $first['data']['movement']['piece']['x']);
+
+        $second = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'loop-second',
+            'expectedVersion' => $first['data']['version'],
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'run-loop',
+                'actor' => ['type' => 'character', 'id' => $characterId],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'processRuleCode' => 'run-loop',
+                    'processStepCode' => 'run-loop',
+                    'movement' => [
+                        'pieceId' => $heroPiece->getId(),
+                        'expectedPieceVersion' => $first['data']['movement']['piece']['version'],
+                        'to' => [
+                            'boardId' => $boardId,
+                            'x' => 228,
+                            'y' => 100,
+                            'surfaceLevel' => 0,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        self::assertTrue($second['success'], json_encode($second));
+        self::assertSame(228, $second['data']['movement']['piece']['x']);
+
+        $aborted = $this->dispatch('game.abortProcess', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'loop-abort',
+            'expectedBattleVersion' => $second['data']['version'],
+            'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+            'mode' => 'normal',
+        ]);
+        self::assertTrue($aborted['success'], json_encode($aborted));
+    }
+
+    /**
      * Препятствие останавливает фигуру в последней свободной точке.
      *
      * @return void
@@ -700,6 +834,39 @@ final class GameBattleSceneMysqlTest extends TestCase
                     'exit_step_codes' => ['run-continue'],
                     'transition' => ['mode' => 'chain', 'direction' => 'forward', 'max_shift' => 1],
                     'failure' => 'end_action',
+                ],
+            ], [], [], 'needs_work')),
+            RuleCommitEntry::put('run-loop', new RuleVersionBody('ability', 'Run loop', '', [
+                'type' => 'process',
+                'zones' => ['or' => ['kind' => 'automatic']],
+                'process' => [
+                    'steps' => [[
+                        'code' => 'run-loop',
+                        'name' => 'Бег',
+                        'costs' => [['amount' => 1, 'resource_code' => 'action-points']],
+                        'operations' => [[
+                            'type' => 'movement',
+                            'allowedDirections' => ['horizontal' => ['front'], 'vertical' => []],
+                            'distance' => ['horizontal' => [
+                                'min' => ['type' => 'current_movement_step', 'multiplier' => 1],
+                                'max' => [
+                                    'type' => 'size_gap_times_step',
+                                    'characteristic_code_from' => 'strength',
+                                    'characteristic_code_to' => 'weight',
+                                    'base_steps' => 2,
+                                    'gap_multiplier' => 1,
+                                ],
+                                'minInclusive' => true,
+                                'maxInclusive' => true,
+                            ]],
+                        ]],
+                        'description' => 'Повторяемая часть бега.',
+                    ]],
+                    'start_step_code' => 'run-loop',
+                    'transition' => [
+                        'mode' => 'custom',
+                        'edges' => [['from' => 'run-loop', 'to' => 'run-loop']],
+                    ],
                 ],
             ], [], [], 'needs_work')),
         ]);
