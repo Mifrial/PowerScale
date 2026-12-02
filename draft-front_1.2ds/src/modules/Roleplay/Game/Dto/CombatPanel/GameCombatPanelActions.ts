@@ -64,4 +64,6 @@ export interface GameCombatPanelActions {
   setInjuryOpen: (open: boolean) => void;
   setManeuverOption: (option: GamePhpStrikeAwaitingOption | null) => void;
   clearProcessNotice: () => void;
+  /** Проверяемая сцена: движение с карты, карточки движения в окне скрыты. */
+  setMovementFromMap: (active: boolean) => void;
 }

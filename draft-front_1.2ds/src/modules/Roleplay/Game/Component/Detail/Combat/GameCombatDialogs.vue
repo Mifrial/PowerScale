@@ -54,6 +54,7 @@ const props = defineProps<{
     :active-speaker-key="props.model.activeSpeakerKey"
     :launch-hint="props.model.actionLaunchHint"
     :runtime-projections="props.model.runtimeByKey"
+    :movement-from-map="props.model.movementFromMap"
     @launch-process-step="props.actions.onLaunchProcessStep"
     @update:open="props.actions.onActionClosed"
     @settled="props.actions.onOverlayChanged"

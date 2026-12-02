@@ -38,6 +38,7 @@ function step(overrides: Partial<SceneMovementPlanStep>): SceneMovementPlanStep 
 function plan(steps: SceneMovementPlanStep[]): SceneMovementPlan {
   return {
     route: route(),
+    pieceId: 7,
     steps,
     totalDistance: 256,
     totalOd: 3,

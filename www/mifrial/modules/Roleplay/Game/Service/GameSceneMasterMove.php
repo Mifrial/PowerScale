@@ -71,6 +71,7 @@ final class GameSceneMasterMove
      * @param int $y Координата.
      * @param int|null $facing Поворот или null — сохранить прежний.
      * @param int|null $surfaceLevel Уровень поверхности или null — сохранить прежний.
+     * @param string|null $comment Комментарий ведущего.
      *
      * @return GamePieceRecord Фигура после записи.
      *
@@ -85,6 +86,7 @@ final class GameSceneMasterMove
         int $y,
         ?int $facing = null,
         ?int $surfaceLevel = null,
+        ?string $comment = null,
     ): GamePieceRecord {
         $piece = $this->pieces->getById($pieceId);
         $scene = $this->access->requireSceneForEdit($actor, $piece->getSceneId());
@@ -107,7 +109,7 @@ final class GameSceneMasterMove
         $battle = $this->closeProcesses($scene, $piece);
         $this->clearSpeed($battle, $piece);
         $this->announce($scene, $updated);
-        $this->say($game, $actor, $piece, $x, $y);
+        $this->say($game, $actor, $piece, $x, $y, $comment);
 
         return $updated;
     }
@@ -205,19 +207,28 @@ final class GameSceneMasterMove
      * @param GamePieceRecord $piece Фигура.
      * @param int $x Координата.
      * @param int $y Координата.
+     * @param string|null $comment Комментарий ведущего.
      *
      * @return void
      */
-    private function say(GameRecord $game, RequestActor $actor, GamePieceRecord $piece, int $x, int $y): void
-    {
+    private function say(
+        GameRecord $game,
+        RequestActor $actor,
+        GamePieceRecord $piece,
+        int $x,
+        int $y,
+        ?string $comment,
+    ): void {
         if ($game->getGameChatId() === null) {
             return;
         }
 
-        $this->chat->say(
-            $game,
-            $actor->getUserId(),
-            'Ведущий перенёс фигуру «' . $piece->getLabel() . '» в точку ' . $x . ':' . $y . '.',
-        );
+        $text = 'Ведущий перенёс фигуру «' . $piece->getLabel() . '» в точку ' . $x . ':' . $y . '.';
+        $note = trim((string) $comment);
+        if ($note !== '') {
+            $text .= ' Комментарий: ' . $note;
+        }
+
+        $this->chat->say($game, $actor->getUserId(), $text);
     }
 }

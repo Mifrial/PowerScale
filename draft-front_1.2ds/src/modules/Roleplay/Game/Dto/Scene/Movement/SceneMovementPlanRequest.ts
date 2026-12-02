@@ -7,7 +7,8 @@ import type { SceneMovementPose } from '@/modules/Roleplay/Game/Dto/Scene/Moveme
 export interface SceneMovementPlanRequest {
   route: SceneNavRoute;
   pose: SceneMovementPose;
-  piece: { radius: number; combatKey: string };
+  /** Идентификатор фигуры на сцене. */
+  piece: { id: number; radius: number; combatKey: string };
   /** Шаг персонажа в ипари. */
   movementStep: DimensionalNumberValue;
   /** Разрешение сцены: единиц сцены в ипари. */

@@ -378,6 +378,7 @@ final class GameSceneHttp
                 $input->y,
                 $input->facing,
                 $input->surfaceLevel,
+                $input->comment,
             )
             : $this->pieces->movePiece(
                 $this->actor(),

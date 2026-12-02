@@ -22,6 +22,8 @@ export class ActionLaunchCatalogService {
     currentSpeed: CurrentSpeed;
     actorVersion: CharacterVersion | null;
     woundOverlay: GameCombatOverlay | null;
+    /** Проверяемая сцена: карточки движения идут с карты, а не из диалога. */
+    hideMovement?: boolean;
   }): CombatActionOption[] {
     const overview = input.actorVersion ? characterOverviewService.build(input.actorVersion, input.rules) : null;
     const owned = new Set(overview?.abilities.map((ability) => ability.ruleCode) ?? []);
@@ -34,6 +36,7 @@ export class ActionLaunchCatalogService {
       // 71 — «Рука»: безоружные удары идут своим путём, не через каталог действий.
       if (rule.keywordIds?.includes(71)) return [];
       if (!spec && !process) return [];
+      if (input.hideMovement === true && this.isMovement(spec, process)) return [];
       if (spec && !this.requirementsSatisfied(spec.requirements, input.currentSpeed)) return [];
       if (process && !this.requirementsSatisfied(requirements, input.currentSpeed)) return [];
       if (
@@ -63,6 +66,22 @@ export class ActionLaunchCatalogService {
 
       return [option];
     });
+  }
+
+  /** Карточка двигает или поворачивает фигуру: в проверяемой сцене её берут с карты. */
+  private isMovement(
+    spec: ReturnType<typeof asActionAbilitySpec>,
+    process: ReturnType<typeof asProcessAbilitySpec>,
+  ): boolean {
+    if (spec?.operations?.some((operation) => operation.type === 'movement' || operation.type === 'turn') === true) {
+      return true;
+    }
+
+    return (
+      process?.steps.some((step) =>
+        (step.operations ?? []).some((operation) => operation.type === 'movement' || operation.type === 'turn'),
+      ) === true
+    );
   }
 
   private requirementsSatisfied(

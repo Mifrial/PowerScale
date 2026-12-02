@@ -113,7 +113,7 @@ function request(overrides: Partial<SceneMovementPlanRequest> = {}): SceneMoveme
       [128, 0],
     ]),
     pose: { boardId: 1, x: 0, y: 0, surfaceLevel: 0, facing: 0 },
-    piece: { radius: 32, combatKey: 'character:1' },
+    piece: { id: 1, radius: 32, combatKey: 'character:1' },
     movementStep: { base: 1, size: 0 },
     resolution: 64,
     characteristics: new Map(),
@@ -253,6 +253,20 @@ describe('GameSceneMovementPlannerService', () => {
     expect(result.plan?.steps[0].ruleCode).toBe('careful');
     expect(result.plan?.steps[0].facingAfter).toBe(90);
     expect(result.plan?.totalOd).toBe(2);
+  });
+
+  it('не разворачивает осторожное движение больше freeTurn', () => {
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [-64, 0],
+        ]),
+        capabilities: [walk(), careful()],
+      }),
+    );
+
+    expect(result.reason).toBe('no_turn');
   });
 
   it('отказывает, когда каталог пуст', () => {

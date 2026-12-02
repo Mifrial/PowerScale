@@ -11,6 +11,8 @@ export interface GameSceneWorkspaceProps {
   embedded?: boolean;
   /** Фаза, состав или текущая сцена изменились: владельцу пора перечитать список. */
   onStateChanged?: () => void;
+  /** Движение изменило бой: перечитать листы, ОД и шкалу. */
+  onBattleChanged?: () => void;
   /** Бой связан со сценой: состав меняется через бой. */
   battleRoster?: GameSceneBattleRosterBridge | null;
   /** Текущий участник боя: правила, лист, скорость и ОД для планировщика. */

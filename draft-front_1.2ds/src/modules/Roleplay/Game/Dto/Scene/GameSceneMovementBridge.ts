@@ -13,6 +13,10 @@ import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 export interface GameSceneMovementBridge {
   /** Участник, чей сейчас ход; план строится только для него. */
   actorKey: CombatEntityKey;
+  battleId: number;
+  battleVersion: number;
+  /** Версия листа участника для `expectedSheetVersion`. */
+  sheetVersion: number;
   rules: Rule[];
   actorVersion: CharacterVersion;
   currentSpeed: CurrentSpeed;

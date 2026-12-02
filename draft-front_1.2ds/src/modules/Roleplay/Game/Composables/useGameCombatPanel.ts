@@ -332,6 +332,8 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
   const liveSheetByKey = ref<Record<string, CharacterVersion>>({});
   /** Скорость участников боя из getBattleSheets: планировщик движения читает её. */
   const currentSpeedByKey = ref<Record<string, CurrentSpeed>>({});
+  /** Сцена проверяемая и активна: карточки движения уходят на карту. */
+  const movementFromMap = ref(false);
 
   // «От лица кого» писать: игрок — только свои approved-персонажи; ведущий — роль ведущего,
   // свои approved-персонажи и НПС игры (ТР §8 «Чат игры»).
@@ -2273,6 +2275,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     quickRolls,
     liveSheetByKey,
     currentSpeedByKey,
+    movementFromMap,
     processSessionsByEntity,
     battleMarks,
     overlayRevision,
@@ -2402,6 +2405,9 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     },
     clearProcessNotice: () => {
       processNotice.value = null;
+    },
+    setMovementFromMap: (active: boolean) => {
+      movementFromMap.value = active;
     },
   };
 

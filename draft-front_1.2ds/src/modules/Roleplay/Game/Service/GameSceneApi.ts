@@ -181,6 +181,7 @@ export class GameSceneApi implements IGameSceneApi {
     if (data.facing !== undefined) payload.facing = Math.round(data.facing);
     if (data.surfaceLevel !== undefined) payload.surfaceLevel = Math.round(data.surfaceLevel);
     if (data.override === true) payload.override = true;
+    if (data.comment !== undefined) payload.comment = data.comment;
 
     return this.requireData<{ piece: GamePiece }>('game.sceneMovePiece', payload, signal);
   }

@@ -9,4 +9,6 @@ export interface MoveGameScenePieceData {
   surfaceLevel?: number;
   /** Намеренный перенос ведущего вне правил. */
   override?: boolean;
+  /** Комментарий ведущего к намеренному переносу. */
+  comment?: string;
 }

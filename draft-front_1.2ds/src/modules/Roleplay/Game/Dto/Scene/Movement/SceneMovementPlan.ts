@@ -4,6 +4,8 @@ import type { SceneMovementPlanStep } from '@/modules/Roleplay/Game/Dto/Scene/Mo
 /** План движения по маршруту. */
 export interface SceneMovementPlan {
   route: SceneNavRoute;
+  /** Фигура, для которой построен план. */
+  pieceId: number;
   steps: SceneMovementPlanStep[];
   /** Длина плана в единицах сцены. */
   totalDistance: number;

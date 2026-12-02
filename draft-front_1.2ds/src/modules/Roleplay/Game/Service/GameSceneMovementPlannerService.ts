@@ -85,7 +85,8 @@ export class GameSceneMovementPlannerService {
         (capability) =>
           !disabled.has(capability.key) &&
           capability.directions.includes(movementSector) &&
-          this.available(capability, canSprint),
+          this.available(capability, canSprint) &&
+          (!fallback || capability.freeTurnDegrees >= delta),
       );
       const placement = this.choose(candidates, run.length, request.resolution);
       if (placement === null) return this.fail(fallback ? 'no_turn' : 'direction_blocked');
@@ -118,6 +119,7 @@ export class GameSceneMovementPlannerService {
     return {
       plan: {
         route: request.route,
+        pieceId: request.piece.id,
         steps,
         totalDistance,
         totalOd: cumulativeOd,

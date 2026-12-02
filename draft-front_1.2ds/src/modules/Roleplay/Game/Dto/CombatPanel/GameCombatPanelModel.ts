@@ -66,6 +66,8 @@ export interface GameCombatPanelModel {
   liveSheetByKey: Record<string, CharacterVersion>;
   /** Скорость участников боя из getBattleSheets по ключам. */
   currentSpeedByKey: Record<string, CurrentSpeed>;
+  /** Проверяемая сцена: движение идёт с карты, карточки движения скрыты. */
+  movementFromMap: boolean;
   processSessionsByEntity: Record<CombatEntityKey, ProcessSession>;
   battleMarks: GamePhpBattleMark[];
   overlayRevision: number;

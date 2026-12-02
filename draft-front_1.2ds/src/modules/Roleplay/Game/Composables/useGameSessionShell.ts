@@ -6,6 +6,7 @@ import { getGameApi, getGameSceneApi } from '@/modules/Roleplay/Game/init';
 import { gameAccessService } from '@/modules/Roleplay/Game/Service/Instance/gameAccessService';
 import { gameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayRosterService';
 import { characterOverviewService, movementContextService } from '@/modules/Roleplay/Character/init';
+import { gamePhpBattleContext } from '@/modules/Roleplay/Game/Service/Instance/gamePhpBattleContext';
 import { useGameCombatPanel } from '@/modules/Roleplay/Game/Composables/useGameCombatPanel';
 import { useGameChatPanel } from '@/modules/Roleplay/Game/Composables/useGameChatPanel';
 import { useGameSessionCommands } from '@/modules/Roleplay/Game/Composables/useGameSessionCommands';
@@ -156,6 +157,8 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     if (key === null) return null;
     const version = combat.model.liveSheetByKey[key];
     if (version === undefined) return null;
+    const battleId = gamePhpBattleContext.battleId;
+    if (battleId === null) return null;
 
     const rules = combat.model.revisionRules;
     const resource =
@@ -183,6 +186,9 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
 
     return {
       actorKey: key,
+      battleId,
+      battleVersion: gamePhpBattleContext.battleVersion,
+      sheetVersion: combat.model.runtimeByKey[key]?.actualVersion ?? 1,
       rules,
       actorVersion: version,
       currentSpeed: speed,
@@ -535,6 +541,11 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
   });
 
   watch(gameId, () => void loadScenes());
+  watch(
+    () => [currentScene.value?.battlegroundPolicy, currentScene.value?.status] as const,
+    ([policy, status]) => combat.actions.setMovementFromMap(policy === 'assisted' && status === 'active'),
+    { immediate: true },
+  );
   watch(
     () => [sceneWorkspace.value?.sceneId, sceneWorkspace.value?.phase],
     () => tryStartPending(),
