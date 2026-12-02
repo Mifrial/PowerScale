@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Mifrial\Roleplay\Map\Service;
+
+use Mifrial\Core\Kernel\Dto\RequestActor;
+use Mifrial\Library\Asset\Interface\Service\IAssetLookup;
+use Mifrial\Roleplay\Map\Exception\MapInvalidException;
+use Mifrial\Roleplay\Map\Value\MapAssetCollections;
+use Mifrial\Roleplay\Map\Value\MapSymbol;
+
+/**
+ * Проверка штампов снимка карты: геометрия и ссылка на ассет библиотеки.
+ */
+final class MapSymbolValidator
+{
+    /**
+     * Создаёт валидатор.
+     *
+     * @param MapSaveFields $fields Поля снимка.
+     * @param MapSaveSets $sets Коллекции снимка.
+     * @param IAssetLookup $assetLookup Ассеты библиотеки.
+     *
+     * @return void
+     */
+    public function __construct(
+        private readonly MapSaveFields $fields,
+        private readonly MapSaveSets $sets,
+        private readonly IAssetLookup $assetLookup,
+    ) {
+    }
+
+    /**
+     * Штампы снимка.
+     *
+     * @param array<string|int, mixed> $payload Тело `map`.
+     * @param RequestActor $actor Автор публикации.
+     *
+     * @return array<int, array<string, mixed>> Штампы.
+     *
+     * @throws MapInvalidException Если штамп недопустим.
+     */
+    public function symbols(array $payload, RequestActor $actor): array
+    {
+        // Раздел необязателен: старые клиенты и импорты его не присылают.
+        if (!array_key_exists('symbols', $payload)) {
+            return [];
+        }
+
+        $rows = $this->sets->rows($payload, 'symbols', 'map.symbols');
+        if (count($rows) > MapSymbol::MAX_COUNT) {
+            throw new MapInvalidException('map.symbols has too many items');
+        }
+
+        $symbols = [];
+        foreach ($rows as $index => $row) {
+            $symbols[] = $this->symbolRow($row, $index);
+        }
+
+        $this->sets->assertUniqueIds($symbols, 'symbols');
+        $this->assertAssets($symbols, $actor);
+
+        return $symbols;
+    }
+
+    /**
+     * Один штамп.
+     *
+     * @param array<string|int, mixed> $row Строка.
+     * @param int $index Индекс.
+     *
+     * @return array<string, mixed> Штамп.
+     *
+     * @throws MapInvalidException Если штамп недопустим.
+     */
+    private function symbolRow(array $row, int $index): array
+    {
+        $path = 'symbols[' . $index . ']';
+
+        return [
+            'id' => $this->fields->optionalIdentifier($row, 'id', $path . '.id') ?? 0,
+            'assetId' => $this->fields->intValue($row, 'assetId', $path . '.assetId', 1),
+            'x' => $this->fields->intValue($row, 'x', $path . '.x', 0, MapSymbol::COORDINATE_MAX),
+            'y' => $this->fields->intValue($row, 'y', $path . '.y', 0, MapSymbol::COORDINATE_MAX),
+            'scale' => array_key_exists('scale', $row)
+                ? $this->fields->intValue($row, 'scale', $path . '.scale', MapSymbol::SCALE_MIN, MapSymbol::SCALE_MAX)
+                : 100,
+            'rotation' => array_key_exists('rotation', $row)
+                ? $this->fields->intValue($row, 'rotation', $path . '.rotation', 0, 359)
+                : 0,
+            'mirror' => $this->mirror($row, $path),
+            'sortOrder' => array_key_exists('sortOrder', $row)
+                ? $this->fields->intValue($row, 'sortOrder', $path . '.sortOrder', 0)
+                : 0,
+        ];
+    }
+
+    /**
+     * Зеркало штампа.
+     *
+     * @param array<string|int, mixed> $row Строка.
+     * @param string $path Путь.
+     *
+     * @return string none|x|y.
+     *
+     * @throws MapInvalidException Если значение неизвестно.
+     */
+    private function mirror(array $row, string $path): string
+    {
+        $mirror = (string) $this->fields->optionalStringValue($row, 'mirror', $path . '.mirror');
+        if ($mirror === '') {
+            return 'none';
+        }
+
+        if (!in_array($mirror, MapSymbol::MIRRORS, true)) {
+            throw new MapInvalidException($path . '.mirror is invalid');
+        }
+
+        return $mirror;
+    }
+
+    /**
+     * Ассеты обязаны существовать и быть доступны автору.
+     *
+     * @param array<int, array<string, mixed>> $symbols Штампы.
+     * @param RequestActor $actor Автор.
+     *
+     * @return void
+     *
+     * @throws MapInvalidException Если ассет неизвестен или чужой.
+     */
+    private function assertAssets(array $symbols, RequestActor $actor): void
+    {
+        $assetIds = [];
+        foreach ($symbols as $symbol) {
+            $assetIds[] = $symbol['assetId'];
+        }
+
+        if ($assetIds === []) {
+            return;
+        }
+
+        $assets = $this->assetLookup->findByIds($assetIds);
+        foreach ($assetIds as $assetId) {
+            $asset = $assets[$assetId] ?? null;
+            if ($asset === null) {
+                throw new MapInvalidException('Map symbol asset is unknown');
+            }
+
+            if (
+                $asset['collectionModule'] !== MapAssetCollections::MODULE
+                || $asset['collectionCode'] !== MapAssetCollections::SYMBOLS
+            ) {
+                throw new MapInvalidException('Map symbol asset is from another collection');
+            }
+
+            $isOwn = $asset['ownerId'] === $actor->getUserId();
+            if (!$asset['isShared'] && !$isOwn) {
+                throw new MapInvalidException('Map symbol asset belongs to another user');
+            }
+        }
+    }
+}

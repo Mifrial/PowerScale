@@ -23,6 +23,7 @@ final class MapDetail
      * @param array<int, MapAreaGroupRecord> $groups Группы областей.
      * @param array<int, MapAreaShapeRecord> $shapes Полигоны.
      * @param array<int, MapLineRecord> $lines Ленты.
+     * @param array<int, MapSymbolRecord> $symbols Штампы.
      * @param bool $canEdit Можно править.
      *
      * @return void
@@ -36,6 +37,7 @@ final class MapDetail
         private readonly array $groups,
         private readonly array $shapes,
         private readonly array $lines,
+        private readonly array $symbols,
         private readonly bool $canEdit,
     ) {
     }
@@ -118,6 +120,16 @@ final class MapDetail
     public function getLines(): array
     {
         return $this->lines;
+    }
+
+    /**
+     * Штампы карты.
+     *
+     * @return array<int, MapSymbolRecord> Штампы.
+     */
+    public function getSymbols(): array
+    {
+        return $this->symbols;
     }
 
     /**

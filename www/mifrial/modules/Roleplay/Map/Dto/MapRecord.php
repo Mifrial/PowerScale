@@ -22,6 +22,7 @@ final class MapRecord
      * @param string $name Имя.
      * @param string $description Описание.
      * @param string $visibility Видимость: public или private.
+     * @param string $kind Вид карты: art или region.
      * @param int $fillOpacity Плотность заливки объектов, 0–100.
      * @param string $folderCode Папка или '' для корня.
      * @param bool $isArchived Архив.
@@ -38,6 +39,7 @@ final class MapRecord
         private readonly string $name,
         private readonly string $description,
         private readonly string $visibility,
+        private readonly string $kind,
         private readonly int $fillOpacity,
         private readonly string $folderCode,
         private readonly bool $isArchived,
@@ -57,12 +59,16 @@ final class MapRecord
      */
     public static function fromNormalized(array $fields): self
     {
+        // ALTER добавляет колонку без умолчания: у старых строк вид пустой.
+        $kind = (string) (MapValues::optionalString($fields, 'kind') ?? '');
+
         return new self(
             MapValues::requireInt($fields, 'id'),
             MapValues::requireInt($fields, 'owner_id'),
             MapValues::requireString($fields, 'name'),
             MapValues::requireString($fields, 'description'),
             MapValues::requireString($fields, 'visibility'),
+            $kind === '' ? 'art' : $kind,
             MapValues::optionalInt($fields, 'fill_opacity') ?? 55,
             MapValues::optionalString($fields, 'folder_code') ?? '',
             MapValues::requireBool($fields, 'is_archived'),
@@ -121,6 +127,16 @@ final class MapRecord
     public function getVisibility(): string
     {
         return $this->visibility;
+    }
+
+    /**
+     * Вид карты.
+     *
+     * @return string art|region.
+     */
+    public function getKind(): string
+    {
+        return $this->kind;
     }
 
     /**

@@ -18,6 +18,7 @@ use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Core\User\Interface\Container\IUserContainer;
 use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Library\Asset\Interface\Container\IAssetContainer;
+use Mifrial\Library\Asset\Interface\Service\IAssetLookup;
 use Mifrial\Library\Asset\Repository\AssetCollectionRepository;
 use Mifrial\Library\Asset\Repository\AssetItemRepository;
 use Mifrial\Library\Asset\Setup\AssetModuleSetup;
@@ -41,6 +42,22 @@ final class AssetPortFactory
         return new AssetCollectionService(
             $this->collectionRepository($serviceLocator),
             new AssetInputValidator(),
+        );
+    }
+
+    /**
+     * Чтение ассетов потребителем: адрес файла и `meta` по id.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return IAssetLookup Порт.
+     */
+    public function createLookup(IServiceLocator $serviceLocator): IAssetLookup
+    {
+        return new AssetLookupService(
+            $this->itemRepository($serviceLocator),
+            $this->collectionRepository($serviceLocator),
+            new AssetFileResolver($this->files($serviceLocator)),
         );
     }
 

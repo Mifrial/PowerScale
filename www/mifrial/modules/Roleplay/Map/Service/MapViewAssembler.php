@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Map\Service;
 
 use Mifrial\Core\File\Interface\Service\IFiles;
+use Mifrial\Library\Asset\Interface\Service\IAssetLookup;
 use Mifrial\Roleplay\Map\Dto\MapAreaRecord;
 use Mifrial\Roleplay\Map\Dto\MapAreaShapeRecord;
 use Mifrial\Roleplay\Map\Dto\MapDetail;
@@ -27,11 +28,13 @@ final class MapViewAssembler
      * Создаёт сборщик.
      *
      * @param IFiles $files Файлы подложек.
+     * @param IAssetLookup $assetLookup Ассеты символов.
      *
      * @return void
      */
     public function __construct(
         private readonly IFiles $files,
+        private readonly IAssetLookup $assetLookup,
     ) {
     }
 
@@ -50,6 +53,7 @@ final class MapViewAssembler
             'name' => $mapRecord->getName(),
             'description' => $mapRecord->getDescription(),
             'visibility' => $mapRecord->getVisibility(),
+            'kind' => $mapRecord->getKind(),
             'folderCode' => $mapRecord->getFolderCode(),
             'fillOpacity' => $mapRecord->getFillOpacity(),
             'isArchived' => $mapRecord->isArchived(),
@@ -77,6 +81,7 @@ final class MapViewAssembler
             'areas' => $this->areaViews($detail),
             'groups' => $this->groupViews($detail),
             'lines' => $this->lineViews($detail),
+            'symbols' => $this->symbolViews($detail),
         ];
     }
 
@@ -371,6 +376,42 @@ final class MapViewAssembler
             $views[] = [
                 'id' => $groupRecord->getId(),
                 'label' => $groupRecord->getLabel(),
+            ];
+        }
+
+        return $views;
+    }
+
+    /**
+     * Штампы карты в JSON.
+     *
+     * @param MapDetail $detail Снимок.
+     *
+     * @return array<int, array<string, mixed>> JSON.
+     */
+    private function symbolViews(MapDetail $detail): array
+    {
+        $records = $detail->getSymbols();
+        $assetIds = [];
+        foreach ($records as $record) {
+            $assetIds[] = $record->getAssetId();
+        }
+
+        $assets = $assetIds === [] ? [] : $this->assetLookup->findByIds($assetIds);
+        $views = [];
+        foreach ($records as $record) {
+            $asset = $assets[$record->getAssetId()] ?? null;
+            $views[] = [
+                'id' => $record->getId(),
+                'assetId' => $record->getAssetId(),
+                'assetPublicId' => $asset['filePublicId'] ?? null,
+                'assetMeta' => $asset['meta'] ?? [],
+                'x' => $record->getX(),
+                'y' => $record->getY(),
+                'scale' => $record->getScale(),
+                'rotation' => $record->getRotation(),
+                'mirror' => $record->getMirror(),
+                'sortOrder' => $record->getSortOrder(),
             ];
         }
 

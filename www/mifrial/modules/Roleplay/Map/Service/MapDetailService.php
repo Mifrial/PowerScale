@@ -25,6 +25,7 @@ final class MapDetailService
      * @param MapAreaStore $areaStore Области.
      * @param MapAreaGroupStore $groupStore Группы областей.
      * @param MapLineStore $lineStore Ленты.
+     * @param MapSymbolStore $symbolStore Штампы.
      *
      * @return void
      */
@@ -35,6 +36,7 @@ final class MapDetailService
         private readonly MapAreaStore $areaStore,
         private readonly MapAreaGroupStore $groupStore,
         private readonly MapLineStore $lineStore,
+        private readonly MapSymbolStore $symbolStore,
     ) {
     }
 
@@ -68,6 +70,7 @@ final class MapDetailService
             $this->groupStore->findGroups($mapId),
             $shapes,
             $lines,
+            $this->symbolStore->findSymbols($mapId),
             $this->accessService->canEdit($actor, $mapRecord),
         );
     }

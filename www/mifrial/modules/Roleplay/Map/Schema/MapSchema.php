@@ -10,6 +10,7 @@ use Mifrial\Roleplay\Map\Table\MapAreaTable;
 use Mifrial\Roleplay\Map\Table\MapFolderTable;
 use Mifrial\Roleplay\Map\Table\MapLibraryTable;
 use Mifrial\Roleplay\Map\Table\MapNodeTable;
+use Mifrial\Roleplay\Map\Table\MapSymbolTable;
 use Mifrial\Roleplay\Map\Table\MapTable;
 use Mifrial\Roleplay\Map\Table\MapVariantAreaTable;
 use Mifrial\Roleplay\Map\Table\MapVariantLineTable;
@@ -39,6 +40,7 @@ final class MapSchema
             MapAreaTable::class,
             MapVariantAreaTable::class,
             MapVariantLineTable::class,
+            MapSymbolTable::class,
         ];
     }
 }

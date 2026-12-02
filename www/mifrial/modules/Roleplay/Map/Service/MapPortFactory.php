@@ -21,7 +21,10 @@ use Mifrial\Roleplay\Map\Repository\MapAreaRepository;
 use Mifrial\Roleplay\Map\Repository\MapAreaShapeRepository;
 use Mifrial\Roleplay\Map\Repository\MapFolderRepository;
 use Mifrial\Roleplay\Map\Repository\MapLibraryRepository;
+use Mifrial\Library\Asset\Interface\Container\IAssetContainer;
+use Mifrial\Library\Asset\Interface\Service\IAssetLookup;
 use Mifrial\Roleplay\Map\Repository\MapLineRepository;
+use Mifrial\Roleplay\Map\Repository\MapSymbolRepository;
 use Mifrial\Roleplay\Map\Repository\MapNodeRepository;
 use Mifrial\Roleplay\Map\Repository\MapPlacementRepository;
 use Mifrial\Roleplay\Map\Repository\MapRepository;
@@ -30,6 +33,7 @@ use Mifrial\Roleplay\Map\Table\MapAreaGroupTable;
 use Mifrial\Roleplay\Map\Table\MapAreaTable;
 use Mifrial\Roleplay\Map\Table\MapLibraryTable;
 use Mifrial\Roleplay\Map\Table\MapNodeTable;
+use Mifrial\Roleplay\Map\Table\MapSymbolTable;
 use Mifrial\Roleplay\Map\Table\MapTable;
 use Mifrial\Roleplay\Map\Table\MapVariantAreaTable;
 use Mifrial\Roleplay\Map\Table\MapVariantLineTable;
@@ -291,6 +295,11 @@ final class MapPortFactory
                 $this->mapRepository($serviceLocator),
                 $this->accessService($serviceLocator),
             ),
+            new MapSymbolValidator(
+                $fields,
+                new MapSaveSets(),
+                $this->assetLookup($serviceLocator),
+            ),
         );
     }
 
@@ -316,6 +325,7 @@ final class MapPortFactory
                 $this->nodeStore($serviceLocator),
                 $this->areaStore($serviceLocator),
             ),
+            new MapSymbolSaveWriter($this->symbolStore($serviceLocator)),
         );
     }
 
@@ -386,6 +396,41 @@ final class MapPortFactory
     }
 
     /**
+     * Штампы карты.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return MapSymbolStore Стор.
+     */
+    private function symbolStore(IServiceLocator $serviceLocator): MapSymbolStore
+    {
+        return new MapSymbolStore(
+            new MapSymbolRepository(
+                $this->smartTableGateway($serviceLocator)->open(MapSymbolTable::class)->records(),
+            ),
+        );
+    }
+
+    /**
+     * Ассеты символов.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return IAssetLookup Порт.
+     *
+     * @throws KernelException Если порт неверного типа.
+     */
+    private function assetLookup(IServiceLocator $serviceLocator): IAssetLookup
+    {
+        $assetLookup = $serviceLocator->get(IAssetContainer::class)->get(IAssetLookup::class);
+        if (!$assetLookup instanceof IAssetLookup) {
+            throw new KernelException('PORT_TYPE', 'Map requires IAssetLookup');
+        }
+
+        return $assetLookup;
+    }
+
+    /**
      * Снимок.
      *
      * @param IServiceLocator $serviceLocator Каталог.
@@ -401,6 +446,7 @@ final class MapPortFactory
             $this->areaStore($serviceLocator),
             $this->groupStore($serviceLocator),
             $this->lineStore($serviceLocator),
+            $this->symbolStore($serviceLocator),
         );
     }
 
@@ -434,7 +480,7 @@ final class MapPortFactory
      */
     private function viewAssembler(IServiceLocator $serviceLocator): MapViewAssembler
     {
-        return new MapViewAssembler($this->files($serviceLocator));
+        return new MapViewAssembler($this->files($serviceLocator), $this->assetLookup($serviceLocator));
     }
 
     /**

@@ -25,6 +25,7 @@ final class MapSaveValidator
      * @param IFiles $files Файлы подложек.
      * @param MapGraphSaveValidator $graphValidator Области и ленты.
      * @param MapLinkValidator $linkValidator Ссылки узлов на карты.
+     * @param MapSymbolValidator $symbolValidator Штампы карты.
      *
      * @return void
      */
@@ -34,6 +35,7 @@ final class MapSaveValidator
         private readonly IFiles $files,
         private readonly MapGraphSaveValidator $graphValidator,
         private readonly MapLinkValidator $linkValidator,
+        private readonly MapSymbolValidator $symbolValidator,
     ) {
     }
 
@@ -61,6 +63,7 @@ final class MapSaveValidator
             'groups' => $groups,
             'areas' => $this->graphValidator->areas($payload, $variants, $nodes, $groups),
             'lines' => $this->graphValidator->lines($payload, $variants),
+            'symbols' => $this->symbolValidator->symbols($payload, $actor),
         ];
     }
 
@@ -89,10 +92,34 @@ final class MapSaveValidator
             'name' => $name,
             'description' => trim($this->fields->stringValue($payload, 'description', 'map.description')),
             'visibility' => $visibility,
+            'kind' => $this->mapKind($payload),
             'fillOpacity' => array_key_exists('fillOpacity', $payload)
                 ? $this->fields->intValue($payload, 'fillOpacity', 'map.fillOpacity', 0, 100)
                 : 55,
         ];
+    }
+
+    /**
+     * Вид карты.
+     *
+     * @param array<string|int, mixed> $payload Тело.
+     *
+     * @return string art|region.
+     *
+     * @throws MapInvalidException Если значение неизвестно.
+     */
+    private function mapKind(array $payload): string
+    {
+        $kind = (string) $this->fields->optionalStringValue($payload, 'kind', 'map.kind');
+        if ($kind === '') {
+            return 'art';
+        }
+
+        if ($kind !== 'art' && $kind !== 'region') {
+            throw new MapInvalidException('map.kind is invalid');
+        }
+
+        return $kind;
     }
 
     /**

@@ -52,6 +52,10 @@ final class MapTable extends SmartTableDefinition
                 FieldSettings::fromOptions(['required' => true, 'default' => '', 'indexed' => true]),
                 64,
             ),
+            new StringField('kind', FieldSettings::fromOptions([
+                'required' => true,
+                'default' => 'art',
+            ]), 16),
             new IntField('fill_opacity', FieldSettings::fromOptions([
                 'required' => true,
                 'default' => 55,

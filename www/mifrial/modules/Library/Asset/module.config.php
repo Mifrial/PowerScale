@@ -10,6 +10,7 @@ use Mifrial\Library\Asset\Action\UpdateAssetAction;
 use Mifrial\Library\Asset\Container\AssetContainer;
 use Mifrial\Library\Asset\Interface\Container\IAssetContainer;
 use Mifrial\Library\Asset\Interface\Service\IAssetCollections;
+use Mifrial\Library\Asset\Interface\Service\IAssetLookup;
 use Mifrial\Library\Asset\Service\AssetHttpService;
 use Mifrial\Library\Asset\Service\AssetPortFactory;
 use Mifrial\Library\Asset\Setup\AssetModuleSetup;
@@ -23,6 +24,9 @@ return [
     'ports' => [
         IAssetCollections::class => static function (IServiceLocator $serviceLocator): IAssetCollections {
             return (new AssetPortFactory())->createCollections($serviceLocator);
+        },
+        IAssetLookup::class => static function (IServiceLocator $serviceLocator): IAssetLookup {
+            return (new AssetPortFactory())->createLookup($serviceLocator);
         },
         AssetHttpService::class => static function (IServiceLocator $serviceLocator): AssetHttpService {
             return (new AssetPortFactory())->createHttp($serviceLocator);

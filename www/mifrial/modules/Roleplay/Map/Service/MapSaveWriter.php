@@ -27,6 +27,7 @@ final class MapSaveWriter
      * @param MapGraphSaveWriter $graphWriter Области.
      * @param MapLineSaveWriter $lineWriter Ленты.
      * @param MapLinkSaveWriter $linkWriter Размещения и формы.
+     * @param MapSymbolSaveWriter $symbolWriter Штампы карты.
      *
      * @return void
      */
@@ -38,6 +39,7 @@ final class MapSaveWriter
         private readonly MapGraphSaveWriter $graphWriter,
         private readonly MapLineSaveWriter $lineWriter,
         private readonly MapLinkSaveWriter $linkWriter,
+        private readonly MapSymbolSaveWriter $symbolWriter,
     ) {
     }
 
@@ -62,6 +64,7 @@ final class MapSaveWriter
         $this->lineWriter->write($variantMap, $data['lines']);
         $this->linkWriter->placements($variantMap, $data['nodes'], $nodeMap);
         $this->linkWriter->shapes($variantMap, $data['areas'], $areaMap);
+        $this->symbolWriter->write($mapId, $data['symbols']);
         $this->touchMap($mapId, $actor, $isNew);
 
         return $mapId;
@@ -108,6 +111,7 @@ final class MapSaveWriter
             'name' => $data['name'],
             'description' => $data['description'],
             'visibility' => $data['visibility'],
+            'kind' => $data['kind'],
             'fill_opacity' => $data['fillOpacity'],
         ];
     }
