@@ -18,6 +18,8 @@ import type {
   GameSceneActorMenuItem,
 } from '@/modules/Roleplay/Game/Service/GameSceneActorMenuService';
 import { checkLaunchService } from '@/modules/Roleplay/Rule/init';
+import { GameApiError } from '@/modules/Roleplay/Game/Service/GameApiError';
+import { gameSceneErrorMessage } from '@/modules/Roleplay/Game/Service/GameSceneErrorMessages';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
 import type { GameSceneActorSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneActorSummary';
@@ -25,6 +27,8 @@ import type { GameSceneBattleRosterBridge } from '@/modules/Roleplay/Game/Dto/Sc
 import type { GameSceneMovementBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneMovementBridge';
 import type { GameSceneFolder } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFolder';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
+import type { GameBattlegroundPolicy } from '@/modules/Roleplay/Game/Dto/Scene/GameBattlegroundPolicy';
+import type { GameScenePolicyConflict } from '@/modules/Roleplay/Game/Dto/Scene/GameScenePolicyConflict';
 import type { GameSceneChangeRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChangeRequest';
 import type { GameSceneWorkspaceHandle } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceHandle';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
@@ -93,6 +97,9 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
   const scenesBusy = ref(false);
   const scenesError = ref<string | null>(null);
   const managerOpen = ref(false);
+  /** Конфликты расстановки: показываем их списком, как в рабочей области сцены. */
+  const policyConflicts = ref<GameScenePolicyConflict[]>([]);
+  const policyDialogOpen = ref(false);
   const sceneWorkspace = ref<GameSceneWorkspaceHandle | null>(null);
   const combatPanel = ref<GameCombatPanelHandle | null>(null);
   /** Старт из управления: диалог откроется, когда сцена догрузится. */
@@ -312,6 +319,37 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
       await afterSceneChange(scene.id);
     } catch {
       scenesError.value = 'Не удалось сохранить настройки сетки';
+    } finally {
+      scenesBusy.value = false;
+    }
+  }
+
+  /**
+   * Смена политики из управления сценами.
+   *
+   * Сцена в списке может быть не открыта в рабочей области, поэтому идём в API
+   * напрямую, а не через контроллер просмотра. Конфликты расстановки сервер
+   * возвращает списком — показываем их диалогом.
+   */
+  async function setScenePolicy(scene: GameSceneSummary, policy: GameBattlegroundPolicy): Promise<void> {
+    if (scene.battlegroundPolicy === policy) return;
+    scenesBusy.value = true;
+    scenesError.value = null;
+    try {
+      await getGameSceneApi().setPolicy({
+        sceneId: scene.id,
+        expectedStateVersion: scene.stateVersion,
+        policy,
+      });
+      await afterSceneChange(scene.id);
+    } catch (exception) {
+      if (exception instanceof GameApiError && exception.code === 'GAME_SCENE_POLICY_CONFLICT') {
+        const details = exception.details as { conflicts?: GameScenePolicyConflict[] } | null;
+        policyConflicts.value = details?.conflicts ?? [];
+        policyDialogOpen.value = true;
+      } else {
+        scenesError.value = gameSceneErrorMessage(exception, 'Не удалось сменить политику сцены');
+      }
     } finally {
       scenesBusy.value = false;
     }
@@ -576,6 +614,8 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     sceneId,
     sceneWorkspace,
     managerOpen,
+    policyConflicts,
+    policyDialogOpen,
     panels,
     lifecycleCommands: commands.lifecycleCommands,
     gameCommands: commands.gameCommands,
@@ -585,6 +625,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     returnToCurrent,
     setScenePhase,
     updateSceneGrid,
+    setScenePolicy,
     saveSceneFolders,
     moveSceneToFolder,
     startScene,

@@ -5,6 +5,7 @@ import type { ExplorerLabels } from '@/modules/Core/UI/Dto/FileExplorer/Explorer
 import type { GameFolder } from '@/modules/Roleplay/Game/Dto/Folder/GameFolder';
 import type { GameSceneFolder } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFolder';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
+import type { GameBattlegroundPolicy } from '@/modules/Roleplay/Game/Dto/Scene/GameBattlegroundPolicy';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
 import type { SceneStatusAction } from '@/modules/Roleplay/Game/Composables/useGameSceneManager';
 import { useGameSceneManager } from '@/modules/Roleplay/Game/Composables/useGameSceneManager';
@@ -30,6 +31,7 @@ const emit = defineEmits<{
   start: [scene: GameSceneSummary];
   setPhase: [scene: GameSceneSummary, phase: GameScenePhase];
   updateGrid: [scene: GameSceneSummary, patch: { showGrid: boolean; snapToGrid: boolean }];
+  setPolicy: [scene: GameSceneSummary, policy: GameBattlegroundPolicy];
   saveFolders: [folders: GameSceneFolder[]];
   moveScene: [scene: GameSceneSummary, folderCode: string];
   refresh: [];
@@ -146,6 +148,10 @@ function fileIsOpen(file: ExplorerFile): boolean {
   return scene !== null && scene.id === props.activeSceneId;
 }
 
+function fileIsAssisted(file: ExplorerFile): boolean {
+  return sceneOfFile(file)?.battlegroundPolicy === 'assisted';
+}
+
 function filePhaseLabel(file: ExplorerFile): string {
   const scene = sceneOfFile(file);
 
@@ -194,11 +200,36 @@ function startFile(file: ExplorerFile): void {
   if (scene !== null) requestStart(scene);
 }
 
+/**
+ * Настройки берём из свежего списка: после смены политики сервер перечитывает
+ * сцену, а снимок, открытый в диалоге, уже устарел.
+ */
+const settingsSceneLive = computed<GameSceneSummary | null>(() => {
+  const scene = settingsScene.value;
+  if (scene === null) return null;
+
+  return props.scenes.find((item) => item.id === scene.id) ?? scene;
+});
+const settingsPolicy = computed<GameBattlegroundPolicy>(() =>
+  settingsSceneLive.value?.battlegroundPolicy === 'assisted' ? 'assisted' : 'freeform',
+);
+/** Политика меняется только в черновике, расстановке и активной сцене. */
+const settingsPolicyEditable = computed(
+  () => props.canEdit && !props.busy && (settingsSceneLive.value?.status ?? 'finished') !== 'finished',
+);
+
 function openSettings(scene: GameSceneSummary): void {
   settingsScene.value = scene;
   gridShow.value = scene.showGrid;
   gridSnap.value = scene.snapToGrid;
   settingsOpen.value = true;
+}
+
+/** Тумблер политики применяется сразу: это серверное состояние, а не поле формы. */
+function onPolicyChange(value: unknown): void {
+  const scene = settingsSceneLive.value;
+  if (scene === null) return;
+  emit('setPolicy', scene, value === true ? 'assisted' : 'freeform');
 }
 
 function saveSettings(): void {
@@ -333,6 +364,7 @@ function confirmStart(): void {
           <template #file-extra="{ file }">
             <v-chip v-if="fileIsCurrent(file)" size="x-small" color="primary" variant="tonal">текущая</v-chip>
             <v-chip v-else-if="fileIsPreview(file)" size="x-small" variant="tonal">просмотр</v-chip>
+            <v-chip v-if="fileIsAssisted(file)" size="x-small" color="info" variant="tonal">проверяемая</v-chip>
           </template>
           <template #file-actions="{ file }">
             <div class="d-flex align-center ga-1">
@@ -410,6 +442,28 @@ function confirmStart(): void {
         <v-card-title class="text-body-1">Настройки сцены</v-card-title>
         <v-card-text class="d-flex flex-column ga-2">
           <div class="text-caption text-medium-emphasis">{{ settingsScene?.name }}</div>
+          <v-alert v-if="props.error" type="error" variant="tonal" density="compact">
+            {{ props.error }}
+          </v-alert>
+          <div class="text-subtitle-2 mt-1">Политика сцены</div>
+          <v-switch
+            :model-value="settingsPolicy === 'assisted'"
+            label="Проверяемая сцена"
+            density="compact"
+            color="primary"
+            hide-details
+            :disabled="!settingsPolicyEditable"
+            @update:model-value="onPolicyChange"
+          />
+          <div class="text-caption text-medium-emphasis">
+            Выключено — свободный перенос. Включено — движение по правилам: клетки, ОД и поворот. Если расстановка
+            мешает движению, покажем список конфликтов.
+          </div>
+          <div v-if="settingsSceneLive?.status === 'finished'" class="text-caption text-medium-emphasis">
+            В завершённой сцене политику менять нельзя.
+          </div>
+          <v-divider class="my-1" />
+          <div class="text-subtitle-2">Сетка</div>
           <v-switch v-model="gridShow" label="Показывать сетку" density="compact" color="primary" hide-details />
           <v-switch
             v-model="gridSnap"

@@ -25,6 +25,9 @@ const MESSAGES: Record<string, string> = {
   'Game scene roster NPC is not found': 'НПС не найден',
   'Game scene roster NPC belongs to another game': 'НПС принадлежит другой игре',
   'Game scene is finished': 'Сцена завершена и доступна только для чтения',
+  'Game scene policy cannot be changed in this phase': 'В этой фазе политику сцены менять нельзя',
+  'Game scene policy is not supported': 'Такую политику сцены нельзя включить',
+  'Game scene piece process is still open': 'Сначала завершите открытое действие фигуры',
   'Permission denied': 'Нет прав на это действие',
 };
 
