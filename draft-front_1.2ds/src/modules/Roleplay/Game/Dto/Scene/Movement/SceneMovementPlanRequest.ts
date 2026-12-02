@@ -1,0 +1,20 @@
+import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
+import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
+import type { SceneMovementCapability } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementCapability';
+import type { SceneMovementPose } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPose';
+
+/** Вход планировщика маршрута проверяемой сцены. */
+export interface SceneMovementPlanRequest {
+  route: SceneNavRoute;
+  pose: SceneMovementPose;
+  piece: { radius: number; combatKey: string };
+  /** Шаг персонажа в ипари. */
+  movementStep: DimensionalNumberValue;
+  /** Разрешение сцены: единиц сцены в ипари. */
+  resolution: number;
+  characteristics: ReadonlyMap<string, DimensionalNumberValue>;
+  actionPoints: { current: number; limit: number; refill: boolean };
+  capabilities: SceneMovementCapability[];
+  /** Ключи возможностей, выключенных снаружи. */
+  disabledCapabilities?: string[];
+}
