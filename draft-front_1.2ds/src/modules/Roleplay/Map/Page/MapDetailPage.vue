@@ -1004,14 +1004,17 @@ onUnmounted(() => {
 
 <style scoped>
 .map-page {
-  height: 100%;
+  /* Высота = окно минус топбар и нижние панели: страница не оставляет
+     пустоту под картой и не зависит от числа строк над рабочим столом. */
+  height: calc(100dvh - var(--v-layout-top) - var(--v-layout-bottom));
+  min-height: 0;
 }
 
 .map-workbench {
   display: flex;
   gap: 16px;
-  min-height: 480px;
-  height: calc(100vh - 260px);
+  flex: 1 1 auto;
+  min-height: 320px;
 }
 
 .map-workbench__canvas {
