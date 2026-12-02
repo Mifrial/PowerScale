@@ -12,6 +12,7 @@ import type { SceneCanvasHandle } from '@/modules/Roleplay/Game/Dto/Scene/SceneC
 import { useGameScenePlay } from '@/modules/Roleplay/Game/Composables/useGameScenePlay';
 import { useFullscreen } from '@/modules/Core/UI/Composables/useFullscreen';
 import GameSceneParticipantsPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneParticipantsPanel.vue';
+import GameSceneMovementPlanBar from '@/modules/Roleplay/Game/Component/Scene/GameSceneMovementPlanBar.vue';
 import GameSceneStartDialog from '@/modules/Roleplay/Game/Component/Scene/GameSceneStartDialog.vue';
 import GameSceneViewSettingsDialog from '@/modules/Roleplay/Game/Component/Scene/GameSceneViewSettingsDialog.vue';
 import GameSceneWorkspacePanels from '@/modules/Roleplay/Game/Component/Scene/Workspace/GameSceneWorkspacePanels.vue';
@@ -185,6 +186,7 @@ function setCanvas(value: unknown): void {
             :actors="play.actors"
             :draggable-piece-ids="play.draggablePieceIds"
             :route="play.moveRoute"
+            :waypoints="play.waypoints"
             :scene-style="play.sceneStyle"
             :scene-animation="play.sceneAnimation"
             :water-animation="play.waterAnimation"
@@ -197,7 +199,14 @@ function setCanvas(value: unknown): void {
             @piece-drag="play.onPieceDrag"
             @piece-drag-end="play.onPieceDragEnd"
             @piece-drag-cancel="play.clearDragPreview"
+            @waypoint-hover="play.onWaypointHover"
             @point="play.onCanvasPoint"
+          />
+          <GameSceneMovementPlanBar
+            v-if="play.isAssistedActive"
+            :summary="play.movementPlanSummary"
+            :failure="play.movementPlanFailure"
+            :hint="play.waypointHint"
           />
           <div
             v-if="props.embedded && play.geometry.boards.length > 1"

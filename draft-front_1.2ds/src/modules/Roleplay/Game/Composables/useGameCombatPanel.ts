@@ -46,6 +46,11 @@ import { gameBattleSheetVersionService } from '@/modules/Roleplay/Game/Service/I
 import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameRealtimeEventQueue';
 import { processSessionSourceService } from '@/modules/Roleplay/Game/Service/Instance/processSessionSourceService';
 import type { GameBattleSheets } from '@/modules/Roleplay/Game/Dto/GameBattleSheets';
+import type {
+  CurrentHorizontalDirection,
+  CurrentSpeed,
+  CurrentVerticalDirection,
+} from '@/modules/Roleplay/Game/Dto/CurrentSpeed';
 
 import type { CheckOffer } from '@/modules/Roleplay/Game/Dto/CheckOffer';
 import type { AttackOverview } from '@/modules/Roleplay/Character/Dto/Overview/AttackOverview';
@@ -325,6 +330,8 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
   // Макросы быстрых бросков per entityKey (CD-8): звёздочка в карточке и блок в сайдбаре.
   const quickRolls = ref<Record<string, string[]>>({});
   const liveSheetByKey = ref<Record<string, CharacterVersion>>({});
+  /** Скорость участников боя из getBattleSheets: планировщик движения читает её. */
+  const currentSpeedByKey = ref<Record<string, CurrentSpeed>>({});
 
   // «От лица кого» писать: игрок — только свои approved-персонажи; ведущий — роль ведущего,
   // свои approved-персонажи и НПС игры (ТР §8 «Чат игры»).
@@ -1276,6 +1283,32 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
       notifyCompletedProcessStep(processSessionsByEntity.value, nextSessions);
       processSessionsByEntity.value = nextSessions;
     }
+    if (payload.currentSpeed !== undefined) {
+      const nextSpeed: Record<string, CurrentSpeed> = {};
+      for (const [key, axes] of Object.entries(payload.currentSpeed)) {
+        nextSpeed[key] = {
+          horizontal: {
+            direction: horizontalDirection(axes.horizontal?.direction),
+            stepsPerActionPoint: axes.horizontal?.stepsPerActionPoint ?? 0,
+          },
+          vertical: {
+            direction: verticalDirection(axes.vertical?.direction),
+            stepsPerActionPoint: axes.vertical?.stepsPerActionPoint ?? 0,
+          },
+        };
+      }
+      currentSpeedByKey.value = nextSpeed;
+    }
+  }
+
+  /** Направление по горизонтали; незнакомое значение считаем остановкой. */
+  function horizontalDirection(value: string | null | undefined): CurrentHorizontalDirection {
+    return value === 'front' || value === 'flank' || value === 'rear' || value === 'mixed' ? value : null;
+  }
+
+  /** Направление по вертикали; незнакомое значение считаем остановкой. */
+  function verticalDirection(value: string | null | undefined): CurrentVerticalDirection {
+    return value === 'up' || value === 'down' || value === 'mixed' ? value : null;
   }
 
   function notifyCompletedProcessStep(
@@ -2239,6 +2272,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     runtimeByKey,
     quickRolls,
     liveSheetByKey,
+    currentSpeedByKey,
     processSessionsByEntity,
     battleMarks,
     overlayRevision,

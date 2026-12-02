@@ -33,6 +33,7 @@ const {
   currentScene,
   combatSceneId,
   battleRoster,
+  movementBridge,
   turnName,
   turnKey,
   turnMetrics,
@@ -158,6 +159,7 @@ function openTurnCard(): void {
             :scene-id="sceneId"
             :on-state-changed="reloadScenes"
             :battle-roster="battleRoster"
+            :movement-bridge="movementBridge"
             embedded
             @scene-change-request="onSceneChangeRequest"
             @actor-click="onActorClick"

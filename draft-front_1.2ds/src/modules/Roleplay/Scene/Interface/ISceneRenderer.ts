@@ -7,6 +7,7 @@ import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
 import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { SceneVertexTarget } from '@/modules/Roleplay/Scene/Dto/SceneVertexTarget';
 import type { SceneViewport } from '@/modules/Roleplay/Scene/Dto/SceneViewport';
+import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
 
 /** Граница renderer'а: состояние снаружи, Pixi внутри. */
 export interface ISceneRenderer {
@@ -26,6 +27,8 @@ export interface ISceneRenderer {
   setOverlayPaint(paints: readonly SceneOverlayPaint[] | null): void;
   /** Маршрут актора с участками по уровням; null — линия скрыта. */
   setRoute(route: SceneNavRoute | null): void;
+  /** Маркеры шагов маршрута; пусто — слой скрыт. */
+  setWaypoints(waypoints: readonly SceneWaypoint[]): void;
   /** Вершина, у которой видны ручки Безье; null — ручки скрыты. */
   setVertexFocus(target: SceneVertexTarget | null): void;
   /** Предварительная фигура во время протяжки; null — убрать превью. */

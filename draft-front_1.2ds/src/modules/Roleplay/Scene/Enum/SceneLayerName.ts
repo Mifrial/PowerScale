@@ -20,5 +20,6 @@ export type SceneLayerName =
   | 'overlay'
   | 'fog'
   | 'route'
+  | 'waypoints'
   | 'selection'
   | 'gizmos';

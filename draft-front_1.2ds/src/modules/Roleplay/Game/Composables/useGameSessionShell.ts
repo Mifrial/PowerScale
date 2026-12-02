@@ -5,6 +5,7 @@ import { useFullscreen } from '@/modules/Core/UI/Composables/useFullscreen';
 import { getGameApi, getGameSceneApi } from '@/modules/Roleplay/Game/init';
 import { gameAccessService } from '@/modules/Roleplay/Game/Service/Instance/gameAccessService';
 import { gameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayRosterService';
+import { characterOverviewService, movementContextService } from '@/modules/Roleplay/Character/init';
 import { useGameCombatPanel } from '@/modules/Roleplay/Game/Composables/useGameCombatPanel';
 import { useGameChatPanel } from '@/modules/Roleplay/Game/Composables/useGameChatPanel';
 import { useGameSessionCommands } from '@/modules/Roleplay/Game/Composables/useGameSessionCommands';
@@ -20,6 +21,7 @@ import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKe
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
 import type { GameSceneActorSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneActorSummary';
 import type { GameSceneBattleRosterBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneBattleRosterBridge';
+import type { GameSceneMovementBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneMovementBridge';
 import type { GameSceneFolder } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFolder';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
 import type { GameSceneChangeRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChangeRequest';
@@ -142,6 +144,54 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     add: async (keys) => (await combatPanel.value?.addToBattle(keys)) === true,
     remove: async (key) => (await combatPanel.value?.removeFromBattle(key)) === true,
   }));
+
+  /**
+   * Мост движения для ходящего участника.
+   *
+   * Ресурс ОД ищется по признаку `turn_refill`, иначе по `auto_add`: кода
+   * карточки в потребителе нет. Без ходящего или его листа план не строится.
+   */
+  const movementBridge = computed<GameSceneMovementBridge | null>(() => {
+    const key = turnKey.value;
+    if (key === null) return null;
+    const version = combat.model.liveSheetByKey[key];
+    if (version === undefined) return null;
+
+    const rules = combat.model.revisionRules;
+    const resource =
+      rules.find((rule) => {
+        if (rule.type !== 'resource') return false;
+        const spec = rule.spec as { turn_refill?: boolean; auto_add?: boolean } | undefined;
+
+        return spec?.turn_refill === true;
+      }) ??
+      rules.find((rule) => {
+        if (rule.type !== 'resource') return false;
+        const spec = rule.spec as { auto_add?: boolean } | undefined;
+
+        return spec?.auto_add === true;
+      });
+    if (resource === undefined) return null;
+    const spec = resource.spec as { turn_refill?: boolean } | undefined;
+    const overview = characterOverviewService.build(version, rules);
+    const points = overview.resources.find((item) => item.ruleCode === resource.code);
+    if (points === undefined) return null;
+    const speed = combat.model.currentSpeedByKey[key] ?? {
+      horizontal: { direction: null, stepsPerActionPoint: 0 },
+      vertical: { direction: null, stepsPerActionPoint: 0 },
+    };
+
+    return {
+      actorKey: key,
+      rules,
+      actorVersion: version,
+      currentSpeed: speed,
+      movementStep: movementContextService.resolveMovementStep(version, rules),
+      characteristics: new Map(overview.characteristics.map((item) => [item.ruleCode, item.value])),
+      actionPoints: { current: points.current.base, limit: points.max.base, refill: spec?.turn_refill === true },
+      resourceCode: resource.code,
+    };
+  });
 
   function preferredScene(list: GameSceneSummary[]): GameSceneSummary | null {
     return (
@@ -504,6 +554,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     previewSceneId,
     combatSceneId,
     battleRoster,
+    movementBridge,
     turnKey,
     turnName,
     turnMetrics,

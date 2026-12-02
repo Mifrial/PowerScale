@@ -1,4 +1,5 @@
 import type { GameSceneBattleRosterBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneBattleRosterBridge';
+import type { GameSceneMovementBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneMovementBridge';
 
 /** Входные данные рабочей области игровой сцены. */
 export interface GameSceneWorkspaceProps {
@@ -12,4 +13,6 @@ export interface GameSceneWorkspaceProps {
   onStateChanged?: () => void;
   /** Бой связан со сценой: состав меняется через бой. */
   battleRoster?: GameSceneBattleRosterBridge | null;
+  /** Текущий участник боя: правила, лист, скорость и ОД для планировщика. */
+  movementBridge?: GameSceneMovementBridge | null;
 }

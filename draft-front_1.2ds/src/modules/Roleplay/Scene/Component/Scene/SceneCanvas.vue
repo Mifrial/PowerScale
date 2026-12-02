@@ -16,6 +16,7 @@ import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { SceneToolDefinition } from '@/modules/Roleplay/Scene/Dto/SceneToolDefinition';
 import type { SceneVertexPart, SceneVertexTarget } from '@/modules/Roleplay/Scene/Dto/SceneVertexTarget';
 import type { SceneViewport } from '@/modules/Roleplay/Scene/Dto/SceneViewport';
+import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
 import type { SceneHandleSide } from '@/modules/Roleplay/Scene/Enum/SceneHandleSide';
 import type { SceneTool } from '@/modules/Roleplay/Scene/Enum/SceneTool';
 import type { ISceneRenderer } from '@/modules/Roleplay/Scene/Interface/ISceneRenderer';
@@ -78,6 +79,8 @@ const props = withDefaults(
     observerOnRoof?: boolean;
     /** Маршрут выбранного актора. */
     route?: SceneNavRoute | null;
+    /** Номера шагов плана поверх маршрута. */
+    waypoints?: readonly SceneWaypoint[];
     /** Тактические оверлеи предпросмотра; null — выключены. */
     overlay?: SceneOverlay | null;
     /** Меню выбора уровня под точкой клика; null — скрыто. */
@@ -105,6 +108,7 @@ const props = withDefaults(
     selectedActorId: null,
     observerOnRoof: false,
     route: null,
+    waypoints: () => [],
     overlay: null,
     levelMenu: null,
     legend: true,
@@ -144,6 +148,8 @@ const emit = defineEmits<{
   actorClick: [actorId: number, screen: { clientX: number; clientY: number }];
   /** ПКМ по холсту: точка и фигура под курсором, если она есть. */
   contextAction: [point: ScenePoint, boardId: number, actorId: number | null];
+  /** Курсор над маркером шага; null — не над маркером. */
+  waypointHover: [waypoint: SceneWaypoint | null];
   level: [level: number];
   pick: [scope: 'room' | 'building', point: ScenePoint];
   building: [elementId: number];
@@ -152,6 +158,7 @@ const emit = defineEmits<{
 const host = ref<HTMLElement | null>(null);
 const selection = ref<number[]>([]);
 const hoveredActorId = ref<number | null>(null);
+const hoveredWaypointId = ref<number | null>(null);
 const renderError = ref<string | null>(null);
 const legendOpen = ref(false);
 const shapeBuilder = new SceneToolShape();
@@ -384,6 +391,7 @@ onMounted(async () => {
   sceneRenderer.setActors(renderActors.value);
   sceneRenderer.setSlabCutaway(props.slabCutaway);
   sceneRenderer.setRoute(props.route ?? null);
+  sceneRenderer.setWaypoints(props.waypoints);
   refreshOverlay();
   observer = new ResizeObserver(() => handleResize());
   observer.observe(element);
@@ -421,6 +429,7 @@ watch(
 
     renderer.setActors(renderActors.value);
     renderer.setRoute(props.route ?? null);
+    renderer.setWaypoints(props.waypoints);
     refreshOverlayNow();
   },
 );
@@ -446,6 +455,11 @@ watch(
 watch(
   () => props.route,
   () => renderer?.setRoute(props.route ?? null),
+);
+
+watch(
+  () => props.waypoints,
+  (waypoints) => renderer?.setWaypoints(waypoints),
 );
 
 watch(
@@ -1034,6 +1048,18 @@ function actorAt(point: ScenePoint, boardId: number): SceneActor | null {
   return null;
 }
 
+/** Маркер шага под точкой: радиус чуть больше нарисованного, чтобы попадать мышью. */
+function waypointAt(point: ScenePoint, boardId: number): SceneWaypoint | null {
+  const zoom = Math.max(0.001, viewport?.zoom ?? 1);
+  const radius = 14 / zoom;
+  for (const waypoint of props.waypoints) {
+    if (waypoint.boardId !== boardId) continue;
+    if (Math.hypot(point[0] - waypoint.x, point[1] - waypoint.y) <= radius) return waypoint;
+  }
+
+  return null;
+}
+
 /**
  * Фигура под точкой, которую разрешено тянуть.
  *
@@ -1322,6 +1348,11 @@ function onPointerMove(event: PointerEvent): void {
   if (gesture === 'none' && !props.preview && viewport !== null) {
     const target = previewTarget(event);
     hoveredActorId.value = target === null ? null : (actorAt(target.point, target.boardId)?.id ?? null);
+    const waypoint = target === null ? null : waypointAt(target.point, target.boardId);
+    if ((waypoint?.id ?? null) !== hoveredWaypointId.value) {
+      hoveredWaypointId.value = waypoint?.id ?? null;
+      emit('waypointHover', waypoint);
+    }
   }
 
   if (gesture === 'none' && clickShape() !== null && clickPoints.length > 0) {
@@ -1538,6 +1569,10 @@ function cancelPointer(): void {
   renderer?.setDraft(null);
   renderer?.setHoverPoint(null);
   hoveredActorId.value = null;
+  if (hoveredWaypointId.value !== null) {
+    hoveredWaypointId.value = null;
+    emit('waypointHover', null);
+  }
   if (editing) {
     stopEditing();
   }
