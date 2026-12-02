@@ -20,8 +20,12 @@ import type { RibbonEdges, RibbonLayout } from '@/modules/Roleplay/Map/Service/M
 import type { MapDecorPoint } from '@/modules/Roleplay/Map/Service/MapDecorService';
 import { MAP_CANVAS_CONFIG } from '@/modules/Roleplay/Map/Constant/Canvas/MAP_CANVAS_CONFIG';
 import { MAP_AREA_STROKE } from '@/modules/Roleplay/Map/Constant/Map/MAP_AREA_STROKE';
-import { MAP_CITY_DECOR_MIN_SCREEN } from '@/modules/Roleplay/Map/Constant/Map/MAP_DECOR';
-import { MAP_PLACE } from '@/modules/Roleplay/Map/Constant/Map/MAP_PLACE';
+import {
+  MAP_PLACE_SYMBOL,
+  placeKindOfIcon,
+  placeLodOf,
+  placeSymbolWidth,
+} from '@/modules/Roleplay/Map/Constant/Map/MAP_PLACE_SYMBOL';
 import { MAP_LINE_DEPTH } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_DEPTH';
 import { MAP_RECOGNITION } from '@/modules/Roleplay/Map/Constant/Map/MAP_RECOGNITION';
 import {
@@ -31,7 +35,7 @@ import {
   mapRenderService,
   mapRibbonService,
   mapNodeIconService,
-  mapPlaceLabelService,
+  mapPlaceSymbolPainter,
 } from '@/modules/Roleplay/Map/init';
 import { getFileApi } from '@/modules/Core/File/init';
 
@@ -524,7 +528,7 @@ function draw(timestamp = performance.now()): void {
     }
   }
   drawNodes(context);
-  drawPlaces(context);
+  drawPlaces(context, dpr);
   drawEditorHandles(context);
   drawDraft(context);
 }
@@ -647,12 +651,9 @@ function paintStaticLayer(width: number, height: number, dpr: number): void {
   // Декор ложится поверх лент: крона у берега свисает над водой и дорогой,
   // а не обрезается их краем. Объекты рисуются позже и перекрывают декор.
   const hasSurfaceDecor = sortedAreas('surface').some((area) => area.decor?.set);
-  const hasObjectDecor = sortedAreas('object').some((area) => area.decor?.set);
   drawDecor(context, 'surface', width, height, dpr, hasSurfaceDecor ? decorBlockers(objectEntries) : []);
   drawAreaEntries(context, objectEntries);
-  // Городские дома не садятся на стены и башни: объекты без своего декора
-  // работают для декора преградой, как дороги для травы.
-  drawDecor(context, 'object', width, height, dpr, hasObjectDecor ? objectDecorBlockers(objectEntries) : []);
+  drawDecor(context, 'object', width, height, dpr, []);
   drawRoute(context);
   context.restore();
 }
@@ -713,9 +714,27 @@ function drawAreaEntries(context: CanvasRenderingContext2D, entries: RenderEntry
   // шесть тысяч вызовов fill/stroke стоят сотни миллисекунд. Пачки не
   // сливаются через разные стили, чтобы порядок наложения сохранялся.
   const batches: AreaBatch[] = [];
+  const places: AreaBatch[] = [];
   let batch: AreaBatch | null = null;
   let batchKey = '';
   for (const { area, path2d } of entries) {
+    // Пятно места рисуется отдельно: мягкий край без контура, поверх объектов.
+    if (area.nodeId !== null) {
+      const fillOpacity = mapRenderService.areaFillOpacity(area, fillBase);
+      const place = places.find((item) => item.fill === area.color);
+      if (place) {
+        place.path.addPath(path2d);
+      } else {
+        places.push({
+          path: path2d,
+          alpha: fillOpacity / 100,
+          fill: area.color,
+          stroke: '',
+          strokeWidth: 0,
+        });
+      }
+      continue;
+    }
     const fillOpacity = mapRenderService.areaFillOpacity(area, fillBase);
     const stroke = area.stroke ?? '';
     const strokeWidth = area.strokeWidth || MAP_AREA_STROKE.defaultWidth;
@@ -743,6 +762,20 @@ function drawAreaEntries(context: CanvasRenderingContext2D, entries: RenderEntry
       context.lineWidth = item.strokeWidth / scale;
       context.stroke(item.path);
     }
+  }
+  // Пятно города: только мягкая заливка и внутренняя тень. Контур превращал
+  // площадку в наклейку поверх ландшафта.
+  for (const place of places) {
+    context.globalAlpha = place.alpha;
+    context.fillStyle = place.fill;
+    context.fill(place.path);
+    context.globalAlpha = 1;
+    context.save();
+    context.clip(place.path);
+    context.strokeStyle = 'rgba(58, 48, 38, 0.12)';
+    context.lineWidth = 7 / scale;
+    context.stroke(place.path);
+    context.restore();
   }
 }
 
@@ -850,14 +883,6 @@ function drawDecor(
     if (!area.decor?.set) continue;
     const entry = geometryEntryOf(area);
     if (!entry || !intersects(entry.geometry, rect, margin)) continue;
-    // На обзорном масштабе сотни домов схлопываются в тёмное пятно: оставляем
-    // только заливку пятна, застройка появляется при приближении.
-    if (area.decor.set === 'city') {
-      const screenExtent =
-        Math.max(entry.geometry.maxX - entry.geometry.minX, entry.geometry.maxY - entry.geometry.minY) *
-        (props.viewport.scale || 1);
-      if (screenExtent < MAP_CITY_DECOR_MIN_SCREEN) continue;
-    }
     let layout = entry.decorRef === area.decor ? entry.decorPoints : undefined;
     if (layout === undefined) {
       layout = mapDecorService.layout(area.id, entry.geometry.path, area.decor);
@@ -920,17 +945,6 @@ function decorBlockers(objectEntries: RenderEntry[]): DecorBlocker[] {
     if (band.length >= 3) blockers.push(makeBlocker(band, false));
   }
   for (const entry of objectEntries) blockers.push(entry.blocker);
-
-  return blockers;
-}
-
-/** Преграды для декора объектов: стены, башни и прочие объекты без своего декора. */
-function objectDecorBlockers(objectEntries: RenderEntry[]): DecorBlocker[] {
-  const blockers: DecorBlocker[] = [];
-  for (const entry of objectEntries) {
-    if (entry.area.decor?.set) continue;
-    blockers.push(entry.blocker);
-  }
 
   return blockers;
 }
@@ -1459,37 +1473,105 @@ function drawNodes(context: CanvasRenderingContext2D): void {
 }
 
 /**
- * Места: пятно уже нарисовано в статичном слое, здесь только иконка типа и
- * подпись в центроиде. Подпись масштабируется по мировому размеру пятна.
+ * Места: пятно уже нарисовано в статичном слое, здесь знак типа и подпись.
+ *
+ * Знак экранный: на карте региона город — условный знак, а не план застройки.
+ * Пятно задаёт только уровень детализации: точка → силуэт → полный знак.
  */
-function drawPlaces(context: CanvasRenderingContext2D): void {
+function drawPlaces(context: CanvasRenderingContext2D, dpr: number): void {
   const entries = placeEntries();
   if (entries.length === 0) return;
   const width = lastSize.width;
   const height = lastSize.height;
+  const scale = props.viewport.scale || 1;
   context.save();
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   for (const { area, node, geometry } of entries) {
-    const point = toScreen(mapGeometryService.polygonCentroid(geometry.path));
-    if (point.x < -120 || point.y < -120 || point.x > width + 120 || point.y > height + 120) continue;
+    const center = toScreen(mapGeometryService.polygonCentroid(geometry.path));
+    if (center.x < -160 || center.y < -160 || center.x > width + 160 || center.y > height + 160) continue;
+    const worldExtent = Math.max(geometry.maxX - geometry.minX, geometry.maxY - geometry.minY);
+    const kind = placeKindOfIcon(node.icon);
+    const info = MAP_PLACE_SYMBOL[kind];
+    const symbolWidth = placeSymbolWidth(kind, worldExtent * scale);
+    const linked = node.linkedMap !== null;
     const label = (node.name || area.label).trim();
-    const extent = Math.max(geometry.maxX - geometry.minX, geometry.maxY - geometry.minY);
-    const size = mapPlaceLabelService.labelSize(extent);
-    const glyph = mapNodeIconService.getGlyph(node.icon);
-    if (glyph) {
-      drawNodeIcon(context, { x: point.x, y: point.y - MAP_PLACE.iconOffset }, glyph, false, node.linkedMap !== null);
+    if (placeLodOf(worldExtent * scale) === 'dot') {
+      drawPlaceDot(context, center);
+    } else {
+      mapPlaceSymbolPainter.paint(context, center, {
+        kind,
+        seed: area.id,
+        width: symbolWidth,
+        dpr,
+        lod: placeLodOf(worldExtent * scale) === 'silhouette' ? 'silhouette' : 'full',
+      });
+      if (props.selected?.kind === 'area' && props.selected.id === area.id) {
+        drawPlaceSelection(context, center, symbolWidth);
+      }
     }
     if (label !== '') {
-      const y = glyph ? point.y + MAP_PLACE.labelOffset : point.y;
-      context.font = `${size >= 14 ? 600 : 500} ${size}px Roboto, sans-serif`;
-      context.lineWidth = 3;
-      context.strokeStyle = 'rgba(255, 255, 255, 0.9)';
-      context.fillStyle = '#263238';
-      context.strokeText(label, point.x, y);
-      context.fillText(label, point.x, y);
+      drawPlaceLabel(context, center, symbolWidth, label, info.labelSize, linked);
     }
   }
+  context.restore();
+  context.textAlign = 'start';
+}
+
+/** Точка вместо знака: на обзорном масштабе знак превратился бы в кашу. */
+function drawPlaceDot(context: CanvasRenderingContext2D, point: CanvasPoint): void {
+  context.beginPath();
+  context.arc(point.x, point.y, 4.5, 0, Math.PI * 2);
+  context.fillStyle = '#e7ddc9';
+  context.fill();
+  context.lineWidth = 1.5;
+  context.strokeStyle = '#5a5045';
+  context.stroke();
+}
+
+/** Подпись под знаком: та же краска, что у остальных мест, но крупнее. */
+function drawPlaceLabel(
+  context: CanvasRenderingContext2D,
+  center: CanvasPoint,
+  symbolWidth: number,
+  label: string,
+  size: number,
+  linked: boolean,
+): void {
+  // Подпись справа от знака, как у точечных мест: снизу она наезжала на
+  // подписи соседних областей.
+  const x = center.x + symbolWidth * 0.5 + 4;
+  const y = center.y + symbolWidth * 0.04;
+  context.textAlign = 'start';
+  context.font = `600 ${size}px Roboto, sans-serif`;
+  context.lineWidth = 2.5;
+  context.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+  context.fillStyle = '#263238';
+  context.strokeText(label, x, y);
+  context.fillText(label, x, y);
+  if (!linked) return;
+  // Ссылка на карту города — пунктир под подписью, а не кольцо поверх знака.
+  const width = context.measureText(label).width;
+  context.save();
+  context.setLineDash([2, 2]);
+  context.lineWidth = 1;
+  context.strokeStyle = 'rgba(69, 90, 100, 0.55)';
+  context.beginPath();
+  context.moveTo(x, y + size * 0.72);
+  context.lineTo(x + width, y + size * 0.72);
+  context.stroke();
+  context.restore();
+}
+
+/** Выделение места: пунктирный эллипс по основанию знака. */
+function drawPlaceSelection(context: CanvasRenderingContext2D, center: CanvasPoint, symbolWidth: number): void {
+  context.save();
+  context.setLineDash([4, 3]);
+  context.lineWidth = 1.5;
+  context.strokeStyle = '#1e88e5';
+  context.beginPath();
+  context.ellipse(center.x, center.y, symbolWidth * 0.46, symbolWidth * 0.24, 0, 0, Math.PI * 2);
+  context.stroke();
   context.restore();
 }
 

@@ -48,9 +48,9 @@ const linkedNode = computed(() =>
 /** Узел, к которому относится выбранный объект: сама точка или место области. */
 const placeNode = computed(() => node.value ?? linkedNode.value);
 
-/** У выбранной точки ещё нет площадного места — можно сделать её городом. */
+/** У места уже есть пятно: штамп не создаёт второе, а переставляет текущее. */
 const nodeHasArea = computed(() => {
-  const target = node.value;
+  const target = placeNode.value;
   if (!target) return false;
 
   return props.map.areas.some((item) => item.nodeId === target.id);
@@ -97,7 +97,9 @@ function setVertexWidth(value: number | string): void {
   emit('width', line.value.id, props.activeIndex, width);
 }
 
-const title = computed(() => node.value?.name || area.value?.label || line.value?.label || 'Объект карты');
+const title = computed(
+  () => node.value?.name || linkedNode.value?.name || area.value?.label || line.value?.label || 'Объект карты',
+);
 
 const areaPosition = computed(() => {
   if (!area.value) return '';
@@ -128,7 +130,7 @@ function remove(): void {
 }
 
 function makeCity(): void {
-  if (node.value) emit('makeCity', node.value.id);
+  if (placeNode.value) emit('makeCity', placeNode.value.id);
 }
 </script>
 
@@ -151,6 +153,18 @@ function makeCity(): void {
         </template>
       </template>
       <template v-else-if="area">
+        <template v-if="linkedNode">
+          <div class="mb-2">{{ linkedNode.shortInfo || 'Без короткой информации' }}</div>
+          <template v-if="props.map.canEdit">
+            <v-divider class="my-2" />
+            <div class="text-caption text-medium-emphasis">Раскрываемая информация</div>
+            <div>{{ linkedNode.publicInfo || '—' }}</div>
+            <div class="text-caption text-medium-emphasis mt-2">Информация ведущего</div>
+            <div>{{ linkedNode.gmInfo || '—' }}</div>
+          </template>
+          <v-divider class="my-2" />
+          <div class="text-caption text-medium-emphasis">Площадное место</div>
+        </template>
         <div>Слой: {{ area.layer === 'surface' ? 'поверхность' : 'объект' }}</div>
         <div class="d-flex align-center ga-2">
           <span class="map-info__swatch" :style="{ background: area.color }" />
@@ -158,17 +172,6 @@ function makeCity(): void {
         </div>
         <div>Скорость: {{ formatSpeed(area.speed) }}</div>
         <div class="text-caption text-medium-emphasis">Порядок: {{ areaPosition }}</div>
-        <template v-if="linkedNode">
-          <v-divider class="my-2" />
-          <div class="text-caption text-medium-emphasis">Точка: {{ linkedNode.name }}</div>
-          <div>{{ linkedNode.shortInfo || 'Без короткой информации' }}</div>
-          <template v-if="props.map.canEdit">
-            <div class="text-caption text-medium-emphasis mt-2">Раскрываемая информация</div>
-            <div>{{ linkedNode.publicInfo || '—' }}</div>
-            <div class="text-caption text-medium-emphasis mt-2">Информация ведущего</div>
-            <div>{{ linkedNode.gmInfo || '—' }}</div>
-          </template>
-        </template>
       </template>
       <template v-else-if="line">
         <div class="d-flex align-center ga-2">
@@ -258,14 +261,8 @@ function makeCity(): void {
         <v-btn size="small" variant="text" prepend-icon="mdi-arrow-up" @click="emit('raise')">Выше</v-btn>
         <v-btn size="small" variant="text" prepend-icon="mdi-arrow-down" @click="emit('lower')">Ниже</v-btn>
       </template>
-      <v-btn
-        v-if="node && !nodeHasArea && props.editing"
-        size="small"
-        variant="text"
-        prepend-icon="mdi-city"
-        @click="makeCity"
-      >
-        Сделать городом
+      <v-btn v-if="placeNode && props.editing" size="small" variant="text" prepend-icon="mdi-city" @click="makeCity">
+        {{ nodeHasArea ? 'Изменить город' : 'Сделать городом' }}
       </v-btn>
       <v-btn size="small" variant="text" prepend-icon="mdi-pencil-outline" @click="edit">Изменить</v-btn>
       <v-spacer />

@@ -15,6 +15,7 @@ import type { MapViewport } from '@/modules/Roleplay/Map/Dto/MapViewport';
 import type { MapToolMode } from '@/modules/Roleplay/Map/Enum/MapToolMode';
 import type { MapDraftApi } from '@/modules/Roleplay/Map/Composables/useMapDraft';
 import { MAP_CANVAS_CONFIG } from '@/modules/Roleplay/Map/Constant/Canvas/MAP_CANVAS_CONFIG';
+import { placeKindOfIcon, placeLodOf, placeSymbolWidth } from '@/modules/Roleplay/Map/Constant/Map/MAP_PLACE_SYMBOL';
 import { mapGeometryService, mapHitTestService, mapViewportService } from '@/modules/Roleplay/Map/init';
 
 type LineTarget = Extract<MapEditTarget, { kind: 'line-vertex' | 'line-handle-in' | 'line-handle-out' | 'line-width' }>;
@@ -102,6 +103,47 @@ export function useMapEditor(params: {
         y: point[1],
       })),
   );
+
+  /**
+   * Пятна мест: знак экранный и может выходить за полигон, поэтому попадание
+   * считается по экранному радиусу знака, а не по контуру области.
+   */
+  const placeHits = computed<{ id: number; x: number; y: number; radius: number }[]>(() => {
+    const map = params.map.value;
+    const variant = params.variant.value;
+    if (!map || !variant) return [];
+    const scale = viewport.value.scale || 1;
+    const hits: { id: number; x: number; y: number; radius: number }[] = [];
+    for (const area of map.areas) {
+      if (area.nodeId === null) continue;
+      const node = map.nodes.find((candidate) => candidate.id === area.nodeId);
+      if (!node) continue;
+      const shape = area.shapes.find((candidate) => candidate.variantId === variant.id && candidate.isPresent);
+      if (!shape) continue;
+      const path = mapGeometryService.flattenContour(shape.path, shape.handles ?? []);
+      if (path.length < 3) continue;
+      let minX = Number.POSITIVE_INFINITY;
+      let minY = Number.POSITIVE_INFINITY;
+      let maxX = Number.NEGATIVE_INFINITY;
+      let maxY = Number.NEGATIVE_INFINITY;
+      for (const [x, y] of path) {
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
+      }
+      const extent = Math.max(maxX - minX, maxY - minY);
+      const kind = placeKindOfIcon(node.icon);
+      const radius =
+        (placeLodOf(extent * scale) === 'dot'
+          ? MAP_CANVAS_CONFIG.nodeHitRadius
+          : placeSymbolWidth(kind, extent * scale) * 0.52) / scale;
+      const [x, y] = mapGeometryService.polygonCentroid(path);
+      hits.push({ id: area.id, x, y, radius });
+    }
+
+    return hits;
+  });
 
   const objects = computed<MapAreaHitCandidate[]>(() => areaCandidates('object'));
 
@@ -338,6 +380,11 @@ export function useMapEditor(params: {
     };
 
     push(mapHitTestService.findNode(point, candidates.nodes, tolerance));
+    for (const place of placeHits.value) {
+      if (Math.hypot(point[0] - place.x, point[1] - place.y) <= place.radius) {
+        push({ kind: 'area', id: place.id });
+      }
+    }
     for (let index = candidates.objects.length - 1; index >= 0; index -= 1) {
       if (areaHit(candidates.objects[index], point)) push({ kind: 'area', id: candidates.objects[index].id });
     }

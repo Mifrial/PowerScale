@@ -3,20 +3,15 @@ import { MAP_CITY } from '@/modules/Roleplay/Map/Constant/Map/MAP_CITY';
 import type { MapCityStampInput } from '@/modules/Roleplay/Map/Dto/MapCityStampInput';
 import { MapCityStampService } from '@/modules/Roleplay/Map/Service/MapCityStampService';
 
-const mapCityStampService = new MapCityStampService();
+const service = new MapCityStampService();
 
 function input(overrides: Partial<MapCityStampInput> = {}): MapCityStampInput {
   return {
     name: 'Аустан',
     icon: 'mdi-city',
     center: [372, 491],
-    radius: 55,
+    radius: 48,
     irregularity: 12,
-    rings: 1,
-    gates: 4,
-    citadel: true,
-    suburb: true,
-    density: 120,
     seed: 7,
     nodeId: -1,
     ...overrides,
@@ -25,62 +20,40 @@ function input(overrides: Partial<MapCityStampInput> = {}): MapCityStampInput {
 
 describe('MapCityStampService', () => {
   it('детерминирован по зерну', () => {
-    expect(mapCityStampService.build(input())).toEqual(mapCityStampService.build(input()));
+    expect(service.build(input())).toEqual(service.build(input()));
   });
 
-  it('меняет город при смене зерна', () => {
-    expect(mapCityStampService.build(input({ seed: 8 }))).not.toEqual(mapCityStampService.build(input()));
+  it('меняет контур при смене зерна', () => {
+    expect(service.build(input({ seed: 8 }))).not.toEqual(service.build(input()));
   });
 
-  it('делает пятно, кольца стен, цитадель и посад', () => {
-    const areas = mapCityStampService.build(input());
-    const footprint = areas.find((area) => area.edit.nodeId !== null);
+  it('создаёт одно пятно с узлом и без застройки', () => {
+    const areas = service.build(input());
+    const footprint = areas[0];
 
-    expect(footprint).toBeDefined();
-    expect(footprint?.edit.label).toBe('Аустан');
-    expect(footprint?.edit.decor.set).toBe('city');
+    expect(areas).toHaveLength(1);
+    expect(footprint?.edit.nodeId).toBe(-1);
+    expect(footprint?.edit.layer).toBe('object');
     expect(footprint?.edit.speed).toBeGreaterThan(0);
-    expect(areas.filter((area) => area.edit.layer === 'surface')).toHaveLength(1);
-    // Четыре сектора внешней стены и одна стена цитадели.
-    expect(areas.filter((area) => area.edit.speed === 0)).toHaveLength(5);
-    expect(areas.filter((area) => area.edit.color === MAP_CITY.colors.citadelGround)).toHaveLength(1);
+    expect(footprint?.edit.color).toBe(MAP_CITY.ground);
+    expect(footprint?.edit.stroke).toBe('');
+    expect(footprint?.edit.decor).toEqual({ fillOpacity: MAP_CITY.fillOpacity });
+    expect(footprint?.edit.label).toBe('');
   });
 
-  it('каждый путь — полигон, пятно не выходит за радиус', () => {
-    const areas = mapCityStampService.build(input());
-    const footprint = areas.find((area) => area.edit.nodeId !== null);
+  it('держит контур в радиусе и делает его полигоном', () => {
+    const path = service.build(input()).at(0)?.path ?? [];
 
-    for (const area of areas) {
-      expect(area.path.length).toBeGreaterThanOrEqual(3);
-    }
-    for (const [x, y] of footprint?.path ?? []) {
-      expect(Math.hypot(x - 372, y - 491)).toBeLessThanOrEqual(55 * 1.15);
+    expect(path.length).toBeGreaterThanOrEqual(3);
+    for (const [x, y] of path) {
+      expect(Math.hypot(x - 372, y - 491)).toBeLessThanOrEqual(48 * 1.15);
     }
   });
 
-  it('без посада и цитадели оставляет только пятно и стены', () => {
-    const areas = mapCityStampService.build(input({ citadel: false, suburb: false }));
-
-    expect(areas).toHaveLength(5);
-    expect(areas.some((area) => area.edit.layer === 'surface')).toBe(false);
-  });
-
-  it('второе кольцо добавляет сектора по числу ворот', () => {
-    const one = mapCityStampService.build(input({ citadel: false, suburb: false }));
-    const two = mapCityStampService.build(input({ citadel: false, suburb: false, rings: 2 }));
-
-    expect(two.length - one.length).toBe(4);
-  });
-
-  it('без ворот делает замкнутое кольцо', () => {
-    const areas = mapCityStampService.build(input({ gates: 0, citadel: false, suburb: false }));
-
-    expect(areas.filter((area) => area.edit.speed === 0)).toHaveLength(1);
-  });
-
-  it('подбирает размер по типу места', () => {
-    expect(mapCityStampService.defaults('mdi-city').radius).toBe(55);
-    expect(mapCityStampService.defaults('mdi-home-group').radius).toBe(24);
-    expect(mapCityStampService.defaults('mdi-castle').citadel).toBe(true);
+  it('подбирает размер пятна по типу места', () => {
+    expect(service.defaults('mdi-city').radius).toBe(40);
+    expect(service.defaults('mdi-home-group').radius).toBe(20);
+    expect(service.defaults('mdi-castle').radius).toBe(26);
+    expect(service.defaults('mdi-city').radius).toBeGreaterThan(service.defaults('mdi-home-group').radius);
   });
 });

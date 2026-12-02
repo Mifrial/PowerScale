@@ -73,6 +73,8 @@ const helpOpen = ref(false);
 const cityOpen = ref(false);
 const cityPoint = ref<MapPoint | null>(null);
 const cityNodeId = ref<number | null>(null);
+/** Пятно, которое переставляем: null — новое место. */
+const cityAreaId = ref<number | null>(null);
 const cityName = ref('');
 const cityIcon = ref('mdi-city');
 const cityDefaults = ref<MapCityDefaults>(mapCityStampService.defaults('mdi-city'));
@@ -366,6 +368,7 @@ function makeCityFromDialog(nodeId: number): void {
 function openCityStamp(point: MapPoint): void {
   cityPoint.value = point;
   cityNodeId.value = null;
+  cityAreaId.value = null;
   cityName.value = '';
   cityIcon.value = 'mdi-city';
   cityDefaults.value = mapCityStampService.defaults(cityIcon.value);
@@ -376,18 +379,35 @@ function openCityStamp(point: MapPoint): void {
 function openCityFromNode(nodeId: number): void {
   if (!editing.value) return;
   const node = draft.value?.nodes.find((candidate) => candidate.id === nodeId);
+  const current = draft.value;
   const currentVariantId = variant.value?.id;
-  if (!node || currentVariantId === undefined) return;
+  if (!node || !current || currentVariantId === undefined) return;
   const placement = node.placements.find(
     (candidate) => candidate.variantId === currentVariantId && candidate.isPresent,
   );
   if (!placement) return;
-  cityPoint.value = [placement.x, placement.y];
+  const area = current.areas.find((candidate) => candidate.nodeId === node.id) ?? null;
+  const shape =
+    area?.shapes.find((candidate) => candidate.variantId === currentVariantId && candidate.isPresent) ?? null;
+  const contour = shape ? mapGeometryService.flattenContour(shape.path, shape.handles ?? []) : [];
+  const centroid = contour.length >= 3 ? mapGeometryService.polygonCentroid(contour) : null;
+  cityPoint.value = centroid ?? [placement.x, placement.y];
   cityNodeId.value = node.id;
+  cityAreaId.value = area?.id ?? null;
   cityName.value = node.name;
   cityIcon.value = node.icon || 'mdi-city';
-  cityDefaults.value = mapCityStampService.defaults(cityIcon.value);
+  cityDefaults.value =
+    area && contour.length >= 3 ? footprintDefaults(contour) : mapCityStampService.defaults(cityIcon.value);
   cityOpen.value = true;
+}
+
+/** Параметры существующего пятна: радиус по габариту, изрезанность по умолчанию. */
+function footprintDefaults(contour: MapPoint[]): MapCityDefaults {
+  const xs = contour.map((point) => point[0]);
+  const ys = contour.map((point) => point[1]);
+  const radius = Math.round(Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) / 2);
+
+  return { radius, irregularity: mapCityStampService.defaults('mdi-city').irregularity };
 }
 
 /** Ставит город: узел, области и группа одним шагом истории. */
@@ -417,22 +437,28 @@ function applyCityStamp(options: MapCityOptions): void {
       }
     }
     const built = mapCityStampService.build({ ...options, center, nodeId });
-    const ids = draftState.addAreas(built, currentVariant.id);
-    const footprintIndex = built.findIndex((item) => item.edit.nodeId !== null);
-    const footprintId = footprintIndex >= 0 ? ids[footprintIndex] : undefined;
-    if (ids.length > 0) {
-      const groupId = draftState.addGroup(options.name);
-      if (groupId !== 0) {
-        for (const id of ids) draftState.setAreaGroup(id, groupId);
+    const footprint = built[0];
+    if (footprint === undefined) return;
+    const targetArea = cityAreaId.value;
+    if (targetArea !== null) {
+      draftState.updateArea(targetArea, footprint.edit);
+      draftState.setAreaPath(targetArea, currentVariant.id, footprint.path);
+      selected.value = { kind: 'area', id: targetArea };
+    } else {
+      const areaId = draftState.addArea(footprint.edit, currentVariant.id, footprint.path);
+      if (areaId !== 0) {
+        const groupId = draftState.addGroup(options.name);
+        if (groupId !== 0) draftState.setAreaGroup(areaId, groupId);
+        selected.value = { kind: 'area', id: areaId };
       }
     }
-    if (footprintId !== undefined) selected.value = { kind: 'area', id: footprintId };
   } finally {
     draftState.endHistory();
   }
   cityOpen.value = false;
   cityPoint.value = null;
   cityNodeId.value = null;
+  cityAreaId.value = null;
   editor.setTool('view');
 }
 

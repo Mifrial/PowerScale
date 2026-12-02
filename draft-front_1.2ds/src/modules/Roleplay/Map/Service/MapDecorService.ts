@@ -34,7 +34,10 @@ export class MapDecorService {
     const set = decor.set;
     if (!set || path.length < 3) return [];
 
+    // Незнакомый набор приходит из старых данных: рисуем область без символов,
+    // а не падаем на отсутствующем описании.
     const info = MAP_DECOR_SETS[set];
+    if (!info) return [];
     const density = clamp(decor.density ?? info.density, MAP_DECOR_LIMITS.density);
     if (density <= 0) return [];
 
