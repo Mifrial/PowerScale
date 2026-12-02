@@ -42,6 +42,7 @@ final class GameActionDeclare
      * @param GameProcessFlow $processes Сессия процесса.
      * @param GameStrikeRules $rules Срез.
      * @param GameActionManeuver $maneuver Манёвр после удара.
+     * @param GameSceneMovementAction $movement Движение по правилам.
      *
      * @return void
      */
@@ -57,6 +58,7 @@ final class GameActionDeclare
         GameProcessFlow $processes,
         GameStrikeRules $rules,
         private readonly GameActionManeuver $maneuver,
+        private readonly GameSceneMovementAction $movement,
     ) {
         $this->ports = new GameActionPorts(
             $gateway,
@@ -192,7 +194,16 @@ final class GameActionDeclare
         $outcome = new GameActionOutcome($this->ports, $battle);
 
         return [
-            new GameActionApply($this->ports, $input, $battle, $value, $debt, $outcome, $this->maneuver),
+            new GameActionApply(
+                $this->ports,
+                $input,
+                $battle,
+                $value,
+                $debt,
+                $outcome,
+                $this->maneuver,
+                $this->movement,
+            ),
             new GameActionReaction($this->ports, $input, $battle, $value, $cover, $effects),
         ];
     }

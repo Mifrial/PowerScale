@@ -1,0 +1,24 @@
+import type { SceneMovementPlanBoundary } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanBoundary';
+import type { SceneMovementPose } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPose';
+
+/** Одно действие плана: шаг движения или отдельный поворот. */
+export interface SceneMovementPlanStep {
+  index: number;
+  ruleCode: string;
+  name: string;
+  kind: 'action' | 'process-step';
+  processRuleCode?: string;
+  processStepCode?: string;
+  /** Стоимость действия в ОД. */
+  odCost: number;
+  /** Пройденная дистанция в единицах сцены; у поворота 0. */
+  distanceUnits: number;
+  from: SceneMovementPose;
+  to: SceneMovementPose;
+  facingAfter: number;
+  /** Потрачено ОД с начала плана. */
+  cumulativeOd: number;
+  /** Ноль — текущий ход. */
+  turn: number;
+  boundary: SceneMovementPlanBoundary;
+}

@@ -10,6 +10,7 @@ use Mifrial\Core\Kernel\Interface\Http\IRequestContext;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Roleplay\Game\Dto\NewGame;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
+use Mifrial\Roleplay\Game\Table\GamePieceTable;
 use Mifrial\Roleplay\Scene\Schema\SceneSchema;
 use Mifrial\Roleplay\Scene\Table\SceneBoardTable;
 use Mifrial\Roleplay\Scene\Table\SceneLocationTable;
@@ -291,6 +292,188 @@ final class GameSceneHttpMysqlTest extends TestCase
         self::assertCount(1, $this->dispatch('game.sceneGetPieces', [
             'sceneId' => $sceneId,
         ])['data']['pieces']);
+    }
+
+    /**
+     * Политика сцены меняется CAS и видна в геометрии.
+     *
+     * @return void
+     */
+    public function testPolicySwitch(): void
+    {
+        $world = $this->addWorldWithRevision('scene-http');
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+
+        $changed = $this->dispatch('game.sceneSetPolicy', [
+            'sceneId' => $sceneId,
+            'expectedStateVersion' => 1,
+            'policy' => 'assisted',
+        ]);
+        self::assertTrue($changed['success']);
+        self::assertSame(2, $changed['data']['stateVersion']);
+        self::assertSame('assisted', $changed['data']['battlegroundPolicy']);
+        self::assertSame('assisted', $this->dispatch('game.sceneGetGeometry', [
+            'sceneId' => $sceneId,
+        ])['data']['battlegroundPolicy']);
+
+        $stale = $this->dispatch('game.sceneSetPolicy', [
+            'sceneId' => $sceneId,
+            'expectedStateVersion' => 1,
+            'policy' => 'freeform',
+        ]);
+        self::assertFalse($stale['success']);
+        self::assertSame('GAME_CONFLICT', $stale['error']['code']);
+
+        $invalid = $this->dispatch('game.sceneSetPolicy', [
+            'sceneId' => $sceneId,
+            'expectedStateVersion' => 2,
+            'policy' => 'sandbox',
+        ]);
+        self::assertFalse($invalid['success']);
+        self::assertSame('GAME_INVALID', $invalid['error']['code']);
+
+        $back = $this->dispatch('game.sceneSetPolicy', [
+            'sceneId' => $sceneId,
+            'expectedStateVersion' => 2,
+            'policy' => 'freeform',
+        ]);
+        self::assertTrue($back['success']);
+        self::assertSame('freeform', $back['data']['battlegroundPolicy']);
+
+        $playerId = $this->player('player');
+        $this->setActor($playerId);
+        $denied = $this->dispatch('game.sceneSetPolicy', [
+            'sceneId' => $sceneId,
+            'expectedStateVersion' => 3,
+            'policy' => 'assisted',
+        ]);
+        self::assertFalse($denied['success']);
+        self::assertSame('AUTH_DENIED', $denied['error']['code']);
+    }
+
+    /**
+     * Политику assisted не включают, если фигура стоит вне поля.
+     *
+     * @return void
+     */
+    public function testPolicyRejectsPlacementConflicts(): void
+    {
+        $world = $this->addWorldWithRevision('scene-http');
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $added = $this->dispatch('game.sceneAddPiece', [
+            'sceneId' => $sceneId,
+            'expectedStateVersion' => 1,
+            'pieceKind' => 'object',
+            'label' => 'Cart',
+        ]);
+        self::assertTrue($added['success']);
+        $pieceId = $added['data']['piece']['id'];
+        $boardId = $this->sceneBoard($sceneId);
+        $moved = $this->dispatch('game.sceneMovePiece', [
+            'pieceId' => $pieceId,
+            'expectedPieceVersion' => 1,
+            'boardId' => $boardId,
+            'x' => 100,
+            'y' => 120,
+        ]);
+        self::assertTrue($moved['success']);
+
+        $this->gateway()->open(GamePieceTable::class)->records()->update($pieceId, [
+            'x' => 630,
+            'y' => 120,
+        ]);
+
+        $blocked = $this->dispatch('game.sceneSetPolicy', [
+            'sceneId' => $sceneId,
+            'expectedStateVersion' => 2,
+            'policy' => 'assisted',
+        ]);
+        self::assertFalse($blocked['success']);
+        self::assertSame('GAME_SCENE_POLICY_CONFLICT', $blocked['error']['code']);
+        self::assertSame('out_of_board', $blocked['error']['details']['conflicts'][0]['code']);
+        self::assertSame($pieceId, $blocked['error']['details']['conflicts'][0]['pieceId']);
+        self::assertSame('freeform', $this->dispatch('game.sceneGetGeometry', [
+            'sceneId' => $sceneId,
+        ])['data']['battlegroundPolicy']);
+
+        $back = $this->dispatch('game.sceneSetPolicy', [
+            'sceneId' => $sceneId,
+            'expectedStateVersion' => 2,
+            'policy' => 'freeform',
+        ]);
+        self::assertTrue($back['success']);
+    }
+
+    /**
+     * В assisted active обычный перенос запрещён, ведущий переносит с override.
+     *
+     * @return void
+     */
+    public function testAssistedMoveRequiresMasterOverride(): void
+    {
+        $world = $this->addWorldWithRevision('scene-http');
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $added = $this->dispatch('game.sceneAddPiece', [
+            'sceneId' => $sceneId,
+            'expectedStateVersion' => 1,
+            'pieceKind' => 'object',
+            'label' => 'Cart',
+        ]);
+        self::assertTrue($added['success']);
+        $pieceId = $added['data']['piece']['id'];
+        self::assertTrue($this->dispatch('game.sceneSetPhase', [
+            'sceneId' => $sceneId,
+            'expectedStateVersion' => 2,
+            'phase' => 'preparing',
+        ])['success']);
+        self::assertTrue($this->dispatch('game.sceneSetPhase', [
+            'sceneId' => $sceneId,
+            'expectedStateVersion' => 3,
+            'phase' => 'active',
+        ])['success']);
+        self::assertTrue($this->dispatch('game.sceneSetPolicy', [
+            'sceneId' => $sceneId,
+            'expectedStateVersion' => 4,
+            'policy' => 'assisted',
+        ])['success']);
+
+        $boardId = $this->sceneBoard($sceneId);
+        $denied = $this->dispatch('game.sceneMovePiece', [
+            'pieceId' => $pieceId,
+            'expectedPieceVersion' => 1,
+            'boardId' => $boardId,
+            'x' => 100,
+            'y' => 120,
+        ]);
+        self::assertFalse($denied['success']);
+        self::assertSame('GAME_INVALID', $denied['error']['code']);
+
+        $moved = $this->dispatch('game.sceneMovePiece', [
+            'pieceId' => $pieceId,
+            'expectedPieceVersion' => 1,
+            'boardId' => $boardId,
+            'x' => 100,
+            'y' => 120,
+            'override' => true,
+        ]);
+        self::assertTrue($moved['success']);
+        self::assertSame([100, 120], [$moved['data']['piece']['x'], $moved['data']['piece']['y']]);
+
+        $playerId = $this->player('player');
+        $this->setActor($playerId);
+        $forbidden = $this->dispatch('game.sceneMovePiece', [
+            'pieceId' => $pieceId,
+            'expectedPieceVersion' => 2,
+            'boardId' => $boardId,
+            'x' => 120,
+            'y' => 140,
+            'override' => true,
+        ]);
+        self::assertFalse($forbidden['success']);
+        self::assertSame('AUTH_DENIED', $forbidden['error']['code']);
     }
 
     /**

@@ -1,5 +1,6 @@
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GamePhpParticipant } from '@/modules/Roleplay/Game/Dto/GamePhpParticipant';
+import type { GameMovementResolution } from '@/modules/Roleplay/Game/Dto/GameMovementResolution';
 import type { GamePhpStrikeRow } from '@/modules/Roleplay/Game/Dto/GamePhpStrikeRow';
 import type { GamePhpStrikeAwaiting } from '@/modules/Roleplay/Game/Dto/GamePhpStrikeAwaiting';
 import type { GamePhpManeuver } from '@/modules/Roleplay/Game/Dto/GamePhpManeuver';
@@ -49,4 +50,6 @@ export interface GamePhpRunActionResult {
   spellTargetVersion?: number;
   /** Версия листа кастера после отклонения в касании. */
   casterSheetVersion?: { type: 'character' | 'npc'; id: number; sheetVersion: number } | null;
+  /** Результат шага движения или поворота. */
+  movement?: GameMovementResolution | null;
 }

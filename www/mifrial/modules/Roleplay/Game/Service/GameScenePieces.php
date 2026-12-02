@@ -171,6 +171,10 @@ final class GameScenePieces
         $piece = $this->pieces->getById($pieceId);
         $scene = $this->access->requireSceneForView($actor, $piece->getSceneId());
         $this->assertWritable($scene);
+        if ($scene->getBattlegroundPolicy() === GameScenePolicy::ASSISTED && $scene->getStatus() === 'active') {
+            throw new GameInvalidException('Game scene movement requires rules');
+        }
+
         $owned = $this->pieceAccess->ownedCharacterIds($scene->getGameId(), $actor->getUserId());
         $this->pieceAccess->assertControl($actor, $scene, $piece, $owned);
         $isMaster = $this->pieceAccess->isMaster($actor, $scene);

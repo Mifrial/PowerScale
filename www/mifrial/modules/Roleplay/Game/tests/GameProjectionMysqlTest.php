@@ -8,10 +8,16 @@ use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Core\Kernel\Http\JsonDocuments;
 use Mifrial\Core\Kernel\Interface\Container\IKernelContainer;
 use Mifrial\Core\Kernel\Interface\Http\IRequestContext;
+use Mifrial\Core\SmartTable\Interface\Container\ISmartTableContainer;
+use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Roleplay\Character\Dto\NewCharacter;
 use Mifrial\Roleplay\Game\Dto\NewGame;
 use Mifrial\Roleplay\Game\Dto\NewGameMember;
+use Mifrial\Roleplay\Game\Repository\GameBattleRepository;
+use Mifrial\Roleplay\Game\Service\GameMovementSpeed;
+use Mifrial\Roleplay\Game\Service\GameMovementState;
 use Mifrial\Roleplay\Game\Service\GamePermissionKeys;
+use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 use Mifrial\Roleplay\Rule\Dto\RuleCommitEntry;
 use Mifrial\Roleplay\Rule\Dto\RuleVersionBody;
 use Mifrial\Roleplay\RuleSpace\Dto\RuleSpaceRecord;
@@ -227,6 +233,123 @@ final class GameProjectionMysqlTest extends TestCase
         self::assertSame('GAME_NOT_FOUND', $noBattle['error']['code']);
         $roster = $this->dispatch('game.getRoster', ['gameId' => $idle]);
         self::assertTrue($roster['success']);
+    }
+
+    /**
+     * Боевой ответ отдаёт текущую скорость из строки боя.
+     *
+     * @return void
+     */
+    public function testBattleSheetsCarryCurrentSpeed(): void
+    {
+        $spaceId = $this->addWorldWithRevision('razrabotka')->getId();
+        $gameId = $this->openGame($spaceId);
+        $this->setActor($this->ownerUserId, [GamePermissionKeys::CREATE, GamePermissionKeys::EDIT]);
+        $npcId = $this->createNpc($gameId, 'Runner', 'all', []);
+        self::assertTrue($this->dispatch('game.startSession', ['gameId' => $gameId])['success']);
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'speed',
+            'participants' => [['type' => 'npc', 'id' => $npcId]],
+        ]);
+        self::assertTrue($started['success']);
+        $battleId = $started['data']['battleId'];
+
+        $container = $this->gameApplication()->getLocator()->get(ISmartTableContainer::class);
+        $gateway = $container->get(ISmartTableGateway::class);
+        self::assertInstanceOf(ISmartTableGateway::class, $gateway);
+        $battles = new GameBattleRepository($gateway);
+        $before = $battles->find($battleId);
+        self::assertNotNull($before);
+        $battles->replaceCurrentSpeed($battleId, [
+            'npc:' . $npcId => ['horizontal' => [
+                'distance' => ['base' => 3, 'size' => 0],
+                'actionPoints' => 1,
+                'direction' => 'front',
+                'step' => ['base' => 1, 'size' => 0],
+                'stepsPerActionPoint' => 3,
+            ]],
+        ]);
+        $after = $battles->find($battleId);
+        self::assertNotNull($after);
+        self::assertSame($before->getStateVersion(), $after->getStateVersion());
+        self::assertSame([
+            'npc:' . $npcId => ['horizontal' => ['direction' => 'front', 'stepsPerActionPoint' => 3]],
+        ], $after->getCurrentSpeed());
+        self::assertSame(
+            ['horizontal' => ['direction' => 'front', 'stepsPerActionPoint' => 3]],
+            $after->getCurrentSpeedFor('npc:' . $npcId),
+        );
+
+        $view = $this->dispatch('game.getBattleSheets', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+        ]);
+        self::assertTrue($view['success']);
+        self::assertSame([
+            'npc:' . $npcId => ['horizontal' => ['direction' => 'front', 'stepsPerActionPoint' => 3]],
+        ], $view['data']['currentSpeed']);
+    }
+
+    /**
+     * Сброс скорости одного актора не трогает остальных; снятие убирает запись.
+     *
+     * @return void
+     */
+    public function testMovementStateKeepsOtherActors(): void
+    {
+        $spaceId = $this->addWorldWithRevision('razrabotka')->getId();
+        $gameId = $this->openGame($spaceId);
+        $this->setActor($this->ownerUserId, [GamePermissionKeys::CREATE, GamePermissionKeys::EDIT]);
+        $first = $this->createNpc($gameId, 'First', 'all', []);
+        $second = $this->createNpc($gameId, 'Second', 'all', []);
+        self::assertTrue($this->dispatch('game.startSession', ['gameId' => $gameId])['success']);
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'state',
+            'participants' => [
+                ['type' => 'npc', 'id' => $first],
+                ['type' => 'npc', 'id' => $second],
+            ],
+        ]);
+        self::assertTrue($started['success']);
+        $battleId = $started['data']['battleId'];
+
+        $container = $this->gameApplication()->getLocator()->get(ISmartTableContainer::class);
+        $gateway = $container->get(ISmartTableGateway::class);
+        self::assertInstanceOf(ISmartTableGateway::class, $gateway);
+        $battles = new GameBattleRepository($gateway);
+        $state = new GameMovementState($battles);
+        $speed = (new GameMovementSpeed())->fromMovement(
+            new DimensionalNumber(3, 0),
+            1,
+            'front',
+            new DimensionalNumber(1, 0),
+        );
+
+        $state->record($battleId, 'npc:' . $first, $speed);
+        $state->record($battleId, 'npc:' . $second, $speed);
+        $battle = $battles->find($battleId);
+        self::assertNotNull($battle);
+        $firstSpeed = $battle->getCurrentSpeedFor('npc:' . $first);
+        $secondSpeed = $battle->getCurrentSpeedFor('npc:' . $second);
+        self::assertNotNull($firstSpeed);
+        self::assertNotNull($secondSpeed);
+        self::assertSame(3, $firstSpeed['horizontal']['stepsPerActionPoint']);
+        self::assertSame(3, $secondSpeed['horizontal']['stepsPerActionPoint']);
+
+        $state->recordZero($battleId, 'npc:' . $first);
+        $battle = $battles->find($battleId);
+        self::assertNotNull($battle);
+        self::assertSame([], $battle->getCurrentSpeedFor('npc:' . $first));
+        $secondSpeed = $battle->getCurrentSpeedFor('npc:' . $second);
+        self::assertNotNull($secondSpeed);
+        self::assertSame(3, $secondSpeed['horizontal']['stepsPerActionPoint']);
+
+        $state->clearActor($battleId, 'npc:' . $second);
+        $battle = $battles->find($battleId);
+        self::assertNotNull($battle);
+        self::assertNull($battle->getCurrentSpeedFor('npc:' . $second));
     }
 
     /**

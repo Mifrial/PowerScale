@@ -60,6 +60,7 @@
 - `Mifrial\Roleplay\Game\Action\SaveGameSceneAction`
 - `Mifrial\Roleplay\Game\Action\SetGameSceneGridOptionsAction`
 - `Mifrial\Roleplay\Game\Action\SetGameScenePhaseAction`
+- `Mifrial\Roleplay\Game\Action\SetGameScenePolicyAction`
 - `Mifrial\Roleplay\Game\Action\SetCurrentGameSceneAction`
 - `Mifrial\Roleplay\Game\Action\SetGameSceneRosterAction`
 - `Mifrial\Roleplay\Game\Action\AddGameScenePieceAction`
@@ -205,6 +206,7 @@
 | `game.sceneSave` | `SaveGameSceneAction` | да |
 | `game.sceneSetGridOptions` | `SetGameSceneGridOptionsAction` | да |
 | `game.sceneSetPhase` | `SetGameScenePhaseAction` | да |
+| `game.sceneSetPolicy` | `SetGameScenePolicyAction` | да |
 | `game.sceneSetCurrent` | `SetCurrentGameSceneAction` | да |
 | `game.sceneSetRoster` | `SetGameSceneRosterAction` | да |
 | `game.sceneAddPiece` | `AddGameScenePieceAction` | да |
@@ -276,6 +278,7 @@
 | [game-plan-43-processes.md](../../game-plan-43-processes.md) | план | `~ЧАСТИЧНО~` | — |
 | [game-plan-46-spell-cast.md](../../game-plan-46-spell-cast.md) | план | `~ЧАСТИЧНО~` | 2026-11-09 |
 | [game-plan-19.md](../../game-plan-19.md) | план | `~ОТМЕНЁН~` | — |
+| [game-battleground-plan-02-assisted-movement.md](../../game-battleground-plan-02-assisted-movement.md) | план | `~СДЕЛАНО~` | — |
 | [game-plan-02.md](../../game-plan-02.md) | план | `~СДЕЛАНО~` | 2026-10-04 |
 | [game-plan-03.md](../../game-plan-03.md) | план | `~СДЕЛАНО~` | 2026-10-04 |
 | [game-plan-04.md](../../game-plan-04.md) | план | `~СДЕЛАНО~` | 2026-10-04 |

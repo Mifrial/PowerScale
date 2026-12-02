@@ -22,6 +22,7 @@ use Mifrial\Roleplay\Game\Dto\Action\SaveGameSceneInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetCurrentGameSceneInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetGameSceneGridOptionsInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetGameScenePhaseInput;
+use Mifrial\Roleplay\Game\Dto\Action\SetGameScenePolicyInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetGameScenePieceVisibilityInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetGameSceneRosterInput;
 use Mifrial\Roleplay\Game\Dto\GamePieceRecord;
@@ -29,6 +30,7 @@ use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
 use Mifrial\Roleplay\Game\Exception\GameSceneConflictException;
+use Mifrial\Roleplay\Game\Exception\GameScenePolicyConflictException;
 use Mifrial\Roleplay\Game\Interface\Service\IGameBattles;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Scene\Exception\SceneInvalidException;
@@ -56,6 +58,8 @@ final class GameSceneHttp
      * @param GameScenePieceReader $reader Чтение фигур.
      * @param GameSceneViewAssembler $views JSON.
      * @param IGameBattles $battles Бои.
+     * @param GameScenePolicy $policy Политика сцены.
+     * @param GameSceneMasterMove $masterMove Перенос ведущего.
      *
      * @return void
      */
@@ -72,6 +76,8 @@ final class GameSceneHttp
         private readonly GameScenePieceReader $reader,
         private readonly GameSceneViewAssembler $views,
         private readonly IGameBattles $battles,
+        private readonly GameScenePolicy $policy,
+        private readonly GameSceneMasterMove $masterMove,
     ) {
     }
 
@@ -256,6 +262,32 @@ final class GameSceneHttp
     }
 
     /**
+     * Смена политики сцены.
+     *
+     * @param SetGameScenePolicyInput $input JSON.
+     *
+     * @return array<string, mixed> Версия и политика.
+     *
+     * @throws GameInvalidException Если политика или фаза недопустимы.
+     * @throws GameScenePolicyConflictException Если фигуры мешают движению.
+     * @throws GameSceneConflictException Если версия состояния устарела.
+     */
+    public function setPolicy(SetGameScenePolicyInput $input): array
+    {
+        $scene = $this->policy->set(
+            $this->actor(),
+            $input->sceneId,
+            $input->expectedStateVersion,
+            $input->policy,
+        );
+
+        return [
+            'stateVersion' => $scene->getStateVersion(),
+            'battlegroundPolicy' => $scene->getBattlegroundPolicy(),
+        ];
+    }
+
+    /**
      * Текущая сцена.
      *
      * @param SetCurrentGameSceneInput $input JSON.
@@ -336,16 +368,28 @@ final class GameSceneHttp
      */
     public function movePiece(MoveGameScenePieceInput $input): array
     {
-        $piece = $this->pieces->movePiece(
-            $this->actor(),
-            $input->pieceId,
-            $input->expectedPieceVersion,
-            $input->boardId,
-            $input->x,
-            $input->y,
-            $input->facing,
-            $input->surfaceLevel,
-        );
+        $piece = $input->override
+            ? $this->masterMove->move(
+                $this->actor(),
+                $input->pieceId,
+                $input->expectedPieceVersion,
+                $input->boardId,
+                $input->x,
+                $input->y,
+                $input->facing,
+                $input->surfaceLevel,
+                $input->comment,
+            )
+            : $this->pieces->movePiece(
+                $this->actor(),
+                $input->pieceId,
+                $input->expectedPieceVersion,
+                $input->boardId,
+                $input->x,
+                $input->y,
+                $input->facing,
+                $input->surfaceLevel,
+            );
 
         return ['piece' => $this->assembleOwned($piece)];
     }

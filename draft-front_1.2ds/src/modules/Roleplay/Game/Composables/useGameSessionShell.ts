@@ -5,6 +5,8 @@ import { useFullscreen } from '@/modules/Core/UI/Composables/useFullscreen';
 import { getGameApi, getGameSceneApi } from '@/modules/Roleplay/Game/init';
 import { gameAccessService } from '@/modules/Roleplay/Game/Service/Instance/gameAccessService';
 import { gameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayRosterService';
+import { characterOverviewService, movementContextService } from '@/modules/Roleplay/Character/init';
+import { gamePhpBattleContext } from '@/modules/Roleplay/Game/Service/Instance/gamePhpBattleContext';
 import { useGameCombatPanel } from '@/modules/Roleplay/Game/Composables/useGameCombatPanel';
 import { useGameChatPanel } from '@/modules/Roleplay/Game/Composables/useGameChatPanel';
 import { useGameSessionCommands } from '@/modules/Roleplay/Game/Composables/useGameSessionCommands';
@@ -16,12 +18,17 @@ import type {
   GameSceneActorMenuItem,
 } from '@/modules/Roleplay/Game/Service/GameSceneActorMenuService';
 import { checkLaunchService } from '@/modules/Roleplay/Rule/init';
+import { GameApiError } from '@/modules/Roleplay/Game/Service/GameApiError';
+import { gameSceneErrorMessage } from '@/modules/Roleplay/Game/Service/GameSceneErrorMessages';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
 import type { GameSceneActorSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneActorSummary';
 import type { GameSceneBattleRosterBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneBattleRosterBridge';
+import type { GameSceneMovementBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneMovementBridge';
 import type { GameSceneFolder } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFolder';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
+import type { GameBattlegroundPolicy } from '@/modules/Roleplay/Game/Dto/Scene/GameBattlegroundPolicy';
+import type { GameScenePolicyConflict } from '@/modules/Roleplay/Game/Dto/Scene/GameScenePolicyConflict';
 import type { GameSceneChangeRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChangeRequest';
 import type { GameSceneWorkspaceHandle } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceHandle';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
@@ -90,6 +97,9 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
   const scenesBusy = ref(false);
   const scenesError = ref<string | null>(null);
   const managerOpen = ref(false);
+  /** Конфликты расстановки: показываем их списком, как в рабочей области сцены. */
+  const policyConflicts = ref<GameScenePolicyConflict[]>([]);
+  const policyDialogOpen = ref(false);
   const sceneWorkspace = ref<GameSceneWorkspaceHandle | null>(null);
   const combatPanel = ref<GameCombatPanelHandle | null>(null);
   /** Старт из управления: диалог откроется, когда сцена догрузится. */
@@ -142,6 +152,59 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     add: async (keys) => (await combatPanel.value?.addToBattle(keys)) === true,
     remove: async (key) => (await combatPanel.value?.removeFromBattle(key)) === true,
   }));
+
+  /**
+   * Мост движения для ходящего участника.
+   *
+   * Ресурс ОД ищется по признаку `turn_refill`, иначе по `auto_add`: кода
+   * карточки в потребителе нет. Без ходящего или его листа план не строится.
+   */
+  const movementBridge = computed<GameSceneMovementBridge | null>(() => {
+    const key = turnKey.value;
+    if (key === null) return null;
+    const version = combat.model.liveSheetByKey[key];
+    if (version === undefined) return null;
+    const battleId = gamePhpBattleContext.battleId;
+    if (battleId === null) return null;
+
+    const rules = combat.model.revisionRules;
+    const resource =
+      rules.find((rule) => {
+        if (rule.type !== 'resource') return false;
+        const spec = rule.spec as { turn_refill?: boolean; auto_add?: boolean } | undefined;
+
+        return spec?.turn_refill === true;
+      }) ??
+      rules.find((rule) => {
+        if (rule.type !== 'resource') return false;
+        const spec = rule.spec as { auto_add?: boolean } | undefined;
+
+        return spec?.auto_add === true;
+      });
+    if (resource === undefined) return null;
+    const spec = resource.spec as { turn_refill?: boolean } | undefined;
+    const overview = characterOverviewService.build(version, rules);
+    const points = overview.resources.find((item) => item.ruleCode === resource.code);
+    if (points === undefined) return null;
+    const speed = combat.model.currentSpeedByKey[key] ?? {
+      horizontal: { direction: null, stepsPerActionPoint: 0 },
+      vertical: { direction: null, stepsPerActionPoint: 0 },
+    };
+
+    return {
+      actorKey: key,
+      battleId,
+      battleVersion: gamePhpBattleContext.battleVersion,
+      sheetVersion: combat.model.runtimeByKey[key]?.actualVersion ?? 1,
+      rules,
+      actorVersion: version,
+      currentSpeed: speed,
+      movementStep: movementContextService.resolveMovementStep(version, rules),
+      characteristics: new Map(overview.characteristics.map((item) => [item.ruleCode, item.value])),
+      actionPoints: { current: points.current.base, limit: points.max.base, refill: spec?.turn_refill === true },
+      resourceCode: resource.code,
+    };
+  });
 
   function preferredScene(list: GameSceneSummary[]): GameSceneSummary | null {
     return (
@@ -256,6 +319,37 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
       await afterSceneChange(scene.id);
     } catch {
       scenesError.value = 'Не удалось сохранить настройки сетки';
+    } finally {
+      scenesBusy.value = false;
+    }
+  }
+
+  /**
+   * Смена политики из управления сценами.
+   *
+   * Сцена в списке может быть не открыта в рабочей области, поэтому идём в API
+   * напрямую, а не через контроллер просмотра. Конфликты расстановки сервер
+   * возвращает списком — показываем их диалогом.
+   */
+  async function setScenePolicy(scene: GameSceneSummary, policy: GameBattlegroundPolicy): Promise<void> {
+    if (scene.battlegroundPolicy === policy) return;
+    scenesBusy.value = true;
+    scenesError.value = null;
+    try {
+      await getGameSceneApi().setPolicy({
+        sceneId: scene.id,
+        expectedStateVersion: scene.stateVersion,
+        policy,
+      });
+      await afterSceneChange(scene.id);
+    } catch (exception) {
+      if (exception instanceof GameApiError && exception.code === 'GAME_SCENE_POLICY_CONFLICT') {
+        const details = exception.details as { conflicts?: GameScenePolicyConflict[] } | null;
+        policyConflicts.value = details?.conflicts ?? [];
+        policyDialogOpen.value = true;
+      } else {
+        scenesError.value = gameSceneErrorMessage(exception, 'Не удалось сменить политику сцены');
+      }
     } finally {
       scenesBusy.value = false;
     }
@@ -486,6 +580,11 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
 
   watch(gameId, () => void loadScenes());
   watch(
+    () => [currentScene.value?.battlegroundPolicy, currentScene.value?.status] as const,
+    ([policy, status]) => combat.actions.setMovementFromMap(policy === 'assisted' && status === 'active'),
+    { immediate: true },
+  );
+  watch(
     () => [sceneWorkspace.value?.sceneId, sceneWorkspace.value?.phase],
     () => tryStartPending(),
   );
@@ -504,6 +603,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     previewSceneId,
     combatSceneId,
     battleRoster,
+    movementBridge,
     turnKey,
     turnName,
     turnMetrics,
@@ -514,6 +614,8 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     sceneId,
     sceneWorkspace,
     managerOpen,
+    policyConflicts,
+    policyDialogOpen,
     panels,
     lifecycleCommands: commands.lifecycleCommands,
     gameCommands: commands.gameCommands,
@@ -523,6 +625,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     returnToCurrent,
     setScenePhase,
     updateSceneGrid,
+    setScenePolicy,
     saveSceneFolders,
     moveSceneToFolder,
     startScene,

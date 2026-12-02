@@ -271,6 +271,11 @@ final class GameTurnContinue
             $this->battles->replaceActionDebt($battle->getId(), $prepared['debtMap']);
         }
 
+        $context = is_array($payload['context'] ?? null) ? $payload['context'] : $payload;
+        if (($context['movement'] ?? null) === null && ($context['turn'] ?? null) === null) {
+            (new GameMovementState($this->battles))->recordZero($battle->getId(), $prepared['key']);
+        }
+
         return $attempt['result'] + ['sheetVersion' => $sheetVersion, 'opened' => true];
     }
 

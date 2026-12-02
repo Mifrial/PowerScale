@@ -177,4 +177,31 @@ describe('ActionLaunchCatalogService', () => {
     expect(options.find((action) => action.code === 'support')?.isReaction).toBe(true);
     expect(options.find((action) => action.code === 'eyes-card')?.isReaction).toBe(false);
   });
+
+  it('скрывает карточки движения в проверяемой сцене', () => {
+    const base = actionRule('walk', []);
+    const walk = {
+      ...base,
+      spec: {
+        ...base.spec,
+        operations: [
+          {
+            type: 'movement',
+            allowedDirections: { horizontal: ['front'], vertical: [] },
+            distance: { horizontal: { min: { type: 'steps', count: 1 }, max: { type: 'steps', count: 1 } } },
+          },
+        ],
+      },
+    } as unknown as Rule;
+    const rest = actionRule('rest', []);
+    const options = actionLaunchCatalogService.listOptions({
+      rules: [walk, rest],
+      currentSpeed: stopped,
+      actorVersion: null,
+      woundOverlay: null,
+      hideMovement: true,
+    });
+
+    expect(options.map((action) => action.code)).toEqual(['rest']);
+  });
 });

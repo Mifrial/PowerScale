@@ -20,6 +20,8 @@ use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 use Mifrial\Roleplay\Game\Service\GameScenePieces;
 use Mifrial\Roleplay\Game\Service\GameScenePortFactory;
+use Mifrial\Roleplay\Game\Table\GamePieceTable;
+use Mifrial\Roleplay\Game\Table\GameSceneElementTable;
 use Mifrial\Roleplay\Scene\Schema\SceneSchema;
 use Mifrial\Roleplay\Rule\Dto\RuleCommitEntry;
 use Mifrial\Roleplay\Rule\Dto\RuleVersionBody;
@@ -110,6 +112,326 @@ final class GameBattleSceneMysqlTest extends TestCase
         self::assertArrayHasKey('npc:' . $npcId, $pieces);
         self::assertSame('Guard', $pieces['npc:' . $npcId]->getLabel());
         self::assertSame('master', $pieces['npc:' . $npcId]->getControlMode());
+    }
+
+    /**
+     * Движение активного участника в assisted-сцене пишет фигуру и скорость.
+     *
+     * @return void
+     */
+    public function testAssistedMovementMovesActivePiece(): void
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'movement-battle',
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        $battleId = $started['data']['battleId'];
+        $boardId = $this->sceneBoard($sceneId);
+        $pieceMap = $this->pieceMap($sceneId);
+        $actorId = $this->characterRepository()->getByPair($gameId, $characterId)->getId();
+        $heroPiece = $pieceMap['character:' . $actorId];
+        $npcPiece = $pieceMap['npc:' . $npcId];
+        $heroPiece = $this->scenePieces()->movePiece(
+            $this->actor(),
+            $heroPiece->getId(),
+            $heroPiece->getVersion(),
+            $boardId,
+            100,
+            100,
+            0,
+            0,
+        );
+        $this->scenePieces()->movePiece(
+            $this->actor(),
+            $npcPiece->getId(),
+            $npcPiece->getVersion(),
+            $boardId,
+            300,
+            300,
+            0,
+            0,
+        );
+        $this->factory()->createPolicy($this->gameApplication()->getLocator())->set(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            'assisted',
+        );
+        $this->battleRepository()->replaceTurnOrder($battleId, [
+            ['type' => 'character', 'id' => $characterId, 'initiative' => 10],
+            ['type' => 'npc', 'id' => $npcId, 'initiative' => 5],
+        ], 0, 1);
+
+        $result = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'movement-run',
+            'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'run',
+                'actor' => ['type' => 'character', 'id' => $characterId],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'processRuleCode' => 'run',
+                    'processStepCode' => 'run-start',
+                    'movement' => [
+                        'pieceId' => $heroPiece->getId(),
+                        'expectedPieceVersion' => $heroPiece->getVersion(),
+                        'to' => [
+                            'boardId' => $boardId,
+                            'x' => 164,
+                            'y' => 100,
+                            'surfaceLevel' => 0,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('completed', $result['data']['movement']['status']);
+        self::assertSame(1, $result['data']['movement']['traversedDistance']['base']);
+        self::assertSame(0, $result['data']['movement']['traversedDistance']['size']);
+        self::assertSame(164, $result['data']['movement']['piece']['x']);
+        self::assertSame(1, $result['data']['movement']['currentSpeed']['stepsPerActionPoint']);
+        self::assertSame(1, $result['data']['spent']);
+
+        $turned = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'movement-turn',
+            'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'turn',
+                'actor' => ['type' => 'character', 'id' => $characterId],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'turn' => [
+                        'pieceId' => $heroPiece->getId(),
+                        'expectedPieceVersion' => $result['data']['movement']['piece']['version'],
+                        'facingAfter' => 90,
+                    ],
+                ],
+            ],
+        ]);
+        self::assertTrue($turned['success'], json_encode($turned));
+        self::assertSame('completed', $turned['data']['movement']['status']);
+        self::assertSame(90, $turned['data']['movement']['piece']['facing']);
+        self::assertSame(0, $turned['data']['movement']['currentSpeed']['stepsPerActionPoint']);
+    }
+
+    /**
+     * Препятствие останавливает фигуру в последней свободной точке.
+     *
+     * @return void
+     */
+    public function testAssistedMovementStopsBeforeObstacle(): void
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'obstacle-battle',
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        $battleId = $started['data']['battleId'];
+        $boardId = $this->sceneBoard($sceneId);
+        $pieceMap = $this->pieceMap($sceneId);
+        $actorId = $this->characterRepository()->getByPair($gameId, $characterId)->getId();
+        $heroPiece = $pieceMap['character:' . $actorId];
+        $heroPiece = $this->scenePieces()->movePiece(
+            $this->actor(),
+            $heroPiece->getId(),
+            $heroPiece->getVersion(),
+            $boardId,
+            100,
+            100,
+            0,
+            0,
+        );
+        $npcPiece = $pieceMap['npc:' . $npcId];
+        $this->scenePieces()->movePiece(
+            $this->actor(),
+            $npcPiece->getId(),
+            $npcPiece->getVersion(),
+            $boardId,
+            300,
+            300,
+            0,
+            0,
+        );
+        $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+            'board_id' => $boardId,
+            'kind' => 'obstacle',
+            'shape' => ['type' => 'rect', 'x' => 190, 'y' => 70, 'w' => 20, 'h' => 60],
+            'props' => ['height' => 100],
+            'sort_order' => 0,
+            'target_board_id' => null,
+        ]);
+        $this->factory()->createPolicy($this->gameApplication()->getLocator())->set(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            'assisted',
+        );
+        $this->battleRepository()->replaceTurnOrder($battleId, [
+            ['type' => 'character', 'id' => $characterId, 'initiative' => 10],
+            ['type' => 'npc', 'id' => $npcId, 'initiative' => 5],
+        ], 0, 1);
+
+        $result = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'obstacle-run',
+            'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'step',
+                'actor' => ['type' => 'character', 'id' => $characterId],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'movement' => [
+                        'pieceId' => $heroPiece->getId(),
+                        'expectedPieceVersion' => $heroPiece->getVersion(),
+                        'to' => [
+                            'boardId' => $boardId,
+                            'x' => 228,
+                            'y' => 100,
+                            'surfaceLevel' => 0,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('interrupted', $result['data']['movement']['status']);
+        self::assertSame(132, $result['data']['movement']['piece']['x']);
+        self::assertSame(1, $result['data']['spent']);
+    }
+
+    /**
+     * Старт в препятствии не даёт начать движение.
+     *
+     * @return void
+     */
+    public function testAssistedMovementRejectsBlockedStart(): void
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'blocked-battle',
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        $battleId = $started['data']['battleId'];
+        $boardId = $this->sceneBoard($sceneId);
+        $pieceMap = $this->pieceMap($sceneId);
+        $actorId = $this->characterRepository()->getByPair($gameId, $characterId)->getId();
+        $heroPiece = $pieceMap['character:' . $actorId];
+        $npcPiece = $pieceMap['npc:' . $npcId];
+        $heroPiece = $this->scenePieces()->movePiece(
+            $this->actor(),
+            $heroPiece->getId(),
+            $heroPiece->getVersion(),
+            $boardId,
+            100,
+            100,
+            0,
+            0,
+        );
+        $this->scenePieces()->movePiece(
+            $this->actor(),
+            $npcPiece->getId(),
+            $npcPiece->getVersion(),
+            $boardId,
+            300,
+            300,
+            0,
+            0,
+        );
+        $this->factory()->createPolicy($this->gameApplication()->getLocator())->set(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            'assisted',
+        );
+        $this->battleRepository()->replaceTurnOrder($battleId, [
+            ['type' => 'character', 'id' => $characterId, 'initiative' => 10],
+            ['type' => 'npc', 'id' => $npcId, 'initiative' => 5],
+        ], 0, 1);
+        $this->gateway()->open(GamePieceTable::class)->records()->update(
+            $heroPiece->getId(),
+            ['x' => 0, 'y' => 0],
+        );
+
+        $result = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'blocked-run',
+            'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'step',
+                'actor' => ['type' => 'character', 'id' => $characterId],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'movement' => [
+                        'pieceId' => $heroPiece->getId(),
+                        'expectedPieceVersion' => $heroPiece->getVersion(),
+                        'to' => [
+                            'boardId' => $boardId,
+                            'x' => 64,
+                            'y' => 0,
+                            'surfaceLevel' => 0,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        self::assertFalse($result['success']);
+        self::assertSame('GAME_INVALID', $result['error']['code']);
     }
 
     /**
@@ -280,6 +602,106 @@ final class GameBattleSceneMysqlTest extends TestCase
                     'purchase' => [['cost' => 2, 'value' => ['base' => 4, 'size' => 0]]],
                 ]],
             ], [], [], 'needs_work')),
+            RuleCommitEntry::put('action-points', new RuleVersionBody('resource', 'Action points', '', [
+                'is_dimensional' => false,
+                'auto_add' => true,
+                'check_token' => false,
+                'turn_refill' => true,
+                'limit' => ['base' => 4, 'adjustments' => []],
+            ], [], [], 'needs_work')),
+            RuleCommitEntry::put('step', new RuleVersionBody('ability', 'Step', '', [
+                'type' => 'action',
+                'zones' => ['or' => ['kind' => 'automatic']],
+                'action_components' => [[
+                    'type' => 'resource',
+                    'resource_code' => 'action-points',
+                    'amount' => 1,
+                ]],
+                'operations' => [[
+                    'type' => 'movement',
+                    'allowedDirections' => ['horizontal' => ['front'], 'vertical' => []],
+                    'freeTurn' => ['free' => true, 'maxDegrees' => 90],
+                    'distance' => ['horizontal' => [
+                        'min' => ['type' => 'current_movement_step', 'multiplier' => 1],
+                        'max' => [
+                            'type' => 'size_gap_times_step',
+                            'characteristic_code_from' => 'strength',
+                            'characteristic_code_to' => 'weight',
+                            'base_steps' => 2,
+                            'gap_multiplier' => 1,
+                        ],
+                        'minInclusive' => true,
+                        'maxInclusive' => true,
+                    ]],
+                ]],
+            ], [], [], 'needs_work')),
+            RuleCommitEntry::put('turn', new RuleVersionBody('ability', 'Turn', '', [
+                'type' => 'action',
+                'combat_action' => 'turn',
+                'zones' => ['or' => ['kind' => 'automatic']],
+                'action_components' => [[
+                    'type' => 'resource',
+                    'resource_code' => 'action-points',
+                    'amount' => 1,
+                ]],
+                'operations' => [[
+                    'type' => 'turn',
+                    'maxDegrees' => 180,
+                ]],
+            ], [], [], 'needs_work')),
+            RuleCommitEntry::put('run', new RuleVersionBody('ability', 'Run', '', [
+                'type' => 'process',
+                'zones' => ['or' => ['kind' => 'automatic']],
+                'process' => [
+                    'steps' => [[
+                        'code' => 'run-start',
+                        'name' => 'Бег',
+                        'costs' => [['amount' => 1, 'resource_code' => 'action-points']],
+                        'operations' => [[
+                            'type' => 'movement',
+                            'allowedDirections' => ['horizontal' => ['front'], 'vertical' => []],
+                            'distance' => ['horizontal' => [
+                                'min' => ['type' => 'current_movement_step', 'multiplier' => 1],
+                                'max' => [
+                                    'type' => 'size_gap_times_step',
+                                    'characteristic_code_from' => 'strength',
+                                    'characteristic_code_to' => 'weight',
+                                    'base_steps' => 2,
+                                    'gap_multiplier' => 1,
+                                ],
+                                'minInclusive' => true,
+                                'maxInclusive' => true,
+                            ]],
+                        ]],
+                        'description' => 'Часть бега.',
+                    ], [
+                        'code' => 'run-continue',
+                        'name' => 'Продолжение бега',
+                        'costs' => [['amount' => 1, 'resource_code' => 'action-points']],
+                        'operations' => [[
+                            'type' => 'movement',
+                            'allowedDirections' => ['horizontal' => ['front'], 'vertical' => []],
+                            'distance' => ['horizontal' => [
+                                'min' => ['type' => 'current_movement_step', 'multiplier' => 1],
+                                'max' => [
+                                    'type' => 'size_gap_times_step',
+                                    'characteristic_code_from' => 'strength',
+                                    'characteristic_code_to' => 'weight',
+                                    'base_steps' => 2,
+                                    'gap_multiplier' => 1,
+                                ],
+                                'minInclusive' => true,
+                                'maxInclusive' => true,
+                            ]],
+                        ]],
+                        'description' => 'Следующая часть бега.',
+                    ]],
+                    'start_step_code' => 'run-start',
+                    'exit_step_codes' => ['run-continue'],
+                    'transition' => ['mode' => 'chain', 'direction' => 'forward', 'max_shift' => 1],
+                    'failure' => 'end_action',
+                ],
+            ], [], [], 'needs_work')),
         ]);
 
         return $world;
@@ -361,7 +783,13 @@ final class GameBattleSceneMysqlTest extends TestCase
     private function admit(int $spaceId, int $gameId, string $name): int
     {
         $characterId = $this->addCharacter($spaceId, $name);
-        $this->characterFacade()->replaceMigrated($characterId, $name, true, $this->storedChoices($name), [], 2, 1);
+        $this->characterFacade()->replaceMigrated($characterId, $name, true, $this->storedChoices($name), [
+            'abilityLevels' => [],
+            'resources' => [['ruleCode' => 'action-points', 'current' => 4]],
+            'characteristicPurchases' => [
+                ['characteristicCode' => 'strength', 'value' => ['base' => 3, 'size' => 0]],
+            ],
+        ], 2, 1);
         $this->membershipFacade()->submit($gameId, $characterId, $this->ownerUserId);
         $this->membershipFacade()->approve($gameId, $characterId, 2, 1);
 

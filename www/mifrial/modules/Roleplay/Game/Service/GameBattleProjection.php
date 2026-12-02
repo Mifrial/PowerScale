@@ -67,6 +67,22 @@ final class GameBattleProjection
     }
 
     /**
+     * Производная карта скоростей боя.
+     *
+     * @param int $battleId Бой.
+     *
+     * @return array<string, array<string, array{direction: string|null, stepsPerActionPoint: int}>> Карта.
+     *
+     * @throws GameInvalidException Если строка битая.
+     */
+    public function currentSpeeds(int $battleId): array
+    {
+        $battle = $this->battles->find($battleId);
+
+        return $battle === null ? [] : $battle->getCurrentSpeed();
+    }
+
+    /**
      * Сессии процессов и слоты долга участников боя.
      *
      * @param GameRecord $game Игра.

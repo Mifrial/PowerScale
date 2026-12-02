@@ -96,6 +96,7 @@ describe('GameSceneChangeParser', () => {
           phase: true,
           roster: false,
           current: false,
+          policy: false,
         },
       },
     ]);

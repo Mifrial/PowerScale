@@ -4,6 +4,7 @@ import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { Mechanic } from '@/modules/Roleplay/Mechanic/Dto/Mechanic';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GameRuntimeEntityProjection } from '@/modules/Roleplay/Game/Dto/GameRuntimeEntityProjection';
+import type { CurrentSpeed } from '@/modules/Roleplay/Game/Dto/CurrentSpeed';
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { CharacterModerationProjection } from '@/modules/Roleplay/Game/Dto/CharacterModerationProjection';
 import type { GamePhpBattleMark } from '@/modules/Roleplay/Game/Dto/GamePhpBattleMark';
@@ -63,6 +64,10 @@ export interface GameCombatPanelModel {
   runtimeByKey: Record<CombatEntityKey, GameRuntimeEntityProjection>;
   quickRolls: Record<string, string[]>;
   liveSheetByKey: Record<string, CharacterVersion>;
+  /** Скорость участников боя из getBattleSheets по ключам. */
+  currentSpeedByKey: Record<string, CurrentSpeed>;
+  /** Проверяемая сцена: движение идёт с карты, карточки движения скрыты. */
+  movementFromMap: boolean;
   processSessionsByEntity: Record<CombatEntityKey, ProcessSession>;
   battleMarks: GamePhpBattleMark[];
   overlayRevision: number;

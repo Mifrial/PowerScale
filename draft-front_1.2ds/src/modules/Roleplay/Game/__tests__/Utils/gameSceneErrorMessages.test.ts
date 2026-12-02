@@ -12,6 +12,15 @@ describe('gameSceneErrorMessage', () => {
     );
   });
 
+  it('объясняет отказы смены политики', () => {
+    expect(gameSceneErrorMessage(new Error('Game scene policy cannot be changed in this phase'), 'fallback')).toBe(
+      'В этой фазе политику сцены менять нельзя',
+    );
+    expect(gameSceneErrorMessage(new Error('Game scene piece process is still open'), 'fallback')).toBe(
+      'Сначала завершите открытое действие фигуры',
+    );
+  });
+
   it('не показывает английский текст незнакомой ошибки', () => {
     expect(gameSceneErrorMessage(new Error('Something went wrong'), 'Не удалось выполнить действие')).toBe(
       'Не удалось выполнить действие',

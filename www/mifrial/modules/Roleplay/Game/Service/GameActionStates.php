@@ -8,7 +8,9 @@ use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityActionSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Effect\ApplyStateEffect;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Operation\MovementOperation;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Operation\PostureOperation;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Operation\TurnOperation;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
@@ -52,6 +54,10 @@ final class GameActionStates
         }
 
         foreach ($spec->getOperations() as $operation) {
+            if ($operation instanceof MovementOperation || $operation instanceof TurnOperation) {
+                continue;
+            }
+
             if (!$operation instanceof PostureOperation) {
                 throw new GameInvalidException('Game action operation is not supported on the server');
             }

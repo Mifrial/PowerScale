@@ -41,6 +41,7 @@ export class GameSceneChangeParser {
         phase: sections.phase === true,
         roster: sections.roster === true,
         current: sections.current === true,
+        policy: sections.policy === true,
       },
     };
   }

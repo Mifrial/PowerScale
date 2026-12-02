@@ -4,6 +4,8 @@ import type { GameSceneMoveTarget } from '@/modules/Roleplay/Game/Dto/Scene/Game
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
+import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
+import type { SceneMovementPlan } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlan';
 import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { GameSceneMapper } from '@/modules/Roleplay/Game/Service/GameSceneMapper';
 import type { GameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/GameScenePlayRosterService';
@@ -99,5 +101,45 @@ export class GameScenePlayModelService {
   /** Ходимые крыши активного поля: их видимость решает окклюзию верхнего этажа. */
   roofElements(geometry: GameSceneGeometry | null, activeBoardId: number | null): SceneElement[] {
     return activeBoardId === null ? [] : this.surfaces.roofs(geometry?.elements ?? [], activeBoardId);
+  }
+
+  /**
+   * Маркеры шагов плана: только действия с движением.
+   *
+   * Поворот на месте оставляет фигуру в той же точке — отдельный маркер там
+   * только перекрыл бы предыдущий. Номер считается по видимым маркерам.
+   */
+  waypoints(plan: SceneMovementPlan | null, stepUnits: number): SceneWaypoint[] {
+    if (plan === null) return [];
+    const unit = Math.max(1, stepUnits);
+    const list: SceneWaypoint[] = [];
+    for (const step of plan.steps) {
+      if (step.distanceUnits <= 0) continue;
+      const index = list.length + 1;
+      const steps = Math.max(1, Math.round(step.distanceUnits / unit));
+      list.push({
+        id: step.index,
+        boardId: step.to.boardId,
+        x: step.to.x,
+        y: step.to.y,
+        level: step.to.surfaceLevel,
+        index,
+        label: `${index} · ${step.name} · ${step.odCost} ОД · ${steps} ${this.stepWord(steps)}`,
+        state: step.boundary === 'turn-end' ? 'turn-end' : step.turn > 0 ? 'beyond-turn' : 'normal',
+      });
+    }
+
+    return list;
+  }
+
+  /** Русское окончание для числа шагов. */
+  private stepWord(count: number): string {
+    const tail = count % 100;
+    if (tail >= 11 && tail <= 14) return 'шагов';
+    const last = count % 10;
+    if (last === 1) return 'шаг';
+    if (last >= 2 && last <= 4) return 'шага';
+
+    return 'шагов';
   }
 }

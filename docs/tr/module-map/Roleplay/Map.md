@@ -9,12 +9,13 @@
 - **Неймспейс:** `Mifrial\Roleplay\Map`
 - **Контейнер:** `Mifrial\Roleplay\Map\Container\MapContainer`
 - **Локатор:** `Mifrial\Roleplay\Map\Interface\Container\IMapContainer`
-- **Setup:** `Mifrial\Roleplay\Map\Setup\MapModuleSetup`
+- **Setup:** `Closure(IServiceLocator)`
 - **Канон:** не зафиксирован
 
 ## Порты
 
 - `Mifrial\Roleplay\Map\Service\MapCatalogHttp`
+- `Mifrial\Roleplay\Map\Service\MapLibraryHttp`
 - `Mifrial\Roleplay\Map\Service\MapSaveHttp`
 - `Mifrial\Roleplay\Map\Service\MapRouteHttp`
 - `Mifrial\Roleplay\Map\Action\FindMapPageAction`
@@ -22,6 +23,11 @@
 - `Mifrial\Roleplay\Map\Action\ArchiveMapAction`
 - `Mifrial\Roleplay\Map\Action\SaveMapAction`
 - `Mifrial\Roleplay\Map\Action\RouteMapAction`
+- `Mifrial\Roleplay\Map\Action\GetMapLibraryAction`
+- `Mifrial\Roleplay\Map\Action\SaveMapLibraryAction`
+- `Mifrial\Roleplay\Map\Action\FindMapLibrariesAction`
+- `Mifrial\Roleplay\Map\Action\SaveMapFoldersAction`
+- `Mifrial\Roleplay\Map\Action\MoveMapToFolderAction`
 
 ## Маршруты
 
@@ -32,6 +38,11 @@
 | `map.save` | `SaveMapAction` | да |
 | `map.archive` | `ArchiveMapAction` | да |
 | `map.route` | `RouteMapAction` | да |
+| `map.getLibrary` | `GetMapLibraryAction` | да |
+| `map.saveLibrary` | `SaveMapLibraryAction` | да |
+| `map.findLibraries` | `FindMapLibrariesAction` | да |
+| `map.saveFolders` | `SaveMapFoldersAction` | да |
+| `map.moveToFolder` | `MoveMapToFolderAction` | да |
 
 ## Контракты `Interface/`
 
@@ -50,6 +61,7 @@
 
 | Документ | Тип | Состояние | Дата |
 |---|---|---|---|
+| [map-plan-03.md](../../map-plan-03.md) | план | `~В РАБОТЕ~` | 2026-12-01 |
 | [spatial-roadmap.md](../../spatial-roadmap.md) | план | `~В РАБОТЕ~` | 2026-11-10 |
 | [map-plan-01.md](../../map-plan-01.md) | план | `~СДЕЛАНО~` | 2026-11-16 |
 | [map-plan-02.md](../../map-plan-02.md) | план | `~СДЕЛАНО~` | 2026-11-16 |

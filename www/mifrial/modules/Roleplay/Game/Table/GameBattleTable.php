@@ -94,6 +94,7 @@ final class GameBattleTable extends SmartTableDefinition
     {
         return [
             new JsonField('action_debt', FieldSettings::fromOptions([])),
+            new JsonField('current_speed', FieldSettings::fromOptions([])),
             new JsonField('concentration_cycle', FieldSettings::fromOptions([])),
             new JsonField('marks', FieldSettings::fromOptions([])),
         ];

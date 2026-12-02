@@ -38,6 +38,12 @@ final class GameRunActionActionBody
         $followUp = $context['followUpTargetKey'] ?? null;
         $chosen = $context['chosenAmounts'] ?? [];
         $process = $this->fields->process($context);
+        $movement = $this->movement($context['movement'] ?? null);
+        $turn = $this->turn($context['turn'] ?? null);
+        if ($movement !== null && $turn !== null) {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+        }
+
         if (!is_int($expected)) {
             throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
         }
@@ -56,6 +62,93 @@ final class GameRunActionActionBody
             'chosenAmounts' => $chosen,
             'processRuleCode' => $process['processRuleCode'],
             'processStepCode' => $process['processStepCode'],
+            'movement' => $movement,
+            'turn' => $turn,
+        ];
+    }
+
+    /**
+     * Контекст движения.
+     *
+     * @param mixed $value Значение из JSON.
+     *
+     * @return array<string, mixed>|null Контекст или null.
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function movement(mixed $value): ?array
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (!is_array($value)) {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+        }
+
+        $to = $value['to'] ?? null;
+        $pieceId = $value['pieceId'] ?? null;
+        $expected = $value['expectedPieceVersion'] ?? null;
+        $facing = $value['facingAfter'] ?? null;
+        if (
+            !is_int($pieceId) || $pieceId < 1
+            || !is_int($expected) || $expected < 1
+            || !is_array($to)
+            || !is_int($to['boardId'] ?? null) || $to['boardId'] < 1
+            || !is_int($to['x'] ?? null) || !is_int($to['y'] ?? null)
+            || !is_int($to['surfaceLevel'] ?? null)
+            || ($facing !== null && !is_int($facing))
+        ) {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+        }
+
+        return [
+            'pieceId' => $pieceId,
+            'expectedPieceVersion' => $expected,
+            'to' => [
+                'boardId' => $to['boardId'],
+                'x' => $to['x'],
+                'y' => $to['y'],
+                'surfaceLevel' => $to['surfaceLevel'],
+            ],
+            'facingAfter' => $facing,
+        ];
+    }
+
+    /**
+     * Контекст поворота.
+     *
+     * @param mixed $value Значение из JSON.
+     *
+     * @return array<string, mixed>|null Контекст или null.
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function turn(mixed $value): ?array
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (!is_array($value)) {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+        }
+
+        $pieceId = $value['pieceId'] ?? null;
+        $expected = $value['expectedPieceVersion'] ?? null;
+        $facing = $value['facingAfter'] ?? null;
+        if (
+            !is_int($pieceId) || $pieceId < 1
+            || !is_int($expected) || $expected < 1
+            || !is_int($facing)
+        ) {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+        }
+
+        return [
+            'pieceId' => $pieceId,
+            'expectedPieceVersion' => $expected,
+            'facingAfter' => $facing,
         ];
     }
 
@@ -89,7 +182,7 @@ final class GameRunActionActionBody
     private function keys(array $context): array
     {
         $allowed = ['expectedSheetVersion', 'followUpTargetKey'];
-        foreach (['chosenAmounts', 'processRuleCode', 'processStepCode'] as $key) {
+        foreach (['chosenAmounts', 'processRuleCode', 'processStepCode', 'movement', 'turn'] as $key) {
             if (array_key_exists($key, $context)) {
                 $allowed[] = $key;
             }

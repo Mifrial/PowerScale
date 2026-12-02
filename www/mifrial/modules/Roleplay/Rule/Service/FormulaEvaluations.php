@@ -12,6 +12,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\IsSetCondition;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\IsTrueCondition;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\ScalarCondition;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\StatePresentCondition;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CurrentMovementStepNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FixedNode;
@@ -38,6 +39,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\StateTotalScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\SubtractScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\TargetFieldScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ToScalar;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\SizeGapTimesStepNode;
 use Mifrial\Roleplay\Rule\Exception\RuleInvalidException;
 use Mifrial\Roleplay\Rule\Interface\Service\IFormulaEvaluations;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
@@ -514,8 +516,26 @@ final class FormulaEvaluations implements IFormulaEvaluations
      */
     private function sizeGap(CharacteristicSizeGapScalar $node, FormulaContext $context): int
     {
-        $from = $context->findCharacteristic($node->getCharacteristicCodeFrom());
-        $to = $context->findCharacteristic($node->getCharacteristicCodeTo());
+        return $this->sizeGapOf(
+            $node->getCharacteristicCodeFrom(),
+            $node->getCharacteristicCodeTo(),
+            $context,
+        );
+    }
+
+    /**
+     * Число полных размеров между характеристиками. Нет одной из пар — 0.
+     *
+     * @param string $fromCode Первая характеристика.
+     * @param string $toCode Вторая характеристика.
+     * @param FormulaContext $context Значения вызывающего.
+     *
+     * @return int Число.
+     */
+    private function sizeGapOf(string $fromCode, string $toCode, FormulaContext $context): int
+    {
+        $from = $context->findCharacteristic($fromCode);
+        $to = $context->findCharacteristic($toCode);
         if ($from === null || $to === null) {
             return 0;
         }
@@ -554,7 +574,45 @@ final class FormulaEvaluations implements IFormulaEvaluations
             return $this->walkCharacteristic($node, $context);
         }
 
+        if ($node instanceof CurrentMovementStepNode) {
+            return $this->movementStep($node->getMultiplier(), $context);
+        }
+
+        if ($node instanceof SizeGapTimesStepNode) {
+            $steps = $node->getBaseSteps() + $node->getGapMultiplier() * $this->sizeGapOf(
+                $node->getFromCode(),
+                $node->getToCode(),
+                $context,
+            );
+
+            return $this->movementStep($steps, $context);
+        }
+
         throw new RuleInvalidException('Неизвестный узел формулы');
+    }
+
+    /**
+     * Шаг персонажа, умноженный на число шагов.
+     *
+     * @param int $steps Число шагов.
+     * @param FormulaContext $context Значения вызывающего.
+     *
+     * @return DimensionalNumber Пара.
+     *
+     * @throws RuleInvalidException Если шага в контексте нет.
+     */
+    private function movementStep(int $steps, FormulaContext $context): DimensionalNumber
+    {
+        $step = $context->getCurrentMovementStep();
+        if ($step === null) {
+            throw new RuleInvalidException('Нет шага движения в контексте формулы');
+        }
+
+        if ($steps === 0) {
+            return new DimensionalNumber(0, 0);
+        }
+
+        return new DimensionalNumber($step->getBase() * $steps, $step->getSize());
     }
 
     /**

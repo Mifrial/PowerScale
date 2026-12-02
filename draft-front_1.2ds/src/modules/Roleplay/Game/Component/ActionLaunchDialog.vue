@@ -75,6 +75,8 @@ const props = defineProps<{
   activeSpeakerKey: string | null;
   launchHint?: ActionLaunchHint | null;
   runtimeProjections?: Record<CombatEntityKey, GameRuntimeEntityProjection>;
+  /** Проверяемая сцена: движение идёт с карты, а не из окна действий. */
+  movementFromMap?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -156,6 +158,7 @@ const actions = computed<CombatActionOption[]>(() =>
     currentSpeed: currentSpeed.value,
     actorVersion: actorVersion.value,
     woundOverlay: overlays.value.find((item) => item.entityKey === woundTargetKey.value) ?? null,
+    hideMovement: props.movementFromMap === true,
   }),
 );
 

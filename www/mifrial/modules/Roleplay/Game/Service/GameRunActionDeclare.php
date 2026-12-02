@@ -73,6 +73,8 @@ final class GameRunActionDeclare
             'chosenAmounts' => $context['chosenAmounts'],
             'processRuleCode' => $context['processRuleCode'],
             'processStepCode' => $context['processStepCode'],
+            'movement' => $context['movement'],
+            'turn' => $context['turn'],
         ]);
 
         return $this->result(

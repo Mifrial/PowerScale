@@ -7,6 +7,7 @@ import CombatConditionMarks from '@/modules/Roleplay/Game/Component/CombatCondit
 import GameChatPanel from '@/modules/Roleplay/Game/Component/Detail/GameChatPanel.vue';
 import GameCombatPanel from '@/modules/Roleplay/Game/Component/Detail/GameCombatPanel.vue';
 import GameSceneActorMenu from '@/modules/Roleplay/Game/Component/Scene/GameSceneActorMenu.vue';
+import GameScenePolicyDialog from '@/modules/Roleplay/Game/Component/Scene/GameScenePolicyDialog.vue';
 import GameSceneWorkspace from '@/modules/Roleplay/Game/Component/Scene/GameSceneWorkspace.vue';
 import SessionRail from '@/modules/Roleplay/Game/Component/Session/SessionRail.vue';
 import SessionSceneManager from '@/modules/Roleplay/Game/Component/Session/SessionSceneManager.vue';
@@ -33,6 +34,7 @@ const {
   currentScene,
   combatSceneId,
   battleRoster,
+  movementBridge,
   turnName,
   turnKey,
   turnMetrics,
@@ -48,6 +50,9 @@ const {
   previewScene,
   setScenePhase,
   updateSceneGrid,
+  setScenePolicy,
+  policyConflicts,
+  policyDialogOpen,
   saveSceneFolders,
   moveSceneToFolder,
   startScene,
@@ -157,7 +162,9 @@ function openTurnCard(): void {
             :game-id="gameId"
             :scene-id="sceneId"
             :on-state-changed="reloadScenes"
+            :on-battle-changed="combat.actions.load"
             :battle-roster="battleRoster"
+            :movement-bridge="movementBridge"
             embedded
             @scene-change-request="onSceneChangeRequest"
             @actor-click="onActorClick"
@@ -183,10 +190,13 @@ function openTurnCard(): void {
       @start="startScene"
       @set-phase="setScenePhase"
       @update-grid="updateSceneGrid"
+      @set-policy="setScenePolicy"
       @save-folders="saveSceneFolders"
       @move-scene="moveSceneToFolder"
       @refresh="reloadScenes"
     />
+
+    <GameScenePolicyDialog v-model:open="policyDialogOpen" :conflicts="policyConflicts" />
 
     <GameSceneActorMenu
       :open="actorMenu !== null"

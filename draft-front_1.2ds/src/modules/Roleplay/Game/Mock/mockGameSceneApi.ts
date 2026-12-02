@@ -14,6 +14,7 @@ import type { RemoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene
 import type { SaveGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/SaveGameSceneData';
 import type { SetGameSceneGridOptionsData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneGridOptionsData';
 import type { SetGameScenePhaseData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePhaseData';
+import type { SetGameScenePolicyData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePolicyData';
 import type { SetGameScenePieceVisibilityData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePieceVisibilityData';
 import type { SetGameSceneRosterData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneRosterData';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
@@ -318,6 +319,21 @@ export const mockGameSceneApi: IGameSceneApi = {
     return { stateVersion: scene.stateVersion, showGrid: scene.showGrid, snapToGrid: scene.snapToGrid };
   },
 
+  async setPolicy(
+    data: SetGameScenePolicyData,
+  ): Promise<{ stateVersion: number; battlegroundPolicy: string }> {
+    const scene = sceneOf(data.sceneId);
+    if (scene.stateVersion !== data.expectedStateVersion) conflict(scene);
+    if (data.policy !== 'freeform' && data.policy !== 'assisted') {
+      throw new GameApiError('GAME_INVALID', 'Такая политика сцены недопустима');
+    }
+
+    scene.battlegroundPolicy = data.policy;
+    scene.stateVersion += 1;
+
+    return { stateVersion: scene.stateVersion, battlegroundPolicy: scene.battlegroundPolicy };
+  },
+
   async setCurrent(sceneId: number): Promise<{ sceneId: number; isCurrent: boolean }> {
     const scene = sceneOf(sceneId);
     for (const other of scenes.values()) {
@@ -420,6 +436,10 @@ export const mockGameSceneApi: IGameSceneApi = {
 
   async movePiece(data: MoveGameScenePieceData): Promise<{ piece: GamePiece }> {
     const piece = findPiece(data.pieceId);
+    const scene = sceneOf(sceneOfNumber(piece));
+    if (scene.battlegroundPolicy === 'assisted' && scene.status === 'active' && data.override !== true) {
+      throw new GameApiError('GAME_INVALID', 'В проверяемой сцене фигуру двигают по правилам');
+    }
     if (piece.version !== data.expectedPieceVersion) {
       throw new GameApiError('GAME_CONFLICT', 'Версия фигуры устарела', {
         currentPieceVersion: piece.version,

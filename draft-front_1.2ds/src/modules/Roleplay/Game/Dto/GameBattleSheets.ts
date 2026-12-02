@@ -13,4 +13,12 @@ export interface GameBattleSheets {
   processSessions?: Record<string, GamePhpProcessSessionView>;
   /** Слоты долга ОД по ключам участников боя. */
   actionDebt?: Record<string, unknown>;
+  /** Текущая скорость участников по ключам боя. */
+  currentSpeed?: Record<
+    string,
+    {
+      horizontal?: { direction: string | null; stepsPerActionPoint: number };
+      vertical?: { direction: string | null; stepsPerActionPoint: number };
+    }
+  >;
 }

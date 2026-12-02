@@ -7,14 +7,23 @@ import type { GameSceneMoveTarget } from '@/modules/Roleplay/Game/Dto/Scene/Game
 import type { GameSceneRosterEntry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRosterEntry';
 import type { GameSceneActorSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneActorSummary';
 import type { GameSceneWorkspaceProps } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceProps';
+import type { GamePhpParticipant } from '@/modules/Roleplay/Game/Dto/GamePhpParticipant';
+import type { GameScenePolicyConflict } from '@/modules/Roleplay/Game/Dto/Scene/GameScenePolicyConflict';
+import type { GameBattlegroundPolicy } from '@/modules/Roleplay/Game/Dto/Scene/GameBattlegroundPolicy';
 import type { SceneCanvasHandle } from '@/modules/Roleplay/Game/Dto/Scene/SceneCanvasHandle';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
+import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
+import type { SceneMovementPlanResult } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanResult';
+import type { SceneMovementPlan } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlan';
+import type { SceneMovementPending } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPending';
+import { GAME_SCENE_MOVEMENT_PLAN_FAILURES } from '@/modules/Roleplay/Game/Constant/Scene/GAME_SCENE_MOVEMENT_PLAN_FAILURES';
 import { useGameScenesStore } from '@/modules/Roleplay/Game/Store/gameScenes';
 import { canStartPiecePlacement } from '@/modules/Roleplay/Game/Service/GameScenePlacementPolicy';
 import { GameSceneChangeParser } from '@/modules/Roleplay/Game/Service/GameSceneChangeParser';
 import { gameSceneErrorMessage } from '@/modules/Roleplay/Game/Service/GameSceneErrorMessages';
+import { GameApiError } from '@/modules/Roleplay/Game/Service/GameApiError';
 import { GameSceneGridSnapService } from '@/modules/Roleplay/Game/Service/GameSceneGridSnapService';
 import { GameScenePlacementValidator } from '@/modules/Roleplay/Game/Service/GameScenePlacementValidator';
 import { GameSceneRouteService } from '@/modules/Roleplay/Game/Service/GameSceneRouteService';
@@ -23,18 +32,25 @@ import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameReal
 import { gameScenePlayModelService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayModelService';
 import { gameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayRosterService';
 import { gameScenePlayStateService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayStateService';
-import { useSceneRenderPreferences } from '@/modules/Roleplay/Scene/init';
+import { gameSceneMovementCatalogService } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementCatalogService';
+import { gameSceneMovementPlannerService } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementPlannerService';
+import { gameSceneMovementExecutor } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementExecutor';
+import { SceneUnits, useSceneRenderPreferences } from '@/modules/Roleplay/Scene/init';
 import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
 
 /** Состояние просмотра сцены: загрузка, CAS-действия, SSE, фазы, движение и проекции. */
 export function useGameScenePlay(
-  props: Pick<GameSceneWorkspaceProps, 'gameId' | 'sceneId' | 'onStateChanged' | 'battleRoster'>,
+  props: Pick<
+    GameSceneWorkspaceProps,
+    'gameId' | 'sceneId' | 'onStateChanged' | 'battleRoster' | 'movementBridge' | 'onBattleChanged'
+  >,
 ) {
   const store = useGameScenesStore();
   const parser = new GameSceneChangeParser();
   const gridSnap = new GameSceneGridSnapService();
   const placementValidator = new GameScenePlacementValidator();
   const routeService = new GameSceneRouteService();
+  const units = new SceneUnits();
   const surfaces = new GameSceneSurfaceService();
   const stateService = gameScenePlayStateService;
   const rosterService = gameScenePlayRosterService;
@@ -77,6 +93,26 @@ export function useGameScenePlay(
   const pendingMakeCurrent = ref(false);
   /** Информационный маршрут: только линия и подпись, перенос им не ограничивается. */
   const moveRoute = ref<SceneNavRoute | null>(null);
+  /** План проверяемого движения и причина отказа. */
+  const movementPlan = ref<SceneMovementPlanResult | null>(null);
+  /** Маркер шага под курсором: подсказка к плану. */
+  const waypointHover = ref<SceneWaypoint | null>(null);
+  /** Остаток маршрута, который продолжится в следующий ход этого же актора. */
+  const movementPending = ref<SceneMovementPending | null>(null);
+  /** Многотуровой маршрут: выбор «остановиться / не останавливаться / отмена». */
+  const movementChoiceOpen = ref(false);
+  /** Конфликты, помешавшие включить проверяемую сцену. */
+  const policyConflicts = ref<GameScenePolicyConflict[]>([]);
+  const policyDialogOpen = ref(false);
+  /** Намеренный перенос ведущего: точка и фигура до подтверждения. */
+  const masterMove = ref<{
+    pieceId: number;
+    label: string;
+    boardId: number;
+    x: number;
+    y: number;
+    surfaceLevel: number;
+  } | null>(null);
 
   const characterNames = computed(
     () => new Map(characters.value.map((character) => [character.characterId, character.characterName])),
@@ -95,6 +131,9 @@ export function useGameScenePlay(
   const activeBoardName = computed(() => activeBoard.value?.name ?? 'не выбрано');
   const roofElements = computed(() => modelService.roofElements(geometry.value, activeBoardId.value));
   const isFreeform = computed(() => geometry.value?.battlegroundPolicy === 'freeform');
+  const isAssisted = computed(() => geometry.value?.battlegroundPolicy === 'assisted');
+  /** Проверяемая сцена в игре: ручной перенос запрещён, ход считает сервер. */
+  const isAssistedActive = computed(() => isAssisted.value && state.value?.status === 'active');
   /** Выбранная фигура в терминах боя: по нему открываются действия. */
   const selectedCombatKey = computed<CombatEntityKey | null>(() => {
     const piece = selectedPiece.value;
@@ -130,7 +169,13 @@ export function useGameScenePlay(
     ),
   );
   // Фигура в колодце лестницы видна с верхнего этажа — её тоже можно выбрать.
-  const draggablePieceIds = computed(() => modelService.draggablePieceIds(pieces.value));
+  const draggablePieceIds = computed(() => {
+    if (isAssistedActive.value) {
+      return canEdit.value ? pieces.value.filter((piece) => piece.isPlaced).map((piece) => piece.id) : [];
+    }
+
+    return modelService.draggablePieceIds(pieces.value);
+  });
   const model = computed(() => modelService.model(geometry.value, activeBoardId.value, showDeployZones.value));
   const sceneStyle = computed(() => modelService.sceneStyle(geometry.value));
   const phaseActions = computed(() => stateService.phaseActions(state.value));
@@ -138,6 +183,29 @@ export function useGameScenePlay(
     stateService.phaseWarnings(geometry.value?.elements ?? [], pieces.value, characterNames.value),
   );
   const routeDistance = computed(() => routeService.distance(moveRoute.value, geometry.value?.resolution ?? 64));
+  /** Шаг персонажа в единицах сцены: им меряются маркеры и подписи. */
+  const movementStepUnits = computed(() => {
+    const bridge = props.movementBridge;
+    if (bridge == null) return 1;
+
+    return Math.max(1, units.fromIpari(bridge.movementStep, geometry.value?.resolution ?? 64));
+  });
+  const waypoints = computed(() => modelService.waypoints(movementPlan.value?.plan ?? null, movementStepUnits.value));
+  const movementPlanSummary = computed<string | null>(() => {
+    const plan = movementPlan.value?.plan;
+    if (plan == null) return null;
+    const exact = units.toIpari(Math.round(plan.totalDistance), geometry.value?.resolution ?? 64);
+    const ipari = exact.base * 2 ** exact.size;
+
+    return `${Number(ipari.toFixed(1))} ипари · ${plan.totalOd} ОД · ${plan.turns} ${turnsWord(plan.turns)}`;
+  });
+  const movementPlanFailure = computed<string | null>(() => {
+    const reason = movementPlan.value?.reason;
+    if (reason == null) return null;
+
+    return GAME_SCENE_MOVEMENT_PLAN_FAILURES[reason];
+  });
+  const waypointHint = computed<string | null>(() => waypointHover.value?.label ?? null);
 
   let stopRealtime: (() => void) | null = null;
   const realtimeQueue = new GameRealtimeEventQueue(applyRealtimeEvent, missedRealtimeEvent);
@@ -284,6 +352,8 @@ export function useGameScenePlay(
   function clearMoveTarget(): void {
     moveTarget.value = null;
     moveRoute.value = null;
+    movementPlan.value = null;
+    waypointHover.value = null;
   }
 
   /** Клик по полю: режим движения ставит/подтверждает точку, иначе — постановка. */
@@ -348,6 +418,32 @@ export function useGameScenePlay(
         snapToGrid: patch.snapToGrid ?? sceneGeometry.snapToGrid,
       });
     });
+  }
+
+  /**
+   * Переключает политику сцены. Конфликты расстановки показываем списком,
+   * а не одной строкой: ведущему нужно знать, какие фигуры поправить.
+   */
+  async function updatePolicy(policy: GameBattlegroundPolicy): Promise<void> {
+    const scene = state.value;
+    if (scene === null || geometry.value?.battlegroundPolicy === policy) return;
+    actionLoading.value = true;
+    actionError.value = null;
+    policyConflicts.value = [];
+    try {
+      await store.setPolicy({ sceneId: scene.sceneId, expectedStateVersion: scene.stateVersion, policy });
+      props.onStateChanged?.();
+    } catch (exception) {
+      if (exception instanceof GameApiError && exception.code === 'GAME_SCENE_POLICY_CONFLICT') {
+        const details = exception.details as { conflicts?: GameScenePolicyConflict[] } | null;
+        policyConflicts.value = details?.conflicts ?? [];
+        policyDialogOpen.value = true;
+      } else {
+        actionError.value = messageOf(exception);
+      }
+    } finally {
+      actionLoading.value = false;
+    }
   }
 
   /**
@@ -614,9 +710,11 @@ export function useGameScenePlay(
     actionError.value = target.invalid ? 'В этой точке поставить фигуру нельзя' : null;
   }
 
-  /** Маршрут считается только после постановки точки; отсутствие пути не мешает переносу. */
+  /** Маршрут считается после постановки точки; отсутствие пути не мешает переносу. */
   function refreshMoveRoute(piece: GamePiece, target: GameSceneMoveTarget): void {
-    if (!isFreeform.value || piece.boardId === null) {
+    movementPlan.value = null;
+    waypointHover.value = null;
+    if (piece.boardId === null || (!isFreeform.value && !isAssistedActive.value)) {
       moveRoute.value = null;
 
       return;
@@ -632,6 +730,182 @@ export function useGameScenePlay(
       },
       agentRadius: piece.radius,
     });
+    refreshMovementPlan(piece);
+  }
+
+  /**
+   * План проверяемого движения для выбранной фигуры.
+   *
+   * Строится только для активного участника боя: остальные фигуры не двигаются
+   * по инициативе, и подсказывать им маршрут нельзя.
+   */
+  function refreshMovementPlan(piece: GamePiece): void {
+    movementPlan.value = null;
+    const bridge = props.movementBridge;
+    const route = moveRoute.value;
+    if (!isAssistedActive.value || bridge == null || route == null) return;
+    if (bridge.actorKey !== selectedCombatKey.value || piece.boardId === null) return;
+
+    const capabilities = gameSceneMovementCatalogService.collect({
+      rules: bridge.rules,
+      actorVersion: bridge.actorVersion,
+      currentSpeed: bridge.currentSpeed,
+      movementStep: bridge.movementStep,
+      characteristics: bridge.characteristics,
+      resourceCode: bridge.resourceCode,
+    });
+    movementPlan.value = gameSceneMovementPlannerService.plan({
+      route,
+      pose: {
+        boardId: piece.boardId,
+        x: piece.x,
+        y: piece.y,
+        surfaceLevel: piece.surfaceLevel,
+        facing: piece.facing,
+      },
+      piece: { id: piece.id, radius: piece.radius, combatKey: bridge.actorKey },
+      movementStep: bridge.movementStep,
+      resolution: geometry.value?.resolution ?? 64,
+      characteristics: bridge.characteristics,
+      actionPoints: bridge.actionPoints,
+      capabilities: capabilities.capabilities,
+    });
+  }
+
+  /** Русское окончание для числа ходов. */
+  function turnsWord(count: number): string {
+    const tail = count % 100;
+    if (tail >= 11 && tail <= 14) return 'ходов';
+    const last = count % 10;
+    if (last === 1) return 'ход';
+    if (last >= 2 && last <= 4) return 'хода';
+
+    return 'ходов';
+  }
+
+  /** Полный конверт исполнения текущего плана. */
+  function executionMeta(): Omit<SceneMovementPending, 'plan'> | null {
+    const bridge = props.movementBridge;
+    const piece = selectedPiece.value;
+    if (bridge == null || piece === null) return null;
+    const [kind, rawId] = bridge.actorKey.split(':');
+    const id = Number(rawId);
+    if ((kind !== 'character' && kind !== 'npc') || !Number.isInteger(id)) return null;
+    const actor: GamePhpParticipant = { type: kind, id };
+
+    return {
+      gameId: props.gameId,
+      battleId: bridge.battleId,
+      battleVersion: bridge.battleVersion,
+      sheetVersion: bridge.sheetVersion,
+      actor,
+      pieceVersion: piece.version,
+    };
+  }
+
+  /** Остаток плана с нумерацией ходов от первого оставшегося действия. */
+  function remainderPlan(plan: SceneMovementPlan, executed: number): SceneMovementPlan {
+    const rest = plan.steps.slice(executed);
+    if (rest.length === 0) return { ...plan, steps: [], totalDistance: 0, totalOd: 0, turns: 1 };
+    const firstTurn = rest[0].turn;
+    const firstOd = rest[0].cumulativeOd;
+    const steps = rest.map((step, index) => ({
+      ...step,
+      index,
+      turn: step.turn - firstTurn,
+      cumulativeOd: step.cumulativeOd - firstOd + step.odCost,
+    }));
+
+    return {
+      ...plan,
+      steps,
+      totalDistance: steps.reduce((sum, step) => sum + step.distanceUnits, 0),
+      totalOd: steps.reduce((sum, step) => sum + step.odCost, 0),
+      turns: Math.max(...steps.map((step) => step.turn)) + 1,
+    };
+  }
+
+  /** Запуск плана: многотуровой сначала спрашивает, что делать на границе. */
+  function startMovement(): void {
+    const plan = movementPlan.value?.plan;
+    if (plan === null || plan === undefined || actionLoading.value) return;
+    if (movementPending.value !== null) {
+      void continueMovement();
+
+      return;
+    }
+    if (plan.turns > 1) {
+      movementChoiceOpen.value = true;
+
+      return;
+    }
+    const meta = executionMeta();
+    if (meta === null) return;
+    void executeMovement(plan, meta, false, true);
+  }
+
+  /** Выбор на многотуровом маршруте. */
+  function chooseMovement(choice: 'stop' | 'no-stop' | 'cancel'): void {
+    movementChoiceOpen.value = false;
+    if (choice === 'cancel') return;
+    const plan = movementPlan.value?.plan;
+    const meta = executionMeta();
+    if (plan === null || plan === undefined || meta === null) return;
+    void executeMovement(plan, meta, true, choice === 'stop');
+  }
+
+  /** Продолжение остатка в следующий ход тем же процессом. */
+  async function continueMovement(): Promise<void> {
+    const pending = movementPending.value;
+    if (pending === null || actionLoading.value) return;
+    await executeMovement(pending.plan, pending, true, true);
+  }
+
+  /** Отмена выбора и остатка: маршрут с карты убирается, процесс не трогаем. */
+  function cancelMovement(): void {
+    movementChoiceOpen.value = false;
+    movementPending.value = null;
+    clearMoveTarget();
+  }
+
+  /** Пошаговое исполнение и разбор остатка. */
+  async function executeMovement(
+    plan: SceneMovementPlan,
+    meta: Omit<SceneMovementPending, 'plan'>,
+    stopAtTurnEnd: boolean,
+    closeProcessOnStop: boolean,
+  ): Promise<void> {
+    actionLoading.value = true;
+    actionError.value = null;
+    try {
+      const execution = await gameSceneMovementExecutor.execute({
+        ...meta,
+        plan,
+        stopAtTurnEnd,
+        closeProcessOnStop,
+      });
+      await store.fetchPieces(props.sceneId, [plan.pieceId]);
+      if (execution.status === 'interrupted') actionError.value = 'Движение остановлено препятствием';
+      if (execution.remaining > 0 && execution.status === 'stopped') {
+        const rest = remainderPlan(plan, execution.executed);
+        movementPending.value = {
+          ...meta,
+          battleVersion: execution.battleVersion,
+          sheetVersion: execution.sheetVersion,
+          pieceVersion: execution.pieceVersion,
+          plan: rest,
+        };
+        movementPlan.value = { plan: rest, reason: null };
+      } else {
+        movementPending.value = null;
+        clearMoveTarget();
+      }
+      props.onBattleChanged?.();
+    } catch (exception) {
+      actionError.value = messageOf(exception);
+    } finally {
+      actionLoading.value = false;
+    }
   }
 
   async function confirmMove(): Promise<void> {
@@ -684,6 +958,19 @@ export function useGameScenePlay(
 
     const snapped = snapDragPoint(boardId, point);
     dragPreview.value = { ...dragPreview.value, [actorId]: { boardId, x: snapped[0], y: snapped[1] } };
+    if (isAssistedActive.value) {
+      masterMove.value = {
+        pieceId: piece.id,
+        label: piece.label,
+        boardId,
+        x: snapped[0],
+        y: snapped[1],
+        surfaceLevel: surfaceLevelAt(boardId, snapped),
+      };
+      clearDragPreview(actorId);
+
+      return;
+    }
     await runAction(async () => {
       await store.movePiece({
         pieceId: actorId,
@@ -697,10 +984,47 @@ export function useGameScenePlay(
     clearDragPreview(actorId);
   }
 
+  /** Подтверждённый перенос ведущего вне правил. */
+  async function confirmMasterMove(comment: string): Promise<void> {
+    const target = masterMove.value;
+    const piece = target === null ? undefined : store.pieces[target.pieceId];
+    if (target === null || piece === undefined) {
+      masterMove.value = null;
+
+      return;
+    }
+    const moved = await runAction(async () => {
+      await store.movePiece({
+        pieceId: piece.id,
+        expectedPieceVersion: piece.version,
+        boardId: target.boardId,
+        x: target.x,
+        y: target.y,
+        surfaceLevel: target.surfaceLevel,
+        override: true,
+        comment: comment.trim() === '' ? undefined : comment.trim(),
+      });
+    });
+    if (moved) {
+      masterMove.value = null;
+      props.onBattleChanged?.();
+    }
+  }
+
+  /** Отказ от переноса: фигура остаётся на месте. */
+  function cancelMasterMove(): void {
+    masterMove.value = null;
+  }
+
   function clearDragPreview(actorId: number): void {
     const next = { ...dragPreview.value };
     delete next[actorId];
     dragPreview.value = next;
+  }
+
+  /** Курсор над маркером шага: подсказка под картой. */
+  function onWaypointHover(waypoint: SceneWaypoint | null): void {
+    waypointHover.value = waypoint;
   }
 
   function messageOf(exception: unknown): string {
@@ -730,6 +1054,17 @@ export function useGameScenePlay(
     actionMode.value = 'select';
     clearMoveTarget();
   });
+  // Мост боя приходит позже геометрии и выбора точки: план пересобираем, когда
+  // появились правила, скорость или ОД активного участника.
+  watch(
+    () => [props.movementBridge, selectedCombatKey.value] as const,
+    () => {
+      const piece = selectedPiece.value;
+      const target = moveTarget.value;
+      if (piece === null || target === null) return;
+      refreshMovementPlan(piece);
+    },
+  );
   /**
    * Крыша принадлежит конкретному этажу.
    *
@@ -805,7 +1140,28 @@ export function useGameScenePlay(
     phaseActions,
     phaseWarnings,
     moveRoute,
+    movementPlan,
+    movementPlanSummary,
+    movementPlanFailure,
+    movementPending,
+    movementChoiceOpen,
+    startMovement,
+    chooseMovement,
+    continueMovement,
+    cancelMovement,
+    policyConflicts,
+    policyDialogOpen,
+    updatePolicy,
+    masterMove,
+    confirmMasterMove,
+    cancelMasterMove,
+    waypoints,
+    waypointHover,
+    waypointHint,
+    onWaypointHover,
     isFreeform,
+    isAssisted,
+    isAssistedActive,
     routeDistance,
     moveDistanceLabel,
     selectedCombatKey,

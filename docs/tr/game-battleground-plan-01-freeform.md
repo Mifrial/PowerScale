@@ -970,7 +970,9 @@ Mount-тесты по правилам фронтенда не пишем; но�
 - Авторский редактор шаблонов объектов.
 - Груз/HP/пассажиры, навес, открывание.
 - Split scenes: `game_scene_participant`/`scene_id` у участника.
-- `assisted`: маршрут/ОД, occupancy/LOS/туман, spatial context боя.
+- `assisted`: маршрут/ОД — первый срез в
+  [`game-battleground-plan-02-assisted-movement.md`](game-battleground-plan-02-assisted-movement.md);
+  LOS/туман, spatial context боя и переходы между уровнями — следующие срезы.
 - Инкрементальные SSE-дельты вместо дескриптора.
 - Шаринг локаций и шаблонов объектов.
 

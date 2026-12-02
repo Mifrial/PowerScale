@@ -19,7 +19,9 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Effect\NextActionAttackDodgeSoakFromR
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Effect\NextActionAttackScoreAdjustEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Effect\NextActionCostEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Effect\RequirePreviousAttackEffect;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Operation\MovementOperation;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Operation\PostureOperation;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Operation\TurnOperation;
 
 /**
  * Поиск и проверка не-атакующих карточек действия.
@@ -144,7 +146,7 @@ final class GameActionCards
     }
 
     /**
-     * Все операции карточки — posture.
+     * Операции карточки — posture, движение или поворот без вертикали.
      *
      * @param array<int, mixed> $operations Операции.
      *
@@ -155,9 +157,19 @@ final class GameActionCards
     private function assertOperations(array $operations): void
     {
         foreach ($operations as $operation) {
-            if (!$operation instanceof PostureOperation) {
-                throw new GameInvalidException('Game action operation is not supported on the server');
+            if ($operation instanceof PostureOperation || $operation instanceof TurnOperation) {
+                continue;
             }
+
+            if ($operation instanceof MovementOperation) {
+                if ($operation->getVertical() !== [] || $operation->findVerticalDistance() !== null) {
+                    throw new GameInvalidException('Game action vertical movement is not supported');
+                }
+
+                continue;
+            }
+
+            throw new GameInvalidException('Game action operation is not supported on the server');
         }
     }
 

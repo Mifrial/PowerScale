@@ -31,7 +31,13 @@ final class GameActionInput
         $actor = $this->pair($body['actor'] ?? null);
         $processRuleCode = $body['processRuleCode'] ?? null;
         $processStepCode = $body['processStepCode'] ?? null;
+        $movement = $body['movement'] ?? null;
+        $turn = $body['turn'] ?? null;
         if (!is_int($battleId) || !is_int($expectedBattle) || !is_int($expectedSheet)) {
+            throw new GameInvalidException('Game action is invalid');
+        }
+
+        if (($movement !== null && !is_array($movement)) || ($turn !== null && !is_array($turn))) {
             throw new GameInvalidException('Game action is invalid');
         }
 
@@ -47,6 +53,8 @@ final class GameActionInput
             'actor' => $actor,
             'processRuleCode' => $processRuleCode,
             'processStepCode' => $processStepCode,
+            'movement' => $movement,
+            'turn' => $turn,
         ];
     }
 

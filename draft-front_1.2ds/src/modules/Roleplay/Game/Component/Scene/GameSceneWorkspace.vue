@@ -12,6 +12,10 @@ import type { SceneCanvasHandle } from '@/modules/Roleplay/Game/Dto/Scene/SceneC
 import { useGameScenePlay } from '@/modules/Roleplay/Game/Composables/useGameScenePlay';
 import { useFullscreen } from '@/modules/Core/UI/Composables/useFullscreen';
 import GameSceneParticipantsPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneParticipantsPanel.vue';
+import GameSceneMovementPlanBar from '@/modules/Roleplay/Game/Component/Scene/GameSceneMovementPlanBar.vue';
+import GameSceneMovementTurnDialog from '@/modules/Roleplay/Game/Component/Scene/GameSceneMovementTurnDialog.vue';
+import GameScenePolicyDialog from '@/modules/Roleplay/Game/Component/Scene/GameScenePolicyDialog.vue';
+import GameSceneMasterMoveDialog from '@/modules/Roleplay/Game/Component/Scene/GameSceneMasterMoveDialog.vue';
 import GameSceneStartDialog from '@/modules/Roleplay/Game/Component/Scene/GameSceneStartDialog.vue';
 import GameSceneViewSettingsDialog from '@/modules/Roleplay/Game/Component/Scene/GameSceneViewSettingsDialog.vue';
 import GameSceneWorkspacePanels from '@/modules/Roleplay/Game/Component/Scene/Workspace/GameSceneWorkspacePanels.vue';
@@ -185,6 +189,7 @@ function setCanvas(value: unknown): void {
             :actors="play.actors"
             :draggable-piece-ids="play.draggablePieceIds"
             :route="play.moveRoute"
+            :waypoints="play.waypoints"
             :scene-style="play.sceneStyle"
             :scene-animation="play.sceneAnimation"
             :water-animation="play.waterAnimation"
@@ -197,7 +202,32 @@ function setCanvas(value: unknown): void {
             @piece-drag="play.onPieceDrag"
             @piece-drag-end="play.onPieceDragEnd"
             @piece-drag-cancel="play.clearDragPreview"
+            @waypoint-hover="play.onWaypointHover"
             @point="play.onCanvasPoint"
+          />
+          <GameSceneMovementPlanBar
+            v-if="play.isAssistedActive"
+            :summary="play.movementPlanSummary"
+            :failure="play.movementPlanFailure"
+            :hint="play.waypointHint"
+            :can-start="play.movementPlan !== null"
+            :can-continue="play.movementPending !== null"
+            :busy="play.actionLoading"
+            @start="play.startMovement"
+            @continue="play.continueMovement"
+            @cancel="play.cancelMovement"
+          />
+          <GameSceneMovementTurnDialog
+            :open="play.movementChoiceOpen"
+            :turns="play.movementPlan?.plan?.turns ?? 1"
+            @update:open="
+              (open) => {
+                if (!open) play.cancelMovement();
+              }
+            "
+            @stop="play.chooseMovement('stop')"
+            @no-stop="play.chooseMovement('no-stop')"
+            @cancel="play.cancelMovement"
           />
           <div
             v-if="props.embedded && play.geometry.boards.length > 1"
@@ -286,6 +316,7 @@ function setCanvas(value: unknown): void {
             @cancel-placement="play.cancelPlacement"
             @toggle-visibility="play.toggleVisibility"
             @remove-piece="play.removePiece"
+            @set-policy="play.updatePolicy"
           />
         </aside>
       </div>
@@ -309,6 +340,21 @@ function setCanvas(value: unknown): void {
       @add-participants="play.addParticipants"
       @remove-participant="play.removeParticipant"
       @confirm="play.confirmPhase"
+    />
+
+    <GameScenePolicyDialog v-model:open="play.policyDialogOpen" :conflicts="play.policyConflicts" />
+    <GameSceneMasterMoveDialog
+      :open="play.masterMove !== null"
+      :label="play.masterMove?.label ?? ''"
+      :x="play.masterMove?.x ?? 0"
+      :y="play.masterMove?.y ?? 0"
+      @update:open="
+        (open) => {
+          if (!open) play.cancelMasterMove();
+        }
+      "
+      @confirm="play.confirmMasterMove"
+      @cancel="play.cancelMasterMove"
     />
 
     <v-dialog v-model="participantsOpen" max-width="560" scrollable>

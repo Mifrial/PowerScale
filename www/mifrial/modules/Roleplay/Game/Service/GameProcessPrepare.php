@@ -80,7 +80,8 @@ final class GameProcessPrepare
         $execution = $step->getExecution();
         $this->assertExecution($spec, $execution, $kind, $target, $open);
         $actionCode = $this->actionCode($execution, $kind, $processRuleCode);
-        $this->assertAvailable($game, $actor, $processRuleCode, $actionCode);
+        $speed = $battle->getCurrentSpeedFor($actor['type'] . ':' . $actor['id']);
+        $this->assertAvailable($game, $actor, $processRuleCode, $actionCode, $speed);
 
         $snapshot = $this->sheets->snapshot($game, $actor['type'], $actor['id']);
         $sheet = $snapshot['sheet']['sheet'] ?? null;
@@ -389,6 +390,7 @@ final class GameProcessPrepare
      * @param array{type: string, id: int} $actor Актор.
      * @param string $processRuleCode Карточка процесса.
      * @param string|null $actionCode Карточка действия.
+     * @param array<string, array{direction: ?string, stepsPerActionPoint: int}>|null $speed Скорость актора.
      *
      * @return void
      *
@@ -399,8 +401,18 @@ final class GameProcessPrepare
         array $actor,
         string $processRuleCode,
         ?string $actionCode,
+        ?array $speed,
     ): void {
-        $this->availability->assertAvailable($game, $actor['type'], $actor['id'], $processRuleCode);
+        $this->availability->assertAvailable(
+            $game,
+            $actor['type'],
+            $actor['id'],
+            $processRuleCode,
+            null,
+            false,
+            false,
+            $speed,
+        );
         if ($actionCode !== null && $actionCode !== $processRuleCode) {
             $this->availability->assertAvailable(
                 $game,
@@ -410,6 +422,7 @@ final class GameProcessPrepare
                 null,
                 false,
                 true,
+                $speed,
             );
         }
     }

@@ -1,4 +1,4 @@
-import { Application, ColorMatrixFilter, Container, Geometry, Graphics, Mesh, Sprite, Texture } from 'pixi.js';
+import { Application, ColorMatrixFilter, Container, Geometry, Graphics, Mesh, Sprite, Text, Texture } from 'pixi.js';
 import type { Shader } from 'pixi.js';
 import type { ImageContentBox } from '@/modules/Core/File/Dto/ImageContentBox';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
@@ -19,6 +19,7 @@ import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
 import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { SceneVertexPart, SceneVertexTarget } from '@/modules/Roleplay/Scene/Dto/SceneVertexTarget';
 import type { SceneViewport } from '@/modules/Roleplay/Scene/Dto/SceneViewport';
+import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
 import type { SceneLayerName } from '@/modules/Roleplay/Scene/Enum/SceneLayerName';
 import type { ISceneRenderer } from '@/modules/Roleplay/Scene/Interface/ISceneRenderer';
 import type { SceneDecorPaint } from '@/modules/Roleplay/Scene/Service/SceneDecorService';
@@ -57,6 +58,7 @@ import { SceneTerrainBlendService } from '@/modules/Roleplay/Scene/Service/Scene
 import { SceneTerrainPainter } from '@/modules/Roleplay/Scene/Service/SceneTerrainPainter';
 import { SceneFurnitureService } from '@/modules/Roleplay/Scene/Service/SceneFurnitureService';
 import { SceneFireFlame } from '@/modules/Roleplay/Scene/Service/SceneFireAnimation';
+import { SCENE_WAYPOINT } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WAYPOINT';
 import { SCENE_DRAW_ZOOM } from '@/modules/Roleplay/Scene/Service/SceneZoom';
 import { SceneTerrainPatternService } from '@/modules/Roleplay/Scene/Service/SceneTerrainPatternService';
 import { SceneTerrainTextureService } from '@/modules/Roleplay/Scene/Service/SceneTerrainTextureService';
@@ -264,6 +266,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   /** Маршрут выбранного актора с участками по уровням. */
   private route: SceneNavRoute | null = null;
+
+  /** Маркеры шагов маршрута: номера поверх линии. */
+  private waypoints: readonly SceneWaypoint[] = [];
 
   /** Идёт жест редактирования: траву не перестраиваем, иначе река тормозит. */
   private editing = false;
@@ -616,6 +621,13 @@ export class PixiSceneRenderer implements ISceneRenderer {
   setRoute(route: SceneNavRoute | null): void {
     this.route = route;
     this.drawRoute();
+    this.requestFrame();
+  }
+
+  /** Маркеры шагов маршрута; пусто — слой скрыт. */
+  setWaypoints(waypoints: readonly SceneWaypoint[]): void {
+    this.waypoints = waypoints;
+    this.drawWaypoints();
     this.requestFrame();
   }
 
@@ -1073,6 +1085,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       'overlay',
       'fog',
       'route',
+      'waypoints',
       'selection',
       'gizmos',
     ];
@@ -1217,6 +1230,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
     this.drawOverlay();
     this.drawRoute();
+    this.drawWaypoints();
     this.paintActors();
     this.drawPortalHover();
     this.drawSelection();
@@ -1997,6 +2011,67 @@ export class PixiSceneRenderer implements ISceneRenderer {
       layer.addChild(open);
       layer.addChild(covered);
       layer.addChild(dots);
+    }
+  }
+
+  /**
+   * Маркеры шагов плана: номер, граница хода и следующий ход.
+   *
+   * Радиус и шрифт делятся на зум, чтобы метка оставалась одного размера на
+   * экране при любом масштабе карты. В режиме правки слой не рисуется.
+   */
+  private drawWaypoints(): void {
+    for (const field of this.fields) {
+      const layer = field.layers.waypoints;
+      if (layer === undefined) {
+        continue;
+      }
+
+      for (const child of layer.removeChildren()) {
+        child.destroy({ children: true, texture: false, textureSource: false });
+      }
+    }
+
+    if (this.waypoints.length === 0 || this.isEdit()) {
+      return;
+    }
+
+    for (const waypoint of this.waypoints) {
+      const field = this.fieldOf(waypoint.boardId);
+      const layer = field?.layers.waypoints;
+      if (field === null || layer === undefined) {
+        continue;
+      }
+
+      const zoom = Math.max(0.001, (this.viewport?.zoom ?? 1) * field.scale);
+      const radius = SCENE_WAYPOINT.radiusPx / zoom;
+      const color =
+        waypoint.state === 'turn-end'
+          ? SCENE_WAYPOINT.turnEndFill
+          : waypoint.state === 'beyond-turn'
+            ? SCENE_WAYPOINT.beyondTurnFill
+            : SCENE_WAYPOINT.fill;
+      const circle = new Graphics();
+      circle
+        .circle(waypoint.x, waypoint.y, radius)
+        .fill({ color, alpha: waypoint.state === 'beyond-turn' ? 0.55 : 0.92 })
+        .stroke({ color: SCENE_WAYPOINT.stroke, width: SCENE_WAYPOINT.strokeWidth / zoom, alpha: 0.9 });
+
+      const text = new Text({
+        text: String(waypoint.index),
+        style: {
+          fontFamily: 'Arial, sans-serif',
+          fontSize: SCENE_WAYPOINT.fontSize,
+          fontWeight: '600',
+          fill: SCENE_WAYPOINT.textColor,
+        },
+      });
+      text.anchor.set(0.5);
+      text.position.set(waypoint.x, waypoint.y);
+      text.scale.set(1 / zoom);
+
+      layer.addChild(circle);
+      layer.addChild(text);
     }
   }
 

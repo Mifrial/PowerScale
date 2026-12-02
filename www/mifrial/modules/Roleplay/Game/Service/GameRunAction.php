@@ -19,6 +19,7 @@ final class GameRunAction
      * @param GameRunActionStrikeDeclare $strikes Удар.
      * @param GameRunActionRespond $respond Ответ защитой.
      * @param GameRunActionSpellPhase $spellPhase Фазы отложенного каста.
+     * @param GameMovementState $movement Скорость боя.
      *
      * @return void
      */
@@ -28,6 +29,7 @@ final class GameRunAction
         private readonly GameRunActionStrikeDeclare $strikes,
         private readonly GameRunActionRespond $respond,
         private readonly GameRunActionSpellPhase $spellPhase,
+        private readonly GameMovementState $movement,
     ) {
     }
 
@@ -71,7 +73,60 @@ final class GameRunAction
             $expectedVersion,
         );
 
-        return $this->dispatch($parsed, $call);
+        $result = $this->dispatch($parsed, $call);
+        $this->recordSpeed($parsed, $call);
+
+        return $result;
+    }
+
+    /**
+     * Обнуляет скорость акторов действия без движения.
+     *
+     * @param array<string, mixed> $parsed Разбор.
+     * @param GameRunActionCall $call Снимок вызова.
+     *
+     * @return void
+     */
+    private function recordSpeed(array $parsed, GameRunActionCall $call): void
+    {
+        if (($parsed['context']['movement'] ?? null) !== null || ($parsed['context']['turn'] ?? null) !== null) {
+            return;
+        }
+
+        foreach ($this->speedActors($parsed) as $actor) {
+            $this->movement->recordZero($call->battleId, $actor['type'] . ':' . $actor['id']);
+        }
+    }
+
+    /**
+     * Акторы, чью скорость заменяет действие.
+     *
+     * @param array<string, mixed> $parsed Разбор.
+     *
+     * @return list<array{type: string, id: int}> Акторы.
+     */
+    private function speedActors(array $parsed): array
+    {
+        $actor = $parsed['actor'];
+        if (is_array($actor) && is_string($actor['type'] ?? null) && is_int($actor['id'] ?? null)) {
+            return [['type' => $actor['type'], 'id' => $actor['id']]];
+        }
+
+        if ($parsed['phase'] !== 'respond') {
+            return [];
+        }
+
+        $actors = [];
+        foreach (is_array($parsed['context']['defenses'] ?? null) ? $parsed['context']['defenses'] : [] as $defense) {
+            $target = is_array($defense) ? ($defense['target'] ?? null) : null;
+            if (!is_array($target) || !is_string($target['type'] ?? null) || !is_int($target['id'] ?? null)) {
+                continue;
+            }
+
+            $actors[$target['type'] . ':' . $target['id']] = ['type' => $target['type'], 'id' => $target['id']];
+        }
+
+        return array_values($actors);
     }
 
     /**

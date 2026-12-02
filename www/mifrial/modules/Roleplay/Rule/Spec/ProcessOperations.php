@@ -66,10 +66,26 @@ final class ProcessOperations
 
         return match ($type) {
             'movement' => self::movement($operation),
-            'turn' => new TurnOperation(SpecShape::int($operation, 'max_degrees')),
+            'turn' => new TurnOperation(self::turnDegrees($operation)),
             'posture' => new PostureOperation(SpecShape::string($operation, 'posture')),
             default => throw new RuleSpecShapeException('operations'),
         };
+    }
+
+    /**
+     * Максимум поворота: новый ключ maxDegrees, у старых ревизий — max_degrees.
+     *
+     * @param array<string, mixed> $operation Строка операции.
+     *
+     * @return int Максимум градусов.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function turnDegrees(array $operation): int
+    {
+        return SpecShape::optionalInt($operation, 'maxDegrees')
+            ?? SpecShape::optionalInt($operation, 'max_degrees')
+            ?? 0;
     }
 
     /**

@@ -23,7 +23,9 @@ use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
 use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
 use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
+use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
 use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 use Mifrial\Roleplay\Rule\Service\FormulaEvaluations;
 use Mifrial\Roleplay\Rule\Service\StateTickGraph;
@@ -64,6 +66,7 @@ final class GameStrikeHttpFactory
                 new GameRunActionStrikeDeclare($strikes, $wideStrikes, $ports->games(), $rules),
                 new GameRunActionRespond($strikes, $wideStrikes, $repository, $commands),
                 new GameRunActionSpellPhase($this->spellCast($serviceLocator)),
+                new GameMovementState(new GameBattleRepository($gateway)),
             ),
         );
     }
@@ -333,6 +336,44 @@ final class GameStrikeHttpFactory
             $write->processes($rules),
             $rules,
             new GameActionManeuver($rules, $sheets, $write->writes(), $ruleWiring->checks()),
+            $this->sceneMovement($serviceLocator, $gateway, $rules, $sheets),
+        );
+    }
+
+    /**
+     * Движение по правилам.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     * @param ISmartTableGateway $gateway Шлюз.
+     * @param GameStrikeRules $rules Срез.
+     * @param GameStrikeSheets $sheets Листы.
+     *
+     * @return GameSceneMovementAction Сервис.
+     */
+    private function sceneMovement(
+        IServiceLocator $serviceLocator,
+        ISmartTableGateway $gateway,
+        GameStrikeRules $rules,
+        GameStrikeSheets $sheets,
+    ): GameSceneMovementAction {
+        $battles = new GameBattleRepository($gateway);
+
+        return new GameSceneMovementAction(
+            new GameSceneRepository($gateway),
+            new GamePieceRepository($gateway),
+            (new GameScenePortFactory())->createPlacement($serviceLocator),
+            $rules,
+            new GameActionCards(),
+            $sheets,
+            new GameStrikeMovement(),
+            (new GameStrikeCharacterPorts($serviceLocator))->formulaContexts(),
+            new GameMovementBounds(new FormulaEvaluations()),
+            new GameMovementSectors(),
+            new GameMovementSpeed(),
+            new GameMovementState($battles),
+            (new GameScenePortFactory())->createMutator($serviceLocator),
+            new GameScenePieceOwners(new GameCharacterRepository($gateway)),
+            new GameSceneRosterEntry(new GameCharacterRepository($gateway), new GameNpcRepository($gateway)),
         );
     }
 

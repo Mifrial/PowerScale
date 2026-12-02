@@ -5,6 +5,7 @@ import type { GameScenePlayController } from '@/modules/Roleplay/Game/Dto/Scene/
 import type { GameSceneRosterEntry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRosterEntry';
 import type { GameSceneState } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneState';
 import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase';
+import type { GameBattlegroundPolicy } from '@/modules/Roleplay/Game/Dto/Scene/GameBattlegroundPolicy';
 import GameSceneGridSettings from '@/modules/Roleplay/Game/Component/Scene/GameSceneGridSettings.vue';
 import GameSceneParticipantsPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneParticipantsPanel.vue';
 import GameScenePieceList from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceList.vue';
@@ -34,6 +35,7 @@ const emit = defineEmits<{
   cancelPlacement: [];
   toggleVisibility: [piece: GamePiece];
   removePiece: [piece: GamePiece];
+  setPolicy: [policy: GameBattlegroundPolicy];
 }>();
 
 function onPanelsChange(value: unknown): void {
@@ -46,6 +48,11 @@ function onPanelsChange(value: unknown): void {
 
 function onActionModeChange(value: unknown): void {
   emit('setActionMode', value);
+}
+
+/** Тумблер политики: включён — `assisted`, выключен — `freeform`. */
+function onPolicyChange(value: unknown): void {
+  emit('setPolicy', value === true ? 'assisted' : 'freeform');
 }
 </script>
 
@@ -97,6 +104,18 @@ function onActionModeChange(value: unknown): void {
           </div>
           <div class="d-flex justify-space-between ga-2">
             <span>Политика</span><strong class="text-right">{{ props.geometry.battlegroundPolicy }}</strong>
+          </div>
+          <v-switch
+            :model-value="props.geometry.battlegroundPolicy === 'assisted'"
+            label="Проверяемая сцена"
+            density="compact"
+            color="primary"
+            hide-details
+            :disabled="!props.play.canEdit || props.play.actionLoading"
+            @update:model-value="onPolicyChange"
+          />
+          <div class="text-caption text-medium-emphasis">
+            Движение по правилам, ОД и поворот. В игре фигуру двигают с карты, ведущий может перенести вне правил.
           </div>
           <div class="d-flex justify-space-between ga-2">
             <span>Текущая</span><strong class="text-right">{{ props.state.isCurrent ? 'да' : 'нет' }}</strong>

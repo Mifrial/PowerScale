@@ -32,7 +32,7 @@
 ## Зависимости
 
 - **Зависит от:** [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Roleplay/Keyword](Keyword.md), [Roleplay/Mechanic](Mechanic.md), [Versioning/Space](../Versioning/Space.md)
-- **От него зависят:** [Roleplay/Character](Character.md), [Roleplay/Game](Game.md), [Roleplay/RuleSpace](RuleSpace.md)
+- **От него зависят:** [Roleplay/Character](Character.md), [Roleplay/Game](Game.md), [Roleplay/RuleSpace](RuleSpace.md), [Roleplay/Scene](Scene.md)
 
 ## События
 

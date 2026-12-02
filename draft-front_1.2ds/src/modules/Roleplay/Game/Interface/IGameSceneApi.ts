@@ -13,6 +13,7 @@ import type { RemoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene
 import type { SaveGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/SaveGameSceneData';
 import type { SetGameSceneGridOptionsData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneGridOptionsData';
 import type { SetGameScenePhaseData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePhaseData';
+import type { SetGameScenePolicyData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePolicyData';
 import type { SetGameScenePieceVisibilityData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameScenePieceVisibilityData';
 import type { SetGameSceneRosterData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneRosterData';
 import type { GameSceneFolder } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFolder';
@@ -42,6 +43,10 @@ export interface IGameSceneApi {
     data: SetGameSceneGridOptionsData,
     signal?: AbortSignal,
   ): Promise<{ stateVersion: number; showGrid: boolean; snapToGrid: boolean }>;
+  setPolicy(
+    data: SetGameScenePolicyData,
+    signal?: AbortSignal,
+  ): Promise<{ stateVersion: number; battlegroundPolicy: string }>;
   setCurrent(sceneId: number, signal?: AbortSignal): Promise<{ sceneId: number; isCurrent: boolean }>;
   setRoster(data: SetGameSceneRosterData, signal?: AbortSignal): Promise<{ stateVersion: number; roster: GamePiece[] }>;
   addPiece(data: AddGameScenePieceData, signal?: AbortSignal): Promise<{ piece: GamePiece; stateVersion: number }>;

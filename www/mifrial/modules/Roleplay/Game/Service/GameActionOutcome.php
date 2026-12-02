@@ -148,6 +148,7 @@ final class GameActionOutcome
             'pendingActionEffects' => $applied['pending'],
             'rolls' => $applied['performed']['rolls'] ?? [],
             'strikeManeuver' => $applied['performed']['strikeManeuver'] ?? null,
+            'movement' => $applied['movement'] ?? null,
             'opened' => true,
         ];
     }
