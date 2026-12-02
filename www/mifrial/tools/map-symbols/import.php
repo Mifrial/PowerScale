@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Mifrial\Core\File\Dto\FileRecord;
 use Mifrial\Core\File\Dto\FileSettings;
 use Mifrial\Core\File\Repository\FileRepository;
 use Mifrial\Core\File\Service\FileIntake;
@@ -18,6 +19,7 @@ use Mifrial\Core\SmartTable\Interface\Container\ISmartTableContainer;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Library\Asset\Interface\Container\IAssetContainer;
 use Mifrial\Library\Asset\Interface\Service\IAssetCollections;
+use Mifrial\Library\Asset\Table\AssetItemTable;
 use Mifrial\Roleplay\Map\Value\MapAssetCollections;
 
 /**
@@ -26,10 +28,12 @@ use Mifrial\Roleplay\Map\Value\MapAssetCollections;
  * Читает `set.json` и готовые WebP из папки `--out` подготовки, кладёт файл
  * через Core/File и создаёт ассет через обычный `asset.create` от имени
  * владельца с обходом прав. Повторный запуск не дублирует ассеты: код из
- * `meta.code` сверяется с уже залитыми.
+ * `meta.code` сверяется с уже залитыми. С `--update` существующий ассет
+ * получает новый файл и новую мету: так пересборка спрайта не плодит копии.
  *
  * Пример:
  *   php tools/map-symbols/import.php --dir=/tmp/opencode/symbols --owner=1
+ *   php tools/map-symbols/import.php --dir=/tmp/opencode/symbols --update
  */
 final class MapSymbolImport
 {
@@ -39,20 +43,24 @@ final class MapSymbolImport
 
     private int $ownerId;
 
+    private bool $update;
+
     /**
      * Создаёт импорт.
      *
      * @param string $setPath Путь к `set.json`.
      * @param string $dir Папка с готовыми WebP.
      * @param int $ownerId Владелец личной части библиотеки.
+     * @param bool $update Заменять файл и мету уже залитых ассетов.
      *
      * @return void
      */
-    public function __construct(string $setPath, string $dir, int $ownerId)
+    public function __construct(string $setPath, string $dir, int $ownerId, bool $update = false)
     {
         $this->setPath = $setPath;
         $this->dir = rtrim($dir, '/');
         $this->ownerId = $ownerId;
+        $this->update = $update;
     }
 
     /**
@@ -86,7 +94,7 @@ final class MapSymbolImport
         $set = json_decode((string) file_get_contents($this->setPath), true, 512, JSON_THROW_ON_ERROR);
         foreach ($set['assets'] ?? [] as $asset) {
             $code = (string) $asset['code'];
-            if (isset($existing[$code])) {
+            if (isset($existing[$code]) && !$this->update) {
                 printf("%-22s уже есть: id=%d\n", $code, $existing[$code]);
                 continue;
             }
@@ -99,9 +107,59 @@ final class MapSymbolImport
             // Файл создан от имени CLI-пользователя, а байты отдаёт веб-сервер:
             // без общей читаемости картинка отвечает 500.
             @chmod($this->storageRoot($app->getLocator()) . '/' . $fileRecord->getStoragePath(), 0644);
+
+            if (isset($existing[$code])) {
+                $this->replaceAsset($app, $existing[$code], $fileRecord, $asset);
+                printf("%-22s обновлён: id=%d\n", $code, $existing[$code]);
+                continue;
+            }
+
             $created = $this->createAsset($app, $fileRecord->getPublicId(), $asset);
             printf("%-22s создан: id=%d\n", $code, (int) ($created['id'] ?? 0));
         }
+    }
+
+    /**
+     * Подменяет файл и мету существующего ассета.
+     *
+     * @param IApplication $app Приложение.
+     * @param int $assetId Ассет.
+     * @param FileRecord $fileRecord Новый файл.
+     * @param array<string, mixed> $asset Описание из набора.
+     *
+     * @return void
+     *
+     * @throws RuntimeException Если таблица недоступна или запись отклонена.
+     */
+    private function replaceAsset(IApplication $app, int $assetId, FileRecord $fileRecord, array $asset): void
+    {
+        $gateway = $app->getLocator()->get(ISmartTableContainer::class)->get(ISmartTableGateway::class);
+        if (!$gateway instanceof ISmartTableGateway) {
+            throw new RuntimeException('Нет шлюза таблиц');
+        }
+        $gateway->open(AssetItemTable::class)->records()->update($assetId, [
+            'file_id' => $fileRecord->getId(),
+            // Старое превью показывает прежний спрайт: пусть FileImage возьмёт файл.
+            'preview_file_id' => null,
+            'meta' => $this->metaOf($asset),
+        ]);
+    }
+
+    /**
+     * Мета, которую потребитель читает из ассета.
+     *
+     * @param array<string, mixed> $asset Описание из набора.
+     *
+     * @return array<string, mixed> Мета.
+     */
+    private function metaOf(array $asset): array
+    {
+        return [
+            'code' => (string) $asset['code'],
+            'kind' => (string) $asset['kind'],
+            'size' => (int) $asset['size'],
+            'mirror' => (string) ($asset['mirror'] ?? 'none'),
+        ];
     }
 
     /**
@@ -123,12 +181,7 @@ final class MapSymbolImport
             'filePublicId' => $filePublicId,
             'scope' => 'shared',
             'name' => (string) $asset['name'],
-            'meta' => [
-                'code' => (string) $asset['code'],
-                'kind' => (string) $asset['kind'],
-                'size' => (int) $asset['size'],
-                'mirror' => (string) ($asset['mirror'] ?? 'none'),
-            ],
+            'meta' => $this->metaOf($asset),
         ])->toArray();
         if (($result['success'] ?? false) !== true) {
             $error = $result['error'] ?? [];
@@ -247,9 +300,9 @@ final class MapSymbolImport
     }
 }
 
-$options = getopt('', ['dir:', 'owner::']);
+$options = getopt('', ['dir:', 'owner::', 'update']);
 if (!isset($options['dir'])) {
-    fwrite(STDERR, "usage: php tools/map-symbols/import.php --dir=DIR [--owner=1]\n");
+    fwrite(STDERR, "usage: php tools/map-symbols/import.php --dir=DIR [--owner=1] [--update]\n");
     exit(1);
 }
 
@@ -257,4 +310,5 @@ if (!isset($options['dir'])) {
     __DIR__ . '/set.json',
     (string) $options['dir'],
     isset($options['owner']) ? (int) $options['owner'] : 1,
+    isset($options['update']),
 ))->run();

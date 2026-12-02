@@ -208,6 +208,12 @@ describe('useMapSymbols', () => {
     expect(count).toBeGreaterThan(50);
     expect(draft.draft.value?.symbols).toHaveLength(count);
     expect(draft.draft.value?.symbols.every((symbol) => symbol.assetId === 7)).toBe(true);
+    // Рассыпка не крупнее заданного размера и не зеркалит запечённый свет.
+    expect(
+      draft.draft.value?.symbols.every(
+        (symbol) => symbol.scale >= 80 && symbol.scale <= 100 && symbol.mirror === 'none',
+      ),
+    ).toBe(true);
     expect(symbols.lastScatter.value).toContain(String(count));
 
     draft.undo();

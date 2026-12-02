@@ -165,6 +165,17 @@ describe('MapDecorService.scatterAssets', () => {
     expect(olive).toBeGreaterThan(10);
   });
 
+  it('keeps scattered stamps at or below the requested size and never mirrors', () => {
+    const points = service.scatterAssets(10, [square], layers, { density: 20, jitter: 80, seed: 6 });
+
+    expect(points.length).toBeGreaterThan(50);
+    for (const point of points) {
+      expect(point.size).toBeGreaterThanOrEqual(0.8);
+      expect(point.size).toBeLessThanOrEqual(1);
+      expect(point).not.toHaveProperty('mirror');
+    }
+  });
+
   it('returns nothing for an empty polygon, zero density or no layers', () => {
     expect(service.scatterAssets(5, [], layers, { density: 20, jitter: 80, seed: 1 })).toEqual([]);
     expect(service.scatterAssets(6, [square], layers, { density: 0, jitter: 80, seed: 1 })).toEqual([]);

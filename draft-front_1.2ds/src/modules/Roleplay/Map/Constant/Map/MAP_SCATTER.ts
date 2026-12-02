@@ -1,5 +1,3 @@
-import type { MapSymbolMirror } from '@/modules/Roleplay/Map/Enum/MapSymbolMirror';
-
 /** Слой рассыпки: код ассета и его доля в смеси. */
 export interface MapScatterLayer {
   /** `asset_item.meta.code`, например `tree.cypress-01`. */
@@ -79,15 +77,14 @@ export const MAP_SCATTER_OPTIONS = (Object.keys(MAP_SCATTER_PRESETS) as MapScatt
 /** Границы полей рассыпки. */
 export const MAP_SCATTER_LIMITS = {
   density: { min: 1, max: 40 },
-  scale: { min: 30, max: 200 },
+  // Больше 100 % штампы рассыпки не растут: иначе лес снова превращается
+  // в стену из перекрывающихся крон.
+  scale: { min: 30, max: 100 },
   seed: { min: 0, max: 1000000 },
 } as const;
 
 /** Верхняя граница штампов за одну рассыпку: защита от гигантских полигонов. */
 export const MAP_SCATTER_MAX = 3000;
-
-/** Зеркало, которое может выпасть штампу при рассыпке. */
-export type MapScatterMirror = Extract<MapSymbolMirror, 'none' | 'x'>;
 
 /** Проверяет, что код пресета известен. */
 export function isMapScatterPreset(value: unknown): value is MapScatterPresetCode {

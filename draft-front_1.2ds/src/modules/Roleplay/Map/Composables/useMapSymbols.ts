@@ -400,7 +400,12 @@ export function useMapSymbols(params: MapSymbolsOptions) {
       MAP_SCATTER_LIMITS.density.max,
       preset.density,
     );
-    const scale = clampInt(request.scale ?? preset.scale, MAP_SYMBOL_SCALE.min, MAP_SYMBOL_SCALE.max, preset.scale);
+    const scale = clampInt(
+      request.scale ?? preset.scale,
+      MAP_SCATTER_LIMITS.scale.min,
+      MAP_SCATTER_LIMITS.scale.max,
+      preset.scale,
+    );
     const seed = clampInt(request.seed ?? 0, MAP_SCATTER_LIMITS.seed.min, MAP_SCATTER_LIMITS.seed.max, 0);
     const points = mapDecorService.scatterAssets(
       area.id,
@@ -430,7 +435,9 @@ export function useMapSymbols(params: MapSymbolsOptions) {
         y: clampInt(Math.round(point.y), 0, bounds.height, 0),
         scale: pointScale,
         rotation: 0,
-        mirror: point.mirror,
+        // Зеркало не выпадает: оно переворачивает запечённый свет, а
+        // разнообразие дадут отдельные спрайты-варианты.
+        mirror: 'none',
       });
       added += 1;
     }

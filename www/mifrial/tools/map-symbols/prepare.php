@@ -123,7 +123,9 @@ final class MapSymbolPrepare
         $image->trimImage(0);
 
         $side = (int) $asset['side'];
-        $image->resizeImage($side, $side, Imagick::FILTER_LANCZOS, 1);
+        // Вписываем в квадрат, а не растягиваем: высокий кипарис иначе
+        // превращается в широкую крону.
+        $image->resizeImage($side, $side, Imagick::FILTER_LANCZOS, 1, true);
 
         $target = $this->outDir . '/' . $asset['code'] . '.webp';
         $image->setImageFormat('webp');
@@ -316,7 +318,7 @@ final class MapSymbolPrepare
         }
 
         $sprite = new Imagick($path);
-        $sprite->resizeImage(self::PREVIEW_SIDE, self::PREVIEW_SIDE, Imagick::FILTER_LANCZOS, 1);
+        $sprite->resizeImage(self::PREVIEW_SIDE, self::PREVIEW_SIDE, Imagick::FILTER_LANCZOS, 1, true);
         $canvas = new Imagick();
         $canvas->newImage($sprite->getImageWidth(), $sprite->getImageHeight(), self::PREVIEW_BACKGROUND);
         $canvas->setImageFormat('jpg');

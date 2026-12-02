@@ -5,7 +5,7 @@
       "code": "settle.city-01",
       "name": "Город — Аустан",
       "kind": "settlement",
-      "size": 200,
+      "size": 180,
       "side": 1024,
       "mirror": "none"
     },
@@ -14,43 +14,43 @@
       "code": "settle.town-01",
       "name": "Городок — каменный",
       "kind": "settlement",
-      "size": 150,
+      "size": 80,
       "side": 1024,
-      "mirror": "y"
+      "mirror": "none"
     },
     {
       "source": "gpt-image-2.5-sunburst_Hand-painted_fantasy_map_illustration_sun-bleached_sandstone_ochre_dusty_terraco-0 (2).jpg",
       "code": "settle.village-01",
       "name": "Село — глинобитное",
       "kind": "settlement",
-      "size": 120,
+      "size": 64,
       "side": 1024,
-      "mirror": "y"
+      "mirror": "none"
     },
     {
       "source": "gpt-image-2.5-sunburst_Hand-painted_fantasy_map_illustration_sun-bleached_sandstone_ochre_dusty_terraco-0 (1).jpg",
       "code": "settle.fortress-01",
       "name": "Крепость — эллинская",
       "kind": "settlement",
-      "size": 130,
+      "size": 80,
       "side": 1024,
-      "mirror": "y"
+      "mirror": "none"
     },
     {
       "source": "gpt-image-2.5-sunburst_Hand-painted_fantasy_map_illustration_sun-bleached_sandstone_ochre_dusty_terraco-0.jpg",
       "code": "settle.fort-01",
       "name": "Форт — пограничный",
       "kind": "settlement",
-      "size": 100,
+      "size": 56,
       "side": 1024,
-      "mirror": "y"
+      "mirror": "none"
     },
     {
       "source": "gpt-image-2.5-sunburst_A_single_tall_cypress_tree_seen_from_above_at_a_slight_angle_of_about_25_degrees-0.jpg",
       "code": "tree.cypress-01",
       "name": "Кипарис",
       "kind": "tree",
-      "size": 46,
+      "size": 30,
       "side": 512,
       "mirror": "none"
     },
@@ -59,7 +59,7 @@
       "code": "tree.olive-01",
       "name": "Олива",
       "kind": "tree",
-      "size": 44,
+      "size": 28,
       "side": 512,
       "mirror": "none"
     }

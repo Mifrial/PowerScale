@@ -1,7 +1,7 @@
 import type { MapAreaDecor, MapDecorSymbol } from '@/modules/Roleplay/Map/Dto/MapAreaDecor';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapGeometryService } from '@/modules/Roleplay/Map/Service/MapGeometryService';
-import type { MapScatterLayer, MapScatterMirror } from '@/modules/Roleplay/Map/Constant/Map/MAP_SCATTER';
+import type { MapScatterLayer } from '@/modules/Roleplay/Map/Constant/Map/MAP_SCATTER';
 import { MAP_DECOR_LIMITS, MAP_DECOR_SETS } from '@/modules/Roleplay/Map/Constant/Map/MAP_DECOR';
 import { MAP_SCATTER_LIMITS, MAP_SCATTER_MAX } from '@/modules/Roleplay/Map/Constant/Map/MAP_SCATTER';
 
@@ -25,10 +25,8 @@ export interface MapScatterPoint {
   y: number;
   /** Код ассета из слоя пресета. */
   code: string;
-  /** Множитель размера, 0.8–1.2. */
+  /** Множитель размера, 0.8–1.0. */
   size: number;
-  /** Зеркало для разнообразия силуэта. */
-  mirror: MapScatterMirror;
 }
 
 /** Верхняя граница символов на одну область: защита панорамы от гигантских полигонов. */
@@ -136,8 +134,8 @@ export class MapDecorService {
         x,
         y,
         code,
-        size: 0.8 + random() * 0.4,
-        mirror: random() < 0.5 ? 'x' : 'none',
+        // Разброс только вниз: штампы рассыпки не крупнее заданного размера.
+        size: 0.8 + random() * 0.2,
       } satisfies MapScatterPoint;
     });
 
