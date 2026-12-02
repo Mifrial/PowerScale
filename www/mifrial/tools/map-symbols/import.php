@@ -1,0 +1,236 @@
+<?php
+
+declare(strict_types=1);
+
+use Mifrial\Core\File\Dto\FileSettings;
+use Mifrial\Core\File\Repository\FileRepository;
+use Mifrial\Core\File\Service\FileIntake;
+use Mifrial\Core\File\Service\FileStorageFactory;
+use Mifrial\Core\File\Table\FileTable;
+use Mifrial\Core\Image\Service\ImagePortFactory;
+use Mifrial\Core\Kernel\Dto\RequestActor;
+use Mifrial\Core\Kernel\Interface\Container\IKernelContainer;
+use Mifrial\Core\Kernel\Interface\Http\IRequestContext;
+use Mifrial\Core\Kernel\Interface\Service\IApplication;
+use Mifrial\Core\Kernel\Interface\Service\IRuntimeConfig;
+use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
+use Mifrial\Core\SmartTable\Interface\Container\ISmartTableContainer;
+use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
+use Mifrial\Library\Asset\Interface\Container\IAssetContainer;
+use Mifrial\Library\Asset\Interface\Service\IAssetCollections;
+use Mifrial\Roleplay\Map\Value\MapAssetCollections;
+
+/**
+ * Заливает подготовленные спрайты в коллекцию символов карты.
+ *
+ * Читает `set.json` и готовые WebP из папки `--out` подготовки, кладёт файл
+ * через Core/File и создаёт ассет через обычный `asset.create` от имени
+ * владельца с обходом прав. Повторный запуск не дублирует ассеты: код из
+ * `meta.code` сверяется с уже залитыми.
+ *
+ * Пример:
+ *   php tools/map-symbols/import.php --dir=/tmp/opencode/symbols --owner=1
+ */
+final class MapSymbolImport
+{
+    private string $setPath;
+
+    private string $dir;
+
+    private int $ownerId;
+
+    /**
+     * Создаёт импорт.
+     *
+     * @param string $setPath Путь к `set.json`.
+     * @param string $dir Папка с готовыми WebP.
+     * @param int $ownerId Владелец личной части библиотеки.
+     *
+     * @return void
+     */
+    public function __construct(string $setPath, string $dir, int $ownerId)
+    {
+        $this->setPath = $setPath;
+        $this->dir = rtrim($dir, '/');
+        $this->ownerId = $ownerId;
+    }
+
+    /**
+     * Импортирует набор.
+     *
+     * @return void
+     *
+     * @throws RuntimeException Если импорт отклонён.
+     */
+    public function run(): void
+    {
+        $app = require dirname(__DIR__, 2) . '/init.php';
+        if (!$app instanceof IApplication) {
+            throw new RuntimeException('Не удалось загрузить приложение');
+        }
+
+        $context = $app->getLocator()->get(IKernelContainer::class)->get(IRequestContext::class);
+        if (!$context instanceof IRequestContext) {
+            throw new RuntimeException('Не удалось получить контекст запроса');
+        }
+
+        $context->setActor(new RequestActor($this->ownerId, [], true));
+        $this->collections($app->getLocator())->ensure(
+            MapAssetCollections::MODULE,
+            MapAssetCollections::SYMBOLS,
+            MapAssetCollections::getTitles()[MapAssetCollections::SYMBOLS],
+        );
+
+        $existing = $this->existingCodes($app);
+        $intake = $this->intake($app->getLocator());
+        $set = json_decode((string) file_get_contents($this->setPath), true, 512, JSON_THROW_ON_ERROR);
+        foreach ($set['assets'] ?? [] as $asset) {
+            $code = (string) $asset['code'];
+            if (isset($existing[$code])) {
+                printf("%-22s уже есть: id=%d\n", $code, $existing[$code]);
+                continue;
+            }
+
+            $fileRecord = $intake->insert(
+                $this->ownerId,
+                $this->dir . '/' . $code . '.webp',
+                $code . '.webp',
+            );
+            $created = $this->createAsset($app, $fileRecord->getPublicId(), $asset);
+            printf("%-22s создан: id=%d\n", $code, (int) ($created['id'] ?? 0));
+        }
+    }
+
+    /**
+     * Создаёт ассет через действие библиотеки.
+     *
+     * @param IApplication $app Приложение.
+     * @param string $filePublicId Внешний id файла.
+     * @param array<string, mixed> $asset Описание из набора.
+     *
+     * @return array<string, mixed> JSON-вид ассета.
+     *
+     * @throws RuntimeException Если библиотека отклонила ассет.
+     */
+    private function createAsset(IApplication $app, string $filePublicId, array $asset): array
+    {
+        $result = $app->dispatch('asset.create', [
+            'collectionModule' => MapAssetCollections::MODULE,
+            'collectionCode' => MapAssetCollections::SYMBOLS,
+            'filePublicId' => $filePublicId,
+            'scope' => 'shared',
+            'name' => (string) $asset['name'],
+            'meta' => [
+                'code' => (string) $asset['code'],
+                'kind' => (string) $asset['kind'],
+                'size' => (int) $asset['size'],
+                'mirror' => (string) ($asset['mirror'] ?? 'none'),
+            ],
+        ])->toArray();
+        if (($result['success'] ?? false) !== true) {
+            $error = $result['error'] ?? [];
+            throw new RuntimeException(
+                'asset.create: ' . ($error['code'] ?? 'UNKNOWN') . ' ' . ($error['message'] ?? ''),
+            );
+        }
+
+        return (array) ($result['data'] ?? []);
+    }
+
+    /**
+     * Уже залитые коды и их id.
+     *
+     * @param IApplication $app Приложение.
+     *
+     * @return array<string, int> Код → id ассета.
+     *
+     * @throws RuntimeException Если выборка отклонена.
+     */
+    private function existingCodes(IApplication $app): array
+    {
+        $result = $app->dispatch('asset.findPage', [
+            'collectionModule' => MapAssetCollections::MODULE,
+            'collectionCode' => MapAssetCollections::SYMBOLS,
+            'scope' => 'shared',
+            'hasMeta' => true,
+            'limit' => 100,
+            'offset' => 0,
+        ])->toArray();
+        if (($result['success'] ?? false) !== true) {
+            $error = $result['error'] ?? [];
+            throw new RuntimeException('asset.findPage: ' . ($error['code'] ?? 'UNKNOWN'));
+        }
+
+        $codes = [];
+        foreach ($result['data']['items'] ?? [] as $item) {
+            $code = $item['meta']['code'] ?? null;
+            if (is_string($code) && $code !== '') {
+                $codes[$code] = (int) ($item['id'] ?? 0);
+            }
+        }
+
+        return $codes;
+    }
+
+    /**
+     * Порт коллекций библиотеки.
+     *
+     * @param IServiceLocator $locator Каталог.
+     *
+     * @return IAssetCollections Порт.
+     *
+     * @throws RuntimeException Если порт не нашёлся.
+     */
+    private function collections(IServiceLocator $locator): IAssetCollections
+    {
+        $collections = $locator->get(IAssetContainer::class)->get(IAssetCollections::class);
+        if (!$collections instanceof IAssetCollections) {
+            throw new RuntimeException('Нет порта коллекций библиотеки');
+        }
+
+        return $collections;
+    }
+
+    /**
+     * Приём файлов от имени владельца.
+     *
+     * @param IServiceLocator $locator Каталог.
+     *
+     * @return FileIntake Приём.
+     *
+     * @throws RuntimeException Если настройки или шлюз недоступны.
+     */
+    private function intake(IServiceLocator $locator): FileIntake
+    {
+        $runtimeConfig = $locator->get(IKernelContainer::class)->get(IRuntimeConfig::class);
+        if (!$runtimeConfig instanceof IRuntimeConfig) {
+            throw new RuntimeException('Нет настроек приложения');
+        }
+
+        $gateway = $locator->get(ISmartTableContainer::class)->get(ISmartTableGateway::class);
+        if (!$gateway instanceof ISmartTableGateway) {
+            throw new RuntimeException('Нет шлюза таблиц');
+        }
+
+        $settings = FileSettings::fromSection($runtimeConfig->section('files'), dirname(__DIR__, 2) . '/var/file');
+
+        return new FileIntake(
+            new FileRepository($gateway->open(FileTable::class)->records()),
+            (new FileStorageFactory())->create($settings),
+            $settings,
+            (new ImagePortFactory())->createFrame(),
+        );
+    }
+}
+
+$options = getopt('', ['dir:', 'owner::']);
+if (!isset($options['dir'])) {
+    fwrite(STDERR, "usage: php tools/map-symbols/import.php --dir=DIR [--owner=1]\n");
+    exit(1);
+}
+
+(new MapSymbolImport(
+    __DIR__ . '/set.json',
+    (string) $options['dir'],
+    isset($options['owner']) ? (int) $options['owner'] : 1,
+))->run();

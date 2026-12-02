@@ -6,6 +6,8 @@ use Mifrial\Core\Kernel\Exception\KernelException;
 use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
 use Mifrial\Core\SmartTable\Interface\Container\ISmartTableContainer;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
+use Mifrial\Library\Asset\Interface\Container\IAssetContainer;
+use Mifrial\Library\Asset\Interface\Service\IAssetCollections;
 use Mifrial\Roleplay\Map\Action\ArchiveMapAction;
 use Mifrial\Roleplay\Map\Action\FindMapLibrariesAction;
 use Mifrial\Roleplay\Map\Action\FindMapPageAction;
@@ -34,7 +36,12 @@ return [
             throw new KernelException('PORT_TYPE', 'Map setup requires ISmartTableGateway');
         }
 
-        return new MapModuleSetup($smartTableGateway);
+        $assetCollections = $serviceLocator->get(IAssetContainer::class)->get(IAssetCollections::class);
+        if (!$assetCollections instanceof IAssetCollections) {
+            throw new KernelException('PORT_TYPE', 'Map setup requires IAssetCollections');
+        }
+
+        return new MapModuleSetup($smartTableGateway, $assetCollections);
     },
     'ports' => [
         MapCatalogHttp::class => static function (IServiceLocator $serviceLocator): MapCatalogHttp {
