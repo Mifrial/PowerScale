@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { AssetItem } from '@/modules/Library/Asset/Dto/AssetItem';
+import type { IAssetApi } from '@/modules/Library/Asset/Interface/IAssetApi';
 import type { IFileApi } from '@/modules/Core/File/Interface/IFileApi';
+import type { MapArea } from '@/modules/Roleplay/Map/Dto/MapArea';
 import type { MapDetail } from '@/modules/Roleplay/Map/Dto/MapDetail';
 import { registerFileApi } from '@/modules/Core/File/init';
+import { registerAssetApi } from '@/modules/Library/Asset/init';
 import { useMapDraft } from '@/modules/Roleplay/Map/Composables/useMapDraft';
 import { useMapSymbols } from '@/modules/Roleplay/Map/Composables/useMapSymbols';
 
@@ -72,9 +75,22 @@ function asset(overrides: Partial<AssetItem> = {}): AssetItem {
   };
 }
 
-function setup() {
+const assetApi: IAssetApi = {
+  findPage: (query) =>
+    Promise.resolve({
+      items: query.scope === 'shared' ? [asset()] : [],
+      total: query.scope === 'shared' ? 1 : 0,
+    }),
+  create: () => Promise.reject(new Error('unused')),
+  update: () => Promise.reject(new Error('unused')),
+  archive: () => Promise.reject(new Error('unused')),
+};
+
+function setup(areas: MapArea[] = []) {
+  const value = detail();
+  value.areas = areas;
   const draft = useMapDraft();
-  draft.setBaseline(detail());
+  draft.setBaseline(value);
   const symbols = useMapSymbols({ map: draft.draft, draft });
 
   return { draft, symbols };
@@ -157,5 +173,44 @@ describe('useMapSymbols', () => {
     symbols.removeSelected();
     expect(draft.draft.value?.symbols).toHaveLength(0);
     expect(symbols.selectedId.value).toBeNull();
+  });
+
+  it('рассыпает пресет по области и отменяет всю рассыпку', async () => {
+    registerAssetApi(assetApi);
+    const area: MapArea = {
+      id: 10,
+      layer: 'surface',
+      color: '#6f8f4f',
+      decor: {},
+      speed: 50,
+      label: 'Лес',
+      nodeId: null,
+      groupId: null,
+      sortOrder: 0,
+      shapes: [
+        {
+          variantId: 1,
+          path: [
+            [0, 0],
+            [400, 0],
+            [400, 400],
+            [0, 400],
+          ],
+          handles: [],
+          isPresent: true,
+        },
+      ],
+    };
+    const { draft, symbols } = setup([area]);
+
+    const count = await symbols.scatterArea(area, { preset: 'forest-cypress', density: 20, seed: 1 });
+
+    expect(count).toBeGreaterThan(50);
+    expect(draft.draft.value?.symbols).toHaveLength(count);
+    expect(draft.draft.value?.symbols.every((symbol) => symbol.assetId === 7)).toBe(true);
+    expect(symbols.lastScatter.value).toContain(String(count));
+
+    draft.undo();
+    expect(draft.draft.value?.symbols).toHaveLength(0);
   });
 });

@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from 'vue';
+import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import type { AssetItem } from '@/modules/Library/Asset/Dto/AssetItem';
 import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapSymbolMirror } from '@/modules/Roleplay/Map/Enum/MapSymbolMirror';
 import { MAP_SYMBOL_BRUSH, MAP_SYMBOL_COLLECTION } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
+import {
+  MAP_SCATTER_LIMITS,
+  MAP_SCATTER_PRESETS,
+  isMapScatterPreset,
+} from '@/modules/Roleplay/Map/Constant/Map/MAP_SCATTER';
 import MapSymbolControls from '@/modules/Roleplay/Map/Component/Map/MapSymbolControls.vue';
 
 const AssetLibraryDialog = defineAsyncComponent(
@@ -23,6 +28,12 @@ const props = defineProps<{
   rotation: number;
   mirror: MapSymbolMirror;
   spacing: number;
+  /** Области, нарисованные в текущем варианте. */
+  areas: { value: number; title: string }[];
+  /** Пресеты, для которых в библиотеке есть спрайты. */
+  scatterOptions: { value: string; title: string }[];
+  /** Итог последней рассыпки. */
+  scatterResult: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -35,9 +46,57 @@ const emit = defineEmits<{
   'update-selected': [fields: Partial<Pick<MapSymbol, 'scale' | 'rotation' | 'mirror'>>];
   remove: [];
   deselect: [];
+  scatter: [request: { areaId: number; preset: string; density: number; scale: number; seed: number }];
 }>();
 
 const libraryOpen = ref(false);
+const scatterAreaId = ref<number | null>(null);
+const scatterPreset = ref<string | null>(null);
+const scatterDensity = ref(10);
+const scatterScale = ref(100);
+const scatterSeed = ref(0);
+
+function applyScatterDefaults(): void {
+  if (scatterPreset.value === null || !isMapScatterPreset(scatterPreset.value)) return;
+  const preset = MAP_SCATTER_PRESETS[scatterPreset.value];
+  scatterDensity.value = preset.density;
+  scatterScale.value = preset.scale;
+}
+
+function onScatterPresetChange(value: string | null): void {
+  scatterPreset.value = value;
+  applyScatterDefaults();
+}
+
+function emitScatter(): void {
+  if (scatterAreaId.value === null || scatterPreset.value === null) return;
+  emit('scatter', {
+    areaId: scatterAreaId.value,
+    preset: scatterPreset.value,
+    density: scatterDensity.value,
+    scale: scatterScale.value,
+    seed: scatterSeed.value,
+  });
+}
+
+watch(
+  () => props.scatterOptions,
+  (options) => {
+    if (options.some((option) => option.value === scatterPreset.value)) return;
+    scatterPreset.value = options[0]?.value ?? null;
+    applyScatterDefaults();
+  },
+  { immediate: true, deep: true },
+);
+
+watch(
+  () => props.areas,
+  (areas) => {
+    if (areas.some((area) => area.value === scatterAreaId.value)) return;
+    scatterAreaId.value = areas[0]?.value ?? null;
+  },
+  { immediate: true, deep: true },
+);
 
 const selectedTitle = computed(() => {
   const code = props.selected?.assetMeta.code;
@@ -169,6 +228,82 @@ function setSpacing(value: number | number[]): void {
           </v-btn>
           <v-btn size="small" variant="text" @click="emit('deselect')">Снять</v-btn>
         </div>
+      </v-card-text>
+    </v-card>
+
+    <v-card variant="outlined" class="mt-2">
+      <v-card-title class="symbol-panel__title text-body-2">
+        <span>Рассыпка по области</span>
+      </v-card-title>
+      <v-card-text class="symbol-panel__body">
+        <v-select
+          v-model="scatterAreaId"
+          :items="props.areas"
+          item-title="title"
+          item-value="value"
+          label="Область"
+          variant="outlined"
+          density="compact"
+          hide-details
+        />
+        <v-select
+          :model-value="scatterPreset"
+          :items="props.scatterOptions"
+          item-title="title"
+          item-value="value"
+          label="Пресет"
+          variant="outlined"
+          density="compact"
+          hide-details
+          class="mt-2"
+          @update:model-value="onScatterPresetChange"
+        />
+        <v-slider
+          v-model.number="scatterDensity"
+          :min="MAP_SCATTER_LIMITS.density.min"
+          :max="MAP_SCATTER_LIMITS.density.max"
+          :step="1"
+          density="compact"
+          hide-details
+          label="Плотность, штампов на 10 000 px²"
+          class="mt-2"
+        />
+        <v-slider
+          v-model.number="scatterScale"
+          :min="MAP_SCATTER_LIMITS.scale.min"
+          :max="MAP_SCATTER_LIMITS.scale.max"
+          :step="5"
+          density="compact"
+          hide-details
+          label="Размер, %"
+        />
+        <v-text-field
+          v-model.number="scatterSeed"
+          type="number"
+          :min="MAP_SCATTER_LIMITS.seed.min"
+          :max="MAP_SCATTER_LIMITS.seed.max"
+          label="Зерно (0 — по id области)"
+          variant="outlined"
+          density="compact"
+          hide-details
+          class="mt-2"
+        />
+        <v-btn
+          block
+          size="small"
+          color="primary"
+          variant="tonal"
+          prepend-icon="mdi-scatter-plot"
+          class="mt-2"
+          :disabled="scatterAreaId === null || scatterPreset === null"
+          @click="emitScatter"
+        >
+          Рассыпать
+        </v-btn>
+        <p v-if="props.scatterResult" class="text-caption text-success mt-2">{{ props.scatterResult }}</p>
+        <p v-else class="text-caption text-medium-emphasis mt-2">
+          Штампы ставятся внутри контура области одной операцией; Ctrl+Z отменяет всю рассыпку.
+        </p>
       </v-card-text>
     </v-card>
 

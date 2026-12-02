@@ -2,6 +2,7 @@ import { computed, ref } from 'vue';
 import type { Ref } from 'vue';
 import type { AssetItem } from '@/modules/Library/Asset/Dto/AssetItem';
 import type { MapDraftApi } from '@/modules/Roleplay/Map/Composables/useMapDraft';
+import type { MapArea } from '@/modules/Roleplay/Map/Dto/MapArea';
 import type { MapDetail } from '@/modules/Roleplay/Map/Dto/MapDetail';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapSymbol, MapSymbolMeta } from '@/modules/Roleplay/Map/Dto/MapSymbol';
@@ -12,16 +13,31 @@ import {
   MAP_SYMBOL_SCALE,
   mapSymbolSizeOf,
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
+import {
+  MAP_SCATTER_LIMITS,
+  MAP_SCATTER_PRESETS,
+  isMapScatterPreset,
+} from '@/modules/Roleplay/Map/Constant/Map/MAP_SCATTER';
 import { MAP_CANVAS_CONFIG } from '@/modules/Roleplay/Map/Constant/Canvas/MAP_CANVAS_CONFIG';
-import { mapSymbolPainter } from '@/modules/Roleplay/Map/init';
+import { mapDecorService, mapGeometryService, mapSymbolPainter } from '@/modules/Roleplay/Map/init';
 import { stampPointsAlong } from '@/modules/Roleplay/Map/Utils/symbolStamp';
 import { clampInt } from '@/modules/Roleplay/Map/Utils/clampInt';
 import { getAssetApi } from '@/modules/Library/Asset/init';
+
+/** Запрос рассыпки по области. */
+export interface MapScatterRequest {
+  preset: string;
+  density?: number;
+  scale?: number;
+  seed?: number;
+}
 
 /** Зависимости редактора штампов. */
 interface MapSymbolsOptions {
   map: Ref<MapDetail | null>;
   draft: MapDraftApi;
+  /** Текущий вариант: рассыпка идёт по его контуру. */
+  variantId?: Ref<number | null>;
 }
 
 /** Порядок видов в палитре: поселения, деревья, камни, горы, прочее. */
@@ -53,6 +69,8 @@ export function useMapSymbols(params: MapSymbolsOptions) {
   const selectedId = ref<number | null>(null);
   /** Растёт при движении штампа: холст перерисовывает динамический слой. */
   const tick = ref(0);
+  /** Итог последней рассыпки: показывается в панели. */
+  const lastScatter = ref<string | null>(null);
 
   let drag: { id: number; start: MapPoint; x: number; y: number } | null = null;
   const dragId = ref<number | null>(null);
@@ -76,10 +94,14 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     return mapSymbolSizeOf((item?.meta ?? {}) as MapSymbolMeta);
   }
 
-  /** Границы мира: штамп не должен уезжать за подложку. */
+  /** Границы мира: штамп не должен уезжать за подложку текущего варианта. */
   function worldSize(): { width: number; height: number } {
     const detail = params.map.value;
-    const variant = detail?.variants.find((candidate) => candidate.isDefault) ?? detail?.variants[0];
+    const currentId = currentVariantId();
+    const variant =
+      detail?.variants.find((candidate) => candidate.id === currentId) ??
+      detail?.variants.find((candidate) => candidate.isDefault) ??
+      detail?.variants[0];
     const width = variant?.baseFile?.width;
     const height = variant?.baseFile?.height;
 
@@ -94,6 +116,16 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     const bounds = worldSize();
 
     return [clampInt(point[0], 0, bounds.width, 0), clampInt(point[1], 0, bounds.height, 0)];
+  }
+
+  /** Вариант, по контуру которого идёт рассыпка. */
+  function currentVariantId(): number | null {
+    const explicit = params.variantId?.value;
+    if (typeof explicit === 'number') return explicit;
+    const detail = params.map.value;
+    const variant = detail?.variants.find((candidate) => candidate.isDefault) ?? detail?.variants[0];
+
+    return variant?.id ?? null;
   }
 
   /** Шаг кисти в мировых пикселях для вооружённого штампа. */
@@ -303,6 +335,119 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     selectedId.value = null;
   }
 
+  /**
+   * Рассыпает пресет штампов внутри контура области.
+   *
+   * Одна транзакция истории: Ctrl+Z снимает всю рассыпку целиком. Точки
+   * детерминированы зерном, поэтому повтор с тем же зерном даёт ту же картину.
+   *
+   * @param area Область, внутри которой ставим штампы.
+   * @param request Пресет и переопределения плотности, размера и зерна.
+   *
+   * @returns Сколько штампов добавлено.
+   */
+  async function scatterArea(area: MapArea, request: MapScatterRequest): Promise<number> {
+    lastScatter.value = null;
+    error.value = null;
+    if (!isMapScatterPreset(request.preset)) {
+      error.value = 'Неизвестный пресет рассыпки';
+
+      return 0;
+    }
+
+    if (items.value.length === 0) await load();
+    if (error.value !== null) return 0;
+
+    const preset = MAP_SCATTER_PRESETS[request.preset];
+    const resolved: { item: AssetItem; share: number }[] = [];
+    const missing: string[] = [];
+    for (const layer of preset.layers) {
+      const item = items.value.find(
+        (candidate) => candidate.meta?.code === layer.code && candidate.filePublicId !== null,
+      );
+      if (item) {
+        resolved.push({ item, share: layer.share });
+      } else {
+        missing.push(layer.code);
+      }
+    }
+
+    if (resolved.length === 0) {
+      error.value = `Нет спрайтов для рассыпки: ${missing.join(', ')}`;
+
+      return 0;
+    }
+
+    const variantId = currentVariantId();
+    if (variantId === null) {
+      error.value = 'У карты нет варианта';
+
+      return 0;
+    }
+
+    const polygons = area.shapes
+      .filter((shape) => shape.variantId === variantId && shape.isPresent && shape.path.length >= 3)
+      .map((shape) => mapGeometryService.flattenContour(shape.path, shape.handles ?? []));
+    if (polygons.length === 0) {
+      error.value = 'Область не нарисована в текущем варианте';
+
+      return 0;
+    }
+
+    const density = clampInt(
+      request.density ?? preset.density,
+      MAP_SCATTER_LIMITS.density.min,
+      MAP_SCATTER_LIMITS.density.max,
+      preset.density,
+    );
+    const scale = clampInt(request.scale ?? preset.scale, MAP_SYMBOL_SCALE.min, MAP_SYMBOL_SCALE.max, preset.scale);
+    const seed = clampInt(request.seed ?? 0, MAP_SCATTER_LIMITS.seed.min, MAP_SCATTER_LIMITS.seed.max, 0);
+    const points = mapDecorService.scatterAssets(
+      area.id,
+      polygons,
+      resolved.map(({ item, share }) => ({ code: String(item.meta?.code ?? ''), share })),
+      { density, jitter: preset.jitter, seed },
+    );
+    if (points.length === 0) {
+      error.value = 'Рассыпка не дала ни одного штампа';
+
+      return 0;
+    }
+
+    const byCode = new Map(resolved.map(({ item }) => [String(item.meta?.code ?? ''), item]));
+    const bounds = worldSize();
+    params.draft.beginHistory();
+    let added = 0;
+    for (const point of points) {
+      const item = byCode.get(point.code);
+      if (!item || item.filePublicId === null) continue;
+      const pointScale = clampInt(Math.round(scale * point.size), MAP_SYMBOL_SCALE.min, MAP_SYMBOL_SCALE.max, scale);
+      params.draft.addSymbol({
+        assetId: item.id,
+        assetPublicId: item.filePublicId,
+        assetMeta: (item.meta ?? {}) as MapSymbolMeta,
+        x: clampInt(Math.round(point.x), 0, bounds.width, 0),
+        y: clampInt(Math.round(point.y), 0, bounds.height, 0),
+        scale: pointScale,
+        rotation: 0,
+        mirror: point.mirror,
+      });
+      added += 1;
+    }
+    params.draft.endHistory();
+
+    selectedId.value = null;
+    if (added === 0) {
+      error.value = 'Рассыпка не дала ни одного штампа';
+
+      return 0;
+    }
+
+    lastScatter.value = `Рассыпано: ${added} штампов`;
+
+    return added;
+  }
+
   return {
     items,
     loading,
@@ -316,6 +461,7 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     selected,
     liveSymbol,
     tick,
+    lastScatter,
     load,
     pick,
     setScale,
@@ -329,5 +475,6 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     select,
     updateSelected,
     removeSelected,
+    scatterArea,
   };
 }

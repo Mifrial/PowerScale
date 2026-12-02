@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MapAreaDecor } from '@/modules/Roleplay/Map/Dto/MapAreaDecor';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
+import { MAP_SCATTER_MAX } from '@/modules/Roleplay/Map/Constant/Map/MAP_SCATTER';
 import { MAP_DECOR_MAX_POINTS } from '@/modules/Roleplay/Map/Service/MapDecorService';
 import { MapDecorService } from '@/modules/Roleplay/Map/Service/MapDecorService';
 import { MapGeometryService } from '@/modules/Roleplay/Map/Service/MapGeometryService';
@@ -106,5 +107,84 @@ describe('MapDecorService', () => {
 
     expect(points.length).toBeGreaterThan(0);
     expect(points.length).toBeLessThanOrEqual(MAP_DECOR_MAX_POINTS);
+  });
+});
+
+describe('MapDecorService.scatterAssets', () => {
+  const layers = [
+    { code: 'tree.cypress-01', share: 0.6 },
+    { code: 'tree.olive-01', share: 0.4 },
+  ];
+
+  it('lays out the same points for the same area, seed and settings', () => {
+    const first = service.scatterAssets(1, [square], layers, { density: 20, jitter: 80, seed: 3 });
+    const second = new MapDecorService(geometry).scatterAssets(1, [square], layers, {
+      density: 20,
+      jitter: 80,
+      seed: 3,
+    });
+
+    expect(second).toEqual(first);
+    expect(first.length).toBeGreaterThan(50);
+  });
+
+  it('changes the layout when the seed changes', () => {
+    const first = service.scatterAssets(2, [square], layers, { density: 20, jitter: 80, seed: 1 });
+    const second = service.scatterAssets(2, [square], layers, { density: 20, jitter: 80, seed: 2 });
+
+    expect(second).not.toEqual(first);
+  });
+
+  it('keeps every point inside the union of polygons', () => {
+    const second: MapPoint[] = [
+      [500, 0],
+      [700, 0],
+      [700, 200],
+      [500, 200],
+    ];
+    const points = service.scatterAssets(3, [square, second], layers, {
+      density: 20,
+      jitter: 80,
+      seed: 4,
+    });
+
+    expect(points.length).toBeGreaterThan(50);
+    for (const point of points) {
+      const inside =
+        geometry.pointInPolygon([point.x, point.y], square) || geometry.pointInPolygon([point.x, point.y], second);
+      expect(inside).toBe(true);
+    }
+  });
+
+  it('mixes asset codes by their shares', () => {
+    const points = service.scatterAssets(4, [square], layers, { density: 30, jitter: 90, seed: 5 });
+    const cypress = points.filter((point) => point.code === 'tree.cypress-01').length;
+    const olive = points.filter((point) => point.code === 'tree.olive-01').length;
+
+    expect(cypress).toBeGreaterThan(olive);
+    expect(olive).toBeGreaterThan(10);
+  });
+
+  it('returns nothing for an empty polygon, zero density or no layers', () => {
+    expect(service.scatterAssets(5, [], layers, { density: 20, jitter: 80, seed: 1 })).toEqual([]);
+    expect(service.scatterAssets(6, [square], layers, { density: 0, jitter: 80, seed: 1 })).toEqual([]);
+    expect(service.scatterAssets(7, [square], [], { density: 20, jitter: 80, seed: 1 })).toEqual([]);
+    const degenerate: MapPoint[] = [
+      [0, 0],
+      [10, 0],
+    ];
+    expect(service.scatterAssets(8, [degenerate], layers, { density: 20, jitter: 80, seed: 1 })).toEqual([]);
+  });
+
+  it('caps the number of stamps for huge polygons', () => {
+    const huge: MapPoint[] = [
+      [0, 0],
+      [4000, 0],
+      [4000, 4000],
+      [0, 4000],
+    ];
+    const points = service.scatterAssets(9, [huge], layers, { density: 40, jitter: 0, seed: 1 });
+
+    expect(points.length).toBeLessThanOrEqual(MAP_SCATTER_MAX);
   });
 });

@@ -38,7 +38,9 @@ import MapVariantDialog from '@/modules/Roleplay/Map/Component/Map/MapVariantDia
 import MapCalibrationDialog from '@/modules/Roleplay/Map/Component/Map/MapCalibrationDialog.vue';
 import MapCityDialog from '@/modules/Roleplay/Map/Component/Map/MapCityDialog.vue';
 import MapSettingsDialog from '@/modules/Roleplay/Map/Component/Map/MapSettingsDialog.vue';
+import { MAP_DECOR_SETS } from '@/modules/Roleplay/Map/Constant/Map/MAP_DECOR';
 import { MAP_FILL_OPACITY } from '@/modules/Roleplay/Map/Constant/Map/MAP_FILL_OPACITY';
+import { MAP_SCATTER_OPTIONS, MAP_SCATTER_PRESETS } from '@/modules/Roleplay/Map/Constant/Map/MAP_SCATTER';
 import { useMapBreadcrumbsStore } from '@/modules/Roleplay/Map/Store/mapBreadcrumbs';
 import MapConflictDialog from '@/modules/Roleplay/Map/Component/Map/MapConflictDialog.vue';
 import MapHelpDialog from '@/modules/Roleplay/Map/Component/Map/MapHelpDialog.vue';
@@ -127,9 +129,64 @@ const editor = useMapEditor({
   },
 });
 
-const symbolState = useMapSymbols({ map: draft, draft: draftState });
+const symbolState = useMapSymbols({
+  map: draft,
+  draft: draftState,
+  variantId: computed(() => variant.value?.id ?? null),
+});
 /** Указатель занят кистью штампов: движения не уходят в панораму. */
 const symbolPointer = ref(false);
+
+/** Области текущего варианта: по ним идёт рассыпка штампов. */
+const scatterAreas = computed(() => {
+  const currentVariantId = variant.value?.id;
+  if (currentVariantId === undefined) return [];
+
+  return (draft.value?.areas ?? [])
+    .map((area) => {
+      const shape = area.shapes.find((candidate) => candidate.variantId === currentVariantId && candidate.isPresent);
+      if (!shape || shape.path.length < 3) return null;
+
+      const set = area.decor?.set;
+      const title =
+        area.label ||
+        (set !== undefined ? MAP_DECOR_SETS[set]?.title : undefined) ||
+        (area.layer === 'surface' ? 'Поверхность' : 'Объект');
+
+      return {
+        value: area.id,
+        title,
+        size: Math.abs(mapGeometryService.polygonArea(shape.path)),
+      };
+    })
+    .filter((area): area is { value: number; title: string; size: number } => area !== null)
+    .sort((left, right) => right.size - left.size || left.title.localeCompare(right.title, 'ru'))
+    .map((area) => ({ value: area.value, title: `${area.title} — ${Math.round(area.size / 1000)} тыс. px²` }));
+});
+
+/** Пресеты, для которых в библиотеке есть хотя бы один спрайт. */
+const scatterOptions = computed(() => {
+  const codes = new Set(
+    symbolState.items.value.map((item) => String(item.meta?.code ?? '')).filter((code) => code !== ''),
+  );
+
+  return MAP_SCATTER_OPTIONS.filter((option) =>
+    MAP_SCATTER_PRESETS[option.value].layers.some((layer) => codes.has(layer.code)),
+  );
+});
+
+async function onScatter(request: {
+  areaId: number;
+  preset: string;
+  density: number;
+  scale: number;
+  seed: number;
+}): Promise<void> {
+  const area = draft.value?.areas.find((candidate) => candidate.id === request.areaId);
+  if (!area) return;
+  const count = await symbolState.scatterArea(area, request);
+  if (count > 0) notice.value = `Рассыпано штампов: ${count}`;
+}
 
 const recognition = useMapRecognition({
   variant,
@@ -1064,6 +1121,9 @@ onUnmounted(() => {
           :rotation="symbolState.rotation.value"
           :mirror="symbolState.mirror.value"
           :spacing="symbolState.spacing.value"
+          :areas="scatterAreas"
+          :scatter-options="scatterOptions"
+          :scatter-result="symbolState.lastScatter.value"
           @pick="symbolState.pick"
           @reload="symbolState.load"
           @set-scale="symbolState.setScale"
@@ -1073,6 +1133,7 @@ onUnmounted(() => {
           @update-selected="symbolState.updateSelected"
           @remove="symbolState.removeSelected"
           @deselect="symbolState.select(null)"
+          @scatter="onScatter"
         />
         <MapSidebar
           v-else-if="mode === 'edit' && draft && editor.tool.value !== 'recognize'"

@@ -28,6 +28,7 @@ import {
   placeSymbolWidth,
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_PLACE_SYMBOL';
 import { MAP_LINE_DEPTH } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_DEPTH';
+import { mapSymbolSizeOf } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
 import { MAP_RECOGNITION } from '@/modules/Roleplay/Map/Constant/Map/MAP_RECOGNITION';
 import {
   mapDecorPainter,
@@ -100,6 +101,8 @@ let lastSize: MapSize = { width: 0, height: 0 };
 let staticCanvas: HTMLCanvasElement | null = null;
 let labelCanvas: HTMLCanvasElement | null = null;
 let decorCanvas: HTMLCanvasElement | null = null;
+/** Занятые подписи кадра: пересекающиеся не рисуем, иначе центр карты — каша. */
+let labelBoxes: { x: number; y: number; width: number; height: number }[] = [];
 let staticDirty = true;
 let paintedStatic = false;
 /** Объект, для которого статичный слой уже пересобран без него. */
@@ -369,6 +372,36 @@ function placeEntries(): { area: MapArea; node: MapNode; geometry: AreaGeometry 
   return placeCache;
 }
 
+/**
+ * Штамп-поселение у точки: на регионе он заменяет процедурный знак и иконку.
+ *
+ * Допуск — половина ширины и большая часть роста: основание штампа стоит чуть
+ * ниже точки узла, поэтому проверяем окрестность, а не точное совпадение.
+ */
+function settlementAt(point: MapPoint): { symbol: MapSymbol; width: number } | null {
+  const map = rawMap();
+  if (!map || map.kind !== 'region') return null;
+
+  let best: MapSymbol | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const symbol of map.symbols ?? []) {
+    if (symbol.assetMeta.kind !== 'settlement') continue;
+    const size = mapSymbolSizeOf(symbol.assetMeta) * (symbol.scale / 100);
+    const dx = Math.abs(symbol.x - point[0]);
+    const dy = Math.abs(symbol.y - point[1]);
+    if (dx > size * 0.55 || dy > size * 0.8) continue;
+    const distance = Math.hypot(dx, dy);
+    if (distance < bestDistance) {
+      best = symbol;
+      bestDistance = distance;
+    }
+  }
+
+  if (best === null) return null;
+
+  return { symbol: best, width: mapSymbolSizeOf(best.assetMeta) * (best.scale / 100) };
+}
+
 interface WorldRect {
   minX: number;
   minY: number;
@@ -537,8 +570,10 @@ function draw(timestamp = performance.now()): void {
       context.drawImage(labelCanvas, 0, 0, width, height);
     }
   }
-  drawNodes(context);
+  labelBoxes = [];
+  // Площадные места рисуем первыми: подпись города важнее подписей городков.
   drawPlaces(context, dpr);
+  drawNodes(context);
   drawEditorHandles(context);
   drawDraft(context);
 }
@@ -1473,6 +1508,28 @@ function drawAreaLabels(context: CanvasRenderingContext2D): void {
   context.textAlign = 'start';
 }
 
+/**
+ * Резервирует прямоугольник под подпись.
+ *
+ * Подписи соседних поселений на обзоре наезжают друг на друга; первая занявшая
+ * место остаётся, пересекающаяся пропускается.
+ */
+function reserveLabel(box: { x: number; y: number; width: number; height: number }): boolean {
+  for (const other of labelBoxes) {
+    if (
+      box.x < other.x + other.width &&
+      box.x + box.width > other.x &&
+      box.y < other.y + other.height &&
+      box.y + box.height > other.y
+    ) {
+      return false;
+    }
+  }
+  labelBoxes.push(box);
+
+  return true;
+}
+
 function drawNodes(context: CanvasRenderingContext2D): void {
   const map = rawMap();
   const variant = rawVariant();
@@ -1486,20 +1543,33 @@ function drawNodes(context: CanvasRenderingContext2D): void {
     const screen = toScreen(point);
     const isSelected = props.selected?.kind === 'node' && props.selected.id === node.id;
     const hasLink = node.linkedMap !== null;
+    const placement = node.placements.find((candidate) => candidate.variantId === variant.id && candidate.isPresent);
+    const label = placement?.labelOverride || node.name;
+    const settlement = settlementAt(point);
+    // Штамп уже изображает поселение: иконку не рисуем, подпись оставляем.
+    if (settlement) {
+      if (label) {
+        drawPlaceLabel(context, screen, settlement.width * (props.viewport.scale || 1), label, 12, hasLink);
+      }
+
+      continue;
+    }
     const glyph = mapNodeIconService.getGlyph(node.icon);
     if (glyph) {
       drawNodeIcon(context, screen, glyph, isSelected, hasLink);
     } else {
       drawNodeDot(context, screen, isSelected, hasLink);
     }
-    const placement = node.placements.find((candidate) => candidate.variantId === variant.id && candidate.isPresent);
-    const label = placement?.labelOverride || node.name;
     if (label) {
       const offset = glyph ? MAP_CANVAS_CONFIG.nodeIconSize / 2 + 3 : MAP_CANVAS_CONFIG.nodeRadius + 4;
       context.font = '12px Roboto, sans-serif';
-      context.fillStyle = '#263238';
-      context.textBaseline = 'middle';
-      context.fillText(label, screen.x + offset, screen.y);
+      context.textAlign = 'start';
+      const width = context.measureText(label).width;
+      if (reserveLabel({ x: screen.x + offset, y: screen.y - 7, width, height: 14 })) {
+        context.fillStyle = '#263238';
+        context.textBaseline = 'middle';
+        context.fillText(label, screen.x + offset, screen.y);
+      }
     }
   }
 }
@@ -1520,26 +1590,31 @@ function drawPlaces(context: CanvasRenderingContext2D, dpr: number): void {
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   for (const { area, node, geometry } of entries) {
-    const center = toScreen(mapGeometryService.polygonCentroid(geometry.path));
+    const centroid = mapGeometryService.polygonCentroid(geometry.path);
+    const center = toScreen(centroid);
     if (center.x < -160 || center.y < -160 || center.x > width + 160 || center.y > height + 160) continue;
     const worldExtent = Math.max(geometry.maxX - geometry.minX, geometry.maxY - geometry.minY);
     const kind = placeKindOfIcon(node.icon);
     const info = MAP_PLACE_SYMBOL[kind];
-    const symbolWidth = placeSymbolWidth(kind, worldExtent * scale);
+    const settlement = settlementAt(centroid);
+    const symbolWidth = settlement === null ? placeSymbolWidth(kind, worldExtent * scale) : settlement.width * scale;
     const linked = node.linkedMap !== null;
     const label = (node.name || area.label).trim();
-    if (placeLodOf(worldExtent * scale) === 'dot') {
-      drawPlaceDot(context, center);
-    } else {
-      mapPlaceSymbolPainter.paint(context, center, {
-        kind,
-        seed: area.id,
-        width: symbolWidth,
-        dpr,
-        lod: placeLodOf(worldExtent * scale) === 'silhouette' ? 'silhouette' : 'full',
-      });
-      if (props.selected?.kind === 'area' && props.selected.id === area.id) {
-        drawPlaceSelection(context, center, symbolWidth);
+    // На регионе штамп заменяет процедурный знак; без штампа знак остаётся.
+    if (settlement === null) {
+      if (placeLodOf(worldExtent * scale) === 'dot') {
+        drawPlaceDot(context, center);
+      } else {
+        mapPlaceSymbolPainter.paint(context, center, {
+          kind,
+          seed: area.id,
+          width: symbolWidth,
+          dpr,
+          lod: placeLodOf(worldExtent * scale) === 'silhouette' ? 'silhouette' : 'full',
+        });
+        if (props.selected?.kind === 'area' && props.selected.id === area.id) {
+          drawPlaceSelection(context, center, symbolWidth);
+        }
       }
     }
     if (label !== '') {
@@ -1575,7 +1650,10 @@ function drawPlaceLabel(
   const x = center.x + symbolWidth * 0.5 + 4;
   const y = center.y + symbolWidth * 0.04;
   context.textAlign = 'start';
+  context.textBaseline = 'middle';
   context.font = `600 ${size}px Roboto, sans-serif`;
+  const width = context.measureText(label).width;
+  if (!reserveLabel({ x, y: y - size * 0.6, width, height: size * 1.2 })) return;
   context.lineWidth = 2.5;
   context.strokeStyle = 'rgba(255, 255, 255, 0.88)';
   context.fillStyle = '#263238';
@@ -1583,7 +1661,6 @@ function drawPlaceLabel(
   context.fillText(label, x, y);
   if (!linked) return;
   // Ссылка на карту города — пунктир под подписью, а не кольцо поверх знака.
-  const width = context.measureText(label).width;
   context.save();
   context.setLineDash([2, 2]);
   context.lineWidth = 1;
