@@ -82,7 +82,7 @@ describe('MapDecorService', () => {
 
   it('mixes symbols by their shares in a set', () => {
     const points = service.layout(8, square, decor({ set: 'mixed', density: 30, jitter: 90 }));
-    const counts = { grass: 0, tree: 0, pine: 0, field: 0, stump: 0, dead: 0 };
+    const counts = { grass: 0, tree: 0, pine: 0, field: 0, stump: 0, dead: 0, house: 0 };
     for (const point of points) {
       counts[point.kind] += 1;
     }
@@ -99,6 +99,16 @@ describe('MapDecorService', () => {
     const trees = service.layout(9, square, { set: 'tree' });
 
     expect(grass.length).toBeGreaterThan(trees.length);
+  });
+
+  it('раскладывает городскую застройку внутрь пятна', () => {
+    const points = service.layout(12, square, { set: 'city' });
+
+    expect(points.length).toBeGreaterThan(100);
+    for (const point of points) {
+      expect(point.kind).toBe('house');
+      expect(geometry.pointInPolygon([point.x, point.y], square)).toBe(true);
+    }
   });
 
   it('clamps out-of-range settings instead of failing', () => {

@@ -1,8 +1,9 @@
 /** Набор символов декора области. */
-export type MapDecorSet = 'grass' | 'tree' | 'pine' | 'field' | 'meadow' | 'mixed' | 'thicket' | 'felling' | 'burnt';
+export type MapDecorSet =
+  'grass' | 'tree' | 'pine' | 'field' | 'meadow' | 'mixed' | 'thicket' | 'felling' | 'burnt' | 'city';
 
 /** Одиночный символ, из которого собраны наборы. */
-export type MapDecorSymbol = 'grass' | 'tree' | 'pine' | 'field' | 'stump' | 'dead';
+export type MapDecorSymbol = 'grass' | 'tree' | 'pine' | 'field' | 'stump' | 'dead' | 'house';
 
 /** Визуальный декор области; пусто — без декора. */
 export interface MapAreaDecor {

@@ -2,6 +2,8 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import type { MapAreaEdit } from '@/modules/Roleplay/Map/Dto/MapAreaEdit';
+import type { MapCityDefaults } from '@/modules/Roleplay/Map/Dto/MapCityDefaults';
+import type { MapCityOptions } from '@/modules/Roleplay/Map/Dto/MapCityOptions';
 import type { MapHit } from '@/modules/Roleplay/Map/Dto/MapHit';
 import type { MapLineEdit } from '@/modules/Roleplay/Map/Dto/MapLineEdit';
 import type { MapLineDecor } from '@/modules/Roleplay/Map/Dto/MapLineDecor';
@@ -19,7 +21,7 @@ import { useMapDraft } from '@/modules/Roleplay/Map/Composables/useMapDraft';
 import { useMapEditor } from '@/modules/Roleplay/Map/Composables/useMapEditor';
 import { useMapRecognition } from '@/modules/Roleplay/Map/Composables/useMapRecognition';
 import { useMapRoute } from '@/modules/Roleplay/Map/Composables/useMapRoute';
-import { mapGeometryService } from '@/modules/Roleplay/Map/init';
+import { mapCityStampService, mapGeometryService } from '@/modules/Roleplay/Map/init';
 import MapCanvas from '@/modules/Roleplay/Map/Component/Map/MapCanvas.vue';
 import MapToolbar from '@/modules/Roleplay/Map/Component/Map/MapToolbar.vue';
 import MapSidebar from '@/modules/Roleplay/Map/Component/Map/MapSidebar.vue';
@@ -32,6 +34,7 @@ import MapGroupDialog from '@/modules/Roleplay/Map/Component/Map/MapGroupDialog.
 import MapLineDialog from '@/modules/Roleplay/Map/Component/Map/MapLineDialog.vue';
 import MapVariantDialog from '@/modules/Roleplay/Map/Component/Map/MapVariantDialog.vue';
 import MapCalibrationDialog from '@/modules/Roleplay/Map/Component/Map/MapCalibrationDialog.vue';
+import MapCityDialog from '@/modules/Roleplay/Map/Component/Map/MapCityDialog.vue';
 import MapSettingsDialog from '@/modules/Roleplay/Map/Component/Map/MapSettingsDialog.vue';
 import { MAP_FILL_OPACITY } from '@/modules/Roleplay/Map/Constant/Map/MAP_FILL_OPACITY';
 import { useMapBreadcrumbsStore } from '@/modules/Roleplay/Map/Store/mapBreadcrumbs';
@@ -67,6 +70,12 @@ const calibrationPixels = ref(0);
 const settingsOpen = ref(false);
 const conflictOpen = ref(false);
 const helpOpen = ref(false);
+const cityOpen = ref(false);
+const cityPoint = ref<MapPoint | null>(null);
+const cityNodeId = ref<number | null>(null);
+const cityName = ref('');
+const cityIcon = ref('mdi-city');
+const cityDefaults = ref<MapCityDefaults>(mapCityStampService.defaults('mdi-city'));
 /** Показывать подписи всех областей; по умолчанию только крупные. */
 const showAreaLabels = ref(false);
 const notice = ref<string | null>(null);
@@ -92,6 +101,7 @@ const editor = useMapEditor({
     pendingPoint.value = point;
     nodeOpen.value = true;
   },
+  onCreateCity: (point) => openCityStamp(point),
   onCreateArea: (path) => {
     areaTargetId.value = null;
     pendingPath.value = path;
@@ -131,6 +141,12 @@ watch(
 );
 
 const nodeTarget = computed(() => draft.value?.nodes.find((node) => node.id === nodeTargetId.value) ?? null);
+const nodeTargetHasArea = computed(() => {
+  const target = nodeTarget.value;
+  if (!target) return false;
+
+  return (draft.value?.areas ?? []).some((area) => area.nodeId === target.id);
+});
 const areaTarget = computed(() => draft.value?.areas.find((area) => area.id === areaTargetId.value) ?? null);
 
 const groupOpen = ref(false);
@@ -338,6 +354,98 @@ function submitNode(edit: MapNodeEdit): void {
   }
   nodeOpen.value = false;
   pendingPoint.value = null;
+}
+
+/** Переход из карточки точки в штамп города без сохранения правок точки. */
+function makeCityFromDialog(nodeId: number): void {
+  nodeOpen.value = false;
+  openCityFromNode(nodeId);
+}
+
+/** Открывает штамп города из инструмента «Город». */
+function openCityStamp(point: MapPoint): void {
+  cityPoint.value = point;
+  cityNodeId.value = null;
+  cityName.value = '';
+  cityIcon.value = 'mdi-city';
+  cityDefaults.value = mapCityStampService.defaults(cityIcon.value);
+  cityOpen.value = true;
+}
+
+/** «Сделать городом»: переиспользует узел, сохраняя ссылку и описание. */
+function openCityFromNode(nodeId: number): void {
+  if (!editing.value) return;
+  const node = draft.value?.nodes.find((candidate) => candidate.id === nodeId);
+  const currentVariantId = variant.value?.id;
+  if (!node || currentVariantId === undefined) return;
+  const placement = node.placements.find(
+    (candidate) => candidate.variantId === currentVariantId && candidate.isPresent,
+  );
+  if (!placement) return;
+  cityPoint.value = [placement.x, placement.y];
+  cityNodeId.value = node.id;
+  cityName.value = node.name;
+  cityIcon.value = node.icon || 'mdi-city';
+  cityDefaults.value = mapCityStampService.defaults(cityIcon.value);
+  cityOpen.value = true;
+}
+
+/** Ставит город: узел, области и группа одним шагом истории. */
+function applyCityStamp(options: MapCityOptions): void {
+  const currentVariant = variant.value;
+  const center = cityPoint.value;
+  if (!currentVariant || !center) return;
+  draftState.beginHistory();
+  try {
+    let nodeId = cityNodeId.value;
+    if (nodeId === null) {
+      nodeId = draftState.addNode(placeEdit(options), currentVariant.id, center);
+    } else {
+      const node = draft.value?.nodes.find((candidate) => candidate.id === nodeId) ?? null;
+      if (node === null) {
+        nodeId = draftState.addNode(placeEdit(options), currentVariant.id, center);
+      } else {
+        draftState.updateNode(nodeId, {
+          name: options.name,
+          shortInfo: node.shortInfo,
+          publicInfo: node.publicInfo ?? '',
+          gmInfo: node.gmInfo ?? '',
+          linkedMapId: node.linkedMapId,
+          linkedMap: node.linkedMap,
+          icon: options.icon,
+        });
+      }
+    }
+    const built = mapCityStampService.build({ ...options, center, nodeId });
+    const ids = draftState.addAreas(built, currentVariant.id);
+    const footprintIndex = built.findIndex((item) => item.edit.nodeId !== null);
+    const footprintId = footprintIndex >= 0 ? ids[footprintIndex] : undefined;
+    if (ids.length > 0) {
+      const groupId = draftState.addGroup(options.name);
+      if (groupId !== 0) {
+        for (const id of ids) draftState.setAreaGroup(id, groupId);
+      }
+    }
+    if (footprintId !== undefined) selected.value = { kind: 'area', id: footprintId };
+  } finally {
+    draftState.endHistory();
+  }
+  cityOpen.value = false;
+  cityPoint.value = null;
+  cityNodeId.value = null;
+  editor.setTool('view');
+}
+
+function placeEdit(options: MapCityOptions): MapNodeEdit {
+  return {
+    name: options.name,
+    shortInfo: '',
+    publicInfo: '',
+    gmInfo: '',
+    linkedMapId: null,
+    linkedMap: null,
+    icon: options.icon,
+  };
 }
 
 function submitArea(edit: MapAreaEdit): void {
@@ -912,6 +1020,7 @@ onUnmounted(() => {
           :map="draft"
           :selected="selected"
           :active-index="activeLineIndex"
+          :editing="editing"
           @edit="editHit"
           @remove="removeHit"
           @branch="branchLine"
@@ -923,6 +1032,7 @@ onUnmounted(() => {
           @lower="moveSelected(-1)"
           @close="selectHit(null)"
           @open-linked-map="openLinkedMap"
+          @make-city="openCityFromNode"
         />
         <v-alert v-else-if="mode !== 'edit' && !loading" type="info" variant="tonal" class="mt-3">
           Выберите место, объект, поверхность или ленту на карте.
@@ -935,8 +1045,10 @@ onUnmounted(() => {
       :node="nodeTarget"
       :map-options="mapOptions"
       :submitting="saving"
+      :can-make-city="nodeTarget !== null && !nodeTargetHasArea"
       @submit="submitNode"
       @remove="removeNode"
+      @make-city="makeCityFromDialog"
     />
 
     <MapAreaDialog
@@ -949,6 +1061,15 @@ onUnmounted(() => {
       :submitting="saving"
       @submit="submitArea"
       @remove="removeArea"
+    />
+
+    <MapCityDialog
+      v-model:open="cityOpen"
+      :name="cityName"
+      :icon="cityIcon"
+      :defaults="cityDefaults"
+      :submitting="saving"
+      @submit="applyCityStamp"
     />
 
     <MapGroupDialog

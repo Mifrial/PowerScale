@@ -15,7 +15,7 @@ final class MapDecor
     /**
      * Наборы символов.
      */
-    public const SETS = ['grass', 'tree', 'pine', 'field', 'meadow', 'mixed', 'thicket', 'felling', 'burnt'];
+    public const SETS = ['grass', 'tree', 'pine', 'field', 'meadow', 'mixed', 'thicket', 'felling', 'burnt', 'city'];
 
     /**
      * Максимальная плотность: символов на 10 000 px².

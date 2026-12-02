@@ -1,1 +1,1 @@
-export type MapToolMode = 'view' | 'node' | 'area' | 'rect' | 'line' | 'ruler' | 'calibrate' | 'recognize';
+export type MapToolMode = 'view' | 'node' | 'city' | 'area' | 'rect' | 'line' | 'ruler' | 'calibrate' | 'recognize';

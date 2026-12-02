@@ -69,6 +69,7 @@ function setup(editing: boolean) {
     editing: ref(editing),
     onOpenNode: () => {},
     onCreateNode: () => {},
+    onCreateCity: () => {},
     onCreateArea: () => {},
     onCreateRect: () => {},
     onCreateLine: () => {},

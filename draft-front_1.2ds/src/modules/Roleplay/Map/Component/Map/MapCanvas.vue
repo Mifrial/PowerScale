@@ -9,6 +9,7 @@ import type { MapAreaShape } from '@/modules/Roleplay/Map/Dto/MapAreaShape';
 import type { MapHandle } from '@/modules/Roleplay/Map/Dto/MapHandle';
 import type { MapHit } from '@/modules/Roleplay/Map/Dto/MapHit';
 import type { MapLine } from '@/modules/Roleplay/Map/Dto/MapLine';
+import type { MapNode } from '@/modules/Roleplay/Map/Dto/MapNode';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapRoute } from '@/modules/Roleplay/Map/Dto/MapRoute';
 import type { MapSize } from '@/modules/Roleplay/Map/Dto/MapSize';
@@ -19,6 +20,8 @@ import type { RibbonEdges, RibbonLayout } from '@/modules/Roleplay/Map/Service/M
 import type { MapDecorPoint } from '@/modules/Roleplay/Map/Service/MapDecorService';
 import { MAP_CANVAS_CONFIG } from '@/modules/Roleplay/Map/Constant/Canvas/MAP_CANVAS_CONFIG';
 import { MAP_AREA_STROKE } from '@/modules/Roleplay/Map/Constant/Map/MAP_AREA_STROKE';
+import { MAP_CITY_DECOR_MIN_SCREEN } from '@/modules/Roleplay/Map/Constant/Map/MAP_DECOR';
+import { MAP_PLACE } from '@/modules/Roleplay/Map/Constant/Map/MAP_PLACE';
 import { MAP_LINE_DEPTH } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_DEPTH';
 import { MAP_RECOGNITION } from '@/modules/Roleplay/Map/Constant/Map/MAP_RECOGNITION';
 import {
@@ -28,6 +31,7 @@ import {
   mapRenderService,
   mapRibbonService,
   mapNodeIconService,
+  mapPlaceLabelService,
 } from '@/modules/Roleplay/Map/init';
 import { getFileApi } from '@/modules/Core/File/init';
 
@@ -124,6 +128,10 @@ let sortedRevision = -1;
 let sortedMap: MapDetail | null = null;
 let nodeIdsCache: Set<number> | null = null;
 let nodeIdsRevision = -1;
+let placeCache: { area: MapArea; node: MapNode; geometry: AreaGeometry }[] = [];
+let placeRevision = -1;
+let placeVariantId: number | null = null;
+let placeMap: MapDetail | null = null;
 const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const flowAvailable = computed(
@@ -325,6 +333,30 @@ const flatShapeOf = (areaId: number): MapPoint[] | null => {
   return area === undefined ? null : (geometryOf(area)?.path ?? null);
 };
 
+/** Области-места с привязанным узлом: кэш на ревизию и вариант. */
+function placeEntries(): { area: MapArea; node: MapNode; geometry: AreaGeometry }[] {
+  const map = rawMap();
+  const variant = rawVariant();
+  if (!map || !variant) return [];
+  if (placeRevision === props.revision && placeVariantId === variant.id && placeMap === map) return placeCache;
+
+  const entries: { area: MapArea; node: MapNode; geometry: AreaGeometry }[] = [];
+  for (const area of map.areas) {
+    if (area.nodeId === null) continue;
+    const node = map.nodes.find((candidate) => candidate.id === area.nodeId);
+    if (!node) continue;
+    const geometry = geometryOf(area);
+    if (geometry === null) continue;
+    entries.push({ area, node, geometry });
+  }
+  placeCache = entries;
+  placeRevision = props.revision;
+  placeVariantId = variant.id;
+  placeMap = map;
+
+  return placeCache;
+}
+
 interface WorldRect {
   minX: number;
   minY: number;
@@ -492,6 +524,7 @@ function draw(timestamp = performance.now()): void {
     }
   }
   drawNodes(context);
+  drawPlaces(context);
   drawEditorHandles(context);
   drawDraft(context);
 }
@@ -614,9 +647,12 @@ function paintStaticLayer(width: number, height: number, dpr: number): void {
   // Декор ложится поверх лент: крона у берега свисает над водой и дорогой,
   // а не обрезается их краем. Объекты рисуются позже и перекрывают декор.
   const hasSurfaceDecor = sortedAreas('surface').some((area) => area.decor?.set);
+  const hasObjectDecor = sortedAreas('object').some((area) => area.decor?.set);
   drawDecor(context, 'surface', width, height, dpr, hasSurfaceDecor ? decorBlockers(objectEntries) : []);
   drawAreaEntries(context, objectEntries);
-  drawDecor(context, 'object', width, height, dpr, []);
+  // Городские дома не садятся на стены и башни: объекты без своего декора
+  // работают для декора преградой, как дороги для травы.
+  drawDecor(context, 'object', width, height, dpr, hasObjectDecor ? objectDecorBlockers(objectEntries) : []);
   drawRoute(context);
   context.restore();
 }
@@ -814,6 +850,14 @@ function drawDecor(
     if (!area.decor?.set) continue;
     const entry = geometryEntryOf(area);
     if (!entry || !intersects(entry.geometry, rect, margin)) continue;
+    // На обзорном масштабе сотни домов схлопываются в тёмное пятно: оставляем
+    // только заливку пятна, застройка появляется при приближении.
+    if (area.decor.set === 'city') {
+      const screenExtent =
+        Math.max(entry.geometry.maxX - entry.geometry.minX, entry.geometry.maxY - entry.geometry.minY) *
+        (props.viewport.scale || 1);
+      if (screenExtent < MAP_CITY_DECOR_MIN_SCREEN) continue;
+    }
     let layout = entry.decorRef === area.decor ? entry.decorPoints : undefined;
     if (layout === undefined) {
       layout = mapDecorService.layout(area.id, entry.geometry.path, area.decor);
@@ -876,6 +920,17 @@ function decorBlockers(objectEntries: RenderEntry[]): DecorBlocker[] {
     if (band.length >= 3) blockers.push(makeBlocker(band, false));
   }
   for (const entry of objectEntries) blockers.push(entry.blocker);
+
+  return blockers;
+}
+
+/** Преграды для декора объектов: стены, башни и прочие объекты без своего декора. */
+function objectDecorBlockers(objectEntries: RenderEntry[]): DecorBlocker[] {
+  const blockers: DecorBlocker[] = [];
+  for (const entry of objectEntries) {
+    if (entry.area.decor?.set) continue;
+    blockers.push(entry.blocker);
+  }
 
   return blockers;
 }
@@ -1353,6 +1408,8 @@ function drawAreaLabels(context: CanvasRenderingContext2D): void {
   const scale = props.viewport.scale || 1;
   for (const area of map.areas) {
     if (area.id === live) continue;
+    // Подпись места живёт вместе с иконкой в drawPlaces: здесь только области.
+    if (area.nodeId !== null) continue;
     const label = area.label.trim();
     if (label === '') continue;
     const geometry = geometryOf(area);
@@ -1399,6 +1456,41 @@ function drawNodes(context: CanvasRenderingContext2D): void {
       context.fillText(label, screen.x + offset, screen.y);
     }
   }
+}
+
+/**
+ * Места: пятно уже нарисовано в статичном слое, здесь только иконка типа и
+ * подпись в центроиде. Подпись масштабируется по мировому размеру пятна.
+ */
+function drawPlaces(context: CanvasRenderingContext2D): void {
+  const entries = placeEntries();
+  if (entries.length === 0) return;
+  const width = lastSize.width;
+  const height = lastSize.height;
+  context.save();
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  for (const { area, node, geometry } of entries) {
+    const point = toScreen(mapGeometryService.polygonCentroid(geometry.path));
+    if (point.x < -120 || point.y < -120 || point.x > width + 120 || point.y > height + 120) continue;
+    const label = (node.name || area.label).trim();
+    const extent = Math.max(geometry.maxX - geometry.minX, geometry.maxY - geometry.minY);
+    const size = mapPlaceLabelService.labelSize(extent);
+    const glyph = mapNodeIconService.getGlyph(node.icon);
+    if (glyph) {
+      drawNodeIcon(context, { x: point.x, y: point.y - MAP_PLACE.iconOffset }, glyph, false, node.linkedMap !== null);
+    }
+    if (label !== '') {
+      const y = glyph ? point.y + MAP_PLACE.labelOffset : point.y;
+      context.font = `${size >= 14 ? 600 : 500} ${size}px Roboto, sans-serif`;
+      context.lineWidth = 3;
+      context.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      context.fillStyle = '#263238';
+      context.strokeText(label, point.x, y);
+      context.fillText(label, point.x, y);
+    }
+  }
+  context.restore();
 }
 
 /** Обычный маркер узла; ссылка на другую карту добавляет акцентное кольцо. */

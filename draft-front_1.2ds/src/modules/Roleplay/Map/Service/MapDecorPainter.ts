@@ -6,7 +6,7 @@ import { mixHex } from '@/modules/Roleplay/Map/Utils/color';
 const TAU = Math.PI * 2;
 
 /** Трава, жнивьё и пни — плоские символы, рисуются пачками под деревьями. */
-const FLAT_ORDER: MapDecorSymbol[] = ['field', 'grass', 'stump'];
+const FLAT_ORDER: MapDecorSymbol[] = ['field', 'grass', 'stump', 'house'];
 
 const TREE_TRUNK = mixHex('#7a5a3c', '#2c211a', 0.45);
 const TREE_DEPTHS = [0.28, 0.42, 0.56, 0.7];
@@ -50,6 +50,8 @@ export class MapDecorPainter {
         this.grass(context, layer);
       } else if (kind === 'field') {
         this.field(context, layer);
+      } else if (kind === 'house') {
+        this.houses(context, layer);
       } else {
         this.stump(context, layer);
       }
@@ -156,6 +158,49 @@ export class MapDecorPainter {
       }
       context.stroke();
     });
+  }
+
+  /** Дома: плоские прямоугольники с коньком, пачками по тону. */
+  private houses(context: CanvasRenderingContext2D, options: MapDecorPaintOptions): void {
+    const tones = [0.3, 0.44, 0.58];
+    for (let tone = 0; tone < tones.length; tone += 1) {
+      context.fillStyle = mixHex(options.color, '#33251b', tones[tone]);
+      context.beginPath();
+      let any = false;
+      for (const point of options.points) {
+        if (point.variant % tones.length !== tone) continue;
+        const unit = this.unit(options, point);
+        const halfWidth = unit * 0.46;
+        const halfHeight = unit * 0.3;
+        const cos = Math.cos(point.angle);
+        const sin = Math.sin(point.angle);
+        for (let corner = 0; corner < 4; corner += 1) {
+          const localX = (corner === 1 || corner === 2 ? 1 : -1) * halfWidth;
+          const localY = (corner >= 2 ? 1 : -1) * halfHeight;
+          const x = point.x + localX * cos - localY * sin;
+          const y = point.y + localX * sin + localY * cos;
+          if (corner === 0) context.moveTo(x, y);
+          else context.lineTo(x, y);
+        }
+        context.closePath();
+        any = true;
+      }
+      if (any) context.fill();
+    }
+
+    // Конёк чуть светлее крыши: на крупном зуме дома не выглядят плиткой.
+    context.strokeStyle = mixHex(options.color, '#f4e9d4', 0.35);
+    context.lineWidth = Math.max(0.25, this.unit(options, options.points[0]) * 0.05);
+    context.beginPath();
+    for (const point of options.points) {
+      const unit = this.unit(options, point);
+      const half = unit * 0.34;
+      const cos = Math.cos(point.angle);
+      const sin = Math.sin(point.angle);
+      context.moveTo(point.x - half * cos, point.y - half * sin);
+      context.lineTo(point.x + half * cos, point.y + half * sin);
+    }
+    context.stroke();
   }
 
   private stump(context: CanvasRenderingContext2D, options: MapDecorPaintOptions): void {

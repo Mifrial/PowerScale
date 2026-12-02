@@ -8,6 +8,8 @@ const props = defineProps<{
   map: MapDetail;
   selected: MapHit | null;
   activeIndex: number | null;
+  /** Открыт редактор: действие меняет черновик. */
+  editing: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -22,6 +24,7 @@ const emit = defineEmits<{
   lower: [];
   close: [];
   openLinkedMap: [mapId: number];
+  makeCity: [nodeId: number];
 }>();
 
 const node = computed(() =>
@@ -44,6 +47,14 @@ const linkedNode = computed(() =>
 
 /** Узел, к которому относится выбранный объект: сама точка или место области. */
 const placeNode = computed(() => node.value ?? linkedNode.value);
+
+/** У выбранной точки ещё нет площадного места — можно сделать её городом. */
+const nodeHasArea = computed(() => {
+  const target = node.value;
+  if (!target) return false;
+
+  return props.map.areas.some((item) => item.nodeId === target.id);
+});
 
 /** Видимая цель ссылки выбранного места. */
 const linkedMap = computed(() => placeNode.value?.linkedMap ?? null);
@@ -114,6 +125,10 @@ function edit(): void {
 
 function remove(): void {
   if (props.selected) emit('remove', props.selected);
+}
+
+function makeCity(): void {
+  if (node.value) emit('makeCity', node.value.id);
 }
 </script>
 
@@ -243,6 +258,15 @@ function remove(): void {
         <v-btn size="small" variant="text" prepend-icon="mdi-arrow-up" @click="emit('raise')">Выше</v-btn>
         <v-btn size="small" variant="text" prepend-icon="mdi-arrow-down" @click="emit('lower')">Ниже</v-btn>
       </template>
+      <v-btn
+        v-if="node && !nodeHasArea && props.editing"
+        size="small"
+        variant="text"
+        prepend-icon="mdi-city"
+        @click="makeCity"
+      >
+        Сделать городом
+      </v-btn>
       <v-btn size="small" variant="text" prepend-icon="mdi-pencil-outline" @click="edit">Изменить</v-btn>
       <v-spacer />
       <v-btn size="small" color="error" variant="text" prepend-icon="mdi-delete-outline" @click="remove">Удалить</v-btn>

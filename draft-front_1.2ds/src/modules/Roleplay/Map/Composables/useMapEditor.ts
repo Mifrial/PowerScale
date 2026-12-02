@@ -43,6 +43,7 @@ export function useMapEditor(params: {
   editing: Ref<boolean>;
   onOpenNode: (nodeId: number) => void;
   onCreateNode: (point: MapPoint) => void;
+  onCreateCity: (point: MapPoint) => void;
   onCreateArea: (path: MapPoint[]) => void;
   onCreateRect: (path: MapPoint[]) => void;
   onCreateLine: (points: MapPoint[]) => void;
@@ -154,6 +155,7 @@ export function useMapEditor(params: {
     // В просмотре объекты не тянутся: курсор всегда намекает на панораму.
     if (tool.value === 'view' && !params.editing.value) return 'grab';
     if (tool.value === 'node') return 'copy';
+    if (tool.value === 'city') return 'crosshair';
     if (tool.value === 'area' || tool.value === 'rect' || tool.value === 'line' || tool.value === 'calibrate') {
       return 'crosshair';
     }
@@ -198,6 +200,7 @@ export function useMapEditor(params: {
     }
 
     if (tool.value === 'node') return 'Клик — новая точка; тяните точку — перенос';
+    if (tool.value === 'city') return 'Клик — место города; дальше параметры стен и застройки';
     if (tool.value === 'area') {
       return draftArea.value.length === 0
         ? 'Полигон: кликните первую вершину'
@@ -1059,6 +1062,12 @@ export function useMapEditor(params: {
       } else {
         params.onCreateNode(snap(point));
       }
+
+      return;
+    }
+
+    if (tool.value === 'city') {
+      params.onCreateCity(snap(point));
 
       return;
     }

@@ -26,7 +26,11 @@ export const MAP_DECOR_SYMBOL_SIZE: Record<MapDecorSymbol, number> = {
   field: 13,
   stump: 12,
   dead: 28,
+  house: 7,
 };
+
+/** Экранный размер пятна, ниже которого городская застройка не рисуется. */
+export const MAP_CITY_DECOR_MIN_SCREEN = 30;
 
 /** Наборы: одиночные символы и типовые смеси. */
 export const MAP_DECOR_SETS: Record<MapDecorSet, MapDecorSetInfo> = {
@@ -108,6 +112,13 @@ export const MAP_DECOR_SETS: Record<MapDecorSet, MapDecorSetInfo> = {
     ],
     density: 16,
     jitter: 90,
+    scale: 100,
+  },
+  city: {
+    title: 'Застройка',
+    layers: [{ symbol: 'house', share: 1 }],
+    density: 150,
+    jitter: 22,
     scale: 100,
   },
 };

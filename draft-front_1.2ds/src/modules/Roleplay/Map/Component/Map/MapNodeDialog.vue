@@ -12,11 +12,14 @@ const props = defineProps<{
   node: MapNode | null;
   mapOptions: MapSummary[];
   submitting: boolean;
+  /** Можно превратить точку в площадное место. */
+  canMakeCity: boolean;
 }>();
 
 const emit = defineEmits<{
   submit: [edit: MapNodeEdit];
   remove: [nodeId: number];
+  makeCity: [nodeId: number];
 }>();
 
 const canSubmit = computed(() => form.name.trim() !== '');
@@ -75,6 +78,10 @@ function getSelectedLink(): MapLinkTarget | null {
 
 function remove(): void {
   if (props.node) emit('remove', props.node.id);
+}
+
+function makeCity(): void {
+  if (props.node) emit('makeCity', props.node.id);
 }
 </script>
 
@@ -153,6 +160,15 @@ function remove(): void {
           @click="remove"
         >
           Удалить
+        </v-btn>
+        <v-btn
+          v-if="props.node && props.canMakeCity"
+          variant="text"
+          :disabled="props.submitting"
+          prepend-icon="mdi-city"
+          @click="makeCity"
+        >
+          Сделать городом
         </v-btn>
         <v-spacer />
         <v-btn variant="text" :disabled="props.submitting" @click="open = false">Отмена</v-btn>
