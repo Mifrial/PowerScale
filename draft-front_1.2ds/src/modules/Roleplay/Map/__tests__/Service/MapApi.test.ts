@@ -41,6 +41,7 @@ const snapshot: MapSnapshot = {
   areas: [],
   groups: [],
   lines: [],
+  symbols: [],
 };
 
 describe('MapApi', () => {

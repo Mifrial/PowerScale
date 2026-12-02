@@ -46,6 +46,7 @@ function detail(): MapDetail {
     areas: [],
     groups: [],
     lines: [],
+    symbols: [],
   };
 }
 

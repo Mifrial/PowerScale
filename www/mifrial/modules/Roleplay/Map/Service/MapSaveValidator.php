@@ -57,14 +57,20 @@ final class MapSaveValidator
         $this->linkValidator->validate($actor, $mapId, $nodes);
         $groups = $this->graphValidator->groups($payload);
 
-        return $this->mapFields($payload) + [
+        $data = $this->mapFields($payload) + [
             'variants' => $variants,
             'nodes' => $nodes,
             'groups' => $groups,
             'areas' => $this->graphValidator->areas($payload, $variants, $nodes, $groups),
             'lines' => $this->graphValidator->lines($payload, $variants),
-            'symbols' => $this->symbolValidator->symbols($payload, $actor),
         ];
+        // Раздел штампов необязателен: без него снимок их не трогает, чтобы
+        // старый клиент не стёр уже расставленное.
+        if (array_key_exists('symbols', $payload)) {
+            $data['symbols'] = $this->symbolValidator->symbols($payload, $actor);
+        }
+
+        return $data;
     }
 
     /**

@@ -1,0 +1,32 @@
+import type { MapSymbolMirror } from '@/modules/Roleplay/Map/Enum/MapSymbolMirror';
+
+/** Данные потребителя из `asset_item.meta`. */
+export interface MapSymbolMeta {
+  code?: string;
+  kind?: string;
+  /** Мировая высота при масштабе 100 %, px. */
+  size?: number;
+  /** Зеркало, зашитое в ассет при подготовке. */
+  mirror?: MapSymbolMirror;
+  /** Рисовать ли контактную тень. */
+  shadow?: boolean;
+  [key: string]: unknown;
+}
+
+/** Штамп на карте: сам ассет и его место. */
+export interface MapSymbol {
+  id: number;
+  assetId: number;
+  /** Адрес картинки; null, если файл пропал. */
+  assetPublicId: string | null;
+  assetMeta: MapSymbolMeta;
+  /** Мировые координаты точки основания. */
+  x: number;
+  y: number;
+  /** Масштаб, %. */
+  scale: number;
+  /** Поворот, градусы. */
+  rotation: number;
+  mirror: MapSymbolMirror;
+  sortOrder: number;
+}

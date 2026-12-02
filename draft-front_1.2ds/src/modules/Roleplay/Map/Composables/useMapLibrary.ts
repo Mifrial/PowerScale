@@ -225,5 +225,6 @@ function emptySnapshot(meta: MapMeta): MapSnapshot {
     areas: [],
     groups: [],
     lines: [],
+    symbols: [],
   };
 }

@@ -36,6 +36,7 @@ import {
   mapRibbonService,
   mapNodeIconService,
   mapPlaceSymbolPainter,
+  mapSymbolPainter,
 } from '@/modules/Roleplay/Map/init';
 import { getFileApi } from '@/modules/Core/File/init';
 
@@ -654,6 +655,11 @@ function paintStaticLayer(width: number, height: number, dpr: number): void {
   drawDecor(context, 'surface', width, height, dpr, hasSurfaceDecor ? decorBlockers(objectEntries) : []);
   drawAreaEntries(context, objectEntries);
   drawDecor(context, 'object', width, height, dpr, []);
+  // Штампы поверх областей и декора: город закрывает деревья под стеной,
+  // а роща у подножия горы — её склон. Порядок внутри painter'а — по Y.
+  mapSymbolPainter.paint(context, renderMap?.symbols ?? [], {
+    onImageLoad: () => invalidateStatic(),
+  });
   drawRoute(context);
   context.restore();
 }

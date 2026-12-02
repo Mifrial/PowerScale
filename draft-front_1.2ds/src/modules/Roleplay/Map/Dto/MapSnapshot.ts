@@ -2,6 +2,7 @@ import type { MapArea } from '@/modules/Roleplay/Map/Dto/MapArea';
 import type { MapAreaGroup } from '@/modules/Roleplay/Map/Dto/MapAreaGroup';
 import type { MapLine } from '@/modules/Roleplay/Map/Dto/MapLine';
 import type { MapNode } from '@/modules/Roleplay/Map/Dto/MapNode';
+import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapSaveVariant } from '@/modules/Roleplay/Map/Dto/MapSaveVariant';
 import type { MapVisibility } from '@/modules/Roleplay/Map/Enum/MapVisibility';
 
@@ -17,4 +18,5 @@ export interface MapSnapshot {
   areas: MapArea[];
   groups: MapAreaGroup[];
   lines: MapLine[];
+  symbols: MapSymbol[];
 }

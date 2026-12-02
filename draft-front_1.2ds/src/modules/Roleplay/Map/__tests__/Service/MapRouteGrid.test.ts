@@ -36,6 +36,7 @@ function detail(areas: MapArea[] = [], lines: MapLine[] = []): MapDetail {
     areas,
     groups: [],
     lines,
+    symbols: [],
   };
 }
 

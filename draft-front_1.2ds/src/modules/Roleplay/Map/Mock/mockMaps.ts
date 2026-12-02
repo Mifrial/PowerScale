@@ -285,6 +285,7 @@ const maps: MapDetail[] = [
         sortOrder: 0,
       },
     ],
+    symbols: [],
   },
 ];
 
@@ -549,6 +550,7 @@ export async function mockSaveMap(data: SaveMapData): Promise<MapSaveResult> {
       areas: [],
       groups: [],
       lines: [],
+      symbols: [],
     };
     mapVariants(map, data.map);
     maps.push(map);

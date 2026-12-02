@@ -38,6 +38,7 @@ function detail(overrides: Partial<MapDetail> = {}): MapDetail {
     areas: [],
     groups: [],
     lines: [],
+    symbols: [],
     ...overrides,
   };
 }

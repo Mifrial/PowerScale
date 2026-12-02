@@ -64,7 +64,9 @@ final class MapSaveWriter
         $this->lineWriter->write($variantMap, $data['lines']);
         $this->linkWriter->placements($variantMap, $data['nodes'], $nodeMap);
         $this->linkWriter->shapes($variantMap, $data['areas'], $areaMap);
-        $this->symbolWriter->write($mapId, $data['symbols']);
+        if (isset($data['symbols'])) {
+            $this->symbolWriter->write($mapId, $data['symbols']);
+        }
         $this->touchMap($mapId, $actor, $isNew);
 
         return $mapId;

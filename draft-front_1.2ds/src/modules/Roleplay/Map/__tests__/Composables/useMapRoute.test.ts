@@ -57,6 +57,7 @@ function detail(id = 1): MapDetail {
     ],
     groups: [],
     lines: [],
+    symbols: [],
   };
 }
 

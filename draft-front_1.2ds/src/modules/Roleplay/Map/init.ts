@@ -28,4 +28,5 @@ export { mapHitTestService } from '@/modules/Roleplay/Map/Service/Instance/mapHi
 export { mapRecognitionService } from '@/modules/Roleplay/Map/Service/Instance/mapRecognitionService';
 export { mapNodeIconService } from '@/modules/Roleplay/Map/Service/Instance/mapNodeIconService';
 export { mapPlaceSymbolPainter } from '@/modules/Roleplay/Map/Service/Instance/mapPlaceSymbolPainter';
+export { mapSymbolPainter } from '@/modules/Roleplay/Map/Service/Instance/mapSymbolPainter';
 export { mapCityStampService } from '@/modules/Roleplay/Map/Service/Instance/mapCityStampService';

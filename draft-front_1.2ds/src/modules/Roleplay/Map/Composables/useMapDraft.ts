@@ -18,6 +18,7 @@ import type { MapNodeEdit } from '@/modules/Roleplay/Map/Dto/MapNodeEdit';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapSaveResult } from '@/modules/Roleplay/Map/Dto/MapSaveResult';
 import type { MapSnapshot } from '@/modules/Roleplay/Map/Dto/MapSnapshot';
+import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapVariant } from '@/modules/Roleplay/Map/Dto/MapVariant';
 import type { MapVariantEdit } from '@/modules/Roleplay/Map/Dto/MapVariantEdit';
 import type { MapWarning } from '@/modules/Roleplay/Map/Dto/MapWarning';
@@ -1055,6 +1056,23 @@ function snapshotOf(detail: MapDetail): MapSnapshot {
       }),
     })),
     lines: raw.lines.map((line) => lineForSave(line, boundsFor(bounds, line.variantId))),
+    symbols: raw.symbols.map((symbol) => symbolForSave(symbol)),
+  };
+}
+
+/** Штамп в снимке: только то, что знает сервер. */
+function symbolForSave(symbol: MapSymbol): MapSymbol {
+  return {
+    id: symbol.id,
+    assetId: symbol.assetId,
+    assetPublicId: symbol.assetPublicId,
+    assetMeta: symbol.assetMeta,
+    x: Math.round(symbol.x),
+    y: Math.round(symbol.y),
+    scale: symbol.scale,
+    rotation: symbol.rotation,
+    mirror: symbol.mirror,
+    sortOrder: symbol.sortOrder,
   };
 }
 
