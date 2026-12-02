@@ -39,6 +39,8 @@ export function useMapEditor(params: {
   variant: Ref<MapVariant | null>;
   selected: Ref<MapHit | null>;
   draft: MapDraftApi;
+  /** Открыт ли редактор: в просмотре мышь только выбирает и двигает карту. */
+  editing: Ref<boolean>;
   onOpenNode: (nodeId: number) => void;
   onCreateNode: (point: MapPoint) => void;
   onCreateArea: (path: MapPoint[]) => void;
@@ -149,6 +151,8 @@ export function useMapEditor(params: {
 
   const cursor = computed(() => {
     if (isPanning.value) return 'grabbing';
+    // В просмотре объекты не тянутся: курсор всегда намекает на панораму.
+    if (tool.value === 'view' && !params.editing.value) return 'grab';
     if (tool.value === 'node') return 'copy';
     if (tool.value === 'area' || tool.value === 'rect' || tool.value === 'line' || tool.value === 'calibrate') {
       return 'crosshair';
@@ -177,6 +181,10 @@ export function useMapEditor(params: {
         }
 
         return 'Вершина: тяните; Delete — удалить; двойной клик по сегменту — вставить';
+      }
+
+      if (!params.editing.value) {
+        return 'Клик — выбрать объект; тяните — панорама; колесо — зум';
       }
 
       if (params.selected.value === null) {
@@ -526,7 +534,7 @@ export function useMapEditor(params: {
 
     // Shift+рамка выделяет объекты пачкой: на карте с тысячами домов
     // поштучный клик слишком дорог.
-    if (tool.value === 'view' && shift && button === 0 && params.map.value?.canEdit === true) {
+    if (tool.value === 'view' && shift && button === 0 && params.editing.value) {
       marqueeActive = true;
       marquee.value = { start: point, end: point };
       params.selected.value = null;
@@ -545,6 +553,13 @@ export function useMapEditor(params: {
 
           return;
         }
+      }
+      // В просмотре любое нажатие на карту — начало панорамы: объект под
+      // курсором выбирается кликом после отпускания, но не переносится.
+      if (!params.editing.value) {
+        isPanning.value = true;
+
+        return;
       }
       const editable = params.map.value?.canEdit === true;
       const target = editable ? editTargetAt(point) : null;
@@ -884,7 +899,7 @@ export function useMapEditor(params: {
   }
 
   function onDoubleClick(point: MapPoint): void {
-    if (params.map.value?.canEdit !== true) return;
+    if (!params.editing.value) return;
     if (tool.value === 'view' && insertVertexAt(point)) return;
     finishDraft();
   }

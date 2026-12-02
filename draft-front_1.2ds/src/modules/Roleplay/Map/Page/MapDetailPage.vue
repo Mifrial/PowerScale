@@ -48,6 +48,8 @@ const { catalog, variant, selectedVariantId, selected, loading, error: loadError
 const routeState = useMapRoute({ map: draft, variant });
 
 const mode = ref<MapDetailMode>('view');
+/** Правки доступны только на вкладке редактора: просмотр не двигает объекты. */
+const editing = computed(() => mode.value === 'edit' && canEdit.value);
 const nodeOpen = ref(false);
 const nodeTargetId = ref<number | null>(null);
 const pendingPoint = ref<MapPoint | null>(null);
@@ -83,6 +85,7 @@ const editor = useMapEditor({
   variant,
   selected,
   draft: draftState,
+  editing,
   onOpenNode: (nodeId) => openNode(nodeId),
   onCreateNode: (point) => {
     nodeTargetId.value = null;
@@ -686,6 +689,9 @@ watch(
 watch(mode, (value) => {
   if (value !== 'edit') {
     editor.cancelDraft();
+    // Инструмент рисования остаётся от редактора; в просмотре он превратил бы
+    // клик по карте в новый объект, поэтому возвращаем выбор.
+    if (editor.tool.value !== 'view') editor.setTool('view');
     pendingLineDefaults.value = null;
   }
   if (value !== 'route') routeState.clear();
