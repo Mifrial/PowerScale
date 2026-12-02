@@ -10,9 +10,12 @@ import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { GameSceneMapper } from '@/modules/Roleplay/Game/Service/GameSceneMapper';
 import type { GameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/GameScenePlayRosterService';
 import type { GameSceneSurfaceService } from '@/modules/Roleplay/Game/Service/GameSceneSurfaceService';
+import { SceneUnits } from '@/modules/Roleplay/Scene/init';
 
 /** Проекция игровой сцены в модель общего рендерера и список акторов. */
 export class GameScenePlayModelService {
+  private readonly units = new SceneUnits();
+
   constructor(
     private readonly mapper: GameSceneMapper,
     private readonly roster: GameScenePlayRosterService,
@@ -109,14 +112,13 @@ export class GameScenePlayModelService {
    * Поворот на месте оставляет фигуру в той же точке — отдельный маркер там
    * только перекрыл бы предыдущий. Номер считается по видимым маркерам.
    */
-  waypoints(plan: SceneMovementPlan | null, stepUnits: number): SceneWaypoint[] {
+  waypoints(plan: SceneMovementPlan | null, resolution: number): SceneWaypoint[] {
     if (plan === null) return [];
-    const unit = Math.max(1, stepUnits);
     const list: SceneWaypoint[] = [];
     for (const step of plan.steps) {
       if (step.distanceUnits <= 0) continue;
       const index = list.length + 1;
-      const steps = Math.max(1, Math.round(step.distanceUnits / unit));
+      const distance = this.units.formatDecimal(this.units.toIpari(step.distanceUnits, resolution));
       list.push({
         id: step.index,
         boardId: step.to.boardId,
@@ -124,22 +126,11 @@ export class GameScenePlayModelService {
         y: step.to.y,
         level: step.to.surfaceLevel,
         index,
-        label: `${index} · ${step.name} · ${step.odCost} ОД · ${steps} ${this.stepWord(steps)}`,
+        label: `${index} · ${step.name} · ${step.odCost} ОД · ${distance} ипари`,
         state: step.boundary === 'turn-end' ? 'turn-end' : step.turn > 0 ? 'beyond-turn' : 'normal',
       });
     }
 
     return list;
-  }
-
-  /** Русское окончание для числа шагов. */
-  private stepWord(count: number): string {
-    const tail = count % 100;
-    if (tail >= 11 && tail <= 14) return 'шагов';
-    const last = count % 10;
-    if (last === 1) return 'шаг';
-    if (last >= 2 && last <= 4) return 'шага';
-
-    return 'шагов';
   }
 }

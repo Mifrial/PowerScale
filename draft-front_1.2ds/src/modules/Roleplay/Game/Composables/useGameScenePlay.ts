@@ -183,21 +183,16 @@ export function useGameScenePlay(
     stateService.phaseWarnings(geometry.value?.elements ?? [], pieces.value, characterNames.value),
   );
   const routeDistance = computed(() => routeService.distance(moveRoute.value, geometry.value?.resolution ?? 64));
-  /** Шаг персонажа в единицах сцены: им меряются маркеры и подписи. */
-  const movementStepUnits = computed(() => {
-    const bridge = props.movementBridge;
-    if (bridge == null) return 1;
-
-    return Math.max(1, units.fromIpari(bridge.movementStep, geometry.value?.resolution ?? 64));
-  });
-  const waypoints = computed(() => modelService.waypoints(movementPlan.value?.plan ?? null, movementStepUnits.value));
+  const waypoints = computed(() =>
+    modelService.waypoints(movementPlan.value?.plan ?? null, geometry.value?.resolution ?? 64),
+  );
   const movementPlanSummary = computed<string | null>(() => {
     const plan = movementPlan.value?.plan;
     if (plan == null) return null;
-    const exact = units.toIpari(Math.round(plan.totalDistance), geometry.value?.resolution ?? 64);
-    const ipari = exact.base * 2 ** exact.size;
+    const resolution = geometry.value?.resolution ?? 64;
+    const distance = units.formatDecimal(units.toIpari(plan.totalDistance, resolution));
 
-    return `${Number(ipari.toFixed(1))} ипари · ${plan.totalOd} ОД · ${plan.turns} ${turnsWord(plan.turns)}`;
+    return `${distance} ипари · ${plan.totalOd} ОД · ${plan.turns} ${turnsWord(plan.turns)}`;
   });
   const movementPlanFailure = computed<string | null>(() => {
     const reason = movementPlan.value?.reason;
@@ -679,10 +674,35 @@ export function useGameScenePlay(
     actionError.value = null;
   }
 
+  /**
+   * Почему проверяемая сцена не даст двигать эту фигуру.
+   *
+   * Возвращает null, если фигура может ходить по правилам. Иначе — короткую
+   * причину для игрока вместо серверной технической ошибки.
+   */
+  function movementBlockReason(piece: GamePiece): string | null {
+    if (!isAssistedActive.value) return null;
+    const bridge = props.movementBridge;
+    if (bridge === null || bridge === undefined) return 'Сейчас в бою нет активного хода';
+    if (selectedCombatKey.value === null) return 'Эта фигура не участвует в бою';
+    if (bridge.actorKey !== selectedCombatKey.value) return 'Сейчас ходит другой участник';
+    if (piece.boardId === null) return 'Фигура не размещена на поле';
+
+    return null;
+  }
+
   /** Первый клик ставит маркер, второй по той же точке подтверждает перенос. */
   function onMovePoint(point: ScenePoint, boardId: number): void {
     const piece = selectedPiece.value;
     if (piece === null || !piece.isPlaced) return;
+    const blocked = movementBlockReason(piece);
+    if (blocked !== null) {
+      movementPlan.value = null;
+      moveRoute.value = null;
+      actionError.value = blocked;
+
+      return;
+    }
 
     const target: GameSceneMoveTarget = {
       boardId,
@@ -714,7 +734,11 @@ export function useGameScenePlay(
   function refreshMoveRoute(piece: GamePiece, target: GameSceneMoveTarget): void {
     movementPlan.value = null;
     waypointHover.value = null;
-    if (piece.boardId === null || (!isFreeform.value && !isAssistedActive.value)) {
+    if (
+      piece.boardId === null ||
+      (!isFreeform.value && !isAssistedActive.value) ||
+      movementBlockReason(piece) !== null
+    ) {
       moveRoute.value = null;
 
       return;
@@ -914,6 +938,23 @@ export function useGameScenePlay(
     if (piece === null || target === null) return;
     if (target.invalid) {
       actionError.value = 'В этой точке поставить фигуру нельзя';
+
+      return;
+    }
+
+    if (isAssistedActive.value) {
+      const blocked = movementBlockReason(piece);
+      if (blocked !== null) {
+        actionError.value = blocked;
+
+        return;
+      }
+      if (movementPlan.value?.plan !== null && movementPlan.value?.plan !== undefined) {
+        startMovement();
+
+        return;
+      }
+      actionError.value = movementPlanFailure.value ?? 'Маршрут не построен — выберите точку на карте';
 
       return;
     }

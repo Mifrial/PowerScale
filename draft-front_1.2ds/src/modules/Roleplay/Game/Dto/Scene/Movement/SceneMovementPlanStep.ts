@@ -11,7 +11,7 @@ export interface SceneMovementPlanStep {
   processStepCode?: string;
   /** Стоимость действия в ОД. */
   odCost: number;
-  /** Пройденная дистанция в единицах сцены; у поворота 0. */
+  /** Пройденная дистанция в целых единицах сцены; у поворота 0. */
   distanceUnits: number;
   from: SceneMovementPose;
   to: SceneMovementPose;

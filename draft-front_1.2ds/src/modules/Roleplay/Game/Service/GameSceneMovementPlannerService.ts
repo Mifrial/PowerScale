@@ -1,4 +1,5 @@
 import type { SceneNavSegment } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
+import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { HorizontalMovementDirection } from '@/modules/Roleplay/Rule/Dto/Ability/MovementOperation';
 import type { SceneMovementCapability } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementCapability';
 import type { SceneMovementPlanFailure } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanFailure';
@@ -8,13 +9,27 @@ import type { SceneMovementPlanRequest } from '@/modules/Roleplay/Game/Dto/Scene
 import type { SceneMovementPose } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPose';
 import { SceneUnits } from '@/modules/Roleplay/Scene/init';
 
+/** Прямой участок маршрута: соседние точки одной линии склеены. */
+interface SceneMovementRun {
+  dx: number;
+  dy: number;
+  /** Длина участка в целых единицах сцены. */
+  units: number;
+  start: ScenePoint;
+  end: ScenePoint;
+}
+
 /**
  * Раскладывает маршрут на действия проверяемой сцены.
  *
- * Поиска по точкам нет: маршрут уже построен навигацией. Планировщик режет
- * его на прямые участки, поворачивает фигуру и упаковывает действия в ходы по
- * вилкам карточек. Единицы маршрута — единицы сцены, дистанции карточек —
- * ипари.
+ * Поиска по точкам нет: маршрут уже построен навигацией. Навигация отдаёт
+ * полилинию, нарезанную для проверки укрытий, поэтому соседние коллинеарные
+ * точки сначала склеиваются в прямые участки. Дальше каждый участок
+ * раскладывается на действия целыми единицами сцены: карточки задают вилку в
+ * ипари, а маршрут и позиции живут в единицах разрешения.
+ *
+ * Действия берут максимум доступной дистанции, а не делят участок поровну:
+ * при прерывании персонаж должен успеть пройти ровно то, за что заплатил.
  */
 export class GameSceneMovementPlannerService {
   private readonly units = new SceneUnits();
@@ -81,34 +96,39 @@ export class GameSceneMovementPlannerService {
         }
       }
 
-      const candidates = movement.filter(
-        (capability) =>
-          !disabled.has(capability.key) &&
-          capability.directions.includes(movementSector) &&
-          this.available(capability, canSprint) &&
-          (!fallback || capability.freeTurnDegrees >= delta),
-      );
-      const placement = this.choose(candidates, run.length, request.resolution);
-      if (placement === null) return this.fail(fallback ? 'no_turn' : 'direction_blocked');
+      let remaining = run.units;
+      while (remaining > 0) {
+        const candidates = movement.filter(
+          (capability) =>
+            !disabled.has(capability.key) &&
+            capability.directions.includes(movementSector) &&
+            this.available(capability, canSprint) &&
+            (!fallback || capability.freeTurnDegrees >= delta),
+        );
+        const choice = this.take(candidates, remaining, request.resolution, stepUnits);
+        if (choice === null) return this.fail(fallback ? 'no_turn' : 'direction_blocked');
 
-      const pieces = this.pieces(run.length, placement);
-      for (const piece of pieces) {
-        const packed = this.charge(steps, placement.capability, request, turn, turnOd, cumulativeOd);
+        const packed = this.charge(steps, choice.capability, request, turn, turnOd, cumulativeOd);
         if (packed.reason !== null) return this.fail(packed.reason);
         ({ turn, turnOd, cumulativeOd } = packed);
 
         const from = { ...pose };
-        const to: SceneMovementPose = {
-          ...pose,
-          x: Math.round(pose.x + (run.dx / run.length) * piece),
-          y: Math.round(pose.y + (run.dy / run.length) * piece),
-          facing,
-        };
-        steps.push(this.step(steps.length, placement.capability, piece, from, to, facing, cumulativeOd, turn));
+        const distance = choice.distance;
+        const to: SceneMovementPose =
+          distance >= remaining
+            ? { ...pose, x: run.end[0], y: run.end[1], facing }
+            : {
+                ...pose,
+                x: Math.round(pose.x + (run.dx / run.units) * distance),
+                y: Math.round(pose.y + (run.dy / run.units) * distance),
+                facing,
+              };
+        steps.push(this.step(steps.length, choice.capability, distance, from, to, facing, cumulativeOd, turn));
         pose = to;
-        totalDistance += piece;
-        canSprint = Math.floor(piece / stepUnits) >= 2;
-        previousFreeTurn = placement.capability.freeTurnDegrees;
+        totalDistance += distance;
+        remaining -= distance;
+        canSprint = Math.floor(distance / stepUnits) >= 2;
+        previousFreeTurn = choice.capability.freeTurnDegrees;
       }
 
       if (fallback) canSprint = false;
@@ -162,21 +182,62 @@ export class GameSceneMovementPlannerService {
     return segments;
   }
 
-  /** Прямые участки между соседними точками. */
-  private runs(segments: SceneNavSegment[]): { dx: number; dy: number; length: number }[] {
-    const runs: { dx: number; dy: number; length: number }[] = [];
+  /**
+   * Прямые участки: навигационная полилиния склеивается по направлению.
+   *
+   * Длины считаются по накопленному расстоянию и округляются на границах
+   * участков, поэтому сумма целых длин совпадает с длиной маршрута без
+   * накопления ошибки.
+   */
+  private runs(segments: readonly SceneNavSegment[]): SceneMovementRun[] {
+    const points: ScenePoint[] = [];
     for (const segment of segments) {
-      for (let index = 1; index < segment.points.length; index += 1) {
-        const from = segment.points[index - 1];
-        const to = segment.points[index];
-        const dx = to[0] - from[0];
-        const dy = to[1] - from[1];
-        const length = Math.hypot(dx, dy);
-        if (length > 0) runs.push({ dx, dy, length });
+      for (const point of segment.points) {
+        const last = points[points.length - 1];
+        if (last === undefined || Math.hypot(point[0] - last[0], point[1] - last[1]) > 1e-6) {
+          points.push(point);
+        }
       }
+    }
+    if (points.length < 2) return [];
+
+    const cumulative: number[] = [0];
+    for (let index = 1; index < points.length; index += 1) {
+      const previous = points[index - 1];
+      const point = points[index];
+      cumulative.push(cumulative[index - 1] + Math.hypot(point[0] - previous[0], point[1] - previous[1]));
+    }
+
+    const runs: SceneMovementRun[] = [];
+    let startIndex = 0;
+    for (let index = 1; index < points.length; index += 1) {
+      const last = index === points.length - 1;
+      if (!last && this.collinear(points[startIndex], points[index], points[index + 1])) continue;
+
+      const start = points[startIndex];
+      const end = points[index];
+      const units = Math.round(cumulative[index]) - Math.round(cumulative[startIndex]);
+      if (units > 0) {
+        runs.push({ dx: end[0] - start[0], dy: end[1] - start[1], units, start, end });
+      }
+      startIndex = index;
     }
 
     return runs;
+  }
+
+  /** Точка продолжает линию участка: отклонение меньше точности сцены. */
+  private collinear(start: ScenePoint, current: ScenePoint, next: ScenePoint): boolean {
+    const dx = current[0] - start[0];
+    const dy = current[1] - start[1];
+    const length = Math.hypot(dx, dy);
+    if (length < 1e-6) return false;
+
+    const ex = next[0] - start[0];
+    const ey = next[1] - start[1];
+    const offset = Math.abs(dx * ey - dy * ex) / length;
+
+    return offset <= 0.5 && dx * ex + dy * ey > 0;
   }
 
   /** Возможность доступна: не выключена и не ждёт разгона без него. */
@@ -186,43 +247,46 @@ export class GameSceneMovementPlannerService {
     return !capability.disabled;
   }
 
-  /** Карточка с наибольшим максимумом, которая покрывает участок целым числом действий. */
-  private choose(
-    capabilities: SceneMovementCapability[],
-    length: number,
+  /**
+   * Следующее действие: максимум доступной дистанции.
+   *
+   * Если остаток после максимума меньше минимальной дистанции любой доступной
+   * карточки, действие укорачивается ровно настолько, чтобы остаток можно было
+   * закрыть. Равномерная нарезка запрещена: при прерывании она искажает цену.
+   */
+  private take(
+    capabilities: readonly SceneMovementCapability[],
+    remaining: number,
     resolution: number,
-  ): { capability: SceneMovementCapability; count: number; min: number; max: number } | null {
+    stepUnits: number,
+  ): { capability: SceneMovementCapability; distance: number } | null {
+    if (capabilities.length === 0) return null;
+    const minimum = Math.max(
+      Math.max(1, stepUnits),
+      Math.min(
+        ...capabilities.map((capability) => Math.max(1, this.units.fromIpari(capability.minDistance, resolution))),
+      ),
+    );
     const ordered = [...capabilities].sort(
       (left, right) => this.maximum(right, resolution) - this.maximum(left, resolution),
     );
     for (const capability of ordered) {
-      const min = this.units.fromIpari(capability.minDistance, resolution);
+      const min = Math.max(1, this.units.fromIpari(capability.minDistance, resolution));
       const max = this.maximum(capability, resolution);
-      if (max < 1) continue;
-      const count = Math.max(1, Math.ceil(length / max));
-      if (length + 1e-6 >= count * min && length <= count * max + 1e-6) {
-        return { capability, count, min, max };
+      if (max < 1 || remaining < min) continue;
+
+      const distance = Math.min(max, remaining);
+      const leftover = remaining - distance;
+      if (leftover > 0 && leftover < minimum) {
+        const adjusted = remaining - minimum;
+        if (adjusted >= min && adjusted <= max) return { capability, distance: adjusted };
+        continue;
       }
+
+      return { capability, distance };
     }
 
     return null;
-  }
-
-  /** Раскладка участка на равные действия. */
-  private pieces(
-    length: number,
-    placement: { capability: SceneMovementCapability; count: number; min: number; max: number },
-  ): number[] {
-    const piece = Math.min(placement.max, Math.max(placement.min, length / placement.count));
-    const pieces: number[] = [];
-    let remaining = length;
-    for (let index = 0; index < placement.count - 1; index += 1) {
-      pieces.push(piece);
-      remaining -= piece;
-    }
-    pieces.push(Math.max(0, remaining));
-
-    return pieces;
   }
 
   /** Проверяет ОД и открывает новый ход, если действие не влезает. */

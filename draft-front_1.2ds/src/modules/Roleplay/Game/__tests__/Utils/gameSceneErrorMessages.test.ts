@@ -19,6 +19,12 @@ describe('gameSceneErrorMessage', () => {
     expect(gameSceneErrorMessage(new Error('Game scene piece process is still open'), 'fallback')).toBe(
       'Сначала завершите открытое действие фигуры',
     );
+    expect(gameSceneErrorMessage(new Error('Game scene piece move is unavailable in assisted scene'), 'fallback')).toBe(
+      'В проверяемой сцене фигуру двигают по маршруту с карты',
+    );
+    expect(gameSceneErrorMessage(new Error('Game movement actor is not active'), 'fallback')).toBe(
+      'Сейчас ходит другой участник',
+    );
   });
 
   it('не показывает английский текст незнакомой ошибки', () => {

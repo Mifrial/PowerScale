@@ -24,6 +24,13 @@ describe('SceneUnits', () => {
     expect(units.parse('0.5')).toBeNull();
   });
 
+  it('formats exact decimal distances without trailing zeros', () => {
+    expect(units.formatDecimal({ base: 13, size: -3 })).toBe('1.625');
+    expect(units.formatDecimal({ base: 13, size: -1 })).toBe('6.5');
+    expect(units.formatDecimal({ base: 2, size: 0 })).toBe('2');
+    expect(units.formatDecimal({ base: 1, size: -6 })).toBe('0.015625');
+  });
+
   it('round-trips units through ipari', () => {
     for (const value of [0, 1, 16, 24, 32, 100, 2560]) {
       const ipari = units.toIpari(value, 64);

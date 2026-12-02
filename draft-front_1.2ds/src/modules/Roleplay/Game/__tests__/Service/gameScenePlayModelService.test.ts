@@ -61,8 +61,8 @@ describe('GameScenePlayModelService.waypoints', () => {
 
     expect(waypoints.map((waypoint) => waypoint.index)).toEqual([1, 2]);
     expect(waypoints.map((waypoint) => waypoint.id)).toEqual([0, 2]);
-    expect(waypoints[0].label).toBe('1 · Бег · 1 ОД · 2 шага');
-    expect(waypoints[1].label).toBe('2 · Бег · 1 ОД · 1 шаг');
+    expect(waypoints[0].label).toBe('1 · Бег · 1 ОД · 2 ипари');
+    expect(waypoints[1].label).toBe('2 · Бег · 1 ОД · 1 ипари');
     expect(waypoints[0].x).toBe(128);
     expect(waypoints[1].x).toBe(192);
   });

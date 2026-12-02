@@ -28,6 +28,14 @@ const MESSAGES: Record<string, string> = {
   'Game scene policy cannot be changed in this phase': 'В этой фазе политику сцены менять нельзя',
   'Game scene policy is not supported': 'Такую политику сцены нельзя включить',
   'Game scene piece process is still open': 'Сначала завершите открытое действие фигуры',
+  'Game scene piece move is unavailable in assisted scene': 'В проверяемой сцене фигуру двигают по маршруту с карты',
+  'Game movement turn is not started': 'Бой ещё не начался',
+  'Game movement actor is not active': 'Сейчас ходит другой участник',
+  'Game movement distance is out of range': 'Дистанция не входит в вилку карточки',
+  'Game movement direction is not allowed': 'Карточка не разрешает движение в эту сторону',
+  'Game movement free turn is too large': 'Поворот больше свободного',
+  'Game movement path is blocked': 'Путь перекрыт',
+  'Game movement between boards or levels is not supported': 'Переходы между полями и уровнями пока не поддерживаются',
   'Permission denied': 'Нет прав на это действие',
 };
 

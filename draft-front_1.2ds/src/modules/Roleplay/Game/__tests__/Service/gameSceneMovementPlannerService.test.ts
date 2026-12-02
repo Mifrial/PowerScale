@@ -189,6 +189,39 @@ describe('GameSceneMovementPlannerService', () => {
     expect(result.plan?.steps[1].distanceUnits).toBe(256);
   });
 
+  it('склеивает коллинеарные пробы навигации и берёт действия по максимуму', () => {
+    const points = Array.from({ length: 14 }, (_, index): ScenePoint => [index * 32, 0]);
+    const result = planner.plan(
+      request({
+        route: route(points),
+        capabilities: [walk(), run()],
+      }),
+    );
+
+    expect(result.plan?.totalDistance).toBe(416);
+    expect(result.plan?.steps.map((step) => step.distanceUnits)).toEqual([128, 128, 96, 64]);
+    expect(result.plan?.totalOd).toBe(4);
+    expect(result.plan?.steps.every((step) => Number.isInteger(step.distanceUnits))).toBe(true);
+  });
+
+  it('переходит на спринт внутри длинного прямого участка', () => {
+    const points = Array.from({ length: 14 }, (_, index): ScenePoint => [index * 32, 0]);
+    const result = planner.plan(
+      request({
+        route: route(points),
+        capabilities: [walk(), run(), sprint()],
+      }),
+    );
+
+    expect(result.plan?.steps.map((step) => [step.ruleCode, step.distanceUnits])).toEqual([
+      ['run', 128],
+      ['sprint', 224],
+      ['run', 64],
+    ]);
+    expect(result.plan?.totalDistance).toBe(416);
+    expect(result.plan?.totalOd).toBe(3);
+  });
+
   it('отказывает, когда ОД меньше одного действия', () => {
     const result = planner.plan(request({ actionPoints: { current: 0, limit: 3, refill: true } }));
 

@@ -7,7 +7,7 @@ export interface SceneMovementPlan {
   /** Фигура, для которой построен план. */
   pieceId: number;
   steps: SceneMovementPlanStep[];
-  /** Длина плана в единицах сцены. */
+  /** Длина плана в целых единицах сцены. */
   totalDistance: number;
   /** Сумма стоимости действий в ОД. */
   totalOd: number;

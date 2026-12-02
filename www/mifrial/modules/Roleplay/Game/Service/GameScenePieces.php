@@ -172,7 +172,7 @@ final class GameScenePieces
         $scene = $this->access->requireSceneForView($actor, $piece->getSceneId());
         $this->assertWritable($scene);
         if ($scene->getBattlegroundPolicy() === GameScenePolicy::ASSISTED && $scene->getStatus() === 'active') {
-            throw new GameInvalidException('Game scene movement requires rules');
+            throw new GameInvalidException('Game scene piece move is unavailable in assisted scene');
         }
 
         $owned = $this->pieceAccess->ownedCharacterIds($scene->getGameId(), $actor->getUserId());

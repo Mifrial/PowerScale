@@ -36,6 +36,18 @@ export class SceneUnits {
     return value.size === 0 ? String(value.base) : `{${value.base}|${value.size}}`;
   }
 
+  /**
+   * Размерное число в десятичном виде без хвостовых нулей.
+   *
+   * Точность определяется степенью двойки: `{13|-3}` — это 1.625, а не 1.6.
+   */
+  formatDecimal(value: DimensionalNumberValue): string {
+    const number = value.base * 2 ** value.size;
+    const digits = Math.max(0, -value.size);
+
+    return String(Number(number.toFixed(digits)));
+  }
+
   /** Единицы сцены в виде ипари. */
   formatUnits(units: number, resolution: number): string {
     return this.format(this.toIpari(units, resolution));
