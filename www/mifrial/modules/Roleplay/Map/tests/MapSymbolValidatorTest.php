@@ -34,6 +34,65 @@ final class MapSymbolValidatorTest extends TestCase
         self::assertSame(100, $symbols[0]['scale']);
         self::assertSame(0, $symbols[0]['rotation']);
         self::assertSame('none', $symbols[0]['mirror']);
+        self::assertNull($symbols[0]['footprint']);
+    }
+
+    /**
+     * Контур штампа сохраняется и округляется.
+     *
+     * @return void
+     */
+    public function testAcceptsFootprint(): void
+    {
+        $validator = new MapSymbolValidator(new MapSaveFields(), new MapSaveSets(), $this->lookup());
+
+        $symbols = $validator->symbols(
+            [
+                'symbols' => [[
+                    'id' => -1,
+                    'assetId' => 7,
+                    'x' => 10,
+                    'y' => 20,
+                    'footprint' => [[-10, -5], [12.345, 4.567], [0, 18]],
+                ]],
+            ],
+            new RequestActor(1, [], false),
+        );
+
+        self::assertSame([[-10.0, -5.0], [12.35, 4.57], [0.0, 18.0]], $symbols[0]['footprint']);
+    }
+
+    /**
+     * Слишком короткий или битый контур отвергается.
+     *
+     * @return void
+     */
+    public function testRejectsBadFootprint(): void
+    {
+        $validator = new MapSymbolValidator(new MapSaveFields(), new MapSaveSets(), $this->lookup());
+        $badFootprints = [
+            [[0, 0], [10, 0]],
+            [[0, 0], [10, 0], ['x', 5]],
+            [[0, 0], [10, 0], [INF, 5]],
+            'not-a-list',
+        ];
+        foreach ($badFootprints as $footprint) {
+            try {
+                $validator->symbols(
+                    ['symbols' => [[
+                        'id' => -1,
+                        'assetId' => 7,
+                        'x' => 0,
+                        'y' => 0,
+                        'footprint' => $footprint,
+                    ]]],
+                    new RequestActor(1, [], false),
+                );
+                self::fail('Expected MAP_INVALID');
+            } catch (MapInvalidException $exception) {
+                self::assertSame('MAP_INVALID', $exception->getErrorCode());
+            }
+        }
     }
 
     /**

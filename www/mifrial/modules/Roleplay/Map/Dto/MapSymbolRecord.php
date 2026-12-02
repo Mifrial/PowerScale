@@ -21,6 +21,7 @@ final class MapSymbolRecord
      * @param int $rotation Поворот, градусы.
      * @param string $mirror Зеркало: none, x, y.
      * @param int $sortOrder Порядок среди штампов.
+     * @param array<int, array{0: float, 1: float}>|null $footprint Непроходимый контур.
      *
      * @return void
      */
@@ -34,6 +35,7 @@ final class MapSymbolRecord
         private readonly int $rotation,
         private readonly string $mirror,
         private readonly int $sortOrder,
+        private readonly ?array $footprint,
     ) {
     }
 
@@ -56,7 +58,41 @@ final class MapSymbolRecord
             MapValues::requireInt($fields, 'rotation'),
             MapValues::requireString($fields, 'mirror'),
             MapValues::optionalInt($fields, 'sort_order') ?? 0,
+            self::footprint($fields['footprint'] ?? null),
         );
+    }
+
+    /**
+     * Контур из JSON-поля.
+     *
+     * @param mixed $value Значение из строки.
+     *
+     * @return array<int, array{0: float, 1: float}>|null Контур или null.
+     */
+    private static function footprint(mixed $value): ?array
+    {
+        if (!is_array($value)) {
+            return null;
+        }
+
+        $points = [];
+        foreach ($value as $point) {
+            if (!is_array($point) || !isset($point[0], $point[1])) {
+                return null;
+            }
+
+            if (!is_int($point[0]) && !is_float($point[0])) {
+                return null;
+            }
+
+            if (!is_int($point[1]) && !is_float($point[1])) {
+                return null;
+            }
+
+            $points[] = [(float) $point[0], (float) $point[1]];
+        }
+
+        return $points === [] ? null : $points;
     }
 
     /**
@@ -147,5 +183,15 @@ final class MapSymbolRecord
     public function getSortOrder(): int
     {
         return $this->sortOrder;
+    }
+
+    /**
+     * Непроходимый контур в локальных координатах штампа.
+     *
+     * @return array<int, array{0: float, 1: float}>|null Контур или null.
+     */
+    public function getFootprint(): ?array
+    {
+        return $this->footprint;
     }
 }

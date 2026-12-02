@@ -219,4 +219,49 @@ describe('useMapSymbols', () => {
     draft.undo();
     expect(draft.draft.value?.symbols).toHaveLength(0);
   });
+
+  it('выбирает штамп в режиме выбора и не ставит второй', () => {
+    const { draft, symbols } = setup();
+    symbols.pick(asset());
+    symbols.onPointerDown([50, 60]);
+    symbols.onPointerUp();
+    symbols.select(null);
+    const before = draft.draft.value?.symbols.length ?? 0;
+
+    symbols.onPointerDown([50, 60], false, true);
+    symbols.onPointerUp();
+
+    expect(symbols.selectedId.value).toBe(draft.draft.value?.symbols[0].id);
+    expect(draft.draft.value?.symbols).toHaveLength(before);
+  });
+
+  it('меняет высоту штампа в пикселях и рисует контур', () => {
+    const { draft, symbols } = setup();
+    symbols.pick(asset());
+    symbols.onPointerDown([50, 60]);
+    symbols.onPointerUp();
+    symbols.select(draft.draft.value?.symbols[0].id ?? null);
+
+    symbols.setSelectedHeight(150);
+    expect(draft.draft.value?.symbols[0].scale).toBe(150);
+    symbols.setSelectedHeight(100);
+
+    symbols.beginFootprint();
+    expect(symbols.footprintEditing.value).toBe(true);
+    symbols.addFootprintPoint([30, 80]);
+    symbols.addFootprintPoint([70, 80]);
+    symbols.addFootprintPoint([50, 120]);
+    expect(symbols.footprintPreview.value).toHaveLength(3);
+    symbols.finishFootprint();
+
+    expect(symbols.footprintEditing.value).toBe(false);
+    expect(draft.draft.value?.symbols[0].footprint).toEqual([
+      [-20, 20],
+      [20, 20],
+      [0, 60],
+    ]);
+
+    symbols.clearFootprint();
+    expect(draft.draft.value?.symbols[0].footprint).toBeNull();
+  });
 });

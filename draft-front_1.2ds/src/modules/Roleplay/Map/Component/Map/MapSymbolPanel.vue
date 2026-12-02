@@ -46,7 +46,16 @@ const emit = defineEmits<{
   'update-selected': [fields: Partial<Pick<MapSymbol, 'scale' | 'rotation' | 'mirror'>>];
   remove: [];
   deselect: [];
-  scatter: [request: { areaId: number; preset: string; density: number; scale: number; seed: number }];
+  scatter: [
+    request: {
+      areaId: number;
+      preset: string;
+      density: number;
+      scale: number;
+      seed: number;
+      layers?: { code: string; share: number }[];
+    },
+  ];
 }>();
 
 const libraryOpen = ref(false);
@@ -55,12 +64,23 @@ const scatterPreset = ref<string | null>(null);
 const scatterDensity = ref(10);
 const scatterScale = ref(100);
 const scatterSeed = ref(0);
+/** Свой набор кодов: пресет — быстрый старт, но смесь можно менять. */
+const scatterCodes = ref<string[]>([]);
 
-function applyScatterDefaults(): void {
-  if (scatterPreset.value === null || !isMapScatterPreset(scatterPreset.value)) return;
-  const preset = MAP_SCATTER_PRESETS[scatterPreset.value];
+/** Ассеты, которыми вообще можно засеивать: деревья, камни, горы. */
+const scatterAssets = computed(() =>
+  props.items
+    .filter((item) => item.meta?.kind === 'tree' || item.meta?.kind === 'rock' || item.meta?.kind === 'mountain')
+    .map((item) => ({ value: String(item.meta?.code ?? ''), title: item.name }))
+    .filter((item) => item.value !== ''),
+);
+
+function applyScatterDefaults(code: string | null = scatterPreset.value): void {
+  if (code === null || !isMapScatterPreset(code)) return;
+  const preset = MAP_SCATTER_PRESETS[code];
   scatterDensity.value = preset.density;
   scatterScale.value = preset.scale;
+  scatterCodes.value = preset.layers.map((layer) => layer.code);
 }
 
 function onScatterPresetChange(value: string | null): void {
@@ -70,12 +90,25 @@ function onScatterPresetChange(value: string | null): void {
 
 function emitScatter(): void {
   if (scatterAreaId.value === null || scatterPreset.value === null) return;
+  const preset = isMapScatterPreset(scatterPreset.value) ? MAP_SCATTER_PRESETS[scatterPreset.value] : null;
+  const presetList = preset?.layers.map((layer) => layer.code) ?? [];
+  const codes = scatterCodes.value.length > 0 ? scatterCodes.value : presetList;
+  const sameAsPreset =
+    preset !== null && codes.length === presetList.length && codes.every((code) => presetList.includes(code));
+  // Пресет сохраняет свои доли; ручная смесь делится поровну.
+  const layers =
+    codes.length === 0
+      ? undefined
+      : sameAsPreset
+        ? preset.layers
+        : codes.map((code) => ({ code, share: 1 / codes.length }));
   emit('scatter', {
     areaId: scatterAreaId.value,
     preset: scatterPreset.value,
     density: scatterDensity.value,
     scale: scatterScale.value,
     seed: scatterSeed.value,
+    layers,
   });
 }
 
@@ -258,6 +291,23 @@ function setSpacing(value: number | number[]): void {
           class="mt-2"
           @update:model-value="onScatterPresetChange"
         />
+        <v-select
+          v-model="scatterCodes"
+          :items="scatterAssets"
+          item-title="title"
+          item-value="value"
+          label="Деревья / набор"
+          variant="outlined"
+          density="compact"
+          multiple
+          chips
+          closable-chips
+          hide-details
+          class="mt-2"
+        />
+        <p class="text-caption text-medium-emphasis mt-1">
+          Пресет — быстрый старт; набор можно менять. Ручная смесь делится поровну.
+        </p>
         <v-slider
           v-model.number="scatterDensity"
           :min="MAP_SCATTER_LIMITS.density.min"

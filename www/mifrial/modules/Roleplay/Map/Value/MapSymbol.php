@@ -35,6 +35,16 @@ final class MapSymbol
     public const MIRRORS = ['none', 'x', 'y'];
 
     /**
+     * Максимум точек непроходимого контура штампа.
+     */
+    public const FOOTPRINT_MAX_POINTS = 512;
+
+    /**
+     * Предел локальной координаты контура.
+     */
+    public const FOOTPRINT_COORDINATE_MAX = 100000.0;
+
+    /**
      * Запрещает экземпляр.
      *
      * @return void

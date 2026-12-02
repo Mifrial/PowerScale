@@ -1,3 +1,4 @@
+import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapSymbolMirror } from '@/modules/Roleplay/Map/Enum/MapSymbolMirror';
 
 /** Данные потребителя из `asset_item.meta`. */
@@ -29,4 +30,10 @@ export interface MapSymbol {
   rotation: number;
   mirror: MapSymbolMirror;
   sortOrder: number;
+  /**
+   * Непроходимый контур в локальных координатах штампа: начало — основание,
+   * x вправо, y вниз, единицы — пиксели при масштабе 100 %. Хранится вместе
+   * со штампом и масштабируется вместе с ним; в просмотре не рисуется.
+   */
+  footprint?: MapPoint[] | null;
 }

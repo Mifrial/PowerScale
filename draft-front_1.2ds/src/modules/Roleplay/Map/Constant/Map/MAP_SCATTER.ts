@@ -19,7 +19,7 @@ export interface MapScatterPreset {
 }
 
 /** Коды пресетов рассыпки. */
-export type MapScatterPresetCode = 'forest-cypress' | 'forest-olive' | 'forest-mixed' | 'rocks' | 'ridges';
+export type MapScatterPresetCode = 'forest-cypress' | 'forest-olive' | 'forest-mixed' | 'thicket' | 'rocks' | 'ridges';
 
 /**
  * Пресеты рассыпки по области.
@@ -31,25 +31,35 @@ export const MAP_SCATTER_PRESETS: Record<MapScatterPresetCode, MapScatterPreset>
   'forest-cypress': {
     title: 'Кипарисовая роща',
     layers: [{ code: 'tree.cypress-01', share: 1 }],
-    density: 10,
+    density: 14,
     jitter: 95,
     scale: 100,
   },
   'forest-olive': {
     title: 'Оливковая роща',
     layers: [{ code: 'tree.olive-01', share: 1 }],
-    density: 9,
+    density: 12,
     jitter: 95,
     scale: 100,
   },
   'forest-mixed': {
     title: 'Смешанный лес',
     layers: [
-      { code: 'tree.cypress-01', share: 0.6 },
-      { code: 'tree.olive-01', share: 0.4 },
+      { code: 'tree.cypress-01', share: 0.5 },
+      { code: 'tree.olive-01', share: 0.5 },
     ],
-    density: 10,
+    density: 16,
     jitter: 95,
+    scale: 100,
+  },
+  thicket: {
+    title: 'Чаща',
+    layers: [
+      { code: 'tree.olive-01', share: 0.75 },
+      { code: 'tree.cypress-01', share: 0.25 },
+    ],
+    density: 24,
+    jitter: 92,
     scale: 100,
   },
   rocks: {
@@ -76,7 +86,7 @@ export const MAP_SCATTER_OPTIONS = (Object.keys(MAP_SCATTER_PRESETS) as MapScatt
 
 /** Границы полей рассыпки. */
 export const MAP_SCATTER_LIMITS = {
-  density: { min: 1, max: 40 },
+  density: { min: 1, max: 60 },
   // Больше 100 % штампы рассыпки не растут: иначе лес снова превращается
   // в стену из перекрывающихся крон.
   scale: { min: 30, max: 100 },

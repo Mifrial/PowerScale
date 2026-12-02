@@ -20,6 +20,7 @@ import {
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_SCATTER';
 import { MAP_CANVAS_CONFIG } from '@/modules/Roleplay/Map/Constant/Canvas/MAP_CANVAS_CONFIG';
 import { mapDecorService, mapGeometryService, mapSymbolPainter } from '@/modules/Roleplay/Map/init';
+import { symbolLocalToWorld, symbolWorldToLocal } from '@/modules/Roleplay/Map/Service/MapSymbolPainter';
 import { stampPointsAlong } from '@/modules/Roleplay/Map/Utils/symbolStamp';
 import { clampInt } from '@/modules/Roleplay/Map/Utils/clampInt';
 import { getAssetApi } from '@/modules/Library/Asset/init';
@@ -30,6 +31,8 @@ export interface MapScatterRequest {
   density?: number;
   scale?: number;
   seed?: number;
+  /** Свой набор ассетов; пусто — слои пресета. */
+  layers?: { code: string; share: number }[];
 }
 
 /** Зависимости редактора штампов. */
@@ -71,6 +74,10 @@ export function useMapSymbols(params: MapSymbolsOptions) {
   const tick = ref(0);
   /** Итог последней рассыпки: показывается в панели. */
   const lastScatter = ref<string | null>(null);
+  /** Рисование непроходимого контура выбранного штампа. */
+  const footprintEditing = ref(false);
+  const footprintSymbolId = ref<number | null>(null);
+  const footprintDraft = ref<MapPoint[] | null>(null);
 
   let drag: { id: number; start: MapPoint; x: number; y: number } | null = null;
   const dragId = ref<number | null>(null);
@@ -88,6 +95,23 @@ export function useMapSymbols(params: MapSymbolsOptions) {
 
   /** Перетаскиваемый штамп: динамический слой рисует его поверх статичного. */
   const liveSymbol = computed<MapSymbol | null>(() => (dragId.value === null ? null : selected.value));
+
+  /** Высота выбранного штампа в мире, px. */
+  const selectedHeight = computed<number>(() => {
+    const symbol = selected.value;
+    if (symbol === null) return 0;
+
+    return Math.round(mapSymbolSizeOf(symbol.assetMeta) * (symbol.scale / 100));
+  });
+
+  /** Черновик контура в мировых координатах: его рисует холст. */
+  const footprintPreview = computed<MapPoint[]>(() => {
+    const symbol = selected.value;
+    const points = footprintDraft.value;
+    if (!footprintEditing.value || symbol === null || points === null) return [];
+
+    return points.map((point) => symbolLocalToWorld(symbol, point));
+  });
 
   /** Высота спрайта при масштабе 100 %. */
   function sizeOf(item: AssetItem | null): number {
@@ -234,14 +258,27 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     return id === 0 ? null : id;
   }
 
-  /** Нажатие: выбрать существующий штамп или начать мазок. */
-  function onPointerDown(point: MapPoint, forceStamp = false): void {
+  /**
+   * Нажатие: выбрать существующий штамп или начать мазок.
+   *
+   * @param point Мировая точка.
+   * @param forceStamp Ставить поверх, не выбирая.
+   * @param selectOnly Только выбор и перенос: в обычном инструменте клик по
+   * пустому месту не должен ставить штамп.
+   */
+  function onPointerDown(point: MapPoint, forceStamp = false, selectOnly = false): void {
     const hit = forceStamp ? null : mapSymbolPainter.hitTest(params.map.value?.symbols ?? [], point);
     if (hit !== null) {
       selectedId.value = hit.id;
       params.draft.beginHistory();
       drag = { id: hit.id, start: point, x: hit.x, y: hit.y };
       dragId.value = hit.id;
+
+      return;
+    }
+
+    if (selectOnly) {
+      selectedId.value = null;
 
       return;
     }
@@ -311,15 +348,82 @@ export function useMapSymbols(params: MapSymbolsOptions) {
       params.draft.cancelHistory();
     }
     selectedId.value = null;
+    cancelFootprint();
     error.value = null;
   }
 
   function select(id: number | null): void {
+    if (id !== selectedId.value) cancelFootprint();
     selectedId.value = id;
   }
 
+  /** Штамп под точкой: обычный инструмент тоже выбирает штампы. */
+  function hitTest(point: MapPoint): MapSymbol | null {
+    return mapSymbolPainter.hitTest(params.map.value?.symbols ?? [], point);
+  }
+
+  /** Высота выбранного штампа в пикселях мира. */
+  function setSelectedHeight(height: number): void {
+    const symbol = selected.value;
+    if (symbol === null) return;
+    const base = mapSymbolSizeOf(symbol.assetMeta);
+    updateSelected({
+      scale: clampInt(Math.round((height / base) * 100), MAP_SYMBOL_SCALE.min, MAP_SYMBOL_SCALE.max, 100),
+    });
+  }
+
+  /** Начинает рисование контура: старый контур заменяется новым. */
+  function beginFootprint(): void {
+    const symbol = selected.value;
+    if (symbol === null) return;
+    footprintSymbolId.value = symbol.id;
+    footprintDraft.value = [];
+    footprintEditing.value = true;
+  }
+
+  /** Добавляет точку контура по мировой точке. */
+  function addFootprintPoint(point: MapPoint): void {
+    const symbol = selected.value;
+    if (!footprintEditing.value || symbol === null || symbol.id !== footprintSymbolId.value) return;
+    const local = symbolWorldToLocal(symbol, point);
+    footprintDraft.value = [
+      ...(footprintDraft.value ?? []),
+      [Math.round(local[0] * 10) / 10, Math.round(local[1] * 10) / 10],
+    ];
+    params.draft.revision.value += 1;
+  }
+
+  /** Завершает контур: меньше трёх точек не сохраняем. */
+  function finishFootprint(): void {
+    const symbol = selected.value;
+    const points = footprintDraft.value;
+    if (symbol !== null && points !== null && points.length >= 3) {
+      params.draft.updateSymbol(symbol.id, { footprint: points });
+    }
+    footprintEditing.value = false;
+    footprintDraft.value = null;
+    footprintSymbolId.value = null;
+  }
+
+  /** Отменяет рисование контура. */
+  function cancelFootprint(): void {
+    if (!footprintEditing.value) return;
+    footprintEditing.value = false;
+    footprintDraft.value = null;
+    footprintSymbolId.value = null;
+    params.draft.revision.value += 1;
+  }
+
+  /** Убирает контур у выбранного штампа. */
+  function clearFootprint(): void {
+    if (selected.value === null) return;
+    updateSelected({ footprint: null });
+  }
+
   /** Меняет параметры выбранного штампа. */
-  function updateSelected(fields: Partial<Pick<MapSymbol, 'scale' | 'rotation' | 'mirror' | 'x' | 'y'>>): void {
+  function updateSelected(
+    fields: Partial<Pick<MapSymbol, 'scale' | 'rotation' | 'mirror' | 'x' | 'y' | 'footprint'>>,
+  ): void {
     const id = selectedId.value;
     if (id === null) return;
     const next = { ...fields };
@@ -333,6 +437,7 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     if (id === null) return;
     params.draft.removeSymbol(id);
     selectedId.value = null;
+    cancelFootprint();
   }
 
   /**
@@ -359,9 +464,10 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     if (error.value !== null) return 0;
 
     const preset = MAP_SCATTER_PRESETS[request.preset];
+    const layers = request.layers !== undefined && request.layers.length > 0 ? request.layers : preset.layers;
     const resolved: { item: AssetItem; share: number }[] = [];
     const missing: string[] = [];
-    for (const layer of preset.layers) {
+    for (const layer of layers) {
       const item = items.value.find(
         (candidate) => candidate.meta?.code === layer.code && candidate.filePublicId !== null,
       );
@@ -469,6 +575,9 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     liveSymbol,
     tick,
     lastScatter,
+    footprintEditing,
+    footprintPreview,
+    selectedHeight,
     load,
     pick,
     setScale,
@@ -480,8 +589,15 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     onPointerUp,
     cancel,
     select,
+    hitTest,
     updateSelected,
+    setSelectedHeight,
     removeSelected,
+    beginFootprint,
+    addFootprintPoint,
+    finishFootprint,
+    cancelFootprint,
+    clearFootprint,
     scatterArea,
   };
 }

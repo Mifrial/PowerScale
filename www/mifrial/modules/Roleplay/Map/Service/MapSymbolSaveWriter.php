@@ -96,6 +96,7 @@ final class MapSymbolSaveWriter
             'rotation' => $symbol['rotation'],
             'mirror' => $symbol['mirror'],
             'sort_order' => $symbol['sortOrder'],
+            'footprint' => $symbol['footprint'] ?? null,
         ];
     }
 

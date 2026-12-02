@@ -22,6 +22,55 @@ export interface MapSymbolSize {
   height: number;
 }
 
+/** Зеркальные множители штампа. */
+function mirrorFactors(symbol: MapSymbol): { x: number; y: number } {
+  const mirror = mapSymbolMirrorOf(symbol.mirror, symbol.assetMeta);
+
+  return { x: mirror === 'x' ? -1 : 1, y: mirror === 'y' ? -1 : 1 };
+}
+
+/** Локальная точка штампа (100 %) → мировая. */
+export function symbolLocalToWorld(symbol: MapSymbol, point: MapPoint): MapPoint {
+  const scale = symbol.scale / 100;
+  const mirror = mirrorFactors(symbol);
+  const radians = (symbol.rotation * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const x = point[0] * scale * mirror.x;
+  const y = point[1] * scale * mirror.y;
+
+  return [symbol.x + x * cos - y * sin, symbol.y + x * sin + y * cos];
+}
+
+/** Мировая точка → локальная точка штампа (100 %). */
+export function symbolWorldToLocal(symbol: MapSymbol, point: MapPoint): MapPoint {
+  const scale = symbol.scale / 100 || 1;
+  const mirror = mirrorFactors(symbol);
+  const radians = (symbol.rotation * Math.PI) / 180;
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const dx = point[0] - symbol.x;
+  const dy = point[1] - symbol.y;
+  const x = dx * cos + dy * sin;
+  const y = -dx * sin + dy * cos;
+
+  return [(x / scale) * mirror.x, (y / scale) * mirror.y];
+}
+
+/** Точка внутри многоугольника: луч вправо. */
+export function pointInFootprint(point: MapPoint, polygon: MapPoint[]): boolean {
+  let inside = false;
+  for (let index = 0, previous = polygon.length - 1; index < polygon.length; previous = index, index += 1) {
+    const [x, y] = polygon[index];
+    const [px, py] = polygon[previous];
+    if (y > point[1] !== py > point[1] && point[0] < ((px - x) * (point[1] - y)) / (py - y) + x) {
+      inside = !inside;
+    }
+  }
+
+  return inside;
+}
+
 /**
  * Рисует штампы карты в мировых координатах.
  *
@@ -61,9 +110,8 @@ export class MapSymbolPainter {
    * @param lineWidth Толщина линии в мировых единицах.
    */
   paintSelection(context: CanvasRenderingContext2D, symbol: MapSymbol, lineWidth: number): void {
-    const image = this.images.get(symbol.assetPublicId ?? '');
-    if (image === undefined) return;
-    const size = this.sizeOf(symbol, image);
+    // Рамку рисуем и до загрузки картинки: пропорции уточнятся после неё.
+    const size = this.sizeOf(symbol, this.images.get(symbol.assetPublicId ?? ''));
     context.save();
     context.translate(symbol.x, symbol.y);
     if (symbol.rotation !== 0) context.rotate((symbol.rotation * Math.PI) / 180);
@@ -73,6 +121,15 @@ export class MapSymbolPainter {
     context.strokeRect(-size.width / 2, -size.height, size.width, size.height);
     context.setLineDash([]);
     context.fillStyle = '#ff9800';
+    const handle = 4 * lineWidth;
+    for (const [x, y] of [
+      [-size.width / 2, -size.height],
+      [size.width / 2, -size.height],
+      [-size.width / 2, 0],
+      [size.width / 2, 0],
+    ]) {
+      context.fillRect(x - handle / 2, y - handle / 2, handle, handle);
+    }
     context.beginPath();
     context.arc(0, 0, 4 * lineWidth, 0, Math.PI * 2);
     context.fill();
@@ -100,9 +157,58 @@ export class MapSymbolPainter {
       const localX = dx * cos + dy * sin;
       const localY = -dx * sin + dy * cos;
       if (Math.abs(localX) <= size.width / 2 && localY <= 0 && localY >= -size.height) return symbol;
+      // Непроходимый контур — часть штампа: по нему тоже выбираем.
+      const footprint = symbol.footprint ?? [];
+      if (footprint.length >= 3 && pointInFootprint(point, this.footprintWorld(symbol))) return symbol;
     }
 
     return null;
+  }
+
+  /**
+   * Рисует непроходимый контур штампа.
+   *
+   * В просмотре контур прозрачный; редактор показывает его у выбранного
+   * штампа и при рисовании.
+   *
+   * @param context Контекст в мировых координатах.
+   * @param symbol Штамп.
+   * @param lineWidth Толщина линии в мировых единицах.
+   * @param draft Черновик: показать вершины.
+   */
+  paintFootprint(context: CanvasRenderingContext2D, symbol: MapSymbol, lineWidth: number, draft = false): void {
+    const points = this.footprintWorld(symbol);
+    if (points.length < 2) return;
+    context.save();
+    context.beginPath();
+    points.forEach((point, index) => {
+      if (index === 0) context.moveTo(point[0], point[1]);
+      else context.lineTo(point[0], point[1]);
+    });
+    if (points.length >= 3) context.closePath();
+    if (points.length >= 3) {
+      context.fillStyle = 'rgba(255, 152, 0, 0.12)';
+      context.fill();
+    }
+    context.setLineDash([6 * lineWidth, 4 * lineWidth]);
+    context.lineWidth = lineWidth;
+    context.strokeStyle = '#ff9800';
+    context.stroke();
+    context.setLineDash([]);
+    if (draft) {
+      context.fillStyle = '#ff9800';
+      for (const point of points) {
+        context.beginPath();
+        context.arc(point[0], point[1], 3 * lineWidth, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
+    context.restore();
+  }
+
+  /** Контур штампа в мировых координатах. */
+  private footprintWorld(symbol: MapSymbol): MapPoint[] {
+    return (symbol.footprint ?? []).map((point) => symbolLocalToWorld(symbol, point));
   }
 
   /** Сбрасывает кэш картинок. */

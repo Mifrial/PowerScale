@@ -93,7 +93,73 @@ final class MapSymbolValidator
             'sortOrder' => array_key_exists('sortOrder', $row)
                 ? $this->fields->intValue($row, 'sortOrder', $path . '.sortOrder', 0)
                 : 0,
+            'footprint' => $this->footprint($row, $path),
         ];
+    }
+
+    /**
+     * Непроходимый контур штампа в локальных координатах.
+     *
+     * @param array<string|int, mixed> $row Строка.
+     * @param string $path Путь.
+     *
+     * @return array<int, array{0: float, 1: float}>|null Контур или null.
+     *
+     * @throws MapInvalidException Если контур неверен.
+     */
+    private function footprint(array $row, string $path): ?array
+    {
+        if (!array_key_exists('footprint', $row) || $row['footprint'] === null) {
+            return null;
+        }
+
+        $value = $row['footprint'];
+        if (!is_array($value) || !array_is_list($value)) {
+            throw new MapInvalidException($path . '.footprint is not a list');
+        }
+
+        $count = count($value);
+        if ($count < 3 || $count > MapSymbol::FOOTPRINT_MAX_POINTS) {
+            throw new MapInvalidException($path . '.footprint has invalid point count');
+        }
+
+        $points = [];
+        foreach ($value as $index => $point) {
+            $pointPath = $path . '.footprint[' . $index . ']';
+            if (!is_array($point) || !array_is_list($point) || count($point) !== 2) {
+                throw new MapInvalidException($pointPath . ' is not a point');
+            }
+
+            $x = $this->coordinate($point[0], $pointPath . '[0]');
+            $y = $this->coordinate($point[1], $pointPath . '[1]');
+            $points[] = [$x, $y];
+        }
+
+        return $points;
+    }
+
+    /**
+     * Координата точки контура.
+     *
+     * @param mixed $value Значение.
+     * @param string $path Путь.
+     *
+     * @return float Координата.
+     *
+     * @throws MapInvalidException Если значение неверно.
+     */
+    private function coordinate(mixed $value, string $path): float
+    {
+        if (!is_int($value) && !is_float($value)) {
+            throw new MapInvalidException($path . ' is not a number');
+        }
+
+        $coordinate = (float) $value;
+        if (!is_finite($coordinate) || abs($coordinate) > MapSymbol::FOOTPRINT_COORDINATE_MAX) {
+            throw new MapInvalidException($path . ' is out of range');
+        }
+
+        return round($coordinate, 2);
     }
 
     /**

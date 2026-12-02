@@ -1,0 +1,180 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
+import { MAP_SYMBOL_MIRROR_OPTIONS } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
+
+const TITLES: Record<string, string> = {
+  'settle.city-01': 'Город',
+  'settle.town-01': 'Городок',
+  'settle.village-01': 'Село',
+  'settle.fortress-01': 'Крепость',
+  'settle.fort-01': 'Форт',
+  'tree.cypress-01': 'Кипарис',
+  'tree.olive-01': 'Олива',
+};
+
+const props = defineProps<{
+  symbol: MapSymbol;
+  /** Высота штампа в мире, px. */
+  height: number;
+  /** Идёт рисование контура. */
+  footprintEditing: boolean;
+}>();
+
+const title = computed(() => {
+  const code = String(props.symbol.assetMeta.code ?? '');
+
+  return TITLES[code] ?? (code === '' ? 'Штамп' : code);
+});
+
+const emit = defineEmits<{
+  'set-height': [value: number];
+  'update-selected': [fields: Partial<Pick<MapSymbol, 'scale' | 'rotation' | 'mirror'>>];
+  remove: [];
+  deselect: [];
+  'begin-footprint': [];
+  'finish-footprint': [];
+  'cancel-footprint': [];
+  'clear-footprint': [];
+}>();
+
+function onHeight(value: string | number): void {
+  const height = Number(value);
+  if (Number.isFinite(height) && height > 0) emit('set-height', height);
+}
+
+function setMirror(value: unknown): void {
+  if (value === 'none' || value === 'x' || value === 'y') emit('update-selected', { mirror: value });
+}
+</script>
+
+<template>
+  <v-card variant="outlined" class="symbol-inspector">
+    <v-card-text class="symbol-inspector__body">
+      <div class="symbol-inspector__head">
+        <v-chip size="small" color="primary" variant="tonal">{{ title }}</v-chip>
+        <span class="text-caption text-medium-emphasis">Выбранный объект</span>
+        <v-spacer />
+        <v-btn size="x-small" variant="text" icon="mdi-close" title="Снять выбор" @click="emit('deselect')" />
+      </div>
+
+      <div class="symbol-inspector__size">
+        <v-text-field
+          :model-value="props.height"
+          type="number"
+          min="1"
+          max="4000"
+          step="1"
+          label="Размер, px"
+          variant="outlined"
+          density="compact"
+          hide-details
+          suffix="px"
+          @update:model-value="onHeight"
+        />
+        <v-text-field
+          :model-value="props.symbol.rotation"
+          type="number"
+          min="0"
+          max="359"
+          step="1"
+          label="Поворот, °"
+          variant="outlined"
+          density="compact"
+          hide-details
+          @update:model-value="(value) => emit('update-selected', { rotation: Number(value) })"
+        />
+      </div>
+
+      <div class="symbol-inspector__mirror">
+        <span class="text-caption">Зеркало</span>
+        <v-btn-toggle
+          :model-value="props.symbol.mirror"
+          density="compact"
+          variant="outlined"
+          divided
+          mandatory
+          @update:model-value="setMirror"
+        >
+          <v-btn
+            v-for="option in MAP_SYMBOL_MIRROR_OPTIONS"
+            :key="option.value"
+            :value="option.value"
+            size="small"
+            :title="option.title"
+          >
+            {{ option.title }}
+          </v-btn>
+        </v-btn-toggle>
+      </div>
+
+      <div class="symbol-inspector__actions">
+        <template v-if="props.footprintEditing">
+          <v-btn
+            size="small"
+            color="success"
+            variant="tonal"
+            prepend-icon="mdi-check"
+            @click="emit('finish-footprint')"
+          >
+            Готово
+          </v-btn>
+          <v-btn size="small" variant="text" prepend-icon="mdi-close" @click="emit('cancel-footprint')">Отмена</v-btn>
+          <span class="text-caption text-medium-emphasis">Кликайте по карте, Enter — готово, Esc — отмена</span>
+        </template>
+        <template v-else>
+          <v-btn size="small" variant="tonal" prepend-icon="mdi-vector-polygon" @click="emit('begin-footprint')">
+            {{
+              props.symbol.footprint && props.symbol.footprint.length > 0 ? 'Перерисовать контур' : 'Нарисовать контур'
+            }}
+          </v-btn>
+          <v-btn
+            v-if="props.symbol.footprint && props.symbol.footprint.length > 0"
+            size="small"
+            color="error"
+            variant="text"
+            prepend-icon="mdi-delete-outline"
+            @click="emit('clear-footprint')"
+          >
+            Убрать контур
+          </v-btn>
+        </template>
+        <v-spacer />
+        <v-btn size="small" color="error" variant="tonal" prepend-icon="mdi-delete" @click="emit('remove')">
+          Удалить
+        </v-btn>
+      </div>
+    </v-card-text>
+  </v-card>
+</template>
+
+<style scoped>
+.symbol-inspector {
+  margin-top: 8px;
+  flex: 0 0 auto;
+}
+
+.symbol-inspector__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.symbol-inspector__head,
+.symbol-inspector__size,
+.symbol-inspector__mirror,
+.symbol-inspector__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.symbol-inspector__size > * {
+  max-width: 220px;
+}
+
+.symbol-inspector__actions {
+  flex-wrap: wrap;
+}
+</style>

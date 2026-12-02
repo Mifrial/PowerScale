@@ -43,4 +43,34 @@ describe('MapSymbolPainter', () => {
 
     expect(painter.hitTest([lower, upper], [100, 60])?.id).toBe(2);
   });
+
+  it('ловит непроходимый контур за пределами спрайта', () => {
+    const painter = new MapSymbolPainter();
+    const rock = symbol({
+      assetMeta: { code: 'rock.stone-01', kind: 'rock', size: 100 },
+      footprint: [
+        [-40, 0],
+        [40, 0],
+        [0, 60],
+      ],
+    });
+
+    expect(painter.hitTest([rock], [100, 130])?.id).toBe(1);
+    expect(painter.hitTest([rock], [100, 180])).toBeNull();
+  });
+
+  it('масштабирует контур вместе со штампом', () => {
+    const painter = new MapSymbolPainter();
+    const rock = symbol({
+      assetMeta: { code: 'rock.stone-01', kind: 'rock', size: 100 },
+      scale: 200,
+      footprint: [
+        [-40, 0],
+        [40, 0],
+        [0, 60],
+      ],
+    });
+
+    expect(painter.hitTest([rock], [100, 210])?.id).toBe(1);
+  });
 });

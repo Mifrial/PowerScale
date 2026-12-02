@@ -412,6 +412,7 @@ final class MapViewAssembler
                 'rotation' => $record->getRotation(),
                 'mirror' => $record->getMirror(),
                 'sortOrder' => $record->getSortOrder(),
+                'footprint' => $record->getFootprint(),
             ];
         }
 

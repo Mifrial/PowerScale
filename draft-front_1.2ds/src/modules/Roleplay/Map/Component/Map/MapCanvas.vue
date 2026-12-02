@@ -60,6 +60,10 @@ const props = defineProps<{
   liveDrag: MapHit | null;
   /** Выбранный штамп. */
   selectedSymbolId: number | null;
+  /** Рисуется новый контур: старый не показываем. */
+  footprintEditing: boolean;
+  /** Черновик контура в мировых координатах. */
+  footprintPreview: MapPoint[];
   /** Штамп под перетаскиванием: динамический слой рисует его поверх. */
   liveSymbol: MapSymbol | null;
   /** Счётчик движения штампа: перерисовка без пересборки статичного слоя. */
@@ -558,6 +562,7 @@ function draw(timestamp = performance.now()): void {
   if (props.liveDrag === null) drawFlow(context);
   drawSelection(context);
   drawSymbolSelection(context);
+  drawFootprintDraft(context);
   drawLiveSymbol(context);
   drawMarquee(context);
   drawRecognition(context);
@@ -1161,13 +1166,41 @@ function drawSelection(context: CanvasRenderingContext2D): void {
   }
 }
 
-/** Обводка выбранного штампа. */
+/** Обводка выбранного штампа и его непроходимого контура. */
 function drawSymbolSelection(context: CanvasRenderingContext2D): void {
   const id = props.selectedSymbolId;
   if (id === null) return;
   const symbol = rawMap()?.symbols.find((candidate) => candidate.id === id);
   if (!symbol) return;
-  mapSymbolPainter.paintSelection(context, symbol, 1.5 / (props.viewport.scale || 1));
+  const lineWidth = 2 / (props.viewport.scale || 1);
+  mapSymbolPainter.paintSelection(context, symbol, lineWidth);
+  if (!props.footprintEditing) mapSymbolPainter.paintFootprint(context, symbol, lineWidth);
+}
+
+/** Черновик контура штампа: точки ещё не записаны. */
+function drawFootprintDraft(context: CanvasRenderingContext2D): void {
+  if (!props.footprintEditing) return;
+  const point = props.footprintPreview;
+  if (point.length === 0) return;
+  const lineWidth = 1.5 / (props.viewport.scale || 1);
+  context.save();
+  context.beginPath();
+  point.forEach(([x, y], index) => {
+    if (index === 0) context.moveTo(x, y);
+    else context.lineTo(x, y);
+  });
+  context.setLineDash([6 * lineWidth, 4 * lineWidth]);
+  context.lineWidth = lineWidth;
+  context.strokeStyle = '#ff9800';
+  context.stroke();
+  context.setLineDash([]);
+  context.fillStyle = '#ff9800';
+  for (const [x, y] of point) {
+    context.beginPath();
+    context.arc(x, y, 3 * lineWidth, 0, Math.PI * 2);
+    context.fill();
+  }
+  context.restore();
 }
 
 /** Штамп под перетаскиванием: статичный слой его пропускает. */
@@ -2152,6 +2185,8 @@ watch(
 watch(() => props.liveSymbol?.id ?? null, invalidateStatic);
 watch(() => props.symbolTick, scheduleDraw);
 watch(() => props.selectedSymbolId, scheduleDraw);
+watch(() => props.footprintEditing, scheduleDraw);
+watch(() => props.footprintPreview, scheduleDraw, { deep: true });
 watch(() => props.showLabels, invalidateStatic);
 // Вид — отдельно и неглубоко: панорама не должна обходить весь граф карты.
 watch(

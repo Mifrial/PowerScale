@@ -7,6 +7,7 @@ namespace Mifrial\Roleplay\Map\Table;
 use Mifrial\Core\SmartTable\Dto\FieldSettings;
 use Mifrial\Core\SmartTable\Field\IdField;
 use Mifrial\Core\SmartTable\Field\IntField;
+use Mifrial\Core\SmartTable\Field\JsonField;
 use Mifrial\Core\SmartTable\Field\ReferenceField;
 use Mifrial\Core\SmartTable\Field\StringField;
 use Mifrial\Core\SmartTable\Table\SmartTableDefinition;
@@ -83,6 +84,10 @@ final class MapSymbolTable extends SmartTableDefinition
                 'required' => true,
                 'default' => 'none',
             ]), 8),
+            // Непроходимый контур штампа в локальных координатах (от основания).
+            // Хранится отдельно от областей: принадлежит штампу и масштабируется
+            // вместе с ним. В просмотре не рисуется.
+            new JsonField('footprint', FieldSettings::fromOptions([])),
         ];
     }
 

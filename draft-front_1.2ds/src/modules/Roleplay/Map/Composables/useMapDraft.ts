@@ -638,7 +638,7 @@ export function useMapDraft() {
   /** Меняет место или параметры штампа. */
   function updateSymbol(
     symbolId: number,
-    fields: Partial<Pick<MapSymbol, 'x' | 'y' | 'scale' | 'rotation' | 'mirror' | 'sortOrder'>>,
+    fields: Partial<Pick<MapSymbol, 'x' | 'y' | 'scale' | 'rotation' | 'mirror' | 'sortOrder' | 'footprint'>>,
   ): void {
     const symbol = draft.value?.symbols.find((candidate) => candidate.id === symbolId);
     if (!symbol) return;
@@ -1130,6 +1130,7 @@ function symbolForSave(symbol: MapSymbol): MapSymbol {
     rotation: symbol.rotation,
     mirror: symbol.mirror,
     sortOrder: symbol.sortOrder,
+    footprint: symbol.footprint ?? null,
   };
 }
 

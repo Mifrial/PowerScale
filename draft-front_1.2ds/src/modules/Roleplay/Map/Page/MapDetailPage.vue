@@ -27,6 +27,7 @@ import MapCanvas from '@/modules/Roleplay/Map/Component/Map/MapCanvas.vue';
 import MapToolbar from '@/modules/Roleplay/Map/Component/Map/MapToolbar.vue';
 import MapSidebar from '@/modules/Roleplay/Map/Component/Map/MapSidebar.vue';
 import MapSymbolPanel from '@/modules/Roleplay/Map/Component/Map/MapSymbolPanel.vue';
+import MapSymbolInspector from '@/modules/Roleplay/Map/Component/Map/MapSymbolInspector.vue';
 import MapRecognitionPanel from '@/modules/Roleplay/Map/Component/Map/MapRecognitionPanel.vue';
 import MapRoutePanel from '@/modules/Roleplay/Map/Component/Map/MapRoutePanel.vue';
 import MapInfoPanel from '@/modules/Roleplay/Map/Component/Map/MapInfoPanel.vue';
@@ -181,6 +182,7 @@ async function onScatter(request: {
   density: number;
   scale: number;
   seed: number;
+  layers?: { code: string; share: number }[];
 }): Promise<void> {
   const area = draft.value?.areas.find((candidate) => candidate.id === request.areaId);
   if (!area) return;
@@ -281,6 +283,12 @@ function onCanvasPointerDown(
 
     return;
   }
+  // Контур рисуется кликами по карте, а не рамкой/панорамой.
+  if (mode.value === 'edit' && button === 0 && symbolState.footprintEditing.value) {
+    symbolState.addFootprintPoint(point);
+
+    return;
+  }
   if (mode.value === 'edit' && editor.tool.value === 'symbol') {
     if (button === 0) {
       symbolPointer.value = true;
@@ -299,12 +307,31 @@ function onCanvasPointerDown(
   if (mode.value === 'edit' && editor.tool.value === 'recognize') {
     recognitionPress.value = point;
   }
+  // Обычный инструмент тоже выбирает и переносит штампы: клик по городу
+  // должен давать город, а не пятно под ним.
+  if (mode.value === 'edit' && editor.tool.value === 'view' && button === 0) {
+    const symbol = symbolState.hitTest(point);
+    if (symbol !== null) {
+      selected.value = null;
+      editor.clearTarget();
+      editor.clearSelection();
+      if (canEdit.value) {
+        symbolPointer.value = true;
+        symbolState.onPointerDown(point, false, true);
+      } else {
+        symbolState.select(symbol.id);
+      }
+
+      return;
+    }
+    symbolState.select(null);
+  }
   editor.onPointerDown(point, screen, button, alt, shift);
 }
 
 function onCanvasPointerMove(point: MapPoint, screen: { x: number; y: number }, alt: boolean, shift: boolean): void {
   if (mode.value === 'route') return;
-  if (mode.value === 'edit' && editor.tool.value === 'symbol' && symbolPointer.value) {
+  if (mode.value === 'edit' && symbolPointer.value) {
     symbolState.onPointerMove(point);
 
     return;
@@ -312,9 +339,18 @@ function onCanvasPointerMove(point: MapPoint, screen: { x: number; y: number }, 
   editor.onPointerMove(point, screen, alt, shift);
 }
 
+function onCanvasDoubleClick(point: MapPoint): void {
+  if (mode.value === 'edit' && symbolState.footprintEditing.value) {
+    symbolState.finishFootprint();
+
+    return;
+  }
+  editor.onDoubleClick(point);
+}
+
 function onCanvasPointerUp(point: MapPoint): void {
   if (mode.value === 'route') return;
-  if (mode.value === 'edit' && editor.tool.value === 'symbol' && symbolPointer.value) {
+  if (mode.value === 'edit' && symbolPointer.value) {
     symbolPointer.value = false;
     symbolState.onPointerUp();
 
@@ -833,7 +869,19 @@ function onKeydown(event: KeyboardEvent): void {
     return;
   }
 
-  if (editor.tool.value === 'symbol' && symbolState.selectedId.value !== null) {
+  if (symbolState.footprintEditing.value) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      symbolState.finishFootprint();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      symbolState.cancelFootprint();
+    }
+
+    return;
+  }
+
+  if (symbolState.selectedId.value !== null) {
     if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
       symbolState.removeSelected();
@@ -843,6 +891,14 @@ function onKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       event.preventDefault();
       symbolState.select(null);
+
+      return;
+    }
+    if (['[', ']', '-', '=', '+'].includes(event.key)) {
+      event.preventDefault();
+      const step = event.shiftKey ? 10 : 2;
+      const delta = event.key === '[' || event.key === '-' ? -step : step;
+      symbolState.setSelectedHeight(symbolState.selectedHeight.value + delta);
 
       return;
     }
@@ -1055,6 +1111,21 @@ onUnmounted(() => {
       </span>
     </div>
 
+    <MapSymbolInspector
+      v-if="mode === 'edit' && symbolState.selected.value"
+      :symbol="symbolState.selected.value"
+      :height="symbolState.selectedHeight.value"
+      :footprint-editing="symbolState.footprintEditing.value"
+      @set-height="symbolState.setSelectedHeight"
+      @update-selected="symbolState.updateSelected"
+      @remove="symbolState.removeSelected"
+      @deselect="symbolState.select(null)"
+      @begin-footprint="symbolState.beginFootprint"
+      @finish-footprint="symbolState.finishFootprint"
+      @cancel-footprint="symbolState.cancelFootprint"
+      @clear-footprint="symbolState.clearFootprint"
+    />
+
     <v-alert v-if="loadError" type="error" variant="tonal" class="mt-3">
       {{ loadError }}
       <template #append>
@@ -1085,6 +1156,8 @@ onUnmounted(() => {
           :marquee="editor.marquee.value"
           :live-drag="editor.liveDrag.value"
           :selected-symbol-id="symbolState.selectedId.value"
+          :footprint-editing="symbolState.footprintEditing.value"
+          :footprint-preview="symbolState.footprintPreview.value"
           :live-symbol="symbolState.liveSymbol.value"
           :symbol-tick="symbolState.tick.value"
           :route="routeState.route.value"
@@ -1099,7 +1172,7 @@ onUnmounted(() => {
           @pointer-down="onCanvasPointerDown"
           @pointer-move="onCanvasPointerMove"
           @pointer-up="onCanvasPointerUp"
-          @pointer-dblclick="editor.onDoubleClick"
+          @pointer-dblclick="onCanvasDoubleClick"
           @wheel="editor.zoomAt"
           @resize="onResize"
           :recognition-mask="previewMask"
