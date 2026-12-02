@@ -986,6 +986,51 @@ final class GameEndOfTurnMysqlTest extends TestCase
     }
 
     /**
+     * Действие без движения обнуляет текущую скорость актора.
+     *
+     * @return void
+     */
+    public function testActionWithoutMovementResetsCurrentSpeed(): void
+    {
+        $scene = $this->battlePair([], 1);
+        $battleId = $scene['battleId'];
+        $heroKey = 'character:' . $scene['hero'];
+        $gateway = $this->smartTableGateway;
+        self::assertInstanceOf(ISmartTableGateway::class, $gateway);
+        $gateway->open(GameBattleTable::class)->records()->update($battleId, [
+            'current_speed' => [
+                $heroKey => ['horizontal' => [
+                    'distance' => ['base' => 3, 'size' => 0],
+                    'actionPoints' => 1,
+                    'direction' => 'front',
+                    'step' => ['base' => 1, 'size' => 0],
+                    'stepsPerActionPoint' => 3,
+                ]],
+            ],
+        ]);
+        $before = $this->battleRow($battleId);
+        self::assertSame(3, $before['current_speed'][$heroKey]['horizontal']['stepsPerActionPoint'] ?? null);
+
+        $start = $this->dispatch('game.runAction', [
+            'gameId' => $scene['gameId'],
+            'battleId' => $battleId,
+            'idempotencyKey' => 'reset-speed',
+            'expectedVersion' => $before['state_version'],
+            'action' => $this->actionEnvelope([
+                'actor' => ['type' => 'character', 'id' => $scene['hero']],
+                'actionRuleCode' => 'run',
+                'expectedSheetVersion' => $this->characterFacade()->get($scene['hero'])->getActualVersion(),
+                'followUpTargetKey' => null,
+                'processRuleCode' => 'run',
+            ]),
+        ]);
+        self::assertTrue($start['success'], json_encode($start));
+
+        $after = $this->battleRow($battleId);
+        self::assertSame([], $after['current_speed'][$heroKey] ?? null);
+    }
+
+    /**
      * Описательный шаг без ОД пишет слот, continue исполняет его после конца хода.
      *
      * @return void

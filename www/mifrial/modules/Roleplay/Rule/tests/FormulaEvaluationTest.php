@@ -8,9 +8,11 @@ use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\ActionCharacteristicModifier;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\ActionCharacteristicNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CharacteristicNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CurrentMovementStepNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FixedNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\SizeGapTimesStepNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AbilityLevelScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\CharacteristicFloorDivScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\CharacteristicSizeGapScalar;
@@ -26,6 +28,7 @@ use Mifrial\Roleplay\Rule\Service\FormulaEvaluations;
 use Mifrial\Roleplay\Rule\Spec\Formulas;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
+use Mifrial\Roleplay\Scene\Service\SceneUnits;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -351,6 +354,66 @@ final class FormulaEvaluationTest extends TestCase
         self::assertSame(0, $this->evaluations->evaluateScalar($node, $this->context([
             'strength' => new CharacteristicNumber(3, 0),
         ])));
+    }
+
+    /**
+     * Собственный шаг персонажа сохраняет размер `{1|-5}` и `{1|-7}`.
+     *
+     * @return void
+     */
+    public function testCurrentMovementStep(): void
+    {
+        $units = new SceneUnits();
+        $small = $units->toIpari(1, 32);
+        $tiny = $units->toIpari(1, 128);
+        self::assertSame([1, -5], [$small->getBase(), $small->getSize()]);
+        self::assertSame([1, -7], [$tiny->getBase(), $tiny->getSize()]);
+
+        $node = new CurrentMovementStepNode(1);
+        $this->assertPair($node, $this->context()->withCurrentMovementStep($small), 1, -5, 0);
+        $this->assertPair($node, $this->context()->withCurrentMovementStep($tiny), 1, -7, 0);
+        $this->assertPair(new CurrentMovementStepNode(2), $this->context()->withCurrentMovementStep($small), 2, -5, 0);
+        $this->assertPair(new CurrentMovementStepNode(0), $this->context()->withCurrentMovementStep($small), 0, 0, 0);
+    }
+
+    /**
+     * Шаг без контекста — отказ, а не ноль.
+     *
+     * @return void
+     */
+    public function testCurrentMovementStepWithoutStep(): void
+    {
+        $this->expectException(RuleInvalidException::class);
+        $this->evaluations->evaluateDimensional(new CurrentMovementStepNode(1), $this->context());
+    }
+
+    /**
+     * Бег `2+Δ` и спринт `4+2Δ` считаются в шагах персонажа.
+     *
+     * @return void
+     */
+    public function testSizeGapTimesStep(): void
+    {
+        $step = (new SceneUnits())->toIpari(1, 32);
+        $run = new SizeGapTimesStepNode('strength', 'weight', 2, 1);
+        $sprint = new SizeGapTimesStepNode('strength', 'weight', 4, 2);
+
+        $this->assertPair($run, $this->context()->withCurrentMovementStep($step), 2, -5, 0);
+        $this->assertPair($sprint, $this->context()->withCurrentMovementStep($step), 4, -5, 0);
+
+        $heavier = $this->context([
+            'strength' => new CharacteristicNumber(3, 1),
+            'weight' => new CharacteristicNumber(3, 0),
+        ])->withCurrentMovementStep($step);
+        $this->assertPair($run, $heavier, 3, -5, 0);
+        $this->assertPair($sprint, $heavier, 6, -5, 0);
+
+        $lighter = $this->context([
+            'strength' => new CharacteristicNumber(3, 0),
+            'weight' => new CharacteristicNumber(5, 1),
+        ])->withCurrentMovementStep($step);
+        $this->assertPair($run, $lighter, 1, -5, 0);
+        $this->assertPair($sprint, $lighter, 2, -5, 0);
     }
 
     /**

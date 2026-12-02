@@ -28,6 +28,7 @@ final class FormulaContext
      * @param StateRow|null $stateRow Текущая строка источника.
      * @param StateRow|null $targetState Цель модификатора состояния.
      * @param int $itemMana Мана оцениваемого предмета.
+     * @param DimensionalNumber|null $currentMovementStep Шаг персонажа или null.
      *
      * @return void
      */
@@ -42,6 +43,7 @@ final class FormulaContext
         private readonly ?StateRow $stateRow = null,
         private readonly ?StateRow $targetState = null,
         private readonly int $itemMana = 0,
+        private readonly ?DimensionalNumber $currentMovementStep = null,
     ) {
     }
 
@@ -267,6 +269,7 @@ final class FormulaContext
             $this->stateRow,
             $this->targetState,
             $this->itemMana,
+            $this->currentMovementStep,
         );
     }
 
@@ -294,6 +297,7 @@ final class FormulaContext
             $this->stateRow,
             $this->targetState,
             $this->itemMana,
+            $this->currentMovementStep,
         );
     }
 
@@ -322,6 +326,7 @@ final class FormulaContext
             $this->stateRow,
             $this->targetState,
             $this->itemMana,
+            $this->currentMovementStep,
         );
     }
 
@@ -351,6 +356,7 @@ final class FormulaContext
             $this->stateRow,
             $this->targetState,
             $this->itemMana,
+            $this->currentMovementStep,
         );
     }
 
@@ -384,6 +390,7 @@ final class FormulaContext
             $this->stateRow,
             $this->targetState,
             $this->itemMana,
+            $this->currentMovementStep,
         );
     }
 
@@ -408,6 +415,7 @@ final class FormulaContext
             $this->stateRow,
             $this->targetState,
             $this->itemMana,
+            $this->currentMovementStep,
         );
     }
 
@@ -431,6 +439,7 @@ final class FormulaContext
             $row,
             $this->targetState,
             $this->itemMana,
+            $this->currentMovementStep,
         );
     }
 
@@ -454,6 +463,7 @@ final class FormulaContext
             $this->stateRow,
             $row,
             $this->itemMana,
+            $this->currentMovementStep,
         );
     }
 
@@ -477,6 +487,7 @@ final class FormulaContext
             $this->stateRow,
             $this->targetState,
             max(0, $mana),
+            $this->currentMovementStep,
         );
     }
 
@@ -488,6 +499,40 @@ final class FormulaContext
     public function getItemMana(): int
     {
         return $this->itemMana;
+    }
+
+    /**
+     * Шаг персонажа для `current_movement_step`.
+     *
+     * @return DimensionalNumber|null Пара или null.
+     */
+    public function getCurrentMovementStep(): ?DimensionalNumber
+    {
+        return $this->currentMovementStep;
+    }
+
+    /**
+     * Копия контекста с шагом персонажа.
+     *
+     * @param DimensionalNumber $step Шаг.
+     *
+     * @return self Контекст.
+     */
+    public function withCurrentMovementStep(DimensionalNumber $step): self
+    {
+        return new self(
+            $this->characteristics,
+            $this->abilityLevels,
+            $this->parameters,
+            $this->actionCharacteristics,
+            $this->actionCharacteristicModifier,
+            $this->stateRows,
+            $this->stateTotals,
+            $this->stateRow,
+            $this->targetState,
+            $this->itemMana,
+            $step,
+        );
     }
 
     /**
