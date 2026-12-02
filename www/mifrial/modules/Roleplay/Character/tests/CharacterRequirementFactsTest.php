@@ -146,6 +146,25 @@ final class CharacterRequirementFactsTest extends TestCase
     }
 
     /**
+     * Скорость актора попадает в неучтённые факты.
+     *
+     * @return void
+     */
+    public function testForDocumentsCarriesSpeed(): void
+    {
+        $speed = ['horizontal' => ['direction' => 'front', 'stepsPerActionPoint' => 2]];
+        $facts = (new CharacterRequirementFacts())->forDocuments(
+            $this->slice([]),
+            [],
+            [],
+            $speed,
+        );
+
+        self::assertSame($speed, $facts->unmodelled->speed);
+        self::assertSame([], $facts->unmodelled->magicPaths);
+    }
+
+    /**
      * withLevels меняет только уровни.
      *
      * @return void

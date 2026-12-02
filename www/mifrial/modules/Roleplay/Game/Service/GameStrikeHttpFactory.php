@@ -64,6 +64,7 @@ final class GameStrikeHttpFactory
                 new GameRunActionStrikeDeclare($strikes, $wideStrikes, $ports->games(), $rules),
                 new GameRunActionRespond($strikes, $wideStrikes, $repository, $commands),
                 new GameRunActionSpellPhase($this->spellCast($serviceLocator)),
+                new GameMovementState(new GameBattleRepository($gateway)),
             ),
         );
     }

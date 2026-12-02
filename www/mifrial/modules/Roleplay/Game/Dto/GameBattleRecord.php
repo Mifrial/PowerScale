@@ -32,6 +32,7 @@ final class GameBattleRecord
      * @param array<int, array<string, mixed>> $marks Метки боя.
      * @param array<string, mixed>|null $pendingSpellCast Отложенный каст или null.
      * @param int|null $sceneId Привязанная сцена или null.
+     * @param array<string, mixed> $currentSpeed Карта скоростей по ключу актора.
      *
      * @return void
      */
@@ -48,6 +49,7 @@ final class GameBattleRecord
         private readonly array $marks = [],
         private readonly ?array $pendingSpellCast = null,
         private readonly ?int $sceneId = null,
+        private readonly array $currentSpeed = [],
     ) {
     }
 
@@ -75,6 +77,7 @@ final class GameBattleRecord
             self::marks($fields['marks'] ?? []),
             self::nullableMap($fields, 'pending_spell_cast'),
             GameRowFields::nullableInt($fields, 'scene_id', self::INVALID),
+            self::map($fields, 'current_speed'),
         );
     }
 
@@ -189,6 +192,47 @@ final class GameBattleRecord
     }
 
     /**
+     * Сырая карта скоростей.
+     *
+     * @return array<string, mixed> Объект.
+     */
+    public function getRawCurrentSpeed(): array
+    {
+        return $this->currentSpeed;
+    }
+
+    /**
+     * Производная карта скоростей: направление и шаги за ОД.
+     *
+     * @return array<string, array<string, array{direction: string|null, stepsPerActionPoint: int}>> Карта.
+     */
+    public function getCurrentSpeed(): array
+    {
+        $derived = [];
+        foreach ($this->currentSpeed as $key => $axes) {
+            if (!is_array($axes)) {
+                continue;
+            }
+
+            $derived[$key] = self::derivedAxes($axes);
+        }
+
+        return $derived;
+    }
+
+    /**
+     * Производная скорость одного актора.
+     *
+     * @param string $actorKey Ключ актора `type:id`.
+     *
+     * @return array<string, array{direction: string|null, stepsPerActionPoint: int}>|null Карта осей или null.
+     */
+    public function getCurrentSpeedFor(string $actorKey): ?array
+    {
+        return $this->getCurrentSpeed()[$actorKey] ?? null;
+    }
+
+    /**
      * Метки боя.
      *
      * @return array<int, array<string, mixed>> Список меток.
@@ -196,6 +240,33 @@ final class GameBattleRecord
     public function getMarks(): array
     {
         return $this->marks;
+    }
+
+    /**
+     * Производные компоненты осей.
+     *
+     * @param array<string|int, mixed> $axes Сырые оси.
+     *
+     * @return array<string, array{direction: string|null, stepsPerActionPoint: int}> Оси.
+     */
+    private static function derivedAxes(array $axes): array
+    {
+        $derived = [];
+        foreach ($axes as $axis => $component) {
+            if (!is_string($axis) || !is_array($component)) {
+                continue;
+            }
+
+            $direction = $component['direction'] ?? null;
+            $steps = $component['stepsPerActionPoint'] ?? 0;
+            if (($direction !== null && !is_string($direction)) || !is_int($steps)) {
+                continue;
+            }
+
+            $derived[$axis] = ['direction' => $direction, 'stepsPerActionPoint' => $steps];
+        }
+
+        return $derived;
     }
 
     /**

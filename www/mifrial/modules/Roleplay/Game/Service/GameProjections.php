@@ -112,6 +112,7 @@ final class GameProjections implements IGameProjections
             + $this->battleBriefs($gameId, $collected)
             + $collected
             + $this->battles->processes($game, $battleId)
+            + ['currentSpeed' => $this->battles->currentSpeeds($battleId)]
             + ['openWideStrike' => $this->wideStrikes->of($game, $actorUserId, $editAll, $battleId)];
     }
 

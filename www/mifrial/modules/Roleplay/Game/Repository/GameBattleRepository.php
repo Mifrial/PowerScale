@@ -359,6 +359,23 @@ final class GameBattleRepository
     }
 
     /**
+     * Заменяет карту скоростей без CAS и без подъёма версии.
+     *
+     * @param int $battleId Бой.
+     * @param array<string, mixed> $map Карта по ключу актора.
+     *
+     * @return void
+     *
+     * @throws GameNotFoundException Если боя нет.
+     * @throws GameInvalidException Если поле.
+     */
+    public function replaceCurrentSpeed(int $battleId, array $map): void
+    {
+        $this->require($battleId);
+        $this->write($battleId, ['current_speed' => $map]);
+    }
+
+    /**
      * Пишет порядок уже открытого боя.
      *
      * @param int $battleId Бой.

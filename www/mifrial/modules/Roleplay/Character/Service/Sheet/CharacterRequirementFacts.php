@@ -61,6 +61,7 @@ final class CharacterRequirementFacts
      * @param array<string, int> $levels Уровни для требований.
      * @param array<string, DimensionalNumber> $characteristics Характеристики.
      * @param array<string, int|DimensionalNumber> $resourceLimits Лимиты ресурсов.
+     * @param array<string, array{direction: ?string, stepsPerActionPoint: int}>|null $speed Скорость актора или null.
      *
      * @return RequirementValues Факты.
      */
@@ -70,12 +71,13 @@ final class CharacterRequirementFacts
         array $levels,
         array $characteristics,
         array $resourceLimits,
+        ?array $speed = null,
     ): RequirementValues {
         return new RequirementValues(
             new RequirementNumbers($levels, $characteristics, $resourceLimits),
             $this->traits($slice, $choices, $characteristics),
             new RequirementUnmodelled(
-                null,
+                $speed,
                 $this->magicPaths($slice, $choices, $levels),
                 $this->paths->experience($slice, $choices, $levels),
                 $this->experience->abilities($slice, $choices, $levels),
@@ -90,17 +92,23 @@ final class CharacterRequirementFacts
      * @param CharacterRuleSlice $slice Срез.
      * @param array<string, mixed> $choices Документ choices.
      * @param array<string, mixed> $sheet Посчитанный лист.
+     * @param array<string, array{direction: ?string, stepsPerActionPoint: int}>|null $speed Скорость актора или null.
      *
      * @return RequirementValues Факты.
      */
-    public function forDocuments(CharacterRuleSlice $slice, array $choices, array $sheet): RequirementValues
-    {
+    public function forDocuments(
+        CharacterRuleSlice $slice,
+        array $choices,
+        array $sheet,
+        ?array $speed = null,
+    ): RequirementValues {
         return $this->forModel(
             $slice,
             $this->model($choices),
             $this->levelsOf($sheet),
             $this->characteristicsOf($sheet),
             $this->resourceLimitsOf($sheet),
+            $speed,
         );
     }
 

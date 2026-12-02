@@ -49,6 +49,7 @@ final class GameCardAvailability
      * @param string|null $domainContext Путь экземпляра для доменных требований или null.
      * @param bool $recorded Карточка приходит из записей источника, а не из изученных.
      * @param bool $processStep Карточка исполняется шагом процесса, а не сама по себе.
+     * @param array<string, array{direction: ?string, stepsPerActionPoint: int}>|null $speed Скорость актора или null.
      *
      * @return AbilityWithBase Спека карточки.
      *
@@ -62,6 +63,7 @@ final class GameCardAvailability
         ?string $domainContext = null,
         bool $recorded = false,
         bool $processStep = false,
+        ?array $speed = null,
     ): AbilityWithBase {
         $slice = $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
         $spec = $this->specOf($slice, $actionRuleCode);
@@ -83,7 +85,7 @@ final class GameCardAvailability
             throw new GameInvalidException('Game action card is not available');
         }
 
-        $this->assertRequirements($document['owner'], $spec, $document, $level, $domainContext);
+        $this->assertRequirements($document['owner'], $spec, $document, $level, $domainContext, $speed);
 
         return $spec;
     }
@@ -217,6 +219,7 @@ final class GameCardAvailability
      * @param array{choices: array<string, mixed>, sheet: array<string, mixed>} $document Документ.
      * @param int $level Уровень карточки.
      * @param string|null $domainContext Путь экземпляра или null.
+     * @param array<string, array{direction: ?string, stepsPerActionPoint: int}>|null $speed Скорость актора или null.
      *
      * @return void
      *
@@ -228,8 +231,9 @@ final class GameCardAvailability
         array $document,
         int $level,
         ?string $domainContext,
+        ?array $speed = null,
     ): void {
-        $facts = $this->facts->forDocuments($slice, $document['choices'], $document['sheet']);
+        $facts = $this->facts->forDocuments($slice, $document['choices'], $document['sheet'], $speed);
         $maxLevel = max(1, $level);
         foreach ($spec->getBase()->getRequirements() as $block) {
             if ($block['level'] > $maxLevel) {

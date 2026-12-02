@@ -271,6 +271,8 @@ final class GameTurnContinue
             $this->battles->replaceActionDebt($battle->getId(), $prepared['debtMap']);
         }
 
+        (new GameMovementState($this->battles))->recordZero($battle->getId(), $prepared['key']);
+
         return $attempt['result'] + ['sheetVersion' => $sheetVersion, 'opened' => true];
     }
 
