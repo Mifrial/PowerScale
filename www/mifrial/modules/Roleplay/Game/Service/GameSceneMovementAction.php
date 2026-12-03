@@ -34,6 +34,14 @@ use Mifrial\Roleplay\Scene\Service\SceneUnits;
 final class GameSceneMovementAction
 {
     /**
+     * Свободная полоса смены уровня: шаг до четверти ипари.
+     *
+     * Пока рост не пришёл в правила, это временная общая полоса; после
+     * появления `H` она станет `H/4` на персонажа.
+     */
+    private const FREE_STEP_IPARI = ['base' => 1, 'size' => -2];
+
+    /**
      * Создаёт сценарий.
      *
      * @param GameSceneRepository $scenes Сцены.
@@ -208,11 +216,8 @@ final class GameSceneMovementAction
         array $input,
     ): array {
         $to = $input['movement']['to'];
-        if (
-            $to['boardId'] !== $piece->getBoardId()
-            || $to['surfaceLevel'] !== $piece->getSurfaceLevel()
-        ) {
-            throw new GameInvalidException('Game movement between boards or levels is not supported');
+        if ($to['boardId'] !== $piece->getBoardId()) {
+            throw new GameInvalidException('Game movement between boards is not supported');
         }
 
         if ($operation->getVertical() !== [] || $operation->findVerticalDistance() !== null) {
@@ -229,6 +234,8 @@ final class GameSceneMovementAction
         if ($fromX === null || $fromY === null) {
             throw new GameInvalidException('Game movement piece is not placed');
         }
+
+        $this->assertFreeLevelChange($scene, $piece, $to, $fromX, $fromY);
 
         $dx = $to['x'] - $fromX;
         $dy = $to['y'] - $fromY;
@@ -256,7 +263,7 @@ final class GameSceneMovementAction
             $to['boardId'],
             $fromX,
             $fromY,
-            $to['surfaceLevel'],
+            $piece->getSurfaceLevel(),
             $to['x'],
             $to['y'],
         );
@@ -268,7 +275,7 @@ final class GameSceneMovementAction
         $status = $reach['blocked'] ? 'interrupted' : 'completed';
         $direction = $this->sectors->classify($angle, $piece->getFacing());
 
-        return $this->planOf(
+        $plan = $this->planOf(
             $scene,
             $battle,
             $piece,
@@ -280,7 +287,65 @@ final class GameSceneMovementAction
             $status,
             $reach['x'],
             $reach['y'],
-        ) + ['step' => $step, 'resolution' => $resolution];
+        );
+        // Уровень и поле могли смениться в конце шага: фигура встаёт на
+        // поверхность, которую объявил клиент и проверил сервер.
+        $plan['boardId'] = (int) $to['boardId'];
+        $plan['surfaceLevel'] = (int) $to['surfaceLevel'];
+
+        return $plan + ['step' => $step, 'resolution' => $resolution];
+    }
+
+    /**
+     * Проверяет смену уровня поверхности в конце шага.
+     *
+     * Мост, настил вровень и лестница-пандус — обычный шаг: высоты совпадают
+     * или расходятся в пределах свободной полосы. Выше — уже подъём, которого
+     * в этом срезе нет.
+     *
+     * @param GameSceneRecord $scene Сцена.
+     * @param GamePieceRecord $piece Фигура.
+     * @param array<string, mixed> $to Цель шага.
+     * @param int $fromX Начало.
+     * @param int $fromY Начало.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если уровень недоступен или слишком высок.
+     */
+    private function assertFreeLevelChange(
+        GameSceneRecord $scene,
+        GamePieceRecord $piece,
+        array $to,
+        int $fromX,
+        int $fromY,
+    ): void {
+        $toLevel = (int) $to['surfaceLevel'];
+        if ($toLevel === $piece->getSurfaceLevel()) {
+            return;
+        }
+
+        $fromElevation = $this->placement->elevationAtLevel(
+            $scene,
+            $piece->getBoardId(),
+            $fromX,
+            $fromY,
+            $piece->getSurfaceLevel(),
+        );
+        $toElevation = $this->placement->elevationAtLevel($scene, $to['boardId'], $to['x'], $to['y'], $toLevel);
+        if ($fromElevation === null || $toElevation === null) {
+            throw new GameInvalidException('Game movement level is not supported');
+        }
+
+        $max = (new SceneUnits())->fromIpari(
+            new DimensionalNumber(self::FREE_STEP_IPARI['base'], self::FREE_STEP_IPARI['size']),
+            $scene->getResolution(),
+        );
+        if (abs($toElevation - $fromElevation) > $max) {
+            throw new GameInvalidException('Game movement level change is too high');
+        }
+
+        $this->placement->assertLevelTarget($scene, $piece, $to['boardId'], $to['x'], $to['y'], $toLevel);
     }
 
     /**

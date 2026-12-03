@@ -133,6 +133,37 @@ function route(
   };
 }
 
+function levelRoute(
+  parts: {
+    points: ScenePoint[];
+    level: number;
+    boardId?: number;
+    transition?: SceneNavRoute['segments'][number]['transition'];
+  }[],
+): SceneNavRoute {
+  const segments = parts.map((part, index) => ({
+    boardId: part.boardId ?? 1,
+    level: part.level,
+    elevation: 0,
+    covered: false,
+    transition: index === 0 ? null : (part.transition ?? { type: 'walk' as const, delta: 0 }),
+    points: part.points,
+  }));
+  const all = segments.flatMap((segment) => segment.points);
+  let distance = 0;
+  for (let index = 1; index < all.length; index += 1) {
+    distance += Math.hypot(all[index][0] - all[index - 1][0], all[index][1] - all[index - 1][1]);
+  }
+
+  return {
+    points: all,
+    segments,
+    distance,
+    spatialDistance: distance,
+    cost: distance,
+  };
+}
+
 function request(overrides: Partial<SceneMovementPlanRequest> = {}): SceneMovementPlanRequest {
   return {
     route: route([
@@ -274,6 +305,91 @@ describe('GameSceneMovementPlannerService', () => {
     expect(result.plan?.steps).toHaveLength(4);
     expect(result.plan?.steps.some((step) => step.ruleCode === 'turn')).toBe(false);
     expect(result.plan?.steps[2].facingAfter).toBe(90);
+  });
+
+  it('не рвёт действие на границе уровня walk', () => {
+    const result = planner.plan(
+      request({
+        route: levelRoute([
+          {
+            points: [
+              [0, 0],
+              [64, 0],
+            ],
+            level: 0,
+          },
+          {
+            points: [
+              [64, 0],
+              [128, 0],
+            ],
+            level: 1,
+          },
+        ]),
+        capabilities: [walk()],
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    expect(result.plan?.steps).toHaveLength(2);
+    expect(result.plan?.steps.map((step) => [step.from.surfaceLevel, step.to.surfaceLevel])).toEqual([
+      [0, 1],
+      [1, 1],
+    ]);
+  });
+
+  it('отказывает на climb-переходе, пока нет действия подъёма', () => {
+    const result = planner.plan(
+      request({
+        route: levelRoute([
+          {
+            points: [
+              [0, 0],
+              [64, 0],
+            ],
+            level: 0,
+          },
+          {
+            points: [
+              [64, 0],
+              [128, 0],
+            ],
+            level: 1,
+            transition: { type: 'climb', delta: 32 },
+          },
+        ]),
+      }),
+    );
+
+    expect(result.plan).toBeNull();
+    expect(result.reason).toBe('transition');
+  });
+
+  it('отказывает на смене поля, пока нет портала', () => {
+    const result = planner.plan(
+      request({
+        route: levelRoute([
+          {
+            points: [
+              [0, 0],
+              [64, 0],
+            ],
+            level: 0,
+          },
+          {
+            points: [
+              [64, 0],
+              [128, 0],
+            ],
+            level: 0,
+            boardId: 2,
+          },
+        ]),
+      }),
+    );
+
+    expect(result.plan).toBeNull();
+    expect(result.reason).toBe('transition');
   });
 
   it('переходит с бега на спринт после двух шагов', () => {

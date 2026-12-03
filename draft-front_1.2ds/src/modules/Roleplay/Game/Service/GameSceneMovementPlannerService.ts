@@ -90,7 +90,8 @@ export class GameSceneMovementPlannerService {
   plan(request: SceneMovementPlanRequest): SceneMovementPlanResult {
     const segments = this.segments(request);
     if (segments === null) return this.fail('transition');
-    const runs = this.runs(segments);
+    const geometry = this.routeGeometry(segments);
+    const runs = this.runs(geometry.points);
     if (runs.length === 0) return this.fail('no_route');
 
     let cursor = 0;
@@ -100,6 +101,7 @@ export class GameSceneMovementPlannerService {
     }
     const total = cursor;
     if (total <= 0) return this.fail('no_route');
+    const levelAt = this.levelPositions(geometry.breakpoints, total);
 
     const resolution = Math.max(1, request.resolution);
     const stepUnits = Math.max(1, this.units.fromIpari(request.movementStep, resolution));
@@ -127,6 +129,7 @@ export class GameSceneMovementPlannerService {
       limit,
       initialTurnOd,
       initialCanSprint,
+      levelAt,
     );
     if (plan !== null) return { plan, reason: null };
     if (limit <= 0 || (!request.actionPoints.refill && initialTurnOd <= 0)) {
@@ -148,6 +151,7 @@ export class GameSceneMovementPlannerService {
     limit: number,
     initialTurnOd: number,
     initialCanSprint: boolean,
+    levelAt: Int32Array,
   ): SceneMovementPlan | null {
     const runAt = this.runPositions(runs, total);
     const facingCount = facingAngles.length;
@@ -392,7 +396,7 @@ export class GameSceneMovementPlannerService {
     path.reverse();
     if (path.length === 0 || state !== startState) return null;
 
-    return this.buildPlan(request, runs, runAt, total, path, facingAngles, limit, initialTurnOd);
+    return this.buildPlan(request, runs, runAt, levelAt, total, path, facingAngles, limit, initialTurnOd);
   }
 
   /** Собирает шаги плана из найденного пути. */
@@ -400,6 +404,7 @@ export class GameSceneMovementPlannerService {
     request: SceneMovementPlanRequest,
     runs: readonly SceneMovementRun[],
     runAt: Int32Array,
+    levelAt: Int32Array,
     total: number,
     path: readonly SceneMovementAction[],
     facingAngles: readonly number[],
@@ -434,7 +439,7 @@ export class GameSceneMovementPlannerService {
           boardId: pose.boardId,
           x: point[0],
           y: point[1],
-          surfaceLevel: pose.surfaceLevel,
+          surfaceLevel: levelAt[Math.min(position, total)],
           facing: facingAngles[action.facing],
         };
       } else {
@@ -522,7 +527,7 @@ export class GameSceneMovementPlannerService {
     return result;
   }
 
-  /** Участки маршрута без переходов между полями и уровнями. */
+  /** Участки маршрута без переходов между полями. */
   private segments(request: SceneMovementPlanRequest): SceneNavSegment[] | null {
     const segments =
       request.route.segments.length > 0
@@ -538,19 +543,77 @@ export class GameSceneMovementPlannerService {
             },
           ];
     if (segments.length === 0) return null;
+
     const first = segments[0];
+    // Одно поле — обязательное условие: смена поля идёт через парную площадку
+    // и появится отдельным срезом. Смена уровня внутри поля допустима только
+    // шагом: `climb`/`drop` требуют действия подъёма, его пока нет.
+    if (first.boardId !== request.pose.boardId || first.level !== request.pose.surfaceLevel) return null;
     for (const segment of segments) {
-      if (
-        segment.boardId !== first.boardId ||
-        segment.level !== first.level ||
-        segment.transition !== null ||
-        segment.boardId !== request.pose.boardId
-      ) {
-        return null;
-      }
+      if (segment.boardId !== first.boardId) return null;
+      if (segment.transition !== null && segment.transition.type !== 'walk') return null;
     }
 
     return segments;
+  }
+
+  /**
+   * Полилиния маршрута и границы уровней.
+   *
+   * Точки склеиваются, но граница уровня запоминается отдельно: смена уровня
+   * не разрывает действие, а лишь меняет поверхность, на которой оно
+   * заканчивается.
+   */
+  private routeGeometry(segments: readonly SceneNavSegment[]): {
+    points: ScenePoint[];
+    breakpoints: { position: number; level: number }[];
+  } {
+    const points: ScenePoint[] = [];
+    const breakpoints: { position: number; level: number }[] = [];
+    let distance = 0;
+    for (const segment of segments) {
+      const first = segment.points[0];
+      if (first === undefined) continue;
+
+      const last = points[points.length - 1];
+      if (last === undefined) {
+        points.push(first);
+      } else {
+        const gap = Math.hypot(first[0] - last[0], first[1] - last[1]);
+        if (gap > 1e-6) {
+          points.push(first);
+          distance += gap;
+        }
+      }
+      breakpoints.push({ position: Math.round(distance), level: segment.level });
+
+      for (let index = 1; index < segment.points.length; index += 1) {
+        const point = segment.points[index];
+        const previous = points[points.length - 1];
+        const gap = Math.hypot(point[0] - previous[0], point[1] - previous[1]);
+        if (gap <= 1e-6) continue;
+        points.push(point);
+        distance += gap;
+      }
+    }
+
+    return { points, breakpoints };
+  }
+
+  /** Уровень поверхности на каждой целой позиции маршрута. */
+  private levelPositions(breakpoints: readonly { position: number; level: number }[], total: number): Int32Array {
+    const result = new Int32Array(Math.max(1, total + 1));
+    let level = breakpoints[0]?.level ?? 0;
+    let start = 0;
+    for (const breakpoint of breakpoints) {
+      const position = Math.min(Math.max(0, breakpoint.position), total);
+      for (let index = start; index < position; index += 1) result[index] = level;
+      start = Math.max(start, position);
+      level = breakpoint.level;
+    }
+    for (let index = start; index <= total; index += 1) result[index] = level;
+
+    return result;
   }
 
   /**
@@ -560,16 +623,7 @@ export class GameSceneMovementPlannerService {
    * участков, поэтому сумма целых длин совпадает с длиной маршрута без
    * накопления ошибки.
    */
-  private runs(segments: readonly SceneNavSegment[]): SceneMovementRun[] {
-    const points: ScenePoint[] = [];
-    for (const segment of segments) {
-      for (const point of segment.points) {
-        const last = points[points.length - 1];
-        if (last === undefined || Math.hypot(point[0] - last[0], point[1] - last[1]) > 1e-6) {
-          points.push(point);
-        }
-      }
-    }
+  private runs(points: readonly ScenePoint[]): SceneMovementRun[] {
     if (points.length < 2) return [];
 
     const cumulative: number[] = [0];

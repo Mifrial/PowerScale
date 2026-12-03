@@ -170,6 +170,57 @@ final class GameScenePlacement
     }
 
     /**
+     * Отметка поверхности указанного уровня в точке.
+     *
+     * @param GameSceneRecord $scene Сцена.
+     * @param int $boardId Поле.
+     * @param int $x Координата.
+     * @param int $y Координата.
+     * @param int $surfaceLevel Уровень поверхности.
+     *
+     * @return int|null Отметка или null, если уровня в точке нет.
+     */
+    public function elevationAtLevel(
+        GameSceneRecord $scene,
+        int $boardId,
+        int $x,
+        int $y,
+        int $surfaceLevel,
+    ): ?int {
+        $elements = $this->elements->findByBoardIds([$boardId]);
+
+        return $this->surfaces->elevationAt($elements, $x, $y, $surfaceLevel, $scene->getResolution());
+    }
+
+    /**
+     * Проверяет, что фигура может стоять на целевом уровне.
+     *
+     * @param GameSceneRecord $scene Сцена.
+     * @param GamePieceRecord $piece Фигура.
+     * @param int $boardId Поле.
+     * @param int $x Координата.
+     * @param int $y Координата.
+     * @param int $surfaceLevel Уровень поверхности.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если точка на уровне недоступна.
+     */
+    public function assertLevelTarget(
+        GameSceneRecord $scene,
+        GamePieceRecord $piece,
+        int $boardId,
+        int $x,
+        int $y,
+        int $surfaceLevel,
+    ): void {
+        $conflict = $this->conflict($scene, $piece, $boardId, $x, $y, $surfaceLevel, true, true);
+        if ($conflict !== null) {
+            throw new GameInvalidException($this->conflictMessage($conflict));
+        }
+    }
+
+    /**
      * Код конфликта точки или null, если фигура может здесь стоять.
      *
      * `forMovement` включает проверку препятствий независимо от
