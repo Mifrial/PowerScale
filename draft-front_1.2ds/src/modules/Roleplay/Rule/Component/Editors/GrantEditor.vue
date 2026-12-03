@@ -68,6 +68,16 @@ function patch(key: string, value: unknown) {
   inner.value = { ...inner.value, [key]: value } as Grant;
 }
 
+const discountPercent = computed(() =>
+  inner.value.type === 'purchase_discount' ? Math.round(inner.value.fraction * 1000) / 10 : 50,
+);
+
+function patchDiscountPercent(value: number | null) {
+  if (inner.value.type !== 'purchase_discount') return;
+  const percent = Math.min(100, Math.max(0, Number(value ?? 0)));
+  patch('fraction', percent / 100);
+}
+
 function splitCodes(value: unknown): string[] {
   return String(value ?? '')
     .split(',')
@@ -749,6 +759,39 @@ const MAIM_THRESHOLD_OPTIONS = MAIM_THRESHOLD_KEYS.map((value) => ({
             { title: 'Меньшее из суммы и процента', value: 'min' },
           ]"
           label="Сочетание"
+          density="compact"
+          hide-details
+        />
+      </template>
+
+      <template v-else-if="inner.type === 'purchase_discount'">
+        <v-combobox
+          :model-value="inner.group_codes"
+          @update:model-value="patch('group_codes', normalizeCodes($event))"
+          label="Группы карточек"
+          hint="Коды группирующих правил: hearing, vision, appearance…"
+          multiple
+          chips
+          closable-chips
+          density="compact"
+          hide-details
+        />
+        <v-checkbox
+          :model-value="inner.positive_only"
+          @update:model-value="patch('positive_only', $event === true)"
+          label="Только положительные карточки"
+          density="compact"
+          hide-details
+        />
+        <ClampedNumberField
+          :model-value="discountPercent"
+          @update:model-value="patchDiscountPercent"
+          label="Скидка, %"
+          :min="0"
+          :max="100"
+          :allow-decimal="true"
+          :append-digits="false"
+          step="0.1"
           density="compact"
           hide-details
         />

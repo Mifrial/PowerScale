@@ -546,6 +546,118 @@ final class GameStrikeMysqlTest extends TestCase
     }
 
     /**
+     * Площадный каст выбирает несколько целей и пишет каждую.
+     *
+     * @return void
+     */
+    public function testAreaSpellCastWritesEveryTarget(): void
+    {
+        $scene = $this->spellScene(
+            ap: 10,
+            extraAbilities: [['ruleCode' => 'fire-breath', 'level' => 1, 'domainCode' => 'arcanist']],
+            extraCards: ['fire-breath' => $this->fireBreathCard()],
+            extraRules: [
+                'fire' => [
+                    'type' => 'damage_type',
+                    'spec' => [
+                        'forms' => ['genitive' => 'fire', 'dative' => 'fire'],
+                        'max_success_rating' => 3,
+                    ],
+                ],
+            ],
+            npcs: 2,
+        );
+        $versions = [];
+        foreach ($scene['npcIds'] as $npcId) {
+            $versions[$npcId] = (int) $this->dispatch('game.getNpc', [
+                'gameId' => $scene['gameId'],
+                'npcId' => $npcId,
+            ])['data']['actualVersion'];
+        }
+
+        $body = [
+            'gameId' => $scene['gameId'],
+            'battleId' => $scene['battleId'],
+            'idempotencyKey' => 'area-cast-1',
+            'expectedVersion' => 1,
+            'expectedSheetVersion' => $scene['heroVersion'],
+            'actor' => ['type' => 'character', 'id' => $scene['hero']],
+            'spellCode' => 'fire-breath',
+            'pathCode' => 'arcanist',
+            'parameters' => ['x' => ['base' => 4, 'size' => 0]],
+            'usedPower' => [
+                'source' => ['kind' => 'characteristic', 'code' => 'magic-power'],
+                'value' => ['base' => 5, 'size' => 1],
+            ],
+            'targets' => [
+                ['type' => 'npc', 'id' => $scene['npcIds'][0], 'expectedVersion' => $versions[$scene['npcIds'][0]]],
+                ['type' => 'npc', 'id' => $scene['npcIds'][1], 'expectedVersion' => $versions[$scene['npcIds'][1]]],
+            ],
+        ];
+
+        $cast = $this->dispatch('game.castSpell', $body);
+
+        self::assertTrue($cast['success'], json_encode($cast));
+        self::assertCount(2, $cast['data']['targets'] ?? []);
+        self::assertNull($cast['data']['target']);
+        foreach ($scene['npcIds'] as $npcId) {
+            self::assertSame(
+                $versions[$npcId] + 1,
+                (int) $this->dispatch('game.getNpc', [
+                    'gameId' => $scene['gameId'],
+                    'npcId' => $npcId,
+                ])['data']['actualVersion'],
+            );
+        }
+    }
+
+    /**
+     * Карточка огненного дыхания для площадного каста.
+     *
+     * @return array<string, mixed> Карточка.
+     */
+    private function fireBreathCard(): array
+    {
+        return [
+            'type' => 'spell',
+            'effects' => [],
+            'zones' => ['or' => ['kind' => 'array', 'levels_cost' => [1]]],
+            'spec' => [
+                'spell' => [
+                    'power' => ['type' => 'parameter', 'parameter_code' => 'x'],
+                    'control' => ['base' => 3, 'size' => 0],
+                    'targeting' => 'area',
+                    'area' => ['shape' => 'cone', 'size' => ['from' => 'power']],
+                    'duration' => ['type' => 'instant'],
+                    'damage' => [
+                        'damage_type_code' => 'fire',
+                        'experience_keyword_code' => 'fire',
+                        'power_modify_steps' => [['modify' => 0, 'min_experience' => 0]],
+                    ],
+                ],
+                'parameters' => [[
+                    'code' => 'x',
+                    'label' => 'X',
+                    'kind' => 'dimensional',
+                    'resolution' => 'activation',
+                    'default' => ['base' => 3, 'size' => 0],
+                    'min' => ['base' => 3, 'size' => -1],
+                    'max' => ['base' => 5, 'size' => 1],
+                ]],
+                'hit_resolution' => ['type' => 'auto', 'rating' => 1],
+                'action_components' => [[
+                    'type' => 'resource',
+                    'resource_code' => 'action-points',
+                    'amount' => 3,
+                ], [
+                    'type' => 'verbal',
+                    'note' => 'выдох воздуха',
+                ]],
+            ],
+        ];
+    }
+
+    /**
      * Целевое заклинание без урона не пишет пустые операции цели.
      *
      * @return void

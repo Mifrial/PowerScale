@@ -28,7 +28,7 @@ export class SpellTargetAvailabilityService {
     if (spec === null) return null;
     const targeting = spec.spell.targeting ?? (spec.hit_resolution?.type === 'auto' ? 'entity' : 'none');
     if (targeting === 'self') return 'self';
-    if (targeting === 'entity' || spec.hit_resolution?.type === 'attack') return 'entity';
+    if (targeting === 'entity' || targeting === 'area' || spec.hit_resolution?.type === 'attack') return 'entity';
 
     return null;
   }

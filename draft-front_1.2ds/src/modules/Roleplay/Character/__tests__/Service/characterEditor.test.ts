@@ -596,6 +596,161 @@ describe('CharacterEditorService.build', () => {
     });
   });
 
+  it('скидка «Великая селекция» уменьшает цену карточек групп до доплаты за общие черты', () => {
+    const selectiveRace = base(null, 'selective-race', 'race', 'Селективная раса', {
+      parent_race_code: null,
+      cost_os: 0,
+      characteristics: [],
+      abilities: [{ ability_code: 'great-selection', automatic: true }],
+    });
+    const greatSelection = base(null, 'great-selection', 'ability', 'Великая селекция', {
+      type: 'trait',
+      zones: {},
+      requirements: [],
+      grants: [
+        {
+          level: 1,
+          grants: [
+            {
+              type: 'purchase_discount',
+              group_codes: ['hearing', 'vision', 'appearance'],
+              positive_only: true,
+              fraction: 0.5,
+              permanent: true,
+            },
+          ],
+        },
+      ],
+      parent_ability_code: null,
+    });
+    const discountCard = (code: string, groupCode: string, price: number, keywordIds: number[] = []): Rule => ({
+      ...base(null, code, 'ability', code, {
+        type: 'trait',
+        zones: { os: { kind: 'array', levels_cost: [price] } },
+        group_code: groupCode,
+        requirements: [],
+        grants: [],
+        parent_ability_code: null,
+      }),
+      keywordIds,
+    });
+    const discountRules = [
+      ...rules,
+      selectiveRace,
+      greatSelection,
+      discountCard('hearing-card', 'hearing', 2),
+      discountCard('vision-card', 'vision', 4),
+      discountCard('appearance-card', 'appearance', 6),
+    ];
+
+    const model = service.build(
+      makeBuild({
+        raceRuleCode: 'selective-race',
+        abilities: [ability('hearing-card', 1), ability('vision-card', 1), ability('appearance-card', 1)],
+      }),
+      discountRules,
+      config,
+    );
+
+    // 2 → 1, 4 → 2, 6 → 3; автоматическая great-selection бесплатна.
+    expect(model.budgets.os.spent).toBe(6);
+  });
+
+  it('скидка применяется до доплаты common-traits-surcharge', () => {
+    const commonKeyword: Keyword = { id: 20, code: 'common', name: 'Общая', description: '', active: true };
+    const surchargeMechanic: Mechanic = {
+      id: 4,
+      code: 'purchase_surcharge',
+      name: 'Прогрессивная доплата',
+      description: '',
+      version: '1.0.0',
+    };
+    const selectiveRace = base(null, 'selective-race', 'race', 'Селективная раса', {
+      parent_race_code: null,
+      cost_os: 0,
+      characteristics: [],
+      abilities: [{ ability_code: 'great-selection', automatic: true }],
+    });
+    const greatSelection = base(null, 'great-selection', 'ability', 'Великая селекция', {
+      type: 'trait',
+      zones: {},
+      requirements: [],
+      grants: [
+        {
+          level: 1,
+          grants: [
+            {
+              type: 'purchase_discount',
+              group_codes: ['hearing', 'vision', 'appearance'],
+              positive_only: true,
+              fraction: 0.5,
+              permanent: true,
+            },
+          ],
+        },
+      ],
+      parent_ability_code: null,
+    });
+    const commonCard = (code: string, groupCode: string): Rule => ({
+      ...base(null, code, 'ability', code, {
+        type: 'trait',
+        zones: { os: { kind: 'array', levels_cost: [4] } },
+        group_code: groupCode,
+        requirements: [],
+        grants: [],
+        parent_ability_code: null,
+      }),
+      keywordIds: [20],
+    });
+    const discountRules: Rule[] = [
+      ...rules,
+      selectiveRace,
+      greatSelection,
+      commonCard('common-hearing', 'hearing'),
+      commonCard('common-vision', 'vision'),
+      commonCard('common-appearance', 'appearance'),
+      {
+        id: null,
+        code: 'common-traits-surcharge',
+        type: 'simple',
+        name: 'Общие черты: прогрессивная доплата',
+        description: '',
+        spaceId: 1,
+        keywordIds: [20],
+        mechanics: [
+          {
+            mechanicId: 4,
+            mechanicPayload: {
+              type: 'purchase_surcharge',
+              filter: { keyword_code: 'common' },
+              free_count: 2,
+              surcharge: 2,
+            },
+          },
+        ],
+        createdAt: 1767225600,
+      },
+    ];
+
+    const model = service.build(
+      makeBuild({
+        raceRuleCode: 'selective-race',
+        abilities: [ability('common-hearing', 1), ability('common-vision', 1), ability('common-appearance', 1)],
+      }),
+      discountRules,
+      config,
+      [commonKeyword],
+      [surchargeMechanic],
+    );
+
+    // (4+4+4) со скидкой 50% = 6, затем доплата за 3-ю общую +2 → 8.
+    expect(model.budgets.os.spent).toBe(8);
+    expect(model.budgets.osSurcharge).toEqual({
+      total: 2,
+      items: [{ abilityCode: 'common-appearance', amount: 2 }],
+    });
+  });
+
   it('автоматические расовые способности применяют дары (уровень 1)', () => {
     const grantRules: Rule[] = [
       base(null, 'strength', 'characteristic', 'Сила', { type: 'characteristic', group: 'primary' }),

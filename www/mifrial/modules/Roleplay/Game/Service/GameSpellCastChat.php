@@ -141,6 +141,7 @@ final class GameSpellCastChat
         ?GameSpellCastSaturationResult $saturation = null,
         array $nextCast = [],
         ?array $deviation = null,
+        array $areaDamages = [],
     ): void {
         $chatId = $this->chatId($game);
         $touch = $prepared->spell->getBase()->getHitResolution() instanceof AttackHit;
@@ -152,6 +153,14 @@ final class GameSpellCastChat
         $targetToken = $target === null
             ? ''
             : $this->tokens->getEntityToken($target['type'], $target['id']);
+        if ($prepared->targets !== []) {
+            $tokens = [];
+            foreach ($prepared->targets as $areaTarget) {
+                $tokens[] = $this->tokens->getEntityToken($areaTarget['type'], $areaTarget['id']);
+            }
+
+            $targetToken = implode(', ', $tokens);
+        }
 
         if ($announce) {
             $this->send(
@@ -236,6 +245,36 @@ final class GameSpellCastChat
 
         if ($touch) {
             $this->send($chatId, $actorUserId, $token . ' успешно сотворяет ' . $spell . '.', $attachments);
+        }
+
+        if ($prepared->targets !== []) {
+            foreach ($prepared->targets as $index => $areaTarget) {
+                $areaDamage = $areaDamages[$index] ?? [];
+                $areaToken = $this->tokens->getEntityToken($areaTarget['type'], $areaTarget['id']);
+                $areaInjury = $areaDamage['injury'] ?? null;
+                if ($areaInjury instanceof DimensionalNumber) {
+                    $this->send(
+                        $chatId,
+                        $actorUserId,
+                        $token . ' поражает ' . $areaToken . ' на '
+                            . $this->tokens->getDimensionalText([
+                                'base' => $areaInjury->getBase(),
+                                'size' => $areaInjury->getSize(),
+                            ])
+                            . ' '
+                            . $this->plural($areaInjury->getBase(), 'повреждение', 'повреждения', 'повреждений')
+                            . '.',
+                        $attachments,
+                    );
+                }
+
+                $areaConsequence = $areaDamage['consequence'] ?? [];
+                if (is_array($areaConsequence)) {
+                    $this->postConsequence($chatId, $actorUserId, $areaToken, $prepared, $areaConsequence, $attachments);
+                }
+            }
+
+            return;
         }
 
         if ($injury instanceof DimensionalNumber) {

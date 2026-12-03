@@ -949,6 +949,21 @@ final class StateSpecReferences
                 continue;
             }
 
+            if ($type === 'purchase_discount') {
+                foreach (
+                    $this->purchaseDiscountMessages(
+                        'grant.purchase_discount',
+                        $grant['group_codes'] ?? null,
+                        $types,
+                        $specs,
+                    ) as $message
+                ) {
+                    $messages[] = $message;
+                }
+
+                continue;
+            }
+
             if ($type === 'check_advantage') {
                 foreach (
                     $this->advantageMessages(
@@ -1198,6 +1213,58 @@ final class StateSpecReferences
             }
 
             $seen[$code] = true;
+        }
+
+        return $messages;
+    }
+
+    /**
+     * Ссылки purchase_discount: группы существуют и являются группами карточек.
+     *
+     * @param string $prefix Префикс сообщения.
+     * @param mixed $codes Сырой список.
+     * @param array<string, string> $types Типы.
+     * @param array<string, array> $specs Спеки.
+     *
+     * @return array<int, string> Сообщения.
+     */
+    private function purchaseDiscountMessages(string $prefix, mixed $codes, array $types, array $specs): array
+    {
+        if ($codes === null) {
+            return [$prefix . ': group_codes обязателен'];
+        }
+
+        if (!is_array($codes) || !array_is_list($codes)) {
+            return [$prefix . ': group_codes — список кодов'];
+        }
+
+        if ($codes === []) {
+            return [$prefix . ': group_codes не может быть пустым'];
+        }
+
+        $messages = [];
+        $seen = [];
+        foreach ($codes as $code) {
+            if (!is_string($code) || $code === '') {
+                $messages[] = $prefix . ': код должен быть непустой строкой';
+
+                continue;
+            }
+
+            if (isset($seen[$code])) {
+                $messages[] = $prefix . ': код «' . $code . '» повторяется';
+            }
+
+            $seen[$code] = true;
+            if (!isset($types[$code])) {
+                $messages[] = $prefix . ': группа «' . $code . '» не найдена';
+
+                continue;
+            }
+
+            if ($types[$code] !== 'ability' || ($specs[$code]['type'] ?? null) !== 'group') {
+                $messages[] = $prefix . ': группа «' . $code . '» не является группой';
+            }
         }
 
         return $messages;

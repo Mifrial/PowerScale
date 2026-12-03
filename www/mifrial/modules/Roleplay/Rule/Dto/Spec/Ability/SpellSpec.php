@@ -20,6 +20,7 @@ final class SpellSpec
      * @param SpellCharge|null $charge Заряд.
      * @param array<int, SpellEffect> $effects Эффекты.
      * @param bool $resistedByMagic Сопротивление магии цели повышает Сложность.
+     * @param SpellArea|null $area Площадь, если targeting — area.
      *
      * @return void
      */
@@ -32,6 +33,7 @@ final class SpellSpec
         private readonly ?SpellCharge $charge,
         private readonly array $effects = [],
         private readonly bool $resistedByMagic = false,
+        private readonly ?SpellArea $area = null,
     ) {
     }
 
@@ -123,5 +125,15 @@ final class SpellSpec
     public function isResistedByMagic(): bool
     {
         return $this->resistedByMagic;
+    }
+
+    /**
+     * Площадь заклинания.
+     *
+     * @return SpellArea|null Площадь или null.
+     */
+    public function getArea(): ?SpellArea
+    {
+        return $this->area;
     }
 }

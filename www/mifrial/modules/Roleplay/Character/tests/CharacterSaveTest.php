@@ -101,6 +101,36 @@ final class CharacterSaveTest extends TestCase
     }
 
     /**
+     * Вторая способность группы selectLimit 1 отклоняется сборкой.
+     *
+     * @return void
+     */
+    public function testGroupLimitRejectsSecondMember(): void
+    {
+        $save = $this->save(
+            $this->charactersNeverWrites(),
+            $this->sheetsWith($this->cleanValidation()),
+            $this->hornGroupSlice(),
+        );
+
+        try {
+            $save->create($this->createInput(['abilities' => [
+                ['ruleCode' => 'horn-power', 'level' => 1, 'domainCode' => 'world-a'],
+                ['ruleCode' => 'horn-advantage', 'level' => 1, 'domainCode' => 'world-b'],
+            ]]));
+            self::fail('Group limit must reject');
+        } catch (CharacterSaveRejectedException $exception) {
+            $problems = $exception->getErrorDetails()['problems'];
+            $group = array_values(array_filter(
+                $problems,
+                static fn (array $problem): bool => ($problem['code'] ?? null) === 'CHARACTER_ABILITY_GROUP',
+            ));
+            self::assertCount(1, $group);
+            self::assertSame('abilities.1', $group[0]['path']);
+        }
+    }
+
+    /**
      * Успешный create отвечает версией 1 и листом сервера.
      *
      * @return void
@@ -498,6 +528,21 @@ final class CharacterSaveTest extends TestCase
                 new RuleVersionRecord(10, 1, 'sword', true, 'item', 'sword', '', ['cost_gm' => 10], [], [], 'needs_work', '', DateTime::now()),
                 [],
             ),
+        ], []);
+    }
+
+    /**
+     * Срез группы рогов: лимит 1 и две черты.
+     *
+     * @return CharacterRuleSlice Срез.
+     */
+    private function hornGroupSlice(): CharacterRuleSlice
+    {
+        return new CharacterRuleSlice(1, 1, 'world', [
+            $this->rule('human', 'race', ['abilities' => []]),
+            $this->rule('horns', 'ability', ['type' => 'group', 'selectLimit' => 1]),
+            $this->rule('horn-power', 'ability', ['type' => 'trait', 'group_code' => 'horns']),
+            $this->rule('horn-advantage', 'ability', ['type' => 'trait', 'group_code' => 'horns']),
         ], []);
     }
 

@@ -81,6 +81,8 @@ import { spellSourcePowerService } from '@/modules/Roleplay/Character/Service/In
 import { knowledgeInstanceService } from '@/modules/Roleplay/Character/Service/Instance/knowledgeInstanceService';
 import { nativeLanguageService } from '@/modules/Roleplay/Character/Service/Instance/nativeLanguageService';
 import { skillStudyUnlockService } from '@/modules/Roleplay/Character/Service/Instance/skillStudyUnlockService';
+import { purchaseDiscountService } from '@/modules/Roleplay/Character/Service/Instance/purchaseDiscountService';
+import type { PurchaseDiscountGrant } from '@/modules/Roleplay/Character/Service/PurchaseDiscountService';
 import type { MagicStudyLearned } from '@/modules/Roleplay/Character/Dto/Editor/MagicStudyLearned';
 import type { MechanicState } from '@/modules/Roleplay/Mechanic/Dto/MechanicState';
 import type { CharacterMechanicContext } from '@/modules/Roleplay/Mechanic/Dto/CharacterMechanicContext';
@@ -129,6 +131,7 @@ export class CharacterEditorService {
     private readonly skillStudyUnlock = skillStudyUnlockService,
     private readonly sourceDeltas = aggregateSourceDeltasService,
     private readonly grantedItems = grantedItemService,
+    private readonly purchaseDiscount = purchaseDiscountService,
   ) {}
 
   /** Активный грант purchase_extension, ключ — ability|parameter|zone|source. */
@@ -144,6 +147,16 @@ export class CharacterEditorService {
         perUnit: grant.per_unit,
         ruleCode: rule.code,
       });
+    });
+
+    return result;
+  }
+
+  /** Активные гранты скидки на покупку (выбранные и автоматические расовые способности). */
+  private purchaseDiscountsOf(build: CharacterBuild, reference: CharacterReferenceService): PurchaseDiscountGrant[] {
+    const result: PurchaseDiscountGrant[] = [];
+    this.forEachActiveGrant(build, reference, (grant) => {
+      if (grant.type === 'purchase_discount') result.push(grant);
     });
 
     return result;
@@ -1029,6 +1042,7 @@ export class CharacterEditorService {
     const spentByZone = new Map<string, number>();
     const rules = this.rulesOf(reference);
     const extensions = this.purchaseExtensionsOf(build, reference);
+    const purchaseDiscounts = this.purchaseDiscountsOf(build, reference);
     const extraBudgets = this.extraBudgetsOf(build, reference, rules);
     const spentByAbility = new Map<string, Record<string, number>>();
     const caps = this.racialParameterCaps(build, reference, rules);
@@ -1098,6 +1112,10 @@ export class CharacterEditorService {
             firstLevelCost,
             this.skipGrantPaid(build, rules, studyUnlocks, learnedStudy),
           );
+      }
+      // Скидка на покупку — до разбиения оплаты и до доплаты механик (surcharge).
+      if (purchaseDiscounts.length > 0) {
+        paid = this.purchaseDiscount.resolve(paid, spec.group_code, purchaseDiscounts).cost;
       }
       // Разкладываем оплату: базовая зона получает остаток, активные взносы — extra-зоны.
       let extraPaid = 0;

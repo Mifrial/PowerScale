@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Rule\Spec;
 
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellArea;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellCharge;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellDamage;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellDamageStep;
@@ -35,17 +36,57 @@ final class SpellSpecs
     public static function read(array $document): SpellSpec
     {
         $spell = SpecShape::object($document, 'spell') ?? [];
+        $targeting = SpecShape::optionalString($spell, 'targeting');
 
         return new SpellSpec(
             self::value($spell, 'power'),
             self::value($spell, 'control'),
             self::duration($spell),
-            SpecShape::optionalString($spell, 'targeting'),
+            $targeting,
             self::damage($spell),
             self::charge($spell),
             self::effects($spell),
             SpecShape::bool($spell, 'resisted_by_magic'),
+            self::area($spell, $targeting),
         );
+    }
+
+    /**
+     * Площадь заклинания.
+     *
+     * @param array<string, mixed> $spell Тело.
+     * @param string|null $targeting Выбор цели.
+     *
+     * @return SpellArea|null Площадь или null.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function area(array $spell, ?string $targeting): ?SpellArea
+    {
+        $area = SpecShape::object($spell, 'area');
+        if ($targeting === 'area') {
+            if ($area === null) {
+                throw new RuleSpecShapeException('area');
+            }
+        } elseif ($area !== null) {
+            throw new RuleSpecShapeException('targeting');
+        }
+
+        if ($area === null) {
+            return null;
+        }
+
+        $shape = SpecShape::string($area, 'shape');
+        if (!in_array($shape, SpellArea::SHAPES, true)) {
+            throw new RuleSpecShapeException('area.shape');
+        }
+
+        $size = self::effectSource($area, 'size');
+        if ($size === null) {
+            throw new RuleSpecShapeException('area.size');
+        }
+
+        return new SpellArea($shape, $size);
     }
 
     /**

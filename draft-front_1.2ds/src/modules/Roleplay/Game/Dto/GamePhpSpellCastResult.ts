@@ -70,6 +70,10 @@ export interface GamePhpSpellCastResult {
   spent: number;
   caster: GamePhpParticipant & { sheetVersion: number };
   target: (GamePhpParticipant & { sheetVersion: number }) | null;
+  /** Цели площадного заклинания с версиями листов после записи. */
+  targets?: (GamePhpParticipant & { sheetVersion: number })[] | null;
+  /** Наложенные длительные эффекты по каждой цели. */
+  activeEffects?: Record<string, unknown>[] | null;
   autoFail: boolean;
   spellSr: number | null;
   spellDamage: DimensionalNumberValue | null;

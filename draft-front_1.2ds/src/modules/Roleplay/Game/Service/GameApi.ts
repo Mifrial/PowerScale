@@ -1596,6 +1596,7 @@ export class GameApi implements IGameApi {
             parameters: body.parameters,
             usedPower: body.usedPower,
             ...(body.target ? { target: body.target, expectedTargetVersion: body.expectedTargetVersion } : {}),
+            ...(body.targets ? { targets: body.targets } : {}),
             ...(body.distance ? { distance: body.distance } : {}),
             ...(body.upgrades ? { upgrades: body.upgrades } : {}),
             ...(body.chargeSpellId ? { chargeSpellId: body.chargeSpellId } : {}),
@@ -1612,6 +1613,9 @@ export class GameApi implements IGameApi {
     gamePhpBattleContext.rememberSheet(`${result.caster.type}:${result.caster.id}`, result.caster.sheetVersion);
     if (result.target) {
       gamePhpBattleContext.rememberSheet(`${result.target.type}:${result.target.id}`, result.target.sheetVersion);
+    }
+    for (const target of result.targets ?? []) {
+      gamePhpBattleContext.rememberSheet(`${target.type}:${target.id}`, target.sheetVersion);
     }
 
     return result;
@@ -1656,6 +1660,9 @@ export class GameApi implements IGameApi {
     gamePhpBattleContext.rememberSheet(`${result.caster.type}:${result.caster.id}`, result.caster.sheetVersion);
     if (result.target) {
       gamePhpBattleContext.rememberSheet(`${result.target.type}:${result.target.id}`, result.target.sheetVersion);
+    }
+    for (const target of result.targets ?? []) {
+      gamePhpBattleContext.rememberSheet(`${target.type}:${target.id}`, target.sheetVersion);
     }
 
     return result;

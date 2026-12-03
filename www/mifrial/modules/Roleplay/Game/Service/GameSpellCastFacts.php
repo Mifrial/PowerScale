@@ -184,7 +184,23 @@ final class GameSpellCastFacts
 
         $distanceIpari = $distance->toInteger();
 
-        $target = $this->target($game, $body, $spell, $upgrades->isRange());
+        $targeting = $spell->getSpell()->getTargeting();
+        $targets = [];
+        if ($targeting === 'area') {
+            if ($upgrades->isRange() || ($body['target'] ?? null) !== null) {
+                throw new GameInvalidException('Game spell area target is invalid');
+            }
+
+            $targets = $this->areaTargets($game, $body);
+            $target = null;
+        } else {
+            if (is_array($body['targets'] ?? null) && $body['targets'] !== []) {
+                throw new GameInvalidException('Game spell targets are not allowed');
+            }
+
+            $target = $this->target($game, $body, $spell, $upgrades->isRange());
+        }
+
         $damageTarget = $target ?? $touchTarget;
         $parameters = $this->parameterMap($body, $spell);
         $spellPower = $this->value($spell->getSpell()->getPower(), $parameters);
@@ -298,6 +314,7 @@ final class GameSpellCastFacts
             $charge['spend'] ?? null,
             $mana,
             $borrowSpends,
+            $targets,
         );
     }
 
@@ -648,6 +665,70 @@ final class GameSpellCastFacts
             'version' => $participant['version'],
             'owner' => $participant['owner'],
         ];
+    }
+
+    /**
+     * Цели площадного заклинания.
+     *
+     * @param GameRecord $game Игра.
+     * @param array<string, mixed> $body Тело.
+     *
+     * @return list<array{type:string,id:int,choices:array<string,mixed>,sheet:array<string,mixed>,version:int,owner:CharacterRuleSlice,expectedVersion:int}>
+     *     Цели.
+     *
+     * @throws GameInvalidException Если список пуст, форма чужая или есть кастер.
+     */
+    private function areaTargets(GameRecord $game, array $body): array
+    {
+        $raw = $body['targets'] ?? null;
+        if (!is_array($raw) || $raw === [] || !array_is_list($raw)) {
+            throw new GameInvalidException('Game spell targets are required');
+        }
+
+        $targets = [];
+        $seen = [];
+        foreach ($raw as $row) {
+            if (!is_array($row)) {
+                throw new GameInvalidException('Game spell target is invalid');
+            }
+
+            $type = $row['type'] ?? null;
+            $id = $row['id'] ?? null;
+            $expected = $row['expectedVersion'] ?? null;
+            if (
+                ($type !== 'character' && $type !== 'npc')
+                || !is_int($id)
+                || $id < 1
+                || !is_int($expected)
+                || $expected < 0
+            ) {
+                throw new GameInvalidException('Game spell target is invalid');
+            }
+
+            $actor = is_array($body['actor'] ?? null) ? $body['actor'] : [];
+            if ($type === ($actor['type'] ?? '') && $id === ($actor['id'] ?? 0)) {
+                throw new GameInvalidException('Game spell target is invalid');
+            }
+
+            $key = $type . ':' . $id;
+            if (isset($seen[$key])) {
+                throw new GameInvalidException('Game spell target is invalid');
+            }
+
+            $seen[$key] = true;
+            $participant = $this->participant($game, $type, $id);
+            $targets[] = [
+                'type' => $type,
+                'id' => $id,
+                'choices' => $participant['choices'],
+                'sheet' => $participant['sheet'],
+                'version' => $participant['version'],
+                'owner' => $participant['owner'],
+                'expectedVersion' => $expected,
+            ];
+        }
+
+        return $targets;
     }
 
     /**

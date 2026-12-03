@@ -1,1 +1,1 @@
-export type SpellTargeting = 'none' | 'self' | 'entity';
+export type SpellTargeting = 'none' | 'self' | 'entity' | 'area';

@@ -45,7 +45,12 @@ final class GameSpellCastBody
 
         $actor = $this->side($input->actor);
         $target = $input->target === null ? null : $this->side($input->target);
-        if (($target !== null) !== ($input->expectedTargetVersion !== null)) {
+        $targets = $this->targets($input->targets);
+        if ($targets !== [] && ($target !== null || $input->expectedTargetVersion !== null)) {
+            throw $this->invalid();
+        }
+
+        if ($targets === [] && ($target !== null) !== ($input->expectedTargetVersion !== null)) {
             throw $this->invalid();
         }
 
@@ -66,6 +71,7 @@ final class GameSpellCastBody
             'parameters' => $this->parameters($input->parameters),
             'usedPower' => $this->usedPower($input->usedPower),
             'target' => $target,
+            'targets' => $targets,
             'distanceIpari' => $distance,
             'distance' => $input->distance,
             'upgrades' => (new GameSpellCastUpgradeBody())->parse($input->upgrades),
@@ -113,6 +119,54 @@ final class GameSpellCastBody
         }
 
         return ['type' => $type, 'id' => $id];
+    }
+
+    /**
+     * Цели площадного заклинания.
+     *
+     * @param array<mixed>|null $targets Список.
+     *
+     * @return list<array{type: string, id: int, expectedVersion: int}> Цели.
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function targets(?array $targets): array
+    {
+        if ($targets === null) {
+            return [];
+        }
+
+        if ($targets === [] || !array_is_list($targets)) {
+            throw $this->invalid();
+        }
+
+        $normalized = [];
+        $seen = [];
+        foreach ($targets as $target) {
+            if (!is_array($target) || array_is_list($target)) {
+                throw $this->invalid();
+            }
+
+            $side = $this->side($target);
+            $expected = $target['expectedVersion'] ?? null;
+            if (!is_int($expected) || $expected < 0) {
+                throw $this->invalid();
+            }
+
+            $key = $side['type'] . ':' . $side['id'];
+            if (isset($seen[$key])) {
+                throw $this->invalid();
+            }
+
+            $seen[$key] = true;
+            $normalized[] = [
+                'type' => $side['type'],
+                'id' => $side['id'],
+                'expectedVersion' => $expected,
+            ];
+        }
+
+        return $normalized;
     }
 
     /**

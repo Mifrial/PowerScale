@@ -23,6 +23,8 @@ export interface GamePhpSpellCastRequest {
     value: DimensionalNumberValue;
   };
   target?: GamePhpParticipant;
+  /** Цели площадного заклинания; взаимоисключающе с target. */
+  targets?: (GamePhpParticipant & { expectedVersion: number })[];
   /** Размерная дистанция до цели; у каста с улучшением дальности. */
   distance?: DistanceValue;
   upgrades?: GamePhpSpellCastUpgrade[];

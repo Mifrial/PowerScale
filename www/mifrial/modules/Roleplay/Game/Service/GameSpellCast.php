@@ -493,7 +493,16 @@ final class GameSpellCast
 
         $actor = $this->sideOf($body['actor'] ?? null);
         $target = is_array($body['target'] ?? null) ? $this->sideOf($body['target']) : null;
-        $this->access->assertRoster($battleId, $actor, $target === null ? [] : [$target]);
+        $roster = $target === null ? [] : [$target];
+        if (is_array($body['targets'] ?? null)) {
+            foreach ($body['targets'] as $row) {
+                if (is_array($row)) {
+                    $roster[] = $this->sideOf($row);
+                }
+            }
+        }
+
+        $this->access->assertRoster($battleId, $actor, $roster);
 
         $prepared = $this->facts->prepare($game, $body);
         if ($prepared->chargeSpellId === null) {
@@ -716,6 +725,7 @@ final class GameSpellCast
             [
                 'casterVersion' => $prepared->casterVersion,
                 'targetVersion' => $prepared->target === null ? null : $prepared->target['version'],
+                'targetVersions' => $this->targetVersionsOf($prepared),
             ],
             'check',
             $castId,
@@ -765,7 +775,14 @@ final class GameSpellCast
         bool $prepaid = false,
     ): array {
         $saturation = $this->saturation->apply($plan, $steps);
-        $damageForPower = $this->damage->apply($game, $prepared, $check['castOk'], null, $saturation->getPowerDelta());
+        $areaDamages = $this->areaDamages($game, $prepared, $check['castOk'], null, $saturation->getPowerDelta());
+        $damageForPower = $areaDamages[0] ?? $this->damage->apply(
+            $game,
+            $prepared,
+            $check['castOk'],
+            null,
+            $saturation->getPowerDelta(),
+        );
         $casterOperations = [
             ...$this->casterOperations($prepared, $deviation),
             ...$this->activeCharge->spendOperations($prepared),
@@ -780,6 +797,7 @@ final class GameSpellCast
             $pendingCast === null ? null : (int) $pendingCast['casterVersion'],
             $casterOperations,
             $prepaid ? [] : null,
+            $areaDamages,
         );
         if (!$prepaid) {
             $versions['casterVersion'] = $this->concomitant->credit(
@@ -800,16 +818,35 @@ final class GameSpellCast
             false,
             $versions['casterVersion'],
         );
-        $activeEffect = $this->activeEffectCreate->fromCast(
-            $game,
-            $prepared,
-            $battle,
-            $check['castOk'] === true,
-            false,
-            $prepared->damageTarget === null
-                ? null
-                : ['type' => $prepared->damageTarget['type'], 'id' => $prepared->damageTarget['id']],
-        );
+        $activeEffect = null;
+        $activeEffects = [];
+        if ($prepared->targets !== []) {
+            foreach ($prepared->targets as $areaTarget) {
+                $row = $this->activeEffectCreate->fromCast(
+                    $game,
+                    $prepared,
+                    $battle,
+                    $check['castOk'] === true,
+                    false,
+                    ['type' => $areaTarget['type'], 'id' => $areaTarget['id']],
+                );
+                if ($row instanceof GameActiveEffectRecord) {
+                    $activeEffects[] = $row;
+                }
+            }
+        } else {
+            $activeEffect = $this->activeEffectCreate->fromCast(
+                $game,
+                $prepared,
+                $battle,
+                $check['castOk'] === true,
+                false,
+                $prepared->damageTarget === null
+                    ? null
+                    : ['type' => $prepared->damageTarget['type'], 'id' => $prepared->damageTarget['id']],
+            );
+        }
+
         $burstRows = $this->applyBurst($game, $battle, $prepared, $deviation, $body);
 
         [$pending, $rows] = $this->queueNext($prepared, $battle, $saturation);
@@ -842,6 +879,8 @@ final class GameSpellCast
             $activeSpell,
             $activeEffect,
             $chain,
+            $areaDamages,
+            $activeEffects,
         );
     }
 
@@ -854,7 +893,7 @@ final class GameSpellCast
      * @param GameBattleRecord $battle Бой.
      * @param array<string, mixed> $check Проверка.
      * @param array<string, mixed> $damage Урон.
-     * @param array{casterVersion: int, targetVersion: int|null} $versions Версии.
+     * @param array{casterVersion: int, targetVersion: int|null, targetVersions?: array<string, int>} $versions Версии.
      * @param string $castId Ключ каста.
      * @param GameSpellCastSaturationResult $saturation Насыщение.
      * @param array<int, array<string, mixed>> $rows Хвосты.
@@ -890,6 +929,8 @@ final class GameSpellCast
         ?GameActiveSpellRecord $activeSpell = null,
         ?GameActiveEffectRecord $activeEffect = null,
         ?array $chain = null,
+        array $areaDamages = [],
+        array $activeEffects = [],
     ): array {
         $this->chat->post(
             $game,
@@ -903,6 +944,7 @@ final class GameSpellCast
             $saturation,
             $rows,
             $deviation,
+            $areaDamages,
         );
         if ($burst !== []) {
             $this->chat->postBurst(
@@ -930,8 +972,13 @@ final class GameSpellCast
         }
 
         if ($activeEffect instanceof GameActiveEffectRecord) {
-            $thread = GameCombatThread::buildTurn($battle->getId(), $battle->getRound(), $battle->getActiveIndex());
-            $this->activeEffectChat->appliedAt($game, $actorUserId, $activeEffect, $thread);
+            $activeEffects[] = $activeEffect;
+        }
+
+        $thread = null;
+        foreach ($activeEffects as $effectRow) {
+            $thread ??= GameCombatThread::buildTurn($battle->getId(), $battle->getRound(), $battle->getActiveIndex());
+            $this->activeEffectChat->appliedAt($game, $actorUserId, $effectRow, $thread);
         }
 
         return $this->view->build(
@@ -945,6 +992,8 @@ final class GameSpellCast
             $saturation,
             $rows,
             $this->deviationView($prepared, $deviation),
+            $versions['targetVersions'] ?? [],
+            $activeEffects,
         ) + [
             'kind' => 'spell',
             'battleId' => $battle->getId(),
@@ -957,6 +1006,51 @@ final class GameSpellCast
             'activeEffect' => $activeEffect === null ? null : (new GameActiveEffectView())->build($activeEffect),
             'chain' => $chain === null ? null : $this->chainPending->view($chain),
         ];
+    }
+
+    /**
+     * Текущие версии целей площади.
+     *
+     * @param GameSpellCastPrepared $prepared Подготовка.
+     *
+     * @return array<string, int> type:id → версия.
+     */
+    private function targetVersionsOf(GameSpellCastPrepared $prepared): array
+    {
+        $versions = [];
+        foreach ($prepared->targets as $target) {
+            $versions[$target['type'] . ':' . $target['id']] = $target['version'];
+        }
+
+        return $versions;
+    }
+
+    /**
+     * Урон по всем целям площади в порядке подготовки.
+     *
+     * @param GameRecord $game Игра.
+     * @param GameSpellCastPrepared $prepared Подготовка.
+     * @param bool $castOk Проверка сотворения пройдена.
+     * @param int|null $deliverySr Успех доставки касания.
+     * @param int $powerDelta Прирост мощи насыщения.
+     *
+     * @return list<array<string, mixed>> Урон по целям; пусто у одиночного каста.
+     *
+     * @throws GameInvalidException Если лист или тип битые.
+     */
+    private function areaDamages(
+        GameRecord $game,
+        GameSpellCastPrepared $prepared,
+        bool $castOk,
+        ?int $deliverySr = null,
+        int $powerDelta = 0,
+    ): array {
+        $rows = [];
+        foreach ($prepared->targets as $target) {
+            $rows[] = $this->damage->applyTo($game, $prepared, $target, $castOk, $deliverySr, $powerDelta);
+        }
+
+        return $rows;
     }
 
     /**
@@ -1207,11 +1301,13 @@ final class GameSpellCast
         $check = $pendingCast['check'];
         $check['castOk'] = (bool) ($check['castOk'] ?? false);
         $check['needsCheck'] = (bool) ($check['needsCheck'] ?? false);
-        $damage = $this->damage->apply(
+        $deliverySr = is_int($pendingCast['deliverySr'] ?? null) ? $pendingCast['deliverySr'] : null;
+        $areaDamages = $this->areaDamages($game, $prepared, $check['castOk'], $deliverySr, $saturation->getPowerDelta());
+        $damage = $areaDamages[0] ?? $this->damage->apply(
             $game,
             $prepared,
             $check['castOk'],
-            is_int($pendingCast['deliverySr'] ?? null) ? $pendingCast['deliverySr'] : null,
+            $deliverySr,
             $saturation->getPowerDelta(),
         );
         $castBody = $this->pending->bodyOf($pendingCast, $game->getId(), $battleId);
@@ -1224,6 +1320,7 @@ final class GameSpellCast
             $pendingCast,
             $deviation,
             ($pendingCast['prepaid'] ?? false) === true,
+            $areaDamages,
         );
         $deliverySr = is_int($pendingCast['deliverySr'] ?? null) ? $pendingCast['deliverySr'] : null;
         $activeSpell = $this->activeCreate->fromCast(
@@ -1248,14 +1345,33 @@ final class GameSpellCast
             ];
         }
 
-        $activeEffect = $this->activeEffectCreate->fromCast(
-            $game,
-            $prepared,
-            $battle,
-            $check['castOk'],
-            $deliverySr !== null && $deliverySr <= 0,
-            $effectTarget,
-        );
+        $activeEffect = null;
+        $activeEffects = [];
+        if ($prepared->targets !== []) {
+            foreach ($prepared->targets as $areaTarget) {
+                $row = $this->activeEffectCreate->fromCast(
+                    $game,
+                    $prepared,
+                    $battle,
+                    $check['castOk'],
+                    $deliverySr !== null && $deliverySr <= 0,
+                    ['type' => $areaTarget['type'], 'id' => $areaTarget['id']],
+                );
+                if ($row instanceof GameActiveEffectRecord) {
+                    $activeEffects[] = $row;
+                }
+            }
+        } else {
+            $activeEffect = $this->activeEffectCreate->fromCast(
+                $game,
+                $prepared,
+                $battle,
+                $check['castOk'],
+                $deliverySr !== null && $deliverySr <= 0,
+                $effectTarget,
+            );
+        }
+
         $burstRows = $this->applyBurst($game, $battle, $prepared, $deviation, $body);
         [$pending, $rows] = $this->queueNext($prepared, $battle, $saturation);
         $chain = $this->chainOf(
@@ -1289,6 +1405,8 @@ final class GameSpellCast
             $activeSpell,
             $activeEffect,
             $chain,
+            $areaDamages,
+            $activeEffects,
         );
     }
 
@@ -1736,8 +1854,9 @@ final class GameSpellCast
      * @param array<string, mixed> $damage Урон.
      * @param array<string, mixed> $pendingCast Отложенный каст.
      * @param array<string, mixed>|null $deviation Отклонение.
+     * @param list<array<string, mixed>> $areaDamages Урон по целям площади.
      *
-     * @return array{casterVersion: int, targetVersion: int|null} Версии.
+     * @return array{casterVersion: int, targetVersion: int|null, targetVersions: array<string, int>} Версии.
      *
      * @throws GameInvalidException Если лист битый.
      */
@@ -1749,6 +1868,7 @@ final class GameSpellCast
         array $pendingCast,
         ?array $deviation = null,
         bool $prepaid = false,
+        array $areaDamages = [],
     ): array {
         $casterOperations = [
             ...$this->casterOperations($prepared, $deviation),
@@ -1769,6 +1889,7 @@ final class GameSpellCast
                 (int) $pendingCast['casterVersion'],
                 $casterOperations,
                 $prepaid ? [] : null,
+                $areaDamages,
             );
         }
 
@@ -1785,7 +1906,7 @@ final class GameSpellCast
 
         $target = $prepared->damageTarget;
         if ($target === null) {
-            return ['casterVersion' => $casterVersion, 'targetVersion' => null];
+            return ['casterVersion' => $casterVersion, 'targetVersion' => null, 'targetVersions' => []];
         }
 
         $expected = (int) ($pendingCast['target']['version'] ?? 0);
@@ -1800,7 +1921,7 @@ final class GameSpellCast
                 $target,
             );
 
-        return ['casterVersion' => $casterVersion, 'targetVersion' => $version];
+        return ['casterVersion' => $casterVersion, 'targetVersion' => $version, 'targetVersions' => []];
     }
 
     /**

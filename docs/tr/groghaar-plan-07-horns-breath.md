@@ -1,0 +1,129 @@
+# G5 — Рога Грогхаар и Огненное дыхание
+
+**Статус:** ~ЧАСТИЧНО~ — PHP/TS/моки и миграция 108 готовы, проверки зелёные; публикация ревизии ждёт подтверждения автора.
+**Реализация:** ~PHP~, ~VUE~, ~МОК~ — площадь `SpellSpec`, список целей каста, серверный лимит группы, карточки `fire-breath` и двух черт рогов.
+**Опираться на:** ~PHP~ (`SpellSpecs`, `GameSpellCastFacts`, `GameSpellCastDamage`, `GameSpellCastWrite`, `GameSpellCastView`, `GameSpellCastChat`, `CharacterSaveAssembly`), ~МОК~ (`mockRuleImport.ts`, `mockRaceImport.ts`), ~НЕ ОСНОВА~ (старый профиль драконидов — только сырьё).
+
+## 1. Цель и границы
+
+Закрыть G5 нарезки:
+
+- минимальная площадь заклинания без авто-геометрии: кастер вручную выбирает несколько целей в конусе, урон и эффекты применяются к каждой;
+- карточка `fire-breath`: 3 ОД, мгновенно, вербальный компонент, требуемая мощь `X`, конус размером `X`, урон `X` типа `fire`;
+- автоматическая выдача `fire-breath` расе Грогхаар;
+- две взаимоисключающие черты рогов через `spell_upgrade`;
+- серверная проверка `selectLimit` группы при сборке персонажа.
+
+**Не входит:**
+
+- авто-геометрия конуса, проверка позиций, углов и попадания по сетке;
+- изменение бонусов G2: `+3` прочности крыльев = `+1` размер, рога `+1 + размер(Магия)`;
+- подсистема компонентов заклинаний: «нерасходуемый материальный компонент» остаётся текстом карточки;
+- баланс и точные цены — до модуля балансировщика.
+
+## 2. Решения
+
+- **Q1. Площадь — форма `area` + `cone`, размер от мощи.** `SpellSpec.targeting` получает значение `area`; `SpellSpec.area = { shape: 'cone', size: { from: 'power' } }`. Источник размера переиспользует `SpellEffectSource`, чтобы позже поддержать `control`/`parameter` без нового примитива. Сейчас редактор пишет `power`, сервер принимает остальные источники как форму.
+- **Q2. Цели выбираются вручную.** Тело каста получает `targets: [{ type, id, expectedVersion }]`; одиночное `target` и список `targets` взаимоисключающи. Пустой список, дубль, кастер в списке и отсутствие версии отклоняются.
+- **Q3. Урон и эффекты — по каждой цели.** Урон считается отдельно (`GameSpellCastDamage::applyTo`), операции листа пишутся отдельно с CAS по версии каждой цели; длительные эффекты создаются на каждую цель. Ответ отдаёт `targets` с версиями листов.
+- **Q4. Одиночный каст не меняется.** `target`/`damageTarget` остаются для `entity`/`self`/касания; площадь идёт отдельной веткой и не включает цепь (цепи нужна одна цель).
+- **Q5. Серверный лимит группы.** `CharacterAbilityGroupGate` читает `group_code` у выбранных способностей и `selectLimit` группового правила. При превышении возвращает `CHARACTER_ABILITY_GROUP` на лишние `abilities.N`. Это дополняет TS-редактор, а не заменяет его.
+- **Q6. Бонусы G2 не трогаем.** Рога-черты G5 — только `spell_upgrade`; модификатор `dragon-horns-upgrade` остаётся как есть.
+- **Q7. Две черты рогов — члены группы `groghaar-horns`.** Требование — природные рога (`natural-horns`). `any_spell: true`, цена 1 ОС. Первая: `resistance_penetration_per_step: 2`; вторая: `check_advantage: 1`, `check_advantage_source: 'groghaar-horns'`.
+- **Q8. `fire-breath` даётся виду `groghaar`.** Автоматическая ссылка наследуется тремя расами (швач, дархат, аргхат). Отдельный `if (code === ...)` не нужен.
+
+## 3. Контракты
+
+### 3.1 Спека заклинания
+
+```ts
+type SpellTargeting = 'none' | 'self' | 'entity' | 'area';
+
+interface SpellArea {
+  shape: 'cone';
+  size: SpellEffectSource; // сейчас { from: 'power' }
+}
+
+interface SpellSpec {
+  // ...
+  targeting?: SpellTargeting;
+  area?: SpellArea;
+}
+```
+
+- `targeting: 'area'` требует `area`; `area` без `area`-таргетинга отклоняется.
+- `shape` пока только `cone`; неизвестная форма — ошибка формы.
+- PHP-зеркало: `SpellArea`, `SpellSpec::getArea()`, `SpellSpecs::area()`.
+
+### 3.2 Тело каста
+
+```ts
+interface GamePhpSpellCastRequest {
+  target?: GamePhpParticipant; // одиночная цель
+  targets?: (GamePhpParticipant & { expectedVersion: number })[]; // площадь
+}
+```
+
+- `target` и `targets` вместе запрещены.
+- `targets` непустой список; каждая цель — `character`/`npc`, `id ≥ 1`, `expectedVersion ≥ 0`, без дублей.
+- Ответ `GamePhpSpellCastResult` получает `targets[]` и `activeEffects[]`; `target` для площади `null`.
+
+### 3.3 Серверный путь
+
+- `GameRunActionSpellBody` и `GameSpellCastBody` нормализуют `targets`.
+- `GameSpellCastFacts::prepare` собирает участников целей площади, проверяет запрет кастера и диапазон, кладёт их в `GameSpellCastPrepared::$targets`.
+- `GameSpellCastDamage::applyTo` считает урон для конкретной цели; `GameSpellCastWrite::write` пишет операции каждой цели и возвращает `targetVersions`.
+- `GameSpellCastView` отдаёт `targets` с версиями; `GameSpellCastChat` пишет повреждения и последствия по каждой цели.
+- `GameSpellCast::work` включает цели площади в проверку состава боя.
+
+### 3.4 Лимит группы
+
+- `CharacterAbilityGroupGate::problems(CharacterRuleSlice, CharacterChoices)`.
+- Код отказа: `CHARACTER_ABILITY_GROUP`, стадия `requirement`, путь `abilities.N` для каждой лишней способности.
+- `selectLimit ≤ 0` — без ограничения; `selectLimit 1` — одна способность группы.
+
+## 4. Карточки
+
+| Код | Тип | Имя | Цена | Механика |
+| --- | --- | --- | --- | --- |
+| `groghaar-horns` | ability/group | Рога Грогхаар | — | `type: group`, `selectLimit: 1` |
+| `groghaar-horns-power` | ability/trait | Рога Грогхаар: магическая мощь | 1 ОС | требует `natural-horns`; `group_code: groghaar-horns`; `spell_upgrade { any_spell, resistance_penetration_per_step: 2 }` |
+| `groghaar-horns-advantage` | ability/trait | Рога Грогхаар: магическое превосходство | 1 ОС | требует `natural-horns`; `group_code: groghaar-horns`; `spell_upgrade { any_spell, check_advantage: 1, check_advantage_source: 'groghaar-horns' }` |
+| `fire-breath` | ability/spell | Огненное дыхание | 0 ОС (расовая выдача) | 3 ОД, мгновенно, вербальный компонент; мощь `X`; `targeting: area`, `area: cone / power`; урон `X` типа `fire` |
+
+Автоматическая ссылка: вид `groghaar` → `fire-breath`, `automatic: true`.
+
+## 5. Миграция 108
+
+- Файл: `www/mifrial/tools/rule-migrate-108.php` (`--from=107`).
+- Добавляет четыре карточки G5, правит вид `groghaar`, добавляет каталог-размещения 3217–3220 в `abilities-innate-individual`.
+- Dry-run на пространстве 13 проходит: `changed: groghaar`, `added: groghaar-horns, groghaar-horns-power, groghaar-horns-advantage, fire-breath`, ошибок нет.
+- Публикация (`--commit`) — только после подтверждения автора.
+
+## 6. Тесты и проверки
+
+- PHP: `SpellSpecsTest` (area/cone, отсутствие формы, чужая форма), `GameSpellCastBodyTest` (нормализация `targets`, отсутствие версии, конфликт с `target`), `CharacterAbilityGroupGateTest` (лимит 1, лимит 2, без лимита, без группы), `CharacterSaveTest::testGroupLimitRejectsSecondMember` (сборка отклоняет вторую черту), `GameStrikeMysqlTest::testAreaSpellCastWritesEveryTarget` (две цели получают урон и версии).
+- TS: `ruleValidation.test.ts` (area принят, area без формы отклонён), `spellTargetAvailabilityService.test.ts` (area открывает меню по фигуре).
+- Прогоны: `composer stan` — OK; `composer test:unit` — 1711 тестов, 5107 проверок, 1 skip; `GameStrikeMysqlTest` — 219 тестов / 10 483 проверки; frontend Rule+Character+Game — 320 файлов / 2430 тестов; `vue-tsc`, eslint, prettier — чисто.
+- Попутно: `GameActionApply` больше не передаёт `null` в `GameConcomitantActions::isConcomitant` у шагов процесса без `actionRuleCode` — это чинило два падавших теста `GameStrikeMysqlTest`.
+
+## 7. Ручная проверка
+
+1. Открыть карточку `fire-breath` в редакторе правил: цель «Площадь (конус)», подпись о размере от мощи; урон `fire`, 3 ОД, вербальный компонент.
+2. В редакторе персонажа Грогхаар проверить, что `fire-breath` доступен автоматически, а две черты рогов видны в группе «Рога Грогхаар» и выбираются только по одной.
+3. Попробовать сохранить обе черты рогов одновременно (например, прямым запросом) — сервер должен вернуть `CHARACTER_ABILITY_GROUP`.
+4. В бою сотворить `fire-breath`, отметить две цели в конусе: обе получают повреждения, в чате две строки, версии обоих листов обновлены.
+5. Убедиться, что рога дают `+1 + размер(Магия)` к пробитию/прочности, а крылья — `+2` урона и `+3` пункта прочности (бонусы G2 не изменились).
+
+## 8. Открытые вопросы
+
+- У `fire-breath` контроль зафиксирован `{3|0}`, авто-попадание — 1 РУ. Автор может поправить: это не выводится из концепта.
+- `experience_keyword_code: 'fire'` не имеет отдельной школы опыта; урон не растёт от опыта. Если появится «пиромансия», карточку нужно переключить.
+- Площадь и дальность улучшения взаимоисключающи: геометрии нет, поэтому `area` + `range` отклоняется сервером.
+
+## Журнал
+
+| Дата | Изменение |
+| --- | --- |
+| 2026-12-03 | План написан. Решено: `area/cone` без геометрии, ручной список целей, серверный `selectLimit`, карточки `fire-breath` и двух рогов, миграция 108 от 107. |
+| 2026-12-03 | PHP/TS/моки готовы. `composer stan`, `composer test:unit` (1711/5107), `GameStrikeMysqlTest` (219/10483), frontend Rule+Character+Game (320/2430), `vue-tsc`, eslint, prettier — зелёные. Попутно обнулён `null` в проверке сопутствующего действия. Миграция 108 — dry-run чистый; публикация ждёт подтверждения. |

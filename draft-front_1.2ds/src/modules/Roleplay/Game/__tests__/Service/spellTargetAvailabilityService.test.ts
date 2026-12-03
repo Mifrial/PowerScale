@@ -46,6 +46,7 @@ describe('SpellTargetAvailabilityService', () => {
   it('определяет тип цели заклинания', () => {
     expect(service.targetKindOf(spellRule('self-spell', 'self'))).toBe('self');
     expect(service.targetKindOf(spellRule('bolt', 'entity'))).toBe('entity');
+    expect(service.targetKindOf(spellRule('breath', 'area'))).toBe('entity');
     expect(service.targetKindOf(spellRule('touch', null, { type: 'attack' }))).toBe('entity');
     expect(service.targetKindOf(spellRule('auto', null, { type: 'auto', rating: 1 }))).toBe('entity');
     expect(service.targetKindOf(spellRule('none', null))).toBeNull();

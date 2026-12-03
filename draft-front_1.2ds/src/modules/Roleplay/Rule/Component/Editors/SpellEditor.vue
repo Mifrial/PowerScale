@@ -240,6 +240,26 @@ function setResistedByMagic(value: boolean) {
   emitSpell(abilitySpecService.withSpellField(inner.value, 'resisted_by_magic', value));
 }
 
+const targetingItems = [
+  { title: 'Без цели', value: 'none' },
+  { title: 'Себя', value: 'self' },
+  { title: 'Одну цель', value: 'entity' },
+  { title: 'Площадь (конус)', value: 'area' },
+];
+
+const targeting = computed(() => inner.value.targeting ?? 'none');
+
+function setTargeting(value: string | null) {
+  const next: SpellSpec = { ...inner.value, targeting: (value ?? 'none') as SpellSpec['targeting'] };
+  if (next.targeting === 'area') {
+    next.area = inner.value.area?.shape === 'cone' ? inner.value.area : { shape: 'cone', size: { from: 'power' } };
+  } else {
+    delete next.area;
+  }
+
+  emitSpell(next);
+}
+
 function patchDamage(patch: Partial<SpellDamage>) {
   const current = inner.value.damage ?? abilitySpecService.createEmptySpellDamage();
   emitSpell(abilitySpecService.setSpellDamage(inner.value, { ...current, ...patch }));
@@ -367,6 +387,21 @@ onMounted(() => {
       hide-details
       class="mt-2"
     />
+
+    <div class="text-subtitle-2 mt-4 mb-1">Цель</div>
+    <v-select
+      :model-value="targeting"
+      @update:model-value="setTargeting"
+      :items="targetingItems"
+      item-title="title"
+      item-value="value"
+      label="Кого выбирает заклинание"
+      density="compact"
+      hide-details
+    />
+    <div v-if="targeting === 'area'" class="text-caption text-medium-emphasis mt-1">
+      Конус: размер равен мощи заклинания, цели выбираются вручную без авто-геометрии.
+    </div>
 
     <div class="text-subtitle-2 mt-4 mb-1">Попадание</div>
     <v-select

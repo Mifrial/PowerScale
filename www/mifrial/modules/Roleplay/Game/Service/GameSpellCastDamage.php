@@ -66,6 +66,38 @@ final class GameSpellCastDamage
         ?int $deliverySr = null,
         int $powerDelta = 0,
     ): array {
+        return $this->applyTo($game, $prepared, $prepared->damageTarget, $castOk, $deliverySr, $powerDelta);
+    }
+
+    /**
+     * Считает урон и операции листа конкретной цели.
+     *
+     * @param GameRecord $game Игра.
+     * @param GameSpellCastPrepared $prepared Подготовка.
+     * @param array{type:string,id:int,choices:array<string,mixed>,sheet:array<string,mixed>,version:int,owner:\Mifrial\Roleplay\Character\Dto\CharacterRuleSlice}|null $target
+     *     Цель или null.
+     * @param bool $castOk Проверка сотворения пройдена.
+     * @param int|null $deliverySr Успех атаки касания; null — автопопадание.
+     * @param int $powerDelta Прирост Мощи от насыщения.
+     *
+     * @return array{
+     *     spellSr: int|null,
+     *     spellDamage: DimensionalNumber|null,
+     *     injury: DimensionalNumber|null,
+     *     operations: list<array<string, mixed>>,
+     *     consequence: array<string, mixed>
+     * } Итог урона.
+     *
+     * @throws GameInvalidException Если тип, срез или лист битые.
+     */
+    public function applyTo(
+        GameRecord $game,
+        GameSpellCastPrepared $prepared,
+        ?array $target,
+        bool $castOk,
+        ?int $deliverySr = null,
+        int $powerDelta = 0,
+    ): array {
         $damage = $prepared->spell->getSpell()->getDamage();
         $resolution = $prepared->spell->getBase()->getHitResolution();
         $rating = $deliverySr ?? ($resolution instanceof AutoHit ? $resolution->getRating() : null);
@@ -84,7 +116,7 @@ final class GameSpellCastDamage
             'operations' => [],
             'consequence' => [],
         ];
-        if ($damage === null || $prepared->damageTarget === null || $spellSr === null) {
+        if ($damage === null || $target === null || $spellSr === null) {
             return $empty;
         }
 
@@ -93,7 +125,6 @@ final class GameSpellCastDamage
             return $empty;
         }
 
-        $target = $prepared->damageTarget;
         $owner = $target['owner'];
         $resistance = $this->rules->defense->resistanceByType(
             $game,

@@ -762,6 +762,61 @@ describe('validateAbilityStructure', () => {
     expect(messages.some((message) => message.includes('lineage_modify: коды повторяются'))).toBe(true);
   });
 
+  it('проверяет скидку на покупку групп', () => {
+    const group = (code: string): Rule => baseRule(null, code, 'ability', { type: 'group', selectLimit: 1 });
+    const discountCard = (code: string, grants: unknown[]): Rule =>
+      baseRule(null, code, 'ability', {
+        type: 'trait',
+        zones: { os: { kind: 'array', levels_cost: [2] } },
+        grants: [{ level: 1, grants }],
+        requirements: [],
+        parent_ability_code: null,
+      });
+
+    const valid: Rule[] = [
+      group('hearing'),
+      group('vision'),
+      group('appearance'),
+      discountCard('great-selection', [
+        {
+          type: 'purchase_discount',
+          group_codes: ['hearing', 'vision', 'appearance'],
+          positive_only: true,
+          fraction: 0.5,
+        },
+      ]),
+    ];
+    expect(ruleValidationService.validateAbilityStructure(valid, keywords)).toEqual([]);
+
+    const invalid: Rule[] = [
+      group('hearing'),
+      baseRule(null, 'not-group', 'ability', {
+        type: 'trait',
+        zones: {},
+        grants: [],
+        requirements: [],
+        parent_ability_code: null,
+      }),
+      discountCard('bad-discount', [
+        {
+          type: 'purchase_discount',
+          group_codes: ['', 'hearing', 'hearing', 'missing', 'not-group'],
+          positive_only: 'yes',
+          fraction: 1.5,
+        },
+        { type: 'purchase_discount', group_codes: [], positive_only: true, fraction: 0 },
+      ]),
+    ];
+    const messages = ruleValidationService.validateAbilityStructure(invalid, keywords).map((error) => error.message);
+    expect(messages.some((message) => message.includes('укажите хотя бы одну группу'))).toBe(true);
+    expect(messages.some((message) => message.includes('коды групп не могут быть пустыми'))).toBe(true);
+    expect(messages.some((message) => message.includes('коды групп повторяются'))).toBe(true);
+    expect(messages.some((message) => message.includes('группа «missing» не найдена'))).toBe(true);
+    expect(messages.some((message) => message.includes('«not-group» не является группой'))).toBe(true);
+    expect(messages.some((message) => message.includes('positive_only должен быть boolean'))).toBe(true);
+    expect(messages.some((message) => message.includes('доля должна быть числом в диапазоне (0, 1]'))).toBe(true);
+  });
+
   it('принимает поля маневра, траты жетона и мощи источника как общие', () => {
     const rules: Rule[] = [
       baseRule(null, 'skill', 'ability', {
@@ -1011,6 +1066,49 @@ describe('validateAbilityStructure', () => {
     ];
     const errors = ruleValidationService.validateAbilityStructure(rules, keywords);
     expect(errors.some((e) => e.message.includes('resisted_by_magic'))).toBe(false);
+  });
+
+  it('принимает площадное заклинание с конусом от мощи', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'breath', 'ability', {
+        type: 'spell',
+        action_components: [{ type: 'resource', resource_code: 'action-points', amount: 3 }],
+        spell: {
+          power: { base: 3, size: 0 },
+          control: { base: 3, size: -1 },
+          duration: { type: 'instant' },
+          targeting: 'area',
+          area: { shape: 'cone', size: { from: 'power' } },
+        },
+        hit_resolution: { type: 'auto', rating: 1 },
+        grants: [],
+        requirements: [],
+        parent_ability_code: null,
+      }),
+    ];
+    const errors = ruleValidationService.validateAbilityStructure(rules, keywords);
+    expect(errors.some((e) => e.message.includes('area'))).toBe(false);
+  });
+
+  it('требует форму площади при targeting area', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'breath', 'ability', {
+        type: 'spell',
+        action_components: [{ type: 'resource', resource_code: 'action-points', amount: 3 }],
+        spell: {
+          power: { base: 3, size: 0 },
+          control: { base: 3, size: -1 },
+          duration: { type: 'instant' },
+          targeting: 'area',
+        },
+        hit_resolution: { type: 'auto', rating: 1 },
+        grants: [],
+        requirements: [],
+        parent_ability_code: null,
+      }),
+    ];
+    const errors = ruleValidationService.validateAbilityStructure(rules, keywords);
+    expect(errors.some((e) => e.message.includes('форму area'))).toBe(true);
   });
 
   it('flags a material item whose code matches a keyword but has no item rule', () => {

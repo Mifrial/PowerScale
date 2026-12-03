@@ -4,6 +4,7 @@ import type { AbilitySpecBase } from '@/modules/Roleplay/Rule/Dto/Ability/Abilit
 import type { Requirement } from '@/modules/Roleplay/Rule/Dto/Ability/Requirement';
 import type { Grant } from '@/modules/Roleplay/Rule/Dto/Ability/Grant';
 import type { AbilityParameter } from '@/modules/Roleplay/Rule/Dto/Ability/AbilityParameter';
+import type { SpellUpgrade } from '@/modules/Roleplay/Rule/Dto/Ability/SpellUpgrade';
 import { damageTypeSpecService } from '@/modules/Roleplay/Rule/Service/Instance/damageTypeSpecService';
 import { ATTRACTIVENESS_STATE_CODE } from '@/modules/Roleplay/Rule/Constant/State/STATE_CODES';
 import {
@@ -64,6 +65,7 @@ interface TraitSpec {
   requirements?: Requirement[];
   grants?: Grant[];
   parameters?: AbilityParameter[];
+  spell_upgrade?: SpellUpgrade;
   keywordIds?: number[];
   movement_step_size_delta?: number;
   contentNote?: string;
@@ -87,6 +89,7 @@ const traitRule = (
     parent_ability_code: null,
     ...(spec.group_code ? { group_code: spec.group_code } : {}),
     ...(spec.parameters ? { parameters: spec.parameters } : {}),
+    ...(spec.spell_upgrade ? { spell_upgrade: spec.spell_upgrade } : {}),
     ...(spec.movement_step_size_delta !== undefined ? { movement_step_size_delta: spec.movement_step_size_delta } : {}),
   };
   const typeKeyword = spec.type === 'trait' ? TRAIT_KEYWORD : FEATURE_KEYWORD;
@@ -1519,6 +1522,106 @@ const importedRules: Rule[] = [
     true,
     1215,
   ),
+
+  // --- G5: рога Грогхаар и огненное дыхание ---
+  groupRule(
+    'groghaar-horns',
+    'Рога Грогхаар',
+    'Один вариант магического дара рогов: пробитие сопротивления или преимущество на проверку сотворения.',
+    1,
+    'abilities-innate-individual',
+    1217,
+  ),
+  traitRule(
+    'groghaar-horns-power',
+    'Рога Грогхаар: магическая мощь',
+    'Нерасходуемый материальный компонент. Каждый шаг улучшения повышает Требуемую мощь на 1 и игнорирует 2 Сопротивления магии цели.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      group_code: 'groghaar-horns',
+      requirements: [{ type: 'has_ability', ability_code: 'natural-horns', min_level: 1 }],
+      spell_upgrade: {
+        action_point_delta: 0,
+        any_spell: true,
+        resistance_penetration_per_step: 2,
+      },
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1218,
+  ),
+  traitRule(
+    'groghaar-horns-advantage',
+    'Рога Грогхаар: магическое превосходство',
+    'Нерасходуемый материальный компонент. Даёт преимущество на проверку сотворения; несколько источников не складываются.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      group_code: 'groghaar-horns',
+      requirements: [{ type: 'has_ability', ability_code: 'natural-horns', min_level: 1 }],
+      spell_upgrade: {
+        action_point_delta: 0,
+        any_spell: true,
+        check_advantage: 1,
+        check_advantage_source: 'groghaar-horns',
+      },
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1219,
+  ),
+  {
+    id: 1220,
+    code: 'fire-breath',
+    type: 'ability',
+    name: 'Огненное дыхание',
+    description:
+      'Выдох пламени: 3 ОД, мгновенно. Требуемая мощь X, конус размером X ипари и X урона огнём по всем выбранным целям в конусе. Геометрия не проверяется — цели отмечаются вручную.',
+    spaceId: 1,
+    spec: {
+      type: 'spell',
+      zones: {},
+      requirements: [],
+      grants: [],
+      parent_ability_code: null,
+      multiple: true,
+      domain_ref: 'magic-path',
+      action_components: [
+        { type: 'resource', resource_code: 'action-points', amount: 3, label: 'Сотворение' },
+        { type: 'verbal', note: 'выдох воздуха' },
+      ],
+      hit_resolution: { type: 'auto', rating: 1 },
+      parameters: [
+        {
+          code: 'x',
+          label: 'X',
+          kind: 'dimensional',
+          resolution: 'activation',
+          default: dim(3, 0),
+          min: dim(3, -1),
+        },
+      ],
+      spell: {
+        power: { type: 'parameter', parameter_code: 'x' },
+        control: dim(3, 0),
+        duration: { type: 'instant' },
+        targeting: 'area',
+        area: { shape: 'cone', size: { from: 'power' } },
+        damage: {
+          damage_type_code: 'fire',
+          experience_keyword_code: 'fire',
+          power_modify_steps: [],
+        },
+      },
+    },
+    keywordIds: [],
+    mechanics: [],
+    createdAt: 1786096800,
+    catalogSection: 'abilities-innate-individual',
+  },
 ];
 
 /** Черты импорта S2, готовые к врезке в ruleCatalog. */

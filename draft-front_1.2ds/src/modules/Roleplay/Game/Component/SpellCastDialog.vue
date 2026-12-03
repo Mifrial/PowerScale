@@ -456,7 +456,9 @@ const spellTargeting = computed(() => {
   return spellSpec.value?.hit_resolution?.type === 'auto' ? 'entity' : 'none';
 });
 const needsSpellTarget = computed(() => spellTargeting.value === 'entity' || rangeSelected.value);
+const isAreaSpell = computed(() => spellTargeting.value === 'area');
 const targetsSelf = computed(() => spellTargeting.value === 'self');
+const areaTargetKeys = ref<CombatEntityKey[]>([]);
 const touchActions = computed(() =>
   listAttackActions(props.rules, overview.value, 'strike', keywords.value)
     .filter((action) => !isPushAction(findRuleByRef(props.rules, action.code)))
@@ -538,6 +540,30 @@ const targetOptionKeys = computed(() => {
         typeof value === 'string' && (value.startsWith('npc:') || value.startsWith('character:')),
     );
 });
+
+/** Плоский список целей площади: без разделителей и без кастера. */
+const spellTargetOptions = computed(() => {
+  const exclude = resolvedCasterKey.value ? [resolvedCasterKey.value] : [];
+
+  return combatEntitySelectService
+    .items({
+      characters: props.characters,
+      npcs: props.npcs,
+      initiativeKeys: props.initiativeKeys ?? [],
+      exclude,
+      participantsOnly: true,
+    })
+    .filter(
+      (item): item is { title: string; value: CombatEntityKey } =>
+        typeof item.value === 'string' && (item.value.startsWith('npc:') || item.value.startsWith('character:')),
+    );
+});
+
+function toggleAreaTarget(value: CombatEntityKey): void {
+  areaTargetKeys.value = areaTargetKeys.value.includes(value)
+    ? areaTargetKeys.value.filter((key) => key !== value)
+    : [...areaTargetKeys.value, value];
+}
 
 function rememberedTarget(): CombatEntityKey | null {
   const caster = resolvedCasterKey.value;
@@ -1117,6 +1143,10 @@ watch(spellCode, () => {
   if (!needsSpellTarget.value) {
     targetKey.value = null;
   }
+  areaTargetKeys.value = areaTargetKeys.value.filter((key) => targetOptionKeys.value.includes(key));
+  if (!isAreaSpell.value) {
+    areaTargetKeys.value = [];
+  }
 });
 
 watch(sourceKey, () => {
@@ -1517,6 +1547,16 @@ async function runPhpCast(): Promise<void> {
 
     return;
   }
+  if (isAreaSpell.value && areaTargetKeys.value.length === 0) {
+    error.value = 'Выберите хотя бы одну цель в конусе';
+
+    return;
+  }
+  if (isAreaSpell.value && rangeSelected.value) {
+    error.value = 'Площадь не сочетается с улучшением дальности';
+
+    return;
+  }
   if (rangeOutOfLimit.value) {
     error.value = `Цель дальше предела улучшения: максимум ${rangeLimit.value} ипари`;
 
@@ -1540,6 +1580,12 @@ async function runPhpCast(): Promise<void> {
 
   const actor = participantOf(caster);
   const target = needsSpellTarget.value && targetKey.value ? participantOf(targetKey.value) : undefined;
+  const targets = isAreaSpell.value
+    ? areaTargetKeys.value.map((key) => ({
+        ...participantOf(key),
+        expectedVersion: gamePhpBattleContext.sheetVersionByKey[key] ?? 1,
+      }))
+    : undefined;
   const request: GamePhpSpellCastRequest = {
     gameId: props.gameId,
     battleId,
@@ -1554,9 +1600,11 @@ async function runPhpCast(): Promise<void> {
       source: powerSource(sourceKey.value),
       value: usedPower.value,
     },
-    ...(target && targetKey.value
-      ? { target, expectedTargetVersion: gamePhpBattleContext.sheetVersionByKey[targetKey.value] ?? 1 }
-      : {}),
+    ...(targets
+      ? { targets }
+      : target && targetKey.value
+        ? { target, expectedTargetVersion: gamePhpBattleContext.sheetVersionByKey[targetKey.value] ?? 1 }
+        : {}),
     ...(rangeSelected.value && distanceProposal.value ? { distance: distanceProposal.value } : {}),
     upgrades: spellCastUpgradeService.requestOf(
       selectedUpgradeOptions.value,
@@ -1569,6 +1617,7 @@ async function runPhpCast(): Promise<void> {
   const result = await getGameApi().castSpell(request);
   rememberSheet(result.caster);
   if (result.target) rememberSheet(result.target);
+  for (const targetRow of result.targets ?? []) rememberSheet(targetRow);
   if (result.debt === true) {
     emit('overlay-changed');
     emit('settled');
@@ -2692,6 +2741,24 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
             />
             <div v-else-if="showCastOptions && targetsSelf" class="text-caption text-medium-emphasis mb-2">
               Цель: вы
+            </div>
+            <div v-if="showCastOptions && isAreaSpell" class="mt-2">
+              <div class="text-subtitle-2 mb-1">Цели в конусе</div>
+              <div class="text-caption text-medium-emphasis mb-1">
+                Геометрия не проверяется: отметьте всех, кто попал в конус.
+              </div>
+              <v-checkbox
+                v-for="option in spellTargetOptions"
+                :key="option.value"
+                :model-value="areaTargetKeys.includes(option.value)"
+                :label="option.title"
+                density="compact"
+                hide-details
+                @update:model-value="toggleAreaTarget(option.value)"
+              />
+              <div v-if="spellTargetOptions.length === 0" class="text-caption text-medium-emphasis">
+                В бою нет других участников
+              </div>
             </div>
             <CombatEntitySelect
               v-if="hasTarget"

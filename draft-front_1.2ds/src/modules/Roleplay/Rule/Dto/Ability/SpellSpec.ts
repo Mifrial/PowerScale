@@ -3,6 +3,7 @@ import type { SpellValue } from '@/modules/Roleplay/Rule/Dto/Ability/SpellValue'
 import type { SpellDamage } from '@/modules/Roleplay/Rule/Dto/Ability/SpellDamage';
 import type { SpellChargeSpec } from '@/modules/Roleplay/Rule/Dto/Ability/SpellChargeSpec';
 import type { SpellEffectDto } from '@/modules/Roleplay/Rule/Dto/Ability/SpellEffect';
+import type { SpellArea } from '@/modules/Roleplay/Rule/Dto/Ability/SpellArea';
 import type { SpellTargeting } from '@/modules/Roleplay/Rule/Enum/SpellTargeting';
 
 export interface SpellSpec {
@@ -11,6 +12,8 @@ export interface SpellSpec {
   duration: SpellDuration;
   /** Кого заклинание выбирает целью; отсутствие поля сохраняет прежнюю infer-модель. */
   targeting?: SpellTargeting;
+  /** Форма площади; обязательна при targeting: 'area'. */
+  area?: SpellArea;
   /** Сопротивление магии цели повышает Сложность сотворения. */
   resisted_by_magic?: boolean;
   damage?: SpellDamage;

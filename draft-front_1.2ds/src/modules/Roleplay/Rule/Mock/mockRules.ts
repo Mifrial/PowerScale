@@ -8,6 +8,7 @@ import { mockScripts } from '@/modules/Roleplay/Rule/Mock/mockScripts';
 import { mockEthnicities } from '@/modules/Roleplay/Rule/Mock/mockEthnicities';
 import { mockRuleImport } from '@/modules/Roleplay/Rule/Mock/mockRuleImport';
 import { mockLineageImport } from '@/modules/Roleplay/Rule/Mock/mockLineageImport';
+import { mockGreatSelectionImport } from '@/modules/Roleplay/Rule/Mock/mockGreatSelectionImport';
 import { mockRaceImport } from '@/modules/Roleplay/Rule/Mock/mockRaceImport';
 import { mockSpellImport } from '@/modules/Roleplay/Rule/Mock/mockSpellImport';
 import { mockDevelopmentImport } from '@/modules/Roleplay/Rule/Mock/mockDevelopmentImport';
@@ -94,6 +95,7 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
   importedRuleNameService.sanitizeCatalog([
     ...mockRuleImport,
     ...mockLineageImport,
+    ...mockGreatSelectionImport,
     ...mockRaceImport,
     ...mockDevelopmentImport,
     ...mockSpellImport,

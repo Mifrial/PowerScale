@@ -150,6 +150,48 @@ final class StateLineageReferencesTest extends TestCase
     }
 
     /**
+     * Группы скидки purchase_discount проверяются по составу.
+     *
+     * @return void
+     */
+    public function testPurchaseDiscountGroupsAreChecked(): void
+    {
+        $messages = $this->messages([
+            [
+                'code' => 'discounts',
+                'type' => 'ability',
+                'name' => 'Скидки',
+                'spec' => [
+                    'type' => 'trait',
+                    'grants' => [[
+                        'type' => 'purchase_discount',
+                        'group_codes' => ['missing-group', 'not-a-group', 'card-group'],
+                        'positive_only' => true,
+                        'fraction' => 0.5,
+                    ]],
+                ],
+            ],
+            [
+                'code' => 'not-a-group',
+                'type' => 'ability',
+                'name' => 'Не группа',
+                'spec' => ['type' => 'trait'],
+            ],
+            [
+                'code' => 'card-group',
+                'type' => 'ability',
+                'name' => 'Группа карточек',
+                'spec' => ['type' => 'group', 'selectLimit' => 1],
+            ],
+        ]);
+
+        self::assertContains('grant.purchase_discount: группа «missing-group» не найдена', $messages);
+        self::assertContains('grant.purchase_discount: группа «not-a-group» не является группой', $messages);
+        self::assertNotContains('grant.purchase_discount: группа «card-group» не является группой', $messages);
+        self::assertNotContains('grant.purchase_discount: группа «card-group» не найдена', $messages);
+    }
+
+    /**
      * Сообщения по всем карточкам плоским списком.
      *
      * @param array<int, array<string, mixed>> $rules Карточки.

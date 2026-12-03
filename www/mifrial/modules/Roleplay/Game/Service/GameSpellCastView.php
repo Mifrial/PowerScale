@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Roleplay\Game\Dto\GameActiveEffectRecord;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastPrepared;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastSaturationPlan;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastSaturationResult;
@@ -27,6 +28,8 @@ final class GameSpellCastView
      * @param GameSpellCastSaturationResult|null $saturation Итог насыщения.
      * @param array<int, array<string, mixed>> $nextCast Поставленные хвосты.
      * @param array<string, mixed>|null $deviation Отклонение.
+     * @param array<string, int> $targetVersions Версии целей площади.
+     * @param list<GameActiveEffectRecord> $activeEffects Наложенные эффекты.
      *
      * @return array<string, mixed> Итог.
      */
@@ -41,6 +44,8 @@ final class GameSpellCastView
         ?GameSpellCastSaturationResult $saturation = null,
         array $nextCast = [],
         ?array $deviation = null,
+        array $targetVersions = [],
+        array $activeEffects = [],
     ): array {
         $target = $prepared->damageTarget ?? $prepared->target;
 
@@ -74,6 +79,8 @@ final class GameSpellCastView
                     'id' => $target['id'],
                     'sheetVersion' => $versions['targetVersion'] ?? $target['version'],
                 ],
+            'targets' => $this->targets($prepared, $targetVersions),
+            'activeEffects' => $this->activeEffects($activeEffects),
             'autoFail' => false,
             'spellSr' => $damage['spellSr'],
             'spellDamage' => $this->pair($damage['spellDamage']),
@@ -150,6 +157,46 @@ final class GameSpellCastView
                 'requiredPowerDelta' => $upgrade->getRequiredPowerDelta(),
                 'sourceKey' => $upgrade->getSourceKey(),
             ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Цели площади с версиями листов.
+     *
+     * @param GameSpellCastPrepared $prepared Подготовка.
+     * @param array<string, int> $versions Версии после записи.
+     *
+     * @return list<array{type: string, id: int, sheetVersion: int}> Цели.
+     */
+    private function targets(GameSpellCastPrepared $prepared, array $versions): array
+    {
+        $rows = [];
+        foreach ($prepared->targets as $target) {
+            $key = $target['type'] . ':' . $target['id'];
+            $rows[] = [
+                'type' => $target['type'],
+                'id' => $target['id'],
+                'sheetVersion' => $versions[$key] ?? $target['version'],
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Наложенные длительные эффекты.
+     *
+     * @param list<GameActiveEffectRecord> $effects Строки.
+     *
+     * @return list<array<string, mixed>> Представления.
+     */
+    private function activeEffects(array $effects): array
+    {
+        $rows = [];
+        foreach ($effects as $effect) {
+            $rows[] = (new GameActiveEffectView())->build($effect);
         }
 
         return $rows;

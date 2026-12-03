@@ -212,7 +212,8 @@ final class GameActionApply
         }
 
         $state = $this->quoteState($game, $battle, $input, $step, $descriptive);
-        if ($this->concomitant->isConcomitant($game, $input['actionRuleCode'])) {
+        $actionCode = $input['actionRuleCode'] ?? '';
+        if ($actionCode !== '' && $this->concomitant->isConcomitant($game, $actionCode)) {
             if ($process !== null || $step !== null) {
                 throw new GameInvalidException('Game concomitant action cannot be a process step');
             }

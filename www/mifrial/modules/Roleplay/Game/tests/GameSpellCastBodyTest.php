@@ -171,6 +171,59 @@ final class GameSpellCastBodyTest extends TestCase
     }
 
     /**
+     * Площадные цели нормализуются списком.
+     *
+     * @return void
+     */
+    public function testNormalizesAreaTargets(): void
+    {
+        $body = (new GameSpellCastBody())->parse($this->input(
+            target: null,
+            expectedTargetVersion: null,
+            noTarget: true,
+            targets: [
+                ['type' => 'npc', 'id' => 7, 'expectedVersion' => 3],
+                ['type' => 'character', 'id' => 4, 'expectedVersion' => 1],
+            ],
+        ));
+
+        self::assertSame([
+            ['type' => 'npc', 'id' => 7, 'expectedVersion' => 3],
+            ['type' => 'character', 'id' => 4, 'expectedVersion' => 1],
+        ], $body['targets']);
+        self::assertNull($body['target']);
+    }
+
+    /**
+     * Площадная цель без версии отклоняется.
+     *
+     * @return void
+     */
+    public function testRejectsAreaTargetWithoutVersion(): void
+    {
+        $this->expectException(ActionException::class);
+        (new GameSpellCastBody())->parse($this->input(
+            target: null,
+            expectedTargetVersion: null,
+            noTarget: true,
+            targets: [['type' => 'npc', 'id' => 7]],
+        ));
+    }
+
+    /**
+     * Одиночная цель и список целей вместе отклоняются.
+     *
+     * @return void
+     */
+    public function testRejectsSingleAndAreaTargetsTogether(): void
+    {
+        $this->expectException(ActionException::class);
+        (new GameSpellCastBody())->parse($this->input(
+            targets: [['type' => 'npc', 'id' => 7, 'expectedVersion' => 3]],
+        ));
+    }
+
+    /**
      * Вход для теста.
      *
      * @param array<mixed>|null $parameters Параметры.
@@ -181,6 +234,8 @@ final class GameSpellCastBodyTest extends TestCase
      * @param array<mixed> $upgrades Улучшения.
      * @param array<mixed>|null $distance Размерная дистанция.
      * @param string|null $recordSourceKey Носитель записи.
+     * @param array<mixed>|null $targets Цели площади.
+     * @param bool $noTarget Не подставлять цель по умолчанию.
      *
      * @return CastGameSpellInput Вход.
      */
@@ -193,6 +248,8 @@ final class GameSpellCastBodyTest extends TestCase
         array $upgrades = [],
         ?array $distance = null,
         ?string $recordSourceKey = null,
+        ?array $targets = null,
+        bool $noTarget = false,
     ): CastGameSpellInput {
         return new CastGameSpellInput(
             1,
@@ -208,13 +265,14 @@ final class GameSpellCastBodyTest extends TestCase
                 'source' => ['kind' => 'item', 'inventoryId' => 9],
                 'value' => ['base' => 3, 'size' => 0],
             ],
-            $expectedTargetVersion,
-            $target ?? ['type' => 'npc', 'id' => 7],
+            $noTarget ? null : $expectedTargetVersion,
+            $noTarget ? null : ($target ?? ['type' => 'npc', 'id' => 7]),
             $distanceIpari,
             $upgrades,
             null,
             $distance,
             $recordSourceKey,
+            $targets,
         );
     }
 }

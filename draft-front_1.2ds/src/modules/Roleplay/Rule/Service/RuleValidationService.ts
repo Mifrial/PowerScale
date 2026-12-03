@@ -215,6 +215,7 @@ export class RuleValidationService {
       errors.push(...this.validateGrantedBudget(rule, spec, rules));
       errors.push(...this.validateInjuryThresholds(rule, spec));
       errors.push(...this.validateLineageGrants(rule, spec));
+      errors.push(...this.validatePurchaseDiscountGrants(rule, spec, rules));
       for (const key of this.abilitySpec.unsupportedKeys(spec, type)) {
         errors.push({
           ruleName: rule.name,
@@ -2193,6 +2194,11 @@ export class RuleValidationService {
         collect({ code: grant.source_code, type: 'source' });
       }
     }
+    if (grant.type === 'purchase_discount') {
+      for (const groupCode of grant.group_codes) {
+        collect({ code: groupCode, type: 'ability' });
+      }
+    }
   }
 
   private amountValue(amount: unknown): number | null {
@@ -2467,6 +2473,43 @@ export class RuleValidationService {
         ruleName: rule.name,
         ruleCode: rule.code,
         message: 'целевое заклинание требует resisted_by_magic: true',
+      });
+    }
+    if (targeting === 'area') {
+      if (!spell.area) {
+        errors.push({
+          ruleName: rule.name,
+          ruleCode: rule.code,
+          message: 'площадное заклинание требует форму area',
+        });
+      } else {
+        if (spell.area.shape !== 'cone') {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'форма площади пока только cone',
+          });
+        }
+        if (!spell.area.size || !['power', 'sustain_power', 'control', 'parameter'].includes(spell.area.size.from)) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'размер площади требует источник величины',
+          });
+        }
+        if (spell.area.size?.from === 'parameter' && !spell.area.size.parameter_code) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'размер площади по параметру требует parameter_code',
+          });
+        }
+      }
+    } else if (spell.area) {
+      errors.push({
+        ruleName: rule.name,
+        ruleCode: rule.code,
+        message: 'area задаётся только при targeting: area',
       });
     }
     if (!spell.power) {
@@ -3060,6 +3103,61 @@ export class RuleValidationService {
         checkNumber(grant.n, 'n', 1);
         checkNumber(grant.t, 't', 0);
         if (grant.codes !== undefined) checkCodes(grant.codes, 'lineage_modify');
+      }
+    }
+
+    return errors;
+  }
+
+  /** Скидка на покупку: группы существуют и являются group-правилами, доля в (0, 1]. */
+  private validatePurchaseDiscountGrants(rule: Rule, spec: AbilitySpec, rules: Rule[]): AbilityStructureError[] {
+    const errors: AbilityStructureError[] = [];
+    if (spec.type === 'group') return errors;
+    const push = (message: string) =>
+      errors.push({
+        ruleName: rule.name,
+        ruleCode: rule.code,
+        message,
+      });
+    const byCode = new Map(rules.map((item) => [item.code, item]));
+
+    for (const entry of spec.grants ?? []) {
+      for (const grant of entry.grants ?? []) {
+        if (grant.type !== 'purchase_discount') continue;
+        const codes: unknown = grant.group_codes;
+        if (!Array.isArray(codes)) {
+          push('purchase_discount: группы должны быть списком');
+        } else {
+          if (codes.length === 0) push('purchase_discount: укажите хотя бы одну группу');
+          if (codes.some((code) => typeof code !== 'string' || code.trim() === '')) {
+            push('purchase_discount: коды групп не могут быть пустыми');
+          }
+          if (new Set(codes).size !== codes.length) push('purchase_discount: коды групп повторяются');
+          for (const code of codes) {
+            if (typeof code !== 'string' || code.trim() === '') continue;
+            const target = byCode.get(code);
+            if (!target) {
+              push(`purchase_discount: группа «${code}» не найдена`);
+
+              continue;
+            }
+            if (target.type !== 'ability') {
+              push(`purchase_discount: «${code}» не является способностью-группой`);
+
+              continue;
+            }
+            const targetSpec = target.spec as AbilitySpec | undefined;
+            if (targetSpec?.type !== 'group') {
+              push(`purchase_discount: «${code}» не является группой`);
+            }
+          }
+        }
+        if (typeof grant.positive_only !== 'boolean') {
+          push('purchase_discount: positive_only должен быть boolean');
+        }
+        if (typeof grant.fraction !== 'number' || !(grant.fraction > 0) || grant.fraction > 1) {
+          push('purchase_discount: доля должна быть числом в диапазоне (0, 1]');
+        }
       }
     }
 

@@ -60,7 +60,12 @@ final class GameRunActionSpellBody
             ? $this->fields->side($context['target'])
             : null;
         $expectedTargetVersion = $context['expectedTargetVersion'] ?? null;
-        if (($target !== null) !== ($expectedTargetVersion !== null)) {
+        $targets = $this->targets($context['targets'] ?? null);
+        if ($targets !== [] && ($target !== null || $expectedTargetVersion !== null)) {
+            throw $this->invalid();
+        }
+
+        if ($targets === [] && ($target !== null) !== ($expectedTargetVersion !== null)) {
             throw $this->invalid();
         }
 
@@ -96,6 +101,7 @@ final class GameRunActionSpellBody
             'parameters' => $parameters,
             'usedPower' => $usedPower,
             'target' => $target,
+            'targets' => $targets,
             'expectedTargetVersion' => $expectedTargetVersion,
             'distanceIpari' => $distanceIpari,
             'distance' => $distance,
@@ -200,6 +206,7 @@ final class GameRunActionSpellBody
         foreach (
             [
                 'target',
+                'targets',
                 'expectedTargetVersion',
                 'distanceIpari',
                 'distance',
@@ -214,6 +221,54 @@ final class GameRunActionSpellBody
         }
 
         return $allowed;
+    }
+
+    /**
+     * Цели площадного заклинания.
+     *
+     * @param mixed $value Список целей.
+     *
+     * @return list<array{type: string, id: int, expectedVersion: int}> Цели.
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function targets(mixed $value): array
+    {
+        if ($value === null) {
+            return [];
+        }
+
+        if (!is_array($value) || $value === [] || !array_is_list($value)) {
+            throw $this->invalid();
+        }
+
+        $targets = [];
+        $seen = [];
+        foreach ($value as $target) {
+            if (!is_array($target) || array_is_list($target)) {
+                throw $this->invalid();
+            }
+
+            $side = $this->fields->side($target);
+            $expected = $target['expectedVersion'] ?? null;
+            if (!is_int($expected) || $expected < 0) {
+                throw $this->invalid();
+            }
+
+            $key = $side['type'] . ':' . $side['id'];
+            if (isset($seen[$key])) {
+                throw $this->invalid();
+            }
+
+            $seen[$key] = true;
+            $targets[] = [
+                'type' => $side['type'],
+                'id' => $side['id'],
+                'expectedVersion' => $expected,
+            ];
+        }
+
+        return $targets;
     }
 
     /**

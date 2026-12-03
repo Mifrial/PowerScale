@@ -260,6 +260,13 @@ export class RuleViewLabelService {
         return `Порог увечья (${MAIM_THRESHOLD_LABELS[grant.threshold] ?? grant.threshold}): ${grant.amount >= 0 ? '+' : ''}${grant.amount}`;
       case 'money':
         return `Стартовый капитал: ${grant.fixed} гз или ${grant.percent}% от лимита (${grant.apply === 'max' ? 'большее' : 'меньшее'})`;
+      case 'purchase_discount': {
+        const percent = Math.round(grant.fraction * 100);
+        const groups = grant.group_codes.map((code) => this.ruleName(rules, code)).join(', ');
+        const positive = grant.positive_only ? '; только положительные карточки' : '';
+
+        return `Скидка ${percent}% на покупку групп «${groups}»${positive}`;
+      }
       case 'lineage_access':
         return `Доступ к эффектам родословной: ${grant.codes.join(', ') || '—'}`;
       case 'lineage_modify': {

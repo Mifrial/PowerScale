@@ -55,6 +55,8 @@ final class GameSpellCastPrepared
      * @param array{stateCode: string, sourceKey: string, amount: int}|null $chargeSpend План траты заряда.
      * @param array{sourceKey: string, cost: int, before: int, after: int}|null $manaSpend План траты маны.
      * @param list<array{sourceKey: string, cost: int, before: int, after: int, steps: int}> $borrowSpends Планы заёма.
+     * @param list<array{type:string,id:int,choices:array<string,mixed>,sheet:array<string,mixed>,version:int,owner:CharacterRuleSlice,expectedVersion:int}> $targets
+     *     Цели площадного заклинания; пусто у одиночных.
      *
      * @return void
      */
@@ -92,6 +94,7 @@ final class GameSpellCastPrepared
         public readonly ?array $chargeSpend = null,
         public readonly ?array $manaSpend = null,
         public readonly array $borrowSpends = [],
+        public readonly array $targets = [],
     ) {
     }
 }

@@ -269,6 +269,70 @@ final class SpellSpecsTest extends TestCase
     }
 
     /**
+     * Площадь-конус читается с размером от мощи.
+     *
+     * @return void
+     */
+    public function testAreaConeIsParsed(): void
+    {
+        $spell = $this->spell();
+        $spell['spell']['targeting'] = 'area';
+        $spell['spell']['area'] = ['shape' => 'cone', 'size' => ['from' => 'power']];
+
+        $spec = SpellSpecs::read($spell);
+
+        self::assertSame('area', $spec->getTargeting());
+        self::assertSame('cone', $spec->getArea()?->getShape());
+        self::assertSame('power', $spec->getArea()?->getSize()->getFrom());
+    }
+
+    /**
+     * Цель-area без формы площади отклоняется.
+     *
+     * @return void
+     */
+    public function testAreaRequiresShape(): void
+    {
+        $spell = $this->spell();
+        $spell['spell']['targeting'] = 'area';
+
+        $this->expectException(RuleSpecShapeException::class);
+
+        SpellSpecs::read($spell);
+    }
+
+    /**
+     * Площадь без targeting area отклоняется.
+     *
+     * @return void
+     */
+    public function testAreaRequiresAreaTargeting(): void
+    {
+        $spell = $this->spell();
+        $spell['spell']['area'] = ['shape' => 'cone', 'size' => ['from' => 'power']];
+
+        $this->expectException(RuleSpecShapeException::class);
+
+        SpellSpecs::read($spell);
+    }
+
+    /**
+     * Неизвестная форма площади отклоняется.
+     *
+     * @return void
+     */
+    public function testAreaRejectsUnknownShape(): void
+    {
+        $spell = $this->spell();
+        $spell['spell']['targeting'] = 'area';
+        $spell['spell']['area'] = ['shape' => 'sphere', 'size' => ['from' => 'power']];
+
+        $this->expectException(RuleSpecShapeException::class);
+
+        SpellSpecs::read($spell);
+    }
+
+    /**
      * Минимальная карточка заклинания.
      *
      * @return array<string, mixed> Документ.

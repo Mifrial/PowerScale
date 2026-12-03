@@ -121,6 +121,54 @@ describe('RuleViewLabelService', () => {
     );
   });
 
+  it('подписывает скидку на покупку групп', () => {
+    const groupRules: Rule[] = [
+      ...rules,
+      {
+        mechanics: [],
+        id: null,
+        code: 'hearing',
+        type: 'ability',
+        name: 'Слух',
+        description: '',
+        spaceId: 1,
+        createdAt: 1767225600,
+      },
+      {
+        mechanics: [],
+        id: null,
+        code: 'vision',
+        type: 'ability',
+        name: 'Зрение',
+        description: '',
+        spaceId: 1,
+        createdAt: 1767225600,
+      },
+      {
+        mechanics: [],
+        id: null,
+        code: 'appearance',
+        type: 'ability',
+        name: 'Внешность',
+        description: '',
+        spaceId: 1,
+        createdAt: 1767225600,
+      },
+    ];
+    expect(
+      ruleViewLabelService.grant(
+        {
+          type: 'purchase_discount',
+          group_codes: ['hearing', 'vision', 'appearance'],
+          positive_only: true,
+          fraction: 0.5,
+        },
+        groupRules,
+        keywords,
+      ),
+    ).toBe('Скидка 50% на покупку групп «Слух, Зрение, Внешность»; только положительные карточки');
+  });
+
   it('подписывает ops модификатора значениями', () => {
     expect(ruleViewLabelService.modifierOp({ type: 'weight', factor: 0.5 }, rules, keywords)).toBe('Вес: ×0.5');
     expect(ruleViewLabelService.modifierOp({ type: 'keyword', add: ['weapon'] }, rules, keywords)).toBe(

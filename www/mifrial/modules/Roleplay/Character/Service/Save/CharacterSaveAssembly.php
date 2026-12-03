@@ -14,6 +14,7 @@ use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
 use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceStorage;
 use Mifrial\Roleplay\Character\Service\Runtime\Character;
+use Mifrial\Roleplay\Character\Service\Sheet\CharacterAbilityGroupGate;
 use Mifrial\Roleplay\Character\Service\Sheet\CharacterPathStudy;
 use Mifrial\Roleplay\Character\Service\Sheet\CharacterRequirementGate;
 
@@ -31,6 +32,8 @@ final class CharacterSaveAssembly
     private readonly CharacterPathStudy $pathStudy;
 
     private readonly CharacterRequirementGate $requirementGate;
+
+    private readonly CharacterAbilityGroupGate $groupGate;
 
     private readonly CharacterItemInstances $itemInstances;
 
@@ -53,6 +56,7 @@ final class CharacterSaveAssembly
         $this->resourceStorage = new CharacterResourceStorage();
         $this->pathStudy = new CharacterPathStudy();
         $this->requirementGate = new CharacterRequirementGate();
+        $this->groupGate = new CharacterAbilityGroupGate();
         $this->itemInstances = new CharacterItemInstances();
     }
 
@@ -96,6 +100,7 @@ final class CharacterSaveAssembly
         $previous = $this->previousAbilities($previousChoices);
         $studied = $this->pathStudy->problems($slice, $model, $sheet, $previous);
         $required = $this->requirementGate->problems($model, $sheet, $previous);
+        $groupProblems = $this->groupGate->problems($slice, $model);
         $name = $this->stringOf($choices, 'name');
 
         return $this->result(
@@ -106,7 +111,7 @@ final class CharacterSaveAssembly
             $expectedSheet,
             $choices,
             $name,
-            [...$instances['problems'], ...$studied, ...$required],
+            [...$instances['problems'], ...$studied, ...$required, ...$groupProblems],
         );
     }
 

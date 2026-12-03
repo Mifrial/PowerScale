@@ -31,6 +31,7 @@ final class CastGameSpellInput implements IActionInput
      * @param string|null $chargeSpellId Строка поддержания, чей заряд тратится.
      * @param array|null $distance Размерная дистанция заявки.
      * @param string|null $recordSourceKey Предмет-носитель записи заклинания.
+     * @param array|null $targets Цели площадного заклинания.
      *
      * @return void
      */
@@ -52,6 +53,7 @@ final class CastGameSpellInput implements IActionInput
         public readonly ?string $chargeSpellId = null,
         public readonly ?array $distance = null,
         public readonly ?string $recordSourceKey = null,
+        public readonly ?array $targets = null,
     ) {
     }
 }

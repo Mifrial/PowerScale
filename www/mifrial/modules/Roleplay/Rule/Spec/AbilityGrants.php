@@ -23,6 +23,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MagicPathGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MagicStudyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MoneyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ProcessDistanceGrant;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\PurchaseDiscountGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\PurchaseExtensionGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ResistanceGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ResourceGrant;
@@ -155,6 +156,7 @@ final class AbilityGrants
             'sense_modify' => self::sense($row, $permanent),
             'state_modify' => self::state($row, $permanent),
             'ability' => self::ability($row, $permanent),
+            'purchase_discount' => self::purchaseDiscount($row, $permanent),
             'purchase_extension' => self::purchaseExtension($row, $permanent),
             'keyword' => self::keyword($row, $permanent),
             'item' => self::item($row, $permanent),
@@ -175,7 +177,7 @@ final class AbilityGrants
             'check_advantage' => self::advantage($row, $permanent),
             'check_efficiency' => self::efficiency($row, $permanent),
             'injury_threshold_adjust' => self::injuryThreshold($row, $permanent),
-            'lineage_access' => new LineageAccessGrant(self::lineageCodes($row, 'codes'), $permanent),
+            'lineage_access' => new LineageAccessGrant(self::uniqueCodes($row, 'codes'), $permanent),
             'lineage_modify' => self::lineageModify($row, $permanent),
             default => throw new RuleSpecShapeException('type'),
         };
@@ -200,11 +202,11 @@ final class AbilityGrants
             throw new RuleSpecShapeException('lineage_modify');
         }
 
-        return new LineageModifyGrant($x, $n, $t, self::lineageCodes($row, 'codes'), $permanent);
+        return new LineageModifyGrant($x, $n, $t, self::uniqueCodes($row, 'codes'), $permanent);
     }
 
     /**
-     * Коды родословной: непустые, без повторов.
+     * Коды: непустые строки без повторов.
      *
      * @param array<string, mixed> $row Объект.
      * @param string $key Ключ.
@@ -213,7 +215,7 @@ final class AbilityGrants
      *
      * @throws RuleSpecShapeException Если код пуст или повторяется.
      */
-    private static function lineageCodes(array $row, string $key): array
+    private static function uniqueCodes(array $row, string $key): array
     {
         $seen = [];
         $codes = [];
@@ -441,6 +443,44 @@ final class AbilityGrants
             SpecShape::string($row, 'zone_code'),
             SpecShape::optionalInt($row, 'extra_levels'),
             SpecShape::int($row, 'per_unit'),
+            $permanent,
+        );
+    }
+
+    /**
+     * Скидка на положительную базовую цену карточек выбранных групп.
+     *
+     * @param array<string, mixed> $row Объект.
+     * @param bool $permanent Постоянный.
+     *
+     * @return PurchaseDiscountGrant Грант.
+     *
+     * @throws RuleSpecShapeException Если обязательное поле отсутствует, доля вне (0, 1] или код неверен.
+     */
+    private static function purchaseDiscount(array $row, bool $permanent): PurchaseDiscountGrant
+    {
+        if (!SpecShape::has($row, 'positive_only')) {
+            throw new RuleSpecShapeException('positive_only');
+        }
+
+        if (!SpecShape::has($row, 'fraction')) {
+            throw new RuleSpecShapeException('fraction');
+        }
+
+        $groupCodes = self::uniqueCodes($row, 'group_codes');
+        if ($groupCodes === []) {
+            throw new RuleSpecShapeException('group_codes');
+        }
+
+        $fraction = SpecShape::number($row, 'fraction');
+        if ($fraction <= 0 || $fraction > 1) {
+            throw new RuleSpecShapeException('purchase_discount');
+        }
+
+        return new PurchaseDiscountGrant(
+            $groupCodes,
+            SpecShape::bool($row, 'positive_only'),
+            $fraction,
             $permanent,
         );
     }

@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 430,
-        "plans": 297,
+        "documents": 432,
+        "plans": 299,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 10,
             "specs": 22,
-            "tr": 330,
+            "tr": 332,
             "tz": 2
         },
         "byZoneState": {
@@ -73,7 +73,7 @@
                 "нет": 27,
                 "СДЕЛАНО": 213,
                 "В РАБОТЕ": 16,
-                "ЧАСТИЧНО": 43,
+                "ЧАСТИЧНО": 45,
                 "ПЛАН": 13,
                 "СНИМОК": 13,
                 "ОТМЕНЁН": 1,
@@ -91,7 +91,7 @@
             "ПЛАН": 17,
             "В РАБОТЕ": 17,
             "ОТЛОЖЕН": 7,
-            "ЧАСТИЧНО": 43,
+            "ЧАСТИЧНО": 45,
             "ОТМЕНЁН": 1
         }
     },
@@ -337,7 +337,7 @@
             }
         },
         "—": {
-            "docs": 177,
+            "docs": 179,
             "state": {
                 "СНИМОК": 62,
                 "нет": 49,
@@ -345,13 +345,13 @@
                 "ПЛАН": 8,
                 "В РАБОТЕ": 6,
                 "ОТЛОЖЕН": 4,
-                "ЧАСТИЧНО": 7
+                "ЧАСТИЧНО": 9
             },
             "layer": {
-                "PHP": 41,
+                "PHP": 43,
                 "НИГДЕ": 8,
-                "VUE": 47,
-                "МОК": 33
+                "VUE": 49,
+                "МОК": 35
             }
         }
     },
@@ -5818,6 +5818,50 @@
             "backlinks": []
         },
         {
+            "path": "docs/tr/groghaar-plan-07-horns-breath.md",
+            "title": "G5 — Рога Грогхаар и Огненное дыхание",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ЧАСТИЧНО",
+            "stateSource": "token",
+            "statusRaw": "~ЧАСТИЧНО~ — PHP/TS/моки и миграция 108 готовы, проверки зелёные; публикация ревизии ждёт подтверждения автора.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": null,
+            "bytes": 13122,
+            "lines": 130,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/groghaar-plan-08-great-selection.md",
+            "title": "G6 — Великая селекция (аргхат)",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ЧАСТИЧНО",
+            "stateSource": "token",
+            "statusRaw": "~ЧАСТИЧНО~ — PHP/TS/моки и миграция 109 готовы, проверки зелёные; публикация ревизии ждёт 108 (G5).",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": null,
+            "bytes": 13485,
+            "lines": 145,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
             "path": "docs/tr/groghaar-roadmap.md",
             "title": "Нарезка расы «Грогхаар» (дракониды)",
             "zone": "tr",
@@ -5832,8 +5876,8 @@
             ],
             "basis": "PHP",
             "date": "2026-12-01",
-            "bytes": 19907,
-            "lines": 107,
+            "bytes": 21542,
+            "lines": 109,
             "modules": [],
             "linksCount": 1,
             "brokenLinks": [],

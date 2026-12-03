@@ -310,6 +310,8 @@ export class AbilitySpecService {
         return { type: 'injury_threshold_adjust', threshold: 'permanent_fives', amount: 1 };
       case 'money':
         return { type: 'money', fixed: 50, percent: 50, apply: 'max' };
+      case 'purchase_discount':
+        return { type: 'purchase_discount', group_codes: [], positive_only: true, fraction: 0.5 };
       case 'lineage_access':
         return { type: 'lineage_access', codes: [] };
       case 'lineage_modify':
