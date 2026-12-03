@@ -24,6 +24,7 @@ export { SceneNavigationService } from '@/modules/Roleplay/Scene/Service/SceneNa
 export { SceneRouteService, type SceneRoutePoint } from '@/modules/Roleplay/Scene/Service/SceneRouteService';
 export { SceneUnits } from '@/modules/Roleplay/Scene/Service/SceneUnits';
 export { sceneSurfaceSpecOf, sceneSurfaceTopAt } from '@/modules/Roleplay/Scene/Service/SceneSurfaceSpec';
+export { sceneSlopeElevation } from '@/modules/Roleplay/Scene/Service/SceneHeight';
 export type { SceneSurfaceSpec, SceneSurfaceEntry } from '@/modules/Roleplay/Scene/Service/SceneSurfaceSpec';
 export { sceneViewportService } from '@/modules/Roleplay/Scene/Service/Instance/sceneViewportService';
 export { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/sceneGeometryService';

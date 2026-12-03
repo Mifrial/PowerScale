@@ -9,7 +9,7 @@ import type { SceneMovementPlanRequest } from '@/modules/Roleplay/Game/Dto/Scene
 import type { SceneMovementPlanResult } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanResult';
 import type { SceneMovementPlanStep } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanStep';
 import type { SceneMovementPose } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPose';
-import { SceneUnits } from '@/modules/Roleplay/Scene/init';
+import { SceneUnits, sceneSlopeElevation } from '@/modules/Roleplay/Scene/init';
 
 /** Прямой участок маршрута: соседние точки одной линии склеены. */
 interface SceneMovementRun {
@@ -104,9 +104,13 @@ export class GameSceneMovementPlannerService {
     const total = cursor;
     if (total <= 0) return this.fail('no_route');
     const levelAt = this.levelPositions(geometry.breakpoints, total);
+    const elevationAt = this.elevationPositions(geometry.breakpoints, total);
+    const lowEdges = geometry.lowEdges;
 
     const resolution = Math.max(1, request.resolution);
     const stepUnits = Math.max(1, this.units.fromIpari(request.movementStep, resolution));
+    const heightUnits = Math.max(1, request.heightUnits ?? resolution);
+    const maxStep = Math.max(1, Math.floor(heightUnits / 4));
     const disabled = new Set(request.disabledCapabilities ?? []);
     const options = this.options(request, disabled, resolution);
     const movementOptions = options.filter((option) => option.kind === 'movement');
@@ -132,6 +136,9 @@ export class GameSceneMovementPlannerService {
       initialTurnOd,
       initialCanSprint,
       levelAt,
+      elevationAt,
+      maxStep,
+      lowEdges,
     );
     if (plan !== null) return { plan, reason: null };
     if (limit <= 0 || (!request.actionPoints.refill && initialTurnOd <= 0)) {
@@ -154,6 +161,9 @@ export class GameSceneMovementPlannerService {
     initialTurnOd: number,
     initialCanSprint: boolean,
     levelAt: Int32Array,
+    elevationAt: Float64Array,
+    maxStep: number,
+    lowEdges: ReadonlySet<number>,
   ): SceneMovementPlan | null {
     const runAt = this.runPositions(runs, total);
     const facingCount = facingAngles.length;
@@ -349,6 +359,27 @@ export class GameSceneMovementPlannerService {
         if (maxAdvance < option.minUnits) continue;
 
         const advances = new Set<number>([maxAdvance]);
+        // Шаг, который меняет уровень, не должен перепрыгнуть личный предел
+        // высоты между началом и концом. Если максимальный ход упирается в
+        // марш слишком высоко, пробуем ближайший ход, который ещё проходит:
+        // это либо точка чуть ниже кромки, либо место, где подъём достиг H/4.
+        const levelJumpTooHigh = (advance: number): boolean => {
+          const nextPosition = position + advance;
+          const nextBoard = this.boardAt(runs, runAt, total, nextPosition);
+          if (nextBoard !== run.boardId || levelAt[nextPosition] === levelAt[position]) return false;
+          const delta = Math.abs(elevationAt[nextPosition] - elevationAt[position]);
+          // Спуск с марша ровно у его нижней кромки — это продолжение ходьбы,
+          // а не перепад высоты: шаг вниз с кромки не должен стоить отдельного
+          // действия. Отход в сторону с высокого марша сюда не попадает.
+          const lowExit = elevationAt[nextPosition] < elevationAt[position] && lowEdges.has(nextPosition);
+
+          return delta > maxStep && !lowExit;
+        };
+        if (levelJumpTooHigh(maxAdvance)) {
+          let allowed = maxAdvance - 1;
+          while (allowed >= option.minUnits && levelJumpTooHigh(allowed)) allowed -= 1;
+          if (allowed >= option.minUnits) advances.add(allowed);
+        }
         const rest = total - position;
         if (rest <= remaining) advances.add(rest);
         // Остаток разбивается на несколько действий: оставляем минимум на все,
@@ -368,6 +399,7 @@ export class GameSceneMovementPlannerService {
           const distance = distanceAt(advance);
           if (distance < option.minUnits || distance > option.maxUnits) continue;
           const nextPosition = position + advance;
+          if (levelJumpTooHigh(advance)) continue;
           const nextCanSprint = sector === 'front' && this.speedAfter(distance, stepUnits, option.odCost) >= 2;
           const isGoal = nextPosition === total;
           const nextFirst = entry.state === startState ? distance : prefixFirst;
@@ -578,11 +610,13 @@ export class GameSceneMovementPlannerService {
   private routeGeometry(segments: readonly SceneNavSegment[]): {
     points: ScenePoint[];
     boards: number[];
-    breakpoints: { position: number; level: number; boardId: number }[];
+    breakpoints: { position: number; level: number; boardId: number; elevation: number }[];
+    lowEdges: Set<number>;
   } {
     const points: ScenePoint[] = [];
     const boards: number[] = [];
-    const breakpoints: { position: number; level: number; boardId: number }[] = [];
+    const breakpoints: { position: number; level: number; boardId: number; elevation: number }[] = [];
+    const lowEdges = new Set<number>();
     let distance = 0;
     let boardId = segments[0]?.boardId ?? 0;
     for (const segment of segments) {
@@ -607,7 +641,13 @@ export class GameSceneMovementPlannerService {
         }
       }
       boardId = segment.boardId;
-      breakpoints.push({ position: Math.round(distance), level: segment.level, boardId: segment.boardId });
+      breakpoints.push({
+        position: Math.round(distance),
+        level: segment.level,
+        boardId: segment.boardId,
+        elevation: this.segmentElevation(segment, first),
+      });
+      this.markLowEdge(segment, first, Math.round(distance), lowEdges);
 
       for (let index = 1; index < segment.points.length; index += 1) {
         const point = segment.points[index];
@@ -618,9 +658,67 @@ export class GameSceneMovementPlannerService {
         boards.push(segment.boardId);
         distance += gap;
       }
+      this.markLowEdge(segment, segment.points[segment.points.length - 1], Math.round(distance), lowEdges);
     }
 
-    return { points, boards, breakpoints };
+    // Конец полилинии: без него высота на последнем отрезке не с чем
+    // интерполировать.
+    const finalSegment = segments[segments.length - 1];
+    const finalPoint = finalSegment?.points[finalSegment.points.length - 1];
+    if (finalSegment !== undefined && finalPoint !== undefined) {
+      breakpoints.push({
+        position: Math.round(distance),
+        level: finalSegment.level,
+        boardId: finalSegment.boardId,
+        elevation: this.segmentElevation(finalSegment, finalPoint),
+      });
+    }
+
+    return { points, boards, breakpoints, lowEdges };
+  }
+
+  /** Помечает позицию у нижней кромки марша: с неё шаг вниз не считается перепадом. */
+  private markLowEdge(segment: SceneNavSegment, point: ScenePoint, position: number, lowEdges: Set<number>): void {
+    if (segment.slope === null || segment.slope === undefined) return;
+    if (Math.abs(this.segmentElevation(segment, point) - segment.slope.low) > 0.5) return;
+
+    lowEdges.add(position);
+  }
+
+  /** Высота сегмента в точке: у марша — по наклону, у ровной поверхности — его отметка. */
+  private segmentElevation(segment: SceneNavSegment, point: ScenePoint): number {
+    return segment.slope === null || segment.slope === undefined
+      ? segment.elevation
+      : sceneSlopeElevation(segment.slope, point);
+  }
+
+  /** Высота поверхности на каждой целой позиции маршрута. */
+  private elevationPositions(
+    breakpoints: readonly { position: number; elevation: number }[],
+    total: number,
+  ): Float64Array {
+    const result = new Float64Array(Math.max(1, total + 1));
+    if (breakpoints.length === 0) return result;
+
+    let from = { position: 0, elevation: breakpoints[0].elevation };
+    let next = 0;
+    for (let position = 0; position <= total; position += 1) {
+      while (next < breakpoints.length && breakpoints[next].position <= position) {
+        from = { position: breakpoints[next].position, elevation: breakpoints[next].elevation };
+        next += 1;
+      }
+
+      const to = breakpoints[next];
+      if (to === undefined || to.position === from.position) {
+        result[position] = from.elevation;
+        continue;
+      }
+
+      const share = (position - from.position) / (to.position - from.position);
+      result[position] = from.elevation + (to.elevation - from.elevation) * share;
+    }
+
+    return result;
   }
 
   /** Уровень поверхности на каждой целой позиции маршрута. */

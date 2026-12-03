@@ -1,4 +1,4 @@
-import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
+import type { SceneNavRoute, SceneNavSegment } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
 import {
@@ -45,13 +45,26 @@ export class GameSceneRouteService {
   /** Маршрут между фигурой и точкой; null — пути нет, перенос это не блокирует. */
   route(input: GameSceneRouteInput): SceneNavRoute | null {
     const agentRadius = Math.max(1, input.agentRadius);
-
-    return this.routes.route(
+    const route = this.routes.route(
       input.model,
       this.endpoint(input.from, agentRadius, input.model),
       this.endpoint(input.to, agentRadius, input.model),
       { agentRadius, maxStep: input.maxStep },
     );
+
+    // Планировщик и сервер работают с уровнем поверхности, а навмеш — со
+    // своим глобальным индексом настилов поля. У пола они совпадают, у
+    // лестницы или настила с мебелью вокруг — нет: план отправил бы на сервер
+    // номер слоя навмеша вместо `surface_level`.
+    return route === null
+      ? null
+      : {
+          ...route,
+          segments: route.segments.map((segment) => ({
+            ...segment,
+            level: this.surfaceLevelOf(segment, input.model),
+          })),
+        };
   }
 
   /**
@@ -102,13 +115,12 @@ export class GameSceneRouteService {
     const mesh = this.navigation.build(board, model.elements, model.resolution, { agentRadius });
     if (mesh === null) return result;
 
-    const elevation = this.surfaces.elevationAt(
-      model.elements,
+    const elevation = this.surfaces.levels(
+      model.elements.filter((element) => element.boardId === endpoint.boardId),
       endpoint.point,
-      endpoint.surfaceLevel,
       model.resolution,
-    );
-    if (elevation === null) return result;
+    )[endpoint.surfaceLevel];
+    if (elevation === null || elevation === undefined) return result;
 
     let best: number | undefined;
     let bestScore = Number.POSITIVE_INFINITY;
@@ -130,5 +142,23 @@ export class GameSceneRouteService {
     }
 
     return best === undefined ? result : { ...result, level: best };
+  }
+
+  /**
+   * Уровень поверхности участка маршрута.
+   *
+   * Навмеш нумерует все настилы поля подряд, а `surface_level` фигуры — только
+   * поверхности над точкой. Отметка верхушки у наклона не меняется, поэтому
+   * ищем её в списке уровней точки, а не в высоте под ногами.
+   */
+  private surfaceLevelOf(segment: SceneNavSegment, model: SceneRenderModel): number {
+    const point = segment.points[0];
+    if (point === undefined) return segment.level;
+
+    const elements = model.elements.filter((element) => element.boardId === segment.boardId);
+    const levels = this.surfaces.levels(elements, point, model.resolution);
+    const index = levels.findIndex((elevation) => Math.abs(elevation - segment.elevation) <= 0.5);
+
+    return index < 0 ? segment.level : index;
   }
 }

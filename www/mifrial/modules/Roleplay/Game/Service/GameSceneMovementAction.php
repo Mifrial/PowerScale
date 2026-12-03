@@ -358,6 +358,24 @@ final class GameSceneMovementAction
             return;
         }
 
+        // Спуск с марша ровно у нижней кромки — продолжение ходьбы: шаг с
+        // нижней ступени на пол не считается перепадом высоты.
+        if (
+            $toLevel < $piece->getSurfaceLevel()
+            && $this->placement->nearRampLow(
+                $scene,
+                $piece->getBoardId(),
+                $fromX,
+                $fromY,
+                $piece->getSurfaceLevel(),
+                (int) $to['x'],
+                (int) $to['y'],
+                $toLevel,
+            )
+        ) {
+            return;
+        }
+
         $fromElevation = $this->placement->elevationAtLevel(
             $scene,
             $piece->getBoardId(),

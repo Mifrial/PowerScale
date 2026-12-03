@@ -124,6 +124,22 @@ describe('GameSceneSurfaceService', () => {
     expect(service.levelAtPoint(elements, 1, [200, 200], false)).toBe(1);
   });
 
+  it('меняет отметку лестницы вдоль марша, не меняя номер уровня', () => {
+    const stairs = element({
+      id: 2,
+      kind: 'support',
+      shape: { type: 'rect', x: 400, y: 300, w: 100, h: 200 },
+      props: { kind: 'stairs', elevation: 128, height: 16, rotation: 180 },
+    });
+    const elements = [element({}), stairs];
+
+    // Низ марша у y = 500, верх — у y = 300; уровень тот же.
+    expect(service.levels(elements, [450, 480])).toEqual([0, 128]);
+    expect(service.elevationAt(elements, [450, 480], 1)).toBe(13);
+    expect(service.elevationAt(elements, [450, 320], 1)).toBe(115);
+    expect(service.elevationAt(elements, [450, 300], 1)).toBe(128);
+  });
+
   it('climbable включает верхушку произвольного предмета', () => {
     const crate = element({
       id: 2,

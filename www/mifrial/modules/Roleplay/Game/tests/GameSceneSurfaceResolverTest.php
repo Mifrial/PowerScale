@@ -46,6 +46,37 @@ final class GameSceneSurfaceResolverTest extends TestCase
     }
 
     /**
+     * Уровень лестницы внизу — тот же, но отметка ниже верхнего торца.
+     *
+     * @return void
+     */
+    public function testStairsElevationChangesAlongFlight(): void
+    {
+        $stairs = $this->element('support', ['kind' => 'stairs', 'elevation' => 128, 'height' => 16]);
+
+        self::assertSame(128, $this->resolver()->walkableTop($stairs, 64));
+        self::assertSame(32, $this->resolver()->elevationAt([$stairs], 128, 256, 1, 64));
+        self::assertSame(96, $this->resolver()->elevationAt([$stairs], 384, 256, 1, 64));
+        self::assertSame(125, $this->resolver()->elevationAt([$stairs], 500, 256, 1, 64));
+        self::assertNull($this->resolver()->elevationAt([$stairs], 128, 256, 2, 64));
+    }
+
+    /**
+     * Спуск допускается только у нижней кромки марша.
+     *
+     * @return void
+     */
+    public function testRampLowExitIsRecognised(): void
+    {
+        $stairs = $this->element('support', ['kind' => 'stairs', 'elevation' => 128, 'height' => 16]);
+        $resolver = $this->resolver();
+
+        self::assertTrue($resolver->nearRampLow([$stairs], 128, 256, 1, 0, 256, 0, 64));
+        self::assertFalse($resolver->nearRampLow([$stairs], 128, 256, 1, 256, 320, 0, 64));
+        self::assertFalse($resolver->nearRampLow([$stairs], 128, 256, 1, 500, 320, 0, 64));
+    }
+
+    /**
      * Высокий шкаф остаётся препятствием.
      *
      * @return void

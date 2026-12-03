@@ -99,6 +99,7 @@ interface NavArc {
 interface NavLevelRun {
   level: number;
   elevation: number;
+  slope: SceneRampSlope | null;
   triangles: number[];
 }
 
@@ -301,7 +302,7 @@ export class SceneNavigationService {
         previous === undefined
           ? undefined
           : mesh.triangles[previous].links.find((candidate) => candidate.to === run.triangles[0]);
-      segments.push(...this.splitSegments(mesh, points, run.level, run.elevation, link?.transition ?? null));
+      segments.push(...this.splitSegments(mesh, points, run.level, run.elevation, run.slope, link?.transition ?? null));
       start = end;
     }
 
@@ -319,7 +320,12 @@ export class SceneNavigationService {
         continue;
       }
 
-      runs.push({ level, elevation: mesh.triangles[triangle].elevation, triangles: [triangle] });
+      runs.push({
+        level,
+        elevation: mesh.triangles[triangle].elevation,
+        slope: mesh.regions.find((region) => region.level === level)?.slope ?? null,
+        triangles: [triangle],
+      });
     }
 
     return runs;
@@ -346,6 +352,7 @@ export class SceneNavigationService {
     points: readonly ScenePoint[],
     level: number,
     elevation: number,
+    slope: SceneRampSlope | null,
     transition: SceneNavTransition | null,
   ): SceneNavSegment[] {
     const segments: SceneNavSegment[] = [];
@@ -371,6 +378,7 @@ export class SceneNavigationService {
             boardId: mesh.boardId,
             level,
             elevation,
+            slope,
             covered,
             transition: first ? transition : null,
             points: [a, b],

@@ -1,7 +1,7 @@
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneSurfaceSpec } from '@/modules/Roleplay/Scene/init';
-import { sceneGeometryService, sceneSurfaceSpecOf } from '@/modules/Roleplay/Scene/init';
+import { sceneGeometryService, sceneSurfaceSpecOf, sceneSurfaceTopAt } from '@/modules/Roleplay/Scene/init';
 
 /**
  * Уровни поверхностей под точкой поля.
@@ -27,31 +27,51 @@ export class GameSceneSurfaceService {
     return sceneSurfaceSpecOf(element, elements, resolution);
   }
 
-  /** Отметка запрошенного уровня или null, если его нет. */
+  /**
+   * Отметка запрошенного уровня в точке или null, если уровня нет.
+   *
+   * Уровень — это слой поверхности, а его отметка у марша меняется вдоль
+   * наклона: фигура на нижней ступени стоит на уровне лестницы, но не на её
+   * верхнем торце.
+   */
   elevationAt(
     elements: readonly SceneElement[],
     point: ScenePoint,
     surfaceLevel: number,
     resolution = 64,
   ): number | null {
-    const levels = this.levels(elements, point, resolution);
+    const ground = this.groundElevation(elements, point);
+    if (surfaceLevel === 0) return ground;
+    if (surfaceLevel < 0) return null;
 
-    return levels[surfaceLevel] ?? null;
+    const spec = this.decks(elements, point, resolution, ground)[surfaceLevel - 1]?.spec;
+
+    return spec === undefined ? null : Math.round(sceneSurfaceTopAt(spec, point));
   }
 
   /** Отметки уровней: пол, затем поверхности выше пола. */
   levels(elements: readonly SceneElement[], point: ScenePoint, resolution = 64): number[] {
     const ground = this.groundElevation(elements, point);
-    const decks: number[] = [];
+
+    return [ground, ...this.decks(elements, point, resolution, ground).map((deck) => deck.spec.elevation)];
+  }
+
+  /** Поверхности выше пола по возрастанию верхней отметки. */
+  private decks(
+    elements: readonly SceneElement[],
+    point: ScenePoint,
+    resolution: number,
+    ground: number,
+  ): { element: SceneElement; spec: SceneSurfaceSpec }[] {
+    const decks: { element: SceneElement; spec: SceneSurfaceSpec }[] = [];
     for (const element of elements) {
       const spec = this.specOf(elements, element, resolution);
       if (!spec.walkable || !this.covers(element, point)) continue;
-      const elevation = spec.elevation;
-      if (elevation <= ground || decks.includes(elevation)) continue;
-      decks.push(elevation);
+      if (spec.elevation <= ground || decks.some((deck) => deck.spec.elevation === spec.elevation)) continue;
+      decks.push({ element, spec });
     }
 
-    return [ground, ...decks.sort((left, right) => left - right)];
+    return decks.sort((left, right) => left.spec.elevation - right.spec.elevation);
   }
 
   /**

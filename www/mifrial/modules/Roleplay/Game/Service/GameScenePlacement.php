@@ -197,6 +197,44 @@ final class GameScenePlacement
     }
 
     /**
+     * Спуск с марша у его нижней кромки: смена уровня без перепада.
+     *
+     * @param GameSceneRecord $scene Сцена.
+     * @param int $boardId Поле.
+     * @param int $fromX Начало на марше.
+     * @param int $fromY Начало.
+     * @param int $fromLevel Уровень марша.
+     * @param int $toX Цель.
+     * @param int $toY Цель.
+     * @param int $toLevel Уровень цели.
+     *
+     * @return bool Флаг.
+     */
+    public function nearRampLow(
+        GameSceneRecord $scene,
+        int $boardId,
+        int $fromX,
+        int $fromY,
+        int $fromLevel,
+        int $toX,
+        int $toY,
+        int $toLevel,
+    ): bool {
+        $elements = $this->elements->findByBoardIds([$boardId]);
+
+        return $this->surfaces->nearRampLow(
+            $elements,
+            $fromX,
+            $fromY,
+            $fromLevel,
+            $toX,
+            $toY,
+            $toLevel,
+            $scene->getResolution(),
+        );
+    }
+
+    /**
      * Проверяет, что фигура может стоять на целевом уровне.
      *
      * @param GameSceneRecord $scene Сцена.

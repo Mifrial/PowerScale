@@ -227,6 +227,36 @@ describe('GameSceneRouteService', () => {
     expect(service.distance(route, 64)).toMatch(/ ипари$/);
   });
 
+  it('отдаёт уровни поверхности, а не глобальные слои навмеша', () => {
+    const stairs: SceneElement = {
+      id: 40,
+      boardId: 1,
+      kind: 'support',
+      shape: { type: 'rect', x: 400, y: 300, w: 100, h: 400 },
+      props: { kind: 'stairs', elevation: 128, height: 16, speed: 100, rotation: 180 },
+      sortOrder: 40,
+      targetBoardId: null,
+      asset: null,
+    };
+    const route = service.route({
+      model: modelOf([
+        grass(1, 1, 1000, 800),
+        // Нижние настилы вдали сдвигают номер марша в глобальном списке навмеша.
+        deck(2, 1, 32, 700, 0, 200, 200),
+        deck(3, 1, 64, 700, 300, 200, 200),
+        stairs,
+      ]),
+      from: { boardId: 1, point: [64, 650], surfaceLevel: 0 },
+      to: { boardId: 1, point: [450, 650], surfaceLevel: 1 },
+      agentRadius: 16,
+      maxStep: 20,
+    });
+
+    expect(route).not.toBeNull();
+    expect(route!.segments[0]?.level).toBe(0);
+    expect(route!.segments[route!.segments.length - 1]?.level).toBe(1);
+  });
+
   it('считает прямую между точками в тех же единицах, что и маршрут', () => {
     expect(service.straightDistance([0, 0], [64, 0], 64)).toBe('1 ипари');
     expect(service.straightDistance([0, 0], [32, 0], 64)).toBe('0.5 ипари');

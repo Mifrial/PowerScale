@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
+import type { SceneRampSlope } from '@/modules/Roleplay/Scene/Dto/SceneRampSlope';
 import type { CurrentSpeed } from '@/modules/Roleplay/Game/Dto/CurrentSpeed';
 import type { SceneMovementCapability } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementCapability';
 import type { SceneMovementPlanRequest } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanRequest';
@@ -138,13 +139,16 @@ function levelRoute(
     points: ScenePoint[];
     level: number;
     boardId?: number;
+    elevation?: number;
+    slope?: SceneRampSlope | null;
     transition?: SceneNavRoute['segments'][number]['transition'];
   }[],
 ): SceneNavRoute {
   const segments = parts.map((part, index) => ({
     boardId: part.boardId ?? 1,
     level: part.level,
-    elevation: 0,
+    elevation: part.elevation ?? 0,
+    slope: part.slope ?? null,
     covered: false,
     transition: index === 0 ? null : (part.transition ?? { type: 'walk' as const, delta: 0 }),
     points: part.points,
@@ -336,6 +340,43 @@ describe('GameSceneMovementPlannerService', () => {
       [0, 1],
       [1, 1],
     ]);
+  });
+
+  it('спускает с марша у нижней кромки без отдельного перепада', () => {
+    const result = planner.plan(
+      request({
+        route: levelRoute([
+          {
+            points: [
+              [0, 64],
+              [0, 0],
+            ],
+            level: 1,
+            elevation: 128,
+            slope: { from: [0, 0], to: [0, 64], low: 0, high: 128 },
+          },
+          {
+            points: [
+              [0, 0],
+              [0, -64],
+            ],
+            level: 0,
+          },
+        ]),
+        pose: { boardId: 1, x: 0, y: 64, surfaceLevel: 1, facing: 270 },
+        heightUnits: 80,
+        actionPoints: { current: 5, limit: 5, refill: true },
+        capabilities: [walk()],
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    const changes = result.plan?.steps.filter((step) => step.from.surfaceLevel === 1 && step.to.surfaceLevel === 0);
+    expect(changes).toHaveLength(1);
+    // Спуск заканчивается ровно на нижней кромке марша, а не отдельным
+    // микродействием в один юнит.
+    expect(changes![0].to.y).toBe(0);
+    expect(result.plan?.steps).toHaveLength(2);
   });
 
   it('переносит шаг на парную площадку другого поля без лишней длины', () => {
