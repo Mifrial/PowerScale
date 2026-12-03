@@ -37,8 +37,8 @@ describe('MapSeedingPainter', () => {
       onImageLoad: vi.fn(),
     });
 
-    expect(context.drawImage).toHaveBeenCalledWith(image, -25, -90, 50, 100);
-    expect(context.ellipse).toHaveBeenCalledWith(0, 0, 17, 4.5, 0, 0, Math.PI * 2);
+    expect(context.drawImage).toHaveBeenCalledWith(image, -15, -70, 50, 100);
+    expect(context.ellipse).toHaveBeenCalledWith(10, 20, 17, 4.5, 0, 0, Math.PI * 2);
   });
 
   it('сдвигает тень к центру ствола, а не картинки', () => {
@@ -55,10 +55,10 @@ describe('MapSeedingPainter', () => {
       onImageLoad: vi.fn(),
     });
 
-    expect(context.ellipse).toHaveBeenCalledWith(-12.5, 0, 17, 4.5, 0, 0, Math.PI * 2);
+    expect(context.ellipse).toHaveBeenCalledWith(-2.5, 20, 17, 4.5, 0, 0, Math.PI * 2);
   });
 
-  it('внутри массива тень не рисует', () => {
+  it('внутри массива тень слабее, но остаётся: чаща должна темнеть', () => {
     const context = contextRecorder();
     const painter = new MapSeedingPainter({
       of: () => ({ width: 100, height: 200, bottomInset: 0, baseX: 50 }),
@@ -74,7 +74,29 @@ describe('MapSeedingPainter', () => {
       onImageLoad: vi.fn(),
     });
 
-    expect(context.ellipse).not.toHaveBeenCalled();
+    expect(context.ellipse).toHaveBeenCalled();
+    expect(context.fillStyle).toBe('rgba(40, 30, 20, 0.1)');
     expect(context.drawImage).toHaveBeenCalled();
+  });
+
+  it('не рисует деревья за видимой частью мира', () => {
+    const context = contextRecorder();
+    const painter = new MapSeedingPainter({
+      of: () => ({ width: 100, height: 200, bottomInset: 0, baseX: 50 }),
+    });
+
+    painter.paint(context as unknown as CanvasRenderingContext2D, {
+      points: [point()],
+      spriteOf: () => ({
+        publicId: 'sprite',
+        image: { naturalWidth: 100, naturalHeight: 200 } as HTMLImageElement,
+        meta: { size: 100 },
+      }),
+      onImageLoad: vi.fn(),
+      visible: { minX: 100, minY: 100, maxX: 200, maxY: 200 },
+    });
+
+    expect(context.ellipse).not.toHaveBeenCalled();
+    expect(context.drawImage).not.toHaveBeenCalled();
   });
 });

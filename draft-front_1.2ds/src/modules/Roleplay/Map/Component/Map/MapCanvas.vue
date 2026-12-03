@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, ref, toRaw, watch } from 'vue';
 import type { CanvasPoint } from '@/modules/Roleplay/Map/Dto/CanvasPoint';
 import type { MapDetail } from '@/modules/Roleplay/Map/Dto/MapDetail';
 import type { MapArea } from '@/modules/Roleplay/Map/Dto/MapArea';
-import type { MapAreaDecor } from '@/modules/Roleplay/Map/Dto/MapAreaDecor';
+import type { MapAreaDecor, MapAreaSeeding } from '@/modules/Roleplay/Map/Dto/MapAreaDecor';
 import type { MapEditTarget } from '@/modules/Roleplay/Map/Dto/MapEditTarget';
 import type { MapAreaShape } from '@/modules/Roleplay/Map/Dto/MapAreaShape';
 import type { MapHandle } from '@/modules/Roleplay/Map/Dto/MapHandle';
@@ -119,7 +119,8 @@ let paintedStatic = false;
 let livePainted = '';
 let staticViewport: MapViewport | null = null;
 let staticSize: MapSize = { width: 0, height: 0 };
-let zoomTimer: ReturnType<typeof setTimeout> | null = null;
+/** Пауза после последнего движения вида: тогда слой собирается начисто. */
+let settleTimer: ReturnType<typeof setTimeout> | null = null;
 /** Индекс областей по id: без него каждый контур искал себя в списке заново. */
 const areaIndex = new Map<number, MapArea>();
 let areaIndexSource: MapArea[] | null = null;
@@ -141,6 +142,18 @@ interface AreaGeometryEntry {
   /** Разложенный декор детерминирован: пересчитывается только при смене декора. */
   decorRef?: MapAreaDecor | null;
   decorPoints?: MapDecorPoint[];
+  /** Готовый засев после вырезания рек и объектов: не фильтруем на каждый кадр. */
+  seedingSurface?: SeedPointCache;
+  seedingObject?: SeedPointCache;
+}
+interface SeedPointCache {
+  ref: MapAreaSeeding;
+  revision: number;
+  /** Видимая рамка: от неё зависит набор вырезаемых рек и объектов. */
+  rectKey: string;
+  edge: number;
+  spill: number;
+  points: MapSeedPoint[];
 }
 /** Геометрия и путь кэшируются по области: правка пересобирает только её. */
 const areaGeometryCache = new Map<number, AreaGeometryEntry | null>();
@@ -468,16 +481,22 @@ function invalidateStatic(): void {
   scheduleDraw();
 }
 
-/** Чёткая перерисовка после зума: пока крутится колесо, показываем старый слой. */
-const ZOOM_REPAINT_DELAY = 120;
+/**
+ * Чёткая перерисовка после движения вида.
+ *
+ * Пока тянут карту или крутят колесо, показываем прошлый слой: сдвинутый при
+ * панораме и растянутый при зуме. Полная пересборка леса на каждый кадр
+ * съедала бы больше времени, чем сам жест.
+ */
+const REPAINT_DELAY = 120;
 
-function scheduleZoomRepaint(): void {
-  if (zoomTimer !== null) clearTimeout(zoomTimer);
-  zoomTimer = setTimeout(() => {
-    zoomTimer = null;
+function scheduleSettleRepaint(): void {
+  if (settleTimer !== null) clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => {
+    settleTimer = null;
     staticDirty = true;
     scheduleDraw();
-  }, ZOOM_REPAINT_DELAY);
+  }, REPAINT_DELAY);
 }
 
 function startFlow(): void {
@@ -534,10 +553,10 @@ function draw(timestamp = performance.now()): void {
   const liveChanged = liveKey !== livePainted;
   if (liveChanged) livePainted = liveKey;
   const liveFrozen = !liveChanged && live !== null;
-  // Зум идёт пачкой событий колеса: пока слой не перерисован, растягиваем
-  // прошлый кадр — это мгновенно, а чёткая картинка придёт по затишью.
-  const stale = staticDirty && paintedStatic && zoomTimer !== null && sizeKept && staticViewport !== null;
-  // Смена «живого» объекта важнее растянутого кадра зума: слой обязан потерять
+  // Пока идёт жест, слой не пересобираем: панорама переносит готовый кадр,
+  // зум растягивает его. Чёткая картина приходит по затишью.
+  const stale = staticDirty && paintedStatic && settleTimer !== null && sizeKept && staticViewport !== null;
+  // Смена «живого» объекта важнее растянутого кадра: слой обязан потерять
   // старую фигуру сразу, иначе под новой останется призрак.
   if (staticDirty && !liveFrozen && (!stale || liveChanged)) {
     paintStaticLayer(width, height, dpr);
@@ -552,6 +571,9 @@ function draw(timestamp = performance.now()): void {
   context.clearRect(0, 0, width, height);
   if (staticCanvas) {
     if (stale && staticViewport) {
+      // Под старым слоем — свежая подложка: полоска, которую открыл жест,
+      // показывает рельеф, а не бежевую дыру.
+      paintBackdrop(context, width, height);
       compositeScaled(context, staticCanvas, staticViewport);
     } else {
       context.drawImage(staticCanvas, 0, 0, width, height);
@@ -691,13 +713,13 @@ function resizeLayer(
   return layer;
 }
 
-function paintStaticLayer(width: number, height: number, dpr: number): void {
-  const layer = ensureStaticLayer(width, height, dpr);
-  const context = layer.getContext('2d');
-  if (!context) return;
-
-  context.setTransform(dpr, 0, 0, dpr, 0, 0);
-  context.clearRect(0, 0, width, height);
+/**
+ * Фон под статичным слоем: беж, подложка и сетка.
+ *
+ * Нужен и полной пересборке, и переносу готового слоя при панораме: край,
+ * который открыл жест, не должен быть пустым.
+ */
+function paintBackdrop(context: CanvasRenderingContext2D, width: number, height: number): void {
   context.fillStyle = '#ece7db';
   context.fillRect(0, 0, width, height);
 
@@ -719,6 +741,28 @@ function paintStaticLayer(width: number, height: number, dpr: number): void {
   }
 
   drawGrid(context);
+  context.restore();
+}
+
+function paintStaticLayer(width: number, height: number, dpr: number): void {
+  const layer = ensureStaticLayer(width, height, dpr);
+  const context = layer.getContext('2d');
+  if (!context) return;
+
+  context.setTransform(dpr, 0, 0, dpr, 0, 0);
+  context.clearRect(0, 0, width, height);
+  paintBackdrop(context, width, height);
+
+  context.save();
+  context.translate(props.viewport.offsetX, props.viewport.offsetY);
+  context.scale(props.viewport.scale, props.viewport.scale);
+  // В просмотре запас за краем мира — рабочий материал редактора, а не карта.
+  if (props.clipWorld) {
+    context.beginPath();
+    context.rect(0, 0, worldWidth(), worldHeight());
+    context.clip();
+  }
+
   const rect = visibleWorldRect();
   const margin = MAP_AREA_STROKE.maxWidth / (props.viewport.scale || 1);
   // Объекты собираются один раз: их пути рисуются после декора, а их полигоны
@@ -957,6 +1001,46 @@ function insideAnyBlocker(x: number, y: number, grid: BlockerGrid | null): boole
 }
 
 /**
+ * Засев области с вырезанными руслами и домами.
+ *
+ * Раскладка детерминирована, поэтому результат фильтрации живёт до следующей
+ * правки карты. Без кэша каждый кадр панорамы проверял бы тысячи точек заново.
+ */
+function seededPoints(
+  entry: AreaGeometryEntry,
+  area: MapArea,
+  seeding: MapAreaSeeding,
+  edge: number,
+  spill: number,
+  grid: BlockerGrid | null,
+  layer: 'surface' | 'object',
+  rectKey: string,
+): MapSeedPoint[] {
+  const cached = layer === 'surface' ? entry.seedingSurface : entry.seedingObject;
+  if (
+    cached !== undefined &&
+    cached.ref === seeding &&
+    cached.revision === props.revision &&
+    cached.rectKey === rectKey &&
+    cached.edge === edge &&
+    cached.spill === spill
+  ) {
+    return cached.points;
+  }
+
+  const raw = mapDecorService.seeding(area.id, entry.geometry.path, seeding, edge, spill);
+  const points = grid === null ? raw : raw.filter((point) => !insideAnyBlocker(point.x, point.y, grid));
+  const next: SeedPointCache = { ref: seeding, revision: props.revision, rectKey, edge, spill, points };
+  if (layer === 'surface') {
+    entry.seedingSurface = next;
+  } else {
+    entry.seedingObject = next;
+  }
+
+  return points;
+}
+
+/**
  * Декор слоя: символы рассыпаются по полигонам и могут выходить за контур.
  *
  * Рисуется в отдельный слой, потому что под реками, дорогами и объектами его
@@ -976,7 +1060,17 @@ function drawDecor(
   const drawings: { area: MapArea; points: MapDecorPoint[] }[] = [];
   const seedings: { path: Path2D; color: string; points: MapSeedPoint[] }[] = [];
   const rect = visibleWorldRect();
-  const margin = 32 / (props.viewport.scale || 1);
+  const margin = 64 / (props.viewport.scale || 1);
+  // Крона может заходить в кадр из-за края: painter отсекает по размеру
+  // спрайта, а этот запас страхует тени у самой кромки.
+  const visible = {
+    minX: rect.minX - margin,
+    minY: rect.minY - margin,
+    maxX: rect.maxX + margin,
+    maxY: rect.maxY + margin,
+  };
+  // Блокеры строятся по видимым объектам: со сдвигом вида их набор меняется.
+  const rectKey = layer === 'surface' ? `${rect.minX}|${rect.minY}|${rect.maxX}|${rect.maxY}` : '';
   // Блокеров тысячи: без сетки фильтрация точек даёт миллионы проверок.
   const grid = buildBlockerGrid(blockers);
   const live = liveAreaId();
@@ -1008,9 +1102,7 @@ function drawDecor(
       }
       const edge = tallest * ((seeding.scaleMax || 100) / 100) * 1.1;
       const spill = tallest * ((seeding.scaleMax || 100) / 100) * 0.9;
-      const points = mapDecorService
-        .seeding(area.id, entry.geometry.path, seeding, edge, spill)
-        .filter((point) => !insideAnyBlocker(point.x, point.y, grid));
+      const points = seededPoints(entry, area, seeding, edge, spill, grid, layer, rectKey);
       if (points.length > 0) seedings.push({ path: entry.path2d, color: area.color, points });
     }
   }
@@ -1056,7 +1148,13 @@ function drawDecor(
       return image === null ? null : { publicId: asset.publicId, image, meta: asset.meta };
     };
     for (const { points } of seedings) {
-      mapSeedingPainter.paint(target, { points, spriteOf, onImageLoad: invalidateStatic });
+      mapSeedingPainter.paint(target, {
+        points,
+        spriteOf,
+        onImageLoad: invalidateStatic,
+        visible,
+        pixelScale: props.viewport.scale * dpr,
+      });
     }
   }
 
@@ -2289,9 +2387,10 @@ watch(
       return;
     }
     staticDirty = true;
-    // Изменился масштаб — показываем растянутый прошлый кадр и перерисовываем
-    // чётко после затишья. Сдвиг без масштаба рисуем сразу с отсечением.
-    if (next[0] !== previous[0]) scheduleZoomRepaint();
+    // Любое движение вида — панорама или зум — сначала тянет прошлый слой,
+    // а начисто сцена собирается после затишья. Иначе каждый pointermove
+    // перерисовывает весь лес и карта отстаёт от курсора.
+    scheduleSettleRepaint();
     scheduleDraw();
   },
 );
@@ -2351,9 +2450,9 @@ function unmount(): void {
   stopFlow();
   resizeObserver?.disconnect();
   resizeObserver = null;
-  if (zoomTimer !== null) {
-    clearTimeout(zoomTimer);
-    zoomTimer = null;
+  if (settleTimer !== null) {
+    clearTimeout(settleTimer);
+    settleTimer = null;
   }
   if (frame !== 0) {
     cancelAnimationFrame(frame);
