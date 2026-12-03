@@ -20,6 +20,7 @@ use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 use Mifrial\Roleplay\Game\Service\GameScenePieces;
 use Mifrial\Roleplay\Game\Service\GameScenePortFactory;
+use Mifrial\Roleplay\Game\Table\GameBattleTable;
 use Mifrial\Roleplay\Game\Table\GamePieceTable;
 use Mifrial\Roleplay\Game\Table\GameSceneBoardTable;
 use Mifrial\Roleplay\Game\Table\GameSceneElementTable;
@@ -240,6 +241,93 @@ final class GameBattleSceneMysqlTest extends TestCase
         self::assertSame('completed', $turned['data']['movement']['status']);
         self::assertSame(90, $turned['data']['movement']['piece']['facing']);
         self::assertSame(0, $turned['data']['movement']['currentSpeed']['stepsPerActionPoint']);
+    }
+
+    /**
+     * Бой без привязки ходит по текущей сцене игры.
+     *
+     * @return void
+     */
+    public function testAssistedMovementUsesCurrentSceneWithoutBattleLink(): void
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'loose-battle',
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        $battleId = $started['data']['battleId'];
+        $boardId = $this->sceneBoard($sceneId);
+        $pieceMap = $this->pieceMap($sceneId);
+        $actorId = $this->characterRepository()->getByPair($gameId, $characterId)->getId();
+        $heroPiece = $pieceMap['character:' . $actorId];
+        $heroPiece = $this->scenePieces()->movePiece(
+            $this->actor(),
+            $heroPiece->getId(),
+            $heroPiece->getVersion(),
+            $boardId,
+            100,
+            100,
+            0,
+            0,
+        );
+        $this->factory()->createPolicy($this->gameApplication()->getLocator())->set(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            'assisted',
+        );
+        $this->battleRepository()->replaceTurnOrder($battleId, [
+            ['type' => 'character', 'id' => $characterId, 'initiative' => 10],
+            ['type' => 'npc', 'id' => $npcId, 'initiative' => 5],
+        ], 0, 1);
+
+        // Старый бой: сцена уже играется, а связь с ней не записана.
+        (new GameSceneRepository($this->gateway()))->markCurrent($sceneId);
+        $this->gateway()->open(GameBattleTable::class)->records()->update($battleId, ['scene_id' => null]);
+
+        $result = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'loose-run',
+            'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'run',
+                'actor' => ['type' => 'character', 'id' => $characterId],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'processRuleCode' => 'run',
+                    'processStepCode' => 'run-start',
+                    'movement' => [
+                        'pieceId' => $heroPiece->getId(),
+                        'expectedPieceVersion' => $heroPiece->getVersion(),
+                        'to' => [
+                            'boardId' => $boardId,
+                            'x' => 164,
+                            'y' => 100,
+                            'surfaceLevel' => 0,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('completed', $result['data']['movement']['status']);
+        self::assertSame(164, $result['data']['movement']['piece']['x']);
     }
 
     /**

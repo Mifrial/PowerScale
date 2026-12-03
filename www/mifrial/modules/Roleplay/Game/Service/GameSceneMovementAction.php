@@ -90,7 +90,7 @@ final class GameSceneMovementAction
      */
     public function plan(GameRecord $game, GameBattleRecord $battle, array $input, ?array $process): array
     {
-        $scene = $this->scene($battle);
+        $scene = $this->scene($game, $battle);
         $actor = $input['actor'];
         $this->assertQueue($battle, $actor);
         $piece = $this->piece($scene, $actor, $input);
@@ -562,20 +562,26 @@ final class GameSceneMovementAction
     /**
      * Сцена боя.
      *
+     * Если бой открыт без сцены, ход идёт по текущей сцене игры: панель
+     * играет именно её, а фигура участника уже лежит на её поле.
+     *
+     * @param GameRecord $game Игра.
      * @param GameBattleRecord $battle Бой.
      *
      * @return GameSceneRecord Сцена.
      *
      * @throws GameInvalidException Если сцена не проверяемая.
      */
-    private function scene(GameBattleRecord $battle): GameSceneRecord
+    private function scene(GameRecord $game, GameBattleRecord $battle): GameSceneRecord
     {
         $sceneId = $battle->getSceneId();
-        if ($sceneId === null) {
+        $scene = $sceneId === null
+            ? $this->scenes->findCurrent($game->getId())
+            : $this->scenes->getById($sceneId);
+        if ($scene === null || $scene->getGameId() !== $game->getId()) {
             throw new GameInvalidException('Game movement scene is missing');
         }
 
-        $scene = $this->scenes->getById($sceneId);
         if ($scene->getBattlegroundPolicy() !== GameScenePolicy::ASSISTED || $scene->getStatus() !== 'active') {
             throw new GameInvalidException('Game movement requires assisted active scene');
         }

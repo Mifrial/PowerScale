@@ -118,6 +118,35 @@ final class GameSceneRepository
     }
 
     /**
+     * Текущая сцена игры.
+     *
+     * @param int $gameId Игра.
+     *
+     * @return GameSceneRecord|null Сцена или null.
+     *
+     * @throws GameInvalidException Если выборка недопустима.
+     */
+    public function findCurrent(int $gameId): ?GameSceneRecord
+    {
+        $listResult = $this->errors->list(
+            $this->sceneRecords,
+            ListQuery::fromOptions([
+                'filter' => ['=game_id' => $gameId, '=is_current' => true],
+                'sort' => ['id' => 'asc'],
+                'limit' => 1,
+                'offset' => 0,
+                'countTotal' => false,
+            ]),
+            'Game scene query is invalid',
+        );
+        foreach ($listResult->rows() as $row) {
+            return GameSceneRecord::fromNormalized($row);
+        }
+
+        return null;
+    }
+
+    /**
      * Пишет поля сцены.
      *
      * @param int $sceneId Id.
