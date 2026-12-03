@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 432,
-        "plans": 299,
+        "documents": 433,
+        "plans": 300,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 10,
             "specs": 22,
-            "tr": 332,
+            "tr": 333,
             "tz": 2
         },
         "byZoneState": {
@@ -72,7 +72,7 @@
             "tr": {
                 "нет": 27,
                 "СДЕЛАНО": 215,
-                "В РАБОТЕ": 16,
+                "В РАБОТЕ": 17,
                 "ЧАСТИЧНО": 43,
                 "ПЛАН": 13,
                 "СНИМОК": 13,
@@ -89,7 +89,7 @@
             "нет": 60,
             "СДЕЛАНО": 217,
             "ПЛАН": 17,
-            "В РАБОТЕ": 17,
+            "В РАБОТЕ": 18,
             "ОТЛОЖЕН": 7,
             "ЧАСТИЧНО": 43,
             "ОТМЕНЁН": 1
@@ -239,18 +239,18 @@
             }
         },
         "Roleplay/Game": {
-            "docs": 61,
+            "docs": 62,
             "state": {
                 "СНИМОК": 4,
-                "В РАБОТЕ": 4,
+                "В РАБОТЕ": 5,
                 "СДЕЛАНО": 48,
                 "ЧАСТИЧНО": 3,
                 "ОТМЕНЁН": 1,
                 "нет": 1
             },
             "layer": {
-                "PHP": 53,
-                "VUE": 20,
+                "PHP": 54,
+                "VUE": 21,
                 "МОК": 10
             }
         },
@@ -2649,6 +2649,7 @@
                 "docs/tr/file-plan-01.md",
                 "docs/tr/game-battleground-plan-01-freeform.md",
                 "docs/tr/game-battleground-plan-02-assisted-movement.md",
+                "docs/tr/game-battleground-plan-03-height-and-platforms.md",
                 "docs/tr/game-roadmap.md",
                 "docs/tr/game-system.md",
                 "docs/tr/scene-plan-01.md",
@@ -4039,17 +4040,43 @@
             ],
             "basis": "PHP",
             "date": null,
-            "bytes": 9211,
-            "lines": 91,
+            "bytes": 9618,
+            "lines": 94,
             "modules": [
                 "Roleplay/Game"
             ],
-            "linksCount": 3,
+            "linksCount": 4,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/battleground-system.md",
                 "docs/tr/game-battleground-plan-01-freeform.md",
+                "docs/tr/game-battleground-plan-03-height-and-platforms.md",
                 "docs/tr/game-plan-43-processes.md"
+            ]
+        },
+        {
+            "path": "docs/tr/game-battleground-plan-03-height-and-platforms.md",
+            "title": "План: рост, полосы высоты и платформы",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~, 2026-12-03 — модель согласована; P1 (walk и порталы) в работе.",
+            "layers": [
+                "PHP",
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-03",
+            "bytes": 6941,
+            "lines": 95,
+            "modules": [
+                "Roleplay/Game"
+            ],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/game-battleground-plan-02-assisted-movement.md"
             ]
         },
         {
@@ -8554,6 +8581,7 @@
                 "docs/tr/character-plan-13-path-study.md",
                 "docs/tr/combat-layers-prerequisite.md",
                 "docs/tr/game-battleground-plan-02-assisted-movement.md",
+                "docs/tr/game-battleground-plan-03-height-and-platforms.md",
                 "docs/tr/game-plan-18.md",
                 "docs/tr/game-plan-21.md",
                 "docs/tr/game-plan-22.md",
@@ -9037,6 +9065,7 @@
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/decisions.md",
+                "docs/tr/game-battleground-plan-03-height-and-platforms.md",
                 "docs/tr/scene-plan-01.md",
                 "docs/tr/scene-renderer.md",
                 "docs/tr/scene-system.md"

@@ -271,6 +271,7 @@
 | Документ | Тип | Состояние | Дата |
 |---|---|---|---|
 | [game-battleground-plan-01-freeform.md](../../game-battleground-plan-01-freeform.md) | план | `~В РАБОТЕ~` | 2026-11-30 |
+| [game-battleground-plan-03-height-and-platforms.md](../../game-battleground-plan-03-height-and-platforms.md) | план | `~В РАБОТЕ~` | 2026-12-03 |
 | [game-plan-49-mass-npc-translate.md](../../game-plan-49-mass-npc-translate.md) | план | `~В РАБОТЕ~` | 2026-11-20 |
 | [game-plan-51-battle-sheets-performance.md](../../game-plan-51-battle-sheets-performance.md) | план | `~В РАБОТЕ~` | 2026-12-01 |
 | [game-roadmap.md](../../game-roadmap.md) | план | `~В РАБОТЕ~` | 2026-10-05 |

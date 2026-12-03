@@ -75,7 +75,9 @@
 
 ## Границы среза
 
-- Одно поле, один уровень: переходы, прыжок, полёт и плавание не входят.
+- Этот срез был одним полем и одним уровнем. Переходы, настилы, этажи,
+  высоты и полосы роста — [`game-battleground-plan-03-height-and-platforms.md`](game-battleground-plan-03-height-and-platforms.md).
+  Прыжок, полёт и плавание по-прежнему не входят.
 - Сервер проверяет объявленный шаг, а не весь маршрут; серверного A* нет.
 - Клиентский маршрут строится по статическому навмешу; фигуры в него не
   подмешиваются. Планировщик раскладывает именно этот маршрут и не выбирает
@@ -87,4 +89,5 @@
 
 - [`battleground-system.md`](battleground-system.md) — политики и общая картина.
 - [`game-battleground-plan-01-freeform.md`](game-battleground-plan-01-freeform.md) — первый срез и общий контракт.
+- [`game-battleground-plan-03-height-and-platforms.md`](game-battleground-plan-03-height-and-platforms.md) — рост, полосы высоты и платформы.
 - [`rule-system.md`](rule-system.md) — форма `spec` и операции карточек.

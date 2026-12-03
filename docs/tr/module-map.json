@@ -2812,6 +2812,14 @@
                     "hasStatus": true
                 },
                 {
+                    "path": "docs/tr/game-battleground-plan-03-height-and-platforms.md",
+                    "title": "План: рост, полосы высоты и платформы",
+                    "kind": "plan",
+                    "state": "В РАБОТЕ",
+                    "date": "2026-12-03",
+                    "hasStatus": true
+                },
+                {
                     "path": "docs/tr/game-plan-49-mass-npc-translate.md",
                     "title": "План 49 — массовый перевод НПС на ревизию игры",
                     "kind": "plan",
