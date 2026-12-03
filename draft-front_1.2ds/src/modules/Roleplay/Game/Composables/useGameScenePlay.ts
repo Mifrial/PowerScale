@@ -35,6 +35,7 @@ import { gameScenePlayStateService } from '@/modules/Roleplay/Game/Service/Insta
 import { gameSceneMovementCatalogService } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementCatalogService';
 import { gameSceneMovementPlannerService } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementPlannerService';
 import { gameSceneMovementExecutor } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementExecutor';
+import { gameSceneMovementPendingStore } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementPendingStore';
 import { SceneUnits, useSceneRenderPreferences } from '@/modules/Roleplay/Scene/init';
 import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
 
@@ -203,9 +204,12 @@ export function useGameScenePlay(
   const waypointHint = computed<string | null>(() => waypointHover.value?.label ?? null);
 
   let stopRealtime: (() => void) | null = null;
+  /** Фигура, которую сейчас ведёт исполнитель: её промежуточные шаги не мигают. */
+  let movingPieceId: number | null = null;
   const realtimeQueue = new GameRealtimeEventQueue(applyRealtimeEvent, missedRealtimeEvent);
 
   async function boot(): Promise<void> {
+    movementPending.value = null;
     store.clear();
     if (!Number.isFinite(props.sceneId) || props.sceneId <= 0) {
       actionError.value = 'Некорректный id сцены';
@@ -217,6 +221,7 @@ export function useGameScenePlay(
     activeBoardId.value = store.geometry?.boards[0]?.id ?? null;
     placingPieceId.value = null;
     if (store.error !== null) actionError.value = store.error;
+    restoreMovement();
     await loadRosterOptions();
   }
 
@@ -507,7 +512,14 @@ export function useGameScenePlay(
     const change = parser.parse(event.keys);
     if (change === null) return true;
     if (change.sceneId !== store.sceneId) return true;
-    await store.applyChanged(change);
+    // Исполнитель ведёт фигуру шаг за шагом. Промежуточные позиции не
+    // показываем: в конце он сам перечитает фигуру, иначе она телепортируется
+    // из точки в точку на каждом запросе.
+    const pieces =
+      movingPieceId === null
+        ? change.changed.pieces
+        : change.changed.pieces.filter((pieceId) => pieceId !== movingPieceId);
+    await store.applyChanged({ ...change, changed: { ...change.changed, pieces } });
 
     return true;
   }
@@ -815,6 +827,73 @@ export function useGameScenePlay(
     });
   }
 
+  /** Финальная точка остатка: куда ведёт последний шаг. */
+  function planTarget(plan: SceneMovementPlan): GameSceneMoveTarget | null {
+    const last = plan.steps[plan.steps.length - 1];
+    if (last === undefined) return null;
+
+    return {
+      boardId: last.to.boardId,
+      x: last.to.x,
+      y: last.to.y,
+      surfaceLevel: last.to.surfaceLevel,
+      invalid: false,
+    };
+  }
+
+  /** Запоминает остаток маршрута на случай перезагрузки страницы. */
+  function rememberMovementPending(pending: SceneMovementPending): void {
+    const target = moveTarget.value ?? planTarget(pending.plan);
+    if (target === null) return;
+    gameSceneMovementPendingStore.save(props.gameId, props.sceneId, { pending, target });
+  }
+
+  /**
+   * Возвращает остаток после перезагрузки.
+   *
+   * Остаток принимается, только если фигура всё ещё стоит в начале первого
+   * недоигранного шага: иначе маршрут устарел и его дешевле построить заново.
+   */
+  function restoreMovement(): void {
+    const saved = gameSceneMovementPendingStore.load(props.gameId, props.sceneId);
+    if (saved === null) return;
+    const piece = store.pieces[saved.pending.plan.pieceId];
+    const first = saved.pending.plan.steps[0];
+    const from = first?.from;
+    if (
+      piece === undefined ||
+      piece.boardId === null ||
+      !piece.isPlaced ||
+      from === undefined ||
+      piece.boardId !== from.boardId ||
+      piece.x !== from.x ||
+      piece.y !== from.y ||
+      piece.surfaceLevel !== from.surfaceLevel
+    ) {
+      gameSceneMovementPendingStore.clear(props.gameId, props.sceneId);
+
+      return;
+    }
+
+    selectedPieceId.value = piece.id;
+    actionMode.value = 'move';
+    activeBoardId.value = piece.boardId;
+    moveTarget.value = { ...saved.target, invalid: false };
+    moveRoute.value = routeService.route({
+      model: model.value,
+      from: { boardId: piece.boardId, point: [piece.x, piece.y], surfaceLevel: piece.surfaceLevel },
+      to: {
+        boardId: saved.target.boardId,
+        point: [saved.target.x, saved.target.y],
+        surfaceLevel: saved.target.surfaceLevel,
+      },
+      agentRadius: piece.radius,
+      maxStep: Math.max(1, Math.floor(heightUnitsOf(piece) / 4)),
+    });
+    movementPlan.value = { plan: saved.pending.plan, reason: null };
+    movementPending.value = { ...saved.pending, pieceVersion: piece.version };
+  }
+
   /** Русское окончание для числа ходов. */
   function turnsWord(count: number): string {
     const tail = count % 100;
@@ -901,13 +980,25 @@ export function useGameScenePlay(
   async function continueMovement(): Promise<void> {
     const pending = movementPending.value;
     if (pending === null || actionLoading.value) return;
-    await executeMovement(pending.plan, pending, true, pending.openProcess == null);
+    const meta = executionMeta();
+    if (meta === null) {
+      actionError.value = 'Сейчас в бою нет активного хода';
+
+      return;
+    }
+    await executeMovement(
+      pending.plan,
+      { ...meta, openProcess: pending.openProcess },
+      true,
+      pending.openProcess == null,
+    );
   }
 
   /** Отмена выбора и остатка: маршрут с карты убирается, процесс не трогаем. */
   function cancelMovement(): void {
     movementChoiceOpen.value = false;
     movementPending.value = null;
+    gameSceneMovementPendingStore.clear(props.gameId, props.sceneId);
     clearMoveTarget();
   }
 
@@ -920,6 +1011,8 @@ export function useGameScenePlay(
   ): Promise<void> {
     actionLoading.value = true;
     actionError.value = null;
+    movingPieceId = plan.pieceId;
+    gameSceneMovementPendingStore.clear(props.gameId, props.sceneId);
     try {
       const execution = await gameSceneMovementExecutor.execute({
         ...meta,
@@ -927,11 +1020,10 @@ export function useGameScenePlay(
         stopAtTurnEnd,
         closeProcessOnStop,
       });
-      await store.fetchPieces(props.sceneId, [plan.pieceId]);
       if (execution.status === 'interrupted') actionError.value = 'Движение остановлено препятствием';
       if (execution.remaining > 0 && execution.status === 'stopped') {
         const rest = remainderPlan(plan, execution.executed);
-        movementPending.value = {
+        const nextPending: SceneMovementPending = {
           ...meta,
           battleVersion: execution.battleVersion,
           sheetVersion: execution.sheetVersion,
@@ -939,15 +1031,27 @@ export function useGameScenePlay(
           openProcess: execution.process,
           plan: rest,
         };
+        movementPending.value = nextPending;
         movementPlan.value = { plan: rest, reason: null };
+        rememberMovementPending(nextPending);
       } else {
         movementPending.value = null;
         clearMoveTarget();
       }
       props.onBattleChanged?.();
     } catch (exception) {
+      movementPending.value = null;
+      clearMoveTarget();
       actionError.value = messageOf(exception);
     } finally {
+      movingPieceId = null;
+      try {
+        // Промежуточные шаги скрыты от карты: фигура появляется сразу в
+        // конечной точке пачки, а не телепортируется по каждой ступени.
+        await store.fetchPieces(props.sceneId, [plan.pieceId]);
+      } catch {
+        // Позицию догонит следующее событие сцены.
+      }
       actionLoading.value = false;
     }
   }
@@ -1097,6 +1201,8 @@ export function useGameScenePlay(
     selectedPieceId.value = null;
     actionMode.value = 'select';
     clearMoveTarget();
+    movementPending.value = null;
+    movingPieceId = null;
     dragPreview.value = {};
     placingPieceId.value = null;
     pendingPhase.value = null;
@@ -1116,14 +1222,16 @@ export function useGameScenePlay(
     clearMoveTarget();
   });
   // Мост боя приходит позже геометрии и выбора точки: план пересобираем, когда
-  // появились правила, скорость или ОД активного участника.
+  // появились правила, скорость или ОД активного участника. Во время шага и при
+  // сохранённом остатке план не трогаем: маршрут ещё ведёт исполнитель.
   watch(
     () => [props.movementBridge, selectedCombatKey.value] as const,
     () => {
+      if (actionLoading.value || movementPending.value !== null) return;
       const piece = selectedPiece.value;
       const target = moveTarget.value;
       if (piece === null || target === null) return;
-      refreshMovementPlan(piece);
+      refreshMoveRoute(piece, target);
     },
   );
   /**
