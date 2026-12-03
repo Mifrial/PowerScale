@@ -19,6 +19,7 @@ import type { MapViewport } from '@/modules/Roleplay/Map/Dto/MapViewport';
 import type { MapToolMode } from '@/modules/Roleplay/Map/Enum/MapToolMode';
 import type { RibbonEdges, RibbonLayout } from '@/modules/Roleplay/Map/Service/MapRibbonService';
 import type { MapDecorPoint, MapSeedPoint } from '@/modules/Roleplay/Map/Service/MapDecorService';
+import type { MapSeedPass } from '@/modules/Roleplay/Map/Service/MapSeedingPainter';
 import type { MapSpriteAsset } from '@/modules/Roleplay/Map/Dto/MapSpriteAsset';
 import { MAP_CANVAS_CONFIG } from '@/modules/Roleplay/Map/Constant/Canvas/MAP_CANVAS_CONFIG';
 import { MAP_AREA_STROKE } from '@/modules/Roleplay/Map/Constant/Map/MAP_AREA_STROKE';
@@ -121,6 +122,23 @@ let staticViewport: MapViewport | null = null;
 let staticSize: MapSize = { width: 0, height: 0 };
 /** Пауза после последнего движения вида: тогда слой собирается начисто. */
 let settleTimer: ReturnType<typeof setTimeout> | null = null;
+/** Мировой кэш в низком разрешении: закрывает полосу, которую открыл жест. */
+let worldCanvas: HTMLCanvasElement | null = null;
+let worldDirty = true;
+let worldScale = 0;
+/**
+ * Вид и размер кадра для сборки слоя.
+ *
+ * Обычная сборка берёт текущий вид, мировой кэш — свой фиксированный: функций
+ * отрисовки много, и таскать им второй набор параметров дороже, чем подменить
+ * источник на время одного прохода.
+ */
+let viewOverride: MapViewport | null = null;
+let sizeOverride: MapSize | null = null;
+const view = (): MapViewport => viewOverride ?? props.viewport;
+const viewSize = (): MapSize => sizeOverride ?? lastSize;
+/** Запас мира вокруг кэша: даже край карты не открывает беж. */
+const WORLD_CACHE_MARGIN = 160;
 /** Индекс областей по id: без него каждый контур искал себя в списке заново. */
 const areaIndex = new Map<number, MapArea>();
 let areaIndexSource: MapArea[] | null = null;
@@ -434,13 +452,13 @@ interface WorldRect {
 
 /** Видимый прямоугольник мира: по нему отсекаются области и декор. */
 function visibleWorldRect(): WorldRect {
-  const scale = props.viewport.scale || 1;
+  const scale = view().scale || 1;
 
   return {
-    minX: -props.viewport.offsetX / scale,
-    minY: -props.viewport.offsetY / scale,
-    maxX: (lastSize.width - props.viewport.offsetX) / scale,
-    maxY: (lastSize.height - props.viewport.offsetY) / scale,
+    minX: -view().offsetX / scale,
+    minY: -view().offsetY / scale,
+    maxX: (viewSize().width - view().offsetX) / scale,
+    maxY: (viewSize().height - view().offsetY) / scale,
   };
 }
 
@@ -478,6 +496,7 @@ function scheduleDraw(): void {
 /** Помечает статичный слой устаревшим и перерисовывает сцену. */
 function invalidateStatic(): void {
   staticDirty = true;
+  worldDirty = true;
   scheduleDraw();
 }
 
@@ -571,9 +590,9 @@ function draw(timestamp = performance.now()): void {
   context.clearRect(0, 0, width, height);
   if (staticCanvas) {
     if (stale && staticViewport) {
-      // Под старым слоем — свежая подложка: полоска, которую открыл жест,
-      // показывает рельеф, а не бежевую дыру.
-      paintBackdrop(context, width, height);
+      // Под старым кадром — весь мир в низком разрешении: полоса, которую
+      // открыл жест, показывает карту, а не бежевую дыру.
+      drawWorldCache(context, width, height, dpr);
       compositeScaled(context, staticCanvas, staticViewport);
     } else {
       context.drawImage(staticCanvas, 0, 0, width, height);
@@ -724,8 +743,8 @@ function paintBackdrop(context: CanvasRenderingContext2D, width: number, height:
   context.fillRect(0, 0, width, height);
 
   context.save();
-  context.translate(props.viewport.offsetX, props.viewport.offsetY);
-  context.scale(props.viewport.scale, props.viewport.scale);
+  context.translate(view().offsetX, view().offsetY);
+  context.scale(view().scale, view().scale);
   // В просмотре запас за краем мира — рабочий материал редактора, а не карта.
   if (props.clipWorld) {
     context.beginPath();
@@ -749,13 +768,18 @@ function paintStaticLayer(width: number, height: number, dpr: number): void {
   const context = layer.getContext('2d');
   if (!context) return;
 
+  paintScene(context, width, height, dpr);
+}
+
+/** Вся статичная сцена в переданный холст: и экран, и мировой кэш. */
+function paintScene(context: CanvasRenderingContext2D, width: number, height: number, dpr: number): void {
   context.setTransform(dpr, 0, 0, dpr, 0, 0);
   context.clearRect(0, 0, width, height);
   paintBackdrop(context, width, height);
 
   context.save();
-  context.translate(props.viewport.offsetX, props.viewport.offsetY);
-  context.scale(props.viewport.scale, props.viewport.scale);
+  context.translate(view().offsetX, view().offsetY);
+  context.scale(view().scale, view().scale);
   // В просмотре запас за краем мира — рабочий материал редактора, а не карта.
   if (props.clipWorld) {
     context.beginPath();
@@ -764,7 +788,7 @@ function paintStaticLayer(width: number, height: number, dpr: number): void {
   }
 
   const rect = visibleWorldRect();
-  const margin = MAP_AREA_STROKE.maxWidth / (props.viewport.scale || 1);
+  const margin = MAP_AREA_STROKE.maxWidth / (view().scale || 1);
   // Объекты собираются один раз: их пути рисуются после декора, а их полигоны
   // вырезают деревья из декора поверхности.
   const objectEntries = collectAreaEntries('object', rect, margin);
@@ -787,6 +811,69 @@ function paintStaticLayer(width: number, height: number, dpr: number): void {
   context.restore();
 }
 
+/** Низкое разрешение мирового кэша: хватает, чтобы не было пустого края. */
+function worldCacheScale(dpr: number): number {
+  return Math.min(2, Math.max(1, dpr));
+}
+
+/**
+ * Подложка жеста: весь мир в низком разрешении.
+ *
+ * Готовый экранный слой не имеет пикселей за своим краем, поэтому панорама
+ * показывает под ним мировой кэш. Он собирается в мировом масштабе 1× и живёт
+ * до правки карты, а не до сдвига вида.
+ */
+function drawWorldCache(context: CanvasRenderingContext2D, width: number, height: number, dpr: number): void {
+  const cacheScale = worldCacheScale(dpr);
+  if (worldDirty || worldScale !== cacheScale) paintWorldLayer(dpr);
+
+  context.fillStyle = '#ece7db';
+  context.fillRect(0, 0, width, height);
+  if (worldCanvas === null) {
+    paintBackdrop(context, width, height);
+
+    return;
+  }
+
+  const { scale, offsetX, offsetY } = props.viewport;
+  const margin = WORLD_CACHE_MARGIN * scale;
+  context.drawImage(
+    worldCanvas,
+    offsetX - margin,
+    offsetY - margin,
+    worldWidth() * scale + margin * 2,
+    worldHeight() * scale + margin * 2,
+  );
+}
+
+/** Собирает мировой кэш: тот же проход сцены, но в фиксированном виде 1×. */
+function paintWorldLayer(dpr: number): void {
+  if (!rawMap()) {
+    worldCanvas = null;
+    worldDirty = false;
+
+    return;
+  }
+
+  const scale = worldCacheScale(dpr);
+  const width = worldWidth() + WORLD_CACHE_MARGIN * 2;
+  const height = worldHeight() + WORLD_CACHE_MARGIN * 2;
+  worldCanvas = resizeLayer(worldCanvas, width, height, scale);
+  worldScale = scale;
+  worldDirty = false;
+  const context = worldCanvas.getContext('2d');
+  if (!context) return;
+
+  viewOverride = { scale: 1, offsetX: WORLD_CACHE_MARGIN, offsetY: WORLD_CACHE_MARGIN };
+  sizeOverride = { width, height };
+  try {
+    paintScene(context, width, height, scale);
+  } finally {
+    viewOverride = null;
+    sizeOverride = null;
+  }
+}
+
 /**
  * Пунктир мира в редакторе.
  *
@@ -794,7 +881,7 @@ function paintStaticLayer(width: number, height: number, dpr: number): void {
  * обрежется. Рамка показывает, где именно пройдёт край карты.
  */
 function drawWorldFrame(context: CanvasRenderingContext2D): void {
-  const scale = props.viewport.scale || 1;
+  const scale = view().scale || 1;
   context.save();
   context.setLineDash([6 / scale, 4 / scale]);
   context.lineWidth = 1.5 / scale;
@@ -816,7 +903,7 @@ function paintLabelLayer(width: number, height: number, dpr: number): void {
 function drawGrid(context: CanvasRenderingContext2D): void {
   const step = MAP_CANVAS_CONFIG.gridStep;
   context.strokeStyle = 'rgba(60, 60, 60, 0.08)';
-  context.lineWidth = 1 / props.viewport.scale;
+  context.lineWidth = 1 / view().scale;
   context.beginPath();
   for (let x = 0; x <= worldWidth(); x += step) {
     context.moveTo(x, 0);
@@ -854,7 +941,7 @@ function drawAreaEntries(context: CanvasRenderingContext2D, entries: RenderEntry
   const map = rawMap();
   if (!map) return;
   const fillBase = map.fillOpacity;
-  const scale = props.viewport.scale || 1;
+  const scale = view().scale || 1;
   // Одинаково оформленные области рисуются одной пачкой: на 6000 объектах
   // шесть тысяч вызовов fill/stroke стоят сотни миллисекунд. Пачки не
   // сливаются через разные стили, чтобы порядок наложения сохранялся.
@@ -1060,7 +1147,7 @@ function drawDecor(
   const drawings: { area: MapArea; points: MapDecorPoint[] }[] = [];
   const seedings: { path: Path2D; color: string; points: MapSeedPoint[] }[] = [];
   const rect = visibleWorldRect();
-  const margin = 64 / (props.viewport.scale || 1);
+  const margin = 64 / (view().scale || 1);
   // Крона может заходить в кадр из-за края: painter отсекает по размеру
   // спрайта, а этот запас страхует тени у самой кромки.
   const visible = {
@@ -1116,18 +1203,19 @@ function drawDecor(
   target.setTransform(dpr, 0, 0, dpr, 0, 0);
   target.clearRect(0, 0, width, height);
   target.save();
-  target.translate(props.viewport.offsetX, props.viewport.offsetY);
-  target.scale(props.viewport.scale, props.viewport.scale);
+  target.translate(view().offsetX, view().offsetY);
+  target.scale(view().scale, view().scale);
 
   for (const { area, points } of drawings) {
     mapDecorPainter.paint(target, {
       points,
       color: area.color,
-      minSize: 3 / props.viewport.scale,
+      minSize: 3 / view().scale,
     });
   }
 
   // Засев ложится поверх травяной текстуры, но под объекты и штампы.
+  const passes: MapSeedPass[] = [];
   if (seedings.length > 0) {
     // Мягкая кайма: ровный контур полигона иначе читается как ножницы.
     target.save();
@@ -1147,19 +1235,33 @@ function drawDecor(
 
       return image === null ? null : { publicId: asset.publicId, image, meta: asset.meta };
     };
+    const pixelScale = view().scale * dpr;
     for (const { points } of seedings) {
-      mapSeedingPainter.paint(target, {
-        points,
-        spriteOf,
-        onImageLoad: invalidateStatic,
-        visible,
-        pixelScale: props.viewport.scale * dpr,
-      });
+      passes.push(
+        mapSeedingPainter.prepare({
+          points,
+          spriteOf,
+          onImageLoad: invalidateStatic,
+          visible,
+          pixelScale,
+        }),
+      );
     }
   }
 
   target.restore();
   if (layer === 'surface') eraseDecorMask(target, blockers);
+
+  // Тени — после маски: дом не должен резать мягкую тень по своему контуру.
+  // Кроны идут следом, поэтому тень лежит на земле, а не на дальней кроне.
+  if (passes.length > 0) {
+    target.save();
+    target.translate(view().offsetX, view().offsetY);
+    target.scale(view().scale, view().scale);
+    for (const pass of passes) pass.shadows(target);
+    for (const pass of passes) pass.trees(target);
+    target.restore();
+  }
 
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
@@ -1221,8 +1323,8 @@ function eraseDecorMask(context: CanvasRenderingContext2D, blockers: DecorBlocke
   if (mask.length === 0) return;
 
   context.save();
-  context.translate(props.viewport.offsetX, props.viewport.offsetY);
-  context.scale(props.viewport.scale, props.viewport.scale);
+  context.translate(view().offsetX, view().offsetY);
+  context.scale(view().scale, view().scale);
   context.globalCompositeOperation = 'destination-out';
   context.fillStyle = '#000';
   const maskPath = new Path2D();
@@ -1622,7 +1724,7 @@ function tracePolygon(context: CanvasRenderingContext2D, points: MapPoint[]): vo
 
 /** Обводка только берегов; торцевые сечения не рисуются. */
 function drawLineEdges(context: CanvasRenderingContext2D, layout: RibbonLayout): void {
-  context.lineWidth = MAP_CANVAS_CONFIG.lineStrokeWidth / props.viewport.scale;
+  context.lineWidth = MAP_CANVAS_CONFIG.lineStrokeWidth / view().scale;
   context.lineJoin = 'round';
   context.lineCap = 'round';
   for (const run of layout.runs) {
@@ -1680,7 +1782,7 @@ function drawRoute(context: CanvasRenderingContext2D): void {
   if (!props.route || props.route.points.length < 2) return;
   const simplified = mapGeometryService.simplifyPath(props.route.points, routeTolerance(props.route.points));
   const smooth = mapGeometryService.smoothPath(simplified);
-  drawPolyline(context, smooth, '#d81b60', MAP_CANVAS_CONFIG.routeWidth / props.viewport.scale);
+  drawPolyline(context, smooth, '#d81b60', MAP_CANVAS_CONFIG.routeWidth / view().scale);
 }
 
 /** Допуск упрощения по медианному шагу точек сетки. */
@@ -2450,6 +2552,8 @@ function unmount(): void {
   stopFlow();
   resizeObserver?.disconnect();
   resizeObserver = null;
+  worldCanvas = null;
+  worldDirty = true;
   if (settleTimer !== null) {
     clearTimeout(settleTimer);
     settleTimer = null;

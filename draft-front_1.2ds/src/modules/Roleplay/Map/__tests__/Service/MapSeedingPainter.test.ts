@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { MapSeedPoint } from '@/modules/Roleplay/Map/Service/MapDecorService';
 import { MapSeedingPainter } from '@/modules/Roleplay/Map/Service/MapSeedingPainter';
 import type { IMapSpriteAnchors } from '@/modules/Roleplay/Map/Service/MapSpriteAnchorService';
@@ -15,15 +15,40 @@ function contextRecorder() {
     fill: vi.fn(),
     drawImage: vi.fn(),
     fillStyle: '',
+    globalAlpha: 1,
   };
 }
 
 function point(overrides: Partial<MapSeedPoint> = {}): MapSeedPoint {
-  return { x: 10, y: 20, code: 'tree.broadleaf-01', size: 1, angle: 0, edge: true, ...overrides };
+  return { x: 10, y: 20, code: 'tree.broadleaf-01', size: 1, edge: true, ...overrides };
 }
 
+let originalGetContext: typeof HTMLCanvasElement.prototype.getContext;
+
+beforeAll(() => {
+  // jsdom не умеет canvas: мягкая тень собирается в offscreen-спрайт.
+  originalGetContext = HTMLCanvasElement.prototype.getContext;
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    writable: true,
+    value: () => ({
+      createRadialGradient: () => ({ addColorStop: vi.fn() }),
+      fillRect: vi.fn(),
+      fillStyle: '',
+    }),
+  });
+});
+
+afterAll(() => {
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    writable: true,
+    value: originalGetContext,
+  });
+});
+
 describe('MapSeedingPainter', () => {
-  it('сажает видимое основание в точку и тень ставит под ствол', () => {
+  it('сажает видимое основание в точку и мягкую тень ставит под ствол', () => {
     const context = contextRecorder();
     const image = { naturalWidth: 100, naturalHeight: 200 } as HTMLImageElement;
     const anchors: IMapSpriteAnchors = {
@@ -37,8 +62,9 @@ describe('MapSeedingPainter', () => {
       onImageLoad: vi.fn(),
     });
 
-    expect(context.drawImage).toHaveBeenCalledWith(image, -15, -70, 50, 100);
-    expect(context.ellipse).toHaveBeenCalledWith(10, 20, 17, 4.5, 0, 0, Math.PI * 2);
+    // Тень — спрайт мягкой тени, растянутый под эллипс (радиусы 17 и 4.5).
+    expect(context.drawImage).toHaveBeenNthCalledWith(1, expect.any(HTMLCanvasElement), -7, 15.5, 34, 9);
+    expect(context.drawImage).toHaveBeenNthCalledWith(2, image, -15, -70, 50, 100);
   });
 
   it('сдвигает тень к центру ствола, а не картинки', () => {
@@ -55,10 +81,10 @@ describe('MapSeedingPainter', () => {
       onImageLoad: vi.fn(),
     });
 
-    expect(context.ellipse).toHaveBeenCalledWith(-2.5, 20, 17, 4.5, 0, 0, Math.PI * 2);
+    expect(context.drawImage).toHaveBeenNthCalledWith(1, expect.any(HTMLCanvasElement), -19.5, 15.5, 34, 9);
   });
 
-  it('внутри массива тень слабее, но остаётся: чаща должна темнеть', () => {
+  it('внутри массива отдельной тени нет: глубину дают крон и заливка', () => {
     const context = contextRecorder();
     const painter = new MapSeedingPainter({
       of: () => ({ width: 100, height: 200, bottomInset: 0, baseX: 50 }),
@@ -74,9 +100,7 @@ describe('MapSeedingPainter', () => {
       onImageLoad: vi.fn(),
     });
 
-    expect(context.ellipse).toHaveBeenCalled();
-    expect(context.fillStyle).toBe('rgba(40, 30, 20, 0.1)');
-    expect(context.drawImage).toHaveBeenCalled();
+    expect(context.drawImage).toHaveBeenCalledTimes(1);
   });
 
   it('не рисует деревья за видимой частью мира', () => {
@@ -96,7 +120,6 @@ describe('MapSeedingPainter', () => {
       visible: { minX: 100, minY: 100, maxX: 200, maxY: 200 },
     });
 
-    expect(context.ellipse).not.toHaveBeenCalled();
     expect(context.drawImage).not.toHaveBeenCalled();
   });
 });

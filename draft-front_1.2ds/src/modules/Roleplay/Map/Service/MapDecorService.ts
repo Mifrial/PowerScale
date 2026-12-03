@@ -38,9 +38,7 @@ export interface MapSeedPoint {
   code: string;
   /** Множитель размера относительно `meta.size`. */
   size: number;
-  /** Лёгкий поворот, радианы: применяется только на крупном плане. */
-  angle: number;
-  /** Точка у края полигона: контактная тень плотнее, внутри массива слабее. */
+  /** Точка у края полигона: только ей нужна контактная тень на открытом грунте. */
   edge: boolean;
 }
 
@@ -216,10 +214,6 @@ export class MapDecorService {
         y: cell.y,
         code,
         size: (options.scaleMin + random() * (options.scaleMax - options.scaleMin)) / 100,
-        // Лёгкий наклон убирает ощущение клонированных спрайтов, но не
-        // разворачивает запечённый свет. На общем плане painter его не крутит:
-        // там дерево меньше пары десятков пикселей.
-        angle: (random() - 0.5) * 0.12,
         edge: this.nearEdge(cell, path, options.edge),
       });
     }

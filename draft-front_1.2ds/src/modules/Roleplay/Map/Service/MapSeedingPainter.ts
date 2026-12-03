@@ -33,6 +33,18 @@ export interface MapSeedPaintOptions {
   pixelScale?: number;
 }
 
+/**
+ * Готовый набор к отрисовке: тени и кроны раздельно.
+ *
+ * Тени обязаны лечь после вырезания домов и до крон, поэтому painter не рисует
+ * всё одной функцией, а отдаёт два прохода. Раскладка при этом считается один
+ * раз: `MapCanvas` держит проход между маской и кронами.
+ */
+export interface MapSeedPass {
+  shadows(context: CanvasRenderingContext2D): void;
+  trees(context: CanvasRenderingContext2D): void;
+}
+
 /** Дерево, готовое к рисованию: размеры посчитаны один раз на кадр. */
 interface SeedDraw {
   point: MapSeedPoint;
@@ -44,17 +56,18 @@ interface SeedDraw {
   bottomInset: number;
   /** Сдвиг центра ствола от центра картинки. */
   baseShift: number;
-  /** Крутить ли спрайт: на мелком плане наклон не виден, а стоит дорого. */
-  rotate: boolean;
 }
+
+/** Мягкая тень рисуется спрайтом: эллипс из одной path режется маской слоя. */
+const SHADOW_SPRITE_SIZE = 64;
 
 /**
  * Рисует производный лес области.
  *
  * Засев не хранится штампами: точки считаются из настроек области, поэтому
- * painter только раскладывает готовые точки по глубине. Тени идут отдельным
- * проходом: так они лежат на земле, а не ложатся пятнами на кроны дальних
- * деревьев. В чаще тень слабее, у открытого края — обычная.
+ * painter только раскладывает готовые точки по глубине. Тень — мягкий спрайт
+ * у деревьев открытого края; в чаще темноту дают заливка области и плотность
+ * крон, а не наложение тысяч пятен.
  */
 export class MapSeedingPainter {
   /** Порядок по Y не зависит от вида: сортируем один раз на набор точек. */
@@ -63,12 +76,20 @@ export class MapSeedingPainter {
   /** Уменьшенные копии спрайтов по коду и высоте: ключ — `publicId:height`. */
   private readonly thumbs = new Map<string, HTMLCanvasElement>();
 
+  /** Готовая мягкая тень: одна картинка на все деревья. */
+  private shadowSprite: HTMLCanvasElement | null | undefined;
+
   constructor(private readonly anchors: IMapSpriteAnchors = new MapSpriteAnchorService()) {}
 
-  /** Рисует точки от дальних к ближним по Y. */
+  /** Рисует точки от дальних к ближним: тени, затем кроны. */
   paint(context: CanvasRenderingContext2D, options: MapSeedPaintOptions): void {
-    if (options.points.length === 0) return;
+    const pass = this.prepare(options);
+    pass.shadows(context);
+    pass.trees(context);
+  }
 
+  /** Считает раскладку кадра; рисовать её можно после маски блокеров. */
+  prepare(options: MapSeedPaintOptions): MapSeedPass {
     const draws: SeedDraw[] = [];
     for (const point of this.orderedOf(options.points)) {
       const sprite = options.spriteOf(point.code, options.onImageLoad);
@@ -90,20 +111,15 @@ export class MapSeedingPainter {
         // Прозрачное поле снизу не должно поднимать дерево над тенью.
         bottomInset: (anchor.bottomInset / naturalHeight) * height,
         baseShift: (anchor.baseX / naturalWidth - 0.5) * width,
-        // До ~96 экранных px поворот на 3° не читается, а save/rotate/restore
-        // на каждом дереве — читается очень хорошо по времени кадра.
-        rotate: height * (options.pixelScale ?? 0) >= 96,
       });
     }
-    if (draws.length === 0) return;
 
-    // Тени на землю: отдельный проход до крон. Иначе тень ближнего дерева
-    // попадает на крону дальнего и читается как грязное пятно. Одинаковые
-    // по плотности тени собираются в один путь: шесть тысяч отдельных fill
-    // на кадр — это лишние миллисекунды без пользы для картинки.
-    this.paintShadows(context, draws, false);
-    this.paintShadows(context, draws, true);
-    for (const draw of draws) this.paintTree(context, draw);
+    return {
+      shadows: (context) => this.paintShadows(context, draws),
+      trees: (context) => {
+        for (const draw of draws) this.paintTree(context, draw);
+      },
+    };
   }
 
   /** Кэш порядка по Y: новый набор после правки засева сортируется один раз. */
@@ -161,56 +177,67 @@ export class MapSeedingPainter {
   }
 
   /**
-   * Контактные тени одной плотности: у края плотнее, внутри массива слабее.
+   * Мягкая тень открытого края.
    *
-   * @param edge true — плотная тень открытого края, false — слабая в чаще.
+   * Спрайт с радиальным градиентом растягивается под эллипс дерева. В отличие
+   * от общей `Path2D`, такая тень не режется маской слоя и не даёт ступенек на
+   * разном масштабе. Внутри массива отдельной тени нет: чаща получает глубину
+   * от заливки области и плотности крон.
    */
-  private paintShadows(context: CanvasRenderingContext2D, draws: SeedDraw[], edge: boolean): void {
-    const batch = draws.filter((draw) => draw.point.edge === edge);
-    if (batch.length === 0) return;
+  private paintShadows(context: CanvasRenderingContext2D, draws: SeedDraw[]): void {
+    const sprite = this.shadowSpriteOf();
+    if (sprite === null) return;
 
+    const radiusX = MAP_SYMBOL_SHADOW.radiusX;
+    const radiusY = MAP_SYMBOL_SHADOW.radiusY;
+    const offsetY = MAP_SYMBOL_SHADOW.offsetY;
     context.save();
-    context.fillStyle = `rgba(40, 30, 20, ${edge ? MAP_SYMBOL_SHADOW.alpha : MAP_SYMBOL_SHADOW.interiorAlpha})`;
-    context.beginPath();
-    for (const draw of batch) {
-      context.ellipse(
-        draw.point.x + draw.baseShift,
-        draw.point.y + MAP_SYMBOL_SHADOW.offsetY,
-        draw.width * MAP_SYMBOL_SHADOW.radiusX,
-        draw.width * MAP_SYMBOL_SHADOW.radiusY,
-        0,
-        0,
-        Math.PI * 2,
-      );
+    context.globalAlpha = MAP_SYMBOL_SHADOW.alpha;
+    for (const draw of draws) {
+      if (!draw.point.edge) continue;
+      const rx = draw.width * radiusX;
+      const ry = draw.width * radiusY;
+      context.drawImage(sprite, draw.point.x + draw.baseShift - rx, draw.point.y + offsetY - ry, rx * 2, ry * 2);
     }
-    context.fill();
     context.restore();
   }
 
-  /**
-   * Крона; основание спрайта стоит в точке.
-   *
-   * На общем плане дерево занимает считанные пиксели: наклон в нём не виден,
-   * а save/rotate/restore на тысячи деревьев дороже пользы. Крупный план
-   * крутит спрайт, там точек в кадре немного.
-   */
-  private paintTree(context: CanvasRenderingContext2D, draw: SeedDraw): void {
-    if (!draw.rotate || draw.point.angle === 0) {
-      context.drawImage(
-        draw.source,
-        draw.point.x - draw.width / 2,
-        draw.point.y - draw.height + draw.bottomInset,
-        draw.width,
-        draw.height,
-      );
+  /** Спрайт мягкой тени: центр плотный, к краю альфа сходит на нет. */
+  private shadowSpriteOf(): HTMLCanvasElement | null {
+    if (this.shadowSprite !== undefined) return this.shadowSprite;
 
-      return;
+    const size = SHADOW_SPRITE_SIZE;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d');
+    if (context === null) {
+      this.shadowSprite = null;
+
+      return null;
     }
 
-    context.save();
-    context.translate(draw.point.x, draw.point.y);
-    context.rotate(draw.point.angle);
-    context.drawImage(draw.source, -draw.width / 2, -draw.height + draw.bottomInset, draw.width, draw.height);
-    context.restore();
+    const center = size / 2;
+    const gradient = context.createRadialGradient(center, center, 0, center, center, center);
+    gradient.addColorStop(0, 'rgba(40, 30, 20, 1)');
+    gradient.addColorStop(0.45, 'rgba(40, 30, 20, 0.72)');
+    gradient.addColorStop(0.8, 'rgba(40, 30, 20, 0.22)');
+    gradient.addColorStop(1, 'rgba(40, 30, 20, 0)');
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, size, size);
+    this.shadowSprite = canvas;
+
+    return canvas;
+  }
+
+  /** Крона; основание спрайта стоит в точке. */
+  private paintTree(context: CanvasRenderingContext2D, draw: SeedDraw): void {
+    context.drawImage(
+      draw.source,
+      draw.point.x - draw.width / 2,
+      draw.point.y - draw.height + draw.bottomInset,
+      draw.width,
+      draw.height,
+    );
   }
 }
