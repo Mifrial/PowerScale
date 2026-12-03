@@ -11,8 +11,9 @@ import { ref, type Ref } from 'vue';
 
 /** Числовой бой PHP для команд P4. */
 export class GamePhpBattleContext {
+  private readonly battleVersionRef = ref(1);
+
   battleId: number | null = null;
-  battleVersion = 1;
   sheetVersionByKey: Record<string, number> = {};
   lastDebt = false;
   lastOrder: GameInitiativeOrderEntry[] | null = null;
@@ -26,6 +27,20 @@ export class GamePhpBattleContext {
   /** Незавершённая цепь после каста или доплаты долга. */
   pendingChain: Ref<{ chain: GamePhpSpellChain; castId: string; version: number } | null> = ref(null);
   battleMarks: GamePhpBattleMark[] = [];
+
+  /**
+   * Версия боя для команд.
+   *
+   * Реактивная: мост движения — `computed`, и без зависимости от версии он
+   * остаётся с устаревшим числом после серии шагов и закрытия процесса.
+   */
+  get battleVersion(): number {
+    return this.battleVersionRef.value;
+  }
+
+  set battleVersion(version: number) {
+    this.battleVersionRef.value = version;
+  }
 
   rememberBattle(battleId: number, version: number): void {
     this.battleId = battleId;
