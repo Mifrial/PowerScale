@@ -1,7 +1,8 @@
 /** Оформление маркеров шагов маршрута на карте. */
 export const SCENE_WAYPOINT = {
-  radiusPx: 10,
-  fontSize: 11,
+  /** Радиус кружка: в нём помещается «2 ОД», а не только номер шага. */
+  radiusPx: 14,
+  fontSize: 9,
   fill: 0x2563eb,
   turnEndFill: 0xf59e0b,
   beyondTurnFill: 0x64748b,

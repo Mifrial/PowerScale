@@ -11,6 +11,8 @@ export interface SceneWaypoint {
   level: number;
   /** Номер шага по порядку. */
   index: number;
+  /** Сколько ОД стоит шаг: пишется в кружке маршрута. */
+  odCost: number;
   /** Подсказка: «3 · Бег · 1 ОД · 2 шага». */
   label: string;
   state: SceneWaypointState;

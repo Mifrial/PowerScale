@@ -2058,7 +2058,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
         .stroke({ color: SCENE_WAYPOINT.stroke, width: SCENE_WAYPOINT.strokeWidth / zoom, alpha: 0.9 });
 
       const text = new Text({
-        text: String(waypoint.index),
+        text: `${waypoint.odCost} ОД`,
         style: {
           fontFamily: 'Arial, sans-serif',
           fontSize: SCENE_WAYPOINT.fontSize,
