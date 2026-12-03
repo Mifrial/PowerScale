@@ -71,6 +71,36 @@ final class GameSceneEnclosureRepository
     }
 
     /**
+     * Вложения сцены.
+     *
+     * @param int $sceneId Сцена.
+     *
+     * @return array<int, GameSceneEnclosureRecord> Вложения.
+     *
+     * @throws GameInvalidException Если выборка недопустима.
+     */
+    public function findByScene(int $sceneId): array
+    {
+        $listResult = $this->errors->list(
+            $this->enclosureRecords,
+            ListQuery::fromOptions([
+                'filter' => ['=scene_id' => $sceneId],
+                'sort' => ['sort_order' => 'asc', 'id' => 'asc'],
+                'limit' => 10000,
+                'offset' => 0,
+                'countTotal' => false,
+            ]),
+            'Game scene enclosure query is invalid',
+        );
+        $records = [];
+        foreach ($listResult->rows() as $row) {
+            $records[] = GameSceneEnclosureRecord::fromNormalized($row);
+        }
+
+        return $records;
+    }
+
+    /**
      * Вставляет вложение.
      *
      * @param int $sceneId Сцена.

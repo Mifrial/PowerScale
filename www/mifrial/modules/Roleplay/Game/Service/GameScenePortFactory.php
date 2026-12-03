@@ -596,6 +596,7 @@ final class GameScenePortFactory
             $this->boardRepository($gateway),
             $this->elementRepository($gateway),
             $this->pieceRepository($gateway),
+            $this->enclosureRepository($gateway),
             $geometry,
             new GameSceneSurfaceResolver($geometry),
         );

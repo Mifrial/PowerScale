@@ -19,6 +19,8 @@ interface SceneMovementRun {
   units: number;
   start: ScenePoint;
   end: ScenePoint;
+  /** Поле, в координатах которого задан участок. */
+  boardId: number;
   /** Направление участка в градусах 0..360. */
   heading: number;
   /** Позиция начала участка от начала маршрута. */
@@ -91,7 +93,7 @@ export class GameSceneMovementPlannerService {
     const segments = this.segments(request);
     if (segments === null) return this.fail('transition');
     const geometry = this.routeGeometry(segments);
-    const runs = this.runs(geometry.points);
+    const runs = this.runs(geometry.points, geometry.boards);
     if (runs.length === 0) return this.fail('no_route');
 
     let cursor = 0;
@@ -296,7 +298,12 @@ export class GameSceneMovementPlannerService {
       const prefixFirst = entryNode.first >= 0 ? entryNode.first : 0;
       const fromPoint = this.pointAt(runs, runAt, total, position);
       const distanceAt = (advance: number): number => {
-        const point = this.pointAt(runs, runAt, total, position + advance);
+        const nextPosition = position + advance;
+        // Шаг заканчивается стыком полей: координаты новой точки лежат в
+        // других осях, поэтому длину берём из пройденных единиц старого поля.
+        if (this.boardAt(runs, runAt, total, nextPosition) !== run.boardId) return advance;
+
+        const point = this.pointAt(runs, runAt, total, nextPosition);
 
         return Math.round(Math.hypot(point[0] - fromPoint[0], point[1] - fromPoint[1]));
       };
@@ -433,10 +440,10 @@ export class GameSceneMovementPlannerService {
       if (action.option.kind === 'movement') {
         position += action.advance;
         const point = this.pointAt(runs, runAt, total, position);
-        distanceUnits = Math.round(Math.hypot(point[0] - from.x, point[1] - from.y));
+        distanceUnits = action.distance;
         if (distanceUnits < action.option.minUnits || distanceUnits > action.option.maxUnits) return null;
         to = {
-          boardId: pose.boardId,
+          boardId: this.boardAt(runs, runAt, total, position),
           x: point[0],
           y: point[1],
           surfaceLevel: levelAt[Math.min(position, total)],
@@ -527,7 +534,7 @@ export class GameSceneMovementPlannerService {
     return result;
   }
 
-  /** Участки маршрута без переходов между полями. */
+  /** Участки маршрута: уровни и переходы между полями. */
   private segments(request: SceneMovementPlanRequest): SceneNavSegment[] | null {
     const segments =
       request.route.segments.length > 0
@@ -545,12 +552,12 @@ export class GameSceneMovementPlannerService {
     if (segments.length === 0) return null;
 
     const first = segments[0];
-    // Одно поле — обязательное условие: смена поля идёт через парную площадку
-    // и появится отдельным срезом. Смена уровня внутри поля допустима только
-    // шагом: `climb`/`drop` требуют действия подъёма, его пока нет.
+    // Стартовый участок обязан совпасть с фигурой. Смена поля допустима
+    // только через парную площадку: маршрут по полям строит `SceneRouteService`,
+    // а планировщик лишь раскладывает его на действия. Смена уровня внутри
+    // поля — только шагом: `climb`/`drop` требуют действия подъёма.
     if (first.boardId !== request.pose.boardId || first.level !== request.pose.surfaceLevel) return null;
     for (const segment of segments) {
-      if (segment.boardId !== first.boardId) return null;
       if (segment.transition !== null && segment.transition.type !== 'walk') return null;
     }
 
@@ -558,19 +565,22 @@ export class GameSceneMovementPlannerService {
   }
 
   /**
-   * Полилиния маршрута и границы уровней.
+   * Полилиния маршрута, поля и границы уровней.
    *
-   * Точки склеиваются, но граница уровня запоминается отдельно: смена уровня
-   * не разрывает действие, а лишь меняет поверхность, на которой оно
-   * заканчивается.
+   * Точки склеиваются, но граница уровня и смена поля запоминаются отдельно:
+   * смена уровня не разрывает действие, а стык полей — одна точка мира с
+   * нулевой длиной. Координаты стыка разные: каждое поле живёт в своих осях.
    */
   private routeGeometry(segments: readonly SceneNavSegment[]): {
     points: ScenePoint[];
-    breakpoints: { position: number; level: number }[];
+    boards: number[];
+    breakpoints: { position: number; level: number; boardId: number }[];
   } {
     const points: ScenePoint[] = [];
-    const breakpoints: { position: number; level: number }[] = [];
+    const boards: number[] = [];
+    const breakpoints: { position: number; level: number; boardId: number }[] = [];
     let distance = 0;
+    let boardId = segments[0]?.boardId ?? 0;
     for (const segment of segments) {
       const first = segment.points[0];
       if (first === undefined) continue;
@@ -578,14 +588,22 @@ export class GameSceneMovementPlannerService {
       const last = points[points.length - 1];
       if (last === undefined) {
         points.push(first);
+        boards.push(segment.boardId);
+      } else if (segment.boardId !== boardId) {
+        // Стык полей: точка нового поля встаёт сразу за точкой старого, но
+        // длина между ними нулевая — это одна точка мира.
+        points.push(first);
+        boards.push(segment.boardId);
       } else {
         const gap = Math.hypot(first[0] - last[0], first[1] - last[1]);
         if (gap > 1e-6) {
           points.push(first);
+          boards.push(segment.boardId);
           distance += gap;
         }
       }
-      breakpoints.push({ position: Math.round(distance), level: segment.level });
+      boardId = segment.boardId;
+      breakpoints.push({ position: Math.round(distance), level: segment.level, boardId: segment.boardId });
 
       for (let index = 1; index < segment.points.length; index += 1) {
         const point = segment.points[index];
@@ -593,11 +611,12 @@ export class GameSceneMovementPlannerService {
         const gap = Math.hypot(point[0] - previous[0], point[1] - previous[1]);
         if (gap <= 1e-6) continue;
         points.push(point);
+        boards.push(segment.boardId);
         distance += gap;
       }
     }
 
-    return { points, breakpoints };
+    return { points, boards, breakpoints };
   }
 
   /** Уровень поверхности на каждой целой позиции маршрута. */
@@ -623,21 +642,33 @@ export class GameSceneMovementPlannerService {
    * участков, поэтому сумма целых длин совпадает с длиной маршрута без
    * накопления ошибки.
    */
-  private runs(points: readonly ScenePoint[]): SceneMovementRun[] {
+  private runs(points: readonly ScenePoint[], boards: readonly number[]): SceneMovementRun[] {
     if (points.length < 2) return [];
 
     const cumulative: number[] = [0];
     for (let index = 1; index < points.length; index += 1) {
       const previous = points[index - 1];
       const point = points[index];
-      cumulative.push(cumulative[index - 1] + Math.hypot(point[0] - previous[0], point[1] - previous[1]));
+      // Стык полей — одна точка мира: координаты разные, длина нулевая.
+      const gap = boards[index] === boards[index - 1] ? Math.hypot(point[0] - previous[0], point[1] - previous[1]) : 0;
+      cumulative.push(cumulative[index - 1] + gap);
     }
 
     const runs: SceneMovementRun[] = [];
     let startIndex = 0;
     for (let index = 1; index < points.length; index += 1) {
       const last = index === points.length - 1;
-      if (!last && this.collinear(points[startIndex], points[index], points[index + 1])) continue;
+      const boardId = boards[startIndex];
+      // Стык полей рвёт участок даже у коллинеарных в своих осях точек:
+      // координаты соседних полей несравнимы.
+      if (
+        !last &&
+        boards[index] === boardId &&
+        boards[index + 1] === boardId &&
+        this.collinear(points[startIndex], points[index], points[index + 1])
+      ) {
+        continue;
+      }
 
       const start = points[startIndex];
       const end = points[index];
@@ -649,6 +680,7 @@ export class GameSceneMovementPlannerService {
           units,
           start,
           end,
+          boardId,
           heading: this.angle(end[0] - start[0], end[1] - start[1]),
           startUnit: 0,
         });
@@ -699,6 +731,18 @@ export class GameSceneMovementPlannerService {
       Math.round(run.start[0] + (run.dx / run.units) * offset),
       Math.round(run.start[1] + (run.dy / run.units) * offset),
     ];
+  }
+
+  /**
+   * Поле маршрута по целой позиции.
+   *
+   * Стык полей имеет нулевую длину: позиция стыка уже принадлежит новому
+   * полю, поэтому шаг, кончающийся на площадке, объявляет новое поле.
+   */
+  private boardAt(runs: readonly SceneMovementRun[], runAt: Int32Array, total: number, position: number): number {
+    if (position >= total) return runs[runs.length - 1].boardId;
+
+    return runs[runAt[position]].boardId;
   }
 
   /** Углы взгляда, между которыми выбирает поиск. */

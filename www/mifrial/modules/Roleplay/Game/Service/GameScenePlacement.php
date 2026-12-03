@@ -7,11 +7,13 @@ namespace Mifrial\Roleplay\Game\Service;
 use Mifrial\Roleplay\Game\Dto\GamePieceRecord;
 use Mifrial\Roleplay\Game\Dto\GameSceneBoardRecord;
 use Mifrial\Roleplay\Game\Dto\GameSceneElementRecord;
+use Mifrial\Roleplay\Game\Dto\GameSceneEnclosureRecord;
 use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneBoardRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneElementRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneEnclosureRepository;
 use Mifrial\Roleplay\Scene\Service\SceneGeometry;
 
 /**
@@ -34,6 +36,7 @@ final class GameScenePlacement
      * @param GameSceneBoardRepository $boards Поля сцены.
      * @param GameSceneElementRepository $elements Элементы сцены.
      * @param GamePieceRepository $pieces Фигуры сцены.
+     * @param GameSceneEnclosureRepository $enclosures Вложения полей.
      * @param SceneGeometry $geometry Плоская геометрия.
      * @param GameSceneSurfaceResolver $surfaces Уровни поверхностей.
      *
@@ -43,6 +46,7 @@ final class GameScenePlacement
         private readonly GameSceneBoardRepository $boards,
         private readonly GameSceneElementRepository $elements,
         private readonly GamePieceRepository $pieces,
+        private readonly GameSceneEnclosureRepository $enclosures,
         private readonly SceneGeometry $geometry,
         private readonly GameSceneSurfaceResolver $surfaces,
     ) {
@@ -218,6 +222,265 @@ final class GameScenePlacement
         if ($conflict !== null) {
             throw new GameInvalidException($this->conflictMessage($conflict));
         }
+    }
+
+    /**
+     * Точка выхода на исходном поле для перехода через парную площадку.
+     *
+     * Пара — площадки соседних полей с обратными `target_board_id`: точка
+     * стыка лежит на обеих. Клиент присылает её в осях целевого поля; на
+     * исходном поле она получается через преобразования этажей.
+     *
+     * @param GameSceneRecord $scene Сцена.
+     * @param int $fromBoardId Исходное поле.
+     * @param int $toBoardId Целевое поле.
+     * @param int $toX Цель в осях целевого поля.
+     * @param int $toY Цель в осях целевого поля.
+     *
+     * @return array{x: int, y: int}|null Точка стыка на исходном поле или null.
+     */
+    public function portalExit(
+        GameSceneRecord $scene,
+        int $fromBoardId,
+        int $toBoardId,
+        int $toX,
+        int $toY,
+    ): ?array {
+        if ($fromBoardId === $toBoardId) {
+            return null;
+        }
+
+        $tolerance = max(2, intdiv($scene->getResolution(), 32));
+        $target = $this->landingAt(
+            $this->elements->findByBoardIds([$toBoardId]),
+            $fromBoardId,
+            $toX,
+            $toY,
+            $tolerance,
+        );
+        if ($target === null) {
+            return null;
+        }
+
+        $boards = $this->boards->findByScene($scene->getId());
+        $enclosures = $this->enclosures->findByScene($scene->getId());
+        $world = $this->toRoot(
+            $this->floorTransform($boards, $enclosures, $toBoardId),
+            (float) $toX,
+            (float) $toY,
+        );
+        $exit = $this->toLocal(
+            $this->floorTransform($boards, $enclosures, $fromBoardId),
+            $world[0],
+            $world[1],
+        );
+        $exitX = (int) round($exit[0]);
+        $exitY = (int) round($exit[1]);
+
+        $source = $this->landingAt(
+            $this->elements->findByBoardIds([$fromBoardId]),
+            $toBoardId,
+            $exitX,
+            $exitY,
+            $tolerance,
+        );
+        if ($source === null) {
+            return null;
+        }
+
+        return ['x' => $exitX, 'y' => $exitY];
+    }
+
+    /**
+     * Площадка перехода на поле, ведущая на заданное поле и накрывающая точку.
+     *
+     * @param array<int, GameSceneElementRecord> $elements Элементы поля.
+     * @param int $targetBoardId Куда ведёт площадка.
+     * @param int $x Координата.
+     * @param int $y Координата.
+     * @param int $tolerance Допуск касания, единицы сцены.
+     *
+     * @return GameSceneElementRecord|null Площадка или null.
+     */
+    private function landingAt(
+        array $elements,
+        int $targetBoardId,
+        int $x,
+        int $y,
+        int $tolerance,
+    ): ?GameSceneElementRecord {
+        foreach ($elements as $element) {
+            if ($element->getKind() !== 'opening' || $element->getTargetBoardId() !== $targetBoardId) {
+                continue;
+            }
+
+            if ($this->geometry->circleTouches($element->getShape(), $x, $y, $tolerance)) {
+                return $element;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Преобразование поля в мир корня по цепочке вложений.
+     *
+     * @param array<int, GameSceneBoardRecord> $boards Поля сцены.
+     * @param array<int, GameSceneEnclosureRecord> $enclosures Вложения.
+     * @param int $boardId Поле.
+     * @param array<int, int> $seen Уже пройденные поля.
+     *
+     * @return array{x: float, y: float, scaleX: float, scaleY: float} Преобразование.
+     */
+    private function floorTransform(array $boards, array $enclosures, int $boardId, array $seen = []): array
+    {
+        $identity = ['x' => 0.0, 'y' => 0.0, 'scaleX' => 1.0, 'scaleY' => 1.0];
+        if (in_array($boardId, $seen, true)) {
+            return $identity;
+        }
+
+        $seen[] = $boardId;
+        $enclosure = null;
+        foreach ($enclosures as $item) {
+            if ($item->getChildBoardId() === $boardId) {
+                $enclosure = $item;
+                break;
+            }
+        }
+
+        if ($enclosure === null) {
+            return $identity;
+        }
+
+        $parent = null;
+        $board = null;
+        foreach ($boards as $item) {
+            if ($item->getId() === $enclosure->getParentBoardId()) {
+                $parent = $item;
+            }
+
+            if ($item->getId() === $boardId) {
+                $board = $item;
+            }
+        }
+
+        if ($parent === null || $board === null) {
+            return $identity;
+        }
+
+        $footprint = $this->footprintRect($enclosure->getFootprint());
+        if ($footprint === null || $footprint['width'] <= 0 || $footprint['height'] <= 0) {
+            return $identity;
+        }
+
+        $parentTransform = $this->floorTransform($boards, $enclosures, $parent->getId(), $seen);
+        $scaleX = ($footprint['width'] / max(1, $board->getBoundWidth())) * $parentTransform['scaleX'];
+        $scaleY = ($footprint['height'] / max(1, $board->getBoundHeight())) * $parentTransform['scaleY'];
+
+        return [
+            'x' => $parentTransform['x'] + $footprint['x'] * $parentTransform['scaleX'],
+            'y' => $parentTransform['y'] + $footprint['y'] * $parentTransform['scaleY'],
+            'scaleX' => $scaleX,
+            'scaleY' => $scaleY,
+        ];
+    }
+
+    /**
+     * Габарит пятна вложения.
+     *
+     * @param array<string|int, mixed> $shape Контур вложения.
+     *
+     * @return array{x: float, y: float, width: float, height: float}|null Габарит.
+     */
+    private function footprintRect(array $shape): ?array
+    {
+        $type = $shape['type'] ?? null;
+        if ($type === 'rect') {
+            return [
+                'x' => $this->number($shape['x'] ?? null),
+                'y' => $this->number($shape['y'] ?? null),
+                'width' => $this->number($shape['w'] ?? null),
+                'height' => $this->number($shape['h'] ?? null),
+            ];
+        }
+
+        if ($type !== 'polygon' && $type !== 'wall') {
+            return null;
+        }
+
+        $points = $shape['points'] ?? null;
+        if (!is_array($points) || $points === []) {
+            return null;
+        }
+
+        $minX = null;
+        $minY = null;
+        $maxX = null;
+        $maxY = null;
+        foreach ($points as $point) {
+            if (!is_array($point) || count($point) < 2) {
+                continue;
+            }
+
+            $x = $this->number($point[0] ?? null);
+            $y = $this->number($point[1] ?? null);
+            $minX = $minX === null ? $x : min($minX, $x);
+            $minY = $minY === null ? $y : min($minY, $y);
+            $maxX = $maxX === null ? $x : max($maxX, $x);
+            $maxY = $maxY === null ? $y : max($maxY, $y);
+        }
+
+        if ($minX === null || $minY === null || $maxX === null || $maxY === null) {
+            return null;
+        }
+
+        return ['x' => $minX, 'y' => $minY, 'width' => $maxX - $minX, 'height' => $maxY - $minY];
+    }
+
+    /**
+     * Точка поля в мире корня.
+     *
+     * @param array{x: float, y: float, scaleX: float, scaleY: float} $transform Преобразование.
+     * @param float $x Координата поля.
+     * @param float $y Координата поля.
+     *
+     * @return array{0: float, 1: float} Точка мира.
+     */
+    private function toRoot(array $transform, float $x, float $y): array
+    {
+        return [
+            $transform['x'] + $x * $transform['scaleX'],
+            $transform['y'] + $y * $transform['scaleY'],
+        ];
+    }
+
+    /**
+     * Точка мира корня в координатах поля.
+     *
+     * @param array{x: float, y: float, scaleX: float, scaleY: float} $transform Преобразование.
+     * @param float $x Координата мира.
+     * @param float $y Координата мира.
+     *
+     * @return array{0: float, 1: float} Точка поля.
+     */
+    private function toLocal(array $transform, float $x, float $y): array
+    {
+        $scaleX = abs($transform['scaleX']) < 1e-9 ? 1.0 : $transform['scaleX'];
+        $scaleY = abs($transform['scaleY']) < 1e-9 ? 1.0 : $transform['scaleY'];
+
+        return [($x - $transform['x']) / $scaleX, ($y - $transform['y']) / $scaleY];
+    }
+
+    /**
+     * Число из нормализованной геометрии.
+     *
+     * @param mixed $value Значение.
+     *
+     * @return float Число.
+     */
+    private function number(mixed $value): float
+    {
+        return is_numeric($value) ? (float) $value : 0.0;
     }
 
     /**

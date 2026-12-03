@@ -21,7 +21,9 @@ use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 use Mifrial\Roleplay\Game\Service\GameScenePieces;
 use Mifrial\Roleplay\Game\Service\GameScenePortFactory;
 use Mifrial\Roleplay\Game\Table\GamePieceTable;
+use Mifrial\Roleplay\Game\Table\GameSceneBoardTable;
 use Mifrial\Roleplay\Game\Table\GameSceneElementTable;
+use Mifrial\Roleplay\Game\Table\GameSceneEnclosureTable;
 use Mifrial\Roleplay\Scene\Schema\SceneSchema;
 use Mifrial\Roleplay\Rule\Dto\RuleCommitEntry;
 use Mifrial\Roleplay\Rule\Dto\RuleVersionBody;
@@ -677,6 +679,174 @@ final class GameBattleSceneMysqlTest extends TestCase
 
         self::assertFalse($result['success']);
         self::assertSame('GAME_INVALID', $result['error']['code']);
+    }
+
+    /**
+     * Переход через парную площадку ведёт фигуру на другое поле.
+     *
+     * @return void
+     */
+    public function testAssistedMovementCrossesPairedLanding(): void
+    {
+        $step = $this->runPortalStep(true);
+        $result = $step['result'];
+
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('completed', $result['data']['movement']['status']);
+        self::assertSame($step['upperBoardId'], $result['data']['movement']['piece']['boardId']);
+        self::assertSame(330, $result['data']['movement']['piece']['x']);
+        self::assertSame(100, $result['data']['movement']['piece']['y']);
+        self::assertSame(0, $result['data']['movement']['piece']['surfaceLevel']);
+    }
+
+    /**
+     * Без парной площадки смена поля отклоняется.
+     *
+     * @return void
+     */
+    public function testAssistedMovementRejectsUnpairedLanding(): void
+    {
+        $result = $this->runPortalStep(false)['result'];
+
+        self::assertFalse($result['success']);
+        self::assertSame('GAME_INVALID', $result['error']['code']);
+    }
+
+    /**
+     * Готовит бой с площадкой перехода и делает шаг на неё.
+     *
+     * @param bool $paired Есть ли обратная площадка на верхнем поле.
+     *
+     * @return array{result: array<string, mixed>, upperBoardId: int} Ответ и поле.
+     */
+    private function runPortalStep(bool $paired): array
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'portal-battle-' . ($paired ? 'paired' : 'unpaired'),
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        $battleId = $started['data']['battleId'];
+        $boardId = $this->sceneBoard($sceneId);
+        $upperBoardId = $this->gateway()->open(GameSceneBoardTable::class)->records()->add([
+            'scene_id' => $sceneId,
+            'name' => 'Upper',
+            'sort_order' => 1,
+            'base_file_id' => null,
+            'base_file_width' => null,
+            'base_file_height' => null,
+            'bound_width' => 640,
+            'bound_height' => 480,
+            'occupancy_cell' => 16,
+            'z_quantum' => 16,
+            'grid_step' => 32,
+        ]);
+        $this->gateway()->open(GameSceneEnclosureTable::class)->records()->add([
+            'scene_id' => $sceneId,
+            'parent_board_id' => $boardId,
+            'child_board_id' => $upperBoardId,
+            'footprint' => ['type' => 'rect', 'x' => 40, 'y' => 20, 'w' => 640, 'h' => 480],
+            'elevation' => 0,
+            'label' => null,
+            'sort_order' => 0,
+        ]);
+        $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+            'board_id' => $boardId,
+            'kind' => 'opening',
+            'shape' => ['type' => 'rect', 'x' => 340, 'y' => 80, 'w' => 60, 'h' => 40],
+            'props' => ['kind' => 'stairs', 'state' => 'open', 'sill' => 0, 'lintel' => 0, 'blocksVision' => false],
+            'sort_order' => 0,
+            'target_board_id' => $upperBoardId,
+        ]);
+        if ($paired) {
+            $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+                'board_id' => $upperBoardId,
+                'kind' => 'opening',
+                'shape' => ['type' => 'rect', 'x' => 300, 'y' => 100, 'w' => 60, 'h' => 40],
+                'props' => ['kind' => 'stairs', 'state' => 'open', 'sill' => 0, 'lintel' => 0, 'blocksVision' => false],
+                'sort_order' => 0,
+                'target_board_id' => $boardId,
+            ]);
+        }
+
+        $pieceMap = $this->pieceMap($sceneId);
+        $actorId = $this->characterRepository()->getByPair($gameId, $characterId)->getId();
+        $heroPiece = $pieceMap['character:' . $actorId];
+        $npcPiece = $pieceMap['npc:' . $npcId];
+        $heroPiece = $this->scenePieces()->movePiece(
+            $this->actor(),
+            $heroPiece->getId(),
+            $heroPiece->getVersion(),
+            $boardId,
+            250,
+            90,
+            0,
+            0,
+        );
+        $this->scenePieces()->movePiece(
+            $this->actor(),
+            $npcPiece->getId(),
+            $npcPiece->getVersion(),
+            $boardId,
+            500,
+            400,
+            0,
+            0,
+        );
+        $this->factory()->createPolicy($this->gameApplication()->getLocator())->set(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            'assisted',
+        );
+        $this->battleRepository()->replaceTurnOrder($battleId, [
+            ['type' => 'character', 'id' => $characterId, 'initiative' => 10],
+            ['type' => 'npc', 'id' => $npcId, 'initiative' => 5],
+        ], 0, 1);
+
+        return [
+            'result' => $this->dispatch('game.runAction', [
+                'gameId' => $gameId,
+                'battleId' => $battleId,
+                'idempotencyKey' => 'portal-run-' . ($paired ? 'paired' : 'unpaired'),
+                'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+                'action' => [
+                    'phase' => 'declare',
+                    'kind' => 'action',
+                    'code' => 'run',
+                    'actor' => ['type' => 'character', 'id' => $characterId],
+                    'context' => [
+                        'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                        'followUpTargetKey' => null,
+                        'processRuleCode' => 'run',
+                        'processStepCode' => 'run-start',
+                        'movement' => [
+                            'pieceId' => $heroPiece->getId(),
+                            'expectedPieceVersion' => $heroPiece->getVersion(),
+                            'to' => [
+                                'boardId' => $upperBoardId,
+                                'x' => 330,
+                                'y' => 100,
+                                'surfaceLevel' => 0,
+                            ],
+                        ],
+                    ],
+                ],
+            ]),
+            'upperBoardId' => $upperBoardId,
+        ];
     }
 
     /**

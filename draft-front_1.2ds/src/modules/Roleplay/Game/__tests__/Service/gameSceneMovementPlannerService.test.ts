@@ -338,6 +338,71 @@ describe('GameSceneMovementPlannerService', () => {
     ]);
   });
 
+  it('переносит шаг на парную площадку другого поля без лишней длины', () => {
+    const result = planner.plan(
+      request({
+        route: levelRoute([
+          {
+            points: [
+              [0, 0],
+              [64, 0],
+            ],
+            level: 0,
+          },
+          {
+            points: [
+              [1000, 0],
+              [1064, 0],
+            ],
+            level: 0,
+            boardId: 2,
+          },
+        ]),
+        capabilities: [walk()],
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    expect(result.plan?.steps).toHaveLength(2);
+    expect(result.plan?.steps.map((step) => [step.from.boardId, step.to.boardId])).toEqual([
+      [1, 2],
+      [2, 2],
+    ]);
+    expect(result.plan?.steps[0].distanceUnits).toBe(64);
+    expect(result.plan?.steps[0].to.x).toBe(1000);
+  });
+
+  it('ведёт уровень по новому полю после стыка', () => {
+    const result = planner.plan(
+      request({
+        route: levelRoute([
+          {
+            points: [
+              [0, 0],
+              [64, 0],
+            ],
+            level: 0,
+          },
+          {
+            points: [
+              [1000, 0],
+              [1064, 0],
+            ],
+            level: 1,
+            boardId: 2,
+          },
+        ]),
+        capabilities: [walk()],
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    expect(result.plan?.steps.map((step) => [step.to.boardId, step.to.surfaceLevel])).toEqual([
+      [2, 1],
+      [2, 1],
+    ]);
+  });
+
   it('отказывает на climb-переходе, пока нет действия подъёма', () => {
     const result = planner.plan(
       request({
@@ -356,33 +421,6 @@ describe('GameSceneMovementPlannerService', () => {
             ],
             level: 1,
             transition: { type: 'climb', delta: 32 },
-          },
-        ]),
-      }),
-    );
-
-    expect(result.plan).toBeNull();
-    expect(result.reason).toBe('transition');
-  });
-
-  it('отказывает на смене поля, пока нет портала', () => {
-    const result = planner.plan(
-      request({
-        route: levelRoute([
-          {
-            points: [
-              [0, 0],
-              [64, 0],
-            ],
-            level: 0,
-          },
-          {
-            points: [
-              [64, 0],
-              [128, 0],
-            ],
-            level: 0,
-            boardId: 2,
           },
         ]),
       }),

@@ -4061,15 +4061,15 @@
             "kind": "plan",
             "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-12-03 — модель согласована; P1 (walk и порталы) в работе.",
+            "statusRaw": "~В РАБОТЕ~, 2026-12-03 — модель согласована; P1 (walk и порталы) сделан, дальше P2.",
             "layers": [
                 "PHP",
                 "VUE"
             ],
             "basis": "PHP",
             "date": "2026-12-03",
-            "bytes": 6941,
-            "lines": 95,
+            "bytes": 7662,
+            "lines": 100,
             "modules": [
                 "Roleplay/Game"
             ],

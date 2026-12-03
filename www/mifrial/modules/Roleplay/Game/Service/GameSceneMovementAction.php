@@ -216,10 +216,6 @@ final class GameSceneMovementAction
         array $input,
     ): array {
         $to = $input['movement']['to'];
-        if ($to['boardId'] !== $piece->getBoardId()) {
-            throw new GameInvalidException('Game movement between boards is not supported');
-        }
-
         if ($operation->getVertical() !== [] || $operation->findVerticalDistance() !== null) {
             throw new GameInvalidException('Game movement with a vertical component is not supported');
         }
@@ -235,10 +231,31 @@ final class GameSceneMovementAction
             throw new GameInvalidException('Game movement piece is not placed');
         }
 
-        $this->assertFreeLevelChange($scene, $piece, $to, $fromX, $fromY);
+        $boardChanged = $to['boardId'] !== $piece->getBoardId();
+        $leaveX = (int) $to['x'];
+        $leaveY = (int) $to['y'];
+        if ($boardChanged) {
+            // Смена поля — только через парную площадку: шаг заканчивается на
+            // её точке стыка, а не едет по осям нового поля.
+            $exit = $this->placement->portalExit(
+                $scene,
+                $piece->getBoardId(),
+                (int) $to['boardId'],
+                $leaveX,
+                $leaveY,
+            );
+            if ($exit === null) {
+                throw new GameInvalidException('Game movement portal is not paired');
+            }
 
-        $dx = $to['x'] - $fromX;
-        $dy = $to['y'] - $fromY;
+            $leaveX = $exit['x'];
+            $leaveY = $exit['y'];
+        } else {
+            $this->assertFreeLevelChange($scene, $piece, $to, $fromX, $fromY);
+        }
+
+        $dx = $leaveX - $fromX;
+        $dy = $leaveY - $fromY;
         $units = (int) round(hypot($dx, $dy));
         if ($units < 1) {
             throw new GameInvalidException('Game movement distance is zero');
@@ -260,12 +277,12 @@ final class GameSceneMovementAction
         $reach = $this->placement->lastReachable(
             $scene,
             $piece,
-            $to['boardId'],
+            $piece->getBoardId(),
             $fromX,
             $fromY,
             $piece->getSurfaceLevel(),
-            $to['x'],
-            $to['y'],
+            $leaveX,
+            $leaveY,
         );
         $traversed = (int) round(hypot($reach['x'] - $fromX, $reach['y'] - $fromY));
         if ($traversed < 1) {
@@ -288,10 +305,28 @@ final class GameSceneMovementAction
             $reach['x'],
             $reach['y'],
         );
-        // Уровень и поле могли смениться в конце шага: фигура встаёт на
-        // поверхность, которую объявил клиент и проверил сервер.
-        $plan['boardId'] = (int) $to['boardId'];
-        $plan['surfaceLevel'] = (int) $to['surfaceLevel'];
+        if (!$boardChanged || !$reach['blocked']) {
+            if ($boardChanged) {
+                $this->placement->assertLevelTarget(
+                    $scene,
+                    $piece,
+                    (int) $to['boardId'],
+                    (int) $to['x'],
+                    (int) $to['y'],
+                    (int) $to['surfaceLevel'],
+                );
+            }
+            // Уровень и поле могли смениться в конце шага: фигура встаёт на
+            // поверхность, которую объявил клиент и проверил сервер.
+            $plan['boardId'] = (int) $to['boardId'];
+            $plan['surfaceLevel'] = (int) $to['surfaceLevel'];
+            if ($boardChanged) {
+                // Переход закончился на точке стыка нового поля: её оси и
+                // есть конечная точка шага.
+                $plan['x'] = (int) $to['x'];
+                $plan['y'] = (int) $to['y'];
+            }
+        }
 
         return $plan + ['step' => $step, 'resolution' => $resolution];
     }
