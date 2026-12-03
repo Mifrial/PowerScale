@@ -487,6 +487,13 @@ export class PixiSceneRenderer implements ISceneRenderer {
         // Окклюзия от зума не зависит: перекрытие считается по точке, уровню
         // и видимости крыши, поэтому здесь только толщина кольца и подпись.
         this.actorService.update(painted, actor, viewport.zoom * (field?.scale ?? 1));
+        // `update` выставляет видимость из флага актора и сбрасывает
+        // перекрытие чужим этажом; возвращаем его, иначе при зуме фигуры
+        // нижних этажей всплывают поверх активного. Без модели окклюзию не
+        // считаем: иначе в кэш попадёт «скрыт» до загрузки сцены.
+        if (this.model !== null) {
+          this.applyActorOcclusion(painted, actor, boardId);
+        }
       }
     }
 

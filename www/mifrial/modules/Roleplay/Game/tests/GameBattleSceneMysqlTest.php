@@ -907,6 +907,150 @@ final class GameBattleSceneMysqlTest extends TestCase
     }
 
     /**
+     * Открытая дверь в стене проходима: сервер вырезает проём, как навмеш.
+     *
+     * @return void
+     */
+    public function testAssistedMovementPassesOpenDoor(): void
+    {
+        $result = $this->runDoorStep('open')['result'];
+
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('completed', $result['data']['movement']['status']);
+        self::assertSame(164, $result['data']['movement']['piece']['x']);
+    }
+
+    /**
+     * Закрытая дверь стену не прорезает.
+     *
+     * @return void
+     */
+    public function testAssistedMovementStopsAtClosedDoor(): void
+    {
+        $result = $this->runDoorStep('closed')['result'];
+
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('interrupted', $result['data']['movement']['status']);
+        self::assertLessThan(164, $result['data']['movement']['piece']['x']);
+    }
+
+    /**
+     * Готовит бой со стеной и дверью, затем ведёт героя сквозь дверь.
+     *
+     * @param string $state Состояние двери: open или closed.
+     *
+     * @return array{result: array<string, mixed>} Ответ сервера.
+     */
+    private function runDoorStep(string $state): array
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'door-battle-' . $state,
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        $battleId = $started['data']['battleId'];
+        $boardId = $this->sceneBoard($sceneId);
+        $pieceMap = $this->pieceMap($sceneId);
+        $actorId = $this->characterRepository()->getByPair($gameId, $characterId)->getId();
+        $heroPiece = $pieceMap['character:' . $actorId];
+        $npcPiece = $pieceMap['npc:' . $npcId];
+        $heroPiece = $this->scenePieces()->movePiece(
+            $this->actor(),
+            $heroPiece->getId(),
+            $heroPiece->getVersion(),
+            $boardId,
+            100,
+            100,
+            0,
+            0,
+        );
+        // Узкая фигура проходит в дверной проём: запас проёма — радиус тела.
+        $this->gateway()->open(GamePieceTable::class)->records()->update(
+            $heroPiece->getId(),
+            ['radius' => 16],
+        );
+        $this->scenePieces()->movePiece(
+            $this->actor(),
+            $npcPiece->getId(),
+            $npcPiece->getVersion(),
+            $boardId,
+            500,
+            400,
+            0,
+            0,
+        );
+        $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+            'board_id' => $boardId,
+            'kind' => 'obstacle',
+            'shape' => ['type' => 'wall', 'width' => 16, 'points' => [[140, 0], [140, 400]]],
+            'props' => ['height' => 128, 'material' => 'plaster', 'blocksVision' => true, 'blocksMovement' => true],
+            'sort_order' => 0,
+            'target_board_id' => null,
+        ]);
+        $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+            'board_id' => $boardId,
+            'kind' => 'opening',
+            'shape' => ['type' => 'wall', 'width' => 16, 'points' => [[140, 80], [140, 120]]],
+            'props' => ['kind' => 'door', 'sill' => 0, 'state' => $state, 'lintel' => 0, 'blocksVision' => true],
+            'sort_order' => 1,
+            'target_board_id' => null,
+        ]);
+        $this->factory()->createPolicy($this->gameApplication()->getLocator())->set(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            'assisted',
+        );
+        $this->battleRepository()->replaceTurnOrder($battleId, [
+            ['type' => 'character', 'id' => $characterId, 'initiative' => 10],
+            ['type' => 'npc', 'id' => $npcId, 'initiative' => 5],
+        ], 0, 1);
+
+        return [
+            'result' => $this->dispatch('game.runAction', [
+                'gameId' => $gameId,
+                'battleId' => $battleId,
+                'idempotencyKey' => 'door-run-' . $state,
+                'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+                'action' => [
+                    'phase' => 'declare',
+                    'kind' => 'action',
+                    'code' => 'run',
+                    'actor' => ['type' => 'character', 'id' => $characterId],
+                    'context' => [
+                        'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                        'followUpTargetKey' => null,
+                        'processRuleCode' => 'run',
+                        'processStepCode' => 'run-start',
+                        'movement' => [
+                            'pieceId' => $heroPiece->getId(),
+                            'expectedPieceVersion' => $heroPiece->getVersion(),
+                            'to' => [
+                                'boardId' => $boardId,
+                                'x' => 164,
+                                'y' => 100,
+                                'surfaceLevel' => 0,
+                            ],
+                        ],
+                    ],
+                ],
+            ]),
+        ];
+    }
+
+    /**
      * Готовит бой с площадкой перехода и делает шаг на неё.
      *
      * @param bool $paired Есть ли обратная площадка на верхнем поле.

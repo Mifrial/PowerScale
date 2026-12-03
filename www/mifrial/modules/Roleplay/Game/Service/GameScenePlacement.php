@@ -648,6 +648,13 @@ final class GameScenePlacement
         int $bodyHeight,
         int $resolution,
     ): bool {
+        // Навмеш вырезает открытые проёмы из препятствий: стена с открытой
+        // дверью проходима. Сервер обязан видеть то же, иначе маршрут,
+        // построенный через дверь, отвергается как удар в стену.
+        if ($this->insideOpenPassage($elements, $x, $y, $radius)) {
+            return false;
+        }
+
         foreach ($elements as $element) {
             if (!$this->blocksMovement($element)) {
                 continue;
@@ -667,6 +674,122 @@ final class GameScenePlacement
             $bottom = $this->intProp($props, 'elevation', 0);
             $top = $bottom + max($bodyHeight, $this->intProp($props, 'height', 0));
             if ($top > $elevation && $bottom < $elevation + $bodyHeight) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Круг стоит в открытом проёме и проходит сквозь стену.
+     *
+     * Проём вырезается из препятствий с запасом на радиус тела — так же, как
+     * это делает навмеш. Окно проходом не считается даже открытым.
+     *
+     * @param array<int, GameSceneElementRecord> $elements Элементы поля.
+     * @param int $x Координата.
+     * @param int $y Координата.
+     * @param int $radius Радиус.
+     *
+     * @return bool Флаг.
+     */
+    private function insideOpenPassage(array $elements, int $x, int $y, int $radius): bool
+    {
+        foreach ($elements as $element) {
+            if ($element->getKind() !== 'opening') {
+                continue;
+            }
+
+            $props = $element->getProps();
+            if (($props['state'] ?? 'closed') !== 'open' || ($props['kind'] ?? 'door') === 'window') {
+                continue;
+            }
+
+            if ($this->passageContains($element->getShape(), $x, $y, $radius)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Круг помещается в контур проёма с запасом на тело.
+     *
+     * @param array<string|int, mixed> $shape Контур проёма.
+     * @param int $x Координата.
+     * @param int $y Координата.
+     * @param int $radius Радиус.
+     *
+     * @return bool Флаг.
+     */
+    private function passageContains(array $shape, int $x, int $y, int $radius): bool
+    {
+        $type = $shape['type'] ?? null;
+        if ($type === 'rect') {
+            return $x >= $this->number($shape['x'] ?? null) - $radius
+                && $y >= $this->number($shape['y'] ?? null) - $radius
+                && $x <= $this->number($shape['x'] ?? null) + $this->number($shape['w'] ?? null) + $radius
+                && $y <= $this->number($shape['y'] ?? null) + $this->number($shape['h'] ?? null) + $radius;
+        }
+
+        if ($type === 'wall') {
+            return $this->wallPassageContains($shape, $x, $y, $radius);
+        }
+
+        if ($type === 'circle') {
+            $dx = $x - $this->number($shape['cx'] ?? null);
+            $dy = $y - $this->number($shape['cy'] ?? null);
+
+            return hypot($dx, $dy) <= $this->number($shape['r'] ?? null) + $radius;
+        }
+
+        // Контур с кривыми и произвольный полигон: запас радиуса по краю
+        // не строим, но точка внутри проёма уже проходима.
+        return $type === 'polygon' && $this->geometry->containsCircle($shape, $x, $y, 0);
+    }
+
+    /**
+     * Круг в полосе стенного проёма, продолженной на радиус за торцы.
+     *
+     * @param array<string|int, mixed> $shape Контур проёма.
+     * @param int $x Координата.
+     * @param int $y Координата.
+     * @param int $radius Радиус.
+     *
+     * @return bool Флаг.
+     */
+    private function wallPassageContains(array $shape, int $x, int $y, int $radius): bool
+    {
+        $points = $shape['points'] ?? null;
+        if (!is_array($points) || count($points) < 2) {
+            return false;
+        }
+
+        $half = $this->number($shape['width'] ?? null) / 2 + $radius;
+        for ($index = 1; $index < count($points); $index += 1) {
+            $start = $points[$index - 1] ?? null;
+            $end = $points[$index] ?? null;
+            if (!is_array($start) || !is_array($end) || count($start) < 2 || count($end) < 2) {
+                continue;
+            }
+
+            $ax = $this->number($start[0] ?? null);
+            $ay = $this->number($start[1] ?? null);
+            $dx = $this->number($end[0] ?? null) - $ax;
+            $dy = $this->number($end[1] ?? null) - $ay;
+            $length = hypot($dx, $dy);
+            if ($length <= 1e-9) {
+                continue;
+            }
+
+            $along = (($x - $ax) * $dx + ($y - $ay) * $dy) / $length;
+            if ($along < -$radius || $along > $length + $radius) {
+                continue;
+            }
+
+            if (abs(($x - $ax) * $dy - ($y - $ay) * $dx) / $length <= $half) {
                 return true;
             }
         }
