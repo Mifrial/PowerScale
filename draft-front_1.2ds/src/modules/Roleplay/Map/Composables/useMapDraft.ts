@@ -26,6 +26,7 @@ import { zeroMapHandle } from '@/modules/Roleplay/Map/Dto/MapHandle';
 import { zeroMapLineHandle } from '@/modules/Roleplay/Map/Dto/MapLineHandle';
 import { MAP_FILL_OPACITY } from '@/modules/Roleplay/Map/Constant/Map/MAP_FILL_OPACITY';
 import { MAP_DECOR_LIMITS, MAP_DECOR_SETS, isMapDecorSet } from '@/modules/Roleplay/Map/Constant/Map/MAP_DECOR';
+import { MAP_SEEDING_DEFAULTS, MAP_SEEDING_LIMITS } from '@/modules/Roleplay/Map/Constant/Map/MAP_SEEDING';
 import { MAP_LINE_DEPTH } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_DEPTH';
 import { MAP_AREA_STROKE } from '@/modules/Roleplay/Map/Constant/Map/MAP_AREA_STROKE';
 import {
@@ -1405,6 +1406,62 @@ function normalizeAreaDecor(decor: MapAreaDecor | null | undefined): MapAreaDeco
       info.jitter,
     );
     result.seed = clampRange(decor.seed ?? 0, MAP_DECOR_LIMITS.seed.min, MAP_DECOR_LIMITS.seed.max, 0);
+  }
+
+  const seeding = decor?.seeding;
+  if (seeding !== undefined) {
+    const sprites = (seeding.sprites ?? [])
+      .filter((sprite) => typeof sprite.code === 'string' && sprite.code !== '' && Number(sprite.share) > 0)
+      .slice(0, MAP_SEEDING_LIMITS.sprites.max)
+      .map((sprite) => ({
+        code: sprite.code,
+        share: clampRange(sprite.share, 0, 100, 1),
+      }));
+    if (sprites.length > 0) {
+      const scaleMin = clampRange(
+        seeding.scaleMin,
+        MAP_SEEDING_LIMITS.scale.min,
+        MAP_SEEDING_LIMITS.scale.max,
+        MAP_SEEDING_DEFAULTS.scaleMin,
+      );
+      result.seeding = {
+        sprites,
+        density: clampRange(
+          seeding.density,
+          MAP_SEEDING_LIMITS.density.min,
+          MAP_SEEDING_LIMITS.density.max,
+          MAP_SEEDING_DEFAULTS.density,
+        ),
+        scaleMin,
+        scaleMax: Math.max(
+          scaleMin,
+          clampRange(
+            seeding.scaleMax,
+            MAP_SEEDING_LIMITS.scale.min,
+            MAP_SEEDING_LIMITS.scale.max,
+            MAP_SEEDING_DEFAULTS.scaleMax,
+          ),
+        ),
+        clump: clampRange(
+          seeding.clump,
+          MAP_SEEDING_LIMITS.clump.min,
+          MAP_SEEDING_LIMITS.clump.max,
+          MAP_SEEDING_DEFAULTS.clump,
+        ),
+        jitter: clampRange(
+          seeding.jitter,
+          MAP_SEEDING_LIMITS.jitter.min,
+          MAP_SEEDING_LIMITS.jitter.max,
+          MAP_SEEDING_DEFAULTS.jitter,
+        ),
+        seed: clampRange(
+          seeding.seed,
+          MAP_SEEDING_LIMITS.seed.min,
+          MAP_SEEDING_LIMITS.seed.max,
+          MAP_SEEDING_DEFAULTS.seed,
+        ),
+      };
+    }
   }
 
   return result;

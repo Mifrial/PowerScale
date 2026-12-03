@@ -110,6 +110,57 @@ describe('MapDecorService', () => {
   });
 });
 
+describe('MapDecorService.seeding', () => {
+  const seeding = {
+    sprites: [
+      { code: 'tree.broadleaf-01', share: 50 },
+      { code: 'tree.broadleaf-02', share: 50 },
+    ],
+    density: 50,
+    scaleMin: 60,
+    scaleMax: 115,
+    clump: 70,
+    jitter: 90,
+    seed: 5,
+  };
+
+  it('lays out the same points for the same area, seed and settings', () => {
+    const first = service.seeding(1, square, seeding);
+    const second = new MapDecorService(geometry).seeding(1, square, seeding);
+
+    expect(second).toEqual(first);
+  });
+
+  it('gives the requested number of points inside the polygon', () => {
+    const points = service.seeding(2, square, seeding);
+
+    expect(points).toHaveLength(800);
+    for (const point of points) {
+      expect(geometry.pointInPolygon([point.x, point.y], square)).toBe(true);
+    }
+  });
+
+  it('marks only the edge band and keeps both codes in the mix', () => {
+    const points = service.seeding(3, square, seeding);
+    const codes = new Set(points.map((point) => point.code));
+
+    expect(codes).toEqual(new Set(['tree.broadleaf-01', 'tree.broadleaf-02']));
+    expect(points.some((point) => point.edge)).toBe(true);
+    expect(points.some((point) => !point.edge)).toBe(true);
+  });
+
+  it('changes the layout when the seed changes', () => {
+    const first = service.seeding(4, square, seeding);
+    const second = service.seeding(4, square, { ...seeding, seed: 6 });
+
+    expect(second).not.toEqual(first);
+  });
+
+  it('draws nothing without a mix', () => {
+    expect(service.seeding(5, square, { ...seeding, sprites: [] })).toEqual([]);
+  });
+});
+
 describe('MapDecorService.scatterAssets', () => {
   const layers = [
     { code: 'tree.cypress-01', share: 0.6 },

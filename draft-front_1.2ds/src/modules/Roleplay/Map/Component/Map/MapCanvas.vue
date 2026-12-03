@@ -18,7 +18,8 @@ import type { MapVariant } from '@/modules/Roleplay/Map/Dto/MapVariant';
 import type { MapViewport } from '@/modules/Roleplay/Map/Dto/MapViewport';
 import type { MapToolMode } from '@/modules/Roleplay/Map/Enum/MapToolMode';
 import type { RibbonEdges, RibbonLayout } from '@/modules/Roleplay/Map/Service/MapRibbonService';
-import type { MapDecorPoint } from '@/modules/Roleplay/Map/Service/MapDecorService';
+import type { MapDecorPoint, MapSeedPoint } from '@/modules/Roleplay/Map/Service/MapDecorService';
+import type { MapSpriteAsset } from '@/modules/Roleplay/Map/Dto/MapSpriteAsset';
 import { MAP_CANVAS_CONFIG } from '@/modules/Roleplay/Map/Constant/Canvas/MAP_CANVAS_CONFIG';
 import { MAP_AREA_STROKE } from '@/modules/Roleplay/Map/Constant/Map/MAP_AREA_STROKE';
 import {
@@ -39,6 +40,7 @@ import {
   mapNodeIconService,
   mapPlaceSymbolPainter,
   mapSymbolPainter,
+  mapSeedingPainter,
 } from '@/modules/Roleplay/Map/init';
 import { getFileApi } from '@/modules/Core/File/init';
 
@@ -80,6 +82,8 @@ const props = defineProps<{
   recognitionMask: HTMLCanvasElement | null;
   recognitionPaths: MapPoint[][];
   recognitionExcluded: boolean[];
+  /** Спрайты библиотеки для засева областей. */
+  spriteAssets: MapSpriteAsset[];
 }>();
 
 const emit = defineEmits<{
@@ -929,27 +933,47 @@ function drawDecor(
   if (!rawMap()) return;
 
   const drawings: { area: MapArea; points: MapDecorPoint[] }[] = [];
+  const seedings: { path: Path2D; color: string; points: MapSeedPoint[] }[] = [];
   const rect = visibleWorldRect();
   const margin = 32 / (props.viewport.scale || 1);
   // Блокеров тысячи: без сетки фильтрация точек даёт миллионы проверок.
   const grid = buildBlockerGrid(blockers);
   const live = liveAreaId();
+  const sprites = new Map(props.spriteAssets.map((asset) => [asset.code, asset]));
   for (const area of sortedAreas(layer)) {
     if (area.id === live) continue;
-    if (!area.decor?.set) continue;
+    const decor = area.decor;
+    if (!decor?.set && !decor?.seeding) continue;
     const entry = geometryEntryOf(area);
     if (!entry || !intersects(entry.geometry, rect, margin)) continue;
-    let layout = entry.decorRef === area.decor ? entry.decorPoints : undefined;
-    if (layout === undefined) {
-      layout = mapDecorService.layout(area.id, entry.geometry.path, area.decor);
-      entry.decorRef = area.decor;
-      entry.decorPoints = layout;
+    if (decor.set) {
+      let layout = entry.decorRef === area.decor ? entry.decorPoints : undefined;
+      if (layout === undefined) {
+        layout = mapDecorService.layout(area.id, entry.geometry.path, area.decor);
+        entry.decorRef = area.decor;
+        entry.decorPoints = layout;
+      }
+      // Точка в русле или в доме не даёт дерева: лес не растёт из воды и из стен.
+      const points = layout.filter((point) => !insideAnyBlocker(point.x, point.y, grid));
+      if (points.length > 0) drawings.push({ area, points });
     }
-    // Точка в русле или в доме не даёт дерева: лес не растёт из воды и из стен.
-    const points = layout.filter((point) => !insideAnyBlocker(point.x, point.y, grid));
-    if (points.length > 0) drawings.push({ area, points });
+
+    const seeding = decor.seeding;
+    if (seeding && seeding.sprites.length > 0) {
+      let tallest = 0;
+      for (const sprite of seeding.sprites) {
+        const asset = sprites.get(sprite.code);
+        if (asset) tallest = Math.max(tallest, Number(asset.meta.size ?? 0));
+      }
+      const edge = tallest * ((seeding.scaleMax || 100) / 100) * 1.1;
+      const spill = tallest * ((seeding.scaleMax || 100) / 100) * 0.9;
+      const points = mapDecorService
+        .seeding(area.id, entry.geometry.path, seeding, edge, spill)
+        .filter((point) => !insideAnyBlocker(point.x, point.y, grid));
+      if (points.length > 0) seedings.push({ path: entry.path2d, color: area.color, points });
+    }
   }
-  if (drawings.length === 0) return;
+  if (drawings.length === 0 && seedings.length === 0) return;
 
   const decor = resizeLayer(decorCanvas, width, height, dpr);
   decorCanvas = decor;
@@ -968,6 +992,31 @@ function drawDecor(
       color: area.color,
       minSize: 3 / props.viewport.scale,
     });
+  }
+
+  // Засев ложится поверх травяной текстуры, но под объекты и штампы.
+  if (seedings.length > 0) {
+    // Мягкая кайма: ровный контур полигона иначе читается как ножницы.
+    target.save();
+    target.filter = 'blur(4px)';
+    target.globalAlpha = 0.5;
+    target.lineWidth = 16;
+    for (const { path, color } of seedings) {
+      target.strokeStyle = color;
+      target.stroke(path);
+    }
+    target.restore();
+
+    const spriteOf = (code: string, onLoad: () => void) => {
+      const asset = sprites.get(code);
+      if (!asset) return null;
+      const image = mapSymbolPainter.image(asset.publicId, onLoad);
+
+      return image === null ? null : { image, meta: asset.meta };
+    };
+    for (const { points } of seedings) {
+      mapSeedingPainter.paint(target, { points, spriteOf, onImageLoad: invalidateStatic });
+    }
   }
 
   target.restore();

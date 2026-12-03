@@ -1,6 +1,7 @@
 import type { MapAreaDecor } from '@/modules/Roleplay/Map/Dto/MapAreaDecor';
 import type { MapAreaLayer } from '@/modules/Roleplay/Map/Enum/MapAreaLayer';
 import { decorFromSet } from '@/modules/Roleplay/Map/Constant/Map/MAP_DECOR';
+import { seedingFromPreset } from '@/modules/Roleplay/Map/Constant/Map/MAP_SEEDING';
 
 /** Шаблон области: заготовка полей, а не отдельный тип. */
 export interface MapAreaPreset {
@@ -36,7 +37,7 @@ export const MAP_AREA_PRESETS: MapAreaPreset[] = [
     layer: 'surface',
     color: '#4E7A4E',
     speed: 2000,
-    decor: decorFromSet('mixed'),
+    decor: { fillOpacity: 85, seeding: seedingFromPreset('forest') },
   },
   {
     code: 'pine',
@@ -44,7 +45,18 @@ export const MAP_AREA_PRESETS: MapAreaPreset[] = [
     layer: 'surface',
     color: '#3E6B4A',
     speed: 2000,
-    decor: decorFromSet('pine'),
+    decor: {
+      fillOpacity: 85,
+      seeding: {
+        sprites: [{ code: 'tree.cypress-01', share: 100 }],
+        density: 70,
+        scaleMin: 60,
+        scaleMax: 100,
+        clump: 55,
+        jitter: 90,
+        seed: 0,
+      },
+    },
   },
   {
     code: 'grove',
@@ -52,7 +64,7 @@ export const MAP_AREA_PRESETS: MapAreaPreset[] = [
     layer: 'surface',
     color: '#6F9A5E',
     speed: 3000,
-    decor: decorFromSet('tree'),
+    decor: { fillOpacity: 85, seeding: seedingFromPreset('grove') },
   },
   {
     code: 'thicket',
@@ -60,7 +72,7 @@ export const MAP_AREA_PRESETS: MapAreaPreset[] = [
     layer: 'surface',
     color: '#1F5B33',
     speed: 1000,
-    decor: decorFromSet('thicket'),
+    decor: { fillOpacity: 85, seeding: seedingFromPreset('thicket') },
   },
   {
     code: 'clearing',

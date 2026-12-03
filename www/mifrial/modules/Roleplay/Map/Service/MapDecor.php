@@ -41,4 +41,14 @@ final class MapDecor
      * Максимальное зерно раскладки.
      */
     public const SEED_MAX = 1000000;
+
+    /**
+     * Максимальная плотность засева: спрайтов на 10 000 px².
+     */
+    public const SEEDING_DENSITY_MAX = 200;
+
+    /**
+     * Максимум разных спрайтов в смеси засева.
+     */
+    public const SEEDING_SPRITES_MAX = 8;
 }

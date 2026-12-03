@@ -62,6 +62,24 @@
       "size": 28,
       "side": 512,
       "mirror": "none"
+    },
+    {
+      "source": "gpt-image-2.5-sunburst_Hand-painted_illustration_of_one_large_broadleaf_tree_for_a_regional_fantasy_map-0.jpg",
+      "code": "tree.broadleaf-01",
+      "name": "Дуб — светлый",
+      "kind": "tree",
+      "size": 34,
+      "side": 512,
+      "mirror": "none"
+    },
+    {
+      "source": "lucid-origin_Hand-painted_illustration_of_one_large_broadleaf_tree_for_a_regional_fantasy_map-0.jpg",
+      "code": "tree.broadleaf-02",
+      "name": "Дуб — тёмный",
+      "kind": "tree",
+      "size": 32,
+      "side": 512,
+      "mirror": "none"
     }
   ]
 }

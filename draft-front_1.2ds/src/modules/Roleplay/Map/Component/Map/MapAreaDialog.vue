@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import type { MapArea } from '@/modules/Roleplay/Map/Dto/MapArea';
 import type { MapAreaDecor, MapDecorSet } from '@/modules/Roleplay/Map/Dto/MapAreaDecor';
 import type { MapAreaEdit } from '@/modules/Roleplay/Map/Dto/MapAreaEdit';
+import type { MapSpriteAsset } from '@/modules/Roleplay/Map/Dto/MapSpriteAsset';
 import type { MapAreaGroup } from '@/modules/Roleplay/Map/Dto/MapAreaGroup';
 import type { MapAreaLayer } from '@/modules/Roleplay/Map/Enum/MapAreaLayer';
 import type { MapLinkTarget } from '@/modules/Roleplay/Map/Dto/MapLinkTarget';
@@ -17,6 +18,14 @@ import {
   isMapDecorSet,
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_DECOR';
 import { MAP_FILL_OPACITY } from '@/modules/Roleplay/Map/Constant/Map/MAP_FILL_OPACITY';
+import {
+  MAP_SEEDING_DEFAULTS,
+  MAP_SEEDING_LIMITS,
+  MAP_SEEDING_OPTIONS,
+  MAP_SEEDING_PRESETS,
+  isMapSeedingPreset,
+  seedingShares,
+} from '@/modules/Roleplay/Map/Constant/Map/MAP_SEEDING';
 import { MAP_AREA_STROKE } from '@/modules/Roleplay/Map/Constant/Map/MAP_AREA_STROKE';
 import {
   MAP_AREA_DEFAULT_COLOR,
@@ -36,6 +45,8 @@ const props = defineProps<{
   mapOptions: MapSummary[];
   mapFillOpacity: number;
   submitting: boolean;
+  /** Спрайты библиотеки для засева области. */
+  spriteAssets: MapSpriteAsset[];
 }>();
 
 const emit = defineEmits<{
@@ -61,6 +72,17 @@ const form = reactive({
   decorScale: 100,
   decorJitter: 90,
   decorSeed: 0,
+  seedingEnabled: false,
+  seedingPreset: null as string | null,
+  seedingCodes: [] as string[],
+  /** Доли из сохранённого засева: правка смеси не должна уравнивать их молча. */
+  seedingLoadedShares: {} as Record<string, number>,
+  seedingDensity: MAP_SEEDING_DEFAULTS.density,
+  seedingScaleMin: MAP_SEEDING_DEFAULTS.scaleMin,
+  seedingScaleMax: MAP_SEEDING_DEFAULTS.scaleMax,
+  seedingClump: MAP_SEEDING_DEFAULTS.clump,
+  seedingJitter: MAP_SEEDING_DEFAULTS.jitter,
+  seedingSeed: MAP_SEEDING_DEFAULTS.seed,
   hasPlace: false,
   placeName: '',
   shortInfo: '',
@@ -82,6 +104,20 @@ const presetOptions = computed(() =>
     value: item.code,
     subtitle: item.layer === 'object' ? 'объект' : 'поверхность',
   })),
+);
+
+const seedingAssetOptions = computed(() =>
+  props.spriteAssets
+    .filter((asset) => asset.code !== '')
+    .map((asset) => ({ value: asset.code, title: asset.name || asset.code })),
+);
+
+const seedingCodes = computed(() => new Set(props.spriteAssets.map((asset) => asset.code)));
+
+const seedingPresetOptions = computed(() =>
+  MAP_SEEDING_OPTIONS.filter((option) =>
+    MAP_SEEDING_PRESETS[option.value].codes.some((code) => seedingCodes.value.has(code)),
+  ),
 );
 
 const linkOptions = computed<MapLinkTarget[]>(() => {
@@ -151,6 +187,7 @@ function applyPreset(code: string | null): void {
 
 /** Заполняет поля декора: из области или из шаблона; без набора — выключает. */
 function loadDecor(decor: MapAreaDecor | undefined): void {
+  loadSeeding(decor);
   if (!decor?.set || !isMapDecorSet(decor.set)) {
     form.decorEnabled = false;
     applyDecorDefaults('grass');
@@ -165,6 +202,60 @@ function loadDecor(decor: MapAreaDecor | undefined): void {
   form.decorScale = decor.scale ?? info.scale;
   form.decorJitter = decor.jitter ?? info.jitter;
   form.decorSeed = decor.seed ?? 0;
+}
+
+/** Заполняет поля засева; без спрайтов — выключает. */
+function loadSeeding(decor: MapAreaDecor | undefined): void {
+  const seeding = decor?.seeding;
+  if (!seeding || seeding.sprites.length === 0) {
+    form.seedingEnabled = false;
+    form.seedingPreset = null;
+    form.seedingCodes = [];
+    form.seedingLoadedShares = {};
+    applySeedingDefaults();
+
+    return;
+  }
+
+  form.seedingEnabled = true;
+  form.seedingCodes = seeding.sprites.map((sprite) => sprite.code);
+  form.seedingLoadedShares = Object.fromEntries(seeding.sprites.map((sprite) => [sprite.code, sprite.share]));
+  form.seedingDensity = seeding.density;
+  form.seedingScaleMin = seeding.scaleMin;
+  form.seedingScaleMax = seeding.scaleMax;
+  form.seedingClump = seeding.clump;
+  form.seedingJitter = seeding.jitter;
+  form.seedingSeed = seeding.seed;
+  form.seedingPreset = null;
+}
+
+function applySeedingDefaults(): void {
+  form.seedingDensity = MAP_SEEDING_DEFAULTS.density;
+  form.seedingScaleMin = MAP_SEEDING_DEFAULTS.scaleMin;
+  form.seedingScaleMax = MAP_SEEDING_DEFAULTS.scaleMax;
+  form.seedingClump = MAP_SEEDING_DEFAULTS.clump;
+  form.seedingJitter = MAP_SEEDING_DEFAULTS.jitter;
+  form.seedingSeed = MAP_SEEDING_DEFAULTS.seed;
+}
+
+function applySeedingPreset(code: string | null): void {
+  form.seedingPreset = code;
+  if (!isMapSeedingPreset(code)) return;
+  const preset = MAP_SEEDING_PRESETS[code];
+  const codes = preset.codes.filter((asset) => seedingCodes.value.has(asset));
+  form.seedingCodes = codes;
+  form.seedingLoadedShares = Object.fromEntries(seedingShares(codes).map((sprite) => [sprite.code, sprite.share]));
+  form.seedingDensity = preset.density;
+  form.seedingScaleMin = preset.scaleMin;
+  form.seedingScaleMax = preset.scaleMax;
+  form.seedingClump = preset.clump;
+}
+
+/** Включение засева сразу даёт лес, а не пустую смесь. */
+function onSeedingToggle(value: boolean | null): void {
+  if (value !== true || form.seedingCodes.length > 0) return;
+  const preset = seedingPresetOptions.value[0]?.value;
+  if (preset !== undefined) applySeedingPreset(preset);
 }
 
 /** Стартовые значения набора: смена набора не должна оставлять чужую плотность. */
@@ -200,6 +291,60 @@ function submit(): void {
     decor.scale = clampInt(form.decorScale, MAP_DECOR_LIMITS.scale.min, MAP_DECOR_LIMITS.scale.max, info.scale);
     decor.jitter = clampInt(form.decorJitter, MAP_DECOR_LIMITS.jitter.min, MAP_DECOR_LIMITS.jitter.max, info.jitter);
     decor.seed = clampInt(form.decorSeed, MAP_DECOR_LIMITS.seed.min, MAP_DECOR_LIMITS.seed.max, 0);
+  }
+
+  if (form.seedingEnabled) {
+    const codes = form.seedingCodes;
+    if (codes.length > 0) {
+      const scaleMin = clampInt(
+        form.seedingScaleMin,
+        MAP_SEEDING_LIMITS.scale.min,
+        MAP_SEEDING_LIMITS.scale.max,
+        MAP_SEEDING_DEFAULTS.scaleMin,
+      );
+      decor.seeding = {
+        sprites: codes.map((code) => ({
+          code,
+          // Доли сохранённого засева важнее уравнивания: так пресет с
+          // акцентом кипариса не превращается в равную смесь после правки.
+          share: form.seedingLoadedShares[code] ?? Math.max(1, Math.floor(100 / codes.length)),
+        })),
+        density: clampInt(
+          form.seedingDensity,
+          MAP_SEEDING_LIMITS.density.min,
+          MAP_SEEDING_LIMITS.density.max,
+          MAP_SEEDING_DEFAULTS.density,
+        ),
+        scaleMin,
+        scaleMax: Math.max(
+          scaleMin,
+          clampInt(
+            form.seedingScaleMax,
+            MAP_SEEDING_LIMITS.scale.min,
+            MAP_SEEDING_LIMITS.scale.max,
+            MAP_SEEDING_DEFAULTS.scaleMax,
+          ),
+        ),
+        clump: clampInt(
+          form.seedingClump,
+          MAP_SEEDING_LIMITS.clump.min,
+          MAP_SEEDING_LIMITS.clump.max,
+          MAP_SEEDING_DEFAULTS.clump,
+        ),
+        jitter: clampInt(
+          form.seedingJitter,
+          MAP_SEEDING_LIMITS.jitter.min,
+          MAP_SEEDING_LIMITS.jitter.max,
+          MAP_SEEDING_DEFAULTS.jitter,
+        ),
+        seed: clampInt(
+          form.seedingSeed,
+          MAP_SEEDING_LIMITS.seed.min,
+          MAP_SEEDING_LIMITS.seed.max,
+          MAP_SEEDING_DEFAULTS.seed,
+        ),
+      };
+    }
   }
 
   emit('submit', {
@@ -416,6 +561,111 @@ function remove(): void {
           <p class="text-caption text-medium-emphasis mt-2">
             Символы детерминированы зерном и могут выходить за контур — так край не выглядит обрезанным. Декор только
             визуальный: маршрут, проходимость и стоимость не меняются.
+          </p>
+        </template>
+
+        <v-divider class="my-4" />
+        <div class="text-body-2 mb-2">Засев спрайтами</div>
+        <v-switch
+          v-model="form.seedingEnabled"
+          label="Засеять область деревьями"
+          color="primary"
+          density="compact"
+          hide-details
+          @update:model-value="onSeedingToggle"
+        />
+        <template v-if="form.seedingEnabled">
+          <v-select
+            v-model="form.seedingPreset"
+            :items="seedingPresetOptions"
+            item-title="title"
+            item-value="value"
+            label="Пресет засева"
+            variant="outlined"
+            density="comfortable"
+            clearable
+            class="mt-3"
+            @update:model-value="applySeedingPreset"
+          />
+          <v-select
+            v-model="form.seedingCodes"
+            :items="seedingAssetOptions"
+            item-title="title"
+            item-value="value"
+            label="Деревья / набор"
+            variant="outlined"
+            density="comfortable"
+            multiple
+            chips
+            closable-chips
+            class="mt-3"
+          />
+          <v-slider
+            v-model.number="form.seedingDensity"
+            :min="MAP_SEEDING_LIMITS.density.min"
+            :max="MAP_SEEDING_LIMITS.density.max"
+            :step="1"
+            thumb-label
+            color="primary"
+            label="Плотность, спрайтов на 10 000 px²"
+          />
+          <v-row dense>
+            <v-col cols="6">
+              <v-text-field
+                v-model.number="form.seedingScaleMin"
+                type="number"
+                :min="MAP_SEEDING_LIMITS.scale.min"
+                :max="MAP_SEEDING_LIMITS.scale.max"
+                label="Размер от, %"
+                variant="outlined"
+                density="comfortable"
+                hide-details
+              />
+            </v-col>
+            <v-col cols="6">
+              <v-text-field
+                v-model.number="form.seedingScaleMax"
+                type="number"
+                :min="MAP_SEEDING_LIMITS.scale.min"
+                :max="MAP_SEEDING_LIMITS.scale.max"
+                label="Размер до, %"
+                variant="outlined"
+                density="comfortable"
+                hide-details
+              />
+            </v-col>
+          </v-row>
+          <v-slider
+            v-model.number="form.seedingClump"
+            :min="MAP_SEEDING_LIMITS.clump.min"
+            :max="MAP_SEEDING_LIMITS.clump.max"
+            :step="1"
+            thumb-label
+            color="primary"
+            label="Скучкованность, %"
+          />
+          <v-slider
+            v-model.number="form.seedingJitter"
+            :min="MAP_SEEDING_LIMITS.jitter.min"
+            :max="MAP_SEEDING_LIMITS.jitter.max"
+            :step="1"
+            thumb-label
+            color="primary"
+            label="Разброс позиции, %"
+          />
+          <v-text-field
+            v-model.number="form.seedingSeed"
+            type="number"
+            :min="MAP_SEEDING_LIMITS.seed.min"
+            :max="MAP_SEEDING_LIMITS.seed.max"
+            label="Зерно засева (0 — по id области)"
+            variant="outlined"
+            density="comfortable"
+            hide-details
+          />
+          <p class="text-caption text-medium-emphasis mt-2">
+            Деревья производные: смена плотности, смеси или зерна сразу даёт новый лес, а в сохранении лежат только
+            настройки. Отдельные деревья не выбираются — для одиночных есть штампы.
           </p>
         </template>
 

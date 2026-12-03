@@ -24,6 +24,7 @@ export { mapRibbonService } from '@/modules/Roleplay/Map/Service/Instance/mapRib
 export { mapRenderService } from '@/modules/Roleplay/Map/Service/Instance/mapRenderService';
 export { mapDecorService } from '@/modules/Roleplay/Map/Service/Instance/mapDecorService';
 export { mapDecorPainter } from '@/modules/Roleplay/Map/Service/Instance/mapDecorPainter';
+export { mapSeedingPainter } from '@/modules/Roleplay/Map/Service/Instance/mapSeedingPainter';
 export { mapHitTestService } from '@/modules/Roleplay/Map/Service/Instance/mapHitTestService';
 export { mapRecognitionService } from '@/modules/Roleplay/Map/Service/Instance/mapRecognitionService';
 export { mapNodeIconService } from '@/modules/Roleplay/Map/Service/Instance/mapNodeIconService';

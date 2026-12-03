@@ -19,7 +19,12 @@ final class MapSaveDecorFields
     /**
      * Ключи декора области.
      */
-    private const AREA_KEYS = ['fillOpacity', 'set', 'density', 'scale', 'jitter', 'seed'];
+    private const AREA_KEYS = ['fillOpacity', 'set', 'density', 'scale', 'jitter', 'seed', 'seeding'];
+
+    /**
+     * Ключи засева области.
+     */
+    private const SEEDING_KEYS = ['sprites', 'density', 'scaleMin', 'scaleMax', 'clump', 'jitter', 'seed'];
 
     /**
      * Ключи течения.
@@ -109,14 +114,103 @@ final class MapSaveDecorFields
 
         $set = $value['set'] ?? null;
         if ($set === null) {
-            if (count($decor) !== count($value)) {
-                throw new MapInvalidException($path . ' has settings without a set');
+            if (array_key_exists('seeding', $value)) {
+                $decor['seeding'] = $this->areaSeeding($value['seeding'], $path . '.seeding');
+            }
+
+            foreach (array_keys($value) as $key) {
+                if ($key !== 'fillOpacity' && $key !== 'seeding') {
+                    throw new MapInvalidException($path . ' has settings without a set');
+                }
             }
 
             return $decor;
         }
 
-        return $this->areaSet($set, $value, $decor, $path);
+        $decor = $this->areaSet($set, $value, $decor, $path);
+        if (array_key_exists('seeding', $value)) {
+            $decor['seeding'] = $this->areaSeeding($value['seeding'], $path . '.seeding');
+        }
+
+        return $decor;
+    }
+
+    /**
+     * Засев области спрайтами.
+     *
+     * @param mixed $value Значение.
+     * @param string $path Путь.
+     *
+     * @return array<string, mixed> Засев.
+     *
+     * @throws MapInvalidException Если форма неверна.
+     */
+    private function areaSeeding(mixed $value, string $path): array
+    {
+        if (!is_array($value)) {
+            throw new MapInvalidException($path . ' is invalid');
+        }
+
+        $this->assertKeys($value, self::SEEDING_KEYS, $path);
+        $sprites = $value['sprites'] ?? null;
+        if (!is_array($sprites) || $sprites === [] || count($sprites) > MapDecor::SEEDING_SPRITES_MAX) {
+            throw new MapInvalidException($path . '.sprites is invalid');
+        }
+
+        $list = [];
+        foreach ($sprites as $index => $sprite) {
+            if (!is_array($sprite)) {
+                throw new MapInvalidException($path . '.sprites.' . $index . ' is invalid');
+            }
+
+            $this->assertKeys($sprite, ['code', 'share'], $path . '.sprites.' . $index);
+            $code = $sprite['code'] ?? null;
+            if (!is_string($code) || preg_match('/^[a-z][a-z0-9._-]{0,63}$/', $code) !== 1) {
+                throw new MapInvalidException($path . '.sprites.' . $index . '.code is invalid');
+            }
+
+            $share = $this->fields->intValue($sprite, 'share', $path . '.sprites.' . $index . '.share', 1, 100);
+            $list[] = ['code' => $code, 'share' => $share];
+        }
+
+        $scaleMin = $this->seedingInt($value, 'scaleMin', $path . '.scaleMin', MapDecor::SCALE_MIN, MapDecor::SCALE_MAX, 60);
+        $scaleMax = $this->seedingInt($value, 'scaleMax', $path . '.scaleMax', MapDecor::SCALE_MIN, MapDecor::SCALE_MAX, 115);
+        if ($scaleMax < $scaleMin) {
+            throw new MapInvalidException($path . '.scaleMax is invalid');
+        }
+
+        return [
+            'sprites' => $list,
+            'density' => $this->seedingInt($value, 'density', $path . '.density', 1, MapDecor::SEEDING_DENSITY_MAX, 60),
+            'scaleMin' => $scaleMin,
+            'scaleMax' => $scaleMax,
+            'clump' => $this->seedingInt($value, 'clump', $path . '.clump', 0, 100, 65),
+            'jitter' => $this->seedingInt($value, 'jitter', $path . '.jitter', 0, 100, 90),
+            'seed' => $this->seedingInt($value, 'seed', $path . '.seed', 0, MapDecor::SEED_MAX, 0),
+        ];
+    }
+
+    /**
+     * Необязательное целое засева с умолчанием.
+     *
+     * @param array<string, mixed> $value Значение.
+     * @param string $key Ключ.
+     * @param string $path Путь.
+     * @param int $min Минимум.
+     * @param int $max Максимум.
+     * @param int $default Умолчание.
+     *
+     * @return int Значение.
+     *
+     * @throws MapInvalidException Если значение неверно.
+     */
+    private function seedingInt(array $value, string $key, string $path, int $min, int $max, int $default): int
+    {
+        if (!array_key_exists($key, $value)) {
+            return $default;
+        }
+
+        return $this->fields->intValue($value, $key, $path, $min, $max);
     }
 
     /**

@@ -20,7 +20,12 @@ final class MapDecorValues
     /**
      * Ключи декора области.
      */
-    private const AREA_KEYS = ['fillOpacity', 'set', 'density', 'scale', 'jitter', 'seed'];
+    private const AREA_KEYS = ['fillOpacity', 'set', 'density', 'scale', 'jitter', 'seed', 'seeding'];
+
+    /**
+     * Ключи засева области.
+     */
+    private const SEEDING_KEYS = ['sprites', 'density', 'scaleMin', 'scaleMax', 'clump', 'jitter', 'seed'];
 
     /**
      * Визуальный декор ленты.
@@ -84,14 +89,80 @@ final class MapDecorValues
 
         $set = $value['set'] ?? null;
         if ($set === null) {
-            if (count($decor) !== count($value)) {
-                throw new MapInvalidException('Map area decor has settings without a set');
+            if (array_key_exists('seeding', $value)) {
+                $decor['seeding'] = self::areaSeeding($value['seeding']);
+            }
+            // Без набора допустимы только заливка и засев: остальные поля
+            // описывают символы, которых в таком декоре нет.
+            foreach (array_keys($value) as $key) {
+                if ($key !== 'fillOpacity' && $key !== 'seeding') {
+                    throw new MapInvalidException('Map area decor has settings without a set');
+                }
             }
 
             return $decor;
         }
 
-        return self::areaSet($set, $value, $decor);
+        $decor = self::areaSet($set, $value, $decor);
+        if (array_key_exists('seeding', $value)) {
+            $decor['seeding'] = self::areaSeeding($value['seeding']);
+        }
+
+        return $decor;
+    }
+
+    /**
+     * Засев области спрайтами.
+     *
+     * @param mixed $value Значение из строки.
+     *
+     * @return array<string, mixed> Засев.
+     *
+     * @throws MapInvalidException Если форма неверна.
+     */
+    private static function areaSeeding(mixed $value): array
+    {
+        if (!is_array($value)) {
+            throw new MapInvalidException('Map area seeding is invalid');
+        }
+
+        self::assertKeys($value, self::SEEDING_KEYS, 'Map area seeding has an unknown key');
+        $sprites = $value['sprites'] ?? null;
+        if (!is_array($sprites) || $sprites === [] || count($sprites) > MapDecor::SEEDING_SPRITES_MAX) {
+            throw new MapInvalidException('Map area seeding sprites are invalid');
+        }
+
+        $list = [];
+        foreach ($sprites as $sprite) {
+            if (!is_array($sprite)) {
+                throw new MapInvalidException('Map area seeding sprite is invalid');
+            }
+
+            self::assertKeys($sprite, ['code', 'share'], 'Map area seeding sprite has an unknown key');
+            $code = $sprite['code'] ?? null;
+            if (!is_string($code) || preg_match('/^[a-z][a-z0-9._-]{0,63}$/', $code) !== 1) {
+                throw new MapInvalidException('Map area seeding sprite code is invalid');
+            }
+
+            $share = self::decorInt($sprite['share'] ?? 1, 1, 100);
+            $list[] = ['code' => $code, 'share' => $share];
+        }
+
+        $scaleMin = self::decorInt($value['scaleMin'] ?? 60, MapDecor::SCALE_MIN, MapDecor::SCALE_MAX);
+        $scaleMax = self::decorInt($value['scaleMax'] ?? 115, MapDecor::SCALE_MIN, MapDecor::SCALE_MAX);
+        if ($scaleMax < $scaleMin) {
+            throw new MapInvalidException('Map area seeding scale is invalid');
+        }
+
+        return [
+            'sprites' => $list,
+            'density' => self::decorInt($value['density'] ?? 60, 1, MapDecor::SEEDING_DENSITY_MAX),
+            'scaleMin' => $scaleMin,
+            'scaleMax' => $scaleMax,
+            'clump' => self::decorInt($value['clump'] ?? 65, 0, 100),
+            'jitter' => self::decorInt($value['jitter'] ?? 90, 0, 100),
+            'seed' => self::decorInt($value['seed'] ?? 0, 0, MapDecor::SEED_MAX),
+        ];
     }
 
     /**

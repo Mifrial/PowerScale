@@ -211,6 +211,11 @@ export class MapSymbolPainter {
     return (symbol.footprint ?? []).map((point) => symbolLocalToWorld(symbol, point));
   }
 
+  /** Спрайт по адресу: общий кэш картинок для штампов и засева. */
+  image(publicId: string | null, onLoad: () => void): HTMLImageElement | null {
+    return this.imageOf(publicId, onLoad);
+  }
+
   /** Сбрасывает кэш картинок. */
   clear(): void {
     this.images.clear();

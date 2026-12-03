@@ -15,6 +15,7 @@ import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapSize } from '@/modules/Roleplay/Map/Dto/MapSize';
 import type { MapSummary } from '@/modules/Roleplay/Map/Dto/MapSummary';
 import type { MapVariantEdit } from '@/modules/Roleplay/Map/Dto/MapVariantEdit';
+import type { MapSpriteAsset } from '@/modules/Roleplay/Map/Dto/MapSpriteAsset';
 import type { MapDetailMode } from '@/modules/Roleplay/Map/Enum/MapDetailMode';
 import { useMapDetail } from '@/modules/Roleplay/Map/Composables/useMapDetail';
 import { useMapDraft } from '@/modules/Roleplay/Map/Composables/useMapDraft';
@@ -175,6 +176,18 @@ const scatterOptions = computed(() => {
     MAP_SCATTER_PRESETS[option.value].layers.some((layer) => codes.has(layer.code)),
   );
 });
+
+/** Спрайты, которыми можно засеивать области: деревья, камни, горы. */
+const spriteAssets = computed<MapSpriteAsset[]>(() =>
+  symbolState.items.value.flatMap((item) => {
+    const publicId = item.filePublicId;
+    const code = String(item.meta?.code ?? '');
+    const kind = String(item.meta?.kind ?? '');
+    if (publicId === null || code === '' || (kind !== 'tree' && kind !== 'rock' && kind !== 'mountain')) return [];
+
+    return [{ code, name: item.name, publicId, meta: item.meta ?? {} }];
+  }),
+);
 
 async function onScatter(request: {
   areaId: number;
@@ -1023,6 +1036,8 @@ onBeforeRouteLeave(() => {
 onMounted(() => {
   syncBackMap();
   loadDetail();
+  // Спрайты засева нужны и в просмотре: лес рисуется без входа в «Штампы».
+  void symbolState.load();
   window.addEventListener('beforeunload', onBeforeUnload);
   window.addEventListener('keydown', onKeydown);
 });
@@ -1178,6 +1193,7 @@ onUnmounted(() => {
           :recognition-mask="previewMask"
           :recognition-paths="previewPaths"
           :recognition-excluded="previewExcluded"
+          :sprite-assets="spriteAssets"
           @base-size="onBaseSize"
         />
       </div>
@@ -1295,6 +1311,7 @@ onUnmounted(() => {
       :map-options="mapOptions"
       :map-fill-opacity="draft?.fillOpacity ?? MAP_FILL_OPACITY.default"
       :submitting="saving"
+      :sprite-assets="spriteAssets"
       @submit="submitArea"
       @remove="removeArea"
     />
