@@ -54,16 +54,21 @@ describe('GameScenePlayModelService.waypoints', () => {
       plan([
         step({ index: 0 }),
         step({ index: 1, ruleCode: 'turn', name: 'Поворот', kind: 'action', distanceUnits: 0 }),
-        step({ index: 2, distanceUnits: 64, to: { boardId: 1, x: 192, y: 0, surfaceLevel: 0, facing: 0 } }),
+        step({
+          index: 2,
+          distanceUnits: 64,
+          cumulativeOd: 2,
+          to: { boardId: 1, x: 192, y: 0, surfaceLevel: 0, facing: 0 },
+        }),
       ]),
       64,
     );
 
     expect(waypoints.map((waypoint) => waypoint.index)).toEqual([1, 2]);
     expect(waypoints.map((waypoint) => waypoint.id)).toEqual([0, 2]);
-    expect(waypoints.map((waypoint) => waypoint.odCost)).toEqual([1, 1]);
-    expect(waypoints[0].label).toBe('1 · Бег · 1 ОД · 2 ипари');
-    expect(waypoints[1].label).toBe('2 · Бег · 1 ОД · 1 ипари');
+    expect(waypoints.map((waypoint) => waypoint.totalOd)).toEqual([1, 2]);
+    expect(waypoints[0].label).toBe('1 · Бег · итого 1 ОД · 2 ипари');
+    expect(waypoints[1].label).toBe('2 · Бег · итого 2 ОД · 1 ипари');
     expect(waypoints[0].x).toBe(128);
     expect(waypoints[1].x).toBe(192);
   });

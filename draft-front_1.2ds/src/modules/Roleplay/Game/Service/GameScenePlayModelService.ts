@@ -126,8 +126,8 @@ export class GameScenePlayModelService {
         y: step.to.y,
         level: step.to.surfaceLevel,
         index,
-        odCost: step.odCost,
-        label: `${index} · ${step.name} · ${step.odCost} ОД · ${distance} ипари`,
+        totalOd: step.cumulativeOd,
+        label: `${index} · ${step.name} · итого ${step.cumulativeOd} ОД · ${distance} ипари`,
         state: step.boundary === 'turn-end' ? 'turn-end' : step.turn > 0 ? 'beyond-turn' : 'normal',
       });
     }

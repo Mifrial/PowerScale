@@ -2058,13 +2058,16 @@ export class PixiSceneRenderer implements ISceneRenderer {
         .stroke({ color: SCENE_WAYPOINT.stroke, width: SCENE_WAYPOINT.strokeWidth / zoom, alpha: 0.9 });
 
       const text = new Text({
-        text: `${waypoint.odCost} ОД`,
+        text: `${waypoint.totalOd}`,
         style: {
           fontFamily: 'Arial, sans-serif',
           fontSize: SCENE_WAYPOINT.fontSize,
           fontWeight: '600',
           fill: SCENE_WAYPOINT.textColor,
         },
+        // Кружок и текст масштабируются на 1/зум, поэтому текстура должна
+        // быть в разрешении экрана: иначе мелкий текст расплывается.
+        resolution: this.dpr,
       });
       text.anchor.set(0.5);
       text.position.set(waypoint.x, waypoint.y);
