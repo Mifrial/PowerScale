@@ -60,4 +60,14 @@ describe('MapViewportService', () => {
     expect(viewport.offsetX).toBeGreaterThanOrEqual(500 - 2000 - 48);
     expect(viewport.offsetY).toBeGreaterThanOrEqual(400 - 1600 - 48);
   });
+
+  it('позволяет уехать в запас за краем мира', () => {
+    const size = { width: 1000, height: 800 };
+    const view = { width: 500, height: 400 };
+    const zero = service.constrain({ scale: 1, offsetX: -5000, offsetY: -5000 }, view, size, 0);
+    const padded = service.constrain({ scale: 1, offsetX: -5000, offsetY: -5000 }, view, size, 100);
+
+    expect(padded.offsetX).toBe(zero.offsetX - 100);
+    expect(padded.offsetY).toBe(zero.offsetY - 100);
+  });
 });

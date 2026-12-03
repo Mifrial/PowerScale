@@ -1194,6 +1194,7 @@ onUnmounted(() => {
           :recognition-paths="previewPaths"
           :recognition-excluded="previewExcluded"
           :sprite-assets="spriteAssets"
+          :clip-world="mode !== 'edit'"
           @base-size="onBaseSize"
         />
       </div>

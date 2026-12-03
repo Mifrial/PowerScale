@@ -1,9 +1,13 @@
 import type { MapSymbolMeta } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapSeedPoint } from '@/modules/Roleplay/Map/Service/MapDecorService';
 import { MAP_SYMBOL_SHADOW } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
+import type { IMapSpriteAnchors } from '@/modules/Roleplay/Map/Service/MapSpriteAnchorService';
+import { MapSpriteAnchorService } from '@/modules/Roleplay/Map/Service/MapSpriteAnchorService';
 
 /** Спрайт засева: картинка и её мета из библиотеки. */
 export interface MapSeedSprite {
+  /** Адрес картинки: ключ якоря и кэша. */
+  publicId: string;
   image: HTMLImageElement;
   meta: MapSymbolMeta;
 }
@@ -26,6 +30,8 @@ export interface MapSeedPaintOptions {
  * отдельное пятно.
  */
 export class MapSeedingPainter {
+  constructor(private readonly anchors: IMapSpriteAnchors = new MapSpriteAnchorService()) {}
+
   /** Рисует точки от дальних к ближним по Y. */
   paint(context: CanvasRenderingContext2D, options: MapSeedPaintOptions): void {
     if (options.points.length === 0) return;
@@ -45,6 +51,13 @@ export class MapSeedingPainter {
     if (height <= 0) return;
     const width = height * ratio;
 
+    const anchor = this.anchors.of(sprite.publicId, sprite.image);
+    const naturalWidth = anchor.width > 0 ? anchor.width : 1;
+    const naturalHeight = anchor.height > 0 ? anchor.height : 1;
+    // Прозрачное поле снизу не должно поднимать дерево над тенью.
+    const bottomInset = (anchor.bottomInset / naturalHeight) * height;
+    const baseShift = (anchor.baseX / naturalWidth - 0.5) * width;
+
     context.save();
     context.translate(point.x, point.y);
 
@@ -52,7 +65,7 @@ export class MapSeedingPainter {
       context.fillStyle = `rgba(40, 30, 20, ${MAP_SYMBOL_SHADOW.alpha})`;
       context.beginPath();
       context.ellipse(
-        0,
+        baseShift,
         MAP_SYMBOL_SHADOW.offsetY,
         width * MAP_SYMBOL_SHADOW.radiusX,
         width * MAP_SYMBOL_SHADOW.radiusY,
@@ -65,7 +78,7 @@ export class MapSeedingPainter {
 
     if (point.angle !== 0) context.rotate(point.angle);
     // Основание спрайта — точка: крона растёт вверх, как у штампов.
-    context.drawImage(sprite.image, -width / 2, -height, width, height);
+    context.drawImage(sprite.image, -width / 2, -height + bottomInset, width, height);
     context.restore();
   }
 }

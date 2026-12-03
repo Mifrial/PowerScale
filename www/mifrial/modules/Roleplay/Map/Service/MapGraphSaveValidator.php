@@ -244,7 +244,8 @@ final class MapGraphSaveValidator
             $shapePath = $path . '.shapes[' . $index . ']';
             $variantId = $this->fields->identifier($shape, 'variantId', $shapePath . '.variantId');
             $this->sets->assertVariantExists($variantId, $variantIds, $shapePath . '.variantId');
-            $points = $this->geometryFields->pointsValue($shape, 'path', $shapePath . '.path', 3);
+            // Контур может уходить за край мира: в просмотре его обрежет карта.
+            $points = $this->geometryFields->pointsValue($shape, 'path', $shapePath . '.path', 3, false, true);
             $shapes[] = [
                 'variantId' => $variantId,
                 'path' => $points,
@@ -277,7 +278,8 @@ final class MapGraphSaveValidator
         $path = 'lines[' . $index . ']';
         $variantId = $this->fields->identifier($row, 'variantId', $path . '.variantId');
         $this->sets->assertVariantExists($variantId, $variantIds, $path . '.variantId');
-        $points = $this->geometryFields->pointsValue($row, 'points', $path . '.points', 2);
+        // Река или дорога тоже может уходить за край и обрезаться в просмотре.
+        $points = $this->geometryFields->pointsValue($row, 'points', $path . '.points', 2, false, true);
 
         return [
             'id' => $this->fields->identifier($row, 'id', $path . '.id'),

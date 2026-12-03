@@ -328,7 +328,7 @@ describe('useMapDraft', () => {
     expect(savedPayload?.map.lines[0].handles[0].out).toEqual([3, -5]);
   });
 
-  it('clamps points to the backdrop bounds before map.save', async () => {
+  it('keeps overflow for areas and lines and clamps nodes to the world', async () => {
     const state = useMapDraft();
     state.setBaseline(
       detail({
@@ -398,10 +398,11 @@ describe('useMapDraft', () => {
     await state.save();
 
     expect(savedPayload?.map.nodes[0].placements[0]).toMatchObject({ x: 0, y: 100 });
+    // Запас — четверть большей стороны: 50 px вокруг мира 200×100.
     expect(savedPayload?.map.areas[0].shapes[0].path).toEqual([
-      [0, 0],
-      [200, 50],
-      [200, 0],
+      [-10, -10],
+      [250, 50],
+      [250, -20],
     ]);
     expect(savedPayload?.map.areas[0].shapes[0].handles).toEqual([
       { in: [0, 0], out: [0, 0] },
@@ -410,7 +411,7 @@ describe('useMapDraft', () => {
     ]);
     expect(savedPayload?.map.lines[0].points).toEqual([
       [0, 50],
-      [200, 100],
+      [250, 140],
     ]);
   });
 
@@ -880,7 +881,8 @@ describe('useMapDraft', () => {
     ]);
   });
 
-  it('saves a copy without an id and adopts the new map', async () => {    const state = useMapDraft();
+  it('saves a copy without an id and adopts the new map', async () => {
+    const state = useMapDraft();
     state.setBaseline(detail());
     state.updateMeta({ name: 'Аустан 2', description: '', visibility: 'public', fillOpacity: 55 });
     saveResponse = { ...detail({ id: 7, version: 1, name: 'Аустан 2 (копия)', visibility: 'private' }), warnings: [] };

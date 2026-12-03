@@ -31,12 +31,21 @@ final class MapSaveGeometryFields
      * @param string $path Путь.
      * @param int $min Минимум точек.
      * @param bool $allowEmpty Пустой список допустим.
+     * @param bool $allowOutside Точки могут уходить за край мира: так лес,
+     *                           река или дорога обрезаются краем карты.
      *
      * @return array<int, array{0: int, 1: int}> Точки.
      *
      * @throws MapInvalidException Если форма неверна.
      */
-    public function pointsValue(array $row, string $key, string $path, int $min, bool $allowEmpty = false): array
+    public function pointsValue(
+        array $row,
+        string $key,
+        string $path,
+        int $min,
+        bool $allowEmpty = false,
+        bool $allowOutside = false,
+    ): array
     {
         $value = $row[$key] ?? null;
         if (!is_array($value)) {
@@ -53,7 +62,7 @@ final class MapSaveGeometryFields
 
         $points = [];
         foreach ($value as $point) {
-            $points[] = $this->pointValue($point, $path);
+            $points[] = $this->pointValue($point, $path, $allowOutside);
         }
 
         return $points;
@@ -244,7 +253,7 @@ final class MapSaveGeometryFields
      *
      * @throws MapInvalidException Если точка неверна.
      */
-    private function pointValue(mixed $point, string $path): array
+    private function pointValue(mixed $point, string $path, bool $allowOutside = false): array
     {
         if (!is_array($point) || count($point) !== 2) {
             throw new MapInvalidException($path . ' has an invalid point');
@@ -256,8 +265,8 @@ final class MapSaveGeometryFields
             throw new MapInvalidException($path . ' has an invalid point');
         }
 
-        $this->assertCoordinate($x, $path);
-        $this->assertCoordinate($y, $path);
+        $this->assertCoordinate($x, $path, $allowOutside);
+        $this->assertCoordinate($y, $path, $allowOutside);
 
         return [$x, $y];
     }
@@ -267,14 +276,16 @@ final class MapSaveGeometryFields
      *
      * @param int $value Значение.
      * @param string $path Путь.
+     * @param bool $allowOutside Знаковая координата допустима: запас за краем.
      *
      * @return void
      *
      * @throws MapInvalidException Если координата вне мира.
      */
-    private function assertCoordinate(int $value, string $path): void
+    private function assertCoordinate(int $value, string $path, bool $allowOutside = false): void
     {
-        if ($value < 0 || $value > 20000) {
+        $min = $allowOutside ? -20000 : 0;
+        if ($value < $min || $value > 20000) {
             throw new MapInvalidException($path . ' has an invalid point');
         }
     }

@@ -7,6 +7,8 @@ import {
   mapSymbolSizeOf,
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
 import { getFileApi } from '@/modules/Core/File/init';
+import type { IMapSpriteAnchors } from '@/modules/Roleplay/Map/Service/MapSpriteAnchorService';
+import { MapSpriteAnchorService } from '@/modules/Roleplay/Map/Service/MapSpriteAnchorService';
 
 /** Что нужно рисованию от холста. */
 export interface MapSymbolPaintOptions {
@@ -84,6 +86,8 @@ export class MapSymbolPainter {
   private readonly loading = new Set<string>();
 
   private readonly broken = new Set<string>();
+
+  constructor(private readonly anchors: IMapSpriteAnchors = new MapSpriteAnchorService()) {}
 
   /** Рисует штампы от дальних к ближним по Y. */
   paint(context: CanvasRenderingContext2D, symbols: MapSymbol[], options: MapSymbolPaintOptions): void {
@@ -264,13 +268,21 @@ export class MapSymbolPainter {
     const size = this.sizeOf(symbol, image);
     if (size.width <= 0 || size.height <= 0) return;
 
+    const anchor = this.anchors.of(symbol.assetPublicId, image);
+    const naturalWidth = anchor.width > 0 ? anchor.width : 1;
+    const naturalHeight = anchor.height > 0 ? anchor.height : 1;
+    // Прозрачное поле снизу не должно поднимать дерево над тенью.
+    const bottomInset = (anchor.bottomInset / naturalHeight) * size.height;
+    const baseShift = (anchor.baseX / naturalWidth - 0.5) * size.width;
+    const mirror = mapSymbolMirrorOf(symbol.mirror, symbol.assetMeta);
+
     context.save();
     context.translate(symbol.x, symbol.y);
     if (mapSymbolHasShadow(symbol.assetMeta)) {
       context.fillStyle = `rgba(40, 30, 20, ${MAP_SYMBOL_SHADOW.alpha})`;
       context.beginPath();
       context.ellipse(
-        0,
+        mirror === 'x' ? -baseShift : baseShift,
         MAP_SYMBOL_SHADOW.offsetY,
         size.width * MAP_SYMBOL_SHADOW.radiusX,
         size.width * MAP_SYMBOL_SHADOW.radiusY,
@@ -282,9 +294,8 @@ export class MapSymbolPainter {
     }
 
     if (symbol.rotation !== 0) context.rotate((symbol.rotation * Math.PI) / 180);
-    const mirror = mapSymbolMirrorOf(symbol.mirror, symbol.assetMeta);
     context.scale(mirror === 'x' ? -1 : 1, mirror === 'y' ? -1 : 1);
-    context.drawImage(image, -size.width / 2, -size.height, size.width, size.height);
+    context.drawImage(image, -size.width / 2, -size.height + bottomInset, size.width, size.height);
     context.restore();
   }
 }

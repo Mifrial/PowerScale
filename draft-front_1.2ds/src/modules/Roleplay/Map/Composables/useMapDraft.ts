@@ -37,6 +37,7 @@ import { MAP_CANVAS_CONFIG } from '@/modules/Roleplay/Map/Constant/Canvas/MAP_CA
 import { getMapApi } from '@/modules/Roleplay/Map/init';
 import { MapApiError } from '@/modules/Roleplay/Map/Service/MapApiError';
 import { clampInt } from '@/modules/Roleplay/Map/Utils/clampInt';
+import { clampToEditBounds } from '@/modules/Roleplay/Map/Utils/mapEditBounds';
 
 const HISTORY_LIMIT = 50;
 /** Предел объёма истории в байтах (UTF-16): большие карты не должны копить копии. */
@@ -1103,7 +1104,7 @@ function snapshotOf(detail: MapDetail): MapSnapshot {
       ...area,
       decor: normalizeAreaDecor(area.decor),
       shapes: area.shapes.map((shape) => {
-        const path = clampPoints(shape.path, boundsFor(bounds, shape.variantId));
+        const path = clampPointsExtended(shape.path, boundsFor(bounds, shape.variantId));
         const handles = (shape.handles ?? []).map((handle) => ({
           in: roundPoint(handle.in),
           out: roundPoint(handle.out),
@@ -1166,7 +1167,7 @@ function positiveSize(value: number | null | undefined, fallback: number): numbe
 }
 
 function lineForSave(line: MapLine, bounds: WorldBounds): MapLine {
-  const points = clampPoints(line.points, bounds);
+  const points = clampPointsExtended(line.points, bounds);
   const widths = (line.widths ?? []).map((width) => Math.min(20000, Math.max(1, Math.round(width))));
   const handles = (line.handles ?? []).map((handle) => ({
     in: roundPoint(handle.in),
@@ -1196,8 +1197,9 @@ function clampCoordinate(value: number, max: number): number {
   return Math.min(max, Math.max(0, Math.round(value)));
 }
 
-function clampPoints(points: MapPoint[], bounds: WorldBounds): MapPoint[] {
-  return points.map((point) => clampPoint(point, bounds));
+/** Области и ленты сохраняются вместе с запасом за краем мира. */
+function clampPointsExtended(points: MapPoint[], bounds: WorldBounds): MapPoint[] {
+  return points.map((point) => clampToEditBounds(point, bounds));
 }
 
 function roundPoint(point: MapPoint): MapPoint {

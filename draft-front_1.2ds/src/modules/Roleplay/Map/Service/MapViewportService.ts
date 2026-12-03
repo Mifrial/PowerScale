@@ -61,16 +61,24 @@ export class MapViewportService {
     };
   }
 
-  /** Держит мир в кадре, не давая утащить его целиком за край. */
-  constrain(viewport: MapViewport, viewSize: MapSize, worldSize: MapSize): MapViewport {
-    const worldWidth = worldSize.width * viewport.scale;
-    const worldHeight = worldSize.height * viewport.scale;
+  /**
+   * Держит мир в кадре, не давая утащить его целиком за край.
+   *
+   * @param padding Запас мира за краем, который тоже можно показать.
+   */
+  constrain(viewport: MapViewport, viewSize: MapSize, worldSize: MapSize, padding = 0): MapViewport {
+    const scale = viewport.scale;
     const margin = 48;
+    const pad = Math.max(0, padding) * scale;
+    const worldWidth = worldSize.width * scale;
+    const worldHeight = worldSize.height * scale;
+    const contentWidth = worldWidth + pad * 2;
+    const contentHeight = worldHeight + pad * 2;
 
     return {
-      scale: viewport.scale,
-      offsetX: this.clampOffset(viewport.offsetX, worldWidth, viewSize.width, margin),
-      offsetY: this.clampOffset(viewport.offsetY, worldHeight, viewSize.height, margin),
+      scale,
+      offsetX: this.clampOffset(viewport.offsetX - pad, contentWidth, viewSize.width, margin) + pad,
+      offsetY: this.clampOffset(viewport.offsetY - pad, contentHeight, viewSize.height, margin) + pad,
     };
   }
 

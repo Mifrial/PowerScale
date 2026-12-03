@@ -16,6 +16,7 @@ import type { MapToolMode } from '@/modules/Roleplay/Map/Enum/MapToolMode';
 import type { MapDraftApi } from '@/modules/Roleplay/Map/Composables/useMapDraft';
 import { MAP_CANVAS_CONFIG } from '@/modules/Roleplay/Map/Constant/Canvas/MAP_CANVAS_CONFIG';
 import { placeKindOfIcon, placeLodOf, placeSymbolWidth } from '@/modules/Roleplay/Map/Constant/Map/MAP_PLACE_SYMBOL';
+import { clampToEditBounds, mapEditBounds, mapEditOverflow } from '@/modules/Roleplay/Map/Utils/mapEditBounds';
 import { mapGeometryService, mapHitTestService, mapViewportService } from '@/modules/Roleplay/Map/init';
 
 type LineTarget = Extract<MapEditTarget, { kind: 'line-vertex' | 'line-handle-in' | 'line-handle-out' | 'line-width' }>;
@@ -76,6 +77,9 @@ export function useMapEditor(params: {
     width: params.variant.value?.baseFile?.width ?? MAP_CANVAS_CONFIG.fallbackWidth,
     height: params.variant.value?.baseFile?.height ?? MAP_CANVAS_CONFIG.fallbackHeight,
   }));
+
+  /** В редакторе можно уехать в запас за краем; в просмотре — нет. */
+  const panPadding = computed(() => (params.editing.value ? mapEditOverflow(worldSize.value) : 0));
 
   const placements = computed<Record<number, MapPoint>>(() => {
     const detail = params.map.value;
@@ -324,7 +328,12 @@ export function useMapEditor(params: {
     if (isFirst || viewport.value.scale === 1) {
       fitToView();
     } else {
-      viewport.value = mapViewportService.constrain(viewport.value, canvasSize.value, worldSize.value);
+      viewport.value = mapViewportService.constrain(
+        viewport.value,
+        canvasSize.value,
+        worldSize.value,
+        panPadding.value,
+      );
     }
   }
 
@@ -662,7 +671,8 @@ export function useMapEditor(params: {
   function beginObjectDrag(hit: MapHit, point: MapPoint): void {
     const variant = params.variant.value;
     if (!variant) return;
-    const start = snap(point);
+    // Области и ленты начинают перенос из запаса за краем, не прыгая к миру.
+    const start = snapExtended(point);
 
     if (hit.kind === 'area') {
       const shape = params.map.value?.areas
@@ -810,6 +820,7 @@ export function useMapEditor(params: {
         mapViewportService.pan(viewport.value, screen.x - pointerLast.value.x, screen.y - pointerLast.value.y),
         canvasSize.value,
         worldSize.value,
+        panPadding.value,
       );
     } else if (drag !== null && isMoved.value) {
       applyDrag(point, alt, shift);
@@ -831,7 +842,11 @@ export function useMapEditor(params: {
 
     if (drag.kind === 'area') {
       const dragged = snapFree(point);
-      const delta = clampTranslation(drag.origin, [dragged[0] - drag.start[0], dragged[1] - drag.start[1]]);
+      const delta = clampTranslation(
+        drag.origin,
+        [dragged[0] - drag.start[0], dragged[1] - drag.start[1]],
+        mapEditBounds(worldSize.value),
+      );
       params.draft.setAreaPath(
         drag.areaId,
         variant.id,
@@ -843,7 +858,11 @@ export function useMapEditor(params: {
 
     if (drag.kind === 'line') {
       const dragged = snapFree(point);
-      const delta = clampTranslation(drag.origin, [dragged[0] - drag.start[0], dragged[1] - drag.start[1]]);
+      const delta = clampTranslation(
+        drag.origin,
+        [dragged[0] - drag.start[0], dragged[1] - drag.start[1]],
+        mapEditBounds(worldSize.value),
+      );
       params.draft.setLinePoints(
         drag.lineId,
         drag.origin.map((item) => [item[0] + delta[0], item[1] + delta[1]] as MapPoint),
@@ -853,10 +872,11 @@ export function useMapEditor(params: {
     }
 
     if (drag.kind === 'vertex') {
+      const vertex = snapExtended(point);
       if (drag.target.kind === 'area-vertex') {
-        params.draft.setAreaVertex(drag.target.id, variant.id, drag.target.index, snapped);
+        params.draft.setAreaVertex(drag.target.id, variant.id, drag.target.index, vertex);
       } else {
-        params.draft.setLineVertex(drag.target.id, drag.target.index, snapped);
+        params.draft.setLineVertex(drag.target.id, drag.target.index, vertex);
       }
 
       return;
@@ -1023,7 +1043,7 @@ export function useMapEditor(params: {
     const controlOne: MapPoint = [start[0] + handles[startIndex].out[0], start[1] + handles[startIndex].out[1]];
     const controlTwo: MapPoint = [end[0] + handles[endIndex].in[0], end[1] + handles[endIndex].in[1]];
     const split = mapGeometryService.splitCubic(start, controlOne, controlTwo, end, bestT);
-    const newPoint = clampPoint(split.left[3]);
+    const newPoint = snapExtended(split.left[3]);
     const newHandle = {
       in: [split.left[2][0] - newPoint[0], split.left[2][1] - newPoint[1]] as MapPoint,
       out: [split.right[1][0] - newPoint[0], split.right[1][1] - newPoint[1]] as MapPoint,
@@ -1079,7 +1099,7 @@ export function useMapEditor(params: {
     const controlOne: MapPoint = [start[0] + handles[bestSegment].out[0], start[1] + handles[bestSegment].out[1]];
     const controlTwo: MapPoint = [end[0] + handles[bestSegment + 1].in[0], end[1] + handles[bestSegment + 1].in[1]];
     const split = mapGeometryService.splitCubic(start, controlOne, controlTwo, end, bestT);
-    const newPoint = clampPoint(split.left[3]);
+    const newPoint = snapExtended(split.left[3]);
     const newHandle = {
       in: [split.left[2][0] - newPoint[0], split.left[2][1] - newPoint[1]] as MapPoint,
       out: [split.right[1][0] - newPoint[0], split.right[1][1] - newPoint[1]] as MapPoint,
@@ -1101,7 +1121,9 @@ export function useMapEditor(params: {
   function handleClick(point: MapPoint): void {
     const hit = hitAt(point);
     if (tool.value === 'view') {
-      params.selected.value = hit;
+      // В просмотре запас за краем не часть карты: клик по бежевому полю
+      // не должен выбирать невидимую область, ушедшую за границу.
+      params.selected.value = params.editing.value || insideWorld(point) ? hit : null;
       activeTarget.value = null;
 
       return;
@@ -1124,7 +1146,7 @@ export function useMapEditor(params: {
     }
 
     if (tool.value === 'area') {
-      draftArea.value = [...draftArea.value, snap(point)];
+      draftArea.value = [...draftArea.value, snapExtended(point)];
       params.selected.value = null;
       activeTarget.value = null;
 
@@ -1132,7 +1154,7 @@ export function useMapEditor(params: {
     }
 
     if (tool.value === 'line') {
-      draftLine.value = [...draftLine.value, snap(point)];
+      draftLine.value = [...draftLine.value, snapExtended(point)];
       params.selected.value = null;
       activeTarget.value = null;
 
@@ -1162,13 +1184,13 @@ export function useMapEditor(params: {
 
   function handleRectClick(point: MapPoint): void {
     if (rectPoints.value.length === 0) {
-      rectPoints.value = [snap(point)];
+      rectPoints.value = [snapExtended(point)];
 
       return;
     }
 
     const start = rectPoints.value[0];
-    const end = snap(point);
+    const end = snapExtended(point);
     rectPoints.value = [];
     if (start[0] === end[0] || start[1] === end[1]) return;
     params.onCreateRect([
@@ -1212,7 +1234,7 @@ export function useMapEditor(params: {
 
   function startBranch(point: MapPoint): void {
     draftArea.value = [];
-    draftLine.value = [snap(point)];
+    draftLine.value = [snapExtended(point)];
     rectPoints.value = [];
     activeTarget.value = null;
     tool.value = 'line';
@@ -1307,6 +1329,16 @@ export function useMapEditor(params: {
     return clampPoint([Math.round(point[0]), Math.round(point[1])]);
   }
 
+  /**
+   * Точка области или ленты: мир плюс запас за краем.
+   *
+   * Запас нужен, чтобы увести лес, реку или дорогу за границу карты: в
+   * просмотре край обрежет плотную сцену, а не кромку полигона.
+   */
+  function snapExtended(point: MapPoint): MapPoint {
+    return clampToEditBounds([Math.round(point[0]), Math.round(point[1])], worldSize.value);
+  }
+
   /** Округление без прижатия к миру: ручки Безье и ширина могут выходить за край. */
   function snapFree(point: MapPoint): MapPoint {
     return [Math.round(point[0]), Math.round(point[1])];
@@ -1319,6 +1351,13 @@ export function useMapEditor(params: {
     return [clampCoordinate(point[0], size.width), clampCoordinate(point[1], size.height)];
   }
 
+  /** Точка внутри карты: запас редактора сюда не входит. */
+  function insideWorld(point: MapPoint): boolean {
+    const size = worldSize.value;
+
+    return point[0] >= 0 && point[1] >= 0 && point[0] <= size.width && point[1] <= size.height;
+  }
+
   function clampCoordinate(value: number, max: number): number {
     if (!Number.isFinite(value)) return 0;
 
@@ -1326,14 +1365,17 @@ export function useMapEditor(params: {
   }
 
   /** Сдвиг объекта целиком: останавливается, когда любая его точка касается края. */
-  function clampTranslation(origin: MapPoint[], delta: MapPoint): MapPoint {
-    const size = worldSize.value;
+  function clampTranslation(
+    origin: MapPoint[],
+    delta: MapPoint,
+    bounds: { minX: number; minY: number; maxX: number; maxY: number },
+  ): MapPoint {
     const xs = origin.map((point) => point[0]);
     const ys = origin.map((point) => point[1]);
-    const minDx = -Math.min(...xs);
-    const maxDx = size.width - Math.max(...xs);
-    const minDy = -Math.min(...ys);
-    const maxDy = size.height - Math.max(...ys);
+    const minDx = bounds.minX - Math.min(...xs);
+    const maxDx = bounds.maxX - Math.max(...xs);
+    const minDy = bounds.minY - Math.min(...ys);
+    const maxDy = bounds.maxY - Math.max(...ys);
 
     return [
       minDx <= maxDx ? Math.min(Math.max(delta[0], minDx), maxDx) : 0,

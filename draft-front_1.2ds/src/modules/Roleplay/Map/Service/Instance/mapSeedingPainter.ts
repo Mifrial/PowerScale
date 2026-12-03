@@ -1,4 +1,4 @@
 import { MapSeedingPainter } from '@/modules/Roleplay/Map/Service/MapSeedingPainter';
+import { mapSpriteAnchorService } from '@/modules/Roleplay/Map/Service/Instance/mapSpriteAnchorService';
 
-/** Готовый painter засева области. */
-export const mapSeedingPainter = new MapSeedingPainter();
+export const mapSeedingPainter = new MapSeedingPainter(mapSpriteAnchorService);

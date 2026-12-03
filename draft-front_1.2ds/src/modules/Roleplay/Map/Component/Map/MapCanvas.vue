@@ -84,6 +84,8 @@ const props = defineProps<{
   recognitionExcluded: boolean[];
   /** Спрайты библиотеки для засева областей. */
   spriteAssets: MapSpriteAsset[];
+  /** Просмотр: всё, что вышло за мир, обрезается краем карты. */
+  clipWorld: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -559,6 +561,11 @@ function draw(timestamp = performance.now()): void {
   context.save();
   context.translate(props.viewport.offsetX, props.viewport.offsetY);
   context.scale(props.viewport.scale, props.viewport.scale);
+  if (props.clipWorld) {
+    context.beginPath();
+    context.rect(0, 0, worldWidth(), worldHeight());
+    context.clip();
+  }
   drawLiveLine(context);
   drawLiveArea(context);
   // Во время перетаскивания рябь заморожена: рисовать её кадр за кадром
@@ -572,6 +579,8 @@ function draw(timestamp = performance.now()): void {
   drawRecognition(context);
   context.restore();
 
+  context.save();
+  if (props.clipWorld) clipWorldScreen(context);
   if (labelCanvas) {
     if (stale && staticViewport) {
       compositeScaled(context, labelCanvas, staticViewport);
@@ -583,8 +592,17 @@ function draw(timestamp = performance.now()): void {
   // Площадные места рисуем первыми: подпись города важнее подписей городков.
   drawPlaces(context, dpr);
   drawNodes(context);
+  context.restore();
   drawEditorHandles(context);
   drawDraft(context);
+}
+
+/** Обрезает экранные подписи по прямоугольнику мира: за краем их не видно. */
+function clipWorldScreen(context: CanvasRenderingContext2D): void {
+  const scale = props.viewport.scale || 1;
+  context.beginPath();
+  context.rect(props.viewport.offsetX, props.viewport.offsetY, worldWidth() * scale, worldHeight() * scale);
+  context.clip();
 }
 
 /** Переносит готовый слой со старого вида на текущий без перерисовки сцены. */
@@ -686,6 +704,12 @@ function paintStaticLayer(width: number, height: number, dpr: number): void {
   context.save();
   context.translate(props.viewport.offsetX, props.viewport.offsetY);
   context.scale(props.viewport.scale, props.viewport.scale);
+  // В просмотре запас за краем мира — рабочий материал редактора, а не карта.
+  if (props.clipWorld) {
+    context.beginPath();
+    context.rect(0, 0, worldWidth(), worldHeight());
+    context.clip();
+  }
 
   if (baseImage.value) {
     context.drawImage(baseImage.value, 0, 0, worldWidth(), worldHeight());
@@ -715,6 +739,23 @@ function paintStaticLayer(width: number, height: number, dpr: number): void {
     skipId: props.liveSymbol?.id ?? null,
   });
   drawRoute(context);
+  if (!props.clipWorld) drawWorldFrame(context);
+  context.restore();
+}
+
+/**
+ * Пунктир мира в редакторе.
+ *
+ * За краем разрешено рисовать области и ленты, но в просмотре эта часть
+ * обрежется. Рамка показывает, где именно пройдёт край карты.
+ */
+function drawWorldFrame(context: CanvasRenderingContext2D): void {
+  const scale = props.viewport.scale || 1;
+  context.save();
+  context.setLineDash([6 / scale, 4 / scale]);
+  context.lineWidth = 1.5 / scale;
+  context.strokeStyle = 'rgba(32, 122, 160, 0.55)';
+  context.strokeRect(0, 0, worldWidth(), worldHeight());
   context.restore();
 }
 
@@ -1012,7 +1053,7 @@ function drawDecor(
       if (!asset) return null;
       const image = mapSymbolPainter.image(asset.publicId, onLoad);
 
-      return image === null ? null : { image, meta: asset.meta };
+      return image === null ? null : { publicId: asset.publicId, image, meta: asset.meta };
     };
     for (const { points } of seedings) {
       mapSeedingPainter.paint(target, { points, spriteOf, onImageLoad: invalidateStatic });
@@ -2237,6 +2278,7 @@ watch(() => props.selectedSymbolId, scheduleDraw);
 watch(() => props.footprintEditing, scheduleDraw);
 watch(() => props.footprintPreview, scheduleDraw, { deep: true });
 watch(() => props.showLabels, invalidateStatic);
+watch(() => props.clipWorld, invalidateStatic);
 // Вид — отдельно и неглубоко: панорама не должна обходить весь граф карты.
 watch(
   () => [props.viewport.scale, props.viewport.offsetX, props.viewport.offsetY] as const,
