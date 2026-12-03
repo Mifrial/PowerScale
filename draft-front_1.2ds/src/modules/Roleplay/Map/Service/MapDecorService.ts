@@ -5,6 +5,7 @@ import type { MapScatterLayer } from '@/modules/Roleplay/Map/Constant/Map/MAP_SC
 import { MAP_DECOR_LIMITS, MAP_DECOR_SETS } from '@/modules/Roleplay/Map/Constant/Map/MAP_DECOR';
 import { MAP_SEEDING_LIMITS, MAP_SEEDING_MAX } from '@/modules/Roleplay/Map/Constant/Map/MAP_SEEDING';
 import { MAP_SCATTER_LIMITS, MAP_SCATTER_MAX } from '@/modules/Roleplay/Map/Constant/Map/MAP_SCATTER';
+import { pathHash } from '@/modules/Roleplay/Map/Utils/pathHash';
 
 /** Точка рассыпки: место, символ и множители формы. */
 export interface MapDecorPoint {
@@ -470,17 +471,6 @@ function boundsOf(polygons: MapPoint[][]): [number, number, number, number] {
   }
 
   return [minX, minY, maxX, maxY];
-}
-
-/** Компактный хеш пути: правка геометрии меняет ключ кэша. */
-function pathHash(path: MapPoint[]): number {
-  let hash = 0x811c9dc5;
-  for (const [x, y] of path) {
-    hash = Math.imul(hash ^ Math.round(x * 100), 0x01000193);
-    hash = Math.imul(hash ^ Math.round(y * 100), 0x01000193);
-  }
-
-  return hash >>> 0;
 }
 
 function clamp(value: number, range: { min: number; max: number }): number {

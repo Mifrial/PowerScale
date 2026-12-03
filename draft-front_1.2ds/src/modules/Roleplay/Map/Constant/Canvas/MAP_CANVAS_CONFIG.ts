@@ -3,6 +3,10 @@ export const MAP_CANVAS_CONFIG = {
   /** Размер мира, если у варианта нет подложки. */
   fallbackWidth: 1200,
   fallbackHeight: 900,
+  /** Бумага вокруг карты. */
+  backdrop: '#ece7db',
+  /** Поле мира, если у варианта нет подложки: на нём лежат заливки областей. */
+  ground: '#e3dccb',
   minScale: 0.1,
   maxScale: 8,
   /**

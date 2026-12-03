@@ -36,6 +36,7 @@ import {
   mapDecorPainter,
   mapDecorService,
   mapGeometryService,
+  mapGroundPainter,
   mapRenderService,
   mapRibbonService,
   mapNodeIconService,
@@ -44,6 +45,7 @@ import {
   mapSeedingPainter,
 } from '@/modules/Roleplay/Map/init';
 import { getFileApi } from '@/modules/Core/File/init';
+import { mixHex } from '@/modules/Roleplay/Map/Utils/color';
 
 const props = defineProps<{
   map: MapDetail | null;
@@ -743,7 +745,7 @@ function resizeLayer(
  * который открыл жест, не должен быть пустым.
  */
 function paintBackdrop(context: CanvasRenderingContext2D, width: number, height: number): void {
-  context.fillStyle = '#ece7db';
+  context.fillStyle = MAP_CANVAS_CONFIG.backdrop;
   context.fillRect(0, 0, width, height);
 
   context.save();
@@ -759,7 +761,7 @@ function paintBackdrop(context: CanvasRenderingContext2D, width: number, height:
   if (baseImage.value) {
     context.drawImage(baseImage.value, 0, 0, worldWidth(), worldHeight());
   } else {
-    context.fillStyle = '#e3dccb';
+    context.fillStyle = MAP_CANVAS_CONFIG.ground;
     context.fillRect(0, 0, worldWidth(), worldHeight());
   }
 
@@ -1169,10 +1171,21 @@ function drawDecor(
   dpr: number,
   blockers: DecorBlocker[],
 ): void {
-  if (!rawMap()) return;
+  const map = rawMap();
+  if (!map) return;
 
   const drawings: { area: MapArea; points: MapDecorPoint[] }[] = [];
-  const seedings: { path: Path2D; color: string; points: MapSeedPoint[] }[] = [];
+  const seedings: {
+    area: MapArea;
+    path: Path2D;
+    polygon: MapPoint[];
+    color: string;
+    /** Цвет заливки на подложке: от него считаются тона земли. */
+    baseColor: string;
+    points: MapSeedPoint[];
+    seed: number;
+    spill: number;
+  }[] = [];
   const rect = visibleWorldRect();
   const margin = 64 / (view().scale || 1);
   // Крона может заходить в кадр из-за края: painter отсекает по размеру
@@ -1217,7 +1230,19 @@ function drawDecor(
       const edge = tallest * ((seeding.scaleMax || 100) / 100) * 1.1;
       const spill = tallest * ((seeding.scaleMax || 100) / 100) * 0.9;
       const points = seededPoints(entry, area, seeding, edge, spill, grid, layer, rectKey);
-      if (points.length > 0) seedings.push({ path: entry.path2d, color: area.color, points });
+      if (points.length > 0) {
+        const fillOpacity = mapRenderService.areaFillOpacity(area, map.fillOpacity);
+        seedings.push({
+          area,
+          path: entry.path2d,
+          polygon: entry.geometry.path,
+          color: area.color,
+          baseColor: mixHex(MAP_CANVAS_CONFIG.ground, area.color, fillOpacity / 100),
+          points,
+          seed: seeding.seed ?? 0,
+          spill,
+        });
+      }
     }
   }
   if (drawings.length === 0 && seedings.length === 0) return;
@@ -1244,6 +1269,25 @@ function drawDecor(
   // Засев ложится поверх травяной текстуры, но под объекты и штампы.
   const passes: MapSeedPass[] = [];
   if (seedings.length > 0) {
+    const pixelScale = view().scale * dpr;
+    const sizeOf = (code: string) => Number(sprites.get(code)?.meta.size ?? 0) || 26;
+    // Земля идёт первой: пятна под кронами, юбка под свисающими стволами.
+    for (const seeding of seedings) {
+      mapGroundPainter.paint(target, {
+        areaId: seeding.area.id,
+        polygon: seeding.polygon,
+        path: seeding.path,
+        baseColor: seeding.baseColor,
+        points: seeding.points,
+        seed: seeding.seed,
+        spill: seeding.spill,
+        sizeOf,
+        pixelScale,
+        revision: props.revision,
+        visible,
+      });
+    }
+
     // Мягкая кайма: ровный контур полигона иначе читается как ножницы.
     target.save();
     target.filter = 'blur(4px)';
@@ -1262,7 +1306,6 @@ function drawDecor(
 
       return image === null ? null : { publicId: asset.publicId, image, meta: asset.meta };
     };
-    const pixelScale = view().scale * dpr;
     for (const { points } of seedings) {
       passes.push(
         mapSeedingPainter.prepare({
