@@ -71,6 +71,7 @@ export class CharacterHttpSaveService {
       shortDescription: body.shortDescription,
       fullDescription: body.fullDescription,
       ageYears: body.ageYears,
+      height: body.height,
       limits: body.limits,
       raceCode: body.raceCode,
       characteristicPurchases: body.characteristicPurchases,
@@ -99,6 +100,7 @@ export class CharacterHttpSaveService {
         states: version.states,
         money: version.money,
         ageYears: version.ageYears,
+        height: version.height ?? null,
         olTotal: version.points.olTotal,
         ethnicityCode: version.ethnicityCode,
         ethnicityText: version.ethnicityText,
@@ -130,6 +132,7 @@ export class CharacterHttpSaveService {
       shortDescription: choices.shortDescription ?? '',
       fullDescription: choices.fullDescription ?? '',
       ageYears: choices.ageYears,
+      height: choices.height ?? null,
       limits,
       raceCode: choices.raceRuleCode ?? '',
       characteristicPurchases: choices.characteristicPurchases.map((row) => ({
@@ -158,6 +161,7 @@ export class CharacterHttpSaveService {
       shortDescription: choices.shortDescription ?? '',
       fullDescription: choices.fullDescription ?? '',
       ageYears: choices.ageYears,
+      height: choices.height ?? null,
       limits,
       raceCode: choices.raceRuleCode ?? '',
       characteristicPurchases: choices.characteristicPurchases.map((row) => ({

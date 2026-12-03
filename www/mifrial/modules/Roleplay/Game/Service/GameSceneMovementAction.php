@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterFormulaContexts;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterHeight;
 use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Dto\GameMovementResolution;
 use Mifrial\Roleplay\Game\Dto\GamePieceRecord;
@@ -33,14 +34,6 @@ use Mifrial\Roleplay\Scene\Service\SceneUnits;
  */
 final class GameSceneMovementAction
 {
-    /**
-     * Свободная полоса смены уровня: шаг до четверти ипари.
-     *
-     * Пока рост не пришёл в правила, это временная общая полоса; после
-     * появления `H` она станет `H/4` на персонажа.
-     */
-    private const FREE_STEP_IPARI = ['base' => 1, 'size' => -2];
-
     /**
      * Создаёт сценарий.
      *
@@ -106,7 +99,7 @@ final class GameSceneMovementAction
 
         $plan = $kind === 'turn'
             ? $this->turnPlan($scene, $battle, $piece, $operation, $input)
-            : $this->movementPlan($game, $scene, $battle, $piece, $operation, $input);
+            : $this->movementPlan($game, $scene, $battle, $piece, $operation, $input, $actor);
         $plan['actorKey'] = $actor['type'] . ':' . $actor['id'];
 
         return $plan;
@@ -202,6 +195,7 @@ final class GameSceneMovementAction
      * @param GamePieceRecord $piece Фигура.
      * @param MovementOperation $operation Операция.
      * @param array<string, mixed> $input Вход.
+     * @param array{type: string, id: int} $actor Участник боя.
      *
      * @return array<string, mixed> План.
      *
@@ -214,6 +208,7 @@ final class GameSceneMovementAction
         GamePieceRecord $piece,
         MovementOperation $operation,
         array $input,
+        array $actor,
     ): array {
         $to = $input['movement']['to'];
         if ($operation->getVertical() !== [] || $operation->findVerticalDistance() !== null) {
@@ -230,6 +225,8 @@ final class GameSceneMovementAction
         if ($fromX === null || $fromY === null) {
             throw new GameInvalidException('Game movement piece is not placed');
         }
+
+        [$step, $context, $height] = $this->formula($game, $actor);
 
         $boardChanged = $to['boardId'] !== $piece->getBoardId();
         $leaveX = (int) $to['x'];
@@ -251,7 +248,7 @@ final class GameSceneMovementAction
             $leaveX = $exit['x'];
             $leaveY = $exit['y'];
         } else {
-            $this->assertFreeLevelChange($scene, $piece, $to, $fromX, $fromY);
+            $this->assertFreeLevelChange($scene, $piece, $to, $fromX, $fromY, $height);
         }
 
         $dx = $leaveX - $fromX;
@@ -267,7 +264,6 @@ final class GameSceneMovementAction
             throw new GameInvalidException('Game movement direction is not allowed');
         }
 
-        [$step, $context] = $this->formula($game, $piece);
         $distanceIpari = (new SceneUnits())->toIpari($units, $resolution);
         if (!$this->bounds->allows($distance, $distanceIpari, $context)) {
             throw new GameInvalidException('Game movement distance is out of range');
@@ -343,6 +339,7 @@ final class GameSceneMovementAction
      * @param array<string, mixed> $to Цель шага.
      * @param int $fromX Начало.
      * @param int $fromY Начало.
+     * @param DimensionalNumber $height Рост фигуры в ипари.
      *
      * @return void
      *
@@ -354,6 +351,7 @@ final class GameSceneMovementAction
         array $to,
         int $fromX,
         int $fromY,
+        DimensionalNumber $height,
     ): void {
         $toLevel = (int) $to['surfaceLevel'];
         if ($toLevel === $piece->getSurfaceLevel()) {
@@ -372,10 +370,8 @@ final class GameSceneMovementAction
             throw new GameInvalidException('Game movement level is not supported');
         }
 
-        $max = (new SceneUnits())->fromIpari(
-            new DimensionalNumber(self::FREE_STEP_IPARI['base'], self::FREE_STEP_IPARI['size']),
-            $scene->getResolution(),
-        );
+        $heightUnits = (new SceneUnits())->fromIpari($height, $scene->getResolution());
+        $max = max(1, intdiv($heightUnits, 4));
         if (abs($toElevation - $fromElevation) > $max) {
             throw new GameInvalidException('Game movement level change is too high');
         }
@@ -518,23 +514,30 @@ final class GameSceneMovementAction
      * Шаг и контекст формул актора.
      *
      * @param GameRecord $game Игра.
-     * @param GamePieceRecord $piece Фигура.
+     * @param array{type: string, id: int} $actor Участник боя.
      *
-     * @return array{0: DimensionalNumber, 1: \Mifrial\Roleplay\Rule\Dto\FormulaContext} Шаг и контекст.
+     * @return array{0: DimensionalNumber, 1: \Mifrial\Roleplay\Rule\Dto\FormulaContext, 2: DimensionalNumber}
+     *         Шаг, контекст и рост.
      *
      * @throws GameInvalidException Если лист не читается.
      */
-    private function formula(GameRecord $game, GamePieceRecord $piece): array
+    private function formula(GameRecord $game, array $actor): array
     {
-        $snapshot = $this->sheets->snapshot($game, (string) $piece->getActorKind(), (int) $piece->getActorId());
+        $snapshot = $this->sheets->snapshot($game, $actor['type'], $actor['id']);
         $sheet = $snapshot['sheet']['sheet'] ?? [];
         $choices = $snapshot['sheet']['choices'] ?? [];
         $slice = $this->sheets->ownerSlice($game, $snapshot);
         $step = $this->stepOf->step($slice, is_array($sheet) ? $sheet : [], is_array($choices) ? $choices : []);
+        $height = (new CharacterHeight())->resolve(
+            $slice,
+            is_array($choices) && is_string($choices['raceCode'] ?? null) ? $choices['raceCode'] : null,
+            is_array($sheet) ? ($sheet['height'] ?? null) : null,
+        );
 
         return [
             $step,
             $this->contexts->build(is_array($sheet) ? $sheet : [])->withCurrentMovementStep($step),
+            $height,
         ];
     }
 

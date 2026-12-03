@@ -67,6 +67,7 @@ import { mechanicEngine, PURCHASE_SURCHARGE_EVENT } from '@/modules/Roleplay/Mec
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
 import { formulaLabel } from '@/modules/Roleplay/Character/Utils/formulaLabel';
 import { CharacterReferenceService } from '@/modules/Roleplay/Character/Service/CharacterReferenceService';
+import { characterHeightService } from '@/modules/Roleplay/Character/Service/CharacterHeightService';
 import { FormulaEvaluationService } from '@/modules/Roleplay/Character/Service/FormulaEvaluationService';
 import { RequirementEvaluator } from '@/modules/Roleplay/Character/Service/RequirementEvaluator';
 import type { ParsedDerivedFormula } from '@/modules/Roleplay/Rule/Dto/ParsedDerivedFormula';
@@ -271,6 +272,7 @@ export class CharacterEditorService {
       },
       money: synced.money,
       ageYears: synced.ageYears,
+      height: characterHeightService.resolve(rules, synced.raceRuleCode, synced.height),
       inventory: synced.inventory,
       states: synced.states,
       senses: senses.map((value) => ({
@@ -314,12 +316,18 @@ export class CharacterEditorService {
   }
 
   private buildRace(build: CharacterBuild, reference: CharacterReferenceService): EditorRace {
-    if (build.raceRuleCode === null) return { ruleCode: null, name: null, costOs: 0 };
+    if (build.raceRuleCode === null) return { ruleCode: null, name: null, costOs: 0, height: null };
 
     const rule = reference.ruleByCode(build.raceRuleCode);
     const spec = rule?.type === 'race' ? (rule.spec as RaceSpec | undefined) : undefined;
+    const height = characterHeightService.range(reference.rules(), build.raceRuleCode);
 
-    return { ruleCode: rule?.code ?? null, name: rule?.name ?? null, costOs: spec?.cost_os ?? 0 };
+    return {
+      ruleCode: rule?.code ?? null,
+      name: rule?.name ?? null,
+      costOs: spec?.cost_os ?? 0,
+      height: rule === null ? null : height,
+    };
   }
 
   private buildCharacteristics(

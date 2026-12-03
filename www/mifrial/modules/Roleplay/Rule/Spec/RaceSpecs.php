@@ -10,6 +10,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Race\BodyPlanItem;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\BodyPlanSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\RaceAbilityRef;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\RaceCharacteristic;
+use Mifrial\Roleplay\Rule\Dto\Spec\Race\RaceHeight;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\RacePurchaseLevel;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\RaceSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\SpeciesSpec;
@@ -43,6 +44,7 @@ final class RaceSpecs
             $bodyPlan['code'],
             $bodyPlan['specified'],
             self::bodyItemOverrides($document),
+            self::height($document),
         );
     }
 
@@ -66,6 +68,7 @@ final class RaceSpecs
             $bodyPlan['code'],
             $bodyPlan['specified'],
             self::bodyItemOverrides($document),
+            self::height($document),
         );
     }
 
@@ -113,6 +116,41 @@ final class RaceSpecs
         }
 
         return ['code' => is_string($value) && $value !== '' ? $value : null, 'specified' => true];
+    }
+
+    /**
+     * Диапазон роста: `{min, avg, max}` из размерных чисел.
+     *
+     * @param array<string|int, mixed> $document Документ.
+     *
+     * @return RaceHeight|null Диапазон или null, если ключа нет.
+     *
+     * @throws RuleSpecShapeException Если форма чужая или границы не по порядку.
+     */
+    private static function height(array $document): ?RaceHeight
+    {
+        $value = SpecShape::object($document, 'height');
+        if ($value === null) {
+            return null;
+        }
+
+        $min = DimensionalNumbers::pair(
+            SpecShape::requireMap($value['min'] ?? null, 'height.min'),
+            'height.min',
+        );
+        $average = DimensionalNumbers::pair(
+            SpecShape::requireMap($value['avg'] ?? null, 'height.avg'),
+            'height.avg',
+        );
+        $max = DimensionalNumbers::pair(
+            SpecShape::requireMap($value['max'] ?? null, 'height.max'),
+            'height.max',
+        );
+        if ($min->compare($average) > 0 || $average->compare($max) > 0) {
+            throw new RuleSpecShapeException('height');
+        }
+
+        return new RaceHeight($min, $average, $max);
     }
 
     /**

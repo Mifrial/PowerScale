@@ -30,6 +30,7 @@ import { magicStudyUnlockService } from '@/modules/Roleplay/Character/Service/In
 import { magicPathStudyCostService } from '@/modules/Roleplay/Character/Service/Instance/magicPathStudyCostService';
 import { knowledgeInstanceService } from '@/modules/Roleplay/Character/Service/Instance/knowledgeInstanceService';
 import { nativeLanguageService } from '@/modules/Roleplay/Character/Service/Instance/nativeLanguageService';
+import { characterHeightService } from '@/modules/Roleplay/Character/Service/CharacterHeightService';
 import { NATIVE_LANGUAGE_GIFTED_LEVEL } from '@/modules/Roleplay/Character/Constant/Language/NATIVE_LANGUAGE_GIFTED_LEVEL';
 import { VLADENIE_YAZYKOM_ABILITY_CODE } from '@/modules/Roleplay/Rule/Constant/Ability/VLADENIE_YAZYKOM_ABILITY_CODE';
 
@@ -1028,9 +1029,14 @@ export class CharacterBuildService {
     config: CharacterCreationConfig,
     keywords: Keyword[],
   ): CharacterBuild {
+    const range = characterHeightService.range(rules, raceRuleCode);
+    const currentHeight = characterHeightService.choice(build.height);
+    const height =
+      currentHeight !== null && characterHeightService.contains(range, currentHeight) ? currentHeight : range.avg;
     const withNewRace: CharacterBuild = {
       ...build,
       raceRuleCode,
+      height,
       characteristicPurchases: this.purchasesOf(build, raceRuleCode, rules),
     };
     const model = this.editor.build(withNewRace, rules, config, keywords);
@@ -1109,6 +1115,7 @@ export class CharacterBuildService {
         states: version.states,
         money: version.money,
         ageYears: version.ageYears ?? null,
+        height: version.height ?? null,
         olTotal: version.points.olTotal,
         ethnicityCode: version.ethnicityCode ?? null,
         ethnicityText: version.ethnicityText ?? null,

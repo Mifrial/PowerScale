@@ -10,6 +10,7 @@ use Mifrial\Roleplay\Character\Dto\CharacterCustomRule;
 use Mifrial\Roleplay\Character\Dto\CharacterInventoryChoice;
 use Mifrial\Roleplay\Character\Dto\CharacterProblemList;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterHeight;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterItemRecorded;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
@@ -26,6 +27,8 @@ final class CharacterInputChecks
 
     private readonly CharacterRaceAbilityCodes $raceAbilityCodes;
 
+    private readonly CharacterHeight $height;
+
     /**
      * Принимает разбор active.
      *
@@ -38,6 +41,7 @@ final class CharacterInputChecks
     ) {
         $this->recorded = new CharacterItemRecorded();
         $this->raceAbilityCodes = new CharacterRaceAbilityCodes();
+        $this->height = new CharacterHeight();
     }
 
     /**
@@ -58,6 +62,7 @@ final class CharacterInputChecks
     ): void {
         $this->checkName($choices, $problems);
         $this->checkRace($slice, $choices, $problems);
+        $this->checkHeight($slice, $choices, $problems);
         $this->checkAbilities($slice, $choices, $problems);
         $this->checkInventory($slice, $choices, $problems, $requireRecorded);
         $this->checkCustomRules($choices, $problems);
@@ -139,6 +144,38 @@ final class CharacterInputChecks
         $rule = $slice->findLive($raceCode);
         if ($rule === null || $rule->getType() !== 'race') {
             $problems->add('CHARACTER_RACE', 'Race code must be a live race', 'reference', 'raceCode');
+        }
+    }
+
+    /**
+     * Рост внутри диапазона расы или не задан.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param CharacterChoices $choices Выборы.
+     * @param CharacterProblemList $problems Накопитель.
+     *
+     * @return void
+     */
+    private function checkHeight(
+        CharacterRuleSlice $slice,
+        CharacterChoices $choices,
+        CharacterProblemList $problems,
+    ): void {
+        $raw = $choices->getHeight();
+        if ($raw === null) {
+            return;
+        }
+
+        $value = $this->height->choice($raw);
+        if ($value === null) {
+            $problems->add('CHARACTER_HEIGHT', 'Character height is invalid', 'input', 'height');
+
+            return;
+        }
+
+        $range = $this->height->range($slice, $choices->getRaceCode());
+        if (!$range->contains($value)) {
+            $problems->add('CHARACTER_HEIGHT', 'Character height is out of race range', 'input', 'height');
         }
     }
 

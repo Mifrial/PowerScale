@@ -235,7 +235,7 @@ describe('CharacterEditorService.build', () => {
   it('пустой выбор: расы нет, характеристики пустые, бюджеты нулевые', () => {
     const model = service.build(makeBuild(), rules, config);
 
-    expect(model.race).toEqual({ ruleCode: null, name: null, costOs: 0 });
+    expect(model.race).toEqual({ ruleCode: null, name: null, costOs: 0, height: null });
     expect(model.characteristics).toEqual([]);
     expect(model.budgets.os).toEqual({ total: 10, spent: 0, exceeded: false });
   });

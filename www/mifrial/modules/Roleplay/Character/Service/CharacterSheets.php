@@ -188,6 +188,7 @@ final class CharacterSheets implements ICharacterSheets
             $purchases,
             $customRules,
             $active,
+            is_array($choices['height'] ?? null) ? $choices['height'] : null,
         );
     }
 

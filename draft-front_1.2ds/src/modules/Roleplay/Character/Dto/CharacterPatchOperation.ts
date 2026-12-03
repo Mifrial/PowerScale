@@ -15,6 +15,7 @@ type CharacterScalarPatchOperation =
   | { kind: 'setField'; field: 'raceRuleCode'; value: string | null }
   | { kind: 'setField'; field: 'money'; value: number }
   | { kind: 'setField'; field: 'ageYears'; value: number | null }
+  | { kind: 'setField'; field: 'height'; value: DimensionalNumberValue | null }
   | {
       kind: 'setField';
       field: 'ethnicityCode' | 'ethnicityText' | 'nativeLanguageCode' | 'nativeLanguageText';

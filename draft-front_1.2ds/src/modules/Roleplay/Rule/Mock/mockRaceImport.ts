@@ -1,7 +1,9 @@
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { RaceSpec } from '@/modules/Roleplay/Rule/Dto/Race/RaceSpec';
+import type { SpeciesSpec } from '@/modules/Roleplay/Rule/Dto/Race/SpeciesSpec';
 import type { RaceAbilityRef } from '@/modules/Roleplay/Rule/Dto/Race/RaceAbilityRef';
 import type { RaceCharacteristic } from '@/modules/Roleplay/Rule/Dto/Race/RaceCharacteristic';
+import type { RaceHeight } from '@/modules/Roleplay/Rule/Dto/Race/RaceHeight';
 
 /**
  * Импорт видов/рас из docs/rule/AI.html (Фаза 2, S6).
@@ -160,6 +162,31 @@ const raceRule = (
     createdAt: 1786096800,
     ...(catalogSection ? { catalogSection } : {}),
   };
+};
+
+/** Диапазон роста в ипари: границы и среднее (1 ипари = 1,5 м). */
+const heightRange = (min: number, avg: number, max: number): RaceHeight => ({
+  min: { base: min, size: -3 },
+  avg: { base: avg, size: -3 },
+  max: { base: max, size: -3 },
+});
+
+/**
+ * Рост по видам и исключениям.
+ *
+ * Люди (кроме когира) и эльфы — 7↓3…11↓3, среднее 9↓3; дракониды, орки,
+ * когир — 8↓3…12↓3, среднее 10↓3; швач — 5↓3…7↓3, среднее 6↓3; дворфы —
+ * 6↓3…8↓3, среднее 7↓3; яппи — 4↓3…6↓3, среднее 5↓3.
+ */
+const MOCK_RACE_HEIGHTS: Record<string, RaceHeight> = {
+  human: heightRange(7, 9, 11),
+  elves: heightRange(7, 9, 11),
+  draconids: heightRange(8, 10, 12),
+  orcs: heightRange(8, 10, 12),
+  kogir: heightRange(8, 10, 12),
+  'groghaar-shvach': heightRange(5, 6, 7),
+  dwarves: heightRange(6, 7, 8),
+  ptitselyud: heightRange(4, 5, 6),
 };
 
 /**
@@ -542,7 +569,16 @@ export const mockRaceImport: Rule[] = [
       { ability_code: 'magic-resistance', automatic: true, parameters: x(1) },
     ],
   ),
-].map((rule) => ({
-  ...rule,
-  contentNote: rule.contentNote ?? 'Расовые карточки пока не перепроверены редакционно.',
-}));
+]
+  .map((rule) => ({
+    ...rule,
+    contentNote: rule.contentNote ?? 'Расовые карточки пока не перепроверены редакционно.',
+  }))
+  .map((rule) => {
+    const height = MOCK_RACE_HEIGHTS[rule.code];
+    if (!height || (rule.type !== 'race' && rule.type !== 'species')) return rule;
+
+    const spec = rule.spec as RaceSpec | SpeciesSpec;
+
+    return { ...rule, spec: { ...spec, height } } as Rule;
+  });

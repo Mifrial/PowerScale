@@ -11,6 +11,7 @@ import type { CharacteristicPurchase } from '@/modules/Roleplay/Character/Dto/Ed
 import type { SpellSourcePowerValue } from '@/modules/Roleplay/Character/Dto/SpellSourcePowerValue';
 import type { ItemStorageValue } from '@/modules/Roleplay/Character/Dto/ItemStorageValue';
 import type { RuntimeDefenseValue } from '@/modules/Roleplay/Character/Dto/RuntimeDefenseValue';
+import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 
 export interface CharacterVersion {
   name: string;
@@ -26,6 +27,8 @@ export interface CharacterVersion {
   money: number;
   /** Годы персонажа (ступень возраста → ОЛ/лимит); null — возраст не выбран. */
   ageYears: number | null;
+  /** Рост персонажа в ипари; null — среднее расы (старые версии). */
+  height?: DimensionalNumberValue | null;
   inventory: InventoryItem[];
   states: CharacterStateValue[];
   /** Эффективная проекция состояний: считается PHP и сервером, в mock — локально. */

@@ -124,6 +124,7 @@ export class CharacterHttpViewService {
       },
       money: this.intOf(input.sheet.money),
       ageYears: typeof input.choices.ageYears === 'number' ? input.choices.ageYears : null,
+      height: this.nullableDimOf(input.sheet.height) ?? this.nullableDimOf(input.choices.height),
       inventory: this.inventoryOf(input.choices.inventory),
       states: this.statesFromSheet(input.sheet.states),
       stateFields: this.stateFieldsOf(input.sheet.stateFields),
@@ -714,6 +715,15 @@ export class CharacterHttpViewService {
     const record = this.recordOf(raw);
 
     return { base: this.intOf(record.base), size: this.intOf(record.size) };
+  }
+
+  private nullableDimOf(raw: unknown): DimensionalNumberValue | null {
+    if (typeof raw === 'number') return { base: raw, size: 0 };
+    if (raw === null || typeof raw !== 'object') return null;
+    const record = raw as Record<string, unknown>;
+    if (typeof record.base !== 'number' || typeof record.size !== 'number') return null;
+
+    return { base: record.base, size: record.size };
   }
 
   private recordOf(value: unknown): Record<string, unknown> {

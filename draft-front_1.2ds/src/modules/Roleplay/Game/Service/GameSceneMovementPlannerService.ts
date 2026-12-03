@@ -555,10 +555,14 @@ export class GameSceneMovementPlannerService {
     // Стартовый участок обязан совпасть с фигурой. Смена поля допустима
     // только через парную площадку: маршрут по полям строит `SceneRouteService`,
     // а планировщик лишь раскладывает его на действия. Смена уровня внутри
-    // поля — только шагом: `climb`/`drop` требуют действия подъёма.
+    // поля — только шагом: перепад не больше `H/4`. Метка навмеша (`walk`,
+    // `climb`) грубее личного роста, поэтому решает высота, а не тип звена.
     if (first.boardId !== request.pose.boardId || first.level !== request.pose.surfaceLevel) return null;
+    const resolution = Math.max(1, request.resolution);
+    const heightUnits = Math.max(1, request.heightUnits ?? resolution);
+    const maxStep = Math.max(1, Math.floor(heightUnits / 4));
     for (const segment of segments) {
-      if (segment.transition !== null && segment.transition.type !== 'walk') return null;
+      if (segment.transition !== null && Math.abs(segment.transition.delta) > maxStep) return null;
     }
 
     return segments;

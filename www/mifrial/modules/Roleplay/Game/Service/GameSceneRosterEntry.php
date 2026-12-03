@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Roleplay\Character\Exception\CharacterInvalidException;
+use Mifrial\Roleplay\Character\Exception\CharacterNotFoundException;
+use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
+use Mifrial\Roleplay\Character\Interface\Service\ICharacters;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterHeight;
 use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
 use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
+use Mifrial\Roleplay\Scene\Service\SceneUnits;
 
 /**
  * Разворачивает пару состава в фигуру сцены.
@@ -23,12 +29,16 @@ final class GameSceneRosterEntry
      *
      * @param GameCharacterRepository $characters Строки персонажей.
      * @param GameNpcRepository $npcs NPC игры.
+     * @param ICharacters $actuals Листы персонажей.
+     * @param ICharacterRuleSlices $ruleSlices Срезы правил.
      *
      * @return void
      */
     public function __construct(
         private readonly GameCharacterRepository $characters,
         private readonly GameNpcRepository $npcs,
+        private readonly ICharacters $actuals,
+        private readonly ICharacterRuleSlices $ruleSlices,
     ) {
     }
 
@@ -38,7 +48,7 @@ final class GameSceneRosterEntry
      * @param GameSceneRecord $scene Сцена.
      * @param mixed $entry Пара `kind`/`id`.
      *
-     * @return array{pieceKind: string, actorKind: string, actorId: int, label: string} Запись.
+     * @return array{pieceKind: string, actorKind: string, actorId: int, label: string, height: int|null} Запись.
      *
      * @throws GameInvalidException Если пара недопустима.
      */
@@ -80,7 +90,7 @@ final class GameSceneRosterEntry
     /**
      * Поля строки `game_piece`.
      *
-     * @param array{pieceKind: string, actorKind: string, actorId: int, label: string} $entry Запись.
+     * @param array{pieceKind: string, actorKind: string, actorId: int, label: string, height: int|null} $entry Запись.
      *
      * @return array<string, mixed> Поля.
      */
@@ -91,6 +101,7 @@ final class GameSceneRosterEntry
             'actor_kind' => $entry['actorKind'],
             'actor_id' => $entry['actorId'],
             'label' => $entry['label'],
+            'height' => $entry['height'],
             'control_mode' => 'master',
             'control_user_ids' => [],
         ];
@@ -102,7 +113,7 @@ final class GameSceneRosterEntry
      * @param GameSceneRecord $scene Сцена.
      * @param int $characterId Персонаж.
      *
-     * @return array{pieceKind: string, actorKind: string, actorId: int, label: string} Запись.
+     * @return array{pieceKind: string, actorKind: string, actorId: int, label: string, height: int|null} Запись.
      *
      * @throws GameInvalidException Если персонаж недопустим.
      */
@@ -123,7 +134,35 @@ final class GameSceneRosterEntry
             'actorKind' => 'character',
             'actorId' => $record->getId(),
             'label' => '',
+            'height' => $this->height($scene, $record->getCharacterId()),
         ];
+    }
+
+    /**
+     * Рост персонажа в единицах сцены.
+     *
+     * @param GameSceneRecord $scene Сцена.
+     * @param int $characterId Персонаж.
+     *
+     * @return int|null Высота или null, если лист не прочитался.
+     */
+    private function height(GameSceneRecord $scene, int $characterId): ?int
+    {
+        try {
+            $actual = $this->actuals->get($characterId);
+            $slice = $this->ruleSlices->get($actual->getSpaceId(), $actual->getRulesRevision());
+            $choices = $actual->getChoices();
+            $choice = is_array($choices['height'] ?? null) ? $choices['height'] : null;
+            $height = (new CharacterHeight())->resolve(
+                $slice,
+                is_string($choices['raceCode'] ?? null) ? $choices['raceCode'] : null,
+                $choice,
+            );
+
+            return (new SceneUnits())->fromIpari($height, $scene->getResolution());
+        } catch (CharacterInvalidException | CharacterNotFoundException) {
+            return null;
+        }
     }
 
     /**
@@ -132,7 +171,7 @@ final class GameSceneRosterEntry
      * @param GameSceneRecord $scene Сцена.
      * @param int $npcId NPC.
      *
-     * @return array{pieceKind: string, actorKind: string, actorId: int, label: string} Запись.
+     * @return array{pieceKind: string, actorKind: string, actorId: int, label: string, height: int|null} Запись.
      *
      * @throws GameInvalidException Если NPC чужой игры.
      */
@@ -153,6 +192,7 @@ final class GameSceneRosterEntry
             'actorKind' => 'npc',
             'actorId' => $npc->getId(),
             'label' => $npc->getName(),
+            'height' => null,
         ];
     }
 }

@@ -152,6 +152,7 @@ final class CharacterSaveAssembly
             $this->listOf($choices, 'characteristicPurchases'),
             $this->listOf($choices, 'customRules'),
             $active,
+            is_array($choices['height'] ?? null) ? $choices['height'] : null,
         );
     }
 

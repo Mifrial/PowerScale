@@ -112,6 +112,8 @@ final class GameBattleSceneMysqlTest extends TestCase
         $actorId = $this->characterRepository()->getByPair($gameId, $characterId)->getId();
         self::assertArrayHasKey('character:' . $actorId, $pieces);
         self::assertArrayHasKey('npc:' . $npcId, $pieces);
+        self::assertSame(72, $pieces['character:' . $actorId]->getHeight());
+        self::assertNull($pieces['npc:' . $npcId]->getHeight());
         self::assertSame('Guard', $pieces['npc:' . $npcId]->getLabel());
         self::assertSame('master', $pieces['npc:' . $npcId]->getControlMode());
     }
@@ -682,6 +684,110 @@ final class GameBattleSceneMysqlTest extends TestCase
     }
 
     /**
+     * Высокий персонаж переступает настил, который не берёт средний.
+     *
+     * @return void
+     */
+    public function testAssistedMovementTallCharacterStepsOntoHigherDeck(): void
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Tall', ['base' => 11, 'size' => -3]);
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'tall-deck-battle',
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        $battleId = $started['data']['battleId'];
+        $boardId = $this->sceneBoard($sceneId);
+        $pieceMap = $this->pieceMap($sceneId);
+        $actorId = $this->characterRepository()->getByPair($gameId, $characterId)->getId();
+        $heroPiece = $pieceMap['character:' . $actorId];
+        self::assertSame(88, $heroPiece->getHeight());
+        $npcPiece = $pieceMap['npc:' . $npcId];
+        $heroPiece = $this->scenePieces()->movePiece(
+            $this->actor(),
+            $heroPiece->getId(),
+            $heroPiece->getVersion(),
+            $boardId,
+            100,
+            100,
+            0,
+            0,
+        );
+        $this->scenePieces()->movePiece(
+            $this->actor(),
+            $npcPiece->getId(),
+            $npcPiece->getVersion(),
+            $boardId,
+            300,
+            300,
+            0,
+            0,
+        );
+        $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+            'board_id' => $boardId,
+            'kind' => 'support',
+            'shape' => ['type' => 'rect', 'x' => 120, 'y' => 80, 'w' => 120, 'h' => 40],
+            'props' => ['kind' => 'bridge', 'elevation' => 20, 'height' => 16, 'speed' => 100],
+            'sort_order' => 0,
+            'target_board_id' => null,
+        ]);
+        $this->factory()->createPolicy($this->gameApplication()->getLocator())->set(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            'assisted',
+        );
+        $this->battleRepository()->replaceTurnOrder($battleId, [
+            ['type' => 'character', 'id' => $characterId, 'initiative' => 10],
+            ['type' => 'npc', 'id' => $npcId, 'initiative' => 5],
+        ], 0, 1);
+
+        $result = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'tall-deck-run',
+            'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'run',
+                'actor' => ['type' => 'character', 'id' => $characterId],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'processRuleCode' => 'run',
+                    'processStepCode' => 'run-start',
+                    'movement' => [
+                        'pieceId' => $heroPiece->getId(),
+                        'expectedPieceVersion' => $heroPiece->getVersion(),
+                        'to' => [
+                            'boardId' => $boardId,
+                            'x' => 164,
+                            'y' => 100,
+                            'surfaceLevel' => 1,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('completed', $result['data']['movement']['status']);
+        self::assertSame(1, $result['data']['movement']['piece']['surfaceLevel']);
+    }
+
+    /**
      * Переход через парную площадку ведёт фигуру на другое поле.
      *
      * @return void
@@ -1105,6 +1211,11 @@ final class GameBattleSceneMysqlTest extends TestCase
         $world = $this->addWorldWithRevision('razrabotka');
         $this->gameRuleSpaces()->commit($world->getId(), [
             RuleCommitEntry::put('human', new RuleVersionBody('race', 'Human', '', [
+                'height' => [
+                    'min' => ['base' => 7, 'size' => -3],
+                    'avg' => ['base' => 9, 'size' => -3],
+                    'max' => ['base' => 11, 'size' => -3],
+                ],
                 'characteristics' => [[
                     'characteristic_code' => 'strength',
                     'mode' => 'purchased',
@@ -1323,10 +1434,10 @@ final class GameBattleSceneMysqlTest extends TestCase
      *
      * @return int Id персонажа Character.
      */
-    private function admit(int $spaceId, int $gameId, string $name): int
+    private function admit(int $spaceId, int $gameId, string $name, ?array $height = null): int
     {
         $characterId = $this->addCharacter($spaceId, $name);
-        $this->characterFacade()->replaceMigrated($characterId, $name, true, $this->storedChoices($name), [
+        $this->characterFacade()->replaceMigrated($characterId, $name, true, $this->storedChoices($name, $height), [
             'abilityLevels' => [],
             'resources' => [['ruleCode' => 'action-points', 'current' => 4]],
             'characteristicPurchases' => [
@@ -1365,14 +1476,16 @@ final class GameBattleSceneMysqlTest extends TestCase
      * Выборы листа.
      *
      * @param string $name Имя.
+     * @param array{base: int, size: int}|null $height Рост.
      *
      * @return array<string, mixed> Выборы.
      */
-    private function storedChoices(string $name): array
+    private function storedChoices(string $name, ?array $height = null): array
     {
         return [
             'name' => $name,
             'raceCode' => 'human',
+            'height' => $height,
             'abilities' => [],
             'inventory' => [],
             'characteristicPurchases' => [['characteristicCode' => 'strength', 'cost' => 2]],

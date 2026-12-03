@@ -487,6 +487,21 @@ describe('SceneNavigationService', () => {
     expect(along?.segments.every((segment) => segment.level === 0)).toBe(true);
   });
 
+  it('личный предел шага отсекает высокое звено', () => {
+    const bridge = rect(2, 'support', -1000, 350, 3000, 100, { kind: 'bridge', speed: 150 }, 20);
+    const low = service.route(board, [grass(), bridge], 64, [500, 500], [500, 300], {
+      ...options,
+      maxStep: 16,
+    });
+    const high = service.route(board, [grass(), bridge], 64, [500, 500], [500, 300], {
+      ...options,
+      maxStep: 40,
+    });
+
+    expect(low).toBeNull();
+    expect(high).not.toBeNull();
+  });
+
   it('поднимает перила лестницы над маршем только по свойству', () => {
     // Марш вдоль x: низкий конец у x=600, высокий у x=760. В середине марша
     // верхняя полоса перил лежит на высоте половины подъёма плюс 0.5 ипари.

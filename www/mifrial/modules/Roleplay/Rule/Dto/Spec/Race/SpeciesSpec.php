@@ -20,6 +20,7 @@ final class SpeciesSpec implements RuleSpec
      * @param string|null $bodyPlanCode Шаблон тела; null при указанном ключе отключает шаблон.
      * @param bool $bodyPlanSpecified Ключ `body_plan_code` задан явно.
      * @param array<int, BodyItemOverride> $bodyItemOverrides Отклонения от шаблона.
+     * @param RaceHeight|null $height Диапазон роста или null.
      *
      * @return void
      */
@@ -30,6 +31,7 @@ final class SpeciesSpec implements RuleSpec
         private readonly ?string $bodyPlanCode = null,
         private readonly bool $bodyPlanSpecified = false,
         private readonly array $bodyItemOverrides = [],
+        private readonly ?RaceHeight $height = null,
     ) {
     }
 
@@ -71,6 +73,16 @@ final class SpeciesSpec implements RuleSpec
     public function getAgeYears(): array
     {
         return $this->ageYears;
+    }
+
+    /**
+     * Диапазон роста вида.
+     *
+     * @return RaceHeight|null Диапазон или null, если вид его не задаёт.
+     */
+    public function getHeight(): ?RaceHeight
+    {
+        return $this->height;
     }
 
     /**

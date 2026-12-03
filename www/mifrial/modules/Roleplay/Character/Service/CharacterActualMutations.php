@@ -1419,6 +1419,7 @@ final class CharacterActualMutations implements ICharacterActualMutations
             $choices['characteristicPurchases'],
             $choices['customRules'],
             array_key_exists('active', $choices) ? $choices['active'] : null,
+            is_array($choices['height'] ?? null) ? $choices['height'] : null,
         );
     }
 

@@ -22,6 +22,7 @@ final class CharacterChoices
      * @param array<int, CharacterCharacteristicPurchase> $characteristicPurchases Закупки характеристик.
      * @param array<int, CharacterCustomRule> $customRules Свои правила.
      * @param bool|null $active Признак листа. null — ключа во входе не было.
+     * @param array{base: int, size: int}|null $height Выбранный рост или null.
      *
      * @return void
      */
@@ -33,6 +34,7 @@ final class CharacterChoices
         private readonly array $characteristicPurchases,
         private readonly array $customRules,
         private readonly ?bool $active,
+        private readonly ?array $height = null,
     ) {
     }
 
@@ -104,6 +106,16 @@ final class CharacterChoices
     public function isActive(): bool
     {
         return $this->active ?? true;
+    }
+
+    /**
+     * Выбранный рост.
+     *
+     * @return array{base: int, size: int}|null Рост или null.
+     */
+    public function getHeight(): ?array
+    {
+        return $this->height;
     }
 
     /**

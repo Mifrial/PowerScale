@@ -288,6 +288,7 @@ final class CharacterMigration
             'shortDescription' => $this->stringOf($choices, 'shortDescription', ''),
             'fullDescription' => $this->stringOf($choices, 'fullDescription', ''),
             'ageYears' => is_int($choices['ageYears'] ?? null) ? $choices['ageYears'] : null,
+            'height' => is_array($choices['height'] ?? null) ? $choices['height'] : null,
             'limits' => $this->listOf($choices, 'limits'),
             'raceCode' => $this->stringOf($choices, 'raceCode', ''),
             'characteristicPurchases' => $this->listOf($choices, 'characteristicPurchases'),

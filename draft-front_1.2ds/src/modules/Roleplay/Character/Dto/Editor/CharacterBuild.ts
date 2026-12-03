@@ -3,6 +3,7 @@ import type { CharacteristicPurchase } from '@/modules/Roleplay/Character/Dto/Ed
 import type { CharacterStateValue } from '@/modules/Roleplay/Character/Dto/CharacterStateValue';
 import type { InventoryItem } from '@/modules/Roleplay/Character/Dto/InventoryItem';
 import type { ResourceValue } from '@/modules/Roleplay/Character/Dto/ResourceValue';
+import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 
 /**
  * Рабочие «выборы» редактора персонажа — источник истины, из них выводится CharacterVersion
@@ -25,6 +26,8 @@ export interface CharacterBuild {
   states: CharacterStateValue[];
   money: number;
   ageYears: number | null;
+  /** Выбранный рост в ипари; null — среднее расы. */
+  height?: DimensionalNumberValue | null;
   olTotal: number;
   ethnicityCode?: string | null;
   ethnicityText?: string | null;

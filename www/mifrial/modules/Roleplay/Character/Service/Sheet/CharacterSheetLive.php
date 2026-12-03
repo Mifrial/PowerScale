@@ -22,6 +22,7 @@ use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterAbilityGrantReader;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDamageScopes;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDonorGrants;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterGrantParameters;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterHeight;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterStateModifierGrants;
 use Mifrial\Roleplay\Rule\Dto\FormulaContext;
@@ -67,6 +68,8 @@ final class CharacterSheetLive
     private readonly StateEffectiveFields $stateFields;
 
     private readonly CharacterDamageScopes $damageScopes;
+
+    private readonly CharacterHeight $height;
 
     /**
      * Собирает части расчёта.
@@ -118,6 +121,7 @@ final class CharacterSheetLive
             $parameters,
             $equipped,
         );
+        $this->height = new CharacterHeight();
     }
 
     /**
@@ -177,6 +181,8 @@ final class CharacterSheetLive
         $sheet['characteristicPurchases'] = $sheet['characteristicPurchases'] ?? [];
         $sheet['characteristicPurchaseOs'] = $sheet['characteristicPurchaseOs'] ?? 0;
         $sheet['active'] = $validation->isActive();
+        $height = $this->height->resolve($slice, $model->getRaceCode(), $choices['height'] ?? null);
+        $sheet['height'] = ['base' => $height->getBase(), 'size' => $height->getSize()];
         if (isset($choices['money']) && is_int($choices['money'])) {
             $sheet['money'] = $choices['money'];
         }
@@ -230,6 +236,7 @@ final class CharacterSheetLive
             is_array($choices['characteristicPurchases'] ?? null) ? $choices['characteristicPurchases'] : [],
             is_array($choices['customRules'] ?? null) ? $choices['customRules'] : [],
             is_bool($choices['active'] ?? null) ? $choices['active'] : null,
+            is_array($choices['height'] ?? null) ? $choices['height'] : null,
         );
     }
 

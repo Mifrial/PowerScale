@@ -18,6 +18,8 @@ export interface SceneRoutePoint {
 export interface SceneRouteOptions {
   /** Радиус агента в единицах сцены. */
   agentRadius: number;
+  /** Личный предел шага актора в единицах сцены; без него — общие пороги навмеша. */
+  maxStep?: number;
 }
 
 /** Площадка перехода на другом поле. */
@@ -391,6 +393,7 @@ export class SceneRouteService {
       agentRadius: options.agentRadius,
       fromLevel: startLevel,
       toLevel,
+      maxStep: options.maxStep,
     });
     if (route === null || route.points.length < 2) {
       return null;

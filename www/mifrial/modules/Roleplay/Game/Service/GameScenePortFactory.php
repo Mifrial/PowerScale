@@ -17,6 +17,9 @@ use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Core\SmartTable\Service\SmartTableTransactionRunner;
 use Mifrial\Core\User\Interface\Container\IUserContainer;
 use Mifrial\Core\User\Interface\Service\IUserAccess;
+use Mifrial\Roleplay\Character\Interface\Container\ICharacterContainer;
+use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
+use Mifrial\Roleplay\Character\Interface\Service\ICharacters;
 use Mifrial\Roleplay\Game\Interface\Container\IGameContainer;
 use Mifrial\Roleplay\Game\Interface\Service\IGameBattles;
 use Mifrial\Roleplay\Game\Interface\Service\IGames;
@@ -209,13 +212,29 @@ final class GameScenePortFactory
             $this->access($serviceLocator, $gateway),
             $this->sceneRepository($gateway),
             $this->pieceRepository($gateway),
-            new GameSceneRosterEntry(
-                new GameCharacterRepository($gateway),
-                new GameNpcRepository($gateway),
-            ),
+            $this->createRosterEntry($serviceLocator),
             $this->transactionRunner($serviceLocator),
             $this->mutator($serviceLocator, $gateway),
             new GameScenePieceOwners(new GameCharacterRepository($gateway)),
+        );
+    }
+
+    /**
+     * Разбор пары состава в фигуру.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameSceneRosterEntry Сервис.
+     */
+    public function createRosterEntry(IServiceLocator $serviceLocator): GameSceneRosterEntry
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+
+        return new GameSceneRosterEntry(
+            new GameCharacterRepository($gateway),
+            new GameNpcRepository($gateway),
+            $this->port($serviceLocator, ICharacterContainer::class, ICharacters::class),
+            $this->port($serviceLocator, ICharacterContainer::class, ICharacterRuleSlices::class),
         );
     }
 

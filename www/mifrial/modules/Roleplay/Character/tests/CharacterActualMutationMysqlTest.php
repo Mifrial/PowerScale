@@ -490,6 +490,7 @@ final class CharacterActualMutationMysqlTest extends TestCase
         $sheet['characteristics'] = [];
         $sheet['senses'] = [];
         $sheet['weaponFamilyMastery'] = [];
+        $sheet['height'] = ['base' => 9, 'size' => -3];
 
         return $sheet;
     }

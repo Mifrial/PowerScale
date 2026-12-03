@@ -533,6 +533,22 @@ export function useGameScenePlay(
     }
   }
 
+  /**
+   * Рост фигуры в единицах сцены.
+   *
+   * У активного участника берётся живой лист боя: правка роста в персонаже
+   * действует сразу, не дожидаясь пересоздания фигуры. У остальных — высота
+   * фигуры, иначе разрешение сцены (1 ипари).
+   */
+  function heightUnitsOf(piece: GamePiece): number {
+    const resolution = geometry.value?.resolution ?? 64;
+    const bridge = props.movementBridge;
+    const height = bridge?.actorKey === selectedCombatKey.value ? (bridge?.actorVersion.height ?? null) : null;
+    if (height !== null) return Math.max(1, units.fromIpari(height, resolution));
+
+    return piece.height ?? resolution;
+  }
+
   function snapDragPoint(boardId: number, point: [number, number]): [number, number] {
     const board = geometry.value?.boards.find((item) => item.id === boardId);
 
@@ -753,6 +769,7 @@ export function useGameScenePlay(
         surfaceLevel: target.surfaceLevel,
       },
       agentRadius: piece.radius,
+      maxStep: Math.max(1, Math.floor(heightUnitsOf(piece) / 4)),
     });
     refreshMovementPlan(piece);
   }
@@ -789,6 +806,7 @@ export function useGameScenePlay(
       },
       piece: { id: piece.id, radius: piece.radius, combatKey: bridge.actorKey },
       movementStep: bridge.movementStep,
+      heightUnits: heightUnitsOf(piece),
       resolution: geometry.value?.resolution ?? 64,
       characteristics: bridge.characteristics,
       currentSpeed: bridge.currentSpeed,

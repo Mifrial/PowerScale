@@ -37,6 +37,7 @@ final class MigrateCharacterInput implements IActionInput
      * @param OptionalArray $customRules Свои правила.
      * @param OptionalBool $active Флаг.
      * @param OptionalArray $expectedSheet Сверка.
+     * @param OptionalArray $height Рост.
      *
      * @return void
      */
@@ -57,6 +58,7 @@ final class MigrateCharacterInput implements IActionInput
         public readonly OptionalArray $customRules,
         public readonly OptionalBool $active,
         public readonly OptionalArray $expectedSheet,
+        public readonly OptionalArray $height,
     ) {
     }
 }

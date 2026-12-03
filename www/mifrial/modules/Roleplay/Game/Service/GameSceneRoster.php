@@ -153,7 +153,7 @@ final class GameSceneRoster
      *
      * @param int $sceneId Сцена.
      * @param int $expectedStateVersion Версия состояния у клиента.
-     * @param array<int, array{pieceKind: string, actorKind: string, actorId: int, label: string}> $entries Состав.
+     * @param array<int, array{pieceKind: string, actorKind: string, actorId: int, label: string, height: int|null}> $entries Состав.
      *
      * @return array<int, GamePieceRecord> Фигуры сцены.
      */
@@ -208,7 +208,7 @@ final class GameSceneRoster
      * @param GameSceneRecord $scene Сцена.
      * @param array<int, mixed> $roster Состав.
      *
-     * @return array<int, array{pieceKind: string, actorKind: string, actorId: int, label: string}> Записи.
+     * @return array<int, array{pieceKind: string, actorKind: string, actorId: int, label: string, height: int|null}> Записи.
      *
      * @throws GameInvalidException Если состав недопустим.
      */

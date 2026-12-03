@@ -33,6 +33,7 @@ final class CharacterChoiceAssembler
             'shortDescription' => $input->shortDescription,
             'fullDescription' => $input->fullDescription,
             'ageYears' => $input->ageYears,
+            'height' => $input->height,
             'limits' => $input->limits,
             'raceCode' => $input->raceCode,
             'characteristicPurchases' => $input->characteristicPurchases,
@@ -53,6 +54,7 @@ final class CharacterChoiceAssembler
      * @param array<mixed> $characteristicPurchases Закупки.
      * @param array<mixed> $customRules Свои правила.
      * @param bool|null $active Признак или null, если ключа не было.
+     * @param array{base: int, size: int}|null $height Рост или null.
      *
      * @return CharacterChoices Выборы.
      */
@@ -64,6 +66,7 @@ final class CharacterChoiceAssembler
         array $characteristicPurchases,
         array $customRules,
         ?bool $active,
+        ?array $height = null,
     ): CharacterChoices {
         return new CharacterChoices(
             $name,
@@ -73,6 +76,7 @@ final class CharacterChoiceAssembler
             $this->purchases($characteristicPurchases),
             $this->customRules($customRules),
             $active,
+            $height,
         );
     }
 

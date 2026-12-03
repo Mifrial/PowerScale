@@ -128,7 +128,8 @@ final class CharacterMigrationResume
         return $input->money->isPresent()
             || $input->shortDescription->isPresent()
             || $input->fullDescription->isPresent()
-            || $input->ageYears->isPresent();
+            || $input->ageYears->isPresent()
+            || $input->height->isPresent();
     }
 
     /**
@@ -186,6 +187,7 @@ final class CharacterMigrationResume
             'shortDescription' => $this->text($input->shortDescription),
             'fullDescription' => $this->text($input->fullDescription),
             'ageYears' => $input->ageYears->isPresent() ? $input->ageYears->getValue() : null,
+            'height' => $input->height->isPresent() ? $input->height->getValue() : null,
             'limits' => $input->limits->getValue(),
             'raceCode' => $raceCode,
             'characteristicPurchases' => $input->characteristicPurchases->getValue(),

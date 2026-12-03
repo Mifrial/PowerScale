@@ -375,7 +375,7 @@ final class GameStrikeHttpFactory
             new GameMovementState($battles),
             (new GameScenePortFactory())->createMutator($serviceLocator),
             new GameScenePieceOwners(new GameCharacterRepository($gateway)),
-            new GameSceneRosterEntry(new GameCharacterRepository($gateway), new GameNpcRepository($gateway)),
+            (new GameScenePortFactory())->createRosterEntry($serviceLocator),
         );
     }
 

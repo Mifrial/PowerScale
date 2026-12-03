@@ -430,6 +430,62 @@ describe('GameSceneMovementPlannerService', () => {
     expect(result.reason).toBe('transition');
   });
 
+  it('пропускает звено навмеша, если перепад в пределах H/4', () => {
+    const result = planner.plan(
+      request({
+        heightUnits: 128,
+        route: levelRoute([
+          {
+            points: [
+              [0, 0],
+              [64, 0],
+            ],
+            level: 0,
+          },
+          {
+            points: [
+              [64, 0],
+              [128, 0],
+            ],
+            level: 1,
+            transition: { type: 'climb', delta: 32 },
+          },
+        ]),
+      }),
+    );
+
+    expect(result.plan).not.toBeNull();
+    expect(result.reason).toBeNull();
+  });
+
+  it('не пропускает звено выше H/4 у низкого актора', () => {
+    const result = planner.plan(
+      request({
+        heightUnits: 64,
+        route: levelRoute([
+          {
+            points: [
+              [0, 0],
+              [64, 0],
+            ],
+            level: 0,
+          },
+          {
+            points: [
+              [64, 0],
+              [128, 0],
+            ],
+            level: 1,
+            transition: { type: 'walk', delta: 17 },
+          },
+        ]),
+      }),
+    );
+
+    expect(result.plan).toBeNull();
+    expect(result.reason).toBe('transition');
+  });
+
   it('переходит с бега на спринт после двух шагов', () => {
     const result = planner.plan(
       request({

@@ -297,6 +297,7 @@ final class CharacterRequirementFacts
             is_array($choices['characteristicPurchases'] ?? null) ? $choices['characteristicPurchases'] : [],
             is_array($choices['customRules'] ?? null) ? $choices['customRules'] : [],
             is_bool($choices['active'] ?? null) ? $choices['active'] : null,
+            is_array($choices['height'] ?? null) ? $choices['height'] : null,
         );
     }
 

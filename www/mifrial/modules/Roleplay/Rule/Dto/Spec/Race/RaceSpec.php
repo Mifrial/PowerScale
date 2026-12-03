@@ -23,6 +23,7 @@ final class RaceSpec implements RuleSpec
      * @param string|null $bodyPlanCode Шаблон тела; null при указанном ключе отключает шаблон.
      * @param bool $bodyPlanSpecified Ключ `body_plan_code` задан явно.
      * @param array<int, BodyItemOverride> $bodyItemOverrides Отклонения от шаблона.
+     * @param RaceHeight|null $height Диапазон роста или null.
      *
      * @return void
      */
@@ -35,6 +36,7 @@ final class RaceSpec implements RuleSpec
         private readonly ?string $bodyPlanCode = null,
         private readonly bool $bodyPlanSpecified = false,
         private readonly array $bodyItemOverrides = [],
+        private readonly ?RaceHeight $height = null,
     ) {
     }
 
@@ -96,6 +98,16 @@ final class RaceSpec implements RuleSpec
     public function getMovementStep(): DimensionalNumber
     {
         return $this->movementStep ?? new DimensionalNumber(1, 0);
+    }
+
+    /**
+     * Диапазон роста расы.
+     *
+     * @return RaceHeight|null Диапазон или null, если раса его не задаёт.
+     */
+    public function getHeight(): ?RaceHeight
+    {
+        return $this->height;
     }
 
     /**

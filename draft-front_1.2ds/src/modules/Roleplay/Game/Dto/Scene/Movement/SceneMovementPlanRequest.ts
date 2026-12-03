@@ -12,6 +12,8 @@ export interface SceneMovementPlanRequest {
   piece: { id: number; radius: number; combatKey: string };
   /** Шаг персонажа в ипари. */
   movementStep: DimensionalNumberValue;
+  /** Рост персонажа в единицах сцены; без него — разрешение (1 ипари). */
+  heightUnits?: number;
   /** Разрешение сцены: единиц сцены в ипари. */
   resolution: number;
   characteristics: ReadonlyMap<string, DimensionalNumberValue>;

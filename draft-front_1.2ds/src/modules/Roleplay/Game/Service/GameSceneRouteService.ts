@@ -22,6 +22,8 @@ export interface GameSceneRouteInput {
   to: GameSceneRouteEndpoint;
   /** Радиус фигуры в единицах сцены. */
   agentRadius: number;
+  /** Личный предел шага фигуры в единицах сцены; без него — общие пороги навмеша. */
+  maxStep?: number;
 }
 
 /**
@@ -48,7 +50,7 @@ export class GameSceneRouteService {
       input.model,
       this.endpoint(input.from, agentRadius, input.model),
       this.endpoint(input.to, agentRadius, input.model),
-      { agentRadius },
+      { agentRadius, maxStep: input.maxStep },
     );
   }
 

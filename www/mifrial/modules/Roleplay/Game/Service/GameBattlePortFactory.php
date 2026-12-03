@@ -139,10 +139,7 @@ final class GameBattlePortFactory
     {
         $scenes = new GameSceneRepository($gateway);
         $access = new GameSceneAccess($this->access($serviceLocator, $gateway), $scenes);
-        $entries = new GameSceneRosterEntry(
-            new GameCharacterRepository($gateway),
-            new GameNpcRepository($gateway),
-        );
+        $entries = (new GameScenePortFactory())->createRosterEntry($serviceLocator);
         $mutator = (new GameScenePortFactory())->createMutator($serviceLocator);
 
         return new GameBattleScene(

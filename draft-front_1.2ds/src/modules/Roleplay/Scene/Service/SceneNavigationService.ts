@@ -57,6 +57,14 @@ export interface SceneNavigationOptions {
   fromLevel?: number;
   /** Уровень цели: 0 — земля, больше — настил. Без него берётся верхний. */
   toLevel?: number;
+  /**
+   * Личный предел шага актора в единицах сцены.
+   *
+   * Без него работают общие пороги навмеша (`walk`/`climb`/`drop`). С ним
+   * проходимы любые звенья с перепадом не больше предела: метка навмеша
+   * физическая, а полоса — личная.
+   */
+  maxStep?: number;
 }
 
 /** Ребро треугольника для склейки соседей. */
@@ -251,7 +259,7 @@ export class SceneNavigationService {
         : this.closestPointOnTriangle(from, startTriangle.points);
     const goalPoint =
       this.speedAt(mesh, to, goalTriangle.level) > 0 ? to : this.closestPointOnTriangle(to, goalTriangle.points);
-    const chain = this.findChain(mesh, start, goal, startPoint, goalPoint);
+    const chain = this.findChain(mesh, start, goal, startPoint, goalPoint, options.maxStep);
     if (chain === null) {
       return null;
     }
@@ -1501,6 +1509,7 @@ export class SceneNavigationService {
     goal: number,
     from: ScenePoint,
     to: ScenePoint,
+    maxStep?: number,
   ): number[] | null {
     if (start === goal) {
       return [start];
@@ -1528,7 +1537,8 @@ export class SceneNavigationService {
     const startSpeed = Math.max(1, mesh.triangles[start].speed);
     for (const arc of outgoing[start]) {
       const cost =
-        (this.distance(from, arcs[arc].mid) * 100) / startSpeed + this.transitionCost(arcs[arc].transition, mesh);
+        (this.distance(from, arcs[arc].mid) * 100) / startSpeed +
+        this.transitionCost(arcs[arc].transition, mesh, maxStep);
       costs[arc] = cost;
       heap.push(arc, cost + this.arcHeuristic(mesh, arcs[arc], to));
     }
@@ -1564,7 +1574,7 @@ export class SceneNavigationService {
         const cost =
           costs[current] +
           (this.distance(arc.mid, nextArc.mid) * 100) / speed +
-          this.transitionCost(nextArc.transition, mesh);
+          this.transitionCost(nextArc.transition, mesh, maxStep);
         if (cost >= costs[next]) {
           continue;
         }
@@ -1592,8 +1602,16 @@ export class SceneNavigationService {
   }
 
   /** Доплата за переход между уровнями: подъём дороже спуска. */
-  private transitionCost(transition: SceneNavTransition | null, mesh: SceneNavMesh): number {
-    if (transition === null || transition.type === 'walk') {
+  private transitionCost(transition: SceneNavTransition | null, mesh: SceneNavMesh, maxStep?: number): number {
+    if (transition === null) {
+      return 0;
+    }
+
+    if (maxStep !== undefined) {
+      return Math.abs(transition.delta) <= maxStep ? 0 : Number.POSITIVE_INFINITY;
+    }
+
+    if (transition.type === 'walk') {
       return 0;
     }
 

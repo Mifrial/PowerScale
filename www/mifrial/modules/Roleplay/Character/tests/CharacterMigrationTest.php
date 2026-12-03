@@ -435,6 +435,7 @@ final class CharacterMigrationTest extends TestCase
             $this->optionalArray($present, 'customRules'),
             OptionalBool::absent(),
             OptionalArray::absent(),
+            $this->optionalArray($present, 'height'),
         );
     }
 
