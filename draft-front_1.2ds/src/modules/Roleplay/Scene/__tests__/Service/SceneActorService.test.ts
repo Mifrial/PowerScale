@@ -55,6 +55,14 @@ describe('SceneActorService', () => {
     expect(painted.arrow.rotation).toBeCloseTo(Math.PI / 2);
   });
 
+  it('рисует стрелку вдоль взгляда, а не поперёк', () => {
+    const painted = service.paint(actor({ facing: 0 }), 64, 1);
+    const bounds = painted.arrow.getBounds();
+
+    expect(bounds.width).toBeGreaterThan(bounds.height);
+    expect(bounds.x).toBeGreaterThanOrEqual(actor().x);
+  });
+
   it('отражает стендалку, когда актор смотрит влево', () => {
     const painted = service.paint(actor(), 64, 1);
     service.update(painted, actor({ facing: 180 }), 1);

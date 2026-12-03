@@ -54,8 +54,10 @@ export class SceneActorService {
     const arrow = new Graphics();
     const length = base * SCENE_ACTOR.arrowIpari;
     const half = (base * SCENE_ACTOR.arrowWidthIpari) / 2;
-    const tip = -radius - length;
-    arrow.poly([-half, tip + length, half, tip + length, 0, tip]);
+    // Локальная ось стрелки — +X: в сцене facing отсчитывается от +X,
+    // поэтому при rotation = facing стрелка смотрит ровно по взгляду.
+    const tip = radius + length;
+    arrow.poly([radius, -half, radius, half, tip, 0]);
     arrow.fill({ color: SCENE_ACTOR.arrowColor, alpha: SCENE_ACTOR.arrowAlpha });
     node.addChild(arrow);
 
