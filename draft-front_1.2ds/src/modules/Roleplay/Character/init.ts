@@ -28,6 +28,7 @@ export function getCharacterApi(): ICharacterApi {
 
 export { characterEditorService } from '@/modules/Roleplay/Character/Service/Instance/characterEditorService';
 export { characterDiffService } from '@/modules/Roleplay/Character/Service/Instance/characterDiffService';
+export { characterLineageGrantService } from '@/modules/Roleplay/Character/Service/Instance/characterLineageGrantService';
 export { characterBuildService } from '@/modules/Roleplay/Character/Service/Instance/characterBuildService';
 export { characterPatchService } from '@/modules/Roleplay/Character/Service/Instance/characterPatchService';
 export { characterChangePort } from '@/modules/Roleplay/Character/Service/Instance/characterChangePort';

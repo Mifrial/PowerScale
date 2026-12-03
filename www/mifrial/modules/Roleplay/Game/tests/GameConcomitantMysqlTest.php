@@ -179,15 +179,42 @@ final class GameConcomitantMysqlTest extends TestCase
     }
 
     /**
+     * Гранты родословной поднимают x до 2 и ограничивают каталог доступом.
+     *
+     * @return void
+     */
+    public function testLineageGrantsRaiseCapAndRestrictCodes(): void
+    {
+        $scene = $this->scene(false, true);
+        $this->setActor($this->ownerUserId, [GamePermissionKeys::CREATE]);
+        $denied = $this->action($scene, 'outside-access', [
+            'actionRuleCode' => 'dragon-blood',
+            'stateParameters' => ['lineage' => ['codes' => ['lineage-strength', 'lineage-forbidden']]],
+        ]);
+        self::assertFalse($denied['success'], json_encode($denied));
+
+        $declared = $this->action($scene, 'granted-two', [
+            'actionRuleCode' => 'dragon-blood',
+            'stateParameters' => ['lineage' => ['codes' => ['lineage-strength', 'lineage-agility']]],
+        ]);
+        self::assertTrue($declared['success'], json_encode($declared));
+        self::assertSame(
+            ['lineage-strength', 'lineage-agility'],
+            $declared['data']['concomitant']['riders'][0]['codes'] ?? null,
+        );
+    }
+
+    /**
      * Бой с одним героем и его лист.
      *
      * @param bool $twoCodes Два кода каталога и автоматический `x = 2`.
+     * @param bool $arghat Гранты родословной аргхата: доступ к каталогу и `x = 2`.
      *
      * @return array{gameId: int, battleId: int, hero: int} Сцена.
      */
-    private function scene(bool $twoCodes = false): array
+    private function scene(bool $twoCodes = false, bool $arghat = false): array
     {
-        $world = $this->world($twoCodes);
+        $world = $this->world($twoCodes, $arghat);
         $gameId = $this->addGame($world->getId());
         $hero = $this->admit($world->getId(), $gameId, 'Hero');
         $this->setActor($this->ownerUserId, [GamePermissionKeys::CREATE]);
@@ -230,11 +257,13 @@ final class GameConcomitantMysqlTest extends TestCase
      * Мир с состоянием, откатом и сопутствующим действием.
      *
      * @param bool $twoCodes Два кода каталога и автоматический `x = 2`.
+     * @param bool $arghat Гранты родословной аргхата: доступ к каталогу и `x = 2`.
      *
      * @return RuleSpaceRecord Мир.
      */
-    private function world(bool $twoCodes = false): RuleSpaceRecord
+    private function world(bool $twoCodes = false, bool $arghat = false): RuleSpaceRecord
     {
+        $twoCodes = $twoCodes || $arghat;
         $mechanics = $this->gameApplication()->getLocator()->get(IMechanicContainer::class)->get(IMechanics::class);
         self::assertInstanceOf(IMechanics::class, $mechanics);
         $rollId = $this->mechanicId($mechanics, 'plain_roll');
@@ -253,16 +282,33 @@ final class GameConcomitantMysqlTest extends TestCase
                 'amount' => 3,
             ]];
         }
+        if ($arghat) {
+            $catalog['lineage-forbidden'] = [[
+                'type' => 'characteristic_modify',
+                'characteristic_code' => 'stamina',
+                'amount' => 1,
+            ]];
+        }
 
-        $abilities = $twoCodes
-            ? [[
+        $abilities = [];
+        if ($arghat) {
+            $abilities = [[
+                'ability_code' => 'dragon-blood',
+                'automatic' => true,
+                'parameters' => ['x' => ['base' => 1, 'size' => 0]],
+            ], [
+                'ability_code' => 'dragon-blood-arghat',
+                'automatic' => true,
+            ]];
+        } elseif ($twoCodes) {
+            $abilities = [[
                 'ability_code' => 'dragon-blood',
                 'automatic' => true,
                 'parameters' => ['x' => ['base' => 2, 'size' => 0]],
-            ]]
-            : [];
+            ]];
+        }
 
-        $this->worldRevision = $this->gameRuleSpaces()->commit($world->getId(), [
+        $rules = [
             RuleCommitEntry::put('human', new RuleVersionBody('race', 'Human', '', [
                 'characteristics' => [[
                     'characteristic_code' => 'strength',
@@ -378,7 +424,39 @@ final class GameConcomitantMysqlTest extends TestCase
                     ],
                 ],
             ], [], [], 'needs_work')),
-        ])->getRevision();
+        ];
+        if ($arghat) {
+            $rules[] = RuleCommitEntry::put('dragon-blood-arghat', new RuleVersionBody(
+                'ability',
+                'Даргран Блют: аргхат',
+                '',
+                [
+                    'type' => 'trait',
+                    'zones' => [],
+                    'requirements' => [],
+                    'grants' => [[
+                        'level' => 1,
+                        'grants' => [[
+                            'type' => 'lineage_access',
+                            'codes' => ['lineage-strength', 'lineage-agility'],
+                            'permanent' => true,
+                        ], [
+                            'type' => 'lineage_modify',
+                            'x' => 2,
+                            'n' => 2,
+                            't' => 6000,
+                            'permanent' => true,
+                        ]],
+                    ]],
+                    'parent_ability_code' => null,
+                ],
+                [],
+                [],
+                'needs_work',
+            ));
+        }
+
+        $this->worldRevision = $this->gameRuleSpaces()->commit($world->getId(), $rules)->getRevision();
 
         return $world;
     }

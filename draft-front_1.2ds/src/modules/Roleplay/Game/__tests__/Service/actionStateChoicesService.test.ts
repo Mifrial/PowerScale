@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
+import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpec';
+import type { Grant } from '@/modules/Roleplay/Rule/Dto/Ability/Grant';
 import type { RaceAbilityRef } from '@/modules/Roleplay/Rule/Dto/Race/RaceAbilityRef';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import { ActionStateChoicesService } from '@/modules/Roleplay/Game/Service/ActionStateChoicesService';
 import { mockLineageImport } from '@/modules/Roleplay/Rule/Mock/mockLineageImport';
+import { mockRaceImport } from '@/modules/Roleplay/Rule/Mock/mockRaceImport';
 
 function baseRule(code: string, type: Rule['type'], name: string, spec: Rule['spec']): Rule {
   return {
@@ -51,6 +54,30 @@ function characterVersion(raceRuleCode: string | null): CharacterVersion {
 
 function lineageRules(): Rule[] {
   return [...structuredClone(mockLineageImport), strengthRule()];
+}
+
+/** Ветка Грогхаара: корень, вид и аргхат — с обёрткой родословной. */
+function groghaarArghatRules(): Rule[] {
+  const tree = mockRaceImport.filter((rule) => ['draconids', 'groghaar', 'groghaar-arghat'].includes(rule.code));
+
+  return [...lineageRules(), ...structuredClone(tree)];
+}
+
+/** Обёртка родословной с настраиваемым доступом и правкой x. */
+function lineageWrapper(code: string, codes: string[], x: number): Rule {
+  const grants: Grant[] = [
+    { type: 'lineage_access', codes },
+    { type: 'lineage_modify', x, n: 2, t: 6000 },
+  ];
+  const spec: AbilitySpec = {
+    type: 'trait',
+    zones: {},
+    requirements: [],
+    grants: [{ level: 1, grants }],
+    parent_ability_code: null,
+  };
+
+  return baseRule(code, 'ability', code, spec);
 }
 
 function actionOf(rules: Rule[]): Rule {
@@ -128,6 +155,24 @@ describe('ActionStateChoicesService', () => {
 
   it('без правила действия групп нет', () => {
     expect(service.list({ rule: null, rules: lineageRules(), version: characterVersion('human') })).toEqual([]);
+  });
+
+  it('обёртка аргхата поднимает потолок выбора до 2', () => {
+    const rules = groghaarArghatRules();
+    const groups = service.list({ rule: actionOf(rules), rules, version: characterVersion('groghaar-arghat') });
+
+    expect(groups[0]?.maxChoices).toBe(2);
+    expect(groups[0]?.options).toHaveLength(7);
+  });
+
+  it('lineage_access фильтрует каталог, lineage_modify.x задаёт потолок', () => {
+    const rules = [...lineageRules(), lineageWrapper('lineage-narrow', ['lineage-strength', 'lineage-defense'], 2)];
+    const narrowVersion = characterVersion(null);
+    narrowVersion.abilities = [{ ruleCode: 'lineage-narrow', level: 1 }];
+    const groups = service.list({ rule: actionOf(rules), rules, version: narrowVersion });
+
+    expect(groups[0]?.options.map((option) => option.code).sort()).toEqual(['lineage-defense', 'lineage-strength']);
+    expect(groups[0]?.maxChoices).toBe(2);
   });
 
   it('обычное действие с choices не даёт групп: выбор кодов только для сопутствующих', () => {

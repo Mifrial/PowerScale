@@ -4,8 +4,19 @@ import { mockRaceImport } from '@/modules/Roleplay/Rule/Mock/mockRaceImport';
 import { keywords } from '@/modules/Roleplay/Keyword/Mock/mockKeywords';
 import type { RaceSpec } from '@/modules/Roleplay/Rule/Dto/Race/RaceSpec';
 import type { AbilitySpecBase } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpecBase';
+import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpec';
 
 const byCode = new Map(ruleCatalog.map((r) => [r.code, r]));
+
+const LINEAGE_CODES = [
+  'lineage-resistance',
+  'lineage-defense',
+  'lineage-dexterity',
+  'lineage-perception',
+  'lineage-strength',
+  'lineage-endurance',
+  'lineage-magic',
+];
 
 const dim = (base: number, size = 0) => ({ base, size });
 
@@ -378,5 +389,87 @@ describe('mockRaceImport (S6)', () => {
       expect(byCode.get(code)?.catalogSection).toBe('species-groghaar');
       expect(byCode.get(code)?.keywordIds?.slice(0, 3)).toEqual([17, 239, 240]);
     }
+  });
+
+  it('G7: у трёх рас полный пакет автоматических черт и своя обёртка родословной, без дублей', () => {
+    const packets: Record<string, { traits: string[]; wrapper: string }> = {
+      'groghaar-darhat': {
+        traits: ['natural-horns', 'dragon-visage'],
+        wrapper: 'dragon-blood-darhat',
+      },
+      'groghaar-shvach': {
+        traits: ['natural-claws', 'natural-tail', 'dragon-visage', 'fire-resistance', 'natural-horns'],
+        wrapper: 'dragon-blood-shvach',
+      },
+      'groghaar-arghat': {
+        traits: [
+          'natural-maw',
+          'natural-horns',
+          'natural-claws',
+          'hidden-claws',
+          'natural-tail',
+          'dragon-visage',
+          'fire-resistance',
+          'great-selection',
+        ],
+        wrapper: 'dragon-blood-arghat',
+      },
+    };
+
+    for (const [raceCode, packet] of Object.entries(packets)) {
+      const automatic = (raceSpec(raceCode)?.abilities ?? []).filter((ref) => ref.automatic);
+      const codes = automatic.map((ref) => ref.ability_code);
+
+      expect(new Set(codes).size).toBe(codes.length);
+      for (const code of [...packet.traits, packet.wrapper]) {
+        expect(codes.filter((entry) => entry === code)).toHaveLength(1);
+      }
+      // Общая способность вида и дыхание клана не дублируются на расе.
+      expect(codes).not.toContain('dragon-blood');
+      expect(codes).not.toContain('fire-breath');
+      expect(byCode.get(packet.wrapper)?.catalogSection).toBe('abilities-innate-individual');
+    }
+  });
+
+  it('G7: обёртки родословной — trait, семь кодов доступа, x 1/1/2, n 2, t 6000', () => {
+    const expectedX: Record<string, number> = {
+      'dragon-blood-shvach': 1,
+      'dragon-blood-darhat': 1,
+      'dragon-blood-arghat': 2,
+    };
+
+    for (const [code, x] of Object.entries(expectedX)) {
+      const rule = byCode.get(code);
+      expect(rule?.type).toBe('ability');
+      expect(rule?.keywordIds).toEqual([31, 11]);
+      const spec = rule?.spec as AbilitySpec | undefined;
+      expect(spec?.type).toBe('trait');
+      const grants = spec && spec.type !== 'group' ? (spec.grants?.[0]?.grants ?? []) : [];
+      expect(grants).toContainEqual(
+        expect.objectContaining({ type: 'lineage_access', codes: LINEAGE_CODES, permanent: true }),
+      );
+      expect(grants).toContainEqual(
+        expect.objectContaining({ type: 'lineage_modify', x, n: 2, t: 6000, permanent: true }),
+      );
+    }
+  });
+
+  it('G7: цены рас и потолки Магии не изменились', () => {
+    expect(raceSpec('groghaar-shvach')?.cost_os).toBe(-10);
+    expect(raceSpec('groghaar-darhat')?.cost_os).toBe(3);
+    expect(raceSpec('groghaar-arghat')?.cost_os).toBe(16);
+
+    const core = (code: string) =>
+      treeSpec(code)?.abilities.filter((ref) => ref.ability_code === 'magic-core-capacity') ?? [];
+    expect(core('groghaar-shvach')).toEqual([
+      { ability_code: 'magic-core-capacity', automatic: false, parameters: { x: dim(3, 1) } },
+    ]);
+    expect(core('groghaar-darhat')).toEqual([
+      { ability_code: 'magic-core-capacity', automatic: false, parameters: { x: dim(3, 1) } },
+    ]);
+    expect(core('groghaar-arghat')).toEqual([
+      { ability_code: 'magic-core-capacity', automatic: true, parameters: { x: dim(3) } },
+      { ability_code: 'magic-core-capacity', automatic: false, parameters: { x: dim(4, 1) } },
+    ]);
   });
 });

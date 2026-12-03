@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Roleplay\Character\Dto\CharacterChoices;
+use Mifrial\Roleplay\Character\Dto\CharacterLineageAccess;
+use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
+use Mifrial\Roleplay\Character\Service\Save\CharacterChoiceAssembler;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterAbilityGrantReader;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDonorGrants;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterLineageGrants;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
 use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
@@ -14,7 +21,6 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Effect\ApplyStateEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateParameter;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
-use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 
 /**
  * Рантайм сопутствующих действий: объявление, кредит ОД, завершение и снятие.
@@ -26,6 +32,10 @@ final class GameConcomitantActions
     private readonly GameConcomitant $rules;
 
     private readonly CharacterRaceAbilityCodes $raceAbilities;
+
+    private readonly CharacterAbilityGrantReader $grantReader;
+
+    private readonly CharacterLineageGrants $lineage;
 
     /**
      * Создаёт рантайм.
@@ -45,6 +55,11 @@ final class GameConcomitantActions
     ) {
         $this->rules = new GameConcomitant();
         $this->raceAbilities = new CharacterRaceAbilityCodes();
+        $this->grantReader = new CharacterAbilityGrantReader(
+            new CharacterDonorGrants(),
+            $this->raceAbilities,
+        );
+        $this->lineage = new CharacterLineageGrants();
     }
 
     /**
@@ -95,8 +110,14 @@ final class GameConcomitantActions
 
         $snapshot = $this->sheets->snapshot($game, $kind, $id);
         $slice = $this->sheets->ownerSlice($game, $snapshot);
-        $parameters = $this->purchaseParameters($slice, $snapshot, $spec, $actionCode);
-        $this->assertStateParameters($slice, $spec, $parameters, $stateParameters);
+        $choices = $this->choicesOf($snapshot);
+        $access = $this->lineage->resolve($this->grantReader->grants(
+            $slice,
+            $choices,
+            $this->levelsOf($snapshot),
+        ));
+        $parameters = $this->purchaseParameters($slice, $choices, $access, $spec, $actionCode);
+        $this->assertStateParameters($slice, $spec, $parameters, $stateParameters, $access);
         $target = $this->rules->targetOf($spec);
         $turnCode = (new GameActionFloor())->turnResourceCode($slice);
         if ($turnCode === null || $target['resource_code'] !== $turnCode) {
@@ -270,26 +291,24 @@ final class GameConcomitantActions
     }
 
     /**
-     * Параметры покупки карточки: автоматическая ссылка вида и дефолты.
+     * Параметры покупки карточки: автоматическая ссылка вида, дефолты и правки грантов.
      *
-     * @param \Mifrial\Roleplay\Character\Dto\CharacterRuleSlice $slice Срез.
-     * @param array<string, mixed> $snapshot Снимок листа.
+     * @param CharacterRuleSlice $slice Срез.
+     * @param CharacterChoices $choices Выборы листа.
+     * @param CharacterLineageAccess $access Доступ и правки родословной.
      * @param AbilityActionSpec $spec Спека.
      * @param string $actionCode Карточка.
      *
      * @return array<string, int> Значения.
-     *
-     * @throws GameInvalidException Если параметр не скаляр.
      */
     private function purchaseParameters(
         CharacterRuleSlice $slice,
-        array $snapshot,
+        CharacterChoices $choices,
+        CharacterLineageAccess $access,
         AbilityActionSpec $spec,
         string $actionCode,
     ): array {
-        $choices = is_array($snapshot['sheet']['choices'] ?? null) ? $snapshot['sheet']['choices'] : [];
-        $raceCode = is_string($choices['raceCode'] ?? null) ? $choices['raceCode'] : null;
-        $values = $this->raceAbilities->getParameters($slice, $raceCode, $actionCode);
+        $values = $this->raceAbilities->getParameters($slice, $choices->getRaceCode(), $actionCode);
         foreach ($spec->getBase()->getParameters() as $parameter) {
             if (isset($values[$parameter->getCode()])) {
                 continue;
@@ -301,16 +320,75 @@ final class GameConcomitantActions
             }
         }
 
-        return $values;
+        if (!$this->hasStateChoices($spec)) {
+            return $values;
+        }
+
+        return $this->lineage->apply($values, $access);
     }
 
     /**
-     * Проверяет выбор кодов по каталогу, max_choices и потолку.
+     * У карточки есть apply_state с выбором кодов.
      *
-     * @param \Mifrial\Roleplay\Character\Dto\CharacterRuleSlice $slice Срез.
+     * @param AbilityActionSpec $spec Спека.
+     *
+     * @return bool true, если выбор есть.
+     */
+    private function hasStateChoices(AbilityActionSpec $spec): bool
+    {
+        foreach ($spec->getBase()->getActionEffects() as $effect) {
+            if ($effect instanceof ApplyStateEffect && $effect->getChoices() !== []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Выборы листа из снимка.
+     *
+     * @param array<string, mixed> $snapshot Снимок листа.
+     *
+     * @return CharacterChoices Выборы.
+     */
+    private function choicesOf(array $snapshot): CharacterChoices
+    {
+        $choices = is_array($snapshot['sheet']['choices'] ?? null) ? $snapshot['sheet']['choices'] : [];
+
+        return (new CharacterChoiceAssembler())->assemble(
+            is_string($choices['name'] ?? null) ? $choices['name'] : '',
+            is_string($choices['raceCode'] ?? null) ? $choices['raceCode'] : '',
+            is_array($choices['abilities'] ?? null) ? $choices['abilities'] : [],
+            is_array($choices['inventory'] ?? null) ? $choices['inventory'] : [],
+            is_array($choices['characteristicPurchases'] ?? null) ? $choices['characteristicPurchases'] : [],
+            is_array($choices['customRules'] ?? null) ? $choices['customRules'] : [],
+            is_bool($choices['active'] ?? null) ? $choices['active'] : null,
+        );
+    }
+
+    /**
+     * Уровни способностей из снимка.
+     *
+     * @param array<string, mixed> $snapshot Снимок листа.
+     *
+     * @return array<string, int> Уровни.
+     */
+    private function levelsOf(array $snapshot): array
+    {
+        $levels = $snapshot['sheet']['sheet']['abilityLevels'] ?? null;
+
+        return is_array($levels) ? $levels : [];
+    }
+
+    /**
+     * Проверяет выбор кодов по каталогу, max_choices, потолку и доступу грантов.
+     *
+     * @param CharacterRuleSlice $slice Срез.
      * @param AbilityActionSpec $spec Спека.
      * @param array<string, int> $parameters Разрешённые параметры карточки.
      * @param array<string, mixed> $stateParameters Выбор.
+     * @param CharacterLineageAccess $access Доступ и правки родословной.
      *
      * @return void
      *
@@ -321,6 +399,7 @@ final class GameConcomitantActions
         AbilityActionSpec $spec,
         array $parameters,
         array $stateParameters,
+        CharacterLineageAccess $access,
     ): void {
         $declared = [];
         foreach ($spec->getBase()->getActionEffects() as $effect) {
@@ -350,7 +429,7 @@ final class GameConcomitantActions
 
                 $capCode = $declared[$stateCode][$parameterCode];
                 $cap = is_int($parameters[$capCode] ?? null) ? $parameters[$capCode] : null;
-                $this->assertCodes($slice, $stateCode, $parameterCode, $codes, $cap);
+                $this->assertCodes($slice, $stateCode, $parameterCode, $codes, $cap, $access);
             }
         }
 
@@ -366,11 +445,12 @@ final class GameConcomitantActions
     /**
      * Проверяет один список кодов.
      *
-     * @param \Mifrial\Roleplay\Character\Dto\CharacterRuleSlice $slice Срез.
+     * @param CharacterRuleSlice $slice Срез.
      * @param string $stateCode Состояние.
      * @param string $parameterCode Параметр.
      * @param array<int, mixed> $codes Коды.
      * @param int|null $cap Потолок выбора или null.
+     * @param CharacterLineageAccess $access Доступ и правки родословной.
      *
      * @return void
      *
@@ -382,6 +462,7 @@ final class GameConcomitantActions
         string $parameterCode,
         array $codes,
         ?int $cap,
+        CharacterLineageAccess $access,
     ): void {
         $state = $slice->findLive($stateCode)?->getSpec();
         if (!$state instanceof StateSpec) {
@@ -398,10 +479,16 @@ final class GameConcomitantActions
             throw new GameInvalidException('Game concomitant choice count is invalid');
         }
 
+        $allowed = $access->getCodes();
         $catalog = $state->getEffectsByCode();
         $seen = [];
         foreach ($codes as $code) {
-            if (!is_string($code) || !isset($catalog[$code]) || isset($seen[$code])) {
+            if (
+                !is_string($code)
+                || !isset($catalog[$code])
+                || isset($seen[$code])
+                || ($allowed !== null && !in_array($code, $allowed, true))
+            ) {
                 throw new GameInvalidException('Game concomitant choice is invalid');
             }
 

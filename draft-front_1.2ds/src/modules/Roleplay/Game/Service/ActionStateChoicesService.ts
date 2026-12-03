@@ -5,9 +5,11 @@ import type { AbilityParameter } from '@/modules/Roleplay/Rule/Dto/Ability/Abili
 import type { AbilitySpecBase } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpecBase';
 import type { StateParameter } from '@/modules/Roleplay/Rule/Dto/State/StateParameter';
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
+import type { LineageGrantResolution } from '@/modules/Roleplay/Character/Dto/Lineage/LineageGrantResolution';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
 import { formatStateEffectsService, raceSpecService, stateSpecQueryService } from '@/modules/Roleplay/Rule/init';
+import { characterLineageGrantService } from '@/modules/Roleplay/Character/init';
 
 /** Один код каталога `effects_by_code` с готовой подписью. */
 export interface ActionStateChoiceOption {
@@ -36,8 +38,9 @@ export interface ActionStateChoiceInput {
  * Выбор кодов `apply_state.choices` при объявлении действия.
  *
  * Читает только форму карточки: каталог состояния, тип параметра и потолок.
- * Значение потолка берётся из экземпляра способности, затем из автоматической
- * ссылки вида, затем из дефолта спеки — как в серверном рантайме.
+ * Каталог фильтруется доступом родословной; потолок берётся из грантов
+ * `lineage_modify`, затем из автоматической ссылки расы/вида, экземпляра
+ * способности и дефолта спеки — как в серверном рантайме.
  */
 export class ActionStateChoicesService {
   list(input: ActionStateChoiceInput): ActionStateChoiceGroup[] {
@@ -47,6 +50,7 @@ export class ActionStateChoicesService {
     const effects = this.actionEffects(rule);
     const byCode = new Map(rules.map((entry) => [entry.code, entry]));
     const nameByCode = (code: string): string => byCode.get(code)?.name ?? code;
+    const lineage = characterLineageGrantService.resolve(rules, version);
     const groups: ActionStateChoiceGroup[] = [];
     const seen = new Set<string>();
 
@@ -60,9 +64,11 @@ export class ActionStateChoicesService {
         const ruleOfState = byCode.get(effect.state_code);
         const parameter = this.codeParameter(state?.parameters, parameterCode);
         if (!state || !parameter) continue;
-        const options = this.options(state.effects_by_code, nameByCode);
+        const options = this.options(state.effects_by_code, nameByCode).filter(
+          (option) => lineage.codes === null || lineage.codes.includes(option.code),
+        );
         if (options.length === 0) continue;
-        const cap = this.capOf(rule, capCode, version, byCode);
+        const cap = this.capOf(rule, capCode, version, byCode, lineage);
         groups.push({
           stateCode: effect.state_code,
           stateName: ruleOfState?.name ?? effect.state_code,
@@ -129,13 +135,17 @@ export class ActionStateChoicesService {
     });
   }
 
-  /** Потолок выбора: ссылка расы/вида → экземпляр способности → дефолт спеки. */
+  /** Потолок выбора: гранты родословной → ссылка расы/вида → экземпляр способности → дефолт спеки. */
   private capOf(
     rule: Rule | null | undefined,
     capCode: string,
     version: CharacterVersion | null,
     byCode: Map<string, Rule>,
+    lineage: LineageGrantResolution,
   ): number | null {
+    const lineageValue = this.lineageValue(lineage, capCode);
+    if (lineageValue !== null) return lineageValue;
+
     const ref = raceSpecService
       .referencedAbilities(version?.raceRuleCode ?? null, byCode)
       .find((entry) => entry.ability_code === rule?.code);
@@ -157,6 +167,20 @@ export class ActionStateChoicesService {
     const parameters = spec?.parameters;
 
     return parameters?.find((entry) => entry.code === code);
+  }
+
+  /** Переопределение параметра способности грантами родословной (`x`/`n`/`t`). */
+  private lineageValue(lineage: LineageGrantResolution, code: string): number | null {
+    switch (code) {
+      case 'x':
+        return lineage.x;
+      case 'n':
+        return lineage.n;
+      case 't':
+        return lineage.t;
+      default:
+        return null;
+    }
   }
 
   /** Число из величины параметра. */
