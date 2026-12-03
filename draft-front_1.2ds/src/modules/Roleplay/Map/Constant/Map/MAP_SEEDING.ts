@@ -49,7 +49,7 @@ export interface MapSeedingPreset {
 export const MAP_SEEDING_PRESETS: Record<string, MapSeedingPreset> = {
   grove: {
     title: 'Роща',
-    codes: ['tree.broadleaf-01', 'tree.broadleaf-02'],
+    codes: ['tree.broadleaf-03', 'tree.broadleaf-04', 'tree.broadleaf-01', 'tree.broadleaf-02', 'tree.olive-02'],
     density: 30,
     scaleMin: 70,
     scaleMax: 115,
@@ -57,7 +57,16 @@ export const MAP_SEEDING_PRESETS: Record<string, MapSeedingPreset> = {
   },
   forest: {
     title: 'Лес',
-    codes: ['tree.broadleaf-01', 'tree.broadleaf-02', 'tree.cypress-01'],
+    codes: [
+      'tree.broadleaf-01',
+      'tree.broadleaf-02',
+      'tree.broadleaf-03',
+      'tree.broadleaf-04',
+      'tree.cypress-01',
+      'tree.cypress-02',
+      'tree.olive-02',
+      'tree.bush-01',
+    ],
     density: 60,
     scaleMin: 60,
     scaleMax: 115,
@@ -65,7 +74,16 @@ export const MAP_SEEDING_PRESETS: Record<string, MapSeedingPreset> = {
   },
   thicket: {
     title: 'Чаща',
-    codes: ['tree.broadleaf-01', 'tree.broadleaf-02', 'tree.cypress-01', 'tree.olive-01'],
+    codes: [
+      'tree.broadleaf-01',
+      'tree.broadleaf-02',
+      'tree.broadleaf-03',
+      'tree.broadleaf-04',
+      'tree.cypress-01',
+      'tree.cypress-02',
+      'tree.olive-02',
+      'tree.bush-01',
+    ],
     density: 100,
     scaleMin: 60,
     scaleMax: 115,

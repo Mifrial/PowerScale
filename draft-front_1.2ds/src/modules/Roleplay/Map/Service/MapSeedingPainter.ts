@@ -190,6 +190,7 @@ export class MapSeedingPainter {
 
     const radiusX = MAP_SYMBOL_SHADOW.radiusX;
     const radiusY = MAP_SYMBOL_SHADOW.radiusY;
+    const offsetX = MAP_SYMBOL_SHADOW.offsetX;
     const offsetY = MAP_SYMBOL_SHADOW.offsetY;
     context.save();
     context.globalAlpha = MAP_SYMBOL_SHADOW.alpha;
@@ -197,7 +198,13 @@ export class MapSeedingPainter {
       if (!draw.point.edge) continue;
       const rx = draw.width * radiusX;
       const ry = draw.width * radiusY;
-      context.drawImage(sprite, draw.point.x + draw.baseShift - rx, draw.point.y + offsetY - ry, rx * 2, ry * 2);
+      context.drawImage(
+        sprite,
+        draw.point.x + draw.baseShift + draw.width * offsetX - rx,
+        draw.point.y + offsetY - ry,
+        rx * 2,
+        ry * 2,
+      );
     }
     context.restore();
   }
@@ -219,9 +226,11 @@ export class MapSeedingPainter {
 
     const center = size / 2;
     const gradient = context.createRadialGradient(center, center, 0, center, center, center);
+    // Плотное ядро и мягкий край: тень читается на открытом грунте, но не
+    // превращается в жёсткий эллипс.
     gradient.addColorStop(0, 'rgba(40, 30, 20, 1)');
-    gradient.addColorStop(0.45, 'rgba(40, 30, 20, 0.72)');
-    gradient.addColorStop(0.8, 'rgba(40, 30, 20, 0.22)');
+    gradient.addColorStop(0.55, 'rgba(40, 30, 20, 0.92)');
+    gradient.addColorStop(0.8, 'rgba(40, 30, 20, 0.55)');
     gradient.addColorStop(1, 'rgba(40, 30, 20, 0)');
     context.fillStyle = gradient;
     context.fillRect(0, 0, size, size);

@@ -126,6 +126,9 @@ let settleTimer: ReturnType<typeof setTimeout> | null = null;
 let worldCanvas: HTMLCanvasElement | null = null;
 let worldDirty = true;
 let worldScale = 0;
+/** Отложенная сборка кэша: не отбираем кадр у первого жеста. */
+let worldTask: number | null = null;
+let worldTaskIdle = false;
 /**
  * Вид и размер кадра для сборки слоя.
  *
@@ -584,6 +587,7 @@ function draw(timestamp = performance.now()): void {
     paintedStatic = true;
     staticViewport = { ...props.viewport };
     staticSize = { width, height };
+    scheduleWorldCache();
   }
 
   context.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -844,6 +848,29 @@ function drawWorldCache(context: CanvasRenderingContext2D, width: number, height
     worldWidth() * scale + margin * 2,
     worldHeight() * scale + margin * 2,
   );
+}
+
+/** Откладывает сборку кэша до простоя: первый жест не должен ждать. */
+function scheduleWorldCache(): void {
+  if (worldTask !== null || !worldDirty) return;
+  worldTaskIdle = typeof window.requestIdleCallback === 'function';
+  const build = () => {
+    worldTask = null;
+    if (!worldDirty) return;
+    paintWorldLayer(window.devicePixelRatio || 1);
+  };
+  worldTask = worldTaskIdle ? window.requestIdleCallback(build, { timeout: 1500 }) : window.setTimeout(build, 250);
+}
+
+/** Снимает отложенную сборку: слой пересоберётся сам или карта закрыта. */
+function cancelWorldTask(): void {
+  if (worldTask === null) return;
+  if (worldTaskIdle) {
+    window.cancelIdleCallback(worldTask);
+  } else {
+    window.clearTimeout(worldTask);
+  }
+  worldTask = null;
 }
 
 /** Собирает мировой кэш: тот же проход сцены, но в фиксированном виде 1×. */
@@ -2552,6 +2579,7 @@ function unmount(): void {
   stopFlow();
   resizeObserver?.disconnect();
   resizeObserver = null;
+  cancelWorldTask();
   worldCanvas = null;
   worldDirty = true;
   if (settleTimer !== null) {

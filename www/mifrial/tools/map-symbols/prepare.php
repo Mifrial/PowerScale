@@ -9,7 +9,8 @@ declare(strict_types=1);
  * близко к белому, становится прозрачным. Белые просветы внутри силуэта
  * (небо между ветками) гасятся отдельно по порогу. Затем альфа сужается на
  * пиксель — так уходит белая кайма от JPEG, — картинка обрезается по
- * содержимому, ужимается и сохраняется WebP.
+ * содержимому, ужимается и сохраняется WebP. Ассет с `"alpha": true` уже
+ * имеет готовую альфу: фон не снимается, но кайма и кроп остаются.
  *
  * Пример:
  *   php tools/map-symbols/prepare.php \
@@ -90,6 +91,10 @@ final class MapSymbolPrepare
         $set = json_decode((string) file_get_contents($this->setPath), true, 512, JSON_THROW_ON_ERROR);
         $count = 0;
         foreach ($set['assets'] ?? [] as $asset) {
+            if (!isset($asset['source'])) {
+                continue;
+            }
+
             $this->prepare($asset);
             $count++;
         }
@@ -106,16 +111,24 @@ final class MapSymbolPrepare
      */
     private function prepare(array $asset): void
     {
+        if (!isset($asset['source'])) {
+            return;
+        }
+
         $image = new Imagick($this->inDir . '/' . $asset['source']);
         $image->setImageFormat('png32');
         $image->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
 
         $width = $image->getImageWidth();
         $height = $image->getImageHeight();
-        $alpha = $this->backgroundAlpha($image, $width, $height);
         $cutBottom = (float) ($asset['cutBottom'] ?? 0.0);
-        if ($cutBottom > 0.0) {
-            $alpha = $this->cutBottom($alpha, $width, $height, $cutBottom);
+        if (($asset['alpha'] ?? false) === true) {
+            $alpha = $this->existingAlpha($image, $width, $height);
+        } else {
+            $alpha = $this->backgroundAlpha($image, $width, $height);
+            if ($cutBottom > 0.0) {
+                $alpha = $this->cutBottom($alpha, $width, $height, $cutBottom);
+            }
         }
 
         $alpha = $this->erode($alpha, $width, $height);
@@ -148,9 +161,7 @@ final class MapSymbolPrepare
      */
     private function backgroundAlpha(Imagick $image, int $width, int $height): array
     {
-        /**
- * @var array<int, int> $rgb
-*/
+        /** @var array<int, int> $rgb */
         $rgb = $image->exportImagePixels(0, 0, $width, $height, 'RGB', Imagick::PIXEL_CHAR);
         $count = $width * $height;
         $alpha = array_fill(0, $count, 255);
@@ -203,6 +214,23 @@ final class MapSymbolPrepare
                 $alpha[$index] = 0;
             }
         }
+
+        return $alpha;
+    }
+
+    /**
+     * Берёт готовую альфу источника: спрайт уже очищен от фона.
+     *
+     * @param Imagick $image Картинка.
+     * @param int $width Ширина.
+     * @param int $height Высота.
+     *
+     * @return array<int, int> Альфа-канал.
+     */
+    private function existingAlpha(Imagick $image, int $width, int $height): array
+    {
+        /** @var array<int, int> $alpha */
+        $alpha = $image->exportImagePixels(0, 0, $width, $height, 'A', Imagick::PIXEL_CHAR);
 
         return $alpha;
     }

@@ -62,8 +62,8 @@ describe('MapSeedingPainter', () => {
       onImageLoad: vi.fn(),
     });
 
-    // Тень — спрайт мягкой тени, растянутый под эллипс (радиусы 17 и 4.5).
-    expect(context.drawImage).toHaveBeenNthCalledWith(1, expect.any(HTMLCanvasElement), -7, 15.5, 34, 9);
+    // Тень — спрайт мягкой тени, растянутый под эллипс (радиусы 17 и 5).
+    expect(context.drawImage).toHaveBeenNthCalledWith(1, expect.any(HTMLCanvasElement), -6, 15.5, 34, 10);
     expect(context.drawImage).toHaveBeenNthCalledWith(2, image, -15, -70, 50, 100);
   });
 
@@ -81,7 +81,7 @@ describe('MapSeedingPainter', () => {
       onImageLoad: vi.fn(),
     });
 
-    expect(context.drawImage).toHaveBeenNthCalledWith(1, expect.any(HTMLCanvasElement), -19.5, 15.5, 34, 9);
+    expect(context.drawImage).toHaveBeenNthCalledWith(1, expect.any(HTMLCanvasElement), -18.5, 15.5, 34, 10);
   });
 
   it('внутри массива отдельной тени нет: глубину дают крон и заливка', () => {

@@ -80,6 +80,75 @@
       "size": 32,
       "side": 512,
       "mirror": "none"
+    },
+    {
+      "source": "oak-wide.jpg",
+      "code": "tree.broadleaf-03",
+      "name": "Дуб — раскидистый",
+      "kind": "tree",
+      "size": 34,
+      "side": 512,
+      "mirror": "none",
+      "cutBottom": 0.14
+    },
+    {
+      "source": "oak-tall.jpg",
+      "code": "tree.broadleaf-04",
+      "name": "Дуб — высокий",
+      "kind": "tree",
+      "size": 36,
+      "side": 512,
+      "mirror": "none",
+      "cutBottom": 0.1
+    },
+    {
+      "source": "cypress-tall.jpg",
+      "code": "tree.cypress-02",
+      "name": "Кипарис — взрослый",
+      "kind": "tree",
+      "size": 30,
+      "side": 512,
+      "mirror": "none",
+      "cutBottom": 0.12
+    },
+    {
+      "source": "dead-tree.jpg",
+      "code": "tree.dead-01",
+      "name": "Сухое дерево",
+      "kind": "tree",
+      "size": 26,
+      "side": 512,
+      "mirror": "none",
+      "cutBottom": 0.16
+    },
+    {
+      "code": "tree.burnt-01",
+      "name": "Обугленный ствол",
+      "kind": "tree",
+      "size": 24,
+      "side": 512,
+      "mirror": "none",
+      "derivedFrom": "tree.dead-01"
+    },
+    {
+      "source": "olive-old.png",
+      "code": "tree.olive-02",
+      "name": "Олива — старая",
+      "kind": "tree",
+      "size": 30,
+      "side": 512,
+      "mirror": "none",
+      "alpha": true
+    },
+    {
+      "source": "bush-low.png",
+      "code": "tree.bush-01",
+      "name": "Куст",
+      "kind": "tree",
+      "size": 14,
+      "side": 512,
+      "mirror": "none",
+      "alpha": true
     }
   ]
 }
