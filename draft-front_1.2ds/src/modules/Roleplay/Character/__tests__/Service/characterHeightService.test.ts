@@ -106,4 +106,12 @@ describe('CharacterHeightService', () => {
   it('без диапазона даёт человеческое среднее', () => {
     expect(service.resolve(rules, 'old-race', null)).toEqual({ base: 9, size: -3 });
   });
+
+  it('переводит рост в сантиметры без промежуточного округления', () => {
+    expect(service.toCentimeters({ base: 7, size: -3 })).toBe(131);
+    expect(service.toCentimeters({ base: 9, size: -3 })).toBe(168);
+    expect(service.toCentimeters({ base: 10, size: -3 })).toBe(187);
+    expect(service.toCentimeters({ base: 11, size: -3 })).toBe(206);
+    expect(service.toCentimeters({ base: 36, size: -5 })).toBe(168);
+  });
 });

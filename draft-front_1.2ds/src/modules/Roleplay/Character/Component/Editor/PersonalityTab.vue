@@ -3,8 +3,6 @@ import { computed, ref } from 'vue';
 import { useCharacterDraftStore } from '@/modules/Roleplay/Character/Store/characterDraft';
 import { characterBuildService } from '@/modules/Roleplay/Character/Service/Instance/characterBuildService';
 import { useFilteredRows } from '@/modules/Core/UI/Composables/useFilteredRows';
-import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
-import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import FilterBar from '@/modules/Core/UI/Component/FilterBar.vue';
 import VirtualList from '@/modules/Core/UI/Component/VirtualList.vue';
 import type { FilterField } from '@/modules/Core/UI/Dto/Filter/Field';
@@ -163,59 +161,6 @@ function rangeLabel(step: { name: string; min: number; max: number | null }): st
   return `от ${step.min} до ${step.max}`;
 }
 
-/** Диапазон роста выбранной расы; null — ревизия его не задаёт. */
-const heightRange = computed(() => props.model.race.height);
-
-/** Размер выбранного роста: у диапазона все границы в одной шкале. */
-const heightSize = computed(() => heightRange.value?.min.size ?? -3);
-
-/** Текущий рост: выбранный или среднее расы. */
-const heightValue = computed<DimensionalNumberValue | null>(() => {
-  const range = heightRange.value;
-  if (!range) return null;
-
-  return props.build.height ?? range.avg;
-});
-
-/** База текущего роста в шкале диапазона. */
-const heightBase = computed(() => {
-  const value = heightValue.value;
-  if (!value) return 0;
-
-  return new DimensionalNumber(value).rebasedToSize(heightSize.value).value.base;
-});
-
-/** Нижняя граница роста в шкале диапазона. */
-const heightMinBase = computed(() => {
-  const range = heightRange.value;
-
-  return range ? new DimensionalNumber(range.min).rebasedToSize(heightSize.value).value.base : 0;
-});
-
-/** Верхняя граница роста в шкале диапазона. */
-const heightMaxBase = computed(() => {
-  const range = heightRange.value;
-
-  return range ? new DimensionalNumber(range.max).rebasedToSize(heightSize.value).value.base : 0;
-});
-
-/** Подпись роста в сантиметрах: 1 ипари = 1,5 м. */
-function heightLabel(value: DimensionalNumberValue | null): string {
-  if (!value) return '—';
-
-  return `${Math.round(new DimensionalNumber(value).toNumber() * 150)} см`;
-}
-
-/** Запись роста размерным числом. */
-function heightNotation(value: DimensionalNumberValue | null): string {
-  return value ? new DimensionalNumber(value).toString() : '';
-}
-
-/** Выбор роста базой в шкале диапазона. */
-function pickHeight(base: number): void {
-  draftStore.patchBuild(props.draftKey, { height: { base, size: heightSize.value } });
-}
-
 function setOpen(ruleCode: string, open: boolean): void {
   if (open) openSet.value.add(ruleCode);
   else openSet.value.delete(ruleCode);
@@ -307,30 +252,6 @@ function setAbilityDomain(ruleCode: string, domain: string, domainCode: string |
         </div>
         <div v-else class="text-body-2 text-medium-emphasis">
           Сначала выберите расу — возрастная шкала зависит от вида.
-        </div>
-      </v-card>
-
-      <v-card v-if="heightRange" variant="outlined" class="mb-4 pa-4">
-        <div class="d-flex align-center justify-space-between ga-2 mb-2">
-          <span class="text-subtitle-2">Рост</span>
-          <span class="text-caption text-medium-emphasis">
-            {{ heightLabel(heightValue) }}
-            <template v-if="heightValue"> ({{ heightNotation(heightValue) }}) </template>
-          </span>
-        </div>
-        <v-slider
-          :model-value="heightBase"
-          :min="heightMinBase"
-          :max="heightMaxBase"
-          :step="1"
-          hide-details
-          color="primary"
-          @update:model-value="(v) => pickHeight(Number(v))"
-        />
-        <div class="d-flex justify-space-between text-caption text-medium-emphasis mt-1">
-          <span>{{ heightLabel(heightRange.min) }}</span>
-          <span>среднее: {{ heightLabel(heightRange.avg) }}</span>
-          <span>{{ heightLabel(heightRange.max) }}</span>
         </div>
       </v-card>
 

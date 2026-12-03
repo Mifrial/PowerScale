@@ -2,10 +2,16 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useCharacterDraftStore } from '@/modules/Roleplay/Character/Store/characterDraft';
 import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
+import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
+import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import EthnicityNativeFields from '@/modules/Roleplay/Character/Component/Editor/EthnicityNativeFields.vue';
+import { characterHeightService } from '@/modules/Roleplay/Character/Service/CharacterHeightService';
 import type { CharacterBuild } from '@/modules/Roleplay/Character/Dto/Editor/CharacterBuild';
 import type { CharacterEditorModel } from '@/modules/Roleplay/Character/Dto/Editor/CharacterEditorModel';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
+
+/** Шаг шкалы роста — 1/32 ипари: примерно 4,7 см. */
+const HEIGHT_STEP_SIZE = -5;
 
 const props = defineProps<{
   build: CharacterBuild;
@@ -26,6 +32,56 @@ const ageStep = computed(() => {
 
 /** Значение поля «Число лет»: текущее число лет или минимум выбранной ступени. */
 const ageYearsValue = computed(() => props.build.ageYears ?? ageStep.value?.min ?? 0);
+
+/** Диапазон роста выбранной расы; null — ревизия его не задаёт. */
+const heightRange = computed(() => props.model?.race.height ?? null);
+
+/** Текущий рост: выбранный или среднее расы. */
+const heightValue = computed<DimensionalNumberValue | null>(() => {
+  const range = heightRange.value;
+  if (!range) return null;
+
+  return props.build.height ?? range.avg;
+});
+
+/** База текущего роста в шкале шага. */
+const heightBase = computed(() => {
+  const value = heightValue.value;
+  if (!value) return 0;
+
+  return new DimensionalNumber(value).rebasedToSize(HEIGHT_STEP_SIZE).value.base;
+});
+
+/** Нижняя граница роста в шкале шага. */
+const heightMinBase = computed(() => {
+  const range = heightRange.value;
+
+  return range ? new DimensionalNumber(range.min).rebasedToSize(HEIGHT_STEP_SIZE).value.base : 0;
+});
+
+/** Верхняя граница роста в шкале шага. */
+const heightMaxBase = computed(() => {
+  const range = heightRange.value;
+
+  return range ? new DimensionalNumber(range.max).rebasedToSize(HEIGHT_STEP_SIZE).value.base : 0;
+});
+
+/** Подпись роста в сантиметрах: 1 ипари = 1,5 м. */
+function heightLabel(value: DimensionalNumberValue | null): string {
+  if (!value) return '—';
+
+  return `${characterHeightService.toCentimeters(value)} см`;
+}
+
+/** Запись роста размерным числом. */
+function heightNotation(value: DimensionalNumberValue | null): string {
+  return value ? new DimensionalNumber(value).toString() : '';
+}
+
+/** Выбор роста базой в шкале шага. */
+function pickHeight(base: number): void {
+  patch({ height: { base, size: HEIGHT_STEP_SIZE } });
+}
 
 // Патчим стор по паузе/blur: на каждый символ не должны пересчитываться опции комбобоксов и localStorage.
 const name = ref(props.build.name);
@@ -163,6 +219,29 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div v-if="!ageStep" class="text-body-2 text-medium-emphasis mb-4">Выберите возраст на этапе «Личность».</div>
+      <v-card v-if="heightRange" variant="outlined" class="mb-4 pa-4">
+        <div class="d-flex align-center justify-space-between ga-2 mb-2">
+          <span class="text-subtitle-2">Рост</span>
+          <span class="text-caption text-medium-emphasis">
+            {{ heightLabel(heightValue) }}
+            <template v-if="heightValue"> ({{ heightNotation(heightValue) }}) </template>
+          </span>
+        </div>
+        <v-slider
+          :model-value="heightBase"
+          :min="heightMinBase"
+          :max="heightMaxBase"
+          :step="1"
+          hide-details
+          color="primary"
+          @update:model-value="(v) => pickHeight(Number(v))"
+        />
+        <div class="d-flex justify-space-between text-caption text-medium-emphasis mt-1">
+          <span>{{ heightLabel(heightRange.min) }}</span>
+          <span>среднее: {{ heightLabel(heightRange.avg) }}</span>
+          <span>{{ heightLabel(heightRange.max) }}</span>
+        </div>
+      </v-card>
       <EthnicityNativeFields class="mb-4" :build="build" :rules="rules" :draft-key="draftKey" />
       <v-text-field
         :model-value="shortDescription"

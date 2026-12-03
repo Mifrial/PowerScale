@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
+import { characterHeightService } from '@/modules/Roleplay/Character/Service/CharacterHeightService';
 
 const props = defineProps<{
   version: CharacterVersion;
@@ -12,7 +12,7 @@ const heightLabel = computed(() => {
   const height = props.version.height;
   if (!height) return null;
 
-  return `${Math.round(new DimensionalNumber(height).toNumber() * 150)} см`;
+  return `${characterHeightService.toCentimeters(height)} см`;
 });
 </script>
 

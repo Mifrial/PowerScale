@@ -61,6 +61,11 @@ export class CharacterHeightService {
     );
   }
 
+  /** Сантиметры роста: 1 ипари = 1,5 м, floor на конце. */
+  toCentimeters(value: DimensionalNumberValue): number {
+    return Math.floor(value.base * 2 ** value.size * 150);
+  }
+
   /** Прижимает рост к диапазону. */
   clamp(range: RaceHeight, value: DimensionalNumberValue): DimensionalNumberValue {
     const number = DimensionalNumber.from(value);
