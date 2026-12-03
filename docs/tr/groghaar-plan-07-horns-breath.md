@@ -1,6 +1,6 @@
 # G5 — Рога Грогхаар и Огненное дыхание
 
-**Статус:** ~ЧАСТИЧНО~ — PHP/TS/моки и миграция 108 готовы, проверки зелёные; публикация ревизии ждёт подтверждения автора.
+**Статус:** ~СДЕЛАНО~ — ревизия 108 опубликована 2026-12-03 (851 правило); PHP/TS/моки и проверки зелёные; ручная проверка в интерфейсе — за автором.
 **Реализация:** ~PHP~, ~VUE~, ~МОК~ — площадь `SpellSpec`, список целей каста, серверный лимит группы, карточки `fire-breath` и двух черт рогов.
 **Опираться на:** ~PHP~ (`SpellSpecs`, `GameSpellCastFacts`, `GameSpellCastDamage`, `GameSpellCastWrite`, `GameSpellCastView`, `GameSpellCastChat`, `CharacterSaveAssembly`), ~МОК~ (`mockRuleImport.ts`, `mockRaceImport.ts`), ~НЕ ОСНОВА~ (старый профиль драконидов — только сырьё).
 
@@ -127,3 +127,4 @@ interface GamePhpSpellCastRequest {
 | --- | --- |
 | 2026-12-03 | План написан. Решено: `area/cone` без геометрии, ручной список целей, серверный `selectLimit`, карточки `fire-breath` и двух рогов, миграция 108 от 107. |
 | 2026-12-03 | PHP/TS/моки готовы. `composer stan`, `composer test:unit` (1711/5107), `GameStrikeMysqlTest` (219/10483), frontend Rule+Character+Game (320/2430), `vue-tsc`, eslint, prettier — зелёные. Попутно обнулён `null` в проверке сопутствующего действия. Миграция 108 — dry-run чистый; публикация ждёт подтверждения. |
+| 2026-12-03 | **Ревизия 108 опубликована** (851 правило): `groghaar-horns`, `groghaar-horns-power`, `groghaar-horns-advantage`, `fire-breath` в `abilities-innate-individual` 3217–3220; вид `groghaar` получил автоматическую ссылку `fire-breath`. `fire-breath` в слайсе: `targeting: area`, `area: { shape: cone, size: { from: power } }`, 3 ОД, вербальный компонент. Повторная самопроверка: `composer stan`, unit 1724/5131 (1 skip), фронт 322 файла / 2445 тестов, `vue-tsc`/eslint/prettier — чисто. |

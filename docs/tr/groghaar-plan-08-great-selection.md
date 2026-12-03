@@ -1,6 +1,6 @@
 # G6 — Великая селекция (аргхат)
 
-**Статус:** ~ЧАСТИЧНО~ — PHP/TS/моки и миграция 109 готовы, проверки зелёные; публикация ревизии ждёт 108 (G5).
+**Статус:** ~СДЕЛАНО~ — ревизия 109 опубликована 2026-12-03 после 108 (852 правила); PHP/TS/моки и проверки зелёные; ручная проверка в редакторе — за автором.
 **Реализация:** ~PHP~, ~VUE~, ~МОК~ — grant-примитив, резолвер цены редактора, карточка `great-selection`, тестовая привязка к аргхату.
 **Опираться на:** ~PHP~ (`AbilityGrants`, `PurchaseExtensionGrant`, `StateSpecReferences`), ~VUE~ (`CharacterEditorService.buildBudgets`, `forEachActiveGrant`, `GrantEditor`, `RuleValidationService`), ~МОК~ (`mockRuleImport.ts`, `mockRaceImport.ts`, `mockRules.ts`), ~НЕ ОСНОВА~ (старый профиль `[AI] Дракониды/AI.html`).
 
@@ -142,3 +142,4 @@
 | --- | --- |
 | 2026-12-03 | План G6 написан: аудит `purchase_surcharge` и `buildBudgets`, форма `purchase_discount`, резолвер, моки, миграция 109. Автор подтвердил порядок «скидка до доплаты». |
 | 2026-12-03 | G6 реализован: DTO/парсер/ссылки `purchase_discount`; TS-грант, валидация, подпись, редактор; резолвер скидки в `buildBudgets` (до `costShares` и `mechanicDelta`); карточка `great-selection` и автоссылка аргхата в моках; миграция 109 подготовлена. PHP unit 1724, `composer stan`; фронт Rule+Character 143 файла / 1273 теста, `vue-tsc`/eslint/prettier — чисто. Миграция 109 не публиковалась и не запускалась: ждёт 108. |
+| 2026-12-03 | **Ревизия 109 опубликована** (852 правила): карточка `great-selection` в `abilities-innate-individual` 3225. Привязка к аргхату остаётся в моках — перенос в пространство правил на G7. Повторная самопроверка: `composer stan`, unit 1724/5131 (1 skip), фронт 322 файла / 2445 тестов, `vue-tsc`/eslint/prettier — чисто. |
