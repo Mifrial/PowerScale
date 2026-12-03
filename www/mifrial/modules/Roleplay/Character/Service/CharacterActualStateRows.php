@@ -821,7 +821,7 @@ final class CharacterActualStateRows
             }
 
             if ($parameter !== null) {
-                $this->assertParameter($parameter, $value, $creating);
+                $this->assertParameter($spec, $parameter, $value, $creating);
             }
 
             if ($dotReserved && $parameter === null && (!is_int($value) || $value < 0)) {
@@ -834,7 +834,7 @@ final class CharacterActualStateRows
         foreach ($spec->getParameters() as $parameter) {
             $code = $parameter->getCode();
             if (array_key_exists($code, $parameters)) {
-                $this->assertParameter($parameter, $parameters[$code], $creating);
+                $this->assertParameter($spec, $parameter, $parameters[$code], $creating);
                 continue;
             }
 
@@ -898,6 +898,7 @@ final class CharacterActualStateRows
     /**
      * Проверка типа и границ параметра.
      *
+     * @param StateSpec $spec Карточка.
      * @param StateParameter $parameter Параметр.
      * @param mixed $value Значение.
      * @param bool $creating Новая строка.
@@ -906,7 +907,7 @@ final class CharacterActualStateRows
      *
      * @throws CharacterInvalidException Если тип или граница неверны.
      */
-    private function assertParameter(StateParameter $parameter, mixed $value, bool $creating): void
+    private function assertParameter(StateSpec $spec, StateParameter $parameter, mixed $value, bool $creating): void
     {
         $type = $parameter->getType();
         if ($type === 'int') {
@@ -955,7 +956,51 @@ final class CharacterActualStateRows
             return;
         }
 
+        if ($type === 'code') {
+            $this->assertCodes($spec, $parameter, $value);
+
+            return;
+        }
+
         throw new CharacterInvalidException('Character state parameter is invalid');
+    }
+
+    /**
+     * Коды каталога: список непустых строк без повторов в пределах max_choices.
+     * null — выбор не задан (дефолт схемы).
+     *
+     * @param StateSpec $spec Карточка.
+     * @param StateParameter $parameter Параметр.
+     * @param mixed $value Значение.
+     *
+     * @return void
+     *
+     * @throws CharacterInvalidException Если форма, код или длина неверны.
+     */
+    private function assertCodes(StateSpec $spec, StateParameter $parameter, mixed $value): void
+    {
+        if ($value === null) {
+            return;
+        }
+
+        if (!is_array($value) || !array_is_list($value)) {
+            throw new CharacterInvalidException('Character state parameter is invalid');
+        }
+
+        $max = $parameter->getMaxChoices();
+        if ($max !== null && count($value) > $max) {
+            throw new CharacterInvalidException('Character state parameter is invalid');
+        }
+
+        $catalog = $spec->getEffectsByCode();
+        $seen = [];
+        foreach ($value as $code) {
+            if (!is_string($code) || $code === '' || isset($seen[$code]) || !isset($catalog[$code])) {
+                throw new CharacterInvalidException('Character state parameter is invalid');
+            }
+
+            $seen[$code] = true;
+        }
     }
 
     /**

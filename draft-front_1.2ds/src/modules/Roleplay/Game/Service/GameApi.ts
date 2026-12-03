@@ -1524,6 +1524,9 @@ export class GameApi implements IGameApi {
   async getBattleSheets(query: { gameId: number; battleId: number }, signal?: AbortSignal): Promise<GameBattleSheets> {
     const result = await this.requireData<GameBattleSheets>('game.getBattleSheets', query, signal);
     gamePhpBattleContext.rememberOpenWideStrike(result.openWideStrike ?? null);
+    if (result.concomitant !== undefined) {
+      gamePhpBattleContext.rememberConcomitant(result.concomitant);
+    }
 
     return result;
   }
@@ -1549,6 +1552,9 @@ export class GameApi implements IGameApi {
       gamePhpBattleContext.rememberPending(result.pendingActionEffects ?? {});
       if (actor && typeof result.sheetVersion === 'number') {
         gamePhpBattleContext.rememberSheet(`${actor.type}:${actor.id}`, result.sheetVersion);
+      }
+      if (actor && result.concomitant?.riders) {
+        gamePhpBattleContext.rememberRiders(`${actor.type}:${actor.id}`, result.concomitant.riders);
       }
     }
 

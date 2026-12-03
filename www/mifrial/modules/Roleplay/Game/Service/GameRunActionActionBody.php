@@ -37,6 +37,7 @@ final class GameRunActionActionBody
         $expected = $context['expectedSheetVersion'] ?? null;
         $followUp = $context['followUpTargetKey'] ?? null;
         $chosen = $context['chosenAmounts'] ?? [];
+        $stateParameters = $context['stateParameters'] ?? null;
         $process = $this->fields->process($context);
         $movement = $this->movement($context['movement'] ?? null);
         $turn = $this->turn($context['turn'] ?? null);
@@ -56,10 +57,15 @@ final class GameRunActionActionBody
             throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
         }
 
+        if ($stateParameters !== null && !is_array($stateParameters)) {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+        }
+
         return [
             'expectedSheetVersion' => $expected,
             'followUpTargetKey' => $followUp,
             'chosenAmounts' => $chosen,
+            'stateParameters' => $stateParameters,
             'processRuleCode' => $process['processRuleCode'],
             'processStepCode' => $process['processStepCode'],
             'movement' => $movement,
@@ -182,7 +188,7 @@ final class GameRunActionActionBody
     private function keys(array $context): array
     {
         $allowed = ['expectedSheetVersion', 'followUpTargetKey'];
-        foreach (['chosenAmounts', 'processRuleCode', 'processStepCode', 'movement', 'turn'] as $key) {
+        foreach (['chosenAmounts', 'stateParameters', 'processRuleCode', 'processStepCode', 'movement', 'turn'] as $key) {
             if (array_key_exists($key, $context)) {
                 $allowed[] = $key;
             }

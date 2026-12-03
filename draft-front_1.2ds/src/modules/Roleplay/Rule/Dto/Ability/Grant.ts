@@ -170,4 +170,23 @@ export type Grant =
       percent: number;
       apply: 'max' | 'min';
       permanent?: boolean;
+    }
+  | {
+      /** Доступ к кодам каталога `effects_by_code` состояния родословной. */
+      type: 'lineage_access';
+      codes: string[];
+      permanent?: boolean;
+    }
+  | {
+      /** Переопределяет параметры способности родословной и добавляет доступные коды. */
+      type: 'lineage_modify';
+      /** Число выбираемых эффектов. */
+      x?: number;
+      /** Длительность состояния в ходах. */
+      n?: number;
+      /** Откат в ходах. */
+      t?: number;
+      /** Дополнительные доступные коды каталога. */
+      codes?: string[];
+      permanent?: boolean;
     };

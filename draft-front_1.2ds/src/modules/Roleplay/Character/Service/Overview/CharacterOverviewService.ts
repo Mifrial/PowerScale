@@ -37,6 +37,8 @@ import type { RuntimeDefenseValue } from '@/modules/Roleplay/Character/Dto/Runti
 import type { AttackOverview } from '@/modules/Roleplay/Character/Dto/Overview/AttackOverview';
 import type { WeaponProfile } from '@/modules/Roleplay/Rule/Dto/Item/WeaponProfile';
 import type { FormulaContext } from '@/modules/Roleplay/Character/Dto/FormulaContext';
+import type { DimensionalFormula } from '@/modules/Roleplay/Rule/Dto/Ability/DimensionalFormula';
+import type { ScalarFormula } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFormula';
 import { FormulaEvaluationService } from '@/modules/Roleplay/Character/Service/FormulaEvaluationService';
 import { CHARACTERISTIC_BASE_RANGE } from '@/modules/Roleplay/Character/Constant/CHARACTERISTIC_BASE_RANGE';
 import { moneyBreakdownLabel } from '@/modules/Roleplay/Character/Utils/moneyBreakdown';
@@ -73,6 +75,7 @@ import type { StateDecay } from '@/modules/Roleplay/Rule/Dto/State/StateDecay';
 import type { PoisonSpec } from '@/modules/Roleplay/Rule/Dto/Poison/PoisonSpec';
 import { stateParametersService } from '@/modules/Roleplay/Character/Service/Instance/stateParametersService';
 import type { ResolvedReference } from '@/modules/Roleplay/Character/Dto/Overview/ResolvedReference';
+import { activeStateEffects } from '@/modules/Roleplay/Character/Utils/State/activeStateEffects';
 
 /**
  * Собирает display-модель вкладки «Обзор» из версии персонажа (ссылки + вычисленное)
@@ -106,7 +109,7 @@ export class CharacterOverviewService {
       abilities,
       misc: this.buildMisc(synced),
       inventory,
-      defense: this.buildDefense(synced, reference, keywords),
+      defense: this.buildDefense(synced, reference, keywords, context),
       attacks: this.buildAttacks(synced, reference, context, rules, undefined, keywords),
       states: this.buildStates(synced, reference),
     };
@@ -992,7 +995,7 @@ export class CharacterOverviewService {
             valueLabel: this.stateValueLabel(spec, entry),
             count: 1,
             aggregation: spec.aggregation,
-            dotLabel: this.dotLabelOf(spec, reference),
+            dotLabel: this.dotLabelOf(spec, reference, entry.parameters),
             href: resolved.href ?? '',
             isResolved: resolved.isResolved,
           });
@@ -1008,7 +1011,7 @@ export class CharacterOverviewService {
         valueLabel: this.combineStateValue(spec, entries),
         count: entries.length,
         aggregation: spec.aggregation,
-        dotLabel: this.dotLabelOf(spec, reference),
+        dotLabel: this.dotLabelOf(spec, reference, entries[0]?.parameters),
         href: resolved.href ?? '',
         isResolved: resolved.isResolved,
       });
@@ -1108,9 +1111,13 @@ export class CharacterOverviewService {
     return new DimensionalNumber(combined.value).toString();
   }
 
-  /** Профиль урона со временем (первый DOT-эффект спеки) одной строкой. */
-  private dotLabelOf(spec: StateSpec, reference: CharacterReferenceService): string | null {
-    const dot = (spec.effects ?? []).find(
+  /** Профиль урона со временем (первый активный DOT-эффект спеки) одной строкой. */
+  private dotLabelOf(
+    spec: StateSpec,
+    reference: CharacterReferenceService,
+    parameters?: Record<string, unknown>,
+  ): string | null {
+    const dot = activeStateEffects(spec, parameters).find(
       (effect): effect is Extract<StateEffect, { type: 'damage_over_time' }> => effect.type === 'damage_over_time',
     );
     if (!dot) return null;
@@ -1122,6 +1129,7 @@ export class CharacterOverviewService {
     version: CharacterVersion,
     reference: CharacterReferenceService,
     keywords: readonly Keyword[] = [],
+    context?: FormulaContext,
   ): DefenseOverview | null {
     const armor: DefenseArmorOverview[] = [];
     const resistances: DefenseLineOverview[] = [];
@@ -1140,7 +1148,7 @@ export class CharacterOverviewService {
     for (const item of version.inventory) {
       if (!item.equipped || item.ruleCode === null) continue;
       const rule = reference.ruleByCode(item.ruleCode);
-      const spec = this.effectiveSpecOf(item, reference, keywords, version);
+      const spec = this.effectiveSpecOf(item, reference, keywords, version, context);
       if (!spec) continue;
       if (spec.armor) {
         const runtimeRows = item.ruleCode ? (runtimeByItem.get(item.ruleCode) ?? []) : [];
@@ -1288,6 +1296,61 @@ export class CharacterOverviewService {
             });
           }
         }
+      }
+    }
+
+    // Слои состояний: сопротивления и защита из активных эффектов. Источник слоя —
+    // `source_code` эффекта: в бою в его пределах берётся сильнейший бонус.
+    for (const state of version.states) {
+      const stateRule = reference.ruleByCode(state.stateRuleCode);
+      const stateSpec = stateRule?.type === 'state' ? (stateRule.spec as StateSpec) : null;
+      if (!stateSpec) continue;
+      const units = this.runtimeEffects.stateMagnitude(state, stateSpec);
+      for (const effect of activeStateEffects(stateSpec, state.parameters)) {
+        if (effect.type !== 'resistance' && effect.type !== 'defense') continue;
+        const value =
+          effect.per_unit === true
+            ? new DimensionalNumber(effect.value).multiply(units)
+            : new DimensionalNumber(effect.value);
+        if (effect.type === 'resistance') {
+          const damageType = reference.ruleByCode(effect.damage_type_code);
+          addGrantedResistance({
+            kind: 'resistance',
+            value: value.toNumber(),
+            valueLabel: value.toString(),
+            durability: null,
+            sourceCode: effect.source_code,
+            sourceLabel: this.sourceLabelOf(effect.source_code, reference),
+            damageTypeLabel: damageType?.name ?? null,
+            damageTypeDative: DAMAGE_TYPE_FORMS[effect.damage_type_code]?.dative ?? null,
+            damageTypeCode: effect.damage_type_code,
+            protectsInternal: effect.protects_internal === true,
+          });
+          continue;
+        }
+        const sourceLabel = this.sourceLabelOf(effect.source_code, reference);
+        const overview: DefenseArmorOverview = {
+          itemRuleCode: effect.source_code,
+          itemName: sourceLabel ?? effect.source_code,
+          href: reference.href(effect.source_code),
+          lines: [
+            {
+              kind: 'defense',
+              value: value.toNumber(),
+              valueLabel: value.toString(),
+              durability: effect.durability ?? null,
+              sourceCode: effect.source_code,
+              sourceLabel,
+              damageTypeLabel: null,
+              damageTypeDative: null,
+              damageTypeCode: null,
+              protectsInternal: effect.protects_internal === true,
+            },
+          ],
+          tiers: [],
+        };
+        overview.tiers = this.defenseTiersOf([overview]);
+        armor.push(overview);
       }
     }
 
@@ -1450,7 +1513,7 @@ export class CharacterOverviewService {
     for (const item of version.inventory) {
       if (!item.equipped || item.ruleCode === null) continue;
       const rule = reference.ruleByCode(item.ruleCode);
-      const spec = this.effectiveSpecOf(item, reference, keywords, version);
+      const spec = this.effectiveSpecOf(item, reference, keywords, version, context);
       if (!spec?.weapon) continue;
 
       for (const [profileIndex, profile] of spec.weapon.weapon_profiles.entries()) {
@@ -1587,6 +1650,7 @@ export class CharacterOverviewService {
     reference: CharacterReferenceService,
     keywords: readonly Keyword[] = [],
     version?: CharacterVersion,
+    context?: FormulaContext,
   ): ItemSpec | null {
     if (item.ruleCode === null) return null;
     const rule = reference.ruleByCode(item.ruleCode);
@@ -1603,16 +1667,44 @@ export class CharacterOverviewService {
     const modifiers = [...(item.modifierRuleCodes ?? []), ...granted]
       .map((id) => reference.ruleByCode(id))
       .filter((entry): entry is Rule => entry !== null);
-    const itemMana = this.itemManaOf(version, item);
-    const itemContext: FormulaContext = {
-      characteristicValues: new Map(),
-      abilityLevels: new Map(),
-      itemMana,
-    };
+    const itemContext = this.itemFormulaContext(context, this.itemManaOf(version, item));
 
     return this.itemModifiers.applyStack(spec, modifiers, this.itemModifiers.keywordCodes(rule, keywords), {
-      evaluateDimensional: (formula) => this.formula.evaluateDimensional(formula, itemContext),
+      evaluateDimensional: (formula) => this.safeItemDimensional(formula, itemContext),
+      evaluateScalar: (formula) => this.safeItemScalar(formula, itemContext),
     }).spec;
+  }
+
+  /**
+   * Контекст формул предмета: живые характеристики и уровни способностей листа плюс мана строки.
+   * Характеристики берутся из уже посчитанного `prepared`, а не из модифицируемых предметов.
+   */
+  private itemFormulaContext(context: FormulaContext | undefined, itemMana: number): FormulaContext {
+    return {
+      characteristicValues: context?.characteristicValues ?? new Map(),
+      abilityLevels: context?.abilityLevels ?? new Map(),
+      itemMana,
+    };
+  }
+
+  /**
+   * Формула слоя защиты/скалярной дельты предмета не должна ронять обзор:
+   * без характеристики (PHP-лист, урезанный контекст) число деградирует до 0.
+   */
+  private safeItemDimensional(formula: DimensionalFormula, context: FormulaContext): DimensionalNumberValue {
+    try {
+      return this.formula.evaluateDimensional(formula, context);
+    } catch {
+      return { base: 0, size: 0 };
+    }
+  }
+
+  private safeItemScalar(formula: ScalarFormula, context: FormulaContext): number {
+    try {
+      return this.formula.evaluateScalar(formula, context);
+    } catch {
+      return 0;
+    }
   }
 
   /**

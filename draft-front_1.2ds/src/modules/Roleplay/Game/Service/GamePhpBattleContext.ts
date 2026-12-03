@@ -6,6 +6,7 @@ import type { GamePhpOpenWideStrike } from '@/modules/Roleplay/Game/Dto/GamePhpO
 import type { PendingActionEffect } from '@/modules/Roleplay/Game/Dto/PendingActionEffect';
 import type { GamePhpPendingSpellCast } from '@/modules/Roleplay/Game/Dto/GamePhpPendingSpellCast';
 import type { GamePhpSpellChain } from '@/modules/Roleplay/Game/Dto/GamePhpSpellChain';
+import type { ConcomitantRider } from '@/modules/Roleplay/Game/Dto/ConcomitantRider';
 import { ref, type Ref } from 'vue';
 
 /** Числовой бой PHP для команд P4. */
@@ -19,6 +20,8 @@ export class GamePhpBattleContext {
   openStrike: GamePhpOpenStrike | null = null;
   openWideStrike: GamePhpOpenWideStrike | null = null;
   pendingActionEffects: Record<string, PendingActionEffect[]> = {};
+  /** Живые сопутствующие действия по ключам участников боя. */
+  concomitantByKey: Record<string, ConcomitantRider[]> = {};
   pendingSpellCast: Ref<GamePhpPendingSpellCast | null> = ref(null);
   /** Незавершённая цепь после каста или доплаты долга. */
   pendingChain: Ref<{ chain: GamePhpSpellChain; castId: string; version: number } | null> = ref(null);
@@ -47,6 +50,24 @@ export class GamePhpBattleContext {
 
   rememberPending(pending: Record<string, PendingActionEffect[]>): void {
     this.pendingActionEffects = pending;
+  }
+
+  /** Полная карта попутчиков из проекции боя. */
+  rememberConcomitant(ByKey: Record<string, { riders: ConcomitantRider[] }>): void {
+    const next: Record<string, ConcomitantRider[]> = {};
+    for (const [key, value] of Object.entries(ByKey)) {
+      if (Array.isArray(value?.riders)) next[key] = value.riders;
+    }
+    this.concomitantByKey = next;
+  }
+
+  /** Попутчики одного актора после объявления или кредита. */
+  rememberRiders(key: string, riders: ConcomitantRider[]): void {
+    this.concomitantByKey = { ...this.concomitantByKey, [key]: riders };
+  }
+
+  ridersOf(key: string | null): ConcomitantRider[] {
+    return key ? (this.concomitantByKey[key] ?? []) : [];
   }
 
   rememberPendingSpellCast(pending: GamePhpPendingSpellCast | null): void {
@@ -91,6 +112,7 @@ export class GamePhpBattleContext {
     this.openStrike = null;
     this.openWideStrike = null;
     this.pendingActionEffects = {};
+    this.concomitantByKey = {};
     this.pendingSpellCast.value = null;
     this.pendingChain.value = null;
     this.battleMarks = [];

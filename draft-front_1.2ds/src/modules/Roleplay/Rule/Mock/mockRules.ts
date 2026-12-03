@@ -7,6 +7,7 @@ import { mockLanguages } from '@/modules/Roleplay/Rule/Mock/mockLanguages';
 import { mockScripts } from '@/modules/Roleplay/Rule/Mock/mockScripts';
 import { mockEthnicities } from '@/modules/Roleplay/Rule/Mock/mockEthnicities';
 import { mockRuleImport } from '@/modules/Roleplay/Rule/Mock/mockRuleImport';
+import { mockLineageImport } from '@/modules/Roleplay/Rule/Mock/mockLineageImport';
 import { mockRaceImport } from '@/modules/Roleplay/Rule/Mock/mockRaceImport';
 import { mockSpellImport } from '@/modules/Roleplay/Rule/Mock/mockSpellImport';
 import { mockDevelopmentImport } from '@/modules/Roleplay/Rule/Mock/mockDevelopmentImport';
@@ -92,6 +93,7 @@ let nextVersionId = 10;
 const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
   importedRuleNameService.sanitizeCatalog([
     ...mockRuleImport,
+    ...mockLineageImport,
     ...mockRaceImport,
     ...mockDevelopmentImport,
     ...mockSpellImport,
@@ -1055,9 +1057,7 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
       spaceId: 1,
       spec: {
         parent_race_code: null,
-        abilities: [
-          { ability_code: 'fea', automatic: true },
-        ],
+        abilities: [{ ability_code: 'fea', automatic: true }],
         age_years: [
           { age: 'Младенец', ageStart: 0, ageEnd: 4 },
           { age: 'Малыш', ageStart: 4, ageEnd: 7 },
@@ -1153,6 +1153,17 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
       keywordIds: [],
       mechanics: [],
       createdAt: 1769767200,
+    },
+    {
+      id: 41,
+      code: 'scales-source',
+      type: 'source',
+      name: 'Чешуя',
+      description: 'Источник защиты и модификаторов от врождённой чешуи.',
+      spaceId: 1,
+      keywordIds: [],
+      mechanics: [],
+      createdAt: 1796169600,
     },
     {
       id: 42,

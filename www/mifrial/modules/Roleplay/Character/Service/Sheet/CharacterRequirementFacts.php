@@ -20,6 +20,7 @@ use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 use Mifrial\Roleplay\Rule\Value\RequirementKnowledge;
 use Mifrial\Roleplay\Rule\Value\RequirementNumbers;
+use Mifrial\Roleplay\Rule\Value\RequirementStates;
 use Mifrial\Roleplay\Rule\Value\RequirementTraits;
 use Mifrial\Roleplay\Rule\Value\RequirementUnmodelled;
 use Mifrial\Roleplay\Rule\Value\RequirementValues;
@@ -62,6 +63,7 @@ final class CharacterRequirementFacts
      * @param array<string, DimensionalNumber> $characteristics Характеристики.
      * @param array<string, int|DimensionalNumber> $resourceLimits Лимиты ресурсов.
      * @param array<string, array{direction: ?string, stepsPerActionPoint: int}>|null $speed Скорость актора или null.
+     * @param array<int, string> $stateCodes Коды живых состояний.
      *
      * @return RequirementValues Факты.
      */
@@ -72,6 +74,7 @@ final class CharacterRequirementFacts
         array $characteristics,
         array $resourceLimits,
         ?array $speed = null,
+        array $stateCodes = [],
     ): RequirementValues {
         return new RequirementValues(
             new RequirementNumbers($levels, $characteristics, $resourceLimits),
@@ -83,6 +86,7 @@ final class CharacterRequirementFacts
                 $this->experience->abilities($slice, $choices, $levels),
             ),
             $this->knowledge($choices),
+            new RequirementStates($stateCodes),
         );
     }
 
@@ -109,7 +113,33 @@ final class CharacterRequirementFacts
             $this->characteristicsOf($sheet),
             $this->resourceLimitsOf($sheet),
             $speed,
+            $this->stateCodes($sheet),
         );
+    }
+
+    /**
+     * Коды живых строк состояний.
+     *
+     * @param array<string, mixed> $sheet Лист.
+     *
+     * @return array<int, string> Коды.
+     */
+    private function stateCodes(array $sheet): array
+    {
+        $rows = $sheet['states'] ?? [];
+        if (!is_array($rows)) {
+            return [];
+        }
+
+        $codes = [];
+        foreach ($rows as $row) {
+            $code = is_array($row) ? ($row['stateRuleCode'] ?? null) : null;
+            if (is_string($code) && $code !== '') {
+                $codes[$code] = true;
+            }
+        }
+
+        return array_keys($codes);
     }
 
     /**

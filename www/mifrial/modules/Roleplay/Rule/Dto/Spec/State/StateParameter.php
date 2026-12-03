@@ -19,6 +19,7 @@ final class StateParameter
      * @param int|null $min Нижняя граница.
      * @param int|null $max Верхняя граница.
      * @param bool $required Обязателен при создании.
+     * @param int|null $maxChoices Потолок выбора у типа `code`.
      *
      * @return void
      */
@@ -30,6 +31,7 @@ final class StateParameter
         private readonly ?int $min,
         private readonly ?int $max,
         private readonly bool $required,
+        private readonly ?int $maxChoices = null,
     ) {
     }
 
@@ -101,5 +103,15 @@ final class StateParameter
     public function isRequired(): bool
     {
         return $this->required;
+    }
+
+    /**
+     * Потолок выбора кодов эффектов. Осмысленен только для типа `code`.
+     *
+     * @return int|null Значение.
+     */
+    public function getMaxChoices(): ?int
+    {
+        return $this->maxChoices;
     }
 }

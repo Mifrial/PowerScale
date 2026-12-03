@@ -26,7 +26,7 @@ final class AbilityBases
      *
      * @throws RuleSpecShapeException Если grants чужой формы.
      */
-    public static function read(array $document): AbilityBase // phpcs:ignore MifrialCodingStandard.Metrics.MethodQuality.MethodTooLong -- конструктор AbilityBase перечисляет 44 поля.
+    public static function read(array $document): AbilityBase // phpcs:ignore MifrialCodingStandard.Metrics.MethodQuality.MethodTooLong -- конструктор AbilityBase перечисляет 47 полей.
     {
         return new AbilityBase(
             AbilityZones::read($document),
@@ -77,6 +77,7 @@ final class AbilityBases
             StrikeManeuverSpecs::boost($document),
             self::study($document),
             self::spellSourcePower($document),
+            SpecShape::bool($document, 'concomitant'),
         );
     }
 

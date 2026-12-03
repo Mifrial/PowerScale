@@ -17,6 +17,7 @@ import type { AdvantageModifier } from '@/modules/Roleplay/Rule/Dto/AdvantageMod
 import type { CharacteristicScopeModifier } from '@/modules/Roleplay/Character/Dto/CharacteristicScopeModifier';
 import type { CharacteristicSpec } from '@/modules/Roleplay/Rule/Dto/CharacteristicSpec';
 import type { Keyword } from '@/modules/Roleplay/Keyword/Dto/Keyword';
+import { activeStateEffects } from '@/modules/Roleplay/Character/Utils/State/activeStateEffects';
 
 type SourceDelta = { source_code: string | null; delta: number };
 
@@ -53,7 +54,7 @@ export class StateRuntimeEffectsService {
       const spec = this.specOf(rule);
       if (!rule || !spec) continue;
       const magnitude = this.stateMagnitude(state, spec);
-      for (const effect of spec.effects ?? []) {
+      for (const effect of activeStateEffects(spec, state.parameters)) {
         if (
           effect.type !== 'characteristic_modify' ||
           !this.matchesCharacteristicScope(effect, checkCode, checkKeywords)
@@ -149,7 +150,7 @@ export class StateRuntimeEffectsService {
       const spec = this.specOf(rule);
       if (!spec) continue;
       const magnitude = this.stateMagnitude(state, spec);
-      for (const effect of spec.effects ?? []) {
+      for (const effect of activeStateEffects(spec, state.parameters)) {
         this.applyEffect(
           effect,
           magnitude,
@@ -282,7 +283,7 @@ export class StateRuntimeEffectsService {
       const spec = this.specOf(rule);
       if (!rule || !spec) continue;
       const magnitude = this.stateMagnitude(state, spec);
-      for (const effect of spec.effects ?? []) {
+      for (const effect of activeStateEffects(spec, state.parameters)) {
         if (effect.type !== 'check_advantage') continue;
         if (!this.matchesCheckScope(effect, query, rules)) continue;
         const delta = this.clampedAmount(effect, this.scaledAmount(effect, magnitude));

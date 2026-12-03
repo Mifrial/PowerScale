@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Roleplay\Character\Dto\ResourceSpend;
 use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Dto\GameStrikeSingleRun;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
@@ -24,6 +25,7 @@ final class GameStrikeSingleCoverPhase
      * @param GameStrikeTargetChoices $choices Choices целей.
      * @param GameActionRepository $actions Действия.
      * @param GameBattleRepository $battles Бои.
+     * @param GameConcomitantActions $concomitant Сопутствующие действия.
      *
      * @return void
      */
@@ -34,6 +36,7 @@ final class GameStrikeSingleCoverPhase
         private readonly GameStrikeTargetChoices $choices,
         private readonly GameActionRepository $actions,
         private readonly GameBattleRepository $battles,
+        private readonly GameConcomitantActions $concomitant,
     ) {
     }
 
@@ -112,12 +115,20 @@ final class GameStrikeSingleCoverPhase
         $winnerKey = $this->rows->targetKey($target);
         $run->coverInfo = $this->cover->info($cover['candidates'], $primaryKey, $winnerKey);
         if ($run->spends !== []) {
-            $this->sheetWrites->writeResources(
+            $version = $this->sheetWrites->writeResources(
                 $run->input->game,
                 $run->target['type'],
                 $run->target['id'],
                 $run->input->expectedSheetVersion,
                 $run->spends,
+            );
+            $this->concomitant->credit(
+                $run->input->game,
+                $run->battle,
+                (string) $run->target['type'],
+                (int) $run->target['id'],
+                (new GameActionValue())->spentOf($run->spends),
+                $version,
             );
         }
 
@@ -198,6 +209,8 @@ final class GameStrikeSingleCoverPhase
      *
      * @return int Версия листа.
      */
+
+
     private function writeSpends(GameStrikeSingleRun $run, string $primaryKey, array &$cover): int
     {
         $expectedSheetVersion = $run->input->expectedSheetVersion;
@@ -212,6 +225,14 @@ final class GameStrikeSingleCoverPhase
             $expectedSheetVersion,
             $run->spends,
         );
+        $expectedSheetVersion = $this->concomitant->credit(
+            $run->input->game,
+            $run->battle,
+            (string) $run->target['type'],
+            (int) $run->target['id'],
+            (new GameActionValue())->spentOf($run->spends),
+            $expectedSheetVersion,
+        )['sheetVersion'];
         $cover['candidates'][$primaryKey]['expectedSheetVersion'] = $expectedSheetVersion;
 
         return $expectedSheetVersion;

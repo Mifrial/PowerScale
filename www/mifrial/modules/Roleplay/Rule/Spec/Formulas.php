@@ -19,6 +19,8 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FixedNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FromScalarNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\MaxDimensionalNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\MinDimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AbilityLevelScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AddScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\CharacteristicFloorDivScalar;
@@ -122,8 +124,34 @@ final class Formulas
             'characteristic' => self::characteristicNode($node),
             'actionCharacteristic' => self::actionNode($node),
             'from_scalar' => new FromScalarNode(self::scalarAt($node, 'value')),
+            'max' => new MaxDimensionalNode(self::dimensionalList($node, 'items')),
+            'min' => new MinDimensionalNode(self::dimensionalList($node, 'items')),
             default => throw new RuleSpecShapeException('type'),
         };
+    }
+
+    /**
+     * Непустой список размерных формул.
+     *
+     * @param array<string, mixed> $node Объект.
+     * @param string $key Ключ.
+     *
+     * @return array<int, DimensionalFormula> Узлы.
+     *
+     * @throws RuleSpecShapeException Если список пуст или строка не объект.
+     */
+    private static function dimensionalList(array $node, string $key): array
+    {
+        $items = [];
+        foreach (SpecShape::list($node, $key) as $item) {
+            $items[] = self::dimensionalNode(SpecShape::requireMap($item, $key));
+        }
+
+        if ($items === []) {
+            throw new RuleSpecShapeException($key);
+        }
+
+        return $items;
     }
 
     /**

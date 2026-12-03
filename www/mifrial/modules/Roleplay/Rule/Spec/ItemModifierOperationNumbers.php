@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Rule\Spec;
 
+use Mifrial\Roleplay\Rule\Dto\FormulaContext;
+use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\ActionStrengthOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\BlockOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\CharacteristicLimitOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\CharacteristicModifyOp;
@@ -14,6 +16,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\MaxAgilityOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\MinStrengthOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\StrengthPenaltyOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\WeightOp;
+use Mifrial\Roleplay\Rule\Service\FormulaEvaluations;
 
 /**
  * Схлопывание числовых вкладов операций: источник, затем сумма источников.
@@ -74,16 +77,17 @@ final class ItemModifierOperationNumbers
      * @param string $target Поле.
      * @param string $source Ключ источника.
      * @param ItemModifierOp $op Ветка.
+     * @param FormulaContext $context Контекст формулы.
      *
      * @return array{target: string, source: string, factor: float|null, delta: int, size: int} Вклад.
      */
-    public static function entry(string $target, string $source, ItemModifierOp $op): array
+    public static function entry(string $target, string $source, ItemModifierOp $op, FormulaContext $context): array
     {
         return [
             'target' => $target,
             'source' => $source,
             'factor' => self::factor($op),
-            'delta' => self::delta($op),
+            'delta' => self::delta($op, $context),
             'size' => self::size($op),
         ];
     }
@@ -168,26 +172,52 @@ final class ItemModifierOperationNumbers
     }
 
     /**
-     * Слагаемое ветки.
+     * Эффективная дельта ветки: статическая и добавка формулой.
      *
      * @param ItemModifierOp $op Ветка.
+     * @param FormulaContext $context Контекст формулы.
      *
      * @return int Пункты.
      */
-    private static function delta(ItemModifierOp $op): int
+    public static function delta(ItemModifierOp $op, FormulaContext $context): int
     {
-        return match (true) {
+        $delta = match (true) {
             $op instanceof WeightOp => (int) ($op->getAddKg() ?? 0),
             $op instanceof BlockOp,
             $op instanceof DefenseOp,
             $op instanceof StrengthPenaltyOp,
             $op instanceof CharacteristicModifyOp => $op->getAdd() ?? 0,
             $op instanceof MinStrengthOp => $op->getDelta(),
+            $op instanceof ActionStrengthOp => $op->getDelta(),
             $op instanceof DurabilityOp,
             $op instanceof MaxAgilityOp,
             $op instanceof CharacteristicLimitOp => $op->getDelta() ?? 0,
             default => 0,
         };
+
+        return $delta + self::deltaFormula($op, $context);
+    }
+
+    /**
+     * Добавка формулой до схлопывания.
+     *
+     * @param ItemModifierOp $op Ветка.
+     * @param FormulaContext $context Контекст формулы.
+     *
+     * @return int Пункты; нет формулы — 0.
+     */
+    private static function deltaFormula(ItemModifierOp $op, FormulaContext $context): int
+    {
+        if (!$op instanceof DurabilityOp && !$op instanceof ActionStrengthOp) {
+            return 0;
+        }
+
+        $formula = $op->getDeltaFormula();
+        if ($formula === null) {
+            return 0;
+        }
+
+        return (new FormulaEvaluations())->evaluateScalar($formula, $context);
     }
 
     /**

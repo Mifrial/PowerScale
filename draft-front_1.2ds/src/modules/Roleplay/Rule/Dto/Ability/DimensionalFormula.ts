@@ -23,6 +23,10 @@ export type DimensionalFormula =
   | { type: 'change_size'; expression: DimensionalFormula; size_delta: number }
   | { type: 'from_scalar'; value: ScalarFormula }
   | { type: 'add'; expressions: DimensionalFormula[] }
+  /** Наибольший по величине base × 2^size; значение возвращается как есть. */
+  | { type: 'max'; items: DimensionalFormula[] }
+  /** Наименьший по величине base × 2^size; значение возвращается как есть. */
+  | { type: 'min'; items: DimensionalFormula[] }
   | { type: 'characteristic'; characteristic_code: string; modifier: number }
   | {
       type: 'actionCharacteristic';

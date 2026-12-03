@@ -48,6 +48,7 @@ final class GameCharacterRelease
     {
         $this->releaseHolds($gameId, $characterId);
         $this->releaseDebt($gameId, $characterId);
+        $this->releaseProgress($gameId, $characterId);
     }
 
     /**
@@ -115,6 +116,36 @@ final class GameCharacterRelease
             $debt = $battle->getActionDebt();
             unset($debt[$key]);
             $battles->replaceActionDebt($battleId, $debt);
+        }
+    }
+
+    /**
+     * Снимает прогресс сопутствующих действий персонажа в боях открытой сессии.
+     *
+     * @param int $gameId Игра.
+     * @param int $characterId Персонаж.
+     *
+     * @return void
+     */
+    private function releaseProgress(int $gameId, int $characterId): void
+    {
+        $sessions = new GameSessionRepository($this->ports->gateway);
+        $sessionId = $sessions->findSessionId($gameId);
+        if ($sessionId === null) {
+            return;
+        }
+
+        $battles = new GameBattleRepository($this->ports->gateway);
+        $key = 'character:' . $characterId;
+        foreach ($battles->findIdsBySession($sessionId) as $battleId) {
+            $battle = $battles->find($battleId);
+            if ($battle === null || !array_key_exists($key, $battle->getActionProgress())) {
+                continue;
+            }
+
+            $progress = $battle->getActionProgress();
+            unset($progress[$key]);
+            $battles->replaceActionProgress($battleId, $progress);
         }
     }
 

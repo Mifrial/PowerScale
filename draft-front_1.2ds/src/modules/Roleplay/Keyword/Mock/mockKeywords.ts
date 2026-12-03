@@ -4,7 +4,7 @@ import type { UpdateKeywordData } from '@/modules/Roleplay/Keyword/Dto/UpdateKey
 
 const delay = (ms = 300) => new Promise((r) => setTimeout(r, ms));
 
-let nextId = 239;
+let nextId = 247;
 
 export const keywords: Keyword[] = [
   { id: 1, code: 'melee', name: 'Ближний бой', description: 'Оружие и навыки ближнего боя', active: true },
@@ -649,6 +649,14 @@ export const keywords: Keyword[] = [
   { id: 236, code: 'emotion', name: 'Эмоции', description: 'Проверка связана с эмоциями', active: true },
   { id: 237, code: 'desire', name: 'Желание', description: 'Проверка связана с желанием', active: true },
   { id: 238, code: 'fear', name: 'Ужас', description: 'Проверка связана со страхом', active: true },
+  { id: 239, code: 'draconid', name: 'Драконид', description: 'Признак вида драконидов', active: true },
+  { id: 240, code: 'groghaar', name: 'Грогхаар', description: 'Признак подвида Грогхаар', active: true },
+  { id: 241, code: 'shvach', name: 'Швач', description: 'Признак расы швач', active: true },
+  { id: 242, code: 'darhat', name: 'Дархат', description: 'Признак расы дархат', active: true },
+  { id: 243, code: 'arghat', name: 'Аргхат', description: 'Признак расы аргхат', active: true },
+  { id: 244, code: 'maw', name: 'Пасть', description: 'Признак оружия: укус пастью', active: true },
+  { id: 245, code: 'tail', name: 'Хвост', description: 'Признак оружия: удар хвостом', active: true },
+  { id: 246, code: 'wing', name: 'Крыло', description: 'Признак оружия: удар крылом', active: true },
 ];
 
 export async function fetchTags(_signal?: AbortSignal): Promise<Keyword[]> {

@@ -27,6 +27,7 @@ final class StateParameters
         'decay',
         'dimensional',
         'duration',
+        'code',
     ];
 
     /**
@@ -71,6 +72,10 @@ final class StateParameters
         }
 
         $hasDefault = array_key_exists('default', $row);
+        $maxChoices = SpecShape::optionalInt($row, 'max_choices');
+        if ($maxChoices !== null && $type !== 'code') {
+            throw new RuleSpecShapeException('max_choices');
+        }
 
         return new StateParameter(
             $code,
@@ -80,6 +85,7 @@ final class StateParameters
             SpecShape::optionalInt($row, 'min'),
             SpecShape::optionalInt($row, 'max'),
             SpecShape::bool($row, 'required'),
+            $maxChoices,
         );
     }
 
@@ -96,7 +102,7 @@ final class StateParameters
     private static function defaultOf(string $type, mixed $value): mixed
     {
         if ($value === null) {
-            if (in_array($type, ['holder', 'decay', 'duration', 'dimensional'], true)) {
+            if (in_array($type, ['holder', 'decay', 'duration', 'dimensional', 'code'], true)) {
                 return null;
             }
 
@@ -111,6 +117,7 @@ final class StateParameters
             'periodicity' => self::periodicity(SpecShape::requireMap($value, 'default')),
             'decay' => StateDecayShapes::parse(SpecShape::requireMap($value, 'default')),
             'dimensional' => DimensionalNumbers::pair(SpecShape::requireMap($value, 'default'), 'default'),
+            'code' => SpecShape::stringList(['default' => $value], 'default'),
             default => throw new RuleSpecShapeException('type'),
         };
     }

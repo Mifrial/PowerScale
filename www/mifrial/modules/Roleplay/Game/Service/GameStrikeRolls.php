@@ -64,14 +64,21 @@ final class GameStrikeRolls
         $target = $request->target;
         $profile = $target->profile;
         $documents = $this->documents($target);
+        $slice = $this->slices->slice($profile->spaceId, $profile->rulesRevision);
+        $context = $this->participants->formulaContext(
+            $slice,
+            $documents['sheet'],
+            $documents['choices'],
+            $documents['key'],
+        );
         $item = $this->equipment->selectedItem(
             $profile->spaceId,
             $profile->rulesRevision,
             $documents['choices'],
             $profile->itemInventoryId,
             $profile->itemRuleCode,
+            $context,
         );
-        $slice = $this->slices->slice($profile->spaceId, $profile->rulesRevision);
         $mastery = $this->mastery->of(
             $slice,
             $documents['sheet'],
@@ -140,11 +147,18 @@ final class GameStrikeRolls
             $request->blockItemProfileIndex,
             null,
         );
+        $slice = $this->slices->slice($request->spaceId, $request->rulesRevision);
         $item = $this->equipment->selectedItemById(
             $request->spaceId,
             $request->rulesRevision,
             $request->choices,
             $request->blockItemInventoryId,
+            $this->participants->formulaContext(
+                $slice,
+                $request->sheet,
+                $request->choices,
+                $request->participantKey,
+            ),
         );
         $profile = $item->getBlockProfile();
         if ($profile === null) {

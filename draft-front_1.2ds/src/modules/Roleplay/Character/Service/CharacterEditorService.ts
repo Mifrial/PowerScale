@@ -18,6 +18,8 @@ import type { EditorRace } from '@/modules/Roleplay/Character/Dto/Editor/EditorR
 import type { CharacteristicModifier } from '@/modules/Roleplay/Character/Dto/CharacteristicModifier';
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { FormulaContext } from '@/modules/Roleplay/Character/Dto/FormulaContext';
+import type { DimensionalFormula } from '@/modules/Roleplay/Rule/Dto/Ability/DimensionalFormula';
+import type { ScalarFormula } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFormula';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { ItemSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemSpec';
@@ -625,7 +627,7 @@ export class CharacterEditorService {
       { cap: DimensionalNumberValue; sourceRuleCode: string; limitFormula: string | null }
     >();
     for (const item of build.inventory) {
-      const itemSpec = this.effectiveEquippedSpec(item, reference, keywords, build);
+      const itemSpec = this.effectiveEquippedSpec(item, reference, keywords, build, equipmentContext);
       if (!itemSpec || item.ruleCode === null) continue;
 
       const rawCaps: { characteristic_code: string; cap: DimensionalNumberValue; limitFormula: string | null }[] = [];
@@ -1991,6 +1993,7 @@ export class CharacterEditorService {
     const abilityInstances = new Map<string, { domain: string; domainCode: string | null; level: number }[]>();
     const knowledgeLevels = new Map<string, number>();
     const keywordCodes = new Set<string>();
+    const activeStateCodes = new Set(build.states.map((state) => state.stateRuleCode));
 
     const addKeywords = (rule: Rule | null | undefined): void => {
       if (!rule) return;
@@ -2118,6 +2121,7 @@ export class CharacterEditorService {
       characteristicValues,
       resourceLimits,
       keywordCodes,
+      activeStateCodes,
       abilityNames,
       keywordNames,
       characteristicNames,
@@ -2484,6 +2488,7 @@ export class CharacterEditorService {
     reference: CharacterReferenceService,
     keywords: Keyword[],
     build?: CharacterBuild,
+    context?: FormulaContext,
   ): ItemSpec | null {
     if (item.ruleCode === null) return null;
     const rule = reference.ruleByCode(item.ruleCode);
@@ -2502,8 +2507,35 @@ export class CharacterEditorService {
     const modifiers = [...(item.modifierRuleCodes ?? []), ...granted]
       .map((id) => reference.ruleByCode(id))
       .filter((entry): entry is Rule => entry !== null);
+    const itemContext: FormulaContext = {
+      characteristicValues: context?.characteristicValues ?? new Map(),
+      abilityLevels: context?.abilityLevels ?? new Map(),
+    };
 
-    return this.itemModifiers.applyStack(spec, modifiers, codes).spec;
+    return this.itemModifiers.applyStack(spec, modifiers, codes, {
+      evaluateDimensional: (formula) => this.safeItemDimensional(formula, itemContext),
+      evaluateScalar: (formula) => this.safeItemScalar(formula, itemContext),
+    }).spec;
+  }
+
+  /**
+   * Формула предмета в редакторе не должна ронять расчёт листа:
+   * без характеристики (или на раннем проходе) число деградирует до 0.
+   */
+  private safeItemDimensional(formula: DimensionalFormula, context: FormulaContext): DimensionalNumberValue {
+    try {
+      return this.formula.evaluateDimensional(formula, context);
+    } catch {
+      return { base: 0, size: 0 };
+    }
+  }
+
+  private safeItemScalar(formula: ScalarFormula, context: FormulaContext): number {
+    try {
+      return this.formula.evaluateScalar(formula, context);
+    } catch {
+      return 0;
+    }
   }
 
   private formulaContext(

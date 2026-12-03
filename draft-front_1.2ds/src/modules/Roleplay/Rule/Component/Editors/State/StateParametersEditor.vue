@@ -14,6 +14,7 @@ const typeOptions: { title: string; value: StateParameterType }[] = [
   { title: 'Целое число', value: 'int' },
   { title: 'Флаг', value: 'bool' },
   { title: 'Строка', value: 'string' },
+  { title: 'Код эффекта', value: 'code' },
   { title: 'Держатель', value: 'holder' },
   { title: 'Тип урона', value: 'damage_type' },
   { title: 'Периодичность', value: 'periodicity' },
@@ -42,7 +43,12 @@ function removeParameter(index: number): void {
 
 function setType(index: number, type: StateParameterType): void {
   const patch: Partial<StateParameter> = { type };
-  patch.default = type === 'int' ? 0 : type === 'bool' ? false : type === 'string' ? '' : null;
+  patch.default = type === 'int' ? 0 : type === 'bool' ? false : type === 'string' ? '' : type === 'code' ? [] : null;
+  if (type === 'code') {
+    patch.max_choices = 1;
+  } else {
+    patch.max_choices = undefined;
+  }
   if (type !== 'int') {
     patch.min = undefined;
     patch.max = undefined;
@@ -59,6 +65,27 @@ function defaultText(parameter: StateParameter): string {
 function setDefaultText(index: number, raw: unknown): void {
   const text = String(raw ?? '').trim();
   patchAt(index, { default: text === '' ? null : text });
+}
+
+function defaultCodes(parameter: StateParameter): string {
+  return Array.isArray(parameter.default) ? parameter.default.join(', ') : '';
+}
+
+function setDefaultCodes(index: number, raw: unknown): void {
+  const codes = String(raw ?? '')
+    .split(/[,\s]+/)
+    .map((code) => code.trim())
+    .filter(Boolean);
+  patchAt(index, { default: codes });
+}
+
+function maxChoices(parameter: StateParameter): number | string {
+  return typeof parameter.max_choices === 'number' ? parameter.max_choices : 1;
+}
+
+function setMaxChoices(index: number, raw: unknown): void {
+  const value = Math.trunc(Number(raw));
+  patchAt(index, { max_choices: Number.isFinite(value) && value >= 1 ? value : 1 });
 }
 
 function defaultNumber(parameter: StateParameter): number | string {
@@ -140,6 +167,25 @@ function defaultBool(parameter: StateParameter): boolean {
           hide-details
           @update:model-value="setDefaultText(index, $event)"
         />
+        <template v-else-if="parameter.type === 'code'">
+          <v-text-field
+            :model-value="defaultCodes(parameter)"
+            label="Коды по умолчанию (через запятую)"
+            density="compact"
+            hide-details
+            @update:model-value="setDefaultCodes(index, $event)"
+          />
+          <v-text-field
+            :model-value="maxChoices(parameter)"
+            label="Максимум кодов"
+            type="number"
+            min="1"
+            density="compact"
+            hide-details
+            style="max-width: 170px"
+            @update:model-value="setMaxChoices(index, $event)"
+          />
+        </template>
         <span v-else class="text-caption text-medium-emphasis">
           Значение задаётся при создании строки или записью эффекта.
         </span>

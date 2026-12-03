@@ -15,7 +15,14 @@ const raceSpec = (code: string): RaceSpec | undefined => {
   return rule?.type === 'race' ? (rule.spec as RaceSpec | undefined) : undefined;
 };
 
-const treeSpec = (code: string): RaceSpec | undefined => byCode.get(code)?.spec as RaceSpec | undefined;
+interface TreeNodeSpec {
+  parent_race_code?: string | null;
+  abilities: RaceSpec['abilities'];
+  age_years?: { age: string; ageStart: number; ageEnd: number }[];
+  body_plan_code?: string | null;
+}
+
+const treeSpec = (code: string): TreeNodeSpec | undefined => byCode.get(code)?.spec as TreeNodeSpec | undefined;
 
 describe('mockRaceImport (S6)', () => {
   it('human — вид (species), расы-дети — race с parent human', () => {
@@ -273,5 +280,103 @@ describe('mockRaceImport (S6)', () => {
     expect(byCode.get('spirit')?.type).toBe('points');
     expect(treeSpec('elves')?.abilities).toContainEqual({ ability_code: 'fea', automatic: true });
     expect(treeSpec('elves')?.abilities).not.toContainEqual({ ability_code: 'keen-hearing', automatic: true });
+  });
+
+  it('дракониды: draconids → groghaar → три расы, тело и наследование возраста', () => {
+    const draconids = byCode.get('draconids');
+    expect(draconids?.type).toBe('species');
+    expect(treeSpec('draconids')?.parent_race_code).toBeNull();
+    expect(treeSpec('draconids')?.body_plan_code).toBe('humanoid');
+    expect(treeSpec('draconids')?.age_years).toHaveLength(8);
+    expect(draconids?.keywordIds).toEqual([17, 239]);
+
+    const groghaar = byCode.get('groghaar');
+    expect(groghaar?.type).toBe('species');
+    expect(treeSpec('groghaar')?.parent_race_code).toBe('draconids');
+    // Таблица возрастов живёт на корне и наследуется — второй копии нет.
+    expect(treeSpec('groghaar')?.age_years).toBeUndefined();
+    expect(groghaar?.keywordIds).toEqual([17, 239, 240]);
+
+    const costByCode: Record<string, number> = {
+      'groghaar-shvach': -10,
+      'groghaar-darhat': 3,
+      'groghaar-arghat': 16,
+    };
+    for (const [code, cost] of Object.entries(costByCode)) {
+      expect(raceSpec(code)?.parent_race_code).toBe('groghaar');
+      expect(raceSpec(code)?.cost_os).toBe(cost);
+    }
+  });
+
+  it('дракониды: профили — пары, интеллект производный и не хранится', () => {
+    const shvach = raceSpec('groghaar-shvach')?.characteristics ?? [];
+    for (const code of ['strength', 'endurance', 'dexterity', 'memory', 'reasoning']) {
+      expect(shvach).toContainEqual({ characteristic_code: code, mode: 'fixed', base: dim(4, -1) });
+    }
+    expect(shvach).toContainEqual({ characteristic_code: 'attention', mode: 'fixed', base: dim(3) });
+    expect(shvach).toContainEqual({ characteristic_code: 'reaction', mode: 'fixed', base: dim(3) });
+    expect(shvach).toHaveLength(7);
+    expect(shvach.some((c) => c.characteristic_code === 'intellect')).toBe(false);
+
+    const darhat = raceSpec('groghaar-darhat')?.characteristics ?? [];
+    expect(darhat).toContainEqual({ characteristic_code: 'strength', mode: 'fixed', base: dim(4) });
+    expect(darhat).toContainEqual({ characteristic_code: 'endurance', mode: 'fixed', base: dim(4) });
+    expect(darhat).toContainEqual({ characteristic_code: 'dexterity', mode: 'fixed', base: dim(4, -1) });
+    expect(darhat).toContainEqual({ characteristic_code: 'memory', mode: 'fixed', base: dim(3) });
+    expect(darhat).toContainEqual({ characteristic_code: 'reasoning', mode: 'fixed', base: dim(3) });
+
+    const arghat = raceSpec('groghaar-arghat')?.characteristics ?? [];
+    expect(arghat).toContainEqual({ characteristic_code: 'strength', mode: 'fixed', base: dim(5) });
+    expect(arghat).toContainEqual({ characteristic_code: 'endurance', mode: 'fixed', base: dim(5) });
+    expect(arghat).toContainEqual({ characteristic_code: 'dexterity', mode: 'fixed', base: dim(4, -1) });
+    expect(arghat).toContainEqual({ characteristic_code: 'memory', mode: 'fixed', base: dim(3) });
+    expect(arghat).toContainEqual({ characteristic_code: 'reasoning', mode: 'fixed', base: dim(3) });
+  });
+
+  it('дракониды: магия 2/1/2 автоматически, ядро покупается; у аргхата вшито {3|0}', () => {
+    const autoMr = (code: string) =>
+      treeSpec(code)?.abilities.find((a) => a.ability_code === 'magic-resistance' && a.automatic);
+    const available = (code: string, ability: string, parameters?: Record<string, unknown>) =>
+      treeSpec(code)?.abilities.find(
+        (a) =>
+          a.ability_code === ability &&
+          !a.automatic &&
+          (parameters === undefined || JSON.stringify(a.parameters) === JSON.stringify(parameters)),
+      );
+
+    expect(autoMr('groghaar-shvach')?.parameters).toEqual({ x: dim(2) });
+    expect(autoMr('groghaar-darhat')?.parameters).toEqual({ x: dim(1) });
+    expect(autoMr('groghaar-arghat')?.parameters).toEqual({ x: dim(2) });
+
+    expect(available('groghaar-shvach', 'magic-core-capacity')?.parameters).toEqual({ x: dim(3, 1) });
+    expect(available('groghaar-darhat', 'magic-core-capacity')?.parameters).toEqual({ x: dim(3, 1) });
+
+    // Аргхат: ядро уже вшито, докупается до {4|1}; автоматического ядра у швача/дархата нет.
+    expect(
+      treeSpec('groghaar-arghat')?.abilities.find((a) => a.ability_code === 'magic-core-capacity' && a.automatic)
+        ?.parameters,
+    ).toEqual({ x: dim(3) });
+    expect(available('groghaar-arghat', 'magic-core-capacity')?.parameters).toEqual({ x: dim(4, 1) });
+    for (const code of ['groghaar-shvach', 'groghaar-darhat']) {
+      expect(treeSpec(code)?.abilities.some((a) => a.ability_code === 'magic-core-capacity' && a.automatic)).toBe(
+        false,
+      );
+    }
+  });
+
+  it('дракониды: признаки вида/расы и секции каталога', () => {
+    const codes = new Map(keywords.map((keyword) => [keyword.id, keyword.code]));
+    expect(codes.get(239)).toBe('draconid');
+    expect(codes.get(240)).toBe('groghaar');
+    expect(codes.get(241)).toBe('shvach');
+    expect(codes.get(242)).toBe('darhat');
+    expect(codes.get(243)).toBe('arghat');
+
+    expect(byCode.get('draconids')?.catalogSection).toBe('species-draconids');
+    expect(byCode.get('groghaar')?.catalogSection).toBe('species-groghaar');
+    for (const code of ['groghaar-shvach', 'groghaar-darhat', 'groghaar-arghat']) {
+      expect(byCode.get(code)?.catalogSection).toBe('species-groghaar');
+      expect(byCode.get(code)?.keywordIds?.slice(0, 3)).toEqual([17, 239, 240]);
+    }
   });
 });

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mockItemImport } from '@/modules/Roleplay/Rule/Mock/mockItemImport';
 import { keywords as mockKeywords } from '@/modules/Roleplay/Keyword/Mock/mockKeywords';
 import { ruleCatalog } from '@/modules/Roleplay/Rule/Mock/mockRules';
+import { ruleValidationService } from '@/modules/Roleplay/Rule/Service/Instance/ruleValidationService';
 import type { ItemSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemSpec';
 import type { WeaponProfile } from '@/modules/Roleplay/Rule/Dto/Item/WeaponProfile';
 
@@ -61,7 +62,7 @@ describe('mockItemImport (S16, заход «Инвентарь»)', () => {
   });
 
   it('доспехи имеют слоты защиты, артефакты — group_code', () => {
-    const armor = mockItemImport.filter((rule) => itemSpec(rule).armor);
+    const armor = mockItemImport.filter((rule) => itemSpec(rule).armor && !itemSpec(rule).innate);
     expect(armor.length).toBe(5);
     const slotsOf = (code: string) =>
       itemSpec(mockItemImport.find((rule) => rule.code === code)!).armor!.defense_slots.map((slot) => ({
@@ -143,8 +144,9 @@ describe('mockItemImport (S16, заход «Инвентарь»)', () => {
   it('признаки оружия из каталога: тип, свойства, подтип, собственное имя (Пата)', () => {
     const weapons = mockItemImport.filter((rule) => itemSpec(rule).weapon);
     for (const rule of weapons) {
-      // Раздел + тип + свойства/подтип/имя — не меньше четырёх признаков.
-      expect(rule.keywordIds!.length, rule.name).toBeGreaterThanOrEqual(4);
+      // Раздел + тип + свойства/подтип/имя. У врождённого природного оружия свойств меньше:
+      // раздел, «Оружие» и собственный признак — рук оно не занимает.
+      expect(rule.keywordIds!.length, rule.name).toBeGreaterThanOrEqual(itemSpec(rule).innate ? 3 : 4);
     }
 
     const pata = mockItemImport.find((rule) => rule.name === 'Пата');
@@ -185,6 +187,77 @@ describe('mockItemImport (S16, заход «Инвентарь»)', () => {
     expect(itemSpec(ruka!).proficiency_family_code).toBe('fam-kogti-ruki');
     expect(itemSpec(noga!).proficiency_family_code).toBe('fam-noga');
     expect(famNoga?.type).toBe('weapon_family');
+  });
+
+  it('природное оружие Грогхаара: пять профилей, семьи, dodge_benefit и занятие рук', () => {
+    const codes = ['claws', 'maw', 'horns', 'tail', 'wing'];
+    const families = ['fam-past', 'fam-roga', 'fam-hvost', 'fam-krylo'];
+    const items = codes.map((code) => {
+      const rule = mockItemImport.find((entry) => entry.code === code);
+      expect(rule, code).toBeDefined();
+
+      return rule!;
+    });
+
+    for (const rule of items) {
+      const spec = itemSpec(rule);
+      expect(spec.innate, rule.code).toBe(true);
+      expect(spec.cost_gm, rule.code).toBeNull();
+      expect(rule.keywordIds).toContain(kwId('item-section-natural'));
+      expect(rule.keywordIds).toContain(kwId('weapon'));
+      expect(spec.weapon?.weapon_profiles.length, rule.code).toBeGreaterThan(0);
+      expect(typeof spec.weapon!.weapon_profiles[0].dodge_benefit, rule.code).toBe('number');
+      expect(
+        mockItemImport.some((entry) => entry.code === spec.proficiency_family_code && entry.type === 'weapon_family'),
+        rule.code,
+      ).toBe(true);
+    }
+
+    for (const family of families) {
+      expect(
+        mockItemImport.some((entry) => entry.code === family && entry.type === 'weapon_family'),
+        family,
+      ).toBe(true);
+    }
+
+    // Руку занимают только когти; пасть, рога, хвост и крыло рук не занимают.
+    expect(items[0].keywordIds).toContain(kwId('one-handed'));
+    for (const rule of items.slice(1)) {
+      expect(rule.keywordIds, rule.code).not.toContain(kwId('one-handed'));
+    }
+
+    // Блокирование есть у когтей, хвоста и крыла; у пасти и рогов его нет.
+    expect(itemSpec(items[0]).block_profile).toBeTruthy();
+    expect(itemSpec(items[1]).block_profile).toBeUndefined();
+    expect(itemSpec(items[2]).block_profile).toBeUndefined();
+    expect(itemSpec(items[3]).block_profile).toBeTruthy();
+    expect(itemSpec(items[4]).block_profile).toBeTruthy();
+
+    // Пасть: «Сила удара» {3|1} — фиксированная база действия пасти.
+    const maw = itemSpec(items[1]).weapon!.weapon_profiles[0];
+    expect(maw.action_characteristics).toEqual([
+      { characteristic: 'strength', value: { type: 'dimensional', base: 3, size: 1 } },
+    ]);
+
+    // Хвост и крыло бьют на ½ ипари.
+    for (const rule of [items[3], items[4]]) {
+      expect(itemSpec(rule).weapon!.weapon_profiles[0].distance.max).toEqual({
+        type: 'ipari',
+        value: { type: 'dimensional', base: 1, size: -1 },
+      });
+    }
+
+    // Польза уклонения — по шпаргалке §1.2.
+    expect(items.map((rule) => itemSpec(rule).weapon!.weapon_profiles[0].dodge_benefit)).toEqual([-6, -1, -4, -1, -3]);
+  });
+
+  it('природное оружие Грогхаара проходит проверку ссылок', () => {
+    const itemCodes = ['claws', 'maw', 'horns', 'tail', 'wing'];
+    const familyCodes = ['fam-past', 'fam-roga', 'fam-hvost', 'fam-krylo', 'fam-kogti-ruki'];
+    const pool = mockItemImport.filter((rule) => [...itemCodes, ...familyCodes].includes(rule.code));
+    const external = ruleCatalog.filter((rule) => ['strength', 'cutting', 'piercing', 'blunt'].includes(rule.code));
+
+    expect(ruleValidationService.validateRuleReferences([...pool, ...external], mockKeywords)).toEqual([]);
   });
 
   it('все keywordIds предметов существуют в словаре признаков', () => {

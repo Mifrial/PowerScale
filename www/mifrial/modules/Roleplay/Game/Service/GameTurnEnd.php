@@ -30,6 +30,7 @@ final class GameTurnEnd
      * @param GameTurnAnnounce $announce Сообщения.
      * @param GameActiveSpellTurnStart $activeSpells Вопрос поддержания.
      * @param GameActiveEffectTick $activeEffects Тик длительных эффектов.
+     * @param GameConcomitantActions $concomitant Сопутствующие действия.
      *
      * @return void
      */
@@ -42,6 +43,7 @@ final class GameTurnEnd
         private readonly GameTurnAnnounce $announce,
         private readonly GameActiveSpellTurnStart $activeSpells,
         private readonly GameActiveEffectTick $activeEffects,
+        private readonly GameConcomitantActions $concomitant,
     ) {
     }
 
@@ -75,6 +77,7 @@ final class GameTurnEnd
             $current,
             $battle->getConcentrationCycle(),
         );
+        $recheck = $this->concomitant->recheck($game, $battle);
         $thread = GameCombatThread::buildTurn($battle->getId(), $battle->getRound(), $battle->getActiveIndex());
         $this->activeEffects->tick($game, $battle, $current, $actorUserId, $thread);
         $cursor = $this->cursor->advanced($battle);
@@ -83,7 +86,7 @@ final class GameTurnEnd
         $result = [
             'battleId' => $battle->getId(),
             'version' => $saved->getStateVersion(),
-            'sheetVersion' => $ticked['sheetVersion'],
+            'sheetVersion' => $recheck['versions'][$current['type'] . ':' . $current['id']] ?? $ticked['sheetVersion'],
             'activeIndex' => $cursor['index'],
             'round' => $cursor['round'],
             'pendingActionEffects' => $performed['pending'],
@@ -93,6 +96,7 @@ final class GameTurnEnd
         if ($performed['performed'] === true) {
             $this->announce->wait($game, $actorUserId, $current, $battle, $performed['waitCode'], $performed);
         }
+
         $this->announce->rolls($game, $ticked['rolls']);
         $this->announce->damage($game, $actorUserId, $current, $ticked['damage'], $thread);
         $this->announce->passed($game, $actorUserId, $battle, $result);

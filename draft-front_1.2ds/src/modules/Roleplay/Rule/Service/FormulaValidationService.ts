@@ -39,6 +39,8 @@ const DIMENSIONAL_TYPES = new Set([
   'characteristic',
   'parameter',
   'actionCharacteristic',
+  'max',
+  'min',
 ]);
 
 /**
@@ -317,6 +319,17 @@ export class FormulaValidationService {
     const type = this.nodeType(node);
     if (!type || !DIMENSIONAL_TYPES.has(type)) return 'размерное поле содержит неразмерную формулу';
     if (type === 'parameter') return 'размерный параметр в формуле недопустим';
+    if (type === 'max' || type === 'min') {
+      const items = this.record(node).items;
+      if (!Array.isArray(items) || items.length === 0) return `${type}: нужен непустой список items`;
+
+      for (const item of items) {
+        const problem = this.dimensionalProblem(item);
+        if (problem) return problem;
+      }
+
+      return null;
+    }
 
     return type === 'actionCharacteristic' ? this.multiplierProblem(node) : null;
   }

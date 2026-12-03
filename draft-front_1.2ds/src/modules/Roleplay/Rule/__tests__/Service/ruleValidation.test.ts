@@ -140,6 +140,19 @@ describe('validateRuleReferences', () => {
     expect(errors[0]).toMatchObject({ refCode: 'action-points', expectedType: 'resource' });
   });
 
+  it('checks the state reference of a state_absent requirement', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'dragon-blood', 'ability', {
+        requirements: [{ level: 1, requirements: [{ type: 'state_absent', state_code: 'lineage-cooldown' }] }],
+        grants: [],
+        parent_ability_code: null,
+      }),
+    ];
+    const errors = ruleValidationService.validateRuleReferences(rules, []);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ refCode: 'lineage-cooldown', expectedType: 'state' });
+  });
+
   it('checks ability_level formula inside a level grant', () => {
     const rules: Rule[] = [
       baseRule(null, 'melee-fighting', 'ability'),
@@ -571,6 +584,182 @@ describe('validateAbilityStructure', () => {
       }),
     ];
     expect(ruleValidationService.validateAbilityStructure(rules, keywords)).toEqual([]);
+  });
+
+  it('принимает сопутствующее действие с ОД и apply_state', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'action-points', 'resource', { is_dimensional: false, auto_add: true }),
+      baseRule(null, 'lineage', 'state'),
+      baseRule(null, 'lineage-cooldown', 'state'),
+      baseRule(null, 'dragon-blood', 'ability', {
+        type: 'action',
+        concomitant: true,
+        action_components: [{ type: 'resource', resource_code: 'action-points', amount: 2 }],
+        action_effects: [
+          {
+            type: 'apply_state',
+            state_code: 'lineage',
+            parameter_map: { duration: 'n' },
+            choices: { codes: 'x' },
+          },
+          { type: 'apply_state', state_code: 'lineage-cooldown', parameter_map: { duration: 't' } },
+        ],
+        requirements: [{ level: 1, requirements: [{ type: 'state_absent', state_code: 'lineage-cooldown' }] }],
+        grants: [],
+        parent_ability_code: null,
+      }),
+    ];
+
+    expect(ruleValidationService.validateAbilityStructure(rules, keywords)).toEqual([]);
+  });
+
+  it('отклоняет сопутствующее действие без apply_state, с нулевой ценой и другим ресурсом', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'action-points', 'resource', { is_dimensional: false, auto_add: true }),
+      baseRule(null, 'dragon-blood', 'ability', {
+        type: 'action',
+        concomitant: true,
+        action_components: [
+          { type: 'resource', resource_code: 'action-points', amount: 0 },
+          { type: 'resource', resource_code: 'mana', amount: 1 },
+        ],
+        grants: [],
+        requirements: [],
+        parent_ability_code: null,
+      }),
+    ];
+    const messages = ruleValidationService.validateAbilityStructure(rules, keywords).map((error) => error.message);
+
+    expect(messages.some((message) => message.includes('хотя бы один эффект apply_state'))).toBe(true);
+    expect(messages.some((message) => message.includes('целым числом ≥ 1 или N ходов'))).toBe(true);
+    expect(messages.some((message) => message.includes('других ресурсных компонентов'))).toBe(true);
+  });
+
+  it('принимает цену сопутствующего действия в ходах', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'action-points', 'resource', { is_dimensional: false, auto_add: true }),
+      baseRule(null, 'lineage', 'state'),
+      baseRule(null, 'dragon-blood', 'ability', {
+        type: 'action',
+        concomitant: true,
+        action_components: [{ type: 'resource', resource_code: 'action-points', amount: { type: 'turn', count: 1 } }],
+        action_effects: [{ type: 'apply_state', state_code: 'lineage' }],
+        grants: [],
+        requirements: [],
+        parent_ability_code: null,
+      }),
+    ];
+
+    expect(ruleValidationService.validateAbilityStructure(rules, keywords)).toEqual([]);
+  });
+
+  it('concomitant допустим только у действия', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'action-points', 'resource', { is_dimensional: false, auto_add: true }),
+      baseRule(null, 'lineage', 'state'),
+      baseRule(null, 'bolt', 'ability', {
+        type: 'spell',
+        concomitant: true,
+        action_components: [{ type: 'resource', resource_code: 'action-points', amount: 1 }],
+        spell: {
+          power: { base: 3, size: 0 },
+          control: { base: 3, size: -1 },
+          duration: { type: 'instant' },
+        },
+        hit_resolution: { type: 'none' },
+        action_effects: [{ type: 'apply_state', state_code: 'lineage' }],
+        grants: [],
+        requirements: [],
+        parent_ability_code: null,
+      }),
+    ];
+    const messages = ruleValidationService.validateAbilityStructure(rules, keywords).map((error) => error.message);
+
+    expect(messages.some((message) => message.includes('сопутствующее действие доступно только'))).toBe(true);
+  });
+
+  it('проверяет карты параметров apply_state и требование state_absent', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'action-points', 'resource', { is_dimensional: false, auto_add: true }),
+      baseRule(null, 'lineage', 'state'),
+      baseRule(null, 'dragon-blood', 'ability', {
+        type: 'action',
+        action_components: [{ type: 'resource', resource_code: 'action-points', amount: 1 }],
+        action_effects: [
+          {
+            type: 'apply_state',
+            state_code: 'lineage',
+            parameter_map: { '': 'n', ' duration ': 'n', duration: 'n' },
+            choices: { codes: '' },
+          },
+        ],
+        requirements: [{ level: 1, requirements: [{ type: 'state_absent', state_code: '' }] }],
+        grants: [],
+        parent_ability_code: null,
+      }),
+    ];
+    const messages = ruleValidationService.validateAbilityStructure(rules, keywords).map((error) => error.message);
+
+    expect(messages.some((message) => message.includes('параметры состояния — ключи и значения'))).toBe(true);
+    expect(messages.some((message) => message.includes('параметры состояния — ключи повторяются'))).toBe(true);
+    expect(messages.some((message) => message.includes('выбор кодов — ключи и значения'))).toBe(true);
+    expect(messages.some((message) => message.includes('требование state_absent должно указывать состояние'))).toBe(
+      true,
+    );
+  });
+
+  it('принимает гранты родословной и проверяет коды и числа', () => {
+    const valid: Rule[] = [
+      baseRule(null, 'action-points', 'resource', { is_dimensional: false, auto_add: true }),
+      baseRule(null, 'dragon-blood', 'ability', {
+        type: 'action',
+        action_components: [{ type: 'resource', resource_code: 'action-points', amount: 2 }],
+        grants: [
+          {
+            level: 1,
+            grants: [
+              { type: 'lineage_access', codes: ['lineage-resistance', 'lineage-defense'] },
+              {
+                type: 'lineage_modify',
+                x: 2,
+                n: 2,
+                t: 6000,
+                codes: ['lineage-magic'],
+              },
+            ],
+          },
+        ],
+        requirements: [],
+        parent_ability_code: null,
+      }),
+    ];
+    const invalid: Rule[] = [
+      baseRule(null, 'action-points', 'resource', { is_dimensional: false, auto_add: true }),
+      baseRule(null, 'dragon-blood', 'ability', {
+        type: 'action',
+        action_components: [{ type: 'resource', resource_code: 'action-points', amount: 2 }],
+        grants: [
+          {
+            level: 1,
+            grants: [
+              { type: 'lineage_access', codes: ['', 'lineage-defense', 'lineage-defense'] },
+              { type: 'lineage_modify', x: 0, n: 0, t: -1, codes: ['lineage-magic', 'lineage-magic'] },
+            ],
+          },
+        ],
+        requirements: [],
+        parent_ability_code: null,
+      }),
+    ];
+
+    expect(ruleValidationService.validateAbilityStructure(valid, keywords)).toEqual([]);
+    const messages = ruleValidationService.validateAbilityStructure(invalid, keywords).map((error) => error.message);
+    expect(messages.some((message) => message.includes('lineage_access: коды не могут быть пустыми'))).toBe(true);
+    expect(messages.some((message) => message.includes('lineage_access: коды повторяются'))).toBe(true);
+    expect(messages.some((message) => message.includes('lineage_modify: x должен быть ≥ 1'))).toBe(true);
+    expect(messages.some((message) => message.includes('lineage_modify: n должен быть ≥ 1'))).toBe(true);
+    expect(messages.some((message) => message.includes('lineage_modify: t должен быть ≥ 0'))).toBe(true);
+    expect(messages.some((message) => message.includes('lineage_modify: коды повторяются'))).toBe(true);
   });
 
   it('принимает поля маневра, траты жетона и мощи источника как общие', () => {
@@ -1998,6 +2187,158 @@ describe('validateStateStructure set', () => {
 });
 
 describe('validateStateStructure', () => {
+  it('принимает каталог effects_by_code и параметр code', () => {
+    const errors = ruleValidationService.validateStateStructure([
+      baseRule(null, 'lineage', 'state', {
+        value_type: 'flag',
+        aggregation: 'max',
+        parameters: [
+          { code: 'codes', type: 'code', max_choices: 2, default: [] },
+          { code: 'duration', type: 'duration', default: 2 },
+        ],
+        effects_by_code: {
+          'lineage-resistance': [
+            {
+              type: 'resistance',
+              damage_type_code: 'magic-damage',
+              value: { base: 3, size: 0 },
+              source_code: 'lineage',
+            },
+          ],
+          'lineage-defense': [
+            {
+              type: 'defense',
+              value: { base: 4, size: 0 },
+              durability: null,
+              source_code: 'lineage',
+            },
+          ],
+          'lineage-strength': [{ type: 'characteristic_modify', characteristic_code: 'strength', amount: 3 }],
+        },
+      }),
+    ]);
+
+    expect(errors).toEqual([]);
+  });
+
+  it('отклоняет code-параметр без каталога и каталог без code-параметра', () => {
+    const withoutCatalog = ruleValidationService.validateStateStructure([
+      baseRule(null, 'lineage', 'state', {
+        value_type: 'flag',
+        aggregation: 'max',
+        parameters: [{ code: 'codes', type: 'code', max_choices: 2 }],
+      }),
+    ]);
+    const withoutParameter = ruleValidationService.validateStateStructure([
+      baseRule(null, 'lineage', 'state', {
+        value_type: 'flag',
+        aggregation: 'max',
+        effects_by_code: {
+          'lineage-strength': [{ type: 'characteristic_modify', characteristic_code: 'strength', amount: 3 }],
+        },
+      }),
+    ]);
+
+    expect(withoutCatalog.some((error) => error.message.includes('требует непустой effects_by_code'))).toBe(true);
+    expect(withoutParameter.some((error) => error.message.includes('требует параметр типа code'))).toBe(true);
+  });
+
+  it('проверяет max_choices, default и единственность code-параметра', () => {
+    const errors = ruleValidationService.validateStateStructure([
+      baseRule(null, 'lineage', 'state', {
+        value_type: 'flag',
+        aggregation: 'max',
+        parameters: [
+          { code: 'codes', type: 'code', max_choices: 0, default: ['a'] },
+          { code: 'other', type: 'code', max_choices: 1, default: ['a', 'a'] },
+          { code: 'bandage', type: 'int', max_choices: 2 },
+        ],
+        effects_by_code: {
+          a: [{ type: 'characteristic_modify', characteristic_code: 'strength', amount: 3 }],
+        },
+      }),
+    ]);
+    const messages = errors.map((error) => error.message);
+
+    expect(messages.some((message) => message.includes('max_choices должен быть целым ≥ 1'))).toBe(true);
+    expect(messages.some((message) => message.includes('только один параметр типа code'))).toBe(true);
+    expect(messages.some((message) => message.includes('default содержит повторы'))).toBe(true);
+    expect(messages.some((message) => message.includes('max_choices только для типа code'))).toBe(true);
+  });
+
+  it('проверяет default: тип, длина и пустые строки', () => {
+    const errors = ruleValidationService.validateStateStructure([
+      baseRule(null, 'lineage', 'state', {
+        value_type: 'flag',
+        aggregation: 'max',
+        parameters: [
+          { code: 'codes', type: 'code', max_choices: 1, default: ['a', 'b'] },
+          { code: 'again', type: 'code', max_choices: 2, default: ['a', ''] },
+        ],
+        effects_by_code: {
+          a: [{ type: 'characteristic_modify', characteristic_code: 'strength', amount: 3 }],
+          b: [{ type: 'characteristic_modify', characteristic_code: 'dexterity', amount: 3 }],
+        },
+      }),
+    ]);
+    const messages = errors.map((error) => error.message);
+
+    expect(messages.some((message) => message.includes('default длиннее max_choices'))).toBe(true);
+    expect(messages.some((message) => message.includes('default должен быть массивом непустых строк'))).toBe(true);
+  });
+
+  it('проверяет записи каталога теми же правилами, что effects', () => {
+    const errors = ruleValidationService.validateStateStructure([
+      baseRule(null, 'lineage', 'state', {
+        value_type: 'flag',
+        aggregation: 'max',
+        parameters: [{ code: 'codes', type: 'code', max_choices: 2 }],
+        effects_by_code: {
+          '': [{ type: 'characteristic_modify', characteristic_code: 'strength', amount: 3 }],
+          empty: [],
+          dot: [{ type: 'damage_over_time', damage: { kind: 'value' } }],
+          modify: [{ type: 'state_modify', target_state_code: 'lineage', target: 'value', operation: 'add' }],
+        },
+      }),
+    ]);
+    const messages = errors.map((error) => error.message);
+
+    expect(messages.some((message) => message.includes('эффект каталога без кода'))).toBe(true);
+    expect(messages.some((message) => message.includes('каталог «empty»: нужен непустой список'))).toBe(true);
+    expect(
+      messages.some((message) => message.includes('каталог «dot»: damage_over_time задаётся только в тиках')),
+    ).toBe(true);
+    expect(
+      messages.some((message) => message.includes('каталог «modify»: state_modify цели value требует формулу value')),
+    ).toBe(true);
+  });
+
+  it('проверяет resistance и defense в effects и каталоге', () => {
+    const errors = ruleValidationService.validateStateStructure([
+      baseRule(null, 'lineage', 'state', {
+        value_type: 'flag',
+        aggregation: 'max',
+        parameters: [{ code: 'codes', type: 'code', max_choices: 2 }],
+        effects: [
+          { type: 'resistance', damage_type_code: ' ', value: { base: 3, size: 0 }, source_code: '' },
+          { type: 'defense', value: { base: 4, size: 0 }, durability: -1, source_code: '' },
+        ],
+        effects_by_code: {
+          bad: [{ type: 'defense', value: { base: 4, size: 0 }, durability: 1.5, source_code: 'lineage' }],
+        },
+      }),
+    ]);
+    const messages = errors.map((error) => error.message);
+
+    expect(messages.some((message) => message.includes('resistance без типа урона'))).toBe(true);
+    expect(messages.some((message) => message.includes('resistance без источника'))).toBe(true);
+    expect(messages.some((message) => message.includes('defense без источника'))).toBe(true);
+    expect(messages.some((message) => message.includes('durability должен быть null или целым ≥ 0'))).toBe(true);
+    expect(
+      messages.some((message) => message.includes('каталог «bad»: defense: durability должен быть null или целым ≥ 0')),
+    ).toBe(true);
+  });
+
   it('отклоняет старые флаги и damage_over_time в effects', () => {
     const errors = ruleValidationService.validateStateStructure([
       baseRule(null, 'burning', 'state', {

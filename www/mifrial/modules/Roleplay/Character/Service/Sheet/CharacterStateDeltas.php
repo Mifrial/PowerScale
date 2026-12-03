@@ -9,6 +9,7 @@ use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterCharacteristicFormula
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterScopeLabel;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\CharacteristicModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
+use Mifrial\Roleplay\Rule\Spec\StateEffects;
 
 /**
  * Дельты характеристик от эффектов состояний.
@@ -57,7 +58,7 @@ final class CharacterStateDeltas
         }
 
         $units = $this->units($row);
-        foreach ($spec->getEffects() as $effect) {
+        foreach (StateEffects::active($spec, $row['parameters'] ?? []) as $effect) {
             if ($effect instanceof CharacteristicModifyEffect && !$this->isScoped($effect)) {
                 $raw = $this->applyEffect($raw, $slice, $effect, $code, $units);
             }
@@ -99,7 +100,7 @@ final class CharacterStateDeltas
             }
 
             $units = $this->units($row);
-            foreach ($spec->getEffects() as $effect) {
+            foreach (StateEffects::active($spec, $row['parameters'] ?? []) as $effect) {
                 if (
                     !$effect instanceof CharacteristicModifyEffect
                     || ($effect->getDamageTypeCodes() === [] && $effect->getDamageTypeGroups() === [])

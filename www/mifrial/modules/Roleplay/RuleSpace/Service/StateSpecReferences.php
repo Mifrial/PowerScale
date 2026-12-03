@@ -8,10 +8,13 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\FixedScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\CharacteristicModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\CheckAdvantageEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\DamageOverTimeTick;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\DefenseEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ParameterCheckTick;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\ResistanceEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateAddTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateCheckTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateDecay;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\StateEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateParameter;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StatePeriodicity;
@@ -146,6 +149,20 @@ final class StateSpecReferences
     ): array {
         $messages = [];
         $document = $this->documentOf($code, $specs);
+        $catalog = $document['effects_by_code'] ?? null;
+        if (is_array($catalog)) {
+            foreach ($catalog as $catalogCode => $rows) {
+                if (!is_string($catalogCode) || $catalogCode === '') {
+                    $messages[] = 'state.effects_by_code: ключ должен быть непустым кодом';
+                }
+
+                if (!is_array($rows) || $rows === []) {
+                    $messages[] = 'state.effects_by_code: у кода «' . (string) $catalogCode
+                        . '» должен быть непустой список эффектов';
+                }
+            }
+        }
+
         foreach (self::LEGACY_FLAGS as $flag) {
             if (($document[$flag] ?? false) === true) {
                 $messages[] = 'state.' . $flag . ': тиковый флаг удалён, тик задаётся в ticks';
@@ -191,7 +208,7 @@ final class StateSpecReferences
             }
         }
 
-        foreach ($spec->getEffects() as $effect) {
+        foreach ($this->allEffects($spec) as $effect) {
             if ($effect instanceof StateModifyEffect) {
                 $modify = $effect->getModify();
                 $modifyMessages = $this->modifyMessages(
@@ -238,6 +255,21 @@ final class StateSpecReferences
                     $messages[] = $message;
                 }
             }
+
+            if ($effect instanceof ResistanceEffect) {
+                if (($types[$effect->getDamageTypeCode()] ?? null) !== 'damage_type') {
+                    $messages[] = 'state.effects.resistance: тип урона «'
+                        . $effect->getDamageTypeCode() . '» не найден';
+                }
+
+                if ($effect->getSourceCode() === '') {
+                    $messages[] = 'state.effects.resistance: source_code обязателен';
+                }
+            }
+
+            if ($effect instanceof DefenseEffect && $effect->getSourceCode() === '') {
+                $messages[] = 'state.effects.defense: source_code обязателен';
+            }
         }
 
         return $messages;
@@ -255,6 +287,8 @@ final class StateSpecReferences
     {
         $messages = [];
         $seen = [];
+        $codeParameters = 0;
+        $catalog = $spec->getEffectsByCode() !== [];
         foreach ($spec->getParameters() as $parameter) {
             $code = $parameter->getCode();
             if (isset($seen[$code])) {
@@ -268,6 +302,20 @@ final class StateSpecReferences
 
             if (($code === 'duration') !== ($parameter->getType() === 'duration')) {
                 $messages[] = 'state.parameters: duration — только тип duration и только код duration';
+            }
+
+            if ($parameter->getType() === 'code') {
+                $codeParameters++;
+                $maxChoices = $parameter->getMaxChoices();
+                if ($maxChoices === null || $maxChoices < 1) {
+                    $messages[] = 'state.parameters: code «' . $code . '» требует max_choices ≥ 1';
+                }
+
+                if (!$catalog) {
+                    $messages[] = 'state.parameters: code «' . $code . '» без effects_by_code';
+                }
+            } elseif ($parameter->getMaxChoices() !== null) {
+                $messages[] = 'state.parameters: max_choices только у code';
             }
 
             if ($parameter->getType() !== 'int' && ($parameter->getMin() !== null || $parameter->getMax() !== null)) {
@@ -307,6 +355,14 @@ final class StateSpecReferences
                     $messages[] = 'state.parameters: decay «' . $code . '» допускает только fixed/dimensional';
                 }
             }
+        }
+
+        if ($codeParameters > 1) {
+            $messages[] = 'state.parameters: не более одного code-параметра';
+        }
+
+        if ($catalog && $codeParameters === 0) {
+            $messages[] = 'state.effects_by_code: каталог требует code-параметр';
         }
 
         return $messages;
@@ -879,6 +935,20 @@ final class StateSpecReferences
 
         foreach ($this->grantsOf($spec) as $grant) {
             $type = $grant['type'] ?? null;
+            if ($type === 'lineage_access' || $type === 'lineage_modify') {
+                foreach (
+                    $this->lineageGrantMessages(
+                        'grant.' . $type,
+                        $grant['codes'] ?? null,
+                        $type === 'lineage_access',
+                    ) as $message
+                ) {
+                    $messages[] = $message;
+                }
+
+                continue;
+            }
+
             if ($type === 'check_advantage') {
                 foreach (
                     $this->advantageMessages(
@@ -1096,6 +1166,44 @@ final class StateSpecReferences
     }
 
     /**
+     * Мягкая проверка кодов грантов родословной: непустые, без повторов.
+     *
+     * @param string $prefix Префикс сообщения.
+     * @param mixed $codes Сырой список.
+     * @param bool $required Список обязателен.
+     *
+     * @return array<int, string> Сообщения.
+     */
+    private function lineageGrantMessages(string $prefix, mixed $codes, bool $required): array
+    {
+        if ($codes === null) {
+            return $required ? [$prefix . ': codes обязателен'] : [];
+        }
+
+        if (!is_array($codes) || !array_is_list($codes)) {
+            return [$prefix . ': codes — список кодов'];
+        }
+
+        $messages = [];
+        $seen = [];
+        foreach ($codes as $code) {
+            if (!is_string($code) || $code === '') {
+                $messages[] = $prefix . ': код должен быть непустой строкой';
+
+                continue;
+            }
+
+            if (isset($seen[$code])) {
+                $messages[] = $prefix . ': код «' . $code . '» повторяется';
+            }
+
+            $seen[$code] = true;
+        }
+
+        return $messages;
+    }
+
+    /**
      * Строковые коды из сырого списка.
      *
      * @param mixed $value Значение.
@@ -1242,7 +1350,7 @@ final class StateSpecReferences
     {
         $seen = [];
         foreach ($states as $code => $state) {
-            foreach ($state->getEffects() as $effect) {
+            foreach ($this->allEffects($state) as $effect) {
                 if (!$effect instanceof StateModifyEffect) {
                     continue;
                 }
@@ -1321,6 +1429,25 @@ final class StateSpecReferences
     }
 
     /**
+     * Все эффекты состояния: базовые и каталог по кодам.
+     *
+     * @param StateSpec $spec Состояние.
+     *
+     * @return array<int, StateEffect> Эффекты.
+     */
+    private function allEffects(StateSpec $spec): array
+    {
+        $effects = $spec->getEffects();
+        foreach ($spec->getEffectsByCode() as $rows) {
+            foreach ($rows as $effect) {
+                $effects[] = $effect;
+            }
+        }
+
+        return $effects;
+    }
+
+    /**
      * Параметр состояния по коду.
      *
      * @param StateSpec $spec Состояние.
@@ -1387,7 +1514,7 @@ final class StateSpecReferences
     }
 
     /**
-     * Эффекты состояния из состава.
+     * Эффекты состояния из состава: базовые и каталог по кодам.
      *
      * @param string $code Код.
      * @param array<string, array> $specs Спеки.
@@ -1396,8 +1523,22 @@ final class StateSpecReferences
      */
     private function effectsOf(string $code, array $specs): array
     {
-        $effects = $this->documentOf($code, $specs)['effects'] ?? null;
+        $document = $this->documentOf($code, $specs);
+        $effects = $document['effects'] ?? null;
+        $list = is_array($effects) ? array_values($effects) : [];
+        $catalog = $document['effects_by_code'] ?? null;
+        if (is_array($catalog)) {
+            foreach ($catalog as $rows) {
+                if (!is_array($rows)) {
+                    continue;
+                }
 
-        return is_array($effects) ? $effects : [];
+                foreach ($rows as $row) {
+                    $list[] = $row;
+                }
+            }
+        }
+
+        return $list;
     }
 }

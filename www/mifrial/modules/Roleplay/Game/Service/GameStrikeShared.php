@@ -33,6 +33,8 @@ final class GameStrikeShared
 
     public readonly GameStrikeReady $ready;
 
+    public readonly GameConcomitantActions $concomitant;
+
     /**
      * Создаёт общие сервисы удара.
      *
@@ -58,7 +60,13 @@ final class GameStrikeShared
         $this->sheets = $this->sheets($rules);
         $this->sheetWrites = new GameStrikeSheetWrites($mutations, $this->repos->npcs);
         $this->chat = new GameStrikeChat($this->repos->npcs, $rules);
-        $this->spend = new GameStrikeSpend($rules, $this->sheetWrites);
+        $this->concomitant = new GameConcomitantActions(
+            $rules,
+            $this->sheets,
+            $this->sheetWrites,
+            $this->repos->battles,
+        );
+        $this->spend = new GameStrikeSpend($rules, $this->sheetWrites, $this->concomitant);
         $this->replay = new GameReplayTransaction($gateway);
         $this->announce = $this->announce($events);
         $this->ready = new GameStrikeReady(

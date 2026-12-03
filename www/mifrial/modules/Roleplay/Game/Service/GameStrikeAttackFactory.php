@@ -60,22 +60,29 @@ final class GameStrikeAttackFactory
     {
         $profileRef = $target->profile;
         $documents = $this->documents($target->actor);
+        $slice = $this->slices->slice($profileRef->spaceId, $profileRef->rulesRevision);
+        $context = $this->participants->formulaContext(
+            $slice,
+            $documents['sheet'],
+            $documents['choices'],
+            $documents['key'],
+        );
         $item = $this->equipment->selectedItem(
             $profileRef->spaceId,
             $profileRef->rulesRevision,
             $documents['choices'],
             $profileRef->itemInventoryId,
             $profileRef->itemRuleCode,
+            $context,
         );
         $profile = $this->profileOf($item, $profileRef->profileIndex, $profileRef->profileType);
-        $slice = $this->slices->slice($profileRef->spaceId, $profileRef->rulesRevision);
 
         return new GameStrikeAttack(
             $slice,
             $documents,
             $item,
             $profile,
-            $this->context($slice, $documents, $target, $profile),
+            $this->context($slice, $documents, $target, $profile, $context),
         );
     }
 
@@ -135,6 +142,7 @@ final class GameStrikeAttackFactory
      * @param array{sheet: array<string, mixed>, choices: array<string, mixed>, key: string|null} $documents Документы.
      * @param GameStrikeTarget $target Запрос удара.
      * @param WeaponProfile $profile Профиль.
+     * @param FormulaContext|null $formula Контекст листа или null.
      *
      * @return FormulaContext Контекст.
      *
@@ -145,8 +153,9 @@ final class GameStrikeAttackFactory
         array $documents,
         GameStrikeTarget $target,
         WeaponProfile $profile,
+        ?FormulaContext $formula = null,
     ): FormulaContext {
-        $context = $this->participants->formulaContext(
+        $context = $formula ?? $this->participants->formulaContext(
             $slice,
             $documents['sheet'],
             $documents['choices'],

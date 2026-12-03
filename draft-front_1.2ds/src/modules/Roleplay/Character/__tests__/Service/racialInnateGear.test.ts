@@ -268,6 +268,21 @@ describe('applyRacialInnateGear', () => {
     expect(afterDrop.inventory).toEqual([]);
     expect(afterDrop.abilities).toEqual([expect.objectContaining({ domainCode: 'fam-hand', level: 2, gifted: false })]);
   });
+
+  it('автоматическое ядро аргхата не снимает врождённое ядро у чужой расы', () => {
+    const core = { id: 5, ruleCode: 'magic-core', quantity: 1, equipped: true, modifierRuleCodes: [] };
+    const human = racialInnateGearService.applyRacialInnateGear(
+      sheet({ raceRuleCode: 'alierets', inventory: [core] }),
+      ruleCatalog,
+    );
+    expect(human.inventory.find((item) => item.ruleCode === 'magic-core')).toMatchObject({ id: 5, quantity: 1 });
+
+    const arghat = racialInnateGearService.applyRacialInnateGear(
+      sheet({ raceRuleCode: 'groghaar-arghat' }),
+      ruleCatalog,
+    );
+    expect(arghat.inventory.find((item) => item.ruleCode === 'magic-core')?.quantity).toBe(1);
+  });
 });
 
 describe('дар расы с предметом', () => {

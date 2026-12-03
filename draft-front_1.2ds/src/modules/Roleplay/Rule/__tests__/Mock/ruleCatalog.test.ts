@@ -97,6 +97,23 @@ describe('ruleCatalog', () => {
     );
   });
 
+  it('каталог драконидов: species-draconids → species-groghaar, расы внутри подвида', () => {
+    const sectionOf = (code: string) => ruleCatalog.find((rule) => rule.code === code)?.catalogSection;
+    expect(sectionOf('draconids')).toBe('species-draconids');
+    expect(sectionOf('groghaar')).toBe('species-groghaar');
+    for (const code of ['groghaar-shvach', 'groghaar-darhat', 'groghaar-arghat']) {
+      expect(sectionOf(code)).toBe('species-groghaar');
+    }
+
+    for (const code of ['species-draconids', 'species-groghaar']) {
+      expect(mockAbilitySectionTree.some((section) => section.code === code)).toBe(true);
+    }
+    expect(mockAbilitySectionTree.find((section) => section.code === 'species-draconids')?.parentCode).toBe('races');
+    expect(mockAbilitySectionTree.find((section) => section.code === 'species-groghaar')?.parentCode).toBe(
+      'species-draconids',
+    );
+  });
+
   it('содержит версионируемое действие ожидания с выбираемой стоимостью', () => {
     const wait = ruleCatalog.find((rule) => rule.code === 'wait');
     const component = (wait?.spec as { action_components?: { amount: unknown }[] } | undefined)?.action_components?.[0];

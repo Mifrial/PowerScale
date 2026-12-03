@@ -100,6 +100,18 @@ export class FormatStateEffectsService {
 
       return `Чувство ${nameByCode(effect.sense_code)}: ${label}`;
     }
+    if (effect.type === 'resistance') {
+      const internal = effect.protects_internal ? ', внутренний урон' : '';
+      const value = new DimensionalNumber(effect.value).toString();
+
+      return `Сопротивление ${nameByCode(effect.damage_type_code)} ${value} (источник ${nameByCode(effect.source_code)}${internal})`;
+    }
+    if (effect.type === 'defense') {
+      const durability = effect.durability == null ? 'без износа' : `надёжность ${effect.durability}`;
+      const value = new DimensionalNumber(effect.value).toString();
+
+      return `Слой защиты ${value} (${durability}, источник ${nameByCode(effect.source_code)})`;
+    }
     if (effect.type === 'state_modify') {
       return `Модификатор состояния ${nameByCode(effect.target_state_code)}: ${effect.target}, ${effect.operation}`;
     }

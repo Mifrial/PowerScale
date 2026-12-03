@@ -39,6 +39,7 @@ final class GameTurnContinue
         private readonly GameStrikeOpen $open,
         private readonly GameSpellCast $spells,
         private readonly GameSpellCastChat $chat,
+        private readonly GameConcomitantActions $concomitant,
     ) {
     }
 
@@ -76,7 +77,7 @@ final class GameTurnContinue
         $debt = new GameActionDebt();
         $before = is_int($prepared['slot']['remaining'] ?? null) ? $prepared['slot']['remaining'] : 0;
         $paid = $debt->continuePay($this->snapshot->slice($game), $prepared['snapshot']['sheet'], $prepared['slot']);
-        $sheetVersion = $this->spend($game, $current, $expectedSheet, $paid['spend']);
+        $sheetVersion = $this->spend($game, $battle, $current, $expectedSheet, $paid['spend']);
         $payload = $debt->payloadOf($paid['slot']);
         if ($paid['open'] && $payload !== null) {
             return $this->opened(
@@ -199,13 +200,18 @@ final class GameTurnContinue
      *
      * @return int Версия листа.
      */
-    private function spend(GameRecord $game, array $current, int $expectedSheet, mixed $spend): int
-    {
+    private function spend(
+        GameRecord $game,
+        GameBattleRecord $battle,
+        array $current,
+        int $expectedSheet,
+        mixed $spend,
+    ): int {
         if ($spend === null) {
             return $expectedSheet;
         }
 
-        return $this->sheets->write(
+        $version = $this->sheets->write(
             $game,
             $current['type'],
             $current['id'],
@@ -215,6 +221,19 @@ final class GameTurnContinue
             null,
             [$spend],
         );
+        $native = $spend->getAmount()->toNative();
+        if ($spend->getResourceCode() !== 'action-points' || !is_int($native)) {
+            return $version;
+        }
+
+        return $this->concomitant->credit(
+            $game,
+            $battle,
+            $current['type'],
+            $current['id'],
+            $native,
+            $version,
+        )['sheetVersion'];
     }
 
     /**

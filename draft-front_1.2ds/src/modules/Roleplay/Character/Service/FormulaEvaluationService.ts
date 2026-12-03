@@ -208,6 +208,19 @@ export class FormulaEvaluationService {
 
         return new DimensionalNumber(value).modify(formula.modifier, CHARACTERISTIC_BASE_RANGE).value;
       }
+      case 'max':
+      case 'min': {
+        const [head, ...tail] = formula.items;
+        if (!head) throw new Error(`${formula.type}: нужен непустой список items`);
+        let best = this.evaluateDimensional(head, context);
+        for (const item of tail) {
+          const value = this.evaluateDimensional(item, context);
+          const order = new DimensionalNumber(value).compare(new DimensionalNumber(best));
+          if (formula.type === 'max' ? order > 0 : order < 0) best = value;
+        }
+
+        return best;
+      }
       case 'actionCharacteristic': {
         const base =
           context.actionCharacteristicValue?.(formula.action, formula.characteristic) ??

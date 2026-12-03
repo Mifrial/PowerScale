@@ -206,6 +206,7 @@ export const mockGameApi: IGameApi = {
     characters: [],
     npcs: [],
     sheets: [],
+    concomitant: {},
   }),
   runAction: async () => ({ kind: 'action', phase: 'declare', battleId: 0, version: 1 }),
   castSpell: async () => {

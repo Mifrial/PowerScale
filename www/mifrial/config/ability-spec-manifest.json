@@ -55,7 +55,10 @@
   "byType": {
     "trait": [],
     "feature": [],
-    "skill": ["action_effects", "lift_parent_max_weapons"],
+    "skill": [
+      "action_effects",
+      "lift_parent_max_weapons"
+    ],
     "action": [
       "action_components",
       "action_effects",
@@ -71,9 +74,12 @@
       "max_weapons",
       "operations",
       "reaction",
-      "support"
+      "support",
+      "concomitant"
     ],
-    "process": ["process"],
+    "process": [
+      "process"
+    ],
     "spell": [
       "action_components",
       "action_effects",
@@ -83,6 +89,8 @@
       "spell",
       "operations"
     ],
-    "group": ["selectLimit"]
+    "group": [
+      "selectLimit"
+    ]
   }
 }

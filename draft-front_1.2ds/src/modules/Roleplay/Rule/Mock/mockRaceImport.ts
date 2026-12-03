@@ -25,7 +25,7 @@ let nextId = 116;
 const dim = (base: number, size = 0) => ({ base, size });
 
 /** Потолок/значение параметра «X» способности у расы. */
-const x = (base: number): Record<string, { base: number; size: number }> => ({ x: dim(base) });
+const x = (base: number, size = 0): Record<string, { base: number; size: number }> => ({ x: dim(base, size) });
 
 /** Признаки вида/расы: гуманоид + вид (human) + собственная раса. */
 const HUMAN_RACE_KEYWORDS: Record<string, number[]> = {
@@ -107,8 +107,10 @@ const speciesRule = (
   keywordIds: number[],
   ageYears?: { age: string; ageStart: number; ageEnd: number }[],
   abilities: RaceAbilityRef[] = [],
+  bodyPlanCode?: string | null,
+  id?: number,
 ): Rule => ({
-  id: nextId++,
+  id: id ?? nextId++,
   code,
   type: 'species',
   name,
@@ -118,6 +120,7 @@ const speciesRule = (
     parent_race_code: parent,
     abilities,
     ...(ageYears ? { age_years: ageYears } : {}),
+    ...(bodyPlanCode === undefined ? {} : { body_plan_code: bodyPlanCode }),
   },
   keywordIds,
   mechanics: [],
@@ -135,6 +138,7 @@ const raceRule = (
   keywordIds: number[],
   abilities: RaceAbilityRef[] = [],
   catalogSection?: string,
+  id?: number,
 ): Rule => {
   const spec: RaceSpec = {
     parent_race_code: parent,
@@ -144,7 +148,7 @@ const raceRule = (
   };
 
   return {
-    id: nextId++,
+    id: id ?? nextId++,
     code,
     type: 'race',
     name,
@@ -284,6 +288,104 @@ export const mockRaceImport: Rule[] = [
     [17, 18, 6, 39, 40],
     [{ ability_code: 'magic-core-capacity', automatic: false, parameters: x(4) }],
     'species-teron',
+  ),
+
+  // --- Дракониды: вид → подвид Грогхаар → три расы ---
+  // Таблица возрастов живёт на корне и наследуется вниз; тело — гуманоид,
+  // рога/хвост/крылья/пасть/когти — покупные черты, не части шаблона.
+  speciesRule(
+    'draconids',
+    'Драконид',
+    'Древний вид потомков бога-дракона. Вырождается из поколения в поколение, но сохраняет драконьи черты.',
+    null,
+    [17, 239],
+    [
+      { age: 'Младенец', ageStart: 0, ageEnd: 4 },
+      { age: 'Малыш', ageStart: 4, ageEnd: 8 },
+      { age: 'Ребёнок', ageStart: 8, ageEnd: 16 },
+      { age: 'Подросток', ageStart: 16, ageEnd: 25 },
+      { age: 'Молодой', ageStart: 25, ageEnd: 40 },
+      { age: 'Взрослый', ageStart: 40, ageEnd: 70 },
+      { age: 'Зрелый', ageStart: 70, ageEnd: 100 },
+      { age: 'Пожилой', ageStart: 100, ageEnd: 150 },
+    ],
+    [{ ability_code: 'dragon-blood', automatic: true, parameters: { x: dim(1), n: dim(2), t: dim(6000) } }],
+    'humanoid',
+    140,
+  ),
+  speciesRule(
+    'groghaar',
+    'Грогхаар',
+    'Господствующий драконидский клан: сила и защита, полёт и магия в крови. Швачи в нём — низшие, аргхаты — высшие.',
+    'draconids',
+    [17, 239, 240],
+    undefined,
+    undefined,
+    undefined,
+    141,
+  ),
+  // Швач — вырожденный, но не деградирующий эксперимент: слаб телом и умом, живёт меньше.
+  raceRule(
+    'groghaar-shvach',
+    'Швач',
+    'Кобольд в глазах других народов. Мал, слаб и глуп, но устойчив к проклятью вырождения; магия — единственный путь наверх.',
+    'groghaar',
+    -10,
+    {
+      strength: { base: 4, size: -1 },
+      endurance: { base: 4, size: -1 },
+      dexterity: { base: 4, size: -1 },
+      memory: { base: 4, size: -1 },
+      reasoning: { base: 4, size: -1 },
+    },
+    [17, 239, 240, 241],
+    [
+      { ability_code: 'magic-resistance', automatic: true, parameters: x(2) },
+      { ability_code: 'magic-core-capacity', automatic: false, parameters: x(3, 1) },
+    ],
+    undefined,
+    142,
+  ),
+  // Дархат — обычный драконид: без бонусов к телу, с базовым сопротивлением магии.
+  raceRule(
+    'groghaar-darhat',
+    'Дархат',
+    'Обычный драконид клана: воин и охотник. Драконьи черты докупает сам — это и есть вырождение.',
+    'groghaar',
+    3,
+    {
+      strength: { base: 4 },
+      endurance: { base: 4 },
+      dexterity: { base: 4, size: -1 },
+    },
+    [17, 239, 240, 242],
+    [
+      { ability_code: 'magic-resistance', automatic: true, parameters: x(1) },
+      { ability_code: 'magic-core-capacity', automatic: false, parameters: x(3, 1) },
+    ],
+    undefined,
+    143,
+  ),
+  // Аргхат — высший драконид: крепче, с вшитым ядром магии и полным набором тела.
+  raceRule(
+    'groghaar-arghat',
+    'Аргхат',
+    'Высший драконид: крупнее и крепче обычного, с вшитым магическим ядром и полным набором драконьих черт.',
+    'groghaar',
+    16,
+    {
+      strength: { base: 5 },
+      endurance: { base: 5 },
+      dexterity: { base: 4, size: -1 },
+    },
+    [17, 239, 240, 243],
+    [
+      { ability_code: 'magic-resistance', automatic: true, parameters: x(2) },
+      { ability_code: 'magic-core-capacity', automatic: true, parameters: x(3) },
+      { ability_code: 'magic-core-capacity', automatic: false, parameters: x(4, 1) },
+    ],
+    undefined,
+    144,
   ),
 
   // --- Дворфы (вид) ---

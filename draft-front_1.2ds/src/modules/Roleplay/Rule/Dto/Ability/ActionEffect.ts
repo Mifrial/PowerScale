@@ -153,6 +153,10 @@ export type ActionEffect =
       amount?: DimensionalNumberValue | number;
       /** Параметры экземпляра состояния. */
       parameters?: Record<string, unknown>;
+      /** Параметр состояния ← код параметра способности (например, duration ← n). */
+      parameter_map?: Record<string, string>;
+      /** Параметр-список состояния ← код параметра-потолка способности (например, codes ← x). */
+      choices?: Record<string, string>;
       /** Код карточки-источника (яд): из неё копируются дефолты. */
       source_rule_code?: string;
     }

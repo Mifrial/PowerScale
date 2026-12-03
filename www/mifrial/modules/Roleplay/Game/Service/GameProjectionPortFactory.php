@@ -73,6 +73,27 @@ final class GameProjectionPortFactory
             $npcs,
             $this->battleProjection($gateway, $strikes, $serviceLocator),
             $this->wideStrikeProjection($gateway, $cardAccess, $npcs),
+            $this->concomitantProjection($gateway, $strikes, $serviceLocator),
+        );
+    }
+
+    /**
+     * Проекция сопутствующих действий боя.
+     *
+     * @param ISmartTableGateway $gateway Шлюз.
+     * @param GameStrikePortFactory $strikes Сборка удара.
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameConcomitantProjection Чтение.
+     */
+    private function concomitantProjection(
+        ISmartTableGateway $gateway,
+        GameStrikePortFactory $strikes,
+        IServiceLocator $serviceLocator,
+    ): GameConcomitantProjection {
+        return new GameConcomitantProjection(
+            $strikes->createSheets($serviceLocator),
+            new GameBattleRepository($gateway),
         );
     }
 

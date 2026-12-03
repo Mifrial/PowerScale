@@ -7,8 +7,11 @@ namespace Mifrial\Roleplay\Rule\Spec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\ActionCharacteristicModifier;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\ActionCharacteristicNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Item\ActionCharacteristicBase;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\WeaponDamage;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\WeaponProfile;
+use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 
 /**
  * Профили удара, броска и выстрела после прибавок урона.
@@ -81,17 +84,55 @@ final class ItemModifierItemProfiles
             $penetration = self::formula($penetration, $action['delta'], $action['source']);
         }
 
+        $actionCharacteristics = $profile->getActionCharacteristics();
+        if ($action['field'] === 'strength') {
+            $actionCharacteristics = self::actionStrength(
+                $actionCharacteristics,
+                (string) ($action['characteristic'] ?? 'strength'),
+                $action['delta'],
+            );
+        }
+
         return new WeaponProfile(
             $profile->getType(),
             $profile->getDistance(),
             $damage,
             $penetration,
             $profile->getAccuracy(),
-            $profile->getActionCharacteristics(),
+            $actionCharacteristics,
             $profile->getFalloff(),
             $profile->getDodgeBenefit(),
             $profile->getAmmunition(),
         );
+    }
+
+    /**
+     * Сила удара: сдвиг базы действия по шкале характеристик.
+     *
+     * @param array<int, ActionCharacteristicBase> $bases Базы.
+     * @param string $characteristic Код характеристики.
+     * @param int $delta Сдвиг.
+     *
+     * @return array<int, ActionCharacteristicBase> Базы.
+     */
+    private static function actionStrength(array $bases, string $characteristic, int $delta): array
+    {
+        $next = $bases;
+        foreach ($next as $index => $base) {
+            if ($base->getCharacteristic() !== $characteristic) {
+                continue;
+            }
+
+            $value = $base->getValue();
+            if (!$value instanceof DimensionalNode) {
+                continue;
+            }
+
+            $number = new CharacteristicNumber($value->getNumber()->getBase(), $value->getNumber()->getSize());
+            $next[$index] = new ActionCharacteristicBase($characteristic, new DimensionalNode($number->modify($delta)));
+        }
+
+        return $next;
     }
 
     /**

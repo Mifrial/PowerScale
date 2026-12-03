@@ -130,8 +130,8 @@ export const mockEthnicities: Rule[] = [
   ),
   ethnicityRule(
     2430,
-    'groghar',
-    'Грогхар',
+    'groghaar-people',
+    'Грогхаар',
     '<p>Клан драконидов. Язык — гаргат, не Даргр как народ.</p>',
     'people',
     null,

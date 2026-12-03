@@ -31,6 +31,8 @@ export interface CharacterSnapshot {
   resourceLimits: Map<string, number | DimensionalNumberValue>;
   /** Признаки (ключевые слова) персонажа по кодам. */
   keywordCodes: Set<string>;
+  /** Коды активных строк состояний (для требования «состояние отсутствует»). */
+  activeStateCodes?: Set<string>;
   /** Имена способностей по кодам (для человекочитаемых причин требований). */
   abilityNames?: Map<string, string>;
   /** Имена признаков по кодам. */

@@ -9,6 +9,7 @@ use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameBattleConflictException;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityActionSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ProcessStep;
 
 /**
@@ -32,6 +33,28 @@ final class GameActionPerform
         private readonly GameStrikeSheetWrites $sheetWrites,
         private readonly GameActionPerformSteps $steps,
     ) {
+    }
+
+    /**
+     * Проверяет доступность карточки без расчёта цены.
+     *
+     * @param GameRecord $game Игра.
+     * @param string $actorKind Вид character или npc.
+     * @param int $actorId Идентификатор актора.
+     * @param string $actionRuleCode Карточка.
+     *
+     * @return AbilityActionSpec Спека.
+     *
+     * @throws GameInvalidException Если карточка недоступна.
+     * @throws GameNotFoundException Если листа или ревизии нет.
+     */
+    public function assertAvailable(
+        GameRecord $game,
+        string $actorKind,
+        int $actorId,
+        string $actionRuleCode,
+    ): AbilityActionSpec {
+        return $this->steps->assertAvailable($game, $actorKind, $actorId, $actionRuleCode);
     }
 
     /**

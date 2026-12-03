@@ -22,6 +22,7 @@ export const ABILITY_SPEC_FIELDS: Record<AbilityType, readonly (keyof AbilitySpe
     'operations',
     'reaction',
     'support',
+    'concomitant',
   ],
   process: ['process'],
   spell: [

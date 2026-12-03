@@ -570,6 +570,48 @@ final class CharacterCombatLayerTest extends TestCase
     }
 
     /**
+     * Слот защиты модификатора считается от характеристик листа.
+     *
+     * @return void
+     */
+    public function testDefenseSlotUsesSheetCharacteristics(): void
+    {
+        $rules = [
+            ...$this->rules(),
+            $this->rule('focus', 'item_modifier', [
+                'type_code' => 'magic',
+                'operations' => [[
+                    'type' => 'defense_slot',
+                    'source_code' => 'focus',
+                    'durability' => 10,
+                    'value' => [
+                        'type' => 'max',
+                        'items' => [
+                            ['type' => 'characteristic', 'characteristic_code' => 'magic', 'modifier' => 0],
+                            ['type' => 'characteristic', 'characteristic_code' => 'endurance', 'modifier' => 0],
+                        ],
+                    ],
+                ]],
+            ], []),
+        ];
+        $sheet = $this->sheet([]);
+        $sheet['characteristics'] = [
+            ['characteristicCode' => 'magic', 'value' => ['base' => 3, 'size' => 0]],
+            ['characteristicCode' => 'endurance', 'value' => ['base' => 5, 'size' => 0]],
+        ];
+        $layers = $this->project($rules, [
+            'inventory' => [['id' => 1, 'ruleCode' => 'mail', 'equipped' => true, 'modifiers' => ['focus']]],
+        ], null, [], $sheet);
+
+        self::assertCount(3, $layers);
+        self::assertSame(2, $layers[0]->getValue()->getBase());
+        self::assertSame('defense', $layers[1]->getKind());
+        self::assertSame(5, $layers[1]->getValue()->getBase());
+        self::assertSame(10, $layers[1]->getDurability());
+        self::assertSame('focus', $layers[1]->getSourceCode());
+    }
+
+    /**
      * Проекция на срезе.
      *
      * @param array<int, CharacterResolvedRule> $rules Правила.

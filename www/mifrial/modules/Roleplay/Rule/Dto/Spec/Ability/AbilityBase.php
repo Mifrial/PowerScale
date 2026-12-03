@@ -70,10 +70,11 @@ final class AbilityBase
      * @param ManeuverBoost|null $maneuverBoost Усиление манёвра или null.
      * @param StudyPaths|null $study Правило изучения пути или null.
      * @param SpellSourcePower|null $spellSourcePower Бонус к мощи источника или null.
+     * @param bool $concomitant Сопутствующее действие.
      *
      * @return void
      */
-    public function __construct(// phpcs:ignore MifrialCodingStandard.Metrics.MethodQuality.MethodTooLong -- конструктор перечисляет 46 полей спеки.
+    public function __construct(// phpcs:ignore MifrialCodingStandard.Metrics.MethodQuality.MethodTooLong -- конструктор перечисляет 47 полей спеки.
         private readonly array $zones,
         private readonly array $requirements,
         private readonly array $grantBlocks,
@@ -122,6 +123,7 @@ final class AbilityBase
         private readonly ?ManeuverBoost $maneuverBoost = null,
         private readonly ?StudyPaths $study = null,
         private readonly ?SpellSourcePower $spellSourcePower = null,
+        private readonly bool $concomitant = false,
     ) {
     }
 
@@ -603,5 +605,15 @@ final class AbilityBase
     public function getSpellSourcePower(): ?SpellSourcePower
     {
         return $this->spellSourcePower;
+    }
+
+    /**
+     * Сопутствующее действие.
+     *
+     * @return bool true, если цена копится прогрессом.
+     */
+    public function isConcomitant(): bool
+    {
+        return $this->concomitant;
     }
 }

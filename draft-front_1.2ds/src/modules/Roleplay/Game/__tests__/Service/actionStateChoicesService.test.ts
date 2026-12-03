@@ -1,0 +1,141 @@
+import { describe, expect, it } from 'vitest';
+import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
+import type { RaceAbilityRef } from '@/modules/Roleplay/Rule/Dto/Race/RaceAbilityRef';
+import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
+import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
+import { ActionStateChoicesService } from '@/modules/Roleplay/Game/Service/ActionStateChoicesService';
+import { mockLineageImport } from '@/modules/Roleplay/Rule/Mock/mockLineageImport';
+
+function baseRule(code: string, type: Rule['type'], name: string, spec: Rule['spec']): Rule {
+  return {
+    id: null,
+    code,
+    type,
+    name,
+    description: '',
+    spaceId: 1,
+    keywordIds: [],
+    mechanics: [],
+    createdAt: 0,
+    spec,
+  };
+}
+
+function strengthRule(): Rule {
+  return baseRule('strength', 'characteristic', 'Сила', { type: 'characteristic' });
+}
+
+function raceRule(code: string, type: 'race' | 'species', abilities: RaceAbilityRef[]): Rule {
+  return baseRule(code, type, code, { parent_race_code: null, abilities } as Rule['spec']);
+}
+
+function characterVersion(raceRuleCode: string | null): CharacterVersion {
+  return {
+    name: 'Тест',
+    shortDescription: null,
+    fullDescription: null,
+    spaceCode: 'razrabotka',
+    rulesRevision: 1,
+    raceRuleCode,
+    characteristics: [],
+    resources: [],
+    abilities: [],
+    points: { osSpent: 0, olSpent: 0, olTotal: 0, orSpent: 0, orTotal: 0 },
+    money: 0,
+    ageYears: null,
+    inventory: [],
+    states: [],
+    senses: [],
+  };
+}
+
+function lineageRules(): Rule[] {
+  return [...structuredClone(mockLineageImport), strengthRule()];
+}
+
+function actionOf(rules: Rule[]): Rule {
+  const rule = rules.find((entry) => entry.code === 'dragon-blood');
+  if (!rule) throw new Error('mockLineageImport: нет правила dragon-blood');
+
+  return rule;
+}
+
+const service = new ActionStateChoicesService();
+
+describe('ActionStateChoicesService', () => {
+  it('строит группу кодов родословной с подписями из эффектов состояния', () => {
+    const rules = lineageRules();
+    const groups = service.list({ rule: actionOf(rules), rules, version: characterVersion('human') });
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({
+      stateCode: 'lineage',
+      stateName: 'Даргран Блют',
+      parameterCode: 'codes',
+      maxChoices: 1,
+    });
+    expect(groups[0].options).toHaveLength(7);
+    expect(groups[0].options.find((option) => option.code === 'lineage-strength')?.label).toBe('Модификатор: Сила +3');
+  });
+
+  it('берёт потолок из автоматической ссылки вида, а не только из дефолта спеки', () => {
+    const rules = [
+      ...lineageRules(),
+      raceRule('dragonkin', 'species', [
+        { ability_code: 'dragon-blood', automatic: true, parameters: { x: { base: 2, size: 0 } } },
+      ]),
+    ];
+    const groups = service.list({ rule: actionOf(rules), rules, version: characterVersion('dragonkin') });
+
+    expect(groups[0]?.maxChoices).toBe(2);
+  });
+
+  it('собирает payload и проверяет полноту выбора', () => {
+    const rules = [
+      ...lineageRules(),
+      raceRule('dragonkin', 'species', [
+        { ability_code: 'dragon-blood', automatic: true, parameters: { x: { base: 2, size: 0 } } },
+      ]),
+    ];
+    const groups = service.list({ rule: actionOf(rules), rules, version: characterVersion('dragonkin') });
+    const chosen = { lineage: { codes: ['lineage-strength', 'lineage-defense'] } };
+
+    expect(service.payload(groups, chosen)).toEqual(chosen);
+    expect(service.complete(groups, chosen)).toBe(true);
+    expect(service.complete(groups, {})).toBe(false);
+    expect(
+      service.complete(groups, { lineage: { codes: ['lineage-strength', 'lineage-defense', 'lineage-magic'] } }),
+    ).toBe(false);
+    expect(service.payload(groups, { lineage: { codes: [] } })).toEqual({});
+  });
+
+  it('пустой каталог состояния даёт пустой список', () => {
+    const rules = lineageRules();
+    const lineage = rules.find((entry) => entry.code === 'lineage');
+    if (!lineage) throw new Error('mockLineageImport: нет правила lineage');
+    (lineage.spec as StateSpec).effects_by_code = {};
+
+    expect(service.list({ rule: actionOf(rules), rules, version: characterVersion(null) })).toEqual([]);
+  });
+
+  it('параметр не типа code не даёт группу', () => {
+    const rules = lineageRules();
+    const spec = actionOf(rules).spec as { action_effects: { choices?: Record<string, string> }[] };
+    spec.action_effects[0].choices = { duration: 'x' };
+
+    expect(service.list({ rule: actionOf(rules), rules, version: characterVersion(null) })).toEqual([]);
+  });
+
+  it('без правила действия групп нет', () => {
+    expect(service.list({ rule: null, rules: lineageRules(), version: characterVersion('human') })).toEqual([]);
+  });
+
+  it('обычное действие с choices не даёт групп: выбор кодов только для сопутствующих', () => {
+    const rules = lineageRules();
+    const rule = actionOf(rules);
+    const spec = rule.spec as { concomitant?: boolean };
+    delete spec.concomitant;
+
+    expect(service.list({ rule, rules, version: characterVersion('human') })).toEqual([]);
+  });
+});

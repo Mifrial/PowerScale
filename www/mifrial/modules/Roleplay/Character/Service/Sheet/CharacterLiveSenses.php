@@ -17,6 +17,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\State\SenseStatusEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
 use Mifrial\Roleplay\Rule\Exception\RuleInvalidException;
 use Mifrial\Roleplay\Rule\Interface\Service\IFormulaEvaluations;
+use Mifrial\Roleplay\Rule\Spec\StateEffects;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 
 /**
@@ -130,7 +131,7 @@ final class CharacterLiveSenses
                 continue;
             }
 
-            foreach ($spec->getEffects() as $effect) {
+            foreach (StateEffects::active($spec, $state['parameters'] ?? []) as $effect) {
                 if (!$effect instanceof SenseStatusEffect) {
                     continue;
                 }

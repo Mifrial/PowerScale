@@ -13,6 +13,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityPlainSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilitySpellSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CharacteristicModifyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Component\TurnAmount;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Effect\ApplyStateEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ItemGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MoneyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Operation\MovementOperation;
@@ -889,6 +890,61 @@ final class RuleSpecTest extends TestCase
         self::assertSame(['check-blood-clotting'], $grant->getCheckCodes());
         self::assertSame(['poison-1'], $grant->getDamageTypeCodes());
         self::assertSame(['poison'], $grant->getDamageTypeGroups());
+    }
+
+    /**
+     * Сопутствующее действие, карты параметров и запрет состояния читаются.
+     *
+     * @return void
+     */
+    public function testConcomitantAndStateParametersAreParsed(): void
+    {
+        $record = $this->record('ability', [
+            'type' => 'action',
+            'concomitant' => true,
+            'action_components' => [['type' => 'resource', 'resource_code' => 'action-points', 'amount' => 2]],
+            'requirements' => [[
+                'level' => 1,
+                'requirements' => [['type' => 'state_absent', 'state_code' => 'lineage-cooldown']],
+            ]],
+            'action_effects' => [[
+                'type' => 'apply_state',
+                'state_code' => 'lineage',
+                'parameter_map' => ['duration' => 'n'],
+                'choices' => ['codes' => 'x'],
+            ]],
+        ]);
+        self::assertFalse($record->isSpecBroken());
+        $spec = $record->getSpec();
+        self::assertInstanceOf(AbilityActionSpec::class, $spec);
+        self::assertTrue($spec->getBase()->isConcomitant());
+
+        $requirement = $spec->getBase()->getRequirements()[0]['requirements'][0];
+        self::assertSame('state_absent', $requirement->getType());
+
+        $effect = $spec->getBase()->getActionEffects()[0];
+        self::assertInstanceOf(ApplyStateEffect::class, $effect);
+        self::assertSame(['duration' => 'n'], $effect->getParameterMap());
+        self::assertSame(['codes' => 'x'], $effect->getChoices());
+    }
+
+    /**
+     * Пустое значение карты параметров ломает версию.
+     *
+     * @return void
+     */
+    public function testEmptyParameterMapBreaksVersion(): void
+    {
+        $record = $this->record('ability', [
+            'type' => 'action',
+            'action_effects' => [[
+                'type' => 'apply_state',
+                'state_code' => 'lineage',
+                'parameter_map' => ['duration' => ''],
+            ]],
+        ]);
+
+        self::assertTrue($record->isSpecBroken());
     }
 
     private function record(string $type, array $spec): RuleVersionRecord

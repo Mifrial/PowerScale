@@ -63,3 +63,47 @@ describe('StateEffectiveFieldsService set', () => {
     expect(fields.target?.total).toBe(2);
   });
 });
+
+describe('StateEffectiveFieldsService: эффекты выбранных кодов каталога', () => {
+  const rules = [
+    state('target', { aggregation: 'sum' }),
+    state('lineage', {
+      value_type: 'flag',
+      aggregation: 'max',
+      parameters: [{ code: 'codes', type: 'code', max_choices: 2 }],
+      effects_by_code: {
+        boost: [
+          {
+            type: 'state_modify',
+            target_state_code: 'target',
+            target: 'value',
+            operation: 'add',
+            value: { type: 'fixed', value: 2 },
+          },
+        ],
+      },
+    }),
+  ];
+
+  it('state_modify выбранного кода меняет цель, невыбранного — нет', () => {
+    const selected = stateEffectiveFieldsService.build({
+      version: version([
+        { stateRuleCode: 'target', value: 1, id: 1 },
+        { stateRuleCode: 'lineage', parameters: { codes: ['boost'] } },
+      ]),
+      rules,
+      context,
+    });
+    expect(selected.target?.total).toBe(3);
+
+    const idle = stateEffectiveFieldsService.build({
+      version: version([
+        { stateRuleCode: 'target', value: 1, id: 1 },
+        { stateRuleCode: 'lineage', parameters: { codes: [] } },
+      ]),
+      rules,
+      context,
+    });
+    expect(idle.target?.total).toBe(1);
+  });
+});

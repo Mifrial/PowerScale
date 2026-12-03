@@ -28,6 +28,7 @@ final class GameBattleRecord
      * @param int $activeIndex Индекс текущего в turn_order.
      * @param int $round Номер раунда. 0 — курсор ещё не поставлен.
      * @param array<string, mixed> $actionDebt Карта долга ОД.
+     * @param array<string, mixed> $actionProgress Карта прогресса сопутствующих действий.
      * @param array<string, mixed> $concentrationCycle Карта цикла концентрации.
      * @param array<int, array<string, mixed>> $marks Метки боя.
      * @param array<string, mixed>|null $pendingSpellCast Отложенный каст или null.
@@ -45,6 +46,7 @@ final class GameBattleRecord
         private readonly int $activeIndex = 0,
         private readonly int $round = 0,
         private readonly array $actionDebt = [],
+        private readonly array $actionProgress = [],
         private readonly array $concentrationCycle = [],
         private readonly array $marks = [],
         private readonly ?array $pendingSpellCast = null,
@@ -73,6 +75,7 @@ final class GameBattleRecord
             self::optionalInt($fields, 'active_index'),
             self::optionalInt($fields, 'round'),
             self::map($fields, 'action_debt'),
+            self::map($fields, 'action_progress'),
             self::map($fields, 'concentration_cycle'),
             self::marks($fields['marks'] ?? []),
             self::nullableMap($fields, 'pending_spell_cast'),
@@ -189,6 +192,16 @@ final class GameBattleRecord
     public function getActionDebt(): array
     {
         return $this->actionDebt;
+    }
+
+    /**
+     * Карта прогресса сопутствующих действий. Ключ — character:id или npc:id.
+     *
+     * @return array<string, mixed> Объект.
+     */
+    public function getActionProgress(): array
+    {
+        return $this->actionProgress;
     }
 
     /**

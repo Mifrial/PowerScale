@@ -42,6 +42,23 @@ final class GameStrikeWriteWiring
     }
 
     /**
+     * Рантайм сопутствующих действий.
+     *
+     * @param GameStrikeRules $rules Правила.
+     *
+     * @return GameConcomitantActions Рантайм.
+     */
+    public function concomitant(GameStrikeRules $rules): GameConcomitantActions
+    {
+        return new GameConcomitantActions(
+            $rules,
+            $this->sheets($rules),
+            $this->writes(),
+            new GameBattleRepository($this->ports->gateway()),
+        );
+    }
+
+    /**
      * Запись листа.
      *
      * @return GameStrikeSheetWrites Запись.
@@ -144,7 +161,7 @@ final class GameStrikeWriteWiring
             $rules,
             new GameBattleRepository($gateway),
             new GameActionRepository($gateway),
-            new GameStrikeSpend($rules, $writes),
+            new GameStrikeSpend($rules, $writes, $this->concomitant($rules)),
             $this->sheets($rules),
             $writes,
             $this->processes($rules),

@@ -75,6 +75,12 @@ function splitCodes(value: unknown): string[] {
     .filter(Boolean);
 }
 
+function normalizeCodes(value: unknown): string[] {
+  const list = Array.isArray(value) ? value : String(value ?? '').split(',');
+
+  return [...new Set(list.map((code) => String(code).trim()).filter(Boolean))];
+}
+
 function isDecaySet(grant: Grant): boolean {
   return grant.type === 'state_modify' && grant.target === 'decay' && grant.operation === 'set';
 }
@@ -743,6 +749,61 @@ const MAIM_THRESHOLD_OPTIONS = MAIM_THRESHOLD_KEYS.map((value) => ({
             { title: 'Меньшее из суммы и процента', value: 'min' },
           ]"
           label="Сочетание"
+          density="compact"
+          hide-details
+        />
+      </template>
+
+      <template v-else-if="inner.type === 'lineage_access'">
+        <v-combobox
+          :model-value="inner.codes"
+          @update:model-value="patch('codes', normalizeCodes($event))"
+          label="Коды каталога родословной"
+          hint="Коды effects_by_code состояния родословной"
+          multiple
+          chips
+          closable-chips
+          density="compact"
+          hide-details
+        />
+      </template>
+
+      <template v-else-if="inner.type === 'lineage_modify'">
+        <ClampedNumberField
+          :model-value="inner.x ?? null"
+          :min="1"
+          :nullable="true"
+          @update:model-value="patch('x', $event ?? undefined)"
+          label="Число эффектов (x)"
+          density="compact"
+          hide-details
+        />
+        <ClampedNumberField
+          :model-value="inner.n ?? null"
+          :min="1"
+          :nullable="true"
+          @update:model-value="patch('n', $event ?? undefined)"
+          label="Длительность (n)"
+          density="compact"
+          hide-details
+        />
+        <ClampedNumberField
+          :model-value="inner.t ?? null"
+          :min="0"
+          :nullable="true"
+          @update:model-value="patch('t', $event ?? undefined)"
+          label="Откат (t)"
+          density="compact"
+          hide-details
+        />
+        <v-combobox
+          :model-value="inner.codes ?? []"
+          @update:model-value="patch('codes', normalizeCodes($event))"
+          label="Дополнительные коды каталога"
+          hint="Коды effects_by_code состояния родословной"
+          multiple
+          chips
+          closable-chips
           density="compact"
           hide-details
         />

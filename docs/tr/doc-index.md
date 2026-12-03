@@ -13,7 +13,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 
 `doc-index.json` — машинный источник для `show.php`; целиком его не читать.
 Карточки `module-map/` — факты из кода; здесь — заявленные статусы документов.
-Документов: 420, планов: 288.
+Документов: 430, планов: 297.
 
 ## Схема статусов
 
@@ -39,9 +39,9 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | `old` | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 |
 | `promts` | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
 | `review` | 63 | 1 | 0 | 0 | 2 | 0 | 0 | 49 | 11 |
-| `rule` | 9 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 7 |
+| `rule` | 10 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 8 |
 | `specs` | 22 | 3 | 0 | 0 | 0 | 3 | 0 | 5 | 11 |
-| `tr` | 321 | 13 | 14 | 43 | 206 | 4 | 1 | 13 | 27 |
+| `tr` | 330 | 13 | 16 | 43 | 213 | 4 | 1 | 13 | 27 |
 | `tz` | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 
 ## Модуль × состояние × слой
@@ -63,13 +63,13 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | [Roleplay/Character](module-map/Roleplay/Character.md) | 19 | 2 | 0 | 3 | 11 | 2 | 15 | 3 | 0 |
 | [Roleplay/Game](module-map/Roleplay/Game.md) | 61 | 0 | 4 | 3 | 48 | 1 | 53 | 20 | 10 |
 | [Roleplay/Keyword](module-map/Roleplay/Keyword.md) | 3 | 0 | 0 | 3 | 0 | 0 | 3 | 2 | 0 |
-| [Roleplay/Map](module-map/Roleplay/Map.md) | 4 | 0 | 2 | 0 | 2 | 0 | 4 | 4 | 4 |
+| [Roleplay/Map](module-map/Roleplay/Map.md) | 5 | 0 | 3 | 0 | 2 | 0 | 5 | 5 | 5 |
 | [Roleplay/Mechanic](module-map/Roleplay/Mechanic.md) | 9 | 0 | 0 | 2 | 6 | 0 | 6 | 4 | 0 |
 | [Roleplay/Rule](module-map/Roleplay/Rule.md) | 67 | 6 | 2 | 15 | 37 | 3 | 31 | 32 | 4 |
 | [Roleplay/RuleSpace](module-map/Roleplay/RuleSpace.md) | 8 | 0 | 0 | 8 | 0 | 0 | 6 | 3 | 0 |
 | [Roleplay/Scene](module-map/Roleplay/Scene.md) | 12 | 0 | 2 | 0 | 10 | 0 | 10 | 11 | 4 |
 | [Versioning/Space](module-map/Versioning/Space.md) | 2 | 0 | 0 | 0 | 2 | 0 | 2 | 0 | 0 |
-| — | 168 | 8 | 5 | 7 | 34 | 48 | 33 | 39 | 25 |
+| — | 177 | 8 | 6 | 7 | 41 | 49 | 41 | 47 | 33 |
 
 ## Реализация: где есть PHP и где только мок
 
@@ -86,10 +86,8 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 - **Статус прозой, но не распознан** (22, `docs/tr`): [TR.md](TR.md), [architecture.md](architecture.md), [auth-system.md](auth-system.md), [character-system.md](character-system.md), [chat-system.md](chat-system.md), [combat-layers-prerequisite.md](combat-layers-prerequisite.md), [contract-status.md](contract-status.md), [cross-domain.md](cross-domain.md), и ещё 14.
 - Полный список: `show.php --unrecognized --zone=tr --limit=0`.
 - **Планы без строки статуса** (0): нет.
-- **Битые ссылки** (5):
+- **Битые ссылки** (3):
 - `docs/review/tr-code-reconciliation-2026-08.md` -> `tr-audit-2026-08.md` — исключение: снимок 2026-08-30: ссылается на документ аудита, который в репозиторий не попал
-- `docs/tr/groghar-concept.md` -> `../rule/race/draconic/groghaar/[AI]%20Дракониды/AI.html` — **не в исключениях**
-- `docs/tr/groghar-concept.md` -> `../rule/race/draconic/groghaar/[AI]%20Дракониды/AI.md` — **не в исключениях**
 - `docs/tr/smarttable-plan-01-connection.md` -> `../../.cursor/plans` — исключение: внешний каталог планировщика, в репозитории его нет
 - `docs/tr/spell-roadmap.md` -> `spell-plan-10-backend.md` — исключение: документ запланирован (веха M10, статус TODO), ещё не написан
 

@@ -20,12 +20,14 @@ final class GameActionDebtStep
      *
      * @param GameActionPorts $ports Порты команды.
      * @param GameActionValue $value Значения строк.
+     * @param GameConcomitantActions $concomitant Сопутствующие действия.
      *
      * @return void
      */
     public function __construct(
         private readonly GameActionPorts $ports,
         private readonly GameActionValue $value,
+        private readonly GameConcomitantActions $concomitant,
     ) {
     }
 
@@ -216,6 +218,14 @@ final class GameActionDebtStep
             $input['expectedSheet'],
             $planned['spends'],
         );
+        $sheetVersion = $this->concomitant->credit(
+            $game,
+            $battle,
+            (string) $input['actor']['type'],
+            (int) $input['actor']['id'],
+            $this->value->spentOf($planned['spends']),
+            $sheetVersion,
+        )['sheetVersion'];
         $debtMap = $battle->getActionDebt();
         $debtMap[$debtKey] = $planned['slot'];
         $saved = $this->ports->battles->replaceTracked(

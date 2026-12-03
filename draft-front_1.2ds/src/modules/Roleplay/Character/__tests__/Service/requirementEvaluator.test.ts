@@ -443,4 +443,16 @@ describe('RequirementEvaluator.unmetAbilities', () => {
 
     expect(evaluator.unmetAbilities(requirements, namedSnapshot)).toEqual([]);
   });
+
+  it('state_absent: выполнено, когда состояние не активно', () => {
+    const withStates: CharacterSnapshot = {
+      ...snapshot,
+      activeStateCodes: new Set(['lineage-cooldown']),
+    };
+    const requirement: Requirement = { type: 'state_absent', state_code: 'lineage-cooldown' };
+
+    expect(evaluator.evaluate(requirement, snapshot)).toBe(true);
+    expect(evaluator.evaluate(requirement, withStates)).toBe(false);
+    expect(evaluator.firstFailure([requirement], withStates)).toBe('состояние «lineage-cooldown» активно');
+  });
 });

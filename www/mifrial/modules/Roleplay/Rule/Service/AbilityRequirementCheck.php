@@ -19,6 +19,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\MinWeaponMasteryRequireme
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\MinWeaponMasteryValueRequirement;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\OrRequirement;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\ResourceLimitRequirement;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\StateAbsentRequirement;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 use Mifrial\Roleplay\Rule\Value\RequirementValues;
 
@@ -74,6 +75,11 @@ final class AbilityRequirementCheck
                 $values,
             ),
             $requirement instanceof ResourceLimitRequirement => $this->resourcePasses($requirement, $values),
+            $requirement instanceof StateAbsentRequirement => !in_array(
+                $requirement->getStateCode(),
+                $values->states->codes,
+                true,
+            ),
             default => $this->traitRequirement($requirement, $values),
         };
     }

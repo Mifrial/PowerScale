@@ -43,6 +43,7 @@ final class GameActionDeclare
      * @param GameStrikeRules $rules Срез.
      * @param GameActionManeuver $maneuver Манёвр после удара.
      * @param GameSceneMovementAction $movement Движение по правилам.
+     * @param GameConcomitantActions $concomitant Сопутствующие действия.
      *
      * @return void
      */
@@ -59,6 +60,7 @@ final class GameActionDeclare
         GameStrikeRules $rules,
         private readonly GameActionManeuver $maneuver,
         private readonly GameSceneMovementAction $movement,
+        private readonly GameConcomitantActions $concomitant,
     ) {
         $this->ports = new GameActionPorts(
             $gateway,
@@ -190,7 +192,7 @@ final class GameActionDeclare
         $value = new GameActionValue();
         $battle = new GameActionBattle($this->ports, $value);
         $cover = new GameActionCover($this->ports, $value, $effects, $battle);
-        $debt = new GameActionDebtStep($this->ports, $value);
+        $debt = new GameActionDebtStep($this->ports, $value, $this->concomitant);
         $outcome = new GameActionOutcome($this->ports, $battle);
 
         return [
@@ -203,6 +205,7 @@ final class GameActionDeclare
                 $outcome,
                 $this->maneuver,
                 $this->movement,
+                $this->concomitant,
             ),
             new GameActionReaction($this->ports, $input, $battle, $value, $cover, $effects),
         ];

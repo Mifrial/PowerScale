@@ -26,6 +26,7 @@ final class GameStrikeSpendAttacker
      * @param GameStrikeSpendDebt $debt Долг действия.
      * @param GameStrikeSpendToken $token Жетон атаки.
      * @param GameStrikeSpendInventory $inventory Инвентарь.
+     * @param GameConcomitantActions $concomitant Сопутствующие действия.
      *
      * @return void
      */
@@ -36,6 +37,7 @@ final class GameStrikeSpendAttacker
         private readonly GameStrikeSpendDebt $debt,
         private readonly GameStrikeSpendToken $token,
         private readonly GameStrikeSpendInventory $inventory,
+        private readonly GameConcomitantActions $concomitant,
     ) {
     }
 
@@ -85,7 +87,8 @@ final class GameStrikeSpendAttacker
         $hold = $this->debt->hold($battle, $debt['key'], $debt['planned']);
         $spends = $this->withToken($debt['planned']['spends'], $token);
         $inventory = $this->inventory->resolve($game, $choice, $choices, $kind, $id, $debt['planned']['open'] === true);
-        $this->write($game, $sheet, $spends, $inventory, $kind, $id, $snapshot, $subject);
+        $version = $this->write($game, $sheet, $spends, $inventory, $kind, $id, $snapshot, $subject);
+        $this->concomitant->credit($game, $battle, $kind, $id, (new GameActionValue())->spentOf($spends), $version);
 
         $spent = $costs['spent'];
         $open = $debt['planned']['open'] === true;
@@ -176,7 +179,7 @@ final class GameStrikeSpendAttacker
      * @param array{actualVersion: int} $snapshot Снимок.
      * @param string $subject Подлежащее сообщений об ошибке.
      *
-     * @return void
+     * @return int Версия листа после списания.
      *
      * @throws GameInvalidException Если ресурсов не хватает.
      */
@@ -189,7 +192,7 @@ final class GameStrikeSpendAttacker
         int $id,
         array $snapshot,
         string $subject,
-    ): void {
+    ): int {
         if (
             $spends !== [] && !$this->rules->spends->hasSufficientResources(
                 $game->getSpaceId(),
@@ -202,9 +205,19 @@ final class GameStrikeSpendAttacker
         }
 
         if ($spends === [] && $inventory === null) {
-            return;
+            return $snapshot['actualVersion'];
         }
 
-        $this->sheetWrites->write($game, $kind, $id, $snapshot['actualVersion'], [], null, null, $spends, $inventory);
+        return $this->sheetWrites->write(
+            $game,
+            $kind,
+            $id,
+            $snapshot['actualVersion'],
+            [],
+            null,
+            null,
+            $spends,
+            $inventory,
+        );
     }
 }

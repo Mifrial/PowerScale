@@ -11,6 +11,7 @@ use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameBattleConflictException;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityActionSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ProcessStep;
 
 /**
@@ -145,6 +146,40 @@ final class GameActionPerformSteps
         string $actionRuleCode,
     ): ?int {
         return $this->actionPointProjection($game, $actorKind, $actorId, $actionRuleCode)['after'];
+    }
+
+    /**
+     * Проверяет доступность карточки без цены: объявление сопутствующего действия.
+     *
+     * @param GameRecord $game Игра.
+     * @param string $actorKind Вид character или npc.
+     * @param int $actorId Идентификатор актора.
+     * @param string $actionRuleCode Карточка.
+     *
+     * @return AbilityActionSpec Спека.
+     *
+     * @throws GameInvalidException Если карточка недоступна.
+     * @throws GameNotFoundException Если листа или ревизии нет.
+     */
+    public function assertAvailable(
+        GameRecord $game,
+        string $actorKind,
+        int $actorId,
+        string $actionRuleCode,
+    ): AbilityActionSpec {
+        $slice = $this->ports->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
+        $spec = $this->ports->cards->assertServerPerformable($slice, $actionRuleCode);
+        $this->ports->availability->assertAvailable(
+            $game,
+            $actorKind,
+            $actorId,
+            $actionRuleCode,
+            null,
+            false,
+            false,
+        );
+
+        return $spec;
     }
 
     /**

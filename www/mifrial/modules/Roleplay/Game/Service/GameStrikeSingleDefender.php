@@ -53,7 +53,7 @@ final class GameStrikeSingleDefender
             $run->scope->viewAll,
         );
         $run->slice = $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
-        $run->row = $this->declaredSpend->spend($game, $run->slice, [$run->row])[0];
+        $run->row = $this->declaredSpend->spend($game, $run->slice, [$run->row], $run->battle)[0];
         $this->profile($run);
         $this->attack($run);
         $this->pending($run);

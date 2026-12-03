@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Rule\Dto\Spec\Item\Op;
 
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ScalarFormula;
+
 /**
  * Ветка action_strength.
  */
@@ -16,6 +18,8 @@ final class ActionStrengthOp implements ItemModifierOp
      * @param int $delta Сдвиг.
      * @param array $profiles Профили.
      * @param array $damageTypeCodes Типы урона.
+     * @param string $characteristicCode Характеристика силы действия.
+     * @param ScalarFormula|null $deltaFormula Добавка к сдвигу или null.
      *
      * @return void
      */
@@ -24,6 +28,8 @@ final class ActionStrengthOp implements ItemModifierOp
         private readonly int $delta,
         private readonly array $profiles,
         private readonly array $damageTypeCodes,
+        private readonly string $characteristicCode = 'strength',
+        private readonly ?ScalarFormula $deltaFormula = null,
     ) {
     }
 
@@ -75,5 +81,25 @@ final class ActionStrengthOp implements ItemModifierOp
     public function getDamageTypeCodes(): array
     {
         return $this->damageTypeCodes;
+    }
+
+    /**
+     * Характеристика силы действия.
+     *
+     * @return string Код.
+     */
+    public function getCharacteristicCode(): string
+    {
+        return $this->characteristicCode;
+    }
+
+    /**
+     * Добавка к сдвигу формулой.
+     *
+     * @return ScalarFormula|null Узел или null.
+     */
+    public function getDeltaFormula(): ?ScalarFormula
+    {
+        return $this->deltaFormula;
     }
 }

@@ -46,6 +46,7 @@ import { gameBattleSheetVersionService } from '@/modules/Roleplay/Game/Service/I
 import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameRealtimeEventQueue';
 import { processSessionSourceService } from '@/modules/Roleplay/Game/Service/Instance/processSessionSourceService';
 import type { GameBattleSheets } from '@/modules/Roleplay/Game/Dto/GameBattleSheets';
+import type { ConcomitantRider } from '@/modules/Roleplay/Game/Dto/ConcomitantRider';
 import type {
   CurrentHorizontalDirection,
   CurrentSpeed,
@@ -104,6 +105,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
   const statusNotice = ref<string | null>(null);
 
   const processSessionsByEntity = ref<Record<CombatEntityKey, ProcessSession>>({});
+  const concomitantByKey = ref<Record<string, ConcomitantRider[]>>({});
   const processNotice = ref<ProcessNotice | null>(null);
   let processNoticeReady = false;
 
@@ -1285,6 +1287,13 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
       notifyCompletedProcessStep(processSessionsByEntity.value, nextSessions);
       processSessionsByEntity.value = nextSessions;
     }
+    if (payload.concomitant !== undefined) {
+      const next: Record<string, ConcomitantRider[]> = {};
+      for (const [key, value] of Object.entries(payload.concomitant)) {
+        if (Array.isArray(value?.riders)) next[key] = value.riders;
+      }
+      concomitantByKey.value = next;
+    }
     if (payload.currentSpeed !== undefined) {
       const nextSpeed: Record<string, CurrentSpeed> = {};
       for (const [key, axes] of Object.entries(payload.currentSpeed)) {
@@ -2277,6 +2286,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     currentSpeedByKey,
     movementFromMap,
     processSessionsByEntity,
+    concomitantByKey,
     battleMarks,
     overlayRevision,
     battleRevision,

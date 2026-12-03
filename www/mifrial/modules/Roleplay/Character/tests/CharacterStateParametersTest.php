@@ -186,6 +186,116 @@ final class CharacterStateParametersTest extends TestCase
     }
 
     /**
+     * Коды каталога принимаются в пределах max_choices.
+     *
+     * @return void
+     */
+    public function testCodeParameterAcceptsCatalogCodes(): void
+    {
+        $sheet = $this->append(
+            [$this->lineageRule()],
+            ['states' => []],
+            [['kind' => 'putState', 'stateRuleCode' => 'lineage',
+                'parameters' => ['codes' => ['lineage-strength', 'lineage-dexterity']]]],
+        );
+
+        self::assertSame(
+            ['lineage-strength', 'lineage-dexterity'],
+            $sheet['states'][0]['parameters']['codes'],
+        );
+    }
+
+    /**
+     * Пустой выбор кодов допустим.
+     *
+     * @return void
+     */
+    public function testEmptyCodeSelectionIsAllowed(): void
+    {
+        $sheet = $this->append(
+            [$this->lineageRule()],
+            ['states' => []],
+            [['kind' => 'putState', 'stateRuleCode' => 'lineage']],
+        );
+
+        self::assertSame([], $sheet['states'][0]['parameters']['codes']);
+    }
+
+    /**
+     * Код вне каталога отклоняется.
+     *
+     * @return void
+     */
+    public function testUnknownCodeIsRejected(): void
+    {
+        $this->expectException(CharacterInvalidException::class);
+
+        $this->append(
+            [$this->lineageRule()],
+            ['states' => []],
+            [['kind' => 'putState', 'stateRuleCode' => 'lineage',
+                'parameters' => ['codes' => ['lineage-missing']]]],
+        );
+    }
+
+    /**
+     * Превышение max_choices отклоняется.
+     *
+     * @return void
+     */
+    public function testCodeOverMaxChoicesIsRejected(): void
+    {
+        $this->expectException(CharacterInvalidException::class);
+
+        $this->append(
+            [$this->lineageRule()],
+            ['states' => []],
+            [['kind' => 'putState', 'stateRuleCode' => 'lineage',
+                'parameters' => ['codes' => ['lineage-strength', 'lineage-dexterity', 'lineage-magic']]]],
+        );
+    }
+
+    /**
+     * Повтор кода отклоняется.
+     *
+     * @return void
+     */
+    public function testDuplicateCodeIsRejected(): void
+    {
+        $this->expectException(CharacterInvalidException::class);
+
+        $this->append(
+            [$this->lineageRule()],
+            ['states' => []],
+            [['kind' => 'putState', 'stateRuleCode' => 'lineage',
+                'parameters' => ['codes' => ['lineage-strength', 'lineage-strength']]]],
+        );
+    }
+
+    /**
+     * Карточка lineage: каталог из трёх кодов и code-параметр.
+     *
+     * @return CharacterResolvedRule Правило.
+     */
+    private function lineageRule(): CharacterResolvedRule
+    {
+        $catalog = [];
+        foreach (['lineage-strength', 'lineage-dexterity', 'lineage-magic'] as $effectCode) {
+            $catalog[$effectCode] = [[
+                'type' => 'characteristic_modify',
+                'characteristic_code' => 'strength',
+                'amount' => 3,
+            ]];
+        }
+
+        return $this->stateRule(
+            'lineage',
+            [['code' => 'codes', 'type' => 'code', 'max_choices' => 2, 'default' => []]],
+            ['aggregation' => 'max', 'effects_by_code' => $catalog],
+        );
+    }
+
+    /**
      * Строка состояния.
      *
      * @param string $code Код.

@@ -30,12 +30,14 @@ final class GameStrikeSpend
      *
      * @param GameStrikeRules $rules Срез и версия персонажа.
      * @param GameStrikeSheetWrites $sheetWrites Запись листа.
+     * @param GameConcomitantActions $concomitant Сопутствующие действия.
      *
      * @return void
      */
     public function __construct(
         private readonly GameStrikeRules $rules,
         GameStrikeSheetWrites $sheetWrites,
+        GameConcomitantActions $concomitant,
     ) {
         $concentration = new GameStrikeSpendConcentration();
         $this->attacker = new GameStrikeSpendAttacker(
@@ -45,6 +47,7 @@ final class GameStrikeSpend
             new GameStrikeSpendDebt(),
             new GameStrikeSpendToken($rules, $concentration),
             new GameStrikeSpendInventory($rules),
+            $concomitant,
         );
         $this->defender = new GameStrikeSpendDefender($rules, $concentration);
         $this->actionAp = new GameStrikeSpendActionAp();

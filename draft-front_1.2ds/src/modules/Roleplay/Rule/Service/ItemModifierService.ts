@@ -33,6 +33,11 @@ export interface ItemModifierApplyOptions {
    * Без него нелитеральная операция даёт `{0|0}` — вызывающий без маны передаёт ничего.
    */
   evaluateDimensional?: (value: DimensionalFormula) => DimensionalNumberValue;
+  /**
+   * Вычисление скалярной формулы операции (`delta_formula`).
+   * Без него формула даёт 0, а операция работает по статической дельте.
+   */
+  evaluateScalar?: (formula: ScalarFormula) => number;
 }
 
 /**
@@ -211,7 +216,9 @@ export class ItemModifierService {
     rule: Rule,
     options: ItemModifierApplyOptions,
   ): void {
-    const matched = operations.filter((operation) => this.operationMatches(operation, itemKeywordCodes));
+    const matched = operations
+      .filter((operation) => this.operationMatches(operation, itemKeywordCodes))
+      .map((operation) => this.withEffectiveDelta(operation, options));
     const collapsed = this.collapseOperations(matched.filter((operation) => this.isCollapsedOperation(operation)));
     const plain = matched.filter((operation) => !this.isCollapsedOperation(operation));
     const adds = plain.filter((operation) => !(operation.type === 'resistance' && operation.mode === 'remove'));
@@ -219,6 +226,21 @@ export class ItemModifierService {
     for (const operation of [...collapsed, ...adds, ...removals]) {
       this.applyScoped(spec, operation, rule, options);
     }
+  }
+
+  /**
+   * Эффективная дельта операции: статическая плюс вычисленная `delta_formula`.
+   * Считается до схлопывания, поэтому формула складывается с статической дельтой.
+   */
+  private withEffectiveDelta(
+    operation: ItemModifierOperation,
+    options: ItemModifierApplyOptions,
+  ): ItemModifierOperation {
+    if (operation.type !== 'action_strength' && operation.type !== 'durability') return operation;
+    const formulaDelta =
+      operation.delta_formula === undefined ? 0 : (options.evaluateScalar?.(operation.delta_formula) ?? 0);
+
+    return { ...operation, delta: (operation.delta ?? 0) + formulaDelta };
   }
 
   private operationMatches(operation: ItemModifierOperation, itemKeywordCodes: readonly string[]): boolean {
@@ -802,9 +824,26 @@ export class ItemModifierService {
       ) {
         continue;
       }
+      if (op.field === 'strength') {
+        this.applyActionStrengthBase(profile, op);
+
+        continue;
+      }
       const formula = op.field === 'damage' ? profile.damage.formula : profile.penetration;
       this.pushActionDelta(formula, op.delta, op.source_code ?? null);
     }
+  }
+
+  /** Сила удара профиля: сдвиг записи action_characteristics по шкале характеристик. */
+  private applyActionStrengthBase(
+    profile: WeaponProfile,
+    op: Extract<ItemModifierOperation, { type: 'action_strength' }>,
+  ): void {
+    const code = op.characteristic_code ?? 'strength';
+    const entry = profile.action_characteristics?.find((item) => item.characteristic === code);
+    if (!entry || entry.value.type !== 'dimensional') return;
+    const modified = new DimensionalNumber(entry.value).modify(op.delta, CHARACTERISTIC_BASE_RANGE).value;
+    entry.value = { type: 'dimensional', base: modified.base, size: modified.size };
   }
 
   private pushActionDelta(formula: Formula, delta: number, sourceCode: string | null): void {

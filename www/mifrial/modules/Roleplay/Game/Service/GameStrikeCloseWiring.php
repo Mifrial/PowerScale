@@ -84,6 +84,7 @@ final class GameStrikeCloseWiring
             $shared->sheets,
             $shared->sheetWrites,
             $shared->spend,
+            $shared->concomitant,
         );
         $this->targets = $this->targets();
         $this->runner = $this->runner();
@@ -255,6 +256,7 @@ final class GameStrikeCloseWiring
                 $this->choices,
                 $this->shared->repos->actions,
                 $this->shared->repos->battles,
+                $this->shared->concomitant,
             ),
             new GameStrikeSingleRound($this->rules, $this->shared->sheets, $this->resolution, $this->amounts),
             new GameStrikeSingleHits(

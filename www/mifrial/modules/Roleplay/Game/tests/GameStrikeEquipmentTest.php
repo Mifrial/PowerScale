@@ -11,7 +11,9 @@ use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Service\GameStrikeEquipment;
 use Mifrial\Roleplay\Game\Service\GameStrikeSlices;
+use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\RuleVersionRecord;
+use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -118,6 +120,34 @@ final class GameStrikeEquipmentTest extends TestCase
     }
 
     /**
+     * Модификатор с delta_formula получает характеристики из контекста.
+     *
+     * @return void
+     */
+    public function testSelectedItemUsesFormulaContextForModifierDelta(): void
+    {
+        $equipment = $this->equipment();
+        $choices = [
+            'inventory' => [['id' => 7, 'ruleCode' => 'sword', 'equipped' => true, 'modifiers' => ['magic-edge']]],
+        ];
+
+        $plain = $equipment->selectedItem(1, 1, $choices, 7, 'sword');
+        $boosted = $equipment->selectedItem(
+            1,
+            1,
+            $choices,
+            7,
+            'sword',
+            new FormulaContext(['magic-power' => new CharacteristicNumber(3, 1)]),
+        );
+
+        self::assertSame(4, $plain->getWeapon()?->getDurability()?->getBase());
+        self::assertSame(0, $plain->getWeapon()?->getDurability()?->getSize());
+        self::assertSame(5, $boosted->getWeapon()?->getDurability()?->getBase());
+        self::assertSame(0, $boosted->getWeapon()?->getDurability()?->getSize());
+    }
+
+    /**
      * Собирает снаряжение поверх одного среза.
      *
      * @return GameStrikeEquipment Снаряжение.
@@ -152,10 +182,11 @@ final class GameStrikeEquipmentTest extends TestCase
             1,
             'world',
             [
-                $this->resolved($this->item(7, 'sword', ['min' => 1, 'max' => 2], false)),
+                $this->resolved($this->item(7, 'sword', ['min' => 1, 'max' => 2], false), ['weapon']),
                 $this->resolved($this->item(8, 'claws', ['min' => 0, 'max' => 0], true), ['weapon', 'hand-unarmed']),
                 $this->resolved($this->nodulesAbility()),
                 $this->resolved($this->nodulesModifier()),
+                $this->resolved($this->magicEdgeModifier()),
             ],
             [],
         );
@@ -187,6 +218,7 @@ final class GameStrikeEquipmentTest extends TestCase
                 'occupy_hands' => $hands,
                 'weapon' => [
                     'min_strength' => ['base' => 3, 'size' => 0],
+                    'durability' => ['base' => 4, 'size' => 0],
                     'weapon_profiles' => [[
                         'type' => 'strike',
                         'extra_hands' => 1,
@@ -282,6 +314,48 @@ final class GameStrikeEquipmentTest extends TestCase
                     ['type' => 'min_strength', 'when' => $when, 'delta' => 2, 'source_code' => 'perfection'],
                     ['type' => 'block', 'when' => $when, 'add' => 5, 'source_code' => 'perfection'],
                 ],
+            ],
+            [],
+            [],
+            'needs_work',
+            '',
+            DateTime::now(),
+        );
+    }
+
+    /**
+     * Модификатор Магической кромки: прочность от размера характеристики.
+     *
+     * @return RuleVersionRecord Карточка.
+     */
+    private function magicEdgeModifier(): RuleVersionRecord
+    {
+        return new RuleVersionRecord(
+            22,
+            22,
+            'magic-edge',
+            true,
+            'item_modifier',
+            'Магическая кромка',
+            '',
+            [
+                'price' => [
+                    'add_gm' => null,
+                    'factor' => null,
+                    'by_keyword' => null,
+                    'min_final_gm' => null,
+                    'add_gm_per_100g' => null,
+                ],
+                'applies' => [],
+                'effects' => [['text' => 'Магическая кромка.']],
+                'type_code' => 'magic',
+                'operations' => [[
+                    'type' => 'durability',
+                    'delta_formula' => [
+                        'type' => 'characteristic_size',
+                        'characteristic_code' => 'magic-power',
+                    ],
+                ]],
             ],
             [],
             [],

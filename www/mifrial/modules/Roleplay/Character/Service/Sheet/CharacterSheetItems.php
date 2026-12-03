@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Character\Service\Sheet;
 
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
+use Mifrial\Roleplay\Character\Service\CharacterSheetFormulaContext;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterItemRecorded;
+use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemStorage;
 
@@ -50,7 +52,13 @@ final class CharacterSheetItems
         array $sheet,
         array $choices,
     ): array {
-        $items = $this->items($slice, $sheet, $choices, is_array($sheet['items'] ?? null) ? $sheet['items'] : []);
+        $items = $this->items(
+            $slice,
+            $sheet,
+            $choices,
+            is_array($sheet['items'] ?? null) ? $sheet['items'] : [],
+            (new CharacterSheetFormulaContext())->optional($sheet),
+        );
         if ($items === []) {
             unset($sheet['items']);
 
@@ -69,11 +77,17 @@ final class CharacterSheetItems
      * @param array<string, mixed> $sheet Лист.
      * @param array<string, mixed> $choices Документ choices.
      * @param array<string, mixed> $previous Предыдущий `sheet.items`.
+     * @param FormulaContext|null $context Контекст характеристик листа или null.
      *
      * @return array<string, array<string, mixed>> Ключ → строка.
      */
-    private function items(CharacterRuleSlice $slice, array $sheet, array $choices, array $previous): array
-    {
+    private function items(
+        CharacterRuleSlice $slice,
+        array $sheet,
+        array $choices,
+        array $previous,
+        ?FormulaContext $context = null,
+    ): array {
         $abilities = $this->abilities($choices, $sheet);
         $raceCode = is_string($choices['raceCode'] ?? null) ? $choices['raceCode'] : null;
         $items = [];
@@ -94,6 +108,7 @@ final class CharacterSheetItems
                 $abilities,
                 $ruleCode,
                 $this->modifierCodes($row['modifiers'] ?? null),
+                $context,
             );
             if ($spec === null) {
                 continue;
@@ -102,7 +117,7 @@ final class CharacterSheetItems
             $storage = $spec->getStorage();
             $key = 'inventory:' . $id;
             if ($storage !== null) {
-                $item = $this->storageRow($slice, $spec, $storage, $row, $previous[$key] ?? null, $key);
+                $item = $this->storageRow($slice, $storage, $row, $previous[$key] ?? null, $key);
                 if ($item !== null) {
                     $items[$key] = $item;
                 }
@@ -124,7 +139,6 @@ final class CharacterSheetItems
      * Строка предмета с блоком хранилища.
      *
      * @param CharacterRuleSlice $slice Срез.
-     * @param ItemSpec $spec Эффективный предмет.
      * @param ItemStorage $storage Блок.
      * @param array<string, mixed> $row Строка инвентаря.
      * @param mixed $previous Предыдущая строка листа.
@@ -134,7 +148,6 @@ final class CharacterSheetItems
      */
     private function storageRow(
         CharacterRuleSlice $slice,
-        ItemSpec $spec,
         ItemStorage $storage,
         array $row,
         mixed $previous,

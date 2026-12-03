@@ -149,6 +149,7 @@ final class GameActionOutcome
             'rolls' => $applied['performed']['rolls'] ?? [],
             'strikeManeuver' => $applied['performed']['strikeManeuver'] ?? null,
             'movement' => $applied['movement'] ?? null,
+            'concomitant' => $applied['concomitant'] ?? null,
             'opened' => true,
         ];
     }

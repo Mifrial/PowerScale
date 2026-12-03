@@ -16,6 +16,7 @@ import type {
 import type { GamePhpOpenStrike } from '@/modules/Roleplay/Game/Dto/GamePhpOpenStrike';
 import type { GamePhpManeuver } from '@/modules/Roleplay/Game/Dto/GamePhpManeuver';
 import type { GamePhpOpenWideStrike } from '@/modules/Roleplay/Game/Dto/GamePhpOpenWideStrike';
+import type { ConcomitantRider } from '@/modules/Roleplay/Game/Dto/ConcomitantRider';
 import type { GamePhpSpellCastPayload } from '@/modules/Roleplay/Game/Dto/GamePhpSpellCastPayload';
 import type { CheckOffer } from '@/modules/Roleplay/Game/Dto/CheckOffer';
 import type { ReactionOffer } from '@/modules/Roleplay/Game/Dto/ReactionOffer';
@@ -69,6 +70,8 @@ export interface GameCombatPanelModel {
   /** Проверяемая сцена: движение идёт с карты, карточки движения скрыты. */
   movementFromMap: boolean;
   processSessionsByEntity: Record<CombatEntityKey, ProcessSession>;
+  /** Живые сопутствующие действия участников боя. */
+  concomitantByKey: Record<string, ConcomitantRider[]>;
   battleMarks: GamePhpBattleMark[];
   overlayRevision: number;
   battleRevision: number;

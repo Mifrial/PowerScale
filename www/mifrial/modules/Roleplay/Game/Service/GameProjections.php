@@ -27,6 +27,7 @@ final class GameProjections implements IGameProjections
      * @param GameNpcProjection $npcs Листы NPC.
      * @param GameBattleProjection $battles Бой и процессы.
      * @param GameWideStrikeProjection $wideStrikes Широкий удар.
+     * @param GameConcomitantProjection $concomitants Сопутствующие действия.
      *
      * @return void
      */
@@ -37,6 +38,7 @@ final class GameProjections implements IGameProjections
         private readonly GameNpcProjection $npcs,
         private readonly GameBattleProjection $battles,
         private readonly GameWideStrikeProjection $wideStrikes,
+        private readonly GameConcomitantProjection $concomitants,
     ) {
     }
 
@@ -113,7 +115,31 @@ final class GameProjections implements IGameProjections
             + $collected
             + $this->battles->processes($game, $battleId)
             + ['currentSpeed' => $this->battles->currentSpeeds($battleId)]
+            + ['concomitant' => $this->concomitants->of($game, $battleId, $this->sheetIndex($collected['sheets']))]
             + ['openWideStrike' => $this->wideStrikes->of($game, $actorUserId, $editAll, $battleId)];
+    }
+
+    /**
+     * Индекс листов боя по ключам `kind:id`.
+     *
+     * @param list<array<string, mixed>> $sheets Листы.
+     *
+     * @return array<string, array<string, mixed>> Индекс.
+     */
+    private function sheetIndex(array $sheets): array
+    {
+        $index = [];
+        foreach ($sheets as $sheet) {
+            $type = is_string($sheet['type'] ?? null) ? $sheet['type'] : '';
+            $id = is_int($sheet['id'] ?? null) ? $sheet['id'] : 0;
+            if ($type === '' || $id < 1) {
+                continue;
+            }
+
+            $index[$type . ':' . $id] = $sheet;
+        }
+
+        return $index;
     }
 
     /**

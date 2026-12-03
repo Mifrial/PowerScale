@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { ruleCatalog } from '@/modules/Roleplay/Rule/Mock/mockRules';
 import { mockRuleImport } from '@/modules/Roleplay/Rule/Mock/mockRuleImport';
+import { keywords as mockKeywords } from '@/modules/Roleplay/Keyword/Mock/mockKeywords';
+import { ruleValidationService } from '@/modules/Roleplay/Rule/Service/Instance/ruleValidationService';
 import type { AbilitySpecBase } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpecBase';
 import type { Grant } from '@/modules/Roleplay/Rule/Dto/Ability/Grant';
 
@@ -420,8 +422,8 @@ describe('mockRuleImport (S11, Личность)', () => {
     expect(ageSpec?.ages[8]).toMatchObject({ name: 'Старый', ol: 7, featureLimit: 4 });
   });
 
-  it('виды несут таблицу лет (age_years) для всех четырёх видов', () => {
-    for (const code of ['human', 'elves', 'dwarves', 'orcs']) {
+  it('виды несут таблицу лет (age_years); у драконидов она на корне и наследуется', () => {
+    for (const code of ['human', 'elves', 'dwarves', 'orcs', 'draconids']) {
       const rule = byCode.get(code);
       const spec = rule?.spec as { age_years?: { age: string; ageStart: number; ageEnd: number }[] } | undefined;
       expect(spec?.age_years?.length, code).toBeGreaterThan(0);
@@ -495,5 +497,140 @@ describe('mockRuleImport (S11, Личность)', () => {
 
     const poisoning = byCode.get('poisoning')?.spec as { parameters?: { code: string }[] } | undefined;
     expect(poisoning?.parameters?.some((parameter) => parameter.code === 'delay')).toBe(true);
+  });
+});
+
+describe('mockRuleImport (G1b, тело драконидов)', () => {
+  const grantsOf = (code: string): Grant[] => abilitySpec(code)?.grants?.[0]?.grants ?? [];
+
+  it('13 карточек тела: trait, 1 ОС (кроме параметрической), расовые', () => {
+    const codes = [
+      'natural-maw',
+      'natural-horns',
+      'natural-claws',
+      'natural-tail',
+      'natural-wings',
+      'fire-resistance',
+      'dragon-visage',
+      'hidden-claws',
+      'dragon-maw',
+      'sharp-claws',
+      'piercing-horns',
+      'flexible-scales',
+      'perfect-attention',
+    ];
+    for (const code of codes) {
+      const rule = byCode.get(code);
+      expect(rule, code).toBeDefined();
+      expect(rule!.type, code).toBe('ability');
+      expect((rule!.spec as { type?: string } | undefined)?.type, code).toBe('trait');
+    }
+    expect(abilitySpec('natural-maw')?.zones.os).toEqual({ kind: 'array', levels_cost: [1] });
+    expect(abilitySpec('perfect-attention')?.zones.os).toEqual({
+      kind: 'parameter',
+      parameter_code: 'x',
+      per_unit: 1,
+    });
+  });
+
+  it('черты-выдачи грантят врождённые предметы; когти и крылья — по два', () => {
+    expect(grantsOf('natural-maw')).toEqual([{ type: 'item', item_code: 'maw', quantity: 1 }]);
+    expect(grantsOf('natural-horns')).toEqual([{ type: 'item', item_code: 'horns', quantity: 1 }]);
+    expect(grantsOf('natural-tail')).toEqual([{ type: 'item', item_code: 'tail', quantity: 1 }]);
+    expect(grantsOf('natural-claws')).toEqual([{ type: 'item', item_code: 'claws', quantity: 2 }]);
+    expect(grantsOf('natural-wings')).toEqual([{ type: 'item', item_code: 'wing', quantity: 2 }]);
+    expect(grantsOf('flexible-scales')).toEqual([{ type: 'item', item_code: 'scales', quantity: 1 }]);
+  });
+
+  it('сопротивление огню, пасть, когти и рога дают обещанные гранты', () => {
+    expect(grantsOf('fire-resistance')).toEqual([
+      {
+        type: 'resistance',
+        damage_type_code: 'fire',
+        value: { base: 5, size: 0 },
+        source_code: 'innate',
+        permanent: true,
+      },
+    ]);
+    expect(grantsOf('dragon-maw')).toEqual([
+      { type: 'item_modification', item_code: 'maw', modifier_code: 'dragon-maw-strength' },
+    ]);
+    expect(grantsOf('sharp-claws')).toEqual([
+      { type: 'item_modification', item_code: 'claws', modifier_code: 'sharp-claws-penetration' },
+    ]);
+    expect(grantsOf('piercing-horns')).toEqual([
+      { type: 'item_modification', item_code: 'horns', modifier_code: 'piercing-horns-penetration' },
+    ]);
+  });
+
+  it('Совершенная Внимательность X: параметр 1..6 и модификатор Внимательности', () => {
+    const parameters = abilitySpec('perfect-attention')?.parameters ?? [];
+    expect(parameters).toEqual([
+      { code: 'x', label: 'X', kind: 'scalar', resolution: 'purchase', default: 1, min: 1, max: 6 },
+    ]);
+    expect(grantsOf('perfect-attention')).toEqual([
+      {
+        type: 'characteristic_modify',
+        characteristic_code: 'attention',
+        amount: { type: 'parameter', parameter_code: 'x', per_unit: 1 },
+        source_code: 'innate',
+        permanent: true,
+      },
+    ]);
+  });
+
+  it('Чешуя и её источник: предмет со слоем защиты и правило source', () => {
+    const scales = byCode.get('scales');
+    const source = byCode.get('scales-source');
+    expect(scales?.type).toBe('item');
+    expect(source?.type).toBe('source');
+    expect(scales?.spec).toMatchObject({
+      innate: true,
+      cost_gm: null,
+      inventory_visible: false,
+      armor: {
+        defense_slots: [{ defense: { base: 1, size: 0 }, durability: 10, source_code: 'scales-source' }],
+      },
+    });
+  });
+
+  it('ссылки карточек G1b резолвятся', () => {
+    const codes = [
+      'natural-maw',
+      'natural-horns',
+      'natural-claws',
+      'natural-tail',
+      'natural-wings',
+      'fire-resistance',
+      'dragon-visage',
+      'hidden-claws',
+      'dragon-maw',
+      'sharp-claws',
+      'piercing-horns',
+      'flexible-scales',
+      'perfect-attention',
+      'dragon-maw-strength',
+      'sharp-claws-penetration',
+      'piercing-horns-penetration',
+      'maw',
+      'horns',
+      'claws',
+      'tail',
+      'wing',
+      'scales',
+      'scales-source',
+      'attention',
+      'strength',
+      'fire',
+      'innate',
+      'racial',
+      'os',
+      'cutting',
+      'piercing',
+      'blunt',
+    ];
+    const pool = ruleCatalog.filter((rule) => codes.includes(rule.code));
+
+    expect(ruleValidationService.validateRuleReferences(pool, mockKeywords)).toEqual([]);
   });
 });

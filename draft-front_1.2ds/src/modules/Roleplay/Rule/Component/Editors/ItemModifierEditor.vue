@@ -20,6 +20,8 @@ const props = defineProps<{
   typeOptions: { title: string; value: string }[];
   /** id → код признака (для селекторов специфики — спека хранит коды). */
   keywordCodeById: Map<number, string>;
+  /** Характеристики пространства для размерных формул операций. */
+  characteristics?: { code: string; name: string }[];
 }>();
 
 const emit = defineEmits<{
@@ -247,6 +249,7 @@ function updateOperations(operations: ItemModifierOperation[]): void {
             <ItemModifierOpsEditor
               :model-value="draft.operations ?? []"
               :keyword-options="codeOptions"
+              :characteristics="characteristics ?? []"
               @update:model-value="updateOperations"
             />
           </v-expansion-panel-text>

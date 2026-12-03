@@ -216,6 +216,7 @@ provide(CONCENTRATION_TOKEN_ASK_INJECT_KEY, (input) => tokenAsk.askTokenSpend(in
     :runtime-projection="props.model.cardKey ? (props.model.runtimeByKey[props.model.cardKey] ?? null) : null"
     :live-version="props.model.cardKey ? (props.model.liveSheetByKey[props.model.cardKey] ?? null) : null"
     :battle-marks="props.model.battleMarks"
+    :concomitant-riders="props.model.cardKey ? (props.model.concomitantByKey[props.model.cardKey] ?? []) : []"
     @update:open="props.actions.onCloseCard()"
     @toggle-quick-roll="props.actions.toggleQuickRoll"
     @overlay-changed="props.actions.onOverlayChanged"

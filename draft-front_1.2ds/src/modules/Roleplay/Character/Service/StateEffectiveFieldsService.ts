@@ -22,6 +22,7 @@ import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpe
 import type { Grant } from '@/modules/Roleplay/Rule/Dto/Ability/Grant';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
+import { activeStateEffects } from '@/modules/Roleplay/Character/Utils/State/activeStateEffects';
 
 /** Модификаторы по цели и полю. */
 type ModifierGroups = Map<string, Map<StateModifyTarget, StateFieldSource[]>>;
@@ -188,7 +189,7 @@ export class StateEffectiveFieldsService {
       if (!group || suppressed.has(code)) continue;
       for (const row of this.effectiveRowsOf(group)) {
         const units = typeof row.value === 'number' ? row.value : 1;
-        for (const effect of group.spec.effects ?? []) {
+        for (const effect of activeStateEffects(group.spec, row.parameters ?? {})) {
           if (effect.type !== 'state_modify') continue;
           if (effect.per_unit === true && units === 0) continue;
           sources.push({ modify: effect, row, units, parameters: {} });

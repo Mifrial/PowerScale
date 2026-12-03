@@ -112,9 +112,21 @@ export class ActionEffectLabelService {
       return `прошлый удар: ${hits}`;
     }
     if (effect.type === 'apply_state') {
-      return typeof effect.amount === 'number'
-        ? `накладывает состояние «${effect.state_code}» (${effect.amount})`
-        : `накладывает состояние «${effect.state_code}»`;
+      const base =
+        typeof effect.amount === 'number'
+          ? `накладывает состояние «${effect.state_code}» (${effect.amount})`
+          : `накладывает состояние «${effect.state_code}»`;
+      const details: string[] = [];
+      const parameters = Object.entries(effect.parameter_map ?? {});
+      if (parameters.length > 0) {
+        details.push(`параметры: ${parameters.map(([key, value]) => `${key} ← ${value}`).join(', ')}`);
+      }
+      const choices = Object.entries(effect.choices ?? {});
+      if (choices.length > 0) {
+        details.push(`выбор: ${choices.map(([key, value]) => `${key} (потолок ${value})`).join(', ')}`);
+      }
+
+      return details.length > 0 ? `${base} (${details.join('; ')})` : base;
     }
     if (effect.type === 'action_modifier') {
       const check = effect.check

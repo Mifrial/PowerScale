@@ -32,21 +32,34 @@ export class RacialInnateGearService {
     return result;
   }
 
-  /** Item codes managed by the body plan or any species/race automatic ability — reconcile prunes them. */
-  managedRacialItemCodes(rules: Rule[]): Set<string> {
+  /**
+   * Item codes managed by the body plan or the automatic abilities of this race lineage — reconcile prunes them.
+   * Без расы берём все автоматические гранты каталога: при смене/сбросе расы прежнее врождённое тело убирается.
+   */
+  managedRacialItemCodes(rules: Rule[], raceRuleCode: string | null = null): Set<string> {
     const codes = this.bodyPlan.managedItemCodes(rules);
-    for (const rule of rules) {
-      if (rule.type !== 'race' && rule.type !== 'species') continue;
-      const spec = rule.spec as { abilities?: RaceAbilityRef[] } | undefined;
-      for (const ref of spec?.abilities ?? []) {
-        if (!ref.automatic) continue;
-        for (const grant of this.itemGrantsOf(ref.ability_code, rules)) {
-          codes.add(grant.item_code);
-        }
+    const refs = raceRuleCode === null ? this.allAutomaticRefs(rules) : this.racialAutomaticRefs(raceRuleCode, rules);
+    for (const ref of refs) {
+      for (const grant of this.itemGrantsOf(ref.ability_code, rules)) {
+        codes.add(grant.item_code);
       }
     }
 
     return codes;
+  }
+
+  /** Автоматические ссылки всех видов/рас — для сброса расы без известной линии. */
+  private allAutomaticRefs(rules: Rule[]): RaceAbilityRef[] {
+    const refs: RaceAbilityRef[] = [];
+    for (const rule of rules) {
+      if (rule.type !== 'race' && rule.type !== 'species') continue;
+      const spec = rule.spec as { abilities?: RaceAbilityRef[] } | undefined;
+      for (const ref of spec?.abilities ?? []) {
+        if (ref.automatic) refs.push(ref);
+      }
+    }
+
+    return refs;
   }
 
   /**
@@ -55,7 +68,7 @@ export class RacialInnateGearService {
    */
   applyRacialInnateGear<T extends RacialInnateGearSheet>(sheet: T, rules: Rule[]): T {
     const grants = this.racialItemGrants(sheet.raceRuleCode, rules);
-    const managed = this.managedRacialItemCodes(rules);
+    const managed = this.managedRacialItemCodes(rules, sheet.raceRuleCode);
     const byCode = new Map(rules.map((rule) => [rule.code, rule]));
     const plan = this.bodyPlan.resolve(sheet.raceRuleCode, rules);
     const planDonor = plan.donor;

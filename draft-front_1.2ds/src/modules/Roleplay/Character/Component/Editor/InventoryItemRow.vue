@@ -421,6 +421,7 @@ const open = computed({
           <div class="profile-cell">Урон</div>
           <div class="profile-cell">Пробитие</div>
           <div class="profile-cell">Точность</div>
+          <div class="profile-cell">Сила удара</div>
           <div class="profile-cell">Дальность / Дальнобойность</div>
           <div class="profile-cell">Польза уклонения</div>
         </div>
@@ -440,6 +441,12 @@ const open = computed({
           </div>
           <div class="profile-cell">
             <span class="font-weight-medium">{{ profile.accuracyLabel }}</span>
+          </div>
+          <div class="profile-cell">
+            <span v-if="profile.actionCharacteristicsLabel.length" class="font-weight-medium">
+              {{ profile.actionCharacteristicsLabel.join(', ') }}
+            </span>
+            <span v-else class="profile-cell__formula">—</span>
           </div>
           <div class="profile-cell">
             <span class="font-weight-medium">{{ profile.distanceLabel }}</span>
@@ -630,11 +637,12 @@ const open = computed({
   white-space: nowrap;
 }
 
-/* Строка профиля и шапка — колонки с вертикальными границами (тип | урон | пробитие | точность | дальность). */
+/* Строка профиля и шапка — колонки с вертикальными границами
+   (тип | урон | пробитие | точность | сила удара | дальность). */
 .profile-line,
 .profile-header {
   display: grid;
-  grid-template-columns: 56px repeat(5, minmax(0, 1fr));
+  grid-template-columns: 56px repeat(6, minmax(0, 1fr));
   font-size: 12px;
 }
 

@@ -39,6 +39,35 @@ final class CharacterSheetFormulaContext
     }
 
     /**
+     * Контекст из возможно неполного листа: null, пока характеристик или
+     * уровней способностей в документе нет.
+     *
+     * Нужен путям, где лист ещё собирается: пустой контекст там дал бы ноль
+     * вместо ожидаемого значения и скрыл бы порядок расчёта.
+     *
+     * @param array<string, mixed> $sheet Снимок листа.
+     * @param array<string, int> $parameters Параметры формул.
+     *
+     * @return FormulaContext|null Контекст или null.
+     */
+    public function optional(array $sheet, array $parameters = []): ?FormulaContext
+    {
+        if (!is_array($sheet['abilityLevels'] ?? null)) {
+            return null;
+        }
+
+        if (!array_key_exists('characteristics', $sheet) && !is_array($sheet['characteristicPurchases'] ?? null)) {
+            return null;
+        }
+
+        try {
+            return $this->build($sheet, $parameters);
+        } catch (CharacterInvalidException) {
+            return null;
+        }
+    }
+
+    /**
      * Контекст без строк состояний: характеристики и уровни листа.
      *
      * @param array<string, mixed> $sheet Снимок листа.

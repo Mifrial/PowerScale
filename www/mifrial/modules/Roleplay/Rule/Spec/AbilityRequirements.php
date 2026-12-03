@@ -19,6 +19,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\MinWeaponMasteryRequireme
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\MinWeaponMasteryValueRequirement;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\OrRequirement;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\ResourceLimitRequirement;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\StateAbsentRequirement;
 use Mifrial\Roleplay\Rule\Exception\RuleSpecShapeException;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
@@ -112,6 +113,7 @@ final class AbilityRequirements
                 SpecShape::stringList($row, 'exclude_keyword_codes'),
             ),
             'has_keyword' => new HasKeywordRequirement(SpecShape::string($row, 'keyword_code')),
+            'state_absent' => new StateAbsentRequirement(SpecShape::string($row, 'state_code')),
             'has_knowledge' => new HasKnowledgeRequirement(
                 SpecShape::string($row, 'field_code'),
                 SpecShape::optionalInt($row, 'min_level'),

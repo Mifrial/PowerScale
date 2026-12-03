@@ -16,6 +16,7 @@ const props = defineProps<{
   keywords: KeywordRef[];
   abilityKeywords: KeywordRef[];
   magicPaths?: { code: string; name: string }[];
+  states?: { code: string; name: string }[];
 }>();
 
 const emit = defineEmits<{
@@ -71,6 +72,7 @@ watch(
         :keywords="keywords"
         :ability-keywords="abilityKeywords"
         :magic-paths="magicPaths ?? []"
+        :states="states ?? []"
         removable
         @remove="removeItem(index)"
       />

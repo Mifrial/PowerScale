@@ -290,3 +290,43 @@ describe('stateRuntimeEffectsService scoped characteristic_modify', () => {
     ).toEqual({ base: 4, size: 0 });
   });
 });
+
+describe('stateRuntimeEffectsService: эффекты выбранных кодов каталога', () => {
+  function lineage(): Rule {
+    return {
+      mechanics: [],
+      id: null,
+      code: 'lineage',
+      type: 'state',
+      name: 'lineage',
+      description: '',
+      spaceId: 1,
+      createdAt: 0,
+      spec: {
+        value_type: 'flag',
+        aggregation: 'max',
+        parameters: [{ code: 'codes', type: 'code', max_choices: 2 }],
+        effects_by_code: {
+          grace: [{ type: 'check_advantage', amount: 1 }],
+          curse: [{ type: 'check_advantage', amount: -2 }],
+        },
+      },
+    };
+  }
+
+  it('выбранный код даёт check_advantage, невыбранный — нет', () => {
+    const rules = [lineage()];
+    const selected = versionOf([{ stateRuleCode: 'lineage', parameters: { codes: ['grace'] } }]);
+    const idle = versionOf([{ stateRuleCode: 'lineage', parameters: { codes: [] } }]);
+
+    expect(stateRuntimeEffectsService.checkAdvantageFromStates(selected, rules, { kind: 'hit' })).toBe(1);
+    expect(stateRuntimeEffectsService.checkAdvantageFromStates(idle, rules, { kind: 'hit' })).toBe(0);
+  });
+
+  it('выбирается только указанный код', () => {
+    const rules = [lineage()];
+    const curse = versionOf([{ stateRuleCode: 'lineage', parameters: { codes: ['curse'] } }]);
+
+    expect(stateRuntimeEffectsService.checkAdvantageFromStates(curse, rules, { kind: 'hit' })).toBe(-2);
+  });
+});

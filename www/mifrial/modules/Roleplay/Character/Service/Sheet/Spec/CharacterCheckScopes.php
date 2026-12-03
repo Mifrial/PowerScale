@@ -12,6 +12,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\State\CharacteristicModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\CheckAdvantageEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
 use Mifrial\Roleplay\Rule\Service\SourceDeltas;
+use Mifrial\Roleplay\Rule\Spec\StateEffects;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
@@ -76,7 +77,7 @@ final class CharacterCheckScopes
             }
 
             $magnitude = StateEffectiveFields::magnitude($row);
-            foreach ($spec->getEffects() as $effect) {
+            foreach (StateEffects::active($spec, $row['parameters'] ?? []) as $effect) {
                 if (
                     !$effect instanceof CheckAdvantageEffect
                     || !$this->matches($slice, $effect, $checkCode, $characteristicCode, $hit)
@@ -141,7 +142,7 @@ final class CharacterCheckScopes
             }
 
             $magnitude = StateEffectiveFields::magnitude($row);
-            foreach ($spec->getEffects() as $effect) {
+            foreach (StateEffects::active($spec, $row['parameters'] ?? []) as $effect) {
                 if (
                     !$effect instanceof CharacteristicModifyEffect
                     || !$this->matchesCharacteristic($effect, $checkCode, $keywords)

@@ -62,6 +62,11 @@ export interface StateSpec {
    */
   suppressed_state_codes?: string[];
   effects?: StateEffect[];
+  /**
+   * Каталог эффектов по кодам для состояния с параметром типа `code`.
+   * Активные эффекты = `effects` + выбранные записи каталога.
+   */
+  effects_by_code?: Record<string, StateEffect[]>;
   /** Диапазон числа состояния; клампится при записи. Только для number. */
   value_min?: number | null;
   value_max?: number | null;

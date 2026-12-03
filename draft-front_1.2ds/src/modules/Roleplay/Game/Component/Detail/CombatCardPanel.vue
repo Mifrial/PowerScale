@@ -66,6 +66,8 @@ import type { CharacterCreationConfig } from '@/modules/Roleplay/Character/Dto/E
 import type { InventoryItemOverview } from '@/modules/Roleplay/Character/Dto/Overview/InventoryItemOverview';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GamePhpBattleMark } from '@/modules/Roleplay/Game/Dto/GamePhpBattleMark';
+import type { ConcomitantRider } from '@/modules/Roleplay/Game/Dto/ConcomitantRider';
+import { concomitantRiderViewService } from '@/modules/Roleplay/Game/Service/Instance/concomitantRiderViewService';
 import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
 import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
 import type { GameCombatOverlay } from '@/modules/Roleplay/Game/Dto/GameCombatOverlay';
@@ -127,6 +129,8 @@ const props = defineProps<{
   liveVersion?: CharacterVersion | null;
   /** Метки боя, действующие на участника. */
   battleMarks?: GamePhpBattleMark[];
+  /** Живые сопутствующие действия участника (G4b). */
+  concomitantRiders?: ConcomitantRider[];
 }>();
 
 const emit = defineEmits<{
@@ -368,6 +372,8 @@ const stateRows = computed(() =>
       )
     : [],
 );
+
+const concomitantRows = computed(() => concomitantRiderViewService.rows(props.concomitantRiders ?? [], props.rules));
 
 const processRows = computed(() => {
   if (!props.entityKey) return [];
@@ -1624,6 +1630,27 @@ function onSheetToggleEquipped(itemId: number): void {
               </div>
             </section>
 
+            <!-- Сопутствующие действия: живые попутчики карточки -->
+            <section v-if="concomitantRows.length > 0" class="combat-card-section">
+              <button type="button" class="combat-card-section__title" @click="toggleSection('concomitant')">
+                <v-icon size="18">{{ isSectionOpen('concomitant') ? 'mdi-chevron-down' : 'mdi-chevron-right' }}</v-icon>
+                Сопутствующие действия
+              </button>
+              <div v-show="isSectionOpen('concomitant')" class="combat-card-concomitants">
+                <div v-for="row in concomitantRows" :key="row.actionCode" class="combat-card-concomitant">
+                  <div class="combat-card-row">
+                    <span class="combat-card-row__label">{{ row.actionName }}</span>
+                    <span class="combat-card-row__value">{{ row.progressLabel }}</span>
+                  </div>
+                  <div v-if="row.codes.length > 0" class="d-flex flex-wrap ga-1">
+                    <v-chip v-for="entry in row.codes" :key="entry.code" size="x-small" variant="tonal" label>
+                      {{ entry.label }}
+                    </v-chip>
+                  </div>
+                </div>
+              </div>
+            </section>
+
             <section class="combat-card-section">
               <button type="button" class="combat-card-section__title" @click="toggleSection('processes')">
                 <v-icon size="18">{{ isSectionOpen('processes') ? 'mdi-chevron-down' : 'mdi-chevron-right' }}</v-icon>
@@ -1857,6 +1884,16 @@ function onSheetToggleEquipped(itemId: number): void {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px 8px;
+}
+.combat-card-concomitants {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.combat-card-concomitant {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .combat-card-state__entries {
   display: flex;

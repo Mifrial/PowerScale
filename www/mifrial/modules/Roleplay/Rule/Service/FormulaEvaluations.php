@@ -17,6 +17,8 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FixedNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FromScalarNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\MaxDimensionalNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\MinDimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AbilityLevelScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AddScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\CharacteristicFloorDivScalar;
@@ -588,7 +590,49 @@ final class FormulaEvaluations implements IFormulaEvaluations
             return $this->movementStep($steps, $context);
         }
 
+        if ($node instanceof MaxDimensionalNode) {
+            return $this->extremumDimensional($node->getItems(), $context, false);
+        }
+
+        if ($node instanceof MinDimensionalNode) {
+            return $this->extremumDimensional($node->getItems(), $context, true);
+        }
+
         throw new RuleInvalidException('Неизвестный узел формулы');
+    }
+
+    /**
+     * Наибольшая или наименьшая размерная формула списка.
+     *
+     * @param array<int, DimensionalFormula> $items Кандидаты.
+     * @param FormulaContext $context Значения вызывающего.
+     * @param bool $minimum true — минимум.
+     *
+     * @return DimensionalNumber Выбранная пара как есть.
+     *
+     * @throws RuleInvalidException Если список пуст или узел неизвестен.
+     */
+    private function extremumDimensional(array $items, FormulaContext $context, bool $minimum): DimensionalNumber
+    {
+        $best = null;
+        foreach ($items as $item) {
+            $value = $this->walkDimensional($item, $context);
+            if ($best === null) {
+                $best = $value;
+                continue;
+            }
+
+            $compare = $value->compare($best);
+            if ($minimum ? $compare < 0 : $compare > 0) {
+                $best = $value;
+            }
+        }
+
+        if ($best === null) {
+            throw new RuleInvalidException('Пустой список размерной формулы max/min');
+        }
+
+        return $best;
     }
 
     /**

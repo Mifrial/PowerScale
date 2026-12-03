@@ -1,12 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import { ruleCatalog } from '@/modules/Roleplay/Rule/Mock/mockRules';
 import { itemWeaponProfilesService } from '@/modules/Roleplay/Character/Service/Instance/itemWeaponProfilesService';
+import { itemModifierService } from '@/modules/Roleplay/Rule/init';
+import { CharacteristicNumber } from '@/modules/Roleplay/Rule/Value/CharacteristicNumber';
+import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
 import type { FormulaContext } from '@/modules/Roleplay/Character/Dto/FormulaContext';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import type { ItemSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemSpec';
 
 const specOf = (name: string): ItemSpec => {
-  const rule = ruleCatalog.find((r) => r.name === name);
+  const rule =
+    ruleCatalog.find((r) => r.name === name && r.type === 'item') ?? ruleCatalog.find((r) => r.name === name);
   expect(rule, name).toBeDefined();
 
   return rule!.spec as ItemSpec;
@@ -29,6 +33,18 @@ const resolveName = (code: string): string | null => {
 };
 
 describe('weaponProfileViews (панель предмета редактора)', () => {
+  it('пасть Грогхаара: «Сила удара» {3|1}, урон 5 колющего, пробитие 2', () => {
+    const [strike] = itemWeaponProfilesService.weaponProfileViews(specOf('Пасть'), context, resolveName);
+
+    expect(strike?.profileTypeLabel).toBe('Удар');
+    expect(strike?.actionCharacteristicsLabel).toEqual(['Сила 3↑']);
+    expect(strike?.damageLabel).toBe('5 колющего');
+    // [Сила−5] от {3|1} = {4|-1} = 2 — в интерфейсе та же величина в размерной нотации.
+    expect(strike?.penetrationLabel).toBe('4↓ пробития');
+    expect(strike?.accuracyLabel).toBe('3');
+    expect(strike?.dodgeBenefitLabel).toBe('-1');
+  });
+
   it('пата: два профиля удара, значения урона/пробития от текущей Силы', () => {
     const views = itemWeaponProfilesService.weaponProfileViews(specOf('Пата'), context, resolveName);
 
@@ -52,6 +68,69 @@ describe('weaponProfileViews (панель предмета редактора)'
     expect(kolyushchiy?.penetrationLabel).toBe('3 пробития');
     expect(kolyushchiy?.accuracyLabel).toBe('3');
     expect(kolyushchiy?.dodgeBenefitLabel).toBe('-4');
+  });
+
+  it('Драконья пасть поднимает Силу удара пасти: урон 7, пробитие 3', () => {
+    const modifier = ruleCatalog.find((rule) => rule.code === 'dragon-maw-strength');
+    expect(modifier).toBeDefined();
+    const { spec } = itemModifierService.applyStack(specOf('Пасть'), [modifier!], ['maw', 'weapon']);
+    const [strike] = itemWeaponProfilesService.weaponProfileViews(spec, context, resolveName);
+
+    expect(strike?.actionCharacteristicsLabel).toEqual(['Сила 5↑']);
+    // {3|1} +2 по шкале = {5|1}; урон [Сила−1] переполняется в {4|1} = 8, пробитие {3|0} = 3.
+    expect(strike?.damageLabel).toBe('4↑ колющего');
+    expect(strike?.penetrationLabel).toBe('3 пробития');
+  });
+
+  it('Драконьи крылья: урон +2, прочность +3 пункта', () => {
+    const modifier = ruleCatalog.find((rule) => rule.code === 'dragon-wings-upgrade');
+    expect(modifier).toBeDefined();
+    const base = specOf('Крыло');
+    const { spec } = itemModifierService.applyStack(base, [modifier!], ['wing', 'weapon']);
+    const deltaSum = (item: ItemSpec): number => {
+      const formula = item.weapon!.weapon_profiles[0]!.damage.formula;
+
+      return formula.type === 'actionCharacteristic'
+        ? formula.modifier.reduce((sum, entry) => sum + entry.delta, 0)
+        : 0;
+    };
+
+    expect(deltaSum(spec) - deltaSum(base)).toBe(2);
+    expect(
+      CharacteristicNumber.from(spec.weapon!.durability!).modifyDiffTo(new DimensionalNumber(base.weapon!.durability!)),
+    ).toBe(3);
+  });
+
+  it('Драконьи рога: пробитие и прочность +1 плюс размер Магии', () => {
+    const modifier = ruleCatalog.find((rule) => rule.code === 'dragon-horns-upgrade');
+    expect(modifier).toBeDefined();
+    const base = specOf('Рога');
+    const { spec } = itemModifierService.applyStack(base, [modifier!], ['horns', 'weapon'], {
+      evaluateScalar: (formula) => (formula.type === 'characteristic_size' ? 1 : 0),
+    });
+    const penetrationDelta = (item: ItemSpec): number => {
+      const formula = item.weapon!.weapon_profiles[0]!.penetration;
+
+      return formula.type === 'actionCharacteristic'
+        ? formula.modifier.reduce((sum, entry) => sum + entry.delta, 0)
+        : 0;
+    };
+
+    expect(penetrationDelta(spec) - penetrationDelta(base)).toBe(2);
+    expect(
+      CharacteristicNumber.from(spec.weapon!.durability!).modifyDiffTo(new DimensionalNumber(base.weapon!.durability!)),
+    ).toBe(2);
+  });
+
+  it('Драконий доспех: модификатор добавляет слой защиты с источником armor и надёжностью 6', () => {
+    const modifier = ruleCatalog.find((rule) => rule.code === 'dragon-armor-defense');
+    expect(modifier).toBeDefined();
+    const { spec } = itemModifierService.applyStack(specOf('Драконий доспех'), [modifier!], ['armor-item'], {
+      evaluateDimensional: (formula) => (formula.type === 'max' ? { base: 5, size: 0 } : { base: 0, size: 0 }),
+    });
+    expect(spec.armor?.defense_slots).toEqual([
+      { defense: { base: 5, size: 0 }, durability: 6, source_code: 'armor', protects_internal: false },
+    ]);
   });
 
   it('ручной арбалет: фикс. урон/пробитие (без формулы в скобках), дистанция от базы действия (3×10), дальнобойность', () => {
@@ -142,6 +221,14 @@ describe('itemParamsView (параметры предмета)', () => {
     ]);
     expect(params?.minStrengthLabel).toBeNull();
     expect(params?.blockDefenseLabel).toBeNull();
+  });
+
+  it('чешуя: врождённый слой защиты 1 с надёжностью 10 от чешуи', () => {
+    const params = itemWeaponProfilesService.itemParamsView(specOf('Чешуя'), characteristicValues, ruleCatalog);
+
+    expect(params?.weightLabel).toBeNull();
+    expect(params?.durabilityLabel).toBeNull();
+    expect(params?.defenseLines).toEqual([{ defense: '1', sourceLabel: 'чешуи', durability: 10 }]);
   });
 
   it('не-снаряжение (зелье/undefined) — null', () => {

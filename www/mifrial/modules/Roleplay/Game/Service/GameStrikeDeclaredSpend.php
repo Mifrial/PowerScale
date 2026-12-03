@@ -7,6 +7,7 @@ namespace Mifrial\Roleplay\Game\Service;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Character\Dto\ResourceSpend;
 use Mifrial\Roleplay\Character\Dto\ScalarResourceValue;
+use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Repository\GameActionRepository;
 
@@ -23,6 +24,7 @@ final class GameStrikeDeclaredSpend
      * @param GameStrikeSheets $sheets Листы.
      * @param GameStrikeSheetWrites $sheetWrites Запись листа.
      * @param GameStrikeSpend $spend Стоимость.
+     * @param GameConcomitantActions $concomitant Сопутствующие действия.
      *
      * @return void
      */
@@ -32,6 +34,7 @@ final class GameStrikeDeclaredSpend
         private readonly GameStrikeSheets $sheets,
         private readonly GameStrikeSheetWrites $sheetWrites,
         private readonly GameStrikeSpend $spend,
+        private readonly GameConcomitantActions $concomitant,
     ) {
     }
 
@@ -41,21 +44,26 @@ final class GameStrikeDeclaredSpend
      * @param GameRecord $game Игра.
      * @param CharacterRuleSlice $slice Срез.
      * @param list<array<string, mixed>> $rows Строки удара.
+     * @param GameBattleRecord|null $battle Бой для кредита ОД или null.
      *
      * @return list<array<string, mixed>> Строки после списания.
      *
      * @throws \Mifrial\Roleplay\Game\Exception\GameInvalidException Если строка битая.
      * @throws \Mifrial\Roleplay\Game\Exception\GameNotFoundException Если листа нет.
      */
-    public function spend(GameRecord $game, CharacterRuleSlice $slice, array $rows): array
-    {
+    public function spend(
+        GameRecord $game,
+        CharacterRuleSlice $slice,
+        array $rows,
+        ?GameBattleRecord $battle = null,
+    ): array {
         $turn = $this->spend->getTurnResourceCode($slice);
         if ($turn === null) {
             return $rows;
         }
 
         foreach ($rows as $index => $row) {
-            $spent = $this->row($game, $slice, $row, $turn);
+            $spent = $this->row($game, $slice, $row, $turn, $battle);
             $rows[$index] = $spent['row'];
             if ($spent['changed']) {
                 $this->answer($spent['row']);
@@ -72,17 +80,23 @@ final class GameStrikeDeclaredSpend
      * @param CharacterRuleSlice $slice Срез.
      * @param array<string, mixed> $row Строка удара.
      * @param string $turn Код ресурса хода.
+     * @param GameBattleRecord|null $battle Бой или null.
      *
      * @return array{row: array<string, mixed>, changed: bool} Строка и признак.
      *
      * @throws \Mifrial\Roleplay\Game\Exception\GameInvalidException Если строка битая.
      * @throws \Mifrial\Roleplay\Game\Exception\GameNotFoundException Если листа нет.
      */
-    private function row(GameRecord $game, CharacterRuleSlice $slice, array $row, string $turn): array
-    {
+    private function row(
+        GameRecord $game,
+        CharacterRuleSlice $slice,
+        array $row,
+        string $turn,
+        ?GameBattleRecord $battle,
+    ): array {
         $changed = false;
         foreach (['supporters', 'coverers'] as $key) {
-            $column = $this->column($game, $slice, $row, $key, $turn);
+            $column = $this->column($game, $slice, $row, $key, $turn, $battle);
             $row = $column['row'];
             $changed = $changed || $column['changed'];
         }
@@ -98,6 +112,7 @@ final class GameStrikeDeclaredSpend
      * @param array<string, mixed> $row Строка удара.
      * @param string $key Колонка.
      * @param string $turn Код ресурса хода.
+     * @param GameBattleRecord|null $battle Бой или null.
      *
      * @return array{row: array<string, mixed>, changed: bool} Строка и признак.
      *
@@ -110,11 +125,12 @@ final class GameStrikeDeclaredSpend
         array $row,
         string $key,
         string $turn,
+        ?GameBattleRecord $battle,
     ): array {
         $kept = [];
         $changed = false;
         foreach ($this->jsonRows($row, $key) as $entry) {
-            $result = $this->entry($game, $slice, $entry, $key, $turn);
+            $result = $this->entry($game, $slice, $entry, $key, $turn, $battle);
             $changed = $changed || $result['changed'];
             if ($result['keep']) {
                 $kept[] = $result['entry'];
@@ -138,6 +154,7 @@ final class GameStrikeDeclaredSpend
      * @param array<string, mixed> $entry Запись.
      * @param string $key Колонка.
      * @param string $turn Код ресурса хода.
+     * @param GameBattleRecord|null $battle Бой или null.
      *
      * @return array{entry: array<string, mixed>, keep: bool, changed: bool} Итог.
      *
@@ -150,6 +167,7 @@ final class GameStrikeDeclaredSpend
         array $entry,
         string $key,
         string $turn,
+        ?GameBattleRecord $battle,
     ): array {
         if (($entry['spent'] ?? false) === true) {
             return ['entry' => $entry, 'keep' => true, 'changed' => false];
@@ -160,7 +178,7 @@ final class GameStrikeDeclaredSpend
             return ['entry' => $entry, 'keep' => true, 'changed' => false];
         }
 
-        return $this->spendEntry($game, $slice, $entry, $key, $turn, $actor);
+        return $this->spendEntry($game, $slice, $entry, $key, $turn, $actor, $battle);
     }
 
     /**
@@ -172,6 +190,7 @@ final class GameStrikeDeclaredSpend
      * @param string $key Колонка.
      * @param string $turn Код ресурса хода.
      * @param array{type: string, id: int, expected: int} $actor Актор записи.
+     * @param GameBattleRecord|null $battle Бой или null.
      *
      * @return array{entry: array<string, mixed>, keep: bool, changed: bool} Итог.
      *
@@ -185,6 +204,7 @@ final class GameStrikeDeclaredSpend
         string $key,
         string $turn,
         array $actor,
+        ?GameBattleRecord $battle,
     ): array {
         $entry['spent'] = true;
         $amount = $this->amount($slice, $entry, $key);
@@ -198,13 +218,19 @@ final class GameStrikeDeclaredSpend
             return ['entry' => $entry, 'keep' => false, 'changed' => true];
         }
 
-        $entry['expectedSheetVersion'] = $this->sheetWrites->writeResources(
+        $version = $this->sheetWrites->writeResources(
             $game,
             $actor['type'],
             $actor['id'],
             $actor['expected'],
             $spends,
         );
+        if ($battle !== null) {
+            $credited = $this->concomitant->credit($game, $battle, $actor['type'], $actor['id'], $amount, $version);
+            $version = $credited['sheetVersion'];
+        }
+
+        $entry['expectedSheetVersion'] = $version;
 
         return ['entry' => $entry, 'keep' => true, 'changed' => true];
     }

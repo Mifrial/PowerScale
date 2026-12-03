@@ -33,6 +33,8 @@ export const mockAbilitySectionTree: AbilitySection[] = [
   { code: 'species-teron', name: 'Терон', parentCode: 'species-feador', sortOrder: 10 },
   { code: 'species-dwarves', name: 'Дворфы', parentCode: 'races', sortOrder: 30 },
   { code: 'species-orcs', name: 'Орки', parentCode: 'races', sortOrder: 40 },
+  { code: 'species-draconids', name: 'Дракониды', parentCode: 'races', sortOrder: 50 },
+  { code: 'species-groghaar', name: 'Грогхаар', parentCode: 'species-draconids', sortOrder: 10 },
   { code: 'items', name: 'Предметы', parentCode: null, sortOrder: 30, catalogRootFor: 'inventory' },
   { code: 'items-equipment', name: 'Экипировка', parentCode: 'items', sortOrder: 10 },
   { code: 'items-equipment-weapons', name: 'Оружие', parentCode: 'items-equipment', sortOrder: 10 },

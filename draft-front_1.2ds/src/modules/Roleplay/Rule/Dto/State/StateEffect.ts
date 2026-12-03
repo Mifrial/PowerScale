@@ -2,6 +2,7 @@ import type { StatePeriodicity } from '@/modules/Roleplay/Rule/Dto/State/Periodi
 import type { StateDecay } from '@/modules/Roleplay/Rule/Dto/State/StateDecay';
 import type { StateDamageSource } from '@/modules/Roleplay/Rule/Dto/State/StateDamageSource';
 import type { StateModify } from '@/modules/Roleplay/Rule/Dto/State/StateModify';
+import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 
 export type { StateDamageSource } from '@/modules/Roleplay/Rule/Dto/State/StateDamageSource';
 
@@ -76,5 +77,29 @@ export type StateEffect =
       sense_code: string;
       /** Новый статус чувства; `absent` — лишение. */
       status?: 'precise' | 'imprecise' | 'vague' | 'absent';
+    }
+  | {
+      type: 'resistance';
+      /** Тип урона, против которого действует сопротивление. */
+      damage_type_code: string;
+      value: DimensionalNumberValue;
+      /** Источник бафа: в его пределах берётся сильнейший бонус. */
+      source_code: string;
+      /** Сопротивление держит и внутренний урон. */
+      protects_internal?: boolean;
+      /** true — умножается на текущее значение состояния. */
+      per_unit?: boolean;
+    }
+  | {
+      type: 'defense';
+      value: DimensionalNumberValue;
+      /** `null` — слой не изнашивается; нет поля — умолчание движка. */
+      durability?: number | null;
+      /** Источник слоя: в его пределах берётся сильнейший бонус. */
+      source_code: string;
+      /** Слой держит и внутренний урон. */
+      protects_internal?: boolean;
+      /** true — умножается на текущее значение состояния. */
+      per_unit?: boolean;
     }
   | ({ type: 'state_modify' } & StateModify);

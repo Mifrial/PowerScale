@@ -12,6 +12,8 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CurrentMovementStepNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FixedNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\MaxDimensionalNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\MinDimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\SizeGapTimesStepNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AbilityLevelScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\CharacteristicFloorDivScalar;
@@ -24,6 +26,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ParameterScalar;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ScalarFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ToScalar;
 use Mifrial\Roleplay\Rule\Exception\RuleInvalidException;
+use Mifrial\Roleplay\Rule\Exception\RuleSpecShapeException;
 use Mifrial\Roleplay\Rule\Service\FormulaEvaluations;
 use Mifrial\Roleplay\Rule\Spec\Formulas;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
@@ -414,6 +417,68 @@ final class FormulaEvaluationTest extends TestCase
         ])->withCurrentMovementStep($step);
         $this->assertPair($run, $lighter, 1, -5, 0);
         $this->assertPair($sprint, $lighter, 2, -5, 0);
+    }
+
+    /**
+     * max выбирает больший по base × 2^size и возвращает пару как есть.
+     *
+     * @return void
+     */
+    public function testDimensionalMax(): void
+    {
+        $node = Formulas::dimensionalNode([
+            'type' => 'max',
+            'items' => [
+                ['type' => 'literal', 'value' => ['base' => 4, 'size' => -1]],
+                ['type' => 'literal', 'value' => ['base' => 3, 'size' => 0]],
+            ],
+        ]);
+
+        self::assertInstanceOf(MaxDimensionalNode::class, $node);
+        self::assertSame('max', $node->getNode());
+        $this->assertPair($node, $this->context(), 3, 0, 3);
+    }
+
+    /**
+     * min выбирает меньший по base × 2^size и сохраняет его размер.
+     *
+     * @return void
+     */
+    public function testDimensionalMin(): void
+    {
+        $node = Formulas::dimensionalNode([
+            'type' => 'min',
+            'items' => [
+                ['type' => 'literal', 'value' => ['base' => 4, 'size' => -1]],
+                ['type' => 'literal', 'value' => ['base' => 3, 'size' => 0]],
+            ],
+        ]);
+
+        self::assertInstanceOf(MinDimensionalNode::class, $node);
+        self::assertSame('min', $node->getNode());
+        $this->assertPair($node, $this->context(), 4, -1, 2);
+    }
+
+    /**
+     * Пустой список items — отказ формы для обоих узлов.
+     *
+     * @return void
+     */
+    public function testDimensionalExtremumRequiresItems(): void
+    {
+        $this->expectException(RuleSpecShapeException::class);
+        Formulas::dimensionalNode(['type' => 'max', 'items' => []]);
+    }
+
+    /**
+     * Пустой список min — тоже отказ формы.
+     *
+     * @return void
+     */
+    public function testDimensionalMinRequiresItems(): void
+    {
+        $this->expectException(RuleSpecShapeException::class);
+        Formulas::dimensionalNode(['type' => 'min', 'items' => []]);
     }
 
     /**

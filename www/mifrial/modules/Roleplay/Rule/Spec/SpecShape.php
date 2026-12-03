@@ -344,6 +344,31 @@ final class SpecShape
     }
 
     /**
+     * Карта строк: ключи и значения — непустые строки. Нет ключа — пустая карта.
+     *
+     * @param array<string|int, mixed> $document Документ.
+     * @param string $key Ключ.
+     *
+     * @return array<string, string> Карта.
+     *
+     * @throws RuleSpecShapeException Если ключ или значение не строка.
+     */
+    public static function stringMap(array|JsonObject $document, string $key): array
+    {
+        $map = self::object($document, $key) ?? [];
+        $values = [];
+        foreach ($map as $mapKey => $value) {
+            if ($mapKey === '' || !is_string($value) || $value === '') {
+                throw new RuleSpecShapeException($key);
+            }
+
+            $values[$mapKey] = $value;
+        }
+
+        return $values;
+    }
+
+    /**
      * Список целых. Нет ключа — пустой список.
      *
      * @param array<string|int, mixed> $document Документ.

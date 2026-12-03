@@ -24,6 +24,8 @@ final class CharacterCombatLayers implements ICharacterCombatLayers
 
     private readonly CharacterCombatGrantLayers $grants;
 
+    private readonly CharacterCombatStateLayers $states;
+
     /**
      * Создаёт проекцию.
      *
@@ -40,6 +42,7 @@ final class CharacterCombatLayers implements ICharacterCombatLayers
     ) {
         $this->items = new CharacterCombatItemLayers();
         $this->grants = new CharacterCombatGrantLayers($contexts, $evaluations, new CharacterRaceAbilityCodes());
+        $this->states = new CharacterCombatStateLayers();
     }
 
     /**
@@ -70,12 +73,14 @@ final class CharacterCombatLayers implements ICharacterCombatLayers
         $this->assertIds($inventory);
         $itemMana = $this->itemMana($sheet);
         $runtime = is_array($sheet['runtimeDefense'] ?? null) ? $sheet['runtimeDefense'] : [];
-        $layers = $this->items->armor($slice, $choices, $inventory, $itemMana, $runtime);
+        $context = (new CharacterSheetFormulaContext())->optional($sheet);
+        $layers = $this->items->armor($slice, $choices, $inventory, $itemMana, $runtime, $context);
         if ($blockInventoryId !== null) {
-            array_push($layers, ...$this->items->block($slice, $choices, $inventory, $blockInventoryId));
+            array_push($layers, ...$this->items->block($slice, $choices, $inventory, $blockInventoryId, $context));
         }
 
         array_push($layers, ...$this->grants->collect($slice, $sheet, $choices));
+        array_push($layers, ...$this->states->collect($slice, $sheet));
         array_push($layers, ...$this->runtimeDefense($runtime));
 
         return $layers;

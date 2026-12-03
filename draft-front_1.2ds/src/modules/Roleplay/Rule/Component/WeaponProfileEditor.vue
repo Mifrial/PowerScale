@@ -4,6 +4,8 @@ import DimensionalNumberInput from '@/modules/Core/UI/Component/Input/Dimensiona
 import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 import FormulaInput from '@/modules/Roleplay/Rule/Component/FormulaInput.vue';
 import type { DimensionalFormula } from '@/modules/Roleplay/Rule/Dto/Ability/DimensionalFormula';
+import type { Formula } from '@/modules/Roleplay/Rule/Dto/Ability/Formula';
+import type { ActionCharacteristicValue } from '@/modules/Roleplay/Rule/Dto/Item/ActionCharacteristicValue';
 import type { DistanceValue } from '@/modules/Roleplay/Rule/Dto/Item/DistanceValue';
 import type { WeaponProfile } from '@/modules/Roleplay/Rule/Dto/Item/WeaponProfile';
 
@@ -100,6 +102,40 @@ function setExtraHands(value: number | null): void {
     return;
   }
   localProfile.value.extra_hands = value;
+}
+
+/** «Сила удара»: базы действия профиля (пусто — характеристика персонажа). */
+function actionCharacteristicEntries(): ActionCharacteristicValue[] {
+  return localProfile.value.action_characteristics ?? [];
+}
+
+function setActionCharacteristic(index: number, patch: Partial<ActionCharacteristicValue>): void {
+  const entries = [...(localProfile.value.action_characteristics ?? [])];
+  entries[index] = { ...entries[index], ...patch };
+  localProfile.value.action_characteristics = entries;
+}
+
+function addActionCharacteristic(): void {
+  const entries = [...(localProfile.value.action_characteristics ?? [])];
+  entries.push({
+    characteristic: strengthCode.value,
+    value: { type: 'dimensional', base: 3, size: 0 },
+  });
+  localProfile.value.action_characteristics = entries;
+}
+
+function removeActionCharacteristic(index: number): void {
+  const entries = [...(localProfile.value.action_characteristics ?? [])];
+  entries.splice(index, 1);
+  if (entries.length === 0) delete localProfile.value.action_characteristics;
+  else localProfile.value.action_characteristics = entries;
+}
+
+/** Значение базы действия — размерное; прочие формулы редактор не предлагает. */
+function dimensionalValue(value: Formula | null): DimensionalFormula {
+  if (value && (value.type === 'dimensional' || value.type === 'fixed')) return value;
+
+  return { type: 'fixed', value: 0 };
 }
 
 watch(
@@ -273,6 +309,43 @@ watch(
         :modes="['fixed', 'actionCharacteristic', 'dimensional']"
         :action="localProfile.type"
       />
+    </v-card>
+
+    <v-card class="mt-2 pa-3" variant="outlined">
+      <v-card-title class="text-subtitle-2">Сила удара</v-card-title>
+      <div class="text-caption text-medium-emphasis mb-2">
+        Пусто — берётся характеристика персонажа; база действия переопределяет её.
+      </div>
+      <div v-for="(entry, index) in actionCharacteristicEntries()" :key="index" class="d-flex ga-2 align-start mb-2">
+        <v-autocomplete
+          :model-value="entry.characteristic"
+          :items="characteristics"
+          item-title="name"
+          item-value="code"
+          label="Характеристика"
+          density="compact"
+          hide-details
+          style="max-width: 200px"
+          @update:model-value="setActionCharacteristic(index, { characteristic: $event ?? '' })"
+        />
+        <div style="flex: 1 1 auto">
+          <FormulaInput
+            :model-value="entry.value"
+            :characteristics="characteristics"
+            :modes="['dimensional', 'fixed']"
+            :action="localProfile.type"
+            @update:model-value="setActionCharacteristic(index, { value: dimensionalValue($event) })"
+          />
+        </div>
+        <v-btn
+          icon="mdi-delete"
+          variant="text"
+          density="compact"
+          color="error"
+          @click="removeActionCharacteristic(index)"
+        />
+      </div>
+      <v-btn variant="text" size="small" prepend-icon="mdi-plus" @click="addActionCharacteristic">Добавить</v-btn>
     </v-card>
 
     <DimensionalNumberInput v-model="localProfile.accuracy" label="Точность" class="mt-2" />

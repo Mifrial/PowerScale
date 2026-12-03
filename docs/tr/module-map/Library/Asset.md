@@ -15,6 +15,7 @@
 ## Порты
 
 - `Mifrial\Library\Asset\Interface\Service\IAssetCollections`
+- `Mifrial\Library\Asset\Interface\Service\IAssetLookup`
 - `Mifrial\Library\Asset\Service\AssetHttpService`
 - `Mifrial\Library\Asset\Action\FindAssetPageAction`
 - `Mifrial\Library\Asset\Action\CreateAssetAction`
@@ -34,11 +35,12 @@
 
 - `Interface/Container/IAssetContainer.php` — Публичный контейнер модуля Library/Asset.
 - `Interface/Service/IAssetCollections.php` — Публичный порт коллекций для модулей-потребителей.
+- `Interface/Service/IAssetLookup.php` — Чтение ассетов потребителем: что за файл и какие данные он несёт.
 
 ## Зависимости
 
 - **Зависит от:** [Core/File](../Core/File.md), [Core/Image](../Core/Image.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md)
-- **От него зависят:** [Roleplay/Scene](../Roleplay/Scene.md)
+- **От него зависят:** [Roleplay/Map](../Roleplay/Map.md), [Roleplay/Scene](../Roleplay/Scene.md)
 
 ## События
 

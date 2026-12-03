@@ -20,6 +20,7 @@ const props = defineProps<{
   keywords: KeywordRef[];
   abilityKeywords: KeywordRef[];
   magicPaths?: { code: string; name: string }[];
+  states?: { code: string; name: string }[];
   removable?: boolean;
 }>();
 
@@ -189,6 +190,21 @@ function removeChild(index: number) {
         />
       </template>
 
+      <template v-else-if="inner.type === 'state_absent'">
+        <v-autocomplete
+          :model-value="inner.state_code"
+          @update:model-value="patch('state_code', $event ?? '')"
+          :items="states ?? []"
+          item-title="name"
+          item-value="code"
+          label="Состояние"
+          density="compact"
+          hide-details
+          clearable
+          class="flex-grow-1"
+        />
+      </template>
+
       <template v-else-if="inner.type === 'min_weapon_mastery'">
         <v-autocomplete
           :model-value="inner.keyword_code"
@@ -327,6 +343,7 @@ function removeChild(index: number) {
           :keywords="keywords"
           :ability-keywords="abilityKeywords"
           :magic-paths="magicPaths ?? []"
+          :states="states ?? []"
           removable
           @remove="removeChild(index)"
         />

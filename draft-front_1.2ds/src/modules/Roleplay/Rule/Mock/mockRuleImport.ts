@@ -53,7 +53,8 @@ const dim = (base: number, size = 0) => ({ base, size });
 let nextId = 73;
 
 // Правила Фазы 4 (возраст/особенности) — отдельный счётчик после занятых диапазонов
-// (каталог: nextId с 73, расы 116–135, 136–138 чувства/Совершенство; группы личности — olNextId).
+// (каталог: nextId с 73; расы и виды — 116–133; чувства/Совершенство — 136–139; дракониды — 140–144;
+// тело драконидов G1b — 1200–1212; высшее тело G2 — 1213–1215).
 let olNextId = 145;
 
 interface TraitSpec {
@@ -76,6 +77,7 @@ const traitRule = (
   spec: TraitSpec,
   common: boolean,
   racial = false,
+  id?: number,
 ): Rule => {
   const abilitySpec: AbilitySpec = {
     type: spec.type,
@@ -97,7 +99,7 @@ const traitRule = (
   ];
 
   return {
-    id: nextId++,
+    id: id ?? nextId++,
     code,
     type: 'ability',
     name,
@@ -1238,6 +1240,284 @@ const importedRules: Rule[] = [
     'Вы получаете дополнительно 400 гз или 400% от стартового капитала (что больше). Особенность богатства не учитывается при подсчёте числа особенностей.',
     3,
     { group_code: 'wealth', grants: [moneyGrant(400, 400, 'max')], keywordIds: [WEALTH_KEYWORD] },
+  ),
+
+  // --- Дракониды, тело (G1b): черты-выдачи, простые черты и улучшения ---
+  traitRule(
+    'natural-maw',
+    'Пасть',
+    'Пасть вместо рта: зубы — врождённое оружие «Пасть». Руку не занимает, владение — отдельная семья.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      grants: [{ type: 'item', item_code: 'maw', quantity: 1 }],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1200,
+  ),
+  traitRule(
+    'natural-horns',
+    'Рога',
+    'Рога на голове: врождённое оружие «Рога», один предмет на пару. Непредназначенные для рогов шлемы носить нельзя.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      grants: [{ type: 'item', item_code: 'horns', quantity: 1 }],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1201,
+  ),
+  traitRule(
+    'natural-claws',
+    'Когти',
+    'Когти вместо ногтей: по одному оружию «Когти» на каждую руку. Рука с когтями даёт помеху оружию, удерживаемому в ней.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      grants: [{ type: 'item', item_code: 'claws', quantity: 2 }],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1202,
+  ),
+  traitRule(
+    'natural-tail',
+    'Тяжёлый хвост',
+    'Драконий хвост от копчика — врождённое оружие «Тяжёлый хвост».',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      grants: [{ type: 'item', item_code: 'tail', quantity: 1 }],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1203,
+  ),
+  traitRule(
+    'natural-wings',
+    'Крылья',
+    'Крылья из-за спины: по предмету «Крыло» на каждое крыло. Доступ к навыку «Полёт», сам полёт и безопасное падение — текстом.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      grants: [{ type: 'item', item_code: 'wing', quantity: 2 }],
+      catalogSection: 'abilities-innate-individual',
+      contentNote: 'Полёт и безопасное падение не реализованы: механики полёта нет.',
+    },
+    false,
+    true,
+    1204,
+  ),
+  traitRule(
+    'fire-resistance',
+    'Сопротивление огню 5',
+    'Сопротивление урону огнём 5 от врождённой природы тела. Складывается с доспехом и другими источниками.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      grants: [
+        {
+          type: 'resistance',
+          damage_type_code: 'fire',
+          value: { base: 5, size: 0 },
+          source_code: 'innate',
+          permanent: true,
+        },
+      ],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1205,
+  ),
+  traitRule(
+    'dragon-visage',
+    'Драконий лик',
+    'Драконьи черты лица увеличивают привлекательность для драконидов на 1, вплоть до 2. Социального механизма привлекательности нет — эффект текстовый.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      catalogSection: 'abilities-innate-individual',
+      contentNote: 'Привлекательность и социальные проверки не реализованы: эффект только в описании.',
+    },
+    false,
+    true,
+    1206,
+  ),
+  traitRule(
+    'hidden-claws',
+    'Скрывающиеся когти',
+    'Когти втягиваются в пальцы: оружие в руке с когтями не получает помеху. Пока штраф когтей не реализован, эффект остаётся текстовым.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      catalogSection: 'abilities-innate-individual',
+      contentNote: 'Механика не реализована: штраф «оружие в руке с когтями» и его снятие делаются парой в G9.',
+    },
+    false,
+    true,
+    1207,
+  ),
+  traitRule(
+    'dragon-maw',
+    'Драконья пасть',
+    'Сила удара пасти +2. Увечья пасти проходят в 5 раз быстрее.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      grants: [{ type: 'item_modification', item_code: 'maw', modifier_code: 'dragon-maw-strength' }],
+      catalogSection: 'abilities-innate-individual',
+      contentNote:
+        'Ускорение заживления увечий пасти — текстом: срок увечья хранится в healTotal/healUnit, а травмы пасти по старым правилам текстовые. Примитив duration не вводится.',
+    },
+    false,
+    true,
+    1208,
+  ),
+  traitRule(
+    'sharp-claws',
+    'Острые когти',
+    'Пробитие когтей +1 от материала.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      grants: [{ type: 'item_modification', item_code: 'claws', modifier_code: 'sharp-claws-penetration' }],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1209,
+  ),
+  traitRule(
+    'piercing-horns',
+    'Пронзающие рога',
+    'Пробитие рогов +1 от материала.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      grants: [{ type: 'item_modification', item_code: 'horns', modifier_code: 'piercing-horns-penetration' }],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1210,
+  ),
+  traitRule(
+    'flexible-scales',
+    'Гибкая чешуя',
+    'Поверх кожи растёт гибкая чешуя: 1 защита от чешуи с надёжностью 10. Складывается с доспехами.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      grants: [{ type: 'item', item_code: 'scales', quantity: 1 }],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1211,
+  ),
+  traitRule(
+    'perfect-attention',
+    'Совершенная Внимательность X',
+    '+X к Внимательности. X — от 1 до 6. Стоимость: 1 ОС за каждую единицу X.',
+    {
+      type: 'trait',
+      zones: { os: { kind: 'parameter', parameter_code: 'x', per_unit: 1 } },
+      parameters: [{ code: 'x', label: 'X', kind: 'scalar', resolution: 'purchase', default: 1, min: 1, max: 6 }],
+      grants: [
+        {
+          type: 'characteristic_modify',
+          characteristic_code: 'attention',
+          amount: { type: 'parameter', parameter_code: 'x', per_unit: 1 },
+          source_code: 'innate',
+          permanent: true,
+        },
+      ],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1212,
+  ),
+
+  // --- Дракониды, высшее тело (G2): доспех, крылья, рога ---
+  traitRule(
+    'dragon-armor',
+    'Драконий доспех',
+    'Чешуя твердеет в настоящий доспех: защита равна наибольшему из Магии и Стойкости, надёжность 6. Источник — доспех, поэтому с надетым доспехом не складывается: берётся сильнейший. Требует «Гибкую чешую».',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      requirements: [{ type: 'has_ability', ability_code: 'flexible-scales', min_level: 1 }],
+      grants: [
+        { type: 'item', item_code: 'dragon-armor-item', quantity: 1, permanent: true },
+        {
+          type: 'item_modification',
+          item_code: 'dragon-armor-item',
+          modifier_code: 'dragon-armor-defense',
+          permanent: true,
+        },
+      ],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1213,
+  ),
+  traitRule(
+    'dragon-wings',
+    'Драконьи крылья',
+    'Удар крылом сильнее на 2, прочность крыла выше на 3 пункта. Полёт и безопасное падение — текстом: механики полёта нет.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      grants: [
+        {
+          type: 'item_modification',
+          item_code: 'wing',
+          modifier_code: 'dragon-wings-upgrade',
+          permanent: true,
+        },
+      ],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1214,
+  ),
+  traitRule(
+    'dragon-horns',
+    'Драконьи рога',
+    'Рога растут вместе с силой магии: пробитие и прочность выше на 1 плюс размер Магии. Требует Магическую мощь 4.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      requirements: [
+        {
+          type: 'characteristic_value',
+          characteristic_code: 'magic-power',
+          min: dim(4, 0),
+        },
+      ],
+      grants: [
+        {
+          type: 'item_modification',
+          item_code: 'horns',
+          modifier_code: 'dragon-horns-upgrade',
+          permanent: true,
+        },
+      ],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1215,
   ),
 ];
 

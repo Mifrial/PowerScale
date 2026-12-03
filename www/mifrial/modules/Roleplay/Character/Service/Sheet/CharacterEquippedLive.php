@@ -7,6 +7,7 @@ namespace Mifrial\Roleplay\Character\Service\Sheet;
 use Mifrial\Roleplay\Character\Dto\CharacterChoices;
 use Mifrial\Roleplay\Character\Dto\CharacterInventoryChoice;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
+use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
@@ -34,6 +35,7 @@ final class CharacterEquippedLive
      *
      * @param CharacterRuleSlice $slice Срез.
      * @param CharacterChoices $choices Выборы.
+     * @param FormulaContext|null $context Контекст формулы или null.
      *
      * @return array<int, array{
      *     ruleCode: string,
@@ -41,10 +43,13 @@ final class CharacterEquippedLive
      *     parameters: array<string, DimensionalNumber>
      * }> Предметы.
      */
-    public function equipped(CharacterRuleSlice $slice, CharacterChoices $choices): array
-    {
+    public function equipped(
+        CharacterRuleSlice $slice,
+        CharacterChoices $choices,
+        ?FormulaContext $context = null,
+    ): array {
         $rows = [];
-        foreach ($this->items->forChoices($slice, $choices) as $item) {
+        foreach ($this->items->forChoices($slice, $choices, $context) as $item) {
             if (!$item['equipped']) {
                 continue;
             }
@@ -64,6 +69,7 @@ final class CharacterEquippedLive
      *
      * @param CharacterRuleSlice $slice Срез.
      * @param CharacterChoices $choices Выборы.
+     * @param FormulaContext|null $context Контекст формулы или null.
      *
      * @return array<int, array{
      *     ruleCode: string,
@@ -71,10 +77,13 @@ final class CharacterEquippedLive
      *     parameters: array<string, DimensionalNumber>
      * }> Предметы.
      */
-    public function equippedOrInnate(CharacterRuleSlice $slice, CharacterChoices $choices): array
-    {
+    public function equippedOrInnate(
+        CharacterRuleSlice $slice,
+        CharacterChoices $choices,
+        ?FormulaContext $context = null,
+    ): array {
         $rows = [];
-        foreach ($this->items->forChoices($slice, $choices) as $item) {
+        foreach ($this->items->forChoices($slice, $choices, $context) as $item) {
             if ($item['equipped'] || $item['spec']->isInnate()) {
                 $rows[] = [
                     'ruleCode' => $item['ruleCode'],
@@ -93,11 +102,16 @@ final class CharacterEquippedLive
      * @param CharacterRuleSlice $slice Срез.
      * @param CharacterChoices $choices Выборы.
      * @param CharacterInventoryChoice $item Строка.
+     * @param FormulaContext|null $context Контекст формулы или null.
      *
      * @return ItemSpec|null Spec или null.
      */
-    public function of(CharacterRuleSlice $slice, CharacterChoices $choices, CharacterInventoryChoice $item): ?ItemSpec
-    {
+    public function of(
+        CharacterRuleSlice $slice,
+        CharacterChoices $choices,
+        CharacterInventoryChoice $item,
+        ?FormulaContext $context = null,
+    ): ?ItemSpec {
         $abilities = [];
         foreach ($choices->getAbilities() as $ability) {
             $abilities[] = ['ruleCode' => $ability->getRuleCode(), 'level' => $ability->getLevel()];
@@ -109,6 +123,7 @@ final class CharacterEquippedLive
             $abilities,
             $item->getRuleCode(),
             $item->getModifiers(),
+            $context,
         );
     }
 }

@@ -6,6 +6,7 @@ import type { GamePhpStrikeAwaiting } from '@/modules/Roleplay/Game/Dto/GamePhpS
 import type { GamePhpManeuver } from '@/modules/Roleplay/Game/Dto/GamePhpManeuver';
 import type { PendingActionEffect } from '@/modules/Roleplay/Game/Dto/PendingActionEffect';
 import type { GamePhpPendingSpellCast } from '@/modules/Roleplay/Game/Dto/GamePhpPendingSpellCast';
+import type { ConcomitantRider } from '@/modules/Roleplay/Game/Dto/ConcomitantRider';
 
 /** Нормализованный ответ game.runAction. */
 export interface GamePhpRunActionResult {
@@ -52,4 +53,6 @@ export interface GamePhpRunActionResult {
   casterSheetVersion?: { type: 'character' | 'npc'; id: number; sheetVersion: number } | null;
   /** Результат шага движения или поворота. */
   movement?: GameMovementResolution | null;
+  /** Живые сопутствующие действия актора после объявления или кредита. */
+  concomitant?: { declared: string | null; riders: ConcomitantRider[] } | null;
 }

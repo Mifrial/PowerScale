@@ -1,10 +1,11 @@
 import type { DimensionalFormula } from '@/modules/Roleplay/Rule/Dto/Ability/DimensionalFormula';
+import type { ScalarFormula } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFormula';
 
 /** Структурная операция модификатора предмета. Применяется к клону ItemSpec в applyStack. */
 export type ItemModifierOp =
   | { type: 'weight'; factor?: number; add_kg?: number }
   | { type: 'min_strength'; delta: number }
-  | { type: 'durability'; delta?: number; add_size?: number }
+  | { type: 'durability'; delta?: number; add_size?: number; delta_formula?: ScalarFormula }
   | { type: 'block'; factor?: number; add?: number; add_size?: number }
   | { type: 'defense'; factor?: number; add?: number; add_size?: number; min?: number }
   | {
@@ -21,8 +22,12 @@ export type ItemModifierOp =
   | { type: 'characteristic_limit'; characteristic_code: string; delta?: number; add_size?: number }
   | {
       type: 'action_strength';
-      field: 'damage' | 'penetration';
+      field: 'damage' | 'penetration' | 'strength';
+      /** Характеристика силы действия; нужна только для field 'strength' (по умолчанию strength). */
+      characteristic_code?: string;
       delta: number;
+      /** Скалярная прибавка к дельте; без вычислителя даёт 0. */
+      delta_formula?: ScalarFormula;
       profiles?: ('strike' | 'throw' | 'shoot')[];
       damage_type_codes?: string[];
     }

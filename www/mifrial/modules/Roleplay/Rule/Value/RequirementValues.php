@@ -16,6 +16,7 @@ final class RequirementValues
      * @param RequirementTraits $traits Признаки и владение оружием.
      * @param RequirementUnmodelled $unmodelled Скорость и магия.
      * @param RequirementKnowledge $knowledge Знания по типам.
+     * @param RequirementStates $states Активные состояния.
      *
      * @return void
      */
@@ -24,6 +25,7 @@ final class RequirementValues
         public readonly RequirementTraits $traits = new RequirementTraits(),
         public readonly RequirementUnmodelled $unmodelled = new RequirementUnmodelled(),
         public readonly RequirementKnowledge $knowledge = new RequirementKnowledge(),
+        public readonly RequirementStates $states = new RequirementStates(),
     ) {
     }
 
@@ -36,6 +38,12 @@ final class RequirementValues
      */
     public function withLevels(array $levels): self
     {
-        return new self($this->numbers->withLevels($levels), $this->traits, $this->unmodelled, $this->knowledge);
+        return new self(
+            $this->numbers->withLevels($levels),
+            $this->traits,
+            $this->unmodelled,
+            $this->knowledge,
+            $this->states,
+        );
     }
 }

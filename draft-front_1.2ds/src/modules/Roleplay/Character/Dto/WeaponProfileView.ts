@@ -13,6 +13,8 @@ export interface WeaponProfileView {
   penetrationLabel: string;
   penetrationFormula: string | null;
   accuracyLabel: string;
+  /** «Сила удара» из action_characteristics: «Сила 3↑»; пусто — характеристика персонажа. */
+  actionCharacteristicsLabel: string[];
   /** «1↓» либо «дистанция/дальнобойность» («2/4»), как в овевью. */
   distanceLabel: string;
   /** «Дальнобойность» профиля (шаг падения силы броска/выстрела); null — отсутствует. */

@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Rule\Tests;
 
+use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CharacteristicModifyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\ActionCharacteristicNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CharacteristicNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FixedNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ArmorBlock;
+use Mifrial\Roleplay\Rule\Dto\Spec\Item\ActionCharacteristicBase;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\BlockProfile;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\CharacteristicLimit;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\DefenseSlot;
@@ -253,6 +255,33 @@ final class ItemModifierOperationTest extends TestCase
         self::assertInstanceOf(ActionCharacteristicNode::class, $penetration);
         self::assertSame('mass', $penetration->getModifiers()[0]->getSourceCode());
         self::assertSame(2, $penetration->getModifiers()[0]->getDelta());
+    }
+
+    /**
+     * Поле strength сдвигает базу Силы удара по шкале характеристик.
+     *
+     * @return void
+     */
+    public function testActionStrengthFieldStrengthShiftsActionCharacteristic(): void
+    {
+        $item = $this->item(true, false, false);
+        $changed = ItemModifierOperations::apply($item, [$this->modifier([
+            [
+                'type' => 'action_strength',
+                'field' => 'strength',
+                'characteristic_code' => 'strength',
+                'delta' => 2,
+                'profiles' => ['strike'],
+            ],
+        ])], ['weapon']);
+        $bases = $changed->getWeapon()->getWeaponProfiles()[0]->getActionCharacteristics();
+
+        self::assertCount(1, $bases);
+        self::assertSame('strength', $bases[0]->getCharacteristic());
+        $value = $bases[0]->getValue();
+        self::assertInstanceOf(DimensionalNode::class, $value);
+        self::assertSame(5, $value->getNumber()->getBase());
+        self::assertSame(1, $value->getNumber()->getSize());
     }
 
     /**
@@ -508,6 +537,97 @@ final class ItemModifierOperationTest extends TestCase
     }
 
     /**
+     * delta_formula action_strength складывается со статической дельтой.
+     *
+     * @return void
+     */
+    public function testActionStrengthDeltaFormulaAddsToDelta(): void
+    {
+        $item = $this->item(true, false, false);
+        $changed = ItemModifierOperations::apply(
+            $item,
+            [$this->modifier([[
+                'type' => 'action_strength',
+                'field' => 'strength',
+                'delta' => 1,
+                'delta_formula' => [
+                    'type' => 'characteristic_size',
+                    'characteristic_code' => 'magic-power',
+                ],
+                'when' => ['keyword_all' => ['weapon']],
+            ]])],
+            ['weapon'],
+            new FormulaContext(['magic-power' => new CharacteristicNumber(3, 1)]),
+        );
+
+        $weapon = $changed->getWeapon();
+        self::assertNotNull($weapon);
+        $base = $weapon->getWeaponProfiles()[0]->getActionCharacteristics()[0]->getValue();
+        self::assertInstanceOf(DimensionalNode::class, $base);
+        self::assertSame(5, $base->getNumber()->getBase());
+        self::assertSame(1, $base->getNumber()->getSize());
+    }
+
+    /**
+     * delta_formula durability работает без статической дельты.
+     *
+     * @return void
+     */
+    public function testDurabilityDeltaFormulaWorksAlone(): void
+    {
+        $item = $this->item(true, false, false, new DimensionalNumber(4, 0));
+        $changed = ItemModifierOperations::apply(
+            $item,
+            [$this->modifier([[
+                'type' => 'durability',
+                'delta_formula' => [
+                    'type' => 'characteristic_size',
+                    'characteristic_code' => 'magic-power',
+                ],
+                'when' => ['keyword_all' => ['weapon']],
+            ]])],
+            ['weapon'],
+            new FormulaContext(['magic-power' => new CharacteristicNumber(3, 1)]),
+        );
+
+        $durability = $changed->getWeapon()?->getDurability();
+        self::assertNotNull($durability);
+        self::assertSame(5, $durability->getBase());
+        self::assertSame(0, $durability->getSize());
+    }
+
+    /**
+     * Нет характеристики в контексте — формула даёт ноль, дельта статическая.
+     *
+     * @return void
+     */
+    public function testDeltaFormulaWithoutCharacteristicKeepsStaticDelta(): void
+    {
+        $item = $this->item(true, false, false);
+        $changed = ItemModifierOperations::apply(
+            $item,
+            [$this->modifier([[
+                'type' => 'action_strength',
+                'field' => 'strength',
+                'delta' => 1,
+                'delta_formula' => [
+                    'type' => 'characteristic_size',
+                    'characteristic_code' => 'magic-power',
+                ],
+                'when' => ['keyword_all' => ['weapon']],
+            ]])],
+            ['weapon'],
+        );
+
+        $weapon = $changed->getWeapon();
+        self::assertNotNull($weapon);
+        $base = $weapon->getWeaponProfiles()[0]->getActionCharacteristics()[0]->getValue();
+        self::assertInstanceOf(DimensionalNode::class, $base);
+        self::assertSame(4, $base->getNumber()->getBase());
+        self::assertSame(1, $base->getNumber()->getSize());
+    }
+
+    /**
      * Предмет с бронёй и слотами.
      *
      * @param array<int, DefenseSlot> $defense Слоты защиты.
@@ -543,11 +663,16 @@ final class ItemModifierOperationTest extends TestCase
      * @param bool $weapon Блок оружия.
      * @param bool $shield Блок щита.
      * @param bool $armor Блок доспеха.
+     * @param DimensionalNumber|null $durability Прочность оружия.
      *
      * @return ItemSpec Предмет.
      */
-    private function item(bool $weapon, bool $shield, bool $armor): ItemSpec
-    {
+    private function item(
+        bool $weapon,
+        bool $shield,
+        bool $armor,
+        ?DimensionalNumber $durability = null,
+    ): ItemSpec {
         return new ItemSpec(
             'equipment',
             null,
@@ -560,7 +685,7 @@ final class ItemModifierOperationTest extends TestCase
             [],
             [],
             null,
-            $weapon ? $this->weapon() : null,
+            $weapon ? $this->weapon($durability) : null,
             $armor ? new ArmorBlock(null, null, [], [new DefenseSlot(new DimensionalNumber(4, 0), 1, null)], []) : null,
             $shield ? new ShieldBlock(new CharacteristicNumber(3, 0), null, [], []) : null,
             $weapon || $shield ? $this->block() : null,
@@ -570,9 +695,11 @@ final class ItemModifierOperationTest extends TestCase
     /**
      * Оружие с силой, блоком и двумя профилями.
      *
+     * @param DimensionalNumber|null $durability Прочность.
+     *
      * @return WeaponBlock Блок.
      */
-    private function weapon(): WeaponBlock
+    private function weapon(?DimensionalNumber $durability = null): WeaponBlock
     {
         $distance = new DistanceRange(
             new DistanceValue(DistanceValue::TYPE_IPARI, new FixedNode(0)),
@@ -588,7 +715,7 @@ final class ItemModifierOperationTest extends TestCase
                     new WeaponDamage(new ActionCharacteristicNode('strike', 'strength', null, []), null),
                     new ActionCharacteristicNode('strike', 'strength', null, []),
                     new DimensionalNumber(3, 0),
-                    [],
+                    [new ActionCharacteristicBase('strength', new DimensionalNode(new CharacteristicNumber(3, 1)))],
                     null,
                     null,
                 ),
@@ -603,7 +730,7 @@ final class ItemModifierOperationTest extends TestCase
                     null,
                 ),
             ],
-            null,
+            $durability,
             null,
         );
     }

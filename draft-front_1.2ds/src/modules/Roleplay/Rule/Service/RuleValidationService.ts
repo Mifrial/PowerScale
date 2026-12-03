@@ -3,6 +3,7 @@ import type { AbilitySpecService } from '@/modules/Roleplay/Rule/Service/Spec/Ab
 import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpec';
 import type { AbilityType } from '@/modules/Roleplay/Rule/Enum/Ability/AbilityType';
 import type { ActionComponent } from '@/modules/Roleplay/Rule/Dto/Ability/ActionComponent';
+import type { ActionEffect } from '@/modules/Roleplay/Rule/Dto/Ability/ActionEffect';
 import type { Formula } from '@/modules/Roleplay/Rule/Dto/Ability/Formula';
 import type { ScalarCondition } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFormula';
 import type { Requirement } from '@/modules/Roleplay/Rule/Dto/Ability/Requirement';
@@ -19,6 +20,7 @@ import type { BodyItemOverride, BodyPlanSpec } from '@/modules/Roleplay/Rule/Dto
 import type { CharacteristicSpec } from '@/modules/Roleplay/Rule/Dto/CharacteristicSpec';
 import type { ResourceSpec } from '@/modules/Roleplay/Rule/Dto/ResourceSpec';
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
+import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
 import { MAIM_THRESHOLD_KEYS } from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
 import type { PoisonSpec } from '@/modules/Roleplay/Rule/Dto/Poison/PoisonSpec';
 import type { AgeSpec } from '@/modules/Roleplay/Rule/Dto/Age/AgeSpec';
@@ -212,6 +214,7 @@ export class RuleValidationService {
       errors.push(...this.validateParameterBounds(rule, spec));
       errors.push(...this.validateGrantedBudget(rule, spec, rules));
       errors.push(...this.validateInjuryThresholds(rule, spec));
+      errors.push(...this.validateLineageGrants(rule, spec));
       for (const key of this.abilitySpec.unsupportedKeys(spec, type)) {
         errors.push({
           ruleName: rule.name,
@@ -268,6 +271,8 @@ export class RuleValidationService {
           message: 'временные эффекты действия доступны действию, заклинанию и навыку',
         });
       }
+      errors.push(...this.validateConcomitant(rule, spec, type, components, actionEffects, turnResourceCode));
+      errors.push(...this.validateRequirementShape(rule, 'requirements' in spec ? (spec.requirements ?? []) : []));
       const push = 'push' in spec ? spec.push : undefined;
       if (push) {
         if (type !== 'action') {
@@ -380,6 +385,8 @@ export class RuleValidationService {
               message: `эффект ссылается на отсутствующее состояние «${effect.state_code}»`,
             });
           }
+          errors.push(...this.validateEffectMap(rule, effect.parameter_map, 'параметры состояния'));
+          errors.push(...this.validateEffectMap(rule, effect.choices, 'выбор кодов'));
         }
         if (effect.type === 'action_modifier') {
           if (effect.scope.components.length === 0) {
@@ -609,6 +616,7 @@ export class RuleValidationService {
       }
 
       const parameterCodes = new Set<string>();
+      let codeParameterCount = 0;
       for (const parameter of spec.parameters ?? []) {
         if (!parameter.code) fail('параметр без кода');
         if (parameter.code === 'value') fail('код «value» зарезервирован под значение строки');
@@ -623,27 +631,92 @@ export class RuleValidationService {
         if (typeof parameter.min === 'number' && typeof parameter.max === 'number' && parameter.min > parameter.max) {
           fail(`параметр «${parameter.code}»: минимум больше максимума`);
         }
+        if (parameter.type === 'code') {
+          codeParameterCount += 1;
+          if (
+            parameter.max_choices !== undefined &&
+            (!Number.isInteger(parameter.max_choices) || parameter.max_choices < 1)
+          ) {
+            fail(`параметр «${parameter.code}»: max_choices должен быть целым ≥ 1`);
+          }
+          if (parameter.default !== undefined) {
+            if (
+              !Array.isArray(parameter.default) ||
+              parameter.default.some((value) => typeof value !== 'string' || value.trim() === '')
+            ) {
+              fail(`параметр «${parameter.code}»: default должен быть массивом непустых строк`);
+            } else if (new Set(parameter.default).size !== parameter.default.length) {
+              fail(`параметр «${parameter.code}»: default содержит повторы`);
+            } else if (parameter.max_choices !== undefined && parameter.default.length > parameter.max_choices) {
+              fail(`параметр «${parameter.code}»: default длиннее max_choices`);
+            }
+          }
+        } else if (parameter.max_choices !== undefined) {
+          fail(`параметр «${parameter.code}»: max_choices только для типа code`);
+        }
+      }
+      if (codeParameterCount > 1) fail('у состояния допустим только один параметр типа code');
+
+      const catalog = spec.effects_by_code;
+      const hasCatalog = catalog !== null && typeof catalog === 'object' && Object.keys(catalog).length > 0;
+      if (catalog !== undefined && catalog !== null && !Array.isArray(catalog)) {
+        for (const [code, list] of Object.entries(catalog)) {
+          if (!code.trim()) fail('эффект каталога без кода');
+          if (!Array.isArray(list) || list.length === 0) {
+            fail(`каталог «${code}»: нужен непустой список эффектов`);
+          }
+        }
+      }
+      if (catalog !== undefined && (catalog === null || typeof catalog !== 'object' || Array.isArray(catalog))) {
+        fail('effects_by_code должен быть объектом код → список эффектов');
+      }
+      if (codeParameterCount > 0 && !hasCatalog) {
+        fail('параметр типа code требует непустой effects_by_code');
+      }
+      if (codeParameterCount === 0 && hasCatalog) {
+        fail('effects_by_code требует параметр типа code');
       }
 
-      const effects = spec.effects ?? [];
-      if (effects.some((effect) => effect.type === 'damage_over_time')) {
-        fail('damage_over_time задаётся только в тиках');
-      }
-      const setTargets = new Set<string>();
-      for (const effect of effects) {
-        if (effect.type !== 'state_modify') continue;
-        const key = `${effect.target_state_code}:${effect.target}`;
-        if (!effect.target_state_code) fail('state_modify без целевого состояния');
-        if (effect.target === 'decay') {
-          if (effect.operation !== 'set') fail('цель decay принимает только операцию set');
-          if (!effect.decay) fail('цель decay с set требует новое затухание');
-        } else if (!effect.value) {
-          fail(`state_modify цели ${effect.target} требует формулу value`);
+      const checkEffects = (list: StateEffect[], prefix: string): void => {
+        const failEffect = (message: string) => fail(prefix ? `${prefix}: ${message}` : message);
+        if (list.some((effect) => effect.type === 'damage_over_time')) {
+          failEffect('damage_over_time задаётся только в тиках');
         }
-        if (effect.operation === 'set') {
-          if (setTargets.has(key)) fail(`второй set на «${key}»`);
-          setTargets.add(key);
+        const setTargets = new Set<string>();
+        for (const effect of list) {
+          if (effect.type === 'resistance') {
+            if (!effect.damage_type_code?.trim()) failEffect('resistance без типа урона');
+            if (!effect.source_code?.trim()) failEffect('resistance без источника');
+          }
+          if (effect.type === 'defense') {
+            if (!effect.source_code?.trim()) failEffect('defense без источника');
+            if (
+              effect.durability !== undefined &&
+              effect.durability !== null &&
+              (!Number.isInteger(effect.durability) || effect.durability < 0)
+            ) {
+              failEffect('defense: durability должен быть null или целым ≥ 0');
+            }
+          }
+          if (effect.type !== 'state_modify') continue;
+          const key = `${effect.target_state_code}:${effect.target}`;
+          if (!effect.target_state_code) failEffect('state_modify без целевого состояния');
+          if (effect.target === 'decay') {
+            if (effect.operation !== 'set') failEffect('цель decay принимает только операцию set');
+            if (!effect.decay) failEffect('цель decay с set требует новое затухание');
+          } else if (!effect.value) {
+            failEffect(`state_modify цели ${effect.target} требует формулу value`);
+          }
+          if (effect.operation === 'set') {
+            if (setTargets.has(key)) failEffect(`второй set на «${key}»`);
+            setTargets.add(key);
+          }
         }
+      };
+      checkEffects(spec.effects ?? [], '');
+      for (const [code, list] of Object.entries(catalog ?? {})) {
+        if (!Array.isArray(list)) continue;
+        checkEffects(list, `каталог «${code}»`);
       }
 
       let dots = 0;
@@ -878,7 +951,7 @@ export class RuleValidationService {
       }
       if (rule.type === 'state') {
         const state = rule.spec as StateSpec | undefined;
-        for (const effect of state?.effects ?? []) {
+        for (const effect of state ? this.stateEffects(state) : []) {
           if (effect.type === 'characteristic_modify') check(rule, effect.damage_type_groups, 'эффект');
         }
       }
@@ -929,7 +1002,7 @@ export class RuleValidationService {
       }
       if (rule.type === 'state') {
         const state = rule.spec as StateSpec | undefined;
-        for (const effect of state?.effects ?? []) {
+        for (const effect of state ? this.stateEffects(state) : []) {
           if (effect.type === 'characteristic_modify') {
             check(
               rule,
@@ -1702,7 +1775,7 @@ export class RuleValidationService {
         if (state.increase_check_code) {
           collect({ code: state.increase_check_code, type: 'check' });
         }
-        for (const effect of state.effects ?? []) {
+        for (const effect of this.stateEffects(state)) {
           if (effect.type === 'characteristic_modify' && effect.characteristic_code) {
             collect({ code: effect.characteristic_code, type: 'characteristic' });
             for (const code of effect.check_codes ?? []) {
@@ -1731,6 +1804,9 @@ export class RuleValidationService {
           }
           if (effect.type === 'sense_status' && effect.sense_code) {
             collect({ code: effect.sense_code, type: 'sense' });
+          }
+          if (effect.type === 'resistance' && effect.damage_type_code) {
+            collect({ code: effect.damage_type_code, type: 'damage_type' });
           }
           if (effect.type === 'damage_over_time') {
             if (effect.damage_type_code) {
@@ -1994,6 +2070,9 @@ export class RuleValidationService {
     if (node.type === 'has_keyword' && node.keyword_code) {
       collect({ code: node.keyword_code, type: 'keyword' });
     }
+    if (node.type === 'state_absent' && node.state_code) {
+      collect({ code: node.state_code, type: 'state' });
+    }
     if (node.type === 'characteristic_value' && node.characteristic_code) {
       collect({ code: node.characteristic_code, type: 'characteristic' });
     }
@@ -2011,6 +2090,14 @@ export class RuleValidationService {
         collect({ code: keywordCode, type: 'keyword' });
       }
     }
+  }
+
+  /** Все эффекты состояния: базовые плюс каталог `effects_by_code` (проверка схемы, не выбора). */
+  private stateEffects(spec: StateSpec): StateEffect[] {
+    return [
+      ...(spec.effects ?? []),
+      ...Object.values(spec.effects_by_code ?? {}).flatMap((list) => (Array.isArray(list) ? list : [])),
+    ];
   }
 
   private walkGrant(grant: Grant | undefined, collect: (ref: RefExpectation) => void): void {
@@ -2125,6 +2212,132 @@ export class RuleValidationService {
 
   private hasActionPointCost(costs: { resource_code: string; amount: unknown }[], resourceCode: string): boolean {
     return costs.some((c) => c.resource_code === resourceCode && (this.amountValue(c.amount) ?? 0) >= 1);
+  }
+
+  private validateConcomitant(
+    rule: Rule,
+    spec: AbilitySpec,
+    type: AbilityType,
+    components: ActionComponent[],
+    actionEffects: ActionEffect[],
+    turnResourceCode: string,
+  ): AbilityStructureError[] {
+    const concomitant = 'concomitant' in spec ? spec.concomitant : undefined;
+    if (concomitant !== true) return [];
+    const errors: AbilityStructureError[] = [];
+    if (type !== 'action') {
+      errors.push({
+        ruleName: rule.name,
+        ruleCode: rule.code,
+        message: 'сопутствующее действие доступно только типу «действие»',
+      });
+
+      return errors;
+    }
+
+    const actionPointsCode = turnResourceCode || 'action-points';
+    const actionPoints = components.filter(
+      (c): c is Extract<ActionComponent, { type: 'resource' }> =>
+        c.type === 'resource' && c.resource_code === actionPointsCode,
+    );
+    if (actionPoints.length === 0) {
+      errors.push({
+        ruleName: rule.name,
+        ruleCode: rule.code,
+        message: `сопутствующее действие требует компонент «${actionPointsCode}»`,
+      });
+    }
+    for (const component of actionPoints) {
+      if (!this.isConcomitantCost(component.amount)) {
+        errors.push({
+          ruleName: rule.name,
+          ruleCode: rule.code,
+          message: 'цена сопутствующего действия в ОД должна быть целым числом ≥ 1 или N ходов (count ≥ 1)',
+        });
+      }
+    }
+    if (components.some((c) => c.type === 'resource' && c.resource_code !== actionPointsCode)) {
+      errors.push({
+        ruleName: rule.name,
+        ruleCode: rule.code,
+        message: 'у сопутствующего действия не может быть других ресурсных компонентов',
+      });
+    }
+    if (!actionEffects.some((effect) => effect.type === 'apply_state')) {
+      errors.push({
+        ruleName: rule.name,
+        ruleCode: rule.code,
+        message: 'сопутствующее действие требует хотя бы один эффект apply_state',
+      });
+    }
+
+    return errors;
+  }
+
+  private isConcomitantCost(amount: unknown): boolean {
+    if (typeof amount === 'number') return Number.isInteger(amount) && amount >= 1;
+    if (amount && typeof amount === 'object' && 'type' in amount) {
+      if (amount.type === 'turn' && 'count' in amount) {
+        return typeof amount.count === 'number' && Number.isInteger(amount.count) && amount.count >= 1;
+      }
+    }
+
+    return false;
+  }
+
+  private validateRequirementShape(
+    rule: Rule,
+    levels: { level: number; requirements: Requirement[] }[],
+  ): AbilityStructureError[] {
+    const errors: AbilityStructureError[] = [];
+    const walk = (node: Requirement): void => {
+      if (node.type === 'and' || node.type === 'or') {
+        for (const child of node.children ?? []) walk(child);
+
+        return;
+      }
+      if (node.type === 'state_absent' && !node.state_code.trim()) {
+        errors.push({
+          ruleName: rule.name,
+          ruleCode: rule.code,
+          message: 'требование state_absent должно указывать состояние',
+        });
+      }
+    };
+    for (const level of levels) {
+      for (const requirement of level.requirements ?? []) walk(requirement);
+    }
+
+    return errors;
+  }
+
+  private validateEffectMap(
+    rule: Rule,
+    map: Record<string, string> | undefined,
+    label: string,
+  ): AbilityStructureError[] {
+    if (!map) return [];
+    const errors: AbilityStructureError[] = [];
+    const seen = new Set<string>();
+    for (const [key, value] of Object.entries(map)) {
+      const normalizedKey = key.trim();
+      if (!normalizedKey || !String(value ?? '').trim()) {
+        errors.push({
+          ruleName: rule.name,
+          ruleCode: rule.code,
+          message: `эффект apply_state: ${label} — ключи и значения не могут быть пустыми`,
+        });
+      } else if (seen.has(normalizedKey)) {
+        errors.push({
+          ruleName: rule.name,
+          ruleCode: rule.code,
+          message: `эффект apply_state: ${label} — ключи повторяются`,
+        });
+      }
+      seen.add(normalizedKey);
+    }
+
+    return errors;
   }
 
   private duplicateCodes(codes: (string | null | undefined)[]): string[] {
@@ -2804,6 +3017,49 @@ export class RuleValidationService {
             push(`параметр «${grant.parameter_code}» отсутствует у способности «${grant.ability_code}»`);
           }
         }
+      }
+    }
+
+    return errors;
+  }
+
+  /** Коды `lineage_access` / `lineage_modify` и числовые правки родословной. */
+  private validateLineageGrants(rule: Rule, spec: AbilitySpec): AbilityStructureError[] {
+    const errors: AbilityStructureError[] = [];
+    if (spec.type === 'group') return errors;
+    const push = (message: string) =>
+      errors.push({
+        ruleName: rule.name,
+        ruleCode: rule.code,
+        message,
+      });
+    const checkCodes = (codes: unknown, owner: string): void => {
+      if (!Array.isArray(codes)) {
+        push(`${owner}: коды должны быть списком`);
+
+        return;
+      }
+      if (codes.some((code) => typeof code !== 'string' || code.trim() === '')) {
+        push(`${owner}: коды не могут быть пустыми`);
+      }
+      if (new Set(codes).size !== codes.length) push(`${owner}: коды повторяются`);
+    };
+    const checkNumber = (value: unknown, field: string, min: number): void => {
+      if (value === undefined) return;
+      if (typeof value !== 'number' || !(value >= min)) push(`lineage_modify: ${field} должен быть ≥ ${min}`);
+    };
+
+    for (const entry of spec.grants ?? []) {
+      for (const grant of entry.grants ?? []) {
+        if (grant.type === 'lineage_access') {
+          checkCodes(grant.codes, 'lineage_access');
+          continue;
+        }
+        if (grant.type !== 'lineage_modify') continue;
+        checkNumber(grant.x, 'x', 1);
+        checkNumber(grant.n, 'n', 1);
+        checkNumber(grant.t, 't', 0);
+        if (grant.codes !== undefined) checkCodes(grant.codes, 'lineage_modify');
       }
     }
 

@@ -114,4 +114,18 @@ describe('ActionEffectLabelService', () => {
       }),
     ).toBe('прошлый удар: попал, РУ 5; промах');
   });
+
+  it('подписывает карты параметров apply_state', () => {
+    expect(actionEffectLabelService.describe({ type: 'apply_state', state_code: 'lineage' })).toBe(
+      'накладывает состояние «lineage»',
+    );
+    expect(
+      actionEffectLabelService.describe({
+        type: 'apply_state',
+        state_code: 'lineage',
+        parameter_map: { duration: 'n' },
+        choices: { codes: 'x' },
+      }),
+    ).toBe('накладывает состояние «lineage» (параметры: duration ← n; выбор: codes (потолок x))');
+  });
 });

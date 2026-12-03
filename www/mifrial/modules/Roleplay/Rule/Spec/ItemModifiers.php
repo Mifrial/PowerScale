@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Rule\Spec;
 
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\ScalarFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemModifierApplies;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemModifierEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemModifierOperation;
@@ -247,6 +248,7 @@ final class ItemModifiers
             'durability' => new DurabilityOp(
                 SpecShape::optionalInt($row, 'delta'),
                 SpecShape::optionalInt($row, 'add_size'),
+                self::deltaFormula($row),
             ),
             'max_agility' => new MaxAgilityOp(
                 SpecShape::optionalInt($row, 'delta'),
@@ -355,6 +357,8 @@ final class ItemModifiers
                 SpecShape::int($row, 'delta'),
                 SpecShape::stringList($row, 'profiles'),
                 SpecShape::stringList($row, 'damage_type_codes'),
+                SpecShape::optionalString($row, 'characteristic_code') ?? 'strength',
+                self::deltaFormula($row),
             ),
             'resistance' => new ResistanceOp(
                 SpecShape::string($row, 'damage_type_code'),
@@ -414,6 +418,24 @@ final class ItemModifiers
         }
 
         return SpecShape::number($row, $key);
+    }
+
+    /**
+     * Необязательная добавка к сдвигу формулой.
+     *
+     * @param array<string, mixed> $row Строка операции.
+     *
+     * @return ScalarFormula|null Узел или null, если ключа нет.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function deltaFormula(array $row): ?ScalarFormula
+    {
+        if (!array_key_exists('delta_formula', $row) || $row['delta_formula'] === null) {
+            return null;
+        }
+
+        return Formulas::scalar($row, 'delta_formula');
     }
 
     /**

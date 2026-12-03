@@ -5,7 +5,7 @@ import { useRuleStore } from '@/modules/Roleplay/Rule/Store/rules';
 import { useDraftRuleStore } from '@/modules/Roleplay/Rule/Store/draftRules';
 import { useKeywords } from '@/modules/Roleplay/Keyword/init';
 import { useAbortable } from '@/modules/Core/Engine/Composables/useAbortable';
-import { ruleDiffService, useRuleHostContext } from '@/modules/Roleplay/Rule/init';
+import { ruleDiffService, ruleReferenceService, useRuleHostContext } from '@/modules/Roleplay/Rule/init';
 import SimpleRuleEditor from '@/modules/Roleplay/Rule/Component/Editors/SimpleRuleEditor.vue';
 import CharacteristicEditor from '@/modules/Roleplay/Rule/Component/Editors/CharacteristicEditor.vue';
 import ResourceEditor from '@/modules/Roleplay/Rule/Component/Editors/ResourceEditor.vue';
@@ -58,6 +58,9 @@ const isEdit = computed(() => !!routeRuleCode.value && routeRuleCode.value !== '
 const isRevisionContext = computed(() => !!ctx.value && ctx.value !== 'draft');
 
 const spaceId = computed(() => ruleHost.value.spaceId ?? 0);
+const characteristics = computed(() =>
+  ruleReferenceService.characteristicOptions(ruleHost.value.effectiveRules, spaceId.value),
+);
 const type = ref<RuleType>('simple');
 const name = ref('');
 const ruleCode = ref('');
@@ -529,6 +532,7 @@ async function save() {
             :keyword-options="keywordOptions"
             :keyword-code-by-id="keywordCodeById"
             :type-options="modifierTypeOptions"
+            :characteristics="characteristics"
           />
 
           <ItemModifierTypeEditor

@@ -11,6 +11,8 @@ const props = defineProps<{
 
 const spec = computed<StateSpec | null>(() => (props.rule.spec as StateSpec) ?? null);
 
+const catalogEntries = computed(() => Object.entries(spec.value?.effects_by_code ?? {}));
+
 const rulesByCode = computed(() => {
   const map = new Map<string, Rule>();
   for (const r of props.rules) map.set(r.code, r);
@@ -111,6 +113,18 @@ function tickLabel(tick: NonNullable<StateSpec['ticks']>[number]): string {
           <template v-else>
             {{ formatStateEffectsService.stateEffectLabel(effect, nameByCode) }}
           </template>
+        </div>
+      </v-card-text>
+    </v-card>
+
+    <v-card v-if="catalogEntries.length" variant="tonal" class="mb-3">
+      <v-card-text>
+        <div class="text-subtitle-2 mb-1">Эффекты по кодам</div>
+        <div v-for="[code, effects] in catalogEntries" :key="code" class="mb-2">
+          <div class="text-body-2 font-weight-medium">{{ code }}</div>
+          <div v-for="(effect, index) in effects" :key="index" class="text-body-2 py-1">
+            {{ formatStateEffectsService.stateEffectLabel(effect, nameByCode) }}
+          </div>
         </div>
       </v-card-text>
     </v-card>

@@ -49,7 +49,7 @@ final class GameStrikeWideOpening
     {
         $slice = $this->rules->data->ruleSlice($run->game->getSpaceId(), $run->game->getRulesRevision());
         $hitCode = $this->rules->hitCheck->findHitCode($run->game->getSpaceId(), $run->game->getRulesRevision());
-        $rows = $this->declaredSpend->spend($run->game, $slice, $rows);
+        $rows = $this->declaredSpend->spend($run->game, $slice, $rows, $run->battle);
         $attackerRoll = $this->resume->attackerRoll($rows, $run->resume) ?? $this->targets->rolls->rollOf(
             $run->game,
             $open,

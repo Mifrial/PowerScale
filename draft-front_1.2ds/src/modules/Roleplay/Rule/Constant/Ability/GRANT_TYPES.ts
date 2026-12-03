@@ -21,4 +21,6 @@ export const GRANT_TYPES: { label: string; value: Grant['type'] }[] = [
   { label: 'Эффективность проверки', value: 'check_efficiency' },
   { label: 'Сдвиг порога увечья', value: 'injury_threshold_adjust' },
   { label: 'Стартовый капитал (деньги)', value: 'money' },
+  { label: 'Доступ к эффектам родословной', value: 'lineage_access' },
+  { label: 'Правка параметров родословной', value: 'lineage_modify' },
 ];

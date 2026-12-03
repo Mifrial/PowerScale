@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Rule\Spec;
 
+use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemModifierOperation;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemModifierSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\ActionStrengthOp;
@@ -18,13 +19,14 @@ final class ItemModifierOperationActions
      *
      * @param array<int, ItemModifierSpec> $modifiers Модификаторы.
      * @param array<int, string> $keywordCodes Признаки.
+     * @param FormulaContext $context Контекст формулы.
      *
      * @return array<int, array<string, mixed>> Строки.
      */
-    public static function collect(array $modifiers, array $keywordCodes): array
+    public static function collect(array $modifiers, array $keywordCodes, FormulaContext $context): array
     {
         $actions = [];
-        foreach (self::grouped($modifiers, $keywordCodes) as $group) {
+        foreach (self::grouped($modifiers, $keywordCodes, $context) as $group) {
             $actions[] = self::collapsed($group);
         }
 
@@ -36,16 +38,17 @@ final class ItemModifierOperationActions
      *
      * @param array<int, ItemModifierSpec> $modifiers Модификаторы.
      * @param array<int, string> $keywordCodes Признаки.
+     * @param FormulaContext $context Контекст формулы.
      *
      * @return array<string, array<int, array<string, mixed>>> Группы.
      */
-    private static function grouped(array $modifiers, array $keywordCodes): array
+    private static function grouped(array $modifiers, array $keywordCodes, FormulaContext $context): array
     {
         $grouped = [];
         $unique = 0;
         foreach ($modifiers as $modifier) {
             foreach ($modifier->getOperations() as $operation) {
-                $grouped = self::push($grouped, $operation, $keywordCodes, $unique);
+                $grouped = self::push($grouped, $operation, $keywordCodes, $context, $unique);
             }
         }
 
@@ -58,6 +61,7 @@ final class ItemModifierOperationActions
      * @param array<string, array<int, array<string, mixed>>> $grouped Группы.
      * @param ItemModifierOperation $operation Операция.
      * @param array<int, string> $keywordCodes Признаки.
+     * @param FormulaContext $context Контекст формулы.
      * @param int $unique Номер пустого источника.
      *
      * @return array<string, array<int, array<string, mixed>>> Группы.
@@ -66,6 +70,7 @@ final class ItemModifierOperationActions
         array $grouped,
         ItemModifierOperation $operation,
         array $keywordCodes,
+        FormulaContext $context,
         int &$unique,
     ): array {
         $op = $operation->getOp();
@@ -80,7 +85,7 @@ final class ItemModifierOperationActions
         $key = self::key($op, $source, $unique);
         $unique += 1;
         foreach (ItemModifierOperationWhen::parts($operation->getWhen()) as $part) {
-            $grouped = self::pushPart($grouped, $part, $key, $op, $source);
+            $grouped = self::pushPart($grouped, $part, $key, $op, $source, $context);
         }
 
         return $grouped;
@@ -94,6 +99,7 @@ final class ItemModifierOperationActions
      * @param string $key Ключ схлопывания.
      * @param ActionStrengthOp $op Ветка.
      * @param string|null $source Код источника.
+     * @param FormulaContext $context Контекст формулы.
      *
      * @return array<string, array<int, array<string, mixed>>> Группы.
      */
@@ -103,6 +109,7 @@ final class ItemModifierOperationActions
         string $key,
         ActionStrengthOp $op,
         ?string $source,
+        FormulaContext $context,
     ): array {
         if ($part === 'armor') {
             return $grouped;
@@ -111,10 +118,11 @@ final class ItemModifierOperationActions
         $grouped[$part . $key][] = [
             'part' => $part,
             'field' => $op->getField(),
+            'characteristic' => $op->getCharacteristicCode(),
             'profiles' => $op->getProfiles(),
             'damageTypes' => $op->getDamageTypeCodes(),
             'source' => $source,
-            'delta' => $op->getDelta(),
+            'delta' => ItemModifierOperationNumbers::delta($op, $context),
         ];
 
         return $grouped;

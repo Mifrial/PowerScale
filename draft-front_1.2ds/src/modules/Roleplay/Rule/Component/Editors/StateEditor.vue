@@ -3,7 +3,8 @@ import { computed, ref, watch } from 'vue';
 import RuleEditorBase from '@/modules/Roleplay/Rule/Component/Editors/RuleEditorBase.vue';
 import StateParametersEditor from '@/modules/Roleplay/Rule/Component/Editors/State/StateParametersEditor.vue';
 import StateTicksEditor from '@/modules/Roleplay/Rule/Component/Editors/State/StateTicksEditor.vue';
-import StateModifyEditor from '@/modules/Roleplay/Rule/Component/Editors/State/StateModifyEditor.vue';
+import StateEffectsEditor from '@/modules/Roleplay/Rule/Component/Editors/State/StateEffectsEditor.vue';
+import StateEffectsByCodeEditor from '@/modules/Roleplay/Rule/Component/Editors/State/StateEffectsByCodeEditor.vue';
 import { stateSpecService } from '@/modules/Roleplay/Rule/Service/Instance/stateSpecService';
 import { ruleReferenceService } from '@/modules/Roleplay/Rule/Service/Instance/ruleReferenceService';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
@@ -12,7 +13,6 @@ import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import type { StateValueType } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import type { StateAggregation } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
-import type { StateModify } from '@/modules/Roleplay/Rule/Dto/State/StateModify';
 import {
   MAIM_THRESHOLD_DEFAULTS,
   MAIM_THRESHOLD_KEYS,
@@ -43,6 +43,28 @@ const emit = defineEmits<{
 
 const expandedPanels = ref<string[]>(['general', 'state', 'parameters', 'ticks']);
 
+function normalizeEffects(effects: StateEffect[] | undefined): StateEffect[] {
+  return (effects ?? []).map((effect) =>
+    effect.type === 'characteristic_modify'
+      ? {
+          ...effect,
+          check_codes: effect.check_codes ?? [],
+          check_keywords: effect.check_keywords ?? [],
+          damage_type_codes: effect.damage_type_codes ?? [],
+          damage_type_groups: effect.damage_type_groups ?? [],
+        }
+      : effect,
+  );
+}
+
+function normalizeEffectsByCode(
+  effectsByCode: Record<string, StateEffect[]> | undefined,
+): Record<string, StateEffect[]> | undefined {
+  if (!effectsByCode) return undefined;
+
+  return Object.fromEntries(Object.entries(effectsByCode).map(([code, effects]) => [code, normalizeEffects(effects)]));
+}
+
 function stateFromSpec(value: RuleSpec | null): StateSpec {
   if (!value) return stateSpecService.createEmpty();
   const existing = value as StateSpec;
@@ -58,23 +80,12 @@ function stateFromSpec(value: RuleSpec | null): StateSpec {
     damage_remainder: existing.damage_remainder === true,
     damage_exhaustion: existing.damage_exhaustion === true,
     maim: existing.maim === true,
-    maim_thresholds:
-      existing.maim_thresholds ??
-      (existing.maim === true ? { ...MAIM_THRESHOLD_DEFAULTS } : null),
+    maim_thresholds: existing.maim_thresholds ?? (existing.maim === true ? { ...MAIM_THRESHOLD_DEFAULTS } : null),
     lying: existing.lying === true,
     unstable: existing.unstable === true,
     suppressed_state_codes: existing.suppressed_state_codes ?? [],
-    effects: (existing.effects ?? []).map((effect) =>
-      effect.type === 'characteristic_modify'
-        ? {
-            ...effect,
-            check_codes: effect.check_codes ?? [],
-            check_keywords: effect.check_keywords ?? [],
-            damage_type_codes: effect.damage_type_codes ?? [],
-            damage_type_groups: effect.damage_type_groups ?? [],
-          }
-        : effect,
-    ),
+    effects: normalizeEffects(existing.effects),
+    effects_by_code: normalizeEffectsByCode(existing.effects_by_code),
     value_min: existing.value_min ?? null,
     value_max: existing.value_max ?? null,
     parameters: existing.parameters ?? [],
@@ -112,12 +123,6 @@ const checkOptions = computed(() =>
 const senseOptions = computed(() =>
   props.rules.filter((rule) => rule.type === 'sense').map((rule) => ({ title: rule.name, value: rule.code })),
 );
-const senseStatusOptions: { title: string; value: 'precise' | 'imprecise' | 'vague' | 'absent' }[] = [
-  { title: 'Точное', value: 'precise' },
-  { title: 'Неточное', value: 'imprecise' },
-  { title: 'Смутное', value: 'vague' },
-  { title: 'Отсутствует', value: 'absent' },
-];
 const damageTypeOptions = computed(() =>
   ruleReferenceService.damageTypeOptions(props.rules).map((item) => ({ title: item.name, value: item.code })),
 );
@@ -162,6 +167,9 @@ const specToEmit = computed<StateSpec>(() => ({
   ...(typeof innerSpec.value.value_max === 'number' ? { value_max: innerSpec.value.value_max } : {}),
   ...(innerSpec.value.parameters?.length ? { parameters: innerSpec.value.parameters } : {}),
   ...(innerSpec.value.ticks?.length ? { ticks: innerSpec.value.ticks } : {}),
+  ...(innerSpec.value.effects_by_code && Object.keys(innerSpec.value.effects_by_code).length
+    ? { effects_by_code: innerSpec.value.effects_by_code }
+    : {}),
   effects: innerSpec.value.effects ?? [],
 }));
 
@@ -178,97 +186,6 @@ function setThreshold(key: MaimThresholdKey, value: unknown): void {
     ...(innerSpec.value.maim_thresholds ?? MAIM_THRESHOLD_DEFAULTS),
     [key]: next,
   };
-}
-
-function addEffect(): void {
-  innerSpec.value.effects = innerSpec.value.effects ?? [];
-  innerSpec.value.effects.push({
-    type: 'characteristic_modify',
-    characteristic_code: '',
-    amount: 0,
-    check_codes: [],
-    check_keywords: [],
-    damage_type_codes: [],
-    damage_type_groups: [],
-  });
-}
-
-function addLimitModifyEffect(): void {
-  innerSpec.value.effects = innerSpec.value.effects ?? [];
-  innerSpec.value.effects.push({ type: 'resource_limit_modify', resource_code: '', amount: 0 });
-}
-
-function addLimitSetEffect(): void {
-  innerSpec.value.effects = innerSpec.value.effects ?? [];
-  innerSpec.value.effects.push({ type: 'resource_limit_set', resource_code: '', value: 0 });
-}
-
-function addStateModifyEffect(): void {
-  innerSpec.value.effects = innerSpec.value.effects ?? [];
-  innerSpec.value.effects.push({
-    type: 'state_modify',
-    target_state_code: '',
-    target: 'value',
-    operation: 'add',
-    value: { type: 'fixed', value: 0 },
-  });
-}
-
-function addCheckAdvantageEffect(): void {
-  innerSpec.value.effects = innerSpec.value.effects ?? [];
-  innerSpec.value.effects.push({ type: 'check_advantage', amount: -1 });
-}
-
-function addSenseStatusEffect(): void {
-  innerSpec.value.effects = innerSpec.value.effects ?? [];
-  innerSpec.value.effects.push({ type: 'sense_status', sense_code: '', status: 'absent' });
-}
-
-function removeEffect(index: number): void {
-  innerSpec.value.effects?.splice(index, 1);
-}
-
-function isModifyEffect(effect: StateEffect): effect is Extract<StateEffect, { type: 'characteristic_modify' }> {
-  return effect.type === 'characteristic_modify';
-}
-
-function isLimitModifyEffect(effect: StateEffect): effect is Extract<StateEffect, { type: 'resource_limit_modify' }> {
-  return effect.type === 'resource_limit_modify';
-}
-
-function isLimitSetEffect(effect: StateEffect): effect is Extract<StateEffect, { type: 'resource_limit_set' }> {
-  return effect.type === 'resource_limit_set';
-}
-
-function isCheckAdvantageEffect(effect: StateEffect): effect is Extract<StateEffect, { type: 'check_advantage' }> {
-  return effect.type === 'check_advantage';
-}
-
-function isSenseStatusEffect(effect: StateEffect): effect is Extract<StateEffect, { type: 'sense_status' }> {
-  return effect.type === 'sense_status';
-}
-
-function isStateModifyEffect(effect: StateEffect): effect is Extract<StateEffect, { type: 'state_modify' }> {
-  return effect.type === 'state_modify';
-}
-
-function modifyOf(effect: StateEffect): StateModify {
-  return effect as StateModify;
-}
-
-function setModify(effect: StateEffect, value: StateModify): void {
-  Object.assign(effect, value);
-}
-
-function effectTitle(effect: StateEffect): string {
-  if (effect.type === 'characteristic_modify') return 'Модификатор характеристики';
-  if (effect.type === 'resource_limit_modify') return 'Модификатор лимита ресурса';
-  if (effect.type === 'resource_limit_set') return 'Зафиксировать лимит ресурса';
-  if (effect.type === 'check_advantage') return 'Помехи / преимущества на проверки';
-  if (effect.type === 'sense_status') return 'Статус чувства';
-  if (effect.type === 'state_modify') return 'Модификатор поля состояния';
-
-  return 'Урон со временем';
 }
 </script>
 
@@ -424,234 +341,42 @@ function effectTitle(effect: StateEffect): string {
             clearable
           />
 
-          <div class="d-flex align-center justify-space-between mt-3 mb-1">
-            <div class="text-body-2 font-weight-medium">Эффекты</div>
-            <div class="d-flex ga-2 flex-wrap">
-              <v-btn size="small" variant="text" prepend-icon="mdi-plus" @click="addEffect">Модификатор</v-btn>
-              <v-btn size="small" variant="text" prepend-icon="mdi-gauge" @click="addLimitModifyEffect">Лимит ±</v-btn>
-              <v-btn size="small" variant="text" prepend-icon="mdi-lock" @click="addLimitSetEffect">Лимит =</v-btn>
-              <v-btn size="small" variant="text" prepend-icon="mdi-dice-d6" @click="addCheckAdvantageEffect">
-                Помехи
-              </v-btn>
-              <v-btn size="small" variant="text" prepend-icon="mdi-eye-off-outline" @click="addSenseStatusEffect">
-                Чувство
-              </v-btn>
-              <v-btn size="small" variant="text" prepend-icon="mdi-tune" @click="addStateModifyEffect">
-                Поле состояния
-              </v-btn>
-            </div>
+          <div class="mt-3">
+            <div class="text-body-2 font-weight-medium mb-1">Эффекты</div>
+            <StateEffectsEditor
+              :model-value="innerSpec.effects ?? []"
+              :characteristic-options="characteristicOptions"
+              :check-options="checkOptions"
+              :damage-type-options="damageTypeOptions"
+              :state-options="stateOptions"
+              :sense-options="senseOptions"
+              :resource-options="resourceOptions"
+              :keyword-code-options="keywordCodeOptions"
+              :characteristic-formula-options="characteristicFormulaOptions"
+              @update:model-value="(v) => (innerSpec.effects = v)"
+            />
           </div>
+        </v-expansion-panel-text>
+      </v-expansion-panel>
 
-          <v-sheet v-for="(effect, index) in innerSpec.effects" :key="index" class="pa-2 rounded border mb-2">
-            <div class="d-flex align-center justify-space-between mb-1">
-              <div class="text-body-2 font-weight-medium">{{ effectTitle(effect) }}</div>
-              <v-btn icon="mdi-delete-outline" size="x-small" variant="text" @click="removeEffect(index)" />
-            </div>
-
-            <template v-if="isModifyEffect(effect)">
-              <v-row dense>
-                <v-col cols="6">
-                  <v-select
-                    v-model="effect.characteristic_code"
-                    :items="characteristicOptions"
-                    label="Характеристика"
-                    density="compact"
-                    hide-details
-                  />
-                </v-col>
-                <v-col cols="3">
-                  <v-text-field
-                    v-model.number="effect.amount"
-                    label="Значение"
-                    type="number"
-                    density="compact"
-                    hide-details
-                  />
-                </v-col>
-                <v-col cols="3" class="d-flex align-center">
-                  <v-switch v-model="effect.per_unit" label="за ед." density="compact" hide-details />
-                </v-col>
-              </v-row>
-              <v-row dense>
-                <v-col cols="6">
-                  <v-autocomplete
-                    v-model="effect.check_codes"
-                    :items="checkOptions"
-                    label="Проверки (scope)"
-                    multiple
-                    chips
-                    density="compact"
-                    hide-details
-                    clearable
-                  />
-                </v-col>
-                <v-col cols="6">
-                  <v-autocomplete
-                    v-model="effect.check_keywords"
-                    :items="keywordCodeOptions ?? []"
-                    label="Признаки проверки (scope)"
-                    multiple
-                    chips
-                    density="compact"
-                    hide-details
-                    clearable
-                  />
-                </v-col>
-              </v-row>
-              <v-row dense>
-                <v-col cols="6">
-                  <v-autocomplete
-                    v-model="effect.damage_type_codes"
-                    :items="damageTypeOptions"
-                    label="Типы урона (scope)"
-                    multiple
-                    chips
-                    density="compact"
-                    hide-details
-                    clearable
-                  />
-                </v-col>
-              </v-row>
-              <v-combobox
-                v-model="effect.damage_type_groups"
-                label="Группы урона (scope)"
-                hint="Свободные группы, объявленные в карточках типов, например poison"
-                multiple
-                chips
-                clearable
-                density="compact"
-                hide-details
-                class="mt-2"
-              />
-              <div class="text-caption text-medium-emphasis mt-1">
-                ±3 = ±1 размер (модифицирует Силу через modify). «за ед.» — умножается на текущее значение состояния.
-                Scope-модификаторы не входят в плоскую характеристику листа.
-              </div>
-            </template>
-
-            <template v-else-if="isLimitModifyEffect(effect)">
-              <v-row dense>
-                <v-col cols="6">
-                  <v-select
-                    v-model="effect.resource_code"
-                    :items="resourceOptions"
-                    label="Ресурс"
-                    density="compact"
-                    hide-details
-                  />
-                </v-col>
-                <v-col cols="3">
-                  <v-text-field
-                    v-model.number="effect.amount"
-                    label="Значение"
-                    type="number"
-                    density="compact"
-                    hide-details
-                  />
-                </v-col>
-                <v-col cols="3" class="d-flex align-center">
-                  <v-switch v-model="effect.per_unit" label="за ед." density="compact" hide-details />
-                </v-col>
-              </v-row>
-            </template>
-
-            <template v-else-if="isLimitSetEffect(effect)">
-              <v-row dense>
-                <v-col cols="6">
-                  <v-select
-                    v-model="effect.resource_code"
-                    :items="resourceOptions"
-                    label="Ресурс"
-                    density="compact"
-                    hide-details
-                  />
-                </v-col>
-                <v-col cols="3">
-                  <v-text-field
-                    v-model.number="effect.value"
-                    label="Лимит"
-                    type="number"
-                    density="compact"
-                    hide-details
-                  />
-                </v-col>
-              </v-row>
-            </template>
-
-            <template v-else-if="isCheckAdvantageEffect(effect)">
-              <v-row dense>
-                <v-col cols="4">
-                  <v-text-field
-                    v-model.number="effect.amount"
-                    label="Дельта"
-                    type="number"
-                    density="compact"
-                    hide-details
-                  />
-                </v-col>
-                <v-col cols="4" class="d-flex align-center">
-                  <v-switch v-model="effect.per_unit" label="за ед." density="compact" hide-details />
-                </v-col>
-                <v-col cols="4" class="d-flex align-center">
-                  <v-checkbox v-model="effect.includes_hit" label="попадание" density="compact" hide-details />
-                </v-col>
-              </v-row>
-              <v-row dense class="mt-2">
-                <v-col cols="12">
-                  <v-select
-                    :model-value="effect.characteristic_codes ?? []"
-                    :items="characteristicOptions"
-                    label="Характеристики"
-                    multiple
-                    chips
-                    closable-chips
-                    density="compact"
-                    hide-details
-                    @update:model-value="(v) => (effect.characteristic_codes = v)"
-                  />
-                </v-col>
-              </v-row>
-              <div class="text-caption text-medium-emphasis mt-1">
-                Пустой список и без «попадание» — все проверки. Иначе только попадание и выбранные характеристики
-                (включая производные min/max).
-              </div>
-            </template>
-
-            <template v-else-if="isStateModifyEffect(effect)">
-              <StateModifyEditor
-                :model-value="modifyOf(effect)"
-                :state-options="stateOptions"
-                :characteristics="characteristicFormulaOptions"
-                @update:model-value="setModify(effect, $event)"
-              />
-            </template>
-
-            <template v-else-if="isSenseStatusEffect(effect)">
-              <v-row dense>
-                <v-col cols="7">
-                  <v-select
-                    v-model="effect.sense_code"
-                    :items="senseOptions"
-                    label="Чувство"
-                    density="compact"
-                    hide-details
-                  />
-                </v-col>
-                <v-col cols="5">
-                  <v-select
-                    v-model="effect.status"
-                    :items="senseStatusOptions"
-                    label="Статус"
-                    density="compact"
-                    hide-details
-                  />
-                </v-col>
-              </v-row>
-              <div class="text-caption text-medium-emphasis mt-1">
-                Отсутствующее чувство убирается из активных чувств листа и карточки.
-              </div>
-            </template>
-          </v-sheet>
+      <v-expansion-panel value="effectsByCode">
+        <v-expansion-panel-title>Эффекты по кодам</v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <div class="text-caption text-medium-emphasis mb-2">
+            Каталог для параметра типа «Код эффекта»: выбранные коды добавляют свои эффекты к базовым.
+          </div>
+          <StateEffectsByCodeEditor
+            :model-value="innerSpec.effects_by_code ?? {}"
+            :characteristic-options="characteristicOptions"
+            :check-options="checkOptions"
+            :damage-type-options="damageTypeOptions"
+            :state-options="stateOptions"
+            :sense-options="senseOptions"
+            :resource-options="resourceOptions"
+            :keyword-code-options="keywordCodeOptions"
+            :characteristic-formula-options="characteristicFormulaOptions"
+            @update:model-value="(v) => (innerSpec.effects_by_code = v)"
+          />
         </v-expansion-panel-text>
       </v-expansion-panel>
 

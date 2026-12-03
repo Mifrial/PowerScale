@@ -192,6 +192,7 @@ final class GameStrikeHttpFactory
             $chainPending,
             $chainDamage,
             $chainHop,
+            $shared->concomitant,
         );
     }
 
@@ -337,6 +338,7 @@ final class GameStrikeHttpFactory
             $rules,
             new GameActionManeuver($rules, $sheets, $write->writes(), $ruleWiring->checks()),
             $this->sceneMovement($serviceLocator, $gateway, $rules, $sheets),
+            $write->concomitant($rules),
         );
     }
 
@@ -525,6 +527,7 @@ final class GameStrikeHttpFactory
             $announce,
             $activeSpells,
             $activeEffects,
+            $write->concomitant($rules),
         );
     }
 
@@ -557,6 +560,7 @@ final class GameStrikeHttpFactory
             $write->open($rules),
             $this->spellCast($serviceLocator),
             $chat,
+            $write->concomitant($rules),
         );
     }
 

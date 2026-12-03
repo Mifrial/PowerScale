@@ -42,6 +42,8 @@ final class StateSpec implements RuleSpec
      * @param array<int, \Mifrial\Roleplay\Rule\Dto\Spec\State\StateTickEffect> $ticks Тики.
      * @param int|null $checkDifficultySize Размер сложности проверки из `check_code`.
      * @param MaimThresholds $maimThresholds Пороги последствий увечья.
+     * @param array<string, array<int, \Mifrial\Roleplay\Rule\Dto\Spec\State\StateEffect>> $effectsByCode
+     *        Каталог эффектов по кодам выбора.
      *
      * @return void
      */
@@ -72,6 +74,7 @@ final class StateSpec implements RuleSpec
         private readonly array $ticks = [],
         private readonly ?int $checkDifficultySize = null,
         private readonly ?MaimThresholds $maimThresholds = null,
+        private readonly array $effectsByCode = [],
     ) {
     }
 
@@ -286,6 +289,16 @@ final class StateSpec implements RuleSpec
     public function getEffects(): array
     {
         return $this->effects;
+    }
+
+    /**
+     * Каталог эффектов по кодам выбора. Пустой — каталога нет.
+     *
+     * @return array<string, array<int, \Mifrial\Roleplay\Rule\Dto\Spec\State\StateEffect>> Карта.
+     */
+    public function getEffectsByCode(): array
+    {
+        return $this->effectsByCode;
     }
 
     /**

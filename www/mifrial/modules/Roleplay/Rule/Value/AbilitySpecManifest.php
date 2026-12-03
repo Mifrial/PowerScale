@@ -105,6 +105,7 @@ final class AbilitySpecManifest
                 'operations',
                 'reaction',
                 'support',
+                'concomitant',
             ],
             'process' => [
                 'process',

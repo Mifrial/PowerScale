@@ -17,6 +17,8 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ItemGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ItemModificationGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\ItemRecordedSpellGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\KeywordGrant;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\LineageAccessGrant;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\LineageModifyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MagicPathGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MagicStudyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\MoneyGrant;
@@ -173,8 +175,58 @@ final class AbilityGrants
             'check_advantage' => self::advantage($row, $permanent),
             'check_efficiency' => self::efficiency($row, $permanent),
             'injury_threshold_adjust' => self::injuryThreshold($row, $permanent),
+            'lineage_access' => new LineageAccessGrant(self::lineageCodes($row, 'codes'), $permanent),
+            'lineage_modify' => self::lineageModify($row, $permanent),
             default => throw new RuleSpecShapeException('type'),
         };
+    }
+
+    /**
+     * Правка родословной: x/n/t переопределяют параметры, codes добавляют доступ.
+     *
+     * @param array<string, mixed> $row Объект.
+     * @param bool $permanent Постоянный.
+     *
+     * @return LineageModifyGrant Грант.
+     *
+     * @throws RuleSpecShapeException Если число или код неверны.
+     */
+    private static function lineageModify(array $row, bool $permanent): LineageModifyGrant
+    {
+        $x = SpecShape::optionalInt($row, 'x');
+        $n = SpecShape::optionalInt($row, 'n');
+        $t = SpecShape::optionalInt($row, 't');
+        if (($x !== null && $x < 1) || ($n !== null && $n < 1) || ($t !== null && $t < 0)) {
+            throw new RuleSpecShapeException('lineage_modify');
+        }
+
+        return new LineageModifyGrant($x, $n, $t, self::lineageCodes($row, 'codes'), $permanent);
+    }
+
+    /**
+     * Коды родословной: непустые, без повторов.
+     *
+     * @param array<string, mixed> $row Объект.
+     * @param string $key Ключ.
+     *
+     * @return array<int, string> Коды.
+     *
+     * @throws RuleSpecShapeException Если код пуст или повторяется.
+     */
+    private static function lineageCodes(array $row, string $key): array
+    {
+        $seen = [];
+        $codes = [];
+        foreach (SpecShape::stringList($row, $key) as $code) {
+            if ($code === '' || isset($seen[$code])) {
+                throw new RuleSpecShapeException($key);
+            }
+
+            $seen[$code] = true;
+            $codes[] = $code;
+        }
+
+        return $codes;
     }
 
     /**

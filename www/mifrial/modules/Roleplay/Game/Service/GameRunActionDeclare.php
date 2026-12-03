@@ -71,6 +71,7 @@ final class GameRunActionDeclare
             'actionRuleCode' => $parsed['code'],
             'followUpTargetKey' => $context['followUpTargetKey'],
             'chosenAmounts' => $context['chosenAmounts'],
+            'stateParameters' => $context['stateParameters'] ?? [],
             'processRuleCode' => $context['processRuleCode'],
             'processStepCode' => $context['processStepCode'],
             'movement' => $context['movement'],

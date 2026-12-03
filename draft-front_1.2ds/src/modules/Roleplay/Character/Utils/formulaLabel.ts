@@ -102,9 +102,9 @@ export function formulaLabel(
     case 'floor_div':
       return `⌊${formulaLabel(formula.dividend, resolveName, withActionSuffix)} / ${formulaLabel(formula.divisor, resolveName, withActionSuffix)}⌋`;
     case 'min':
-      return `min(${formula.items.map((entry) => formulaLabel(entry, resolveName, withActionSuffix)).join(', ')})`;
+      return `наименьшее из (${itemsLabel(formula.items, resolveName, withActionSuffix)})`;
     case 'max':
-      return `max(${formula.items.map((entry) => formulaLabel(entry, resolveName, withActionSuffix)).join(', ')})`;
+      return `наибольшее из (${itemsLabel(formula.items, resolveName, withActionSuffix)})`;
     case 'clamp': {
       const bounds = [
         formula.min ? formulaLabel(formula.min, resolveName, withActionSuffix) : null,
@@ -122,6 +122,14 @@ export function formulaLabel(
 
       return formula.expressions.map((entry) => formulaLabel(entry, resolveName, withActionSuffix)).join(' + ');
   }
+}
+
+function itemsLabel(
+  items: readonly Formula[],
+  resolveName: (code: string) => string | null,
+  withActionSuffix: boolean,
+): string {
+  return items.map((entry) => formulaLabel(entry, resolveName, withActionSuffix)).join(', ');
 }
 
 function conditionLabel(condition: ScalarCondition, resolveName: (code: string) => string | null): string {

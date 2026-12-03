@@ -31,8 +31,8 @@ final class ItemModifierOperations
         ?FormulaContext $context = null,
     ): ItemSpec {
         $context ??= new FormulaContext();
-        $entries = self::entries($modifiers, $keywordCodes);
-        $actions = ItemModifierOperationActions::collect($modifiers, $keywordCodes);
+        $entries = self::entries($modifiers, $keywordCodes, $context);
+        $actions = ItemModifierOperationActions::collect($modifiers, $keywordCodes, $context);
         $changed = $entries === [] && $actions === []
             ? $item
             : ItemModifierOperationItems::write($item, ItemModifierOperationNumbers::collapse($entries), $actions);
@@ -45,16 +45,17 @@ final class ItemModifierOperations
      *
      * @param array<int, ItemModifierSpec> $modifiers Модификаторы.
      * @param array<int, string> $keywordCodes Признаки.
+     * @param FormulaContext $context Контекст формулы.
      *
      * @return array<int, array<string, int|float|string|null>> Вклады.
      */
-    private static function entries(array $modifiers, array $keywordCodes): array
+    private static function entries(array $modifiers, array $keywordCodes, FormulaContext $context): array
     {
         $entries = [];
         $unique = 0;
         foreach ($modifiers as $modifier) {
             foreach ($modifier->getOperations() as $operation) {
-                $entries = self::push($entries, $operation, $keywordCodes, $unique);
+                $entries = self::push($entries, $operation, $keywordCodes, $context, $unique);
             }
         }
 
@@ -67,6 +68,7 @@ final class ItemModifierOperations
      * @param array<int, array<string, int|float|string|null>> $entries Вклады.
      * @param ItemModifierOperation $operation Операция.
      * @param array<int, string> $keywordCodes Признаки.
+     * @param FormulaContext $context Контекст формулы.
      * @param int $unique Номер пустого источника.
      *
      * @return array<int, array<string, int|float|string|null>> Вклады.
@@ -75,6 +77,7 @@ final class ItemModifierOperations
         array $entries,
         ItemModifierOperation $operation,
         array $keywordCodes,
+        FormulaContext $context,
         int &$unique,
     ): array {
         if (!ItemModifierOperationWhen::matches($operation->getWhen(), $keywordCodes)) {
@@ -84,7 +87,7 @@ final class ItemModifierOperations
         $source = $operation->getSourceCode() ?? "\0" . $unique;
         $unique += 1;
         foreach (ItemModifierOperationWhen::targets($operation) as $target) {
-            $entries[] = ItemModifierOperationNumbers::entry($target, $source, $operation->getOp());
+            $entries[] = ItemModifierOperationNumbers::entry($target, $source, $operation->getOp(), $context);
         }
 
         return $entries;

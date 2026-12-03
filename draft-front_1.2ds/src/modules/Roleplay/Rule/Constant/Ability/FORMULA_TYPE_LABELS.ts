@@ -14,4 +14,6 @@ export const FORMULA_TYPE_LABELS: Partial<Record<Formula['type'], string>> = {
   characteristic_size: 'Размер характеристики',
   characteristic_size_positive: 'Положительный размер характеристики',
   characteristic_size_gap: 'Разница размеров',
+  max: 'Наибольшее из',
+  min: 'Наименьшее из',
 };

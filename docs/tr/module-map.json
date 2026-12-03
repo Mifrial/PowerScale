@@ -1233,6 +1233,7 @@
             "requestBind": null,
             "ports": [
                 "Mifrial\\Library\\Asset\\Interface\\Service\\IAssetCollections",
+                "Mifrial\\Library\\Asset\\Interface\\Service\\IAssetLookup",
                 "Mifrial\\Library\\Asset\\Service\\AssetHttpService",
                 "Mifrial\\Library\\Asset\\Action\\FindAssetPageAction",
                 "Mifrial\\Library\\Asset\\Action\\CreateAssetAction",
@@ -1272,6 +1273,11 @@
                     "name": "IAssetCollections",
                     "path": "Interface/Service/IAssetCollections.php",
                     "summary": "Публичный порт коллекций для модулей-потребителей."
+                },
+                {
+                    "name": "IAssetLookup",
+                    "path": "Interface/Service/IAssetLookup.php",
+                    "summary": "Чтение ассетов потребителем: что за файл и какие данные он несёт."
                 }
             ],
             "readme": false,
@@ -1283,6 +1289,7 @@
                 "Core/User"
             ],
             "dependedOnBy": [
+                "Roleplay/Map",
                 "Roleplay/Scene"
             ],
             "plans": [
@@ -3557,7 +3564,8 @@
                 "Core/File",
                 "Core/Kernel",
                 "Core/SmartTable",
-                "Core/User"
+                "Core/User",
+                "Library/Asset"
             ],
             "dependedOnBy": [],
             "plans": [
@@ -3567,6 +3575,14 @@
                     "kind": "plan",
                     "state": "В РАБОТЕ",
                     "date": "2026-12-01",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/map-plan-04.md",
+                    "title": "Карты: связанные карты и окрестности Аустана",
+                    "kind": "plan",
+                    "state": "В РАБОТЕ",
+                    "date": "2026-12-02",
                     "hasStatus": true
                 },
                 {

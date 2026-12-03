@@ -10,6 +10,7 @@ use Mifrial\Roleplay\Character\Dto\CharacterResolvedRule;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Character\Exception\CharacterInvalidException;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterAbilityBase;
+use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\CharacteristicSpec;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 
@@ -36,15 +37,20 @@ final class CharacterWeaponFamilyMastery
      * @param CharacterRuleSlice $slice Срез.
      * @param CharacterChoices $choices Выборы.
      * @param array<string, CharacteristicNumber> $characteristics Живые характеристики.
+     * @param FormulaContext|null $context Контекст формулы для модификаторов предметов.
      *
      * @return array<string, array<string, array{base: int, size: int}>> Карта.
      *
      * @throws CharacterInvalidException Если один профиль сидит на двух характеристиках.
      */
-    public function compute(CharacterRuleSlice $slice, CharacterChoices $choices, array $characteristics): array
-    {
+    public function compute(
+        CharacterRuleSlice $slice,
+        CharacterChoices $choices,
+        array $characteristics,
+        ?FormulaContext $context = null,
+    ): array {
         $profiles = $this->profiles($slice, $characteristics);
-        $levels = $this->levels($slice, $choices);
+        $levels = $this->levels($slice, $choices, $context);
         $map = [];
         foreach ($levels as $familyCode => $level) {
             if ($level === 0) {
@@ -135,13 +141,17 @@ final class CharacterWeaponFamilyMastery
      *
      * @param CharacterRuleSlice $slice Срез.
      * @param CharacterChoices $choices Выборы.
+     * @param FormulaContext|null $context Контекст формулы или null.
      *
      * @return array<string, int> Код семьи → уровень.
      */
-    private function levels(CharacterRuleSlice $slice, CharacterChoices $choices): array
-    {
+    private function levels(
+        CharacterRuleSlice $slice,
+        CharacterChoices $choices,
+        ?FormulaContext $context = null,
+    ): array {
         $levels = [];
-        foreach ($this->equipped->equippedOrInnate($slice, $choices) as $row) {
+        foreach ($this->equipped->equippedOrInnate($slice, $choices, $context) as $row) {
             $spec = $row['spec'];
 
             $familyCode = $spec->getProficiencyFamilyCode();

@@ -56,6 +56,19 @@ interface SceneMovementHeapEntry {
   actions: number;
 }
 
+/** Достигнутое состояние поиска. */
+interface SceneMovementStateNode {
+  od: number;
+  actions: number;
+  /** Дистанция первого действия: при равной цене выгоднее начать дальше. */
+  first: number;
+  previous: number;
+  option: number;
+  advance: number;
+  distance: number;
+  facing: number;
+}
+
 const INF = 1_000_000_000;
 
 /**
@@ -139,16 +152,23 @@ export class GameSceneMovementPlannerService {
     const runAt = this.runPositions(runs, total);
     const facingCount = facingAngles.length;
     const turnSlots = limit + 1;
-    const stateCount = (total + 1) * facingCount * 2 * turnSlots;
-    const od = new Int32Array(stateCount).fill(INF);
-    const actions = new Int32Array(stateCount).fill(INF);
-    const previous = new Int32Array(stateCount).fill(-1);
-    const previousOption = new Int32Array(stateCount).fill(-1);
-    const previousDistance = new Int32Array(stateCount).fill(0);
-    const previousAdvance = new Int32Array(stateCount).fill(0);
-    const previousFacing = new Int32Array(stateCount).fill(-1);
-    const firstDistance = new Int32Array(stateCount).fill(-1);
-    const done = new Uint8Array(stateCount);
+    // Длина прямого участка на единицу маршрута: позволяет оценить максимальный
+    // ход без перебора всех длин. У обычных участков коэффициент близок к 1.
+    const factors = runs.map((run) => (run.units > 0 ? Math.hypot(run.dx, run.dy) / run.units : 1));
+    // Бесплатные взгляды после карточки не зависят от позиции — считаем один раз.
+    const freeFacings = options.map((option) =>
+      facingAngles.map((_, facing) =>
+        this.facingsWithin(
+          facing,
+          facingAngles,
+          option.kind === 'turn' ? (option.turnDegrees ?? 0) : option.freeTurnDegrees,
+        ),
+      ),
+    );
+    // Достижимых состояний после отсечения длин немного: разреженное хранилище
+    // дешевле массивов на весь маршрут и не разрастается на длинных путях.
+    const nodes = new Map<number, SceneMovementStateNode>();
+    const done = new Set<number>();
     const heap = new SceneMovementStateHeap();
 
     const index = (position: number, facing: number, canSprint: boolean, turnOd: number): number =>
@@ -166,35 +186,56 @@ export class GameSceneMovementPlannerService {
       fromState: number,
       nextFirst: number,
     ): boolean => {
-      const knownOd = od[state];
-      const knownActions = actions[state];
-      const knownFirst = firstDistance[state];
+      const known = nodes.get(state);
+      const knownOd = known?.od ?? INF;
+      const knownActions = known?.actions ?? INF;
+      const knownFirst = known?.first ?? -1;
+      const knownDistance = known?.distance ?? 0;
       const betterCost = nextOd < knownOd || (nextOd === knownOd && nextActions < knownActions);
       const betterPrefix =
         !betterCost &&
         nextOd === knownOd &&
         nextActions === knownActions &&
-        (nextFirst > knownFirst || (nextFirst === knownFirst && distance < previousDistance[state]));
+        (nextFirst > knownFirst || (nextFirst === knownFirst && distance < knownDistance));
       if (!betterCost && !betterPrefix) return false;
 
+      const node = known ?? {
+        od: nextOd,
+        actions: nextActions,
+        first: nextFirst,
+        previous: fromState,
+        option: optionIndex,
+        advance,
+        distance,
+        facing,
+      };
       if (betterCost) {
-        od[state] = nextOd;
-        actions[state] = nextActions;
+        node.od = nextOd;
+        node.actions = nextActions;
       }
-      firstDistance[state] = nextFirst;
-      previous[state] = fromState;
-      previousOption[state] = optionIndex;
-      previousDistance[state] = distance;
-      previousAdvance[state] = advance;
-      previousFacing[state] = facing;
+      node.first = nextFirst;
+      node.previous = fromState;
+      node.option = optionIndex;
+      node.advance = advance;
+      node.distance = distance;
+      node.facing = facing;
+      nodes.set(state, node);
       if (betterCost && !isGoal) heap.push({ state, od: nextOd, actions: nextActions });
 
       return true;
     };
 
     const startState = index(0, startFacing, initialCanSprint, initialTurnOd);
-    od[startState] = 0;
-    actions[startState] = 0;
+    nodes.set(startState, {
+      od: 0,
+      actions: 0,
+      first: -1,
+      previous: -1,
+      option: -1,
+      advance: 0,
+      distance: 0,
+      facing: startFacing,
+    });
     heap.push({ state: startState, od: 0, actions: 0 });
 
     let bestOd = INF;
@@ -206,8 +247,10 @@ export class GameSceneMovementPlannerService {
     const finalHeading = runs[runs.length - 1].heading;
 
     const takeGoal = (state: number, nextOd: number, nextActions: number, after: number): void => {
-      const first = firstDistance[state];
-      const distance = previousDistance[state];
+      const node = nodes.get(state);
+      if (node === undefined) return;
+      const first = node.first;
+      const distance = node.distance;
       const delta = this.angleDelta(facingAngles[after], finalHeading);
       const better =
         nextOd < bestOd ||
@@ -229,9 +272,10 @@ export class GameSceneMovementPlannerService {
     while (heap.size > 0) {
       const entry = heap.pop();
       if (entry === null) break;
-      if (done[entry.state] === 1) continue;
-      if (entry.od !== od[entry.state] || entry.actions !== actions[entry.state]) continue;
-      done[entry.state] = 1;
+      if (done.has(entry.state)) continue;
+      const entryNode = nodes.get(entry.state);
+      if (entryNode === undefined || entry.od !== entryNode.od || entry.actions !== entryNode.actions) continue;
+      done.add(entry.state);
 
       const turnOd = entry.state % turnSlots;
       const withoutTurn = (entry.state - turnOd) / turnSlots;
@@ -241,10 +285,17 @@ export class GameSceneMovementPlannerService {
       const position = (withoutSpeed - facing) / facingCount;
       if (position >= total) continue;
 
-      const run = runs[runAt[position]];
+      const runAtPosition = runAt[position];
+      const run = runs[runAtPosition];
       const remaining = run.startUnit + run.units - position;
       const sector = this.sector(this.angleDelta(facingAngles[facing], run.heading));
-      const prefixFirst = firstDistance[entry.state] >= 0 ? firstDistance[entry.state] : 0;
+      const prefixFirst = entryNode.first >= 0 ? entryNode.first : 0;
+      const fromPoint = this.pointAt(runs, runAt, total, position);
+      const distanceAt = (advance: number): number => {
+        const point = this.pointAt(runs, runAt, total, position + advance);
+
+        return Math.round(Math.hypot(point[0] - fromPoint[0], point[1] - fromPoint[1]));
+      };
 
       for (let optionIndex = 0; optionIndex < options.length; optionIndex += 1) {
         const option = options[optionIndex];
@@ -264,7 +315,7 @@ export class GameSceneMovementPlannerService {
 
         if (option.kind === 'turn') {
           if (option.turnDegrees === null) continue;
-          for (const after of this.facingsWithin(facing, facingAngles, option.turnDegrees)) {
+          for (const after of freeFacings[optionIndex][facing]) {
             if (after === facing) continue;
             const state = index(position, after, false, nextTurnOd);
             relax(state, nextOd, nextActions, optionIndex, 0, 0, after, false, entry.state, prefixFirst);
@@ -273,20 +324,44 @@ export class GameSceneMovementPlannerService {
         }
 
         if (!option.directions.includes(sector)) continue;
-        const maxRoute = Math.min(option.maxUnits + 2, remaining);
-        if (maxRoute < option.minUnits) continue;
-        const freeFacings = this.facingsWithin(facing, facingAngles, option.freeTurnDegrees);
-        const fromPoint = this.pointAt(runs, runAt, total, position);
-        for (let advance = option.minUnits; advance <= maxRoute; advance += 1) {
-          const nextPosition = position + advance;
-          const toPoint = this.pointAt(runs, runAt, total, nextPosition);
-          const distance = Math.round(Math.hypot(toPoint[0] - fromPoint[0], toPoint[1] - fromPoint[1]));
+        if (remaining < option.minUnits) continue;
+
+        // Дальше по тому же участку с тем же взглядом всегда не хуже: цена
+        // действия та же, а маршрута остаётся меньше. Поэтому перебираем не все
+        // длины, а максимальный ход и поправки на конец маршрута.
+        const factor = Math.max(0.5, factors[runAtPosition]);
+        const estimate = Math.floor((option.maxUnits + 2) / factor);
+        let maxAdvance = Math.min(remaining, Math.max(option.minUnits, estimate));
+        while (maxAdvance >= option.minUnits && distanceAt(maxAdvance) > option.maxUnits) {
+          maxAdvance -= 1;
+        }
+        if (maxAdvance < option.minUnits) continue;
+
+        const advances = new Set<number>([maxAdvance]);
+        const rest = total - position;
+        if (rest <= remaining) advances.add(rest);
+        // Остаток разбивается на несколько действий: оставляем минимум на все,
+        // кроме текущего. Это спасает случаи, когда максимум оставляет огрызок
+        // короче минимума (спринт 300 = 172 + 128).
+        const needed = Math.max(1, Math.ceil(rest / option.maxUnits));
+        const adjustment = rest - (needed - 1) * option.minUnits;
+        if (adjustment >= option.minUnits) advances.add(adjustment);
+        // Узкая вилка (максимум меньше двух минимумов) даёт разрывы в суммах:
+        // здесь перебор длин дешевле, чем риск потерять допустимый план.
+        if (option.maxUnits < 2 * option.minUnits) {
+          for (let advance = option.minUnits; advance <= maxAdvance; advance += 1) advances.add(advance);
+        }
+
+        for (const advance of advances) {
+          if (advance < option.minUnits || advance > remaining) continue;
+          const distance = distanceAt(advance);
           if (distance < option.minUnits || distance > option.maxUnits) continue;
+          const nextPosition = position + advance;
           const nextCanSprint = sector === 'front' && this.speedAfter(distance, stepUnits, option.odCost) >= 2;
-          for (const after of freeFacings) {
+          const isGoal = nextPosition === total;
+          const nextFirst = entry.state === startState ? distance : prefixFirst;
+          for (const after of freeFacings[optionIndex][facing]) {
             const state = index(nextPosition, after, nextCanSprint, nextTurnOd);
-            const isGoal = nextPosition === total;
-            const nextFirst = entry.state === startState ? distance : prefixFirst;
             if (
               relax(state, nextOd, nextActions, optionIndex, distance, advance, after, isGoal, entry.state, nextFirst)
             ) {
@@ -301,17 +376,18 @@ export class GameSceneMovementPlannerService {
 
     const path: SceneMovementAction[] = [];
     let state = bestState;
-    while (previous[state] !== -1) {
-      const optionIndex = previousOption[state];
-      const option = options[optionIndex];
+    let node = nodes.get(state);
+    while (node !== undefined && node.previous !== -1) {
+      const option = options[node.option];
       if (option === undefined) return null;
       path.push({
         option,
-        advance: previousAdvance[state],
-        distance: previousDistance[state],
-        facing: previousFacing[state],
+        advance: node.advance,
+        distance: node.distance,
+        facing: node.facing,
       });
-      state = previous[state];
+      state = node.previous;
+      node = nodes.get(state);
     }
     path.reverse();
     if (path.length === 0 || state !== startState) return null;

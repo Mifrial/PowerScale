@@ -166,6 +166,11 @@ export class RequirementEvaluator {
 
         return `требуется признак «${this.keywordName(requirement.keyword_code, snapshot)}»`;
       }
+      case 'state_absent': {
+        if (!snapshot.activeStateCodes?.has(requirement.state_code)) return null;
+
+        return `состояние «${requirement.state_code}» активно`;
+      }
       case 'min_weapon_mastery': {
         const families = this.familiesWithKeyword(requirement.keyword_code, snapshot);
         const met = Array.from(families.entries()).some(([, level]) => level >= requirement.min_level);

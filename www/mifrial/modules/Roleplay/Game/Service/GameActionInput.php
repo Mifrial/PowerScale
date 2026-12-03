@@ -28,6 +28,7 @@ final class GameActionInput
         $actionRuleCode = $body['actionRuleCode'] ?? null;
         $targetKey = $body['followUpTargetKey'] ?? null;
         $chosenAmounts = $this->chosenAmounts($body['chosenAmounts'] ?? []);
+        $stateParameters = $this->stateParameters($body['stateParameters'] ?? null);
         $actor = $this->pair($body['actor'] ?? null);
         $processRuleCode = $body['processRuleCode'] ?? null;
         $processStepCode = $body['processStepCode'] ?? null;
@@ -50,12 +51,56 @@ final class GameActionInput
             'actionRuleCode' => $actionRuleCode,
             'targetKey' => $targetKey,
             'chosenAmounts' => $chosenAmounts,
+            'stateParameters' => $stateParameters,
             'actor' => $actor,
             'processRuleCode' => $processRuleCode,
             'processStepCode' => $processStepCode,
             'movement' => $movement,
             'turn' => $turn,
         ];
+    }
+
+    /**
+     * Разбирает выбор кодов состояний.
+     *
+     * @param mixed $incoming Значение поля.
+     *
+     * @return array<string, array<string, array<int, string>>> Выбор.
+     *
+     * @throws GameInvalidException Если форма чужая.
+     */
+    private function stateParameters(mixed $incoming): array
+    {
+        if ($incoming === null) {
+            return [];
+        }
+
+        if (!is_array($incoming) || ($incoming !== [] && array_is_list($incoming))) {
+            throw new GameInvalidException('Game action state parameters are invalid');
+        }
+
+        $parameters = [];
+        foreach ($incoming as $stateCode => $values) {
+            if (!is_string($stateCode) || $stateCode === '' || !is_array($values) || array_is_list($values)) {
+                throw new GameInvalidException('Game action state parameters are invalid');
+            }
+
+            foreach ($values as $code => $list) {
+                if (!is_string($code) || $code === '' || !is_array($list) || !array_is_list($list)) {
+                    throw new GameInvalidException('Game action state parameters are invalid');
+                }
+
+                foreach ($list as $value) {
+                    if (!is_string($value) || $value === '') {
+                        throw new GameInvalidException('Game action state parameters are invalid');
+                    }
+                }
+
+                $parameters[$stateCode][$code] = $list;
+            }
+        }
+
+        return $parameters;
     }
 
     /**

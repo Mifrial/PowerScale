@@ -60,7 +60,11 @@ import { gamePhpCommandService } from '@/modules/Roleplay/Game/Service/Instance/
 import { createRandomId } from '@/modules/Core/Engine/Utils/createRandomId';
 import { committedActionService } from '@/modules/Roleplay/Game/Service/Instance/committedActionService';
 import { committedActionFlowService } from '@/modules/Roleplay/Game/Service/Instance/committedActionFlowService';
+import { actionStateChoicesService } from '@/modules/Roleplay/Game/Service/Instance/actionStateChoicesService';
+import { concomitantRiderViewService } from '@/modules/Roleplay/Game/Service/Instance/concomitantRiderViewService';
 import type { CommittedActionSession } from '@/modules/Roleplay/Game/Dto/CommittedActionSession';
+import type { ConcomitantRider } from '@/modules/Roleplay/Game/Dto/ConcomitantRider';
+import ActionStateChoicesFields from '@/modules/Roleplay/Game/Component/ActionStateChoicesFields.vue';
 
 const props = defineProps<{
   open: boolean;
@@ -91,6 +95,10 @@ const overlays = ref<GameCombatOverlay[]>([]);
 const pendingEffectsByEntity = ref<Record<CombatEntityKey, PendingActionEffect[]>>({});
 const processSessionsByEntity = ref<Record<CombatEntityKey, ProcessSession>>({});
 const committedSessionsByEntity = ref<Record<CombatEntityKey, CommittedActionSession>>({});
+/** Живые сопутствующие действия текущего исполнителя из контекста боя. */
+const riders = ref<ConcomitantRider[]>([]);
+/** Выбранные коды каталога состояний при объявлении действия. */
+const chosenStateCodes = ref<Record<string, Record<string, string[]>>>({});
 const stretchConfirmOpen = ref(false);
 const stretchAccepted = ref(false);
 const debtOpened = ref(false);
@@ -196,6 +204,46 @@ const selectedAction = computed(
     ) ?? null,
 );
 const selectedActionRule = computed(() => findRuleByRef(props.rules, selectedAction.value?.code) ?? null);
+const stateChoiceGroups = computed(() =>
+  actionStateChoicesService.list({
+    rule: selectedActionRule.value,
+    rules: props.rules,
+    version: actorVersion.value,
+  }),
+);
+/** У карточки объявлен выбор кодов, но каталог/параметр не находятся — объявлять нечего. */
+const stateChoicesBroken = computed(() => {
+  const spec = selectedActionRule.value?.spec;
+  const effects = spec && 'action_effects' in spec ? spec.action_effects : undefined;
+  const declared =
+    Array.isArray(effects) &&
+    effects.some((effect) => effect.type === 'apply_state' && Object.keys(effect.choices ?? {}).length > 0);
+
+  return declared && stateChoiceGroups.value.length === 0;
+});
+const stateChoicesIncomplete = computed(
+  () =>
+    stateChoicesBroken.value ||
+    (stateChoiceGroups.value.length > 0 &&
+      !actionStateChoicesService.complete(stateChoiceGroups.value, chosenStateCodes.value)),
+);
+const selectedRider = computed(() => {
+  const action = selectedAction.value;
+
+  return action ? (riders.value.find((rider) => rider.actionCode === action.code) ?? null) : null;
+});
+const selectedRiderProgressLabel = computed(() => {
+  const rider = selectedRider.value;
+  if (!rider) return '';
+
+  return rider.required > 0 ? `набрано ${rider.progress} из ${rider.required}` : `набрано ${rider.progress}`;
+});
+const selectedRiderCodesLabel = computed(() => {
+  const rider = selectedRider.value;
+  if (!rider) return '';
+
+  return concomitantRiderViewService.rows([rider], props.rules)[0]?.codesLabel ?? '';
+});
 const actorSnapshot = computed(() =>
   lastStrikeService.snapshotOf(actorKey.value ? (pendingEffectsByEntity.value[actorKey.value] ?? []) : []),
 );
@@ -214,6 +262,8 @@ const followUpExclude = computed(() =>
 function isActionItemDisabled(item: CombatActionOption): boolean {
   if (actionPointsLimit.value < 1 && item.combatAction !== 'wait') return true;
   if (gamePhpMode.isEnabled() && activeCommitted.value) return true;
+  // Живой попутчик этой карточки ещё копит прогресс — повторное объявление запрещено.
+  if (riders.value.some((rider) => rider.actionCode === item.code)) return true;
   const spec = asActionAbilitySpec(findRuleByRef(props.rules, item.code));
   const requiredHands = characterHandsService.getRequiredHands(spec?.action_components);
   if (requiredHands > characterHandsService.getRemainingHands(actorVersion.value?.inventory ?? [], props.rules))
@@ -443,6 +493,7 @@ async function hydrate(): Promise<void> {
   const api = getGameApi();
   const signal = controller.signal;
   const actor = actorKey.value;
+  riders.value = gamePhpBattleContext.ridersOf(actor);
   try {
     const reads: [
       Promise<GameCombatOverlay[]>,
@@ -910,6 +961,7 @@ async function applyDeclaredAction(
     selectedAction.value?.isVariableCost === true && turnResourceCode(props.rules) !== ''
       ? { [turnResourceCode(props.rules)]: selectedActionOdCost.value }
       : {};
+  const stateParameters = actionStateChoicesService.payload(stateChoiceGroups.value, chosenStateCodes.value);
   const battleId = gamePhpBattleContext.battleId;
   if (battleId === null) throw new Error('Бой ещё не известен');
   debtOpened.value = false;
@@ -927,10 +979,12 @@ async function applyDeclaredAction(
         expectedSheetVersion: gamePhpBattleContext.sheetVersionByKey[key] ?? 1,
         followUpTargetKey: target,
         chosenAmounts,
+        ...(Object.keys(stateParameters).length ? { stateParameters } : {}),
         ...(process ? { processRuleCode: process.processRuleCode, processStepCode: process.processStepCode } : {}),
       },
     },
   });
+  riders.value = gamePhpBattleContext.ridersOf(key);
   if (result.debt === true) {
     // Слот долга открыт: эффекта ещё нет, и объявлять следующее действие
     // нельзя. Сервер — источник истины о сумме, поэтому перечитываем слоты.
@@ -1085,6 +1139,10 @@ watch(
   },
 );
 
+watch(selectedRuleId, () => {
+  chosenStateCodes.value = {};
+});
+
 watch(showReactions, () => {
   if (
     !selectableActions.value.some(
@@ -1232,6 +1290,10 @@ watch(
               />
             </template>
           </v-autocomplete>
+          <v-alert v-if="selectedRider" type="info" variant="tonal" density="compact" class="mb-2">
+            <div>Сопутствующее действие уже идёт: {{ selectedRiderProgressLabel }}.</div>
+            <div v-if="selectedRiderCodesLabel" class="text-caption mt-1">Выбрано: {{ selectedRiderCodesLabel }}</div>
+          </v-alert>
           <div v-if="activeCommitted && !gamePhpMode.isEnabled()" class="text-body-2 text-medium-emphasis mb-2">
             Незавершённое действие: осталось {{ activeCommitted.remainingOd }} ОД. Другие действия недоступны, кроме
             ожидания (срыв).
@@ -1284,6 +1346,16 @@ watch(
             class="mb-2"
             :disabled="busy"
             @update:model-value="chosenActionOdCost = $event ?? 0"
+          />
+          <v-alert v-if="stateChoicesBroken" type="warning" variant="tonal" density="compact" class="mb-2">
+            У действия объявлен выбор эффектов, но каталог состояния не найден — объявить нельзя.
+          </v-alert>
+          <ActionStateChoicesFields
+            v-if="stateChoiceGroups.length"
+            v-model="chosenStateCodes"
+            :groups="stateChoiceGroups"
+            :disabled="busy"
+            class="mb-2"
           />
           <template v-if="selectedMovementOperations.length">
             <v-select
@@ -1372,6 +1444,7 @@ watch(
           :disabled="
             loadPhase !== 'ready' ||
             incapacitated ||
+            stateChoicesIncomplete ||
             (!stretchReloadPending &&
               (!selectedAction ||
                 !actorKey ||

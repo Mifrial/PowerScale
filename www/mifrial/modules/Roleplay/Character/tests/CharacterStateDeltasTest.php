@@ -62,6 +62,86 @@ final class CharacterStateDeltasTest extends TestCase
     }
 
     /**
+     * Выбранные коды каталога дают дельты характеристик.
+     *
+     * @return void
+     */
+    public function testSelectedCatalogCodesApply(): void
+    {
+        $deltas = (new CharacterStateDeltas())->compute(
+            $this->slice([$this->lineage()]),
+            $this->sheetWithCodes(['lineage-strength', 'lineage-dexterity']),
+        );
+
+        self::assertSame(
+            [
+                'strength' => [['source' => 'lineage', 'delta' => 3]],
+                'dexterity' => [['source' => 'lineage', 'delta' => 3]],
+            ],
+            $deltas,
+        );
+    }
+
+    /**
+     * Без выбранных кодов каталожные эффекты не применяются.
+     *
+     * @return void
+     */
+    public function testNoSelectedCodesAddNothing(): void
+    {
+        $deltas = (new CharacterStateDeltas())->compute(
+            $this->slice([$this->lineage()]),
+            $this->sheetWithCodes([]),
+        );
+
+        self::assertSame([], $deltas);
+    }
+
+    /**
+     * Проекция строки lineage с параметром codes.
+     *
+     * @param array<int, string> $codes Выбранные коды.
+     *
+     * @return array<string, mixed> Лист.
+     */
+    private function sheetWithCodes(array $codes): array
+    {
+        return ['stateFields' => ['lineage' => [
+            'total' => 1,
+            'rows' => [['value' => 1, 'parameters' => ['codes' => $codes]]],
+        ]]];
+    }
+
+    /**
+     * Карточка lineage: каталог characteristic_modify и code-параметр.
+     *
+     * @return CharacterResolvedRule Правило.
+     */
+    private function lineage(): CharacterResolvedRule
+    {
+        return new CharacterResolvedRule(
+            new RuleVersionRecord(1, 1, 'lineage', true, 'state', 'Lineage', '', [
+                'value_type' => 'number',
+                'aggregation' => 'max',
+                'parameters' => [['code' => 'codes', 'type' => 'code', 'default' => []]],
+                'effects_by_code' => [
+                    'lineage-strength' => [[
+                        'type' => 'characteristic_modify',
+                        'characteristic_code' => 'strength',
+                        'amount' => 3,
+                    ]],
+                    'lineage-dexterity' => [[
+                        'type' => 'characteristic_modify',
+                        'characteristic_code' => 'dexterity',
+                        'amount' => 3,
+                    ]],
+                ],
+            ], [], [], 'needs_work', '', DateTime::now()),
+            [],
+        );
+    }
+
+    /**
      * Проекция с одной строкой на состояние.
      *
      * @param array<string, int> $magnitudes Величины по коду.

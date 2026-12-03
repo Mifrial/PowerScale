@@ -25,6 +25,7 @@ final class GameActionApply
      * @param GameActionOutcome $outcome Исполнение и итог.
      * @param GameActionManeuver $maneuver Манёвр после удара.
      * @param GameSceneMovementAction $movement Движение по правилам.
+     * @param GameConcomitantActions $concomitant Сопутствующие действия.
      *
      * @return void
      */
@@ -37,6 +38,7 @@ final class GameActionApply
         private readonly GameActionOutcome $outcome,
         private readonly GameActionManeuver $maneuver,
         private readonly GameSceneMovementAction $movement,
+        private readonly GameConcomitantActions $concomitant,
     ) {
     }
 
@@ -210,6 +212,18 @@ final class GameActionApply
         }
 
         $state = $this->quoteState($game, $battle, $input, $step, $descriptive);
+        if ($this->concomitant->isConcomitant($game, $input['actionRuleCode'])) {
+            if ($process !== null || $step !== null) {
+                throw new GameInvalidException('Game concomitant action cannot be a process step');
+            }
+
+            return $this->concomitantApply($game, $input, $battle);
+        }
+
+        if (($input['stateParameters'] ?? []) !== []) {
+            throw new GameInvalidException('Game action state parameters are not supported');
+        }
+
         if (!$paid) {
             $state = $this->debt->state($game, $slice, $battle, $input, $followUp, $step, $descriptive, $state);
             if ($state['debt'] !== null) {
@@ -225,6 +239,91 @@ final class GameActionApply
                 ? (int) ($applied['performed']['spent'] ?? 0)
                 : 0;
             $applied['movement'] = $this->movement->apply($battle, $movement, $spent)->toArray();
+        }
+
+        if ($applied['debt'] !== true && is_array($applied['performed'] ?? null)) {
+            $applied = $this->credit($game, $input, $battle, $applied);
+        }
+
+        return $applied;
+    }
+
+    /**
+     * Объявление сопутствующего действия: без цены, без операций листа.
+     *
+     * @param GameRecord $game Игра.
+     * @param array<string, mixed> $input Вход.
+     * @param GameBattleRecord $battle Бой.
+     *
+     * @return array<string, mixed> Итог.
+     *
+     * @throws GameInvalidException Если объявление отвергнуто.
+     */
+    private function concomitantApply(GameRecord $game, array $input, GameBattleRecord $battle): array
+    {
+        $kind = (string) $input['actor']['type'];
+        $id = (int) $input['actor']['id'];
+        $spec = $this->ports->perform->assertAvailable($game, $kind, $id, $input['actionRuleCode']);
+        $summary = $this->concomitant->declare(
+            $game,
+            $battle,
+            $kind,
+            $id,
+            $spec,
+            $input['actionRuleCode'],
+            $input['stateParameters'],
+        );
+
+        return [
+            'debt' => false,
+            'pending' => $battle->getPendingActionEffects(),
+            'performed' => [
+                'pending' => $battle->getPendingActionEffects(),
+                'sheetVersion' => $input['expectedSheet'],
+                'spent' => 0,
+                'amounts' => [],
+                'rolls' => [],
+            ],
+            'version' => $battle->getStateVersion(),
+            'reaction' => null,
+            'concomitant' => ['declared' => $input['actionRuleCode'], 'riders' => [$summary]],
+        ];
+    }
+
+    /**
+     * Кредит потраченных ОД всем живым попутчикам актора.
+     *
+     * @param GameRecord $game Игра.
+     * @param array<string, mixed> $input Вход.
+     * @param GameBattleRecord $battle Бой.
+     * @param array<string, mixed> $applied Итог действия.
+     *
+     * @return array<string, mixed> Итог с новой версией листа.
+     *
+     * @throws GameInvalidException Если прогресс или лист битые.
+     */
+    private function credit(
+        GameRecord $game,
+        array $input,
+        GameBattleRecord $battle,
+        array $applied,
+    ): array {
+        $spent = (int) ($applied['performed']['spent'] ?? 0);
+        if ($spent < 1) {
+            return $applied;
+        }
+
+        $credited = $this->concomitant->credit(
+            $game,
+            $battle,
+            (string) $input['actor']['type'],
+            (int) $input['actor']['id'],
+            $spent,
+            (int) $applied['performed']['sheetVersion'],
+        );
+        $applied['performed']['sheetVersion'] = $credited['sheetVersion'];
+        if ($credited['summaries'] !== []) {
+            $applied['concomitant'] = ['declared' => null, 'riders' => $credited['summaries']];
         }
 
         return $applied;

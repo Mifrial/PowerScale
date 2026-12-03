@@ -229,6 +229,89 @@ describe('ItemModifierService', () => {
       }
     });
 
+    it('action_strength: delta_formula прибавляется к статической дельте до применения', () => {
+      const formulaModifier: Rule = {
+        ...weighted,
+        spec: {
+          ...(weighted.spec as ItemModifierSpec),
+          operations: [
+            {
+              type: 'action_strength',
+              field: 'damage',
+              delta: 1,
+              delta_formula: { type: 'fixed', value: 2 },
+              profiles: ['strike'],
+              damage_type_codes: ['slashing'],
+              when: { keyword_all: ['weapon'], keyword_any: [], keyword_none: [] },
+              source_code: 'mass',
+            },
+          ],
+        },
+      };
+      const { spec } = service.applyStack(specOf(dagger), [formulaModifier], ['weapon'], {
+        evaluateScalar: (formula) => (formula.type === 'fixed' ? formula.value : 0),
+      });
+      const strike = spec.weapon?.weapon_profiles.find((profile) => profile.damage.damage_type_code === 'slashing');
+      const damage = strike?.damage.formula;
+      expect(damage?.type).toBe('actionCharacteristic');
+      if (damage?.type === 'actionCharacteristic') {
+        expect(damage.modifier.at(-1)).toMatchObject({ delta: 3, source_code: 'mass' });
+      }
+    });
+
+    it('action_strength без evaluateScalar учитывает только статическую дельту', () => {
+      const formulaModifier: Rule = {
+        ...weighted,
+        spec: {
+          ...(weighted.spec as ItemModifierSpec),
+          operations: [
+            {
+              type: 'action_strength',
+              field: 'damage',
+              delta: 1,
+              delta_formula: { type: 'fixed', value: 2 },
+              profiles: ['strike'],
+              damage_type_codes: ['slashing'],
+              when: { keyword_all: ['weapon'], keyword_any: [], keyword_none: [] },
+              source_code: 'mass',
+            },
+          ],
+        },
+      };
+      const { spec } = service.applyStack(specOf(dagger), [formulaModifier], ['weapon']);
+      const strike = spec.weapon?.weapon_profiles.find((profile) => profile.damage.damage_type_code === 'slashing');
+      const damage = strike?.damage.formula;
+      expect(damage?.type).toBe('actionCharacteristic');
+      if (damage?.type === 'actionCharacteristic') {
+        expect(damage.modifier.at(-1)).toMatchObject({ delta: 1, source_code: 'mass' });
+      }
+    });
+
+    it('durability: delta_formula добавляется к статической дельте, без вычислителя — только статическая', () => {
+      const durabilityModifier: Rule = {
+        ...weighted,
+        spec: {
+          ...(weighted.spec as ItemModifierSpec),
+          operations: [
+            {
+              type: 'durability',
+              delta: 1,
+              delta_formula: { type: 'fixed', value: 2 },
+              when: { keyword_all: ['weapon'], keyword_any: [], keyword_none: [] },
+              source_code: 'temper',
+            },
+          ],
+        },
+      };
+      const base = specOf(dagger);
+      const withEvaluator = service.applyStack(base, [durabilityModifier], ['weapon'], {
+        evaluateScalar: (formula) => (formula.type === 'fixed' ? formula.value : 0),
+      });
+      expect(withEvaluator.spec.weapon?.durability).toEqual({ base: 5, size: 2 });
+      const withoutEvaluator = service.applyStack(base, [durabilityModifier], ['weapon']);
+      expect(withoutEvaluator.spec.weapon?.durability).toEqual({ base: 3, size: 2 });
+    });
+
     it('один источник оставляет сильнейшую прибавку силы', () => {
       const modifier: Rule = {
         ...weighted,
@@ -614,5 +697,33 @@ describe('ItemModifierService: Наросты Терона', () => {
 
     expect(spec.weapon?.min_strength).toEqual({ base: 3, size: 0 });
     expect(spec.block_profile?.defense).toEqual({ base: 1, size: 0 });
+  });
+
+  it('dragon-maw-strength: Сила удара пасти +2 по шкале характеристик', () => {
+    const maw = mockItemImport.find((rule) => rule.code === 'maw');
+    const modifier = mockModsImport.find((rule) => rule.code === 'dragon-maw-strength');
+    expect(maw && modifier).toBeTruthy();
+    const { spec } = service.applyStack(maw!.spec as ItemSpec, [modifier!], ['maw', 'weapon']);
+
+    expect(spec.weapon?.weapon_profiles[0].action_characteristics).toEqual([
+      { characteristic: 'strength', value: { type: 'dimensional', base: 5, size: 1 } },
+    ]);
+  });
+
+  it('острые когти и пронзающие рога: пробитие +1 с источником material', () => {
+    const cases = [
+      { item: 'claws', modifier: 'sharp-claws-penetration' },
+      { item: 'horns', modifier: 'piercing-horns-penetration' },
+    ];
+    for (const entry of cases) {
+      const item = mockItemImport.find((rule) => rule.code === entry.item);
+      const modifier = mockModsImport.find((rule) => rule.code === entry.modifier);
+      const { spec } = service.applyStack(item!.spec as ItemSpec, [modifier!], [entry.item, 'weapon']);
+      const penetration = spec.weapon?.weapon_profiles[0].penetration;
+      expect(penetration?.type, entry.item).toBe('actionCharacteristic');
+      if (penetration?.type === 'actionCharacteristic') {
+        expect(penetration.modifier.at(-1), entry.item).toMatchObject({ delta: 1, source_code: 'material' });
+      }
+    }
   });
 });

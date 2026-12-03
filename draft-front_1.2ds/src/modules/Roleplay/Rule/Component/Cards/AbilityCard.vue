@@ -283,6 +283,8 @@ function reqText(req: Requirement): string {
       return `${req.min_count} способность(ей) с признаком «${ruleViewLabelService.keywordName(props.keywords, req.keyword_code)}»`;
     case 'has_keyword':
       return `признак «${ruleViewLabelService.keywordName(props.keywords, req.keyword_code)}»`;
+    case 'state_absent':
+      return ruleViewLabelService.stateAbsentRequirement(req, props.rules);
     case 'has_knowledge':
       return `знание «${KNOWLEDGE_FIELDS.find((field) => field.code === req.field_code)?.name ?? req.field_code}» ≥${req.min_level ?? 1}`;
     case 'characteristic_value':
@@ -315,6 +317,9 @@ function grantLabel(grant: Grant): string {
   <div v-if="spec">
     <div v-if="type" class="mb-2">
       <v-chip color="primary" variant="tonal" size="small">{{ typeChipLabel }}</v-chip>
+      <v-chip v-if="spec?.concomitant" color="secondary" variant="tonal" size="small" class="ml-2">
+        Сопутствующее действие
+      </v-chip>
     </div>
     <div v-if="props.rule.catalogSection" class="text-body-2 mb-2">Секция: {{ props.rule.catalogSection }}</div>
 

@@ -42,6 +42,7 @@ final class CharacterCombatItemLayers
      * @param array<int, mixed> $inventory Строки.
      * @param array<int, int> $itemMana Мана строк по id.
      * @param array<int, array<string, mixed>> $runtimeDefense Временные прибавки к слотам защиты предметов.
+     * @param FormulaContext|null $context Контекст характеристик листа или null.
      *
      * @return array<int, CharacterCombatLayer> Слои.
      *
@@ -53,10 +54,11 @@ final class CharacterCombatItemLayers
         array $inventory,
         array $itemMana = [],
         array $runtimeDefense = [],
+        ?FormulaContext $context = null,
     ): array {
         $layers = [];
         foreach ($inventory as $row) {
-            $item = $this->equippedItem($slice, $choices, $row, $itemMana);
+            $item = $this->equippedItem($slice, $choices, $row, $itemMana, $context);
             if ($item === null || !is_array($row)) {
                 continue;
             }
@@ -75,14 +77,20 @@ final class CharacterCombatItemLayers
      * @param array<string, mixed> $choices Выборы.
      * @param array<int, mixed> $inventory Строки.
      * @param int $inventoryId Id строки.
+     * @param FormulaContext|null $context Контекст характеристик листа или null.
      *
      * @return array<int, CharacterCombatLayer> Слои.
      *
      * @throws CharacterInvalidException Если строки, надетости или профиля нет.
      */
-    public function block(CharacterRuleSlice $slice, array $choices, array $inventory, int $inventoryId): array
-    {
-        $item = $this->equippedItem($slice, $choices, $this->rowById($inventory, $inventoryId));
+    public function block(
+        CharacterRuleSlice $slice,
+        array $choices,
+        array $inventory,
+        int $inventoryId,
+        ?FormulaContext $context = null,
+    ): array {
+        $item = $this->equippedItem($slice, $choices, $this->rowById($inventory, $inventoryId), [], $context);
         $profile = $item?->getBlockProfile();
         if ($item === null || $profile === null) {
             $this->reject();
@@ -110,6 +118,7 @@ final class CharacterCombatItemLayers
      * @param array<string, mixed> $choices Выборы.
      * @param mixed $row Строка.
      * @param array<int, int> $itemMana Мана строк по id.
+     * @param FormulaContext|null $context Контекст характеристик листа или null.
      *
      * @return ItemSpec|null Предмет или null.
      *
@@ -120,6 +129,7 @@ final class CharacterCombatItemLayers
         array $choices,
         mixed $row,
         array $itemMana = [],
+        ?FormulaContext $context = null,
     ): ?ItemSpec {
         if (!is_array($row) || ($row['equipped'] ?? false) !== true) {
             return null;
@@ -139,13 +149,16 @@ final class CharacterCombatItemLayers
             }
         }
 
+        $context = ($context ?? new FormulaContext())
+            ->withItemMana($itemMana[(int) ($row['id'] ?? 0)] ?? 0);
+
         $item = $this->effective->forItem(
             $slice,
             $this->raceCode($choices),
             $this->abilities($choices),
             $code,
             $modifierCodes,
-            (new FormulaContext())->withItemMana($itemMana[(int) ($row['id'] ?? 0)] ?? 0),
+            $context,
         );
         if ($item === null) {
             $this->reject();

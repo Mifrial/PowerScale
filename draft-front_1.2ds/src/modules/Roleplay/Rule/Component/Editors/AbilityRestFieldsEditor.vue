@@ -376,6 +376,16 @@ function patchDodgePenalty(partial: Partial<NonNullable<AbilitySpecDraft['dodge_
         />
       </div>
       <template v-if="currentType === 'action'">
+        <div>
+          <v-checkbox
+            :model-value="modelValue.concomitant === true"
+            label="Сопутствующее действие"
+            density="compact"
+            hide-details
+            @update:model-value="patch({ concomitant: $event ? true : undefined })"
+          />
+          <div class="text-caption text-medium-emphasis">Цена копится за каждый потраченный ОД.</div>
+        </div>
         <v-checkbox
           :model-value="modelValue.push != null"
           label="Толчок"

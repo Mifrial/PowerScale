@@ -4,7 +4,7 @@ import type { StatePeriodicity } from '@/modules/Roleplay/Rule/Dto/State/Periodi
 
 /** Закрытый тип параметра экземпляра состояния. */
 export type StateParameterType =
-  'int' | 'bool' | 'string' | 'holder' | 'damage_type' | 'periodicity' | 'decay' | 'dimensional' | 'duration';
+  'int' | 'bool' | 'string' | 'holder' | 'damage_type' | 'periodicity' | 'decay' | 'dimensional' | 'duration' | 'code';
 
 /** Держатель строки состояния. */
 export interface StateHolder {
@@ -12,9 +12,9 @@ export interface StateHolder {
   id: number;
 }
 
-/** Значение дефолта параметра. */
+/** Значение дефолта параметра. `code` — список выбранных кодов из `effects_by_code`. */
 export type StateParameterValue =
-  number | boolean | string | null | StateHolder | StatePeriodicity | StateDecay | DimensionalNumberValue;
+  number | boolean | string | string[] | null | StateHolder | StatePeriodicity | StateDecay | DimensionalNumberValue;
 
 /**
  * Схема параметра экземпляра состояния.
@@ -31,6 +31,8 @@ export interface StateParameter {
   min?: number;
   /** Только для `int`. */
   max?: number;
+  /** Только для `code`: сколько кодов каталога можно выбрать. Целое ≥ 1. */
+  max_choices?: number;
   /** Обязателен при создании; не вместе с `default`. */
   required?: boolean;
 }

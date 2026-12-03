@@ -9,6 +9,11 @@ export const REQUIREMENT_TYPES: { label: string; value: Requirement['type']; des
   },
   { label: 'Есть признак', value: 'has_keyword', description: 'У персонажа есть признак (просто есть/нет)' },
   {
+    label: 'Состояние не активно',
+    value: 'state_absent',
+    description: 'У персонажа нет активной строки указанного состояния',
+  },
+  {
     label: 'Владение оружием >= N (уровень)',
     value: 'min_weapon_mastery',
     description: 'Уровень владения любой семьёй оружия с указанным признаком не ниже N',

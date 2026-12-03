@@ -153,6 +153,81 @@ function request(overrides: Partial<SceneMovementPlanRequest> = {}): SceneMoveme
 
 const planner = new GameSceneMovementPlannerService();
 
+interface ReferenceOption {
+  min: number;
+  max: number;
+  odCost: number;
+  requiresSpeed: boolean;
+}
+
+/** Полный перебор длин на прямой: эталон для проверки отсечения. */
+function referencePlan(
+  total: number,
+  options: ReferenceOption[],
+  limit: number,
+  startTurnOd: number,
+  startCanSprint: boolean,
+  refill: boolean,
+): { od: number; actions: number } | null {
+  interface Node {
+    position: number;
+    canSprint: boolean;
+    turnOd: number;
+    od: number;
+    actions: number;
+  }
+  const key = (node: Node): string => `${node.position}|${node.canSprint ? 1 : 0}|${node.turnOd}`;
+  const best = new Map<string, { od: number; actions: number }>();
+  const queue: Node[] = [{ position: 0, canSprint: startCanSprint, turnOd: startTurnOd, od: 0, actions: 0 }];
+  best.set(key(queue[0]), { od: 0, actions: 0 });
+
+  while (queue.length > 0) {
+    queue.sort((left, right) => left.od - right.od || left.actions - right.actions);
+    const node = queue.shift();
+    if (node === undefined) break;
+    const known = best.get(key(node));
+    if (known === undefined || known.od !== node.od || known.actions !== node.actions) continue;
+    if (node.position === total) return { od: node.od, actions: node.actions };
+
+    for (const option of options) {
+      if (option.odCost > limit) continue;
+      let turnOd = node.turnOd;
+      let canSprint = node.canSprint;
+      if (turnOd + option.odCost > limit) {
+        if (!refill) continue;
+        turnOd = 0;
+        canSprint = false;
+      }
+      if (option.requiresSpeed && !canSprint) continue;
+      const nextTurnOd = turnOd + option.odCost;
+      const nextOd = node.od + option.odCost;
+      const nextActions = node.actions + 1;
+      const maxAdvance = Math.min(option.max, total - node.position);
+      for (let advance = option.min; advance <= maxAdvance; advance += 1) {
+        const next: Node = {
+          position: node.position + advance,
+          canSprint: option.odCost > 0 && Math.floor(advance / option.odCost) >= 2,
+          turnOd: nextTurnOd,
+          od: nextOd,
+          actions: nextActions,
+        };
+        const nextKey = key(next);
+        const previous = best.get(nextKey);
+        if (
+          previous !== undefined &&
+          (previous.od < next.od || (previous.od === next.od && previous.actions <= next.actions))
+        ) {
+          continue;
+        }
+        best.set(nextKey, { od: next.od, actions: next.actions });
+        queue.push(next);
+      }
+    }
+  }
+
+  return null;
+}
+
 describe('GameSceneMovementPlannerService', () => {
   it('делит прямую на действия по вилке карточки', () => {
     const result = planner.plan(request());
@@ -441,6 +516,168 @@ describe('GameSceneMovementPlannerService', () => {
     for (const step of result.plan?.steps ?? []) {
       const actual = Math.round(Math.hypot(step.to.x - step.from.x, step.to.y - step.from.y));
       expect(actual).toBe(step.distanceUnits);
+    }
+  });
+
+  it('не оставляет финальный остаток короче минимума карточки', () => {
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [300, 0],
+        ]),
+        capabilities: [run()],
+      }),
+    );
+
+    const steps = result.plan?.steps ?? [];
+    expect(steps).toHaveLength(3);
+    expect(steps.reduce((sum, step) => sum + step.distanceUnits, 0)).toBe(300);
+    expect(steps.every((step) => step.distanceUnits >= 64 && step.distanceUnits <= 128)).toBe(true);
+  });
+
+  it('добивает остаток, который не делится на максимум', () => {
+    for (const total of [260, 300, 385]) {
+      const result = planner.plan(
+        request({
+          route: route([
+            [0, 0],
+            [total, 0],
+          ]),
+          actionPoints: { current: 4, limit: 4, refill: true },
+          capabilities: [sprint({ disabled: true })],
+          currentSpeed: fast,
+        }),
+      );
+
+      const steps = result.plan?.steps ?? [];
+      expect(steps.length).toBe(2);
+      expect(steps.reduce((sum, step) => sum + step.distanceUnits, 0)).toBe(total);
+      expect(steps.every((step) => step.distanceUnits >= 128 && step.distanceUnits <= 256)).toBe(true);
+    }
+  });
+
+  it('строит длинный маршрут на 16 ОД с изломами быстро', () => {
+    const points: ScenePoint[] = [[0, 0]];
+    let x = 0;
+    let y = 0;
+    const headings: [number, number][] = [
+      [600, 0],
+      [0, 600],
+      [-600, 0],
+      [0, 600],
+      [600, 0],
+    ];
+    for (const [dx, dy] of headings) {
+      x += dx;
+      y += dy;
+      points.push([x, y]);
+    }
+
+    const started = performance.now();
+    const result = planner.plan(
+      request({
+        route: route(points),
+        actionPoints: { current: 16, limit: 16, refill: true },
+        capabilities: [walk(), run(), sprint()],
+      }),
+    );
+    const elapsed = performance.now() - started;
+
+    expect(result.plan).not.toBeNull();
+    expect(result.plan?.totalOd).toBeLessThanOrEqual(16);
+    expect(elapsed).toBeLessThan(1000);
+  });
+
+  it('перебирает длинный изломанный маршрут без взрыва состояний', () => {
+    const points: ScenePoint[] = [[0, 0]];
+    let x = 0;
+    let y = 0;
+    for (let leg = 0; leg < 30; leg += 1) {
+      if (leg % 2 === 0) x += 140;
+      else y += 140;
+      points.push([x, y]);
+    }
+
+    const started = performance.now();
+    const result = planner.plan(
+      request({
+        route: route(points),
+        actionPoints: { current: 16, limit: 16, refill: true },
+        capabilities: [walk(), run(), sprint()],
+      }),
+    );
+    const elapsed = performance.now() - started;
+
+    expect(elapsed).toBeLessThan(1000);
+    expect(result.plan).not.toBeNull();
+  });
+
+  it('на прямых маршрутах не теряет минимальную цену', () => {
+    let seed = 123456789;
+    const random = (): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+
+      return seed / 2147483648;
+    };
+    const integer = (min: number, max: number): number => min + Math.floor(random() * (max - min + 1));
+
+    for (let attempt = 0; attempt < 300; attempt += 1) {
+      const total = integer(2, 120);
+      const count = integer(1, 3);
+      const capabilities: SceneMovementCapability[] = [];
+      const reference: ReferenceOption[] = [];
+      for (let index = 0; index < count; index += 1) {
+        const min = integer(1, 6);
+        const max = min + integer(0, 14);
+        const odCost = integer(1, 2);
+        const requiresSpeed = index > 0 && random() < 0.4;
+        capabilities.push(
+          walk({
+            key: `cap-${index}`,
+            ruleCode: `cap-${index}`,
+            minDistance: { base: min, size: 0 },
+            maxDistance: { base: max, size: 0 },
+            odCost,
+            requiresPreviousSpeed: requiresSpeed,
+            disabled: requiresSpeed,
+          }),
+        );
+        reference.push({ min, max, odCost, requiresSpeed });
+      }
+      const limit = integer(1, 6);
+      const current = integer(0, limit);
+      const speed = random() < 0.5 ? fast : stopped;
+      const refill = random() < 0.7;
+
+      const result = planner.plan(
+        request({
+          route: route([
+            [0, 0],
+            [total, 0],
+          ]),
+          resolution: 1,
+          actionPoints: { current, limit, refill },
+          currentSpeed: speed,
+          capabilities,
+        }),
+      );
+      const expected = referencePlan(
+        total,
+        reference,
+        limit,
+        limit - current,
+        speed.horizontal.direction === 'front' && speed.horizontal.stepsPerActionPoint >= 2,
+        refill,
+      );
+
+      if (expected === null) {
+        expect(result.plan).toBeNull();
+        continue;
+      }
+      const context = JSON.stringify({ total, limit, current, refill, fast: speed === fast, reference });
+      expect(result.plan?.totalOd, context).toBe(expected.od);
+      expect(result.plan?.steps, context).toHaveLength(expected.actions);
     }
   });
 });

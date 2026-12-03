@@ -28,6 +28,7 @@ use Mifrial\Roleplay\Rule\Dto\StateRow;
 use Mifrial\Roleplay\Rule\Exception\RuleInvalidException;
 use Mifrial\Roleplay\Rule\Interface\Service\IFormulaEvaluations;
 use Mifrial\Roleplay\Rule\Service\StateDeclineGroup;
+use Mifrial\Roleplay\Rule\Spec\StateEffects;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
@@ -958,7 +959,7 @@ final class StateEffectiveFields
                     : $this->separate($code, $rawRows, $entry['spec']));
             foreach ($rows as $row) {
                 $units = is_int($row['value'] ?? null) ? $row['value'] : 1;
-                foreach ($entry['spec']->getEffects() as $effect) {
+                foreach (StateEffects::active($entry['spec'], $row['parameters'] ?? []) as $effect) {
                     if ($effect instanceof StateModifyEffect) {
                         if ($effect->getModify()->isPerUnit() && $units === 0) {
                             continue;

@@ -9,6 +9,7 @@ use Mifrial\Roleplay\Character\Service\CharacterHands;
 use Mifrial\Roleplay\Character\Service\Sheet\CharacterEffectiveItems;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
+use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemModifierSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
 
@@ -97,6 +98,7 @@ final class GameStrikeEquipment
      * @param array<string, mixed> $choices Выборы.
      * @param int $inventoryId Строка инвентаря.
      * @param string $itemRuleCode Ожидаемый код.
+     * @param FormulaContext|null $context Контекст характеристик листа или null.
      *
      * @return ItemSpec Живой предмет.
      *
@@ -109,10 +111,11 @@ final class GameStrikeEquipment
         array $choices,
         int $inventoryId,
         string $itemRuleCode,
+        ?FormulaContext $context = null,
     ): ItemSpec {
         $this->assertInventoryItem($choices, $inventoryId, $itemRuleCode, $spaceId, $rulesRevision);
 
-        return $this->effectiveItem($spaceId, $rulesRevision, $choices, $this->row($choices, $inventoryId));
+        return $this->effectiveItem($spaceId, $rulesRevision, $choices, $this->row($choices, $inventoryId), $context);
     }
 
     /**
@@ -122,6 +125,7 @@ final class GameStrikeEquipment
      * @param int $rulesRevision Ревизия.
      * @param array<string, mixed> $choices Выборы.
      * @param int $inventoryId Строка инвентаря.
+     * @param FormulaContext|null $context Контекст характеристик листа или null.
      *
      * @return ItemSpec Живой предмет.
      *
@@ -133,13 +137,14 @@ final class GameStrikeEquipment
         int $rulesRevision,
         array $choices,
         int $inventoryId,
+        ?FormulaContext $context = null,
     ): ItemSpec {
         $row = $this->row($choices, $inventoryId, 'Game strike block item is invalid');
         if (($row['equipped'] ?? false) !== true || !is_string($row['ruleCode'] ?? null)) {
             throw new GameInvalidException('Game strike block item is invalid');
         }
 
-        return $this->effectiveItem($spaceId, $rulesRevision, $choices, $row);
+        return $this->effectiveItem($spaceId, $rulesRevision, $choices, $row, $context);
     }
 
     /**
@@ -332,14 +337,20 @@ final class GameStrikeEquipment
      * @param int $rulesRevision Ревизия.
      * @param array<string, mixed> $choices Выборы: раса и способности дают гранты.
      * @param array<string, mixed> $row Строка инвентаря.
+     * @param FormulaContext|null $context Контекст характеристик листа или null.
      *
      * @return ItemSpec Effective spec.
      *
      * @throws GameInvalidException Если item или modifier битые.
      * @throws GameNotFoundException Если ревизия отсутствует.
      */
-    private function effectiveItem(int $spaceId, int $rulesRevision, array $choices, array $row): ItemSpec
-    {
+    private function effectiveItem(
+        int $spaceId,
+        int $rulesRevision,
+        array $choices,
+        array $row,
+        ?FormulaContext $context = null,
+    ): ItemSpec {
         $code = $row['ruleCode'] ?? null;
         if (!is_string($code) || $code === '') {
             throw new GameInvalidException('Game strike inventory item is invalid');
@@ -353,6 +364,7 @@ final class GameStrikeEquipment
             $this->abilities($choices),
             $code,
             $this->modifierCodes($row['modifiers'] ?? null),
+            $context,
         );
         if ($item === null) {
             throw new GameInvalidException('Game strike item is invalid');

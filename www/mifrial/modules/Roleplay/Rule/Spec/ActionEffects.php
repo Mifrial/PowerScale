@@ -288,6 +288,8 @@ final class ActionEffects
                 self::amount($row),
                 SpecShape::object($row, 'parameters') ?? [],
                 SpecShape::optionalString($row, 'source_rule_code'),
+                SpecShape::stringMap($row, 'parameter_map'),
+                SpecShape::stringMap($row, 'choices'),
             ),
             'item_mana_refill' => new ItemManaRefillEffect(SpecShape::string($row, 'characteristic_code')),
             'action_modifier' => self::modifier($row),

@@ -310,6 +310,10 @@ export class AbilitySpecService {
         return { type: 'injury_threshold_adjust', threshold: 'permanent_fives', amount: 1 };
       case 'money':
         return { type: 'money', fixed: 50, percent: 50, apply: 'max' };
+      case 'lineage_access':
+        return { type: 'lineage_access', codes: [] };
+      case 'lineage_modify':
+        return { type: 'lineage_modify', x: 1 };
     }
   }
 
@@ -337,6 +341,8 @@ export class AbilitySpecService {
         return { type: 'has_ability_keyword', keyword_code: '', min_count: 1 };
       case 'has_keyword':
         return { type: 'has_keyword', keyword_code: '' };
+      case 'state_absent':
+        return { type: 'state_absent', state_code: '' };
       case 'has_knowledge':
         return { type: 'has_knowledge', field_code: '' };
       case 'min_weapon_mastery':

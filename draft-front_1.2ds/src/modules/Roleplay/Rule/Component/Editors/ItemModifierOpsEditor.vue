@@ -1,14 +1,21 @@
 <script setup lang="ts">
 import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
+import FormulaInput from '@/modules/Roleplay/Rule/Component/FormulaInput.vue';
+import ItemModifierDeltaFormulaField from '@/modules/Roleplay/Rule/Component/Editors/ItemModifierDeltaFormulaField.vue';
 import { ITEM_MODIFIER_OP_TYPE_OPTIONS } from '@/modules/Roleplay/Rule/Constant/Item/ITEM_MODIFIER_OP_TYPE_OPTIONS';
+import { ITEM_MODIFIER_DEFENSE_VALUE_MODES } from '@/modules/Roleplay/Rule/Constant/Item/ITEM_MODIFIER_DEFENSE_VALUE_MODES';
 import type { ItemModifierApplies } from '@/modules/Roleplay/Rule/Dto/Item/ItemModifierApplies';
 import type { ItemModifierOperation } from '@/modules/Roleplay/Rule/Dto/Item/ItemModifierOperation';
 import type { ItemModifierOp } from '@/modules/Roleplay/Rule/Dto/Item/ItemModifierOp';
 
-const props = defineProps<{
-  modelValue: ItemModifierOperation[];
-  keywordOptions: { title: string; value: string }[];
-}>();
+const props = withDefaults(
+  defineProps<{
+    modelValue: ItemModifierOperation[];
+    keywordOptions: { title: string; value: string }[];
+    characteristics?: { code: string; name: string }[];
+  }>(),
+  { characteristics: () => [] },
+);
 
 const emit = defineEmits<{
   'update:modelValue': [value: ItemModifierOperation[]];
@@ -150,6 +157,7 @@ function splitCodes(value: string): string[] {
           :items="[
             { title: 'Урон', value: 'damage' },
             { title: 'Пробитие', value: 'penetration' },
+            { title: 'Сила удара', value: 'strength' },
           ]"
           item-title="title"
           item-value="value"
@@ -157,7 +165,28 @@ function splitCodes(value: string): string[] {
           density="compact"
           hide-details
           style="flex: 0 0 140px"
-          @update:model-value="(v: string) => patch(index, { field: v })"
+          @update:model-value="
+            (v: string) =>
+              patch(index, {
+                field: v,
+                ...(v === 'strength' ? { characteristic_code: op.characteristic_code ?? 'strength' } : {}),
+              })
+          "
+        />
+        <v-text-field
+          v-if="op.type === 'action_strength' && op.field === 'strength'"
+          :model-value="op.characteristic_code ?? 'strength'"
+          label="Характеристика"
+          density="compact"
+          hide-details
+          style="flex: 1 1 140px"
+          @update:model-value="(v: string) => patch(index, { characteristic_code: v || 'strength' })"
+        />
+        <ItemModifierDeltaFormulaField
+          v-if="op.type === 'action_strength'"
+          :model-value="op.delta_formula ?? null"
+          :characteristics="characteristics"
+          @update:model-value="(v) => patch(index, { delta_formula: v ?? undefined })"
         />
       </template>
       <template v-else-if="op.type === 'durability' || op.type === 'max_agility' || op.type === 'characteristic_limit'">
@@ -186,6 +215,12 @@ function splitCodes(value: string): string[] {
           style="flex: 1 1 100px"
           @update:model-value="(v) => patch(index, { add_size: v != null && v !== 0 ? v : undefined })"
         />
+        <ItemModifierDeltaFormulaField
+          v-if="op.type === 'durability'"
+          :model-value="op.delta_formula ?? null"
+          :characteristics="characteristics"
+          @update:model-value="(v) => patch(index, { delta_formula: v ?? undefined })"
+        />
       </template>
       <template v-else-if="op.type === 'block' || op.type === 'defense'">
         <ClampedNumberField
@@ -213,6 +248,34 @@ function splitCodes(value: string): string[] {
           hide-details
           style="flex: 1 1 80px"
           @update:model-value="(v) => patch(index, { add_size: v != null && v !== 0 ? v : undefined })"
+        />
+      </template>
+      <template v-else-if="op.type === 'defense_slot'">
+        <div class="op-formula">
+          <label class="op-formula__label">Защита</label>
+          <FormulaInput
+            :model-value="op.value"
+            :characteristics="characteristics"
+            :modes="ITEM_MODIFIER_DEFENSE_VALUE_MODES"
+            @update:model-value="(v) => patch(index, { value: v ?? { type: 'fixed', value: 0 } })"
+          />
+        </div>
+        <ClampedNumberField
+          :model-value="op.durability ?? 0"
+          label="Надёжность"
+          :min="0"
+          density="compact"
+          hide-details
+          style="flex: 0 0 110px"
+          @update:model-value="(v) => patch(index, { durability: v != null && v !== 0 ? v : undefined })"
+        />
+        <v-checkbox
+          :model-value="op.protects_internal ?? false"
+          label="Держит внутренний урон"
+          density="compact"
+          hide-details
+          style="flex: 0 0 auto"
+          @update:model-value="(v: boolean | null) => patch(index, { protects_internal: Boolean(v) })"
         />
       </template>
       <template v-else-if="op.type === 'characteristic_modify'">
@@ -436,5 +499,18 @@ function splitCodes(value: string): string[] {
   gap: 8px;
   align-items: center;
   margin-bottom: 8px;
+}
+
+.op-formula {
+  display: flex;
+  flex: 1 1 360px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 280px;
+}
+
+.op-formula__label {
+  font-size: 0.75rem;
+  color: rgb(var(--v-theme-on-surface-variant));
 }
 </style>

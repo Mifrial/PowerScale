@@ -1,0 +1,188 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Mifrial\Roleplay\RuleSpace\Tests;
+
+use Mifrial\Roleplay\RuleSpace\Service\StateSpecReferences;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Проверки каталога эффектов, code-параметра и грантов родословной.
+ */
+final class StateLineageReferencesTest extends TestCase
+{
+    /**
+     * Каталог без code-параметра — проблема.
+     *
+     * @return void
+     */
+    public function testCatalogWithoutCodeParameterIsReported(): void
+    {
+        $messages = $this->messages([
+            $this->state('lineage', [
+                'effects_by_code' => ['lineage-strength' => [[
+                    'type' => 'characteristic_modify',
+                    'characteristic_code' => 'strength',
+                    'amount' => 3,
+                ]]],
+            ]),
+        ]);
+
+        self::assertContains('state.effects_by_code: каталог требует code-параметр', $messages);
+    }
+
+    /**
+     * code-параметр без каталога — проблема.
+     *
+     * @return void
+     */
+    public function testCodeParameterWithoutCatalogIsReported(): void
+    {
+        $messages = $this->messages([
+            $this->state('lineage', [
+                'parameters' => [['code' => 'codes', 'type' => 'code', 'max_choices' => 2, 'default' => []]],
+            ]),
+        ]);
+
+        self::assertContains('state.parameters: code «codes» без effects_by_code', $messages);
+    }
+
+    /**
+     * Два code-параметра — проблема.
+     *
+     * @return void
+     */
+    public function testTwoCodeParametersAreReported(): void
+    {
+        $messages = $this->messages([
+            $this->state('lineage', [
+                'parameters' => [
+                    ['code' => 'codes', 'type' => 'code', 'max_choices' => 2, 'default' => []],
+                    ['code' => 'more', 'type' => 'code', 'max_choices' => 1, 'default' => []],
+                ],
+                'effects_by_code' => ['lineage-strength' => [[
+                    'type' => 'characteristic_modify',
+                    'characteristic_code' => 'strength',
+                    'amount' => 3,
+                ]]],
+            ]),
+        ]);
+
+        self::assertContains('state.parameters: не более одного code-параметра', $messages);
+    }
+
+    /**
+     * max_choices меньше единицы — проблема.
+     *
+     * @return void
+     */
+    public function testZeroMaxChoicesIsReported(): void
+    {
+        $messages = $this->messages([
+            $this->state('lineage', [
+                'parameters' => [['code' => 'codes', 'type' => 'code', 'max_choices' => 0, 'default' => []]],
+                'effects_by_code' => ['lineage-strength' => [[
+                    'type' => 'characteristic_modify',
+                    'characteristic_code' => 'strength',
+                    'amount' => 3,
+                ]]],
+            ]),
+        ]);
+
+        self::assertContains('state.parameters: code «codes» требует max_choices ≥ 1', $messages);
+    }
+
+    /**
+     * Тип урона сопротивления проверяется по составу.
+     *
+     * @return void
+     */
+    public function testResistanceDamageTypeIsChecked(): void
+    {
+        $messages = $this->messages([
+            $this->state('lineage', [
+                'effects' => [[
+                    'type' => 'resistance',
+                    'damage_type_code' => 'magic-damage',
+                    'value' => ['base' => 3, 'size' => 0],
+                    'source_code' => 'lineage',
+                ]],
+            ]),
+        ]);
+
+        self::assertContains(
+            'state.effects.resistance: тип урона «magic-damage» не найден',
+            $messages,
+        );
+    }
+
+    /**
+     * Коды гранта родословной: пустые и повторы — проблемы.
+     *
+     * @return void
+     */
+    public function testLineageGrantCodesAreChecked(): void
+    {
+        $messages = $this->messages([
+            [
+                'code' => 'dragon-blood',
+                'type' => 'ability',
+                'name' => 'Даргран Блют',
+                'spec' => [
+                    'type' => 'trait',
+                    'grants' => [['type' => 'lineage_access', 'codes' => ['lineage-strength', 'lineage-strength']]],
+                ],
+            ],
+            [
+                'code' => 'dragon-blood-modify',
+                'type' => 'ability',
+                'name' => 'Энергия родословной',
+                'spec' => [
+                    'type' => 'trait',
+                    'grants' => [['type' => 'lineage_modify', 'codes' => ['']]],
+                ],
+            ],
+        ]);
+
+        self::assertContains('grant.lineage_access: код «lineage-strength» повторяется', $messages);
+        self::assertContains('grant.lineage_modify: код должен быть непустой строкой', $messages);
+    }
+
+    /**
+     * Сообщения по всем карточкам плоским списком.
+     *
+     * @param array<int, array<string, mixed>> $rules Карточки.
+     *
+     * @return array<int, string> Сообщения.
+     */
+    private function messages(array $rules): array
+    {
+        $messages = [];
+        foreach ((new StateSpecReferences())->messages($rules) as $items) {
+            foreach ($items as $message) {
+                $messages[] = $message;
+            }
+        }
+
+        return $messages;
+    }
+
+    /**
+     * Карточка состояния.
+     *
+     * @param string $code Код.
+     * @param array<string, mixed> $extra Дополнительные поля.
+     *
+     * @return array<string, mixed> Карточка.
+     */
+    private function state(string $code, array $extra): array
+    {
+        return [
+            'code' => $code,
+            'type' => 'state',
+            'name' => $code,
+            'spec' => ['value_type' => 'flag', 'aggregation' => 'max', ...$extra],
+        ];
+    }
+}

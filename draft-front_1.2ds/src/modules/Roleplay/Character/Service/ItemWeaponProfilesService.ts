@@ -20,6 +20,7 @@ import type { WeaponProfileView } from '@/modules/Roleplay/Character/Dto/WeaponP
 const DEFENSE_SOURCE_LABELS: Record<string, string> = {
   armor: 'доспеха',
   underarmor: 'поддоспешника',
+  'scales-source': 'чешуи',
 };
 
 export class ItemWeaponProfilesService {
@@ -175,6 +176,12 @@ export class ItemWeaponProfilesService {
         penetrationLabel: `${penetration} пробития`,
         penetrationFormula: this.formulaOrNull(profile.penetration, resolveName),
         accuracyLabel: accuracy,
+        actionCharacteristicsLabel: (profile.action_characteristics ?? []).map((entry) => {
+          const name = resolveName(entry.characteristic) ?? entry.characteristic;
+          const value = new DimensionalNumber(this.formula.evaluateDimensional(entry.value, profileContext)).toString();
+
+          return `${name} ${value}`;
+        }),
         distanceLabel:
           maxDistanceValue === null ||
           new DimensionalNumber(maxDistanceValue).compare(new DimensionalNumber(minDistanceValue)) === 0

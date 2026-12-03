@@ -60,6 +60,7 @@ final class GameSpellCast
      * @param GameSpellChainPending $chainPending Состояние цепи.
      * @param GameSpellChainDamage $chainDamage Урон прыжка цепи.
      * @param GameSpellChainHop $chainHop Правила прыжка.
+     * @param GameConcomitantActions $concomitant Сопутствующие действия.
      * @param GameSpellMana $mana Мана.
      * @param GameSpellStability $stability Стабильность.
      * @param GameSpellDurationRules $durations Правила длительности.
@@ -96,6 +97,7 @@ final class GameSpellCast
         private readonly GameSpellChainPending $chainPending,
         private readonly GameSpellChainDamage $chainDamage,
         private readonly GameSpellChainHop $chainHop,
+        private readonly GameConcomitantActions $concomitant,
         private readonly GameSpellMana $mana = new GameSpellMana(),
         private readonly GameSpellStability $stability = new GameSpellStability(),
         private readonly GameSpellDurationRules $durations = new GameSpellDurationRules(),
@@ -616,6 +618,14 @@ final class GameSpellCast
             $prepared->casterVersion,
             $planned['spends'],
         );
+        $sheetVersion = $this->concomitant->credit(
+            $game,
+            $battle,
+            $prepared->casterKind,
+            $prepared->casterId,
+            (new GameActionValue())->spentOf($planned['spends']),
+            $sheetVersion,
+        )['sheetVersion'];
         $debtMap = $battle->getActionDebt();
         $debtMap[$actorKey] = $planned['slot'];
         $saved = $this->repos->battles->replaceTracked($battle->getId(), $expected, null, $debtMap, null, null);
@@ -771,6 +781,17 @@ final class GameSpellCast
             $casterOperations,
             $prepaid ? [] : null,
         );
+        if (!$prepaid) {
+            $versions['casterVersion'] = $this->concomitant->credit(
+                $game,
+                $battle,
+                $prepared->casterKind,
+                $prepared->casterId,
+                (new GameActionValue())->spentOf($prepared->spends),
+                $versions['casterVersion'],
+            )['sheetVersion'];
+        }
+
         $activeSpell = $this->activeCreate->fromCast(
             $game,
             $prepared,

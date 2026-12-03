@@ -262,6 +262,59 @@ describe('FormulaEvaluationService', () => {
     ).toBe(0);
   });
 
+  it('dimensional max выбирает бо́льшую величину base × 2^size и возвращает её как есть', () => {
+    expect(
+      service.evaluateDimensional(
+        {
+          type: 'max',
+          items: [
+            { type: 'dimensional', base: 4, size: -1 },
+            { type: 'dimensional', base: 3, size: 0 },
+            { type: 'dimensional', base: 2, size: 0 },
+          ],
+        },
+        context,
+      ),
+    ).toEqual({ base: 3, size: 0 });
+  });
+
+  it('dimensional min выбирает меньшую величину base × 2^size и возвращает её как есть', () => {
+    expect(
+      service.evaluateDimensional(
+        {
+          type: 'min',
+          items: [
+            { type: 'dimensional', base: 4, size: -1 },
+            { type: 'dimensional', base: 3, size: 0 },
+            { type: 'dimensional', base: 5, size: 0 },
+          ],
+        },
+        context,
+      ),
+    ).toEqual({ base: 4, size: -1 });
+  });
+
+  it('dimensional max/min с пустым items — ошибка', () => {
+    expect(() => service.evaluateDimensional({ type: 'max', items: [] }, context)).toThrow(/items/);
+    expect(() => service.evaluateDimensional({ type: 'min', items: [] }, context)).toThrow(/items/);
+  });
+
+  it('dimensional max сравнивает размеры, а не только базы', () => {
+    // {3|1} = 6 больше {5|0} = 5, хотя база меньше.
+    expect(
+      service.evaluateDimensional(
+        {
+          type: 'max',
+          items: [
+            { type: 'dimensional', base: 5, size: 0 },
+            { type: 'dimensional', base: 3, size: 1 },
+          ],
+        },
+        context,
+      ),
+    ).toEqual({ base: 3, size: 1 });
+  });
+
   it('evaluateDimensionalValue переводит DimensionalNumberValue в число', () => {
     expect(service.evaluateDimensionalValue({ base: 4, size: 0 })).toBe(4);
     expect(service.evaluateDimensionalValue({ base: 3, size: -1 })).toBe(1);

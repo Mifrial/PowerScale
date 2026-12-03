@@ -4,6 +4,7 @@ import type { DimensionalFormula } from '@/modules/Roleplay/Rule/Dto/Ability/Dim
 import type { Formula } from '@/modules/Roleplay/Rule/Dto/Ability/Formula';
 import type { ParameterValueKind } from '@/modules/Roleplay/Rule/Enum/Ability/ParameterValueKind';
 import { DIMENSIONAL_FORMULA_MODES } from '@/modules/Roleplay/Rule/Constant/Ability/DIMENSIONAL_FORMULA_MODES';
+import { DIMENSIONAL_ITEMS_FORMULA_MODES } from '@/modules/Roleplay/Rule/Constant/Ability/DIMENSIONAL_ITEMS_FORMULA_MODES';
 import { formulaTypeItemsService } from '@/modules/Roleplay/Rule/Service/Instance/formulaTypeItemsService';
 
 const props = withDefaults(
@@ -44,6 +45,19 @@ const toScalarModel = computed(() => (props.modelValue?.type === 'to_scalar' ? p
 const sizeModel = computed(() => (props.modelValue?.type === 'characteristic_size' ? props.modelValue : null));
 
 const sizeGapModel = computed(() => (props.modelValue?.type === 'characteristic_size_gap' ? props.modelValue : null));
+
+const maxModel = computed(() => (props.modelValue?.type === 'max' ? props.modelValue : null));
+
+const minModel = computed(() => (props.modelValue?.type === 'min' ? props.modelValue : null));
+
+// `max`/`min` есть и в скалярной, и в размерной формуле; вид задаёт поле-потребитель,
+// поэтому здесь список трактуется как размерный (компонент вызывается для размерных полей).
+const listModel = computed<Extract<DimensionalFormula, { type: 'max' | 'min' }> | null>(() => {
+  const current = maxModel.value ?? minModel.value;
+  if (!current) return null;
+
+  return current as Extract<DimensionalFormula, { type: 'max' | 'min' }>;
+});
 
 const parameterModel = computed(() => (props.modelValue?.type === 'parameter' ? props.modelValue : null));
 
@@ -100,6 +114,10 @@ function updateType(type: string) {
       characteristic_code_from: '',
       characteristic_code_to: '',
     });
+  } else if (type === 'max' || type === 'min') {
+    const current = listModel.value;
+    const items = current?.items.length ? current.items : [emptyDimensionalItem()];
+    emit('update:modelValue', type === 'max' ? { type: 'max', items } : { type: 'min', items });
   }
 }
 
@@ -259,8 +277,40 @@ function isDimensionalFormula(value: Formula): value is DimensionalFormula {
     value.type === 'dimensional' ||
     value.type === 'literal' ||
     value.type === 'characteristic' ||
-    value.type === 'actionCharacteristic'
+    value.type === 'actionCharacteristic' ||
+    value.type === 'max' ||
+    value.type === 'min'
   );
+}
+
+function emptyDimensionalItem(): DimensionalFormula {
+  return { type: 'fixed', value: 0 };
+}
+
+function updateListItems(items: DimensionalFormula[]) {
+  const current = listModel.value;
+  if (!current) return;
+  const next = items.length ? items : [emptyDimensionalItem()];
+  emit('update:modelValue', current.type === 'max' ? { type: 'max', items: next } : { type: 'min', items: next });
+}
+
+function updateListItem(index: number, value: Formula | null) {
+  const current = listModel.value;
+  if (!current) return;
+  const item = value && isDimensionalFormula(value) ? value : emptyDimensionalItem();
+  updateListItems(current.items.map((entry, i) => (i === index ? item : entry)));
+}
+
+function addListItem() {
+  const current = listModel.value;
+  if (!current) return;
+  updateListItems([...current.items, emptyDimensionalItem()]);
+}
+
+function removeListItem(index: number) {
+  const current = listModel.value;
+  if (!current) return;
+  updateListItems(current.items.filter((_, i) => i !== index));
 }
 
 function updateToScalar(value: Formula | null) {
@@ -303,6 +353,35 @@ function updateSizeGap(side: 'characteristic_code_from' | 'characteristic_code_t
       hide-details
       style="flex: 1 1 auto"
     />
+
+    <div v-if="listModel" class="formula-list">
+      <div v-for="(item, index) in listModel.items" :key="index" class="formula-list__row">
+        <FormulaInput
+          :model-value="item"
+          :characteristics="characteristics"
+          :abilities="abilities"
+          :parameters="parameters"
+          :modes="DIMENSIONAL_ITEMS_FORMULA_MODES"
+          :action="action"
+          @update:model-value="(value) => updateListItem(index, value)"
+        />
+        <v-btn
+          icon
+          size="small"
+          variant="text"
+          color="error"
+          title="Удалить формулу"
+          :disabled="listModel.items.length <= 1"
+          @click="removeListItem(index)"
+        >
+          <v-icon>mdi-delete</v-icon>
+        </v-btn>
+      </div>
+      <v-btn variant="text" color="primary" size="small" @click="addListItem">
+        <v-icon start>mdi-plus</v-icon>
+        Формула
+      </v-btn>
+    </div>
 
     <template v-if="currentType === 'literal' && literalModel">
       <v-text-field
@@ -548,5 +627,19 @@ function updateSizeGap(side: 'characteristic_code_from' | 'characteristic_code_t
 <style scoped>
 .gap-1 {
   gap: 4px;
+}
+
+.formula-list {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 240px;
+}
+
+.formula-list__row {
+  display: flex;
+  gap: 4px;
+  align-items: flex-start;
 }
 </style>

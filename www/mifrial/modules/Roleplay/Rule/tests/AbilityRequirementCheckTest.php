@@ -18,10 +18,12 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\MinWeaponMasteryRequireme
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\MinWeaponMasteryValueRequirement;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\OrRequirement;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\ResourceLimitRequirement;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\StateAbsentRequirement;
 use Mifrial\Roleplay\Rule\Service\AbilityRequirementCheck;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 use Mifrial\Roleplay\Rule\Value\RequirementKnowledge;
 use Mifrial\Roleplay\Rule\Value\RequirementNumbers;
+use Mifrial\Roleplay\Rule\Value\RequirementStates;
 use Mifrial\Roleplay\Rule\Value\RequirementTraits;
 use Mifrial\Roleplay\Rule\Value\RequirementUnmodelled;
 use Mifrial\Roleplay\Rule\Value\RequirementValues;
@@ -148,6 +150,22 @@ final class AbilityRequirementCheckTest extends TestCase
         self::assertFalse($check->check(new HasAbilityKeywordRequirement('combat', 3, []), $values));
         self::assertTrue($check->check(new HasAbilityKeywordRequirement('combat', 1, ['heavy']), $values));
         self::assertFalse($check->check(new HasAbilityKeywordRequirement('combat', 2, ['heavy']), $values));
+    }
+
+    /**
+     * state_absent: состояние не должно быть живым.
+     *
+     * @return void
+     */
+    public function testStateAbsent(): void
+    {
+        $check = new AbilityRequirementCheck();
+        $empty = new RequirementValues();
+        $active = new RequirementValues(states: new RequirementStates(['lineage-cooldown']));
+
+        self::assertTrue($check->check(new StateAbsentRequirement('lineage-cooldown'), $empty));
+        self::assertFalse($check->check(new StateAbsentRequirement('lineage-cooldown'), $active));
+        self::assertTrue($check->check(new StateAbsentRequirement('lineage'), $active));
     }
 
     /**

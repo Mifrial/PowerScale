@@ -33,16 +33,16 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 420,
-        "plans": 288,
-        "brokenLinks": 5,
+        "documents": 430,
+        "plans": 297,
+        "brokenLinks": 3,
         "byZone": {
             "old": 1,
             "promts": 2,
             "review": 63,
-            "rule": 9,
+            "rule": 10,
             "specs": 22,
-            "tr": 321,
+            "tr": 330,
             "tz": 2
         },
         "byZoneState": {
@@ -59,7 +59,7 @@
                 "ПЛАН": 1
             },
             "rule": {
-                "нет": 7,
+                "нет": 8,
                 "СНИМОК": 1,
                 "В РАБОТЕ": 1
             },
@@ -71,8 +71,8 @@
             },
             "tr": {
                 "нет": 27,
-                "СДЕЛАНО": 206,
-                "В РАБОТЕ": 14,
+                "СДЕЛАНО": 213,
+                "В РАБОТЕ": 16,
                 "ЧАСТИЧНО": 43,
                 "ПЛАН": 13,
                 "СНИМОК": 13,
@@ -86,10 +86,10 @@
         },
         "byState": {
             "СНИМОК": 70,
-            "нет": 59,
-            "СДЕЛАНО": 208,
+            "нет": 60,
+            "СДЕЛАНО": 215,
             "ПЛАН": 17,
-            "В РАБОТЕ": 15,
+            "В РАБОТЕ": 17,
             "ОТЛОЖЕН": 7,
             "ЧАСТИЧНО": 43,
             "ОТМЕНЁН": 1
@@ -265,15 +265,15 @@
             }
         },
         "Roleplay/Map": {
-            "docs": 4,
+            "docs": 5,
             "state": {
                 "СДЕЛАНО": 2,
-                "В РАБОТЕ": 2
+                "В РАБОТЕ": 3
             },
             "layer": {
-                "PHP": 4,
-                "VUE": 4,
-                "МОК": 4
+                "PHP": 5,
+                "VUE": 5,
+                "МОК": 5
             }
         },
         "Roleplay/Mechanic": {
@@ -337,21 +337,21 @@
             }
         },
         "—": {
-            "docs": 168,
+            "docs": 177,
             "state": {
                 "СНИМОК": 62,
-                "нет": 48,
-                "СДЕЛАНО": 34,
+                "нет": 49,
+                "СДЕЛАНО": 41,
                 "ПЛАН": 8,
-                "В РАБОТЕ": 5,
+                "В РАБОТЕ": 6,
                 "ОТЛОЖЕН": 4,
                 "ЧАСТИЧНО": 7
             },
             "layer": {
-                "PHP": 33,
+                "PHP": 41,
                 "НИГДЕ": 8,
-                "VUE": 39,
-                "МОК": 25
+                "VUE": 47,
+                "МОК": 33
             }
         }
     },
@@ -1619,6 +1619,24 @@
             "backlinks": []
         },
         {
+            "path": "docs/rule/battle/innateWeapon/[AI] Естественное оружие/AI.md",
+            "title": "Естественное оружие — старый профиль (перевод `AI.html`)",
+            "zone": "rule",
+            "kind": "rule",
+            "state": null,
+            "stateSource": "none",
+            "statusRaw": "",
+            "layers": [],
+            "basis": null,
+            "date": null,
+            "bytes": 25837,
+            "lines": 301,
+            "modules": [],
+            "linksCount": 1,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
             "path": "docs/rule/battle/weapon-skills.md",
             "title": "Оружейные навыки (из AI.html)",
             "zone": "rule",
@@ -1634,7 +1652,9 @@
             "modules": [],
             "linksCount": 0,
             "brokenLinks": [],
-            "backlinks": []
+            "backlinks": [
+                "docs/rule/battle/innateWeapon/[AI] Естественное оружие/AI.md"
+            ]
         },
         {
             "path": "docs/rule/import-context.md",
@@ -2614,8 +2634,8 @@
             ],
             "basis": null,
             "date": "2026-12-02",
-            "bytes": 40463,
-            "lines": 430,
+            "bytes": 41994,
+            "lines": 443,
             "modules": [],
             "linksCount": 8,
             "brokenLinks": [],
@@ -4019,8 +4039,8 @@
             ],
             "basis": "PHP",
             "date": null,
-            "bytes": 5534,
-            "lines": 63,
+            "bytes": 8255,
+            "lines": 84,
             "modules": [
                 "Roleplay/Game"
             ],
@@ -4028,7 +4048,8 @@
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/battleground-system.md",
-                "docs/tr/game-battleground-plan-01-freeform.md"
+                "docs/tr/game-battleground-plan-01-freeform.md",
+                "docs/tr/game-plan-43-processes.md"
             ]
         },
         {
@@ -5203,12 +5224,12 @@
             ],
             "basis": "PHP",
             "date": null,
-            "bytes": 98998,
-            "lines": 1093,
+            "bytes": 99474,
+            "lines": 1099,
             "modules": [
                 "Roleplay/Game"
             ],
-            "linksCount": 0,
+            "linksCount": 1,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/game-plan-45-strike-phases.md",
@@ -5618,13 +5639,13 @@
             ]
         },
         {
-            "path": "docs/tr/groghar-concept.md",
+            "path": "docs/tr/groghaar-concept.md",
             "title": "Концепт расы «Грогхаар» (дракониды)",
             "zone": "tr",
             "kind": "canon",
             "state": "ПЛАН",
             "stateSource": "token",
-            "statusRaw": "~ПЛАН~ — концепт, включая лорный миф клана, согласован 2026-11-30; реализация не начата.",
+            "statusRaw": "~ПЛАН~ — концепт, включая лорный миф клана и черновую цену (−10 / 3 / 16), согласован 2026-12-01; точный баланс — до модуля балансировщика. Реализация не начата.",
             "layers": [
                 "PHP",
                 "VUE",
@@ -5632,15 +5653,190 @@
                 "НИГДЕ"
             ],
             "basis": "PHP",
-            "date": "2026-11-30",
-            "bytes": 21180,
-            "lines": 164,
+            "date": "2026-12-01",
+            "bytes": 30615,
+            "lines": 226,
             "modules": [],
-            "linksCount": 3,
-            "brokenLinks": [
-                "../rule/race/draconic/groghaar/[AI]%20Дракониды/AI.html",
-                "../rule/race/draconic/groghaar/[AI]%20Дракониды/AI.md"
+            "linksCount": 1,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/groghaar-roadmap.md"
+            ]
+        },
+        {
+            "path": "docs/tr/groghaar-plan-01-tree-profile.md",
+            "title": "G0 — Дерево, профиль, цена, магия",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-02 — реализовано в моках; PHP-миграция `rule-migrate-101.php` опубликована ревизией 101 (номер 100 был занят другой ревизией). Ручная проверка в редакторе — за пользователем.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
             ],
+            "basis": "PHP",
+            "date": "2026-12-02",
+            "bytes": 16554,
+            "lines": 176,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/groghaar-plan-02-weapon-profiles.md",
+            "title": "G1a — Профили природного оружия",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-02 — моки, редактор и показ «Силы удара» сделаны; миграция `rule-migrate-102.php` опубликована ревизией 102. Ручная проверка в редакторе — за пользователем.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-02",
+            "bytes": 22221,
+            "lines": 324,
+            "modules": [],
+            "linksCount": 1,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/groghaar-plan-03-body-traits.md",
+            "title": "G1b — Тело: черты-выдачи и модификаторы",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~ — моки, расширение `action_strength` и миграция `rule-migrate-103.php` готовы 2026-12-02; ревизия 103 опубликована, карточки проверены в слайсе.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-02",
+            "bytes": 17473,
+            "lines": 223,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/groghaar-plan-04-armor-wings-horns.md",
+            "title": "G2 — Драконий доспех, крылья и рога",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~ — моки, примитивы, контекст характеристик и редактор сделаны 2026-12-02; ревизия 104 опубликована, карточки проверены в слайсе. Ручная проверка в редакторе — за пользователем.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-02",
+            "bytes": 14554,
+            "lines": 121,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/groghaar-plan-05-lineage-model.md",
+            "title": "G3 — Даргран Блют: модель",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~ — модель, рантайм листа/боя, обзор, редактор, моки и миграция 105 сделаны 2026-12-02; ревизия 105 опубликована. Ручная проверка в редакторе — за пользователем.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-02",
+            "bytes": 20636,
+            "lines": 193,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/groghaar-plan-06-lineage-runtime.md",
+            "title": "G4a — Даргран Блют: рантайм",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~ — PHP-рантайм, TS-паритет, редактор и моки готовы 2026-12-03; ревизия 107 опубликована, миграция `--from=106`. Ручная проверка активации — за пользователем (G4b — интерфейс боя).",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-03",
+            "bytes": 26929,
+            "lines": 217,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/groghaar-plan-06b-combat-ui.md",
+            "title": "G4b — Даргран Блют: интерфейс боя",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~ — PHP-проекция, исправление потолка `x`, выбор кодов в окне действия и блок попутчиков на боевом листе готовы 2026-12-03; ручная проверка в интерфейсе — за пользователем.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-03",
+            "bytes": 15622,
+            "lines": 157,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/groghaar-roadmap.md",
+            "title": "Нарезка расы «Грогхаар» (дракониды)",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~ — нарезка создана 2026-12-01; G0 реализован в моках и опубликован ревизией 101.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-01",
+            "bytes": 19907,
+            "lines": 107,
+            "modules": [],
+            "linksCount": 1,
+            "brokenLinks": [],
             "backlinks": []
         },
         {
@@ -6393,6 +6589,30 @@
             "date": "2026-12-01",
             "bytes": 4279,
             "lines": 69,
+            "modules": [
+                "Roleplay/Map"
+            ],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/map-plan-04.md",
+            "title": "Карты: связанные карты и окрестности Аустана",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~, 2026-12-02 — ссылки узлов, карта региона и штампы; ручная проверка впереди.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-02",
+            "bytes": 29014,
+            "lines": 282,
             "modules": [
                 "Roleplay/Map"
             ],
@@ -7675,6 +7895,7 @@
                 "docs/tr/game-plan-23.md",
                 "docs/tr/game-plan-24.md",
                 "docs/tr/game-plan-25.md",
+                "docs/tr/groghaar-plan-02-weapon-profiles.md",
                 "docs/tr/rule-content-plan-11-melee-accuracy.md"
             ]
         },
@@ -8296,7 +8517,7 @@
                 "docs/tr/game-plan-24.md",
                 "docs/tr/game-plan-27.md",
                 "docs/tr/game-space-fork-plan-01.md",
-                "docs/tr/groghar-concept.md",
+                "docs/tr/groghaar-concept.md",
                 "docs/tr/keyword-plan-01.md",
                 "docs/tr/mechanic-plan-01.md",
                 "docs/tr/mechanic-plan-02.md",

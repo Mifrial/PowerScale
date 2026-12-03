@@ -841,6 +841,10 @@ trait GameMysqlFixture
             $context['chosenAmounts'] = $body['chosenAmounts'];
         }
 
+        if (array_key_exists('stateParameters', $body)) {
+            $context['stateParameters'] = $body['stateParameters'];
+        }
+
         if (array_key_exists('processRuleCode', $body)) {
             $context['processRuleCode'] = $body['processRuleCode'];
         }

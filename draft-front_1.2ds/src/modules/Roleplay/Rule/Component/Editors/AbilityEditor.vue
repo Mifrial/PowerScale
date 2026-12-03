@@ -8,6 +8,7 @@ import type { RuleSpec } from '@/modules/Roleplay/Rule/Dto/RuleSpec';
 import type { AbilityType } from '@/modules/Roleplay/Rule/Enum/Ability/AbilityType';
 import type { Requirement } from '@/modules/Roleplay/Rule/Dto/Ability/Requirement';
 import type { Grant } from '@/modules/Roleplay/Rule/Dto/Ability/Grant';
+import type { ActionEffect } from '@/modules/Roleplay/Rule/Dto/Ability/ActionEffect';
 import type { CharacteristicRef } from '@/modules/Roleplay/Rule/Dto/Ability/CharacteristicRef';
 import type { ResourceRef } from '@/modules/Roleplay/Rule/Dto/Ability/ResourceRef';
 import type { AbilityRef } from '@/modules/Roleplay/Rule/Dto/Ability/AbilityRef';
@@ -29,6 +30,7 @@ import ProcessEditor from '@/modules/Roleplay/Rule/Component/Editors/ProcessEdit
 import SpellEditor from '@/modules/Roleplay/Rule/Component/Editors/SpellEditor.vue';
 import ZoneCostsEditor from '@/modules/Roleplay/Rule/Component/Editors/ZoneCostsEditor.vue';
 import ActionComponentsEditor from '@/modules/Roleplay/Rule/Component/Editors/ActionComponentsEditor.vue';
+import ActionEffectsEditor from '@/modules/Roleplay/Rule/Component/Editors/ActionEffectsEditor.vue';
 import StrikeManeuverEditor from '@/modules/Roleplay/Rule/Component/Editors/StrikeManeuverEditor.vue';
 import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 import CatalogPlacementEditor from '@/modules/Roleplay/Rule/Component/Editors/CatalogPlacementEditor.vue';
@@ -67,6 +69,7 @@ const expandedPanels = ref<string[]>([
   'requirements',
   'grants',
   'action_components',
+  'action_effects',
   'spell',
   'rest',
   'upgrade',
@@ -234,6 +237,13 @@ function addGrantLevel() {
 
 function patchSpec(key: string, value: unknown) {
   innerSpec.value = { ...innerSpec.value, [key]: value };
+}
+
+function updateActionEffects(effects: ActionEffect[]) {
+  const next = { ...innerSpec.value };
+  if (effects.length === 0) delete next.action_effects;
+  else next.action_effects = effects;
+  innerSpec.value = next;
 }
 
 const grantedBudget = computed(() => innerSpec.value.granted_budget);
@@ -609,6 +619,7 @@ function hasActionPointCost(): boolean {
                 :keywords="keywords"
                 :ability-keywords="abilityKeywords"
                 :magic-paths="magicPaths"
+                :states="states"
               />
             </div>
           </div>
@@ -694,6 +705,17 @@ function hasActionPointCost(): boolean {
             :keywords="keywords"
             :is-spell="isSpell"
             :turn-resource-code="turnResourceCode"
+          />
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+
+      <v-expansion-panel v-if="currentFields.includes('action_effects')" value="action_effects">
+        <v-expansion-panel-title>Эффекты действия</v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <ActionEffectsEditor
+            :model-value="innerSpec.action_effects ?? []"
+            :states="states"
+            @update:model-value="updateActionEffects"
           />
         </v-expansion-panel-text>
       </v-expansion-panel>

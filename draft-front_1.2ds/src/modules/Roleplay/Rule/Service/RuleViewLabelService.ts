@@ -1,7 +1,9 @@
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
 import type { Formula } from '@/modules/Roleplay/Rule/Dto/Ability/Formula';
+import type { ScalarFormula } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFormula';
 import type { Grant } from '@/modules/Roleplay/Rule/Dto/Ability/Grant';
+import type { Requirement } from '@/modules/Roleplay/Rule/Dto/Ability/Requirement';
 import type { ItemModifierOp } from '@/modules/Roleplay/Rule/Dto/Item/ItemModifierOp';
 import type { ResistanceSlot } from '@/modules/Roleplay/Rule/Dto/Item/ResistanceSlot';
 import type { WeaponProfile } from '@/modules/Roleplay/Rule/Dto/Item/WeaponProfile';
@@ -26,6 +28,11 @@ export class RuleViewLabelService {
 
   dimensional(value: DimensionalNumberValue): string {
     return new DimensionalNumber(value).toString();
+  }
+
+  /** Подпись требования «состояние отсутствует». */
+  stateAbsentRequirement(requirement: Extract<Requirement, { type: 'state_absent' }>, rules: Rule[]): string {
+    return `Состояние «${this.ruleName(rules, requirement.state_code)}» не активно`;
   }
 
   amount(value: unknown, rules: Rule[] = []): string {
@@ -94,6 +101,12 @@ export class RuleViewLabelService {
 
       return `${characteristic} ${action}${multiplier}${extra}`;
     }
+    if (node.type === 'max') {
+      return `наибольшее из (${node.items.map((item) => this.formula(item, rules)).join(', ')})`;
+    }
+    if (node.type === 'min') {
+      return `наименьшее из (${node.items.map((item) => this.formula(item, rules)).join(', ')})`;
+    }
 
     return '';
   }
@@ -120,6 +133,12 @@ export class RuleViewLabelService {
     ];
     if (profile.falloff) {
       fields.push({ label: 'Дальнобойность', value: this.distanceValue(profile.falloff, rules) });
+    }
+    for (const entry of profile.action_characteristics ?? []) {
+      fields.push({
+        label: 'Сила удара',
+        value: `${this.ruleName(rules, entry.characteristic)} ${this.formula(entry.value, rules)}`,
+      });
     }
     if (profile.dodge_benefit !== undefined) {
       fields.push({ label: 'Польза уклонения', value: String(profile.dodge_benefit) });
@@ -241,6 +260,17 @@ export class RuleViewLabelService {
         return `Порог увечья (${MAIM_THRESHOLD_LABELS[grant.threshold] ?? grant.threshold}): ${grant.amount >= 0 ? '+' : ''}${grant.amount}`;
       case 'money':
         return `Стартовый капитал: ${grant.fixed} гз или ${grant.percent}% от лимита (${grant.apply === 'max' ? 'большее' : 'меньшее'})`;
+      case 'lineage_access':
+        return `Доступ к эффектам родословной: ${grant.codes.join(', ') || '—'}`;
+      case 'lineage_modify': {
+        const parts: string[] = [];
+        if (grant.x != null) parts.push(`эффектов ${grant.x}`);
+        if (grant.n != null) parts.push(`длительность ${grant.n}`);
+        if (grant.t != null) parts.push(`откат ${grant.t}`);
+        if (grant.codes?.length) parts.push(`коды: ${grant.codes.join(', ')}`);
+
+        return parts.length ? `Правка параметров родословной: ${parts.join(', ')}` : 'Правка параметров родословной';
+      }
     }
   }
 
@@ -259,18 +289,26 @@ export class RuleViewLabelService {
         const parts: string[] = [];
         if (op.delta != null) parts.push(`${op.delta >= 0 ? '+' : ''}${op.delta}`);
         if (op.add_size != null) parts.push(`размер ${op.add_size >= 0 ? '+' : ''}${op.add_size}`);
+        const formula = op.delta_formula ? this.formula(op.delta_formula, rules) : '';
+        const delta = [parts.join(' · '), formula].filter(Boolean).join(' + ');
 
-        return `Прочность: ${parts.join(' · ')}`;
+        return `Прочность: ${delta}`;
       }
       case 'block':
         return this.numericOpLabel('Блок', op);
       case 'defense':
         return this.numericOpLabel('Защита', op);
       case 'defense_slot': {
-        const durability = op.durability == null ? '' : `, надёжность ${op.durability}`;
+        const details = [
+          this.formula(op.value, rules),
+          op.durability != null ? `надёжность ${op.durability}` : '',
+          op.protects_internal ? 'держит внутренний урон' : '',
+        ]
+          .filter(Boolean)
+          .join(', ');
         const source = op.source_code ? ` (${this.ruleName(rules, op.source_code)})` : '';
 
-        return `Слой защиты${source}${durability}`;
+        return details ? `Слой защиты: ${details}${source}` : `Слой защиты${source}`;
       }
       case 'armor_reliability': {
         if (op.set != null) return `Надёжность брони: ${op.set}`;
@@ -314,10 +352,12 @@ export class RuleViewLabelService {
         return `Потолок «${name}»: ${parts.join(' · ')}`;
       }
       case 'action_strength': {
-        const field = op.field === 'damage' ? 'урон' : 'пробитие';
+        const field = op.field === 'damage' ? 'урон' : op.field === 'penetration' ? 'пробитие' : 'сила удара';
+        const char = op.characteristic_code ? ` «${this.ruleName(rules, op.characteristic_code)}»` : '';
         const profiles = op.profiles?.length ? ` (${op.profiles.join(', ')})` : '';
+        const delta = this.deltaWithFormula(op.delta, op.delta_formula, rules);
 
-        return `Сила действия (${field}): ${op.delta >= 0 ? '+' : ''}${op.delta}${profiles}`;
+        return `Сила действия (${field}${char}): ${delta}${profiles}`;
       }
       case 'resistance': {
         const mode = { add: '+', add_size: 'размер +', max: 'макс. ', remove: 'снять ' }[op.mode];
@@ -346,6 +386,12 @@ export class RuleViewLabelService {
         return `Помеха на проверки (${chars}${hit}): ${op.delta >= 0 ? '+' : ''}${op.delta}`;
       }
     }
+  }
+
+  private deltaWithFormula(delta: number, formula: ScalarFormula | undefined, rules: Rule[]): string {
+    const base = `${delta >= 0 ? '+' : ''}${delta}`;
+
+    return formula ? `${base} + ${this.formula(formula, rules)}` : base;
   }
 
   private numericOpLabel(

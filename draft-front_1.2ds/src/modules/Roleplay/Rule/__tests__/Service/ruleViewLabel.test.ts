@@ -59,6 +59,20 @@ const rules: Rule[] = [
 
 const keywords: Keyword[] = [{ id: 1, code: 'weapon', name: 'Оружие', description: '', active: true }];
 
+const magicRules: Rule[] = [
+  ...rules,
+  {
+    mechanics: [],
+    id: null,
+    code: 'magic',
+    type: 'characteristic',
+    name: 'Магия',
+    description: '',
+    spaceId: 1,
+    createdAt: 1767225600,
+  },
+];
+
 describe('RuleViewLabelService', () => {
   it('подписывает сопротивление и чувство', () => {
     expect(
@@ -85,6 +99,26 @@ describe('RuleViewLabelService', () => {
         keywords,
       ),
     ).toContain('Слух');
+  });
+
+  it('подписывает гранты родословной', () => {
+    expect(
+      ruleViewLabelService.grant(
+        { type: 'lineage_access', codes: ['lineage-resistance', 'lineage-defense'] },
+        rules,
+        keywords,
+      ),
+    ).toBe('Доступ к эффектам родословной: lineage-resistance, lineage-defense');
+    expect(
+      ruleViewLabelService.grant(
+        { type: 'lineage_modify', x: 2, n: 2, t: 6000, codes: ['lineage-magic'] },
+        rules,
+        keywords,
+      ),
+    ).toBe('Правка параметров родословной: эффектов 2, длительность 2, откат 6000, коды: lineage-magic');
+    expect(ruleViewLabelService.grant({ type: 'lineage_modify' }, rules, keywords)).toBe(
+      'Правка параметров родословной',
+    );
   });
 
   it('подписывает ops модификатора значениями', () => {
@@ -140,6 +174,46 @@ describe('RuleViewLabelService', () => {
     expect(fields).toContainEqual({ label: 'Дистанция', value: '0 - 1↓' });
     expect(fields).toContainEqual({ label: 'Точность', value: '4' });
     expect(fields).toContainEqual({ label: 'Польза уклонения', value: '-4' });
+  });
+
+  it('показывает «Силу удара» из action_characteristics профиля (пасть)', () => {
+    const profile: WeaponProfile = {
+      type: 'strike',
+      distance: {
+        min: { type: 'ipari', value: { type: 'fixed', value: 0 } },
+        max: { type: 'ipari', value: { type: 'dimensional', base: 0, size: 0 } },
+      },
+      action_characteristics: [{ characteristic: 'strength', value: { type: 'dimensional', base: 3, size: 1 } }],
+      damage: {
+        formula: {
+          type: 'actionCharacteristic',
+          action: 'strike',
+          characteristic: 'strength',
+          modifier: [{ delta: -1, source_code: null, source_label: null }],
+        },
+        damage_type_code: 'piercing',
+      },
+      penetration: {
+        type: 'actionCharacteristic',
+        action: 'strike',
+        characteristic: 'strength',
+        modifier: [{ delta: -5, source_code: null, source_label: null }],
+      },
+      accuracy: { base: 3, size: 0 },
+      dodge_benefit: -1,
+    };
+
+    const fields = ruleViewLabelService.weaponProfileFields(profile, rules);
+
+    expect(fields).toContainEqual({ label: 'Сила удара', value: 'Сила 3↑' });
+    expect(fields.map((field) => field.label)).toEqual([
+      'Колющий урон',
+      'Пробитие',
+      'Точность',
+      'Дистанция',
+      'Сила удара',
+      'Польза уклонения',
+    ]);
   });
 
   it('дальность стрелкового профиля идёт в ячейке дистанции через дефис', () => {
@@ -210,5 +284,65 @@ describe('RuleViewLabelService', () => {
         keywords,
       ),
     ).toBe('Кровопотеря: период ×2 за единицу');
+  });
+
+  it('подписывает слой защиты значением, надёжностью и флагом', () => {
+    expect(
+      ruleViewLabelService.modifierOp(
+        {
+          type: 'defense_slot',
+          value: {
+            type: 'max',
+            items: [
+              { type: 'literal', value: { base: 3, size: 0 } },
+              { type: 'literal', value: { base: 5, size: 0 } },
+            ],
+          },
+          durability: 2,
+          protects_internal: true,
+          source_code: 'innate',
+        },
+        rules,
+        keywords,
+      ),
+    ).toBe('Слой защиты: наибольшее из (3, 5), надёжность 2, держит внутренний урон (Врождённый)');
+  });
+
+  it('учитывает delta_formula в подписях силы действия и прочности', () => {
+    expect(
+      ruleViewLabelService.modifierOp(
+        {
+          type: 'action_strength',
+          field: 'damage',
+          delta: 1,
+          delta_formula: { type: 'characteristic_size', characteristic_code: 'magic' },
+        },
+        magicRules,
+        keywords,
+      ),
+    ).toBe('Сила действия (урон): +1 + размер «Магия»');
+    expect(
+      ruleViewLabelService.modifierOp(
+        {
+          type: 'durability',
+          delta: 1,
+          delta_formula: { type: 'characteristic_size', characteristic_code: 'magic' },
+        },
+        magicRules,
+        keywords,
+      ),
+    ).toBe('Прочность: +1 + размер «Магия»');
+    expect(ruleViewLabelService.modifierOp({ type: 'durability', delta: 1, add_size: 2 }, rules, keywords)).toBe(
+      'Прочность: +1 · размер +2',
+    );
+  });
+
+  it('подписывает требование «состояние не активно»', () => {
+    expect(ruleViewLabelService.stateAbsentRequirement({ type: 'state_absent', state_code: 'blood-loss' }, rules)).toBe(
+      'Состояние «Кровопотеря» не активно',
+    );
+    expect(
+      ruleViewLabelService.stateAbsentRequirement({ type: 'state_absent', state_code: 'unknown-state' }, rules),
+    ).toBe('Состояние «unknown-state» не активно');
   });
 });

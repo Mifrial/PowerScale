@@ -10,6 +10,7 @@ use Mifrial\Roleplay\Character\Dto\CharacterValidation;
 use Mifrial\Roleplay\Character\Dto\ResourceLimitBonus;
 use Mifrial\Roleplay\Character\Dto\ResourceRow;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
+use Mifrial\Roleplay\Character\Service\CharacterSheetFormulaContext;
 use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceArithmetic;
 use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceGrantReader;
 use Mifrial\Roleplay\Character\Service\Resource\CharacterResourceLimits;
@@ -28,6 +29,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\State\ResourceLimitModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ResourceLimitSetEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
 use Mifrial\Roleplay\Rule\Service\FormulaEvaluations;
+use Mifrial\Roleplay\Rule\Spec\StateEffects;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
@@ -162,7 +164,12 @@ final class CharacterSheetLive
             $runtimeSenses,
             $this->stateRows($sheet),
         );
-        $sheet['weaponFamilyMastery'] = $this->weaponFamilies->compute($slice, $model, $live);
+        $sheet['weaponFamilyMastery'] = $this->weaponFamilies->compute(
+            $slice,
+            $model,
+            $live,
+            (new CharacterSheetFormulaContext())->optional($sheet),
+        );
         $sheet['racialAbilityCodes'] = $validation->getRacialAbilityCodes();
         $sheet['osSurchargeTotal'] = $validation->getOsSurchargeTotal();
         $sheet['equippedModifiers'] = $sheet['equippedModifiers'] ?? [];
@@ -467,7 +474,7 @@ final class CharacterSheetLive
         }
 
         $units = is_int($state['value'] ?? null) ? $state['value'] : 1;
-        foreach ($spec->getEffects() as $effect) {
+        foreach (StateEffects::active($spec, $state['parameters'] ?? []) as $effect) {
             if ($effect instanceof ResourceLimitSetEffect && $effect->getResourceCode() === $resourceCode) {
                 $bonuses = [$this->setBonus($code, $base, $effect->getValue())];
             }

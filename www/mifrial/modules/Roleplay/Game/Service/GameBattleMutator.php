@@ -420,6 +420,7 @@ final class GameBattleMutator
         $cursor = $this->keptCursor($current, $turnOrder);
         $this->battles->replaceTurnOrder($battleId, $turnOrder, $cursor['index'], $cursor['round']);
         $this->battles->replaceActionDebt($battleId, $this->debtOfRoster($current, $turnOrder));
+        $this->battles->replaceActionProgress($battleId, $this->progressOfRoster($current, $turnOrder));
     }
 
     /**
@@ -620,6 +621,31 @@ final class GameBattleMutator
             $key = $entry['type'] . ':' . $entry['id'];
             if (array_key_exists($key, $current->getActionDebt())) {
                 $kept[$key] = $current->getActionDebt()[$key];
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * Оставляет прогресс сопутствующих действий только у состава в новом порядке.
+     *
+     * @param GameBattleRecord $current Бой.
+     * @param list<array<string, mixed>> $turnOrder Новый порядок.
+     *
+     * @return array<string, mixed> Карта.
+     */
+    private function progressOfRoster(GameBattleRecord $current, array $turnOrder): array
+    {
+        $kept = [];
+        foreach ($turnOrder as $entry) {
+            if (!is_string($entry['type'] ?? null) || !is_int($entry['id'] ?? null)) {
+                continue;
+            }
+
+            $key = $entry['type'] . ':' . $entry['id'];
+            if (array_key_exists($key, $current->getActionProgress())) {
+                $kept[$key] = $current->getActionProgress()[$key];
             }
         }
 
