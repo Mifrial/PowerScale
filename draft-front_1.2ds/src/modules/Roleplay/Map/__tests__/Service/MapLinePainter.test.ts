@@ -146,7 +146,7 @@ describe('MapLinePainter', () => {
     expect(context.stroke).not.toHaveBeenCalled();
   });
 
-  it('рябь появляется только на близком плане', () => {
+  it('течение появляется только на близком плане', () => {
     const far = contextStub();
     const near = contextStub();
     const options = {
@@ -156,7 +156,8 @@ describe('MapLinePainter', () => {
     painter().paint(far as unknown as CanvasRenderingContext2D, { ...options, scale: 0.7 });
     painter().paint(near as unknown as CanvasRenderingContext2D, { ...options, scale: 5 });
 
-    expect(near.fill.mock.calls.length).toBeGreaterThan(far.fill.mock.calls.length);
+    // Росчерки течения — мягкие спрайты: вблизи их заметно больше.
+    expect(near.drawImage.mock.calls.length).toBeGreaterThan(far.drawImage.mock.calls.length);
   });
 
   it('обрезает детали воды контуром русла: светлая кромка не выходит на берег', () => {
