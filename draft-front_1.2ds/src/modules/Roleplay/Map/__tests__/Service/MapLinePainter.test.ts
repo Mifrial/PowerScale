@@ -170,6 +170,47 @@ describe('MapLinePainter', () => {
     expect(context.clip).toHaveBeenCalled();
   });
 
+  it('урез появляется только на близком плане', () => {
+    const far = contextStub();
+    const near = contextStub();
+    const options = {
+      lines: [line({ id: 1, decor: { water: true, depth: 50, depthWidth: 88 } })],
+      mapOpacity: 55,
+    };
+    painter().paint(far as unknown as CanvasRenderingContext2D, { ...options, scale: 1 });
+    painter().paint(near as unknown as CanvasRenderingContext2D, { ...options, scale: 9 });
+
+    expect(far.stroke).not.toHaveBeenCalled();
+    expect(near.stroke).toHaveBeenCalled();
+    // Ширина нити задана в экранных px: на 9× это ~1.15 px.
+    expect(near.lineWidth).toBeCloseTo(1.15 / 9, 3);
+  });
+
+  it('тень берега и светлая отмель ложатся по разным сторонам', () => {
+    const context = contextStub();
+    const gradients: number[][] = [];
+    (
+      context as unknown as { createLinearGradient: (...args: number[]) => CanvasGradient }
+    ).createLinearGradient = (...args: number[]) => {
+      gradients.push(args);
+
+      return { addColorStop: vi.fn() } as unknown as CanvasGradient;
+    };
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [line({ id: 1, decor: { water: true, depth: 50, depthWidth: 88 } })],
+      mapOpacity: 55,
+      scale: 9,
+    });
+
+    // Градиент строится от середины к берегу: у тени конец ниже центра, у
+    // отмели — выше. Оба берега светлыми не бывают.
+    const toBankDown = gradients.filter((points) => points[3] > points[1]).length;
+    const toBankUp = gradients.filter((points) => points[3] < points[1]).length;
+
+    expect(toBankDown).toBeGreaterThan(0);
+    expect(toBankUp).toBeGreaterThan(0);
+  });
+
   it('пропускает ленту под перетаскиванием', () => {
     const context = contextStub();
     painter().paint(context as unknown as CanvasRenderingContext2D, {
