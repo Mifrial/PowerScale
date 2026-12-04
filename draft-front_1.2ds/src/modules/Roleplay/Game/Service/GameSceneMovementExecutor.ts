@@ -41,6 +41,7 @@ export class GameSceneMovementExecutor {
     let executed = 0;
     let interrupted = false;
     let open: SceneMovementOpenProcess | null = input.openProcess ?? null;
+    let piece: SceneMovementExecutionResult['piece'] = null;
 
     for (const step of input.plan.steps) {
       if (input.stopAtTurnEnd && step.turn > 0) break;
@@ -56,6 +57,7 @@ export class GameSceneMovementExecutor {
         throw new Error('Сервер не вернул результат шага движения');
       }
       pieceVersion = result.movement.piece.version;
+      piece = result.movement.piece;
 
       executed += 1;
       open =
@@ -95,6 +97,7 @@ export class GameSceneMovementExecutor {
       battleVersion,
       sheetVersion,
       pieceVersion,
+      piece,
       process: keepOpen ? open : null,
     };
   }

@@ -44,6 +44,9 @@ import { strikeManeuverService } from '@/modules/Roleplay/Game/Service/Instance/
 import type { PendingActionEffect } from '@/modules/Roleplay/Game/Dto/PendingActionEffect';
 import { gameBattleSheetVersionService } from '@/modules/Roleplay/Game/Service/Instance/gameBattleSheetVersionService';
 import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameRealtimeEventQueue';
+import { GameRefreshCoalescer } from '@/modules/Roleplay/Game/Service/GameRefreshCoalescer';
+import { GAME_BATTLE_REFRESH_DELAY_MS } from '@/modules/Roleplay/Game/Constant/Game/GAME_BATTLE_REFRESH_DELAY_MS';
+import { GAME_CHAT_REFRESH_DELAY_MS } from '@/modules/Roleplay/Game/Constant/Game/GAME_CHAT_REFRESH_DELAY_MS';
 import { processSessionSourceService } from '@/modules/Roleplay/Game/Service/Instance/processSessionSourceService';
 import type { GameBattleSheets } from '@/modules/Roleplay/Game/Dto/GameBattleSheets';
 import type { ConcomitantRider } from '@/modules/Roleplay/Game/Dto/ConcomitantRider';
@@ -292,6 +295,10 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
       void loadRuntimeProjections([entityKey], event.gameId, true);
     }
   });
+  // Сеть живёт вне очереди событий: очередь только помечает листы и чат
+  // устаревшими, а коалесцеры перечитывают их один раз на пачку кадров.
+  const battleRefresh = new GameRefreshCoalescer(refreshBattleState, GAME_BATTLE_REFRESH_DELAY_MS);
+  const chatRefresh = new GameRefreshCoalescer(refreshChatLatest, GAME_CHAT_REFRESH_DELAY_MS);
 
   const runtimeParticipantKeys = computed(() => new Set(gameStateSnapshot.value?.session?.participantEntityKeys ?? []));
 
@@ -1078,6 +1085,47 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     });
   }
 
+  /** Перечитывает листы боя одной пачкой. */
+  async function refreshBattleState(): Promise<void> {
+    const battleId = gamePhpBattleContext.battleId;
+    if (battleId === null || battleId <= 0) return;
+    try {
+      const sheets = await getGameApi().getBattleSheets({ gameId: gameId.value, battleId });
+      applyBattleSheets(sheets);
+      battleRevision.value += 1;
+      await tryOpenPhpStrike();
+    } catch {
+      // Следующее событие или ручное обновление догонит.
+    }
+  }
+
+  /** Перечитывает последние сообщения открытого чата. */
+  async function refreshChatLatest(): Promise<void> {
+    if (chatId.value === null) return;
+    try {
+      await chatStore.refreshLatest(chatId.value);
+    } catch {
+      // Чат догонит следующее событие.
+    }
+  }
+
+  /** Исполнитель движения приостанавливает фоновые перечитывания. */
+  function beginMovementRefresh(): void {
+    battleRefresh.pause();
+    chatRefresh.pause();
+  }
+
+  /** Конец движения: один раз перечитываем листы и чат. */
+  async function endMovementRefresh(): Promise<void> {
+    await Promise.all([battleRefresh.resume(true), chatRefresh.resume(true)]);
+  }
+
+  /** Лёгкое обновление после внеправильного переноса ведущего. */
+  function refreshAfterAction(): void {
+    battleRefresh.request();
+    chatRefresh.request();
+  }
+
   async function applyRealtimeEvent(event: GameRealtimeEvent): Promise<boolean> {
     if (event.gameId !== gameId.value || event.cursor <= realtimeCursor) return true;
     if (event.source === 'check') {
@@ -1105,32 +1153,23 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
       event.source === 'manual_sheet'
     ) {
       const battleId = typeof event.battleId === 'number' ? event.battleId : Number(event.battleId);
-      if (event.source === 'manual_sheet') {
-        if (!sheetsCoverRealtime(event)) {
-          const id = Number.isInteger(battleId) && battleId > 0 ? battleId : gamePhpBattleContext.battleId;
-          if (typeof id === 'number' && id > 0) {
-            gamePhpBattleContext.rememberBattle(id, gamePhpBattleContext.battleVersion);
-            applyBattleSheets(await getGameApi().getBattleSheets({ gameId: event.gameId, battleId: id }));
-          }
-        }
-        if (chatId.value !== null) {
-          await chatStore.refreshLatest(chatId.value);
-        }
+      const knownBattleId = Number.isInteger(battleId) && battleId > 0 ? battleId : gamePhpBattleContext.battleId;
+      if (event.source === 'manual_sheet' && sheetsCoverRealtime(event)) {
+        chatRefresh.request();
         realtimeCursor = event.cursor;
 
         return true;
       }
-      if (Number.isInteger(battleId) && battleId > 0) {
-        gamePhpBattleContext.rememberBattle(battleId, gamePhpBattleContext.battleVersion);
-        const sheets = await getGameApi().getBattleSheets({ gameId: event.gameId, battleId });
-        applyBattleSheets(sheets);
-        store.applyGameUpdate(await getGameApi().getGame(event.gameId));
-        battleRevision.value += 1;
-        await tryOpenPhpStrike();
+      if (knownBattleId !== null && knownBattleId > 0) {
+        gamePhpBattleContext.rememberBattle(knownBattleId, gamePhpBattleContext.battleVersion);
+        battleRefresh.request();
       }
-      if (chatId.value !== null) {
-        await chatStore.refreshLatest(chatId.value);
+      if (event.source === 'battle') {
+        // Смена боя меняет карточку игры, а не только листы: перечитываем её
+        // отдельно от частых кадров действий.
+        void refreshGameCard();
       }
+      chatRefresh.request();
       realtimeCursor = event.cursor;
 
       return true;
@@ -2248,6 +2287,8 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
 
   onUnmounted(() => {
     document.removeEventListener('visibilitychange', onVisibilityChange);
+    battleRefresh.dispose();
+    chatRefresh.dispose();
     disconnectRealtime();
   });
   const model = reactive({
@@ -2401,6 +2442,9 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     onLaunchStateAction,
     onSpellSettled,
     refreshAfterSpellCast,
+    refreshAfterAction,
+    beginMovement: beginMovementRefresh,
+    endMovement: endMovementRefresh,
     setSaturationDialogOpen: (open) => {
       saturationDialogOpen.value = open;
     },

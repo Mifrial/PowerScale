@@ -18,6 +18,7 @@ import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
 import type { SceneMovementPlanResult } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanResult';
 import type { SceneMovementPlan } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlan';
 import type { SceneMovementPending } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPending';
+import type { SceneMovementExecutionResult } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementExecutionResult';
 import { GAME_SCENE_MOVEMENT_PLAN_FAILURES } from '@/modules/Roleplay/Game/Constant/Scene/GAME_SCENE_MOVEMENT_PLAN_FAILURES';
 import { useGameScenesStore } from '@/modules/Roleplay/Game/Store/gameScenes';
 import { canStartPiecePlacement } from '@/modules/Roleplay/Game/Service/GameScenePlacementPolicy';
@@ -43,7 +44,14 @@ import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
 export function useGameScenePlay(
   props: Pick<
     GameSceneWorkspaceProps,
-    'gameId' | 'sceneId' | 'onStateChanged' | 'battleRoster' | 'movementBridge' | 'onBattleChanged'
+    | 'gameId'
+    | 'sceneId'
+    | 'onStateChanged'
+    | 'battleRoster'
+    | 'movementBridge'
+    | 'onBattleChanged'
+    | 'onMovementBegin'
+    | 'onMovementEnd'
   >,
 ) {
   const store = useGameScenesStore();
@@ -1013,8 +1021,12 @@ export function useGameScenePlay(
     actionError.value = null;
     movingPieceId = plan.pieceId;
     gameSceneMovementPendingStore.clear(props.gameId, props.sceneId);
+    // Пока идёт пачка шагов, оболочку не дёргаем: листы и чат перечитаются
+    // одним запросом в конце, а не на каждом промежуточном шаге.
+    props.onMovementBegin?.();
+    let execution: SceneMovementExecutionResult | null = null;
     try {
-      const execution = await gameSceneMovementExecutor.execute({
+      execution = await gameSceneMovementExecutor.execute({
         ...meta,
         plan,
         stopAtTurnEnd,
@@ -1038,7 +1050,6 @@ export function useGameScenePlay(
         movementPending.value = null;
         clearMoveTarget();
       }
-      props.onBattleChanged?.();
     } catch (exception) {
       movementPending.value = null;
       clearMoveTarget();
@@ -1048,9 +1059,18 @@ export function useGameScenePlay(
       try {
         // Промежуточные шаги скрыты от карты: фигура появляется сразу в
         // конечной точке пачки, а не телепортируется по каждой ступени.
-        await store.fetchPieces(props.sceneId, [plan.pieceId]);
+        if (execution !== null && execution.piece !== null) {
+          store.applyMovementPiece(execution.piece);
+        } else {
+          await store.fetchPieces(props.sceneId, [plan.pieceId]);
+        }
       } catch {
         // Позицию догонит следующее событие сцены.
+      }
+      try {
+        await props.onMovementEnd?.();
+      } catch {
+        // Листы догонит следующее событие боя.
       }
       actionLoading.value = false;
     }

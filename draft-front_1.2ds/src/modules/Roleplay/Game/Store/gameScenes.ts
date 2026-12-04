@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import type { AddGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/AddGameScenePieceData';
 import type { CopyGameSceneData } from '@/modules/Roleplay/Game/Dto/Scene/CopyGameSceneData';
 import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
+import type { GameMovementResolution } from '@/modules/Roleplay/Game/Dto/GameMovementResolution';
 import type { GameSceneChange } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChange';
 import type { GameSceneGeometry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneGeometry';
 import type { GameSceneState } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneState';
@@ -208,6 +209,22 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
     if (rosterIndex >= 0) roster.value[rosterIndex] = piece;
   }
 
+  /** Локально двигает фигуру по итогу шага: карта не ждёт перечитывания. */
+  function applyMovementPiece(piece: GameMovementResolution['piece']): void {
+    const current = pieces.value[piece.id];
+    if (current === undefined || piece.version < current.version) return;
+    applyPiecePatch({
+      ...current,
+      boardId: piece.boardId,
+      x: piece.x ?? current.x,
+      y: piece.y ?? current.y,
+      surfaceLevel: piece.surfaceLevel,
+      facing: piece.facing,
+      isPlaced: piece.isPlaced,
+      version: piece.version,
+    });
+  }
+
   function applyRemoved(ids: readonly number[]): void {
     const next = { ...pieces.value };
     for (const id of ids) delete next[id];
@@ -278,6 +295,7 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
     setVisibility,
     removePiece,
     applyPiecePatch,
+    applyMovementPiece,
     applyRemoved,
     applyChanged,
     clear,

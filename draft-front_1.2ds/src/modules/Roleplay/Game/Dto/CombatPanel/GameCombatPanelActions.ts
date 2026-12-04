@@ -59,6 +59,12 @@ export interface GameCombatPanelActions {
   onLaunchStateAction: (hint: ActionLaunchHint) => Promise<void>;
   onSpellSettled: () => Promise<void>;
   refreshAfterSpellCast: () => Promise<void>;
+  /** Лёгкое обновление после действия вне движения: листы и чат. */
+  refreshAfterAction: () => void;
+  /** Начало пакетного движения: фоновые перечитывания боя на паузе. */
+  beginMovement: () => void;
+  /** Конец движения: один раз перечитывает листы и чат. */
+  endMovement: () => Promise<void>;
   setSaturationDialogOpen: (open: boolean) => void;
   setSpellOpen: (open: boolean) => void;
   setInjuryOpen: (open: boolean) => void;

@@ -150,6 +150,7 @@ describe('GameSceneMovementExecutor', () => {
 
     expect(result.status).toBe('completed');
     expect(result.process).toBeNull();
+    expect(result.piece?.version).toBe(result.pieceVersion);
     expect(calls).toEqual(['run:run:run', 'run:run:run', 'abort', 'run:walk:turn']);
     expect(abortProcess).toHaveBeenCalledTimes(1);
   });

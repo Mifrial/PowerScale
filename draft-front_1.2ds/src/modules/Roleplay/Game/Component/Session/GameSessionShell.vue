@@ -162,7 +162,9 @@ function openTurnCard(): void {
             :game-id="gameId"
             :scene-id="sceneId"
             :on-state-changed="reloadScenes"
-            :on-battle-changed="combat.actions.load"
+            :on-battle-changed="combat.actions.refreshAfterAction"
+            :on-movement-begin="combat.actions.beginMovement"
+            :on-movement-end="combat.actions.endMovement"
             :battle-roster="battleRoster"
             :movement-bridge="movementBridge"
             embedded
