@@ -255,10 +255,13 @@ export class MapRibbonService {
       const envelope = Math.min(this.smoothStep(0, fade, distance), 1 - this.smoothStep(total - fade, total, distance));
       const widthNoise = this.valueNoise(seed, distance / MAP_LINE_NATURAL.wavelength) - 0.5;
       const edgeNoise = this.valueNoise(seed + 17, distance / MAP_LINE_NATURAL.edgeWavelength) - 0.5;
+      const leftFray = this.valueNoise(seed + 31, distance / MAP_LINE_NATURAL.fineWavelength) - 0.5;
+      const rightFray = this.valueNoise(seed + 53, distance / MAP_LINE_NATURAL.fineWavelength) - 0.5;
       const widthScale = 1 + envelope * widthNoise * 2 * MAP_LINE_NATURAL.widthAmplitude;
       const tilt = envelope * edgeNoise * 2 * MAP_LINE_NATURAL.asymmetry;
-      const leftScale = this.clampScale(widthScale + tilt);
-      const rightScale = this.clampScale(widthScale - tilt);
+      const fray = envelope * 2 * MAP_LINE_NATURAL.fineAmplitude;
+      const leftScale = this.clampScale(widthScale + tilt + leftFray * fray);
+      const rightScale = this.clampScale(widthScale - tilt + rightFray * fray);
       const halfWidth = Math.max(1, flat.widths[index] ?? 1) / 2;
       const offset = this.edgeOffset(flat.points, index);
       leftScales.push(leftScale);

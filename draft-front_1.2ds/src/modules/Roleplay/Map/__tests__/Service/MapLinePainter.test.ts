@@ -14,6 +14,7 @@ class Path2DStub {
 }
 
 let originalPath2D: typeof Path2D | undefined;
+let originalGetContext: typeof HTMLCanvasElement.prototype.getContext;
 
 beforeAll(() => {
   originalPath2D = globalThis.Path2D;
@@ -21,6 +22,16 @@ beforeAll(() => {
     configurable: true,
     writable: true,
     value: Path2DStub,
+  });
+  // jsdom не умеет canvas: мягкие пятна воды собираются в offscreen-спрайты.
+  originalGetContext = HTMLCanvasElement.prototype.getContext;
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    writable: true,
+    value: () => ({
+      createRadialGradient: () => ({ addColorStop: vi.fn() }),
+      fillRect: vi.fn(),
+    }),
   });
 });
 
@@ -32,6 +43,11 @@ afterAll(() => {
       value: originalPath2D,
     });
   }
+  Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+    configurable: true,
+    writable: true,
+    value: originalGetContext,
+  });
 });
 
 function line(overrides: Partial<MapLine> = {}): MapLine {
@@ -74,6 +90,9 @@ function contextStub() {
     closePath: vi.fn(),
     clip: vi.fn(),
     createLinearGradient: () => ({ addColorStop: vi.fn() }),
+    translate: vi.fn(),
+    rotate: vi.fn(),
+    drawImage: vi.fn(),
     globalAlpha: 1,
     fillStyle: '',
     strokeStyle: '',
@@ -113,7 +132,7 @@ describe('MapLinePainter', () => {
     expect(context.stroke).toHaveBeenCalledTimes(2);
   });
 
-  it('у реки есть берег, мелководье и кромка вместо обводки', () => {
+  it('у реки есть плавный берег, мелководье и кромка вместо обводки', () => {
     const context = contextStub();
     painter().paint(context as unknown as CanvasRenderingContext2D, {
       lines: [line({ id: 1, decor: { water: true, depth: 50, depthWidth: 88 } })],
@@ -121,9 +140,23 @@ describe('MapLinePainter', () => {
       scale: 1,
     });
 
-    // Три ступени берега, заливка, четыре полосы глубины, мелководье и кромка.
-    expect(context.fill).toHaveBeenCalledTimes(10);
+    // Берег, заливка, профиль глубины, мелководье и кромка — мелкими ступенями.
+    // Обводки у воды нет: кромку даёт сама растушёвка.
+    expect(context.fill.mock.calls.length).toBeGreaterThan(30);
     expect(context.stroke).not.toHaveBeenCalled();
+  });
+
+  it('рябь появляется только на близком плане', () => {
+    const far = contextStub();
+    const near = contextStub();
+    const options = {
+      lines: [line({ id: 1, decor: { water: true, depth: 50, depthWidth: 88 } })],
+      mapOpacity: 55,
+    };
+    painter().paint(far as unknown as CanvasRenderingContext2D, { ...options, scale: 0.7 });
+    painter().paint(near as unknown as CanvasRenderingContext2D, { ...options, scale: 5 });
+
+    expect(near.fill.mock.calls.length).toBeGreaterThan(far.fill.mock.calls.length);
   });
 
   it('пропускает ленту под перетаскиванием', () => {

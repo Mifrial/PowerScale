@@ -1,0 +1,506 @@
+import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
+import type {
+  RibbonEdges,
+  RibbonFlat,
+  RibbonLayout,
+  RibbonOrganic,
+} from '@/modules/Roleplay/Map/Service/MapRibbonService';
+import type { MapRibbonService } from '@/modules/Roleplay/Map/Service/MapRibbonService';
+import { MAP_LINE_WATER } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_WATER';
+
+/** Лента, которой нужно водное оформление. */
+export interface WaterRibbon {
+  line: { id: number };
+  layout: RibbonLayout;
+}
+
+/** Готовая рябь: полоса вдоль течения, её ореол, цвет и непрозрачность. */
+interface RippleBand {
+  points: MapPoint[];
+  halo: MapPoint[];
+  color: string;
+  alpha: number;
+}
+
+/** Мягкое пятно тона на воде: эллипс вдоль течения. */
+interface WaterMottle {
+  x: number;
+  y: number;
+  angle: number;
+  length: number;
+  width: number;
+  color: string;
+  alpha: number;
+}
+
+/** Куда трассируется путь: и `Path2D`, и контекст поддерживают одно и то же. */
+type PathSink = Pick<CanvasRenderingContext2D, 'moveTo' | 'lineTo' | 'closePath'>;
+
+/**
+ * Оформление воды: мокрый берег, поперечный профиль, пятна тона, тень берега
+ * и рябь.
+ *
+ * Всё считается от живой кромки ленты и не зависит от данных ширины. Рябь и
+ * пятна включаются только на близком плане: на общем виде они превращаются в
+ * шум, а не в текстуру.
+ */
+export class MapWaterPainter {
+  /** Раскладка ряби и пятен зависит только от геометрии: считаем один раз. */
+  private readonly ripples = new WeakMap<RibbonFlat, RippleBand[]>();
+  private readonly mottles = new WeakMap<RibbonFlat, WaterMottle[]>();
+  /** Мягкие пятна по цвету: радиальный градиент нужного оттенка. */
+  private readonly mottleSprites = new Map<string, HTMLCanvasElement>();
+
+  constructor(private readonly ribbon: MapRibbonService) {}
+
+  /** Мокрый берег рисуется до заливки: вода ложится поверх него. */
+  paintShore(context: CanvasRenderingContext2D, ribbons: WaterRibbon[], strength: number): void {
+    this.paintRamp(context, ribbons, MAP_LINE_WATER.shore, MAP_LINE_WATER.shoreColor, strength);
+  }
+
+  /** Всё, что лежит поверх заливки и профиля глубины. */
+  paint(context: CanvasRenderingContext2D, ribbons: WaterRibbon[], strength: number, scale: number): void {
+    const shallow = MAP_LINE_WATER.shallow;
+    this.paintRamp(context, ribbons, shallow, shallow.color, strength);
+
+    this.paintMottle(context, ribbons, strength, scale);
+
+    this.paintBankShade(context, ribbons, strength);
+
+    const waterline = MAP_LINE_WATER.waterline;
+    this.paintRamp(context, ribbons, waterline, waterline.color, strength);
+
+    this.paintRipples(context, ribbons, strength, scale);
+  }
+
+  /**
+   * Мягкая полоса между двумя долями ширины.
+   *
+   * Ступени узкие идут от прозрачного края к плотному: `from` — начало рампы,
+   * `to` — её плотный конец. Одна широкая ступень давала видимую линию.
+   */
+  private paintRamp(
+    context: CanvasRenderingContext2D,
+    ribbons: WaterRibbon[],
+    ramp: { from: number; to: number; alpha: number; steps: number },
+    color: string,
+    strength: number,
+  ): void {
+    context.save();
+    context.fillStyle = color;
+    const span = ramp.to - ramp.from;
+    for (let step = 0; step < ramp.steps; step += 1) {
+      const from = ramp.from + (span * step) / ramp.steps;
+      const to = ramp.from + (span * (step + 1)) / ramp.steps;
+      const alpha = (ramp.alpha * (step + 0.5)) / ramp.steps;
+      if (alpha <= 0) continue;
+
+      const path = new Path2D();
+      for (const ribbon of ribbons) {
+        this.traceBand(path, ribbon.layout.flat, -from, -to, ribbon.layout.organic);
+        this.traceBand(path, ribbon.layout.flat, from, to, ribbon.layout.organic);
+      }
+      context.globalAlpha = Math.max(0, Math.min(1, alpha * strength));
+      context.fill(path);
+    }
+    context.restore();
+  }
+
+  /**
+   * Крупные мягкие пятна тона вдоль русла.
+   *
+   * Они обрезаны контуром заливки и потому не выходят на берег. Без пятен
+   * поперечный профиль выглядит слишком правильным: вода как залитая лента.
+   */
+  private paintMottle(
+    context: CanvasRenderingContext2D,
+    ribbons: WaterRibbon[],
+    strength: number,
+    scale: number,
+  ): void {
+    const screenWidth = this.averageWidth(ribbons) * scale;
+    const config = MAP_LINE_WATER.mottle;
+    const fade = this.smoothStep(config.minScreenWidth, config.fullScreenWidth, screenWidth);
+    if (fade <= 0) return;
+
+    context.save();
+    this.traceWaterPath(context, ribbons);
+    context.clip();
+    for (const ribbon of ribbons) {
+      for (const mottle of this.mottlesOf(ribbon)) {
+        const alpha = Math.max(0, Math.min(1, mottle.alpha * fade * strength));
+        if (alpha <= 0.003) continue;
+        const sprite = this.mottleSpriteOf(mottle.color);
+        if (sprite === null) continue;
+
+        context.save();
+        context.translate(mottle.x, mottle.y);
+        context.rotate(mottle.angle);
+        context.globalAlpha = alpha;
+        context.drawImage(sprite, -mottle.length / 2, -mottle.width / 2, mottle.length, mottle.width);
+        context.restore();
+      }
+    }
+    context.restore();
+  }
+
+  /** Тень только на стороне, откуда падает свет: она ложится на воду. */
+  private paintBankShade(context: CanvasRenderingContext2D, ribbons: WaterRibbon[], strength: number): void {
+    const config = MAP_LINE_WATER.bankShade;
+    const light: MapPoint = [-0.70710678, -0.70710678];
+    context.save();
+    for (const ribbon of ribbons) {
+      const flat = ribbon.layout.flat;
+      const last = flat.points.length - 1;
+      if (last < 1) continue;
+      for (let start = 0; start < last; start += config.chunk) {
+        const end = Math.min(last, start + config.chunk);
+        const middle = Math.max(0, Math.min(last, Math.round((start + end) / 2)));
+        const tangent = flat.tangents[middle] ?? [1, 0];
+        const normal: MapPoint = [-tangent[1], tangent[0]];
+        // Нормаль «левого» края. Тень на воду отбрасывает берег со стороны
+        // света, поэтому выбираем край, чья нормаль смотрит навстречу лучу:
+        // так сторона не зависит от направления самой линии.
+        const facing = normal[0] * light[0] + normal[1] * light[1];
+        const side = facing >= 0 ? 1 : -1;
+        const shade = Math.min(1, Math.abs(facing) * 1.35);
+        const alpha = config.alpha * shade * strength;
+        if (alpha <= 0.004) continue;
+
+        const halfWidth = Math.max(1, flat.widths[middle] ?? 1) / 2;
+        const center = flat.points[middle];
+        const inner: MapPoint = [
+          center[0] + normal[0] * side * config.inner * halfWidth,
+          center[1] + normal[1] * side * config.inner * halfWidth,
+        ];
+        const bank: MapPoint = [
+          center[0] + normal[0] * side * halfWidth,
+          center[1] + normal[1] * side * halfWidth,
+        ];
+        const gradient = context.createLinearGradient(inner[0], inner[1], bank[0], bank[1]);
+        gradient.addColorStop(0, this.rgbaOf(config.color, 0));
+        gradient.addColorStop(1, this.rgbaOf(config.color, 1));
+
+        context.globalAlpha = alpha;
+        context.fillStyle = gradient;
+        const path = new Path2D();
+        // `traceRange` идёт по краю от меньшего индекса к большему: у теневой
+        // стороны диапазон берётся в обратном порядке, но полоса та же.
+        const fromRatio = side >= 0 ? config.inner : -1;
+        const toRatio = side >= 0 ? 1 : -config.inner;
+        this.traceRange(path, ribbon.layout.organic.edges, fromRatio, toRatio);
+        context.fill(path);
+      }
+    }
+    context.restore();
+  }
+
+  /** `#rrggbb` с нужной альфой для стопов градиента. */
+  private rgbaOf(color: string, alpha: number): string {
+    const match = /^#([0-9a-fA-F]{6})$/.exec(color.trim());
+    if (!match) return color;
+    const value = Number.parseInt(match[1], 16);
+
+    return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
+  }
+
+  /** Контур заливки группы: им обрезаются пятна воды. */
+  private traceWaterPath(context: CanvasRenderingContext2D, ribbons: WaterRibbon[]): void {
+    const path = new Path2D();
+    for (const ribbon of ribbons) {
+      this.traceRange(path, ribbon.layout.organic.edges, 0, ribbon.layout.flat.points.length - 1);
+    }
+    context.beginPath();
+    context.clip(path);
+  }
+
+  /** Детерминированные пятна тона на ленте. */
+  private mottlesOf(ribbon: WaterRibbon): WaterMottle[] {
+    const flat = ribbon.layout.flat;
+    const cached = this.mottles.get(flat);
+    if (cached !== undefined) return cached;
+
+    const config = MAP_LINE_WATER.mottle;
+    const total = flat.totalLength;
+    if (total < 8 || flat.points.length < 2) {
+      this.mottles.set(flat, []);
+
+      return [];
+    }
+
+    const random = this.seededRandom((ribbon.line.id * 2246822519) >>> 0 || 1);
+    const count = Math.max(2, Math.min(config.maxCount, Math.round(total / config.spacing)));
+    const fade = Math.min(total * config.endFade, 56);
+    const spots: WaterMottle[] = [];
+
+    for (let index = 0; index < count; index += 1) {
+      const distance = random() * total;
+      const position = this.ribbon.positionAtDistance(flat, distance);
+      const indexAt = Math.max(0, Math.min(flat.points.length - 1, Math.round(position)));
+      const center = this.ribbon.centerPoint(flat, position);
+      const tangent = flat.tangents[indexAt] ?? [1, 0];
+      const normal: MapPoint = [-tangent[1], tangent[0]];
+      const halfWidth = Math.max(1, flat.widths[indexAt] ?? 1) / 2;
+      const shift = (random() * 1.2 - 0.6) * halfWidth;
+      const envelope = Math.min(
+        this.smoothStep(0, fade, distance),
+        1 - this.smoothStep(total - fade, total, distance),
+      );
+      const alpha = (config.alpha.min + random() * (config.alpha.max - config.alpha.min)) * envelope;
+      if (alpha <= 0.003) continue;
+
+      spots.push({
+        x: center[0] + normal[0] * shift,
+        y: center[1] + normal[1] * shift,
+        angle: Math.atan2(tangent[1], tangent[0]),
+        length: halfWidth * (config.length.min + random() * (config.length.max - config.length.min)),
+        width: halfWidth * (config.width.min + random() * (config.width.max - config.width.min)),
+        color: random() < config.darkShare ? config.darkColor : config.lightColor,
+        alpha,
+      });
+    }
+
+    this.mottles.set(flat, spots);
+
+    return spots;
+  }
+
+  /** Мягкий эллипс нужного цвета: к краю альфа сходит на нет. */
+  private mottleSpriteOf(color: string): HTMLCanvasElement | null {
+    const cached = this.mottleSprites.get(color);
+    if (cached !== undefined) return cached;
+
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d');
+    if (context === null) return null;
+    const center = size / 2;
+    const gradient = context.createRadialGradient(center, center, 0, center, center, center);
+    gradient.addColorStop(0, this.rgbaOf(color, 1));
+    gradient.addColorStop(0.55, this.rgbaOf(color, 1));
+    gradient.addColorStop(0.85, this.rgbaOf(color, 0));
+    gradient.addColorStop(1, this.rgbaOf(color, 0));
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, size, size);
+    this.mottleSprites.set(color, canvas);
+
+    return canvas;
+  }
+
+  /**
+   * Рябь вдоль течения.
+   *
+   * На общем плане русло уже — штрихи превратились бы в шум, поэтому они
+   * плавно включаются только на близком масштабе. Геометрия штрихов не зависит
+   * от зума: при перерисовке меняется лишь их видимость.
+   */
+  private paintRipples(
+    context: CanvasRenderingContext2D,
+    ribbons: WaterRibbon[],
+    strength: number,
+    scale: number,
+  ): void {
+    const screenWidth = this.averageWidth(ribbons) * scale;
+    const config = MAP_LINE_WATER.ripples;
+    const fade = this.smoothStep(config.minScreenWidth, config.fullScreenWidth, screenWidth);
+    if (fade <= 0) return;
+
+    context.save();
+    for (const ribbon of ribbons) {
+      for (const ripple of this.ripplesOf(ribbon)) {
+        const alpha = Math.max(0, Math.min(1, ripple.alpha * fade * strength));
+        if (alpha <= 0.004) continue;
+        const core = this.pathOf(ripple.points);
+        const halo = this.pathOf(ripple.halo);
+        context.fillStyle = ripple.color;
+        context.globalAlpha = alpha * config.halo.alpha;
+        context.fill(halo);
+        context.globalAlpha = alpha;
+        context.fill(core);
+      }
+    }
+    context.restore();
+  }
+
+  private pathOf(points: MapPoint[]): Path2D {
+    const path = new Path2D();
+    points.forEach((point, index) => {
+      if (index === 0) path.moveTo(point[0], point[1]);
+      else path.lineTo(point[0], point[1]);
+    });
+    path.closePath();
+
+    return path;
+  }
+
+  private averageWidth(ribbons: WaterRibbon[]): number {
+    let sum = 0;
+    let count = 0;
+    for (const ribbon of ribbons) {
+      for (const width of ribbon.layout.flat.widths) {
+        sum += width;
+        count += 1;
+      }
+    }
+
+    return count === 0 ? 0 : sum / count;
+  }
+
+  /** Постоянная рябь ленты: раскладка детерминирована id и геометрией. */
+  private ripplesOf(ribbon: WaterRibbon): RippleBand[] {
+    const flat = ribbon.layout.flat;
+    const cached = this.ripples.get(flat);
+    if (cached !== undefined) return cached;
+
+    const config = MAP_LINE_WATER.ripples;
+    const total = flat.totalLength;
+    if (total < 8 || flat.points.length < 2) {
+      this.ripples.set(flat, []);
+
+      return [];
+    }
+
+    const random = this.seededRandom((ribbon.line.id * 2654435761) >>> 0 || 1);
+    const count = Math.max(2, Math.min(config.maxCount, Math.round(total / config.spacing)));
+    const fade = Math.min(total * config.endFade, 48);
+    const bands: RippleBand[] = [];
+
+    for (let index = 0; index < count; index += 1) {
+      const distance = random() * total;
+      const position = this.ribbon.positionAtDistance(flat, distance);
+      const centerIndex = Math.max(0, Math.min(flat.widths.length - 1, Math.round(position)));
+      const halfWidth = Math.max(1, flat.widths[centerIndex] ?? 1) / 2;
+      const length = halfWidth * (config.length.min + random() * (config.length.max - config.length.min));
+      const thickness = halfWidth * (config.thickness.min + random() * (config.thickness.max - config.thickness.min));
+      const lateral = random() * 1.4 - 0.7;
+      const drift = (random() * 2 - 1) * config.drift;
+      const bow = (random() * 2 - 1) * config.bow;
+      const envelope = Math.min(
+        this.smoothStep(0, fade, distance),
+        1 - this.smoothStep(total - fade, total, distance),
+      );
+      const alpha = (config.alpha.min + random() * (config.alpha.max - config.alpha.min)) * envelope;
+      if (alpha <= 0.004) continue;
+      const points = this.rippleBand(flat, distance, length, lateral, drift, bow, thickness);
+      if (points.points.length < 3) continue;
+
+      bands.push({
+        points: points.points,
+        halo: points.halo,
+        color: random() < config.shadeShare ? config.shadeColor : config.color,
+        alpha,
+      });
+    }
+
+    this.ripples.set(flat, bands);
+
+    return bands;
+  }
+
+  /** Изогнутая вдоль русла полоса ряби: толщина тает к обоим концам. */
+  private rippleBand(
+    flat: RibbonFlat,
+    distance: number,
+    length: number,
+    lateral: number,
+    drift: number,
+    bow: number,
+    thickness: number,
+  ): { points: MapPoint[]; halo: MapPoint[] } {
+    const steps = 6;
+    const inner: MapPoint[] = [];
+    const outer: MapPoint[] = [];
+    const haloInner: MapPoint[] = [];
+    const haloOuter: MapPoint[] = [];
+    const haloScale = MAP_LINE_WATER.ripples.halo.scale;
+    for (let step = 0; step <= steps; step += 1) {
+      const t = step / steps;
+      const current = Math.max(0, Math.min(flat.totalLength, distance - length / 2 + length * t));
+      const position = this.ribbon.positionAtDistance(flat, current);
+      const index = Math.max(0, Math.min(flat.points.length - 1, Math.round(position)));
+      const center = this.ribbon.centerPoint(flat, position);
+      const tangent = flat.tangents[index] ?? [1, 0];
+      const normal: MapPoint = [-tangent[1], tangent[0]];
+      const halfWidth = Math.max(1, flat.widths[index] ?? 1) / 2;
+      // Лёгкий снос и изгиб вдоль штриха: рябь не лежит идеально параллельно
+      // осевой и не читается прямой царапиной.
+      const shift = (lateral + drift * (t - 0.5) + bow * Math.sin(Math.PI * t)) * halfWidth;
+      const half = (thickness * Math.sin(Math.PI * t)) / 2;
+      const haloHalf = half * haloScale;
+      inner.push([center[0] + normal[0] * (shift + half), center[1] + normal[1] * (shift + half)]);
+      outer.push([center[0] + normal[0] * (shift - half), center[1] + normal[1] * (shift - half)]);
+      haloInner.push([center[0] + normal[0] * (shift + haloHalf), center[1] + normal[1] * (shift + haloHalf)]);
+      haloOuter.push([center[0] + normal[0] * (shift - haloHalf), center[1] + normal[1] * (shift - haloHalf)]);
+    }
+
+    return {
+      points: [...inner, ...outer.reverse()],
+      halo: [...haloInner, ...haloOuter.reverse()],
+    };
+  }
+
+  /** Плавный переход 0..1 между двумя границами. */
+  private smoothStep(start: number, end: number, value: number): number {
+    if (end <= start) return value < start ? 0 : 1;
+    const t = Math.max(0, Math.min(1, (value - start) / (end - start)));
+
+    return t * t * (3 - 2 * t);
+  }
+
+  private seededRandom(seed: number): () => number {
+    let state = seed >>> 0;
+
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let value = state;
+      value = Math.imul(value ^ (value >>> 15), value | 1);
+      value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+
+      return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /** Контур участка ленты: левый край вперёд, правый назад. */
+  private traceRange(sink: PathSink, edges: RibbonEdges, from: number, to: number): void {
+    const left = this.sliceEdge(edges.left, from, to);
+    const right = this.sliceEdge(edges.right, from, to);
+    if (left.length < 2 || right.length < 2) return;
+    left.forEach((point, index) => {
+      if (index === 0) sink.moveTo(point[0], point[1]);
+      else sink.lineTo(point[0], point[1]);
+    });
+    for (let index = right.length - 1; index >= 0; index -= 1) {
+      sink.lineTo(right[index][0], right[index][1]);
+    }
+    sink.closePath();
+  }
+
+  /** Кусок края между дробными индексами сэмплов. */
+  private sliceEdge(edge: MapPoint[], from: number, to: number): MapPoint[] {
+    if (edge.length < 2) return [];
+    const points: MapPoint[] = [this.ribbon.edgePoint(edge, from)];
+    const start = Math.floor(from);
+    const end = Math.ceil(to);
+    for (let index = start + 1; index < end; index += 1) {
+      if (index > from && index < to) points.push(edge[index]);
+    }
+    const last = this.ribbon.edgePoint(edge, to);
+    const previous = points[points.length - 1];
+    if (Math.hypot(last[0] - previous[0], last[1] - previous[1]) > 1e-6) points.push(last);
+
+    return points;
+  }
+
+  /** Полоса между долями ширины с живыми кромками. */
+  private traceBand(sink: PathSink, flat: RibbonFlat, from: number, to: number, organic: RibbonOrganic): void {
+    const points = this.ribbon.ribbonBand(flat, from, to, organic);
+    if (points.length < 3) return;
+    points.forEach((point, index) => {
+      if (index === 0) sink.moveTo(point[0], point[1]);
+      else sink.lineTo(point[0], point[1]);
+    });
+    sink.closePath();
+  }
+}

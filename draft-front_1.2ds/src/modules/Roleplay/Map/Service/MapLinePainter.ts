@@ -12,7 +12,7 @@ import type { MapRenderService } from '@/modules/Roleplay/Map/Service/MapRenderS
 import type { MapRibbonService } from '@/modules/Roleplay/Map/Service/MapRibbonService';
 import { MAP_CANVAS_CONFIG } from '@/modules/Roleplay/Map/Constant/Canvas/MAP_CANVAS_CONFIG';
 import { MAP_LINE_DEPTH } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_DEPTH';
-import { MAP_LINE_WATER } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_WATER';
+import { MapWaterPainter } from '@/modules/Roleplay/Map/Service/MapWaterPainter';
 
 /** Что painter'у нужно от холста и карты. */
 export interface MapLinePaintOptions {
@@ -59,10 +59,14 @@ type PathSink = Pick<CanvasRenderingContext2D, 'moveTo' | 'lineTo' | 'closePath'
  * раскладки, поэтому попадание, вершины и данные ширины остаются точными.
  */
 export class MapLinePainter {
+  private readonly water: MapWaterPainter;
+
   constructor(
     private readonly ribbon: MapRibbonService,
     private readonly render: MapRenderService,
-  ) {}
+  ) {
+    this.water = new MapWaterPainter(ribbon);
+  }
 
   /** Все ленты карты: вода первой, чтобы дорога читалась поверх брода. */
   paint(context: CanvasRenderingContext2D, options: MapLinePaintOptions): void {
@@ -160,27 +164,11 @@ export class MapLinePainter {
 
   private paintGroup(context: CanvasRenderingContext2D, group: LineGroup, scale: number): void {
     const strength = this.shoreStrength(group.passes[0]);
-    if (group.water) this.paintShore(context, group.passes, strength);
+    if (group.water) this.water.paintShore(context, group.passes, strength);
     this.paintFill(context, group);
     this.paintDepth(context, group);
-    if (group.water) this.paintWaterSurface(context, group, strength);
+    if (group.water) this.water.paint(context, group.passes, strength, scale);
     else this.paintEdge(context, group, scale);
-  }
-
-  /** Мокрый берег: земля темнеет к воде ступенями, без резкой каймы. */
-  private paintShore(context: CanvasRenderingContext2D, passes: LinePass[], strength: number): void {
-    context.save();
-    context.fillStyle = MAP_LINE_WATER.shoreColor;
-    for (const band of MAP_LINE_WATER.shore) {
-      const path = new Path2D();
-      for (const pass of passes) {
-        this.traceBand(path, pass.layout.flat, band.from, band.to, pass.layout.organic);
-        this.traceBand(path, pass.layout.flat, -band.from, -band.to, pass.layout.organic);
-      }
-      context.globalAlpha = Math.max(0, Math.min(1, band.alpha * strength));
-      context.fill(path);
-    }
-    context.restore();
   }
 
   /** Заливка участков цвета; однотонные ленты группы — одним путём. */
@@ -248,32 +236,6 @@ export class MapLinePainter {
       context.globalAlpha = Math.max(0, Math.min(1, band.alpha * strength));
       context.fill(path);
     }
-    context.restore();
-  }
-
-  /** Мелководье и кромка воды: вместо волосяной обводки у русла. */
-  private paintWaterSurface(context: CanvasRenderingContext2D, group: LineGroup, strength: number): void {
-    const shallow = MAP_LINE_WATER.shallow;
-    const waterline = MAP_LINE_WATER.waterline;
-    context.save();
-    context.globalCompositeOperation = 'source-over';
-    context.fillStyle = shallow.color;
-    const shallowPath = new Path2D();
-    for (const pass of group.passes) {
-      this.traceBand(shallowPath, pass.layout.flat, -shallow.from, -shallow.to, pass.layout.organic);
-      this.traceBand(shallowPath, pass.layout.flat, shallow.from, shallow.to, pass.layout.organic);
-    }
-    context.globalAlpha = Math.max(0, Math.min(1, shallow.alpha * strength));
-    context.fill(shallowPath);
-
-    context.fillStyle = waterline.color;
-    const waterlinePath = new Path2D();
-    for (const pass of group.passes) {
-      this.traceBand(waterlinePath, pass.layout.flat, -waterline.from, -waterline.to, pass.layout.organic);
-      this.traceBand(waterlinePath, pass.layout.flat, waterline.from, waterline.to, pass.layout.organic);
-    }
-    context.globalAlpha = Math.max(0, Math.min(1, waterline.alpha * strength));
-    context.fill(waterlinePath);
     context.restore();
   }
 
