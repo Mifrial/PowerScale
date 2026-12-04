@@ -11,6 +11,8 @@ defineProps<{
   /** Есть сохранённый остаток прошлого хода. */
   canContinue: boolean;
   busy: boolean;
+  /** Подпись кнопки запуска: «В путь» или «Повернуть». */
+  startLabel?: string;
 }>();
 
 defineEmits<{
@@ -39,7 +41,7 @@ defineEmits<{
         :disabled="!canStart"
         @click="$emit('start')"
       >
-        В путь
+        {{ startLabel ?? 'В путь' }}
       </v-btn>
       <v-btn size="x-small" variant="text" :disabled="busy" @click="$emit('cancel')">Отмена</v-btn>
     </template>

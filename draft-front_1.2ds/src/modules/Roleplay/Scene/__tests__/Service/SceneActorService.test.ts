@@ -29,12 +29,20 @@ const actor = (overrides: Partial<SceneActor> = {}): SceneActor => ({
 describe('SceneActorService', () => {
   const service = new SceneActorService();
 
-  it('собирает группу: тень, кольцо, стрелка и стендалка', () => {
+  it('собирает группу: тень, стендалка, кольцо, стрелка и подпись', () => {
     const painted = service.paint(actor(), 64, 1);
 
     expect(painted.node.children.length).toBe(5);
     expect(painted.node.position.x).toBe(10);
     expect(painted.node.position.y).toBe(20);
+  });
+
+  it('рисует кольцо и стрелку поверх стендалки', () => {
+    const painted = service.paint(actor(), 64, 1);
+    const children = painted.node.children;
+
+    expect(children.indexOf(painted.ring)).toBeGreaterThan(children.indexOf(painted.sprite));
+    expect(children.indexOf(painted.arrow)).toBeGreaterThan(children.indexOf(painted.sprite));
   });
 
   it('держит толщину кольца постоянной на экране', () => {

@@ -15,6 +15,7 @@ import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
+import type { SceneFacingHandle } from '@/modules/Roleplay/Scene/Dto/SceneFacingHandle';
 import type { SceneMovementPlanResult } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanResult';
 import type { SceneMovementPlan } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlan';
 import type { SceneMovementCapability } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementCapability';
@@ -36,6 +37,7 @@ import { gameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/Inst
 import { gameScenePlayStateService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayStateService';
 import { gameSceneMovementCatalogService } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementCatalogService';
 import { gameSceneMovementPlannerService } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementPlannerService';
+import { gameSceneTurnPlannerService } from '@/modules/Roleplay/Game/Service/Instance/gameSceneTurnPlannerService';
 import { gameSceneMovementExecutor } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementExecutor';
 import { gameSceneMovementPendingStore } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementPendingStore';
 import { SceneUnits, useSceneRenderPreferences } from '@/modules/Roleplay/Scene/init';
@@ -107,6 +109,10 @@ export function useGameScenePlay(
   const movementPlan = ref<SceneMovementPlanResult | null>(null);
   /** Маркер шага под курсором: подсказка к плану. */
   const waypointHover = ref<SceneWaypoint | null>(null);
+  /** Желаемый взгляд после шага: выбран на кольце цели. */
+  const desiredFacing = ref<number | null>(null);
+  /** Живой взгляд под курсором во время перетаскивания кольца. */
+  const facingPreview = ref<number | null>(null);
   /** Остаток маршрута, который продолжится в следующий ход этого же актора. */
   const movementPending = ref<SceneMovementPending | null>(null);
   /** Многотуровой маршрут: выбор «остановиться / не останавливаться / отмена». */
@@ -130,6 +136,12 @@ export function useGameScenePlay(
   const selectedPiece = computed(() =>
     selectedPieceId.value === null ? null : (store.pieces[selectedPieceId.value] ?? null),
   );
+  /** Возможности выбранной фигуры: кэш на время выбора, чтобы превью взгляда не собирало каталог. */
+  const activeCapabilities = computed<SceneMovementCapability[]>(() => {
+    const piece = selectedPiece.value;
+
+    return piece === null ? [] : capabilitiesOf(piece);
+  });
   const objectPieces = computed(() =>
     pieces.value
       .filter((piece) => piece.pieceKind === 'object' || piece.pieceKind === 'decor')
@@ -167,6 +179,106 @@ export function useGameScenePlay(
 
     return routeService.straightDistance([piece.x, piece.y], [target.x, target.y], resolution);
   });
+  /** План состоит только из поворота: маршрута и дистанции нет. */
+  const isTurnPlan = computed(() => {
+    const plan = movementPlan.value?.plan;
+
+    return (
+      plan !== null &&
+      plan !== undefined &&
+      plan.steps.length > 0 &&
+      plan.steps.every((step) => step.distanceUnits === 0)
+    );
+  });
+
+  /**
+   * Ручка взгляда на карте.
+   *
+   * В плане движения — на призраке цели, чтобы выбрать взгляд после шага.
+   * Без маршрута — на выбранной фигуре для платного поворота на месте.
+   */
+  const facingHandle = computed<SceneFacingHandle | null>(() => {
+    if (!isAssistedActive.value) return null;
+    const piece = selectedPiece.value;
+    if (piece === null || piece.boardId === null) return null;
+    const capabilities = activeCapabilities.value;
+    if (capabilities.length === 0) return null;
+    const plan = movementPlan.value?.plan ?? null;
+    const target = moveTarget.value;
+    if (target !== null) {
+      const last = plan?.steps[plan.steps.length - 1];
+      const free = plan === null ? null : freeTurnInfo(plan, capabilities);
+      const facing = facingPreview.value ?? desiredFacing.value ?? last?.facingAfter ?? piece.facing;
+
+      return {
+        boardId: target.boardId,
+        x: target.x,
+        y: target.y,
+        radius: piece.radius,
+        facing,
+        freeFrom: free?.from ?? null,
+        freeDegrees: free?.degrees ?? 0,
+        turnCost: free?.cost ?? cheapestTurnCost(capabilities),
+        chosen: facingPreview.value !== null || desiredFacing.value !== null,
+      };
+    }
+    if (target === null && canTurn(capabilities)) {
+      const planFacing = plan?.steps[0]?.facingAfter ?? piece.facing;
+      const facing = facingPreview.value ?? desiredFacing.value ?? planFacing;
+
+      return {
+        boardId: piece.boardId,
+        x: piece.x,
+        y: piece.y,
+        radius: piece.radius,
+        facing,
+        freeFrom: null,
+        freeDegrees: 0,
+        turnCost: cheapestTurnCost(capabilities),
+        chosen: facingPreview.value !== null || desiredFacing.value !== null,
+      };
+    }
+
+    return null;
+  });
+
+  /** Взгляд выбранной фигуры во время платного поворота: ещё не применён. */
+  const pieceFacingPreview = computed<{ pieceId: number; facing: number } | null>(() => {
+    const piece = selectedPiece.value;
+    if (piece === null || moveTarget.value !== null || facingHandle.value === null) return null;
+
+    return { pieceId: piece.id, facing: facingHandle.value.facing };
+  });
+
+  /** Подпись призрака цели: дистанция, взгляд и цена доворота. */
+  const targetLabel = computed<string | null>(() => {
+    const distance = moveDistanceLabel.value;
+    if (distance === null) return null;
+    const handle = facingHandle.value;
+    if (handle === null || moveTarget.value === null) return distance;
+    const planFacing = movementPlan.value?.plan?.steps.at(-1)?.facingAfter ?? null;
+    const facing = desiredFacing.value ?? planFacing ?? handle.facing;
+    const cost = facingCostLabel({ ...handle, facing, chosen: desiredFacing.value !== null });
+
+    return `${distance} · взгляд ${Math.round(facing)}° · ${cost}`;
+  });
+
+  /** Подсказка к маркеру шага под курсором. */
+  const waypointHint = computed<string | null>(() => waypointHover.value?.label ?? null);
+
+  /** Подсказка в существующей строке плана: взгляд без маршрута. */
+  const movementPlanHint = computed<string | null>(() => {
+    if (waypointHint.value !== null) return waypointHint.value;
+    if (facingHandle.value === null || isTurnPlan.value || moveTarget.value !== null) return null;
+    if (movementPlan.value?.plan != null) return null;
+    const cost = facingHandle.value.turnCost;
+
+    return cost === null ? 'Потяните кольцо, чтобы выбрать взгляд' : `Потяните кольцо, чтобы повернуть · ${cost} ОД`;
+  });
+
+  /** Кнопка запуска: у поворота на месте действие называется иначе. */
+  const movementStartLabel = computed(() => (isTurnPlan.value ? 'Повернуть' : 'В путь'));
+
   const actors = computed(() =>
     modelService.actors(
       pieces.value,
@@ -175,7 +287,9 @@ export function useGameScenePlay(
       selectedPieceId.value,
       selectedPiece.value,
       moveTarget.value,
-      moveDistanceLabel.value,
+      targetLabel.value,
+      facingHandle.value?.facing ?? null,
+      pieceFacingPreview.value,
     ),
   );
   // Фигура в колодце лестницы видна с верхнего этажа — её тоже можно выбрать.
@@ -199,6 +313,12 @@ export function useGameScenePlay(
   const movementPlanSummary = computed<string | null>(() => {
     const plan = movementPlan.value?.plan;
     if (plan == null) return null;
+    if (plan.steps.length > 0 && plan.steps.every((step) => step.distanceUnits === 0)) {
+      const step = plan.steps[0];
+      const delta = Math.round(angleDelta(step.from.facing, step.to.facing));
+
+      return `Поворот на ${delta}° · ${plan.totalOd} ОД`;
+    }
     const resolution = geometry.value?.resolution ?? 64;
     const distance = units.formatDecimal(units.toIpari(plan.totalDistance, resolution));
 
@@ -210,7 +330,6 @@ export function useGameScenePlay(
 
     return GAME_SCENE_MOVEMENT_PLAN_FAILURES[reason];
   });
-  const waypointHint = computed<string | null>(() => waypointHover.value?.label ?? null);
 
   let stopRealtime: (() => void) | null = null;
   /** Фигура, которую сейчас ведёт исполнитель: её промежуточные шаги не мигают. */
@@ -363,6 +482,8 @@ export function useGameScenePlay(
     moveRoute.value = null;
     movementPlan.value = null;
     waypointHover.value = null;
+    desiredFacing.value = null;
+    facingPreview.value = null;
   }
 
   /** Клик по полю: режим движения ставит/подтверждает точку, иначе — постановка. */
@@ -761,6 +882,10 @@ export function useGameScenePlay(
       return;
     }
 
+    // Новая точка — новый финальный взгляд: старый угол от прошлой цели не
+    // переносим, иначе маршрут неожиданно получит платный доворот.
+    desiredFacing.value = null;
+    facingPreview.value = null;
     target.invalid = !isPlacementValid(piece, target.boardId, [target.x, target.y], target.surfaceLevel);
     moveTarget.value = target;
     refreshMoveRoute(piece, target);
@@ -798,14 +923,16 @@ export function useGameScenePlay(
   }
 
   /**
-   * Возможности движения активного участника.
+   * Возможности движения фигуры из каталога.
    *
-   * Каталог строится один раз на маршрут: предел шага из него нужен и
-   * навигации, и планировщику.
+   * Ревизия и скорость берутся у активного участника боя: для чужой фигуры
+   * список пуст, даже если она стоит на сцене.
    */
-  function selectedCapabilities(piece: GamePiece): SceneMovementCapability[] {
+  function capabilitiesOf(piece: GamePiece): SceneMovementCapability[] {
     const bridge = props.movementBridge;
-    if (!isAssistedActive.value || bridge == null || bridge.actorKey !== selectedCombatKey.value) return [];
+    if (!isAssistedActive.value || bridge == null) return [];
+    const key = rosterService.combatKeys([piece])[0] ?? null;
+    if (key === null || bridge.actorKey !== key) return [];
 
     return gameSceneMovementCatalogService.collect({
       rules: bridge.rules,
@@ -816,6 +943,11 @@ export function useGameScenePlay(
       height: units.toIpari(heightUnitsOf(piece), geometry.value?.resolution ?? 64),
       resourceCode: bridge.resourceCode,
     }).capabilities;
+  }
+
+  /** Возможности выбранной фигуры: общий вход для маршрута и плана. */
+  function selectedCapabilities(piece: GamePiece): SceneMovementCapability[] {
+    return capabilitiesOf(piece);
   }
 
   /** Предел шага для навигации: самая смелая карточка участника. */
@@ -833,12 +965,134 @@ export function useGameScenePlay(
    * Без неё навигация считает смену уровня бесплатной и ведёт короткой линией
    * через стол. Каталог переводит ОД карточки в единицы пути.
    */
-  function routeLevelCost(
-    capabilities: readonly SceneMovementCapability[],
-  ): ((delta: number) => number) | undefined {
+  function routeLevelCost(capabilities: readonly SceneMovementCapability[]): ((delta: number) => number) | undefined {
     if (capabilities.length === 0) return undefined;
 
     return gameSceneMovementCatalogService.levelCost(capabilities, geometry.value?.resolution ?? 64);
+  }
+
+  /** Самый дешёвый поворот из доступных карточек; null — карточки нет. */
+  function cheapestTurnCost(capabilities: readonly SceneMovementCapability[]): number | null {
+    const costs = capabilities
+      .filter((capability) => capability.turnDegrees !== null && !capability.disabled)
+      .map((capability) => capability.odCost);
+
+    return costs.length === 0 ? null : Math.min(...costs);
+  }
+
+  /** Бесплатный сектор последнего шага движения. */
+  function freeTurnInfo(
+    plan: SceneMovementPlan,
+    capabilities: readonly SceneMovementCapability[],
+  ): { from: number; degrees: number; cost: number | null } | null {
+    const step = [...plan.steps].reverse().find((item) => item.distanceUnits > 0);
+    if (step === undefined) return null;
+    const card = capabilities.find(
+      (capability) =>
+        capability.turnDegrees === null &&
+        capability.ruleCode === step.ruleCode &&
+        (step.processStepCode === undefined || capability.processStepCode === step.processStepCode),
+    );
+
+    return { from: step.from.facing, degrees: card?.freeTurnDegrees ?? 0, cost: cheapestTurnCost(capabilities) };
+  }
+
+  /** Кратчайшая разница углов 0..180. */
+  function angleDelta(from: number, to: number): number {
+    let delta = (to - from) % 360;
+    if (delta > 180) delta -= 360;
+    if (delta < -180) delta += 360;
+
+    return Math.abs(delta);
+  }
+
+  /** Угол в диапазоне 0..359. */
+  function normalizeAngle(angle: number): number {
+    const normalized = angle % 360;
+
+    return normalized < 0 ? normalized + 360 : normalized;
+  }
+
+  /** Подпись цены доворота у призрака цели. */
+  function facingCostLabel(handle: SceneFacingHandle): string {
+    if (!handle.chosen) return 'бесплатно';
+    if (handle.freeFrom !== null && angleDelta(handle.freeFrom, handle.facing) <= handle.freeDegrees) {
+      return 'бесплатно';
+    }
+    if (handle.turnCost === null) return 'нет поворота';
+
+    return `+${handle.turnCost} ОД`;
+  }
+
+  /** Живой взгляд под курсором: план не пересчитываем до отпускания. */
+  function previewFacing(angle: number): void {
+    facingPreview.value = normalizeAngle(angle);
+  }
+
+  /** Перетаскивание кольца прервано: возвращаем прежний взгляд. */
+  function cancelFacingPreview(): void {
+    facingPreview.value = null;
+  }
+
+  /** Кольцо отпущено: фиксируем взгляд и пересобираем план. */
+  function commitFacing(angle: number): void {
+    const piece = selectedPiece.value;
+    facingPreview.value = null;
+    if (piece === null) return;
+    desiredFacing.value = normalizeAngle(angle);
+    const capabilities = activeCapabilities.value;
+    if (moveTarget.value !== null && moveRoute.value !== null) {
+      refreshMovementPlan(piece, capabilities);
+    } else {
+      refreshTurnPlan(piece, capabilities);
+    }
+  }
+
+  /** Есть ли у возможностей карточка поворота. */
+  function canTurn(capabilities: readonly SceneMovementCapability[]): boolean {
+    return capabilities.some((capability) => capability.turnDegrees !== null && !capability.disabled);
+  }
+
+  /** Может ли фигура повернуться на месте: есть карточка и нет маршрута. */
+  function canTurnPiece(pieceId: number): boolean {
+    const piece = store.pieces[pieceId];
+    if (piece === undefined || !piece.isPlaced || !piece.canMove) return false;
+    if (moveTarget.value !== null) return false;
+
+    return canTurn(capabilitiesOf(piece));
+  }
+
+  /** Меню «Повернуть»: выбираем фигуру, кольцо взгляда появится у неё. */
+  function beginTurn(pieceId: number): void {
+    if (!canTurnPiece(pieceId)) return;
+    selectPieceForControl(pieceId);
+    actionError.value = null;
+  }
+
+  /** План поворота на месте: один шаг без маршрута. */
+  function refreshTurnPlan(piece: GamePiece, capabilities: readonly SceneMovementCapability[]): void {
+    movementPlan.value = null;
+    moveRoute.value = null;
+    waypointHover.value = null;
+    const facing = desiredFacing.value;
+    const bridge = props.movementBridge;
+    if (facing === null || bridge == null || piece.boardId === null || !canTurnPiece(piece.id)) {
+      return;
+    }
+
+    movementPlan.value = gameSceneTurnPlannerService.plan({
+      pose: {
+        boardId: piece.boardId,
+        x: piece.x,
+        y: piece.y,
+        surfaceLevel: piece.surfaceLevel,
+        facing: piece.facing,
+      },
+      pieceId: piece.id,
+      capabilities,
+      actionPoints: bridge.actionPoints,
+      facingAfter: facing,
+    });
   }
 
   /**
@@ -871,6 +1125,7 @@ export function useGameScenePlay(
       currentSpeed: bridge.currentSpeed,
       actionPoints: bridge.actionPoints,
       capabilities,
+      desiredFacing: desiredFacing.value,
     });
   }
 
@@ -925,6 +1180,8 @@ export function useGameScenePlay(
     selectedPieceId.value = piece.id;
     actionMode.value = 'move';
     activeBoardId.value = piece.boardId;
+    desiredFacing.value = null;
+    facingPreview.value = null;
     moveTarget.value = { ...saved.target, invalid: false };
     const capabilities = selectedCapabilities(piece);
     moveRoute.value = routeService.route({
@@ -1312,8 +1569,30 @@ export function useGameScenePlay(
     if (elements.length === 0) roofVisible.value = false;
   });
 
+  /** Q/E вращают взгляд выбранной фигуры или цели на 15°, с Shift — на 45°. */
+  function onFacingKeydown(event: KeyboardEvent): void {
+    const key = event.key.toLowerCase();
+    if (key !== 'q' && key !== 'e') return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+    ) {
+      return;
+    }
+    if (document.querySelector('.v-overlay--active') !== null) return;
+    const handle = facingHandle.value;
+    if (handle === null) return;
+    event.preventDefault();
+    const step = event.shiftKey ? 45 : 15;
+    const current = desiredFacing.value ?? handle.facing;
+    commitFacing(current + (key === 'q' ? -step : step));
+  }
+
   onMounted(() => {
     void boot();
+    window.addEventListener('keydown', onFacingKeydown);
     stopRealtime = getGameRealtimePort().subscribe(
       props.gameId,
       (event) => realtimeQueue.enqueue(event),
@@ -1324,6 +1603,7 @@ export function useGameScenePlay(
   });
 
   onBeforeUnmount(() => {
+    window.removeEventListener('keydown', onFacingKeydown);
     stopRealtime?.();
     stopRealtime = null;
     store.clear();
@@ -1379,6 +1659,14 @@ export function useGameScenePlay(
     movementPlan,
     movementPlanSummary,
     movementPlanFailure,
+    movementPlanHint,
+    movementStartLabel,
+    facingHandle,
+    previewFacing,
+    commitFacing,
+    cancelFacingPreview,
+    canTurnPiece,
+    beginTurn,
     movementPending,
     movementChoiceOpen,
     startMovement,

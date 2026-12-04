@@ -122,9 +122,12 @@ export class GameSceneMovementPlannerService {
     const limit = Math.max(0, request.actionPoints.limit);
     const initialTurnOd = Math.max(0, Math.min(limit, limit - request.actionPoints.current));
     const initialCanSprint = this.canSprint(request.currentSpeed);
-    const facingAngles = this.facingAngles(request.pose.facing, runs);
+    const desiredAngle = request.desiredFacing == null ? null : this.roundAngle(request.desiredFacing);
+    const facingAngles = this.facingAngles(request.pose.facing, runs, desiredAngle);
     const startFacing = facingAngles.indexOf(this.roundAngle(request.pose.facing));
     if (startFacing < 0) return this.fail('no_route');
+    const desiredFacing = desiredAngle === null ? -1 : facingAngles.indexOf(desiredAngle);
+    if (desiredAngle !== null && desiredFacing < 0) return this.fail('no_route');
 
     const plan = this.search(
       request,
@@ -133,6 +136,7 @@ export class GameSceneMovementPlannerService {
       options,
       facingAngles,
       startFacing,
+      desiredFacing,
       stepUnits,
       limit,
       initialTurnOd,
@@ -157,6 +161,7 @@ export class GameSceneMovementPlannerService {
     options: readonly SceneMovementOption[],
     facingAngles: readonly number[],
     startFacing: number,
+    desiredFacing: number,
     stepUnits: number,
     limit: number,
     initialTurnOd: number,
@@ -299,15 +304,19 @@ export class GameSceneMovementPlannerService {
       const withoutSpeed = (withoutTurn - (canSprint ? 1 : 0)) / 2;
       const facing = withoutSpeed % facingCount;
       const position = (withoutSpeed - facing) / facingCount;
-      if (position >= total) continue;
+      const atGoal = position >= total;
+      if (atGoal && desiredFacing < 0) continue;
 
-      const runAtPosition = runAt[position];
-      const run = runs[runAtPosition];
-      const remaining = run.startUnit + run.units - position;
-      const sector = this.sector(this.angleDelta(facingAngles[facing], run.heading));
+      const runAtPosition = atGoal ? -1 : runAt[position];
+      const run = atGoal ? null : runs[runAtPosition];
+      if (!atGoal && run === undefined) continue;
+      const remaining = run === null || run === undefined ? 0 : run.startUnit + run.units - position;
+      const sector =
+        run === null || run === undefined ? 'front' : this.sector(this.angleDelta(facingAngles[facing], run.heading));
       const prefixFirst = entryNode.first >= 0 ? entryNode.first : 0;
-      const fromPoint = this.pointAt(runs, runAt, total, position);
+      const fromPoint = run === null || run === undefined ? null : this.pointAt(runs, runAt, total, position);
       const distanceAt = (advance: number): number => {
+        if (run === null || run === undefined || fromPoint === null) return advance;
         const nextPosition = position + advance;
         // Шаг заканчивается стыком полей: координаты новой точки лежат в
         // других осях, поэтому длину берём из пройденных единиц старого поля.
@@ -339,11 +348,15 @@ export class GameSceneMovementPlannerService {
           for (const after of freeFacings[optionIndex][facing]) {
             if (after === facing) continue;
             const state = index(position, after, false, nextTurnOd);
-            relax(state, nextOd, nextActions, optionIndex, 0, 0, after, false, entry.state, prefixFirst);
+            const isGoal = atGoal && (desiredFacing < 0 || after === desiredFacing);
+            if (relax(state, nextOd, nextActions, optionIndex, 0, 0, after, isGoal, entry.state, prefixFirst)) {
+              if (isGoal) takeGoal(state, nextOd, nextActions, after);
+            }
           }
           continue;
         }
 
+        if (atGoal || run === null || run === undefined) continue;
         if (!option.directions.includes(sector)) continue;
         if (remaining < option.minUnits) continue;
 
@@ -405,14 +418,25 @@ export class GameSceneMovementPlannerService {
           const nextPosition = position + advance;
           if (levelJumpTooHigh(advance)) continue;
           const nextCanSprint = sector === 'front' && this.speedAfter(distance, stepUnits, option.odCost) >= 2;
-          const isGoal = nextPosition === total;
           const nextFirst = entry.state === startState ? distance : prefixFirst;
           for (const after of freeFacings[optionIndex][facing]) {
+            const reachedGoal = nextPosition === total && (desiredFacing < 0 || after === desiredFacing);
             const state = index(nextPosition, after, nextCanSprint, nextTurnOd);
             if (
-              relax(state, nextOd, nextActions, optionIndex, distance, advance, after, isGoal, entry.state, nextFirst)
+              relax(
+                state,
+                nextOd,
+                nextActions,
+                optionIndex,
+                distance,
+                advance,
+                after,
+                reachedGoal,
+                entry.state,
+                nextFirst,
+              )
             ) {
-              if (isGoal) takeGoal(state, nextOd, nextActions, after);
+              if (reachedGoal) takeGoal(state, nextOd, nextActions, after);
             }
           }
         }
@@ -870,8 +894,9 @@ export class GameSceneMovementPlannerService {
   }
 
   /** Углы взгляда, между которыми выбирает поиск. */
-  private facingAngles(initial: number, runs: readonly SceneMovementRun[]): number[] {
+  private facingAngles(initial: number, runs: readonly SceneMovementRun[], desired: number | null = null): number[] {
     const angles = new Set<number>([this.roundAngle(initial)]);
+    if (desired !== null) angles.add(this.roundAngle(desired));
     for (const run of runs) angles.add(this.roundAngle(run.heading));
 
     return [...angles].sort((left, right) => left - right);
@@ -916,6 +941,11 @@ export class GameSceneMovementPlannerService {
       (run, index) => index > 0 && this.angleDelta(runs[index - 1].heading, run.heading) > maxFree,
     );
     if (!canStart || sharp) return turnOptions.length === 0 ? 'no_turn' : 'direction_blocked';
+
+    if (request.desiredFacing != null && turnOptions.length === 0) {
+      const desired = this.roundAngle(request.desiredFacing);
+      if (this.angleDelta(runs[runs.length - 1].heading, desired) > maxFree) return 'no_turn';
+    }
 
     return 'not_enough_od';
   }

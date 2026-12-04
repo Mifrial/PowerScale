@@ -1,7 +1,7 @@
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 
 /** Пункт меню действий над фигурой сцены. */
-export type GameSceneActorMenuCode = 'select' | 'card' | 'attack' | 'spell' | 'check';
+export type GameSceneActorMenuCode = 'select' | 'turn' | 'card' | 'attack' | 'spell' | 'check';
 
 export interface GameSceneActorMenuItem {
   code: GameSceneActorMenuCode;
@@ -28,6 +28,8 @@ export interface GameSceneActorMenuContext {
   canPairwiseCheck: boolean;
   /** Есть хотя бы одна запускаемая проверка с одиночным режимом. */
   canSoloCheck: boolean;
+  /** Фигуру можно повернуть на месте: есть карточка и нет маршрута. */
+  canTurn: boolean;
   /** У действующего лица есть заклинание на выбранный тип цели. */
   canCastSpell: boolean;
 }
@@ -46,6 +48,9 @@ export class GameSceneActorMenuService {
 
     if (context.canSelect) {
       items.push({ code: 'select', title: 'Выбрать', icon: 'mdi-cursor-move' });
+    }
+    if (context.canTurn) {
+      items.push({ code: 'turn', title: 'Повернуть', icon: 'mdi-rotate-right' });
     }
     if (target !== null && context.canOpenCard) {
       items.push({ code: 'card', title: 'Боевой профиль', icon: 'mdi-card-account-details-outline' });

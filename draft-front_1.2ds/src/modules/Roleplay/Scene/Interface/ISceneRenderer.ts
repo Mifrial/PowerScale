@@ -1,4 +1,5 @@
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
+import type { SceneFacingHandle } from '@/modules/Roleplay/Scene/Dto/SceneFacingHandle';
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { SceneOverlayPaint } from '@/modules/Roleplay/Scene/Dto/SceneOverlayPaint';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
@@ -29,6 +30,8 @@ export interface ISceneRenderer {
   setRoute(route: SceneNavRoute | null): void;
   /** Маркеры шагов маршрута; пусто — слой скрыт. */
   setWaypoints(waypoints: readonly SceneWaypoint[]): void;
+  /** Ручка взгляда у цели: свободный сектор доворота; null — убрать. */
+  setFacingHandle(handle: SceneFacingHandle | null): void;
   /** Вершина, у которой видны ручки Безье; null — ручки скрыты. */
   setVertexFocus(target: SceneVertexTarget | null): void;
   /** Предварительная фигура во время протяжки; null — убрать превью. */

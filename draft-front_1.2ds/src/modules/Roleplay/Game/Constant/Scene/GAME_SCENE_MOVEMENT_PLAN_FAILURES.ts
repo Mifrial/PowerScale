@@ -8,4 +8,5 @@ export const GAME_SCENE_MOVEMENT_PLAN_FAILURES: Record<SceneMovementPlanFailure,
   not_enough_od: 'Не хватает ОД на действие',
   no_turn: 'Нужна карточка поворота или движения вбок',
   direction_blocked: 'Этим действием туда не пройти',
+  no_change: 'Взгляд уже выбран',
 };

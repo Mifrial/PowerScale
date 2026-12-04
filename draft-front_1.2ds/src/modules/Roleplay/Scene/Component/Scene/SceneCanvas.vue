@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
 import type { SceneBoard } from '@/modules/Roleplay/Scene/Dto/SceneBoard';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
+import type { SceneFacingHandle } from '@/modules/Roleplay/Scene/Dto/SceneFacingHandle';
 import type { SceneHandleTarget } from '@/modules/Roleplay/Scene/Dto/SceneHandleTarget';
 import type { SceneLevelMenu } from '@/modules/Roleplay/Scene/Dto/SceneLevelMenu';
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
@@ -81,6 +82,8 @@ const props = withDefaults(
     route?: SceneNavRoute | null;
     /** Номера шагов плана поверх маршрута. */
     waypoints?: readonly SceneWaypoint[];
+    /** Ручка взгляда у цели или выбранной фигуры; null — скрыта. */
+    facingHandle?: SceneFacingHandle | null;
     /** Тактические оверлеи предпросмотра; null — выключены. */
     overlay?: SceneOverlay | null;
     /** Меню выбора уровня под точкой клика; null — скрыто. */
@@ -109,6 +112,7 @@ const props = withDefaults(
     observerOnRoof: false,
     route: null,
     waypoints: () => [],
+    facingHandle: null,
     overlay: null,
     levelMenu: null,
     legend: true,
@@ -150,6 +154,12 @@ const emit = defineEmits<{
   contextAction: [point: ScenePoint, boardId: number, actorId: number | null];
   /** Курсор над маркером шага; null — не над маркером. */
   waypointHover: [waypoint: SceneWaypoint | null];
+  /** Предпросмотр взгляда во время перетаскивания кольца. */
+  facingPreview: [angle: number];
+  /** Взгляд выбран: кольцо отпущено. */
+  facing: [angle: number];
+  /** Перетаскивание кольца прервано. */
+  facingCancel: [];
   level: [level: number];
   pick: [scope: 'room' | 'building', point: ScenePoint];
   building: [elementId: number];
@@ -159,13 +169,15 @@ const host = ref<HTMLElement | null>(null);
 const selection = ref<number[]>([]);
 const hoveredActorId = ref<number | null>(null);
 const hoveredWaypointId = ref<number | null>(null);
+const facingHover = ref(false);
 const renderError = ref<string | null>(null);
 const legendOpen = ref(false);
 const shapeBuilder = new SceneToolShape();
 let renderer: ISceneRenderer | null = null;
 let viewport: SceneViewport | null = null;
 let observer: ResizeObserver | null = null;
-let gesture: 'none' | 'pan' | 'draw' | 'move' | 'vertex' | 'handle' | 'width' | 'resize' | 'rotate' | 'piece' = 'none';
+let gesture:
+  'none' | 'pan' | 'draw' | 'move' | 'vertex' | 'handle' | 'width' | 'resize' | 'rotate' | 'piece' | 'facing' = 'none';
 let pieceDragId: number | null = null;
 /** Поле, в координатах которого начат драг; в колодце фигура переходит на нижнее. */
 let pieceDragBoardId: number | null = null;
@@ -187,6 +199,7 @@ let handleTarget: SceneHandleTarget | null = null;
 let widthTarget: SceneVertexTarget | null = null;
 let rectTarget: { elementId: number; handle: SceneRectHandle } | null = null;
 let rotateTarget: { elementId: number } | null = null;
+let facingLastAngle = 0;
 
 const overlays = new SceneOverlayService();
 const fogRefresh = new SceneFogRefreshService();
@@ -392,6 +405,7 @@ onMounted(async () => {
   sceneRenderer.setSlabCutaway(props.slabCutaway);
   sceneRenderer.setRoute(props.route ?? null);
   sceneRenderer.setWaypoints(props.waypoints);
+  sceneRenderer.setFacingHandle(props.facingHandle ?? null);
   refreshOverlay();
   observer = new ResizeObserver(() => handleResize());
   observer.observe(element);
@@ -430,6 +444,7 @@ watch(
     renderer.setActors(renderActors.value);
     renderer.setRoute(props.route ?? null);
     renderer.setWaypoints(props.waypoints);
+    renderer.setFacingHandle(props.facingHandle ?? null);
     refreshOverlayNow();
   },
 );
@@ -460,6 +475,14 @@ watch(
 watch(
   () => props.waypoints,
   (waypoints) => renderer?.setWaypoints(waypoints),
+);
+
+watch(
+  () => props.facingHandle,
+  (handle) => {
+    renderer?.setFacingHandle(handle ?? null);
+    if (handle === null) facingHover.value = false;
+  },
 );
 
 watch(
@@ -1060,6 +1083,41 @@ function waypointAt(point: ScenePoint, boardId: number): SceneWaypoint | null {
   return null;
 }
 
+/** Масштаб поля: экранный пиксель в координатах этого поля. */
+function boardZoom(boardId: number): number {
+  if (viewport === null) return 1;
+  const transform = sceneFloorPlanService.transform(props.model, boardId);
+  const scale = transform.scaleX === 0 ? 1 : transform.scaleX;
+
+  return viewport.zoom * scale;
+}
+
+/**
+ * Кольцо ручки взгляда под точкой.
+ *
+ * Хит-зона — кольцо, а не центр: клик в центр цели по-прежнему подтверждает
+ * перенос, а перетаскивание кольца меняет только взгляд.
+ */
+function facingHandleAt(point: ScenePoint, boardId: number): SceneFacingHandle | null {
+  const handle = props.facingHandle;
+  if (handle === null || handle.boardId !== boardId) return null;
+
+  const zoom = Math.max(0.001, boardZoom(boardId));
+  const distance = Math.hypot(point[0] - handle.x, point[1] - handle.y);
+  const ring = Math.max(22 / zoom, handle.radius);
+  const inner = Math.max(0, ring - 14 / zoom);
+  const outer = ring + 30 / zoom;
+
+  return distance >= inner && distance <= outer ? handle : null;
+}
+
+/** Угол взгляда от центра кольца к точке, 0..359. */
+function facingAngleAt(point: ScenePoint, handle: SceneFacingHandle): number {
+  const angle = (Math.atan2(point[1] - handle.y, point[0] - handle.x) * 180) / Math.PI;
+
+  return angle < 0 ? angle + 360 : angle;
+}
+
 /**
  * Фигура под точкой, которую разрешено тянуть.
  *
@@ -1119,6 +1177,19 @@ function onPointerDown(event: PointerEvent): void {
   if (event.button !== 0) return;
   const target = previewTarget(event);
   if (target === null) return;
+
+  // Ручка взгляда важнее панорамы, клика по карте и мастерского переноса:
+  // тянем кольцо, а не ставим точку или двигаем фигуру.
+  const facing = facingHandleAt(target.point, target.boardId);
+  if (facing !== null) {
+    facingLastAngle = facingAngleAt(target.point, facing);
+    facingHover.value = true;
+    emit('facingPreview', facingLastAngle);
+    gesture = 'facing';
+    capture(event);
+
+    return;
+  }
 
   // Фигуру можно тянуть и в просмотре: для этого не нужен режим правки.
   const draggable = draggableActorAt(target.point, target.boardId);
@@ -1348,6 +1419,7 @@ function onPointerMove(event: PointerEvent): void {
   if (gesture === 'none' && !props.preview && viewport !== null) {
     const target = previewTarget(event);
     hoveredActorId.value = target === null ? null : (actorAt(target.point, target.boardId)?.id ?? null);
+    facingHover.value = target !== null && facingHandleAt(target.point, target.boardId) !== null;
     const waypoint = target === null ? null : waypointAt(target.point, target.boardId);
     if ((waypoint?.id ?? null) !== hoveredWaypointId.value) {
       hoveredWaypointId.value = waypoint?.id ?? null;
@@ -1366,6 +1438,16 @@ function onPointerMove(event: PointerEvent): void {
   }
 
   if (gesture === 'none' || viewport === null || renderer === null) return;
+
+  if (gesture === 'facing') {
+    const target = previewTarget(event);
+    if (target !== null && props.facingHandle !== null && props.facingHandle !== undefined) {
+      facingLastAngle = facingAngleAt(target.point, props.facingHandle);
+      emit('facingPreview', facingLastAngle);
+    }
+
+    return;
+  }
 
   if (gesture === 'pan') {
     const deltaX = event.clientX - lastX;
@@ -1481,6 +1563,14 @@ function panBy(event: PointerEvent): void {
 }
 
 function onPointerUp(event: PointerEvent): void {
+  if (gesture === 'facing') {
+    emit('facing', facingLastAngle);
+    facingLastAngle = 0;
+    gesture = 'none';
+
+    return;
+  }
+
   if (gesture === 'piece' && pieceDragId !== null) {
     if (pieceDragMoved) {
       const target = pieceDragTarget(event);
@@ -1551,6 +1641,7 @@ function onPointerUp(event: PointerEvent): void {
 }
 
 function cancelPointer(): void {
+  if (gesture === 'facing') emit('facingCancel');
   const editing =
     gesture === 'vertex' ||
     gesture === 'handle' ||
@@ -1566,6 +1657,7 @@ function cancelPointer(): void {
   rectTarget = null;
   rotateTarget = null;
   panMoved = false;
+  facingHover.value = false;
   renderer?.setDraft(null);
   renderer?.setHoverPoint(null);
   hoveredActorId.value = null;
@@ -1674,7 +1766,7 @@ defineExpose({ fit, zoomBy, reveal });
   <div
     ref="host"
     class="scene-canvas"
-    :class="{ 'scene-canvas--edit': props.interactive }"
+    :class="{ 'scene-canvas--edit': props.interactive, 'scene-canvas--facing': facingHover }"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
@@ -1726,6 +1818,14 @@ defineExpose({ fit, zoomBy, reveal });
 
 .scene-canvas--edit {
   cursor: crosshair;
+}
+
+.scene-canvas--facing {
+  cursor: grab;
+}
+
+.scene-canvas--facing:active {
+  cursor: grabbing;
 }
 
 .scene-canvas__error {

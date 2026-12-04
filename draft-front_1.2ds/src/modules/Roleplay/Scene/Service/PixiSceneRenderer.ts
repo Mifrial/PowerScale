@@ -5,6 +5,7 @@ import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
 import type { SceneBoard } from '@/modules/Roleplay/Scene/Dto/SceneBoard';
 import type { SceneBounds } from '@/modules/Roleplay/Scene/Dto/SceneBounds';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
+import type { SceneFacingHandle } from '@/modules/Roleplay/Scene/Dto/SceneFacingHandle';
 import type { SceneGrassTuft } from '@/modules/Roleplay/Scene/Dto/SceneGrassTuft';
 import type { SceneGrassInset } from '@/modules/Roleplay/Scene/Dto/SceneGrassInset';
 import type {
@@ -59,6 +60,7 @@ import { SceneTerrainPainter } from '@/modules/Roleplay/Scene/Service/SceneTerra
 import { SceneFurnitureService } from '@/modules/Roleplay/Scene/Service/SceneFurnitureService';
 import { SceneFireFlame } from '@/modules/Roleplay/Scene/Service/SceneFireAnimation';
 import { SCENE_WAYPOINT } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WAYPOINT';
+import { SCENE_FACING } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FACING';
 import { SCENE_DRAW_ZOOM } from '@/modules/Roleplay/Scene/Service/SceneZoom';
 import { SceneTerrainPatternService } from '@/modules/Roleplay/Scene/Service/SceneTerrainPatternService';
 import { SceneTerrainTextureService } from '@/modules/Roleplay/Scene/Service/SceneTerrainTextureService';
@@ -161,9 +163,17 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   private tokenLayer: Container | null = null;
 
+  /** Маркеры шагов поверх фигур: номер шага не должен прятаться за манекеном. */
+  private waypointLayer: Container | null = null;
+
   private readonly zoneFieldLayers = new Map<number, Container>();
 
   private readonly tokenFieldLayers = new Map<number, Container>();
+
+  private readonly waypointFieldLayers = new Map<number, Container>();
+
+  /** Ручка взгляда: сектор свободного доворота у цели. */
+  private facingHandle: SceneFacingHandle | null = null;
 
   /** Масштаб текущего этажа в мире корня: от него зависят толщины линий. */
   private fieldScale = 1;
@@ -456,6 +466,11 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.dpr = dpr;
     this.app.renderer.resolution = dpr;
     this.app.renderer.resize(Math.max(width, 1), Math.max(height, 1));
+    // Текст и маркеры растрируются под плотность экрана: после её смены
+    // старые текстуры останутся мыльными, поэтому перестраиваем их.
+    this.drawWaypoints();
+    this.drawFacingCone();
+    this.paintActors();
     // Капли живут в координатах экрана: после смены размера их надо
     // перерисовать, даже если анимация выключена.
     this.rain.update(0, this.app.screen.width, this.app.screen.height);
@@ -486,7 +501,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
         const field = this.fieldOf(boardId);
         // Окклюзия от зума не зависит: перекрытие считается по точке, уровню
         // и видимости крыши, поэтому здесь только толщина кольца и подпись.
-        this.actorService.update(painted, actor, viewport.zoom * (field?.scale ?? 1));
+        this.actorService.update(painted, actor, viewport.zoom * (field?.scale ?? 1), this.dpr);
         // `update` выставляет видимость из флага актора и сбрасывает
         // перекрытие чужим этажом; возвращаем его, иначе при зуме фигуры
         // нижних этажей всплывают поверх активного. Без модели окклюзию не
@@ -494,6 +509,14 @@ export class PixiSceneRenderer implements ISceneRenderer {
         if (this.model !== null) {
           this.applyActorOcclusion(painted, actor, boardId);
         }
+      }
+
+      // Маркеры шагов и сектор доворота держат постоянный размер на экране:
+      // их геометрия и текстуры построены под конкретный зум. При заметной
+      // смене масштаба перестраиваем, иначе цифра и стрелка растягиваются.
+      if (Math.abs(previous.zoom - viewport.zoom) > Math.max(0.0001, viewport.zoom * 0.02)) {
+        this.drawWaypoints();
+        this.drawFacingCone();
       }
     }
 
@@ -635,6 +658,13 @@ export class PixiSceneRenderer implements ISceneRenderer {
   setWaypoints(waypoints: readonly SceneWaypoint[]): void {
     this.waypoints = waypoints;
     this.drawWaypoints();
+    this.requestFrame();
+  }
+
+  /** Ручка взгляда у цели: свободный сектор доворота. */
+  setFacingHandle(handle: SceneFacingHandle | null): void {
+    this.facingHandle = handle;
+    this.drawFacingCone();
     this.requestFrame();
   }
 
@@ -1052,6 +1082,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.gridTopLayer.label = 'scene-grid-top';
     this.tokenLayer = new Container();
     this.tokenLayer.label = 'scene-tokens';
+    this.waypointLayer = new Container();
+    this.waypointLayer.label = 'scene-waypoints-top';
     this.layers = {};
     this.fields = [];
     this.activeField = null;
@@ -1093,6 +1125,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       'fog',
       'route',
       'waypoints',
+      'facing',
       'selection',
       'gizmos',
     ];
@@ -1165,11 +1198,17 @@ export class PixiSceneRenderer implements ISceneRenderer {
    * переприкрепляются в конец после каждой пересборки сцены.
    */
   private prepareOverlayLayers(): void {
-    if (this.world === null || this.zoneLayer === null || this.gridTopLayer === null || this.tokenLayer === null) {
+    if (
+      this.world === null ||
+      this.zoneLayer === null ||
+      this.gridTopLayer === null ||
+      this.tokenLayer === null ||
+      this.waypointLayer === null
+    ) {
       return;
     }
 
-    for (const layer of [this.zoneLayer, this.gridTopLayer, this.tokenLayer]) {
+    for (const layer of [this.zoneLayer, this.gridTopLayer, this.tokenLayer, this.waypointLayer]) {
       for (const child of layer.removeChildren()) {
         child.destroy({ children: true, texture: false, textureSource: false });
       }
@@ -1178,6 +1217,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
     this.zoneFieldLayers.clear();
     this.tokenFieldLayers.clear();
+    this.waypointFieldLayers.clear();
     for (const field of this.fields) {
       const zoneGroup = new Container();
       zoneGroup.position.set(field.group.position.x, field.group.position.y);
@@ -1190,7 +1230,16 @@ export class PixiSceneRenderer implements ISceneRenderer {
       tokenGroup.scale.set(field.group.scale.x, field.group.scale.y);
       this.tokenLayer.addChild(tokenGroup);
       this.tokenFieldLayers.set(field.boardId, tokenGroup);
+
+      const waypointGroup = new Container();
+      waypointGroup.position.set(field.group.position.x, field.group.position.y);
+      waypointGroup.scale.set(field.group.scale.x, field.group.scale.y);
+      this.waypointLayer.addChild(waypointGroup);
+      this.waypointFieldLayers.set(field.boardId, waypointGroup);
     }
+
+    this.drawWaypoints();
+    this.drawFacingCone();
   }
 
   private rebuild(): void {
@@ -2028,12 +2077,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
    * экране при любом масштабе карты. В режиме правки слой не рисуется.
    */
   private drawWaypoints(): void {
-    for (const field of this.fields) {
-      const layer = field.layers.waypoints;
-      if (layer === undefined) {
-        continue;
-      }
-
+    for (const layer of this.waypointFieldLayers.values()) {
       for (const child of layer.removeChildren()) {
         child.destroy({ children: true, texture: false, textureSource: false });
       }
@@ -2044,8 +2088,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
 
     for (const waypoint of this.waypoints) {
+      const layer = this.waypointFieldLayers.get(waypoint.boardId);
       const field = this.fieldOf(waypoint.boardId);
-      const layer = field?.layers.waypoints;
       if (field === null || layer === undefined) {
         continue;
       }
@@ -2083,6 +2127,45 @@ export class PixiSceneRenderer implements ISceneRenderer {
       layer.addChild(circle);
       layer.addChild(text);
     }
+  }
+
+  /**
+   * Сектор свободного доворота у цели.
+   *
+   * Лежит в слое поля под фигурами: сам призрак цели и его стрелка остаются
+   * сверху, а заливка не мешает читать маркер шага.
+   */
+  private drawFacingCone(): void {
+    for (const field of this.fields) {
+      this.clearFieldLayer(field, 'facing');
+    }
+
+    const handle = this.facingHandle;
+    if (handle === null || this.isEdit() || handle.freeFrom === null || handle.freeDegrees <= 0) {
+      return;
+    }
+
+    const field = this.fieldOf(handle.boardId);
+    const layer = field?.layers.facing;
+    if (field === null || layer === undefined) {
+      return;
+    }
+
+    const zoom = Math.max(0.001, (this.viewport?.zoom ?? 1) * field.scale);
+    const radius = Math.max(SCENE_FACING.minRadiusPx, handle.radius * zoom * SCENE_FACING.radiusFactor) / zoom;
+    const from = ((handle.freeFrom - handle.freeDegrees) * Math.PI) / 180;
+    const to = ((handle.freeFrom + handle.freeDegrees) * Math.PI) / 180;
+    const graphic = new Graphics();
+    graphic.moveTo(handle.x, handle.y);
+    graphic.arc(handle.x, handle.y, radius, from, to);
+    graphic.closePath();
+    graphic.fill({ color: SCENE_FACING.fillColor, alpha: SCENE_FACING.fillAlpha });
+    graphic.stroke({
+      color: SCENE_FACING.strokeColor,
+      width: SCENE_FACING.strokePixels / zoom,
+      alpha: SCENE_FACING.strokeAlpha,
+    });
+    layer.addChild(graphic);
   }
 
   /**
@@ -2210,7 +2293,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
       const painted = this.actorNodes.get(actor.id);
       if (painted === undefined) {
-        const created = this.actorService.paint(actor, resolution, viewZoom * field.scale);
+        const created = this.actorService.paint(actor, resolution, viewZoom * field.scale, this.dpr);
         this.applyActorOcclusion(created, actor, boardId);
         layer.addChild(created.node);
         this.actorNodes.set(actor.id, created);
@@ -2222,7 +2305,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
         layer.addChild(painted.node);
       }
 
-      this.actorService.update(painted, actor, viewZoom * field.scale);
+      this.actorService.update(painted, actor, viewZoom * field.scale, this.dpr);
       this.applyActorOcclusion(painted, actor, boardId);
       this.placeActor(painted.node, this.actorSortY(actor), layer);
     }
@@ -2422,7 +2505,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       field.group.removeFromParent();
       field.group.destroy({ children: true, texture: false, textureSource: false });
     }
-    for (const layer of [this.zoneLayer, this.gridTopLayer, this.tokenLayer]) {
+    for (const layer of [this.zoneLayer, this.gridTopLayer, this.tokenLayer, this.waypointLayer]) {
       if (layer === null) continue;
       for (const child of layer.removeChildren()) {
         child.destroy({ children: true, texture: false, textureSource: false });
@@ -2430,6 +2513,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
     this.zoneFieldLayers.clear();
     this.tokenFieldLayers.clear();
+    this.waypointFieldLayers.clear();
 
     this.fields = [];
     this.activeField = null;

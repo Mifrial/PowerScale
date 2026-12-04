@@ -23,4 +23,6 @@ export interface SceneMovementPlanRequest {
   capabilities: readonly SceneMovementCapability[];
   /** Ключи возможностей, выключенных снаружи. */
   disabledCapabilities?: string[];
+  /** Желаемый взгляд после последнего шага; null — вдоль маршрута. */
+  desiredFacing?: number | null;
 }

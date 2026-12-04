@@ -22,6 +22,10 @@ export interface GameSceneWorkspaceHandle {
   followTurn: (key: CombatEntityKey | null) => void;
   /** Выбрать фигуру для управления, если сервер разрешает ей движение. */
   selectPieceForControl: (pieceId: number) => void;
+  /** Можно ли повернуть фигуру на месте: есть карточка и нет маршрута. */
+  canTurnPiece: (pieceId: number) => boolean;
+  /** Включить кольцо взгляда у фигуры для платного поворота. */
+  beginTurn: (pieceId: number) => void;
   /** Данные фигуры под кликом: для меню действий оболочки. */
   describeActor: (actorId: number, screen: { clientX: number; clientY: number }) => GameSceneActorSummary | null;
   /** Текущий режим действий: выделение или перенос фигур. */

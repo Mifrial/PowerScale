@@ -313,6 +313,59 @@ describe('GameSceneMovementPlannerService', () => {
     expect(result.plan?.steps[2].facingAfter).toBe(90);
   });
 
+  it('доворачивает в пределах freeTurn без отдельного действия', () => {
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [128, 0],
+        ]),
+        capabilities: [walk(), turn()],
+        desiredFacing: 45,
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    expect(result.plan?.steps.some((step) => step.ruleCode === 'turn')).toBe(false);
+    expect(result.plan?.steps[result.plan.steps.length - 1]?.facingAfter).toBe(45);
+    expect(result.plan?.totalOd).toBe(2);
+  });
+
+  it('добавляет поворот, если желаемый взгляд вне freeTurn', () => {
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [128, 0],
+        ]),
+        capabilities: [walk(), turn()],
+        desiredFacing: 135,
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    expect(result.plan?.steps.map((step) => step.ruleCode)).toEqual(['walk', 'walk', 'turn']);
+    expect(result.plan?.steps[result.plan.steps.length - 1]?.facingAfter).toBe(135);
+    expect(result.plan?.totalOd).toBe(3);
+  });
+
+  it('поворачивает на 180 градусов отдельной карточкой', () => {
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [128, 0],
+        ]),
+        capabilities: [walk(), turn()],
+        desiredFacing: 180,
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    expect(result.plan?.steps[result.plan.steps.length - 1]?.ruleCode).toBe('turn');
+    expect(result.plan?.steps[result.plan.steps.length - 1]?.facingAfter).toBe(180);
+  });
+
   it('не рвёт действие на границе уровня walk', () => {
     const result = planner.plan(
       request({

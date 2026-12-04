@@ -70,6 +70,8 @@ const exposed: GameSceneWorkspaceHandle = {
   openParticipants,
   followTurn: (key) => play.followTurn(key),
   selectPieceForControl: (pieceId) => play.selectPieceForControl(pieceId),
+  canTurnPiece: (pieceId) => play.canTurnPiece(pieceId),
+  beginTurn: (pieceId) => play.beginTurn(pieceId),
   openViewSettings: () => play.openViewSettings(),
   describeActor: (actorId, screen) => play.describeActor(actorId, screen),
   get actionMode() {
@@ -190,6 +192,7 @@ function setCanvas(value: unknown): void {
             :draggable-piece-ids="play.draggablePieceIds"
             :route="play.moveRoute"
             :waypoints="play.waypoints"
+            :facing-handle="play.facingHandle"
             :scene-style="play.sceneStyle"
             :scene-animation="play.sceneAnimation"
             :water-animation="play.waterAnimation"
@@ -203,16 +206,20 @@ function setCanvas(value: unknown): void {
             @piece-drag-end="play.onPieceDragEnd"
             @piece-drag-cancel="play.clearDragPreview"
             @waypoint-hover="play.onWaypointHover"
+            @facing-preview="play.previewFacing"
+            @facing="play.commitFacing"
+            @facing-cancel="play.cancelFacingPreview"
             @point="play.onCanvasPoint"
           />
           <GameSceneMovementPlanBar
             v-if="play.isAssistedActive"
             :summary="play.movementPlanSummary"
             :failure="play.movementPlanFailure"
-            :hint="play.waypointHint"
+            :hint="play.movementPlanHint"
             :can-start="play.movementPlan !== null"
             :can-continue="play.movementPending !== null"
             :busy="play.actionLoading"
+            :start-label="play.movementStartLabel"
             @start="play.startMovement"
             @continue="play.continueMovement"
             @cancel="play.cancelMovement"

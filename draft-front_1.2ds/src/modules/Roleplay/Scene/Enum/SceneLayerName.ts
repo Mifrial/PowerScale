@@ -21,5 +21,7 @@ export type SceneLayerName =
   | 'fog'
   | 'route'
   | 'waypoints'
+  /** Сектор бесплатного доворота у выбранной цели. */
+  | 'facing'
   | 'selection'
   | 'gizmos';

@@ -14,6 +14,8 @@ export interface SceneActorPaint {
   radius: number;
   /** Зум, под который нарисована толщина кольца. */
   zoom: number;
+  /** Плотность экрана, под которую растрирована подпись. */
+  textResolution: number;
   selected: boolean;
   hovered: boolean;
   invalid: boolean;
@@ -34,7 +36,7 @@ export class SceneActorService {
   private standeeTexture: Texture | null = null;
 
   /** Собирает группу актора. */
-  paint(actor: SceneActor, resolution: number, zoom: number): SceneActorPaint {
+  paint(actor: SceneActor, resolution: number, zoom: number, textResolution = 1): SceneActorPaint {
     const base = Math.max(1, resolution);
     const height = base * SCENE_ACTOR.heightIpari;
     const radius = actor.radius > 0 ? actor.radius : base * SCENE_ACTOR.radiusIpari;
@@ -48,6 +50,16 @@ export class SceneActorService {
     shadow.alpha = SCENE_ACTOR.shadowAlpha;
     node.addChild(shadow);
 
+    const standee = this.standee();
+    const sprite = new Sprite(standee);
+    sprite.anchor.set(0.5, 1);
+    sprite.width = height * (standee.width / Math.max(1, standee.height));
+    sprite.height = height;
+    sprite.tint = actor.tint;
+    node.addChild(sprite);
+
+    // Кольцо и стрелка рисуются поверх стендалки: иначе их верхняя половина
+    // прячется за телом, и по фигуре не видно, куда она смотрит.
     const ring = new Graphics();
     node.addChild(ring);
 
@@ -61,14 +73,6 @@ export class SceneActorService {
     arrow.fill({ color: SCENE_ACTOR.arrowColor, alpha: SCENE_ACTOR.arrowAlpha });
     node.addChild(arrow);
 
-    const standee = this.standee();
-    const sprite = new Sprite(standee);
-    sprite.anchor.set(0.5, 1);
-    sprite.width = height * (standee.width / Math.max(1, standee.height));
-    sprite.height = height;
-    sprite.tint = actor.tint;
-    node.addChild(sprite);
-
     const label = new Text({
       text: actor.label,
       style: {
@@ -78,6 +82,7 @@ export class SceneActorService {
         stroke: { color: SCENE_ACTOR.labelStrokeColor, width: SCENE_ACTOR.labelStrokeWidth },
         align: 'center',
       },
+      resolution: textResolution,
     });
     label.anchor.set(0.5, 1);
     node.addChild(label);
@@ -91,19 +96,20 @@ export class SceneActorService {
       labelValue: actor.label,
       radius,
       zoom: 0,
+      textResolution,
       selected: false,
       hovered: false,
       invalid: false,
       ghost: false,
       target: false,
     };
-    this.update(painted, actor, zoom);
+    this.update(painted, actor, zoom, textResolution);
 
     return painted;
   }
 
   /** Обновляет позицию, поворот стрелки, кольцо под зум и отражение стендалки. */
-  update(painted: SceneActorPaint, actor: SceneActor, zoom: number): void {
+  update(painted: SceneActorPaint, actor: SceneActor, zoom: number, textResolution = 1): void {
     painted.node.position.set(actor.x, actor.y);
     // Скрытый перекрытием чужого этажа актор не рисуется, но остаётся в
     // списке: панель акторов и выбор ведущего его не теряют.
@@ -142,6 +148,10 @@ export class SceneActorService {
     painted.arrow.alpha = alpha;
 
     const label = actor.label ?? '';
+    if (painted.textResolution !== textResolution) {
+      painted.textResolution = textResolution;
+      painted.label.resolution = textResolution;
+    }
     if (painted.labelValue !== label) {
       painted.label.text = label;
       painted.labelValue = label;

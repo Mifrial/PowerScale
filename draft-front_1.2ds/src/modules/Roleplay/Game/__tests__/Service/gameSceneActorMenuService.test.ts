@@ -16,6 +16,7 @@ function context(patch: Partial<GameSceneActorMenuContext> = {}): GameSceneActor
     canPairwiseCheck: false,
     canSoloCheck: false,
     canCastSpell: false,
+    canTurn: false,
     ...patch,
   };
 }
@@ -39,6 +40,11 @@ describe('GameSceneActorMenuService', () => {
 
   it('уже выбранной фигуре не предлагает «Выбрать»', () => {
     expect(codes({ canSelect: false })).not.toContain('select');
+  });
+
+  it('предлагает поворот, когда фигура может повернуться на месте', () => {
+    expect(codes({ canTurn: true })).toContain('turn');
+    expect(codes({ canTurn: false })).not.toContain('turn');
   });
 
   it('объекту без адреса боя не предлагает карточку и действия', () => {

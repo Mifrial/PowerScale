@@ -57,14 +57,18 @@ export class GameScenePlayModelService {
     selectedPiece: GamePiece | null,
     moveTarget: GameSceneMoveTarget | null,
     moveLabel: string | null = null,
+    targetFacing: number | null = null,
+    pieceFacingPreview: { pieceId: number; facing: number } | null = null,
   ): SceneActor[] {
     const list: SceneActor[] = this.mapper
       .toActors(pieces.map((piece) => this.roster.withDisplayName(piece, characterNames)))
       .map((actor) => {
         const preview = dragPreview[actor.id];
+        const facing = pieceFacingPreview?.pieceId === actor.id ? pieceFacingPreview.facing : actor.facing;
 
         return {
           ...actor,
+          facing,
           ...(preview === undefined
             ? {}
             : {
@@ -82,7 +86,7 @@ export class GameScenePlayModelService {
         boardId: moveTarget.boardId,
         x: moveTarget.x,
         y: moveTarget.y,
-        facing: 0,
+        facing: targetFacing ?? 0,
         radius: selectedPiece?.radius ?? 16,
         tint: 0xfacc15,
         label: moveLabel ?? '',

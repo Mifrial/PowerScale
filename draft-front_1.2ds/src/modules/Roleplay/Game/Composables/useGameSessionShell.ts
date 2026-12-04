@@ -513,6 +513,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
       canPairwiseCheck: canLaunchCheck('pairwise'),
       canSoloCheck: canLaunchCheck('solo'),
       canCastSpell: targetKey !== null && actingKey !== null && combat.model.canCastSpellAt(actingKey, targetKey),
+      canTurn: sceneWorkspace.value?.canTurnPiece(summary.pieceId) === true,
     });
     actorMenu.value = items.length === 0 ? null : { summary, actingKey, items };
   }
@@ -530,6 +531,9 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     switch (code) {
       case 'select':
         sceneWorkspace.value?.selectPieceForControl(menu.summary.pieceId);
+        break;
+      case 'turn':
+        sceneWorkspace.value?.beginTurn(menu.summary.pieceId);
         break;
       case 'card':
         if (target !== null) void combat.actions.onOpenCard(target);
