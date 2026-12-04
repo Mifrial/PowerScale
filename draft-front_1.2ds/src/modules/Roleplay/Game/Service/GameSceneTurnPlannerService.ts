@@ -77,9 +77,9 @@ export class GameSceneTurnPlannerService {
     return Math.abs(delta);
   }
 
-  /** Угол в диапазоне 0..359. */
+  /** Угол в диапазоне 0..359; сервер принимает взгляд только целым. */
   private normalize(facing: number): number {
-    const normalized = facing % 360;
+    const normalized = Math.round(facing) % 360;
 
     return normalized < 0 ? normalized + 360 : normalized;
   }

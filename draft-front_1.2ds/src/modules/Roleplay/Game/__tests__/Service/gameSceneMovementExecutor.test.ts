@@ -267,6 +267,27 @@ describe('GameSceneMovementExecutor', () => {
     expect(batch[1]?.movement).not.toHaveProperty('expectedPieceVersion');
   });
 
+  it('отправляет взгляд поворота целым числом', async () => {
+    const { api, runAction } = fakeApi();
+    const executor = new GameSceneMovementExecutor(api);
+    const turnStep = step({
+      ruleCode: 'turn',
+      name: 'Поворот',
+      kind: 'action',
+      processRuleCode: undefined,
+      processStepCode: undefined,
+      processStart: undefined,
+      processRepeatable: undefined,
+      distanceUnits: 0,
+      facingAfter: 89.6,
+    });
+
+    await executor.execute(input({ plan: plan([turnStep]) }));
+
+    const body = runAction.mock.calls[0]?.[0];
+    expect(body?.action.context.turn).toMatchObject({ facingAfter: 90 });
+  });
+
   it('упаковывает поворот и смену процесса в одну пачку', async () => {
     const calls: string[] = [];
     const runAction = vi.fn(async (_body: Parameters<SceneMovementApi['runAction']>[0]) => {

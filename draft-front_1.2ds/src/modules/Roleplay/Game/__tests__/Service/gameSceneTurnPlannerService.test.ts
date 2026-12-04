@@ -56,6 +56,13 @@ describe('GameSceneTurnPlannerService', () => {
     expect(result.plan?.totalOd).toBe(1);
   });
 
+  it('округляет дробный взгляд до целого градуса', () => {
+    const result = planner.plan(request({ facingAfter: 89.6 }));
+
+    expect(result.reason).toBeNull();
+    expect(result.plan?.steps[0].facingAfter).toBe(90);
+  });
+
   it('не строит поворот, если взгляд уже выбран', () => {
     expect(planner.plan(request({ facingAfter: 0 })).reason).toBe('no_change');
   });

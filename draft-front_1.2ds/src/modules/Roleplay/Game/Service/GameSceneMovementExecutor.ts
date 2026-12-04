@@ -234,14 +234,14 @@ export class GameSceneMovementExecutor {
                     y: step.to.y,
                     surfaceLevel: step.to.surfaceLevel,
                   },
-                  facingAfter: step.facingAfter,
+                  facingAfter: Math.round(step.facingAfter),
                 },
               }
             : {
                 turn: {
                   pieceId: input.plan.pieceId,
                   ...expected,
-                  facingAfter: step.facingAfter,
+                  facingAfter: Math.round(step.facingAfter),
                 },
               }),
         };
@@ -320,13 +320,13 @@ export class GameSceneMovementExecutor {
           y: step.to.y,
           surfaceLevel: step.to.surfaceLevel,
         },
-        facingAfter: step.facingAfter,
+        facingAfter: Math.round(step.facingAfter),
       };
     } else {
       context.turn = {
         pieceId: input.plan.pieceId,
         expectedPieceVersion: pieceVersion,
-        facingAfter: step.facingAfter,
+        facingAfter: Math.round(step.facingAfter),
       };
     }
 
