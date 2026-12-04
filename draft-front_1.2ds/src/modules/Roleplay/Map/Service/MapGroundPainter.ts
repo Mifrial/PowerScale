@@ -1,7 +1,7 @@
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapSeedPoint } from '@/modules/Roleplay/Map/Service/MapDecorService';
 import { MapGeometryService } from '@/modules/Roleplay/Map/Service/MapGeometryService';
-import { mixHex, withAlpha } from '@/modules/Roleplay/Map/Utils/color';
+import { mixHex, parseHex, withAlpha } from '@/modules/Roleplay/Map/Utils/color';
 import { pathHash } from '@/modules/Roleplay/Map/Utils/pathHash';
 import { seededRandom } from '@/modules/Roleplay/Map/Utils/seededRandom';
 
@@ -38,8 +38,6 @@ export interface MapGroundPaintOptions {
   points: MapSeedPoint[];
   /** Зерно засева; 0 — id области. */
   seed: number;
-  /** Насколько кроны свисают за контур, px мира. */
-  spill: number;
   /** Высота спрайта по коду, px мира при 100 %. */
   sizeOf: (code: string) => number;
   /** Экранных пикселей на единицу мира. */
@@ -84,14 +82,12 @@ export class MapGroundPainter {
 
   constructor(private readonly geometry: MapGroundGeometry = new MapGeometryService()) {}
 
-  /** Рисует землю в мировых координатах: пятна внутри контура, юбка снаружи. */
+  /** Рисует землю в мировых координатах: грунт в контуре и корни за ним. */
   paint(context: CanvasRenderingContext2D, options: MapGroundPaintOptions): void {
     if (options.polygon.length < 3) return;
 
     const blobs = this.layoutOf(options);
     if (blobs.length === 0) return;
-
-    if (options.spill > 0) this.paintSkirt(context, options);
 
     // Тона считаются от текущего цвета: смена цвета области не пересобирает
     // раскладку, но сразу перекрашивает пятна.
@@ -101,10 +97,18 @@ export class MapGroundPainter {
       mixHex(TONE_LITTER, options.baseColor, 0.35),
     ];
 
+    // Земля под стволами, вышедшими за контур, рисуется до клипа: это корни
+    // засева, а не ровная полоса по границе полигона.
+    this.paintOutliers(context, options, tones);
+
     context.save();
     context.clip(options.path);
+    // Поздняя область владеет своим контуром: без очистки земля раннего леса
+    // просвечивает сквозь полупрозрачную подложку гари и красит её в зелёный.
+    const bounds = boundsOf(options.polygon);
+    context.clearRect(bounds.minX, bounds.minY, bounds.maxX - bounds.minX, bounds.maxY - bounds.minY);
     // Земля под кронами темнее заливки: в чаще свет доходит только пятнами.
-    context.fillStyle = withAlpha(mixHex(options.baseColor, TONE_DARK, 0.6), 0.4);
+    context.fillStyle = withAlpha(mixHex(options.baseColor, TONE_DARK, 0.55), 0.26);
     context.fill(options.path);
     for (const blob of blobs) {
       // На общем плане крупа мельче двух экранных пикселей не читается.
@@ -118,7 +122,7 @@ export class MapGroundPainter {
     }
     context.globalAlpha = 1;
 
-    // Крупа: на 5–9× крупные пятна читаются как ровный тон, нужна фактура.
+    // Тайл: на 5–9× крупные пятна читаются как ровный тон, нужна фактура.
     const grain = this.grainOf(options.baseColor, tones);
     if (grain !== null) {
       const pattern = context.createPattern(grain, 'repeat');
@@ -233,15 +237,36 @@ export class MapGroundPainter {
     );
   }
 
-  /** Мягкая юбка: деревья за контуром стоят на земле, а не на беже. */
-  private paintSkirt(context: CanvasRenderingContext2D, options: MapGroundPaintOptions): void {
-    const width = Math.min(96, Math.max(24, options.spill * 2));
+  /**
+   * Корни, вышедшие за контур: мягкое пятно земли под каждым стволом.
+   *
+   * Широкая обводка контура на маленьких гарях и вырубках разливалась на
+   * соседние области тёмным ореолом и читалась как тень от невидимого леса.
+   * Пятно по точке засева повторяет реальную посадку и не выходит за неё.
+   */
+  private paintOutliers(context: CanvasRenderingContext2D, options: MapGroundPaintOptions, tones: string[]): void {
+    const sprite = this.discOf(mixHex(tones[1], options.baseColor, 0.35));
+    if (sprite === null) return;
+
     context.save();
-    context.strokeStyle = withAlpha(options.baseColor, 0.4);
-    context.lineWidth = width;
-    context.filter = `blur(${Math.round(width * 0.18)}px)`;
-    context.stroke(options.path);
+    context.globalAlpha = 0.38;
+    for (const point of options.points) {
+      if (!this.inRect(point.x, point.y, options.visible)) continue;
+      if (this.geometry.pointInPolygon([point.x, point.y], options.polygon)) continue;
+      const size = options.sizeOf(point.code) * point.size;
+      if (size <= 0) continue;
+      // Пятно по корню, а не по всей кроне: иначе край снова станет полосой.
+      const radius = Math.max(7, size * 0.22);
+      context.drawImage(sprite, point.x - radius, point.y - radius * 0.75, radius * 2, radius * 1.5);
+    }
     context.restore();
+  }
+
+  /** Точка в кадре: пятна за кадром не тратят заливку. */
+  private inRect(x: number, y: number, rect: MapGroundPaintOptions['visible']): boolean {
+    if (!rect) return true;
+
+    return x >= rect.minX && x <= rect.maxX && y >= rect.minY && y <= rect.maxY;
   }
 
   /** Пятно с размером и прозрачностью из заданного коридора. */
@@ -296,10 +321,12 @@ export class MapGroundPainter {
   }
 
   /**
-   * Тайл крупы: мелкие мазки подстилки в мировом масштабе.
+   * Тайл земли: мягкие волны тона в мировом масштабе.
    *
-   * Паттерн повторяется, но мазки случайны и малоконтрастны, поэтому шва не
-   * видно; при зуме крупа растёт вместе с картой, как и остальная земля.
+   * Раньше тайл собирался из тысяч точек — на 4–9× они читались как «перец».
+   * Теперь это четыре октавы гладкого шума: крупные волны, средняя рябь и
+   * мелкая крошка. Границы ячеек шума заворачиваются, поэтому тайл бесшовный, а
+   * контраст держится в пределах лёгкой неровности почвы.
    */
   private grainOf(baseColor: string, tones: string[]): HTMLCanvasElement | null {
     const cached = this.grains.get(baseColor);
@@ -312,29 +339,42 @@ export class MapGroundPainter {
     const context = canvas.getContext('2d');
     if (context === null) return null;
 
+    const light = parseHex(tones[0]);
+    const dark = parseHex(tones[1]);
+    const litter = parseHex(tones[2]);
+    if (!light || !dark || !litter) return null;
+
     const random = seededRandom(0x2f6e2b1);
-    for (let index = 0; index < 8000; index += 1) {
-      const x = random() * size;
-      const y = random() * size;
-      const radius = 0.5 + random() * 0.9;
-      // Подстилка чаще травяных мазков: иначе земля остаётся зелёной.
-      const tone = tones[random() < 0.45 ? 2 : random() < 0.5 ? 0 : 1];
-      context.fillStyle = withAlpha(tone, 0.5 + random() * 0.45);
-      // Копии за краями делают тайл бесшовным; рисуем только те, что попадают
-      // в тайл, иначе первый кадр тратит десятки тысяч дуг впустую.
-      for (let offsetY = -1; offsetY <= 1; offsetY += 1) {
-        for (let offsetX = -1; offsetX <= 1; offsetX += 1) {
-          const centerX = x + offsetX * size;
-          const centerY = y + offsetY * size;
-          if (centerX + radius < 0 || centerX - radius > size || centerY + radius < 0 || centerY - radius > size) {
-            continue;
-          }
-          context.beginPath();
-          context.arc(centerX, centerY, radius, 0, Math.PI * 2);
-          context.fill();
+    const octaves: { grid: NoiseGrid; weight: number }[] = [
+      { grid: createNoiseGrid(random, 10), weight: 0.36 },
+      { grid: createNoiseGrid(random, 26), weight: 0.26 },
+      { grid: createNoiseGrid(random, 64), weight: 0.2 },
+      { grid: createNoiseGrid(random, 160), weight: 0.18 },
+    ];
+    const image = context.createImageData(size, size);
+    const data = image.data;
+    const step = 1 / size;
+    let cursor = 0;
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) {
+        let noise = 0;
+        for (const octave of octaves) {
+          const cells = octave.grid.cells;
+          noise += sampleNoise(octave.grid, x * step * cells, y * step * cells) * octave.weight;
         }
+        // Мягкий шум даёт маленькую амплитуду: растягиваем её до читаемой,
+        // но держим ниже порога «пятен».
+        const delta = Math.max(-1, Math.min(1, (noise - 0.5) * 2.6));
+        const strength = Math.min(0.45, Math.abs(delta) * 0.85);
+        const color = delta < -0.65 ? litter : delta < 0 ? dark : light;
+        data[cursor] = color[0];
+        data[cursor + 1] = color[1];
+        data[cursor + 2] = color[2];
+        data[cursor + 3] = Math.round(strength * 255);
+        cursor += 4;
       }
     }
+    context.putImageData(image, 0, 0);
 
     this.grains.set(baseColor, canvas);
     if (this.grains.size > 12) {
@@ -434,6 +474,38 @@ interface MapGroundMask {
   minY: number;
   width: number;
   height: number;
+}
+
+/** Решётка гладкого шума: значения в узлах и число ячеек. */
+interface NoiseGrid {
+  cells: number;
+  values: Float32Array;
+}
+
+/** Случайные значения в узлах решётки; одинаковое зерно даёт тот же тайл. */
+function createNoiseGrid(random: () => number, cells: number): NoiseGrid {
+  const values = new Float32Array(cells * cells);
+  for (let index = 0; index < values.length; index += 1) values[index] = random();
+
+  return { cells, values };
+}
+
+/** Гладкая выборка шума с заворотом координат: тайл сходится по краям. */
+function sampleNoise(grid: NoiseGrid, x: number, y: number): number {
+  const cells = grid.cells;
+  const x0 = Math.floor(x) % cells;
+  const y0 = Math.floor(y) % cells;
+  const fx = x - Math.floor(x);
+  const fy = y - Math.floor(y);
+  const sx = fx * fx * (3 - 2 * fx);
+  const sy = fy * fy * (3 - 2 * fy);
+  const x1 = (x0 + 1) % cells;
+  const y1 = (y0 + 1) % cells;
+  const values = grid.values;
+  const top = values[y0 * cells + x0] + (values[y0 * cells + x1] - values[y0 * cells + x0]) * sx;
+  const bottom = values[y1 * cells + x0] + (values[y1 * cells + x1] - values[y1 * cells + x0]) * sx;
+
+  return top + (bottom - top) * sy;
 }
 
 /** Границы полигона. */

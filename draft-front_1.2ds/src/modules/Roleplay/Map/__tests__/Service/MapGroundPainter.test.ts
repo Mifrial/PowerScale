@@ -37,6 +37,12 @@ beforeAll(() => {
       arc: vi.fn(),
       fill: vi.fn(),
       createPattern: () => ({}),
+      createImageData: (width: number, height: number) => ({
+        data: new Uint8ClampedArray(width * height * 4),
+        width,
+        height,
+      }),
+      putImageData: vi.fn(),
       fillStyle: '',
       globalAlpha: 1,
     }),
@@ -97,19 +103,24 @@ describe('MapGroundPainter', () => {
     expect(blobs.length).toBeGreaterThan(1000);
   });
 
-  it('рисует землю внутри контура и юбку под свисающие кроны', () => {
+  it('рисует землю внутри контура, не обводя его полосой', () => {
     const context = {
       save: vi.fn(),
       restore: vi.fn(),
       clip: vi.fn(),
+      clearRect: vi.fn(),
       drawImage: vi.fn(),
       fill: vi.fn(),
       stroke: vi.fn(),
       createPattern: () => ({}),
+      createImageData: (width: number, height: number) => ({
+        data: new Uint8ClampedArray(width * height * 4),
+        width,
+        height,
+      }),
+      putImageData: vi.fn(),
       globalAlpha: 1,
-      filter: '',
-      lineWidth: 0,
-      strokeStyle: '',
+      fillStyle: '',
     };
     const path = { addPath: vi.fn() } as unknown as Path2D;
 
@@ -120,15 +131,52 @@ describe('MapGroundPainter', () => {
       baseColor: '#24512f',
       points: [seed()],
       seed: 0,
-      spill: 30,
       sizeOf: () => 30,
       pixelScale: 1,
       revision: 1,
     });
 
     expect(context.clip).toHaveBeenCalledWith(path);
-    expect(context.stroke).toHaveBeenCalledWith(path);
+    expect(context.clearRect).toHaveBeenCalled();
+    expect(context.stroke).not.toHaveBeenCalled();
     // Пятна плюс маска плотности крон.
     expect(context.drawImage.mock.calls.length).toBeGreaterThan(10);
+  });
+
+  it('стелет землю под корнем, вышедшим за контур, до клипа', () => {
+    const context = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      clip: vi.fn(),
+      clearRect: vi.fn(),
+      drawImage: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      createPattern: () => ({}),
+      createImageData: (width: number, height: number) => ({
+        data: new Uint8ClampedArray(width * height * 4),
+        width,
+        height,
+      }),
+      putImageData: vi.fn(),
+      globalAlpha: 1,
+      fillStyle: '',
+    };
+    const path = { addPath: vi.fn() } as unknown as Path2D;
+
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      areaId: 1,
+      polygon: square,
+      path,
+      baseColor: '#24512f',
+      points: [seed(), seed({ x: 150, y: 50 })],
+      seed: 0,
+      sizeOf: () => 30,
+      pixelScale: 1,
+      revision: 1,
+    });
+
+    // Первый рисунок — корень за контуром: он не должен попасть под клип.
+    expect(context.drawImage.mock.invocationCallOrder[0]).toBeLessThan(context.clip.mock.invocationCallOrder[0] ?? 0);
   });
 });

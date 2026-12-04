@@ -1280,7 +1280,6 @@ function drawDecor(
         baseColor: seeding.baseColor,
         points: seeding.points,
         seed: seeding.seed,
-        spill: seeding.spill,
         sizeOf,
         pixelScale,
         revision: props.revision,
