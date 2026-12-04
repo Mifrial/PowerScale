@@ -7,10 +7,12 @@ namespace Mifrial\Roleplay\Game\Tests;
 use Mifrial\Roleplay\Game\Service\GameMovementBounds;
 use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Operation\MovementAxisDistance;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Operation\MovementOperation;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CurrentMovementStepNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\SizeGapTimesStepNode;
 use Mifrial\Roleplay\Rule\Service\FormulaEvaluations;
+use Mifrial\Roleplay\Rule\Spec\Formulas;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 use Mifrial\Roleplay\Scene\Service\SceneUnits;
@@ -107,6 +109,36 @@ final class GameMovementBoundsTest extends TestCase
         self::assertTrue($this->bounds->allows($axis, new DimensionalNumber(2, -5), $this->context()));
         self::assertFalse($this->bounds->allows($axis, new DimensionalNumber(3, -5), $this->context()));
         self::assertTrue($this->bounds->allows($axis, new DimensionalNumber(3, -5), $this->context(1)));
+    }
+
+    /**
+     * Предел шага: карточка без формулы — null, с формулой — рост со сдвигом.
+     *
+     * @return void
+     */
+    public function testStepHeight(): void
+    {
+        $context = $this->context()->withHeight(new DimensionalNumber(10, -3));
+        $walk = new MovementOperation([], [], null, null, null, false);
+        self::assertNull($this->bounds->stepHeight($walk, $context));
+
+        $careful = new MovementOperation(
+            [],
+            [],
+            null,
+            null,
+            null,
+            false,
+            Formulas::dimensionalNode([
+                'type' => 'change_size',
+                'expression' => ['type' => 'height'],
+                'size_delta' => -1,
+            ]),
+        );
+        $limit = $this->bounds->stepHeight($careful, $context);
+        self::assertNotNull($limit);
+        self::assertSame([10, -4], [$limit->getBase(), $limit->getSize()]);
+        self::assertSame(40, (new SceneUnits())->fromIpari($limit, 64));
     }
 
     /**

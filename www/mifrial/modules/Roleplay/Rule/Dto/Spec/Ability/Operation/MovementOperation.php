@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Rule\Dto\Spec\Ability\Operation;
 
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
+
 /**
  * Ветка movement.
  */
@@ -18,6 +20,7 @@ final class MovementOperation implements ProcessOperation
      * @param MovementAxisDistance|null $verticalDistance Вертикальная вилка.
      * @param int|null $maxDegrees Свободный поворот.
      * @param bool $free Поворот свободен.
+     * @param DimensionalFormula|null $stepHeight Предельная высота шага или null.
      *
      * @return void
      */
@@ -28,6 +31,7 @@ final class MovementOperation implements ProcessOperation
         private readonly ?MovementAxisDistance $verticalDistance,
         private readonly ?int $maxDegrees,
         private readonly bool $free,
+        private readonly ?DimensionalFormula $stepHeight = null,
     ) {
     }
 
@@ -99,5 +103,15 @@ final class MovementOperation implements ProcessOperation
     public function isFree(): bool
     {
         return $this->free;
+    }
+
+    /**
+     * Предельная высота перепада для шага этой карточки.
+     *
+     * @return DimensionalFormula|null Формула или null, если карточка её не задаёт.
+     */
+    public function findStepHeight(): ?DimensionalFormula
+    {
+        return $this->stepHeight;
     }
 }

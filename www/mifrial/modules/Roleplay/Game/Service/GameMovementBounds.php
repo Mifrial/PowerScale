@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Rule\Dto\FormulaContext;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Operation\MovementAxisDistance;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Operation\MovementOperation;
 use Mifrial\Roleplay\Rule\Exception\RuleInvalidException;
 use Mifrial\Roleplay\Rule\Interface\Service\IFormulaEvaluations;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
@@ -69,5 +70,22 @@ final class GameMovementBounds
 
         return ($min > 0 || ($min === 0 && $axis->isMinInclusive()))
             && ($max < 0 || ($max === 0 && $axis->isMaxInclusive()));
+    }
+
+    /**
+     * Предельная высота перепада, объявленная карточкой шага.
+     *
+     * @param MovementOperation $operation Операция движения.
+     * @param FormulaContext $context Контекст с шагом и ростом.
+     *
+     * @return DimensionalNumber|null Предел или null, если карточка его не задаёт.
+     *
+     * @throws RuleInvalidException Если формула не считается.
+     */
+    public function stepHeight(MovementOperation $operation, FormulaContext $context): ?DimensionalNumber
+    {
+        $formula = $operation->findStepHeight();
+
+        return $formula === null ? null : $this->formulas->evaluateDimensional($formula, $context);
     }
 }

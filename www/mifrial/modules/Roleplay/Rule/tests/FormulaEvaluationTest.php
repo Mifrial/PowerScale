@@ -391,6 +391,55 @@ final class FormulaEvaluationTest extends TestCase
     }
 
     /**
+     * Рост из контекста и сдвиг размера: H/4 — это `{10|-3}` со сдвигом на −2.
+     *
+     * @return void
+     */
+    public function testHeightAndChangeSize(): void
+    {
+        $height = new DimensionalNumber(10, -3);
+        $context = $this->context()->withHeight($height);
+
+        $this->assertPair(Formulas::dimensionalNode(['type' => 'height']), $context, 10, -3, 1);
+        $this->assertPair(
+            Formulas::dimensionalNode([
+                'type' => 'change_size',
+                'expression' => ['type' => 'height'],
+                'size_delta' => -2,
+            ]),
+            $context,
+            10,
+            -5,
+            0,
+        );
+        $this->assertPair(
+            Formulas::dimensionalNode([
+                'type' => 'change_size',
+                'expression' => ['type' => 'height'],
+                'size_delta' => -1,
+            ]),
+            $context,
+            10,
+            -4,
+            0,
+        );
+
+        self::assertNotNull(Formulas::optionalDimensional(['stepHeight' => ['type' => 'height']], 'stepHeight'));
+        self::assertNull(Formulas::optionalDimensional([], 'stepHeight'));
+    }
+
+    /**
+     * Рост без контекста — отказ, а не ноль.
+     *
+     * @return void
+     */
+    public function testHeightWithoutContext(): void
+    {
+        $this->expectException(RuleInvalidException::class);
+        $this->evaluations->evaluateDimensional(Formulas::dimensionalNode(['type' => 'height']), $this->context());
+    }
+
+    /**
      * Бег `2+Δ` и спринт `4+2Δ` считаются в шагах персонажа.
      *
      * @return void

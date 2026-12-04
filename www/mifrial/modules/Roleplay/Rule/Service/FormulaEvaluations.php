@@ -12,11 +12,13 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\IsSetCondition;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\IsTrueCondition;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\ScalarCondition;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Condition\StatePresentCondition;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\ChangeSizeNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CurrentMovementStepNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FixedNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FromScalarNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\HeightNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\MaxDimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\MinDimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AbilityLevelScalar;
@@ -578,6 +580,16 @@ final class FormulaEvaluations implements IFormulaEvaluations
 
         if ($node instanceof CurrentMovementStepNode) {
             return $this->movementStep($node->getMultiplier(), $context);
+        }
+
+        if ($node instanceof HeightNode) {
+            return $context->getHeight() ?? throw new RuleInvalidException('height: рост не задан');
+        }
+
+        if ($node instanceof ChangeSizeNode) {
+            $value = $this->walkDimensional($node->getExpression(), $context);
+
+            return $value->withSize($value->getSize() + $node->getSizeDelta());
         }
 
         if ($node instanceof SizeGapTimesStepNode) {

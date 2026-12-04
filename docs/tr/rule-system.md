@@ -187,6 +187,8 @@ type AbilityCost =
 
 `Formula` дополнительно поддерживает `parameter`, `parameter_floor_div`, `characteristic_size`, `characteristic_size_gap` и `actionCharacteristic`. Последний строит силу strike/throw/shoot из характеристики действия и массива action modifiers; он не является прямым уроном оружия.
 
+Размерная формула операции `movement` принимает `stepHeight` — предельный перепад высоты, который карточка шага может перешагнуть. Значение задаётся формулой от роста: `{"type":"change_size","expression":{"type":"height"},"size_delta":-2}` — это `H/4`. Узел `height` берёт рост актора из `FormulaContext`; без роста формула — ошибка, а не ноль. Карточка без `stepHeight` считается по старой полосе `H/4`.
+
 ### Item, damage и modifiers
 
 Item имеет `category` (`money`, `equipment`, `other`), `cost_gm`, optional `weight`, `innate` и `special_rule_codes`. Equipment может иметь subtype `weapon`, `armor` и `shield`.

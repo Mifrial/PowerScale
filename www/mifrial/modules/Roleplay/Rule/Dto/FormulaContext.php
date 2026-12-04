@@ -29,6 +29,7 @@ final class FormulaContext
      * @param StateRow|null $targetState Цель модификатора состояния.
      * @param int $itemMana Мана оцениваемого предмета.
      * @param DimensionalNumber|null $currentMovementStep Шаг персонажа или null.
+     * @param DimensionalNumber|null $height Рост персонажа или null.
      *
      * @return void
      */
@@ -44,6 +45,7 @@ final class FormulaContext
         private readonly ?StateRow $targetState = null,
         private readonly int $itemMana = 0,
         private readonly ?DimensionalNumber $currentMovementStep = null,
+        private readonly ?DimensionalNumber $height = null,
     ) {
     }
 
@@ -416,6 +418,28 @@ final class FormulaContext
     }
 
     /**
+     * Рост персонажа для `height`.
+     *
+     * @return DimensionalNumber|null Пара или null.
+     */
+    public function getHeight(): ?DimensionalNumber
+    {
+        return $this->height;
+    }
+
+    /**
+     * Копия контекста с ростом персонажа.
+     *
+     * @param DimensionalNumber $height Рост.
+     *
+     * @return self Контекст.
+     */
+    public function withHeight(DimensionalNumber $height): self
+    {
+        return $this->copy(['height' => $height]);
+    }
+
+    /**
      * Копия контекста с заменёнными полями.
      *
      * Единственное место пересборки: новое поле контекста правится здесь, а не
@@ -432,7 +456,8 @@ final class FormulaContext
      *     stateRow?: StateRow|null,
      *     targetState?: StateRow|null,
      *     itemMana?: int,
-     *     currentMovementStep?: DimensionalNumber|null
+     *     currentMovementStep?: DimensionalNumber|null,
+     *     height?: DimensionalNumber|null
      * } $overrides Заменяемые поля.
      *
      * @return self Контекст.
@@ -451,6 +476,7 @@ final class FormulaContext
             'targetState' => $this->targetState,
             'itemMana' => $this->itemMana,
             'currentMovementStep' => $this->currentMovementStep,
+            'height' => $this->height,
         ];
 
         return new self(...($overrides + $fields));

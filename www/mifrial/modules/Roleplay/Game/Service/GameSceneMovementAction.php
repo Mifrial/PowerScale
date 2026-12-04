@@ -300,6 +300,8 @@ final class GameSceneMovementAction
         }
 
         [$step, $context, $height] = $this->formula($game, $actor);
+        $stepHeight = $this->bounds->stepHeight($operation, $context)
+            ?? $height->withSize($height->getSize() - 2);
 
         $boardChanged = $to['boardId'] !== $piece->getBoardId();
         $leaveX = (int) $to['x'];
@@ -321,7 +323,7 @@ final class GameSceneMovementAction
             $leaveX = $exit['x'];
             $leaveY = $exit['y'];
         } else {
-            $this->assertFreeLevelChange($scene, $piece, $to, $fromX, $fromY, $height);
+            $this->assertFreeLevelChange($scene, $piece, $to, $fromX, $fromY, $stepHeight);
         }
 
         $dx = $leaveX - $fromX;
@@ -404,15 +406,16 @@ final class GameSceneMovementAction
      * Проверяет смену уровня поверхности в конце шага.
      *
      * Мост, настил вровень и лестница-пандус — обычный шаг: высоты совпадают
-     * или расходятся в пределах свободной полосы. Выше — уже подъём, которого
-     * в этом срезе нет.
+     * или расходятся в пределах, которые объявила карточка шага. Осторожное
+     * передвижение объявляет больший предел, чем ходьба; карточка без предела
+     * живёт по старой полосе `H/4`.
      *
      * @param GameSceneRecord $scene Сцена.
      * @param GamePieceRecord $piece Фигура.
      * @param array<string, mixed> $to Цель шага.
      * @param int $fromX Начало.
      * @param int $fromY Начало.
-     * @param DimensionalNumber $height Рост фигуры в ипари.
+     * @param DimensionalNumber $stepHeight Предел перепада карточки шага в ипари.
      *
      * @return void
      *
@@ -424,7 +427,7 @@ final class GameSceneMovementAction
         array $to,
         int $fromX,
         int $fromY,
-        DimensionalNumber $height,
+        DimensionalNumber $stepHeight,
     ): void {
         $toLevel = (int) $to['surfaceLevel'];
         if ($toLevel === $piece->getSurfaceLevel()) {
@@ -461,8 +464,7 @@ final class GameSceneMovementAction
             throw new GameInvalidException('Game movement level is not supported');
         }
 
-        $heightUnits = (new SceneUnits())->fromIpari($height, $scene->getResolution());
-        $max = max(1, intdiv($heightUnits, 4));
+        $max = max(1, (new SceneUnits())->fromIpari($stepHeight, $scene->getResolution()));
         if (abs($toElevation - $fromElevation) > $max) {
             throw new GameInvalidException('Game movement level change is too high');
         }
@@ -627,7 +629,9 @@ final class GameSceneMovementAction
 
         return [
             $step,
-            $this->contexts->build(is_array($sheet) ? $sheet : [])->withCurrentMovementStep($step),
+            $this->contexts->build(is_array($sheet) ? $sheet : [])
+                ->withCurrentMovementStep($step)
+                ->withHeight($height),
             $height,
         ];
     }

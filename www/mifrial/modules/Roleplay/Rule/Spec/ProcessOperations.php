@@ -110,6 +110,7 @@ final class ProcessOperations
             self::axis($distance, 'vertical'),
             SpecShape::optionalInt($turn, 'maxDegrees'),
             SpecShape::bool($turn, 'free'),
+            Formulas::optionalDimensional($operation, 'stepHeight'),
         );
     }
 

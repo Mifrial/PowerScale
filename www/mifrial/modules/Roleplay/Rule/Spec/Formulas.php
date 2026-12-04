@@ -19,6 +19,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FixedNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\FromScalarNode;
+use Mifrial\Roleplay\Rule\Dto\Spec\Formula\HeightNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\MaxDimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\MinDimensionalNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\Scalar\AbilityLevelScalar;
@@ -71,6 +72,23 @@ final class Formulas
     }
 
     /**
+     * Размерная формула или null, если ключа нет.
+     *
+     * @param array<string|int, mixed> $document Документ.
+     * @param string $key Ключ.
+     *
+     * @return DimensionalFormula|null Узел или null.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    public static function optionalDimensional(array $document, string $key): ?DimensionalFormula
+    {
+        $value = SpecShape::object($document, $key);
+
+        return $value === null ? null : self::dimensionalNode($value);
+    }
+
+    /**
      * Скалярная формула. Нет ключа — число 0. Голое число — то же.
      *
      * @param array<string|int, mixed> $document Документ.
@@ -113,6 +131,7 @@ final class Formulas
             'literal' => new DimensionalNode(DimensionalNumbers::required($node, 'value')),
             'steps' => self::steps($node),
             'current_movement_step' => new CurrentMovementStepNode(SpecShape::int($node, 'multiplier')),
+            'height' => new HeightNode(),
             'size_gap_times_step' => new SizeGapTimesStepNode(
                 SpecShape::string($node, 'characteristic_code_from'),
                 SpecShape::string($node, 'characteristic_code_to'),
