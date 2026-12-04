@@ -1,6 +1,7 @@
 import type { MapLine } from '@/modules/Roleplay/Map/Dto/MapLine';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapGeometryService } from '@/modules/Roleplay/Map/Service/MapGeometryService';
+import { MAP_LINE_NATURAL, MAP_LINE_WATER_MAX_SPEED } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_WATER';
 
 /** Развёрнутая лента: точки, ширины, единичные касательные и номер сегмента у каждого сэмпла. */
 export interface RibbonFlat {
@@ -18,6 +19,20 @@ export interface RibbonFlat {
 export interface RibbonEdges {
   left: MapPoint[];
   right: MapPoint[];
+}
+
+/**
+ * Живые края: те же кромки, но с покачиванием ширины.
+ *
+ * Точная осевая и данные ширины не меняются — это только рендер. Множители
+ * нужны полосам глубины и берега: они считаются от полуширины на сэмпле.
+ */
+export interface RibbonOrganic {
+  edges: RibbonEdges;
+  /** Множитель полуширины левого берега на каждом сэмпле. */
+  left: number[];
+  /** Множитель полуширины правого берега на каждом сэмпле. */
+  right: number[];
 }
 
 /** Участок одинакового цвета; границы — дробные индексы сэмплов. */
@@ -38,7 +53,10 @@ export interface RibbonTransition {
 /** Готовая раскладка ленты для рисования. */
 export interface RibbonLayout {
   flat: RibbonFlat;
+  /** Точные кромки: геометрия, направляющие и попадание. */
   edges: RibbonEdges;
+  /** Живые кромки: ими рисуется лента. */
+  organic: RibbonOrganic;
   runs: RibbonRun[];
   transitions: RibbonTransition[];
 }
@@ -100,6 +118,7 @@ export class MapRibbonService {
     const result: RibbonLayout = {
       flat,
       edges,
+      organic: this.organicEdges(flat, line, edges),
       runs: this.cutTransitions(runs, flat, line.colorBlend ?? 16, transitions),
       transitions,
     };
@@ -206,28 +225,9 @@ export class MapRibbonService {
   ribbonEdges(points: MapPoint[], widths: number[]): RibbonEdges {
     const left: MapPoint[] = [];
     const right: MapPoint[] = [];
-    const last = points.length - 1;
     points.forEach((point, index) => {
       const halfWidth = Math.max(1, widths[index] ?? 1) / 2;
-      let offset: MapPoint;
-      if (index === 0) {
-        offset = this.segmentNormal(point, points[1] ?? point);
-      } else if (index === last) {
-        offset = this.segmentNormal(points[index - 1], point);
-      } else {
-        const before = this.segmentNormal(points[index - 1], point);
-        const after = this.segmentNormal(point, points[index + 1]);
-        const sum: MapPoint = [before[0] + after[0], before[1] + after[1]];
-        const length = Math.hypot(sum[0], sum[1]);
-        if (length < 1e-6) {
-          offset = after;
-        } else {
-          const miter: MapPoint = [sum[0] / length, sum[1] / length];
-          const dot = miter[0] * after[0] + miter[1] * after[1];
-          const scale = dot > 0.2 ? Math.min(2.5, 1 / dot) : 1;
-          offset = [miter[0] * scale, miter[1] * scale];
-        }
-      }
+      const offset = this.edgeOffset(points, index);
       left.push([point[0] + offset[0] * halfWidth, point[1] + offset[1] * halfWidth]);
       right.push([point[0] - offset[0] * halfWidth, point[1] - offset[1] * halfWidth]);
     });
@@ -236,9 +236,81 @@ export class MapRibbonService {
   }
 
   /**
-   * Полоса между двумя долями ширины: -1 — левый берег, 1 — правый.
+   * Живые кромки: ширина гуляет по длине, берега отступают по-разному.
+   *
+   * Шум детерминирован id ленты, поэтому раскладка кэшируется и панорама не
+   * пересчитывает её каждый кадр. У концов амплитуда гаснет: срез русла на
+   * краю карты остаётся ровным.
    */
-  ribbonBand(flat: RibbonFlat, fromRatio: number, toRatio: number): MapPoint[] {
+  private organicEdges(flat: RibbonFlat, line: MapLine, edges: RibbonEdges): RibbonOrganic {
+    const seed = (line.id * 2654435761) >>> 0;
+    const total = Math.max(1, flat.totalLength);
+    const fade = Math.min(total * MAP_LINE_NATURAL.endFade, MAP_LINE_NATURAL.endFadeMax);
+    const left: MapPoint[] = [];
+    const right: MapPoint[] = [];
+    const leftScales: number[] = [];
+    const rightScales: number[] = [];
+    flat.points.forEach((point, index) => {
+      const distance = flat.lengths[index] ?? 0;
+      const envelope = Math.min(this.smoothStep(0, fade, distance), 1 - this.smoothStep(total - fade, total, distance));
+      const widthNoise = this.valueNoise(seed, distance / MAP_LINE_NATURAL.wavelength) - 0.5;
+      const edgeNoise = this.valueNoise(seed + 17, distance / MAP_LINE_NATURAL.edgeWavelength) - 0.5;
+      const widthScale = 1 + envelope * widthNoise * 2 * MAP_LINE_NATURAL.widthAmplitude;
+      const tilt = envelope * edgeNoise * 2 * MAP_LINE_NATURAL.asymmetry;
+      const leftScale = this.clampScale(widthScale + tilt);
+      const rightScale = this.clampScale(widthScale - tilt);
+      const halfWidth = Math.max(1, flat.widths[index] ?? 1) / 2;
+      const offset = this.edgeOffset(flat.points, index);
+      leftScales.push(leftScale);
+      rightScales.push(rightScale);
+      left.push([point[0] + offset[0] * halfWidth * leftScale, point[1] + offset[1] * halfWidth * leftScale]);
+      right.push([point[0] - offset[0] * halfWidth * rightScale, point[1] - offset[1] * halfWidth * rightScale]);
+    });
+
+    // Точные кромки нужны на нулевой амплитуде: возвращаем их, чтобы концы
+    // русла не сдвигались относительно геометрии.
+    edges.left.forEach((edge, index) => {
+      if (leftScales[index] === 1 && rightScales[index] === 1) {
+        left[index] = edge;
+        right[index] = edges.right[index];
+      }
+    });
+
+    return { edges: { left, right }, left: leftScales, right: rightScales };
+  }
+
+  /** Смещение кромки на сэмпле: митра с ограничением, чтобы не было игл. */
+  private edgeOffset(points: MapPoint[], index: number): MapPoint {
+    const point = points[index];
+    const last = points.length - 1;
+    if (points.length < 2) return [0, 0];
+    if (index === 0) return this.segmentNormal(point, points[1] ?? point);
+    if (index === last) return this.segmentNormal(points[index - 1], point);
+
+    const before = this.segmentNormal(points[index - 1], point);
+    const after = this.segmentNormal(point, points[index + 1]);
+    const sum: MapPoint = [before[0] + after[0], before[1] + after[1]];
+    const length = Math.hypot(sum[0], sum[1]);
+    if (length < 1e-6) return after;
+    const miter: MapPoint = [sum[0] / length, sum[1] / length];
+    const dot = miter[0] * after[0] + miter[1] * after[1];
+    const scale = dot > 0.2 ? Math.min(2.5, 1 / dot) : 1;
+
+    return [miter[0] * scale, miter[1] * scale];
+  }
+
+  /** Водоток: явный флаг декора, иначе старая эвристика по проходимости. */
+  isWater(line: MapLine): boolean {
+    return line.decor?.water ?? line.speed <= MAP_LINE_WATER_MAX_SPEED;
+  }
+
+  /**
+   * Полоса между двумя долями ширины: -1 — левый берег, 1 — правый.
+   *
+   * С живыми кромками полоса следует их ширине: берег и мелководье не должны
+   * выглядеть ровной окантовкой.
+   */
+  ribbonBand(flat: RibbonFlat, fromRatio: number, toRatio: number, organic?: RibbonOrganic): MapPoint[] {
     if (flat.points.length < 2) return [];
 
     const first: MapPoint[] = [];
@@ -247,11 +319,49 @@ export class MapRibbonService {
       const tangent = flat.tangents[index] ?? [1, 0];
       const normal: MapPoint = [-tangent[1], tangent[0]];
       const halfWidth = Math.max(1, flat.widths[index] ?? 1) / 2;
-      first.push([point[0] + normal[0] * fromRatio * halfWidth, point[1] + normal[1] * fromRatio * halfWidth]);
-      second.push([point[0] + normal[0] * toRatio * halfWidth, point[1] + normal[1] * toRatio * halfWidth]);
+      const fromScale = organic ? this.sideScale(organic, index, fromRatio) : 1;
+      const toScale = organic ? this.sideScale(organic, index, toRatio) : 1;
+      first.push([
+        point[0] + normal[0] * fromRatio * halfWidth * fromScale,
+        point[1] + normal[1] * fromRatio * halfWidth * fromScale,
+      ]);
+      second.push([
+        point[0] + normal[0] * toRatio * halfWidth * toScale,
+        point[1] + normal[1] * toRatio * halfWidth * toScale,
+      ]);
     });
 
     return [...first, ...second.reverse()];
+  }
+
+  /** Множитель ширины для доли: отрицательная доля — левый берег. */
+  private sideScale(organic: RibbonOrganic, index: number, ratio: number): number {
+    if (ratio < 0) return organic.left[index] ?? 1;
+
+    return organic.right[index] ?? 1;
+  }
+
+  /** Плавный шум 0..1 по позиции: узлы через единицу, между ними — сглаживание. */
+  private valueNoise(seed: number, position: number): number {
+    const index = Math.floor(position);
+    const t = position - index;
+    const start = this.hash01(seed, index);
+    const end = this.hash01(seed, index + 1);
+    const smooth = t * t * (3 - 2 * t);
+
+    return start + (end - start) * smooth;
+  }
+
+  /** Детерминированное число 0..1 по зерну и индексу узла. */
+  private hash01(seed: number, index: number): number {
+    let value = (seed ^ Math.imul(index + 1, 374761393)) >>> 0;
+    value = Math.imul(value ^ (value >>> 13), 1274126177) >>> 0;
+
+    return ((value ^ (value >>> 16)) >>> 0) / 4294967296;
+  }
+
+  private clampScale(value: number): number {
+    return Math.max(MAP_LINE_NATURAL.minScale, Math.min(MAP_LINE_NATURAL.maxScale, value));
   }
 
   /** Затемняет цвет на долю `ratio`, 0–1. */

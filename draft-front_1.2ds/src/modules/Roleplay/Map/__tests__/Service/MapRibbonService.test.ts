@@ -278,4 +278,56 @@ describe('MapRibbonService', () => {
     expect(service.flowParticles(source, layout)).toEqual([]);
     expect(service.flowGlints([], layout.flat, 0, 40, 1)).toEqual([]);
   });
+
+  it('гуляет шириной по длине и оставляет концы русла на геометрии', () => {
+    const layout = service.layout(line({ id: 9 }), 16);
+    const last = layout.flat.points.length - 1;
+    const baseMid = Math.hypot(
+      layout.edges.left[0][0] - layout.edges.right[0][0],
+      layout.edges.left[0][1] - layout.edges.right[0][1],
+    );
+    const liveMid = Math.hypot(
+      layout.organic.edges.left[0][0] - layout.organic.edges.right[0][0],
+      layout.organic.edges.left[0][1] - layout.organic.edges.right[0][1],
+    );
+
+    expect(liveMid).toBeCloseTo(baseMid, 6);
+    expect(layout.organic.edges.left[last]).toEqual(layout.edges.left[last]);
+    expect(layout.organic.edges.right[last]).toEqual(layout.edges.right[last]);
+
+    const deviations = layout.organic.left.map((scale, index) => Math.abs(scale - layout.organic.right[index]));
+    expect(Math.max(...deviations)).toBeGreaterThan(0.01);
+    for (const scale of [...layout.organic.left, ...layout.organic.right]) {
+      expect(scale).toBeGreaterThanOrEqual(0.64);
+      expect(scale).toBeLessThanOrEqual(1.36);
+    }
+  });
+
+  it('строит живую кромку детерминированно, но по-разному для разных лент', () => {
+    const first = service.layout(line({ id: 5 }), 8).organic;
+    const second = new MapRibbonService(new MapGeometryService()).layout(line({ id: 5 }), 8).organic;
+    const other = service.layout(line({ id: 6 }), 8).organic;
+
+    expect(second).toEqual(first);
+    expect(other).not.toEqual(first);
+  });
+
+  it('следит за живой шириной в полосах глубины и берега', () => {
+    const layout = service.layout(line({ id: 12 }), 8);
+    const exact = service.ribbonBand(layout.flat, -0.5, 0.5);
+    const live = service.ribbonBand(layout.flat, -0.5, 0.5, layout.organic);
+
+    expect(live).toHaveLength(exact.length);
+    expect(live).not.toEqual(exact);
+    for (const point of live) {
+      expect(Number.isFinite(point[0]) && Number.isFinite(point[1])).toBe(true);
+    }
+  });
+
+  it('отличает воду от дороги по декору и проходимости', () => {
+    expect(service.isWater(line({ speed: 400 }))).toBe(true);
+    expect(service.isWater(line({ speed: 7000 }))).toBe(false);
+    expect(service.isWater(line({ speed: 7000, decor: { water: true } }))).toBe(true);
+    expect(service.isWater(line({ speed: 400, decor: { water: false } }))).toBe(false);
+  });
 });

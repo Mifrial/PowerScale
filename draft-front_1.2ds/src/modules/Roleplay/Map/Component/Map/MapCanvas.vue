@@ -30,7 +30,6 @@ import {
   placeLodOf,
   placeSymbolWidth,
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_PLACE_SYMBOL';
-import { MAP_LINE_DEPTH } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_DEPTH';
 import { mapSymbolSizeOf } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
 import { MAP_RECOGNITION } from '@/modules/Roleplay/Map/Constant/Map/MAP_RECOGNITION';
 import {
@@ -38,6 +37,7 @@ import {
   mapDecorService,
   mapGeometryService,
   mapGroundPainter,
+  mapLinePainter,
   mapRenderService,
   mapRibbonService,
   mapNodeIconService,
@@ -800,13 +800,21 @@ function paintScene(context: CanvasRenderingContext2D, width: number, height: nu
   // вырезают деревья из декора поверхности.
   const objectEntries = collectAreaEntries('object', rect, margin);
   drawAreaEntries(context, collectAreaEntries('surface', rect, margin));
-  drawLineBodies(context);
-  // Декор ложится поверх лент: крона у берега свисает над водой и дорогой,
-  // а не обрезается их краем. Объекты рисуются позже и перекрывают декор.
+  // Земля лежит под лентами, тени и кроны — поверх: лес свисает над водой,
+  // а мокрый берег и обочина не перекрываются фактурой грунта.
   const hasSurfaceDecor = sortedAreas('surface').some((area) => area.decor?.set);
-  drawDecor(context, 'surface', width, height, dpr, hasSurfaceDecor ? decorBlockers(objectEntries) : []);
+  const surfacePasses = drawDecor(
+    context,
+    'surface',
+    width,
+    height,
+    dpr,
+    hasSurfaceDecor ? decorBlockers(objectEntries) : [],
+  );
+  drawLineBodies(context);
+  drawTreePasses(context, surfacePasses);
   drawAreaEntries(context, objectEntries);
-  drawDecor(context, 'object', width, height, dpr, []);
+  drawTreePasses(context, drawDecor(context, 'object', width, height, dpr, []));
   // Штампы поверх областей и декора: город закрывает деревья под стеной,
   // а роща у подножия горы — её склон. Порядок внутри painter'а — по Y.
   mapSymbolPainter.paint(context, renderMap?.symbols ?? [], {
@@ -1221,9 +1229,9 @@ function drawDecor(
   height: number,
   dpr: number,
   blockers: DecorBlocker[],
-): void {
+): MapSeedPass[] {
   const map = rawMap();
-  if (!map) return;
+  if (!map) return [];
 
   // Грунт и символы идут общей парой: у каждой области земля лежит под её
   // собственным декором, поэтому порядок наложения областей не ломается.
@@ -1341,12 +1349,12 @@ function drawDecor(
 
     if (item.ground !== null || item.drawing !== null) items.push(item);
   }
-  if (items.length === 0 && seedings.length === 0) return;
+  if (items.length === 0 && seedings.length === 0) return [];
 
   const decor = resizeLayer(decorCanvas, width, height, dpr);
   decorCanvas = decor;
   const target = decor.getContext('2d');
-  if (!target) return;
+  if (!target) return [];
 
   target.setTransform(dpr, 0, 0, dpr, 0, 0);
   target.clearRect(0, 0, width, height);
@@ -1405,25 +1413,30 @@ function drawDecor(
 
   target.restore();
   if (layer === 'surface') {
-    // Ленты рисуются до декора: земля не должна затягивать русло и дорогу.
+    // Ленты рисуются поверх земли; из слоя убираем их русла, чтобы фактура
+    // грунта не просвечивала сквозь полупрозрачную заливку.
     eraseRibbons(target, blockers);
     eraseDecorMask(target, blockers);
-  }
-
-  // Тени — после маски: дом не должен резать мягкую тень по своему контуру.
-  // Кроны идут следом, поэтому тень лежит на земле, а не на дальней кроне.
-  if (passes.length > 0) {
-    target.save();
-    target.translate(view().offsetX, view().offsetY);
-    target.scale(view().scale, view().scale);
-    for (const pass of passes) pass.shadows(target);
-    for (const pass of passes) pass.trees(target);
-    target.restore();
   }
 
   context.save();
   context.setTransform(1, 0, 0, 1, 0, 0);
   context.drawImage(decor, 0, 0);
+  context.restore();
+
+  // Тени и кроны — отдельным проходом поверх лент: лес свисает над руслом и
+  // дорогой, а не обрезается их краем. Дом не режет мягкую тень по контуру.
+  return passes;
+}
+
+/** Тени и кроны подготовленного засева поверх лент. */
+function drawTreePasses(context: CanvasRenderingContext2D, passes: MapSeedPass[]): void {
+  if (passes.length === 0) return;
+  context.save();
+  context.translate(view().offsetX, view().offsetY);
+  context.scale(view().scale, view().scale);
+  for (const pass of passes) pass.shadows(context);
+  for (const pass of passes) pass.trees(context);
   context.restore();
 }
 
@@ -1445,7 +1458,10 @@ function decorBlockers(objectEntries: RenderEntry[]): DecorBlocker[] {
   const blockers: DecorBlocker[] = [];
   for (const line of sortedLines()) {
     if (line.id === liveLineId()) continue;
-    const band = mapRibbonService.ribbonBand(mapRibbonService.layout(line).flat, -1, 1);
+    // Декор вырезается по живой кромке заливки: иначе трава выглядывает на
+    // расширениях и на поворотах, где митра шире полосы.
+    const edges = mapRibbonService.layout(line).organic.edges;
+    const band = [...edges.left, ...[...edges.right].reverse()];
     if (band.length >= 3) blockers.push(makeBlocker(band, false));
   }
   for (const entry of objectEntries) blockers.push(entry.blocker);
@@ -1512,22 +1528,14 @@ function eraseBlockers(context: CanvasRenderingContext2D, mask: DecorBlocker[]):
 function drawLineBodies(context: CanvasRenderingContext2D): void {
   const map = rawMap();
   if (!map || !rawVariant()) return;
-  for (const line of sortedLines()) {
+  mapLinePainter.paint(context, {
+    lines: sortedLines(),
+    mapOpacity: map.fillOpacity,
+    scale: view().scale,
     // Объект под перетаскиванием живёт в динамическом слое: статичный слой
     // собран без него, иначе на карте остался бы старый след.
-    if (line.id === liveLineId()) continue;
-    const layout = mapRibbonService.layout(line);
-    const fillOpacity = mapRenderService.lineFillOpacity(line, map.fillOpacity);
-    drawLineFill(context, line, layout, map.fillOpacity);
-    drawLineDepth(
-      context,
-      layout,
-      mapRenderService.lineDepth(line),
-      mapRenderService.lineDepthWidth(line),
-      fillOpacity,
-    );
-    drawLineEdges(context, layout);
-  }
+    skipId: liveLineId(),
+  });
 }
 
 /** Лента под перетаскиванием: пересобирается каждый кадр, но она одна. */
@@ -1537,11 +1545,7 @@ function drawLiveLine(context: CanvasRenderingContext2D): void {
   if (id === null || map === null) return;
   const line = map.lines.find((candidate) => candidate.id === id && candidate.isPresent);
   if (!line) return;
-  const layout = mapRibbonService.layout(line);
-  const fillOpacity = mapRenderService.lineFillOpacity(line, map.fillOpacity);
-  drawLineFill(context, line, layout, map.fillOpacity);
-  drawLineDepth(context, layout, mapRenderService.lineDepth(line), mapRenderService.lineDepthWidth(line), fillOpacity);
-  drawLineEdges(context, layout);
+  mapLinePainter.paintOne(context, line, { mapOpacity: map.fillOpacity, scale: view().scale });
 }
 
 /** Область под перетаскиванием: путь меняется каждый кадр, но она одна. */
@@ -1691,128 +1695,6 @@ function drawMarquee(context: CanvasRenderingContext2D): void {
   context.restore();
 }
 
-/** Заливка непрерывных участков цвета и градиентных переходов. */
-function drawLineFill(
-  context: CanvasRenderingContext2D,
-  line: MapLine,
-  layout: RibbonLayout,
-  mapOpacity: number,
-): void {
-  context.globalAlpha = mapRenderService.lineFillOpacity(line, mapOpacity) / 100;
-  for (const run of layout.runs) {
-    fillRibbonRange(context, layout, run.from, run.to, run.color);
-  }
-  for (const transition of layout.transitions) {
-    fillRibbonTransition(context, layout, transition);
-  }
-  context.globalAlpha = 1;
-}
-
-/** Профиль русла: затемнение к центру и мелководье у берегов. */
-function drawLineDepth(
-  context: CanvasRenderingContext2D,
-  layout: RibbonLayout,
-  depth: number,
-  depthWidth: number,
-  fillOpacity: number,
-): void {
-  if (depth <= 0 || fillOpacity <= 0) return;
-  const widthSum = layout.flat.widths.reduce((sum, width) => sum + width, 0);
-  if (widthSum / Math.max(1, layout.flat.widths.length) < MAP_LINE_DEPTH.minWidth) return;
-  // При почти прозрачной заливке профиль гаснет вместе с ней, но на обычных
-  // 20–100 % работает в полную силу, иначе глубина теряется.
-  const strength = (depth / MAP_LINE_DEPTH.max) * Math.min(1, fillOpacity / 20);
-  const widthRatio = Math.min(1, depthWidth / MAP_LINE_DEPTH.max);
-
-  context.save();
-  context.globalCompositeOperation = 'multiply';
-  for (const band of MAP_LINE_DEPTH.centerBands) {
-    const edge = widthRatio * band.factor;
-    fillRibbonBand(context, layout, { from: -edge, to: edge }, MAP_LINE_DEPTH.centerColor, band.alpha * strength);
-  }
-
-  if (widthRatio < 1) {
-    context.globalCompositeOperation = 'screen';
-    for (const side of [-1, 1] as const) {
-      fillRibbonBand(
-        context,
-        layout,
-        { from: side * 1, to: side * widthRatio },
-        MAP_LINE_DEPTH.shallowColor,
-        MAP_LINE_DEPTH.shallowAlpha * strength,
-      );
-      const inner = Math.max(widthRatio, MAP_LINE_DEPTH.shallowInnerRatio);
-      if (inner > widthRatio + 0.01) {
-        fillRibbonBand(
-          context,
-          layout,
-          { from: side * 1, to: side * inner },
-          MAP_LINE_DEPTH.shallowColor,
-          MAP_LINE_DEPTH.shallowInnerAlpha * strength,
-        );
-      }
-    }
-  }
-  context.restore();
-  context.globalAlpha = 1;
-}
-
-function fillRibbonBand(
-  context: CanvasRenderingContext2D,
-  layout: RibbonLayout,
-  band: { from: number; to: number },
-  color: string,
-  alpha: number,
-): void {
-  const points = mapRibbonService.ribbonBand(layout.flat, band.from, band.to);
-  if (points.length < 3) return;
-  tracePolygon(context, points);
-  context.fillStyle = color;
-  context.globalAlpha = Math.max(0, Math.min(1, alpha));
-  context.fill();
-  context.globalAlpha = 1;
-}
-
-function fillRibbonRange(
-  context: CanvasRenderingContext2D,
-  layout: RibbonLayout,
-  from: number,
-  to: number,
-  fill: string | CanvasGradient,
-): void {
-  traceRibbonRange(context, layout.edges, from, to);
-  context.fillStyle = fill;
-  context.fill();
-}
-
-function fillRibbonTransition(
-  context: CanvasRenderingContext2D,
-  layout: RibbonLayout,
-  transition: { from: number; to: number; fromColor: string; toColor: string },
-): void {
-  const gradient = transitionGradient(context, layout, transition);
-  if (!gradient) return;
-  fillRibbonRange(context, layout, transition.from, transition.to, gradient);
-}
-
-function transitionGradient(
-  context: CanvasRenderingContext2D,
-  layout: RibbonLayout,
-  transition: { from: number; to: number; fromColor: string; toColor: string },
-  shadeRatio = 0,
-): CanvasGradient | null {
-  const start = mapRibbonService.centerPoint(layout.flat, transition.from);
-  const end = mapRibbonService.centerPoint(layout.flat, transition.to);
-  if (Math.hypot(end[0] - start[0], end[1] - start[1]) < 1e-6) return null;
-  const gradient = context.createLinearGradient(start[0], start[1], end[0], end[1]);
-  const from = shadeRatio > 0 ? mapRibbonService.shade(transition.fromColor, shadeRatio) : transition.fromColor;
-  const to = shadeRatio > 0 ? mapRibbonService.shade(transition.toColor, shadeRatio) : transition.toColor;
-  gradient.addColorStop(0, from);
-  gradient.addColorStop(1, to);
-
-  return gradient;
-}
-
 /** Контур ленты: левый край вперёд, правый назад. */
 function traceRibbonRange(context: CanvasRenderingContext2D, edges: RibbonEdges, from: number, to: number): void {
   const left = sliceEdge(edges.left, from, to);
@@ -1865,7 +1747,7 @@ function drawLineFlow(context: CanvasRenderingContext2D, line: MapLine, layout: 
   if (glints.length === 0) return;
 
   context.save();
-  traceRibbonRange(context, layout.edges, 0, layout.flat.points.length - 1);
+  traceRibbonRange(context, layout.organic.edges, 0, layout.flat.points.length - 1);
   context.clip();
   for (const glint of glints) {
     context.fillStyle = glint.color;
@@ -1892,45 +1774,6 @@ function tracePolygon(context: CanvasRenderingContext2D, points: MapPoint[]): vo
     }
   });
   context.closePath();
-}
-
-/** Обводка только берегов; торцевые сечения не рисуются. */
-function drawLineEdges(context: CanvasRenderingContext2D, layout: RibbonLayout): void {
-  context.lineWidth = MAP_CANVAS_CONFIG.lineStrokeWidth / view().scale;
-  context.lineJoin = 'round';
-  context.lineCap = 'round';
-  for (const run of layout.runs) {
-    const color = mapRibbonService.shade(run.color, MAP_LINE_DEPTH.edgeShade);
-    strokeEdgeRange(context, layout.edges.left, run.from, run.to, color);
-    strokeEdgeRange(context, layout.edges.right, run.from, run.to, color);
-  }
-  for (const transition of layout.transitions) {
-    const gradient = transitionGradient(context, layout, transition, MAP_LINE_DEPTH.edgeShade);
-    if (!gradient) continue;
-    strokeEdgeRange(context, layout.edges.left, transition.from, transition.to, gradient);
-    strokeEdgeRange(context, layout.edges.right, transition.from, transition.to, gradient);
-  }
-}
-
-function strokeEdgeRange(
-  context: CanvasRenderingContext2D,
-  edge: MapPoint[],
-  from: number,
-  to: number,
-  color: string | CanvasGradient,
-): void {
-  const points = sliceEdge(edge, from, to);
-  if (points.length < 2) return;
-  context.beginPath();
-  points.forEach((point, index) => {
-    if (index === 0) {
-      context.moveTo(point[0], point[1]);
-    } else {
-      context.lineTo(point[0], point[1]);
-    }
-  });
-  context.strokeStyle = color;
-  context.stroke();
 }
 
 function drawPolyline(context: CanvasRenderingContext2D, points: MapPoint[], color: string, width: number): void {

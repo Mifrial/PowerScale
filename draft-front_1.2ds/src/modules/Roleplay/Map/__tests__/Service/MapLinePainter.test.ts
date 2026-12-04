@@ -1,0 +1,173 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { MapLine } from '@/modules/Roleplay/Map/Dto/MapLine';
+import { MapGeometryService } from '@/modules/Roleplay/Map/Service/MapGeometryService';
+import { MapRibbonService } from '@/modules/Roleplay/Map/Service/MapRibbonService';
+import { MapRenderService } from '@/modules/Roleplay/Map/Service/MapRenderService';
+import { MapLinePainter } from '@/modules/Roleplay/Map/Service/MapLinePainter';
+
+/** Path2D в jsdom нет: заглушка считает, что путь собран. */
+class Path2DStub {
+  moveTo = vi.fn();
+  lineTo = vi.fn();
+  closePath = vi.fn();
+  addPath = vi.fn();
+}
+
+let originalPath2D: typeof Path2D | undefined;
+
+beforeAll(() => {
+  originalPath2D = globalThis.Path2D;
+  Object.defineProperty(globalThis, 'Path2D', {
+    configurable: true,
+    writable: true,
+    value: Path2DStub,
+  });
+});
+
+afterAll(() => {
+  if (originalPath2D) {
+    Object.defineProperty(globalThis, 'Path2D', {
+      configurable: true,
+      writable: true,
+      value: originalPath2D,
+    });
+  }
+});
+
+function line(overrides: Partial<MapLine> = {}): MapLine {
+  return {
+    id: 1,
+    variantId: 1,
+    color: '#3f6f8f',
+    speed: 400,
+    points: [
+      [0, 0],
+      [120, 20],
+      [240, 0],
+    ],
+    widths: [10, 10, 10],
+    handles: [],
+    segments: [],
+    colorBlend: 16,
+    decor: { water: true },
+    label: '',
+    isPresent: true,
+    sortOrder: 0,
+    ...overrides,
+  };
+}
+
+function road(overrides: Partial<MapLine> = {}): MapLine {
+  return line({ color: '#9c7b4a', speed: 7000, decor: { water: false }, ...overrides });
+}
+
+/** Холст-заглушка: считаем заливки и обводки, а не пиксели. */
+function contextStub() {
+  return {
+    save: vi.fn(),
+    restore: vi.fn(),
+    fill: vi.fn(),
+    stroke: vi.fn(),
+    beginPath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    closePath: vi.fn(),
+    clip: vi.fn(),
+    createLinearGradient: () => ({ addColorStop: vi.fn() }),
+    globalAlpha: 1,
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    lineJoin: 'miter',
+    lineCap: 'butt',
+    globalCompositeOperation: 'source-over',
+  };
+}
+
+function painter(): MapLinePainter {
+  return new MapLinePainter(new MapRibbonService(new MapGeometryService()), new MapRenderService());
+}
+
+describe('MapLinePainter', () => {
+  it('заливает однотонные ленты группы одним путём: шва и двойной плотности нет', () => {
+    const context = contextStub();
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [road({ id: 1 }), road({ id: 2, points: [[0, 60], [120, 40], [240, 60]] })],
+      mapOpacity: 55,
+      scale: 1,
+    });
+
+    expect(context.fill).toHaveBeenCalledTimes(1);
+    expect(context.stroke).toHaveBeenCalledTimes(1);
+  });
+
+  it('разные цвета остаются отдельными группами', () => {
+    const context = contextStub();
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [road({ id: 1 }), road({ id: 2, color: '#c5c6c6' })],
+      mapOpacity: 55,
+      scale: 1,
+    });
+
+    expect(context.fill).toHaveBeenCalledTimes(2);
+    expect(context.stroke).toHaveBeenCalledTimes(2);
+  });
+
+  it('у реки есть берег, мелководье и кромка вместо обводки', () => {
+    const context = contextStub();
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [line({ id: 1, decor: { water: true, depth: 50, depthWidth: 88 } })],
+      mapOpacity: 55,
+      scale: 1,
+    });
+
+    // Три ступени берега, заливка, четыре полосы глубины, мелководье и кромка.
+    expect(context.fill).toHaveBeenCalledTimes(10);
+    expect(context.stroke).not.toHaveBeenCalled();
+  });
+
+  it('пропускает ленту под перетаскиванием', () => {
+    const context = contextStub();
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [road({ id: 1 }), road({ id: 2 })],
+      mapOpacity: 55,
+      scale: 1,
+      skipId: 2,
+    });
+
+    expect(context.fill).toHaveBeenCalledTimes(1);
+    expect(context.stroke).toHaveBeenCalledTimes(1);
+  });
+
+  it('рисует перетаскиваемую ленту тем же путём', () => {
+    const context = contextStub();
+    painter().paintOne(context as unknown as CanvasRenderingContext2D, road({ id: 7 }), {
+      mapOpacity: 55,
+      scale: 2,
+    });
+
+    expect(context.fill).toHaveBeenCalledTimes(1);
+    expect(context.stroke).toHaveBeenCalledTimes(1);
+    expect(context.lineWidth).toBeCloseTo(0.5);
+  });
+
+  it('держит сегментные ленты отдельно и с градиентом перехода', () => {
+    const context = contextStub();
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [
+        road({
+          id: 1,
+          segments: [
+            { speed: 7000, color: null },
+            { speed: 1000, color: '#b7a98a' },
+          ],
+        }),
+      ],
+      mapOpacity: 55,
+      scale: 1,
+    });
+
+    // Два участка цвета и переход между ними.
+    expect(context.fill).toHaveBeenCalledTimes(3);
+  });
+});

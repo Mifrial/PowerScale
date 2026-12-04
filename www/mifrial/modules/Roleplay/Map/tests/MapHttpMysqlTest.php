@@ -376,6 +376,7 @@ final class MapHttpMysqlTest extends TestCase
         ];
         $withDecor['lines'][0]['colorBlend'] = 24;
         $withDecor['lines'][0]['decor'] = [
+            'water' => true,
             'fillOpacity' => 80,
             'depth' => 45,
             'depthWidth' => 88,
@@ -403,6 +404,7 @@ final class MapHttpMysqlTest extends TestCase
         self::assertSame(80, $decorSaved['data']['areas'][0]['decor']['jitter']);
         self::assertSame(5, $decorSaved['data']['areas'][0]['decor']['seed']);
         self::assertSame(24, $decorSaved['data']['lines'][0]['colorBlend']);
+        self::assertTrue($decorSaved['data']['lines'][0]['decor']['water']);
         self::assertSame(80, $decorSaved['data']['lines'][0]['decor']['fillOpacity']);
         self::assertSame(45, $decorSaved['data']['lines'][0]['decor']['depth']);
         self::assertSame(88, $decorSaved['data']['lines'][0]['decor']['depthWidth']);

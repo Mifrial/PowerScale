@@ -11,6 +11,7 @@ import {
   MAP_LINE_FLOW_OFF,
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_DECOR';
 import { MAP_LINE_DEPTH } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_DEPTH';
+import { MAP_LINE_WATER_MAX_SPEED } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_WATER';
 import { MAP_LINE_DEFAULT_WIDTH } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_DEFAULT_WIDTH';
 import { MAP_LINE_PRESETS } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_PRESETS';
 import { MAP_LINE_SEGMENT_PRESETS } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_SEGMENT_PRESETS';
@@ -49,6 +50,7 @@ const form = reactive({
   label: '',
   segments: [] as SegmentForm[],
   colorBlend: MAP_LINE_DEFAULT_COLOR_BLEND,
+  water: false,
   depth: 0,
   depthWidth: Number(MAP_LINE_DEPTH.defaultWidth),
   fillOpacityOverride: false,
@@ -93,6 +95,8 @@ watch(open, (value) => {
   form.label = props.line?.label ?? '';
   form.colorBlend = props.line?.colorBlend ?? props.defaults?.colorBlend ?? MAP_LINE_DEFAULT_COLOR_BLEND;
   const decor = props.line?.decor ?? props.defaults?.decor;
+  form.water =
+    decor?.water ?? (props.line ? props.line.speed <= MAP_LINE_WATER_MAX_SPEED : false);
   form.depth = decor?.depth ?? 0;
   form.depthWidth = decor?.depthWidth ?? MAP_LINE_DEPTH.defaultWidth;
   form.fillOpacityOverride = decor?.fillOpacity !== undefined;
@@ -123,6 +127,7 @@ function applyPreset(code: string | null): void {
   form.speed = speedToInput(found.speed);
   form.width = found.width;
   form.colorBlend = found.colorBlend ?? MAP_LINE_DEFAULT_COLOR_BLEND;
+  form.water = found.decor?.water ?? found.speed <= MAP_LINE_WATER_MAX_SPEED;
   form.depth = found.decor?.depth ?? 0;
   form.depthWidth = found.decor?.depthWidth ?? MAP_LINE_DEPTH.defaultWidth;
   Object.assign(form.flow, found.decor?.flow ?? MAP_LINE_FLOW_OFF);
@@ -168,7 +173,7 @@ function submit(): void {
     if (speed !== baseSpeed || color !== null) hasOverrides = true;
     segments.push({ speed, color });
   }
-  const decor: MapLineDecor = {};
+  const decor: MapLineDecor = { water: form.water };
   if (form.fillOpacityOverride) {
     decor.fillOpacity = clampInt(form.fillOpacity, MAP_FILL_OPACITY.min, MAP_FILL_OPACITY.max, props.mapFillOpacity);
   }
@@ -288,7 +293,14 @@ function remove(): void {
         />
 
         <v-divider class="my-4" />
-        <div class="text-body-2 mb-2">Заливка и глубина</div>
+        <v-switch
+          v-model="form.water"
+          label="Водоток: мокрый берег и мелководье"
+          color="primary"
+          density="compact"
+          hide-details
+        />
+        <div class="text-body-2 mb-2 mt-4">Заливка и глубина</div>
         <v-switch
           v-model="form.fillOpacityOverride"
           label="Своя плотность заливки"

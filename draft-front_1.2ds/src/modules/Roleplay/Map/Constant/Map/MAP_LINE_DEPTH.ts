@@ -8,19 +8,13 @@ export const MAP_LINE_DEPTH = {
   minWidthPercent: 20,
   /** Полосы от центра к кромке: доля ширины профиля и альфа на слое. */
   centerBands: [
-    { factor: 1, alpha: 0.025 },
-    { factor: 0.8, alpha: 0.03 },
-    { factor: 0.6, alpha: 0.035 },
-    { factor: 0.4, alpha: 0.04 },
+    { factor: 1, alpha: 0.07 },
+    { factor: 0.8, alpha: 0.06 },
+    { factor: 0.6, alpha: 0.05 },
+    { factor: 0.4, alpha: 0.035 },
   ],
-  /** Мелководье: внешняя полоса и более яркая кромка. */
-  shallowAlpha: 0.05,
-  shallowInnerAlpha: 0.04,
-  shallowInnerRatio: 0.94,
   /** Затемнение через multiply: прохладный серый, а не чёрная плашка. */
-  centerColor: 'rgb(190, 198, 207)',
-  /** Осветление мелководья через screen. */
-  shallowColor: 'rgb(235, 244, 250)',
+  centerColor: 'rgb(70, 110, 128)',
   /** Затемнение контура берега относительно цвета заливки. */
   edgeShade: 0.12,
   /** Ниже этой средней ширины профиль глубины не рисуется. */

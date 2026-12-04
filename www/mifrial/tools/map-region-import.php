@@ -352,7 +352,7 @@ final class MapRegionImport
         $lines = [];
         $lineId = -3000;
         foreach ($rivers as $points) {
-            $lines[] = $this->line($lineId--, $points, $scaleX, $scaleY, '#3F6F8F', 10, 400, ['depth' => 30, 'depthWidth' => 85], 12);
+            $lines[] = $this->line($lineId--, $points, $scaleX, $scaleY, '#3F6F8F', 10, 400, ['water' => true, 'depth' => 30, 'depthWidth' => 85], 12);
         }
         foreach ($roads as $points) {
             $lines[] = $this->line($lineId--, $points, $scaleX, $scaleY, '#9C7B4A', 7, 7000, [], 0);
@@ -371,7 +371,7 @@ final class MapRegionImport
      * @param string $color Цвет.
      * @param int $width Ширина.
      * @param int $speed Проходимость.
-     * @param array<string, int> $decor Декор.
+     * @param array<string, int|bool> $decor Декор.
      * @param int $colorBlend Переход цвета.
      *
      * @return array<string, mixed> Лента.

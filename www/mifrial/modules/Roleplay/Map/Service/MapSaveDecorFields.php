@@ -14,7 +14,7 @@ final class MapSaveDecorFields
     /**
      * Ключи декора ленты.
      */
-    private const LINE_KEYS = ['flow', 'fillOpacity', 'depth', 'depthWidth'];
+    private const LINE_KEYS = ['water', 'flow', 'fillOpacity', 'depth', 'depthWidth'];
 
     /**
      * Ключи декора области.
@@ -50,7 +50,7 @@ final class MapSaveDecorFields
      * @param string $key Ключ.
      * @param string $path Путь.
      *
-     * @return array{flow?: array{enabled: bool, speed: int, density: int, opacity: int,
+     * @return array{water?: bool, flow?: array{enabled: bool, speed: int, density: int, opacity: int,
      *     color: string, direction: int, seed: int}, fillOpacity?: int, depth?: int,
      *     depthWidth?: int} Декор.
      *
@@ -69,6 +69,10 @@ final class MapSaveDecorFields
 
         $this->assertKeys($value, self::LINE_KEYS, $path);
         $decor = $this->lineNumbers($value, $path);
+        if (array_key_exists('water', $value)) {
+            $decor['water'] = $this->fields->boolValue($value, 'water', $path . '.water');
+        }
+
         $flow = $value['flow'] ?? null;
         if ($flow === null) {
             return $decor;

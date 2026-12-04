@@ -15,7 +15,7 @@ final class MapDecorValues
     /**
      * Ключи декора ленты.
      */
-    private const LINE_KEYS = ['flow', 'fillOpacity', 'depth', 'depthWidth'];
+    private const LINE_KEYS = ['water', 'flow', 'fillOpacity', 'depth', 'depthWidth'];
 
     /**
      * Ключи декора области.
@@ -48,6 +48,15 @@ final class MapDecorValues
 
         self::assertKeys($value, self::LINE_KEYS, 'Map line decor has an unknown key');
         $decor = self::lineNumbers($value);
+        if (array_key_exists('water', $value)) {
+            $water = $value['water'];
+            if (!is_bool($water)) {
+                throw new MapInvalidException('Map line water flag is invalid');
+            }
+
+            $decor['water'] = $water;
+        }
+
         $flow = $value['flow'] ?? null;
         if ($flow === null) {
             return $decor;
