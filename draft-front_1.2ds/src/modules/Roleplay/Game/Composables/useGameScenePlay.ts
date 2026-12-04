@@ -939,8 +939,14 @@ export function useGameScenePlay(
       maxStep: routeMaxStep(piece, capabilities),
       levelCost: routeLevelCost(capabilities),
     });
-    movementPlan.value = { plan: saved.pending.plan, reason: null };
-    movementPending.value = { ...saved.pending, pieceVersion: piece.version };
+    // План пересобираем, а не берём из сессии: он мог быть построен старой
+    // версией планировщика или по прежней геометрии сцены, и тогда шаги в баре
+    // не совпадают с маршрутом. Если пересобрать нечем (нет хода), остаётся
+    // сохранённый остаток — он нужен для продолжения в следующий ход.
+    refreshMovementPlan(piece, capabilities);
+    const plan = movementPlan.value?.plan ?? saved.pending.plan;
+    movementPlan.value = { plan, reason: null };
+    movementPending.value = { ...saved.pending, plan, pieceVersion: piece.version };
   }
 
   /** Русское окончание для числа ходов. */
