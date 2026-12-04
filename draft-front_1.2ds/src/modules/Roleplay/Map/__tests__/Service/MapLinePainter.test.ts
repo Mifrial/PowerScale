@@ -159,6 +159,17 @@ describe('MapLinePainter', () => {
     expect(near.fill.mock.calls.length).toBeGreaterThan(far.fill.mock.calls.length);
   });
 
+  it('обрезает детали воды контуром русла: светлая кромка не выходит на берег', () => {
+    const context = contextStub();
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [line({ id: 1, decor: { water: true, depth: 50, depthWidth: 88 } })],
+      mapOpacity: 55,
+      scale: 9,
+    });
+
+    expect(context.clip).toHaveBeenCalled();
+  });
+
   it('пропускает ленту под перетаскиванием', () => {
     const context = contextStub();
     painter().paint(context as unknown as CanvasRenderingContext2D, {

@@ -60,6 +60,13 @@ export class MapWaterPainter {
 
   /** Всё, что лежит поверх заливки и профиля глубины. */
   paint(context: CanvasRenderingContext2D, ribbons: WaterRibbon[], strength: number, scale: number): void {
+    context.save();
+    // Детали профиля лежат только внутри русла. Без обрезки сглаживание
+    // ступеней выносит светлую кромку на берег: вдоль реки появляется вторая,
+    // «плывущая» граница.
+    this.traceWaterPath(context, ribbons);
+    context.clip();
+
     const shallow = MAP_LINE_WATER.shallow;
     this.paintRamp(context, ribbons, shallow, shallow.color, strength);
 
@@ -71,6 +78,7 @@ export class MapWaterPainter {
     this.paintRamp(context, ribbons, waterline, waterline.color, strength);
 
     this.paintRipples(context, ribbons, strength, scale);
+    context.restore();
   }
 
   /**
@@ -109,7 +117,7 @@ export class MapWaterPainter {
   /**
    * Крупные мягкие пятна тона вдоль русла.
    *
-   * Они обрезаны контуром заливки и потому не выходят на берег. Без пятен
+   * Пятна лежат под общей обрезкой русла и потому не выходят на берег. Без них
    * поперечный профиль выглядит слишком правильным: вода как залитая лента.
    */
   private paintMottle(
@@ -123,9 +131,6 @@ export class MapWaterPainter {
     const fade = this.smoothStep(config.minScreenWidth, config.fullScreenWidth, screenWidth);
     if (fade <= 0) return;
 
-    context.save();
-    this.traceWaterPath(context, ribbons);
-    context.clip();
     for (const ribbon of ribbons) {
       for (const mottle of this.mottlesOf(ribbon)) {
         const alpha = Math.max(0, Math.min(1, mottle.alpha * fade * strength));
@@ -141,7 +146,6 @@ export class MapWaterPainter {
         context.restore();
       }
     }
-    context.restore();
   }
 
   /** Тень только на стороне, откуда падает свет: она ложится на воду. */

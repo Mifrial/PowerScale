@@ -308,10 +308,13 @@ export class MapRibbonService {
   }
 
   /**
-   * Полоса между двумя долями ширины: -1 — левый берег, 1 — правый.
+   * Полоса между двумя долями ширины: -1 и 1 — кромки русла.
    *
-   * С живыми кромками полоса следует их ширине: берег и мелководье не должны
-   * выглядеть ровной окантовкой.
+   * Смещение берётся тем же `edgeOffset`, что и у заливки: тогда при доле ±1
+   * полоса совпадает с живой кромкой точка в точку, и профиль воды не уезжает
+   * с берега на изгибах. Раньше здесь стояла касательная сэмпла, а стороны
+   * шума ширины были перепутаны: светлая кромка выходила за берег и вдоль
+   * реки «плавала» вторая граница.
    */
   ribbonBand(flat: RibbonFlat, fromRatio: number, toRatio: number, organic?: RibbonOrganic): MapPoint[] {
     if (flat.points.length < 2) return [];
@@ -319,29 +322,34 @@ export class MapRibbonService {
     const first: MapPoint[] = [];
     const second: MapPoint[] = [];
     flat.points.forEach((point, index) => {
-      const tangent = flat.tangents[index] ?? [1, 0];
-      const normal: MapPoint = [-tangent[1], tangent[0]];
+      const offset = this.edgeOffset(flat.points, index);
       const halfWidth = Math.max(1, flat.widths[index] ?? 1) / 2;
       const fromScale = organic ? this.sideScale(organic, index, fromRatio) : 1;
       const toScale = organic ? this.sideScale(organic, index, toRatio) : 1;
       first.push([
-        point[0] + normal[0] * fromRatio * halfWidth * fromScale,
-        point[1] + normal[1] * fromRatio * halfWidth * fromScale,
+        point[0] + offset[0] * fromRatio * halfWidth * fromScale,
+        point[1] + offset[1] * fromRatio * halfWidth * fromScale,
       ]);
       second.push([
-        point[0] + normal[0] * toRatio * halfWidth * toScale,
-        point[1] + normal[1] * toRatio * halfWidth * toScale,
+        point[0] + offset[0] * toRatio * halfWidth * toScale,
+        point[1] + offset[1] * toRatio * halfWidth * toScale,
       ]);
     });
 
     return [...first, ...second.reverse()];
   }
 
-  /** Множитель ширины для доли: отрицательная доля — левый берег. */
+  /**
+   * Множитель ширины для доли.
+   *
+   * Положительная доля идёт по той же нормали, что и `organic.left`, поэтому
+   * берёт его масштаб; отрицательная — сторону `organic.right`. Раньше знаки
+   * были перепутаны, и полосы профиля уезжали с берега на величину асимметрии.
+   */
   private sideScale(organic: RibbonOrganic, index: number, ratio: number): number {
-    if (ratio < 0) return organic.left[index] ?? 1;
+    if (ratio < 0) return organic.right[index] ?? 1;
 
-    return organic.right[index] ?? 1;
+    return organic.left[index] ?? 1;
   }
 
   /** Плавный шум 0..1 по позиции: узлы через единицу, между ними — сглаживание. */

@@ -324,6 +324,36 @@ describe('MapRibbonService', () => {
     }
   });
 
+  it('полоса при доле ±1 совпадает с живой кромкой заливки', () => {
+    const layout = service.layout(line({ id: 12 }), 8);
+    const count = layout.flat.points.length;
+    const left = service.ribbonBand(layout.flat, 1, 0, layout.organic).slice(0, count);
+    const right = service.ribbonBand(layout.flat, -1, 0, layout.organic).slice(0, count);
+
+    left.forEach((point, index) => {
+      expect(point[0]).toBeCloseTo(layout.organic.edges.left[index][0], 9);
+      expect(point[1]).toBeCloseTo(layout.organic.edges.left[index][1], 9);
+    });
+    right.forEach((point, index) => {
+      expect(point[0]).toBeCloseTo(layout.organic.edges.right[index][0], 9);
+      expect(point[1]).toBeCloseTo(layout.organic.edges.right[index][1], 9);
+    });
+  });
+
+  it('ступень профиля у кромки отстоит от неё ровно на свою долю', () => {
+    const layout = service.layout(line({ id: 12 }), 8);
+    const count = layout.flat.points.length;
+    const band = service.ribbonBand(layout.flat, 0.98, 0, layout.organic).slice(0, count);
+
+    band.forEach((point, index) => {
+      const center = layout.flat.points[index];
+      const edge = layout.organic.edges.left[index];
+
+      expect(point[0]).toBeCloseTo(center[0] + (edge[0] - center[0]) * 0.98, 9);
+      expect(point[1]).toBeCloseTo(center[1] + (edge[1] - center[1]) * 0.98, 9);
+    });
+  });
+
   it('отличает воду от дороги по декору и проходимости', () => {
     expect(service.isWater(line({ speed: 400 }))).toBe(true);
     expect(service.isWater(line({ speed: 7000 }))).toBe(false);
