@@ -31,6 +31,11 @@ describe('SceneUnits', () => {
     expect(units.formatDecimal({ base: 1, size: -6 })).toBe('0.015625');
   });
 
+  it('shows centimeters on the height scale', () => {
+    expect(units.toCentimeters(units.toIpari(48, 64))).toBe(112);
+    expect(units.toCentimeters(units.toIpari(80, 64))).toBe(187);
+  });
+
   it('round-trips units through ipari', () => {
     for (const value of [0, 1, 16, 24, 32, 100, 2560]) {
       const ipari = units.toIpari(value, 64);

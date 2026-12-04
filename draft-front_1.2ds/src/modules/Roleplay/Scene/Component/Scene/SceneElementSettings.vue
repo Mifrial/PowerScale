@@ -142,6 +142,20 @@ const climbable = computed(() => {
   return spec.walkable && props.element.kind !== 'support';
 });
 
+/** Верхушка в ипари и сантиметрах: единицы — сетка сцены, см — проверка масштаба. */
+const heightIpari = computed(() => sceneUnits.toIpari(props.element.props.height ?? 0, props.resolution));
+const heightText = computed(
+  () => `${sceneUnits.formatDecimal(heightIpari.value)} ипари ≈ ${sceneUnits.toCentimeters(heightIpari.value)} см`,
+);
+const climbHint = computed(
+  () => `Верхушка на высоте ${heightText.value}; подъём доступен, если высота не больше порога.`,
+);
+const obstacleHeightHint = computed(() =>
+  isFurniture.value
+    ? `Верхняя поверхность предмета: ${heightText.value}.`
+    : `Толщину задаёт протяжка; высота — вертикальный размер, не толщина. ${heightText.value}.`,
+);
+
 /** Пол из досок или плитки: у него есть потолок. */
 const isFloorElement = computed(
   () => props.element.kind === 'terrain' && ['wood', 'tile'].includes(props.element.props.kind ?? ''),
@@ -1090,7 +1104,7 @@ function onAssetCleared(publicId: string | null): void {
         :model-value="climbable"
         label="Можно встать сверху"
         density="compact"
-        :hint="`Верхушка на высоте ${props.element.props.height ?? 0} единиц; подъём доступен, если высота не больше порога.`"
+        :hint="climbHint"
         persistent-hint
         @update:model-value="(value) => patchFlag('climbable', value)"
       />
@@ -1109,7 +1123,7 @@ function onAssetCleared(publicId: string | null): void {
         :model-value="props.element.props.height ?? 0"
         :resolution="props.resolution"
         label="Высота, ипари"
-        hint="Толщину задаёт протяжка; высота — вертикальный размер, не толщина."
+        :hint="obstacleHeightHint"
         :min="0"
         :max="100000"
         @update:model-value="(value) => patch({ height: value })"

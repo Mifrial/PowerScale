@@ -53,6 +53,11 @@ export class SceneUnits {
     return this.format(this.toIpari(units, resolution));
   }
 
+  /** Сантиметры по масштабу роста: 1 ипари = 1,5 м. */
+  toCentimeters(value: DimensionalNumberValue): number {
+    return Math.floor(value.base * 2 ** value.size * 150);
+  }
+
   /** Разбор `40` или `{1|-1}`. */
   parse(text: string): DimensionalNumberValue | null {
     const normalized = text.trim();

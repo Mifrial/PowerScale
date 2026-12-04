@@ -37,18 +37,19 @@ export interface SceneFurnitureOption {
 /**
  * Набор мебели для дома.
  *
- * Высота — не украшение: до `SCENE_NAVIGATION.climbIpari` на предмет можно
- * забраться, поэтому стол, кровать и лавка дают верхний уровень навигации.
- * Шкаф, полка и камин выше порога и остаются препятствиями. Скорость по верху
- * различается: по мягкой мебели идти медленнее, чем по полу, иначе A* срезает
- * маршрут через диван и кресло вместо обхода.
+ * Высота — это поверхность, на которую встают: сиденье, матрас, столешница.
+ * До `SCENE_NAVIGATION.climbIpari` на предмет можно забраться, поэтому стол,
+ * кровать и лавка дают верхний уровень навигации. Шкаф, полка и камин выше
+ * порога и остаются препятствиями. Скорость по верху различается: по мягкой
+ * мебели идти медленнее, чем по полу, иначе A* срезает маршрут через диван и
+ * кресло вместо обхода.
  */
 export const SCENE_FURNITURE_OPTIONS: readonly SceneFurnitureOption[] = [
   {
     value: 'bed',
     title: 'Кровать',
     icon: 'mdi-bed',
-    height: 48,
+    height: 24,
     navSpeed: 55,
     material: 'dark',
     blocksMovement: true,
@@ -58,7 +59,7 @@ export const SCENE_FURNITURE_OPTIONS: readonly SceneFurnitureOption[] = [
     value: 'table',
     title: 'Стол',
     icon: 'mdi-table-furniture',
-    height: 51,
+    height: 32,
     navSpeed: 55,
     material: 'wood',
     blocksMovement: true,
@@ -68,7 +69,7 @@ export const SCENE_FURNITURE_OPTIONS: readonly SceneFurnitureOption[] = [
     value: 'desk',
     title: 'Письменный стол',
     icon: 'mdi-desk',
-    height: 58,
+    height: 32,
     navSpeed: 55,
     material: 'wood',
     blocksMovement: true,
@@ -78,7 +79,7 @@ export const SCENE_FURNITURE_OPTIONS: readonly SceneFurnitureOption[] = [
     value: 'chair',
     title: 'Стул',
     icon: 'mdi-seat',
-    height: 58,
+    height: 20,
     navSpeed: 45,
     material: 'wood',
     blocksMovement: true,
@@ -88,7 +89,7 @@ export const SCENE_FURNITURE_OPTIONS: readonly SceneFurnitureOption[] = [
     value: 'armchair',
     title: 'Кресло',
     icon: 'mdi-armchair',
-    height: 58,
+    height: 22,
     navSpeed: 30,
     material: 'fabric',
     blocksMovement: true,
@@ -98,7 +99,7 @@ export const SCENE_FURNITURE_OPTIONS: readonly SceneFurnitureOption[] = [
     value: 'sofa',
     title: 'Диван',
     icon: 'mdi-sofa',
-    height: 62,
+    height: 22,
     navSpeed: 30,
     material: 'fabric',
     blocksMovement: true,
@@ -108,7 +109,7 @@ export const SCENE_FURNITURE_OPTIONS: readonly SceneFurnitureOption[] = [
     value: 'stool',
     title: 'Табурет',
     icon: 'mdi-stool',
-    height: 52,
+    height: 20,
     navSpeed: 45,
     material: 'wood',
     blocksMovement: true,
@@ -118,7 +119,7 @@ export const SCENE_FURNITURE_OPTIONS: readonly SceneFurnitureOption[] = [
     value: 'bench',
     title: 'Лавка',
     icon: 'mdi-bench',
-    height: 58,
+    height: 20,
     navSpeed: 45,
     material: 'wood',
     blocksMovement: true,
@@ -128,7 +129,7 @@ export const SCENE_FURNITURE_OPTIONS: readonly SceneFurnitureOption[] = [
     value: 'chest',
     title: 'Сундук',
     icon: 'mdi-treasure-chest',
-    height: 45,
+    height: 30,
     navSpeed: 55,
     material: 'dark',
     blocksMovement: true,
@@ -165,7 +166,7 @@ export const SCENE_FURNITURE_OPTIONS: readonly SceneFurnitureOption[] = [
     value: 'barrel',
     title: 'Бочка',
     icon: 'mdi-barrel',
-    height: 58,
+    height: 38,
     navSpeed: 55,
     material: 'wood',
     blocksMovement: true,
