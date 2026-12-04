@@ -150,8 +150,9 @@ describe('MapLinePainter', () => {
       scale: 1,
     });
 
-    // Фактура дороги красит другими цветами; сама лента — одним путём.
-    expect(styles.filter((style) => style === '#9c7b4a')).toHaveLength(1);
+    // Слоёв затухания ровно `steps` на обе ленты: слияние не удваивает
+    // заливку, иначе на стыке была бы двойная плотность.
+    expect(styles.filter((style) => style === '#9c7b4a')).toHaveLength(MAP_LINE_ROAD.dirt.fade.steps);
   });
 
   it('разные цвета остаются отдельными группами', () => {
@@ -314,7 +315,7 @@ describe('MapLinePainter', () => {
     }
   });
 
-  it('у грунта распыление под заливкой и рваный край, а не обводка', () => {
+  it('у грунта край тает слоями той же земли, а не обводкой', () => {
     const context = contextStub();
     const styles = fillStyles(context);
     painter().paint(context as unknown as CanvasRenderingContext2D, {
@@ -323,12 +324,13 @@ describe('MapLinePainter', () => {
       scale: 4,
     });
 
-    const spray = styles.findIndex((style) => typeof style === 'object' && style !== null);
-    const cover = styles.indexOf(MAP_LINE_ROAD.dirt.base.color);
-    expect(spray).toBeGreaterThanOrEqual(0);
-    // Пыль — это зерно, а не цвет: она лежит до подложки, изнутри её
-    // перекрывает дорога, снаружи остаются только крупинки на траве.
-    expect(spray).toBeLessThan(cover);
+    const steps = MAP_LINE_ROAD.dirt.fade.steps;
+    const color = styles.filter((style) => style === '#9c7b4a').length;
+    const base = styles.filter((style) => style === MAP_LINE_ROAD.dirt.base.color).length;
+    // Каждый слой — цвет и подложка заново: прозрачность нарастает к ядру,
+    // а не обрывается кромкой. Материал у края тот же, поэтому обводки нет.
+    expect(color).toBe(steps);
+    expect(base).toBe(steps);
     expect(context.createPattern).toHaveBeenCalled();
     expect(context.stroke).not.toHaveBeenCalled();
     expect(context.drawImage).toHaveBeenCalled();
@@ -463,8 +465,8 @@ describe('MapLinePainter', () => {
 
     // Два участка цвета и переход-градиент между ними; фактура дороги
     // красит своими цветами и в счёт не идёт.
-    expect(styles.filter((style) => style === '#9c7b4a')).toHaveLength(1);
-    expect(styles.filter((style) => style === '#b7a98a')).toHaveLength(1);
+    expect(styles.filter((style) => style === '#9c7b4a')).toHaveLength(MAP_LINE_ROAD.dirt.fade.steps);
+    expect(styles.filter((style) => style === '#b7a98a')).toHaveLength(MAP_LINE_ROAD.dirt.fade.steps);
     expect(linear).toHaveBeenCalled();
   });
 });

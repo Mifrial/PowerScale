@@ -50,6 +50,8 @@ interface LineGroup {
   opacity: number;
   depth: number;
   depthWidth: number;
+  /** Все ленты группы одного цвета: заливка одним путём без швов. */
+  solid: boolean;
   passes: LinePass[];
 }
 
@@ -94,6 +96,7 @@ export class MapLinePainter {
         opacity: pass.opacity,
         depth: pass.depth,
         depthWidth: pass.depthWidth,
+        solid: this.canUnion(line),
         passes: [pass],
       },
       options.scale,
@@ -129,6 +132,7 @@ export class MapLinePainter {
           opacity: pass.opacity,
           depth: pass.depth,
           depthWidth: pass.depthWidth,
+          solid: false,
           passes: [pass],
         });
         continue;
@@ -153,6 +157,7 @@ export class MapLinePainter {
         opacity: pass.opacity,
         depth: pass.depth,
         depthWidth: pass.depthWidth,
+        solid: true,
         passes: [pass],
       };
       byKey.set(key, group);
@@ -171,20 +176,66 @@ export class MapLinePainter {
 
   private paintGroup(context: CanvasRenderingContext2D, group: LineGroup, scale: number): void {
     const strength = this.waterStrength(group.passes[0]);
-    if (group.water) this.water.paintBank(context, group.passes, strength, scale);
-    else if (group.road === 'paved') this.road.paintShoulder(context, group.passes, strength, scale);
-    this.paintFill(context, group);
-    this.paintDepth(context, group);
     if (group.water) {
+      this.water.paintBank(context, group.passes, strength, scale);
+      this.paintFill(context, group);
+      this.paintDepth(context, group);
       this.water.paint(context, group.passes, strength, scale);
-    } else if (group.road === 'paved') {
+
+      return;
+    }
+
+    if (group.road === 'paved') {
+      this.road.paintShoulder(context, group.passes, strength, scale);
+      this.paintFill(context, group);
+      this.paintDepth(context, group);
       this.road.paint(context, group.passes, group.road, strength, scale);
       this.paintEdge(context, group, scale);
-    } else {
-      // У грунта нет обводки: распыление и покрытие рисуются одним проходом,
-      // а край заливки остаётся рваным.
-      this.road.paint(context, group.passes, group.road, strength, scale);
+
+      return;
     }
+
+    // У грунта нет ни обводки, ни жёсткой кромки: дорога тает слоями.
+    this.paintDirtGroup(context, group, strength, scale);
+  }
+
+  /**
+   * Грунт: слои той же земли с падающей прозрачностью.
+   *
+   * Каждый слой — цвет, подложка и зерно от осевой до доли ширины. В ядре
+   * слои накапливаются, к краю остаются единицы, поэтому край прозрачный и
+   * не обрывается линией. Волна внешнего края делает изолинии неровными.
+   */
+  private paintDirtGroup(context: CanvasRenderingContext2D, group: LineGroup, strength: number, scale: number): void {
+    const fade = MAP_LINE_ROAD.dirt.fade;
+    const alphas = this.road.dirtAlphas(group.opacity / 100, strength);
+    const span = Math.max(1, fade.steps - 1);
+    context.save();
+    for (let step = 0; step < fade.steps; step += 1) {
+      const ratio = fade.core + ((fade.outer - fade.core) * step) / span;
+      const path = this.road.dirtLayerPath(group.passes, ratio, step + 1);
+      context.globalAlpha = Math.max(0, Math.min(1, alphas.color));
+      if (group.solid) {
+        context.fillStyle = group.color;
+        context.fill(path);
+      } else {
+        // Цветные сегменты: полосы рисуются за пределы слоя, срез делает клип.
+        context.save();
+        context.clip(path);
+        this.fillRunsWide(context, group.passes[0].layout, fade.outer + 0.5);
+        context.restore();
+      }
+      this.road.paintDirtSoil(context, path, alphas);
+    }
+    context.restore();
+
+    const detail = this.road.dirtDetailStrength(group.passes, scale);
+    if (detail <= 0) return;
+    const core = this.road.dirtLayerPath(group.passes, fade.core, 0);
+    context.save();
+    context.clip(core);
+    this.road.paintDirtDetails(context, group.passes, strength * detail);
+    context.restore();
   }
 
   /** Заливка участков цвета; однотонные ленты группы — одним путём. */
@@ -225,6 +276,36 @@ export class MapLinePainter {
     this.traceRange(context, layout.organic.edges, run.from, run.to);
     context.fillStyle = run.color;
     context.fill();
+  }
+
+  /** Участки цвета в полосе шире ленты: клип слоя обрежет край. */
+  private fillRunsWide(context: CanvasRenderingContext2D, layout: RibbonLayout, ratio: number): void {
+    const edges = this.scaledEdges(layout, ratio);
+    for (const run of layout.runs) {
+      this.traceRange(context, edges, run.from, run.to);
+      context.fillStyle = run.color;
+      context.fill();
+    }
+    for (const transition of layout.transitions) {
+      const gradient = this.transitionGradient(context, layout, transition);
+      if (!gradient) continue;
+      this.traceRange(context, edges, transition.from, transition.to);
+      context.fillStyle = gradient;
+      context.fill();
+    }
+  }
+
+  /** Кромки, растянутые от осевой: полоса шире живой кромки в `ratio` раз. */
+  private scaledEdges(layout: RibbonLayout, ratio: number): RibbonEdges {
+    const center = layout.flat.points;
+    const scale = (edge: MapPoint[]): MapPoint[] =>
+      edge.map((point, index) => {
+        const middle = center[index] ?? point;
+
+        return [middle[0] + (point[0] - middle[0]) * ratio, middle[1] + (point[1] - middle[1]) * ratio];
+      });
+
+    return { left: scale(layout.organic.edges.left), right: scale(layout.organic.edges.right) };
   }
 
   /** Профиль русла: затемнение к центру через multiply. */
