@@ -363,11 +363,15 @@ export class GameSceneMovementPlannerService {
         // самой карточки между началом и концом. Если максимальный ход упирается
         // в марш слишком высоко, пробуем ближайший ход, который ещё проходит:
         // это либо точка чуть ниже кромки, либо место, где подъём достиг предела.
+        // Предел шага — это перепад высот, а не смена номера уровня. Уровень
+        // на кромке мебели может остаться прежним, но высота меняется; раньше
+        // такой шаг проходил любой карточкой, в том числе бегом.
         const levelJumpTooHigh = (advance: number): boolean => {
           const nextPosition = position + advance;
           const nextBoard = this.boardAt(runs, runAt, total, nextPosition);
-          if (nextBoard !== run.boardId || levelAt[nextPosition] === levelAt[position]) return false;
+          if (nextBoard !== run.boardId) return false;
           const delta = Math.abs(elevationAt[nextPosition] - elevationAt[position]);
+          if (delta === 0) return false;
           // Спуск с марша ровно у его нижней кромки — это продолжение ходьбы,
           // а не перепад высоты: шаг вниз с кромки не должен стоить отдельного
           // действия. Отход в сторону с высокого марша сюда не попадает.

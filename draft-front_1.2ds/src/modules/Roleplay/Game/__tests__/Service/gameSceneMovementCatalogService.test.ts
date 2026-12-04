@@ -235,4 +235,24 @@ describe('GameSceneMovementCatalogService', () => {
     expect(result.capabilities[0].odCost).toBe(2);
     expect(result.capabilities[0].directions).toEqual(['front', 'flank', 'rear']);
   });
+
+  it('переводит ОД карточки в единицы пути для навигации', () => {
+    const stepHeight = { type: 'change_size', expression: { type: 'height' }, size_delta: -2 };
+    const carefulHeight = { type: 'change_size', expression: { type: 'height' }, size_delta: -1 };
+    const result = catalog(
+      [
+        actionRule('walk', [movement(['front'], 0, 1, stepHeight)], { cost: 1 }),
+        actionRule('careful', [movement(['front', 'flank', 'rear'], 0, 1, carefulHeight)], { cost: 2 }),
+        // Бег стартует с целой ипари: короткий подъём им не пройти.
+        processRule('run', [step('run', [movement(['front'], 1, 2, stepHeight)])]),
+      ],
+      { height: { base: 1, size: 0 } },
+    );
+
+    const price = new GameSceneMovementCatalogService().levelCost(result.capabilities, 64);
+
+    expect(price(16)).toBe(64);
+    expect(price(32)).toBe(128);
+    expect(price(48)).toBe(Number.POSITIVE_INFINITY);
+  });
 });

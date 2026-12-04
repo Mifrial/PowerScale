@@ -257,6 +257,57 @@ describe('GameSceneRouteService', () => {
     expect(route!.segments[route!.segments.length - 1]?.level).toBe(1);
   });
 
+  it('обходит стол, когда подъём дороже обхода', () => {
+    const table: SceneElement = {
+      id: 50,
+      boardId: 1,
+      kind: 'obstacle',
+      shape: { type: 'rect', x: 400, y: 300, w: 200, h: 200 },
+      props: { kind: 'table', label: 'Стол', height: 32, material: 'wood', rotation: 0 },
+      sortOrder: 50,
+      targetBoardId: null,
+      asset: null,
+    };
+    const model = modelOf([grass(1, 1, 1200, 800), table], [board(1, 1200, 800)]);
+    const route = service.route({
+      model,
+      from: { boardId: 1, point: [250, 400], surfaceLevel: 0 },
+      to: { boardId: 1, point: [700, 400], surfaceLevel: 0 },
+      agentRadius: 32,
+      maxStep: 40,
+      // Подъём на стол = осторожное действие, 2 ОД по 64 единицы пути.
+      levelCost: (delta: number) => (Math.abs(delta) >= 32 ? 128 : 0),
+    });
+
+    expect(route).not.toBeNull();
+    expect(route!.segments.every((segment) => segment.level === 0)).toBe(true);
+  });
+
+  it('поднимается на стол, когда цель стоит на столешнице', () => {
+    const table: SceneElement = {
+      id: 50,
+      boardId: 1,
+      kind: 'obstacle',
+      shape: { type: 'rect', x: 400, y: 300, w: 200, h: 200 },
+      props: { kind: 'table', label: 'Стол', height: 32, material: 'wood', rotation: 0 },
+      sortOrder: 50,
+      targetBoardId: null,
+      asset: null,
+    };
+    const model = modelOf([grass(1, 1, 1200, 800), table], [board(1, 1200, 800)]);
+    const route = service.route({
+      model,
+      from: { boardId: 1, point: [250, 400], surfaceLevel: 0 },
+      to: { boardId: 1, point: [500, 400], surfaceLevel: 1 },
+      agentRadius: 32,
+      maxStep: 40,
+      levelCost: (delta: number) => (Math.abs(delta) >= 32 ? 128 : 0),
+    });
+
+    expect(route).not.toBeNull();
+    expect(route!.segments[route!.segments.length - 1]?.level).toBe(1);
+  });
+
   it('считает прямую между точками в тех же единицах, что и маршрут', () => {
     expect(service.straightDistance([0, 0], [64, 0], 64)).toBe('1 ипари');
     expect(service.straightDistance([0, 0], [32, 0], 64)).toBe('0.5 ипари');

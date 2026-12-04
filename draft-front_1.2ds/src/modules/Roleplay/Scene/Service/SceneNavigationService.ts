@@ -65,6 +65,14 @@ export interface SceneNavigationOptions {
    * физическая, а полоса — личная.
    */
   maxStep?: number;
+  /**
+   * Цена смены уровня в единицах пути; без неё — общие константы навмеша.
+   *
+   * Маршрут ищется по длине, а действия тратят ОД: подъём на стол — это
+   * отдельная карточка, а не бесплатный крюк. Цена ставит переход в те же
+   * единицы, что и путь, чтобы A* сравнивал обход с подъёмом.
+   */
+  levelCost?: (delta: number) => number;
 }
 
 /** Ребро треугольника для склейки соседей. */
@@ -260,12 +268,12 @@ export class SceneNavigationService {
         : this.closestPointOnTriangle(from, startTriangle.points);
     const goalPoint =
       this.speedAt(mesh, to, goalTriangle.level) > 0 ? to : this.closestPointOnTriangle(to, goalTriangle.points);
-    const chain = this.findChain(mesh, start, goal, startPoint, goalPoint, options.maxStep);
+    const chain = this.findChain(mesh, start, goal, startPoint, goalPoint, options.maxStep, options.levelCost);
     if (chain === null) {
       return null;
     }
 
-    return this.buildRoute(mesh, chain, startPoint, goalPoint);
+    return this.buildRoute(mesh, chain, startPoint, goalPoint, options.levelCost);
   }
 
   /**
@@ -281,6 +289,7 @@ export class SceneNavigationService {
     chain: readonly number[],
     from: ScenePoint,
     to: ScenePoint,
+    levelCost?: (delta: number) => number,
   ): SceneNavRoute | null {
     const runs = this.levelRuns(mesh, chain);
     const segments: SceneNavSegment[] = [];
@@ -306,7 +315,7 @@ export class SceneNavigationService {
       start = end;
     }
 
-    return segments.length === 0 ? null : this.measure(mesh, segments);
+    return segments.length === 0 ? null : this.measure(mesh, segments, levelCost);
   }
 
   /** Режет цепочку на участки одного уровня. */
@@ -1518,6 +1527,7 @@ export class SceneNavigationService {
     from: ScenePoint,
     to: ScenePoint,
     maxStep?: number,
+    levelCost?: (delta: number) => number,
   ): number[] | null {
     if (start === goal) {
       return [start];
@@ -1546,7 +1556,7 @@ export class SceneNavigationService {
     for (const arc of outgoing[start]) {
       const cost =
         (this.distance(from, arcs[arc].mid) * 100) / startSpeed +
-        this.transitionCost(arcs[arc].transition, mesh, maxStep);
+        this.transitionCost(arcs[arc].transition, mesh, maxStep, levelCost);
       costs[arc] = cost;
       heap.push(arc, cost + this.arcHeuristic(mesh, arcs[arc], to));
     }
@@ -1582,7 +1592,7 @@ export class SceneNavigationService {
         const cost =
           costs[current] +
           (this.distance(arc.mid, nextArc.mid) * 100) / speed +
-          this.transitionCost(nextArc.transition, mesh, maxStep);
+          this.transitionCost(nextArc.transition, mesh, maxStep, levelCost);
         if (cost >= costs[next]) {
           continue;
         }
@@ -1609,18 +1619,35 @@ export class SceneNavigationService {
     return chain;
   }
 
-  /** Доплата за переход между уровнями: подъём дороже спуска. */
-  private transitionCost(transition: SceneNavTransition | null, mesh: SceneNavMesh, maxStep?: number): number {
+  /**
+   * Доплата за переход между уровнями.
+   *
+   * Порог личного шага только запрещает непроходимый перепад: сама смена
+   * уровня не бесплатна. Иначе A* считает подъём на мебель «крюком без цены»
+   * и ведёт короткой дорогой через стол, хотя в ОД это лишние действия.
+   */
+  private transitionCost(
+    transition: SceneNavTransition | null,
+    mesh: SceneNavMesh,
+    maxStep?: number,
+    levelCost?: (delta: number) => number,
+  ): number {
     if (transition === null) {
       return 0;
     }
 
-    if (maxStep !== undefined) {
-      return Math.abs(transition.delta) <= maxStep ? 0 : Number.POSITIVE_INFINITY;
+    if (maxStep !== undefined && Math.abs(transition.delta) > maxStep) {
+      return Number.POSITIVE_INFINITY;
     }
 
     if (transition.type === 'walk') {
       return 0;
+    }
+
+    if (levelCost !== undefined) {
+      const cost = levelCost(transition.delta);
+
+      return Number.isFinite(cost) ? Math.max(0, cost) : Number.POSITIVE_INFINITY;
     }
 
     const ipari = transition.type === 'climb' ? SCENE_NAVIGATION.climbCostIpari : SCENE_NAVIGATION.dropCostIpari;
@@ -1786,7 +1813,11 @@ export class SceneNavigationService {
   }
 
   /** Длина и стоимость маршрута по участкам уровней. */
-  private measure(mesh: SceneNavMesh, segments: readonly SceneNavSegment[]): SceneNavRoute {
+  private measure(
+    mesh: SceneNavMesh,
+    segments: readonly SceneNavSegment[],
+    levelCost?: (delta: number) => number,
+  ): SceneNavRoute {
     const points: ScenePoint[] = [];
     let distance = 0;
     let spatialDistance = 0;
@@ -1831,8 +1862,14 @@ export class SceneNavigationService {
       }
       const resolution = Math.max(1, mesh.resolution);
       spatialDistance += Math.abs(transition.delta);
-      cost +=
-        resolution * (transition.type === 'climb' ? SCENE_NAVIGATION.climbCostIpari : SCENE_NAVIGATION.dropCostIpari);
+      // Та же цена, что и в поиске: иначе итоговая стоимость маршрута
+      // расходится с тем, по чему A* реально выбирал дорогу.
+      const price =
+        levelCost === undefined
+          ? resolution *
+            (transition.type === 'climb' ? SCENE_NAVIGATION.climbCostIpari : SCENE_NAVIGATION.dropCostIpari)
+          : levelCost(transition.delta);
+      cost += Number.isFinite(price) ? Math.max(0, price) : 0;
     }
 
     return { points, segments: [...segments], distance, spatialDistance, cost };

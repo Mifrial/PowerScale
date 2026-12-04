@@ -792,6 +792,7 @@ export function useGameScenePlay(
       },
       agentRadius: piece.radius,
       maxStep: routeMaxStep(piece, capabilities),
+      levelCost: routeLevelCost(capabilities),
     });
     refreshMovementPlan(piece, capabilities);
   }
@@ -824,6 +825,20 @@ export function useGameScenePlay(
     const resolution = geometry.value?.resolution ?? 64;
 
     return Math.max(1, ...capabilities.map((capability) => units.fromIpari(capability.maxStep, resolution)));
+  }
+
+  /**
+   * Цена смены уровня для навигации: сколько пути «стоит» подъём или спуск.
+   *
+   * Без неё навигация считает смену уровня бесплатной и ведёт короткой линией
+   * через стол. Каталог переводит ОД карточки в единицы пути.
+   */
+  function routeLevelCost(
+    capabilities: readonly SceneMovementCapability[],
+  ): ((delta: number) => number) | undefined {
+    if (capabilities.length === 0) return undefined;
+
+    return gameSceneMovementCatalogService.levelCost(capabilities, geometry.value?.resolution ?? 64);
   }
 
   /**
@@ -922,6 +937,7 @@ export function useGameScenePlay(
       },
       agentRadius: piece.radius,
       maxStep: routeMaxStep(piece, capabilities),
+      levelCost: routeLevelCost(capabilities),
     });
     movementPlan.value = { plan: saved.pending.plan, reason: null };
     movementPending.value = { ...saved.pending, pieceVersion: piece.version };

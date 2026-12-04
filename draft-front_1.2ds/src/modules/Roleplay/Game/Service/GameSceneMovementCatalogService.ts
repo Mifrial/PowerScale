@@ -12,6 +12,7 @@ import type { SceneMovementCatalogInput } from '@/modules/Roleplay/Game/Dto/Scen
 import type { SceneMovementCatalogResult } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementCatalogResult';
 import { characterOverviewService } from '@/modules/Roleplay/Character/init';
 import { movementDistanceExpressionService } from '@/modules/Roleplay/Rule/init';
+import { SceneUnits } from '@/modules/Roleplay/Scene/init';
 import {
   asActionAbilitySpec,
   asProcessAbilitySpec,
@@ -293,5 +294,37 @@ export class GameSceneMovementCatalogService {
   /** Максимум в ипари для сортировки. */
   private maxUnits(capability: SceneMovementCapability): number {
     return capability.maxDistance.base * 2 ** capability.maxDistance.size;
+  }
+
+  /**
+   * Цена смены уровня для поиска маршрута, единицы сцены.
+   *
+   * Маршрут ищется по длине, а ОД тратятся действиями: подъём на стол — это
+   * отдельное осторожное действие, а не бесплатный крюк. Курс простой — одно
+   * ОД ходьбы стоит одну ипари пути. Берём самую дешёвую стартуемую карточку,
+   * которая правда может сделать перепад с места: у бега минимум — целая
+   * ипари, короткий подъём им не пройти. Без такой карточки переход запрещён.
+   */
+  levelCost(capabilities: readonly SceneMovementCapability[], resolution: number): (delta: number) => number {
+    const units = new SceneUnits();
+    const base = Math.max(1, resolution);
+    const cards = capabilities.filter(
+      (capability) =>
+        capability.turnDegrees === null &&
+        !capability.disabled &&
+        capability.processStart !== false &&
+        units.fromIpari(capability.minDistance, base) <= 0,
+    );
+
+    return (delta: number): number => {
+      const rise = Math.abs(delta);
+      let best = Number.POSITIVE_INFINITY;
+      for (const card of cards) {
+        if (units.fromIpari(card.maxStep, base) < rise) continue;
+        best = Math.min(best, Math.max(0, card.odCost) * base);
+      }
+
+      return best;
+    };
   }
 }

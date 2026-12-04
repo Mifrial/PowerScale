@@ -20,6 +20,13 @@ export interface SceneRouteOptions {
   agentRadius: number;
   /** Личный предел шага актора в единицах сцены; без него — общие пороги навмеша. */
   maxStep?: number;
+  /**
+   * Цена смены уровня в единицах пути; без неё — общие константы навмеша.
+   *
+   * Нужна игре: подъём на мебель — отдельное действие, поэтому маршрут по
+   * кратчайшей линии через стол может проиграть обходу в ОД.
+   */
+  levelCost?: (delta: number) => number;
 }
 
 /** Площадка перехода на другом поле. */
@@ -394,6 +401,7 @@ export class SceneRouteService {
       fromLevel: startLevel,
       toLevel,
       maxStep: options.maxStep,
+      levelCost: options.levelCost,
     });
     if (route === null || route.points.length < 2) {
       return null;

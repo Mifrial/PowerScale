@@ -505,6 +505,40 @@ describe('GameSceneMovementPlannerService', () => {
     expect(climbs[0]?.ruleCode).toBe('careful');
   });
 
+  it('считает перепад по высоте, даже если номер уровня не изменился', () => {
+    const result = planner.plan(
+      request({
+        route: levelRoute([
+          {
+            points: [
+              [0, 0],
+              [64, 0],
+            ],
+            level: 1,
+            elevation: 32,
+          },
+          {
+            points: [
+              [64, 0],
+              [128, 0],
+            ],
+            level: 1,
+            elevation: 0,
+            transition: { type: 'drop', delta: -32 },
+          },
+        ]),
+        pose: { boardId: 1, x: 0, y: 0, surfaceLevel: 1, facing: 0 },
+        capabilities: [walk(), careful(), run()],
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    const rules = result.plan?.steps.map((step) => step.ruleCode) ?? [];
+    expect(rules).not.toContain('run');
+    expect(rules).toContain('careful');
+    expect(result.plan?.totalOd).toBe(3);
+  });
+
   it('пропускает звено навмеша, если перепад в пределах H/4', () => {
     const result = planner.plan(
       request({

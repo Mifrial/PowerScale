@@ -24,6 +24,8 @@ export interface GameSceneRouteInput {
   agentRadius: number;
   /** Личный предел шага фигуры в единицах сцены; без него — общие пороги навмеша. */
   maxStep?: number;
+  /** Цена смены уровня в единицах пути; без неё — общие константы навмеша. */
+  levelCost?: (delta: number) => number;
 }
 
 /**
@@ -49,7 +51,7 @@ export class GameSceneRouteService {
       input.model,
       this.endpoint(input.from, agentRadius, input.model),
       this.endpoint(input.to, agentRadius, input.model),
-      { agentRadius, maxStep: input.maxStep },
+      { agentRadius, maxStep: input.maxStep, levelCost: input.levelCost },
     );
 
     // Планировщик и сервер работают с уровнем поверхности, а навмеш — со
