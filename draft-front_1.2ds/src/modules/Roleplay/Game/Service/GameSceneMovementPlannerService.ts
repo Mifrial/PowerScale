@@ -610,12 +610,18 @@ export class GameSceneMovementPlannerService {
   private routeGeometry(segments: readonly SceneNavSegment[]): {
     points: ScenePoint[];
     boards: number[];
-    breakpoints: { position: number; level: number; boardId: number; elevation: number }[];
+    breakpoints: { position: number; level: number; boardId: number; elevation: number; slope: boolean }[];
     lowEdges: Set<number>;
   } {
     const points: ScenePoint[] = [];
     const boards: number[] = [];
-    const breakpoints: { position: number; level: number; boardId: number; elevation: number }[] = [];
+    const breakpoints: {
+      position: number;
+      level: number;
+      boardId: number;
+      elevation: number;
+      slope: boolean;
+    }[] = [];
     const lowEdges = new Set<number>();
     let distance = 0;
     let boardId = segments[0]?.boardId ?? 0;
@@ -646,6 +652,9 @@ export class GameSceneMovementPlannerService {
         level: segment.level,
         boardId: segment.boardId,
         elevation: this.segmentElevation(segment, first),
+        // Высота меняется постепенно только на марше. Перепад уровня —
+        // ступенька: до неё действует высота прошлого участка.
+        slope: segment.slope !== null && segment.slope !== undefined,
       });
       this.markLowEdge(segment, first, Math.round(distance), lowEdges);
 
@@ -671,6 +680,7 @@ export class GameSceneMovementPlannerService {
         level: finalSegment.level,
         boardId: finalSegment.boardId,
         elevation: this.segmentElevation(finalSegment, finalPoint),
+        slope: false,
       });
     }
 
@@ -692,24 +702,32 @@ export class GameSceneMovementPlannerService {
       : sceneSlopeElevation(segment.slope, point);
   }
 
-  /** Высота поверхности на каждой целой позиции маршрута. */
+  /**
+   * Высота поверхности на каждой целой позиции маршрута.
+   *
+   * На ровном участке высота постоянна до его конца: перепад уровня — это
+   * ступенька в точке перехода, а не наклон на всю длину предыдущего участка.
+   * Интерполяция нужна только на марше (`slope`), иначе последний юнит
+   * подъёма получает почти нулевой перепад и проходит любой карточкой.
+   */
   private elevationPositions(
-    breakpoints: readonly { position: number; elevation: number }[],
+    breakpoints: readonly { position: number; elevation: number; slope: boolean }[],
     total: number,
   ): Float64Array {
     const result = new Float64Array(Math.max(1, total + 1));
     if (breakpoints.length === 0) return result;
 
-    let from = { position: 0, elevation: breakpoints[0].elevation };
+    let from = { position: 0, elevation: breakpoints[0].elevation, slope: breakpoints[0].slope };
     let next = 0;
     for (let position = 0; position <= total; position += 1) {
       while (next < breakpoints.length && breakpoints[next].position <= position) {
-        from = { position: breakpoints[next].position, elevation: breakpoints[next].elevation };
+        const breakpoint = breakpoints[next];
+        from = { position: breakpoint.position, elevation: breakpoint.elevation, slope: breakpoint.slope };
         next += 1;
       }
 
       const to = breakpoints[next];
-      if (to === undefined || to.position === from.position) {
+      if (to === undefined || to.position === from.position || !from.slope) {
         result[position] = from.elevation;
         continue;
       }

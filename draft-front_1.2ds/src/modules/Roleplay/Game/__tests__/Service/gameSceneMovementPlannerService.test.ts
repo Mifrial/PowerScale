@@ -473,6 +473,38 @@ describe('GameSceneMovementPlannerService', () => {
     expect(result.reason).toBe('transition');
   });
 
+  it('не поднимает на стол ходьбой через последний юнит подъёма', () => {
+    const result = planner.plan(
+      request({
+        route: levelRoute([
+          {
+            points: [
+              [0, 0],
+              [64, 0],
+            ],
+            level: 0,
+            elevation: 0,
+          },
+          {
+            points: [
+              [64, 0],
+              [128, 0],
+            ],
+            level: 1,
+            elevation: 32,
+            transition: { type: 'climb', delta: 32 },
+          },
+        ]),
+        capabilities: [walk(), careful(), run()],
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    const climbs = result.plan?.steps.filter((step) => step.from.surfaceLevel !== step.to.surfaceLevel) ?? [];
+    expect(climbs).toHaveLength(1);
+    expect(climbs[0]?.ruleCode).toBe('careful');
+  });
+
   it('пропускает звено навмеша, если перепад в пределах H/4', () => {
     const result = planner.plan(
       request({
