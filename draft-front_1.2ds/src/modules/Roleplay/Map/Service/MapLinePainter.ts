@@ -164,6 +164,7 @@ export class MapLinePainter {
 
   private paintGroup(context: CanvasRenderingContext2D, group: LineGroup, scale: number): void {
     const strength = this.waterStrength(group.passes[0]);
+    if (group.water) this.water.paintBank(context, group.passes, strength, scale);
     this.paintFill(context, group);
     this.paintDepth(context, group);
     if (group.water) this.water.paint(context, group.passes, strength, scale);

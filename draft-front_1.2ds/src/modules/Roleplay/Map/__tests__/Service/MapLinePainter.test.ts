@@ -146,6 +146,31 @@ describe('MapLinePainter', () => {
     expect(context.stroke).not.toHaveBeenCalled();
   });
 
+  it('берег рисуется пятнами до заливки, а не сплошной полосой', () => {
+    const context = contextStub();
+    const order: string[] = [];
+    (
+      context as unknown as { fill: () => void; drawImage: () => void }
+    ).fill = vi.fn(() => {
+      order.push('fill');
+    });
+    (
+      context as unknown as { drawImage: () => void }
+    ).drawImage = vi.fn(() => {
+      order.push('drawImage');
+    });
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [line({ id: 1, decor: { water: true, depth: 50, depthWidth: 88 } })],
+      mapOpacity: 55,
+      scale: 9,
+    });
+
+    // Пятна берега ложатся на траву до заливки: вода перекрывает их
+    // внутреннюю часть, и отдельной полосы-тени у русла нет.
+    expect(order).toContain('drawImage');
+    expect(order.indexOf('drawImage')).toBeLessThan(order.indexOf('fill'));
+  });
+
   it('течение появляется только на близком плане', () => {
     const far = contextStub();
     const near = contextStub();
