@@ -53,7 +53,6 @@ export class MapWaterPainter {
   /** Раскладка струй, пятен и берега зависит только от геометрии: считаем один раз. */
   private readonly currents = new WeakMap<RibbonFlat, CurrentBand[]>();
   private readonly mottles = new WeakMap<RibbonFlat, WaterMottle[]>();
-  private readonly banks = new WeakMap<RibbonFlat, WaterMottle[]>();
   /** Сторона тени постоянна на ленту: считается один раз. */
   private readonly sides = new WeakMap<RibbonFlat, number>();
   /** Мягкие пятна по цвету: радиальный градиент нужного оттенка. */
@@ -62,34 +61,73 @@ export class MapWaterPainter {
   constructor(private readonly ribbon: MapRibbonService) {}
 
   /**
-   * Берег: неровные пятна сырой земли снаружи русла.
+   * Берег: тень русла на траве, как у реки в углублении.
    *
-   * Рисуются до заливки: вода ложится поверх внутренней части пятна. Пятна
-   * длиннее шага и перекрываются, поэтому вдоль русла получается не отдельная
-   * клякса, а влажная кромка с неровной внешней границей. Сплошная полоса
-   * читалась тенью от фигуры, а не берегом.
+   * Рисуется до заливки. На теневом берегу — широкий мягкий наклон: у воды
+   * плотнее, к траве сходит на нет. На светлом берегу — слабая влажная кромка.
+   * Симметричная тень вокруг фигуры читалась drop shadow, а не углублением.
    */
   paintBank(context: CanvasRenderingContext2D, ribbons: WaterRibbon[], strength: number, scale: number): void {
-    const screenWidth = this.averageWidth(ribbons) * scale;
     const config = MAP_LINE_WATER.bank;
-    const fade = this.smoothStep(config.minScreenWidth, config.fullScreenWidth, screenWidth);
+    const screenWidth = this.averageWidth(ribbons) * scale;
+    const fade = this.smoothStep(4, 10, screenWidth);
     if (fade <= 0) return;
 
     for (const ribbon of ribbons) {
-      for (const spot of this.banksOf(ribbon)) {
-        const alpha = Math.max(0, Math.min(1, spot.alpha * fade * strength));
-        if (alpha <= 0.003) continue;
-        const sprite = this.mottleSpriteOf(spot.color);
-        if (sprite === null) continue;
-
-        context.save();
-        context.translate(spot.x, spot.y);
-        context.rotate(spot.angle);
-        context.globalAlpha = alpha;
-        context.drawImage(sprite, -spot.length / 2, -spot.width / 2, spot.length, spot.width);
-        context.restore();
-      }
+      const flat = ribbon.layout.flat;
+      if (flat.points.length < 2) continue;
+      const side = this.bankSide(flat);
+      this.paintSideRamp(
+        context,
+        ribbon,
+        config.from,
+        config.to,
+        side,
+        config.color,
+        config.alpha * strength * fade,
+        config.steps,
+      );
+      this.paintSideRamp(
+        context,
+        ribbon,
+        config.light.from,
+        config.to,
+        -side,
+        config.color,
+        config.light.alpha * strength * fade,
+        config.light.steps,
+      );
     }
+  }
+
+  /** Рампа только с одной стороны: тень берега не должна быть симметричной. */
+  private paintSideRamp(
+    context: CanvasRenderingContext2D,
+    ribbon: WaterRibbon,
+    from: number,
+    to: number,
+    side: number,
+    color: string,
+    alpha: number,
+    steps: number,
+  ): void {
+    const flat = ribbon.layout.flat;
+    if (flat.points.length < 2 || alpha <= 0.004 || steps < 1) return;
+
+    const span = to - from;
+    if (Math.abs(span) < 1e-6) return;
+
+    context.save();
+    context.fillStyle = color;
+    for (let step = 0; step < steps; step += 1) {
+      const a = from + (span * step) / steps;
+      const b = from + (span * (step + 1)) / steps;
+      const path = new Path2D();
+      this.traceBand(path, flat, side * a, side * b, ribbon.layout.organic);
+      context.globalAlpha = Math.max(0, Math.min(1, (alpha * (step + 1)) / steps));
+      context.fill(path);
+    }
+    context.restore();
   }
 
   /** Всё, что лежит поверх заливки и профиля глубины. */
@@ -340,70 +378,6 @@ export class MapWaterPainter {
     }
     context.beginPath();
     context.clip(path);
-  }
-
-  /** Детерминированные пятна берега по обе стороны русла. */
-  private banksOf(ribbon: WaterRibbon): WaterMottle[] {
-    const flat = ribbon.layout.flat;
-    const cached = this.banks.get(flat);
-    if (cached !== undefined) return cached;
-
-    const config = MAP_LINE_WATER.bank;
-    const total = flat.totalLength;
-    if (total < 8 || flat.points.length < 2) {
-      this.banks.set(flat, []);
-
-      return [];
-    }
-
-    const random = this.seededRandom((ribbon.line.id * 3266489917) >>> 0 || 1);
-    const count = Math.max(2, Math.min(config.maxCount, Math.round(total / config.spacing)));
-    const fade = Math.min(total * config.endFade, 48);
-    const spots: WaterMottle[] = [];
-    const left = ribbon.layout.organic.edges.left;
-    const right = ribbon.layout.organic.edges.right;
-
-    for (let index = 0; index < count; index += 1) {
-      const distance = random() * total;
-      const position = this.ribbon.positionAtDistance(flat, distance);
-      const indexAt = Math.max(0, Math.min(flat.points.length - 1, Math.round(position)));
-      const tangent = flat.tangents[indexAt] ?? [1, 0];
-      const normal: MapPoint = [-tangent[1], tangent[0]];
-      const halfWidth = Math.max(1, flat.widths[indexAt] ?? 1) / 2;
-      const envelope = Math.min(
-        this.smoothStep(0, fade, distance),
-        1 - this.smoothStep(total - fade, total, distance),
-      );
-      const angle = Math.atan2(tangent[1], tangent[0]);
-
-      for (const side of [1, -1]) {
-        const alpha = (config.alpha.min + random() * (config.alpha.max - config.alpha.min)) * envelope;
-        if (alpha <= 0.003) continue;
-
-        // Пятно вытянуто вдоль берега и сдвинуто наружу: внешняя половина
-        // остаётся на траве, внутренняя уходит под заливку. Длина, ширина и
-        // сила у берегов разные — иначе пятна шли бы зеркальными парами.
-        const length = halfWidth * (config.length.min + random() * (config.length.max - config.length.min));
-        const width = halfWidth * (config.width.min + random() * (config.width.max - config.width.min));
-        const overlap = halfWidth * (config.overlap.min + random() * (config.overlap.max - config.overlap.min));
-        const outward = width / 2 - overlap;
-        const edge = side > 0 ? left : right;
-        const point = this.ribbon.edgePoint(edge, position);
-        spots.push({
-          x: point[0] + normal[0] * side * outward,
-          y: point[1] + normal[1] * side * outward,
-          angle,
-          length,
-          width,
-          color: config.color,
-          alpha,
-        });
-      }
-    }
-
-    this.banks.set(flat, spots);
-
-    return spots;
   }
 
   /** Детерминированные пятна тона на ленте. */

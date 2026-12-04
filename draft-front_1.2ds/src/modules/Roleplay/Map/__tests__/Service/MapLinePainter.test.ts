@@ -146,18 +146,15 @@ describe('MapLinePainter', () => {
     expect(context.stroke).not.toHaveBeenCalled();
   });
 
-  it('берег рисуется пятнами до заливки, а не сплошной полосой', () => {
+  it('берег — сплошная мягкая тень, а не отдельные пятна', () => {
     const context = contextStub();
-    const order: string[] = [];
+    const styles: string[] = [];
     (
-      context as unknown as { fill: () => void; drawImage: () => void }
-    ).fill = vi.fn(() => {
-      order.push('fill');
-    });
-    (
-      context as unknown as { drawImage: () => void }
-    ).drawImage = vi.fn(() => {
-      order.push('drawImage');
+      context as unknown as {
+        fill: (this: { fillStyle: string }) => void;
+      }
+    ).fill = vi.fn(function (this: { fillStyle: string }) {
+      styles.push(this.fillStyle);
     });
     painter().paint(context as unknown as CanvasRenderingContext2D, {
       lines: [line({ id: 1, decor: { water: true, depth: 50, depthWidth: 88 } })],
@@ -165,10 +162,9 @@ describe('MapLinePainter', () => {
       scale: 9,
     });
 
-    // Пятна берега ложатся на траву до заливки: вода перекрывает их
-    // внутреннюю часть, и отдельной полосы-тени у русла нет.
-    expect(order).toContain('drawImage');
-    expect(order.indexOf('drawImage')).toBeLessThan(order.indexOf('fill'));
+    // Тень берега заливается ступенями на всю длину: сплошной наклон от
+    // воды к траве, без просветов между пятнами.
+    expect(styles.filter((style) => style === '#3a3323').length).toBeGreaterThan(1);
   });
 
   it('течение появляется только на близком плане', () => {
