@@ -189,27 +189,41 @@ describe('MapLinePainter', () => {
 
   it('тень берега и светлая отмель ложатся по разным сторонам', () => {
     const context = contextStub();
-    const gradients: number[][] = [];
+    const styles: string[] = [];
     (
-      context as unknown as { createLinearGradient: (...args: number[]) => CanvasGradient }
-    ).createLinearGradient = (...args: number[]) => {
-      gradients.push(args);
-
-      return { addColorStop: vi.fn() } as unknown as CanvasGradient;
-    };
+      context as unknown as {
+        fill: (this: { fillStyle: string }) => void;
+      }
+    ).fill = vi.fn(function (this: { fillStyle: string }) {
+      styles.push(this.fillStyle);
+    });
     painter().paint(context as unknown as CanvasRenderingContext2D, {
       lines: [line({ id: 1, decor: { water: true, depth: 50, depthWidth: 88 } })],
       mapOpacity: 55,
       scale: 9,
     });
 
-    // Градиент строится от середины к берегу: у тени конец ниже центра, у
-    // отмели — выше. Оба берега светлыми не бывают.
-    const toBankDown = gradients.filter((points) => points[3] > points[1]).length;
-    const toBankUp = gradients.filter((points) => points[3] < points[1]).length;
+    // Тёмная тень и светлая отмель — разные цвета на разных берегах: если
+    // одна из полос пропадёт, профиль снова станет симметричным.
+    expect(styles).toContain('#1d3b42');
+    expect(styles).toContain('#c6dfe0');
+  });
 
-    expect(toBankDown).toBeGreaterThan(0);
-    expect(toBankUp).toBeGreaterThan(0);
+  it('тень и отмель — продольные полосы, а не куски с градиентом: шва на повороте нет', () => {
+    const context = contextStub();
+    const linear = vi.fn(() => ({ addColorStop: vi.fn() }));
+    (
+      context as unknown as { createLinearGradient: typeof linear }
+    ).createLinearGradient = linear;
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [line({ id: 1, decor: { water: true, depth: 50, depthWidth: 88 } })],
+      mapOpacity: 55,
+      scale: 9,
+    });
+
+    // Градиент строился на каждый кусок ленты по своему сэмплу: на прямой шва
+    // не было, а на повороте направление скакало. Теперь градиентов нет.
+    expect(linear).not.toHaveBeenCalled();
   });
 
   it('пропускает ленту под перетаскиванием', () => {

@@ -165,23 +165,12 @@ export class MapWaterPainter {
   /** Тень только на стороне, откуда падает свет: она ложится на воду. */
   private paintBankShade(context: CanvasRenderingContext2D, ribbons: WaterRibbon[], strength: number): void {
     const config = MAP_LINE_WATER.bankShade;
-    context.save();
     for (const ribbon of ribbons) {
       const flat = ribbon.layout.flat;
-      const last = flat.points.length - 1;
-      if (last < 1) continue;
-      for (let start = 0; start < last; start += config.chunk) {
-        const end = Math.min(last, start + config.chunk);
-        const middle = Math.max(0, Math.min(last, Math.round((start + end) / 2)));
-        const side = this.bankSide(flat);
-        const amount = this.bankAmount(flat, middle);
-        const alpha = config.alpha * amount * strength;
-        if (alpha <= 0.004) continue;
-
-        this.paintBankRamp(context, ribbon, start, end, config.inner, side, config.color, alpha);
-      }
+      if (flat.points.length < 2) continue;
+      const alpha = config.alpha * this.averageBankAmount(flat) * strength;
+      this.paintBankRamp(context, ribbon, config.inner, this.bankSide(flat), config.color, alpha, config.steps);
     }
-    context.restore();
   }
 
   /**
@@ -192,77 +181,49 @@ export class MapWaterPainter {
    */
   private paintPointBar(context: CanvasRenderingContext2D, ribbons: WaterRibbon[], strength: number): void {
     const config = MAP_LINE_WATER.bar;
-    context.save();
     for (const ribbon of ribbons) {
       const flat = ribbon.layout.flat;
-      const last = flat.points.length - 1;
-      if (last < 1) continue;
-      for (let start = 0; start < last; start += config.chunk) {
-        const end = Math.min(last, start + config.chunk);
-        const middle = Math.max(0, Math.min(last, Math.round((start + end) / 2)));
-        const side = this.bankSide(flat);
-        const amount = this.bankAmount(flat, middle);
-        const alpha = config.alpha * amount * strength;
-        if (alpha <= 0.004) continue;
-
-        // Отмель — с противоположной стороны от тени.
-        this.paintBankRamp(context, ribbon, start, end, config.inner, -side, config.color, alpha);
-      }
+      if (flat.points.length < 2) continue;
+      const alpha = config.alpha * this.averageBankAmount(flat) * strength;
+      // Отмель — с противоположной стороны от тени.
+      this.paintBankRamp(context, ribbon, config.inner, -this.bankSide(flat), config.color, alpha, config.steps);
     }
-    context.restore();
   }
 
   /**
    * Полоса от доли `inner` до самой кромки: у края плотная, к середине тает.
    *
-   * Градиент строится поперёк русла на весь его охват, а прозрачным стоит до
-   * доли `inner`. Так полоса не получается отдельным кольцом и не зависит от
-   * того, с какой стороны света лежит тень.
+   * Полоса рисуется продольными ступенями на всю длину ленты. Раньше она
+   * собиралась из кусков по 8 сэмплов, и градиент в каждом куске строился по
+   * своему сэмплу: на прямых участках шва не было, а на повороте направление
+   * градиента менялось скачком, и поперёк русла появлялся видимый стык.
    */
   private paintBankRamp(
     context: CanvasRenderingContext2D,
     ribbon: WaterRibbon,
-    start: number,
-    end: number,
     inner: number,
     side: number,
     color: string,
     alpha: number,
+    steps: number,
   ): void {
     const flat = ribbon.layout.flat;
-    const last = flat.points.length - 1;
-    const from = Math.max(0, start);
-    const to = Math.min(last, end);
-    if (to - from < 1) return;
+    const organic = ribbon.layout.organic;
+    if (flat.points.length < 2 || alpha <= 0.004 || steps < 1) return;
 
-    const middle = Math.max(0, Math.min(last, Math.round((from + to) / 2)));
-    const tangent = flat.tangents[middle] ?? [1, 0];
-    const normal: MapPoint = [-tangent[1], tangent[0]];
-    const halfWidth = Math.max(1, flat.widths[middle] ?? 1) / 2;
-    const center = flat.points[middle];
-    // Градиент идёт от противоположного берега к нужному: доля `inner` — это
-    // середина между осевой и кромкой.
-    const farBank: MapPoint = [
-      center[0] - normal[0] * side * halfWidth,
-      center[1] - normal[1] * side * halfWidth,
-    ];
-    const nearBank: MapPoint = [
-      center[0] + normal[0] * side * halfWidth,
-      center[1] + normal[1] * side * halfWidth,
-    ];
-    const gradient = context.createLinearGradient(farBank[0], farBank[1], nearBank[0], nearBank[1]);
-    const startAt = Math.max(0, Math.min(1, (inner + 1) / 2));
-    gradient.addColorStop(0, this.rgbaOf(color, 0));
-    gradient.addColorStop(startAt, this.rgbaOf(color, 0));
-    gradient.addColorStop(1, this.rgbaOf(color, 1));
-
-    const path = new Path2D();
-    this.traceRange(path, ribbon.layout.organic.edges, from, to);
+    const span = 1 - inner;
+    if (span <= 0) return;
 
     context.save();
-    context.globalAlpha = alpha;
-    context.fillStyle = gradient;
-    context.fill(path);
+    context.fillStyle = color;
+    for (let step = 0; step < steps; step += 1) {
+      const from = inner + (span * step) / steps;
+      const to = inner + (span * (step + 1)) / steps;
+      const path = new Path2D();
+      this.traceBand(path, flat, side * from, side * to, organic);
+      context.globalAlpha = Math.max(0, Math.min(1, (alpha * (step + 1)) / steps));
+      context.fill(path);
+    }
     context.restore();
   }
 
@@ -297,6 +258,21 @@ export class MapWaterPainter {
     const facing = normal[0] * WATER_LIGHT[0] + normal[1] * WATER_LIGHT[1];
 
     return 0.5 + 0.5 * Math.min(1, Math.abs(facing));
+  }
+
+  /**
+   * Средняя сила тени по ленте: полоса тени рисуется на всю длину, поэтому
+   * сила не может меняться от сэмпла к сэмплу — иначе на повороте снова
+   * появился бы поперечный шов.
+   */
+  private averageBankAmount(flat: RibbonFlat): number {
+    if (flat.tangents.length === 0) return 1;
+    let sum = 0;
+    for (let index = 0; index < flat.tangents.length; index += 1) {
+      sum += this.bankAmount(flat, index);
+    }
+
+    return sum / flat.tangents.length;
   }
 
   /**
@@ -421,8 +397,8 @@ export class MapWaterPainter {
     const center = size / 2;
     const gradient = context.createRadialGradient(center, center, 0, center, center, center);
     gradient.addColorStop(0, this.rgbaOf(color, 1));
-    gradient.addColorStop(0.55, this.rgbaOf(color, 1));
-    gradient.addColorStop(0.85, this.rgbaOf(color, 0));
+    gradient.addColorStop(0.4, this.rgbaOf(color, 0.72));
+    gradient.addColorStop(0.72, this.rgbaOf(color, 0.24));
     gradient.addColorStop(1, this.rgbaOf(color, 0));
     context.fillStyle = gradient;
     context.fillRect(0, 0, size, size);
