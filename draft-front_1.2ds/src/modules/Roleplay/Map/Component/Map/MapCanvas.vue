@@ -1429,15 +1429,17 @@ function drawDecor(
   return passes;
 }
 
-/** Тени и кроны подготовленного засева поверх лент. */
+/**
+ * Тени и кроны подготовленного засева поверх лент.
+ *
+ * Контекст уже в мировых координатах сцены: вид применён в `paintScene`.
+ * Повторный translate/scale здесь давал бы второй масштаб, и лес уезжал бы
+ * при каждом изменении зума.
+ */
 function drawTreePasses(context: CanvasRenderingContext2D, passes: MapSeedPass[]): void {
   if (passes.length === 0) return;
-  context.save();
-  context.translate(view().offsetX, view().offsetY);
-  context.scale(view().scale, view().scale);
   for (const pass of passes) pass.shadows(context);
   for (const pass of passes) pass.trees(context);
-  context.restore();
 }
 
 /** Полигон, под которым декор не сажается: русло, дорога или объект. */
