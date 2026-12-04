@@ -172,13 +172,18 @@ export class MapLinePainter {
   private paintGroup(context: CanvasRenderingContext2D, group: LineGroup, scale: number): void {
     const strength = this.waterStrength(group.passes[0]);
     if (group.water) this.water.paintBank(context, group.passes, strength, scale);
-    else this.road.paintShoulder(context, group.passes, strength, scale);
+    else if (group.road === 'paved') this.road.paintShoulder(context, group.passes, strength, scale);
     this.paintFill(context, group);
     this.paintDepth(context, group);
-    if (group.water) this.water.paint(context, group.passes, strength, scale);
-    else {
+    if (group.water) {
+      this.water.paint(context, group.passes, strength, scale);
+    } else if (group.road === 'paved') {
       this.road.paint(context, group.passes, group.road, strength, scale);
       this.paintEdge(context, group, scale);
+    } else {
+      // У грунта нет обводки: он сходит в траву мягкой рампой.
+      this.road.paintDirtFringe(context, group.passes, strength, scale);
+      this.road.paint(context, group.passes, group.road, strength, scale);
     }
   }
 

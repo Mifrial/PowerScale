@@ -147,14 +147,16 @@ describe('MapLinePainter', () => {
 
     // Фактура дороги красит другими цветами; сама лента — одним путём.
     expect(styles.filter((style) => style === '#9c7b4a')).toHaveLength(1);
-    expect(context.stroke).toHaveBeenCalledTimes(1);
   });
 
   it('разные цвета остаются отдельными группами', () => {
     const context = contextStub();
     const styles = fillStyles(context);
     painter().paint(context as unknown as CanvasRenderingContext2D, {
-      lines: [road({ id: 1 }), road({ id: 2, color: '#c5c6c6' })],
+      lines: [
+        road({ id: 1, decor: { water: false, road: 'paved' } }),
+        road({ id: 2, color: '#c5c6c6', decor: { water: false, road: 'paved' } }),
+      ],
       mapOpacity: 55,
       scale: 1,
     });
@@ -277,11 +279,11 @@ describe('MapLinePainter', () => {
     expect(linear).not.toHaveBeenCalled();
   });
 
-  it('кладёт обочину до заливки, чтобы дорога перекрыла её изнутри', () => {
+  it('кладёт обочину мостовой до заливки, чтобы дорога перекрыла её изнутри', () => {
     const context = contextStub();
     const styles = fillStyles(context);
     painter().paint(context as unknown as CanvasRenderingContext2D, {
-      lines: [road({ id: 1 })],
+      lines: [road({ id: 1, decor: { water: false, road: 'paved' } })],
       mapOpacity: 55,
       scale: 4,
     });
@@ -292,7 +294,21 @@ describe('MapLinePainter', () => {
     expect(fill).toBeGreaterThan(shoulder);
   });
 
-  it('на грунте рисует гребень и две колеи', () => {
+  it('тон грунта не зависит от зума', () => {
+    for (const scale of [0.4, 4]) {
+      const context = contextStub();
+      const styles = fillStyles(context);
+      painter().paint(context as unknown as CanvasRenderingContext2D, {
+        lines: [road({ id: 1 })],
+        mapOpacity: 55,
+        scale,
+      });
+
+      expect(styles).toContain(MAP_LINE_ROAD.dirt.base.color);
+    }
+  });
+
+  it('у грунта мягкая кромка вместо обводки и нет продольных полос', () => {
     const context = contextStub();
     const styles = fillStyles(context);
     painter().paint(context as unknown as CanvasRenderingContext2D, {
@@ -301,12 +317,14 @@ describe('MapLinePainter', () => {
       scale: 4,
     });
 
-    expect(styles).toContain(MAP_LINE_ROAD.dirt.crown.color);
-    expect(styles.filter((style) => style === MAP_LINE_ROAD.dirt.rut.color)).toHaveLength(2);
+    const fill = styles.indexOf('#9c7b4a');
+    const fringe = styles.indexOf(MAP_LINE_ROAD.dirt.fringe.color);
+    expect(fringe).toBeGreaterThan(fill);
+    expect(context.stroke).not.toHaveBeenCalled();
     expect(context.drawImage).toHaveBeenCalled();
   });
 
-  it('на мостовой кладёт раствор и камни, а не колеи', () => {
+  it('на мостовой кладёт раствор и камни, а не грунтовую кромку', () => {
     const context = contextStub();
     const styles = fillStyles(context);
     painter().paint(context as unknown as CanvasRenderingContext2D, {
@@ -316,7 +334,7 @@ describe('MapLinePainter', () => {
     });
 
     expect(styles).toContain(MAP_LINE_ROAD.paved.mortar.color);
-    expect(styles).not.toContain(MAP_LINE_ROAD.dirt.rut.color);
+    expect(styles).not.toContain(MAP_LINE_ROAD.dirt.fringe.color);
     expect(context.drawImage).toHaveBeenCalled();
   });
 
@@ -343,27 +361,32 @@ describe('MapLinePainter', () => {
       scale: 0.4,
     });
 
-    expect(styles).not.toContain(MAP_LINE_ROAD.dirt.rut.color);
+    expect(styles).toContain(MAP_LINE_ROAD.dirt.base.color);
     expect(context.drawImage).not.toHaveBeenCalled();
   });
 
   it('грунт и мостовая одного цвета остаются разными группами', () => {
     const context = contextStub();
+    const styles = fillStyles(context);
     painter().paint(context as unknown as CanvasRenderingContext2D, {
       lines: [road({ id: 5 }), road({ id: 6, decor: { water: false, road: 'paved' } })],
       mapOpacity: 55,
       scale: 1,
     });
 
-    // Разное покрытие нельзя сливать в один путь: у групп своя фактура.
-    expect(context.stroke).toHaveBeenCalledTimes(2);
+    // Разное покрытие нельзя сливать в одну группу: у каждой своя подложка.
+    expect(styles).toContain(MAP_LINE_ROAD.dirt.base.color);
+    expect(styles).toContain(MAP_LINE_ROAD.paved.base.color);
   });
 
   it('пропускает ленту под перетаскиванием', () => {
     const context = contextStub();
     const styles = fillStyles(context);
     painter().paint(context as unknown as CanvasRenderingContext2D, {
-      lines: [road({ id: 1 }), road({ id: 2 })],
+      lines: [
+        road({ id: 1, decor: { water: false, road: 'paved' } }),
+        road({ id: 2, decor: { water: false, road: 'paved' } }),
+      ],
       mapOpacity: 55,
       scale: 1,
       skipId: 2,
@@ -376,10 +399,14 @@ describe('MapLinePainter', () => {
   it('рисует перетаскиваемую ленту тем же путём', () => {
     const context = contextStub();
     const styles = fillStyles(context);
-    painter().paintOne(context as unknown as CanvasRenderingContext2D, road({ id: 7 }), {
-      mapOpacity: 55,
-      scale: 2,
-    });
+    painter().paintOne(
+      context as unknown as CanvasRenderingContext2D,
+      road({ id: 7, decor: { water: false, road: 'paved' } }),
+      {
+        mapOpacity: 55,
+        scale: 2,
+      },
+    );
 
     expect(styles.filter((style) => style === '#9c7b4a')).toHaveLength(1);
     expect(context.stroke).toHaveBeenCalledTimes(1);

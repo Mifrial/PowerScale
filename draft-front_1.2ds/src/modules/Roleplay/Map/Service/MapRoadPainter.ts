@@ -45,7 +45,6 @@ export class MapRoadPainter {
   /** Раскладка зависит только от геометрии: считаем один раз. */
   private readonly mottles = new WeakMap<RibbonFlat, RoadSpot[]>();
   private readonly grits = new WeakMap<RibbonFlat, RoadSpot[]>();
-  private readonly streaks = new WeakMap<RibbonFlat, RoadSpot[]>();
   private readonly stones = new WeakMap<RibbonFlat, RoadSpot[]>();
   /** Мягкие пятна и камни по цвету и варианту. */
   private readonly blobs = new Map<string, HTMLCanvasElement>();
@@ -83,7 +82,42 @@ export class MapRoadPainter {
     }
   }
 
-  /** Фактура покрытия: на общем виде не рисуется. */
+  /**
+   * Кромка грунта: дорога сходит в траву мягкой земляной рампой.
+   *
+   * Рисуется после заливки; в отличие от обочины мостовой это не отдельная
+   * полоса, а продолжение того же грунта наружу. Жёсткой обводки у грунта нет:
+   * она возвращала дороге вид ленты с контуром.
+   */
+  paintDirtFringe(context: CanvasRenderingContext2D, ribbons: RoadRibbon[], strength: number, scale: number): void {
+    const config = MAP_LINE_ROAD.dirt.fringe;
+    const screenWidth = this.averageWidth(ribbons) * scale;
+    const fade = this.smoothStep(3, 6, screenWidth);
+    if (fade <= 0) return;
+
+    for (const ribbon of ribbons) {
+      if (this.averageWidth([ribbon]) < config.minWorldWidth) continue;
+      for (const side of [1, -1]) {
+        this.paintSideRamp(
+          context,
+          ribbon,
+          config.outer,
+          config.inner,
+          side,
+          config.color,
+          config.alpha * strength * fade,
+          config.steps,
+        );
+      }
+    }
+  }
+
+  /**
+   * Покрытие дороги.
+   *
+   * Тон (подложка) рисуется всегда, поэтому на общем виде и вблизи дорога
+   * одного цвета; от зума зависит только мелкая фактура.
+   */
   paint(
     context: CanvasRenderingContext2D,
     ribbons: RoadRibbon[],
@@ -91,50 +125,29 @@ export class MapRoadPainter {
     strength: number,
     scale: number,
   ): void {
+    if (!this.clipToRibbons(context, ribbons)) return;
     const screenWidth = this.averageWidth(ribbons) * scale;
     const fade = this.smoothStep(MAP_LINE_ROAD.minScreenWidth, MAP_LINE_ROAD.fullScreenWidth, screenWidth);
-    if (fade <= 0 || !this.clipToRibbons(context, ribbons)) return;
 
     if (kind === 'paved') this.paintPaved(context, ribbons, fade, strength);
     else this.paintDirt(context, ribbons, fade, strength);
     context.restore();
   }
 
-  /** Грунт: светлый гребень, две колеи, пыль и галька. */
+  /** Грунт: земляная подложка, пятна и галька без продольных полос. */
   private paintDirt(context: CanvasRenderingContext2D, ribbons: RoadRibbon[], fade: number, strength: number): void {
     const config = MAP_LINE_ROAD.dirt;
     for (const ribbon of ribbons) {
-      const flat = ribbon.layout.flat;
-      if (flat.points.length < 2) continue;
-
+      if (ribbon.layout.flat.points.length < 2) continue;
       context.fillStyle = config.base.color;
-      context.globalAlpha = this.clampAlpha(config.base.alpha * strength * fade);
+      context.globalAlpha = this.clampAlpha(config.base.alpha * strength);
       context.fill(this.bandOf(ribbon, -1, 1));
-
-      context.fillStyle = config.crown.color;
-      context.globalAlpha = this.clampAlpha(config.crown.alpha * strength * fade);
-      context.fill(this.bandOf(ribbon, -config.crown.half, config.crown.half));
-
-      this.paintSpots(context, this.mottlesOf(ribbon), fade * strength);
-
-      context.fillStyle = config.rut.color;
-      context.globalAlpha = this.clampAlpha(config.rut.alpha * strength * fade);
-      for (const side of [1, -1]) {
-        const from = side * (config.rut.offset - config.rut.width / 2);
-        const to = side * (config.rut.offset + config.rut.width / 2);
-        context.fill(this.bandOf(ribbon, from, to));
-      }
-
-      context.fillStyle = config.edge.color;
-      context.globalAlpha = this.clampAlpha(config.edge.alpha * strength * fade);
-      for (const side of [1, -1]) {
-        context.fill(this.bandOf(ribbon, side * config.edge.inner, side));
-      }
     }
+    if (fade <= 0) return;
 
     for (const ribbon of ribbons) {
+      this.paintSpots(context, this.mottlesOf(ribbon), fade * strength);
       this.paintSpots(context, this.gritsOf(ribbon), fade * strength);
-      this.paintSpots(context, this.streaksOf(ribbon), fade * strength);
     }
   }
 
@@ -144,14 +157,15 @@ export class MapRoadPainter {
     for (const ribbon of ribbons) {
       if (ribbon.layout.flat.points.length < 2) continue;
       // Подложка нейтрализует цвет ленты: мостовая должна читаться камнем,
-      // а не грунтом с белыми точками.
+      // а не грунтом с белыми точками. Тон не зависит от зума.
       context.fillStyle = config.base.color;
-      context.globalAlpha = this.clampAlpha(config.base.alpha * strength * fade);
+      context.globalAlpha = this.clampAlpha(config.base.alpha * strength);
       context.fill(this.bandOf(ribbon, -1, 1));
       context.fillStyle = config.mortar.color;
-      context.globalAlpha = this.clampAlpha(config.mortar.alpha * strength * fade);
+      context.globalAlpha = this.clampAlpha(config.mortar.alpha * strength);
       context.fill(this.bandOf(ribbon, -1, 1));
     }
+    if (fade <= 0) return;
 
     for (const ribbon of ribbons) this.paintSpots(context, this.stonesOf(ribbon), fade * strength);
   }
@@ -260,50 +274,6 @@ export class MapRoadPainter {
     }
 
     this.grits.set(flat, spots);
-
-    return spots;
-  }
-
-  /** Длинные пыльные штрихи вдоль грунта. */
-  private streaksOf(ribbon: RoadRibbon): RoadSpot[] {
-    const flat = ribbon.layout.flat;
-    const cached = this.streaks.get(flat);
-    if (cached !== undefined) return cached;
-
-    const config = MAP_LINE_ROAD.dirt.streak;
-    const total = flat.totalLength;
-    if (total < 8 || flat.points.length < 2) {
-      this.streaks.set(flat, []);
-
-      return [];
-    }
-
-    const random = this.seededRandom((ribbon.line.id * 2246822519) >>> 0 || 1);
-    const count = Math.max(2, Math.min(config.maxCount, Math.round(total / config.spacing)));
-    const spots: RoadSpot[] = [];
-
-    for (let index = 0; index < count; index += 1) {
-      const distance = random() * total;
-      const envelope = this.envelopeAt(total, distance, config.endFade);
-      const alpha = (config.alpha.min + random() * (config.alpha.max - config.alpha.min)) * envelope;
-      if (alpha <= 0.004) continue;
-      const point = this.pointAt(ribbon, distance, random() * 1.2 - 0.6);
-      const tangent = this.tangentAt(ribbon, distance);
-
-      spots.push({
-        x: point[0],
-        y: point[1],
-        angle: Math.atan2(tangent[1], tangent[0]),
-        length: config.length.min + random() * (config.length.max - config.length.min),
-        width: config.width.min + random() * (config.width.max - config.width.min),
-        color: config.color,
-        alpha,
-        sprite: 'blob',
-        variant: 0,
-      });
-    }
-
-    this.streaks.set(flat, spots);
 
     return spots;
   }
