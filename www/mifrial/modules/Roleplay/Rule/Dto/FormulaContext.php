@@ -258,19 +258,7 @@ final class FormulaContext
      */
     public function mergeCharacteristics(array $defaults): self
     {
-        return new self(
-            $this->characteristics + $defaults,
-            $this->abilityLevels,
-            $this->parameters,
-            $this->actionCharacteristics,
-            $this->actionCharacteristicModifier,
-            $this->stateRows,
-            $this->stateTotals,
-            $this->stateRow,
-            $this->targetState,
-            $this->itemMana,
-            $this->currentMovementStep,
-        );
+        return $this->copy(['characteristics' => $this->characteristics + $defaults]);
     }
 
     /**
@@ -286,19 +274,7 @@ final class FormulaContext
         $characteristics = $this->characteristics;
         $characteristics[$code] = $value;
 
-        return new self(
-            $characteristics,
-            $this->abilityLevels,
-            $this->parameters,
-            $this->actionCharacteristics,
-            $this->actionCharacteristicModifier,
-            $this->stateRows,
-            $this->stateTotals,
-            $this->stateRow,
-            $this->targetState,
-            $this->itemMana,
-            $this->currentMovementStep,
-        );
+        return $this->copy(['characteristics' => $characteristics]);
     }
 
     /**
@@ -315,19 +291,7 @@ final class FormulaContext
         $actionCharacteristics = $this->actionCharacteristics;
         $actionCharacteristics[$action][$code] = $value;
 
-        return new self(
-            $this->characteristics,
-            $this->abilityLevels,
-            $this->parameters,
-            $actionCharacteristics,
-            $this->actionCharacteristicModifier,
-            $this->stateRows,
-            $this->stateTotals,
-            $this->stateRow,
-            $this->targetState,
-            $this->itemMana,
-            $this->currentMovementStep,
-        );
+        return $this->copy(['actionCharacteristics' => $actionCharacteristics]);
     }
 
     /**
@@ -345,19 +309,7 @@ final class FormulaContext
             $merged[$action] = $values + ($merged[$action] ?? []);
         }
 
-        return new self(
-            $this->characteristics,
-            $this->abilityLevels,
-            $this->parameters,
-            $merged,
-            $this->actionCharacteristicModifier,
-            $this->stateRows,
-            $this->stateTotals,
-            $this->stateRow,
-            $this->targetState,
-            $this->itemMana,
-            $this->currentMovementStep,
-        );
+        return $this->copy(['actionCharacteristics' => $merged]);
     }
 
     /**
@@ -379,19 +331,7 @@ final class FormulaContext
      */
     public function withActionCharacteristicModifier(int $delta): self
     {
-        return new self(
-            $this->characteristics,
-            $this->abilityLevels,
-            $this->parameters,
-            $this->actionCharacteristics,
-            $delta,
-            $this->stateRows,
-            $this->stateTotals,
-            $this->stateRow,
-            $this->targetState,
-            $this->itemMana,
-            $this->currentMovementStep,
-        );
+        return $this->copy(['actionCharacteristicModifier' => $delta]);
     }
 
     /**
@@ -404,19 +344,7 @@ final class FormulaContext
      */
     public function withStateRows(array $stateRows, array $stateTotals): self
     {
-        return new self(
-            $this->characteristics,
-            $this->abilityLevels,
-            $this->parameters,
-            $this->actionCharacteristics,
-            $this->actionCharacteristicModifier,
-            $stateRows,
-            $stateTotals,
-            $this->stateRow,
-            $this->targetState,
-            $this->itemMana,
-            $this->currentMovementStep,
-        );
+        return $this->copy(['stateRows' => $stateRows, 'stateTotals' => $stateTotals]);
     }
 
     /**
@@ -428,19 +356,7 @@ final class FormulaContext
      */
     public function withStateRow(?StateRow $row): self
     {
-        return new self(
-            $this->characteristics,
-            $this->abilityLevels,
-            $this->parameters,
-            $this->actionCharacteristics,
-            $this->actionCharacteristicModifier,
-            $this->stateRows,
-            $this->stateTotals,
-            $row,
-            $this->targetState,
-            $this->itemMana,
-            $this->currentMovementStep,
-        );
+        return $this->copy(['stateRow' => $row]);
     }
 
     /**
@@ -452,19 +368,7 @@ final class FormulaContext
      */
     public function withTargetState(?StateRow $row): self
     {
-        return new self(
-            $this->characteristics,
-            $this->abilityLevels,
-            $this->parameters,
-            $this->actionCharacteristics,
-            $this->actionCharacteristicModifier,
-            $this->stateRows,
-            $this->stateTotals,
-            $this->stateRow,
-            $row,
-            $this->itemMana,
-            $this->currentMovementStep,
-        );
+        return $this->copy(['targetState' => $row]);
     }
 
     /**
@@ -476,19 +380,7 @@ final class FormulaContext
      */
     public function withItemMana(int $mana): self
     {
-        return new self(
-            $this->characteristics,
-            $this->abilityLevels,
-            $this->parameters,
-            $this->actionCharacteristics,
-            $this->actionCharacteristicModifier,
-            $this->stateRows,
-            $this->stateTotals,
-            $this->stateRow,
-            $this->targetState,
-            max(0, $mana),
-            $this->currentMovementStep,
-        );
+        return $this->copy(['itemMana' => max(0, $mana)]);
     }
 
     /**
@@ -520,19 +412,48 @@ final class FormulaContext
      */
     public function withCurrentMovementStep(DimensionalNumber $step): self
     {
-        return new self(
-            $this->characteristics,
-            $this->abilityLevels,
-            $this->parameters,
-            $this->actionCharacteristics,
-            $this->actionCharacteristicModifier,
-            $this->stateRows,
-            $this->stateTotals,
-            $this->stateRow,
-            $this->targetState,
-            $this->itemMana,
-            $step,
-        );
+        return $this->copy(['currentMovementStep' => $step]);
+    }
+
+    /**
+     * Копия контекста с заменёнными полями.
+     *
+     * Единственное место пересборки: новое поле контекста правится здесь, а не
+     * в каждом `with*`.
+     *
+     * @param array{
+     *     characteristics?: array<string, DimensionalNumber>,
+     *     abilityLevels?: array<string, int>,
+     *     parameters?: array<string, int>,
+     *     actionCharacteristics?: array<string, array<string, DimensionalNumber>>,
+     *     actionCharacteristicModifier?: int,
+     *     stateRows?: array<string, array<int, StateRow>>,
+     *     stateTotals?: array<string, int>,
+     *     stateRow?: StateRow|null,
+     *     targetState?: StateRow|null,
+     *     itemMana?: int,
+     *     currentMovementStep?: DimensionalNumber|null
+     * } $overrides Заменяемые поля.
+     *
+     * @return self Контекст.
+     */
+    private function copy(array $overrides): self
+    {
+        $fields = [
+            'characteristics' => $this->characteristics,
+            'abilityLevels' => $this->abilityLevels,
+            'parameters' => $this->parameters,
+            'actionCharacteristics' => $this->actionCharacteristics,
+            'actionCharacteristicModifier' => $this->actionCharacteristicModifier,
+            'stateRows' => $this->stateRows,
+            'stateTotals' => $this->stateTotals,
+            'stateRow' => $this->stateRow,
+            'targetState' => $this->targetState,
+            'itemMana' => $this->itemMana,
+            'currentMovementStep' => $this->currentMovementStep,
+        ];
+
+        return new self(...($overrides + $fields));
     }
 
     /**
