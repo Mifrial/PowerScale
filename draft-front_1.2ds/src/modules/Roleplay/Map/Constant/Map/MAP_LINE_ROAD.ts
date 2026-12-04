@@ -24,44 +24,93 @@ export const MAP_LINE_ROAD = {
     steps: 5,
     minWorldWidth: 7,
   },
-  /** Грунт: земляная подложка, мягкий переход в траву, пятна и галька. */
+  /** Грунт: земляная подложка, зерно, рваная кромка, пятна и галька. */
   dirt: {
     /** Земляная подложка: полупрозрачный цвет ленты над травой зеленеет. */
     base: { color: '#97744a', alpha: 0.5 },
     /**
-     * Кромка: дорога не обрывается линией, а сходит в траву ступенями.
+     * Зерно: бесшовный тайл гладкого шума в мировом масштабе.
      *
-     * Ступени накоплены к центру: у дороги плотнее, к траве — прозрачнее.
+     * Без него дорога — ровная коричневая полоса, а трава рядом шумит.
+     * Слои шума мелкие и крупные, поэтому фактура читается и на 2×, и на 4×.
      */
-    fringe: { color: '#b08c58', inner: 0.95, outer: 1.7, alpha: 0.32, steps: 10, minWorldWidth: 7 },
+    grain: {
+      lightColor: '#c9ab74',
+      darkColor: '#6b4e29',
+      litterColor: '#4a3418',
+      contrast: 2.4,
+      gain: 0.9,
+      max: 0.36,
+      litterCut: 0.9,
+    },
+    /**
+     * Кромка: три рваные полосы наружу. Внешний край каждой гуляет по длине,
+     * поэтому дорога не обрывается ровной линией.
+     */
+    fringe: {
+      minWorldWidth: 7,
+      bands: [
+        // Первая полоса — цветом уже собранного покрытия: она накрывает
+        // ровный край заливки, поэтому видимая граница остаётся только у её
+        // рваного внешнего края. Дальше — пыль, сходящая в траву.
+        { color: '#907f4c', inner: 0.7, outer: 1.15, alpha: 0.9, amplitude: 0.25, wavelength: 16 },
+        { color: '#a58a57', inner: 0.98, outer: 1.4, alpha: 0.5, amplitude: 0.4, wavelength: 11 },
+        { color: '#b3905c', inner: 1.02, outer: 1.65, alpha: 0.18, amplitude: 0.5, wavelength: 7 },
+        { color: '#c09a62', inner: 1.05, outer: 1.85, alpha: 0.06, amplitude: 0.6, wavelength: 5 },
+      ],
+    },
+    /**
+     * Земля у кромки: пятна внахлёст через край. Силуэт дороги перестаёт быть
+     * ровной линией, а фактура переходит в траву.
+     */
+    edgeSpots: {
+      darkColor: '#6f5330',
+      midColor: '#8d6c40',
+      lightColor: '#b08c58',
+      spacing: 4,
+      maxCount: 320,
+      lateral: { min: 0.7, max: 1.3 },
+      size: { min: 1, max: 3.4 },
+      alpha: { min: 0.15, max: 0.32 },
+      endFade: 0.06,
+    },
     /** Пятна земли: ровная заливка без них выглядит наклейкой. */
     mottle: {
-      lightColor: '#b99c6b',
-      darkColor: '#574021',
+      lightColor: '#c2a26e',
+      darkColor: '#5b4222',
       darkShare: 0.5,
-      spacing: 8,
-      maxCount: 220,
-      length: { min: 4, max: 11 },
-      width: { min: 2.4, max: 5 },
-      alpha: { min: 0.06, max: 0.12 },
+      spacing: 14,
+      maxCount: 180,
+      length: { min: 4, max: 12 },
+      width: { min: 1.8, max: 4 },
+      alpha: { min: 0.08, max: 0.15 },
       endFade: 0.1,
     },
     grit: {
       darkColor: '#4f3a22',
       lightColor: '#c9b183',
       lightShare: 0.35,
-      spacing: 4,
-      maxCount: 800,
-      size: { min: 0.7, max: 1.6 },
+      spacing: 8,
+      maxCount: 220,
+      size: { min: 0.8, max: 1.8 },
       alpha: { min: 0.12, max: 0.24 },
       /** Доля зёрен, прижатых к краям: середина дороги чище. */
       edgeBias: 0.45,
       endFade: 0.08,
     },
   },
-  /** Мостовая: серая подложка, тёмный раствор и светлые камни. */
+  /** Мостовая: серая подложка, зерно, тёмный раствор и светлые камни. */
   paved: {
     base: { color: '#b8b6ac', alpha: 0.5 },
+    grain: {
+      lightColor: '#dedcd2',
+      darkColor: '#84817a',
+      litterColor: '#6b6860',
+      contrast: 1.7,
+      gain: 0.7,
+      max: 0.22,
+      litterCut: 1.2,
+    },
     mortar: { color: '#3f3d36', alpha: 0.14 },
     stone: {
       lightColor: '#ffffff',

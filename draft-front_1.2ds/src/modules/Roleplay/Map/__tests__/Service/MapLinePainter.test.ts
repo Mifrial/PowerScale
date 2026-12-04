@@ -31,6 +31,10 @@ beforeAll(() => {
     writable: true,
     value: () => ({
       createRadialGradient: () => ({ addColorStop: vi.fn() }),
+      createImageData: (width: number, height: number) => ({
+        data: new Uint8ClampedArray(width * height * 4),
+      }),
+      putImageData: vi.fn(),
       fillRect: vi.fn(),
       beginPath: vi.fn(),
       moveTo: vi.fn(),
@@ -97,6 +101,7 @@ function contextStub() {
     closePath: vi.fn(),
     clip: vi.fn(),
     createLinearGradient: () => ({ addColorStop: vi.fn() }),
+    createPattern: vi.fn(() => ({})),
     translate: vi.fn(),
     rotate: vi.fn(),
     drawImage: vi.fn(),
@@ -294,7 +299,7 @@ describe('MapLinePainter', () => {
     expect(fill).toBeGreaterThan(shoulder);
   });
 
-  it('тон грунта не зависит от зума', () => {
+  it('тон и зерно грунта не зависят от зума', () => {
     for (const scale of [0.4, 4]) {
       const context = contextStub();
       const styles = fillStyles(context);
@@ -305,6 +310,7 @@ describe('MapLinePainter', () => {
       });
 
       expect(styles).toContain(MAP_LINE_ROAD.dirt.base.color);
+      expect(context.createPattern).toHaveBeenCalled();
     }
   });
 
@@ -318,7 +324,7 @@ describe('MapLinePainter', () => {
     });
 
     const fill = styles.indexOf('#9c7b4a');
-    const fringe = styles.indexOf(MAP_LINE_ROAD.dirt.fringe.color);
+    const fringe = styles.indexOf(MAP_LINE_ROAD.dirt.fringe.bands[0].color);
     expect(fringe).toBeGreaterThan(fill);
     expect(context.stroke).not.toHaveBeenCalled();
     expect(context.drawImage).toHaveBeenCalled();
@@ -334,7 +340,7 @@ describe('MapLinePainter', () => {
     });
 
     expect(styles).toContain(MAP_LINE_ROAD.paved.mortar.color);
-    expect(styles).not.toContain(MAP_LINE_ROAD.dirt.fringe.color);
+    expect(styles).not.toContain(MAP_LINE_ROAD.dirt.fringe.bands[0].color);
     expect(context.drawImage).toHaveBeenCalled();
   });
 
@@ -416,6 +422,8 @@ describe('MapLinePainter', () => {
   it('держит сегментные ленты отдельно и с градиентом перехода', () => {
     const context = contextStub();
     const styles = fillStyles(context);
+    const linear = vi.fn(() => ({ addColorStop: vi.fn() }));
+    (context as unknown as { createLinearGradient: typeof linear }).createLinearGradient = linear;
     painter().paint(context as unknown as CanvasRenderingContext2D, {
       lines: [
         road({
@@ -432,7 +440,8 @@ describe('MapLinePainter', () => {
 
     // Два участка цвета и переход-градиент между ними; фактура дороги
     // красит своими цветами и в счёт не идёт.
-    const roadFills = styles.filter((style) => style === '#9c7b4a' || style === '#b7a98a' || typeof style !== 'string');
-    expect(roadFills).toHaveLength(3);
+    expect(styles.filter((style) => style === '#9c7b4a')).toHaveLength(1);
+    expect(styles.filter((style) => style === '#b7a98a')).toHaveLength(1);
+    expect(linear).toHaveBeenCalled();
   });
 });
