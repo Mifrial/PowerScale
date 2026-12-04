@@ -15,7 +15,7 @@ final class MapDecorValues
     /**
      * Ключи декора ленты.
      */
-    private const LINE_KEYS = ['water', 'flow', 'fillOpacity', 'depth', 'depthWidth'];
+    private const LINE_KEYS = ['water', 'road', 'flow', 'fillOpacity', 'depth', 'depthWidth'];
 
     /**
      * Ключи декора области.
@@ -47,16 +47,7 @@ final class MapDecorValues
         }
 
         self::assertKeys($value, self::LINE_KEYS, 'Map line decor has an unknown key');
-        $decor = self::lineNumbers($value);
-        if (array_key_exists('water', $value)) {
-            $water = $value['water'];
-            if (!is_bool($water)) {
-                throw new MapInvalidException('Map line water flag is invalid');
-            }
-
-            $decor['water'] = $water;
-        }
-
+        $decor = [...self::lineNumbers($value), ...self::lineFlags($value)];
         $flow = $value['flow'] ?? null;
         if ($flow === null) {
             return $decor;
@@ -172,6 +163,39 @@ final class MapDecorValues
             'jitter' => self::decorInt($value['jitter'] ?? 90, 0, 100),
             'seed' => self::decorInt($value['seed'] ?? 0, 0, MapDecor::SEED_MAX),
         ];
+    }
+
+    /**
+     * Флаги ленты: водоток и покрытие дороги.
+     *
+     * @param array<string, mixed> $value Значение из строки.
+     *
+     * @return array{water?: bool, road?: string} Флаги декора.
+     *
+     * @throws MapInvalidException Если значение неверно.
+     */
+    private static function lineFlags(array $value): array
+    {
+        $flags = [];
+        if (array_key_exists('water', $value)) {
+            $water = $value['water'];
+            if (!is_bool($water)) {
+                throw new MapInvalidException('Map line water flag is invalid');
+            }
+
+            $flags['water'] = $water;
+        }
+
+        if (array_key_exists('road', $value)) {
+            $road = $value['road'];
+            if (!is_string($road) || !in_array($road, MapDecor::ROADS, true)) {
+                throw new MapInvalidException('Map line road type is invalid');
+            }
+
+            $flags['road'] = $road;
+        }
+
+        return $flags;
     }
 
     /**

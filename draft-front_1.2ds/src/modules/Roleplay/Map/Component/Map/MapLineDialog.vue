@@ -4,6 +4,7 @@ import type { MapLine } from '@/modules/Roleplay/Map/Dto/MapLine';
 import type { MapLineDecor } from '@/modules/Roleplay/Map/Dto/MapLineDecor';
 import type { MapLineEdit } from '@/modules/Roleplay/Map/Dto/MapLineEdit';
 import type { MapLineSegment } from '@/modules/Roleplay/Map/Dto/MapLineSegment';
+import type { MapLineRoad } from '@/modules/Roleplay/Map/Enum/MapLineRoad';
 import { MAP_FILL_OPACITY } from '@/modules/Roleplay/Map/Constant/Map/MAP_FILL_OPACITY';
 import {
   MAP_LINE_DEFAULT_COLOR_BLEND,
@@ -11,6 +12,7 @@ import {
   MAP_LINE_FLOW_OFF,
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_DECOR';
 import { MAP_LINE_DEPTH } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_DEPTH';
+import { MAP_LINE_ROAD_OPTIONS } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_ROAD_OPTIONS';
 import { MAP_LINE_WATER_MAX_SPEED } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_WATER';
 import { MAP_LINE_DEFAULT_WIDTH } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_DEFAULT_WIDTH';
 import { MAP_LINE_PRESETS } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_PRESETS';
@@ -51,6 +53,7 @@ const form = reactive({
   segments: [] as SegmentForm[],
   colorBlend: MAP_LINE_DEFAULT_COLOR_BLEND,
   water: false,
+  road: 'dirt' as MapLineRoad,
   depth: 0,
   depthWidth: Number(MAP_LINE_DEPTH.defaultWidth),
   fillOpacityOverride: false,
@@ -95,8 +98,8 @@ watch(open, (value) => {
   form.label = props.line?.label ?? '';
   form.colorBlend = props.line?.colorBlend ?? props.defaults?.colorBlend ?? MAP_LINE_DEFAULT_COLOR_BLEND;
   const decor = props.line?.decor ?? props.defaults?.decor;
-  form.water =
-    decor?.water ?? (props.line ? props.line.speed <= MAP_LINE_WATER_MAX_SPEED : false);
+  form.water = decor?.water ?? (props.line ? props.line.speed <= MAP_LINE_WATER_MAX_SPEED : false);
+  form.road = decor?.road ?? 'dirt';
   form.depth = decor?.depth ?? 0;
   form.depthWidth = decor?.depthWidth ?? MAP_LINE_DEPTH.defaultWidth;
   form.fillOpacityOverride = decor?.fillOpacity !== undefined;
@@ -128,6 +131,7 @@ function applyPreset(code: string | null): void {
   form.width = found.width;
   form.colorBlend = found.colorBlend ?? MAP_LINE_DEFAULT_COLOR_BLEND;
   form.water = found.decor?.water ?? found.speed <= MAP_LINE_WATER_MAX_SPEED;
+  form.road = found.decor?.road ?? 'dirt';
   form.depth = found.decor?.depth ?? 0;
   form.depthWidth = found.decor?.depthWidth ?? MAP_LINE_DEPTH.defaultWidth;
   Object.assign(form.flow, found.decor?.flow ?? MAP_LINE_FLOW_OFF);
@@ -174,6 +178,7 @@ function submit(): void {
     segments.push({ speed, color });
   }
   const decor: MapLineDecor = { water: form.water };
+  if (!form.water) decor.road = form.road;
   if (form.fillOpacityOverride) {
     decor.fillOpacity = clampInt(form.fillOpacity, MAP_FILL_OPACITY.min, MAP_FILL_OPACITY.max, props.mapFillOpacity);
   }
@@ -300,6 +305,21 @@ function remove(): void {
           density="compact"
           hide-details
         />
+        <v-select
+          v-if="!form.water"
+          v-model="form.road"
+          :items="MAP_LINE_ROAD_OPTIONS"
+          item-title="title"
+          item-value="value"
+          label="Покрытие дороги"
+          variant="outlined"
+          density="comfortable"
+          hide-details
+          class="mt-3"
+        />
+        <p v-if="!form.water" class="text-caption text-medium-emphasis mt-1">
+          Грунт — колеи и пыль, мостовая — камни и швы.
+        </p>
         <div class="text-body-2 mb-2 mt-4">Заливка и глубина</div>
         <v-switch
           v-model="form.fillOpacityOverride"

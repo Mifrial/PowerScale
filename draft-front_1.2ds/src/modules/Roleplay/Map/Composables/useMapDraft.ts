@@ -1351,6 +1351,7 @@ function clampRange(value: number, min: number, max: number, fallback: number): 
 function normalizeDecor(decor: MapLineDecor | null | undefined): MapLineDecor {
   const result: MapLineDecor = {};
   if (decor?.water !== undefined) result.water = decor.water === true;
+  if (decor?.road === 'dirt' || decor?.road === 'paved') result.road = decor.road;
   if (decor?.fillOpacity !== undefined) {
     result.fillOpacity = clampRange(decor.fillOpacity, 0, 100, MAP_FILL_OPACITY.default);
   }

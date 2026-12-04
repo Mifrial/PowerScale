@@ -70,4 +70,10 @@ describe('MapRenderService', () => {
     expect(service.lineDepthWidth(line({ decor: { depthWidth: 10 } }))).toBe(20);
     expect(service.lineDepthWidth(line({ decor: { depthWidth: 150 } }))).toBe(100);
   });
+
+  it('defaults a road without a surface flag to dirt', () => {
+    expect(service.lineRoadKind(line({ decor: { water: false } }))).toBe('dirt');
+    expect(service.lineRoadKind(line({ decor: { water: false, road: 'dirt' } }))).toBe('dirt');
+    expect(service.lineRoadKind(line({ decor: { water: false, road: 'paved' } }))).toBe('paved');
+  });
 });

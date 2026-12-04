@@ -1,3 +1,5 @@
+import type { MapLineRoad } from '@/modules/Roleplay/Map/Enum/MapLineRoad';
+
 /** Спокойное течение воды: блики едут вдоль осевой ленты. */
 export interface MapLineFlow {
   enabled: boolean;
@@ -18,6 +20,8 @@ export interface MapLineFlow {
 export interface MapLineDecor {
   /** Водоток: мокрый берег, мелководье и кромка воды; нет — по проходимости. */
   water?: boolean;
+  /** Покрытие дороги; нет — грунт. */
+  road?: MapLineRoad;
   /** Плотность заливки, 0–100; нет — наследовать настройку карты. */
   fillOpacity?: number;
   /** Глубина русла, 0–100; 0 — плоская лента. */

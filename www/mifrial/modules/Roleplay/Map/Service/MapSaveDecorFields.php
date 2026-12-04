@@ -14,7 +14,7 @@ final class MapSaveDecorFields
     /**
      * Ключи декора ленты.
      */
-    private const LINE_KEYS = ['water', 'flow', 'fillOpacity', 'depth', 'depthWidth'];
+    private const LINE_KEYS = ['water', 'road', 'flow', 'fillOpacity', 'depth', 'depthWidth'];
 
     /**
      * Ключи декора области.
@@ -50,8 +50,8 @@ final class MapSaveDecorFields
      * @param string $key Ключ.
      * @param string $path Путь.
      *
-     * @return array{water?: bool, flow?: array{enabled: bool, speed: int, density: int, opacity: int,
-     *     color: string, direction: int, seed: int}, fillOpacity?: int, depth?: int,
+     * @return array{water?: bool, road?: string, flow?: array{enabled: bool, speed: int, density: int,
+     *     opacity: int, color: string, direction: int, seed: int}, fillOpacity?: int, depth?: int,
      *     depthWidth?: int} Декор.
      *
      * @throws MapInvalidException Если форма неверна.
@@ -68,11 +68,7 @@ final class MapSaveDecorFields
         }
 
         $this->assertKeys($value, self::LINE_KEYS, $path);
-        $decor = $this->lineNumbers($value, $path);
-        if (array_key_exists('water', $value)) {
-            $decor['water'] = $this->fields->boolValue($value, 'water', $path . '.water');
-        }
-
+        $decor = [...$this->lineNumbers($value, $path), ...$this->lineFlags($value, $path)];
         $flow = $value['flow'] ?? null;
         if ($flow === null) {
             return $decor;
@@ -137,6 +133,35 @@ final class MapSaveDecorFields
         }
 
         return $decor;
+    }
+
+    /**
+     * Флаги ленты: водоток и покрытие дороги.
+     *
+     * @param array<string|int, mixed> $row Строка.
+     * @param string $path Путь.
+     *
+     * @return array{water?: bool, road?: string} Флаги декора.
+     *
+     * @throws MapInvalidException Если значение не из набора.
+     */
+    private function lineFlags(array $row, string $path): array
+    {
+        $flags = [];
+        if (array_key_exists('water', $row)) {
+            $flags['water'] = $this->fields->boolValue($row, 'water', $path . '.water');
+        }
+
+        if (array_key_exists('road', $row)) {
+            $road = $this->fields->stringValue($row, 'road', $path . '.road');
+            if (!in_array($road, MapDecor::ROADS, true)) {
+                throw new MapInvalidException($path . '.road is invalid');
+            }
+
+            $flags['road'] = $road;
+        }
+
+        return $flags;
     }
 
     /**

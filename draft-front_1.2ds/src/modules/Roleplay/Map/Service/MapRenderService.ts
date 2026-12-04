@@ -1,5 +1,6 @@
 import type { MapArea } from '@/modules/Roleplay/Map/Dto/MapArea';
 import type { MapLine } from '@/modules/Roleplay/Map/Dto/MapLine';
+import type { MapLineRoad } from '@/modules/Roleplay/Map/Enum/MapLineRoad';
 import { MAP_FILL_OPACITY } from '@/modules/Roleplay/Map/Constant/Map/MAP_FILL_OPACITY';
 import { MAP_LINE_DEPTH } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_DEPTH';
 
@@ -18,6 +19,14 @@ export class MapRenderService {
   /** Глубина русла ленты, 0–100. */
   lineDepth(line: MapLine): number {
     return this.clamp(line.decor?.depth, MAP_LINE_DEPTH.max, 0, 0);
+  }
+
+  /**
+   * Покрытие дороги. Без флага — грунт: старые дороги карт созданы до выбора
+   * покрытия, и грунт для них безопаснее мощёной.
+   */
+  lineRoadKind(line: MapLine): MapLineRoad {
+    return line.decor?.road === 'paved' ? 'paved' : 'dirt';
   }
 
   /** Ширина профиля глубины, 20–100 %. */
