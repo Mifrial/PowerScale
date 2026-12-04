@@ -314,7 +314,7 @@ describe('MapLinePainter', () => {
     }
   });
 
-  it('у грунта мягкая кромка вместо обводки и нет продольных полос', () => {
+  it('у грунта распыление под заливкой и рваный край, а не обводка', () => {
     const context = contextStub();
     const styles = fillStyles(context);
     painter().paint(context as unknown as CanvasRenderingContext2D, {
@@ -323,14 +323,37 @@ describe('MapLinePainter', () => {
       scale: 4,
     });
 
-    const fill = styles.indexOf('#9c7b4a');
-    const fringe = styles.indexOf(MAP_LINE_ROAD.dirt.fringe.bands[0].color);
-    expect(fringe).toBeGreaterThan(fill);
+    const spray = styles.findIndex((style) => typeof style === 'object' && style !== null);
+    const cover = styles.indexOf(MAP_LINE_ROAD.dirt.base.color);
+    expect(spray).toBeGreaterThanOrEqual(0);
+    // Пыль — это зерно, а не цвет: она лежит до подложки, изнутри её
+    // перекрывает дорога, снаружи остаются только крупинки на траве.
+    expect(spray).toBeLessThan(cover);
+    expect(context.createPattern).toHaveBeenCalled();
     expect(context.stroke).not.toHaveBeenCalled();
     expect(context.drawImage).toHaveBeenCalled();
   });
 
-  it('на мостовой кладёт раствор и камни, а не грунтовую кромку', () => {
+  it('гасит альфу распыления: декор после дорог не становится прозрачным', () => {
+    const context = contextStub();
+    const alphas: number[] = [];
+    context.save = vi.fn(() => alphas.push(context.globalAlpha));
+    context.restore = vi.fn(() => {
+      const previous = alphas.pop();
+      if (previous !== undefined) context.globalAlpha = previous;
+    });
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [road({ id: 1 })],
+      mapOpacity: 55,
+      scale: 4,
+    });
+
+    // Раньше последняя полоса кромки оставляла альфу 0.06 на контексте, и
+    // города с лесом после дорог рисовались почти невидимыми.
+    expect(context.globalAlpha).toBe(1);
+  });
+
+  it('на мостовой кладёт раствор и камни, а не грунтовое распыление', () => {
     const context = contextStub();
     const styles = fillStyles(context);
     painter().paint(context as unknown as CanvasRenderingContext2D, {
@@ -340,7 +363,7 @@ describe('MapLinePainter', () => {
     });
 
     expect(styles).toContain(MAP_LINE_ROAD.paved.mortar.color);
-    expect(styles).not.toContain(MAP_LINE_ROAD.dirt.fringe.bands[0].color);
+    expect(styles).not.toContain(MAP_LINE_ROAD.dirt.base.color);
     expect(context.drawImage).toHaveBeenCalled();
   });
 

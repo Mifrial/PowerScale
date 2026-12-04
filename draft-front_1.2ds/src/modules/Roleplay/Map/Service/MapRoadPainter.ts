@@ -34,7 +34,6 @@ interface RoadSpot {
 
 /** Полоса рваной кромки: доля ширины и размах её гуляния. */
 interface RoadFringeBand {
-  color: string;
   inner: number;
   outer: number;
   alpha: number;
@@ -97,30 +96,96 @@ export class MapRoadPainter {
   }
 
   /**
-   * Кромка грунта: дорога сходит в траву рваными земляными полосами.
+   * Покрытие дороги.
    *
-   * Внешний край каждой полосы гуляет по длине, поэтому силуэт не обрывается
-   * ровной линией. Рисуется после заливки; жёсткой обводки у грунта нет.
+   * Тон (подложка) рисуется всегда, поэтому на общем виде и вблизи дорога
+   * одного цвета; от зума зависит только мелкая фактура.
    */
-  paintDirtFringe(context: CanvasRenderingContext2D, ribbons: RoadRibbon[], strength: number, scale: number): void {
-    const config = MAP_LINE_ROAD.dirt.fringe;
+  paint(
+    context: CanvasRenderingContext2D,
+    ribbons: RoadRibbon[],
+    kind: MapLineRoad,
+    strength: number,
+    scale: number,
+  ): void {
     const screenWidth = this.averageWidth(ribbons) * scale;
-    const fade = this.smoothStep(5, 9, screenWidth);
+    const fade = this.smoothStep(MAP_LINE_ROAD.minScreenWidth, MAP_LINE_ROAD.fullScreenWidth, screenWidth);
+
+    if (kind === 'paved') {
+      if (!this.clipToRibbons(context, ribbons)) return;
+      this.paintPaved(context, ribbons, fade, strength);
+      context.restore();
+
+      return;
+    }
+
+    // Грунт обрезается по расширенному контуру: распыление выходит за кромку,
+    // но не уходит на соседние ленты. Внутренний save/restore гасит альфу
+    // распыления, иначе она остаётся на контексте и глушит декор после дорог.
+    if (!this.clipToRibbons(context, ribbons, MAP_LINE_ROAD.dirt.spray.clipGrow)) return;
+    context.save();
+    this.paintDirt(context, ribbons, fade, strength);
+    context.restore();
+    context.restore();
+  }
+
+  /** Грунт: распыление, земляная подложка, зерно, пятна и галька. */
+  private paintDirt(context: CanvasRenderingContext2D, ribbons: RoadRibbon[], fade: number, strength: number): void {
+    const config = MAP_LINE_ROAD.dirt;
+    const grain = this.grainPatternOf(context, 'dirt');
+    // Распыление ложится первым: заливка перекрывает его изнутри, снаружи
+    // остаётся пыль, уходящая в траву фактурой. Один проход на все ленты —
+    // иначе распыление поздней ленты ложилось бы на покрытие ранней.
+    for (const ribbon of ribbons) this.paintDirtSpray(context, ribbon, strength, grain);
+
+    for (const ribbon of ribbons) {
+      if (ribbon.layout.flat.points.length < 2) continue;
+      const band = new Path2D();
+      this.traceRaggedRoad(band, ribbon);
+      context.fillStyle = config.base.color;
+      context.globalAlpha = this.clampAlpha(config.base.alpha * strength);
+      context.fill(band);
+      if (grain !== null) {
+        context.fillStyle = grain;
+        context.globalAlpha = this.clampAlpha(strength);
+        context.fill(band);
+      }
+    }
     if (fade <= 0) return;
 
     for (const ribbon of ribbons) {
-      if (this.averageWidth([ribbon]) < config.minWorldWidth) continue;
-      config.bands.forEach((band, index) => {
-        for (const side of [1, -1]) {
-          const path = new Path2D();
-          this.traceRaggedBand(path, ribbon, side, band, index + 1);
-          context.fillStyle = band.color;
-          context.globalAlpha = this.clampAlpha(band.alpha * strength * fade);
-          context.fill(path);
-        }
-      });
       this.paintSpots(context, this.edgeSpotsOf(ribbon), strength * fade);
+      this.paintSpots(context, this.mottlesOf(ribbon), fade * strength);
+      this.paintSpots(context, this.gritsOf(ribbon), fade * strength);
     }
+  }
+
+  /**
+   * Распыление грунта: пыль снаружи кромки.
+   *
+   * Не полоса цвета, а рваные слои зерна: на траву ложатся редкие земляные
+   * крупинки. Внутренняя часть уходит под заливку, наружная тает в траве.
+   */
+  private paintDirtSpray(
+    context: CanvasRenderingContext2D,
+    ribbon: RoadRibbon,
+    strength: number,
+    grain: CanvasPattern | null,
+  ): void {
+    const config = MAP_LINE_ROAD.dirt.spray;
+    if (grain === null || this.averageWidth([ribbon]) < config.minWorldWidth || strength <= 0) return;
+
+    context.save();
+    config.bands.forEach((band, index) => {
+      for (const side of [1, -1]) {
+        const path = new Path2D();
+        this.traceRaggedBand(path, ribbon, side, band, index + 1);
+        context.fillStyle = grain;
+        context.globalAlpha = this.clampAlpha(band.alpha * strength);
+        context.fill(path);
+      }
+    });
+    context.restore();
   }
 
   /** Земля у кромки: пятна внахлёст через край ломают ровный силуэт. */
@@ -170,52 +235,6 @@ export class MapRoadPainter {
     this.edgeSpots.set(flat, spots);
 
     return spots;
-  }
-
-  /**
-   * Покрытие дороги.
-   *
-   * Тон (подложка) рисуется всегда, поэтому на общем виде и вблизи дорога
-   * одного цвета; от зума зависит только мелкая фактура.
-   */
-  paint(
-    context: CanvasRenderingContext2D,
-    ribbons: RoadRibbon[],
-    kind: MapLineRoad,
-    strength: number,
-    scale: number,
-  ): void {
-    if (!this.clipToRibbons(context, ribbons)) return;
-    const screenWidth = this.averageWidth(ribbons) * scale;
-    const fade = this.smoothStep(MAP_LINE_ROAD.minScreenWidth, MAP_LINE_ROAD.fullScreenWidth, screenWidth);
-
-    if (kind === 'paved') this.paintPaved(context, ribbons, fade, strength);
-    else this.paintDirt(context, ribbons, fade, strength);
-    context.restore();
-  }
-
-  /** Грунт: земляная подложка, пятна и галька без продольных полос. */
-  private paintDirt(context: CanvasRenderingContext2D, ribbons: RoadRibbon[], fade: number, strength: number): void {
-    const config = MAP_LINE_ROAD.dirt;
-    const grain = this.grainPatternOf(context, 'dirt');
-    for (const ribbon of ribbons) {
-      if (ribbon.layout.flat.points.length < 2) continue;
-      const band = this.bandOf(ribbon, -1, 1);
-      context.fillStyle = config.base.color;
-      context.globalAlpha = this.clampAlpha(config.base.alpha * strength);
-      context.fill(band);
-      if (grain !== null) {
-        context.fillStyle = grain;
-        context.globalAlpha = this.clampAlpha(strength);
-        context.fill(band);
-      }
-    }
-    if (fade <= 0) return;
-
-    for (const ribbon of ribbons) {
-      this.paintSpots(context, this.mottlesOf(ribbon), fade * strength);
-      this.paintSpots(context, this.gritsOf(ribbon), fade * strength);
-    }
   }
 
   /** Мостовая: тёмный раствор под светлыми камнями неровной кладки. */
@@ -459,6 +478,47 @@ export class MapRoadPainter {
     return path;
   }
 
+  /**
+   * Заливка ленты с рваными кромками.
+   *
+   * Обе стороны гуляют независимо, поэтому край дороги — не линейка. Короткая
+   * волна добавляет мелкий зубчик, длинная — плавный изгиб.
+   */
+  private traceRaggedRoad(sink: PathSink, ribbon: RoadRibbon): void {
+    const flat = ribbon.layout.flat;
+    if (flat.points.length < 2) return;
+    const config = MAP_LINE_ROAD.dirt.edge;
+    const total = flat.totalLength;
+    const endFade = Math.min(total * 0.06, 40);
+    const left: MapPoint[] = [];
+    const right: MapPoint[] = [];
+    const waveAt = (seed: number, distance: number, envelope: number): number =>
+      ((this.valueNoise(seed, distance / config.wavelength) - 0.5) * 0.7 +
+        (this.valueNoise(seed + 37, distance / (config.wavelength * 0.41)) - 0.5) * 0.3) *
+      2 *
+      config.amplitude *
+      envelope;
+
+    flat.points.forEach((point, index) => {
+      const distance = flat.lengths[index] ?? 0;
+      const envelope = Math.min(
+        this.smoothStep(0, endFade, distance),
+        1 - this.smoothStep(total - endFade, total, distance),
+      );
+      left.push(this.pointAt(ribbon, distance, 1 + waveAt(13, distance, envelope)));
+      right.push(this.pointAt(ribbon, distance, -1 - waveAt(29, distance, envelope)));
+    });
+
+    left.forEach(([x, y], index) => {
+      if (index === 0) sink.moveTo(x, y);
+      else sink.lineTo(x, y);
+    });
+    for (let index = right.length - 1; index >= 0; index -= 1) {
+      sink.lineTo(right[index][0], right[index][1]);
+    }
+    sink.closePath();
+  }
+
   /** Полоса кромки: внутренний край по дороге, внешний гуляет по длине. */
   private traceRaggedBand(sink: PathSink, ribbon: RoadRibbon, side: number, band: RoadFringeBand, seed: number): void {
     const flat = ribbon.layout.flat;
@@ -512,14 +572,21 @@ export class MapRoadPainter {
     return (value >>> 0) / 4294967296;
   }
 
-  /** Клип по объединённому контуру группы: фактура не выходит за кромку. */
-  private clipToRibbons(context: CanvasRenderingContext2D, ribbons: RoadRibbon[]): boolean {
+  /** Клип по объединённому контуру группы: фактура не уходит на соседние ленты. */
+  private clipToRibbons(context: CanvasRenderingContext2D, ribbons: RoadRibbon[], grow = 1): boolean {
     const path = new Path2D();
     let traced = false;
     for (const ribbon of ribbons) {
-      const last = ribbon.layout.flat.points.length - 1;
+      const flat = ribbon.layout.flat;
+      const last = flat.points.length - 1;
       if (last < 1) continue;
-      this.traceRange(path, ribbon.layout.organic.edges, 0, last);
+      if (grow === 1) {
+        this.traceRange(path, ribbon.layout.organic.edges, 0, last);
+      } else {
+        // Распыление выходит за кромку: контур обрезки расширяется на ту же
+        // величину, иначе рваный край снова срезается ровной линией.
+        this.traceBand(path, flat, -grow, grow, ribbon.layout.organic);
+      }
       traced = true;
     }
     if (!traced) return false;
@@ -540,8 +607,15 @@ export class MapRoadPainter {
   private grainPatternOf(context: CanvasRenderingContext2D, kind: MapLineRoad): CanvasPattern | null {
     const tile = this.grainOf(kind);
     if (tile === null) return null;
+    const pattern = context.createPattern(tile, 'repeat');
+    if (pattern === null) return null;
+    // Тайл плотнее мира: 2 пикселя на мировую единицу. Иначе на 4× каждая
+    // крупа растягивается в мягкое пятно и дорога выглядит расфокусом.
+    if (typeof DOMMatrix !== 'undefined' && typeof pattern.setTransform === 'function') {
+      pattern.setTransform(new DOMMatrix().scale(0.5));
+    }
 
-    return context.createPattern(tile, 'repeat');
+    return pattern;
   }
 
   private grainOf(kind: MapLineRoad): HTMLCanvasElement | null {
@@ -553,7 +627,8 @@ export class MapRoadPainter {
     const litter = parseHex(config.litterColor);
     if (light === null || dark === null || litter === null) return null;
 
-    const size = 512;
+    const size = 1024;
+    const smoothSize = 256;
     const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
@@ -569,24 +644,76 @@ export class MapRoadPainter {
       { grid: createNoiseGrid(random, 300), weight: 0.25 },
       { grid: createNoiseGrid(random, 480), weight: 0.3 },
     ];
-    const image = context.createImageData(size, size);
-    const data = image.data;
-    const step = 1 / size;
-    let cursor = 0;
-    for (let y = 0; y < size; y += 1) {
-      for (let x = 0; x < size; x += 1) {
+    // Гладкую часть считаем вчетверо мельче и растягиваем: она всё равно
+    // размытая, а полный шум на 1024² стоил бы кадр при первом показе.
+    const smooth = context.createImageData(smoothSize, smoothSize);
+    const smoothData = smooth.data;
+    const smoothStep = 1 / smoothSize;
+    let smoothCursor = 0;
+    for (let y = 0; y < smoothSize; y += 1) {
+      for (let x = 0; x < smoothSize; x += 1) {
         let noise = 0;
         for (const octave of octaves) {
           const cells = octave.grid.cells;
-          noise += sampleNoise(octave.grid, x * step * cells, y * step * cells) * octave.weight;
+          noise += sampleNoise(octave.grid, x * smoothStep * cells, y * smoothStep * cells) * octave.weight;
         }
         const delta = Math.max(-1, Math.min(1, (noise - 0.5) * config.contrast));
-        const strength = Math.min(config.max, Math.abs(delta) * config.gain);
         const color = delta < -config.litterCut ? litter : delta < 0 ? dark : light;
-        data[cursor] = color[0];
-        data[cursor + 1] = color[1];
-        data[cursor + 2] = color[2];
-        data[cursor + 3] = Math.round(strength * 255);
+        smoothData[smoothCursor] = color[0];
+        smoothData[smoothCursor + 1] = color[1];
+        smoothData[smoothCursor + 2] = color[2];
+        smoothData[smoothCursor + 3] = Math.round(Math.min(config.max, Math.abs(delta) * config.gain) * 255);
+        smoothCursor += 4;
+      }
+    }
+
+    const image = context.createImageData(size, size);
+    const data = image.data;
+    const ratio = smoothSize / size;
+    let cursor = 0;
+    for (let y = 0; y < size; y += 1) {
+      const sourceY = y * ratio;
+      const y0 = Math.floor(sourceY);
+      const y1 = (y0 + 1) % smoothSize;
+      const ty = sourceY - y0;
+      for (let x = 0; x < size; x += 1) {
+        const sourceX = x * ratio;
+        const x0 = Math.floor(sourceX);
+        const x1 = (x0 + 1) % smoothSize;
+        const tx = sourceX - x0;
+        const a = (y0 * smoothSize + x0) * 4;
+        const b = (y0 * smoothSize + x1) * 4;
+        const c = (y1 * smoothSize + x0) * 4;
+        const d = (y1 * smoothSize + x1) * 4;
+        const w00 = (1 - tx) * (1 - ty);
+        const w10 = tx * (1 - ty);
+        const w01 = (1 - tx) * ty;
+        const w11 = tx * ty;
+        // Крупа: редкие одиночные пиксели. Гладкий шум на 4× размывается в
+        // дымку, а дорога должна читаться землёй с зёрнами.
+        const speck = pixelHash(x, y);
+        let red = smoothData[a] * w00 + smoothData[b] * w10 + smoothData[c] * w01 + smoothData[d] * w11;
+        let green =
+          smoothData[a + 1] * w00 + smoothData[b + 1] * w10 + smoothData[c + 1] * w01 + smoothData[d + 1] * w11;
+        let blue =
+          smoothData[a + 2] * w00 + smoothData[b + 2] * w10 + smoothData[c + 2] * w01 + smoothData[d + 2] * w11;
+        let alpha =
+          smoothData[a + 3] * w00 + smoothData[b + 3] * w10 + smoothData[c + 3] * w01 + smoothData[d + 3] * w11;
+        if (speck < config.speck.darkShare) {
+          red = dark[0];
+          green = dark[1];
+          blue = dark[2];
+          alpha = config.speck.darkAlpha * 255;
+        } else if (speck > 1 - config.speck.lightShare) {
+          red = light[0];
+          green = light[1];
+          blue = light[2];
+          alpha = config.speck.lightAlpha * 255;
+        }
+        data[cursor] = red;
+        data[cursor + 1] = green;
+        data[cursor + 2] = blue;
+        data[cursor + 3] = alpha;
         cursor += 4;
       }
     }
@@ -777,4 +904,12 @@ function sampleNoise(grid: NoiseGrid, x: number, y: number): number {
   const bottom = values[y1 * cells + x0] + (values[y1 * cells + x1] - values[y1 * cells + x0]) * sx;
 
   return top + (bottom - top) * sy;
+}
+
+/** Детерминированный шум пикселя 0..1: крупа не зависит от кадра. */
+function pixelHash(x: number, y: number): number {
+  let hash = (x * 374761393 + y * 668265263) >>> 0;
+  hash = Math.imul(hash ^ (hash >>> 13), 1274126177) >>> 0;
+
+  return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
 }

@@ -181,10 +181,9 @@ export class MapLinePainter {
       this.road.paint(context, group.passes, group.road, strength, scale);
       this.paintEdge(context, group, scale);
     } else {
-      // У грунта нет обводки: фактура идёт первой, а кромка ложится поверх
-      // заливки и сходит в траву рваной рампой.
+      // У грунта нет обводки: распыление и покрытие рисуются одним проходом,
+      // а край заливки остаётся рваным.
       this.road.paint(context, group.passes, group.road, strength, scale);
-      this.road.paintDirtFringe(context, group.passes, strength, scale);
     }
   }
 

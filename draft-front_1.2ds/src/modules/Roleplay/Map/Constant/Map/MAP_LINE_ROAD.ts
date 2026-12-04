@@ -42,21 +42,33 @@ export const MAP_LINE_ROAD = {
       gain: 0.9,
       max: 0.36,
       litterCut: 0.9,
+      /** Редкая крупа: без неё зерно на 4× читается мягкой дымкой. */
+      speck: { darkShare: 0.032, lightShare: 0.022, darkAlpha: 0.42, lightAlpha: 0.3 },
     },
     /**
-     * Кромка: три рваные полосы наружу. Внешний край каждой гуляет по длине,
-     * поэтому дорога не обрывается ровной линией.
+     * Кромка заливки: её край гуляет по длине, а не идёт линейкой.
+     *
+     * Амплитуда — доля половины ширины, длина волны — px мира. Короткая волна
+     * добавляет мелкий рваный зубчик поверх длинного изгиба.
      */
-    fringe: {
+    edge: {
+      amplitude: 0.22,
+      wavelength: 11,
+    },
+    /**
+     * Распыление: пыль снаружи кромки, под заливкой.
+     *
+     * Это не полоса цвета, а несколько рваных слоёв зерна: на траву ложатся
+     * редкие земляные крупинки. Поэтому переход в траву — фактура, а не бордер.
+     */
+    spray: {
       minWorldWidth: 7,
+      /** Запас обрезки: распыление выходит за кромку ленты. */
+      clipGrow: 2,
       bands: [
-        // Первая полоса — цветом уже собранного покрытия: она накрывает
-        // ровный край заливки, поэтому видимая граница остаётся только у её
-        // рваного внешнего края. Дальше — пыль, сходящая в траву.
-        { color: '#907f4c', inner: 0.7, outer: 1.15, alpha: 0.9, amplitude: 0.25, wavelength: 16 },
-        { color: '#a58a57', inner: 0.98, outer: 1.4, alpha: 0.5, amplitude: 0.4, wavelength: 11 },
-        { color: '#b3905c', inner: 1.02, outer: 1.65, alpha: 0.18, amplitude: 0.5, wavelength: 7 },
-        { color: '#c09a62', inner: 1.05, outer: 1.85, alpha: 0.06, amplitude: 0.6, wavelength: 5 },
+        { inner: 0.92, outer: 1.14, alpha: 0.8, amplitude: 0.2, wavelength: 12 },
+        { inner: 0.98, outer: 1.32, alpha: 0.5, amplitude: 0.26, wavelength: 8 },
+        { inner: 1.02, outer: 1.55, alpha: 0.3, amplitude: 0.32, wavelength: 5 },
       ],
     },
     /**
@@ -110,6 +122,7 @@ export const MAP_LINE_ROAD = {
       gain: 0.7,
       max: 0.22,
       litterCut: 1.2,
+      speck: { darkShare: 0.045, lightShare: 0.035, darkAlpha: 0.32, lightAlpha: 0.3 },
     },
     mortar: { color: '#3f3d36', alpha: 0.14 },
     stone: {
