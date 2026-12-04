@@ -40,8 +40,13 @@ final class GameRunActionActionBody
         $stateParameters = $context['stateParameters'] ?? null;
         $process = $this->fields->process($context);
         $movement = $this->movement($context['movement'] ?? null);
+        $movementBatch = $this->movementBatch($context['movementBatch'] ?? null);
         $turn = $this->turn($context['turn'] ?? null);
         if ($movement !== null && $turn !== null) {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+        }
+
+        if ($movementBatch !== null && ($movement !== null || $turn !== null)) {
             throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
         }
 
@@ -69,6 +74,7 @@ final class GameRunActionActionBody
             'processRuleCode' => $process['processRuleCode'],
             'processStepCode' => $process['processStepCode'],
             'movement' => $movement,
+            'movementBatch' => $movementBatch,
             'turn' => $turn,
         ];
     }
@@ -77,12 +83,13 @@ final class GameRunActionActionBody
      * Контекст движения.
      *
      * @param mixed $value Значение из JSON.
+     * @param bool $requireVersion Требовать версию фигуры (первый шаг пачки).
      *
      * @return array<string, mixed>|null Контекст или null.
      *
      * @throws ActionException INVALID_PARAMS.
      */
-    private function movement(mixed $value): ?array
+    private function movement(mixed $value, bool $requireVersion = true): ?array
     {
         if ($value === null) {
             return null;
@@ -96,9 +103,10 @@ final class GameRunActionActionBody
         $pieceId = $value['pieceId'] ?? null;
         $expected = $value['expectedPieceVersion'] ?? null;
         $facing = $value['facingAfter'] ?? null;
+        $hasExpected = is_int($expected) && $expected >= 1;
         if (
             !is_int($pieceId) || $pieceId < 1
-            || !is_int($expected) || $expected < 1
+            || (!$hasExpected && ($requireVersion || $expected !== null))
             || !is_array($to)
             || !is_int($to['boardId'] ?? null) || $to['boardId'] < 1
             || !is_int($to['x'] ?? null) || !is_int($to['y'] ?? null)
@@ -110,7 +118,7 @@ final class GameRunActionActionBody
 
         return [
             'pieceId' => $pieceId,
-            'expectedPieceVersion' => $expected,
+            'expectedPieceVersion' => $hasExpected ? $expected : null,
             'to' => [
                 'boardId' => $to['boardId'],
                 'x' => $to['x'],
@@ -119,6 +127,42 @@ final class GameRunActionActionBody
             ],
             'facingAfter' => $facing,
         ];
+    }
+
+    /**
+     * Контекст пачки шагов движения.
+     *
+     * Версия фигуры обязательна только у первого шага: остальные сервер
+     * получает из результата предыдущего шага.
+     *
+     * @param mixed $value Значение из JSON.
+     *
+     * @return list<array<string, mixed>>|null Пачка или null.
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function movementBatch(mixed $value): ?array
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (!is_array($value) || !array_is_list($value) || $value === []) {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+        }
+
+        $movements = [];
+        $index = 0;
+        foreach ($value as $step) {
+            $movement = $this->movement($step, $index === 0);
+            if ($movement === null) {
+                throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+            }
+            $movements[] = $movement;
+            $index += 1;
+        }
+
+        return $movements;
     }
 
     /**
@@ -188,7 +232,17 @@ final class GameRunActionActionBody
     private function keys(array $context): array
     {
         $allowed = ['expectedSheetVersion', 'followUpTargetKey'];
-        foreach (['chosenAmounts', 'stateParameters', 'processRuleCode', 'processStepCode', 'movement', 'turn'] as $key) {
+        foreach (
+            [
+                'chosenAmounts',
+                'stateParameters',
+                'processRuleCode',
+                'processStepCode',
+                'movement',
+                'movementBatch',
+                'turn',
+            ] as $key
+        ) {
             if (array_key_exists($key, $context)) {
                 $allowed[] = $key;
             }

@@ -33,12 +33,17 @@ final class GameActionInput
         $processRuleCode = $body['processRuleCode'] ?? null;
         $processStepCode = $body['processStepCode'] ?? null;
         $movement = $body['movement'] ?? null;
+        $movementBatch = $body['movementBatch'] ?? null;
         $turn = $body['turn'] ?? null;
         if (!is_int($battleId) || !is_int($expectedBattle) || !is_int($expectedSheet)) {
             throw new GameInvalidException('Game action is invalid');
         }
 
         if (($movement !== null && !is_array($movement)) || ($turn !== null && !is_array($turn))) {
+            throw new GameInvalidException('Game action is invalid');
+        }
+
+        if ($movementBatch !== null && (!is_array($movementBatch) || !array_is_list($movementBatch))) {
             throw new GameInvalidException('Game action is invalid');
         }
 
@@ -56,6 +61,7 @@ final class GameActionInput
             'processRuleCode' => $processRuleCode,
             'processStepCode' => $processStepCode,
             'movement' => $movement,
+            'movementBatch' => $movementBatch,
             'turn' => $turn,
         ];
     }

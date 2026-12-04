@@ -77,6 +77,71 @@ final class GameSceneMovementAction
     // phpcs:enable MifrialCodingStandard.Metrics.ClassQuality.TooManyConstructorDependencies
 
     /**
+     * Изменённые фигуры пачки: копим, чтобы объявить сцену одним событием.
+     *
+     * @var array<int, GamePieceRecord>|null
+     */
+    private ?array $batchPieces = null;
+
+    /**
+     * Сцена пачки.
+     */
+    private ?GameSceneRecord $batchScene = null;
+
+    /**
+     * Начинает пачку шагов: объявление сцены откладывается до конца.
+     *
+     * @return void
+     */
+    public function beginBatch(): void
+    {
+        $this->batchPieces = [];
+        $this->batchScene = null;
+    }
+
+    /**
+     * Отменяет пачку без объявления: транзакция откатит и позиции.
+     *
+     * @return void
+     */
+    public function cancelBatch(): void
+    {
+        $this->batchPieces = null;
+        $this->batchScene = null;
+    }
+
+    /**
+     * Объявляет сцену один раз после применённых шагов пачки.
+     *
+     * @return void
+     */
+    public function flushBatch(): void
+    {
+        $pieces = $this->batchPieces;
+        $scene = $this->batchScene;
+        $this->cancelBatch();
+        if ($pieces === null || $scene === null || $pieces === []) {
+            return;
+        }
+
+        $this->mutator->announce(
+            $scene->getGameId(),
+            null,
+            null,
+            [
+                'sceneId' => $scene->getId(),
+                'pieces' => array_map(static fn (GamePieceRecord $piece): int => $piece->getId(), $pieces),
+                'movement' => true,
+            ],
+            GameSceneChange::create(
+                $scene,
+                $pieces,
+                ownerUserIds: $this->owners->map($scene->getGameId(), $pieces),
+            ),
+        );
+    }
+
+    /**
      * Проверяет шаг до списания ОД.
      *
      * @param GameRecord $game Игра.
@@ -135,7 +200,12 @@ final class GameSceneMovementAction
             )
             : $this->speed->zero();
         $this->movement->record($battle->getId(), $plan['actorKey'], $speed);
-        $this->announce($plan['scene'], $updated);
+        if ($this->batchPieces !== null) {
+            $this->batchPieces[] = $updated;
+            $this->batchScene = $plan['scene'];
+        } else {
+            $this->announce($plan['scene'], $updated);
+        }
 
         return new GameMovementResolution(
             $plan['status'],

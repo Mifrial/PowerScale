@@ -89,7 +89,11 @@ final class GameRunAction
      */
     private function recordSpeed(array $parsed, GameRunActionCall $call): void
     {
-        if (($parsed['context']['movement'] ?? null) !== null || ($parsed['context']['turn'] ?? null) !== null) {
+        if (
+            ($parsed['context']['movement'] ?? null) !== null
+            || ($parsed['context']['turn'] ?? null) !== null
+            || ($parsed['context']['movementBatch'] ?? null) !== null
+        ) {
             return;
         }
 

@@ -63,15 +63,11 @@ final class GameActionApply
         array $body,
     ): array {
         $input = $this->input->input($body);
-        $process = $this->prepareProcess($game, $actorUserId, $editAll, $input);
-        $followUp = $this->followUp($game, $input, $process);
-        $battle = $this->battle->battleFor($game, $actorUserId, $editAll, $input, $followUp);
-        $applied = $this->apply($game, $input, $battle, $actorUserId, $viewAll, $followUp, $process);
-        if ($applied['debt'] !== true) {
-            $this->outcome->post($game, $actorUserId, $input, $applied, $battle);
+        if (($input['movementBatch'] ?? null) !== null) {
+            return $this->actBatch($game, $actorUserId, $editAll, $viewAll, $input);
         }
 
-        return $this->outcome->result($battle, $input, $applied, $followUp);
+        return $this->applyParsed($game, $actorUserId, $editAll, $viewAll, $input);
     }
 
     /**
@@ -111,6 +107,118 @@ final class GameActionApply
             $this->outcome->result($battle, $input, $applied, $followUp),
             ['kind' => 'action', 'phase' => 'declare', 'battleId' => $battle->getId()],
         );
+    }
+
+    /**
+     * Исполняет пачку шагов движения одной командой.
+     *
+     * Шаги идут последовательно: версия боя, версия листа и версия фигуры
+     * каждого следующего шага берутся из результата предыдущего. Доменный
+     * отказ шага после применённых останавливает пачку и возвращается как
+     * частичный успех, как и в пошаговом режиме.
+     *
+     * @param GameRecord $game Игра.
+     * @param int $actorUserId Пользователь.
+     * @param bool $editAll Право править чужое.
+     * @param bool $viewAll Право видеть карточку.
+     * @param array<string, mixed> $input Разобранный вход.
+     *
+     * @return array<string, mixed> Итог.
+     *
+     * @throws GameInvalidException Если первый шаг отвергнут.
+     */
+    private function actBatch(
+        GameRecord $game,
+        int $actorUserId,
+        bool $editAll,
+        bool $viewAll,
+        array $input,
+    ): array {
+        $steps = $input['movementBatch'];
+        $total = count($steps);
+        $this->movement->beginBatch();
+        $appliedCount = 0;
+        $last = null;
+        $error = null;
+        $interrupted = false;
+        try {
+            foreach ($steps as $step) {
+                $stepInput = $input;
+                $stepInput['movement'] = $step;
+                $stepInput['movementBatch'] = null;
+                $stepInput['turn'] = null;
+                if ($last !== null) {
+                    $stepInput['expectedBattle'] = (int) $last['version'];
+                    $stepInput['expectedSheet'] = (int) $last['sheetVersion'];
+                    $stepInput['movement']['expectedPieceVersion'] = (int) $last['movement']['piece']['version'];
+                }
+                try {
+                    $last = $this->applyParsed($game, $actorUserId, $editAll, $viewAll, $stepInput);
+                } catch (GameInvalidException $exception) {
+                    if ($last === null) {
+                        throw $exception;
+                    }
+                    $error = ['code' => 'GAME_INVALID', 'message' => $exception->getMessage()];
+                    break;
+                }
+                if (($last['debt'] ?? false) === true) {
+                    throw new GameInvalidException('Game movement cannot open debt');
+                }
+                $appliedCount += 1;
+                if (($last['movement']['status'] ?? null) === 'interrupted') {
+                    $interrupted = true;
+                    break;
+                }
+            }
+        } catch (\Throwable $exception) {
+            $this->movement->cancelBatch();
+            throw $exception;
+        }
+
+        $this->movement->flushBatch();
+        if ($last === null) {
+            throw new GameInvalidException('Game movement batch is empty');
+        }
+
+        return array_merge($last, [
+            'movementBatch' => [
+                'applied' => $appliedCount,
+                'total' => $total,
+                'status' => $error !== null ? 'blocked' : ($interrupted ? 'interrupted' : 'completed'),
+                'error' => $error,
+            ],
+        ]);
+    }
+
+    /**
+     * Исполняет один разобранный шаг действия.
+     *
+     * @param GameRecord $game Игра.
+     * @param int $actorUserId Пользователь.
+     * @param bool $editAll Право править чужое.
+     * @param bool $viewAll Право видеть карточку.
+     * @param array<string, mixed> $input Разобранный вход.
+     *
+     * @return array<string, mixed> Итог.
+     *
+     * @throws GameInvalidException Если действие отвергнуто.
+     */
+    private function applyParsed(
+        GameRecord $game,
+        int $actorUserId,
+        bool $editAll,
+        bool $viewAll,
+        array $input,
+    ): array {
+        $process = $this->prepareProcess($game, $actorUserId, $editAll, $input);
+        $followUp = $this->followUp($game, $input, $process);
+        $battle = $this->battle->battleFor($game, $actorUserId, $editAll, $input, $followUp);
+        $applied = $this->apply($game, $input, $battle, $actorUserId, $viewAll, $followUp, $process);
+        if ($applied['debt'] !== true) {
+            $this->outcome->post($game, $actorUserId, $input, $applied, $battle);
+        }
+
+        return $this->outcome->result($battle, $input, $applied, $followUp);
     }
 
     /**

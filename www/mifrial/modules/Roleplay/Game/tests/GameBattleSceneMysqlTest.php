@@ -14,6 +14,7 @@ use Mifrial\Roleplay\Game\Dto\GamePieceRecord;
 use Mifrial\Roleplay\Game\Dto\NewGame;
 use Mifrial\Roleplay\Game\Repository\GameBattleRepository;
 use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
+use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
 use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
@@ -876,6 +877,47 @@ final class GameBattleSceneMysqlTest extends TestCase
     }
 
     /**
+     * Пачка шагов двигает фигуру одним действием и одним событием сцены.
+     *
+     * @return void
+     */
+    public function testAssistedMovementBatchAppliesWholeTurn(): void
+    {
+        $step = $this->runBatchStep();
+        $result = $step['result'];
+
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('completed', $result['data']['movementBatch']['status']);
+        self::assertSame(3, $result['data']['movementBatch']['applied']);
+        self::assertSame(3, $result['data']['movementBatch']['total']);
+        self::assertNull($result['data']['movementBatch']['error']);
+        self::assertSame(292, $result['data']['movement']['piece']['x']);
+        self::assertSame($step['piece']->getVersion() + 3, $result['data']['movement']['piece']['version']);
+        self::assertSame($step['sceneCommands'] + 1, $this->commandCount($step['gameId'], 'scene'));
+        self::assertSame($step['actionCommands'] + 1, $this->commandCount($step['gameId'], 'action'));
+    }
+
+    /**
+     * Пачка останавливается на препятствии, сохраняя применённые шаги.
+     *
+     * @return void
+     */
+    public function testAssistedMovementBatchStopsAtObstacle(): void
+    {
+        $step = $this->runBatchStep(true);
+        $result = $step['result'];
+
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('blocked', $result['data']['movementBatch']['status']);
+        self::assertSame(1, $result['data']['movementBatch']['applied']);
+        self::assertSame(2, $result['data']['movementBatch']['total']);
+        self::assertSame('GAME_INVALID', $result['data']['movementBatch']['error']['code']);
+        self::assertSame(164, $result['data']['movement']['piece']['x']);
+        self::assertSame($step['sceneCommands'] + 1, $this->commandCount($step['gameId'], 'scene'));
+        self::assertSame($step['actionCommands'] + 1, $this->commandCount($step['gameId'], 'action'));
+    }
+
+    /**
      * Переход через парную площадку ведёт фигуру на другое поле.
      *
      * @return void
@@ -932,6 +974,149 @@ final class GameBattleSceneMysqlTest extends TestCase
         self::assertTrue($result['success'], json_encode($result));
         self::assertSame('interrupted', $result['data']['movement']['status']);
         self::assertLessThan(164, $result['data']['movement']['piece']['x']);
+    }
+
+    /**
+     * Готовит бой и отправляет три шага одного процесса одной пачкой.
+     *
+     * @param bool $withWall Перекрыть путь после первого шага.
+     *
+     * @return array{
+     *     result: array<string, mixed>,
+     *     gameId: int,
+     *     piece: GamePieceRecord,
+     *     sceneCommands: int,
+     *     actionCommands: int
+     * }
+     */
+    private function runBatchStep(bool $withWall = false): array
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Runner');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'batch-battle',
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        $battleId = $started['data']['battleId'];
+        $boardId = $this->sceneBoard($sceneId);
+        $pieceMap = $this->pieceMap($sceneId);
+        $actorId = $this->characterRepository()->getByPair($gameId, $characterId)->getId();
+        $heroPiece = $pieceMap['character:' . $actorId];
+        $npcPiece = $pieceMap['npc:' . $npcId];
+        $heroPiece = $this->scenePieces()->movePiece(
+            $this->actor(),
+            $heroPiece->getId(),
+            $heroPiece->getVersion(),
+            $boardId,
+            100,
+            100,
+            0,
+            0,
+        );
+        $this->scenePieces()->movePiece(
+            $this->actor(),
+            $npcPiece->getId(),
+            $npcPiece->getVersion(),
+            $boardId,
+            300,
+            300,
+            0,
+            0,
+        );
+        $this->factory()->createPolicy($this->gameApplication()->getLocator())->set(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            'assisted',
+        );
+        $this->battleRepository()->replaceTurnOrder($battleId, [
+            ['type' => 'character', 'id' => $characterId, 'initiative' => 10],
+            ['type' => 'npc', 'id' => $npcId, 'initiative' => 5],
+        ], 0, 1);
+        if ($withWall) {
+            $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+                'board_id' => $boardId,
+                'kind' => 'obstacle',
+                'shape' => ['type' => 'wall', 'width' => 16, 'points' => [[220, 0], [220, 400]]],
+                'props' => ['height' => 128, 'material' => 'plaster', 'blocksVision' => true, 'blocksMovement' => true],
+                'sort_order' => 0,
+                'target_board_id' => null,
+            ]);
+        }
+        $points = $withWall ? [164, 228] : [164, 228, 292];
+        $batch = [];
+        foreach ($points as $index => $x) {
+            $batch[] = [
+                'pieceId' => $heroPiece->getId(),
+                ...($index === 0 ? ['expectedPieceVersion' => $heroPiece->getVersion()] : []),
+                'to' => [
+                    'boardId' => $boardId,
+                    'x' => $x,
+                    'y' => 100,
+                    'surfaceLevel' => 0,
+                ],
+                'facingAfter' => 0,
+            ];
+        }
+        $sceneCommands = $this->commandCount($gameId, 'scene');
+        $actionCommands = $this->commandCount($gameId, 'action');
+
+        return [
+            'result' => $this->dispatch('game.runAction', [
+                'gameId' => $gameId,
+                'battleId' => $battleId,
+                'idempotencyKey' => 'movement-batch',
+                'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+                'action' => [
+                    'phase' => 'declare',
+                    'kind' => 'action',
+                    'code' => 'run-loop',
+                    'actor' => ['type' => 'character', 'id' => $characterId],
+                    'context' => [
+                        'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                        'followUpTargetKey' => null,
+                        'processRuleCode' => 'run-loop',
+                        'processStepCode' => 'run-loop',
+                        'movementBatch' => $batch,
+                    ],
+                ],
+            ]),
+            'gameId' => $gameId,
+            'piece' => $heroPiece,
+            'sceneCommands' => $sceneCommands,
+            'actionCommands' => $actionCommands,
+        ];
+    }
+
+    /**
+     * Число команд игры указанного источника.
+     *
+     * @param int $gameId Игра.
+     * @param string $source Источник.
+     *
+     * @return int Число.
+     */
+    private function commandCount(int $gameId, string $source): int
+    {
+        $count = 0;
+        foreach ((new GameCommandRepository($this->gateway()))->getListByGame($gameId) as $row) {
+            if ($row['source'] === $source) {
+                $count += 1;
+            }
+        }
+
+        return $count;
     }
 
     /**

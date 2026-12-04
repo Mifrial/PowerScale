@@ -35,6 +35,10 @@ export class GameSceneMovementExecutor {
 
   async execute(input: SceneMovementExecuteInput): Promise<SceneMovementExecutionResult> {
     const api = this.injectedApi ?? getGameApi();
+    const batchSteps = this.batchableSteps(input);
+    if (batchSteps !== null) {
+      return this.executeBatch(input, api, batchSteps);
+    }
     let battleVersion = input.battleVersion;
     let sheetVersion = input.sheetVersion;
     let pieceVersion = input.pieceVersion;
@@ -99,6 +103,136 @@ export class GameSceneMovementExecutor {
       pieceVersion,
       piece,
       process: keepOpen ? open : null,
+    };
+  }
+
+  /**
+   * Шаги, которые можно отправить одной пачкой.
+   *
+   * Пачка — это весь текущий ход с одним процессом и только шаги движения:
+   * повороты, смена карточки и граница хода остаются пошаговыми.
+   */
+  private batchableSteps(input: SceneMovementExecuteInput): SceneMovementPlanStep[] | null {
+    const steps = input.plan.steps;
+    if (steps.length < 2) return null;
+    if (steps.some((step) => step.distanceUnits <= 0 || step.turn !== 0)) return null;
+    const first = steps[0];
+    if (first === undefined) return null;
+    const sameProcess = steps.every(
+      (step) => step.processRuleCode === first.processRuleCode && step.processStepCode === first.processStepCode,
+    );
+    if (!sameProcess) return null;
+    if (first.processRuleCode !== undefined && steps.some((step) => step.processRepeatable !== true)) {
+      return null;
+    }
+
+    return steps;
+  }
+
+  /** Один запрос на весь текущий ход и закрытие процесса, если он не нужен. */
+  private async executeBatch(
+    input: SceneMovementExecuteInput,
+    api: SceneMovementApi,
+    steps: SceneMovementPlanStep[],
+  ): Promise<SceneMovementExecutionResult> {
+    let battleVersion = input.battleVersion;
+    let sheetVersion = input.sheetVersion;
+    const pieceVersion = input.pieceVersion;
+    let open = input.openProcess ?? null;
+    const first = steps[0];
+    if (first === undefined) throw new Error('План движения пуст');
+    if (open !== null && !this.continues(open, first)) {
+      ({ battleVersion, sheetVersion } = await this.abort(api, input, battleVersion, sheetVersion));
+    }
+
+    const result = await api.runAction(this.batchRequest(steps, input, battleVersion, sheetVersion, pieceVersion));
+    const batch = result.movementBatch;
+    if (result.movement === null || result.movement === undefined || batch === undefined || batch === null) {
+      throw new Error('Сервер не вернул результат пакетного движения');
+    }
+    if (batch.error !== null) {
+      throw new Error(batch.error.message);
+    }
+
+    const executed = batch.applied;
+    const remaining = Math.max(0, batch.total - executed);
+    const interrupted = batch.status === 'interrupted';
+    open =
+      first.processRuleCode !== undefined
+        ? {
+            ruleCode: first.processRuleCode,
+            stepCode: first.processStepCode ?? '',
+            repeatable: first.processRepeatable === true,
+          }
+        : null;
+    const next = steps[executed];
+    const keepOpen = open !== null && !interrupted && remaining > 0 && next !== undefined && this.continues(open, next);
+    let nextBattleVersion = result.version;
+    let nextSheetVersion = result.sheetVersion ?? sheetVersion;
+    if (open !== null && !keepOpen) {
+      ({ battleVersion: nextBattleVersion, sheetVersion: nextSheetVersion } = await this.abort(
+        api,
+        input,
+        nextBattleVersion,
+        nextSheetVersion,
+      ));
+      open = null;
+    }
+
+    return {
+      status: interrupted ? 'interrupted' : remaining > 0 ? 'stopped' : 'completed',
+      executed,
+      remaining,
+      battleVersion: nextBattleVersion,
+      sheetVersion: nextSheetVersion,
+      pieceVersion: result.movement.piece.version,
+      piece: result.movement.piece,
+      process: keepOpen ? open : null,
+    };
+  }
+
+  /** Конверт пачки: первый шаг несёт версию фигуры, остальные — нет. */
+  private batchRequest(
+    steps: SceneMovementPlanStep[],
+    input: SceneMovementExecuteInput,
+    battleVersion: number,
+    sheetVersion: number,
+    pieceVersion: number,
+  ): GamePhpRunActionRequest {
+    const first = steps[0];
+    if (first === undefined) throw new Error('План движения пуст');
+    const context: Record<string, unknown> = {
+      expectedSheetVersion: sheetVersion,
+      followUpTargetKey: null,
+      movementBatch: steps.map((step, index) => ({
+        pieceId: input.plan.pieceId,
+        ...(index === 0 ? { expectedPieceVersion: pieceVersion } : {}),
+        to: {
+          boardId: step.to.boardId,
+          x: step.to.x,
+          y: step.to.y,
+          surfaceLevel: step.to.surfaceLevel,
+        },
+        facingAfter: step.facingAfter,
+      })),
+    };
+    if (first.processRuleCode !== undefined && first.processStepCode !== undefined) {
+      context.processRuleCode = first.processRuleCode;
+      context.processStepCode = first.processStepCode;
+    }
+
+    return {
+      gameId: input.gameId,
+      battleId: input.battleId,
+      idempotencyKey: createRandomId(),
+      expectedVersion: battleVersion,
+      action: {
+        phase: 'declare',
+        kind: 'action',
+        code: first.processRuleCode ?? first.ruleCode,
+        actor: input.actor,
+        context,
+      },
     };
   }
 

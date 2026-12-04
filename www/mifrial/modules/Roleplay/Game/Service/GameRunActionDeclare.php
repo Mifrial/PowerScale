@@ -75,6 +75,7 @@ final class GameRunActionDeclare
             'processRuleCode' => $context['processRuleCode'],
             'processStepCode' => $context['processStepCode'],
             'movement' => $context['movement'],
+            'movementBatch' => $context['movementBatch'] ?? null,
             'turn' => $context['turn'],
         ]);
 
