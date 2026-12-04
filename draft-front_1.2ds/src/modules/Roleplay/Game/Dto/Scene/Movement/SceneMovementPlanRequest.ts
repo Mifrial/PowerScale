@@ -1,6 +1,7 @@
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import type { CurrentSpeed } from '@/modules/Roleplay/Game/Dto/CurrentSpeed';
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
+import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneMovementCapability } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementCapability';
 import type { SceneMovementPose } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPose';
 
@@ -25,4 +26,11 @@ export interface SceneMovementPlanRequest {
   disabledCapabilities?: string[];
   /** Желаемый взгляд после последнего шага; null — вдоль маршрута. */
   desiredFacing?: number | null;
+  /**
+   * Может ли фигура стоять в точке на уровне.
+   *
+   * Без проверки план может закончить шаг на кромке мебели со стороны пола:
+   * сервер такую точку отвергает, потому что круг тела ещё пересекает предмет.
+   */
+  standable?: (boardId: number, point: ScenePoint, surfaceLevel: number) => boolean;
 }

@@ -88,6 +88,48 @@ describe('GameScenePlacementValidator', () => {
     ).toBe(true);
   });
 
+  it('считает расстояние до угла препятствия, а не запас по осям', () => {
+    const obstacle = element();
+    expect(validator.isValid(context({ elements: [obstacle], point: [512, 512] }))).toBe(true);
+    expect(validator.isValid(context({ elements: [obstacle], point: [510, 510] }))).toBe(false);
+  });
+
+  it('пропускает открытую дверь в стене', () => {
+    const wall = element({
+      id: 10,
+      shape: {
+        type: 'wall',
+        width: 16,
+        points: [
+          [400, 500],
+          [600, 500],
+        ],
+      },
+      props: { blocksMovement: true },
+    });
+    const door = element({
+      id: 11,
+      kind: 'opening',
+      shape: {
+        type: 'wall',
+        width: 16,
+        points: [
+          [480, 500],
+          [520, 500],
+        ],
+      },
+      props: { kind: 'door', state: 'open' },
+    });
+    const point: [number, number] = [500, 500];
+
+    expect(validator.isValid(context({ elements: [wall, door], point }))).toBe(true);
+    expect(
+      validator.isValid(
+        context({ elements: [wall, element({ ...door, props: { kind: 'door', state: 'closed' } })], point }),
+      ),
+    ).toBe(false);
+  });
+
   it('отвергает пересечение с другой фигурой', () => {
     expect(validator.isValid(context({ pieces: [piece({ id: 7 }), piece({ id: 8, x: 520, y: 500 })] }))).toBe(false);
   });

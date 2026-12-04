@@ -118,6 +118,8 @@ export class GameSceneMovementPlannerService {
     const levelAt = this.levelPositions(geometry.breakpoints, total);
     const elevationAt = this.elevationPositions(geometry.breakpoints, total);
     const lowEdges = geometry.lowEdges;
+    const runAt = this.runPositions(runs, total);
+    const landings = this.landings(request, geometry.breakpoints, runs, runAt, levelAt, total);
 
     const limit = Math.max(0, request.actionPoints.limit);
     const initialTurnOd = Math.max(0, Math.min(limit, limit - request.actionPoints.current));
@@ -144,6 +146,8 @@ export class GameSceneMovementPlannerService {
       levelAt,
       elevationAt,
       lowEdges,
+      runAt,
+      landings,
     );
     if (plan !== null) return { plan, reason: null };
     if (limit <= 0 || (!request.actionPoints.refill && initialTurnOd <= 0)) {
@@ -169,8 +173,9 @@ export class GameSceneMovementPlannerService {
     levelAt: Int32Array,
     elevationAt: Float64Array,
     lowEdges: ReadonlySet<number>,
+    runAt: Int32Array,
+    landings: { descents: ReadonlyMap<number, number>; ascents: ReadonlyMap<number, number> },
   ): SceneMovementPlan | null {
-    const runAt = this.runPositions(runs, total);
     const facingCount = facingAngles.length;
     const turnSlots = limit + 1;
     // Длина прямого участка на единицу маршрута: позволяет оценить максимальный
@@ -410,6 +415,24 @@ export class GameSceneMovementPlannerService {
         if (option.maxUnits < 2 * option.minUnits) {
           for (let advance = option.minUnits; advance <= maxAdvance; advance += 1) advances.add(advance);
         }
+        // Спуск с мебели: конец шага на её кромке сервер считает пересечением
+        // с предметом. Пробуем разделить путь по кромке и дойти до первой
+        // безопасной точки уже на нижнем уровне. Перед подъёмом шаг, наоборот,
+        // должен кончиться там, где круг тела ещё не задевает предмет.
+        for (const [transition, landing] of landings.descents) {
+          if (transition <= position || transition > total) continue;
+          const split = transition - position;
+          if (split >= option.minUnits && split <= option.maxUnits) advances.add(split);
+          const toLanding = landing - position;
+          if (toLanding >= option.minUnits && toLanding <= option.maxUnits) advances.add(toLanding);
+        }
+        for (const [transition, before] of landings.ascents) {
+          if (transition <= position || transition > total) continue;
+          const split = transition - position;
+          if (split >= option.minUnits && split <= option.maxUnits) advances.add(split);
+          const toBefore = before - position;
+          if (toBefore >= option.minUnits && toBefore <= option.maxUnits) advances.add(toBefore);
+        }
 
         for (const advance of advances) {
           if (advance < option.minUnits || advance > remaining) continue;
@@ -417,6 +440,7 @@ export class GameSceneMovementPlannerService {
           if (distance < option.minUnits || distance > option.maxUnits) continue;
           const nextPosition = position + advance;
           if (levelJumpTooHigh(advance)) continue;
+          if (!this.canStand(request, runs, runAt, total, levelAt, nextPosition)) continue;
           const nextCanSprint = sector === 'front' && this.speedAfter(distance, stepUnits, option.odCost) >= 2;
           const nextFirst = entry.state === startState ? distance : prefixFirst;
           for (const after of freeFacings[optionIndex][facing]) {
@@ -764,23 +788,124 @@ export class GameSceneMovementPlannerService {
       result[position] = from.elevation + (to.elevation - from.elevation) * share;
     }
 
+    // Спуск с мебели: на самой кромке высота ещё верхняя, иначе шаг,
+    // кончающийся ровно там, не увидел бы перепад и его карточка не проверила
+    // бы предел шага. Нижняя высота начинается следующим юнитом.
+    for (let index = 1; index < breakpoints.length; index += 1) {
+      const breakpoint = breakpoints[index];
+      const previous = breakpoints[index - 1];
+      if (previous.slope || breakpoint.slope) continue;
+      const position = Math.min(Math.max(0, breakpoint.position), total);
+      if (position <= 0 || breakpoint.elevation >= previous.elevation) continue;
+      result[position] = Math.max(result[position], result[position - 1]);
+    }
+
     return result;
   }
 
-  /** Уровень поверхности на каждой целой позиции маршрута. */
-  private levelPositions(breakpoints: readonly { position: number; level: number }[], total: number): Int32Array {
+  /**
+   * Уровень поверхности на каждой целой позиции маршрута.
+   *
+   * На самой кромке мебели или настила фигура ещё стоит на верхней
+   * поверхности: спуск начинается следующим юнитом. Иначе шаг, кончающийся
+   * ровно на кромке, объявлял бы нижний уровень и сервер видел бы тело,
+   * пересекающее предмет.
+   */
+  private levelPositions(
+    breakpoints: readonly { position: number; level: number; slope: boolean }[],
+    total: number,
+  ): Int32Array {
     const result = new Int32Array(Math.max(1, total + 1));
-    let level = breakpoints[0]?.level ?? 0;
-    let start = 0;
-    for (const breakpoint of breakpoints) {
+    if (breakpoints.length === 0) return result;
+
+    let level = breakpoints[0].level;
+    let fillFrom = 0;
+    for (let index = 0; index < breakpoints.length; index += 1) {
+      const breakpoint = breakpoints[index];
       const position = Math.min(Math.max(0, breakpoint.position), total);
-      for (let index = start; index < position; index += 1) result[index] = level;
-      start = Math.max(start, position);
+      for (let fill = fillFrom; fill < position; fill += 1) result[fill] = level;
+      const stepFromSurface = index > 0 && !breakpoints[index - 1].slope && !breakpoint.slope;
+      result[position] = stepFromSurface ? Math.max(level, breakpoint.level) : breakpoint.level;
+      fillFrom = Math.max(fillFrom, position + 1);
       level = breakpoint.level;
     }
-    for (let index = start; index <= total; index += 1) result[index] = level;
+    for (let fill = fillFrom; fill <= total; fill += 1) result[fill] = level;
 
     return result;
+  }
+
+  /**
+   * Точки, до которых спуск с мебели безопасен.
+   *
+   * Кромка предмета — середина портала между уровнями, а круг тела на нижнем
+   * уровне ещё задевает сам предмет. Планировщик ищет первую точку после
+   * кромки, где фигура уже может стоять.
+   */
+  private landings(
+    request: SceneMovementPlanRequest,
+    breakpoints: readonly { position: number; level: number; elevation: number; slope: boolean }[],
+    runs: readonly SceneMovementRun[],
+    runAt: Int32Array,
+    levelAt: Int32Array,
+    total: number,
+  ): { descents: Map<number, number>; ascents: Map<number, number> } {
+    const descents = new Map<number, number>();
+    const ascents = new Map<number, number>();
+    const standable = request.standable;
+    if (standable === undefined) return { descents, ascents };
+    const scan = Math.max(2, Math.round(Math.max(1, request.piece.radius) * 3));
+    const canStandAt = (position: number): boolean =>
+      standable(
+        this.boardAt(runs, runAt, total, position),
+        this.pointAt(runs, runAt, total, position),
+        levelAt[position],
+      );
+
+    for (let index = 1; index < breakpoints.length; index += 1) {
+      const breakpoint = breakpoints[index];
+      const previous = breakpoints[index - 1];
+      if (previous.slope || breakpoint.slope) continue;
+      const transition = Math.min(Math.max(0, breakpoint.position), total);
+      if (breakpoint.elevation < previous.elevation) {
+        if (descents.has(transition)) continue;
+        const limit = Math.min(total, transition + scan);
+        for (let position = transition + 1; position <= limit; position += 1) {
+          if (canStandAt(position)) {
+            descents.set(transition, position);
+            break;
+          }
+        }
+        continue;
+      }
+
+      if (breakpoint.elevation <= previous.elevation || ascents.has(transition)) continue;
+      // Подъём: шаг перед кромкой должен кончиться там, где фигура ещё
+      // помещается на нижнем уровне, не задевая предмет.
+      const limit = Math.max(0, transition - scan);
+      for (let position = transition - 1; position >= limit; position -= 1) {
+        if (canStandAt(position)) {
+          ascents.set(transition, position);
+          break;
+        }
+      }
+    }
+
+    return { descents, ascents };
+  }
+
+  /** Может ли фигура закончить шаг в этой позиции. */
+  private canStand(
+    request: SceneMovementPlanRequest,
+    runs: readonly SceneMovementRun[],
+    runAt: Int32Array,
+    total: number,
+    levelAt: Int32Array,
+    position: number,
+  ): boolean {
+    if (request.standable === undefined) return true;
+    const boardId = this.boardAt(runs, runAt, total, position);
+
+    return request.standable(boardId, this.pointAt(runs, runAt, total, position), levelAt[position]);
   }
 
   /**

@@ -1154,4 +1154,78 @@ describe('GameSceneMovementPlannerService', () => {
       expect(result.plan?.steps, context).toHaveLength(expected.actions);
     }
   });
+
+  it('не кончает шаг на кромке мебели со стороны пола', () => {
+    const result = planner.plan(
+      request({
+        route: levelRoute([
+          {
+            points: [
+              [0, 0],
+              [64, 0],
+            ],
+            level: 1,
+            elevation: 32,
+          },
+          {
+            points: [
+              [64, 0],
+              [200, 0],
+            ],
+            level: 0,
+            elevation: 0,
+            transition: { type: 'drop', delta: -32 },
+          },
+        ]),
+        pose: { boardId: 1, x: 0, y: 0, surfaceLevel: 1, facing: 0 },
+        actionPoints: { current: 8, limit: 8, refill: true },
+        capabilities: [careful()],
+        standable: (_boardId, point, surfaceLevel) => surfaceLevel !== 0 || point[0] >= 100,
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    const steps = result.plan?.steps ?? [];
+    expect(steps.some((step) => step.to.surfaceLevel === 1 && step.to.x === 64)).toBe(true);
+    for (const step of steps) {
+      if (step.to.surfaceLevel === 0) expect(step.to.x).toBeGreaterThanOrEqual(100);
+    }
+  });
+
+  it('перед подъёмом кончает шаг там, где круг не задевает предмет', () => {
+    const result = planner.plan(
+      request({
+        route: levelRoute([
+          {
+            points: [
+              [0, 0],
+              [100, 0],
+            ],
+            level: 0,
+            elevation: 0,
+          },
+          {
+            points: [
+              [100, 0],
+              [160, 0],
+            ],
+            level: 1,
+            elevation: 32,
+            transition: { type: 'climb', delta: 32 },
+          },
+        ]),
+        pose: { boardId: 1, x: 0, y: 0, surfaceLevel: 0, facing: 0 },
+        actionPoints: { current: 8, limit: 8, refill: true },
+        capabilities: [careful()],
+        standable: (_boardId, point, surfaceLevel) => surfaceLevel !== 0 || point[0] <= 68,
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    const steps = result.plan?.steps ?? [];
+    expect(steps.some((step) => step.to.surfaceLevel === 0)).toBe(true);
+    for (const step of steps) {
+      if (step.to.surfaceLevel === 0) expect(step.to.x).toBeLessThanOrEqual(68);
+    }
+  });
 });

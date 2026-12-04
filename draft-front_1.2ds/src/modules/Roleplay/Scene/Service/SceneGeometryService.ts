@@ -208,6 +208,26 @@ export class SceneGeometryService {
   }
 
   /**
+   * Пересекает ли круг фигуру.
+   *
+   * Повторяет серверный `SceneGeometry::circleTouches`: у прямоугольника
+   * считается расстояние до ближайшей точки, а не запас по осям. Осевой
+   * запас раздувал углы и запрещал точки, которые сервер принимает.
+   */
+  circleTouches(shape: SceneShape, point: ScenePoint, radius: number, rotation = 0): boolean {
+    if (shape.type !== 'rect') {
+      return this.contains(shape, point, radius, rotation);
+    }
+
+    const local =
+      this.normalizeRotation(rotation) === 0 ? point : this.rotatePoint(point, this.rectCenter(shape), -rotation);
+    const closestX = Math.min(Math.max(local[0], shape.x), shape.x + shape.w);
+    const closestY = Math.min(Math.max(local[1], shape.y), shape.y + shape.h);
+
+    return Math.hypot(local[0] - closestX, local[1] - closestY) < radius;
+  }
+
+  /**
    * Готовит фигуру для многократных проверок попадания.
    *
    * Контур полигона и осевая ленты тесселируются один раз: `contains` для

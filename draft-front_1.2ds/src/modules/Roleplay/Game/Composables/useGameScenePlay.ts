@@ -714,6 +714,31 @@ export function useGameScenePlay(
     });
   }
 
+  /**
+   * Может ли фигура закончить шаг в точке.
+   *
+   * Проверка та же, что у сервера для шага: препятствия считаются всегда,
+   * даже если сцена разрешает ставить фигуры в блокированные точки. Нужна,
+   * чтобы план не кончался на кромке мебели, которую сервер считает
+   * пересечением тела.
+   */
+  function movementPointValid(piece: GamePiece, boardId: number, point: ScenePoint, surfaceLevel: number): boolean {
+    return placementValidator.isValid({
+      board: geometry.value?.boards.find((item) => item.id === boardId),
+      elements: geometry.value?.elements ?? [],
+      pieces: Object.values(store.pieces),
+      point,
+      radius: piece.radius,
+      bodyHeight: piece.height ?? geometry.value?.resolution ?? 64,
+      surfaceLevel,
+      draggedPieceId: piece.id,
+      allowBlockedPlacement: false,
+      canEdit: true,
+      phase: state.value?.status ?? 'draft',
+      resolution: geometry.value?.resolution ?? 64,
+    });
+  }
+
   /** Уровень точки: лестница и настил доступны и при скрытой крыше. */
   function surfaceLevelAt(boardId: number, point: ScenePoint): number {
     return surfaces.levelAtPoint(
@@ -1126,6 +1151,7 @@ export function useGameScenePlay(
       actionPoints: bridge.actionPoints,
       capabilities,
       desiredFacing: desiredFacing.value,
+      standable: (boardId, point, surfaceLevel) => movementPointValid(piece, boardId, point, surfaceLevel),
     });
   }
 
