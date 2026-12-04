@@ -4,6 +4,7 @@ import { MapGeometryService } from '@/modules/Roleplay/Map/Service/MapGeometrySe
 import { MapRibbonService } from '@/modules/Roleplay/Map/Service/MapRibbonService';
 import { MapRenderService } from '@/modules/Roleplay/Map/Service/MapRenderService';
 import { MapLinePainter } from '@/modules/Roleplay/Map/Service/MapLinePainter';
+import { MAP_LINE_ROAD } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_ROAD';
 
 /** Path2D в jsdom нет: заглушка считает, что путь собран. */
 class Path2DStub {
@@ -31,6 +32,12 @@ beforeAll(() => {
     value: () => ({
       createRadialGradient: () => ({ addColorStop: vi.fn() }),
       fillRect: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      closePath: vi.fn(),
+      fill: vi.fn(),
+      fillStyle: '',
     }),
   });
 });
@@ -103,6 +110,17 @@ function contextStub() {
   };
 }
 
+function fillStyles(context: ReturnType<typeof contextStub>): unknown[] {
+  const styles: unknown[] = [];
+  (context as unknown as { fill: (this: { fillStyle: unknown }) => void }).fill = vi.fn(function (this: {
+    fillStyle: unknown;
+  }) {
+    styles.push(this.fillStyle);
+  });
+
+  return styles;
+}
+
 function painter(): MapLinePainter {
   return new MapLinePainter(new MapRibbonService(new MapGeometryService()), new MapRenderService());
 }
@@ -110,25 +128,39 @@ function painter(): MapLinePainter {
 describe('MapLinePainter', () => {
   it('заливает однотонные ленты группы одним путём: шва и двойной плотности нет', () => {
     const context = contextStub();
+    const styles = fillStyles(context);
     painter().paint(context as unknown as CanvasRenderingContext2D, {
-      lines: [road({ id: 1 }), road({ id: 2, points: [[0, 60], [120, 40], [240, 60]] })],
+      lines: [
+        road({ id: 1 }),
+        road({
+          id: 2,
+          points: [
+            [0, 60],
+            [120, 40],
+            [240, 60],
+          ],
+        }),
+      ],
       mapOpacity: 55,
       scale: 1,
     });
 
-    expect(context.fill).toHaveBeenCalledTimes(1);
+    // Фактура дороги красит другими цветами; сама лента — одним путём.
+    expect(styles.filter((style) => style === '#9c7b4a')).toHaveLength(1);
     expect(context.stroke).toHaveBeenCalledTimes(1);
   });
 
   it('разные цвета остаются отдельными группами', () => {
     const context = contextStub();
+    const styles = fillStyles(context);
     painter().paint(context as unknown as CanvasRenderingContext2D, {
       lines: [road({ id: 1 }), road({ id: 2, color: '#c5c6c6' })],
       mapOpacity: 55,
       scale: 1,
     });
 
-    expect(context.fill).toHaveBeenCalledTimes(2);
+    expect(styles.filter((style) => style === '#9c7b4a')).toHaveLength(1);
+    expect(styles.filter((style) => style === '#c5c6c6')).toHaveLength(1);
     expect(context.stroke).toHaveBeenCalledTimes(2);
   });
 
@@ -233,9 +265,7 @@ describe('MapLinePainter', () => {
   it('отмель — продольная полоса, а не куски с градиентом: шва на повороте нет', () => {
     const context = contextStub();
     const linear = vi.fn(() => ({ addColorStop: vi.fn() }));
-    (
-      context as unknown as { createLinearGradient: typeof linear }
-    ).createLinearGradient = linear;
+    (context as unknown as { createLinearGradient: typeof linear }).createLinearGradient = linear;
     painter().paint(context as unknown as CanvasRenderingContext2D, {
       lines: [line({ id: 1, decor: { water: true, depth: 50, depthWidth: 88 } })],
       mapOpacity: 55,
@@ -247,8 +277,91 @@ describe('MapLinePainter', () => {
     expect(linear).not.toHaveBeenCalled();
   });
 
+  it('кладёт обочину до заливки, чтобы дорога перекрыла её изнутри', () => {
+    const context = contextStub();
+    const styles = fillStyles(context);
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [road({ id: 1 })],
+      mapOpacity: 55,
+      scale: 4,
+    });
+
+    const shoulder = styles.indexOf(MAP_LINE_ROAD.shoulder.color);
+    const fill = styles.indexOf('#9c7b4a');
+    expect(shoulder).toBeGreaterThanOrEqual(0);
+    expect(fill).toBeGreaterThan(shoulder);
+  });
+
+  it('на грунте рисует гребень и две колеи', () => {
+    const context = contextStub();
+    const styles = fillStyles(context);
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [road({ id: 1 })],
+      mapOpacity: 55,
+      scale: 4,
+    });
+
+    expect(styles).toContain(MAP_LINE_ROAD.dirt.crown.color);
+    expect(styles.filter((style) => style === MAP_LINE_ROAD.dirt.rut.color)).toHaveLength(2);
+    expect(context.drawImage).toHaveBeenCalled();
+  });
+
+  it('на мостовой кладёт раствор и камни, а не колеи', () => {
+    const context = contextStub();
+    const styles = fillStyles(context);
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [road({ id: 2, decor: { water: false, road: 'paved' } })],
+      mapOpacity: 55,
+      scale: 4,
+    });
+
+    expect(styles).toContain(MAP_LINE_ROAD.paved.mortar.color);
+    expect(styles).not.toContain(MAP_LINE_ROAD.dirt.rut.color);
+    expect(context.drawImage).toHaveBeenCalled();
+  });
+
+  it('обрезает фактуру дороги контуром ленты', () => {
+    const context = contextStub();
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [road({ id: 3 })],
+      mapOpacity: 55,
+      scale: 4,
+    });
+
+    expect(context.clip).toHaveBeenCalled();
+    const clipOrder = context.clip.mock.invocationCallOrder[0];
+    const imageOrder = context.drawImage.mock.invocationCallOrder[0];
+    expect(clipOrder).toBeLessThan(imageOrder);
+  });
+
+  it('на общем виде не рисует фактуру покрытия', () => {
+    const context = contextStub();
+    const styles = fillStyles(context);
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [road({ id: 4 })],
+      mapOpacity: 55,
+      scale: 0.4,
+    });
+
+    expect(styles).not.toContain(MAP_LINE_ROAD.dirt.rut.color);
+    expect(context.drawImage).not.toHaveBeenCalled();
+  });
+
+  it('грунт и мостовая одного цвета остаются разными группами', () => {
+    const context = contextStub();
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [road({ id: 5 }), road({ id: 6, decor: { water: false, road: 'paved' } })],
+      mapOpacity: 55,
+      scale: 1,
+    });
+
+    // Разное покрытие нельзя сливать в один путь: у групп своя фактура.
+    expect(context.stroke).toHaveBeenCalledTimes(2);
+  });
+
   it('пропускает ленту под перетаскиванием', () => {
     const context = contextStub();
+    const styles = fillStyles(context);
     painter().paint(context as unknown as CanvasRenderingContext2D, {
       lines: [road({ id: 1 }), road({ id: 2 })],
       mapOpacity: 55,
@@ -256,24 +369,26 @@ describe('MapLinePainter', () => {
       skipId: 2,
     });
 
-    expect(context.fill).toHaveBeenCalledTimes(1);
+    expect(styles.filter((style) => style === '#9c7b4a')).toHaveLength(1);
     expect(context.stroke).toHaveBeenCalledTimes(1);
   });
 
   it('рисует перетаскиваемую ленту тем же путём', () => {
     const context = contextStub();
+    const styles = fillStyles(context);
     painter().paintOne(context as unknown as CanvasRenderingContext2D, road({ id: 7 }), {
       mapOpacity: 55,
       scale: 2,
     });
 
-    expect(context.fill).toHaveBeenCalledTimes(1);
+    expect(styles.filter((style) => style === '#9c7b4a')).toHaveLength(1);
     expect(context.stroke).toHaveBeenCalledTimes(1);
     expect(context.lineWidth).toBeCloseTo(0.5);
   });
 
   it('держит сегментные ленты отдельно и с градиентом перехода', () => {
     const context = contextStub();
+    const styles = fillStyles(context);
     painter().paint(context as unknown as CanvasRenderingContext2D, {
       lines: [
         road({
@@ -288,7 +403,9 @@ describe('MapLinePainter', () => {
       scale: 1,
     });
 
-    // Два участка цвета и переход между ними.
-    expect(context.fill).toHaveBeenCalledTimes(3);
+    // Два участка цвета и переход-градиент между ними; фактура дороги
+    // красит своими цветами и в счёт не идёт.
+    const roadFills = styles.filter((style) => style === '#9c7b4a' || style === '#b7a98a' || typeof style !== 'string');
+    expect(roadFills).toHaveLength(3);
   });
 });

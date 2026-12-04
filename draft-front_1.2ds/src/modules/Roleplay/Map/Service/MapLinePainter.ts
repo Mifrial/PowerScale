@@ -1,5 +1,6 @@
 import type { MapLine } from '@/modules/Roleplay/Map/Dto/MapLine';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
+import type { MapLineRoad } from '@/modules/Roleplay/Map/Enum/MapLineRoad';
 import type {
   RibbonEdges,
   RibbonFlat,
@@ -12,6 +13,8 @@ import type { MapRenderService } from '@/modules/Roleplay/Map/Service/MapRenderS
 import type { MapRibbonService } from '@/modules/Roleplay/Map/Service/MapRibbonService';
 import { MAP_CANVAS_CONFIG } from '@/modules/Roleplay/Map/Constant/Canvas/MAP_CANVAS_CONFIG';
 import { MAP_LINE_DEPTH } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_DEPTH';
+import { MAP_LINE_ROAD } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_ROAD';
+import { MapRoadPainter } from '@/modules/Roleplay/Map/Service/MapRoadPainter';
 import { MapWaterPainter } from '@/modules/Roleplay/Map/Service/MapWaterPainter';
 
 /** Что painter'у нужно от холста и карты. */
@@ -42,6 +45,7 @@ interface LinePass {
  */
 interface LineGroup {
   water: boolean;
+  road: MapLineRoad;
   color: string;
   opacity: number;
   depth: number;
@@ -60,12 +64,14 @@ type PathSink = Pick<CanvasRenderingContext2D, 'moveTo' | 'lineTo' | 'closePath'
  */
 export class MapLinePainter {
   private readonly water: MapWaterPainter;
+  private readonly road: MapRoadPainter;
 
   constructor(
     private readonly ribbon: MapRibbonService,
     private readonly render: MapRenderService,
   ) {
     this.water = new MapWaterPainter(ribbon);
+    this.road = new MapRoadPainter(ribbon);
   }
 
   /** Все ленты карты: вода первой, чтобы дорога читалась поверх брода. */
@@ -77,16 +83,13 @@ export class MapLinePainter {
   }
 
   /** Одна лента: перетаскивание и предпросмотр. */
-  paintOne(
-    context: CanvasRenderingContext2D,
-    line: MapLine,
-    options: { mapOpacity: number; scale: number },
-  ): void {
+  paintOne(context: CanvasRenderingContext2D, line: MapLine, options: { mapOpacity: number; scale: number }): void {
     const pass = this.passOf(line, options.mapOpacity);
     this.paintGroup(
       context,
       {
         water: this.ribbon.isWater(line),
+        road: this.render.lineRoadKind(line),
         color: line.color,
         opacity: pass.opacity,
         depth: pass.depth,
@@ -117,9 +120,11 @@ export class MapLinePainter {
     const byKey = new Map<string, LineGroup>();
     for (const pass of passes) {
       const water = this.ribbon.isWater(pass.line);
+      const road = this.render.lineRoadKind(pass.line);
       if (!this.canUnion(pass.line)) {
         groups.push({
           water,
+          road,
           color: pass.line.color,
           opacity: pass.opacity,
           depth: pass.depth,
@@ -130,6 +135,7 @@ export class MapLinePainter {
       }
       const key = [
         water ? 'water' : 'land',
+        water ? '' : road,
         pass.line.color.toLowerCase(),
         pass.opacity,
         pass.depth,
@@ -142,6 +148,7 @@ export class MapLinePainter {
       }
       const group: LineGroup = {
         water,
+        road,
         color: pass.line.color,
         opacity: pass.opacity,
         depth: pass.depth,
@@ -165,10 +172,14 @@ export class MapLinePainter {
   private paintGroup(context: CanvasRenderingContext2D, group: LineGroup, scale: number): void {
     const strength = this.waterStrength(group.passes[0]);
     if (group.water) this.water.paintBank(context, group.passes, strength, scale);
+    else this.road.paintShoulder(context, group.passes, strength, scale);
     this.paintFill(context, group);
     this.paintDepth(context, group);
     if (group.water) this.water.paint(context, group.passes, strength, scale);
-    else this.paintEdge(context, group, scale);
+    else {
+      this.road.paint(context, group.passes, group.road, strength, scale);
+      this.paintEdge(context, group, scale);
+    }
   }
 
   /** Заливка участков цвета; однотонные ленты группы — одним путём. */
@@ -241,7 +252,10 @@ export class MapLinePainter {
 
   /** Обводка кромок дороги: по живым краям, одной линией на группу. */
   private paintEdge(context: CanvasRenderingContext2D, group: LineGroup, scale: number): void {
-    const color = this.ribbon.shade(group.color, MAP_LINE_DEPTH.edgeShade);
+    // У мостовой кромка серая: коричневая обводка на сером камне читается
+    // чужой полосой от цвета ленты.
+    const base = group.road === 'paved' ? MAP_LINE_ROAD.paved.base.color : group.color;
+    const color = this.ribbon.shade(base, MAP_LINE_DEPTH.edgeShade);
     const path = new Path2D();
     let traced = false;
     for (const pass of group.passes) {
