@@ -44,6 +44,7 @@ final class GameActionDeclare
      * @param GameActionManeuver $maneuver Манёвр после удара.
      * @param GameSceneMovementAction $movement Движение по правилам.
      * @param GameConcomitantActions $concomitant Сопутствующие действия.
+     * @param GameActionBatch $batch Состояние пачки движения.
      *
      * @return void
      */
@@ -61,6 +62,7 @@ final class GameActionDeclare
         private readonly GameActionManeuver $maneuver,
         private readonly GameSceneMovementAction $movement,
         private readonly GameConcomitantActions $concomitant,
+        private readonly GameActionBatch $batch,
     ) {
         $this->ports = new GameActionPorts(
             $gateway,
@@ -206,6 +208,7 @@ final class GameActionDeclare
                 $this->maneuver,
                 $this->movement,
                 $this->concomitant,
+                $this->batch,
             ),
             new GameActionReaction($this->ports, $input, $battle, $value, $cover, $effects),
         ];

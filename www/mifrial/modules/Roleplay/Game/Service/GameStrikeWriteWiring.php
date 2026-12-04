@@ -95,10 +95,11 @@ final class GameStrikeWriteWiring
      * Гейт принадлежности и требований карточки действия.
      *
      * @param GameStrikeRules $rules Правила.
+     * @param GameActionBatch|null $batch Состояние пачки движения или null.
      *
      * @return GameCardAvailability Сервис.
      */
-    public function availability(GameStrikeRules $rules): GameCardAvailability
+    public function availability(GameStrikeRules $rules, ?GameActionBatch $batch = null): GameCardAvailability
     {
         return new GameCardAvailability(
             $rules,
@@ -106,6 +107,7 @@ final class GameStrikeWriteWiring
             $this->characters->characterSheets(),
             new CharacterRequirementFacts(),
             new AbilityRequirementCheck(),
+            $batch,
         );
     }
 
@@ -113,16 +115,17 @@ final class GameStrikeWriteWiring
      * Сессия процесса.
      *
      * @param GameStrikeRules $rules Правила.
+     * @param GameActionBatch|null $batch Состояние пачки движения или null.
      *
      * @return GameProcessFlow Сценарий.
      */
-    public function processes(GameStrikeRules $rules): GameProcessFlow
+    public function processes(GameStrikeRules $rules, ?GameActionBatch $batch = null): GameProcessFlow
     {
         return new GameProcessFlow(
             new GameProcessRepository($this->ports->gateway()),
             new GameProcessRules(),
             $rules,
-            $this->availability($rules),
+            $this->availability($rules, $batch),
             new GamePendingActionCosts(),
             $this->cleanup(),
             $this->sheets($rules),
@@ -172,10 +175,11 @@ final class GameStrikeWriteWiring
      * Исполнение карточки действия.
      *
      * @param GameStrikeRules $rules Правила.
+     * @param GameActionBatch|null $batch Состояние пачки движения или null.
      *
      * @return GameActionPerform Исполнение.
      */
-    public function perform(GameStrikeRules $rules): GameActionPerform
+    public function perform(GameStrikeRules $rules, ?GameActionBatch $batch = null): GameActionPerform
     {
         $ports = new GameActionPerformPorts(
             $rules,
@@ -183,7 +187,7 @@ final class GameStrikeWriteWiring
             $this->writes(),
             new GameActionCards(),
             new GamePendingActionCosts(),
-            $this->availability($rules),
+            $this->availability($rules, $batch),
             $this->rules->checks(),
             new GameActionHands($rules, new GameCharacterRepository($this->ports->gateway()), $this->npcs()),
         );
@@ -196,7 +200,9 @@ final class GameStrikeWriteWiring
                 $ports,
                 new GameActionPerformDocument($ports),
                 new GameActionPerformPrice($ports),
+                $batch,
             ),
+            $batch,
         );
     }
 

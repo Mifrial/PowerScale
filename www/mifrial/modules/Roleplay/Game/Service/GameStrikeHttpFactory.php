@@ -324,21 +324,23 @@ final class GameStrikeHttpFactory
         $write = new GameStrikeWriteWiring($serviceLocator);
         $ruleWiring = new GameStrikeRuleWiring($serviceLocator);
         $sheets = $write->sheets($rules);
+        $batch = new GameActionBatch();
 
         return new GameActionDeclare(
             $gateway,
             $ports->games(),
             $card,
-            $write->perform($rules),
+            $write->perform($rules, $batch),
             new GamePreparedDefense(),
-            new GameActionChat($ports->chats(), new GameStrikeChat($this->npcs($gateway), $rules)),
+            new GameActionChat($ports->chats(), new GameStrikeChat($this->npcs($gateway), $rules), $batch),
             $sheets,
             $ports->events(),
-            $write->processes($rules),
+            $write->processes($rules, $batch),
             $rules,
             new GameActionManeuver($rules, $sheets, $write->writes(), $ruleWiring->checks()),
             $this->sceneMovement($serviceLocator, $gateway, $rules, $sheets),
             $write->concomitant($rules),
+            $batch,
         );
     }
 

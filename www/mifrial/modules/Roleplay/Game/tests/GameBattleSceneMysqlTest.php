@@ -7,7 +7,11 @@ namespace Mifrial\Roleplay\Game\Tests;
 use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Core\Kernel\Interface\Container\IKernelContainer;
 use Mifrial\Core\Kernel\Interface\Http\IRequestContext;
+use Mifrial\Core\SmartTable\Dto\FilterCondition;
+use Mifrial\Core\SmartTable\Dto\FilterGroup;
+use Mifrial\Core\SmartTable\Dto\ListQuery;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
+use Mifrial\Messages\Chat\Table\ChatMessageTable;
 use Mifrial\Roleplay\Character\Dto\NewCharacter;
 use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Dto\GamePieceRecord;
@@ -894,6 +898,8 @@ final class GameBattleSceneMysqlTest extends TestCase
         self::assertNull($result['data']['movementBatch']['error']);
         self::assertSame(292, $result['data']['movement']['piece']['x']);
         self::assertSame($step['piece']->getVersion() + 3, $result['data']['movement']['piece']['version']);
+        self::assertSame($step['sheetBefore'] + 1, $result['data']['sheetVersion']);
+        self::assertSame($step['chatBefore'] + 1, $this->chatMessageCount($step['gameId']));
         self::assertTrue($result['data']['movementBatch']['closed']);
         self::assertSame(0, $this->openProcessCount($step['battleId']));
         self::assertSame($step['sceneCommands'] + 1, $this->commandCount($step['gameId'], 'scene'));
@@ -914,6 +920,8 @@ final class GameBattleSceneMysqlTest extends TestCase
         self::assertSame('completed', $result['data']['movementBatch']['status'], json_encode($result));
         self::assertSame(3, $result['data']['movementBatch']['applied'], json_encode($result));
         self::assertSame(292, $result['data']['movement']['piece']['x'], json_encode($result));
+        self::assertSame($step['sheetBefore'] + 1, $result['data']['sheetVersion']);
+        self::assertSame($step['chatBefore'] + 1, $this->chatMessageCount($step['gameId']));
         self::assertTrue($result['data']['movementBatch']['closed']);
         self::assertSame(0, $this->openProcessCount($step['battleId']));
         self::assertSame($step['sceneCommands'] + 1, $this->commandCount($step['gameId'], 'scene'));
@@ -936,6 +944,8 @@ final class GameBattleSceneMysqlTest extends TestCase
         self::assertSame($step['last']['x'], $result['data']['movement']['piece']['x']);
         self::assertSame($step['last']['y'], $result['data']['movement']['piece']['y']);
         self::assertSame(90, $result['data']['movement']['piece']['facing']);
+        self::assertSame($step['sheetBefore'] + 1, $result['data']['sheetVersion']);
+        self::assertSame($step['chatBefore'] + 1, $this->chatMessageCount($step['gameId']));
         self::assertTrue($result['data']['movementBatch']['closed']);
         self::assertSame(0, $this->openProcessCount($step['battleId']));
         self::assertSame($step['sceneCommands'] + 1, $this->commandCount($step['gameId'], 'scene'));
@@ -958,6 +968,8 @@ final class GameBattleSceneMysqlTest extends TestCase
         self::assertSame(2, $result['data']['movementBatch']['total']);
         self::assertSame('GAME_INVALID', $result['data']['movementBatch']['error']['code']);
         self::assertSame(164, $result['data']['movement']['piece']['x']);
+        self::assertSame($step['sheetBefore'] + 1, $result['data']['sheetVersion']);
+        self::assertSame($step['chatBefore'] + 1, $this->chatMessageCount($step['gameId']));
         self::assertTrue($result['data']['movementBatch']['closed']);
         self::assertSame(0, $this->openProcessCount($step['battleId']));
         self::assertSame($step['sceneCommands'] + 1, $this->commandCount($step['gameId'], 'scene'));
@@ -1036,6 +1048,8 @@ final class GameBattleSceneMysqlTest extends TestCase
      *     battleId: int,
      *     piece: GamePieceRecord,
      *     last: array{x: int, y: int},
+     *     sheetBefore: int,
+     *     chatBefore: int,
      *     sceneCommands: int,
      *     actionCommands: int
      * }
@@ -1167,6 +1181,8 @@ final class GameBattleSceneMysqlTest extends TestCase
         }
         $sceneCommands = $this->commandCount($gameId, 'scene');
         $actionCommands = $this->commandCount($gameId, 'action');
+        $sheetBefore = $this->characterFacade()->get($characterId)->getActualVersion();
+        $chatBefore = $this->chatMessageCount($gameId);
 
         return [
             'result' => $this->dispatch('game.runAction', [
@@ -1180,7 +1196,7 @@ final class GameBattleSceneMysqlTest extends TestCase
                     'code' => 'run-loop',
                     'actor' => ['type' => 'character', 'id' => $characterId],
                     'context' => [
-                        'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                        'expectedSheetVersion' => $sheetBefore,
                         'followUpTargetKey' => null,
                         'closeProcess' => true,
                         'movementBatch' => $batch,
@@ -1191,6 +1207,8 @@ final class GameBattleSceneMysqlTest extends TestCase
             'battleId' => $battleId,
             'piece' => $heroPiece,
             'last' => $last,
+            'sheetBefore' => $sheetBefore,
+            'chatBefore' => $chatBefore,
             'sceneCommands' => $sceneCommands,
             'actionCommands' => $actionCommands,
         ];
@@ -1226,6 +1244,28 @@ final class GameBattleSceneMysqlTest extends TestCase
         }
 
         return $count;
+    }
+
+    /**
+     * Число сообщений игрового чата.
+     *
+     * @param int $gameId Игра.
+     *
+     * @return int Число.
+     */
+    private function chatMessageCount(int $gameId): int
+    {
+        $chatId = $this->gameFacade()->get($gameId)->getGameChatId();
+        self::assertNotNull($chatId);
+
+        return count($this->gateway()->open(ChatMessageTable::class)->records()->getList(new ListQuery(
+            new FilterGroup('AND', [new FilterCondition('chat_id', '=', $chatId)]),
+            ['id' => 'ASC'],
+            ListQuery::MAX_LIMIT,
+            0,
+            false,
+            null,
+        ))->rows());
     }
 
     /**

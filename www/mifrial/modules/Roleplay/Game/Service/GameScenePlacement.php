@@ -30,6 +30,23 @@ final class GameScenePlacement
      */
     private const BLOCKING_OPENINGS = ['door', 'window', 'gate'];
 
+    private bool $batch = false;
+
+    /**
+     * @var array<int, list<GameSceneBoardRecord>>
+     */
+    private array $boardCache = [];
+
+    /**
+     * @var array<int, list<GameSceneElementRecord>>
+     */
+    private array $elementCache = [];
+
+    /**
+     * @var array<int, list<GamePieceRecord>>
+     */
+    private array $pieceCache = [];
+
     /**
      * Создаёт проверку.
      *
@@ -50,6 +67,102 @@ final class GameScenePlacement
         private readonly SceneGeometry $geometry,
         private readonly GameSceneSurfaceResolver $surfaces,
     ) {
+    }
+
+    /**
+     * Включает кэш геометрии на время пачки.
+     *
+     * @return void
+     */
+    public function beginBatch(): void
+    {
+        $this->batch = true;
+        $this->boardCache = [];
+        $this->elementCache = [];
+        $this->pieceCache = [];
+    }
+
+    /**
+     * Выключает кэш геометрии.
+     *
+     * @return void
+     */
+    public function endBatch(): void
+    {
+        $this->batch = false;
+        $this->boardCache = [];
+        $this->elementCache = [];
+        $this->pieceCache = [];
+    }
+
+    /**
+     * Обновляет фигуру в кэше после шага.
+     *
+     * @param GamePieceRecord $piece Фигура.
+     *
+     * @return void
+     */
+    public function rememberPiece(GamePieceRecord $piece): void
+    {
+        if (!$this->batch) {
+            return;
+        }
+
+        foreach ($this->pieceCache as $sceneId => $pieces) {
+            foreach ($pieces as $index => $other) {
+                if ($other->getId() === $piece->getId()) {
+                    $this->pieceCache[$sceneId][$index] = $piece;
+                }
+            }
+        }
+    }
+
+    /**
+     * Поля сцены.
+     *
+     * @param int $sceneId Сцена.
+     *
+     * @return list<GameSceneBoardRecord> Поля.
+     */
+    private function boardsOf(int $sceneId): array
+    {
+        if (!$this->batch) {
+            return $this->boards->findByScene($sceneId);
+        }
+
+        return $this->boardCache[$sceneId] ??= $this->boards->findByScene($sceneId);
+    }
+
+    /**
+     * Элементы поля.
+     *
+     * @param int $boardId Поле.
+     *
+     * @return list<GameSceneElementRecord> Элементы.
+     */
+    private function elementsOf(int $boardId): array
+    {
+        if (!$this->batch) {
+            return $this->elements->findByBoardIds([$boardId]);
+        }
+
+        return $this->elementCache[$boardId] ??= $this->elements->findByBoardIds([$boardId]);
+    }
+
+    /**
+     * Фигуры сцены.
+     *
+     * @param int $sceneId Сцена.
+     *
+     * @return list<GamePieceRecord> Фигуры.
+     */
+    private function piecesOf(int $sceneId): array
+    {
+        if (!$this->batch) {
+            return $this->pieces->findByScene($sceneId);
+        }
+
+        return $this->pieceCache[$sceneId] ??= $this->pieces->findByScene($sceneId);
     }
 
     /**
@@ -191,7 +304,7 @@ final class GameScenePlacement
         int $y,
         int $surfaceLevel,
     ): ?int {
-        $elements = $this->elements->findByBoardIds([$boardId]);
+        $elements = $this->elementsOf($boardId);
 
         return $this->surfaces->elevationAt($elements, $x, $y, $surfaceLevel, $scene->getResolution());
     }
@@ -220,7 +333,7 @@ final class GameScenePlacement
         int $toY,
         int $toLevel,
     ): bool {
-        $elements = $this->elements->findByBoardIds([$boardId]);
+        $elements = $this->elementsOf($boardId);
 
         return $this->surfaces->nearRampLow(
             $elements,
@@ -290,7 +403,7 @@ final class GameScenePlacement
 
         $tolerance = max(2, intdiv($scene->getResolution(), 32));
         $target = $this->landingAt(
-            $this->elements->findByBoardIds([$toBoardId]),
+            $this->elementsOf($toBoardId),
             $fromBoardId,
             $toX,
             $toY,
@@ -300,7 +413,7 @@ final class GameScenePlacement
             return null;
         }
 
-        $boards = $this->boards->findByScene($scene->getId());
+        $boards = $this->boardsOf($scene->getId());
         $enclosures = $this->enclosures->findByScene($scene->getId());
         $world = $this->toRoot(
             $this->floorTransform($boards, $enclosures, $toBoardId),
@@ -316,7 +429,7 @@ final class GameScenePlacement
         $exitY = (int) round($exit[1]);
 
         $source = $this->landingAt(
-            $this->elements->findByBoardIds([$fromBoardId]),
+            $this->elementsOf($fromBoardId),
             $toBoardId,
             $exitX,
             $exitY,
@@ -558,7 +671,7 @@ final class GameScenePlacement
             return 'out_of_board';
         }
 
-        $elements = $this->elements->findByBoardIds([$boardId]);
+        $elements = $this->elementsOf($boardId);
         $resolution = $scene->getResolution();
         $elevation = $this->surfaces->elevationAt($elements, $x, $y, $surfaceLevel, $resolution);
         if ($elevation === null) {
@@ -566,14 +679,14 @@ final class GameScenePlacement
         }
 
         $bodyHeight = $piece->getHeight() ?? $scene->getResolution();
-        if (
-            ($forMovement || !$scene->isAllowBlockedPlacement())
-            && $this->overlapsObstacle($elements, $x, $y, $radius, $elevation, $bodyHeight, $resolution)
-        ) {
+        $blocked = ($forMovement || !$scene->isAllowBlockedPlacement())
+            && $this->overlapsObstacle($elements, $x, $y, $radius, $elevation, $bodyHeight, $resolution);
+        if ($blocked) {
             return 'obstacle';
         }
 
-        if ($this->overlapsPiece($scene, $piece, $boardId, $surfaceLevel, $x, $y, $radius)) {
+        $pieceOverlap = $this->overlapsPiece($scene, $piece, $boardId, $surfaceLevel, $x, $y, $radius);
+        if ($pieceOverlap) {
             return 'piece_overlap';
         }
 
@@ -869,7 +982,7 @@ final class GameScenePlacement
         int $y,
         int $radius,
     ): bool {
-        foreach ($this->pieces->findByScene($scene->getId()) as $other) {
+        foreach ($this->piecesOf($scene->getId()) as $other) {
             if ($this->overlaps($piece, $other, $boardId, $surfaceLevel, $x, $y, $radius)) {
                 return true;
             }
@@ -990,7 +1103,7 @@ final class GameScenePlacement
      */
     private function findBoard(GameSceneRecord $scene, int $boardId): ?GameSceneBoardRecord
     {
-        foreach ($this->boards->findByScene($scene->getId()) as $board) {
+        foreach ($this->boardsOf($scene->getId()) as $board) {
             if ($board->getId() === $boardId) {
                 return $board;
             }

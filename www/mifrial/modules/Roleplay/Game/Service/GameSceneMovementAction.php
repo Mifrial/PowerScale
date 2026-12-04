@@ -97,6 +97,7 @@ final class GameSceneMovementAction
     {
         $this->batchPieces = [];
         $this->batchScene = null;
+        $this->placement->beginBatch();
     }
 
     /**
@@ -108,6 +109,7 @@ final class GameSceneMovementAction
     {
         $this->batchPieces = null;
         $this->batchScene = null;
+        $this->placement->endBatch();
     }
 
     /**
@@ -190,6 +192,7 @@ final class GameSceneMovementAction
             'facing' => $plan['facing'],
             'is_placed' => true,
         ]);
+        $this->placement->rememberPiece($updated);
 
         $speed = $plan['kind'] === 'movement' && $plan['traversedUnits'] > 0
             ? $this->speed->fromMovement(

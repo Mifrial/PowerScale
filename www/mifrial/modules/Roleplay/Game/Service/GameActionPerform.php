@@ -24,6 +24,7 @@ final class GameActionPerform
      * @param GameActionCards $cards Карточки действий.
      * @param GameStrikeSheetWrites $sheetWrites Запись листов.
      * @param GameActionPerformSteps $steps Шаги сценария.
+     * @param GameActionBatch|null $batch Состояние пачки движения или null.
      *
      * @return void
      */
@@ -32,6 +33,7 @@ final class GameActionPerform
         private readonly GameActionCards $cards,
         private readonly GameStrikeSheetWrites $sheetWrites,
         private readonly GameActionPerformSteps $steps,
+        private readonly ?GameActionBatch $batch = null,
     ) {
     }
 
@@ -293,7 +295,75 @@ final class GameActionPerform
             return $expectedSheetVersion;
         }
 
-        return $this->sheetWrites->write(
+        if ($this->batch !== null && $this->batch->isActive()) {
+            $this->batch->addSpends($spends);
+
+            return $expectedSheetVersion;
+        }
+
+        return $this->writeSpends($game, $actorKind, $actorId, $expectedSheetVersion, $spends);
+    }
+
+    /**
+     * Пишет накопленные списания пачки.
+     *
+     * @param GameRecord $game Игра.
+     * @param string $actorKind Вид character или npc.
+     * @param int $actorId Идентификатор.
+     * @param int $expectedSheetVersion Версия листа.
+     *
+     * @return int Новая версия.
+     *
+     * @throws GameBattleConflictException Если версия другой.
+     * @throws GameInvalidException Если трата отвергнута.
+     * @throws GameNotFoundException Если листа нет.
+     */
+    public function flushBatchSpends(
+        GameRecord $game,
+        string $actorKind,
+        int $actorId,
+        int $expectedSheetVersion,
+    ): int {
+        if ($this->batch === null || !$this->batch->isActive()) {
+            return $expectedSheetVersion;
+        }
+
+        $spends = $this->batch->spends();
+        if ($spends === []) {
+            return $expectedSheetVersion;
+        }
+
+        $version = $this->writeSpends($game, $actorKind, $actorId, $expectedSheetVersion, $spends);
+        $this->batch->clearSpends();
+        $this->batch->resetAvailability();
+        $this->batch->resetDocuments();
+
+        return $version;
+    }
+
+    /**
+     * Пишет списания в лист.
+     *
+     * @param GameRecord $game Игра.
+     * @param string $actorKind Вид character или npc.
+     * @param int $actorId Идентификатор.
+     * @param int $expectedSheetVersion Версия листа.
+     * @param array<int, \Mifrial\Roleplay\Character\Dto\ResourceSpend> $spends Траты.
+     *
+     * @return int Новая версия.
+     *
+     * @throws GameBattleConflictException Если версия другой.
+     * @throws GameInvalidException Если трата отвергнута.
+     * @throws GameNotFoundException Если листа нет.
+     */
+    private function writeSpends(
+        GameRecord $game,
+        string $actorKind,
+        int $actorId,
+        int $expectedSheetVersion,
+        array $spends,
+    ): int {
+        $version = $this->sheetWrites->write(
             $game,
             $actorKind,
             $actorId,
@@ -303,6 +373,8 @@ final class GameActionPerform
             null,
             $spends,
         );
+
+        return $version;
     }
 
     /**

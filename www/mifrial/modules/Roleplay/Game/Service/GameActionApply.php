@@ -26,6 +26,7 @@ final class GameActionApply
      * @param GameActionManeuver $maneuver Манёвр после удара.
      * @param GameSceneMovementAction $movement Движение по правилам.
      * @param GameConcomitantActions $concomitant Сопутствующие действия.
+     * @param GameActionBatch $batch Состояние пачки движения.
      *
      * @return void
      */
@@ -39,6 +40,7 @@ final class GameActionApply
         private readonly GameActionManeuver $maneuver,
         private readonly GameSceneMovementAction $movement,
         private readonly GameConcomitantActions $concomitant,
+        private readonly GameActionBatch $batch,
     ) {
     }
 
@@ -134,6 +136,33 @@ final class GameActionApply
         bool $viewAll,
         array $input,
     ): array {
+        try {
+            return $this->runBatch($game, $actorUserId, $editAll, $viewAll, $input);
+        } finally {
+            $this->batch->end();
+        }
+    }
+
+    /**
+     * Исполняет шаги пачки.
+     *
+     * @param GameRecord $game Игра.
+     * @param int $actorUserId Пользователь.
+     * @param bool $editAll Право править чужое.
+     * @param bool $viewAll Право видеть карточку.
+     * @param array<string, mixed> $input Разобранный вход.
+     *
+     * @return array<string, mixed> Итог.
+     *
+     * @throws GameInvalidException Если первый шаг отвергнут.
+     */
+    private function runBatch(
+        GameRecord $game,
+        int $actorUserId,
+        bool $editAll,
+        bool $viewAll,
+        array $input,
+    ): array {
         /** @var list<array<string, mixed>> $steps */
         $steps = $input['movementBatch'];
         $total = count($steps);
@@ -141,6 +170,7 @@ final class GameActionApply
         $battleId = (int) $input['battleId'];
         $expectedBattle = (int) $input['expectedBattle'];
         $expectedSheet = (int) $input['expectedSheet'];
+        $this->batch->begin($expectedSheet);
         $this->movement->beginBatch();
         $appliedCount = 0;
         $last = null;
@@ -185,6 +215,16 @@ final class GameActionApply
                 }
             }
 
+            $expectedSheet = $this->ports->perform->flushBatchSpends(
+                $game,
+                (string) $input['actor']['type'],
+                (int) $input['actor']['id'],
+                $expectedSheet,
+            );
+            if ($last !== null) {
+                $last['sheetVersion'] = $expectedSheet;
+            }
+
             if ($closeProcess && $open !== null) {
                 $closed = $this->closeOpenProcess($game, $input['actor'], $battleId, $expectedBattle, $expectedSheet);
                 $last['version'] = $closed['version'];
@@ -197,6 +237,7 @@ final class GameActionApply
             throw $exception;
         }
 
+        $this->ports->chat->flushBatch($game, $actorUserId);
         $this->movement->flushBatch();
         if ($last === null) {
             throw new GameInvalidException('Game movement batch is empty');
@@ -773,7 +814,9 @@ final class GameActionApply
 
         $performed = $this->completePerformed($game, $input, $battle, $process, $step, $performed);
 
-        return $this->performedResult($input, $performed, $reaction);
+        $result = $this->performedResult($input, $performed, $reaction);
+
+        return $result;
     }
 
     /**
@@ -894,7 +937,7 @@ final class GameActionApply
     ): array {
         $processId = $this->ports->processes->begin($battle, $input['actor'], $process);
 
-        return $this->ports->processes->complete(
+        $completed = $this->ports->processes->complete(
             $game,
             $input['actor'],
             $processId,
@@ -902,5 +945,7 @@ final class GameActionApply
             true,
             $pending,
         );
+
+        return $completed;
     }
 }

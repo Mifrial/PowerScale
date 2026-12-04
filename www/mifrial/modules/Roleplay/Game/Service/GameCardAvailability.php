@@ -27,6 +27,7 @@ final class GameCardAvailability
      * @param ICharacterSheets $characterSheets Пересчёт листа NPC.
      * @param CharacterRequirementFacts $facts Факты требований.
      * @param AbilityRequirementCheck $check Оценщик требований.
+     * @param GameActionBatch|null $batch Состояние пачки движения или null.
      *
      * @return void
      */
@@ -36,6 +37,7 @@ final class GameCardAvailability
         private readonly ICharacterSheets $characterSheets,
         private readonly CharacterRequirementFacts $facts,
         private readonly AbilityRequirementCheck $check,
+        private readonly ?GameActionBatch $batch = null,
     ) {
     }
 
@@ -65,15 +67,28 @@ final class GameCardAvailability
         bool $processStep = false,
         ?array $speed = null,
     ): AbilityWithBase {
+        $cacheKey = $this->cacheKey($actorKind, $actorId, $actionRuleCode, $processStep, $recorded, $speed);
+        if ($this->batch !== null && $this->batch->isActive()) {
+            $cached = $this->batch->availability($cacheKey);
+            if ($cached !== null) {
+
+                return $cached;
+            }
+        }
+
         $slice = $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
         $spec = $this->specOf($slice, $actionRuleCode);
         if ($processStep) {
+            $this->remember($cacheKey, $spec);
+
             return $spec;
         }
 
         $document = $this->document($game, $actorKind, $actorId);
         $level = $this->levelOf($document['sheet'], $actionRuleCode);
         if ($recorded) {
+            $this->remember($cacheKey, $spec);
+
             return $spec;
         }
 
@@ -86,6 +101,8 @@ final class GameCardAvailability
         }
 
         $this->assertRequirements($document['owner'], $spec, $document, $level, $domainContext, $speed);
+
+        $this->remember($cacheKey, $spec);
 
         return $spec;
     }
@@ -135,6 +152,14 @@ final class GameCardAvailability
             throw new GameInvalidException('Game action actor is invalid');
         }
 
+        $documentKey = $actorKind . ':' . $actorId;
+        if ($this->batch !== null && $this->batch->isActive()) {
+            $cached = $this->batch->document($documentKey);
+            if ($cached !== null) {
+                return $cached;
+            }
+        }
+
         $snapshot = $actorKind === 'character'
             ? $this->rules->data->characterSnapshot($actorId)
             : $this->sheets->getNpcSnapshot($game->getId(), $actorId);
@@ -153,7 +178,57 @@ final class GameCardAvailability
             $sheet = $this->characterSheets->compute($owner, $choices, $sheet);
         }
 
-        return ['choices' => $choices, 'sheet' => $sheet, 'owner' => $owner];
+        $document = ['choices' => $choices, 'sheet' => $sheet, 'owner' => $owner];
+        if ($this->batch !== null && $this->batch->isActive()) {
+            $this->batch->rememberDocument($documentKey, $document);
+        }
+
+        return $document;
+    }
+
+    /**
+     * Ключ вердикта доступности.
+     *
+     * @param string $actorKind Вид актора.
+     * @param int $actorId Актор.
+     * @param string $actionRuleCode Карточка.
+     * @param bool $processStep Шаг процесса.
+     * @param bool $recorded Карточка из записи источника.
+     * @param array<string, array{direction: ?string, stepsPerActionPoint: int}>|null $speed Скорость.
+     *
+     * @return string Ключ.
+     */
+    private function cacheKey(
+        string $actorKind,
+        int $actorId,
+        string $actionRuleCode,
+        bool $processStep,
+        bool $recorded,
+        ?array $speed,
+    ): string {
+        return implode(':', [
+            $actorKind,
+            (string) $actorId,
+            $actionRuleCode,
+            $processStep ? '1' : '0',
+            $recorded ? '1' : '0',
+            $speed === null ? '-' : md5((string) json_encode($speed)),
+        ]);
+    }
+
+    /**
+     * Запоминает вердикт, если идёт пачка.
+     *
+     * @param string $key Ключ.
+     * @param AbilityWithBase $spec Спека.
+     *
+     * @return void
+     */
+    private function remember(string $key, AbilityWithBase $spec): void
+    {
+        if ($this->batch !== null && $this->batch->isActive()) {
+            $this->batch->rememberAvailability($key, $spec);
+        }
     }
 
     /**

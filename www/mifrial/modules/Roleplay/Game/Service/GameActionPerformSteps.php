@@ -29,6 +29,7 @@ final class GameActionPerformSteps
      * @param GameActionPerformPorts $ports Порты сценария.
      * @param GameActionPerformDocument $document Лист актора.
      * @param GameActionPerformPrice $price Цена действия.
+     * @param GameActionBatch|null $batch Состояние пачки движения или null.
      *
      * @return void
      */
@@ -36,6 +37,7 @@ final class GameActionPerformSteps
         private readonly GameActionPerformPorts $ports,
         private readonly GameActionPerformDocument $document,
         private readonly GameActionPerformPrice $price,
+        private readonly ?GameActionBatch $batch = null,
     ) {
         $this->chosen = new GameActionChosenAmounts();
         $this->states = new GameActionStates();
@@ -286,6 +288,10 @@ final class GameActionPerformSteps
      */
     public function hasSufficientResources(GameRecord $game, array $sheet, array $spends): bool
     {
+        if ($this->batch !== null && $this->batch->isActive()) {
+            $spends = [...$this->batch->spends(), ...$spends];
+        }
+
         return $this->ports->rules->spends->hasSufficientResources(
             $game->getSpaceId(),
             $game->getRulesRevision(),
@@ -415,6 +421,34 @@ final class GameActionPerformSteps
      */
     private function writeCall(GameActionPerformCall $call, array $planned, array $operations): int
     {
+        $spends = $call->paid ? [] : $planned['priced']['spends'];
+        if ($this->batch !== null && $this->batch->isActive()) {
+            if ($operations === []) {
+                if ($spends !== []) {
+                    $this->batch->addSpends($spends);
+                }
+
+                return $call->expectedSheetVersion;
+            }
+
+            $expected = $this->flushBatchSpends(
+                $call->game,
+                $call->actorKind,
+                $call->actorId,
+                $call->expectedSheetVersion,
+            );
+
+            return $this->writePrepared(
+                $call->game,
+                $call->actorKind,
+                $call->actorId,
+                $expected,
+                $operations,
+                $call->projectConflict,
+                $spends,
+            );
+        }
+
         return $this->writePrepared(
             $call->game,
             $call->actorKind,
@@ -422,8 +456,54 @@ final class GameActionPerformSteps
             $call->expectedSheetVersion,
             $operations,
             $call->projectConflict,
-            $call->paid ? [] : $planned['priced']['spends'],
+            $spends,
         );
+    }
+
+    /**
+     * Пишет накопленные списания пачки.
+     *
+     * @param GameRecord $game Игра.
+     * @param string $actorKind Вид актора.
+     * @param int $actorId Актор.
+     * @param int $expected Ожидаемая версия листа.
+     *
+     * @return int Версия после записи.
+     *
+     * @throws GameBattleConflictException Если версия листа другая.
+     * @throws GameInvalidException Если трата отвергнута.
+     * @throws GameNotFoundException Если листа нет.
+     */
+    private function flushBatchSpends(
+        GameRecord $game,
+        string $actorKind,
+        int $actorId,
+        int $expected,
+    ): int {
+        if ($this->batch === null || !$this->batch->isActive()) {
+            return $expected;
+        }
+
+        $spends = $this->batch->spends();
+        if ($spends === []) {
+            return $expected;
+        }
+
+        $version = $this->ports->sheetWrites->write(
+            $game,
+            $actorKind,
+            $actorId,
+            $expected,
+            [],
+            ['type' => $actorKind, 'id' => $actorId],
+            null,
+            $spends,
+        );
+        $this->batch->clearSpends();
+        $this->batch->resetAvailability();
+        $this->batch->resetDocuments();
+
+        return $version;
     }
 
     /**
@@ -577,12 +657,13 @@ final class GameActionPerformSteps
             $ownerSlice = $this->ports->rules->data->ruleSlice($game->getSpaceId(), $document['rulesRevision']);
             $spends = (new GameProcessRules())->replaceCosts($spends, $step, $ownerSlice, $document['sheet']);
         }
+        $operations = $this->states->operations($slice, $document['sheet'], $spec);
 
         return [
             'slice' => $slice,
             'document' => $document,
             'spends' => $spends,
-            'operations' => $this->states->operations($slice, $document['sheet'], $spec),
+            'operations' => $operations,
         ];
     }
 

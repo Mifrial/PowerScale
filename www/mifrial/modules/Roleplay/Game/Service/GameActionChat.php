@@ -21,12 +21,14 @@ final class GameActionChat
      *
      * @param IChats $chats Чат игры.
      * @param GameStrikeChat $strikeChat Токены участников.
+     * @param GameActionBatch|null $batch Состояние пачки движения или null.
      *
      * @return void
      */
     public function __construct(
         private readonly IChats $chats,
         private readonly GameStrikeChat $strikeChat,
+        private readonly ?GameActionBatch $batch = null,
     ) {
     }
 
@@ -66,6 +68,23 @@ final class GameActionChat
         ?string $processRuleCode = null,
         ?array $maneuver = null,
     ): void {
+        if ($this->batch !== null && $this->batch->isActive()) {
+            $this->batch->addChat([
+                'actorKind' => $actorKind,
+                'actorId' => $actorId,
+                'actionRuleCode' => $actionRuleCode,
+                'stepName' => $stepName,
+                'spent' => $spent,
+                'processRuleCode' => $processRuleCode,
+                'battleId' => $battleId,
+                'round' => $round,
+                'activeIndex' => $activeIndex,
+                'rolls' => $rolls,
+            ]);
+
+            return;
+        }
+
         $chatId = $this->chatId($game);
         $token = $this->strikeChat->getEntityToken($actorKind, $actorId);
         $text = $this->actionText($token, $actionRuleCode, $stepName, $spent, $processRuleCode)
@@ -78,6 +97,81 @@ final class GameActionChat
                 ['type' => 'roll', 'payload' => $entry['roll']],
                 ...$attachments,
             ]);
+        }
+    }
+
+    /**
+     * Пишет одно сообщение о всей пачке движения.
+     *
+     * @param GameRecord $game Игра.
+     * @param int $actorUserId Автор.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если чата нет или отправитель не участник.
+     */
+    public function flushBatch(GameRecord $game, int $actorUserId): void
+    {
+        if ($this->batch === null || !$this->batch->isActive()) {
+            return;
+        }
+
+        $entries = $this->batch->chat();
+        $this->batch->clearChat();
+        if ($entries === []) {
+            return;
+        }
+
+        $first = $entries[0];
+        $actorKind = (string) ($first['actorKind'] ?? '');
+        $actorId = (int) ($first['actorId'] ?? 0);
+        $battleId = (int) ($first['battleId'] ?? 0);
+        $round = (int) ($first['round'] ?? 0);
+        $activeIndex = (int) ($first['activeIndex'] ?? 0);
+        $chatId = $this->chatId($game);
+        $token = $this->strikeChat->getEntityToken($actorKind, $actorId);
+
+        $total = 0;
+        $parts = [];
+        $lastPart = null;
+        $count = 0;
+        foreach ($entries as $entry) {
+            $total += (int) ($entry['spent'] ?? 0);
+            $code = $entry['processRuleCode'] ?? $entry['actionRuleCode'] ?? null;
+            $code = is_string($code) && $code !== '' ? $code : null;
+            $name = is_string($entry['stepName'] ?? null) ? $entry['stepName'] : '';
+            $part = $code !== null ? '[[rule:' . $code . ']]' : 'шаг «' . $name . '»';
+            if ($part === $lastPart) {
+                $count += 1;
+                continue;
+            }
+            if ($lastPart !== null) {
+                $parts[] = $lastPart . ($count > 1 ? ' ×' . $count : '');
+            }
+            $lastPart = $part;
+            $count = 1;
+        }
+        $parts[] = $lastPart . ($count > 1 ? ' ×' . $count : '');
+
+        $text = $token . ' перемещается за ' . $total . 'ОД: ' . implode(', ', $parts) . '.';
+        $thread = GameCombatThread::buildTurn($battleId, $round, $activeIndex);
+        $attachments = $this->attachments($thread, $actorKind, $actorId);
+        $this->send($chatId, $actorUserId, $text, $attachments);
+
+        foreach ($entries as $entry) {
+            $rolls = $entry['rolls'] ?? [];
+            if (!is_array($rolls)) {
+                continue;
+            }
+            foreach ($rolls as $roll) {
+                if (!is_array($roll) || !is_array($roll['roll'] ?? null) || !is_string($roll['text'] ?? null)) {
+                    continue;
+                }
+                $this->send($chatId, $actorUserId, $token . ' ' . $roll['text'], [
+                    ['type' => 'roll', 'payload' => $roll['roll']],
+                    ...$attachments,
+                ]);
+            }
         }
     }
 
