@@ -15,6 +15,7 @@ use Mifrial\Roleplay\Game\Repository\GameBattleRepository;
 use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
 use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
 use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
+use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 
 /**
@@ -29,6 +30,8 @@ final class GameActionPorts
     public readonly GameCommandRepository $commands;
 
     public readonly GameSessionRepository $sessions;
+
+    public readonly GameProcessRepository $processRows;
 
     public readonly GameStrikeAccess $access;
 
@@ -68,6 +71,7 @@ final class GameActionPorts
         $this->actions = new GameActionRepository($gateway);
         $this->commands = new GameCommandRepository($gateway);
         $this->sessions = new GameSessionRepository($gateway);
+        $this->processRows = new GameProcessRepository($gateway);
         $characters = new GameCharacterRepository($gateway);
         $members = new GameMemberRepository($gateway);
         $this->access = new GameStrikeAccess($members, $characters, $this->battles, $cardAccess);

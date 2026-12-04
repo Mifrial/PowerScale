@@ -143,10 +143,11 @@ describe('GameSceneMovementExecutor', () => {
         processStart: undefined,
         processRepeatable: undefined,
         cumulativeOd: 3,
+        turn: 1,
       }),
     ];
 
-    const result = await executor.execute(input({ plan: plan(steps) }));
+    const result = await executor.execute(input({ plan: plan(steps), stopAtTurnEnd: false }));
 
     expect(result.status).toBe('completed');
     expect(result.process).toBeNull();
@@ -167,10 +168,11 @@ describe('GameSceneMovementExecutor', () => {
         processRuleCode: 'sprint',
         processStepCode: 'sprint',
         cumulativeOd: 2,
+        turn: 1,
       }),
     ];
 
-    await executor.execute(input({ plan: plan(steps) }));
+    await executor.execute(input({ plan: plan(steps), stopAtTurnEnd: false }));
 
     expect(calls).toEqual(['run:run:run', 'abort', 'run:sprint:sprint', 'abort']);
     expect(abortProcess).toHaveBeenCalledTimes(2);
@@ -217,17 +219,17 @@ describe('GameSceneMovementExecutor', () => {
     const executor = new GameSceneMovementExecutor(api);
     const steps = [
       step({ index: 0, processRepeatable: false }),
-      step({ index: 1, processRepeatable: false, cumulativeOd: 2 }),
+      step({ index: 1, processRepeatable: false, cumulativeOd: 2, turn: 1 }),
     ];
 
-    await executor.execute(input({ plan: plan(steps) }));
+    await executor.execute(input({ plan: plan(steps), stopAtTurnEnd: false }));
 
     expect(calls).toEqual(['run:run:run', 'abort', 'run:run:run', 'abort']);
   });
 
   it('отправляет текущий ход одной пачкой и закрывает процесс', async () => {
     const calls: string[] = [];
-    const runAction = vi.fn(async () => {
+    const runAction = vi.fn(async (_body: Parameters<SceneMovementApi['runAction']>[0]) => {
       calls.push('batch');
 
       return {
@@ -237,7 +239,7 @@ describe('GameSceneMovementExecutor', () => {
         version: 13,
         sheetVersion: 23,
         movement: movement(33),
-        movementBatch: { applied: 3, total: 3, status: 'completed', error: null },
+        movementBatch: { applied: 3, total: 3, status: 'completed', error: null, closed: true },
       } as unknown as GamePhpRunActionResult;
     });
     const abortProcess = vi.fn(async () => {
@@ -250,22 +252,120 @@ describe('GameSceneMovementExecutor', () => {
 
     const result = await executor.execute(input({ plan: plan(steps) }));
 
-    expect(calls).toEqual(['batch', 'abort']);
+    expect(calls).toEqual(['batch']);
     expect(result.status).toBe('completed');
     expect(result.executed).toBe(3);
     expect(result.remaining).toBe(0);
     expect(result.piece?.version).toBe(33);
     expect(runAction).toHaveBeenCalledTimes(1);
     const body = runAction.mock.calls[0]?.[0];
-    const movements = (body?.action.context.movementBatch ?? []) as Record<string, unknown>[];
-    expect(movements).toHaveLength(3);
-    expect(movements[0]?.expectedPieceVersion).toBe(30);
-    expect(movements[1]).not.toHaveProperty('expectedPieceVersion');
+    expect(body?.action.context.closeProcess).toBe(true);
+    const batch = (body?.action.context.movementBatch ?? []) as Record<string, unknown>[];
+    expect(batch).toHaveLength(3);
+    expect(batch[0]?.code).toBe('run');
+    expect((batch[0]?.movement as Record<string, unknown> | undefined)?.expectedPieceVersion).toBe(30);
+    expect(batch[1]?.movement).not.toHaveProperty('expectedPieceVersion');
+  });
+
+  it('упаковывает поворот и смену процесса в одну пачку', async () => {
+    const calls: string[] = [];
+    const runAction = vi.fn(async (_body: Parameters<SceneMovementApi['runAction']>[0]) => {
+      calls.push('batch');
+
+      return {
+        kind: 'action',
+        phase: 'declare',
+        battleId: 2,
+        version: 14,
+        sheetVersion: 24,
+        movement: movement(33),
+        movementBatch: { applied: 3, total: 3, status: 'completed', error: null, closed: true },
+      } as unknown as GamePhpRunActionResult;
+    });
+    const abortProcess = vi.fn();
+    const executor = new GameSceneMovementExecutor({
+      runAction: runAction as unknown as SceneMovementApi['runAction'],
+      abortProcess,
+    });
+    const steps = [
+      step({
+        index: 0,
+        ruleCode: 'turn',
+        name: 'Поворот',
+        kind: 'action',
+        processRuleCode: undefined,
+        processStepCode: undefined,
+        processStart: undefined,
+        processRepeatable: undefined,
+        distanceUnits: 0,
+        odCost: 1,
+      }),
+      step({ index: 1, cumulativeOd: 2 }),
+      step({
+        index: 2,
+        ruleCode: 'walk',
+        name: 'Ходьба',
+        kind: 'action',
+        processRuleCode: undefined,
+        processStepCode: undefined,
+        processStart: undefined,
+        processRepeatable: undefined,
+        cumulativeOd: 3,
+      }),
+    ];
+
+    const result = await executor.execute(input({ plan: plan(steps) }));
+
+    expect(calls).toEqual(['batch']);
+    expect(result.status).toBe('completed');
+    expect(result.executed).toBe(3);
+    const body = runAction.mock.calls[0]?.[0];
+    const batch = (body?.action.context.movementBatch ?? []) as Record<string, unknown>[];
+    expect(batch[0]?.code).toBe('turn');
+    expect(batch[0]?.turn).toBeDefined();
+    expect(batch[0]?.movement).toBeUndefined();
+    expect(batch[1]?.code).toBe('run');
+    expect(batch[1]?.movement).toBeDefined();
+    expect(batch[2]?.code).toBe('walk');
+    expect(batch[1]?.processRepeatable).toBe(true);
+    expect(batch[2]?.processRuleCode).toBeNull();
+    expect(abortProcess).not.toHaveBeenCalled();
+  });
+
+  it('оставляет процесс открытым на границе хода', async () => {
+    const runAction = vi.fn(async (_body: Parameters<SceneMovementApi['runAction']>[0]) => ({
+      kind: 'action',
+      phase: 'declare',
+      battleId: 2,
+      version: 13,
+      sheetVersion: 23,
+      movement: movement(32),
+      movementBatch: { applied: 2, total: 2, status: 'completed', error: null, closed: false },
+    }));
+    const abortProcess = vi.fn();
+    const executor = new GameSceneMovementExecutor({
+      runAction: runAction as unknown as SceneMovementApi['runAction'],
+      abortProcess,
+    });
+    const steps = [
+      step({ index: 0 }),
+      step({ index: 1, cumulativeOd: 2 }),
+      step({ index: 2, turn: 1, cumulativeOd: 3 }),
+    ];
+
+    const result = await executor.execute(input({ plan: plan(steps), stopAtTurnEnd: true, closeProcessOnStop: false }));
+
+    expect(result.status).toBe('stopped');
+    expect(result.executed).toBe(2);
+    expect(result.remaining).toBe(1);
+    expect(result.process).toEqual({ ruleCode: 'run', stepCode: 'run', repeatable: true });
+    expect(abortProcess).not.toHaveBeenCalled();
+    expect(runAction.mock.calls[0]?.[0].action.context.closeProcess).toBe(false);
   });
 
   it('останавливает пачку на прерванном шаге', async () => {
     const calls: string[] = [];
-    const runAction = vi.fn(async () => {
+    const runAction = vi.fn(async (_body: Parameters<SceneMovementApi['runAction']>[0]) => {
       calls.push('batch');
 
       return {
@@ -275,7 +375,7 @@ describe('GameSceneMovementExecutor', () => {
         version: 13,
         sheetVersion: 23,
         movement: movement(32, 'interrupted'),
-        movementBatch: { applied: 2, total: 3, status: 'interrupted', error: null },
+        movementBatch: { applied: 2, total: 3, status: 'interrupted', error: null, closed: false },
       } as unknown as GamePhpRunActionResult;
     });
     const abortProcess = vi.fn(async () => {
@@ -307,6 +407,7 @@ describe('GameSceneMovementExecutor', () => {
         total: 3,
         status: 'blocked',
         error: { code: 'GAME_INVALID', message: 'Game movement path is blocked' },
+        closed: true,
       },
     }));
     const abortProcess = vi.fn();

@@ -77,6 +77,7 @@ final class GameRunActionDeclare
             'movement' => $context['movement'],
             'movementBatch' => $context['movementBatch'] ?? null,
             'turn' => $context['turn'],
+            'closeProcess' => $context['closeProcess'] ?? false,
         ]);
 
         return $this->result(

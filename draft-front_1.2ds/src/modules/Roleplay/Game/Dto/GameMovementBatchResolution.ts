@@ -5,4 +5,6 @@ export interface GameMovementBatchResolution {
   status: 'completed' | 'interrupted' | 'blocked';
   /** Ошибка шага, на котором пачка остановилась, или null. */
   error: { code: string; message: string } | null;
+  /** Процесс закрыт сервером: продолжать его не нужно. */
+  closed: boolean;
 }

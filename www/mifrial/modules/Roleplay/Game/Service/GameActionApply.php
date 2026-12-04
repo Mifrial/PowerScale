@@ -134,24 +134,35 @@ final class GameActionApply
         bool $viewAll,
         array $input,
     ): array {
+        /** @var list<array<string, mixed>> $steps */
         $steps = $input['movementBatch'];
         $total = count($steps);
+        $closeProcess = ($input['closeProcess'] ?? false) === true;
+        $battleId = (int) $input['battleId'];
+        $expectedBattle = (int) $input['expectedBattle'];
+        $expectedSheet = (int) $input['expectedSheet'];
         $this->movement->beginBatch();
         $appliedCount = 0;
         $last = null;
         $error = null;
         $interrupted = false;
+        $open = null;
         try {
             foreach ($steps as $step) {
-                $stepInput = $input;
-                $stepInput['movement'] = $step;
-                $stepInput['movementBatch'] = null;
-                $stepInput['turn'] = null;
-                if ($last !== null) {
-                    $stepInput['expectedBattle'] = (int) $last['version'];
-                    $stepInput['expectedSheet'] = (int) $last['sheetVersion'];
-                    $stepInput['movement']['expectedPieceVersion'] = (int) $last['movement']['piece']['version'];
+                $next = $this->processOf($step);
+                if ($open !== null && !$this->continuesProcess($open, $next)) {
+                    $closed = $this->closeOpenProcess(
+                        $game,
+                        $input['actor'],
+                        $battleId,
+                        $expectedBattle,
+                        $expectedSheet,
+                    );
+                    $expectedBattle = $closed['version'];
+                    $expectedSheet = $closed['sheetVersion'];
+                    $open = null;
                 }
+                $stepInput = $this->stepInput($input, $step, $expectedBattle, $expectedSheet, $last);
                 try {
                     $last = $this->applyParsed($game, $actorUserId, $editAll, $viewAll, $stepInput);
                 } catch (GameInvalidException $exception) {
@@ -165,10 +176,21 @@ final class GameActionApply
                     throw new GameInvalidException('Game movement cannot open debt');
                 }
                 $appliedCount += 1;
+                $expectedBattle = (int) $last['version'];
+                $expectedSheet = is_int($last['sheetVersion'] ?? null) ? $last['sheetVersion'] : $expectedSheet;
+                $open = $next;
                 if (($last['movement']['status'] ?? null) === 'interrupted') {
                     $interrupted = true;
                     break;
                 }
+            }
+
+            if ($closeProcess && $open !== null) {
+                $closed = $this->closeOpenProcess($game, $input['actor'], $battleId, $expectedBattle, $expectedSheet);
+                $last['version'] = $closed['version'];
+                $last['sheetVersion'] = $closed['sheetVersion'];
+                $last['pendingActionEffects'] = $closed['pending'];
+                $open = null;
             }
         } catch (\Throwable $exception) {
             $this->movement->cancelBatch();
@@ -186,8 +208,147 @@ final class GameActionApply
                 'total' => $total,
                 'status' => $error !== null ? 'blocked' : ($interrupted ? 'interrupted' : 'completed'),
                 'error' => $error,
+                'closed' => $open === null,
             ],
         ]);
+    }
+
+    /**
+     * Конверт одного шага пачки с актуальными версиями.
+     *
+     * @param array<string, mixed> $input Разобранный вход пачки.
+     * @param array<string, mixed> $step Шаг пачки.
+     * @param int $expectedBattle Версия боя.
+     * @param int $expectedSheet Версия листа.
+     * @param array<string, mixed>|null $last Итог предыдущего шага.
+     *
+     * @return array<string, mixed> Вход шага.
+     */
+    private function stepInput(
+        array $input,
+        array $step,
+        int $expectedBattle,
+        int $expectedSheet,
+        ?array $last,
+    ): array {
+        $stepInput = $input;
+        $stepInput['actionRuleCode'] = $step['code'];
+        $stepInput['processRuleCode'] = $step['processRuleCode'];
+        $stepInput['processStepCode'] = $step['processStepCode'];
+        $stepInput['movement'] = $step['movement'];
+        $stepInput['turn'] = $step['turn'];
+        $stepInput['movementBatch'] = null;
+        $stepInput['closeProcess'] = false;
+        $stepInput['expectedBattle'] = $expectedBattle;
+        $stepInput['expectedSheet'] = $expectedSheet;
+        if ($last === null) {
+            return $stepInput;
+        }
+
+        $pieceVersion = (int) $last['movement']['piece']['version'];
+        foreach (['movement', 'turn'] as $key) {
+            if (!is_array($stepInput[$key])) {
+                continue;
+            }
+            if (($stepInput[$key]['expectedPieceVersion'] ?? null) === null) {
+                $stepInput[$key]['expectedPieceVersion'] = $pieceVersion;
+            }
+        }
+
+        return $stepInput;
+    }
+
+    /**
+     * Процесс шага пачки или null.
+     *
+     * @param array<string, mixed> $step Шаг пачки.
+     *
+     * @return array{ruleCode: string, stepCode: string, repeatable: bool}|null Процесс.
+     */
+    private function processOf(array $step): ?array
+    {
+        $ruleCode = $step['processRuleCode'] ?? null;
+        if (!is_string($ruleCode) || $ruleCode === '') {
+            return null;
+        }
+
+        return [
+            'ruleCode' => $ruleCode,
+            'stepCode' => is_string($step['processStepCode'] ?? null) ? $step['processStepCode'] : '',
+            'repeatable' => ($step['processRepeatable'] ?? false) === true,
+        ];
+    }
+
+    /**
+     * Следующий шаг продолжает открытый процесс.
+     *
+     * @param array{ruleCode: string, stepCode: string, repeatable: bool} $open Процесс.
+     * @param array{ruleCode: string, stepCode: string, repeatable: bool}|null $next Следующий.
+     *
+     * @return bool Флаг.
+     */
+    private function continuesProcess(array $open, ?array $next): bool
+    {
+        if ($next === null || $open['repeatable'] !== true) {
+            return false;
+        }
+
+        return $open['ruleCode'] === $next['ruleCode'] && $open['stepCode'] === $next['stepCode'];
+    }
+
+    /**
+     * Закрывает открытый процесс между шагами пачки.
+     *
+     * @param GameRecord $game Игра.
+     * @param array{type: string, id: int} $actor Актор.
+     * @param int $battleId Бой.
+     * @param int $expectedBattle Версия боя.
+     * @param int $expectedSheet Версия листа.
+     *
+     * @return array{version: int, sheetVersion: int, pending: array<string, mixed>} Версии и ожидание.
+     *
+     * @throws GameInvalidException Если бой не найден.
+     */
+    private function closeOpenProcess(
+        GameRecord $game,
+        array $actor,
+        int $battleId,
+        int $expectedBattle,
+        int $expectedSheet,
+    ): array {
+        $battle = $this->ports->battles->find($battleId);
+        if ($battle === null) {
+            throw new GameInvalidException('Game movement batch battle was not found');
+        }
+        if ($this->ports->processRows->findOpenForActor($battleId, $actor['type'], $actor['id']) === null) {
+            return [
+                'version' => $expectedBattle,
+                'sheetVersion' => $expectedSheet,
+                'pending' => $battle->getPendingActionEffects(),
+            ];
+        }
+
+        $aborted = $this->ports->processes->abort(
+            $game,
+            $battle,
+            $actor,
+            'normal',
+            $battle->getPendingActionEffects(),
+        );
+        $saved = $this->ports->battles->replaceTracked(
+            $battleId,
+            $battle->getStateVersion(),
+            $aborted['pending'],
+            null,
+            null,
+            null,
+        );
+
+        return [
+            'version' => $saved->getStateVersion(),
+            'sheetVersion' => is_int($aborted['sheetVersion'] ?? null) ? $aborted['sheetVersion'] : $expectedSheet,
+            'pending' => $aborted['pending'],
+        ];
     }
 
     /**

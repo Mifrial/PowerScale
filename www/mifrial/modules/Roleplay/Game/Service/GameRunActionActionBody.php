@@ -42,6 +42,10 @@ final class GameRunActionActionBody
         $movement = $this->movement($context['movement'] ?? null);
         $movementBatch = $this->movementBatch($context['movementBatch'] ?? null);
         $turn = $this->turn($context['turn'] ?? null);
+        $closeProcess = $context['closeProcess'] ?? false;
+        if (!is_bool($closeProcess)) {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+        }
         if ($movement !== null && $turn !== null) {
             throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
         }
@@ -76,6 +80,7 @@ final class GameRunActionActionBody
             'movement' => $movement,
             'movementBatch' => $movementBatch,
             'turn' => $turn,
+            'closeProcess' => $closeProcess,
         ];
     }
 
@@ -151,30 +156,77 @@ final class GameRunActionActionBody
             throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
         }
 
-        $movements = [];
+        $steps = [];
         $index = 0;
         foreach ($value as $step) {
-            $movement = $this->movement($step, $index === 0);
-            if ($movement === null) {
+            if (!is_array($step)) {
                 throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
             }
-            $movements[] = $movement;
+            $code = $step['code'] ?? null;
+            if (!is_string($code) || $code === '') {
+                throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+            }
+            $movement = $this->movement($step['movement'] ?? null, $index === 0);
+            $turn = $this->turn($step['turn'] ?? null, $index === 0);
+            if (($movement === null) === ($turn === null)) {
+                throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+            }
+            $processRule = $this->processCode($step['processRuleCode'] ?? null);
+            $processStep = $this->processCode($step['processStepCode'] ?? null);
+            if ($processRule === null && $processStep !== null) {
+                throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+            }
+            $repeatable = $step['processRepeatable'] ?? false;
+            if (!is_bool($repeatable)) {
+                throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+            }
+            $steps[] = [
+                'code' => $code,
+                'processRuleCode' => $processRule,
+                'processStepCode' => $processStep,
+                'processRepeatable' => $repeatable,
+                'movement' => $movement,
+                'turn' => $turn,
+            ];
             $index += 1;
         }
 
-        return $movements;
+        return $steps;
+    }
+
+    /**
+     * Код процесса или шага пачки.
+     *
+     * @param mixed $value Значение из JSON.
+     *
+     * @return string|null Код или null.
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function processCode(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (!is_string($value) || $value === '') {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+        }
+
+        return $value;
     }
 
     /**
      * Контекст поворота.
      *
      * @param mixed $value Значение из JSON.
+     * @param bool $requireVersion Требовать версию фигуры (первый шаг пачки).
      *
      * @return array<string, mixed>|null Контекст или null.
      *
      * @throws ActionException INVALID_PARAMS.
      */
-    private function turn(mixed $value): ?array
+    private function turn(mixed $value, bool $requireVersion = true): ?array
     {
         if ($value === null) {
             return null;
@@ -187,9 +239,10 @@ final class GameRunActionActionBody
         $pieceId = $value['pieceId'] ?? null;
         $expected = $value['expectedPieceVersion'] ?? null;
         $facing = $value['facingAfter'] ?? null;
+        $hasExpected = is_int($expected) && $expected >= 1;
         if (
             !is_int($pieceId) || $pieceId < 1
-            || !is_int($expected) || $expected < 1
+            || (!$hasExpected && ($requireVersion || $expected !== null))
             || !is_int($facing)
         ) {
             throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
@@ -197,7 +250,7 @@ final class GameRunActionActionBody
 
         return [
             'pieceId' => $pieceId,
-            'expectedPieceVersion' => $expected,
+            'expectedPieceVersion' => $hasExpected ? $expected : null,
             'facingAfter' => $facing,
         ];
     }
@@ -241,6 +294,7 @@ final class GameRunActionActionBody
                 'movement',
                 'movementBatch',
                 'turn',
+                'closeProcess',
             ] as $key
         ) {
             if (array_key_exists($key, $context)) {

@@ -17,6 +17,7 @@ use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
 use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
 use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
+use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 use Mifrial\Roleplay\Game\Service\GameScenePieces;
@@ -893,6 +894,50 @@ final class GameBattleSceneMysqlTest extends TestCase
         self::assertNull($result['data']['movementBatch']['error']);
         self::assertSame(292, $result['data']['movement']['piece']['x']);
         self::assertSame($step['piece']->getVersion() + 3, $result['data']['movement']['piece']['version']);
+        self::assertTrue($result['data']['movementBatch']['closed']);
+        self::assertSame(0, $this->openProcessCount($step['battleId']));
+        self::assertSame($step['sceneCommands'] + 1, $this->commandCount($step['gameId'], 'scene'));
+        self::assertSame($step['actionCommands'] + 1, $this->commandCount($step['gameId'], 'action'));
+    }
+
+    /**
+     * Пачка переключает процесс между бегом и ходьбой.
+     *
+     * @return void
+     */
+    public function testAssistedMovementBatchSwitchesProcess(): void
+    {
+        $step = $this->runBatchStep(false, true);
+        $result = $step['result'];
+
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('completed', $result['data']['movementBatch']['status'], json_encode($result));
+        self::assertSame(3, $result['data']['movementBatch']['applied'], json_encode($result));
+        self::assertSame(292, $result['data']['movement']['piece']['x'], json_encode($result));
+        self::assertTrue($result['data']['movementBatch']['closed']);
+        self::assertSame(0, $this->openProcessCount($step['battleId']));
+        self::assertSame($step['sceneCommands'] + 1, $this->commandCount($step['gameId'], 'scene'));
+        self::assertSame($step['actionCommands'] + 1, $this->commandCount($step['gameId'], 'action'));
+    }
+
+    /**
+     * Пачка начинается с поворота и продолжает движение.
+     *
+     * @return void
+     */
+    public function testAssistedMovementBatchTurnsAndMoves(): void
+    {
+        $step = $this->runBatchStep(false, false, true);
+        $result = $step['result'];
+
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('completed', $result['data']['movementBatch']['status']);
+        self::assertSame(3, $result['data']['movementBatch']['applied']);
+        self::assertSame($step['last']['x'], $result['data']['movement']['piece']['x']);
+        self::assertSame($step['last']['y'], $result['data']['movement']['piece']['y']);
+        self::assertSame(90, $result['data']['movement']['piece']['facing']);
+        self::assertTrue($result['data']['movementBatch']['closed']);
+        self::assertSame(0, $this->openProcessCount($step['battleId']));
         self::assertSame($step['sceneCommands'] + 1, $this->commandCount($step['gameId'], 'scene'));
         self::assertSame($step['actionCommands'] + 1, $this->commandCount($step['gameId'], 'action'));
     }
@@ -913,6 +958,8 @@ final class GameBattleSceneMysqlTest extends TestCase
         self::assertSame(2, $result['data']['movementBatch']['total']);
         self::assertSame('GAME_INVALID', $result['data']['movementBatch']['error']['code']);
         self::assertSame(164, $result['data']['movement']['piece']['x']);
+        self::assertTrue($result['data']['movementBatch']['closed']);
+        self::assertSame(0, $this->openProcessCount($step['battleId']));
         self::assertSame($step['sceneCommands'] + 1, $this->commandCount($step['gameId'], 'scene'));
         self::assertSame($step['actionCommands'] + 1, $this->commandCount($step['gameId'], 'action'));
     }
@@ -980,16 +1027,20 @@ final class GameBattleSceneMysqlTest extends TestCase
      * Готовит бой и отправляет три шага одного процесса одной пачкой.
      *
      * @param bool $withWall Перекрыть путь после первого шага.
+     * @param bool $mixed Чередовать бег и ходьбу.
+     * @param bool $withTurn Начать с поворота.
      *
      * @return array{
      *     result: array<string, mixed>,
      *     gameId: int,
+     *     battleId: int,
      *     piece: GamePieceRecord,
+     *     last: array{x: int, y: int},
      *     sceneCommands: int,
      *     actionCommands: int
      * }
      */
-    private function runBatchStep(bool $withWall = false): array
+    private function runBatchStep(bool $withWall = false, bool $mixed = false, bool $withTurn = false): array
     {
         $world = $this->worldWithRace();
         $gameId = $this->createGame($world->getId());
@@ -1054,20 +1105,65 @@ final class GameBattleSceneMysqlTest extends TestCase
                 'target_board_id' => null,
             ]);
         }
-        $points = $withWall ? [164, 228] : [164, 228, 292];
         $batch = [];
-        foreach ($points as $index => $x) {
+        if ($withTurn) {
             $batch[] = [
-                'pieceId' => $heroPiece->getId(),
-                ...($index === 0 ? ['expectedPieceVersion' => $heroPiece->getVersion()] : []),
-                'to' => [
-                    'boardId' => $boardId,
-                    'x' => $x,
-                    'y' => 100,
-                    'surfaceLevel' => 0,
+                'code' => 'turn',
+                'processRuleCode' => null,
+                'processStepCode' => null,
+                'processRepeatable' => false,
+                'turn' => [
+                    'pieceId' => $heroPiece->getId(),
+                    'expectedPieceVersion' => $heroPiece->getVersion(),
+                    'facingAfter' => 90,
                 ],
-                'facingAfter' => 0,
             ];
+            foreach ([[100, 164], [100, 228]] as $index => [$x, $y]) {
+                $code = $index === 0 ? 'run-loop' : 'step';
+                $process = $code === 'step' ? null : $code;
+                $batch[] = [
+                    'code' => $code,
+                    'processRuleCode' => $process,
+                    'processStepCode' => $process,
+                    'processRepeatable' => $process !== null,
+                    'movement' => [
+                        'pieceId' => $heroPiece->getId(),
+                        'to' => [
+                            'boardId' => $boardId,
+                            'x' => $x,
+                            'y' => $y,
+                            'surfaceLevel' => 0,
+                        ],
+                        'facingAfter' => 90,
+                    ],
+                ];
+            }
+            $last = ['x' => 100, 'y' => 228];
+        } else {
+            $points = $withWall ? [164, 228] : [164, 228, 292];
+            $codes = $mixed ? ['run-loop', 'step', 'run-loop'] : array_fill(0, count($points), 'run-loop');
+            foreach ($points as $index => $x) {
+                $code = $codes[$index];
+                $process = $code === 'step' ? null : $code;
+                $batch[] = [
+                    'code' => $code,
+                    'processRuleCode' => $process,
+                    'processStepCode' => $process,
+                    'processRepeatable' => $process !== null,
+                    'movement' => [
+                        'pieceId' => $heroPiece->getId(),
+                        ...($index === 0 ? ['expectedPieceVersion' => $heroPiece->getVersion()] : []),
+                        'to' => [
+                            'boardId' => $boardId,
+                            'x' => $x,
+                            'y' => 100,
+                            'surfaceLevel' => 0,
+                        ],
+                        'facingAfter' => 0,
+                    ],
+                ];
+            }
+            $last = ['x' => (int) end($points), 'y' => 100];
         }
         $sceneCommands = $this->commandCount($gameId, 'scene');
         $actionCommands = $this->commandCount($gameId, 'action');
@@ -1086,17 +1182,30 @@ final class GameBattleSceneMysqlTest extends TestCase
                     'context' => [
                         'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
                         'followUpTargetKey' => null,
-                        'processRuleCode' => 'run-loop',
-                        'processStepCode' => 'run-loop',
+                        'closeProcess' => true,
                         'movementBatch' => $batch,
                     ],
                 ],
             ]),
             'gameId' => $gameId,
+            'battleId' => $battleId,
             'piece' => $heroPiece,
+            'last' => $last,
             'sceneCommands' => $sceneCommands,
             'actionCommands' => $actionCommands,
         ];
+    }
+
+    /**
+     * Число открытых процессов боя.
+     *
+     * @param int $battleId Бой.
+     *
+     * @return int Число.
+     */
+    private function openProcessCount(int $battleId): int
+    {
+        return count((new GameProcessRepository($this->gateway()))->findOpenForBattle($battleId));
     }
 
     /**
