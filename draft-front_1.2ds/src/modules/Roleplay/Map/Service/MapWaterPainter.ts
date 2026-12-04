@@ -43,12 +43,11 @@ type PathSink = Pick<CanvasRenderingContext2D, 'moveTo' | 'lineTo' | 'closePath'
 const WATER_LIGHT: MapPoint = [-0.70710678, -0.70710678];
 
 /**
- * Оформление воды: мокрый берег, поперечный профиль, пятна тона, тень берега
- * и рябь.
+ * Оформление воды: поперечное мелководье, отмель, пятна тона, течение и урез.
  *
- * Всё считается от живой кромки ленты и не зависит от данных ширины. Рябь и
- * пятна включаются только на близком плане: на общем виде они превращаются в
- * шум, а не в текстуру.
+ * Всё считается от живой кромки ленты и не зависит от данных ширины. Пятна и
+ * росчерки включаются только на близком плане: на общем виде они превращаются
+ * в шум, а не в текстуру.
  */
 export class MapWaterPainter {
   /** Раскладка струй и пятен зависит только от геометрии: считаем один раз. */
@@ -60,11 +59,6 @@ export class MapWaterPainter {
   private readonly mottleSprites = new Map<string, HTMLCanvasElement>();
 
   constructor(private readonly ribbon: MapRibbonService) {}
-
-  /** Мокрый берег рисуется до заливки: вода ложится поверх него. */
-  paintShore(context: CanvasRenderingContext2D, ribbons: WaterRibbon[], strength: number): void {
-    this.paintRamp(context, ribbons, MAP_LINE_WATER.shore, MAP_LINE_WATER.shoreColor, strength);
-  }
 
   /** Всё, что лежит поверх заливки и профиля глубины. */
   paint(context: CanvasRenderingContext2D, ribbons: WaterRibbon[], strength: number, scale: number): void {
@@ -81,11 +75,6 @@ export class MapWaterPainter {
     this.paintPointBar(context, ribbons, strength);
 
     this.paintMottle(context, ribbons, strength, scale);
-
-    this.paintBankShade(context, ribbons, strength);
-
-    const waterline = MAP_LINE_WATER.waterline;
-    this.paintRamp(context, ribbons, waterline, waterline.color, strength);
 
     this.paintCurrent(context, ribbons, strength, scale);
     context.restore();
@@ -162,30 +151,19 @@ export class MapWaterPainter {
     }
   }
 
-  /** Тень только на стороне, откуда падает свет: она ложится на воду. */
-  private paintBankShade(context: CanvasRenderingContext2D, ribbons: WaterRibbon[], strength: number): void {
-    const config = MAP_LINE_WATER.bankShade;
-    for (const ribbon of ribbons) {
-      const flat = ribbon.layout.flat;
-      if (flat.points.length < 2) continue;
-      const alpha = config.alpha * this.averageBankAmount(flat) * strength;
-      this.paintBankRamp(context, ribbon, config.inner, this.bankSide(flat), config.color, alpha, config.steps);
-    }
-  }
-
   /**
    * Светлая отмель у берега, отвёрнутого от света.
    *
    * Без неё светлое мелководье идёт по обеим кромкам, русло выглядит трубой:
-   * у реки один берег подмыт и тёмен, у другого поднимается отмель.
+   * у реки один берег подмыт, у другого поднимается отмель. Тёмной береговой
+   * тени при этом нет: она давала воде абрис.
    */
   private paintPointBar(context: CanvasRenderingContext2D, ribbons: WaterRibbon[], strength: number): void {
     const config = MAP_LINE_WATER.bar;
     for (const ribbon of ribbons) {
       const flat = ribbon.layout.flat;
       if (flat.points.length < 2) continue;
-      const alpha = config.alpha * this.averageBankAmount(flat) * strength;
-      // Отмель — с противоположной стороны от тени.
+      const alpha = config.alpha * this.averageBarAmount(flat) * strength;
       this.paintBankRamp(context, ribbon, config.inner, -this.bankSide(flat), config.color, alpha, config.steps);
     }
   }
@@ -228,10 +206,9 @@ export class MapWaterPainter {
   }
 
   /**
-   * Сторона тени постоянна на всю ленту: если выбирать её по каждому сэмплу,
-   * на реке, текущей вдоль луча, знак перескакивает и тёмный берег меняется
-   * посреди русла. Сумма нормалей даёт устойчивую сторону, как у света
-   * сверху-слева: тень всегда на одном и том же берегу.
+   * Сторона отмели постоянна на всю ленту: если выбирать её по каждому
+   * сэмплу, на реке, текущей вдоль луча, знак перескакивает и светлый берег
+   * меняется посреди русла. Сумма нормалей даёт устойчивую сторону.
    */
   private bankSide(flat: RibbonFlat): number {
     const cached = this.sides.get(flat);
@@ -249,8 +226,9 @@ export class MapWaterPainter {
   }
 
   /**
-   * Сила тени: у берега, вставшего к лучу боком, она слабее, но не исчезает —
-   * иначе на длинных прямых участках вода снова становится симметричной.
+   * Сила отмели: у берега, вставшего к лучу боком, она слабее, но не
+   * исчезает — иначе на длинных прямых участках вода снова становится
+   * симметричной.
    */
   private bankAmount(flat: RibbonFlat, index: number): number {
     const tangent = flat.tangents[index] ?? [1, 0];
@@ -261,11 +239,11 @@ export class MapWaterPainter {
   }
 
   /**
-   * Средняя сила тени по ленте: полоса тени рисуется на всю длину, поэтому
-   * сила не может меняться от сэмпла к сэмплу — иначе на повороте снова
-   * появился бы поперечный шов.
+   * Средняя сила отмели по ленте: полоса рисуется на всю длину, поэтому сила
+   * не может меняться от сэмпла к сэмплу — иначе на повороте снова появился
+   * бы поперечный шов.
    */
-  private averageBankAmount(flat: RibbonFlat): number {
+  private averageBarAmount(flat: RibbonFlat): number {
     if (flat.tangents.length === 0) return 1;
     let sum = 0;
     for (let index = 0; index < flat.tangents.length; index += 1) {

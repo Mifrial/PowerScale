@@ -97,7 +97,7 @@ export class MapLinePainter {
     );
   }
 
-  private shoreStrength(pass: LinePass): number {
+  private waterStrength(pass: LinePass): number {
     return Math.min(1, pass.opacity / 40);
   }
 
@@ -163,8 +163,7 @@ export class MapLinePainter {
   }
 
   private paintGroup(context: CanvasRenderingContext2D, group: LineGroup, scale: number): void {
-    const strength = this.shoreStrength(group.passes[0]);
-    if (group.water) this.water.paintShore(context, group.passes, strength);
+    const strength = this.waterStrength(group.passes[0]);
     this.paintFill(context, group);
     this.paintDepth(context, group);
     if (group.water) this.water.paint(context, group.passes, strength, scale);

@@ -132,7 +132,7 @@ describe('MapLinePainter', () => {
     expect(context.stroke).toHaveBeenCalledTimes(2);
   });
 
-  it('у реки есть плавный берег, мелководье и кромка вместо обводки', () => {
+  it('у реки есть мелководье и отмель вместо обводки', () => {
     const context = contextStub();
     painter().paint(context as unknown as CanvasRenderingContext2D, {
       lines: [line({ id: 1, decor: { water: true, depth: 50, depthWidth: 88 } })],
@@ -140,9 +140,9 @@ describe('MapLinePainter', () => {
       scale: 1,
     });
 
-    // Берег, заливка, профиль глубины, мелководье и кромка — мелкими ступенями.
-    // Обводки у воды нет: кромку даёт сама растушёвка.
-    expect(context.fill.mock.calls.length).toBeGreaterThan(30);
+    // Заливка, профиль глубины, мелководье и отмель — мелкими ступенями.
+    // Обводки у воды нет: на общем виде урез ещё не включается.
+    expect(context.fill.mock.calls.length).toBeGreaterThan(20);
     expect(context.stroke).not.toHaveBeenCalled();
   });
 
@@ -183,11 +183,11 @@ describe('MapLinePainter', () => {
 
     expect(far.stroke).not.toHaveBeenCalled();
     expect(near.stroke).toHaveBeenCalled();
-    // Ширина нити задана в экранных px: на 9× это ~1.15 px.
-    expect(near.lineWidth).toBeCloseTo(1.15 / 9, 3);
+    // Ширина нити задана в экранных px: на 9× это ~0.75 px.
+    expect(near.lineWidth).toBeCloseTo(0.75 / 9, 3);
   });
 
-  it('тень берега и светлая отмель ложатся по разным сторонам', () => {
+  it('отмель светлая, а тёмной береговой тени нет', () => {
     const context = contextStub();
     const styles: string[] = [];
     (
@@ -203,13 +203,13 @@ describe('MapLinePainter', () => {
       scale: 9,
     });
 
-    // Тёмная тень и светлая отмель — разные цвета на разных берегах: если
-    // одна из полос пропадёт, профиль снова станет симметричным.
-    expect(styles).toContain('#1d3b42');
+    // Тёмная береговая тень превращала край в абрис. Остаётся только
+    // светлая отмель на одном берегу — её и проверяем.
     expect(styles).toContain('#c6dfe0');
+    expect(styles).not.toContain('#1d3b42');
   });
 
-  it('тень и отмель — продольные полосы, а не куски с градиентом: шва на повороте нет', () => {
+  it('отмель — продольная полоса, а не куски с градиентом: шва на повороте нет', () => {
     const context = contextStub();
     const linear = vi.fn(() => ({ addColorStop: vi.fn() }));
     (
