@@ -76,6 +76,33 @@ final class GameSceneSurfaceResolver
     }
 
     /**
+     * Элемент, дающий поверхность указанного уровня в точке.
+     *
+     * @param array<int, GameSceneElementRecord> $elements Элементы поля.
+     * @param int $x Координата.
+     * @param int $y Координата.
+     * @param int $surfaceLevel Уровень поверхности.
+     * @param int $resolution Разрешение сцены.
+     *
+     * @return GameSceneElementRecord|null Элемент или null.
+     */
+    public function surfaceElementAt(
+        array $elements,
+        int $x,
+        int $y,
+        int $surfaceLevel,
+        int $resolution = 64,
+    ): ?GameSceneElementRecord {
+        if ($surfaceLevel <= 0) {
+            return null;
+        }
+
+        $ground = $this->groundElevation($elements, $x, $y);
+
+        return $this->deckSurfaces($elements, $x, $y, $ground, $resolution)[$surfaceLevel - 1]['element'] ?? null;
+    }
+
+    /**
      * Отметка пола под точкой.
      *
      * @param array<int, GameSceneElementRecord> $elements Элементы поля.

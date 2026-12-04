@@ -1015,6 +1015,168 @@ final class GameBattleSceneMysqlTest extends TestCase
     }
 
     /**
+     * На верх мебели фигура встаёт и спускается: цель проверяется по новому уровню.
+     *
+     * @return void
+     */
+    public function testAssistedMovementCautiousStepsOntoFurniture(): void
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'furniture-battle',
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        $battleId = $started['data']['battleId'];
+        $boardId = $this->sceneBoard($sceneId);
+        $pieceMap = $this->pieceMap($sceneId);
+        $actorId = $this->characterRepository()->getByPair($gameId, $characterId)->getId();
+        $heroPiece = $pieceMap['character:' . $actorId];
+        $npcPiece = $pieceMap['npc:' . $npcId];
+        $heroPiece = $this->scenePieces()->movePiece(
+            $this->actor(),
+            $heroPiece->getId(),
+            $heroPiece->getVersion(),
+            $boardId,
+            100,
+            100,
+            0,
+            0,
+        );
+        $this->scenePieces()->movePiece(
+            $this->actor(),
+            $npcPiece->getId(),
+            $npcPiece->getVersion(),
+            $boardId,
+            300,
+            300,
+            0,
+            0,
+        );
+        // Стол 30: выше H/4 (18), но не выше H/2 (36).
+        $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+            'board_id' => $boardId,
+            'kind' => 'obstacle',
+            'shape' => ['type' => 'rect', 'x' => 140, 'y' => 80, 'w' => 120, 'h' => 40],
+            'props' => ['kind' => 'table', 'height' => 30, 'blocksMovement' => true, 'blocksVision' => false],
+            'sort_order' => 0,
+            'target_board_id' => null,
+        ]);
+        $this->factory()->createPolicy($this->gameApplication()->getLocator())->set(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            'assisted',
+        );
+        $this->battleRepository()->replaceTurnOrder($battleId, [
+            ['type' => 'character', 'id' => $characterId, 'initiative' => 10],
+            ['type' => 'npc', 'id' => $npcId, 'initiative' => 5],
+        ], 0, 1);
+
+        $rejected = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'furniture-step',
+            'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'step',
+                'actor' => ['type' => 'character', 'id' => $characterId],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'movement' => [
+                        'pieceId' => $heroPiece->getId(),
+                        'expectedPieceVersion' => $heroPiece->getVersion(),
+                        'to' => [
+                            'boardId' => $boardId,
+                            'x' => 164,
+                            'y' => 100,
+                            'surfaceLevel' => 1,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        self::assertFalse($rejected['success'], json_encode($rejected));
+        self::assertSame('GAME_INVALID', $rejected['error']['code']);
+
+        $climbed = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'furniture-careful',
+            'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'careful',
+                'actor' => ['type' => 'character', 'id' => $characterId],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'movement' => [
+                        'pieceId' => $heroPiece->getId(),
+                        'expectedPieceVersion' => $heroPiece->getVersion(),
+                        'to' => [
+                            'boardId' => $boardId,
+                            'x' => 164,
+                            'y' => 100,
+                            'surfaceLevel' => 1,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        self::assertTrue($climbed['success'], json_encode($climbed));
+        self::assertSame('completed', $climbed['data']['movement']['status']);
+        self::assertSame(1, $climbed['data']['movement']['piece']['surfaceLevel']);
+        self::assertSame(2, $climbed['data']['spent']);
+
+        $descended = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'furniture-back',
+            'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'careful',
+                'actor' => ['type' => 'character', 'id' => $characterId],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'movement' => [
+                        'pieceId' => $heroPiece->getId(),
+                        'expectedPieceVersion' => $climbed['data']['movement']['piece']['version'],
+                        'to' => [
+                            'boardId' => $boardId,
+                            'x' => 100,
+                            'y' => 100,
+                            'surfaceLevel' => 0,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        self::assertTrue($descended['success'], json_encode($descended));
+        self::assertSame('completed', $descended['data']['movement']['status']);
+        self::assertSame(0, $descended['data']['movement']['piece']['surfaceLevel']);
+        self::assertSame(2, $descended['data']['spent']);
+    }
+
+    /**
      * Пачка шагов двигает фигуру одним действием и одним событием сцены.
      *
      * @return void

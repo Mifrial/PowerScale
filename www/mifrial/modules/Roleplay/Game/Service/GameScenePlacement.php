@@ -234,14 +234,21 @@ final class GameScenePlacement
      * Стартовая точка тоже проверяется: фигура, застрявшая в препятствии,
      * не может начать движение. Проверка идёт с шагом не больше радиуса.
      *
+     * Смена уровня проверяется по той поверхности, на которой фигура в этот
+     * момент находится: при подъёме — по целевой там, где она уже есть, при
+     * спуске — по исходной, пока она не кончилась. Иначе верхушка мебели для
+     * стартового уровня выглядит телом препятствия, а пол под ней для
+     * верхнего — отсутствующей поверхностью.
+     *
      * @param GameSceneRecord $scene Сцена.
      * @param GamePieceRecord $piece Фигура.
      * @param int $boardId Поле.
      * @param int $fromX Начало.
      * @param int $fromY Начало.
-     * @param int $surfaceLevel Уровень поверхности.
+     * @param int $surfaceLevel Уровень поверхности в начале.
      * @param int $toX Цель.
      * @param int $toY Цель.
+     * @param int|null $targetSurfaceLevel Уровень в конце или null — тот же.
      *
      * @return array{x: int, y: int, blocked: bool} Точка и признак остановки.
      *
@@ -256,10 +263,23 @@ final class GameScenePlacement
         int $surfaceLevel,
         int $toX,
         int $toY,
+        ?int $targetSurfaceLevel = null,
     ): array {
         $start = $this->conflict($scene, $piece, $boardId, $fromX, $fromY, $surfaceLevel, true, true);
         if ($start !== null) {
             throw new GameInvalidException($this->conflictMessage($start));
+        }
+
+        $targetLevel = $targetSurfaceLevel ?? $surfaceLevel;
+        $elements = $targetLevel === $surfaceLevel ? [] : $this->elementsOf($boardId);
+        $resolution = $scene->getResolution();
+        $ignoreObstacleId = null;
+        if ($targetLevel > $surfaceLevel) {
+            $ignoreObstacleId = $this->surfaces
+                ->surfaceElementAt($elements, $toX, $toY, $targetLevel, $resolution)?->getId();
+        } elseif ($targetLevel < $surfaceLevel) {
+            $ignoreObstacleId = $this->surfaces
+                ->surfaceElementAt($elements, $fromX, $fromY, $surfaceLevel, $resolution)?->getId();
         }
 
         $distance = hypot($toX - $fromX, $toY - $fromY);
@@ -274,7 +294,30 @@ final class GameScenePlacement
                 continue;
             }
 
-            $conflict = $this->conflict($scene, $piece, $boardId, $x, $y, $surfaceLevel, true, true);
+            $level = $surfaceLevel;
+            if ($targetLevel > $surfaceLevel) {
+                $onTarget = $this->surfaces->elevationAt($elements, $x, $y, $targetLevel, $resolution) !== null;
+                if ($onTarget) {
+                    $level = $targetLevel;
+                }
+            } elseif ($targetLevel < $surfaceLevel) {
+                $onStart = $this->surfaces->elevationAt($elements, $x, $y, $surfaceLevel, $resolution) !== null;
+                if (!$onStart) {
+                    $level = $targetLevel;
+                }
+            }
+
+            $conflict = $this->conflict(
+                $scene,
+                $piece,
+                $boardId,
+                $x,
+                $y,
+                $level,
+                true,
+                true,
+                $ignoreObstacleId,
+            );
             if ($conflict !== null) {
                 return ['x' => $lastX, 'y' => $lastY, 'blocked' => true];
             }
@@ -648,6 +691,7 @@ final class GameScenePlacement
      * @param int $surfaceLevel Уровень поверхности.
      * @param bool $isMaster Двигает ли ведущий.
      * @param bool $forMovement Проверка для движения.
+     * @param int|null $ignoreObstacleId Препятствие, которое не считается (верх, на который встают).
      *
      * @return string|null Код конфликта или null.
      */
@@ -660,6 +704,7 @@ final class GameScenePlacement
         int $surfaceLevel,
         bool $isMaster,
         bool $forMovement = false,
+        ?int $ignoreObstacleId = null,
     ): ?string {
         $board = $this->findBoard($scene, $boardId);
         if ($board === null) {
@@ -680,7 +725,16 @@ final class GameScenePlacement
 
         $bodyHeight = $piece->getHeight() ?? $scene->getResolution();
         $blocked = ($forMovement || !$scene->isAllowBlockedPlacement())
-            && $this->overlapsObstacle($elements, $x, $y, $radius, $elevation, $bodyHeight, $resolution);
+            && $this->overlapsObstacle(
+                $elements,
+                $x,
+                $y,
+                $radius,
+                $elevation,
+                $bodyHeight,
+                $resolution,
+                $ignoreObstacleId,
+            );
         if ($blocked) {
             return 'obstacle';
         }
@@ -749,6 +803,7 @@ final class GameScenePlacement
      * @param int $elevation Отметка поверхности фигуры.
      * @param int $bodyHeight Высота фигуры.
      * @param int $resolution Разрешение сцены, единицы в ипари.
+     * @param int|null $ignoreObstacleId Препятствие, которое не считается.
      *
      * @return bool true, если точка занята препятствием.
      */
@@ -760,6 +815,7 @@ final class GameScenePlacement
         int $elevation,
         int $bodyHeight,
         int $resolution,
+        ?int $ignoreObstacleId = null,
     ): bool {
         // Навмеш вырезает открытые проёмы из препятствий: стена с открытой
         // дверью проходима. Сервер обязан видеть то же, иначе маршрут,
@@ -769,7 +825,7 @@ final class GameScenePlacement
         }
 
         foreach ($elements as $element) {
-            if (!$this->blocksMovement($element)) {
+            if ($element->getId() === $ignoreObstacleId || !$this->blocksMovement($element)) {
                 continue;
             }
 

@@ -354,6 +354,7 @@ final class GameSceneMovementAction
             $piece->getSurfaceLevel(),
             $leaveX,
             $leaveY,
+            $boardChanged ? null : (int) $to['surfaceLevel'],
         );
         $traversed = (int) round(hypot($reach['x'] - $fromX, $reach['y'] - $fromY));
         if ($traversed < 1) {
