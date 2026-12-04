@@ -19,6 +19,7 @@ import type { MapViewport } from '@/modules/Roleplay/Map/Dto/MapViewport';
 import type { MapToolMode } from '@/modules/Roleplay/Map/Enum/MapToolMode';
 import type { RibbonEdges, RibbonLayout } from '@/modules/Roleplay/Map/Service/MapRibbonService';
 import type { MapDecorPoint, MapSeedPoint } from '@/modules/Roleplay/Map/Service/MapDecorService';
+import type { MapGroundProfile } from '@/modules/Roleplay/Map/Service/MapGroundPainter';
 import type { MapSeedPass } from '@/modules/Roleplay/Map/Service/MapSeedingPainter';
 import type { MapSpriteAsset } from '@/modules/Roleplay/Map/Dto/MapSpriteAsset';
 import { MAP_CANVAS_CONFIG } from '@/modules/Roleplay/Map/Constant/Canvas/MAP_CANVAS_CONFIG';
@@ -1156,6 +1157,56 @@ function seededPoints(
   return points;
 }
 
+/** Профиль земли по декору области: лес, луг или сухие поля. */
+function mapGroundProfileOf(decor: MapAreaDecor | undefined): MapGroundProfile {
+  if (decor?.seeding) return 'canopy';
+  const set = decor?.set;
+  if (set === 'field') return 'dry';
+  if (set === 'tree' || set === 'pine' || set === 'mixed' || set === 'thicket' || set === 'burnt') return 'canopy';
+
+  return 'turf';
+}
+
+/** Шаг борозд, px мира: густота декора поля задаёт расстояние между рядами. */
+function furrowStep(density: number | undefined): number {
+  const value = density !== undefined && density > 0 ? density : 35;
+
+  return Math.max(5, Math.min(16, Math.sqrt(10000 / value) * 0.5));
+}
+
+/**
+ * Направление борозд: главная ось полигона.
+ *
+ * Поле пашут вдоль длинной стороны, поэтому угол берётся из формы контура,
+ * а не из случайной точки: иначе борозды лежат поперёк участка.
+ */
+function furrowAngle(polygon: MapPoint[]): number {
+  if (polygon.length < 3) return 0;
+
+  let centerX = 0;
+  let centerY = 0;
+  for (const [x, y] of polygon) {
+    centerX += x;
+    centerY += y;
+  }
+  centerX /= polygon.length;
+  centerY /= polygon.length;
+
+  let spreadX = 0;
+  let spreadY = 0;
+  let shear = 0;
+  for (const [x, y] of polygon) {
+    const dx = x - centerX;
+    const dy = y - centerY;
+    spreadX += dx * dx;
+    spreadY += dy * dy;
+    shear += dx * dy;
+  }
+  if (spreadX + spreadY <= 0) return 0;
+
+  return Math.atan2(2 * shear, spreadX - spreadY) / 2;
+}
+
 /**
  * Декор слоя: символы рассыпаются по полигонам и могут выходить за контур.
  *
@@ -1174,12 +1225,31 @@ function drawDecor(
   const map = rawMap();
   if (!map) return;
 
-  const drawings: { area: MapArea; points: MapDecorPoint[] }[] = [];
+  // Грунт и символы идут общей парой: у каждой области земля лежит под её
+  // собственным декором, поэтому порядок наложения областей не ломается.
+  const items: {
+    ground: {
+      areaId: number;
+      polygon: MapPoint[];
+      path: Path2D;
+      /** Цвет заливки на подложке: от него считаются тона земли. */
+      baseColor: string;
+      profile: MapGroundProfile;
+      points: MapSeedPoint[];
+      seed: number;
+    } | null;
+    drawing: {
+      area: MapArea;
+      points: MapDecorPoint[];
+      angle: number;
+      path: Path2D;
+      polygon: MapPoint[];
+    } | null;
+  }[] = [];
   const seedings: {
     area: MapArea;
     path: Path2D;
     polygon: MapPoint[];
-    /** Цвет заливки на подложке: от него считаются тона земли. */
     baseColor: string;
     points: MapSeedPoint[];
     seed: number;
@@ -1200,13 +1270,16 @@ function drawDecor(
   const grid = buildBlockerGrid(blockers);
   const live = liveAreaId();
   const sprites = new Map(props.spriteAssets.map((asset) => [asset.code, asset]));
+  const pixelScale = view().scale * dpr;
+  const sizeOf = (code: string) => Number(sprites.get(code)?.meta.size ?? 0) || 26;
   for (const area of sortedAreas(layer)) {
     if (area.id === live) continue;
     const decor = area.decor;
-    if (!decor?.set && !decor?.seeding) continue;
     const entry = geometryEntryOf(area);
     if (!entry || !intersects(entry.geometry, rect, margin)) continue;
-    if (decor.set) {
+
+    const item: (typeof items)[number] = { ground: null, drawing: null };
+    if (decor?.set) {
       let layout = entry.decorRef === area.decor ? entry.decorPoints : undefined;
       if (layout === undefined) {
         layout = mapDecorService.layout(area.id, entry.geometry.path, area.decor);
@@ -1215,10 +1288,19 @@ function drawDecor(
       }
       // Точка в русле или в доме не даёт дерева: лес не растёт из воды и из стен.
       const points = layout.filter((point) => !insideAnyBlocker(point.x, point.y, grid));
-      if (points.length > 0) drawings.push({ area, points });
+      if (points.length > 0) {
+        item.drawing = {
+          area,
+          points,
+          angle: furrowAngle(entry.geometry.path),
+          path: entry.path2d,
+          polygon: entry.geometry.path,
+        };
+      }
     }
 
-    const seeding = decor.seeding;
+    const seeding = decor?.seeding;
+    let seedPoints: MapSeedPoint[] = [];
     if (seeding && seeding.sprites.length > 0) {
       let tallest = 0;
       for (const sprite of seeding.sprites) {
@@ -1227,21 +1309,39 @@ function drawDecor(
       }
       const edge = tallest * ((seeding.scaleMax || 100) / 100) * 1.1;
       const spill = tallest * ((seeding.scaleMax || 100) / 100) * 0.9;
-      const points = seededPoints(entry, area, seeding, edge, spill, grid, layer, rectKey);
-      if (points.length > 0) {
+      seedPoints = seededPoints(entry, area, seeding, edge, spill, grid, layer, rectKey);
+      if (seedPoints.length > 0) {
         const fillOpacity = mapRenderService.areaFillOpacity(area, map.fillOpacity);
         seedings.push({
           area,
           path: entry.path2d,
           polygon: entry.geometry.path,
           baseColor: mixHex(MAP_CANVAS_CONFIG.ground, area.color, fillOpacity / 100),
-          points,
+          points: seedPoints,
           seed: seeding.seed ?? 0,
         });
       }
     }
+
+    // Земля лежит под любой заливкой поверхности. На объектах — только под
+    // засевом: пятно земли не должно просвечивать сквозь стены и навесы.
+    // Площадку поселения не трогаем, у неё своя мягкая тень.
+    if (area.nodeId === null && (layer === 'surface' || seeding !== undefined)) {
+      const fillOpacity = mapRenderService.areaFillOpacity(area, map.fillOpacity);
+      item.ground = {
+        areaId: area.id,
+        polygon: entry.geometry.path,
+        path: entry.path2d,
+        baseColor: mixHex(MAP_CANVAS_CONFIG.ground, area.color, fillOpacity / 100),
+        profile: mapGroundProfileOf(decor),
+        points: seedPoints,
+        seed: seeding?.seed ?? 0,
+      };
+    }
+
+    if (item.ground !== null || item.drawing !== null) items.push(item);
   }
-  if (drawings.length === 0 && seedings.length === 0) return;
+  if (items.length === 0 && seedings.length === 0) return;
 
   const decor = resizeLayer(decorCanvas, width, height, dpr);
   decorCanvas = decor;
@@ -1254,35 +1354,35 @@ function drawDecor(
   target.translate(view().offsetX, view().offsetY);
   target.scale(view().scale, view().scale);
 
-  for (const { area, points } of drawings) {
-    mapDecorPainter.paint(target, {
-      points,
-      color: area.color,
-      minSize: 3 / view().scale,
-    });
-  }
-
-  // Засев ложится поверх травяной текстуры, но под объекты и штампы.
-  const passes: MapSeedPass[] = [];
-  if (seedings.length > 0) {
-    const pixelScale = view().scale * dpr;
-    const sizeOf = (code: string) => Number(sprites.get(code)?.meta.size ?? 0) || 26;
-    // Земля идёт первой: пятна под кронами и корни свисающих стволов.
-    for (const seeding of seedings) {
+  // Сначала земля области, затем её символы: борозды поля лежат на сухой
+  // земле, а не наоборот.
+  for (const item of items) {
+    if (item.ground !== null) {
       mapGroundPainter.paint(target, {
-        areaId: seeding.area.id,
-        polygon: seeding.polygon,
-        path: seeding.path,
-        baseColor: seeding.baseColor,
-        points: seeding.points,
-        seed: seeding.seed,
+        ...item.ground,
         sizeOf,
         pixelScale,
         revision: props.revision,
         visible,
       });
     }
+    if (item.drawing !== null) {
+      const field = item.drawing.area.decor?.set === 'field';
+      mapDecorPainter.paint(target, {
+        points: item.drawing.points,
+        color: item.drawing.area.color,
+        angle: item.drawing.angle,
+        clip: field ? item.drawing.path : undefined,
+        polygon: field ? item.drawing.polygon : undefined,
+        rowStep: field ? furrowStep(item.drawing.area.decor?.density) : undefined,
+        minSize: 3 / view().scale,
+      });
+    }
+  }
 
+  // Засев ложится поверх травяной текстуры, но под объекты и штампы.
+  const passes: MapSeedPass[] = [];
+  if (seedings.length > 0) {
     const spriteOf = (code: string, onLoad: () => void) => {
       const asset = sprites.get(code);
       if (!asset) return null;
@@ -1304,7 +1404,11 @@ function drawDecor(
   }
 
   target.restore();
-  if (layer === 'surface') eraseDecorMask(target, blockers);
+  if (layer === 'surface') {
+    // Ленты рисуются до декора: земля не должна затягивать русло и дорогу.
+    eraseRibbons(target, blockers);
+    eraseDecorMask(target, blockers);
+  }
 
   // Тени — после маски: дом не должен резать мягкую тень по своему контуру.
   // Кроны идут следом, поэтому тень лежит на земле, а не на дальней кроне.
@@ -1373,7 +1477,21 @@ function insideBlocker(x: number, y: number, blocker: DecorBlocker): boolean {
 
 /** Стирает из готового декора объекты: они выше и полупрозрачны. */
 function eraseDecorMask(context: CanvasRenderingContext2D, blockers: DecorBlocker[]): void {
-  const mask = blockers.filter((blocker) => blocker.erase);
+  eraseBlockers(
+    context,
+    blockers.filter((blocker) => blocker.erase),
+  );
+}
+
+/** Стирает грунт с лент: русло и дорога остаются в своих цветах. */
+function eraseRibbons(context: CanvasRenderingContext2D, blockers: DecorBlocker[]): void {
+  eraseBlockers(
+    context,
+    blockers.filter((blocker) => !blocker.erase),
+  );
+}
+
+function eraseBlockers(context: CanvasRenderingContext2D, mask: DecorBlocker[]): void {
   if (mask.length === 0) return;
 
   context.save();

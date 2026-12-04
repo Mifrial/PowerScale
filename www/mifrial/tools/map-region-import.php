@@ -147,7 +147,7 @@ final class MapRegionImport
         $areas = [[
             'id' => $areaId--,
             'layer' => 'surface',
-            'color' => '#5db135',
+            'color' => '#6f9b52',
             'stroke' => '',
             'strokeWidth' => 1,
             'decor' => ['fillOpacity' => 100],
@@ -250,7 +250,7 @@ final class MapRegionImport
     {
         return [
             [
-                'hex' => '#ebe316', 'group' => 'field', 'title' => 'Поля', 'set' => 'field',
+                'hex' => '#cfbf57', 'group' => 'field', 'title' => 'Поля', 'set' => 'field',
                 'speed' => 6000, 'density' => 35, 'minArea' => 800, 'labelArea' => 20000, 'order' => 10,
             ],
             [

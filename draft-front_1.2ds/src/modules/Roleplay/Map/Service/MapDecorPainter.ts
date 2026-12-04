@@ -1,4 +1,5 @@
 import type { MapDecorSymbol } from '@/modules/Roleplay/Map/Dto/MapAreaDecor';
+import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import { MAP_DECOR_SYMBOL_SIZE } from '@/modules/Roleplay/Map/Constant/Map/MAP_DECOR';
 import type { MapDecorPoint } from '@/modules/Roleplay/Map/Service/MapDecorService';
 import { mixHex } from '@/modules/Roleplay/Map/Utils/color';
@@ -19,6 +20,14 @@ export interface MapDecorPaintOptions {
   color: string;
   /** Мировой размер, ниже которого символ не опускается: ~3 экранных px. */
   minSize: number;
+  /** Общее направление борозд области, радианы; 0 — вдоль оси X. */
+  angle?: number;
+  /** Контур области: борозды режутся по нему, а не по прямоугольнику. */
+  clip?: Path2D;
+  /** Вершины контура: по ним считается размах борозд. */
+  polygon?: MapPoint[];
+  /** Расстояние между бороздами, px мира. */
+  rowStep?: number;
 }
 
 /** Рисует рассыпку декора в статичном слое карты. */
@@ -136,7 +145,18 @@ export class MapDecorPainter {
   }
 
   private field(context: CanvasRenderingContext2D, options: MapDecorPaintOptions): void {
-    const tones = [0.4, 0.55];
+    // Жнивьё — это ряды борозд, а не отдельные штрихи: точки рассыпки стоят
+    // на сетке, и штрих на точку читался палками, разбросанными по полю.
+    // Борозды идут одной стороной на область и режутся её контуром.
+    const clip = options.clip;
+    const polygon = options.polygon;
+    if (clip && polygon && polygon.length >= 3) {
+      this.furrows(context, options, clip, polygon);
+
+      return;
+    }
+
+    const tones = [0.38, 0.54];
     tones.forEach((depth, tone) => {
       context.strokeStyle = mixHex(options.color, '#3a3413', depth);
       context.lineWidth = Math.max(0.4, this.unit(options, options.points[0]) * 0.07);
@@ -144,18 +164,70 @@ export class MapDecorPainter {
       for (const point of options.points) {
         if (point.variant % tones.length !== tone) continue;
         const unit = this.unit(options, point);
-        for (let row = 0; row < 2; row += 1) {
-          const offsetY = row * unit * 0.34;
-          const half = unit * 0.38;
-          const angle = point.angle * 0.4;
-          const start = rotate(-half, 0, angle);
-          const end = rotate(half, 0, angle);
-          context.moveTo(point.x + start[0], point.y + offsetY + start[1]);
-          context.lineTo(point.x + end[0], point.y + offsetY + end[1]);
-        }
+        const half = unit * (0.85 + (point.variant % 3) * 0.12);
+        const angle = options.angle ?? 0;
+        const start = rotate(-half, 0, angle);
+        const end = rotate(half, 0, angle);
+        context.moveTo(point.x + start[0], point.y + start[1]);
+        context.lineTo(point.x + end[0], point.y + end[1]);
       }
       context.stroke();
     });
+  }
+
+  /** Ряды борозд через весь контур: чередование тона, поводок и разрывы. */
+  private furrows(
+    context: CanvasRenderingContext2D,
+    options: MapDecorPaintOptions,
+    clip: Path2D,
+    polygon: MapPoint[],
+  ): void {
+    const angle = options.angle ?? 0;
+    const dirX = Math.cos(angle);
+    const dirY = Math.sin(angle);
+    // Нормаль к борозде: по ней отсчитываются ряды.
+    const normX = -dirY;
+    const normY = dirX;
+
+    let minT = Number.POSITIVE_INFINITY;
+    let maxT = Number.NEGATIVE_INFINITY;
+    let minS = Number.POSITIVE_INFINITY;
+    let maxS = Number.NEGATIVE_INFINITY;
+    for (const [x, y] of polygon) {
+      const t = x * normX + y * normY;
+      const s = x * dirX + y * dirY;
+      if (t < minT) minT = t;
+      if (t > maxT) maxT = t;
+      if (s < minS) minS = s;
+      if (s > maxS) maxS = s;
+    }
+    if (!Number.isFinite(minT) || maxT <= minT) return;
+
+    const step = Math.max(4, Math.min(18, options.rowStep ?? 10));
+    const tones = [mixHex(options.color, '#3a3413', 0.24), mixHex(options.color, '#6b5c2e', 0.1)];
+
+    context.save();
+    context.clip(clip);
+    context.lineCap = 'round';
+    context.lineWidth = Math.max(0.5, step * 0.13);
+    // Ряды выходят за контур с запасом: лишнее срежет клип.
+    const from = minS - step;
+    const to = maxS + step;
+    let row = 0;
+    for (let t = minT + step * 0.5; t <= maxT; t += step, row += 1) {
+      const random = seeded(row * 1.618 + 0.37);
+      context.strokeStyle = tones[row % 2];
+      context.setLineDash([step * (4 + random * 4), step * (0.08 + random * 0.16)]);
+      context.lineDashOffset = random * step * 2;
+      const x = normX * t;
+      const y = normY * t;
+      context.beginPath();
+      context.moveTo(x + dirX * from, y + dirY * from);
+      context.lineTo(x + dirX * to, y + dirY * to);
+      context.stroke();
+    }
+    context.setLineDash([]);
+    context.restore();
   }
 
   private stump(context: CanvasRenderingContext2D, options: MapDecorPaintOptions): void {
@@ -230,6 +302,13 @@ function pinePath(context: CanvasRenderingContext2D, x: number, y: number, unit:
 function circlePath(context: CanvasRenderingContext2D, x: number, y: number, radius: number): void {
   context.moveTo(x + radius, y);
   context.arc(x, y, radius, 0, TAU);
+}
+
+/** Детерминированная доля 0..1 из номера ряда: разрывы борозд не пляшут. */
+function seeded(value: number): number {
+  const x = Math.sin(value * 127.1) * 43758.5453;
+
+  return x - Math.floor(x);
 }
 
 function rotate(x: number, y: number, angle: number): [number, number] {

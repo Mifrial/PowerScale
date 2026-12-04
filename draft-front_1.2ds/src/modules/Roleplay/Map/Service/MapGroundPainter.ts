@@ -34,6 +34,8 @@ export interface MapGroundPaintOptions {
   path: Path2D;
   /** Цвет заливки уже на подложке: тона считаются от него, а не от чистого цвета. */
   baseColor: string;
+  /** Что лежит под заливкой: лес, луг или сухая земля полей. */
+  profile: MapGroundProfile;
   /** Точки засева: из них собирается маска плотности крон. */
   points: MapSeedPoint[];
   /** Зерно засева; 0 — id области. */
@@ -48,25 +50,78 @@ export interface MapGroundPaintOptions {
   visible?: { minX: number; minY: number; maxX: number; maxY: number };
 }
 
-/** Пятен на 10 000 px²: крупные, средние и подстилка. */
-const BLOBS_PER_10K = { large: 7, medium: 8, litter: 3 };
+/** Профиль подложки: что именно лежит под заливкой области. */
+export type MapGroundProfile = 'canopy' | 'turf' | 'dry';
+
 /** Предел пятен на область: гигантский полигон не должен съедать кадр. */
 const MAX_BLOBS = 1400;
 /** Во сколько раз маска плотности мельче мира. */
 const MASK_SCALE = 4;
-/** Тона выводятся из цвета области, чтобы подложка жила в её палитре. */
-const TONE_LIGHT = '#b7c68f';
-const TONE_DARK = '#0a120a';
-const TONE_LITTER = '#7a6140';
 const MASK_TINT = '#101d10';
 
+/** Настройки профиля: форма пятен, тона, заливка и фактура. */
+interface GroundProfile {
+  /** Пятен на 10 000 px² по слоям: крупные, средние, мелкие. */
+  blobs: { large: number; medium: number; small: number };
+  /** Радиусы пятен, px мира. */
+  radius: { large: [number, number]; medium: [number, number]; small: [number, number] };
+  /** Прозрачность пятен. */
+  alpha: { large: [number, number]; medium: [number, number]; small: [number, number] };
+  /** Куда уводятся тона от цвета заливки. */
+  tones: { light: string; dark: string; litter: string };
+  /** Ровная заливка под пятнами: цвет, доля подмеса и прозрачность. */
+  wash: { target: string; mix: number; alpha: number };
+  /** Фактура тайла; null — профиль без мелкого шума. */
+  grain: { contrast: number; gain: number; max: number; litterCut: number } | null;
+  /** Маска плотности крон и корни стволов за контуром. */
+  canopy: boolean;
+}
+
 /**
- * Подложка лесной области: земля под кронами.
+ * Подложки по типу земли.
  *
- * Заливка области — один цвет, поэтому между стволами читается ровное
- * зелёное поле. Подложка разбивает его пятнами мха и подстилки, а маска
- * плотности крон даёт глубину: под сгустками темнее, на прогалинах светлее.
- * Всё производное от уже сохранённого засева, новых полей в данных нет.
+ * Лес живёт пятнами мха и подстилки под кронами. Луг — крупными волнами
+ * рельефа без подстилки: мелкие пятна на нём читаются как грязь. Поле —
+ * тёплыми разводами сухой земли под жнивьём.
+ */
+const GROUND_PROFILES: Record<MapGroundProfile, GroundProfile> = {
+  canopy: {
+    blobs: { large: 7, medium: 8, small: 3 },
+    radius: { large: [28, 68], medium: [10, 28], small: [5, 18] },
+    alpha: { large: [0.22, 0.32], medium: [0.18, 0.26], small: [0.22, 0.34] },
+    tones: { light: '#b7c68f', dark: '#0a120a', litter: '#7a6140' },
+    wash: { target: '#0a120a', mix: 0.55, alpha: 0.26 },
+    grain: { contrast: 2.6, gain: 0.85, max: 0.45, litterCut: 0.65 },
+    canopy: true,
+  },
+  turf: {
+    blobs: { large: 1.6, medium: 2.2, small: 0 },
+    radius: { large: [90, 220], medium: [36, 90], small: [0, 0] },
+    alpha: { large: [0.1, 0.16], medium: [0.08, 0.13], small: [0, 0] },
+    tones: { light: '#cfd3a3', dark: '#22301a', litter: '#22301a' },
+    wash: { target: '#22301a', mix: 0.34, alpha: 0.1 },
+    grain: { contrast: 2, gain: 0.6, max: 0.2, litterCut: 2 },
+    canopy: false,
+  },
+  dry: {
+    blobs: { large: 2.4, medium: 3, small: 0 },
+    radius: { large: [60, 150], medium: [22, 60], small: [0, 0] },
+    alpha: { large: [0.1, 0.16], medium: [0.08, 0.14], small: [0, 0] },
+    tones: { light: '#f2e4ae', dark: '#6f6031', litter: '#93793c' },
+    wash: { target: '#6f6031', mix: 0.24, alpha: 0.12 },
+    grain: { contrast: 1.9, gain: 0.75, max: 0.28, litterCut: 0.6 },
+    canopy: false,
+  },
+};
+
+/**
+ * Подложка земли под заливкой области.
+ *
+ * Заливка области — один цвет, поэтому между объектами читается ровное поле.
+ * Подложка разбивает его пятнами в палитре области. У леса это мох и
+ * подстилка под кронами, и маска плотности засева даёт глубину: под сгустками
+ * темнее, на прогалинах светлее. У луга и полей — крупные волны рельефа без
+ * подстилки. Всё производное от уже сохранённых данных, новых полей нет.
  */
 export class MapGroundPainter {
   private readonly layouts = new Map<string, MapGroundBlob[]>();
@@ -86,20 +141,21 @@ export class MapGroundPainter {
   paint(context: CanvasRenderingContext2D, options: MapGroundPaintOptions): void {
     if (options.polygon.length < 3) return;
 
+    const profile = GROUND_PROFILES[options.profile];
     const blobs = this.layoutOf(options);
     if (blobs.length === 0) return;
 
     // Тона считаются от текущего цвета: смена цвета области не пересобирает
     // раскладку, но сразу перекрашивает пятна.
     const tones = [
-      mixHex(options.baseColor, TONE_LIGHT, 0.5),
-      mixHex(options.baseColor, TONE_DARK, 0.62),
-      mixHex(TONE_LITTER, options.baseColor, 0.35),
+      mixHex(options.baseColor, profile.tones.light, 0.5),
+      mixHex(options.baseColor, profile.tones.dark, 0.62),
+      mixHex(profile.tones.litter, options.baseColor, 0.35),
     ];
 
     // Земля под стволами, вышедшими за контур, рисуется до клипа: это корни
     // засева, а не ровная полоса по границе полигона.
-    this.paintOutliers(context, options, tones);
+    if (profile.canopy) this.paintOutliers(context, options, tones);
 
     context.save();
     context.clip(options.path);
@@ -107,8 +163,8 @@ export class MapGroundPainter {
     // просвечивает сквозь полупрозрачную подложку гари и красит её в зелёный.
     const bounds = boundsOf(options.polygon);
     context.clearRect(bounds.minX, bounds.minY, bounds.maxX - bounds.minX, bounds.maxY - bounds.minY);
-    // Земля под кронами темнее заливки: в чаще свет доходит только пятнами.
-    context.fillStyle = withAlpha(mixHex(options.baseColor, TONE_DARK, 0.55), 0.26);
+    // Ровная подложка чуть отходит от заливки: пятна поверх должны иметь опору.
+    context.fillStyle = withAlpha(mixHex(options.baseColor, profile.wash.target, profile.wash.mix), profile.wash.alpha);
     context.fill(options.path);
     for (const blob of blobs) {
       // На общем плане крупа мельче двух экранных пикселей не читается.
@@ -123,7 +179,7 @@ export class MapGroundPainter {
     context.globalAlpha = 1;
 
     // Тайл: на 5–9× крупные пятна читаются как ровный тон, нужна фактура.
-    const grain = this.grainOf(options.baseColor, tones);
+    const grain = profile.grain === null ? null : this.grainOf(options.baseColor, tones, profile);
     if (grain !== null) {
       const pattern = context.createPattern(grain, 'repeat');
       if (pattern !== null) {
@@ -134,7 +190,7 @@ export class MapGroundPainter {
       }
     }
 
-    const mask = this.maskOf(options);
+    const mask = profile.canopy ? this.maskOf(options) : null;
     if (mask !== null) {
       context.globalAlpha = 0.6;
       context.drawImage(mask.canvas, mask.minX, mask.minY, mask.width, mask.height);
@@ -143,9 +199,9 @@ export class MapGroundPainter {
     context.restore();
   }
 
-  /** Раскладка пятен: детерминирована путём, зерном и id области. */
-  layoutOf(options: Pick<MapGroundPaintOptions, 'areaId' | 'polygon' | 'seed'>): MapGroundBlob[] {
-    const key = `${options.areaId}:${pathHash(options.polygon)}:${options.seed}`;
+  /** Раскладка пятен: детерминирована путём, зерном, профилем и id области. */
+  layoutOf(options: Pick<MapGroundPaintOptions, 'areaId' | 'polygon' | 'seed' | 'profile'>): MapGroundBlob[] {
+    const key = `${options.profile}:${options.areaId}:${pathHash(options.polygon)}:${options.seed}`;
     const cached = this.layouts.get(key);
     if (cached !== undefined) {
       this.layouts.delete(key);
@@ -156,8 +212,9 @@ export class MapGroundPainter {
 
     const area = Math.abs(this.geometry.polygonArea(options.polygon));
     if (area <= 0) return [];
+    const profile = GROUND_PROFILES[options.profile];
     const density = (value: number) => Math.round((area / 10000) * value);
-    const planned = density(BLOBS_PER_10K.large) + density(BLOBS_PER_10K.medium) + density(BLOBS_PER_10K.litter);
+    const planned = density(profile.blobs.large) + density(profile.blobs.medium) + density(profile.blobs.small);
     // Гигантский полигон прореживаем целиком, сохраняя пропорции слоёв.
     const scale = planned > MAX_BLOBS ? MAX_BLOBS / planned : 1;
     const seed = (options.seed || options.areaId || 1) >>> 0;
@@ -169,40 +226,40 @@ export class MapGroundPainter {
       points: MapPoint[];
     }[] = [
       {
-        radius: [28, 68],
-        alpha: [0.22, 0.32],
+        radius: profile.radius.large,
+        alpha: profile.alpha.large,
         tone: 0,
         flip: 0.35,
         points: this.scatter(
           options.polygon,
           area,
-          Math.round(density(BLOBS_PER_10K.large) * scale),
+          Math.round(density(profile.blobs.large) * scale),
           80,
           seed ^ 0x1f123bb5,
         ),
       },
       {
-        radius: [10, 28],
-        alpha: [0.18, 0.26],
+        radius: profile.radius.medium,
+        alpha: profile.alpha.medium,
         tone: 1,
         flip: 0.35,
         points: this.scatter(
           options.polygon,
           area,
-          Math.round(density(BLOBS_PER_10K.medium) * scale),
+          Math.round(density(profile.blobs.medium) * scale),
           85,
           seed ^ 0x7f4a7c15,
         ),
       },
       {
-        radius: [5, 18],
-        alpha: [0.22, 0.34],
+        radius: profile.radius.small,
+        alpha: profile.alpha.small,
         tone: 2,
         flip: 0,
         points: this.scatter(
           options.polygon,
           area,
-          Math.round(density(BLOBS_PER_10K.litter) * scale),
+          Math.round(density(profile.blobs.small) * scale),
           90,
           seed ^ 0x51ed270b,
         ),
@@ -328,9 +385,12 @@ export class MapGroundPainter {
    * мелкая крошка. Границы ячеек шума заворачиваются, поэтому тайл бесшовный, а
    * контраст держится в пределах лёгкой неровности почвы.
    */
-  private grainOf(baseColor: string, tones: string[]): HTMLCanvasElement | null {
-    const cached = this.grains.get(baseColor);
+  private grainOf(baseColor: string, tones: string[], profile: GroundProfile): HTMLCanvasElement | null {
+    const key = `${baseColor}:${profile.tones.light}:${profile.tones.dark}`;
+    const cached = this.grains.get(key);
     if (cached !== undefined) return cached;
+    const grain = profile.grain;
+    if (grain === null) return null;
 
     const size = 256;
     const canvas = document.createElement('canvas');
@@ -363,10 +423,10 @@ export class MapGroundPainter {
           noise += sampleNoise(octave.grid, x * step * cells, y * step * cells) * octave.weight;
         }
         // Мягкий шум даёт маленькую амплитуду: растягиваем её до читаемой,
-        // но держим ниже порога «пятен».
-        const delta = Math.max(-1, Math.min(1, (noise - 0.5) * 2.6));
-        const strength = Math.min(0.45, Math.abs(delta) * 0.85);
-        const color = delta < -0.65 ? litter : delta < 0 ? dark : light;
+        // но держим ниже порога «пятен». Луг — тише леса, поле — теплее.
+        const delta = Math.max(-1, Math.min(1, (noise - 0.5) * grain.contrast));
+        const strength = Math.min(grain.max, Math.abs(delta) * grain.gain);
+        const color = delta < -grain.litterCut ? litter : delta < 0 ? dark : light;
         data[cursor] = color[0];
         data[cursor + 1] = color[1];
         data[cursor + 2] = color[2];
@@ -376,7 +436,7 @@ export class MapGroundPainter {
     }
     context.putImageData(image, 0, 0);
 
-    this.grains.set(baseColor, canvas);
+    this.grains.set(key, canvas);
     if (this.grains.size > 12) {
       const oldest = this.grains.keys().next().value;
       if (oldest !== undefined) this.grains.delete(oldest);
