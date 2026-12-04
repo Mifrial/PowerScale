@@ -1179,12 +1179,10 @@ function drawDecor(
     area: MapArea;
     path: Path2D;
     polygon: MapPoint[];
-    color: string;
     /** Цвет заливки на подложке: от него считаются тона земли. */
     baseColor: string;
     points: MapSeedPoint[];
     seed: number;
-    spill: number;
   }[] = [];
   const rect = visibleWorldRect();
   const margin = 64 / (view().scale || 1);
@@ -1236,11 +1234,9 @@ function drawDecor(
           area,
           path: entry.path2d,
           polygon: entry.geometry.path,
-          color: area.color,
           baseColor: mixHex(MAP_CANVAS_CONFIG.ground, area.color, fillOpacity / 100),
           points,
           seed: seeding.seed ?? 0,
-          spill,
         });
       }
     }
@@ -1271,7 +1267,7 @@ function drawDecor(
   if (seedings.length > 0) {
     const pixelScale = view().scale * dpr;
     const sizeOf = (code: string) => Number(sprites.get(code)?.meta.size ?? 0) || 26;
-    // Земля идёт первой: пятна под кронами, юбка под свисающими стволами.
+    // Земля идёт первой: пятна под кронами и корни свисающих стволов.
     for (const seeding of seedings) {
       mapGroundPainter.paint(target, {
         areaId: seeding.area.id,
@@ -1286,17 +1282,6 @@ function drawDecor(
         visible,
       });
     }
-
-    // Мягкая кайма: ровный контур полигона иначе читается как ножницы.
-    target.save();
-    target.filter = 'blur(4px)';
-    target.globalAlpha = 0.5;
-    target.lineWidth = 16;
-    for (const { path, color } of seedings) {
-      target.strokeStyle = color;
-      target.stroke(path);
-    }
-    target.restore();
 
     const spriteOf = (code: string, onLoad: () => void) => {
       const asset = sprites.get(code);
