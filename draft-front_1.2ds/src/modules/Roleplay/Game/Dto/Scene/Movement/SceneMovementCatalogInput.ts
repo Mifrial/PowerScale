@@ -10,6 +10,8 @@ export interface SceneMovementCatalogInput {
   currentSpeed: CurrentSpeed;
   movementStep: DimensionalNumberValue;
   characteristics: ReadonlyMap<string, DimensionalNumberValue>;
+  /** Рост актора в ипари; без него действует разрешение сцены (1 ипари). */
+  height: DimensionalNumberValue;
   /** Код ходового ресурса; пусто — берём ресурс с `auto_add`. */
   resourceCode?: string;
 }

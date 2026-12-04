@@ -150,6 +150,7 @@ export class GameSceneMovementCatalogService {
         directions: [],
         minDistance: { base: 0, size: 0 },
         maxDistance: { base: 0, size: 0 },
+        maxStep: this.stepFallback(input.input),
         freeTurnDegrees: 0,
         turnDegrees: operation.maxDegrees,
         requiresPreviousSpeed: this.requiresSpeed(input.requirement),
@@ -173,6 +174,7 @@ export class GameSceneMovementCatalogService {
       directions: movement.directions,
       minDistance: movement.min,
       maxDistance: movement.max,
+      maxStep: movement.step,
       freeTurnDegrees: operation.freeTurn?.free === true ? operation.freeTurn.maxDegrees : 0,
       turnDegrees: null,
       requiresPreviousSpeed: this.requiresSpeed(input.requirement),
@@ -188,6 +190,7 @@ export class GameSceneMovementCatalogService {
     directions: MovementOperation['allowedDirections']['horizontal'];
     min: DimensionalNumberValue;
     max: DimensionalNumberValue;
+    step: DimensionalNumberValue;
   } | null {
     if (operation.allowedDirections.vertical.length > 0 || operation.distance.vertical !== undefined) return null;
     const distance = operation.distance.horizontal;
@@ -198,12 +201,22 @@ export class GameSceneMovementCatalogService {
     const context = {
       currentMovementStep: input.movementStep,
       characteristicValues: input.characteristics,
+      height: input.height,
     };
     const min = movementDistanceExpressionService.evaluate(distance.min, context);
     const max = movementDistanceExpressionService.evaluate(distance.max, context);
     if (max.base * 2 ** max.size <= 0) return null;
+    const step =
+      operation.stepHeight === undefined
+        ? this.stepFallback(input)
+        : movementDistanceExpressionService.evaluate(operation.stepHeight, context);
 
-    return { directions, min, max };
+    return { directions, min, max, step };
+  }
+
+  /** Предел шага без объявленного `stepHeight`: старая полоса `H/4`. */
+  private stepFallback(input: SceneMovementCatalogInput): DimensionalNumberValue {
+    return { base: input.height.base, size: input.height.size - 2 };
   }
 
   /** Стоимость действия в ОД. */

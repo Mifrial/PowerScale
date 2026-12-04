@@ -20,7 +20,7 @@ export interface SceneMovementPlanRequest {
   /** Скорость перед первым действием: спринт может быть первым. */
   currentSpeed: CurrentSpeed;
   actionPoints: { current: number; limit: number; refill: boolean };
-  capabilities: SceneMovementCapability[];
+  capabilities: readonly SceneMovementCapability[];
   /** Ключи возможностей, выключенных снаружи. */
   disabledCapabilities?: string[];
 }

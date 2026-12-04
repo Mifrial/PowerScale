@@ -21,6 +21,8 @@ export interface MovementOperation {
     horizontal?: DistanceConstraint;
     vertical?: DistanceConstraint;
   };
+  /** Предельный перепад высоты шага; без поля — `H/4`. */
+  stepHeight?: MovementDistanceExpression;
   freeTurn?: {
     maxDegrees: number;
     free: boolean;

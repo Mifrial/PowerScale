@@ -65,7 +65,7 @@ function processRule(code: string, steps: unknown[], requirements: Requirement[]
   };
 }
 
-function movement(directions: string[], min: number, max: number): unknown {
+function movement(directions: string[], min: number, max: number, stepHeight?: unknown): unknown {
   return {
     type: 'movement',
     allowedDirections: { horizontal: directions, vertical: [] },
@@ -77,6 +77,7 @@ function movement(directions: string[], min: number, max: number): unknown {
         maxInclusive: true,
       },
     },
+    ...(stepHeight === undefined ? {} : { stepHeight }),
     freeTurn: { maxDegrees: 90, free: true },
   };
 }
@@ -94,7 +95,11 @@ function step(code: string, operations: unknown[], cost = 1): unknown {
 
 function catalog(
   rules: Rule[],
-  options: { currentSpeed?: CurrentSpeed; resourceCode?: string } = {},
+  options: {
+    currentSpeed?: CurrentSpeed;
+    resourceCode?: string;
+    height?: { base: number; size: number };
+  } = {},
 ): ReturnType<GameSceneMovementCatalogService['collect']> {
   return new GameSceneMovementCatalogService().collect({
     rules,
@@ -102,6 +107,7 @@ function catalog(
     currentSpeed: options.currentSpeed ?? stopped,
     movementStep: { base: 1, size: 0 },
     characteristics: new Map(),
+    height: options.height ?? { base: 1, size: 0 },
     resourceCode: options.resourceCode ?? 'action-points',
   });
 }
@@ -120,6 +126,31 @@ describe('GameSceneMovementCatalogService', () => {
     expect(capability.maxDistance).toEqual({ base: 1, size: 0 });
     expect(capability.freeTurnDegrees).toBe(90);
     expect(capability.turnDegrees).toBeNull();
+  });
+
+  it('берёт предел шага из stepHeight и H/4 без поля', () => {
+    const result = catalog(
+      [
+        actionRule('walk', [movement(['front'], 0, 1)], { cost: 1 }),
+        actionRule(
+          'careful',
+          [
+            movement(['front', 'flank', 'rear'], 0, 1, {
+              type: 'change_size',
+              expression: { type: 'height' },
+              size_delta: -1,
+            }),
+          ],
+          { cost: 2 },
+        ),
+      ],
+      { height: { base: 10, size: -3 } },
+    );
+    const walk = result.capabilities.find((capability) => capability.ruleCode === 'walk');
+    const careful = result.capabilities.find((capability) => capability.ruleCode === 'careful');
+
+    expect(walk?.maxStep).toEqual({ base: 10, size: -5 });
+    expect(careful?.maxStep).toEqual({ base: 10, size: -4 });
   });
 
   it('собирает шаги процесса отдельными возможностями', () => {

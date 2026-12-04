@@ -17,6 +17,7 @@ import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
 import type { SceneMovementPlanResult } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanResult';
 import type { SceneMovementPlan } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlan';
+import type { SceneMovementCapability } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementCapability';
 import type { SceneMovementPending } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPending';
 import type { SceneMovementExecutionResult } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementExecutionResult';
 import { GAME_SCENE_MOVEMENT_PLAN_FAILURES } from '@/modules/Roleplay/Game/Constant/Scene/GAME_SCENE_MOVEMENT_PLAN_FAILURES';
@@ -780,6 +781,7 @@ export function useGameScenePlay(
       return;
     }
 
+    const capabilities = selectedCapabilities(piece);
     moveRoute.value = routeService.route({
       model: model.value,
       from: { boardId: piece.boardId, point: [piece.x, piece.y], surfaceLevel: piece.surfaceLevel },
@@ -789,9 +791,39 @@ export function useGameScenePlay(
         surfaceLevel: target.surfaceLevel,
       },
       agentRadius: piece.radius,
-      maxStep: Math.max(1, Math.floor(heightUnitsOf(piece) / 4)),
+      maxStep: routeMaxStep(piece, capabilities),
     });
-    refreshMovementPlan(piece);
+    refreshMovementPlan(piece, capabilities);
+  }
+
+  /**
+   * Возможности движения активного участника.
+   *
+   * Каталог строится один раз на маршрут: предел шага из него нужен и
+   * навигации, и планировщику.
+   */
+  function selectedCapabilities(piece: GamePiece): SceneMovementCapability[] {
+    const bridge = props.movementBridge;
+    if (!isAssistedActive.value || bridge == null || bridge.actorKey !== selectedCombatKey.value) return [];
+
+    return gameSceneMovementCatalogService.collect({
+      rules: bridge.rules,
+      actorVersion: bridge.actorVersion,
+      currentSpeed: bridge.currentSpeed,
+      movementStep: bridge.movementStep,
+      characteristics: bridge.characteristics,
+      height: units.toIpari(heightUnitsOf(piece), geometry.value?.resolution ?? 64),
+      resourceCode: bridge.resourceCode,
+    }).capabilities;
+  }
+
+  /** Предел шага для навигации: самая смелая карточка участника. */
+  function routeMaxStep(piece: GamePiece, capabilities: readonly SceneMovementCapability[]): number {
+    if (capabilities.length === 0) return Math.max(1, Math.floor(heightUnitsOf(piece) / 4));
+
+    const resolution = geometry.value?.resolution ?? 64;
+
+    return Math.max(1, ...capabilities.map((capability) => units.fromIpari(capability.maxStep, resolution)));
   }
 
   /**
@@ -800,21 +832,13 @@ export function useGameScenePlay(
    * Строится только для активного участника боя: остальные фигуры не двигаются
    * по инициативе, и подсказывать им маршрут нельзя.
    */
-  function refreshMovementPlan(piece: GamePiece): void {
+  function refreshMovementPlan(piece: GamePiece, capabilities: readonly SceneMovementCapability[]): void {
     movementPlan.value = null;
     const bridge = props.movementBridge;
     const route = moveRoute.value;
     if (!isAssistedActive.value || bridge == null || route == null) return;
     if (bridge.actorKey !== selectedCombatKey.value || piece.boardId === null) return;
 
-    const capabilities = gameSceneMovementCatalogService.collect({
-      rules: bridge.rules,
-      actorVersion: bridge.actorVersion,
-      currentSpeed: bridge.currentSpeed,
-      movementStep: bridge.movementStep,
-      characteristics: bridge.characteristics,
-      resourceCode: bridge.resourceCode,
-    });
     movementPlan.value = gameSceneMovementPlannerService.plan({
       route,
       pose: {
@@ -831,7 +855,7 @@ export function useGameScenePlay(
       characteristics: bridge.characteristics,
       currentSpeed: bridge.currentSpeed,
       actionPoints: bridge.actionPoints,
-      capabilities: capabilities.capabilities,
+      capabilities,
     });
   }
 
@@ -887,6 +911,7 @@ export function useGameScenePlay(
     actionMode.value = 'move';
     activeBoardId.value = piece.boardId;
     moveTarget.value = { ...saved.target, invalid: false };
+    const capabilities = selectedCapabilities(piece);
     moveRoute.value = routeService.route({
       model: model.value,
       from: { boardId: piece.boardId, point: [piece.x, piece.y], surfaceLevel: piece.surfaceLevel },
@@ -896,7 +921,7 @@ export function useGameScenePlay(
         surfaceLevel: saved.target.surfaceLevel,
       },
       agentRadius: piece.radius,
-      maxStep: Math.max(1, Math.floor(heightUnitsOf(piece) / 4)),
+      maxStep: routeMaxStep(piece, capabilities),
     });
     movementPlan.value = { plan: saved.pending.plan, reason: null };
     movementPending.value = { ...saved.pending, pieceVersion: piece.version };

@@ -28,6 +28,7 @@ function walk(overrides: Partial<SceneMovementCapability> = {}): SceneMovementCa
     directions: ['front'],
     minDistance: { base: 0, size: 0 },
     maxDistance: { base: 1, size: 0 },
+    maxStep: { base: 1, size: -2 },
     freeTurnDegrees: 90,
     turnDegrees: null,
     requiresPreviousSpeed: false,
@@ -82,7 +83,7 @@ function sprint(overrides: Partial<SceneMovementCapability> = {}): SceneMovement
   });
 }
 
-/** Осторожное движение: шаг в любую сторону за два ОД. */
+/** Осторожное движение: шаг в любую сторону за два ОД, перешаг до H/2. */
 function careful(): SceneMovementCapability {
   return walk({
     key: 'careful',
@@ -91,6 +92,7 @@ function careful(): SceneMovementCapability {
     odCost: 2,
     directions: ['front', 'flank', 'rear'],
     minDistance: { base: 0, size: 0 },
+    maxStep: { base: 1, size: -1 },
   });
 }
 
@@ -475,6 +477,7 @@ describe('GameSceneMovementPlannerService', () => {
     const result = planner.plan(
       request({
         heightUnits: 128,
+        capabilities: [walk({ maxStep: { base: 1, size: -1 } })],
         route: levelRoute([
           {
             points: [
@@ -668,6 +671,107 @@ describe('GameSceneMovementPlannerService', () => {
     );
 
     expect(result.reason).toBe('transition');
+  });
+
+  it('перешагивает полосу H/4…H/2 только осторожным движением', () => {
+    const band = levelRoute([
+      {
+        points: [
+          [0, 0],
+          [32, 0],
+        ],
+        level: 0,
+        elevation: 0,
+      },
+      {
+        points: [
+          [32, 0],
+          [64, 0],
+        ],
+        level: 1,
+        elevation: 32,
+        transition: { type: 'climb', delta: 32 },
+      },
+    ]);
+
+    expect(planner.plan(request({ route: band, heightUnits: 64, capabilities: [walk()] })).reason).toBe('transition');
+
+    const result = planner.plan(request({ route: band, heightUnits: 64, capabilities: [walk(), careful()] }));
+    expect(result.reason).toBeNull();
+    expect(result.plan?.steps).toHaveLength(1);
+    expect(result.plan?.steps[0].ruleCode).toBe('careful');
+    expect(result.plan?.totalOd).toBe(2);
+  });
+
+  it('спускает с полосы H/4…H/2 осторожным движением', () => {
+    const band = levelRoute([
+      {
+        points: [
+          [0, 0],
+          [32, 0],
+        ],
+        level: 1,
+        elevation: 32,
+      },
+      {
+        points: [
+          [32, 0],
+          [64, 0],
+        ],
+        level: 0,
+        elevation: 0,
+        transition: { type: 'drop', delta: -32 },
+      },
+    ]);
+
+    expect(
+      planner.plan(
+        request({
+          route: band,
+          heightUnits: 64,
+          pose: { boardId: 1, x: 0, y: 0, surfaceLevel: 1, facing: 0 },
+          capabilities: [walk()],
+        }),
+      ).reason,
+    ).toBe('transition');
+
+    const result = planner.plan(
+      request({
+        route: band,
+        heightUnits: 64,
+        pose: { boardId: 1, x: 0, y: 0, surfaceLevel: 1, facing: 0 },
+        capabilities: [walk(), careful()],
+      }),
+    );
+    expect(result.reason).toBeNull();
+    expect(result.plan?.steps[0].ruleCode).toBe('careful');
+    expect(result.plan?.totalOd).toBe(2);
+  });
+
+  it('отказывает на перепаде выше H/2 даже осторожным движением', () => {
+    const tall = levelRoute([
+      {
+        points: [
+          [0, 0],
+          [32, 0],
+        ],
+        level: 0,
+        elevation: 0,
+      },
+      {
+        points: [
+          [32, 0],
+          [64, 0],
+        ],
+        level: 1,
+        elevation: 48,
+        transition: { type: 'climb', delta: 48 },
+      },
+    ]);
+
+    expect(planner.plan(request({ route: tall, heightUnits: 64, capabilities: [walk(), careful()] })).reason).toBe(
+      'transition',
+    );
   });
 
   it('отказывает без карточки поворота и без движения вбок', () => {

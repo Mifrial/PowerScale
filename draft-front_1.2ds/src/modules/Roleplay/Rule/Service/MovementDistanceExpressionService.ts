@@ -9,6 +9,8 @@ export class MovementDistanceExpressionService {
     context: {
       currentMovementStep: DimensionalNumberValue;
       characteristicValues: ReadonlyMap<string, DimensionalNumberValue>;
+      /** Рост актора в ипари; нужен узлу `height`. */
+      height?: DimensionalNumberValue | null;
     },
   ): DimensionalNumberValue {
     switch (expression.type) {
@@ -20,6 +22,10 @@ export class MovementDistanceExpressionService {
         return expression.value;
       case 'current_movement_step':
         return this.multiply(context.currentMovementStep, expression.multiplier);
+      case 'height':
+        if (context.height === undefined || context.height === null) throw new Error('height: рост не задан');
+
+        return context.height;
       case 'size_gap_times_step': {
         const from = context.characteristicValues.get(expression.characteristic_code_from);
         const to = context.characteristicValues.get(expression.characteristic_code_to);

@@ -4,6 +4,7 @@ export type MovementDistanceExpression =
   | { type: 'steps'; count: number }
   | { type: 'literal'; value: DimensionalNumberValue }
   | { type: 'current_movement_step'; multiplier: number }
+  | { type: 'height' }
   | {
       type: 'size_gap_times_step';
       characteristic_code_from: string;

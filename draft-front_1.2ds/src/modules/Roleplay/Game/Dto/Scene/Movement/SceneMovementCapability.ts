@@ -23,6 +23,12 @@ export interface SceneMovementCapability {
   minDistance: DimensionalNumberValue;
   /** Максимальная дистанция действия в ипари. */
   maxDistance: DimensionalNumberValue;
+  /**
+   * Предельный перепад высоты, который карточка перешагивает, в ипари.
+   *
+   * Берётся из `stepHeight` операции движения; без поля — `H/4`, как раньше.
+   */
+  maxStep: DimensionalNumberValue;
   /** Бесплатный поворот перед движением; 0 — карточка его не даёт. */
   freeTurnDegrees: number;
   /** Максимальный угол отдельного действия «Поворот»; null — это не поворот. */

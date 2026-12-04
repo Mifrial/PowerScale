@@ -34,6 +34,8 @@ interface SceneMovementOption {
   odCost: number;
   minUnits: number;
   maxUnits: number;
+  /** Предельный перепад высоты для этой карточки, единицы сцены. */
+  maxStepUnits: number;
   directions: HorizontalMovementDirection[];
   freeTurnDegrees: number;
   turnDegrees: number | null;
@@ -90,7 +92,17 @@ export class GameSceneMovementPlannerService {
   private readonly units = new SceneUnits();
 
   plan(request: SceneMovementPlanRequest): SceneMovementPlanResult {
-    const segments = this.segments(request);
+    const resolution = Math.max(1, request.resolution);
+    const stepUnits = Math.max(1, this.units.fromIpari(request.movementStep, resolution));
+    const disabled = new Set(request.disabledCapabilities ?? []);
+    const options = this.options(request, disabled, resolution);
+    const movementOptions = options.filter((option) => option.kind === 'movement');
+    const turnOptions = options.filter((option) => option.kind === 'turn');
+    if (movementOptions.length === 0) return this.fail('no_movement');
+    // Маршрут строится под самую смелую карточку: конкретный шаг потом
+    // проверяется по её собственному пределу перепада.
+    const maxStep = Math.max(1, ...movementOptions.map((option) => option.maxStepUnits));
+    const segments = this.segments(request, maxStep);
     if (segments === null) return this.fail('transition');
     const geometry = this.routeGeometry(segments);
     const runs = this.runs(geometry.points, geometry.boards);
@@ -106,16 +118,6 @@ export class GameSceneMovementPlannerService {
     const levelAt = this.levelPositions(geometry.breakpoints, total);
     const elevationAt = this.elevationPositions(geometry.breakpoints, total);
     const lowEdges = geometry.lowEdges;
-
-    const resolution = Math.max(1, request.resolution);
-    const stepUnits = Math.max(1, this.units.fromIpari(request.movementStep, resolution));
-    const heightUnits = Math.max(1, request.heightUnits ?? resolution);
-    const maxStep = Math.max(1, Math.floor(heightUnits / 4));
-    const disabled = new Set(request.disabledCapabilities ?? []);
-    const options = this.options(request, disabled, resolution);
-    const movementOptions = options.filter((option) => option.kind === 'movement');
-    const turnOptions = options.filter((option) => option.kind === 'turn');
-    if (movementOptions.length === 0) return this.fail('no_movement');
 
     const limit = Math.max(0, request.actionPoints.limit);
     const initialTurnOd = Math.max(0, Math.min(limit, limit - request.actionPoints.current));
@@ -137,7 +139,6 @@ export class GameSceneMovementPlannerService {
       initialCanSprint,
       levelAt,
       elevationAt,
-      maxStep,
       lowEdges,
     );
     if (plan !== null) return { plan, reason: null };
@@ -162,7 +163,6 @@ export class GameSceneMovementPlannerService {
     initialCanSprint: boolean,
     levelAt: Int32Array,
     elevationAt: Float64Array,
-    maxStep: number,
     lowEdges: ReadonlySet<number>,
   ): SceneMovementPlan | null {
     const runAt = this.runPositions(runs, total);
@@ -359,10 +359,10 @@ export class GameSceneMovementPlannerService {
         if (maxAdvance < option.minUnits) continue;
 
         const advances = new Set<number>([maxAdvance]);
-        // Шаг, который меняет уровень, не должен перепрыгнуть личный предел
-        // высоты между началом и концом. Если максимальный ход упирается в
-        // марш слишком высоко, пробуем ближайший ход, который ещё проходит:
-        // это либо точка чуть ниже кромки, либо место, где подъём достиг H/4.
+        // Шаг, который меняет уровень, не должен перепрыгнуть предел высоты
+        // самой карточки между началом и концом. Если максимальный ход упирается
+        // в марш слишком высоко, пробуем ближайший ход, который ещё проходит:
+        // это либо точка чуть ниже кромки, либо место, где подъём достиг предела.
         const levelJumpTooHigh = (advance: number): boolean => {
           const nextPosition = position + advance;
           const nextBoard = this.boardAt(runs, runAt, total, nextPosition);
@@ -373,7 +373,7 @@ export class GameSceneMovementPlannerService {
           // действия. Отход в сторону с высокого марша сюда не попадает.
           const lowExit = elevationAt[nextPosition] < elevationAt[position] && lowEdges.has(nextPosition);
 
-          return delta > maxStep && !lowExit;
+          return delta > option.maxStepUnits && !lowExit;
         };
         if (levelJumpTooHigh(maxAdvance)) {
           let allowed = maxAdvance - 1;
@@ -537,6 +537,7 @@ export class GameSceneMovementPlannerService {
           odCost: Math.max(0, capability.odCost),
           minUnits: 0,
           maxUnits: 0,
+          maxStepUnits: 0,
           directions: [],
           freeTurnDegrees: 0,
           turnDegrees: capability.turnDegrees,
@@ -556,6 +557,7 @@ export class GameSceneMovementPlannerService {
         odCost: Math.max(0, capability.odCost),
         minUnits,
         maxUnits,
+        maxStepUnits: Math.max(1, this.units.fromIpari(capability.maxStep, resolution)),
         directions: capability.directions,
         freeTurnDegrees: capability.freeTurnDegrees,
         turnDegrees: null,
@@ -567,7 +569,7 @@ export class GameSceneMovementPlannerService {
   }
 
   /** Участки маршрута: уровни и переходы между полями. */
-  private segments(request: SceneMovementPlanRequest): SceneNavSegment[] | null {
+  private segments(request: SceneMovementPlanRequest, maxStep: number): SceneNavSegment[] | null {
     const segments =
       request.route.segments.length > 0
         ? request.route.segments
@@ -587,12 +589,10 @@ export class GameSceneMovementPlannerService {
     // Стартовый участок обязан совпасть с фигурой. Смена поля допустима
     // только через парную площадку: маршрут по полям строит `SceneRouteService`,
     // а планировщик лишь раскладывает его на действия. Смена уровня внутри
-    // поля — только шагом: перепад не больше `H/4`. Метка навмеша (`walk`,
-    // `climb`) грубее личного роста, поэтому решает высота, а не тип звена.
+    // поля — только шагом: перепад не больше предела самой смелой карточки
+    // (`maxStep`). Метка навмеша (`walk`, `climb`) грубее личного роста,
+    // поэтому решает высота, а не тип звена.
     if (first.boardId !== request.pose.boardId || first.level !== request.pose.surfaceLevel) return null;
-    const resolution = Math.max(1, request.resolution);
-    const heightUnits = Math.max(1, request.heightUnits ?? resolution);
-    const maxStep = Math.max(1, Math.floor(heightUnits / 4));
     for (const segment of segments) {
       if (segment.transition !== null && Math.abs(segment.transition.delta) > maxStep) return null;
     }

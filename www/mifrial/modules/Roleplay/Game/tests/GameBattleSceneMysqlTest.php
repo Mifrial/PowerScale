@@ -882,6 +882,139 @@ final class GameBattleSceneMysqlTest extends TestCase
     }
 
     /**
+     * Полосу H/4…H/2 перешагивает только осторожное передвижение.
+     *
+     * @return void
+     */
+    public function testAssistedMovementCautiousStepsOntoMidDeck(): void
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'mid-deck-battle',
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        $battleId = $started['data']['battleId'];
+        $boardId = $this->sceneBoard($sceneId);
+        $pieceMap = $this->pieceMap($sceneId);
+        $actorId = $this->characterRepository()->getByPair($gameId, $characterId)->getId();
+        $heroPiece = $pieceMap['character:' . $actorId];
+        $npcPiece = $pieceMap['npc:' . $npcId];
+        self::assertSame(72, $heroPiece->getHeight());
+        $heroPiece = $this->scenePieces()->movePiece(
+            $this->actor(),
+            $heroPiece->getId(),
+            $heroPiece->getVersion(),
+            $boardId,
+            100,
+            100,
+            0,
+            0,
+        );
+        $this->scenePieces()->movePiece(
+            $this->actor(),
+            $npcPiece->getId(),
+            $npcPiece->getVersion(),
+            $boardId,
+            300,
+            300,
+            0,
+            0,
+        );
+        // 30 единиц: больше H/4 (18), но не больше H/2 (36).
+        $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+            'board_id' => $boardId,
+            'kind' => 'support',
+            'shape' => ['type' => 'rect', 'x' => 120, 'y' => 80, 'w' => 120, 'h' => 40],
+            'props' => ['kind' => 'bridge', 'elevation' => 30, 'height' => 16, 'speed' => 100],
+            'sort_order' => 0,
+            'target_board_id' => null,
+        ]);
+        $this->factory()->createPolicy($this->gameApplication()->getLocator())->set(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            'assisted',
+        );
+        $this->battleRepository()->replaceTurnOrder($battleId, [
+            ['type' => 'character', 'id' => $characterId, 'initiative' => 10],
+            ['type' => 'npc', 'id' => $npcId, 'initiative' => 5],
+        ], 0, 1);
+
+        $rejected = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'mid-deck-step',
+            'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'step',
+                'actor' => ['type' => 'character', 'id' => $characterId],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'movement' => [
+                        'pieceId' => $heroPiece->getId(),
+                        'expectedPieceVersion' => $heroPiece->getVersion(),
+                        'to' => [
+                            'boardId' => $boardId,
+                            'x' => 164,
+                            'y' => 100,
+                            'surfaceLevel' => 1,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        self::assertFalse($rejected['success'], json_encode($rejected));
+        self::assertSame('GAME_INVALID', $rejected['error']['code']);
+
+        $result = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'mid-deck-careful',
+            'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'careful',
+                'actor' => ['type' => 'character', 'id' => $characterId],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'movement' => [
+                        'pieceId' => $heroPiece->getId(),
+                        'expectedPieceVersion' => $heroPiece->getVersion(),
+                        'to' => [
+                            'boardId' => $boardId,
+                            'x' => 164,
+                            'y' => 100,
+                            'surfaceLevel' => 1,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('completed', $result['data']['movement']['status']);
+        self::assertSame(1, $result['data']['movement']['piece']['surfaceLevel']);
+        self::assertSame(2, $result['data']['spent']);
+    }
+
+    /**
      * Пачка шагов двигает фигуру одним действием и одним событием сцены.
      *
      * @return void
@@ -1834,6 +1967,31 @@ final class GameBattleSceneMysqlTest extends TestCase
                 'operations' => [[
                     'type' => 'turn',
                     'maxDegrees' => 180,
+                ]],
+            ], [], [], 'needs_work')),
+            RuleCommitEntry::put('careful', new RuleVersionBody('ability', 'Careful', '', [
+                'type' => 'action',
+                'zones' => ['or' => ['kind' => 'automatic']],
+                'action_components' => [[
+                    'type' => 'resource',
+                    'resource_code' => 'action-points',
+                    'amount' => 2,
+                ]],
+                'operations' => [[
+                    'type' => 'movement',
+                    'allowedDirections' => ['horizontal' => ['front', 'flank', 'rear'], 'vertical' => []],
+                    'freeTurn' => ['free' => true, 'maxDegrees' => 90],
+                    'distance' => ['horizontal' => [
+                        'min' => ['type' => 'steps', 'count' => 0],
+                        'max' => ['type' => 'current_movement_step', 'multiplier' => 1],
+                        'minInclusive' => false,
+                        'maxInclusive' => true,
+                    ]],
+                    'stepHeight' => [
+                        'type' => 'change_size',
+                        'expression' => ['type' => 'height'],
+                        'size_delta' => -1,
+                    ],
                 ]],
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('run', new RuleVersionBody('ability', 'Run', '', [
