@@ -213,8 +213,27 @@ export class SceneGeometryService {
    * Повторяет серверный `SceneGeometry::circleTouches`: у прямоугольника
    * считается расстояние до ближайшей точки, а не запас по осям. Осевой
    * запас раздувал углы и запрещал точки, которые сервер принимает.
+   *
+   * Граница у всех фигур строгая, как на сервере: точка ровно на
+   * `radius + полуширина` стены или на `radius + r` круга ещё допустима.
+   * Иначе клиент отвергал шаги, которые сервер принимает, — маршрут вдоль
+   * стены в узком месте терял единственную точку разворота.
    */
   circleTouches(shape: SceneShape, point: ScenePoint, radius: number, rotation = 0): boolean {
+    if (shape.type === 'circle') {
+      return this.distance(point, [shape.cx, shape.cy]) < shape.r + radius;
+    }
+
+    if (shape.type === 'wall') {
+      return this.distanceToPolyline(point, shape.points) < shape.width / 2 + radius;
+    }
+
+    if (shape.type === 'polygon') {
+      const outline = this.curves.flattenContour(shape.points, shape.handles ?? []);
+
+      return this.pointInPolygon(point, outline) || this.distanceToPolyline(point, outline, true) < radius;
+    }
+
     if (shape.type !== 'rect') {
       return this.contains(shape, point, radius, rotation);
     }

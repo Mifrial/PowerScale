@@ -73,6 +73,38 @@ describe('SceneGeometryService', () => {
     expect(service.contains(shape, [50, 10], 6)).toBe(true);
   });
 
+  it('на границе круга, стены и полигона касание строгое, как на сервере', () => {
+    // Ровно на clearance сервер пишет «чисто» (`distance < limit`), поэтому
+    // клиент не должен отвергать такую точку: на ней держится разворот
+    // в узкой лестнице.
+    const circle: SceneShape = { type: 'circle', cx: 50, cy: 50, r: 20 };
+    expect(service.circleTouches(circle, [75, 50], 5)).toBe(false);
+    expect(service.circleTouches(circle, [74.9, 50], 5)).toBe(true);
+
+    const wall: SceneShape = {
+      type: 'wall',
+      points: [
+        [0, 0],
+        [100, 0],
+      ],
+      width: 10,
+    };
+    expect(service.circleTouches(wall, [50, 15], 10)).toBe(false);
+    expect(service.circleTouches(wall, [50, 14.9], 10)).toBe(true);
+
+    const polygon: SceneShape = {
+      type: 'polygon',
+      points: [
+        [0, 0],
+        [100, 0],
+        [100, 100],
+        [0, 100],
+      ],
+    };
+    expect(service.circleTouches(polygon, [110, 50], 10)).toBe(false);
+    expect(service.circleTouches(polygon, [109.9, 50], 10)).toBe(true);
+  });
+
   it('замыкает кольцо при проверке расстояния', () => {
     const ring: ScenePoint[] = [
       [0, 0],

@@ -130,6 +130,26 @@ describe('GameScenePlacementValidator', () => {
     ).toBe(false);
   });
 
+  it('пропускает точку ровно на границе стены, как сервер', () => {
+    const wall = element({
+      id: 10,
+      shape: {
+        type: 'wall',
+        width: 16,
+        points: [
+          [400, 500],
+          [600, 500],
+        ],
+      },
+      props: { blocksMovement: true },
+    });
+
+    // 8 — половина толщины стены, 16 — радиус фигуры: ровно 24 сервер
+    // считает касанием «в ноль» и пропускает.
+    expect(validator.isValid(context({ elements: [wall], point: [500, 524] }))).toBe(true);
+    expect(validator.isValid(context({ elements: [wall], point: [500, 523] }))).toBe(false);
+  });
+
   it('отвергает пересечение с другой фигурой', () => {
     expect(validator.isValid(context({ pieces: [piece({ id: 7 }), piece({ id: 8, x: 520, y: 500 })] }))).toBe(false);
   });
