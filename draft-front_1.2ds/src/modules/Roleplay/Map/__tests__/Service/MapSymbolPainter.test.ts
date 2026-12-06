@@ -128,7 +128,7 @@ describe('MapSymbolPainter', () => {
     expect(painter.depthOf([depth!], 40, 50)).toBe(50);
   });
 
-  it('поднимает дерево из окна ущелья между телом и гребнем', () => {
+  it('скрывает дерево, чьё основание попало в основание горы', () => {
     const anchors: IMapSpriteAnchors = {
       of: () => ({
         width: 10,
@@ -146,19 +146,20 @@ describe('MapSymbolPainter', () => {
       assetPublicId: publicId,
       assetMeta: { code: 'mountain.peak-01', kind: 'mountain', size: 100 },
       footprint: [
-        [-40, -60],
-        [40, -60],
-        [40, -20],
-        [-40, -20],
+        [-40, -40],
+        [40, -40],
+        [40, 0],
+        [-40, 0],
       ],
     });
 
     const depth = painter.mountainDepth(mountain, () => {});
 
-    // (100, 50) — внутри окна: над телом горы, но под передним гребнем.
-    expect(painter.depthOf([depth!], 100, 50)).toBeCloseTo(100.02, 5);
-    // (100, 90) — вне окна: обычный склон, уходит за тело.
-    expect(painter.depthOf([depth!], 100, 90)).toBe(90);
+    // (100, 80) — внутри основания: дерево не рисуется вовсе.
+    expect(painter.hiddenAt([depth!], 100, 80)).toBe(true);
+    // (100, 20) — выше основания: обычный склон, уходит за тело.
+    expect(painter.hiddenAt([depth!], 100, 20)).toBe(false);
+    expect(painter.depthOf([depth!], 100, 20)).toBe(20);
   });
 
   it('поднимает дерево перед подножием над телом горы', () => {
@@ -183,49 +184,11 @@ describe('MapSymbolPainter', () => {
     const depth = painter.mountainDepth(mountain, () => {});
 
     // Пиксель прозрачный: дерево стоит перед скалой и рисуется поверх.
-    expect(painter.depthOf([depth!], 100, 99)).toBeCloseTo(100.04, 5);
-  });
-
-  it('перерисовывает гору с дыркой окна', () => {
-    const anchors: IMapSpriteAnchors = {
-      of: () => ({ width: 10, height: 10, bottomInset: 0, baseX: 5, ground: [0.95, 1] }),
-    };
-    const painter = new MapSymbolPainter(anchors);
-    const publicId = 'mountain-5';
-    cacheImage(painter, publicId, fakeImage(10, 10));
-    const mountain = symbol({
-      assetPublicId: publicId,
-      assetMeta: { code: 'mountain.peak-01', kind: 'mountain', size: 100 },
-      footprint: [
-        [-40, -60],
-        [40, -60],
-        [40, -20],
-        [-40, -20],
-      ],
-    });
-    const context = recordingContext();
-
-    painter.paintSkirt(context as unknown as CanvasRenderingContext2D, mountain, () => {});
-
-    expect(context.clip).toHaveBeenCalledWith('evenodd');
-    expect(context.drawImage).toHaveBeenCalled();
+    expect(painter.depthOf([depth!], 100, 99)).toBeCloseTo(100.01, 5);
   });
 });
 
-type DrawHook =
-  | 'save'
-  | 'restore'
-  | 'translate'
-  | 'rotate'
-  | 'scale'
-  | 'drawImage'
-  | 'fillRect'
-  | 'beginPath'
-  | 'rect'
-  | 'moveTo'
-  | 'lineTo'
-  | 'closePath'
-  | 'clip';
+type DrawHook = 'save' | 'restore' | 'translate' | 'rotate' | 'scale' | 'drawImage' | 'fillRect';
 
 type RecordingContext = Record<DrawHook, ReturnType<typeof vi.fn>>;
 
@@ -238,12 +201,6 @@ function recordingContext(): RecordingContext {
     scale: vi.fn(),
     drawImage: vi.fn(),
     fillRect: vi.fn(),
-    beginPath: vi.fn(),
-    rect: vi.fn(),
-    moveTo: vi.fn(),
-    lineTo: vi.fn(),
-    closePath: vi.fn(),
-    clip: vi.fn(),
   };
 }
 

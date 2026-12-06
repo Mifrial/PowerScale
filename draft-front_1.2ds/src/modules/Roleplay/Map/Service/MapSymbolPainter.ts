@@ -112,46 +112,6 @@ export function pointInFootprint(point: MapPoint, polygon: MapPoint[]): boolean 
   return inside;
 }
 
-/** Сколько столбцов нижней кромки окна запоминаем. */
-const WINDOW_ENVELOPE_STEPS = 24;
-
-/**
- * Нижняя кромка окна ущелья: для каждого столбца — самая низкая точка контура.
- *
- * Гребень перерисовывается только под этой линией. Верх окна задаёт, какие
- * деревья стоят в ущелье, но не режет их кроны.
- *
- * @param window Контур окна в локальных координатах.
- *
- * @returns Точки кромки слева направо; пусто — контур вырожден.
- */
-function windowEnvelope(window: MapPoint[]): MapPoint[] {
-  let minX = Number.POSITIVE_INFINITY;
-  let maxX = Number.NEGATIVE_INFINITY;
-  for (const [x] of window) {
-    minX = Math.min(minX, x);
-    maxX = Math.max(maxX, x);
-  }
-  if (!Number.isFinite(minX) || !Number.isFinite(maxX) || maxX - minX < 1e-6) return [];
-
-  const points: MapPoint[] = [];
-  for (let index = 0; index <= WINDOW_ENVELOPE_STEPS; index += 1) {
-    const x = minX + ((maxX - minX) * index) / WINDOW_ENVELOPE_STEPS;
-    let y = Number.NEGATIVE_INFINITY;
-    for (let current = 0, previous = window.length - 1; current < window.length; previous = current, current += 1) {
-      const [x0, y0] = window[previous];
-      const [x1, y1] = window[current];
-      if ((x0 <= x && x <= x1) || (x1 <= x && x <= x0)) {
-        const value = x1 === x0 ? Math.max(y0, y1) : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
-        y = Math.max(y, value);
-      }
-    }
-    if (Number.isFinite(y)) points.push([x, y]);
-  }
-
-  return points;
-}
-
 /**
  * Рисует штампы карты в мировых координатах.
  *
@@ -373,26 +333,45 @@ export class MapSymbolPainter {
    * @param symbol Штамп-гора.
    * @param onImageLoad Картинка догрузилась: слой пора пересобрать.
    *
-   * @returns Подножие и альфа-маска спрайта или null без контура.
+   * @returns Подножие, альфа-маска спрайта и зона без деревьев или null без контура.
    */
   mountainDepth(symbol: MapSymbol, onImageLoad: () => void): MapMountainDepth | null {
     const ground = this.groundLine(symbol, onImageLoad);
     if (ground === null) return null;
     const footprint = symbol.footprint;
-    const window =
+    const base =
       footprint === null || footprint === undefined || footprint.length < 3
         ? null
         : footprint.map((point) => symbolLocalToWorld(symbol, point));
 
-    return { symbol, anchorY: symbol.y, ground, window };
+    return { symbol, anchorY: symbol.y, ground, base };
+  }
+
+  /**
+   * Скрыто ли дерево зоной без деревьев у горы.
+   *
+   * Основание горы — контур штампа: дерево, чьё основание попало внутрь, не
+   * рисуется вовсе. Так с силуэта уходят кроны, торчавшие над нижней кромкой.
+   *
+   * @param mountains Измеренные горы.
+   * @param x Мировой X основания дерева.
+   * @param y Мировой Y основания дерева.
+   *
+   * @returns true, если дерево стоит в зоне без деревьев.
+   */
+  hiddenAt(mountains: MapMountainDepth[], x: number, y: number): boolean {
+    for (const mountain of mountains) {
+      if (mountain.base !== null && pointInFootprint([x, y], mountain.base)) return true;
+    }
+
+    return false;
   }
 
   /**
    * Ключ глубины точки с учётом гор.
    *
    * Точка ниже подножия — перед горой, её надо нарисовать поверх. Точка на
-   * непрозрачном пикселе спрайта — на склоне горы: её надо спрятать за телом,
-   * а если она попала в окно ущелья — поднять между телом и передним гребнем.
+   * непрозрачном пикселе спрайта — на склоне горы, её надо спрятать за телом.
    *
    * @param mountains Измеренные горы.
    * @param x Мировой X точки.
@@ -408,11 +387,7 @@ export class MapSymbolPainter {
       // Точка на теле спрайта — дерево стоит на склоне: его место за горой,
       // даже если измеренный контур прошёл ниже настоящего подножия.
       if (this.opaqueAt(mountain.symbol, x, y)) {
-        if (mountain.window !== null && pointInFootprint([x, y], mountain.window)) {
-          depth = Math.max(depth, mountain.anchorY + MAP_SYMBOL_DEPTH_BANDS.window);
-        } else {
-          depth = Math.min(depth, mountain.anchorY - MAP_SYMBOL_DEPTH_BANDS.behind);
-        }
+        depth = Math.min(depth, mountain.anchorY - MAP_SYMBOL_DEPTH_BANDS.behind);
 
         continue;
       }
@@ -550,48 +525,6 @@ export class MapSymbolPainter {
 
     this.applyRotation(context, symbol, box.mirror);
     context.drawImage(image, -box.width / 2, -box.height + box.bottomInset, box.width, box.height);
-    context.restore();
-  }
-
-  /**
-   * Перерисовывает гору поверх деревьев в окне ущелья.
-   *
-   * Окно — контур штампа: всё, что вне него, рисуется заново и закрывает
-   * стволы, а внутри окна остаются кроны. Обрезка — прямоугольник спрайта с
-   * дыркой окна (even-odd).
-   *
-   * @param context Контекст в мировых координатах.
-   * @param symbol Штамп-гора с окном.
-   * @param onImageLoad Картинка догрузилась: слой пора пересобрать.
-   */
-  paintSkirt(context: CanvasRenderingContext2D, symbol: MapSymbol, onImageLoad: () => void): void {
-    const window = symbol.footprint;
-    if (window === null || window === undefined || window.length < 3) return;
-    const image = this.imageOf(symbol.assetPublicId, onImageLoad);
-    if (image === null) return;
-    const anchor = this.anchors.of(symbol.assetPublicId, image);
-    const height = mapSymbolSizeOf(symbol.assetMeta);
-    if (height <= 0 || anchor.height <= 0) return;
-    const width = height * (anchor.width / anchor.height);
-    const inset = (anchor.bottomInset / anchor.height) * height;
-    const scale = symbol.scale / 100 || 1;
-    const envelope = windowEnvelope(window);
-    if (envelope.length < 2) return;
-
-    context.save();
-    context.translate(symbol.x, symbol.y);
-    this.applyRotation(context, symbol, mapSymbolMirrorOf(symbol.mirror, symbol.assetMeta));
-    context.scale(scale, scale);
-    context.beginPath();
-    context.rect(-width / 2, -height + inset, width, height);
-    // Дырка — всё, что выше нижней кромки окна: гребень перерисовывается только
-    // под ней, а кроны над кромкой остаются целыми.
-    context.moveTo(envelope[0][0], -height + inset);
-    for (const [x, y] of envelope) context.lineTo(x, y);
-    context.lineTo(envelope[envelope.length - 1][0], -height + inset);
-    context.closePath();
-    context.clip('evenodd');
-    context.drawImage(image, -width / 2, -height + inset, width, height);
     context.restore();
   }
 

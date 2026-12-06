@@ -30,20 +30,20 @@ const title = computed(() => {
   return TITLES[code] ?? (code === '' ? 'Штамп' : code);
 });
 
-/** У горы контур — это окно ущелья, а не непроходимая зона. */
+/** У горы контур — это основание: зона у подошвы, где деревья не растут. */
 const isMountain = computed(() => props.symbol.assetMeta.kind === 'mountain');
 
 const hasContour = computed(() => (props.symbol.footprint ?? []).length > 0);
 
 const contourTitle = computed(() => {
-  if (isMountain.value) return hasContour.value ? 'Перерисовать окно' : 'Окно ущелья';
+  if (isMountain.value) return hasContour.value ? 'Перерисовать основание' : 'Основание';
 
   return hasContour.value ? 'Перерисовать контур' : 'Нарисовать контур';
 });
 
 const contourHint = computed(() =>
   isMountain.value
-    ? 'Обведите место, где деревья должны быть видны поверх горы. Кликайте по карте, Enter — готово, Esc — отмена'
+    ? 'Обведите зону у подножия, где деревья не должны расти. Кликайте по карте, Enter — готово, Esc — отмена'
     : 'Кликайте по карте, Enter — готово, Esc — отмена',
 );
 
@@ -154,7 +154,7 @@ function setMirror(value: unknown): void {
             prepend-icon="mdi-delete-outline"
             @click="emit('clear-footprint')"
           >
-            {{ isMountain ? 'Убрать окно' : 'Убрать контур' }}
+            {{ isMountain ? 'Убрать основание' : 'Убрать контур' }}
           </v-btn>
         </template>
         <v-spacer />
