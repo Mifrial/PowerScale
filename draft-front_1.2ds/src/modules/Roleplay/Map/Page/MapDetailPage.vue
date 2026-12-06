@@ -12,8 +12,10 @@ import type { MapMeta } from '@/modules/Roleplay/Map/Dto/MapMeta';
 import type { MapLinkBack } from '@/modules/Roleplay/Map/Dto/MapLinkBack';
 import type { MapNodeEdit } from '@/modules/Roleplay/Map/Dto/MapNodeEdit';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
+import type { MapSettlementEdit } from '@/modules/Roleplay/Map/Dto/MapSettlementEdit';
 import type { MapSize } from '@/modules/Roleplay/Map/Dto/MapSize';
 import type { MapSummary } from '@/modules/Roleplay/Map/Dto/MapSummary';
+import type { MapSymbolMeta } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapVariantEdit } from '@/modules/Roleplay/Map/Dto/MapVariantEdit';
 import type { MapSpriteAsset } from '@/modules/Roleplay/Map/Dto/MapSpriteAsset';
 import type { MapDetailMode } from '@/modules/Roleplay/Map/Enum/MapDetailMode';
@@ -23,12 +25,14 @@ import { useMapEditor } from '@/modules/Roleplay/Map/Composables/useMapEditor';
 import { useMapRecognition } from '@/modules/Roleplay/Map/Composables/useMapRecognition';
 import { useMapRoute } from '@/modules/Roleplay/Map/Composables/useMapRoute';
 import { useMapSymbols } from '@/modules/Roleplay/Map/Composables/useMapSymbols';
-import { mapCityStampService, mapGeometryService } from '@/modules/Roleplay/Map/init';
+import { mapCityStampService, mapGeometryService, mapSettlementService } from '@/modules/Roleplay/Map/init';
 import MapCanvas from '@/modules/Roleplay/Map/Component/Map/MapCanvas.vue';
 import MapToolbar from '@/modules/Roleplay/Map/Component/Map/MapToolbar.vue';
 import MapSidebar from '@/modules/Roleplay/Map/Component/Map/MapSidebar.vue';
 import MapSymbolPanel from '@/modules/Roleplay/Map/Component/Map/MapSymbolPanel.vue';
 import MapSymbolInspector from '@/modules/Roleplay/Map/Component/Map/MapSymbolInspector.vue';
+import MapSettlementInspector from '@/modules/Roleplay/Map/Component/Map/MapSettlementInspector.vue';
+import MapSettlementDialog from '@/modules/Roleplay/Map/Component/Map/MapSettlementDialog.vue';
 import MapRecognitionPanel from '@/modules/Roleplay/Map/Component/Map/MapRecognitionPanel.vue';
 import MapRoutePanel from '@/modules/Roleplay/Map/Component/Map/MapRoutePanel.vue';
 import MapInfoPanel from '@/modules/Roleplay/Map/Component/Map/MapInfoPanel.vue';
@@ -84,6 +88,9 @@ const cityAreaId = ref<number | null>(null);
 const cityName = ref('');
 const cityIcon = ref('mdi-city');
 const cityDefaults = ref<MapCityDefaults>(mapCityStampService.defaults('mdi-city'));
+const settlementOpen = ref(false);
+const settlementPoint = ref<MapPoint | null>(null);
+const settlementAssetId = ref<number | null>(null);
 /** Показывать подписи всех областей; по умолчанию только крупные. */
 const showAreaLabels = ref(false);
 const notice = ref<string | null>(null);
@@ -109,7 +116,13 @@ const editor = useMapEditor({
     pendingPoint.value = point;
     nodeOpen.value = true;
   },
-  onCreateCity: (point) => openCityStamp(point),
+  onCreateCity: (point) => {
+    if (draft.value?.kind === 'region') {
+      void openSettlementCreate(point);
+    } else {
+      openCityStamp(point);
+    }
+  },
   onCreateArea: (path) => {
     areaTargetId.value = null;
     pendingPath.value = path;
@@ -188,6 +201,16 @@ const spriteAssets = computed<MapSpriteAsset[]>(() =>
     return [{ code, name: item.name, publicId, meta: item.meta ?? {} }];
   }),
 );
+
+/** Выбранный штамп поселения и его узел: в UI это один объект. */
+const settlementSymbol = computed(() => symbolState.selected.value);
+const settlementNode = computed(() => {
+  const nodeId = settlementSymbol.value?.nodeId;
+  if (nodeId === null || nodeId === undefined) return null;
+
+  return draft.value?.nodes.find((node) => node.id === nodeId) ?? null;
+});
+const settlementAssets = computed(() => mapSettlementService.settlementAssets(symbolState.items.value));
 
 async function onScatter(request: {
   areaId: number;
@@ -304,6 +327,15 @@ function onCanvasPointerDown(
   }
   if (mode.value === 'edit' && editor.tool.value === 'symbol') {
     if (button === 0) {
+      const armed = symbolState.asset.value;
+      if (armed !== null && mapSettlementService.isSettlementAsset(armed.meta as MapSymbolMeta | null | undefined)) {
+        selected.value = null;
+        editor.clearTarget();
+        editor.clearSelection();
+        void openSettlementCreate(point, armed.id);
+
+        return;
+      }
       symbolPointer.value = true;
       selected.value = null;
       editor.clearTarget();
@@ -406,6 +438,15 @@ function selectHit(hit: MapHit | null): void {
 }
 
 function openNode(nodeId: number): void {
+  const symbol = draft.value?.symbols.find((candidate) => candidate.nodeId === nodeId) ?? null;
+  if (symbol !== null) {
+    selected.value = null;
+    editor.clearTarget();
+    editor.clearSelection();
+    symbolState.select(symbol.id);
+
+    return;
+  }
   nodeTargetId.value = nodeId;
   pendingPoint.value = null;
   nodeOpen.value = true;
@@ -500,6 +541,87 @@ function submitNode(edit: MapNodeEdit): void {
 function makeCityFromDialog(nodeId: number): void {
   nodeOpen.value = false;
   openCityFromNode(nodeId);
+}
+
+/**
+ * Открывает создание поселения: узел и спрайт будут созданы вместе.
+ *
+ * @param point Мировая точка основания.
+ * @param assetId Выбранный спрайт или null для города по умолчанию.
+ */
+async function openSettlementCreate(point: MapPoint, assetId: number | null = null): Promise<void> {
+  if (symbolState.items.value.length === 0) await symbolState.load();
+  const asset =
+    assetId === null
+      ? mapSettlementService.defaultAsset(symbolState.items.value)
+      : (symbolState.items.value.find((candidate) => candidate.id === assetId) ?? null);
+  settlementPoint.value = point;
+  settlementAssetId.value = asset?.id ?? null;
+  settlementOpen.value = true;
+}
+
+/**
+ * Создаёт поселение одним объектом.
+ *
+ * @param edit Поля места и спрайта.
+ */
+function submitSettlement(edit: MapSettlementEdit): void {
+  const point = settlementPoint.value;
+  const currentVariant = variant.value;
+  const asset = symbolState.items.value.find((candidate) => candidate.id === edit.symbol.assetId) ?? null;
+  if (point === null || currentVariant === null || asset === null || asset.filePublicId === null) return;
+  const meta = (asset.meta ?? {}) as MapSymbolMeta;
+  const result = draftState.addSettlement(
+    edit.node,
+    {
+      assetId: asset.id,
+      assetPublicId: asset.filePublicId,
+      assetMeta: meta,
+      scale: mapSettlementService.scaleOf(meta, edit.symbol.height),
+      rotation: mapSettlementService.rotationOf(edit.symbol.rotation),
+      mirror: edit.symbol.mirror,
+      footprint: null,
+    },
+    currentVariant.id,
+    point,
+  );
+  settlementOpen.value = false;
+  settlementPoint.value = null;
+  settlementAssetId.value = null;
+  symbolState.select(result.symbolId);
+  editor.setTool('view');
+}
+
+/**
+ * Меняет поселение одним объектом.
+ *
+ * @param edit Поля места и спрайта.
+ */
+function updateSettlement(edit: MapSettlementEdit): void {
+  const node = settlementNode.value;
+  const symbol = settlementSymbol.value;
+  if (node === null || symbol === null) return;
+  const asset = symbolState.items.value.find((candidate) => candidate.id === edit.symbol.assetId) ?? null;
+  if (asset === null || asset.filePublicId === null) return;
+  const meta = (asset.meta ?? {}) as MapSymbolMeta;
+  draftState.updateSettlement(node.id, edit.node, {
+    assetId: asset.id,
+    assetPublicId: asset.filePublicId,
+    assetMeta: meta,
+    scale: mapSettlementService.scaleOf(meta, edit.symbol.height),
+    rotation: mapSettlementService.rotationOf(edit.symbol.rotation),
+    mirror: edit.symbol.mirror,
+    footprint: edit.symbol.clearFootprint ? null : (symbol.footprint ?? null),
+  });
+}
+
+/** Удаляет выбранное поселение вместе со спрайтом. */
+function removeSettlement(): void {
+  const node = settlementNode.value;
+  if (node === null) return;
+  draftState.removeSettlement(node.id);
+  symbolState.select(null);
+  selected.value = null;
 }
 
 /** Открывает штамп города из инструмента «Город». */
@@ -1126,8 +1248,24 @@ onUnmounted(() => {
       </span>
     </div>
 
+    <MapSettlementInspector
+      v-if="mode === 'edit' && settlementSymbol && settlementNode"
+      :node="settlementNode"
+      :symbol="settlementSymbol"
+      :height="symbolState.selectedHeight.value"
+      :assets="settlementAssets"
+      :map-options="mapOptions"
+      :footprint-editing="symbolState.footprintEditing.value"
+      :submitting="saving"
+      @update="updateSettlement"
+      @remove="removeSettlement"
+      @begin-footprint="symbolState.beginFootprint"
+      @finish-footprint="symbolState.finishFootprint"
+      @cancel-footprint="symbolState.cancelFootprint"
+      @clear-footprint="symbolState.clearFootprint"
+    />
     <MapSymbolInspector
-      v-if="mode === 'edit' && symbolState.selected.value"
+      v-else-if="mode === 'edit' && symbolState.selected.value"
       :symbol="symbolState.selected.value"
       :height="symbolState.selectedHeight.value"
       :footprint-editing="symbolState.footprintEditing.value"
@@ -1298,7 +1436,7 @@ onUnmounted(() => {
       :node="nodeTarget"
       :map-options="mapOptions"
       :submitting="saving"
-      :can-make-city="nodeTarget !== null && !nodeTargetHasArea"
+      :can-make-city="draft?.kind !== 'region' && nodeTarget !== null && !nodeTargetHasArea"
       @submit="submitNode"
       @remove="removeNode"
       @make-city="makeCityFromDialog"
@@ -1324,6 +1462,15 @@ onUnmounted(() => {
       :defaults="cityDefaults"
       :submitting="saving"
       @submit="applyCityStamp"
+    />
+
+    <MapSettlementDialog
+      v-model:open="settlementOpen"
+      :assets="settlementAssets"
+      :map-options="mapOptions"
+      :submitting="saving"
+      :initial-asset-id="settlementAssetId"
+      @submit="submitSettlement"
     />
 
     <MapGroupDialog

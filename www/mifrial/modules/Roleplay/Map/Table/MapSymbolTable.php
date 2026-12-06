@@ -59,6 +59,15 @@ final class MapSymbolTable extends SmartTableDefinition
             // Ссылка на `asset_item` без FK: карта не тянет схему библиотеки,
             // а существование и коллекцию проверяет валидатор сохранения.
             new IntField('asset_id', FieldSettings::fromOptions(['required' => true]), 1),
+            // Поселение-штамп связано с узлом явно: узел хранит имя, ссылку и
+            // описание, штамп — только внешний вид. Каскад удаляет картинку
+            // вместе с местом.
+            new ReferenceField(
+                'node_id',
+                FieldSettings::fromOptions(['indexed' => true]),
+                MapNodeTable::class,
+                'cascade',
+            ),
         ];
     }
 

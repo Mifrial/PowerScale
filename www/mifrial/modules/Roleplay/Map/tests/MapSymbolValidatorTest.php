@@ -35,6 +35,41 @@ final class MapSymbolValidatorTest extends TestCase
         self::assertSame(0, $symbols[0]['rotation']);
         self::assertSame('none', $symbols[0]['mirror']);
         self::assertNull($symbols[0]['footprint']);
+        self::assertNull($symbols[0]['nodeId']);
+    }
+
+    /**
+     * Штамп может ссылаться на узел из того же снимка.
+     *
+     * @return void
+     */
+    public function testAcceptsLinkedNode(): void
+    {
+        $validator = new MapSymbolValidator(new MapSaveFields(), new MapSaveSets(), $this->lookup());
+
+        $symbols = $validator->symbols(
+            ['symbols' => [['id' => -1, 'assetId' => 7, 'x' => 0, 'y' => 0, 'nodeId' => -2]]],
+            new RequestActor(1, [], false),
+            [['id' => -2]],
+        );
+
+        self::assertSame(-2, $symbols[0]['nodeId']);
+    }
+
+    /**
+     * Ссылка на узел вне снимка отвергается.
+     *
+     * @return void
+     */
+    public function testRejectsUnknownLinkedNode(): void
+    {
+        $validator = new MapSymbolValidator(new MapSaveFields(), new MapSaveSets(), $this->lookup());
+        $this->expectException(MapInvalidException::class);
+        $validator->symbols(
+            ['symbols' => [['id' => -1, 'assetId' => 7, 'x' => 0, 'y' => 0, 'nodeId' => 42]]],
+            new RequestActor(1, [], false),
+            [['id' => -2]],
+        );
     }
 
     /**

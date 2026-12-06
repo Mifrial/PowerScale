@@ -19,9 +19,9 @@ export const MAP_SEEDING_DEFAULTS: {
   jitter: number;
   seed: number;
 } = {
-  density: 60,
-  scaleMin: 60,
-  scaleMax: 115,
+  density: 115,
+  scaleMin: 45,
+  scaleMax: 85,
   clump: 65,
   jitter: 90,
   seed: 0,
@@ -67,9 +67,9 @@ export const MAP_SEEDING_PRESETS: Record<string, MapSeedingPreset> = {
       'tree.olive-02',
       'tree.bush-01',
     ],
-    density: 60,
-    scaleMin: 60,
-    scaleMax: 115,
+    density: 115,
+    scaleMin: 45,
+    scaleMax: 85,
     clump: 65,
   },
   thicket: {
@@ -84,9 +84,9 @@ export const MAP_SEEDING_PRESETS: Record<string, MapSeedingPreset> = {
       'tree.olive-02',
       'tree.bush-01',
     ],
-    density: 100,
-    scaleMin: 60,
-    scaleMax: 115,
+    density: 190,
+    scaleMin: 45,
+    scaleMax: 85,
     clump: 75,
   },
 };

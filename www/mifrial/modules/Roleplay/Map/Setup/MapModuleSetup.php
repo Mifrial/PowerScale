@@ -9,6 +9,7 @@ use Mifrial\Core\Kernel\Interface\Service\ISetupStep;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
 use Mifrial\Core\SmartTable\Table\SmartTableDefinition;
 use Mifrial\Library\Asset\Interface\Service\IAssetCollections;
+use Mifrial\Library\Asset\Interface\Service\IAssetLookup;
 use Mifrial\Roleplay\Map\Schema\MapSchema;
 
 /**
@@ -21,12 +22,14 @@ final class MapModuleSetup implements IModuleSetup
      *
      * @param ISmartTableGateway $smartTableGateway Шлюз таблиц.
      * @param IAssetCollections $assetCollections Коллекции ассетов.
+     * @param IAssetLookup $assetLookup Ассеты библиотеки.
      *
      * @return void
      */
     public function __construct(
         private readonly ISmartTableGateway $smartTableGateway,
         private readonly IAssetCollections $assetCollections,
+        private readonly IAssetLookup $assetLookup,
     ) {
     }
 
@@ -49,6 +52,7 @@ final class MapModuleSetup implements IModuleSetup
     {
         return [
             new BackfillMapLibrariesStep($this->smartTableGateway),
+            new BackfillMapSymbolNodesStep($this->smartTableGateway, $this->assetLookup),
             new SeedMapAssetCollectionsStep($this->assetCollections),
         ];
     }

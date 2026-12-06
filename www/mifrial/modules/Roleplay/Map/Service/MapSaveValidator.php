@@ -67,7 +67,7 @@ final class MapSaveValidator
         // Раздел штампов необязателен: без него снимок их не трогает, чтобы
         // старый клиент не стёр уже расставленное.
         if (array_key_exists('symbols', $payload)) {
-            $data['symbols'] = $this->symbolValidator->symbols($payload, $actor);
+            $data['symbols'] = $this->symbolValidator->symbols($payload, $actor, $nodes);
         }
 
         return $data;

@@ -202,15 +202,15 @@ final class MapSaveDecorFields
             $list[] = ['code' => $code, 'share' => $share];
         }
 
-        $scaleMin = $this->seedingInt($value, 'scaleMin', $path . '.scaleMin', MapDecor::SCALE_MIN, MapDecor::SCALE_MAX, 60);
-        $scaleMax = $this->seedingInt($value, 'scaleMax', $path . '.scaleMax', MapDecor::SCALE_MIN, MapDecor::SCALE_MAX, 115);
+        $scaleMin = $this->seedingInt($value, 'scaleMin', $path . '.scaleMin', MapDecor::SCALE_MIN, MapDecor::SCALE_MAX, 45);
+        $scaleMax = $this->seedingInt($value, 'scaleMax', $path . '.scaleMax', MapDecor::SCALE_MIN, MapDecor::SCALE_MAX, 85);
         if ($scaleMax < $scaleMin) {
             throw new MapInvalidException($path . '.scaleMax is invalid');
         }
 
         return [
             'sprites' => $list,
-            'density' => $this->seedingInt($value, 'density', $path . '.density', 1, MapDecor::SEEDING_DENSITY_MAX, 60),
+            'density' => $this->seedingInt($value, 'density', $path . '.density', 1, MapDecor::SEEDING_DENSITY_MAX, 115),
             'scaleMin' => $scaleMin,
             'scaleMax' => $scaleMax,
             'clump' => $this->seedingInt($value, 'clump', $path . '.clump', 0, 100, 65),

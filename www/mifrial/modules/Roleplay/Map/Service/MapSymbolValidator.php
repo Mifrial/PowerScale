@@ -36,12 +36,13 @@ final class MapSymbolValidator
      *
      * @param array<string|int, mixed> $payload Тело `map`.
      * @param RequestActor $actor Автор публикации.
+     * @param array<int, array<string, mixed>> $nodes Узлы снимка.
      *
      * @return array<int, array<string, mixed>> Штампы.
      *
      * @throws MapInvalidException Если штамп недопустим.
      */
-    public function symbols(array $payload, RequestActor $actor): array
+    public function symbols(array $payload, RequestActor $actor, array $nodes = []): array
     {
         // Раздел необязателен: старые клиенты и импорты его не присылают.
         if (!array_key_exists('symbols', $payload)) {
@@ -53,9 +54,14 @@ final class MapSymbolValidator
             throw new MapInvalidException('map.symbols has too many items');
         }
 
+        $nodeIds = [];
+        foreach ($nodes as $node) {
+            $nodeIds[(int) ($node['id'] ?? 0)] = true;
+        }
+
         $symbols = [];
         foreach ($rows as $index => $row) {
-            $symbols[] = $this->symbolRow($row, $index);
+            $symbols[] = $this->symbolRow($row, $index, $nodeIds);
         }
 
         $this->sets->assertUniqueIds($symbols, 'symbols');
@@ -69,12 +75,13 @@ final class MapSymbolValidator
      *
      * @param array<string|int, mixed> $row Строка.
      * @param int $index Индекс.
+     * @param array<int, true> $nodeIds Допустимые узлы снимка.
      *
      * @return array<string, mixed> Штамп.
      *
      * @throws MapInvalidException Если штамп недопустим.
      */
-    private function symbolRow(array $row, int $index): array
+    private function symbolRow(array $row, int $index, array $nodeIds): array
     {
         $path = 'symbols[' . $index . ']';
 
@@ -94,7 +101,33 @@ final class MapSymbolValidator
                 ? $this->fields->intValue($row, 'sortOrder', $path . '.sortOrder', 0)
                 : 0,
             'footprint' => $this->footprint($row, $path),
+            'nodeId' => $this->nodeId($row, $path, $nodeIds),
         ];
+    }
+
+    /**
+     * Узел, который изображает штамп.
+     *
+     * @param array<string|int, mixed> $row Строка.
+     * @param string $path Путь.
+     * @param array<int, true> $nodeIds Допустимые узлы снимка.
+     *
+     * @return int|null Id узла или null.
+     *
+     * @throws MapInvalidException Если узел не принадлежит снимку.
+     */
+    private function nodeId(array $row, string $path, array $nodeIds): ?int
+    {
+        $nodeId = $this->fields->optionalIdentifier($row, 'nodeId', $path . '.nodeId');
+        if ($nodeId === null) {
+            return null;
+        }
+
+        if (!isset($nodeIds[$nodeId])) {
+            throw new MapInvalidException($path . '.nodeId is unknown');
+        }
+
+        return $nodeId;
     }
 
     /**

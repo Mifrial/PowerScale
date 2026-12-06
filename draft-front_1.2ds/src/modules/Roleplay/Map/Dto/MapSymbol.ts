@@ -30,6 +30,8 @@ export interface MapSymbol {
   rotation: number;
   mirror: MapSymbolMirror;
   sortOrder: number;
+  /** Узел, который изображает штамп: поселение-знак. */
+  nodeId?: number | null;
   /**
    * Непроходимый контур в локальных координатах штампа: начало — основание,
    * x вправо, y вниз, единицы — пиксели при масштабе 100 %. Хранится вместе

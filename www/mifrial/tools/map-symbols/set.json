@@ -1,13 +1,14 @@
 {
   "assets": [
     {
-      "source": "lucid-origin_A_fantasy_city_at_the_crossroads_of_Greek_and_Persian_cultures_seen_from_above_a-0.jpg",
+      "source": "city_1.2_clean.png",
       "code": "settle.city-01",
       "name": "Город — Аустан",
       "kind": "settlement",
       "size": 180,
       "side": 1024,
-      "mirror": "none"
+      "mirror": "none",
+      "alpha": true
     },
     {
       "source": "gpt-image-2.5-sunburst_Hand-painted_fantasy_map_illustration_sun-bleached_sandstone_ochre_dusty_terraco-0 (3).jpg",
@@ -147,6 +148,26 @@
       "kind": "tree",
       "size": 14,
       "side": 512,
+      "mirror": "none",
+      "alpha": true
+    },
+    {
+      "source": "town_2.1.png",
+      "code": "settle.town-02",
+      "name": "Городок — торговый",
+      "kind": "settlement",
+      "size": 80,
+      "side": 1024,
+      "mirror": "none",
+      "alpha": true
+    },
+    {
+      "source": "town_3.1.png",
+      "code": "settle.town-03",
+      "name": "Городок — с башней",
+      "kind": "settlement",
+      "size": 80,
+      "side": 1024,
       "mirror": "none",
       "alpha": true
     }

@@ -242,7 +242,11 @@ function setSpacing(value: number | number[]): void {
       </v-card-text>
     </v-card>
 
-    <v-card v-if="props.selected" variant="outlined" class="mt-2">
+    <v-card
+      v-if="props.selected && (props.selected.nodeId === null || props.selected.nodeId === undefined)"
+      variant="outlined"
+      class="mt-2"
+    >
       <v-card-title class="symbol-panel__title text-body-2">
         <span>Выбран: {{ selectedTitle }}</span>
       </v-card-title>

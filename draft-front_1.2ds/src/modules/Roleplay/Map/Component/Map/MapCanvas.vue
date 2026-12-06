@@ -20,7 +20,8 @@ import type { MapToolMode } from '@/modules/Roleplay/Map/Enum/MapToolMode';
 import type { RibbonEdges, RibbonLayout } from '@/modules/Roleplay/Map/Service/MapRibbonService';
 import type { MapDecorPoint, MapSeedPoint } from '@/modules/Roleplay/Map/Service/MapDecorService';
 import type { MapGroundProfile } from '@/modules/Roleplay/Map/Service/MapGroundPainter';
-import type { MapSeedPass } from '@/modules/Roleplay/Map/Service/MapSeedingPainter';
+import type { MapSeedPass, MapSeedTree } from '@/modules/Roleplay/Map/Service/MapSeedingPainter';
+import { symbolLocalToWorld } from '@/modules/Roleplay/Map/Service/MapSymbolPainter';
 import type { MapSpriteAsset } from '@/modules/Roleplay/Map/Dto/MapSpriteAsset';
 import { MAP_CANVAS_CONFIG } from '@/modules/Roleplay/Map/Constant/Canvas/MAP_CANVAS_CONFIG';
 import { MAP_AREA_STROKE } from '@/modules/Roleplay/Map/Constant/Map/MAP_AREA_STROKE';
@@ -419,11 +420,20 @@ function placeEntries(): { area: MapArea; node: MapNode; geometry: AreaGeometry 
   return placeCache;
 }
 
+/** Штамп, явно связанный с узлом. */
+function settlementOfNode(nodeId: number | null | undefined): MapSymbol | null {
+  if (nodeId === null || nodeId === undefined) return null;
+
+  return rawMap()?.symbols.find((symbol) => symbol.nodeId === nodeId) ?? null;
+}
+
 /**
  * Штамп-поселение у точки: на регионе он заменяет процедурный знак и иконку.
  *
- * Допуск — половина ширины и большая часть роста: основание штампа стоит чуть
- * ниже точки узла, поэтому проверяем окрестность, а не точное совпадение.
+ * Допуск — 0.7 ширины и 0.8 роста: основание штампа стоит чуть ниже точки
+ * узла, а вручную поставленный штамп может быть сдвинут в сторону, поэтому
+ * проверяем окрестность, а не точное совпадение. Это запасной путь для
+ * старых данных; у связанных штампов используется `settlementOfNode`.
  */
 function settlementAt(point: MapPoint): { symbol: MapSymbol; width: number } | null {
   const map = rawMap();
@@ -436,7 +446,7 @@ function settlementAt(point: MapPoint): { symbol: MapSymbol; width: number } | n
     const size = mapSymbolSizeOf(symbol.assetMeta) * (symbol.scale / 100);
     const dx = Math.abs(symbol.x - point[0]);
     const dy = Math.abs(symbol.y - point[1]);
-    if (dx > size * 0.55 || dy > size * 0.8) continue;
+    if (dx > size * 0.7 || dy > size * 0.8) continue;
     const distance = Math.hypot(dx, dy);
     if (distance < bestDistance) {
       best = symbol;
@@ -802,7 +812,7 @@ function paintScene(context: CanvasRenderingContext2D, width: number, height: nu
   drawAreaEntries(context, collectAreaEntries('surface', rect, margin));
   // Земля лежит под лентами, тени и кроны — поверх: лес свисает над водой,
   // а мокрый берег и обочина не перекрываются фактурой грунта.
-  const hasSurfaceDecor = sortedAreas('surface').some((area) => area.decor?.set);
+  const hasSurfaceDecor = sortedAreas('surface').some((area) => area.decor?.set || area.decor?.seeding);
   const surfacePasses = drawDecor(
     context,
     'surface',
@@ -812,15 +822,13 @@ function paintScene(context: CanvasRenderingContext2D, width: number, height: nu
     hasSurfaceDecor ? decorBlockers(objectEntries) : [],
   );
   drawLineBodies(context);
-  drawTreePasses(context, surfacePasses);
   drawAreaEntries(context, objectEntries);
-  drawTreePasses(context, drawDecor(context, 'object', width, height, dpr, []));
-  // Штампы поверх областей и декора: город закрывает деревья под стеной,
-  // а роща у подножия горы — её склон. Порядок внутри painter'а — по Y.
-  mapSymbolPainter.paint(context, renderMap?.symbols ?? [], {
-    onImageLoad: () => invalidateStatic(),
-    skipId: props.liveSymbol?.id ?? null,
-  });
+  // Деревья и штампы сортируются вместе по Y: крона ниже города ложится на
+  // него, а лес за городом остаётся под стеной. Тени идут отдельным проходом
+  // до крон, чтобы не ложиться на соседние стволы.
+  const passes = [...surfacePasses, ...drawDecor(context, 'object', width, height, dpr, decorBlockers([]))];
+  drawTreeShadows(context, passes);
+  drawDepthPasses(context, passes, renderMap?.symbols ?? [], props.liveSymbol?.id ?? null);
   drawRoute(context);
   if (!props.clipWorld) drawWorldFrame(context);
   context.restore();
@@ -1429,17 +1437,64 @@ function drawDecor(
   return passes;
 }
 
+/** Штамп в общем проходе по глубине. */
+interface SymbolDepthItem {
+  y: number;
+  sortOrder: number;
+  symbol: MapSymbol;
+}
+
+/** Общий проход: крона дерева или штамп поселения. */
+type DepthItem = MapSeedTree | SymbolDepthItem;
+
 /**
- * Тени и кроны подготовленного засева поверх лент.
+ * Тени всех засевов одним проходом.
  *
  * Контекст уже в мировых координатах сцены: вид применён в `paintScene`.
  * Повторный translate/scale здесь давал бы второй масштаб, и лес уезжал бы
  * при каждом изменении зума.
  */
-function drawTreePasses(context: CanvasRenderingContext2D, passes: MapSeedPass[]): void {
-  if (passes.length === 0) return;
+function drawTreeShadows(context: CanvasRenderingContext2D, passes: MapSeedPass[]): void {
   for (const pass of passes) pass.shadows(context);
-  for (const pass of passes) pass.trees(context);
+}
+
+/**
+ * Кроны и штампы одним порядком по Y.
+ *
+ * Основание ствола и основание штампа — одна ось глубины: дерево ниже города
+ * ложится на его стену, дерево выше — остаётся за ней. При равном Y штамп
+ * рисуется первым, чтобы крона у самого основания не пропала под спрайтом.
+ */
+function drawDepthPasses(
+  context: CanvasRenderingContext2D,
+  passes: MapSeedPass[],
+  symbols: MapSymbol[],
+  skipId: number | null,
+): void {
+  const items: DepthItem[] = [];
+  for (const pass of passes) {
+    for (const tree of pass.items()) items.push(tree);
+  }
+  for (const symbol of symbols) {
+    if (symbol.id === skipId) continue;
+    items.push({ y: symbol.y, sortOrder: symbol.sortOrder, symbol });
+  }
+  items.sort((left, right) => {
+    const depth = left.y - right.y;
+    if (depth !== 0) return depth;
+    if ('symbol' in left && 'symbol' in right) return left.sortOrder - right.sortOrder;
+    if ('symbol' in left) return -1;
+    if ('symbol' in right) return 1;
+
+    return 0;
+  });
+  for (const item of items) {
+    if ('symbol' in item) {
+      mapSymbolPainter.paintOne(context, item.symbol, () => invalidateStatic());
+    } else {
+      item.paint(context);
+    }
+  }
 }
 
 /** Полигон, под которым декор не сажается: русло, дорога или объект. */
@@ -1451,6 +1506,8 @@ interface DecorBlocker {
   maxY: number;
   /** Объект рисуется поверх декора и полупрозрачен — его полигон надо вырезать. */
   erase: boolean;
+  /** Только вырезает деревья: готовый декор под штампом не стирается. */
+  seedOnly?: boolean;
   /** Готовый путь объекта: маска стирания собирается одним fill. */
   path2d?: Path2D;
 }
@@ -1467,11 +1524,50 @@ function decorBlockers(objectEntries: RenderEntry[]): DecorBlocker[] {
     if (band.length >= 3) blockers.push(makeBlocker(band, false));
   }
   for (const entry of objectEntries) blockers.push(entry.blocker);
+  blockers.push(...settlementBlockers());
 
   return blockers;
 }
 
-function makeBlocker(polygon: MapPoint[], erase: boolean): DecorBlocker {
+/**
+ * Пятна, под которыми не сажается лес: контур штампа или его эллипс.
+ *
+ * У города есть непроходимый контур — берём его. У городков и сёл контура нет,
+ * поэтому клиренс повторяет силуэт спрайта: эллипс с центром в его массе.
+ * Штампы не стирают готовый декор — только не дают деревьям стоять внутри.
+ */
+function settlementBlockers(): DecorBlocker[] {
+  const map = rawMap();
+  if (!map) return [];
+
+  const blockers: DecorBlocker[] = [];
+  for (const symbol of map.symbols ?? []) {
+    if (symbol.assetMeta.kind !== 'settlement') continue;
+    const footprint = (symbol.footprint ?? []).map((point) => symbolLocalToWorld(symbol, point));
+    if (footprint.length >= 3) {
+      blockers.push(makeBlocker(footprint, false, true));
+      continue;
+    }
+    const size = mapSymbolSizeOf(symbol.assetMeta) * (symbol.scale / 100);
+    if (size <= 0) continue;
+    // Клиренс больше силуэта на крону: иначе дерево из-под основания
+    // накрывает половину знака, и посёлок в лесу читается как куча крон.
+    const centerY = symbol.y - size * 0.15;
+    const radiusX = size * 0.9;
+    const radiusY = size * 0.95;
+    const points: MapPoint[] = [];
+    const steps = 16;
+    for (let index = 0; index < steps; index += 1) {
+      const angle = (index / steps) * Math.PI * 2;
+      points.push([symbol.x + Math.cos(angle) * radiusX, centerY + Math.sin(angle) * radiusY]);
+    }
+    blockers.push(makeBlocker(points, false, true));
+  }
+
+  return blockers;
+}
+
+function makeBlocker(polygon: MapPoint[], erase: boolean, seedOnly = false): DecorBlocker {
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
@@ -1483,7 +1579,7 @@ function makeBlocker(polygon: MapPoint[], erase: boolean): DecorBlocker {
     maxY = Math.max(maxY, y);
   }
 
-  return { polygon, minX, minY, maxX, maxY, erase };
+  return { polygon, minX, minY, maxX, maxY, erase, seedOnly };
 }
 
 /** Точка внутри блокера; сначала дешёвая проверка по прямоугольнику. */
@@ -1505,7 +1601,7 @@ function eraseDecorMask(context: CanvasRenderingContext2D, blockers: DecorBlocke
 function eraseRibbons(context: CanvasRenderingContext2D, blockers: DecorBlocker[]): void {
   eraseBlockers(
     context,
-    blockers.filter((blocker) => !blocker.erase),
+    blockers.filter((blocker) => !blocker.erase && !blocker.seedOnly),
   );
 }
 
@@ -1885,11 +1981,20 @@ function drawNodes(context: CanvasRenderingContext2D): void {
     const hasLink = node.linkedMap !== null;
     const placement = node.placements.find((candidate) => candidate.variantId === variant.id && candidate.isPresent);
     const label = placement?.labelOverride || node.name;
-    const settlement = settlementAt(point);
-    // Штамп уже изображает поселение: иконку не рисуем, подпись оставляем.
+    const linkedSymbol = settlementOfNode(node.id);
+    const settlement =
+      linkedSymbol === null
+        ? settlementAt(point)
+        : {
+            symbol: linkedSymbol,
+            width: mapSymbolSizeOf(linkedSymbol.assetMeta) * (linkedSymbol.scale / 100),
+          };
+    // Штамп уже изображает поселение: иконку не рисуем, подпись ставим от
+    // основания штампа, а не от точки узла — вручную штамп может быть сдвинут.
     if (settlement) {
       if (label) {
-        drawPlaceLabel(context, screen, settlement.width * (props.viewport.scale || 1), label, 12, hasLink);
+        const anchor = toScreen([settlement.symbol.x, settlement.symbol.y]);
+        drawPlaceLabel(context, anchor, settlement.width * (props.viewport.scale || 1), label, 12, hasLink);
       }
 
       continue;
@@ -1936,10 +2041,18 @@ function drawPlaces(context: CanvasRenderingContext2D, dpr: number): void {
     const worldExtent = Math.max(geometry.maxX - geometry.minX, geometry.maxY - geometry.minY);
     const kind = placeKindOfIcon(node.icon);
     const info = MAP_PLACE_SYMBOL[kind];
-    const settlement = settlementAt(centroid);
+    const linkedSymbol = settlementOfNode(node.id);
+    const settlement =
+      linkedSymbol === null
+        ? settlementAt(centroid)
+        : {
+            symbol: linkedSymbol,
+            width: mapSymbolSizeOf(linkedSymbol.assetMeta) * (linkedSymbol.scale / 100),
+          };
     const symbolWidth = settlement === null ? placeSymbolWidth(kind, worldExtent * scale) : settlement.width * scale;
     const linked = node.linkedMap !== null;
     const label = (node.name || area.label).trim();
+    const labelCenter = settlement === null ? center : toScreen([settlement.symbol.x, settlement.symbol.y]);
     // На регионе штамп заменяет процедурный знак; без штампа знак остаётся.
     if (settlement === null) {
       if (placeLodOf(worldExtent * scale) === 'dot') {
@@ -1958,7 +2071,7 @@ function drawPlaces(context: CanvasRenderingContext2D, dpr: number): void {
       }
     }
     if (label !== '') {
-      drawPlaceLabel(context, center, symbolWidth, label, info.labelSize, linked);
+      drawPlaceLabel(context, labelCenter, symbolWidth, label, info.labelSize, linked);
     }
   }
   context.restore();

@@ -869,6 +869,44 @@ describe('useMapDraft', () => {
     expect(state.draft.value?.symbols).toHaveLength(0);
   });
 
+  it('adds, moves and removes a settlement with its linked stamp', () => {
+    const state = useMapDraft();
+    state.setBaseline(detail());
+    const { nodeId, symbolId } = state.addSettlement(
+      {
+        name: 'Тест',
+        shortInfo: '',
+        publicInfo: '',
+        gmInfo: '',
+        linkedMapId: null,
+        linkedMap: null,
+        icon: 'mdi-city',
+      },
+      {
+        assetId: 7,
+        assetPublicId: 'pub-city',
+        assetMeta: { code: 'settle.city-01', kind: 'settlement', size: 200 },
+        scale: 100,
+        rotation: 0,
+        mirror: 'none',
+      },
+      1,
+      [100, 200],
+    );
+
+    expect(state.draft.value?.nodes).toHaveLength(1);
+    expect(state.draft.value?.symbols).toHaveLength(1);
+    expect(state.draft.value?.symbols[0]).toMatchObject({ id: symbolId, nodeId, x: 100, y: 200 });
+
+    state.moveSettlement(nodeId, 1, [300, 400]);
+    expect(state.draft.value?.symbols[0]).toMatchObject({ x: 300, y: 400 });
+    expect(state.draft.value?.nodes[0].placements[0]).toMatchObject({ x: 300, y: 400 });
+
+    state.removeSettlement(nodeId);
+    expect(state.draft.value?.nodes).toHaveLength(0);
+    expect(state.draft.value?.symbols).toHaveLength(0);
+  });
+
   it('rounds stamp coordinates before map.save', async () => {
     const state = useMapDraft();
     state.setBaseline(detail());

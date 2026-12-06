@@ -271,6 +271,8 @@ export function useMapDraft() {
     if (!current) return;
     record();
     current.nodes = current.nodes.filter((node) => node.id !== nodeId);
+    // Поселение — один объект: вместе с местом уходит и его спрайт.
+    current.symbols = current.symbols.filter((symbol) => symbol.nodeId !== nodeId);
     for (const area of current.areas) {
       if (area.nodeId === nodeId) area.nodeId = null;
     }
@@ -289,6 +291,92 @@ export function useMapDraft() {
     }
 
     node.placements.push({ variantId, x: point[0], y: point[1], isPresent: true, labelOverride: '' });
+  }
+
+  /**
+   * Добавляет поселение одним объектом: узел и связанный с ним штамп.
+   *
+   * @param edit Поля узла.
+   * @param symbolFields Поля спрайта без места и связи.
+   * @param variantId Вариант, где стоит место.
+   * @param point Мировая точка основания.
+   *
+   * @returns Id узла и штампа.
+   */
+  function addSettlement(
+    edit: MapNodeEdit,
+    symbolFields: Omit<MapSymbol, 'id' | 'sortOrder' | 'x' | 'y' | 'nodeId'>,
+    variantId: number,
+    point: MapPoint,
+  ): { nodeId: number; symbolId: number } {
+    beginHistory();
+    try {
+      const nodeId = addNode(edit, variantId, point);
+      const symbolId = addSymbol({
+        ...symbolFields,
+        x: point[0],
+        y: point[1],
+        nodeId,
+      });
+
+      return { nodeId, symbolId };
+    } finally {
+      endHistory();
+    }
+  }
+
+  /**
+   * Меняет поселение одним шагом: поля узла и спрайт.
+   *
+   * @param nodeId Узел поселения.
+   * @param edit Поля узла.
+   * @param symbolFields Поля спрайта.
+   */
+  function updateSettlement(
+    nodeId: number,
+    edit: MapNodeEdit,
+    symbolFields: Partial<
+      Pick<MapSymbol, 'assetId' | 'assetPublicId' | 'assetMeta' | 'scale' | 'rotation' | 'mirror' | 'footprint'>
+    >,
+  ): void {
+    beginHistory();
+    try {
+      updateNode(nodeId, edit);
+      const symbol = draft.value?.symbols.find((candidate) => candidate.nodeId === nodeId);
+      if (symbol !== undefined) {
+        updateSymbol(symbol.id, symbolFields);
+      }
+    } finally {
+      endHistory();
+    }
+  }
+
+  /**
+   * Переносит поселение: спрайт и размещение узла в текущем варианте.
+   *
+   * @param nodeId Узел поселения.
+   * @param variantId Вариант.
+   * @param point Новая точка основания.
+   */
+  function moveSettlement(nodeId: number, variantId: number, point: MapPoint): void {
+    const symbol = draft.value?.symbols.find((candidate) => candidate.nodeId === nodeId);
+    if (symbol === undefined) return;
+    beginHistory();
+    try {
+      updateSymbol(symbol.id, { x: point[0], y: point[1] });
+      moveNode(nodeId, variantId, point);
+    } finally {
+      endHistory();
+    }
+  }
+
+  /**
+   * Удаляет поселение целиком: узел и связанный штамп.
+   *
+   * @param nodeId Узел поселения.
+   */
+  function removeSettlement(nodeId: number): void {
+    removeNode(nodeId);
   }
 
   function updateArea(areaId: number, edit: MapAreaEdit): void {
@@ -629,6 +717,7 @@ export function useMapDraft() {
     if (!current) return 0;
     const symbol: MapSymbol = {
       ...fields,
+      nodeId: fields.nodeId ?? null,
       id: nextTempId(),
       sortOrder: nextSortOrder(current.symbols),
     };
@@ -637,10 +726,25 @@ export function useMapDraft() {
     return symbol.id;
   }
 
-  /** Меняет место или параметры штампа. */
+  /** Меняет место, спрайт или параметры штампа. */
   function updateSymbol(
     symbolId: number,
-    fields: Partial<Pick<MapSymbol, 'x' | 'y' | 'scale' | 'rotation' | 'mirror' | 'sortOrder' | 'footprint'>>,
+    fields: Partial<
+      Pick<
+        MapSymbol,
+        | 'x'
+        | 'y'
+        | 'scale'
+        | 'rotation'
+        | 'mirror'
+        | 'sortOrder'
+        | 'footprint'
+        | 'assetId'
+        | 'assetPublicId'
+        | 'assetMeta'
+        | 'nodeId'
+      >
+    >,
   ): void {
     const symbol = draft.value?.symbols.find((candidate) => candidate.id === symbolId);
     if (!symbol) return;
@@ -651,11 +755,14 @@ export function useMapDraft() {
   function removeSymbol(symbolId: number): void {
     const current = draft.value;
     if (!current) return;
-    const before = current.symbols.length;
-    const remaining = current.symbols.filter((symbol) => symbol.id !== symbolId);
-    if (remaining.length === before) return;
+    const symbol = current.symbols.find((candidate) => candidate.id === symbolId);
+    if (symbol === undefined) return;
     record();
-    current.symbols = remaining;
+    current.symbols = current.symbols.filter((candidate) => candidate.id !== symbolId);
+    // У поселения удаление спрайта убирает и место: это один объект.
+    if (symbol.nodeId !== null && symbol.nodeId !== undefined) {
+      current.nodes = current.nodes.filter((node) => node.id !== symbol.nodeId);
+    }
   }
 
   /** Удаляет пачку штампов одним шагом истории. */
@@ -1027,6 +1134,10 @@ export function useMapDraft() {
     addNode,
     removeNode,
     moveNode,
+    addSettlement,
+    updateSettlement,
+    moveSettlement,
+    removeSettlement,
     updateArea,
     updateAreas,
     addArea,
@@ -1133,6 +1244,7 @@ function symbolForSave(symbol: MapSymbol): MapSymbol {
     mirror: symbol.mirror,
     sortOrder: symbol.sortOrder,
     footprint: symbol.footprint ?? null,
+    nodeId: symbol.nodeId ?? null,
   };
 }
 

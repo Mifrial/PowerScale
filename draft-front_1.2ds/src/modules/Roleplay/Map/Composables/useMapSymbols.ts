@@ -19,7 +19,12 @@ import {
   isMapScatterPreset,
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_SCATTER';
 import { MAP_CANVAS_CONFIG } from '@/modules/Roleplay/Map/Constant/Canvas/MAP_CANVAS_CONFIG';
-import { mapDecorService, mapGeometryService, mapSymbolPainter } from '@/modules/Roleplay/Map/init';
+import {
+  mapDecorService,
+  mapGeometryService,
+  mapSettlementService,
+  mapSymbolPainter,
+} from '@/modules/Roleplay/Map/init';
 import { symbolLocalToWorld, symbolWorldToLocal } from '@/modules/Roleplay/Map/Service/MapSymbolPainter';
 import { stampPointsAlong } from '@/modules/Roleplay/Map/Utils/symbolStamp';
 import { clampInt } from '@/modules/Roleplay/Map/Utils/clampInt';
@@ -237,6 +242,11 @@ export function useMapSymbols(params: MapSymbolsOptions) {
   function stamp(point: MapPoint): number | null {
     const armed = asset.value;
     if (armed === null || armed.filePublicId === null) return null;
+    if (mapSettlementService.isSettlementAsset(armed.meta as MapSymbolMeta | null | undefined)) {
+      error.value = 'Поселение ставится через карточку, а не кистью';
+
+      return null;
+    }
     const [x, y] = clampPoint(point);
     const id = params.draft.addSymbol({
       assetId: armed.id,
@@ -297,11 +307,21 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     stamp(point);
   }
 
+  /** Двигает размещение узла вместе со связанным штампом. */
+  function syncLinkedNode(symbolId: number, point: MapPoint): void {
+    const symbol = params.map.value?.symbols.find((candidate) => candidate.id === symbolId);
+    if (symbol?.nodeId === null || symbol?.nodeId === undefined) return;
+    const variantId = currentVariantId();
+    if (variantId === null) return;
+    params.draft.moveNode(symbol.nodeId, variantId, point);
+  }
+
   /** Движение: перенос выбранного штампа или отпечатки с шагом кисти. */
   function onPointerMove(point: MapPoint): void {
     if (drag !== null) {
       const [x, y] = clampPoint([drag.x + point[0] - drag.start[0], drag.y + point[1] - drag.start[1]]);
       params.draft.updateSymbol(drag.id, { x, y });
+      syncLinkedNode(drag.id, [x, y]);
       tick.value += 1;
 
       return;
@@ -338,6 +358,7 @@ export function useMapSymbols(params: MapSymbolsOptions) {
       drag = null;
       dragId.value = null;
       params.draft.updateSymbol(current.id, { x: current.x, y: current.y });
+      syncLinkedNode(current.id, [current.x, current.y]);
       params.draft.cancelHistory();
     }
     if (stroke) {

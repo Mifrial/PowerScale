@@ -33,6 +33,13 @@ export interface MapSeedPaintOptions {
   pixelScale?: number;
 }
 
+/** Дерево в общем проходе по глубине: ключ сортировки и отрисовка кроны. */
+export interface MapSeedTree {
+  /** Основание ствола: по нему дерево сортируется со штампами. */
+  y: number;
+  paint(context: CanvasRenderingContext2D): void;
+}
+
 /**
  * Готовый набор к отрисовке: тени и кроны раздельно.
  *
@@ -43,6 +50,8 @@ export interface MapSeedPaintOptions {
 export interface MapSeedPass {
   shadows(context: CanvasRenderingContext2D): void;
   trees(context: CanvasRenderingContext2D): void;
+  /** Кроны по одной: их можно смешать со штампами в общем порядке по Y. */
+  items(): MapSeedTree[];
 }
 
 /** Дерево, готовое к рисованию: размеры посчитаны один раз на кадр. */
@@ -114,11 +123,17 @@ export class MapSeedingPainter {
       });
     }
 
+    const items: MapSeedTree[] = draws.map((draw) => ({
+      y: draw.point.y,
+      paint: (context) => this.paintTree(context, draw),
+    }));
+
     return {
       shadows: (context) => this.paintShadows(context, draws),
       trees: (context) => {
-        for (const draw of draws) this.paintTree(context, draw);
+        for (const item of items) item.paint(context);
       },
+      items: () => items,
     };
   }
 

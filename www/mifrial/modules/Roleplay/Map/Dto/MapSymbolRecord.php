@@ -22,6 +22,7 @@ final class MapSymbolRecord
      * @param string $mirror Зеркало: none, x, y.
      * @param int $sortOrder Порядок среди штампов.
      * @param array<int, array{0: float, 1: float}>|null $footprint Непроходимый контур.
+     * @param int|null $nodeId Узел, который изображает штамп.
      *
      * @return void
      */
@@ -36,6 +37,7 @@ final class MapSymbolRecord
         private readonly string $mirror,
         private readonly int $sortOrder,
         private readonly ?array $footprint,
+        private readonly ?int $nodeId,
     ) {
     }
 
@@ -59,6 +61,7 @@ final class MapSymbolRecord
             MapValues::requireString($fields, 'mirror'),
             MapValues::optionalInt($fields, 'sort_order') ?? 0,
             self::footprint($fields['footprint'] ?? null),
+            MapValues::optionalInt($fields, 'node_id'),
         );
     }
 
@@ -193,5 +196,15 @@ final class MapSymbolRecord
     public function getFootprint(): ?array
     {
         return $this->footprint;
+    }
+
+    /**
+     * Узел, который изображает штамп.
+     *
+     * @return int|null Id узла или null.
+     */
+    public function getNodeId(): ?int
+    {
+        return $this->nodeId;
     }
 }

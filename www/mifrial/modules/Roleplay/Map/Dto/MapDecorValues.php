@@ -148,15 +148,15 @@ final class MapDecorValues
             $list[] = ['code' => $code, 'share' => $share];
         }
 
-        $scaleMin = self::decorInt($value['scaleMin'] ?? 60, MapDecor::SCALE_MIN, MapDecor::SCALE_MAX);
-        $scaleMax = self::decorInt($value['scaleMax'] ?? 115, MapDecor::SCALE_MIN, MapDecor::SCALE_MAX);
+        $scaleMin = self::decorInt($value['scaleMin'] ?? 45, MapDecor::SCALE_MIN, MapDecor::SCALE_MAX);
+        $scaleMax = self::decorInt($value['scaleMax'] ?? 85, MapDecor::SCALE_MIN, MapDecor::SCALE_MAX);
         if ($scaleMax < $scaleMin) {
             throw new MapInvalidException('Map area seeding scale is invalid');
         }
 
         return [
             'sprites' => $list,
-            'density' => self::decorInt($value['density'] ?? 60, 1, MapDecor::SEEDING_DENSITY_MAX),
+            'density' => self::decorInt($value['density'] ?? 115, 1, MapDecor::SEEDING_DENSITY_MAX),
             'scaleMin' => $scaleMin,
             'scaleMax' => $scaleMax,
             'clump' => self::decorInt($value['clump'] ?? 65, 0, 100),

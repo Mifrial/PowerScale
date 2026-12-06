@@ -261,7 +261,13 @@ function makeCity(): void {
         <v-btn size="small" variant="text" prepend-icon="mdi-arrow-up" @click="emit('raise')">Выше</v-btn>
         <v-btn size="small" variant="text" prepend-icon="mdi-arrow-down" @click="emit('lower')">Ниже</v-btn>
       </template>
-      <v-btn v-if="placeNode && props.editing" size="small" variant="text" prepend-icon="mdi-city" @click="makeCity">
+      <v-btn
+        v-if="placeNode && props.editing && props.map.kind !== 'region'"
+        size="small"
+        variant="text"
+        prepend-icon="mdi-city"
+        @click="makeCity"
+      >
         {{ nodeHasArea ? 'Изменить город' : 'Сделать городом' }}
       </v-btn>
       <v-btn size="small" variant="text" prepend-icon="mdi-pencil-outline" @click="edit">Изменить</v-btn>
