@@ -98,9 +98,65 @@ describe('MapSymbolPainter', () => {
     expect(painter.groundYAt(line!, 100)).toBeCloseTo(75, 5);
     expect(painter.groundYAt(line!, 40)).toBeNull();
   });
+
+  it('делит гору на тело, ущелье и передний гребень', () => {
+    const anchors: IMapSpriteAnchors = {
+      of: () => ({ width: 10, height: 10, bottomInset: 0, baseX: 5, ground: [0.5, 1] }),
+    };
+    const painter = new MapSymbolPainter(anchors);
+    const publicId = 'mountain-2';
+    cacheImage(painter, publicId, fakeImage(10, 10));
+    const mountain = symbol({
+      assetPublicId: publicId,
+      assetMeta: { code: 'mountain.peak-01', kind: 'mountain', size: 100 },
+    });
+
+    const depth = painter.mountainDepth(mountain, () => {});
+
+    expect(depth?.frontDepth).toBe(0.15);
+    expect(depth?.front?.points).toEqual([
+      [50, 35],
+      [150, 85],
+    ]);
+    // За гребнем — без сдвига, в ущелье — над телом, перед горой — над гребнем.
+    expect(painter.depthOf([depth!], 100, 50)).toBe(50);
+    expect(painter.depthOf([depth!], 100, 60)).toBe(100.01);
+    expect(painter.depthOf([depth!], 100, 90)).toBe(100.03);
+  });
+
+  it('перерисовывает передний гребень с обрезкой', () => {
+    const anchors: IMapSpriteAnchors = {
+      of: () => ({ width: 10, height: 10, bottomInset: 0, baseX: 5, ground: [0.5, 1] }),
+    };
+    const painter = new MapSymbolPainter(anchors);
+    const publicId = 'mountain-3';
+    cacheImage(painter, publicId, fakeImage(10, 10));
+    const mountain = symbol({
+      assetPublicId: publicId,
+      assetMeta: { code: 'mountain.peak-01', kind: 'mountain', size: 100 },
+    });
+    const context = recordingContext();
+
+    painter.paintSkirt(context as unknown as CanvasRenderingContext2D, mountain, 0.15, () => {});
+
+    expect(context.clip).toHaveBeenCalled();
+    expect(context.drawImage).toHaveBeenCalled();
+  });
 });
 
-type DrawHook = 'save' | 'restore' | 'translate' | 'rotate' | 'scale' | 'drawImage' | 'fillRect';
+type DrawHook =
+  | 'save'
+  | 'restore'
+  | 'translate'
+  | 'rotate'
+  | 'scale'
+  | 'drawImage'
+  | 'fillRect'
+  | 'beginPath'
+  | 'moveTo'
+  | 'lineTo'
+  | 'closePath'
+  | 'clip';
 
 type RecordingContext = Record<DrawHook, ReturnType<typeof vi.fn>>;
 
@@ -113,6 +169,11 @@ function recordingContext(): RecordingContext {
     scale: vi.fn(),
     drawImage: vi.fn(),
     fillRect: vi.fn(),
+    beginPath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    closePath: vi.fn(),
+    clip: vi.fn(),
   };
 }
 

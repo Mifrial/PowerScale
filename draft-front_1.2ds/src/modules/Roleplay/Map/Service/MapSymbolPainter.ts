@@ -1,8 +1,11 @@
 import type { MapGroundLine } from '@/modules/Roleplay/Map/Dto/MapGroundLine';
+import type { MapMountainDepth } from '@/modules/Roleplay/Map/Dto/MapMountainDepth';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import {
+  MAP_SYMBOL_DEPTH_BANDS,
   MAP_SYMBOL_SHADOW,
+  mapSymbolFrontDepth,
   mapSymbolHasShadow,
   mapSymbolMirrorOf,
   mapSymbolSizeOf,
@@ -307,6 +310,63 @@ export class MapSymbolPainter {
    * @returns Линия подножия или null, если контур не измерен.
    */
   groundLine(symbol: MapSymbol, onImageLoad: () => void): MapGroundLine | null {
+    return this.profileLine(symbol, onImageLoad, 0);
+  }
+
+  /**
+   * Слои горы для общего порядка по глубине.
+   *
+   * @param symbol Штамп-гора.
+   * @param onImageLoad Картинка догрузилась: слой пора пересобрать.
+   *
+   * @returns Тело, подножие и передний гребень или null без контура.
+   */
+  mountainDepth(symbol: MapSymbol, onImageLoad: () => void): MapMountainDepth | null {
+    const ground = this.groundLine(symbol, onImageLoad);
+    if (ground === null) return null;
+    const frontDepth = mapSymbolFrontDepth(symbol.assetMeta);
+
+    return {
+      symbolId: symbol.id,
+      anchorY: symbol.y,
+      frontDepth,
+      ground,
+      front: this.profileLine(symbol, onImageLoad, frontDepth),
+    };
+  }
+
+  /**
+   * Ключ глубины точки с учётом гор.
+   *
+   * Дерево в ущелье поднимается над телом горы, но остаётся под её передним
+   * гребнем; дерево перед горой — над гребнем.
+   *
+   * @param mountains Измеренные горы.
+   * @param x Мировой X точки.
+   * @param y Мировой Y основания точки.
+   *
+   * @returns Y для сортировки.
+   */
+  depthOf(mountains: MapMountainDepth[], x: number, y: number): number {
+    let depth = y;
+    for (const mountain of mountains) {
+      const ground = this.groundYAt(mountain.ground, x);
+      if (ground === null) continue;
+      if (y > ground) {
+        depth = Math.max(depth, mountain.anchorY + MAP_SYMBOL_DEPTH_BANDS.front);
+
+        continue;
+      }
+
+      const front = mountain.front === null ? null : this.groundYAt(mountain.front, x);
+      if (front !== null && y >= front) depth = Math.max(depth, mountain.anchorY + MAP_SYMBOL_DEPTH_BANDS.middle);
+    }
+
+    return depth;
+  }
+
+  /** Линия контура, поднятая над подножием на долю высоты. */
+  private profileLine(symbol: MapSymbol, onImageLoad: () => void, shift: number): MapGroundLine | null {
     const image = this.imageOf(symbol.assetPublicId, onImageLoad);
     if (image === null) return null;
     const anchor = this.anchors.of(symbol.assetPublicId, image);
@@ -317,7 +377,10 @@ export class MapSymbolPainter {
     const width = height * (anchor.width > 0 ? anchor.width / anchor.height : 1);
     const inset = (anchor.bottomInset / anchor.height) * height;
     const points = ground.map((share, index) =>
-      symbolLocalToWorld(symbol, [(index / (ground.length - 1) - 0.5) * width, -height + inset + share * height]),
+      symbolLocalToWorld(symbol, [
+        (index / (ground.length - 1) - 0.5) * width,
+        -height + inset + Math.max(0, share - shift) * height,
+      ]),
     );
     points.sort((left, right) => left[0] - right[0]);
 
@@ -418,6 +481,45 @@ export class MapSymbolPainter {
 
     this.applyRotation(context, symbol, box.mirror);
     context.drawImage(image, -box.width / 2, -box.height + box.bottomInset, box.width, box.height);
+    context.restore();
+  }
+
+  /**
+   * Перерисовывает только передний гребень горы.
+   *
+   * Вызывается после деревьев, стоящих в ущелье: их стволы должны уйти под
+   * гребень, а кроны остаться над ним. Полоса обрезается по верхней кромке,
+   * поднятой над подножием на `frontDepth` высоты спрайта.
+   *
+   * @param context Контекст в мировых координатах.
+   * @param symbol Штамп-гора.
+   * @param frontDepth Доля высоты переднего гребня.
+   * @param onImageLoad Картинка догрузилась: слой пора пересобрать.
+   */
+  paintSkirt(context: CanvasRenderingContext2D, symbol: MapSymbol, frontDepth: number, onImageLoad: () => void): void {
+    const image = this.imageOf(symbol.assetPublicId, onImageLoad);
+    if (image === null) return;
+    const box = this.boxOf(symbol, image);
+    if (box.width <= 0 || box.height <= 0) return;
+    const ground = this.anchors.of(symbol.assetPublicId, image).ground;
+    if (ground === undefined || ground.length < 2) return;
+
+    const bottom = box.bottomInset;
+    const columnX = (index: number): number => (index / (ground.length - 1) - 0.5) * box.width;
+    const columnY = (index: number): number =>
+      -box.height + bottom + Math.max(0, ground[index] - frontDepth) * box.height;
+
+    context.save();
+    context.translate(symbol.x, symbol.y);
+    this.applyRotation(context, symbol, box.mirror);
+    context.beginPath();
+    context.moveTo(columnX(0), columnY(0));
+    for (let index = 1; index < ground.length; index += 1) context.lineTo(columnX(index), columnY(index));
+    context.lineTo(columnX(ground.length - 1), bottom);
+    context.lineTo(columnX(0), bottom);
+    context.closePath();
+    context.clip();
+    context.drawImage(image, -box.width / 2, -box.height + bottom, box.width, box.height);
     context.restore();
   }
 

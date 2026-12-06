@@ -180,6 +180,11 @@ final class MapSymbolImport
             $meta['brush'] = $brush;
         }
 
+        $frontDepth = $asset['frontDepth'] ?? null;
+        if (is_numeric($frontDepth)) {
+            $meta['frontDepth'] = (float) $frontDepth;
+        }
+
         return $meta;
     }
 

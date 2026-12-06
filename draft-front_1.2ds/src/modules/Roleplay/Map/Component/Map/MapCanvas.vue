@@ -7,7 +7,7 @@ import type { MapAreaDecor, MapAreaSeeding } from '@/modules/Roleplay/Map/Dto/Ma
 import type { MapEditTarget } from '@/modules/Roleplay/Map/Dto/MapEditTarget';
 import type { MapAreaShape } from '@/modules/Roleplay/Map/Dto/MapAreaShape';
 import type { MapHandle } from '@/modules/Roleplay/Map/Dto/MapHandle';
-import type { MapGroundLine } from '@/modules/Roleplay/Map/Dto/MapGroundLine';
+import type { MapMountainDepth } from '@/modules/Roleplay/Map/Dto/MapMountainDepth';
 import type { MapHit } from '@/modules/Roleplay/Map/Dto/MapHit';
 import type { MapLine } from '@/modules/Roleplay/Map/Dto/MapLine';
 import type { MapNode } from '@/modules/Roleplay/Map/Dto/MapNode';
@@ -32,7 +32,7 @@ import {
   placeLodOf,
   placeSymbolWidth,
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_PLACE_SYMBOL';
-import { mapSymbolSizeOf } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
+import { MAP_SYMBOL_DEPTH_BANDS, mapSymbolSizeOf } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
 import { MAP_RECOGNITION } from '@/modules/Roleplay/Map/Constant/Map/MAP_RECOGNITION';
 import {
   mapDecorPainter,
@@ -1576,6 +1576,10 @@ interface SymbolDepthItem {
   y: number;
   sortOrder: number;
   symbol: MapSymbol;
+  /** Тело горы или её передний гребень. */
+  layer: 'body' | 'skirt';
+  /** Доля высоты гребня; есть только у слоя `skirt`. */
+  frontDepth?: number;
 }
 
 /** Дерево в общем проходе: ключ глубины может сдвинуться подножием горы. */
@@ -1612,21 +1616,18 @@ function drawDepthPasses(
   symbols: MapSymbol[],
   skipId: number | null,
 ): void {
-  // Подножия гор: по ним видно, какие кроны стоят перед скалой, хотя их
-  // основание выше точки установки штампа.
-  const groundLines = symbols
-    .filter((symbol) => symbol.id !== skipId && symbol.assetMeta.kind === 'mountain')
-    .map((symbol) => mapSymbolPainter.groundLine(symbol, () => invalidateStatic()))
-    .filter((line): line is MapGroundLine => line !== null);
-  const depthOf = (x: number, y: number): number => {
-    let depth = y;
-    for (const line of groundLines) {
-      const ground = mapSymbolPainter.groundYAt(line, x);
-      if (ground !== null && y >= ground && y <= line.anchorY) depth = Math.max(depth, line.anchorY + 0.01);
-    }
-
-    return depth;
-  };
+  // Горы измеряются один раз: тело, подножие и передний гребень. Дерево в
+  // ущелье поднимается над телом, но остаётся под гребнем.
+  const mountains: MapMountainDepth[] = [];
+  const mountainById = new Map<number, MapMountainDepth>();
+  for (const symbol of symbols) {
+    if (symbol.id === skipId || symbol.assetMeta.kind !== 'mountain') continue;
+    const profile = mapSymbolPainter.mountainDepth(symbol, () => invalidateStatic());
+    if (profile === null) continue;
+    mountains.push(profile);
+    mountainById.set(symbol.id, profile);
+  }
+  const depthOf = (x: number, y: number): number => mapSymbolPainter.depthOf(mountains, x, y);
 
   const items: DepthItem[] = [];
   for (const pass of passes) {
@@ -1634,8 +1635,22 @@ function drawDepthPasses(
   }
   for (const symbol of symbols) {
     if (symbol.id === skipId) continue;
-    const y = symbol.assetMeta.kind === 'mountain' ? symbol.y : depthOf(symbol.x, symbol.y);
-    items.push({ y, sortOrder: symbol.sortOrder, symbol });
+    const profile = mountainById.get(symbol.id);
+    if (profile === undefined) {
+      items.push({ y: depthOf(symbol.x, symbol.y), sortOrder: symbol.sortOrder, symbol, layer: 'body' });
+
+      continue;
+    }
+    items.push({ y: symbol.y, sortOrder: symbol.sortOrder, symbol, layer: 'body' });
+    if (profile.front !== null) {
+      items.push({
+        y: symbol.y + MAP_SYMBOL_DEPTH_BANDS.skirt,
+        sortOrder: symbol.sortOrder,
+        symbol,
+        layer: 'skirt',
+        frontDepth: profile.frontDepth,
+      });
+    }
   }
   items.sort((left, right) => {
     const depth = left.y - right.y;
@@ -1648,7 +1663,11 @@ function drawDepthPasses(
   });
   for (const item of items) {
     if ('symbol' in item) {
-      mapSymbolPainter.paintOne(context, item.symbol, () => invalidateStatic());
+      if (item.layer === 'skirt' && item.frontDepth !== undefined) {
+        mapSymbolPainter.paintSkirt(context, item.symbol, item.frontDepth, () => invalidateStatic());
+      } else {
+        mapSymbolPainter.paintOne(context, item.symbol, () => invalidateStatic());
+      }
     } else {
       item.tree.paint(context);
     }

@@ -13,6 +13,8 @@ export interface MapSymbolMeta {
   shadow?: boolean;
   /** Группа кисти-набора; пусто — группа совпадает с `kind`. */
   brush?: string;
+  /** Доля высоты горы, которую занимает передний гребень. */
+  frontDepth?: number;
   [key: string]: unknown;
 }
 
