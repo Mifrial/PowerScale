@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import { MapSymbolPainter } from '@/modules/Roleplay/Map/Service/MapSymbolPainter';
 
@@ -72,5 +72,88 @@ describe('MapSymbolPainter', () => {
     });
 
     expect(painter.hitTest([rock], [100, 210])?.id).toBe(1);
+  });
+});
+
+type DrawHook = 'save' | 'restore' | 'translate' | 'rotate' | 'scale' | 'drawImage' | 'fillRect';
+
+type RecordingContext = Record<DrawHook, ReturnType<typeof vi.fn>>;
+
+function recordingContext(): RecordingContext {
+  return {
+    save: vi.fn(),
+    restore: vi.fn(),
+    translate: vi.fn(),
+    rotate: vi.fn(),
+    scale: vi.fn(),
+    drawImage: vi.fn(),
+    fillRect: vi.fn(),
+  };
+}
+
+function fakeImage(width = 100, height = 100): HTMLImageElement {
+  return { naturalWidth: width, naturalHeight: height, src: 'sprite' } as unknown as HTMLImageElement;
+}
+
+/** Кладёт картинку в кэш пэйнтера: дальше imageOf вернёт её без загрузки. */
+function cacheImage(painter: MapSymbolPainter, publicId: string, image: HTMLImageElement): void {
+  (painter as unknown as { images: Map<string, HTMLImageElement> }).images.set(publicId, image);
+}
+
+const HOVER_MASK = {
+  canvas: {} as HTMLCanvasElement,
+  pad: 4,
+  sourceWidth: 100,
+  sourceHeight: 100,
+};
+
+describe('MapSymbolPainter: подсветка наведения', () => {
+  it('кладёт силуэт той же рамкой и поворотом, что и спрайт', () => {
+    const painter = new MapSymbolPainter();
+    const publicId = 'city-1';
+    cacheImage(painter, publicId, fakeImage());
+    const city = symbol({
+      assetPublicId: publicId,
+      assetMeta: { code: 'city.wall-01', kind: 'wall', size: 200 },
+      rotation: 30,
+      mirror: 'x',
+    });
+    vi.spyOn(painter as unknown as { buildHighlight: () => unknown }, 'buildHighlight').mockReturnValue(HOVER_MASK);
+
+    const sprite = recordingContext();
+    painter.paintOne(sprite as unknown as CanvasRenderingContext2D, city, () => {});
+    const hover = recordingContext();
+    painter.paintHover(hover as unknown as CanvasRenderingContext2D, city, () => {});
+
+    expect(hover.translate.mock.calls).toEqual(sprite.translate.mock.calls);
+    expect(hover.rotate.mock.calls).toEqual(sprite.rotate.mock.calls);
+    expect(hover.scale.mock.calls).toEqual(sprite.scale.mock.calls);
+    // Спрайт 200×200 в точке (100, 100); маска с полем 4 px натуры, то есть 8 мира.
+    expect(sprite.drawImage.mock.calls[0]?.slice(1)).toEqual([-100, -200, 200, 200]);
+    expect(hover.drawImage.mock.calls[0]?.slice(1)).toEqual([-108, -208, 216, 216]);
+  });
+
+  it('строит маску один раз на ассет', () => {
+    const painter = new MapSymbolPainter();
+    const publicId = 'city-2';
+    cacheImage(painter, publicId, fakeImage());
+    const city = symbol({ assetPublicId: publicId, assetMeta: { code: 'city.wall-02', kind: 'wall', size: 200 } });
+    const build = vi
+      .spyOn(painter as unknown as { buildHighlight: () => unknown }, 'buildHighlight')
+      .mockReturnValue(HOVER_MASK);
+
+    painter.paintHover(recordingContext() as unknown as CanvasRenderingContext2D, city, () => {});
+    painter.paintHover(recordingContext() as unknown as CanvasRenderingContext2D, city, () => {});
+
+    expect(build).toHaveBeenCalledTimes(1);
+  });
+
+  it('молчит, пока картинки нет', () => {
+    const painter = new MapSymbolPainter();
+    const city = symbol({ assetPublicId: null });
+    const context = recordingContext();
+
+    expect(() => painter.paintHover(context as unknown as CanvasRenderingContext2D, city, () => {})).not.toThrow();
+    expect(context.drawImage).not.toHaveBeenCalled();
   });
 });

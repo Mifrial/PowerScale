@@ -23,6 +23,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   update: [edit: MapSettlementEdit];
   remove: [];
+  deselect: [];
   beginFootprint: [];
   finishFootprint: [];
   cancelFootprint: [];
@@ -119,6 +120,7 @@ function submit(): void {
         <v-chip size="small" color="primary" variant="tonal">Поселение</v-chip>
         <span class="text-caption text-medium-emphasis">Место и спрайт — один объект</span>
         <v-spacer />
+        <v-btn icon="mdi-close" size="small" variant="text" title="Снять выбор" @click="emit('deselect')" />
       </div>
 
       <v-row dense>

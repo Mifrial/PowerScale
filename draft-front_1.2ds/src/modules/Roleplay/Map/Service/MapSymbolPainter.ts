@@ -24,6 +24,41 @@ export interface MapSymbolSize {
   height: number;
 }
 
+/** Рамка спрайта: размер, сдвиг основания и зеркало. */
+interface MapSymbolBox extends MapSymbolSize {
+  /** Прозрачное поле снизу в мировых единицах: спрайт садится на тень. */
+  bottomInset: number;
+  /** Сдвиг центра основания от оси штампа. */
+  baseShift: number;
+  mirror: 'none' | 'x' | 'y';
+}
+
+/** Готовая маска подсветки: силуэт спрайта со свечением по краю. */
+interface MapSymbolHighlight {
+  canvas: HTMLCanvasElement;
+  /** Поле под свечение в пикселях маски. */
+  pad: number;
+  /** Размеры маски без поля: по ним маска растягивается на рамку штампа. */
+  sourceWidth: number;
+  sourceHeight: number;
+}
+
+/** Подсветка штампа при наведении: светлый силуэт и голубой ореол. */
+const HOVER_HIGHLIGHT = {
+  /** Цвет силуэта: светлый, чтобы объект читался ярче, но не терял краски. */
+  tint: '#ffffff',
+  /** Свечение по краю силуэта. */
+  glow: 'rgba(30, 136, 229, 0.9)',
+  /** Доля меньшей стороны спрайта, отводимая под свечение. */
+  pad: 0.05,
+  /** Плотность силуэта поверх спрайта. */
+  alpha: 0.3,
+  /** Предел стороны маски: больше не нужно, память дороже точности. */
+  maxSide: 512,
+  /** Сколько масок держать: каждая — картинка размера спрайта. */
+  limit: 32,
+} as const;
+
 /** Зеркальные множители штампа. */
 function mirrorFactors(symbol: MapSymbol): { x: number; y: number } {
   const mirror = mapSymbolMirrorOf(symbol.mirror, symbol.assetMeta);
@@ -87,6 +122,9 @@ export class MapSymbolPainter {
 
   private readonly broken = new Set<string>();
 
+  /** Маски подсветки по адресу ассета; null — собрать не удалось. */
+  private readonly highlights = new Map<string, MapSymbolHighlight | null>();
+
   constructor(private readonly anchors: IMapSpriteAnchors = new MapSpriteAnchorService()) {}
 
   /** Рисует штампы от дальних к ближним по Y. */
@@ -104,6 +142,41 @@ export class MapSymbolPainter {
     const image = this.imageOf(symbol.assetPublicId, onImageLoad);
     if (image === null) return;
     this.paintSymbol(context, symbol, image);
+  }
+
+  /**
+   * Подсветка штампа под курсором: полупрозрачный силуэт поверх спрайта.
+   *
+   * Маска строится по альфа-каналу и кэшируется на ассет, поэтому в кадре
+   * остаётся один drawImage. Повторное чтение пикселей не нужно, статичный
+   * слой карты тоже не пересобирается.
+   *
+   * @param context Контекст в мировых координатах.
+   * @param symbol Штамп под курсором.
+   * @param onImageLoad Картинка догрузилась: пора перерисовать кадр.
+   */
+  paintHover(context: CanvasRenderingContext2D, symbol: MapSymbol, onImageLoad: () => void): void {
+    const image = this.imageOf(symbol.assetPublicId, onImageLoad);
+    if (image === null) return;
+    const box = this.boxOf(symbol, image);
+    if (box.width <= 0 || box.height <= 0) return;
+    const highlight = this.highlightOf(symbol.assetPublicId, image);
+    if (highlight === null) return;
+
+    const padX = (highlight.pad / highlight.sourceWidth) * box.width;
+    const padY = (highlight.pad / highlight.sourceHeight) * box.height;
+    context.save();
+    context.translate(symbol.x, symbol.y);
+    this.applyRotation(context, symbol, box.mirror);
+    context.globalAlpha = HOVER_HIGHLIGHT.alpha;
+    context.drawImage(
+      highlight.canvas,
+      -box.width / 2 - padX,
+      -box.height + box.bottomInset - padY,
+      box.width + padX * 2,
+      box.height + padY * 2,
+    );
+    context.restore();
   }
 
   /**
@@ -220,11 +293,12 @@ export class MapSymbolPainter {
     return this.imageOf(publicId, onLoad);
   }
 
-  /** Сбрасывает кэш картинок. */
+  /** Сбрасывает кэш картинок и масок подсветки. */
   clear(): void {
     this.images.clear();
     this.loading.clear();
     this.broken.clear();
+    this.highlights.clear();
   }
 
   /** Штампы в порядке отрисовки: дальние по Y, затем по порядку вставки. */
@@ -265,16 +339,8 @@ export class MapSymbolPainter {
 
   /** Один штамп: тень под основанием, затем спрайт с поворотом и зеркалом. */
   private paintSymbol(context: CanvasRenderingContext2D, symbol: MapSymbol, image: HTMLImageElement): void {
-    const size = this.sizeOf(symbol, image);
-    if (size.width <= 0 || size.height <= 0) return;
-
-    const anchor = this.anchors.of(symbol.assetPublicId, image);
-    const naturalWidth = anchor.width > 0 ? anchor.width : 1;
-    const naturalHeight = anchor.height > 0 ? anchor.height : 1;
-    // Прозрачное поле снизу не должно поднимать дерево над тенью.
-    const bottomInset = (anchor.bottomInset / naturalHeight) * size.height;
-    const baseShift = (anchor.baseX / naturalWidth - 0.5) * size.width;
-    const mirror = mapSymbolMirrorOf(symbol.mirror, symbol.assetMeta);
+    const box = this.boxOf(symbol, image);
+    if (box.width <= 0 || box.height <= 0) return;
 
     context.save();
     context.translate(symbol.x, symbol.y);
@@ -282,10 +348,10 @@ export class MapSymbolPainter {
       context.fillStyle = `rgba(40, 30, 20, ${MAP_SYMBOL_SHADOW.alpha})`;
       context.beginPath();
       context.ellipse(
-        mirror === 'x' ? -baseShift : baseShift,
+        box.mirror === 'x' ? -box.baseShift : box.baseShift,
         MAP_SYMBOL_SHADOW.offsetY,
-        size.width * MAP_SYMBOL_SHADOW.radiusX,
-        size.width * MAP_SYMBOL_SHADOW.radiusY,
+        box.width * MAP_SYMBOL_SHADOW.radiusX,
+        box.width * MAP_SYMBOL_SHADOW.radiusY,
         0,
         0,
         Math.PI * 2,
@@ -293,9 +359,94 @@ export class MapSymbolPainter {
       context.fill();
     }
 
+    this.applyRotation(context, symbol, box.mirror);
+    context.drawImage(image, -box.width / 2, -box.height + box.bottomInset, box.width, box.height);
+    context.restore();
+  }
+
+  /**
+   * Рамка штампа в мире: размер, посадка на тень и зеркало.
+   *
+   * Общая для спрайта и подсветки: силуэт обязан лечь ровно на картинку,
+   * иначе подсветка съезжает при повороте, зеркале и прозрачном поле.
+   */
+  private boxOf(symbol: MapSymbol, image: HTMLImageElement): MapSymbolBox {
+    const size = this.sizeOf(symbol, image);
+    const anchor = this.anchors.of(symbol.assetPublicId, image);
+    const naturalWidth = anchor.width > 0 ? anchor.width : 1;
+    const naturalHeight = anchor.height > 0 ? anchor.height : 1;
+
+    return {
+      width: size.width,
+      height: size.height,
+      bottomInset: (anchor.bottomInset / naturalHeight) * size.height,
+      baseShift: (anchor.baseX / naturalWidth - 0.5) * size.width,
+      mirror: mapSymbolMirrorOf(symbol.mirror, symbol.assetMeta),
+    };
+  }
+
+  /** Поворот и зеркало вокруг основания штампа. */
+  private applyRotation(context: CanvasRenderingContext2D, symbol: MapSymbol, mirror: MapSymbolBox['mirror']): void {
     if (symbol.rotation !== 0) context.rotate((symbol.rotation * Math.PI) / 180);
     context.scale(mirror === 'x' ? -1 : 1, mirror === 'y' ? -1 : 1);
-    context.drawImage(image, -size.width / 2, -size.height + bottomInset, size.width, size.height);
-    context.restore();
+  }
+
+  /** Маска подсветки по адресу ассета; null — собрать не удалось. */
+  private highlightOf(publicId: string | null, image: HTMLImageElement): MapSymbolHighlight | null {
+    const key = publicId ?? image.src;
+    const cached = this.highlights.get(key);
+    if (cached !== undefined) return cached;
+
+    const mask = this.buildHighlight(image);
+    this.highlights.set(key, mask);
+    if (this.highlights.size > HOVER_HIGHLIGHT.limit) {
+      const oldest = this.highlights.keys().next();
+      if (!oldest.done) this.highlights.delete(oldest.value);
+    }
+
+    return mask;
+  }
+
+  /**
+   * Собирает маску: белый силуэт по альфе и голубое свечение его края.
+   *
+   * `source-in` оставляет только непрозрачные пиксели картинки, поэтому форма
+   * повторяет спрайт без чтения пикселей — кросс-доменная картинка маску не
+   * ломает. Тень того же силуэта даёт мягкий контур.
+   */
+  private buildHighlight(image: HTMLImageElement): MapSymbolHighlight | null {
+    const width = image.naturalWidth;
+    const height = image.naturalHeight;
+    if (width <= 0 || height <= 0 || typeof document === 'undefined') return null;
+
+    try {
+      const ratio = Math.min(1, HOVER_HIGHLIGHT.maxSide / Math.max(width, height));
+      const sourceWidth = Math.max(1, Math.round(width * ratio));
+      const sourceHeight = Math.max(1, Math.round(height * ratio));
+      const silhouette = document.createElement('canvas');
+      silhouette.width = sourceWidth;
+      silhouette.height = sourceHeight;
+      const shape = silhouette.getContext('2d');
+      if (shape === null) return null;
+      shape.drawImage(image, 0, 0, sourceWidth, sourceHeight);
+      shape.globalCompositeOperation = 'source-in';
+      shape.fillStyle = HOVER_HIGHLIGHT.tint;
+      shape.fillRect(0, 0, sourceWidth, sourceHeight);
+
+      const pad = Math.max(2, Math.round(Math.min(sourceWidth, sourceHeight) * HOVER_HIGHLIGHT.pad));
+      const canvas = document.createElement('canvas');
+      canvas.width = sourceWidth + pad * 2;
+      canvas.height = sourceHeight + pad * 2;
+      const context = canvas.getContext('2d');
+      if (context === null) return null;
+      context.shadowColor = HOVER_HIGHLIGHT.glow;
+      context.shadowBlur = pad * 1.6;
+      context.drawImage(silhouette, pad, pad);
+
+      return { canvas, pad, sourceWidth, sourceHeight };
+    } catch {
+      // Нет canvas или картинка недоступна: подсветки не будет, падения тоже.
+      return null;
+    }
   }
 }

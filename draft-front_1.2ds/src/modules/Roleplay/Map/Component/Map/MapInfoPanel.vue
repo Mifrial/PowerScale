@@ -10,6 +10,8 @@ const props = defineProps<{
   activeIndex: number | null;
   /** Открыт редактор: действие меняет черновик. */
   editing: boolean;
+  /** Просмотр: только место и его публичное описание, без правок. */
+  viewOnly?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -135,7 +137,7 @@ function makeCity(): void {
 </script>
 
 <template>
-  <v-card variant="outlined" class="map-info">
+  <v-card variant="outlined" class="map-info" :class="{ 'map-info--view': props.viewOnly }">
     <v-card-title class="d-flex align-center text-body-1">
       <span>{{ title }}</span>
       <v-spacer />
@@ -143,8 +145,13 @@ function makeCity(): void {
     </v-card-title>
     <v-card-text class="text-body-2">
       <template v-if="node">
-        <div class="mb-2">{{ node.shortInfo || 'Без короткой информации' }}</div>
-        <template v-if="props.map.canEdit">
+        <div v-if="node.shortInfo" class="mb-2">{{ node.shortInfo }}</div>
+        <template v-if="props.viewOnly">
+          <v-divider class="my-2" />
+          <div class="text-caption text-medium-emphasis">Публичное описание</div>
+          <div>{{ node.publicInfo || '—' }}</div>
+        </template>
+        <template v-else-if="props.map.canEdit">
           <v-divider class="my-2" />
           <div class="text-caption text-medium-emphasis">Раскрываемая информация</div>
           <div>{{ node.publicInfo || '—' }}</div>
@@ -152,7 +159,7 @@ function makeCity(): void {
           <div>{{ node.gmInfo || '—' }}</div>
         </template>
       </template>
-      <template v-else-if="area">
+      <template v-else-if="!props.viewOnly && area">
         <template v-if="linkedNode">
           <div class="mb-2">{{ linkedNode.shortInfo || 'Без короткой информации' }}</div>
           <template v-if="props.map.canEdit">
@@ -173,7 +180,7 @@ function makeCity(): void {
         <div>Скорость: {{ formatSpeed(area.speed) }}</div>
         <div class="text-caption text-medium-emphasis">Порядок: {{ areaPosition }}</div>
       </template>
-      <template v-else-if="line">
+      <template v-else-if="!props.viewOnly && line">
         <div class="d-flex align-center ga-2">
           <span class="map-info__swatch" :style="{ background: line.color }" />
           <span>{{ line.color }}</span>
@@ -239,12 +246,12 @@ function makeCity(): void {
         </v-btn>
         <div v-if="linkedMap.isArchived" class="text-caption text-medium-emphasis mt-1">Карта в архиве</div>
       </template>
-      <template v-else-if="hasMissingLink">
+      <template v-else-if="hasMissingLink && !props.viewOnly">
         <v-divider class="my-2" />
         <div class="text-caption text-warning">Связанная карта недоступна</div>
       </template>
     </v-card-text>
-    <v-card-actions v-if="props.map.canEdit" class="flex-wrap">
+    <v-card-actions v-if="props.map.canEdit && !props.viewOnly" class="flex-wrap">
       <template v-if="line">
         <v-btn
           size="small"
@@ -280,6 +287,14 @@ function makeCity(): void {
 <style scoped>
 .map-info {
   border-radius: 8px;
+}
+
+.map-info--view {
+  /* Просмотр: карточка лежит поверх карты, поэтому подложка полупрозрачная,
+     а рамка светлая — читается как подсказка, а не как окно редактора. */
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(38, 50, 56, 0.16);
+  backdrop-filter: blur(4px);
 }
 
 .map-info__swatch {

@@ -211,6 +211,8 @@ const settlementNode = computed(() => {
   return draft.value?.nodes.find((node) => node.id === nodeId) ?? null;
 });
 const settlementAssets = computed(() => mapSettlementService.settlementAssets(symbolState.items.value));
+/** Место, открытое кликом в просмотре: только узел, без технических объектов. */
+const viewPlace = computed(() => (mode.value === 'view' && selected.value?.kind === 'node' ? selected.value : null));
 
 async function onScatter(request: {
   areaId: number;
@@ -415,7 +417,22 @@ function onCanvasPointerUp(point: MapPoint): void {
 
     return;
   }
+  const moved = editor.isMoved.value;
   editor.onPointerUp(point);
+  if (mode.value === 'view' && !moved) selectPlaceAt(point);
+}
+
+/**
+ * Клик в просмотре открывает поселение-штамп или площадное место.
+ *
+ * Ленты, поверхности и пустое место остаются без технической карточки:
+ * редактор уже отфильтровал их в выборе места.
+ */
+function selectPlaceAt(point: MapPoint): void {
+  const symbol = symbolState.hitTest(point);
+  if (symbol === null) return;
+  const nodeId = symbol.nodeId;
+  selected.value = nodeId === null || nodeId === undefined ? null : { kind: 'node', id: nodeId };
 }
 
 function onResize(size: MapSize): void {
@@ -1124,6 +1141,8 @@ watch(mode, (value) => {
     pendingLineDefaults.value = null;
     symbolPointer.value = false;
     symbolState.cancel();
+    // Технический выбор редактора не должен открываться в просмотре.
+    selected.value = null;
   }
   if (value !== 'route') routeState.clear();
 });
@@ -1248,24 +1267,8 @@ onUnmounted(() => {
       </span>
     </div>
 
-    <MapSettlementInspector
-      v-if="mode === 'edit' && settlementSymbol && settlementNode"
-      :node="settlementNode"
-      :symbol="settlementSymbol"
-      :height="symbolState.selectedHeight.value"
-      :assets="settlementAssets"
-      :map-options="mapOptions"
-      :footprint-editing="symbolState.footprintEditing.value"
-      :submitting="saving"
-      @update="updateSettlement"
-      @remove="removeSettlement"
-      @begin-footprint="symbolState.beginFootprint"
-      @finish-footprint="symbolState.finishFootprint"
-      @cancel-footprint="symbolState.cancelFootprint"
-      @clear-footprint="symbolState.clearFootprint"
-    />
     <MapSymbolInspector
-      v-else-if="mode === 'edit' && symbolState.selected.value"
+      v-if="mode === 'edit' && symbolState.selected.value && !(settlementSymbol && settlementNode)"
       :symbol="symbolState.selected.value"
       :height="symbolState.selectedHeight.value"
       :footprint-editing="symbolState.footprintEditing.value"
@@ -1333,13 +1336,43 @@ onUnmounted(() => {
           :recognition-excluded="previewExcluded"
           :sprite-assets="spriteAssets"
           :clip-world="mode !== 'edit'"
+          :editing="editing"
+          :view-mode="mode === 'view'"
           @base-size="onBaseSize"
+        />
+        <MapInfoPanel
+          v-if="draft && viewPlace"
+          class="map-workbench__info"
+          :map="draft"
+          :selected="viewPlace"
+          :active-index="null"
+          :editing="false"
+          view-only
+          @close="selectHit(null)"
+          @open-linked-map="openLinkedMap"
         />
       </div>
 
-      <div class="map-workbench__panel">
+      <div v-if="mode !== 'view'" class="map-workbench__panel">
+        <MapSettlementInspector
+          v-if="mode === 'edit' && settlementSymbol && settlementNode"
+          :node="settlementNode"
+          :symbol="settlementSymbol"
+          :height="symbolState.selectedHeight.value"
+          :assets="settlementAssets"
+          :map-options="mapOptions"
+          :footprint-editing="symbolState.footprintEditing.value"
+          :submitting="saving"
+          @update="updateSettlement"
+          @remove="removeSettlement"
+          @deselect="symbolState.select(null)"
+          @begin-footprint="symbolState.beginFootprint"
+          @finish-footprint="symbolState.finishFootprint"
+          @cancel-footprint="symbolState.cancelFootprint"
+          @clear-footprint="symbolState.clearFootprint"
+        />
         <MapSymbolPanel
-          v-if="mode === 'edit' && draft && editor.tool.value === 'symbol'"
+          v-else-if="mode === 'edit' && draft && editor.tool.value === 'symbol'"
           :items="symbolState.items.value"
           :loading="symbolState.loading.value"
           :error="symbolState.error.value"
@@ -1546,8 +1579,19 @@ onUnmounted(() => {
 }
 
 .map-workbench__canvas {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.map-workbench__info {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  width: min(320px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
 }
 
 .map-workbench__panel {

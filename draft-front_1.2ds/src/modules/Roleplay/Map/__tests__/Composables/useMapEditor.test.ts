@@ -45,7 +45,26 @@ function detail(): MapDetail {
     ],
     areas: [],
     groups: [],
-    lines: [],
+    lines: [
+      {
+        id: 8,
+        variantId: 1,
+        color: '#4fc3f7',
+        speed: 1,
+        points: [
+          [100, 200],
+          [300, 200],
+        ],
+        widths: [10, 10],
+        handles: [],
+        segments: [],
+        colorBlend: 0,
+        decor: {},
+        label: 'Река',
+        isPresent: true,
+        sortOrder: 0,
+      },
+    ],
     symbols: [],
   };
 }
@@ -102,6 +121,24 @@ describe('useMapEditor: просмотр не двигает объекты', ()
     editor.onPointerUp([100, 100]);
 
     expect(selected.value).toEqual({ kind: 'node', id: 7 });
+  });
+
+  it('клик по ленте не открывает технический объект', () => {
+    const { editor, selected } = setup(false);
+
+    editor.onPointerDown([200, 200], { x: 200, y: 200 }, 0);
+    editor.onPointerUp([200, 200]);
+
+    expect(selected.value).toBeNull();
+  });
+
+  it('в редакторе та же лента выбирается', () => {
+    const { editor, selected } = setup(true);
+
+    editor.onPointerDown([200, 200], { x: 200, y: 200 }, 0);
+    editor.onPointerUp([200, 200]);
+
+    expect(selected.value).toEqual({ kind: 'line', id: 8 });
   });
 
   it('в редакторе тот же жест переносит узел', () => {

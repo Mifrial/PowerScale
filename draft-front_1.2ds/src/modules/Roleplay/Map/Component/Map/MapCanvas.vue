@@ -91,6 +91,10 @@ const props = defineProps<{
   spriteAssets: MapSpriteAsset[];
   /** Просмотр: всё, что вышло за мир, обрезается краем карты. */
   clipWorld: boolean;
+  /** Открыт редактор: технические ручки, рамки и черновики не рисуются вне его. */
+  editing: boolean;
+  /** Вкладка просмотра: точки узлов и кольца ссылок — техничка, их нет. */
+  viewMode: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -107,6 +111,17 @@ const wrapper = ref<HTMLDivElement | null>(null);
 const canvas = ref<HTMLCanvasElement | null>(null);
 const baseImage = ref<HTMLImageElement | null>(null);
 const hoverPoint = ref<MapPoint | null>(null);
+/** Узел под курсором в просмотре: подсвечиваем только то, у чего есть описание. */
+const hoveredNodeId = ref<number | null>(null);
+let hoverHitPoint: MapPoint | null = null;
+let hoverHitMap: MapDetail | null = null;
+let hoverHitVariant: MapVariant | null = null;
+let hoverHitRevision = -1;
+let hoverHitScale = 0;
+/** Штампы-поселения по ревизии: фильтр не перебирает все штампы на каждом кадре. */
+let hoverSymbolsMap: MapDetail | null = null;
+let hoverSymbolsRevision = -1;
+let hoverSymbolsCache: MapSymbol[] = [];
 let resizeObserver: ResizeObserver | null = null;
 let frame = 0;
 let flowFrame = 0;
@@ -144,6 +159,7 @@ let viewOverride: MapViewport | null = null;
 let sizeOverride: MapSize | null = null;
 const view = (): MapViewport => viewOverride ?? props.viewport;
 const viewSize = (): MapSize => sizeOverride ?? lastSize;
+const canvasCursor = computed(() => (props.viewMode && hoveredNodeId.value !== null ? 'pointer' : props.cursor));
 /** Запас мира вокруг кэша: даже край карты не открывает беж. */
 const WORLD_CACHE_MARGIN = 160;
 /** Индекс областей по id: без него каждый контур искал себя в списке заново. */
@@ -459,6 +475,121 @@ function settlementAt(point: MapPoint): { symbol: MapSymbol; width: number } | n
   return { symbol: best, width: mapSymbolSizeOf(best.assetMeta) * (best.scale / 100) };
 }
 
+/** У узла есть что показать в просмотре, кроме имени. */
+function nodeHasInfo(node: MapNode): boolean {
+  return node.shortInfo.trim() !== '' || (node.publicInfo ?? '').trim() !== '' || node.linkedMap !== null;
+}
+
+/** Штампы связанных поселений: фильтр по узлам кэшируется на ревизию карты. */
+function hoverSymbols(): MapSymbol[] {
+  const map = rawMap();
+  if (map === null) return [];
+  if (map === hoverSymbolsMap && hoverSymbolsRevision === props.revision) return hoverSymbolsCache;
+
+  const byNode = new Map<number, MapSymbol>();
+  for (const symbol of map.symbols ?? []) {
+    if (symbol.nodeId === null || symbol.nodeId === undefined) continue;
+    byNode.set(symbol.nodeId, symbol);
+  }
+  hoverSymbolsCache = map.nodes.filter(nodeHasInfo).flatMap((node) => {
+    const symbol = byNode.get(node.id);
+
+    return symbol === undefined ? [] : [symbol];
+  });
+  hoverSymbolsMap = map;
+  hoverSymbolsRevision = props.revision;
+
+  return hoverSymbolsCache;
+}
+
+/** Штамп поселения, на который наведён курсор в просмотре. */
+function hoveredStamp(): MapSymbol | null {
+  const id = hoveredNodeId.value;
+  if (id === null || !props.viewMode) return null;
+
+  return hoverSymbols().find((symbol) => symbol.nodeId === id) ?? null;
+}
+
+/** Узел под курсором: штамп-поселение, площадное место или точка. */
+function hoveredNodeAt(point: MapPoint, map: MapDetail, scale: number): number | null {
+  const symbol = mapSymbolPainter.hitTest(hoverSymbols(), point);
+  if (symbol !== null) return symbol.nodeId ?? null;
+
+  for (const { node, geometry } of placeEntries()) {
+    if (!nodeHasInfo(node)) continue;
+    if (point[0] < geometry.minX || point[0] > geometry.maxX) continue;
+    if (point[1] < geometry.minY || point[1] > geometry.maxY) continue;
+    if (mapGeometryService.pointInPolygon(point, geometry.path)) return node.id;
+  }
+
+  // Точка без пятна: попадание по экранному радиусу знака.
+  const points = placements();
+  const linked = areaNodeIds();
+  const tolerance = MAP_CANVAS_CONFIG.nodeHitRadius / (scale || 1);
+  for (const node of map.nodes) {
+    if (!nodeHasInfo(node) || linked.has(node.id)) continue;
+    const nodePoint = points[node.id];
+    if (!nodePoint) continue;
+    if (Math.hypot(point[0] - nodePoint[0], point[1] - nodePoint[1]) <= tolerance) return node.id;
+  }
+
+  return null;
+}
+
+function resetHoverHit(): void {
+  hoverHitPoint = null;
+  hoverHitMap = null;
+  hoverHitVariant = null;
+  hoverHitRevision = -1;
+  hoverHitScale = 0;
+}
+
+function clearHoverTarget(): void {
+  if (hoveredNodeId.value !== null) hoveredNodeId.value = null;
+  resetHoverHit();
+}
+
+/**
+ * Пересчитывает узел под курсором не чаще раза на изменение точки и вида.
+ *
+ * Подсветка живёт в динамическом слое: статичная сцена не пересобирается,
+ * а hit-test фильтруется до поселений и мест с описанием.
+ */
+function updateHoverTarget(): void {
+  if (!props.viewMode) {
+    clearHoverTarget();
+
+    return;
+  }
+  const point = hoverPoint.value;
+  const map = rawMap();
+  const variant = rawVariant();
+  if (point === null || map === null || variant === null) {
+    clearHoverTarget();
+
+    return;
+  }
+  const scale = props.viewport.scale || 1;
+  if (
+    hoverHitPoint !== null &&
+    hoverHitPoint[0] === point[0] &&
+    hoverHitPoint[1] === point[1] &&
+    hoverHitMap === map &&
+    hoverHitVariant === variant &&
+    hoverHitRevision === props.revision &&
+    hoverHitScale === scale
+  ) {
+    return;
+  }
+  hoverHitPoint = [point[0], point[1]];
+  hoverHitMap = map;
+  hoverHitVariant = variant;
+  hoverHitRevision = props.revision;
+  hoverHitScale = scale;
+  const nodeId = hoveredNodeAt(point, map, scale);
+  if (hoveredNodeId.value !== nodeId) hoveredNodeId.value = nodeId;
+}
+
 interface WorldRect {
   minX: number;
   minY: number;
@@ -578,6 +709,7 @@ function draw(timestamp = performance.now()): void {
   if (width === 0 || height === 0) return;
   const dpr = window.devicePixelRatio || 1;
 
+  updateHoverTarget();
   ensureStaticLayer(width, height, dpr);
   labelCanvas = ensureLayer(labelCanvas, width, height, dpr);
   const sizeKept = staticSize.width === width && staticSize.height === height;
@@ -633,6 +765,7 @@ function draw(timestamp = performance.now()): void {
   drawSymbolSelection(context);
   drawFootprintDraft(context);
   drawLiveSymbol(context);
+  drawHoverOverlay(context);
   drawMarquee(context);
   drawRecognition(context);
   context.restore();
@@ -1680,6 +1813,7 @@ function drawFlow(context: CanvasRenderingContext2D): void {
 
 /** Подсветка выбранного элемента поверх статичного слоя. */
 function drawSelection(context: CanvasRenderingContext2D): void {
+  if (!props.editing) return;
   const scale = props.viewport.scale || 1;
   if (props.selectedIds.length > 0) {
     const batch = new Path2D();
@@ -1732,6 +1866,7 @@ function drawSelection(context: CanvasRenderingContext2D): void {
 
 /** Обводка выбранного штампа и его непроходимого контура. */
 function drawSymbolSelection(context: CanvasRenderingContext2D): void {
+  if (!props.editing) return;
   const id = props.selectedSymbolId;
   if (id === null) return;
   const symbol = rawMap()?.symbols.find((candidate) => candidate.id === id);
@@ -1743,7 +1878,7 @@ function drawSymbolSelection(context: CanvasRenderingContext2D): void {
 
 /** Черновик контура штампа: точки ещё не записаны. */
 function drawFootprintDraft(context: CanvasRenderingContext2D): void {
-  if (!props.footprintEditing) return;
+  if (!props.editing || !props.footprintEditing) return;
   const point = props.footprintPreview;
   if (point.length === 0) return;
   const lineWidth = 1.5 / (props.viewport.scale || 1);
@@ -1774,8 +1909,16 @@ function drawLiveSymbol(context: CanvasRenderingContext2D): void {
   mapSymbolPainter.paintOne(context, symbol, () => scheduleDraw());
 }
 
+/** Подсветка наведения в просмотре: силуэт штампа поверх статичной сцены. */
+function drawHoverOverlay(context: CanvasRenderingContext2D): void {
+  const symbol = hoveredStamp();
+  if (symbol === null) return;
+  mapSymbolPainter.paintHover(context, symbol, () => scheduleDraw());
+}
+
 /** Рамка массового выделения. */
 function drawMarquee(context: CanvasRenderingContext2D): void {
+  if (!props.editing) return;
   const marquee = props.marquee;
   if (!marquee) return;
   const scale = props.viewport.scale || 1;
@@ -1977,7 +2120,7 @@ function drawNodes(context: CanvasRenderingContext2D): void {
     if (!point) continue;
     if (linked.has(node.id)) continue;
     const screen = toScreen(point);
-    const isSelected = props.selected?.kind === 'node' && props.selected.id === node.id;
+    const isSelected = props.editing && props.selected?.kind === 'node' && props.selected.id === node.id;
     const hasLink = node.linkedMap !== null;
     const placement = node.placements.find((candidate) => candidate.variantId === variant.id && candidate.isPresent);
     const label = placement?.labelOverride || node.name;
@@ -1992,18 +2135,26 @@ function drawNodes(context: CanvasRenderingContext2D): void {
     // Штамп уже изображает поселение: иконку не рисуем, подпись ставим от
     // основания штампа, а не от точки узла — вручную штамп может быть сдвинут.
     if (settlement) {
-      if (label) {
-        const anchor = toScreen([settlement.symbol.x, settlement.symbol.y]);
-        drawPlaceLabel(context, anchor, settlement.width * (props.viewport.scale || 1), label, 12, hasLink);
-      }
+      const anchor = toScreen([settlement.symbol.x, settlement.symbol.y]);
+      const width = settlement.width * (props.viewport.scale || 1);
+      if (label) drawPlaceLabel(context, anchor, width, label, 12, hasLink);
 
       continue;
     }
     const glyph = mapNodeIconService.getGlyph(node.icon);
+    // В просмотре маркер узла — техничка: остаётся только значок места,
+    // если он задан картой.
     if (glyph) {
-      drawNodeIcon(context, screen, glyph, isSelected, hasLink);
-    } else {
+      drawNodeIcon(context, screen, glyph, isSelected, !props.viewMode && hasLink);
+    } else if (!props.viewMode) {
       drawNodeDot(context, screen, isSelected, hasLink);
+    }
+    if (node.id === hoveredNodeId.value) {
+      drawNodeHover(
+        context,
+        screen,
+        glyph === null ? MAP_CANVAS_CONFIG.nodeRadius * 2.4 : MAP_CANVAS_CONFIG.nodeIconSize * 0.75,
+      );
     }
     if (label) {
       const offset = glyph ? MAP_CANVAS_CONFIG.nodeIconSize / 2 + 3 : MAP_CANVAS_CONFIG.nodeRadius + 4;
@@ -2065,11 +2216,12 @@ function drawPlaces(context: CanvasRenderingContext2D, dpr: number): void {
           dpr,
           lod: placeLodOf(worldExtent * scale) === 'silhouette' ? 'silhouette' : 'full',
         });
-        if (props.selected?.kind === 'area' && props.selected.id === area.id) {
+        if (props.editing && props.selected?.kind === 'area' && props.selected.id === area.id) {
           drawPlaceSelection(context, center, symbolWidth);
         }
       }
     }
+    if (settlement === null && node.id === hoveredNodeId.value) drawAreaHover(context, geometry.path);
     if (label !== '') {
       drawPlaceLabel(context, labelCenter, symbolWidth, label, info.labelSize, linked);
     }
@@ -2137,6 +2289,43 @@ function drawPlaceSelection(context: CanvasRenderingContext2D, center: CanvasPoi
   context.restore();
 }
 
+/**
+ * Наведение на площадное место: подсвечивается его собственная форма.
+ *
+ * Контур берётся из уже посчитанной геометрии, поэтому подсветка совпадает с
+ * пятном на карте даже у сложных озёр и городских границ.
+ */
+function drawAreaHover(context: CanvasRenderingContext2D, path: MapPoint[]): void {
+  if (path.length < 3) return;
+  context.save();
+  context.beginPath();
+  path.forEach((point, index) => {
+    const screen = toScreen(point);
+    if (index === 0) context.moveTo(screen.x, screen.y);
+    else context.lineTo(screen.x, screen.y);
+  });
+  context.closePath();
+  context.fillStyle = 'rgba(255, 255, 255, 0.18)';
+  context.fill();
+  context.lineWidth = 1.5;
+  context.strokeStyle = 'rgba(30, 136, 229, 0.62)';
+  context.stroke();
+  context.restore();
+}
+
+/** Наведение на точечное место: мягкий ореол вокруг знака. */
+function drawNodeHover(context: CanvasRenderingContext2D, center: CanvasPoint, radius: number): void {
+  context.save();
+  context.beginPath();
+  context.arc(center.x, center.y, radius, 0, Math.PI * 2);
+  context.fillStyle = 'rgba(255, 255, 255, 0.2)';
+  context.fill();
+  context.lineWidth = 1.5;
+  context.strokeStyle = 'rgba(30, 136, 229, 0.62)';
+  context.stroke();
+  context.restore();
+}
+
 /** Обычный маркер узла; ссылка на другую карту добавляет акцентное кольцо. */
 function drawNodeDot(
   context: CanvasRenderingContext2D,
@@ -2193,7 +2382,7 @@ function drawLinkRing(context: CanvasRenderingContext2D, point: CanvasPoint, rad
 }
 
 function drawEditorHandles(context: CanvasRenderingContext2D): void {
-  if (rawMap()?.canEdit !== true) return;
+  if (!props.editing || rawMap()?.canEdit !== true) return;
   const area = selectedArea();
   if (area) {
     const target = props.selectedTarget;
@@ -2369,6 +2558,7 @@ function drawWidthHandle(context: CanvasRenderingContext2D, base: MapPoint, targ
 }
 
 function drawDraft(context: CanvasRenderingContext2D): void {
+  if (!props.editing) return;
   drawPolylineDraft(context, props.draftArea, true);
   drawPolylineDraft(context, props.draftLine, false);
   drawRectDraft(context);
@@ -2528,6 +2718,12 @@ function onPointerMove(event: PointerEvent): void {
   const point = toWorld(screen);
   hoverPoint.value = point;
   emit('pointer-move', point, screen, event.altKey, event.shiftKey);
+  scheduleDraw();
+}
+
+function onPointerLeave(): void {
+  if (props.viewMode) hoverPoint.value = null;
+  clearHoverTarget();
   scheduleDraw();
 }
 
@@ -2700,7 +2896,7 @@ onUnmounted(unmount);
 </script>
 
 <template>
-  <div ref="wrapper" class="map-canvas" :style="{ cursor: props.cursor }">
+  <div ref="wrapper" class="map-canvas" :style="{ cursor: canvasCursor }">
     <canvas
       ref="canvas"
       class="map-canvas__surface"
@@ -2708,6 +2904,7 @@ onUnmounted(unmount);
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
+      @pointerleave="onPointerLeave"
       @dblclick="onDoubleClick"
       @wheel="onWheel"
       @contextmenu.prevent

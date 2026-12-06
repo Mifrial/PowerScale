@@ -372,6 +372,24 @@ export function useMapEditor(params: {
     return hitListAt(point)[0] ?? null;
   }
 
+  /**
+   * Попадание в место для просмотра: узел или площадное место.
+   *
+   * Ленты и поверхности — материал редактора: в просмотре по ним нельзя
+   * открыть техническую карточку.
+   */
+  function placeHitAt(point: MapPoint): MapHit | null {
+    const hit = hitAt(point);
+    if (hit === null) return null;
+    if (hit.kind === 'node') return hit;
+    if (hit.kind === 'line') return null;
+    const area = params.map.value?.areas.find((candidate) => candidate.id === hit.id);
+    const nodeId = area?.nodeId;
+    if (nodeId === null || nodeId === undefined) return null;
+
+    return { kind: 'node', id: nodeId };
+  }
+
   /** Все попадания под точкой сверху вниз: для Alt+клика. */
   function hitListAt(point: MapPoint): MapHit[] {
     const tolerance = MAP_CANVAS_CONFIG.nodeHitRadius / viewport.value.scale;
@@ -607,7 +625,7 @@ export function useMapEditor(params: {
     }
 
     if (tool.value === 'view') {
-      if (alt) {
+      if (alt && params.editing.value) {
         const cycled = cycleHit(point);
         if (cycled !== null) {
           params.selected.value = cycled;
@@ -1123,7 +1141,13 @@ export function useMapEditor(params: {
     if (tool.value === 'view') {
       // В просмотре запас за краем не часть карты: клик по бежевому полю
       // не должен выбирать невидимую область, ушедшую за границу.
-      params.selected.value = params.editing.value || insideWorld(point) ? hit : null;
+      if (!params.editing.value) {
+        params.selected.value = insideWorld(point) ? placeHitAt(point) : null;
+        activeTarget.value = null;
+
+        return;
+      }
+      params.selected.value = hit;
       activeTarget.value = null;
 
       return;
