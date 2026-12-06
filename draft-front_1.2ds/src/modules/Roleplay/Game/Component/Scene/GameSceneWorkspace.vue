@@ -69,6 +69,10 @@ const exposed: GameSceneWorkspaceHandle = {
   reload: () => play.reload(),
   openParticipants,
   followTurn: (key) => play.followTurn(key),
+  focusTurn: (key) => play.focusTurn(key),
+  get loaded() {
+    return play.loaded;
+  },
   selectPieceForControl: (pieceId) => play.selectPieceForControl(pieceId),
   canTurnPiece: (pieceId) => play.canTurnPiece(pieceId),
   beginTurn: (pieceId) => play.beginTurn(pieceId),

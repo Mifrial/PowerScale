@@ -8,6 +8,7 @@ import ConcentrationTokenAskDialog from '@/modules/Roleplay/Game/Component/Conce
 import { useConcentrationTokenAsk } from '@/modules/Roleplay/Game/Composables/useConcentrationTokenAsk';
 import { CONCENTRATION_TOKEN_ASK_INJECT_KEY } from '@/modules/Roleplay/Game/Constant/CONCENTRATION_TOKEN_ASK_INJECT_KEY';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
+import type { GameActiveTurn } from '@/modules/Roleplay/Game/Dto/GameActiveTurn';
 import type { GameCombatPanelModel } from '@/modules/Roleplay/Game/Dto/CombatPanel/GameCombatPanelModel';
 import type { GameCombatPanelActions } from '@/modules/Roleplay/Game/Dto/CombatPanel/GameCombatPanelActions';
 
@@ -33,6 +34,7 @@ interface InitiativeTrackHandle {
   isBattleActive: () => boolean;
   activeScaleKeys: () => CombatEntityKey[];
   metricsOf: (key: CombatEntityKey) => { exhaustion: number | null; maim: number | null };
+  activeTurn: () => GameActiveTurn | null;
 }
 
 const initiativeTrack = ref<InitiativeTrackHandle | null>(null);
@@ -47,6 +49,7 @@ defineExpose({
   isBattleActive: () => initiativeTrack.value?.isBattleActive() ?? false,
   activeScaleKeys: () => initiativeTrack.value?.activeScaleKeys() ?? [],
   combatMetrics: (key: CombatEntityKey) => initiativeTrack.value?.metricsOf(key) ?? { exhaustion: null, maim: null },
+  activeTurn: () => initiativeTrack.value?.activeTurn() ?? null,
 });
 
 const tokenAsk = useConcentrationTokenAsk();

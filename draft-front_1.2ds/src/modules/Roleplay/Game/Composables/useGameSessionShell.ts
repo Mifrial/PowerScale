@@ -18,9 +18,11 @@ import type {
   GameSceneActorMenuItem,
 } from '@/modules/Roleplay/Game/Service/GameSceneActorMenuService';
 import { checkLaunchService } from '@/modules/Roleplay/Rule/init';
+import { GameTurnFocusGuard } from '@/modules/Roleplay/Game/Service/GameTurnFocusGuard';
 import { GameApiError } from '@/modules/Roleplay/Game/Service/GameApiError';
 import { gameSceneErrorMessage } from '@/modules/Roleplay/Game/Service/GameSceneErrorMessages';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
+import type { GameActiveTurn } from '@/modules/Roleplay/Game/Dto/GameActiveTurn';
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
 import type { GameSceneActorSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneActorSummary';
 import type { GameSceneBattleRosterBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneBattleRosterBridge';
@@ -45,6 +47,8 @@ export interface GameCombatPanelHandle {
   activeScaleKeys: () => CombatEntityKey[];
   /** Истощение и увечья участника: для плашки хода. */
   combatMetrics: (key: CombatEntityKey) => { exhaustion: number | null; maim: number | null };
+  /** Текущий ход шкалы: автофокус сцены при входе и перезагрузке. */
+  activeTurn: () => GameActiveTurn | null;
 }
 
 /** Открытое меню действий по фигуре: цель, действующее лицо и готовые пункты. */
@@ -124,6 +128,51 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
 
     return combatPanel.value?.combatMetrics(key) ?? { exhaustion: null, maim: null };
   });
+
+  /**
+   * Текущий ход из шкалы.
+   *
+   * Панель появляется позже первого рендера, поэтому computed пересчитается,
+   * когда template ref получит экземпляр.
+   */
+  const activeTurn = computed<GameActiveTurn | null>(() => combatPanel.value?.activeTurn() ?? null);
+
+  const turnFocusGuard = new GameTurnFocusGuard();
+  /** Последняя обработанная подпись фокуса: живёт в оболочке, сервис stateless. */
+  let lastFocusSignature: string | null = null;
+  /** Область сцены, которой принадлежит подпись: после remount фокус повторяется. */
+  let focusedWorkspace: GameSceneWorkspaceHandle | null = null;
+
+  /**
+   * Автофокус хода: показать этаж, крышу и камеру на ходящем.
+   *
+   * Одна попытка на ход и сцену. До загрузки сцены подпись не запоминается:
+   * фокус ждёт `loaded`. Ручной выбор фигуры подпись не меняет, поэтому камера
+   * сама не возвращается к ходящему.
+   */
+  watch(
+    [
+      activeTurn,
+      () => sceneWorkspace.value,
+      () => sceneWorkspace.value?.sceneId ?? null,
+      () => sceneWorkspace.value?.loaded === true,
+    ],
+    ([turn, workspace, workspaceSceneId, isLoaded]) => {
+      // Область перемонтировали: прежняя подпись больше не действует.
+      if (workspace !== focusedWorkspace) {
+        focusedWorkspace = workspace;
+        lastFocusSignature = null;
+      }
+      if (turn === null || workspace === null || !isLoaded) return;
+      const signature = turnFocusGuard.focusSignature(turn, gameId.value, workspaceSceneId);
+      if (!turnFocusGuard.isNew(lastFocusSignature, signature)) return;
+      workspace.focusTurn(turn.key);
+      // Подпись — после попытки и независимо от результата: неразмещённую
+      // фигуру не догоняем на каждом обновлении списка.
+      lastFocusSignature = signature;
+    },
+    { immediate: true },
+  );
   const actorMenu = ref<GameSceneActorMenuState | null>(null);
   /** Защита от гонки: меню открывает последний клик, а не самый медленный запрос листа. */
   let actorMenuSequence = 0;
@@ -447,13 +496,13 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
   /**
    * Ход перешёл к другому участнику.
    *
-   * Чат переключает говорящего, сцена показывает фигуру ходящего: его этаж,
-   * крышу и место в кадре.
+   * Чат переключает говорящего; показ камеры — задача guard'а автофокуса:
+   * иначе при входе в бой камера дёргалась бы дважды, а при догрузке фигур
+   * не дёргалась бы вовсе.
    */
   function onTurn(participantId: string | null): void {
     turnKey.value = (participantId as CombatEntityKey | null) ?? null;
     chat.onTurn(participantId);
-    sceneWorkspace.value?.followTurn(participantId as CombatEntityKey | null);
   }
 
   function onSceneChangeRequest(request: GameSceneChangeRequest): void {

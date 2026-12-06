@@ -12,6 +12,7 @@ import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
 import type { GameRuntimeEntityProjection } from '@/modules/Roleplay/Game/Dto/GameRuntimeEntityProjection';
 import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
 import type { GameInitiative, GameInitiativeParticipant } from '@/modules/Roleplay/Game/Dto/GameInitiative';
+import type { GameActiveTurn } from '@/modules/Roleplay/Game/Dto/GameActiveTurn';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import { magicPathSpecService } from '@/modules/Roleplay/Rule/init';
 import type { Mechanic } from '@/modules/Roleplay/Mechanic/Dto/Mechanic';
@@ -258,6 +259,28 @@ function metricsOf(key: CombatEntityKey): { exhaustion: number | null; maim: num
   };
 }
 
+/**
+ * Текущий ход: ключ участника, бой, раунд и индекс.
+ *
+ * Обычная функция, а не computed: `defineExpose` исполняется выше объявления
+ * `activeParticipantKey`, и ссылка на нижний computed дала бы TDZ-ошибку.
+ * Тело читает реактивные значения в момент вызова, поэтому оболочка получает
+ * живой ход.
+ */
+function activeTurn(): GameActiveTurn | null {
+  const scale = initiative.value;
+  if (scale === null || !scale.active || scale.activeIndex === null) return null;
+  const participant = scale.participants[scale.activeIndex];
+  if (participant === undefined) return null;
+
+  return {
+    key: participant.id as CombatEntityKey,
+    battleId: gamePhpBattleContext.battleId,
+    round: scale.round,
+    activeIndex: scale.activeIndex,
+  };
+}
+
 defineExpose({
   openDialog,
   openJoinDialog,
@@ -266,6 +289,7 @@ defineExpose({
   isBattleActive,
   activeScaleKeys,
   metricsOf,
+  activeTurn,
 });
 
 const waitDialogOpen = ref(false);
@@ -1325,8 +1349,9 @@ watch(
 );
 
 // Текущий ход: эмит для авто-переключения селектора «от лица кого» у владельца хода.
+// Раунд в источнике — смена раунда при том же индексе тоже новый ход.
 watch(
-  () => initiative.value?.activeIndex,
+  () => [initiative.value?.activeIndex, initiative.value?.round] as const,
   () => emit('turn', activeParticipant.value?.id ?? null),
   { immediate: true },
 );

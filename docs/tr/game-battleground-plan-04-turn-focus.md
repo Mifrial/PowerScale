@@ -1,11 +1,30 @@
 # План: автофокус текущего участника при входе и перезагрузке
 
-**Статус:** ~ПЛАН~, 2026-12-06
+**Статус:** ~СДЕЛАНО~, 2026-12-06 — автофокус, `focusTurn` и guard в коде; unit-тесты
+зелёные, ручная проверка сценариев — за пользователем.
 **Реализация:** ~VUE~, ~МОК~
 **Опираться на:** ~VUE~, ~PHP~ (контракт `battle.order` / `activeIndex`)
 
 Роудмап — [`battleground-roadmap.md`](battleground-roadmap.md), шаг B1.
 Канон сцены и боя — [`battleground-system.md`](battleground-system.md).
+
+## Что вошло
+
+- `GameActiveTurn` (`Dto/GameActiveTurn.ts`) — ключ хода, `battleId`, `round`,
+  `activeIndex`.
+- `InitiativeTrack.activeTurn()` — hoisted-функция, отдаётся через
+  `defineExpose`; watch `turn` слушает `[activeIndex, round]`.
+- `GameCombatPanelHandle.activeTurn` — панель пробрасывает метод шкалы.
+- `useGameScenePlay`: `loaded` (сверка `state.sceneId` с заказанной сценой) и
+  `focusTurn(key): boolean` — камера/этаж/крыша для любого размещённого
+  видимого участника, управление — только при `canMove`; `followTurn`
+  осталась совместимой обёрткой.
+- `GameTurnFocusGuard` — статeless-сервис подписей `turn`/`focus`;
+  последняя подпись живёт в оболочке.
+- `useGameSessionShell`: computed `activeTurn` и watcher автофокуса; `onTurn`
+  больше не зовёт `followTurn` и отвечает только за `turnKey` и чат.
+- Тесты: `__tests__/Service/gameTurnFocusGuard.test.ts`,
+  `__tests__/Composables/gameSceneTurnFocus.test.ts`.
 
 ## Проблема
 
@@ -55,7 +74,7 @@
 ### `GameActiveTurn`
 
 Новый DTO, например
-`draft-front_1.2ds/src/modules/Roleplay/Game/Dto/Combat/GameActiveTurn.ts`:
+`draft-front_1.2ds/src/modules/Roleplay/Game/Dto/GameActiveTurn.ts`:
 
 ```ts
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
@@ -202,7 +221,7 @@ isNew(previous: string | null, current: string | null): boolean;
 
 ## Файлы
 
-- `draft-front_1.2ds/src/modules/Roleplay/Game/Dto/Combat/GameActiveTurn.ts` — новый.
+- `draft-front_1.2ds/src/modules/Roleplay/Game/Dto/GameActiveTurn.ts` — новый.
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Component/InitiativeTrack.vue`.
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Component/Detail/GameCombatPanel.vue`.
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Composables/useGameSessionShell.ts`.
@@ -211,7 +230,7 @@ isNew(previous: string | null, current: string | null): boolean;
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Dto/Scene/GameSceneWorkspaceHandle.ts`.
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Service/GameTurnFocusGuard.ts` — новый.
 - тесты: `__tests__/Service/gameTurnFocusGuard.test.ts`,
-  `__tests__/Service/gameSceneTurnFocus.test.ts`,
+  `__tests__/Composables/gameSceneTurnFocus.test.ts`,
   `__tests__/Mock/mockGameInitiative.test.ts` (при необходимости).
 
 ## Этапы
@@ -280,7 +299,7 @@ isNew(previous: string | null, current: string | null): boolean;
 ## Тесты и проверка
 
 - `npx vitest run draft-front_1.2ds/src/modules/Roleplay/Game/__tests__/Service/gameTurnFocusGuard.test.ts`
-- `npx vitest run draft-front_1.2ds/src/modules/Roleplay/Game/__tests__/Service/gameSceneTurnFocus.test.ts`
+- `npx vitest run draft-front_1.2ds/src/modules/Roleplay/Game/__tests__/Composables/gameSceneTurnFocus.test.ts`
 - при изменении моков — `npx vitest run .../__tests__/Mock/mockGameInitiative.test.ts`
 - ручная проверка:
   1. бой на сцене, перезагрузка;

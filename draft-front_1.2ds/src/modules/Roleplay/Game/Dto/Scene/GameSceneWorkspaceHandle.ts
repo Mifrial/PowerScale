@@ -20,6 +20,10 @@ export interface GameSceneWorkspaceHandle {
   openViewSettings: () => void;
   /** Показать ходящего: его этаж, крышу и место в кадре; масштаб не меняет. */
   followTurn: (key: CombatEntityKey | null) => void;
+  /** Показать ходящего и, если сервер разрешает, выдать управление. */
+  focusTurn: (key: CombatEntityKey | null) => boolean;
+  /** Сцена и фигуры реально загружены: можно фокусировать ход. */
+  readonly loaded: boolean;
   /** Выбрать фигуру для управления, если сервер разрешает ей движение. */
   selectPieceForControl: (pieceId: number) => void;
   /** Можно ли повернуть фигуру на месте: есть карточка и нет маршрута. */

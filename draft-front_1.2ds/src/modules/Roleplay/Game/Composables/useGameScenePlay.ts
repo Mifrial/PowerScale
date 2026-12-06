@@ -73,6 +73,16 @@ export function useGameScenePlay(
   const pieces = computed(() => Object.values(store.pieces));
   const loading = computed(() => store.loading);
   const loadError = computed(() => store.error);
+  /**
+   * Сцена и фигуры реально загружены.
+   *
+   * Сверяем `state.sceneId` с заказанной сценой: `loading = false` на старой
+   * сцене не должен считаться загрузкой новой. Пустой список фигур — валидный
+   * случай, поэтому `pieces.length` здесь не участвует.
+   */
+  const loaded = computed(
+    () => !store.loading && state.value !== null && geometry.value !== null && state.value.sceneId === props.sceneId,
+  );
 
   const canEdit = computed(() => stateService.canEdit(state.value));
   const canEditGeometry = computed(() => stateService.canEditGeometry(state.value));
@@ -764,25 +774,24 @@ export function useGameScenePlay(
   }
 
   /**
-   * Камера следует за ходящим.
+   * Показать участника хода: этаж, крышу и камеру.
    *
-   * Показывает этаж фигуры, крышу — только если фигура стоит на ней, и
-   * центрирует её, когда она вне кадра. Масштаб не меняет. Неуправляемую
-   * фигуру экран не показывает и не выбирает: игрок не должен попасть в чужой
-   * ход, даже если сервер прислал его ключ.
+   * Управление выдаётся только управляемой фигуре: игрок не должен попасть в
+   * чужой ход, даже если сервер прислал его ключ. Неразмещённую, скрытую от
+   * игрока фигуру и фигуру без поля не показываем.
+   *
+   * @returns TRUE, если камера/этаж/крыша применены (даже без управления).
    */
-  function followTurn(key: CombatEntityKey | null): void {
-    if (key === null) return;
+  function focusTurn(key: CombatEntityKey | null): boolean {
+    if (key === null) return false;
     const piece = pieces.value.find((item) => rosterService.combatKeys([item])[0] === key);
-    if (piece === undefined || !piece.isPlaced) return;
+    if (piece === undefined || !piece.isPlaced || piece.boardId === null) return false;
     // Скрытую от игроков фигуру камера не выдаёт.
-    if (!canEdit.value && piece.isHidden) return;
-    if (!piece.canMove) return;
-    if (piece.boardId !== null && piece.boardId !== activeBoardId.value) {
+    if (!canEdit.value && piece.isHidden) return false;
+    if (piece.boardId !== activeBoardId.value) {
       activeBoardId.value = piece.boardId;
     }
-    const boardId = piece.boardId ?? activeBoardId.value;
-    if (boardId === null) return;
+    const boardId = piece.boardId;
     const point: ScenePoint = [piece.x, piece.y];
     // Кровлю показываем только для того, кто стоит на ней: фигура на нижнем
     // этаже под крышей иначе скрылась бы за ней.
@@ -794,7 +803,14 @@ export function useGameScenePlay(
       geometry.value?.resolution ?? 64,
     );
     void nextTick(() => canvas.value?.reveal(boardId, point));
-    selectPieceForControl(piece.id);
+    if (piece.canMove) selectPieceForControl(piece.id);
+
+    return true;
+  }
+
+  /** Совместимая обёртка: старые вызовы показывают ход без возврата результата. */
+  function followTurn(key: CombatEntityKey | null): void {
+    focusTurn(key);
   }
 
   /**
@@ -1639,6 +1655,7 @@ export function useGameScenePlay(
     geometry,
     state,
     loading,
+    loaded,
     loadError,
     canEdit,
     canEditGeometry,
@@ -1734,6 +1751,7 @@ export function useGameScenePlay(
     confirmPhase,
     makeCurrent,
     setActionMode,
+    focusTurn,
     followTurn,
     selectPieceForControl,
     describeActor,

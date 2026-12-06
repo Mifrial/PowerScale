@@ -52,6 +52,8 @@ function workspace(overrides: Partial<GameSceneWorkspaceHandle> = {}): GameScene
     openParticipants: vi.fn(),
     openViewSettings: vi.fn(),
     followTurn: vi.fn(),
+    focusTurn: vi.fn().mockReturnValue(false),
+    loaded: true,
     selectPieceForControl: vi.fn(),
     canTurnPiece: vi.fn().mockReturnValue(false),
     beginTurn: vi.fn(),
