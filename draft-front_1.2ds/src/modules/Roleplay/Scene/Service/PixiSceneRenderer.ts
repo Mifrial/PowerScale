@@ -9,6 +9,7 @@ import {
   Sprite,
   Text,
   Texture,
+  UPDATE_PRIORITY,
 } from 'pixi.js';
 import type { Shader, WebGLRenderer } from 'pixi.js';
 import type { ImageContentBox } from '@/modules/Core/File/Dto/ImageContentBox';
@@ -413,6 +414,11 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.rememberTime(this.frameTimes, ticker.elapsedMS);
   };
 
+  /** Тикер Pixi рисует через `Application.render`; подменяем его, чтобы мерить кадр. */
+  private readonly handleRenderTick = (): void => {
+    this.render();
+  };
+
   /** Запрошенный через rAF кадр, пока тикер не запущен. */
   private frameHandle: number | null = null;
 
@@ -439,6 +445,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.resolveRendererInfo(app);
     app.ticker.stop();
     app.ticker.maxFPS = SCENE_RENDER_BUDGET.maxFps;
+    app.ticker.remove(app.render, app);
+    app.ticker.add(this.handleRenderTick, this, UPDATE_PRIORITY.LOW);
     app.ticker.add(this.handlePerfTick, this);
     app.canvas.style.display = 'block';
     app.canvas.style.width = '100%';
@@ -1188,6 +1196,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
 
     this.app.ticker.remove(this.handlePerfTick, this);
+    this.app.ticker.remove(this.handleRenderTick, this);
 
     if (this.waterTickerActive) {
       this.app.ticker.remove(this.handleWaterTick, this);

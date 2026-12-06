@@ -11,13 +11,24 @@ let copyTimer = 0;
 
 /** Копирует снимок целиком: так проще прислать диагностику с проблемной машины. */
 async function copySnapshot(): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(JSON.stringify(props.snapshot, null, 2));
-    copyState.value = 'copied';
-  } catch {
-    copyState.value = 'error';
+  const text = JSON.stringify(props.snapshot, null, 2);
+  let copied = false;
+
+  if (window.isSecureContext && navigator.clipboard !== undefined) {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      copied = false;
+    }
   }
 
+  // Dev-сервер по LAN-адресу — не secure context: Clipboard API недоступен.
+  if (!copied) {
+    copied = copyByTextarea(text);
+  }
+
+  copyState.value = copied ? 'copied' : 'error';
   if (copyTimer !== 0) {
     window.clearTimeout(copyTimer);
   }
@@ -25,6 +36,26 @@ async function copySnapshot(): Promise<void> {
     copyTimer = 0;
     copyState.value = 'idle';
   }, 1800);
+}
+
+/** Запасной путь для HTTP: скрытая textarea и `execCommand('copy')`. */
+function copyByTextarea(text: string): boolean {
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.focus();
+  area.select();
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch {
+    // Браузер может запретить копирование без жеста; тогда покажем ошибку.
+  }
+  area.remove();
+
+  return copied;
 }
 
 function formatMs(value: number): string {
