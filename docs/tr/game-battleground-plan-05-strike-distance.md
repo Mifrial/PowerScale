@@ -18,8 +18,10 @@
 - сервер пересчитывает дистанцию и не доверяет клиентской;
 - проверка по профилю оружия, `reach`, `falloff` и «Выпаду» остаётся прежней;
 - широкая атака проверяет все цели и отказывает целиком;
-- без сцены, без размещённых фигур и на разных полях первого среза остаётся
-  совместимый ручной ввод.
+- без сцены дистанция вводится вручную и проверяется по профилю;
+- если сцена привязана, но метрику получить нельзя (фигура не размещена,
+  разные поля до B3), сервер отказывает, а не принимает ручную дистанцию;
+  исключение — явный override ведущего.
 
 ## Принятые решения
 
@@ -31,8 +33,12 @@
   ногами.
 - Любой бой со `scene_id` — и `freeform`, и `assisted`.
 - При доступной сцене поле дистанции read-only с подписью «по сцене».
-- Ведущий (owner/GM) может снять чип «по сцене» и ввести дистанцию вручную.
-  Для этого в условиях удара есть явный признак; сервер проверяет право.
+- Ведущий (owner/GM/`edit_all`) может снять чип «по сцене» и ввести дистанцию
+  вручную. Признак — в строке удара (`distanceOverride`), сервер проверяет
+  право через `GameStrikeAccess::isWriter`.
+- Сервер — источник истины для любого боя со `scene_id`. Если сцена есть, а
+  метрика недоступна, обычный игрок получает отказ; ручной fallback
+  запрещён, чтобы он не стал «принятой логикой».
 - Широкая атака: все цели или отказ целиком.
 - Код и идентификаторы — английские. Сообщения игроку — русские.
 
@@ -66,6 +72,9 @@ ipari = SceneUnits.toIpari(units, resolution)
 `draft-front_1.2ds/src/modules/Roleplay/Game/Service/GameSceneStrikeDistanceService.ts`:
 
 ```ts
+import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
+import type { SceneStrikeDistanceReason } from '@/modules/Roleplay/Game/Enum/SceneStrikeDistanceReason';
+
 interface SceneStrikeDistanceInput {
   pieces: readonly GamePiece[];
   elements: readonly SceneElement[];
@@ -75,62 +84,118 @@ interface SceneStrikeDistanceInput {
 }
 
 interface SceneStrikeDistance {
+  /** Целые единицы сцены после округления: для тестов и диагностики. */
   units: number;
-  ipari: number;
+  /** Готовое `{base|size}`. Не number: `SceneUnits.toIpari` возвращает пару. */
+  ipari: DimensionalNumberValue;
 }
 
-resolve(input: SceneStrikeDistanceInput): SceneStrikeDistance | null;
+interface SceneStrikeDistanceResolution {
+  distance: SceneStrikeDistance | null;
+  reason: SceneStrikeDistanceReason | null;
+}
+
+resolve(input: SceneStrikeDistanceInput): SceneStrikeDistanceResolution;
 ```
+
+`SceneStrikeDistanceReason` — `Enum/SceneStrikeDistanceReason.ts`:
+`'no_scene' | 'scene_mismatch' | 'piece_not_found' | 'piece_not_placed' | 'different_boards' | 'no_surface'`.
+UI по нему различает «ручной режим» и «отказ».
 
 Правила:
 
+- обе фигуры находятся по `actorKind:actorId`, а не по имени/подписи;
 - обе фигуры найдены, `isPlaced`, `boardId !== null`;
-- `boardId` разные → `null` до B3;
+- `boardId` разные → `distance: null`, `reason: 'different_boards'` до B3;
 - элементы только этого поля: `elements.filter(e => e.boardId === boardId)`;
-- `elevationAt` из `GameSceneSurfaceService`;
-- если отметка не найдена → `null`;
+- `elevationAt` из `GameSceneSurfaceService` — по точке фигуры, её
+  `surfaceLevel` и разрешению; z — отметка поверхности, не `height` тела;
+- если отметка не найдена → `distance: null`, `reason: 'no_surface'`;
 - сервис не считает профильные `min`/`max`, falloff и «Выпад» — это уже есть
   в `HitLaunchDialog.vue` и `WeaponAttackRangeService.ts`.
+
+Важно: `SceneUnits.toIpari()` в `Roleplay/Scene/Service/SceneUnits.ts`
+возвращает `{ base, size }`, а не число. В UI `HitLaunchDialog` дистанция
+хранится как `number` в ипари, поэтому на границе нужен
+`exactDistance(ipari)` (уже есть в диалоге), а не прямое присваивание.
 
 ### `ISpatialResolver`
 
 Расширить узким методом, не добавляя LOS/cover/flank:
 
 ```ts
-resolveStrikeDistance?: (
-  initiator: CombatEntityKey,
-  target: CombatEntityKey,
-) => { units: number; ipari: number } | null;
+export interface ISpatialResolver {
+  validateAttackTargets?: (
+    initiator: CombatEntityKey,
+    targets: CombatEntityKey[],
+  ) => { valid: boolean; message?: string };
+  /** Становится необязательным: резолвер дистанции не умеет движение. */
+  resolveMovement?: (request: NonNullable<ActionOperationRequest['movement']>) => {
+    horizontal?: { traversedDistance: DimensionalNumberValue };
+    vertical?: { traversedDistance: DimensionalNumberValue };
+    status: 'completed' | 'collision';
+  };
+  resolveStrikeDistance?: (
+    initiator: CombatEntityKey,
+    target: CombatEntityKey,
+  ) => SceneStrikeDistanceResolution | null;
+}
 ```
+
+`resolveMovement` сейчас вызывается через `this.spatialResolver?.resolveMovement`
+в `ActionOperationResolutionService`, поэтому его можно сделать
+необязательным без правок потребителей. Иначе резолвер боя должен был бы
+реализовать фиктивное движение, чтобы удовлетворить тип.
 
 ### `GameCombatPanelModel`
 
-- добавить `spatialResolver: ISpatialResolver | null`;
-- `useGameCombatPanel` собирает resolver из `useGameScenesStore`:
-  - `Object.values(store.pieces)`;
-  - `store.geometry?.elements ?? []`;
-  - `store.geometry?.resolution ?? 64`;
-  - проверка `gamePhpBattleContext.sceneId === store.sceneId` (если `sceneId`
-    уже сохраняется на клиенте).
-- если store пуст, resolver возвращает `null` — ручной ввод.
+- добавить `spatialResolver?: ISpatialResolver | null` (необязательное: тестовые
+  фикстуры модели не обязаны его заполнять);
+- `useGameCombatPanel` передаёт объект, методы которого **лениво** читают
+  `useGameScenesStore`: `Object.values(store.pieces)`,
+  `store.geometry?.elements ?? []`, `store.geometry?.resolution ?? 64`.
+  Снимок store в замыкании делать нельзя — иначе дистанция застынет на
+  моменте открытия панели.
+- проверка `gamePhpBattleContext.sceneId === store.sceneId`:
+  - бой без сцены (`sceneId === null`) → resolver `null`, ручной ввод;
+  - сцена привязана, но store пуст или загружена другая сцена →
+    `distance: null`, `reason: 'scene_mismatch'`; ручного ввода нет.
+- `gamePhpBattleContext.sceneId` должен быть реактивным (`ref` + getter/setter,
+  как `battleVersion`), иначе computed дистанции не пересчитается после
+  `game.get`/смены боя.
 
 ### `GamePhpBattleContext`
 
-- добавить `sceneId`;
-- `rememberPhpBattle()` читает `battle.sceneId`;
+- добавить `sceneId` на `ref`, публичный getter/setter, сброс в `clear()`;
+- `rememberPhpBattle()` читает `battle.sceneId` (поле уже есть в ответе
+  `GameViewAssembler::battleOf`);
 - `rememberBattle(..., sceneId?)` не затирает `sceneId`, если аргумент не
-  передан;
-- `sceneId` лучше держать в `ref`, чтобы resolver был реактивным.
+  передан: этот метод вызывается из десятков ответов без сцены.
 
-### `GamePhpStrikeConditions`
+### Право на ручной ввод
 
-Добавить необязательное:
+Клиент показывает «×» по `model.canWriteStrike`, а не по `canEdit`:
+`GameAccessService::canWriteStrike` уже повторяет серверный
+`GameStrikeAccess::isWriter` (owner, роль `gm`, `game.edit_all`).
+`canEdit` включает ещё и per-game `game.edit`, которого сервер для override
+не признаёт.
+
+### Признак override в строке удара
+
+`distanceOverride` — **не** часть канонических условий. Это признак запроса,
+поэтому он живёт в строке удара, рядом с `conditions`:
 
 ```ts
+// строка strike в запросе
 distanceOverride?: boolean;
 ```
 
-Смысл: ведущий осознанно снял чип «по сцене» для этого удара/цели.
+Так флаг проходит через `GameRunActionStrikeBody::row()` для одиночного,
+multi- и широкого удара одним путём, не попадает в сохранённые
+`conditions` и не требует расширять `GameStrikeConditions::normalize()`.
+Если оставить его в `conditions`, он окажется в БД и в ответе
+`strikes[].conditions`, а `GameStrikeConditions` начнёт принимать лишний ключ.
+
 
 ## Контракты сервера
 
@@ -139,30 +204,49 @@ distanceOverride?: boolean;
 Новый сервис, например
 `www/mifrial/modules/Roleplay/Game/Service/GameStrikeSceneConditions.php`.
 
+Чистая часть — отдельный `GameStrikeSceneGeometry`:
+`length3d(a, b)`, `edge(center, radiusA, radiusB)`, `units(edge)`,
+`distanceValue(units, resolution)`. Тогда unit-тест геометрии не поднимает
+БД, а `GameStrikeSceneConditions` отвечает только за данные сцены.
+
 ```php
-public function distance(
+/**
+ * @return array{distance: array<string, mixed>|null, reason: string|null}
+ */
+public function resolve(
     int $gameId,
     int $battleId,
     array $attacker,
     array $defender,
-): ?array; // DistanceValue или null
+): array;
 ```
+
+`reason` нужен, чтобы не смешивать «сцены нет», «фигура не размещена» и
+«разные поля». В B2 вызывающий слой по нему либо применяет сцену, либо
+отказывает; ручной ввод остаётся только при `no_scene`. Строки причин —
+`no_scene`, `scene_mismatch`, `piece_not_found`, `piece_not_placed`,
+`different_boards`, `no_surface`, `no_portal_path` (последняя — B3).
 
 Шаги:
 
 1. `GameBattleRepository::find($battleId)`; нет боя или `sceneId === null` →
-   `null`.
-2. `GameSceneRepository::getById($sceneId)`; проверить `gameId`.
+   `['distance' => null, 'reason' => 'no_scene']`.
+2. `GameSceneRepository::getById($sceneId)`; проверить `getGameId() === $gameId`.
+   `getById` бросает `GameNotFoundException` — поймать и вернуть
+   `reason: 'scene_mismatch'`, а не 500.
 3. `GamePieceRepository::findByScene($sceneId)`; найти обе фигуры по
-   `actorKind + actorId`.
-4. Обе `isPlaced`, `boardId !== null`.
-5. `boardId` разные → `null` в первом срезе (B3 закроет).
+   `getActorKind() + getActorId()`. Подходит и `character`, и `npc`.
+4. Обе `isPlaced()`, `getBoardId() !== null`.
+5. `boardId` разные → `distance: null`, `reason: 'different_boards'`
+   (B3 закроет).
 6. `GameSceneElementRepository::findByBoardIds([$boardId])`.
-7. `GameSceneSurfaceResolver::elevationAt(...)` для обеих точек.
-8. `edge = max(0, center - radiusA - radiusB)`.
+7. `(new SceneGeometry(new SceneContour()))` + `GameSceneSurfaceResolver`:
+   `elevationAt($elements, $x, $y, $piece->getSurfaceLevel(), $scene->getResolution())`
+   для обеих точек.
+8. `center = hypot(dx, dy, dz)`; `edge = max(0, center - radiusA - radiusB)`.
 9. `units = (int) round(edge)`.
-10. `SceneUnits::toIpari($units, $resolution)`.
-11. Вернуть `DistanceValue`:
+10. `SceneUnits::toIpari($units, $resolution)` → `DimensionalNumber`.
+11. Вернуть `DistanceValue` через `$value->getBase()` / `$value->getSize()`:
 
 ```php
 [
@@ -174,29 +258,54 @@ public function distance(
 ];
 ```
 
+`fixed` здесь не подходит: он целый в ипари, а `3/64` ипари так не
+записать. `literal` с парой `base/size` — уже поддерживаемая форма
+(`Formulas::dimensionalNode`).
+
 ### `GameStrikeConditions`
 
-- добавить `distanceOverride` в допустимые ключи;
-- в `defaults()` — `false`;
-- в `normalize()` — булева проверка;
-- добавить `withDistance(array $conditions, array $distance): array`.
+`distanceOverride` в `GameStrikeConditions` **не** добавляется. Канонические
+условия остаются `distance`/`cover`/`flank`/`turn`; флаг — поле строки удара
+(см. клиентский контракт). Добавить только helper:
 
-`distanceOverride` не должен влиять на форму `distance`/`cover`/`flank`/`turn`.
+```php
+public function withDistance(array $conditions, array $distance): array;
+```
 
 ### Право на override
 
-Ведущий — это owner игры, роль `gm` или существующее право `edit_all`
-(как в `GameStrikeAccess::isWriter`). Игрок не может обойти серверную
-метрику.
+Ведущий — owner игры, роль `gm` или право `game.edit_all`
+(`GameStrikeAccess::isWriter`). Игрок не может обойти серверную метрику.
 
-Сервер:
+Точка проверки — `GameRunActionStrikeDeclare`: у него уже есть `IGames` и
+`GameRunActionCall` (`actorUserId`, `editAll`). Добавить зависимость
+`GameStrikeAccess` (фабрика создаёт её из gateway-репозиториев) и один раз
+вычислить `$canOverride = $access->isWriter($game, $call->actorUserId, $call->editAll)`.
 
-- если `distanceOverride === true` и актор — ведущий: оставить клиентскую
-  дистанцию, дальше проверить её по профилю;
-- если `distanceOverride === true`, но актор не ведущий: флаг игнорировать,
-  применить сцену (или отклонить — выбрать при реализации; безопаснее
-  игнорировать и пересчитать);
-- если `distanceOverride !== true`: применить сцену, когда она доступна.
+Правило сервера однозначное:
+
+- бой без `sceneId` → клиентская дистанция, проверка по профилю;
+- бой со `sceneId`, `resolve()` вернул дистанцию:
+  - `distanceOverride === true` и `$canOverride` → оставить клиентскую
+    дистанцию;
+  - иначе → применить сцену;
+- бой со `sceneId`, `resolve()` вернул `distance: null`:
+  - `distanceOverride === true` и `$canOverride` → оставить клиентскую
+    дистанцию (осознанное решение ведущего);
+  - иначе → отказ `GameInvalidException` с причиной из `reason`
+    (`different_boards`, `piece_not_placed`, `no_surface`,
+    `scene_mismatch`). Ручной fallback для игрока запрещён.
+
+Сообщения сервера остаются английскими; клиент маппит их в русские. Для
+`different_boards` — «Дистанция между полями пока не считается»; для
+`piece_not_placed` — «Фигура не размещена на сцене»; для `no_surface` —
+«Не удалось определить высоту поверхности».
+
+Mock-режим серверной проверки не имеет. Если в mock появится сцена, там
+работает только клиентский расчёт; `distanceOverride` — часть PHP-запроса и
+в mock не эмулируется. Это нужно явно писать в тестах, чтобы не считать mock
+доказательством серверной защиты.
+
 
 ## Интеграция на сервере
 
@@ -208,16 +317,33 @@ public function distance(
 
 ```php
 $parsed = $this->scene->apply($parsed, $call);
-$strikes = $parsed['context']['strikes'];
+$context = $parsed['context'];
+$strikes = $context['strikes'];
 ```
 
 `apply()` проходит по всем строкам:
 
 - для single/multi/wide одинаково;
-- получает дистанцию для `target`;
-- если дистанция есть — заменяет `conditions.distance`;
-- если `distanceOverride` и актор — ведущий — не заменяет;
-- если `null` — оставляет клиентское значение.
+- один раз за объявление загружает бой, сцену и фигуры и переиспользует их
+  для всех целей (иначе wide даёт N+1 запросов);
+- вызывает `resolve()` для пары `attacker/target` на подготовленном
+  контексте;
+- если `reason === 'no_scene'` — оставляет клиентскую дистанцию;
+- если `distance` есть — заменяет `conditions.distance`;
+- если `distanceOverride === true` и `$canOverride` — не заменяет;
+- если `distance === null` и сцена привязана, а override нет — бросает
+  `GameInvalidException` с причиной из `reason`, удар не открывается.
+
+Разбор строки уже один на все сценарии — `GameRunActionStrikeBody::row()`.
+Туда добавляется:
+
+- `distanceOverride` в `rowKeys()`;
+- проверка `is_bool` (или отсутствия);
+- перенос в результат `row()` рядом с `conditions`.
+
+Клиентский payload тоже один на все сценарии: `phpStrikeRow()` в
+`HitLaunchDialog.vue` пробрасывает `distanceOverride`, а не только
+`conditions`.
 
 После этого:
 
@@ -225,28 +351,42 @@ $strikes = $parsed['context']['strikes'];
   «Выпаду» без изменений;
 - `GameRunActionStrikeResult::build()` получает уже исправленные строки и
   возвращает исправленные `conditions`;
-- широкая атака отказывает целиком, если хотя бы одна цель вне диапазона.
-
-`GameStrikeHttpFactory::createRunActionHttp()` создаёт сервис из gateway и
-передаёт в `GameRunActionStrikeDeclare`.
+- широкая атака отказывает целиком, если хотя бы одна цель вне диапазона —
+  это уже делает `GameStrikeOpenTargets::assert()` до открытия удара;
+- `GameStrikeHttpFactory::createRunActionHttp()` создаёт
+  `GameStrikeSceneConditions` из gateway-репозиториев и `GameStrikeAccess` и
+  передаёт в `GameRunActionStrikeDeclare`.
 
 ## Клиентский UI
 
+`GameCombatDialogs.vue` передаёт
+`:spatial-resolver="props.model.spatialResolver ?? null"` в `HitLaunchDialog`;
+prop уже существует, менять его тип не нужно.
+
 ### Обычный удар
 
-- если `sceneDistance !== null`:
-  - `distanceIpari = sceneDistance.ipari`;
-  - поле `DimensionalNumberInput` disabled/read-only;
+`resolution = props.spatialResolver?.resolveStrikeDistance(initiator, target) ?? null`.
+
+- если `resolution?.distance` есть:
+  - `distanceIpari = exactDistance(resolution.distance.ipari)`;
+  - поле `DimensionalNumberInput` disabled/read-only (оно уже умеет
+    `disabled`);
   - рядом чип «по сцене»;
-  - у ведущего в чипе есть «×»;
+  - у ведущего в чипе есть «×» (по `model.canWriteStrike`);
 - если ведущий нажал «×»:
   - для текущего удара/цели включается ручной ввод;
-  - отправляется `distanceOverride: true`;
+  - в строку удара уходит `distanceOverride: true` (не в `conditions`);
   - после закрытия окна/смены цели/нового удара чип и сценическая метрика
     возвращаются;
-- если `sceneDistance === null`:
-  - ручной ввод как сейчас;
-  - подпись «Дистанция вручную: сцена недоступна» или без подписи.
+- если `resolution === null`:
+  - бой без сцены (нет резолвера) — ручной ввод как сейчас;
+- если `resolution.distance === null`:
+  - сцена есть, но метрика недоступна; ручной ввод запрещён, поле
+    disabled, показывается причина (`different_boards` /
+    `piece_not_placed` / `no_surface`);
+  - у ведущего остаётся «×»: он может осознанно включить ручной ввод и
+    отправить `distanceOverride: true` даже при недоступной метрике;
+  - обычный игрок получает отказ до отправки, без технической ошибки сервера.
 
 Серверные условия (`applyPhpConditions`) имеют приоритет над локальным
 расчётом. После объявления удара нужно применить `conditions` из ответа,
@@ -257,9 +397,14 @@ $strikes = $parsed['context']['strikes'];
 - для каждой цели считается своя дистанция;
 - поле read-only, если метрика доступна;
 - у ведущего «×» на каждую цель;
-- `assertWideConditions` проверяет и минимум, и максимум;
+- минимум и максимум: сейчас `assertWideConditions` проверяет только
+  максимум — добавить проверку `draft.distanceIpari + epsilon >= min`;
 - при любой цели вне диапазона — отказ целиком с именем цели;
-- `distanceOverride` уходит per-target.
+- `distanceOverride` уходит per-target в строке цели. В `HitLaunchDialog`
+  `WideTargetConditionsDraft` получает `distanceOverride`; в
+  `Utils/wideStrikeRows.ts` цель расширяется до
+  `GamePhpParticipant & { conditions?: ...; distanceOverride?: boolean }`,
+  и поле переносится рядом с `conditions`, а не внутрь них.
 
 ### Ошибки
 
@@ -268,7 +413,10 @@ $strikes = $parsed['context']['strikes'];
 
 - `Game strike distance is out of range` → «Дистанция не входит в пределы
   оружия»;
-- для wide — «Дистанция до «Имя» больше/меньше предела оружия».
+- для wide — «Дистанция до «Имя» больше/меньше предела оружия»;
+- `different_boards` → «Дистанция между полями пока не считается»;
+- `piece_not_placed` → «Фигура не размещена на сцене»;
+- `no_surface` → «Не удалось определить высоту поверхности».
 
 Клиентская проверка должна отдавать причину до отправки, чтобы игрок не видел
 технический отказ сервера в обычном случае.
@@ -278,26 +426,33 @@ $strikes = $parsed['context']['strikes'];
 Клиент:
 
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Service/GameSceneStrikeDistanceService.ts` — новый.
+- `draft-front_1.2ds/src/modules/Roleplay/Game/Enum/SceneStrikeDistanceReason.ts` — новый.
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Composables/useGameCombatPanel.ts`.
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Dto/CombatPanel/GameCombatPanelModel.ts`.
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Component/Detail/Combat/GameCombatDialogs.vue`.
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Component/HitLaunchDialog.vue`.
+- `draft-front_1.2ds/src/modules/Roleplay/Game/Utils/wideStrikeRows.ts` — проброс
+  `distanceOverride` в строке цели.
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Interface/ISpatialResolver.ts`.
-- `draft-front_1.2ds/src/modules/Roleplay/Game/Dto/GamePhpStrikeConditions.ts`
-  (если DTO лежит отдельно).
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Service/GamePhpBattleContext.ts`.
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Service/GameApi.ts` — читать
   `battle.sceneId`.
-- `draft-front_1.2ds/src/modules/Roleplay/Game/Service/GameStrikeErrorMessages.ts` — новый.
+- `draft-front_1.2ds/src/modules/Roleplay/Game/Constant/Strike/GAME_STRIKE_ERROR_MESSAGES.ts`
+  — новый словарь русских сообщений (не `Service/`: это константа, а не
+  поведение).
 
 Сервер:
 
 - `www/mifrial/modules/Roleplay/Game/Service/GameStrikeSceneConditions.php` — новый.
-- `www/mifrial/modules/Roleplay/Game/Service/GameStrikeConditions.php`.
+- `www/mifrial/modules/Roleplay/Game/Service/GameStrikeSceneGeometry.php` —
+  новый, чистая математика для unit-теста.
+- `www/mifrial/modules/Roleplay/Game/Service/GameRunActionStrikeBody.php` —
+  допустить и разобрать `distanceOverride` в строке удара.
 - `www/mifrial/modules/Roleplay/Game/Service/GameRunActionStrikeDeclare.php`.
-- `www/mifrial/modules/Roleplay/Game/Service/GameStrikeHttpFactory.php`.
-- при необходимости — `Interface/Service/IGameStrikeSceneConditions.php` и
-  контейнер.
+- `www/mifrial/modules/Roleplay/Game/Service/GameStrikeConditions.php` — helper
+  `withDistance`, без нового ключа.
+- `www/mifrial/modules/Roleplay/Game/Service/GameStrikeHttpFactory.php` — сборка
+  `GameStrikeSceneConditions` и `GameStrikeAccess`.
 
 ## Этапы
 
@@ -321,7 +476,8 @@ $strikes = $parsed['context']['strikes'];
 ### B2.3. Серверный расчёт
 
 - `GameStrikeSceneConditions`;
-- `distanceOverride` в условиях;
+- `distanceOverride` в строке удара (`GameRunActionStrikeBody`) и проверка
+  права через `GameStrikeAccess::isWriter`;
 - вызов в `GameRunActionStrikeDeclare`;
 - возврат исправленных условий в ответе.
 
@@ -330,9 +486,9 @@ $strikes = $parsed['context']['strikes'];
 ### B2.4. Границы и совместимость
 
 - бой без сцены;
-- фигура не размещена;
-- разные поля → ручной fallback до B3;
-- старые бои без `sceneId`;
+- фигура не размещена → отказ;
+- разные поля → отказ до B3;
+- старые бои без `sceneId` → ручной ввод;
 - mock.
 
 Проверка: сценарии в MySQL-тесте и ручной прогон.
@@ -345,8 +501,8 @@ $strikes = $parsed['context']['strikes'];
 - центры на 1 ипари, радиусы 0.5+0.5 → `0`;
 - разные радиусы;
 - одинаковый и разный `surfaceLevel`;
-- разные `boardId` → `null`;
-- не размещена → `null`;
+- разные `boardId` → `distance: null`, `reason: 'different_boards'`;
+- не размещена → `distance: null`, `reason: 'piece_not_placed'`;
 - округление на `resolution` 32/64/128;
 - wide: одна цель вне диапазона → отказ.
 
@@ -360,10 +516,13 @@ $strikes = $parsed['context']['strikes'];
   - вне профиля → `GAME_INVALID`, удар не открыт;
   - широкая: одна цель вне диапазона → отказ целиком;
   - без сцены → клиентская остаётся;
-  - не размещена → fallback;
-  - разные поля → fallback;
-  - `distanceOverride` ведущего сохраняет ручную дистанцию;
-  - `distanceOverride` игрока игнорируется.
+  - не размещена → отказ, не ручной fallback;
+  - разные поля → отказ `different_boards` до B3;
+  - `distanceOverride` ведущего сохраняет ручную дистанцию, в том числе при
+    недоступной метрике;
+  - `distanceOverride` игрока при недоступной метрике → отказ;
+  - `distanceOverride` игрока при доступной метрике → применяется сцена
+    (игрок не обходит серверную метрику).
 
 Команды:
 
@@ -383,15 +542,17 @@ $strikes = $parsed['context']['strikes'];
 4. B на настиле: дистанция учитывает высоту.
 5. Широкая атака: одна цель вне диапазона — отказ целиком с именем.
 6. Бой без сцены: ручной ввод.
-7. Бой со сценой, фигура не размещена: ручной fallback.
+7. Бой со сценой, фигура не размещена: понятный отказ, без ручного ввода.
 8. Ведущий снимает чип «по сцене» и вводит вручную; игрок такой возможности
    не имеет.
 9. Подмена клиентской дистанции: сервер применяет свою или отказывает.
+10. Бой на разных полях до B3: отказ «дистанция между полями пока не
+    считается», не ручной ввод.
 
 ## Не входит в B2
 
 - LOS, стены, закрытые двери/окна, укрытие, фланг.
-- Разные `boardId`, порталы, этажи через площадки — это обязательный B3.
+- Разные `boardId`, вложенные этажи и телепорты — это обязательный B3.
 - Учёт `height` тела как вертикального размера.
 - Траектории стрельбы и препятствия на линии.
 - Дистанция заклинаний.
@@ -404,6 +565,15 @@ $strikes = $parsed['context']['strikes'];
   `conditions`, а UI — применять их.
 - `distanceOverride` без серверной проверки права станет дырой. Флаг должен
   работать только для ведущего.
-- Если в первом срезе на разных полях оставить ручной ввод, это нужно явно
-  писать в документации, чтобы не выглядело забытым. Обязательный B3 это
-  закрывает.
+- Ручного fallback при привязанной сцене нет: иначе он станет «принятой
+  логикой» и его забудут убрать. До B3 разные поля получают отказ; после B3 —
+  прямой 3D. Ручной ввод остаётся только без сцены и как явный override
+  ведущего.
+- `SceneUnits.toIpari` возвращает пару `{base|size}`, а `distanceIpari` в
+  диалоге — число. Прямое присваивание `ipari` даст `[object Object]` в
+  расчёте; нужен `exactDistance`.
+- `distanceOverride` в `conditions` попал бы в сохранённый удар и в ответ.
+  Поэтому флаг — поле строки; если реализовать его в `conditions`, нужно
+  чистить его перед записью, что сложнее и легче забыть.
+- Mock не проверяет серверную часть. Зелёный mock-тест не доказывает, что
+  игрок не обойдёт дистанцию; для этого нужен PHP/MySQL-тест.

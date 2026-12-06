@@ -58,23 +58,37 @@
 `draft-front_1.2ds/src/modules/Roleplay/Game/Dto/Combat/GameActiveTurn.ts`:
 
 ```ts
+import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
+
 export interface GameActiveTurn {
   key: CombatEntityKey;
+  /** Числовой бой PHP; в mock — null, подпись строится по gameId. */
   battleId: number | null;
   round: number;
   activeIndex: number;
 }
 ```
 
+`round` уже есть в `GameInitiative`; отдельного поля в `GameBattleState`
+(mock) нет, поэтому `battleId` берётся из `gamePhpBattleContext.battleId`.
+
 ### `InitiativeTrack`
 
 - `activeTurn(): GameActiveTurn | null` — по `initiative.value`:
   - `active === true`;
   - `activeIndex !== null`;
-  - участник по индексу существует.
-- `activeParticipantKey(): CombatEntityKey | null` — при необходимости.
+  - участник по индексу существует;
+  - `round` есть в `GameInitiative`, `battleId` — из `gamePhpBattleContext`.
+- Существующий `activeParticipantKey` (computed, объявлен ниже
+  `defineExpose`) переиспользовать, второй такой же не заводить.
 - watch `turn` перевести с `activeIndex` на `[activeIndex, round]`.
 - `defineExpose` расширить `activeTurn`.
+
+Важно: текущий `defineExpose` стоит выше объявления `activeParticipantKey`.
+Нельзя просто добавить туда ссылку на `computed`, объявленный ниже, — это
+TDZ-ошибка (`defineExpose` исполняется в setup). Либо `activeTurn` — обычная
+hoisted-функция, либо `defineExpose` переносится ниже вычисляемых значений.
+Сейчас безопасный вариант — hoisted `function activeTurn()`.
 
 ### `GameCombatPanelHandle`
 
@@ -102,13 +116,16 @@ readonly loaded: boolean;
 
 ### `useGameScenePlay`
 
-- `loaded = computed(() => state.value !== null && !loading.value)`.
+- `loaded = computed(() => !store.loading && state.value !== null &&
+  geometry.value !== null && state.value.sceneId === props.sceneId)`.
+  Проверять `pieces.length` нельзя: пустая сцена — валидный случай, а
+  `store.load()` выставляет `loading = false` только после загрузки фигур.
 - `focusTurn(key): boolean`:
   - `null` → `false`;
   - фигура не найдена или `!isPlaced` → `false`;
   - `!canEdit && isHidden` → `false`;
   - выставить `activeBoardId`, `roofVisible`, `nextTick(canvas.reveal)`;
-  - если `canMove` — `selectPieceForControl(piece.id)`;
+  - если `piece.canMove` — `selectPieceForControl(piece.id)`;
   - вернуть `true`, если камера/этаж/крыша применены, даже когда управление
     не выдано.
 - `followTurn(key)` — совместимая обёртка, вызывает `focusTurn`.
@@ -128,28 +145,54 @@ focus: ${turn}|${sceneId}
 
 Алгоритм:
 
-1. `activeTurn = computed(() => combatPanel.value?.activeTurn() ?? null)`.
-2. Если подпись `turn` изменилась:
-   - `turnKey.value = key`;
-   - `chat.onTurn(key)`;
-   - запомнить подпись хода.
-3. Если `activeTurn` есть и `sceneWorkspace.loaded === true`:
-   - если подпись `focus` ещё не обработана — вызвать
-     `sceneWorkspace.focusTurn(key)`;
-   - запомнить подпись `focus` **после** попытки, независимо от результата,
+1. `sceneWorkspace.followTurn` убирается из `onTurn`. `onTurn` остаётся
+   единственным местом, где обновляются `turnKey` и `chat.onTurn`; это
+   сохраняет текущую семантику чата и не дублирует камеру.
+2. `activeTurn = computed(() => combatPanel.value?.activeTurn() ?? null)`.
+   `combatPanel` — template ref; когда панель появится, computed пересчитается.
+3. `watcher` смотрит на `activeTurn`, `sceneWorkspace.value`,
+   `sceneWorkspace.value?.sceneId`, `sceneWorkspace.value?.loaded`.
+   При смене экземпляра `sceneWorkspace` (ref стал `null` или новым объектом)
+   последняя подпись `focus` сбрасывается: после remount камера снова должна
+   показать ходящего, даже если `sceneId` тот же.
+4. Если `activeTurn` есть и `sceneWorkspace.value.loaded === true`:
+   - вычислить подпись `focus`;
+   - если она ещё не обработана — вызвать
+     `sceneWorkspace.value.focusTurn(activeTurn.key)`;
+   - запомнить подпись **после** попытки, независимо от результата,
      чтобы не дёргать камеру на каждом обновлении фигур.
-4. Если `sceneWorkspace.sceneId` изменился — подпись `focus` новая, попытка
-   повторяется один раз.
 5. Если `sceneWorkspace` ещё `null` или `loaded === false` — не помечать
-   попытку, ждать загрузки.
+   попытку, ждать загрузки. `loaded` не должен становиться `true` на старой
+   сцене: он сверяет `state.sceneId` с `props.sceneId`.
 6. Если пользователь вручную выбрал другую фигуру, подписи не меняются,
    повторного фокуса нет.
-7. При смене `round`/`activeIndex` подписи меняются, фокус выполняется снова.
-8. При `preparing`, `activeTurn === null` или отсутствии сцены — ничего.
+7. При смене `round`/`activeIndex` подпись `turn` меняется, фокус
+   выполняется снова. Смена только `sceneId` меняет подпись `focus` и даёт
+   ровно одну попытку на новую сцену.
+8. При `preparing`, `activeTurn === null` или отсутствии сцены — guard ничего
+   не делает. `turnKey` и чат при этом живут по текущей семантике `onTurn`,
+   включая `null` при остановке шкалы.
 
-`chat.onTurn` вызывается только при смене подписи хода, а не при повторной
-попытке фокуса после загрузки сцены. Это сохраняет ручной выбор говорящего,
-если сцена догрузилась позже.
+Подпись `turn` строится по `battleId ?? gameId`, `round`, `activeIndex` и
+`key`. `focus` = `turn` + `sceneId`. Сравнение — по строке, не по ссылке на
+объект `GameActiveTurn`: computed каждый раз создаёт новый объект, и watcher
+по объекту срабатывал бы лишний раз.
+
+`GameTurnFocusGuard` — **статeless** сервис (правило фронта: классы-сервисы
+не хранят изменяемое состояние). Он только строит подписи и отвечает, новая
+ли она:
+
+```ts
+turnSignature(turn: GameActiveTurn | null, gameId: number): string | null;
+focusSignature(turn: GameActiveTurn | null, gameId: number, sceneId: number | null): string | null;
+/** false, если current === null: отсутствие хода не требует фокуса. */
+isNew(previous: string | null, current: string | null): boolean;
+```
+
+Последняя обработанная подпись `focus` живёт в `useGameSessionShell` как
+`ref<string | null>` (или обычная переменная setup), а не внутри сервиса.
+Так guard тестируется без компонентов, а оболочка остаётся единственным
+владельцем состояния.
 
 ## Файлы
 
@@ -205,7 +248,8 @@ focus: ${turn}|${sceneId}
 
 ### B1.4. Чат и mock/PHP
 
-- chat speaker обновляется только при смене хода.
+- `onTurn` продолжает обновлять `turnKey` и `chat.onTurn`, но больше не зовёт
+  `followTurn`; иначе камера сработает дважды — из `onTurn` и из guard.
 - mock: `getInitiative` → `activeTurn` → `loaded` → фокус.
 - PHP: `getGame` → `gamePhpBattleContext.getScale()` → `activeTurn` →
   `loaded` → фокус.
@@ -249,10 +293,19 @@ focus: ${turn}|${sceneId}
 
 ## Риски
 
-- Если `sceneWorkspace.loaded` определяется по `pieces`, а не по завершению
-  `store.load`, фокус может сработать на половине фигур. Определение должно
-  быть «state + geometry + pieces загружены».
+- `loaded` по `pieces` или по одному `!loading` без сверки `sceneId` даст
+  фокус на старой сцене или на половине фигур. Определение —
+  «`!loading` + `state` + `geometry` + `state.sceneId === props.sceneId`».
+  Пустой список фигур — валидный случай, его нельзя считать «не загружено».
+- `defineExpose` в `InitiativeTrack` стоит выше `activeParticipantKey`;
+  добавление туда ссылки на нижний `computed` — TDZ-ошибка. `activeTurn` —
+  hoisted-функция или `defineExpose` переносится ниже.
+- Если `followTurn` внутри `onTurn` и guard включены вместе, камера
+  сработает дважды. `onTurn` отвечает только за `turnKey` и чат.
+- `GameSceneWorkspace` может перемонтироваться (панель, `v-if`): при смене
+  экземпляра `sceneWorkspace` нужно сбросить последнюю подпись `focus`, иначе
+  после remount камера не покажет ходящего.
 - Если `chat.onTurn` вызывать на каждой попытке фокуса, можно сбросить ручной
-  выбор говорящего после догрузки сцены. Поэтому чат — только на смене хода.
-- `followTurn` используется в других местах; совместимую обёртку оставляем до
+  выбор говорящего после догрузки сцены. Поэтому чат — только на событии хода.
+- `followTurn` используется в тестовом моке; совместимую обёртку оставляем до
   отдельной чистки.
