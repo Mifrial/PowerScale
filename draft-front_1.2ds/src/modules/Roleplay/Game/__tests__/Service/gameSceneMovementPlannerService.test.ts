@@ -1228,4 +1228,31 @@ describe('GameSceneMovementPlannerService', () => {
       if (step.to.surfaceLevel === 0) expect(step.to.x).toBeLessThanOrEqual(68);
     }
   });
+
+  it('проверяет каждую точку маршрута один раз на план', () => {
+    const seen = new Set<string>();
+    let duplicates = 0;
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [640, 0],
+        ]),
+        pose: { boardId: 1, x: 0, y: 0, surfaceLevel: 0, facing: 0 },
+        actionPoints: { current: 10, limit: 10, refill: false },
+        // Две одинаковые карточки: поиск перебирает одни и те же шаги дважды.
+        capabilities: [walk(), walk({ key: 'walk-copy' })],
+        standable: (_boardId, point, surfaceLevel) => {
+          const key = `${surfaceLevel}:${point[0]}:${point[1]}`;
+          if (seen.has(key)) duplicates += 1;
+          seen.add(key);
+
+          return true;
+        },
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    expect(duplicates).toBe(0);
+  });
 });

@@ -91,7 +91,20 @@ const INF = 1_000_000_000;
 export class GameSceneMovementPlannerService {
   private readonly units = new SceneUnits();
 
+  /** Ответы `standable` на один план: поиск многократно проверяет одни и те же точки. */
+  private standableCache: Map<string, boolean> | null = null;
+
   plan(request: SceneMovementPlanRequest): SceneMovementPlanResult {
+    const previous = this.standableCache;
+    this.standableCache = new Map();
+    try {
+      return this.planRoute(request);
+    } finally {
+      this.standableCache = previous;
+    }
+  }
+
+  private planRoute(request: SceneMovementPlanRequest): SceneMovementPlanResult {
     const resolution = Math.max(1, request.resolution);
     const stepUnits = Math.max(1, this.units.fromIpari(request.movementStep, resolution));
     const disabled = new Set(request.disabledCapabilities ?? []);
@@ -851,11 +864,11 @@ export class GameSceneMovementPlannerService {
   ): { descents: Map<number, number>; ascents: Map<number, number> } {
     const descents = new Map<number, number>();
     const ascents = new Map<number, number>();
-    const standable = request.standable;
-    if (standable === undefined) return { descents, ascents };
+    if (request.standable === undefined) return { descents, ascents };
     const scan = Math.max(2, Math.round(Math.max(1, request.piece.radius) * 3));
     const canStandAt = (position: number): boolean =>
-      standable(
+      this.standableAt(
+        request,
         this.boardAt(runs, runAt, total, position),
         this.pointAt(runs, runAt, total, position),
         levelAt[position],
@@ -902,10 +915,38 @@ export class GameSceneMovementPlannerService {
     levelAt: Int32Array,
     position: number,
   ): boolean {
-    if (request.standable === undefined) return true;
     const boardId = this.boardAt(runs, runAt, total, position);
 
-    return request.standable(boardId, this.pointAt(runs, runAt, total, position), levelAt[position]);
+    return this.standableAt(request, boardId, this.pointAt(runs, runAt, total, position), levelAt[position]);
+  }
+
+  /**
+   * Ответ проверки точки с кэшем на план.
+   *
+   * `standable` в игре — полная проверка размещения по всем элементам поля, и
+   * поиск зовёт её для каждой пары «состояние × вариант шага». Такие пары
+   * многократно повторяют одну и ту же точку, поэтому кэш убирает основную
+   * часть цены лестниц и длинных маршрутов. Геометрия и фигуры внутри одного
+   * плана не меняются, так что ответ стабилен.
+   */
+  private standableAt(
+    request: SceneMovementPlanRequest,
+    boardId: number,
+    point: ScenePoint,
+    surfaceLevel: number,
+  ): boolean {
+    const check = request.standable;
+    if (check === undefined) return true;
+    const cache = this.standableCache;
+    if (cache === null) return check(boardId, point, surfaceLevel);
+
+    const key = `${boardId}:${surfaceLevel}:${point[0]}:${point[1]}`;
+    const known = cache.get(key);
+    if (known !== undefined) return known;
+    const value = check(boardId, point, surfaceLevel);
+    cache.set(key, value);
+
+    return value;
   }
 
   /**

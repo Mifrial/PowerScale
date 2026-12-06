@@ -9,6 +9,7 @@ import type { SceneLevelMenu } from '@/modules/Roleplay/Scene/Dto/SceneLevelMenu
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { SceneOverlay } from '@/modules/Roleplay/Scene/Dto/SceneOverlay';
 import type { SceneOverlayPaint } from '@/modules/Roleplay/Scene/Dto/SceneOverlayPaint';
+import type { SceneLongTaskSnapshot } from '@/modules/Roleplay/Scene/Dto/SceneLongTask';
 import type { ScenePerfTraceEntry } from '@/modules/Roleplay/Scene/Dto/ScenePerfTraceEntry';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
@@ -40,6 +41,7 @@ import { sceneVertexService } from '@/modules/Roleplay/Scene/Service/Instance/sc
 import { sceneViewportService } from '@/modules/Roleplay/Scene/Service/Instance/sceneViewportService';
 import { scenePixelBudgetService } from '@/modules/Roleplay/Scene/Service/Instance/scenePixelBudgetService';
 import { scenePerfTraceService } from '@/modules/Roleplay/Scene/Service/Instance/scenePerfTraceService';
+import { sceneLongTaskService } from '@/modules/Roleplay/Scene/Service/Instance/sceneLongTaskService';
 import { sceneFloorPlanService } from '@/modules/Roleplay/Scene/Service/Instance/sceneFloorPlanService';
 import { scenePieceDragService } from '@/modules/Roleplay/Scene/Service/Instance/scenePieceDragService';
 import { isSceneRoof } from '@/modules/Roleplay/Scene/Service/SceneHeight';
@@ -183,6 +185,7 @@ const perfEnabled =
   typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('scenePerf') === '1';
 const perfSnapshot = ref<SceneRendererDiagnostics | null>(null);
 const perfTraces = ref<ScenePerfTraceEntry[]>([]);
+const perfLongTasks = ref<SceneLongTaskSnapshot>({ entries: [], maxMs: 0, totalMs: 0, count: 0 });
 let perfTimer = 0;
 const legendOpen = ref(false);
 const shapeBuilder = new SceneToolShape();
@@ -427,12 +430,17 @@ onMounted(async () => {
   sceneRenderer.setFacingHandle(props.facingHandle ?? null);
   refreshOverlay();
   if (perfEnabled) {
+    scenePerfTraceService.setEnabled(true);
     scenePerfTraceService.reset();
+    sceneLongTaskService.reset();
+    sceneLongTaskService.start();
     perfSnapshot.value = sceneRenderer.diagnostics();
     perfTraces.value = scenePerfTraceService.snapshot();
+    perfLongTasks.value = sceneLongTaskService.snapshot();
     perfTimer = window.setInterval(() => {
       perfSnapshot.value = sceneRenderer.diagnostics();
       perfTraces.value = scenePerfTraceService.snapshot();
+      perfLongTasks.value = sceneLongTaskService.snapshot();
     }, SCENE_PERF.sampleIntervalMs);
   }
   observer = new ResizeObserver(() => handleResize());
@@ -446,6 +454,7 @@ onBeforeUnmount(() => {
     window.clearInterval(perfTimer);
     perfTimer = 0;
   }
+  sceneLongTaskService.stop();
   if (fogTimer !== 0) {
     window.clearTimeout(fogTimer);
     fogTimer = 0;
@@ -1811,7 +1820,12 @@ defineExpose({ fit, zoomBy, reveal });
       {{ renderWarning }}
     </div>
 
-    <ScenePerfOverlay v-if="perfEnabled && perfSnapshot" :snapshot="perfSnapshot" :traces="perfTraces" />
+    <ScenePerfOverlay
+      v-if="perfEnabled && perfSnapshot"
+      :snapshot="perfSnapshot"
+      :traces="perfTraces"
+      :long-tasks="perfLongTasks"
+    />
 
     <div v-if="props.legend" class="scene-canvas__legend" @pointerdown.stop @wheel.stop>
       <button class="scene-canvas__legend-toggle" type="button" @click="legendOpen = !legendOpen">?</button>

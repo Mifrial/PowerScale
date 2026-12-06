@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue';
+import type { SceneLongTaskSnapshot } from '@/modules/Roleplay/Scene/Dto/SceneLongTask';
 import type { ScenePerfTraceEntry } from '@/modules/Roleplay/Scene/Dto/ScenePerfTraceEntry';
 import type { SceneRendererDiagnostics } from '@/modules/Roleplay/Scene/Dto/SceneRendererDiagnostics';
 
 const props = defineProps<{
   snapshot: SceneRendererDiagnostics;
   traces: readonly ScenePerfTraceEntry[];
+  longTasks: SceneLongTaskSnapshot;
 }>();
 
 const copyState = ref<'idle' | 'copied' | 'error'>('idle');
 let copyTimer = 0;
 
-/** Копирует снимок целиком: так проще прислать диагностику с проблемной машины. */
+/** Копирует снимок, трассы и long tasks одним JSON: с проблемной машины так проще. */
 async function copySnapshot(): Promise<void> {
-  const text = JSON.stringify(props.snapshot, null, 2);
+  const text = JSON.stringify({ ...props.snapshot, traces: props.traces, longTasks: props.longTasks }, null, 2);
   let copied = false;
 
   if (window.isSecureContext && navigator.clipboard !== undefined) {
@@ -64,10 +66,17 @@ function formatMs(value: number): string {
   return value > 0 ? `${value.toFixed(1)} ms` : '—';
 }
 
+/** Время long task в секундах от старта страницы: так видно место зависания. */
+function formatAt(value: number): string {
+  return `${(value / 1000).toFixed(1)} s`;
+}
+
 /** Подпись кода трассы: в панели нужен русский термин, а не имя метода. */
 function traceLabel(code: string): string {
   if (code === 'route') return 'маршрут';
   if (code === 'plan') return 'план';
+  if (code === 'navmesh') return 'навмеш';
+  if (code === 'click') return 'клик';
 
   return code;
 }
@@ -159,9 +168,21 @@ onBeforeUnmount(() => {
       <template v-for="trace in props.traces" :key="trace.code">
         <dt>{{ traceLabel(trace.code) }}</dt>
         <dd>
-          last {{ formatMs(trace.lastMs) }} · max {{ formatMs(trace.maxMs) }} · {{ trace.count }}× ·
-          {{ trace.detail }}
+          last {{ formatMs(trace.lastMs) }} · max {{ formatMs(trace.maxMs) }} · всего {{ formatMs(trace.totalMs) }} ·
+          {{ trace.count }}× · {{ trace.detail }}
         </dd>
+      </template>
+    </dl>
+
+    <dl v-if="props.longTasks.count > 0" class="scene-perf__grid scene-perf__grid--traces">
+      <dt>long tasks</dt>
+      <dd>
+        {{ props.longTasks.count }}× · max {{ formatMs(props.longTasks.maxMs) }} · сумма
+        {{ formatMs(props.longTasks.totalMs) }}
+      </dd>
+      <template v-for="(task, index) in props.longTasks.entries" :key="index">
+        <dt>{{ formatAt(task.atMs) }}</dt>
+        <dd>{{ formatMs(task.durationMs) }}</dd>
       </template>
     </dl>
   </div>

@@ -928,10 +928,12 @@ export function useGameScenePlay(
     // переносим, иначе маршрут неожиданно получит платный доворот.
     desiredFacing.value = null;
     facingPreview.value = null;
+    const started = performance.now();
     target.invalid = !isPlacementValid(piece, target.boardId, [target.x, target.y], target.surfaceLevel);
     moveTarget.value = target;
     refreshMoveRoute(piece, target);
     actionError.value = target.invalid ? 'В этой точке поставить фигуру нельзя' : null;
+    scenePerfTraceService.record('click', performance.now() - started, `поле ${boardId}`);
   }
 
   /** Маршрут считается после постановки точки; отсутствие пути не мешает переносу. */
@@ -1151,6 +1153,9 @@ export function useGameScenePlay(
     if (bridge.actorKey !== selectedCombatKey.value || piece.boardId === null) return;
 
     const started = performance.now();
+    const measure = scenePerfTraceService.isEnabled();
+    let standableCalls = 0;
+    let standableMs = 0;
     movementPlan.value = gameSceneMovementPlannerService.plan({
       route,
       pose: {
@@ -1169,12 +1174,23 @@ export function useGameScenePlay(
       actionPoints: bridge.actionPoints,
       capabilities,
       desiredFacing: desiredFacing.value,
-      standable: (boardId, point, surfaceLevel) => movementPointValid(piece, boardId, point, surfaceLevel),
+      standable: (boardId, point, surfaceLevel) => {
+        if (!measure) {
+          return movementPointValid(piece, boardId, point, surfaceLevel);
+        }
+
+        const from = performance.now();
+        const valid = movementPointValid(piece, boardId, point, surfaceLevel);
+        standableCalls += 1;
+        standableMs += performance.now() - from;
+
+        return valid;
+      },
     });
     scenePerfTraceService.record(
       'plan',
       performance.now() - started,
-      `${route.segments.length} участков, ${capabilities.length} карточек`,
+      `${route.segments.length} участков, ${capabilities.length} карточек, standable ${standableCalls}× / ${Math.round(standableMs)} ms`,
     );
   }
 

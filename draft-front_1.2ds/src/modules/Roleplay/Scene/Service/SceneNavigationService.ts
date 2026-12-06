@@ -17,6 +17,7 @@ import type {
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import { SCENE_NAVIGATION } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_NAVIGATION';
 import { SCENE_SURFACE } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_SURFACE';
+import { scenePerfTraceService } from '@/modules/Roleplay/Scene/Service/Instance/scenePerfTraceService';
 import type { SceneNavSurface } from '@/modules/Roleplay/Scene/Enum/SceneNavSurface';
 import type { SceneDeckFrame } from '@/modules/Roleplay/Scene/Service/SceneDeck';
 import { sceneDecorFootprint, type SceneWorldFootprint } from '@/modules/Roleplay/Scene/Service/SceneDecorFootprint';
@@ -47,7 +48,7 @@ import {
 import { sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
 import { sceneSurfaceSpecOf } from '@/modules/Roleplay/Scene/Service/SceneSurfaceSpec';
 
-const { difference, intersection, union } = polygonClipping;
+const { difference, intersection } = polygonClipping;
 
 /** Настройки построения навигации. */
 export interface SceneNavigationOptions {
@@ -210,7 +211,13 @@ export class SceneNavigationService {
       return cached.mesh;
     }
 
+    const started = performance.now();
     const mesh = this.buildNow(board, elements, resolution, agentRadius);
+    scenePerfTraceService.record(
+      'navmesh',
+      performance.now() - started,
+      `поле ${board.id}: ${mesh?.triangles.length ?? 0} треугольников`,
+    );
     this.caches.set(board.id, { key, mesh });
 
     return mesh;
@@ -1268,6 +1275,7 @@ export class SceneNavigationService {
     const cell = Math.max(32, resolution * SCENE_NAVIGATION.triangulationCellIpari);
     for (const region of regions) {
       const polygon: Polygon = [region.outer, ...region.holes];
+      const rings = [region.outer, ...region.holes];
       const bounds = this.boundsOfRing(region.outer);
       const spans = Math.ceil(bounds.width / cell) > 1 || Math.ceil(bounds.height / cell) > 1;
       if (!spans) {
@@ -1285,9 +1293,27 @@ export class SceneNavigationService {
 
       const startX = Math.floor(bounds.x / cell) * cell;
       const startY = Math.floor(bounds.y / cell) * cell;
-      for (let x = startX; x < bounds.x + bounds.width; x += cell) {
-        for (let y = startY; y < bounds.y + bounds.height; y += cell) {
-          const clipped = intersection(polygon, [
+      const endX = bounds.x + bounds.width;
+      const endY = bounds.y + bounds.height;
+      for (let y = startY; y < endY; y += cell) {
+        // Полоса на всю ширину поля: тяжёлое пересечение с контуром считается
+        // один раз на ряд. Иначе оно повторялось бы для каждой ячейки ряда, и
+        // линейка резала весь контур столько раз, сколько в ряду ячеек.
+        const rowPolygon = intersection(polygon, [
+          [
+            [startX, y],
+            [endX + cell, y],
+            [endX + cell, y + cell],
+            [startX, y + cell],
+            [startX, y],
+          ],
+        ]);
+        if (rowPolygon.length === 0) {
+          continue;
+        }
+
+        for (let x = startX; x < endX; x += cell) {
+          const square: Polygon = [
             [
               [x, y],
               [x + cell, y],
@@ -1295,7 +1321,30 @@ export class SceneNavigationService {
               [x, y + cell],
               [x, y],
             ],
-          ]);
+          ];
+          // Ячейка без единого пересечения с контуром целиком внутри или
+          // снаружи региона: булева операция ей не нужна. На большом поле
+          // таких ячеек большинство.
+          if (!this.ringsCrossRect(rings, x, y, cell, cell)) {
+            const center: ScenePoint = [x + cell / 2, y + cell / 2];
+            const inside =
+              this.geometry.pointInPolygon(center, region.outer) &&
+              !region.holes.some((hole) => this.geometry.pointInPolygon(center, hole));
+            if (inside) {
+              this.pushTriangles(
+                triangles,
+                square,
+                region.speed,
+                region.level,
+                region.elevation,
+                region.rail,
+                region.surface,
+              );
+            }
+            continue;
+          }
+
+          const clipped = intersection(rowPolygon, square);
           for (const piece of clipped) {
             this.pushTriangles(
               triangles,
@@ -1312,6 +1361,75 @@ export class SceneNavigationService {
     }
 
     return triangles;
+  }
+
+  /** Задевает ли хоть один контур (внешний или дыры) прямоугольник ячейки. */
+  private ringsCrossRect(rings: readonly ScenePoint[][], x: number, y: number, width: number, height: number): boolean {
+    const right = x + width;
+    const bottom = y + height;
+    const inside = (point: ScenePoint): boolean =>
+      point[0] >= x && point[0] <= right && point[1] >= y && point[1] <= bottom;
+
+    for (const ring of rings) {
+      for (let index = 0; index < ring.length; index += 1) {
+        const start = ring[index];
+        const end = ring[(index + 1) % ring.length];
+        if (inside(start) || inside(end)) {
+          return true;
+        }
+        if (this.segmentCrossesRect(start, end, x, y, right, bottom)) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  /** Отрезок пересекает прямоугольник (Лианг — Барски). */
+  private segmentCrossesRect(
+    start: ScenePoint,
+    end: ScenePoint,
+    left: number,
+    top: number,
+    right: number,
+    bottom: number,
+  ): boolean {
+    const dx = end[0] - start[0];
+    const dy = end[1] - start[1];
+    let from = 0;
+    let to = 1;
+    const clip = (direction: number, offset: number): boolean => {
+      if (direction === 0) {
+        return offset >= 0;
+      }
+      const ratio = offset / direction;
+      if (direction < 0) {
+        if (ratio > to) {
+          return false;
+        }
+        if (ratio > from) {
+          from = ratio;
+        }
+      } else {
+        if (ratio < from) {
+          return false;
+        }
+        if (ratio < to) {
+          to = ratio;
+        }
+      }
+
+      return true;
+    };
+
+    return (
+      clip(-dx, start[0] - left) &&
+      clip(dx, right - start[0]) &&
+      clip(-dy, start[1] - top) &&
+      clip(dy, bottom - start[1]) &&
+      from <= to
+    );
   }
 
   /** Треугольники одного простого полигона с дырками. */
@@ -2240,12 +2358,10 @@ export class SceneNavigationService {
       return [];
     }
 
-    let result: MultiPolygon = [polygons[0]];
-    for (let index = 1; index < polygons.length; index += 1) {
-      result = union(result, polygons[index]);
-    }
-
-    return result;
+    // Вариативная операция строит общий граф один раз; последовательное
+    // попарное объединение пересобирало бы всю накопленную геометрию на
+    // каждый полигон и на большом поле стоило бы секунды.
+    return polygonClipping.union(polygons[0], ...polygons.slice(1));
   }
 
   /** Разность с пустыми операндами. */
