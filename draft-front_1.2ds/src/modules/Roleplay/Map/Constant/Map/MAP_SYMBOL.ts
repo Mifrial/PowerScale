@@ -56,10 +56,18 @@ export const MAP_SYMBOL_DEPTH_BANDS = {
   behind: 0.01,
   /** Дерево перед горой. */
   front: 0.01,
+  /** Дерево в переднем плане горы: рисуется поверх скалы. */
+  over: 0.02,
 } as const;
 
 /** Альфа, начиная с которой пиксель горы считается плотным. */
 export const MAP_SYMBOL_SOLID_ALPHA = 16;
+
+/** Цвета контуров штампа: основание и передний план горы. */
+export const MAP_SYMBOL_ZONE_COLORS = {
+  base: { stroke: '#ff9800', fill: 'rgba(255, 152, 0, 0.12)' },
+  front: { stroke: '#42a5f5', fill: 'rgba(66, 165, 245, 0.12)' },
+} as const;
 
 /** Тень под штампом. */
 export const MAP_SYMBOL_SHADOW = {

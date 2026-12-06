@@ -162,6 +162,41 @@ describe('MapSymbolPainter', () => {
     expect(painter.depthOf([depth!], 100, 20)).toBe(20);
   });
 
+  it('рисует дерево из переднего плана поверх горы', () => {
+    const anchors: IMapSpriteAnchors = {
+      of: () => ({
+        width: 10,
+        height: 10,
+        bottomInset: 0,
+        baseX: 5,
+        ground: [0.95, 1],
+        alpha: new Uint8Array(100).fill(255),
+      }),
+    };
+    const painter = new MapSymbolPainter(anchors);
+    const publicId = 'mountain-6';
+    cacheImage(painter, publicId, fakeImage(10, 10));
+    const mountain = symbol({
+      assetPublicId: publicId,
+      assetMeta: { code: 'mountain.peak-01', kind: 'mountain', size: 100 },
+      front: [
+        [-40, -40],
+        [40, -40],
+        [40, 0],
+        [-40, 0],
+      ],
+    });
+
+    const depth = painter.mountainDepth(mountain, () => {});
+
+    // (100, 80) — в переднем плане на непрозрачном пикселе: всё равно поверх.
+    expect(painter.frontAt([depth!], 100, 80)).toBe(true);
+    expect(painter.depthOf([depth!], 100, 80)).toBeCloseTo(100.02, 5);
+    // (100, 20) — вне переднего плана: обычный склон, уходит за тело.
+    expect(painter.frontAt([depth!], 100, 20)).toBe(false);
+    expect(painter.depthOf([depth!], 100, 20)).toBe(20);
+  });
+
   it('поднимает дерево перед подножием над телом горы', () => {
     const anchors: IMapSpriteAnchors = {
       of: () => ({

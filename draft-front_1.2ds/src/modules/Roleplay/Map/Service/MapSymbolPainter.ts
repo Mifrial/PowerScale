@@ -1,11 +1,12 @@
 import type { MapGroundLine } from '@/modules/Roleplay/Map/Dto/MapGroundLine';
 import type { MapMountainDepth } from '@/modules/Roleplay/Map/Dto/MapMountainDepth';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
-import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
+import type { MapSymbol, MapSymbolZone } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import {
   MAP_SYMBOL_DEPTH_BANDS,
   MAP_SYMBOL_SHADOW,
   MAP_SYMBOL_SOLID_ALPHA,
+  MAP_SYMBOL_ZONE_COLORS,
   mapSymbolHasShadow,
   mapSymbolMirrorOf,
   mapSymbolSizeOf,
@@ -247,7 +248,7 @@ export class MapSymbolPainter {
   }
 
   /**
-   * Рисует непроходимый контур штампа.
+   * Рисует контур зоны штампа.
    *
    * В просмотре контур прозрачный; редактор показывает его у выбранного
    * штампа и при рисовании.
@@ -255,11 +256,19 @@ export class MapSymbolPainter {
    * @param context Контекст в мировых координатах.
    * @param symbol Штамп.
    * @param lineWidth Толщина линии в мировых единицах.
+   * @param zone Зона: основание или передний план.
    * @param draft Черновик: показать вершины.
    */
-  paintFootprint(context: CanvasRenderingContext2D, symbol: MapSymbol, lineWidth: number, draft = false): void {
-    const points = this.footprintWorld(symbol);
+  paintFootprint(
+    context: CanvasRenderingContext2D,
+    symbol: MapSymbol,
+    lineWidth: number,
+    zone: MapSymbolZone = 'base',
+    draft = false,
+  ): void {
+    const points = this.footprintWorld(symbol, zone);
     if (points.length < 2) return;
+    const color = MAP_SYMBOL_ZONE_COLORS[zone];
     context.save();
     context.beginPath();
     points.forEach((point, index) => {
@@ -268,16 +277,16 @@ export class MapSymbolPainter {
     });
     if (points.length >= 3) context.closePath();
     if (points.length >= 3) {
-      context.fillStyle = 'rgba(255, 152, 0, 0.12)';
+      context.fillStyle = color.fill;
       context.fill();
     }
     context.setLineDash([6 * lineWidth, 4 * lineWidth]);
     context.lineWidth = lineWidth;
-    context.strokeStyle = '#ff9800';
+    context.strokeStyle = color.stroke;
     context.stroke();
     context.setLineDash([]);
     if (draft) {
-      context.fillStyle = '#ff9800';
+      context.fillStyle = color.stroke;
       for (const point of points) {
         context.beginPath();
         context.arc(point[0], point[1], 3 * lineWidth, 0, Math.PI * 2);
@@ -287,9 +296,11 @@ export class MapSymbolPainter {
     context.restore();
   }
 
-  /** Контур штампа в мировых координатах. */
-  private footprintWorld(symbol: MapSymbol): MapPoint[] {
-    return (symbol.footprint ?? []).map((point) => symbolLocalToWorld(symbol, point));
+  /** Контур зоны штампа в мировых координатах. */
+  private footprintWorld(symbol: MapSymbol, zone: MapSymbolZone = 'base'): MapPoint[] {
+    const points = zone === 'front' ? symbol.front : symbol.footprint;
+
+    return (points ?? []).map((point) => symbolLocalToWorld(symbol, point));
   }
 
   /** Спрайт по адресу: общий кэш картинок для штампов и засева. */
@@ -333,18 +344,34 @@ export class MapSymbolPainter {
    * @param symbol Штамп-гора.
    * @param onImageLoad Картинка догрузилась: слой пора пересобрать.
    *
-   * @returns Подножие, альфа-маска спрайта и зона без деревьев или null без контура.
+   * @returns Подножие, альфа-маска спрайта, зона без деревьев и передний план
+   *          или null без контура.
    */
   mountainDepth(symbol: MapSymbol, onImageLoad: () => void): MapMountainDepth | null {
     const ground = this.groundLine(symbol, onImageLoad);
     if (ground === null) return null;
-    const footprint = symbol.footprint;
-    const base =
-      footprint === null || footprint === undefined || footprint.length < 3
-        ? null
-        : footprint.map((point) => symbolLocalToWorld(symbol, point));
 
-    return { symbol, anchorY: symbol.y, ground, base };
+    return {
+      symbol,
+      anchorY: symbol.y,
+      ground,
+      base: this.zoneWorld(symbol, symbol.footprint),
+      front: this.zoneWorld(symbol, symbol.front),
+    };
+  }
+
+  /**
+   * Контур зоны в мировых координатах.
+   *
+   * @param symbol Штамп, которому принадлежит зона.
+   * @param zone Локальный контур штампа.
+   *
+   * @returns Мировые точки или null, если контура нет.
+   */
+  private zoneWorld(symbol: MapSymbol, zone: MapPoint[] | null | undefined): MapPoint[] | null {
+    if (zone === null || zone === undefined || zone.length < 3) return null;
+
+    return zone.map((point) => symbolLocalToWorld(symbol, point));
   }
 
   /**
@@ -368,10 +395,27 @@ export class MapSymbolPainter {
   }
 
   /**
+   * Стоит ли точка в переднем плане горы.
+   *
+   * Дерево в этой зоне рисуется поверх скалы, даже если основанием попало на
+   * её тело: так лес у подножия накрывает гору, а не просвечивает сквозь неё.
+   *
+   * @param mountains Измеренные горы.
+   * @param x Мировой X основания дерева.
+   * @param y Мировой Y основания дерева.
+   *
+   * @returns true, если дерево стоит в переднем плане.
+   */
+  frontAt(mountains: MapMountainDepth[], x: number, y: number): boolean {
+    return mountains.some((mountain) => mountain.front !== null && pointInFootprint([x, y], mountain.front));
+  }
+
+  /**
    * Ключ глубины точки с учётом гор.
    *
-   * Точка ниже подножия — перед горой, её надо нарисовать поверх. Точка на
-   * непрозрачном пикселе спрайта — на склоне горы, её надо спрятать за телом.
+   * Точка в переднем плане рисуется поверх горы. Точка ниже подножия — перед
+   * горой, её тоже надо нарисовать поверх. Точка на непрозрачном пикселе
+   * спрайта — на склоне горы, её надо спрятать за телом.
    *
    * @param mountains Измеренные горы.
    * @param x Мировой X точки.
@@ -382,6 +426,14 @@ export class MapSymbolPainter {
   depthOf(mountains: MapMountainDepth[], x: number, y: number): number {
     let depth = y;
     for (const mountain of mountains) {
+      // Передний план сильнее альфы: дерево стоит на земле у подножия, а не
+      // на склоне, даже если спрайт под ним непрозрачный.
+      if (mountain.front !== null && pointInFootprint([x, y], mountain.front)) {
+        depth = Math.max(depth, mountain.anchorY + MAP_SYMBOL_DEPTH_BANDS.over);
+
+        continue;
+      }
+
       const ground = this.groundYAt(mountain.ground, x);
       if (ground === null) continue;
       // Точка на теле спрайта — дерево стоит на склоне: его место за горой,

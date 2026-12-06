@@ -35,6 +35,7 @@ final class MapSymbolValidatorTest extends TestCase
         self::assertSame(0, $symbols[0]['rotation']);
         self::assertSame('none', $symbols[0]['mirror']);
         self::assertNull($symbols[0]['footprint']);
+        self::assertNull($symbols[0]['front']);
         self::assertNull($symbols[0]['nodeId']);
     }
 
@@ -95,6 +96,33 @@ final class MapSymbolValidatorTest extends TestCase
         );
 
         self::assertSame([[-10.0, -5.0], [12.35, 4.57], [0.0, 18.0]], $symbols[0]['footprint']);
+    }
+
+    /**
+     * Передний план горы сохраняется так же, как основание.
+     *
+     * @return void
+     */
+    public function testAcceptsFront(): void
+    {
+        $validator = new MapSymbolValidator(new MapSaveFields(), new MapSaveSets(), $this->lookup());
+
+        $symbols = $validator->symbols(
+            [
+                'symbols' => [[
+                    'id' => -1,
+                    'assetId' => 7,
+                    'x' => 10,
+                    'y' => 20,
+                    'footprint' => [[-10, -5], [12, 4], [0, 18]],
+                    'front' => [[-8, -3], [9.876, 2], [1, 12]],
+                ]],
+            ],
+            new RequestActor(1, [], false),
+        );
+
+        self::assertSame([[-10.0, -5.0], [12.0, 4.0], [0.0, 18.0]], $symbols[0]['footprint']);
+        self::assertSame([[-8.0, -3.0], [9.88, 2.0], [1.0, 12.0]], $symbols[0]['front']);
     }
 
     /**

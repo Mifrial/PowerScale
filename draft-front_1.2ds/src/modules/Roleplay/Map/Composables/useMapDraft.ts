@@ -739,6 +739,7 @@ export function useMapDraft() {
         | 'mirror'
         | 'sortOrder'
         | 'footprint'
+        | 'front'
         | 'assetId'
         | 'assetPublicId'
         | 'assetMeta'
@@ -1244,6 +1245,7 @@ function symbolForSave(symbol: MapSymbol): MapSymbol {
     mirror: symbol.mirror,
     sortOrder: symbol.sortOrder,
     footprint: symbol.footprint ?? null,
+    front: symbol.front ?? null,
     nodeId: symbol.nodeId ?? null,
   };
 }

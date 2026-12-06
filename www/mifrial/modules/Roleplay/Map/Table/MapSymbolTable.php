@@ -97,6 +97,9 @@ final class MapSymbolTable extends SmartTableDefinition
             // Хранится отдельно от областей: принадлежит штампу и масштабируется
             // вместе с ним. В просмотре не рисуется.
             new JsonField('footprint', FieldSettings::fromOptions([])),
+            // Передний план горы в тех же локальных координатах: деревья внутри
+            // рисуются поверх скалы. У остальных штампов пусто.
+            new JsonField('front', FieldSettings::fromOptions([])),
         ];
     }
 

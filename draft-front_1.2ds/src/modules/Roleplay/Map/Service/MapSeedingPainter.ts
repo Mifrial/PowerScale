@@ -40,6 +40,8 @@ export interface MapSeedTree {
   /** Основание ствола: по нему дерево сортируется со штампами. */
   y: number;
   paint(context: CanvasRenderingContext2D): void;
+  /** Мягкая тень дерева: рисуется общим проходом или поверх горы. */
+  shadow(context: CanvasRenderingContext2D): void;
 }
 
 /**
@@ -50,7 +52,7 @@ export interface MapSeedTree {
  * раз: `MapCanvas` держит проход между маской и кронами.
  */
 export interface MapSeedPass {
-  shadows(context: CanvasRenderingContext2D): void;
+  shadows(context: CanvasRenderingContext2D, skip?: (x: number, y: number) => boolean): void;
   trees(context: CanvasRenderingContext2D): void;
   /** Кроны по одной: их можно смешать со штампами в общем порядке по Y. */
   items(): MapSeedTree[];
@@ -129,10 +131,11 @@ export class MapSeedingPainter {
       x: draw.point.x,
       y: draw.point.y,
       paint: (context) => this.paintTree(context, draw),
+      shadow: (context) => this.paintShadow(context, draw),
     }));
 
     return {
-      shadows: (context) => this.paintShadows(context, draws),
+      shadows: (context, skip) => this.paintShadows(context, draws, skip),
       trees: (context) => {
         for (const item of items) item.paint(context);
       },
@@ -202,29 +205,44 @@ export class MapSeedingPainter {
    * разном масштабе. Внутри массива отдельной тени нет: чаща получает глубину
    * от заливки области и плотности крон.
    */
-  private paintShadows(context: CanvasRenderingContext2D, draws: SeedDraw[]): void {
+  private paintShadows(
+    context: CanvasRenderingContext2D,
+    draws: SeedDraw[],
+    skip?: (x: number, y: number) => boolean,
+  ): void {
     const sprite = this.shadowSpriteOf();
     if (sprite === null) return;
 
-    const radiusX = MAP_SYMBOL_SHADOW.radiusX;
-    const radiusY = MAP_SYMBOL_SHADOW.radiusY;
-    const offsetX = MAP_SYMBOL_SHADOW.offsetX;
-    const offsetY = MAP_SYMBOL_SHADOW.offsetY;
     context.save();
-    context.globalAlpha = MAP_SYMBOL_SHADOW.alpha;
     for (const draw of draws) {
       if (!draw.point.edge) continue;
-      const rx = draw.width * radiusX;
-      const ry = draw.width * radiusY;
-      context.drawImage(
-        sprite,
-        draw.point.x + draw.baseShift + draw.width * offsetX - rx,
-        draw.point.y + offsetY - ry,
-        rx * 2,
-        ry * 2,
-      );
+      if (skip !== undefined && skip(draw.point.x, draw.point.y)) continue;
+      this.drawShadow(context, sprite, draw);
     }
     context.restore();
+  }
+
+  /** Одна мягкая тень: центр плотный, к краю альфа сходит на нет. */
+  private paintShadow(context: CanvasRenderingContext2D, draw: SeedDraw): void {
+    const sprite = this.shadowSpriteOf();
+    if (sprite === null || !draw.point.edge) return;
+    context.save();
+    this.drawShadow(context, sprite, draw);
+    context.restore();
+  }
+
+  /** Рисует спрайт тени под деревом. */
+  private drawShadow(context: CanvasRenderingContext2D, sprite: HTMLCanvasElement, draw: SeedDraw): void {
+    const rx = draw.width * MAP_SYMBOL_SHADOW.radiusX;
+    const ry = draw.width * MAP_SYMBOL_SHADOW.radiusY;
+    context.globalAlpha = MAP_SYMBOL_SHADOW.alpha;
+    context.drawImage(
+      sprite,
+      draw.point.x + draw.baseShift + draw.width * MAP_SYMBOL_SHADOW.offsetX - rx,
+      draw.point.y + MAP_SYMBOL_SHADOW.offsetY - ry,
+      rx * 2,
+      ry * 2,
+    );
   }
 
   /** Спрайт мягкой тени: центр плотный, к краю альфа сходит на нет. */

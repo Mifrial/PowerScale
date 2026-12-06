@@ -22,6 +22,7 @@ final class MapSymbolRecord
      * @param string $mirror Зеркало: none, x, y.
      * @param int $sortOrder Порядок среди штампов.
      * @param array<int, array{0: float, 1: float}>|null $footprint Непроходимый контур.
+     * @param array<int, array{0: float, 1: float}>|null $front Передний план горы.
      * @param int|null $nodeId Узел, который изображает штамп.
      *
      * @return void
@@ -37,6 +38,7 @@ final class MapSymbolRecord
         private readonly string $mirror,
         private readonly int $sortOrder,
         private readonly ?array $footprint,
+        private readonly ?array $front,
         private readonly ?int $nodeId,
     ) {
     }
@@ -60,7 +62,8 @@ final class MapSymbolRecord
             MapValues::requireInt($fields, 'rotation'),
             MapValues::requireString($fields, 'mirror'),
             MapValues::optionalInt($fields, 'sort_order') ?? 0,
-            self::footprint($fields['footprint'] ?? null),
+            self::polygon($fields['footprint'] ?? null),
+            self::polygon($fields['front'] ?? null),
             MapValues::optionalInt($fields, 'node_id'),
         );
     }
@@ -72,7 +75,7 @@ final class MapSymbolRecord
      *
      * @return array<int, array{0: float, 1: float}>|null Контур или null.
      */
-    private static function footprint(mixed $value): ?array
+    private static function polygon(mixed $value): ?array
     {
         if (!is_array($value)) {
             return null;
@@ -196,6 +199,16 @@ final class MapSymbolRecord
     public function getFootprint(): ?array
     {
         return $this->footprint;
+    }
+
+    /**
+     * Передний план горы в локальных координатах штампа.
+     *
+     * @return array<int, array{0: float, 1: float}>|null Контур или null.
+     */
+    public function getFront(): ?array
+    {
+        return $this->front;
     }
 
     /**

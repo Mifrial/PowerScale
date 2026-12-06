@@ -103,6 +103,7 @@ final class MapSymbolSaveWriter
             'mirror' => $symbol['mirror'],
             'sort_order' => $symbol['sortOrder'],
             'footprint' => $symbol['footprint'] ?? null,
+            'front' => $symbol['front'] ?? null,
             'node_id' => $this->nodeId($symbol['nodeId'] ?? null, $nodeMap, $existing),
         ];
     }

@@ -14,7 +14,7 @@ import type { MapNode } from '@/modules/Roleplay/Map/Dto/MapNode';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapRoute } from '@/modules/Roleplay/Map/Dto/MapRoute';
 import type { MapSize } from '@/modules/Roleplay/Map/Dto/MapSize';
-import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
+import type { MapSymbol, MapSymbolZone } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapVariant } from '@/modules/Roleplay/Map/Dto/MapVariant';
 import type { MapViewport } from '@/modules/Roleplay/Map/Dto/MapViewport';
 import type { MapToolMode } from '@/modules/Roleplay/Map/Enum/MapToolMode';
@@ -32,7 +32,7 @@ import {
   placeLodOf,
   placeSymbolWidth,
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_PLACE_SYMBOL';
-import { mapSymbolSizeOf } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
+import { MAP_SYMBOL_ZONE_COLORS, mapSymbolSizeOf } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
 import { MAP_RECOGNITION } from '@/modules/Roleplay/Map/Constant/Map/MAP_RECOGNITION';
 import {
   mapDecorPainter,
@@ -70,6 +70,8 @@ const props = defineProps<{
   selectedSymbolId: number | null;
   /** Рисуется новый контур: старый не показываем. */
   footprintEditing: boolean;
+  /** Какая зона редактируется: основание или передний план. */
+  footprintZone: MapSymbolZone;
   /** Черновик контура в мировых координатах. */
   footprintPreview: MapPoint[];
   /** Штамп под перетаскиванием: динамический слой рисует его поверх. */
@@ -961,8 +963,10 @@ function paintScene(context: CanvasRenderingContext2D, width: number, height: nu
   // него, а лес за городом остаётся под стеной. Тени идут отдельным проходом
   // до крон, чтобы не ложиться на соседние стволы.
   const passes = [...surfacePasses, ...drawDecor(context, 'object', width, height, dpr, decorBlockers([]))];
-  drawTreeShadows(context, passes);
-  drawDepthPasses(context, passes, renderMap?.symbols ?? [], props.liveSymbol?.id ?? null);
+  const symbols = renderMap?.symbols ?? [];
+  const mountains = measureMountains(symbols, props.liveSymbol?.id ?? null);
+  drawTreeShadows(context, passes, (x, y) => mapSymbolPainter.frontAt(mountains, x, y));
+  drawDepthPasses(context, passes, symbols, props.liveSymbol?.id ?? null, mountains);
   drawRoute(context);
   if (!props.clipWorld) drawWorldFrame(context);
   context.restore();
@@ -1583,6 +1587,8 @@ interface TreeDepthItem {
   y: number;
   sortOrder: number;
   tree: MapSeedTree;
+  /** Тень ещё не нарисована: дерево в переднем плане горы. */
+  shadow?: boolean;
 }
 
 /** Общий проход: крона дерева или штамп поселения. */
@@ -1594,9 +1600,29 @@ type DepthItem = TreeDepthItem | SymbolDepthItem;
  * Контекст уже в мировых координатах сцены: вид применён в `paintScene`.
  * Повторный translate/scale здесь давал бы второй масштаб, и лес уезжал бы
  * при каждом изменении зума.
+ *
+ * @param context Контекст в мировых координатах.
+ * @param passes Засевы кадра.
+ * @param skipFront Дерево в переднем плане горы: его тень ляжет поверх скалы.
  */
-function drawTreeShadows(context: CanvasRenderingContext2D, passes: MapSeedPass[]): void {
-  for (const pass of passes) pass.shadows(context);
+function drawTreeShadows(
+  context: CanvasRenderingContext2D,
+  passes: MapSeedPass[],
+  skipFront: (x: number, y: number) => boolean,
+): void {
+  for (const pass of passes) pass.shadows(context, skipFront);
+}
+
+/** Горы кадра: подножие, альфа и обе зоны деревьев. */
+function measureMountains(symbols: MapSymbol[], skipId: number | null): MapMountainDepth[] {
+  const mountains: MapMountainDepth[] = [];
+  for (const symbol of symbols) {
+    if (symbol.id === skipId || symbol.assetMeta.kind !== 'mountain') continue;
+    const profile = mapSymbolPainter.mountainDepth(symbol, () => invalidateStatic());
+    if (profile !== null) mountains.push(profile);
+  }
+
+  return mountains;
 }
 
 /**
@@ -1611,22 +1637,20 @@ function drawDepthPasses(
   passes: MapSeedPass[],
   symbols: MapSymbol[],
   skipId: number | null,
+  mountains: MapMountainDepth[],
 ): void {
-  // Горы измеряются один раз: подножие, альфа спрайта и основание. Дерево на
-  // склоне уходит за тело горы, а дерево в основании не рисуется вовсе.
-  const mountains: MapMountainDepth[] = [];
-  for (const symbol of symbols) {
-    if (symbol.id === skipId || symbol.assetMeta.kind !== 'mountain') continue;
-    const profile = mapSymbolPainter.mountainDepth(symbol, () => invalidateStatic());
-    if (profile !== null) mountains.push(profile);
-  }
   const depthOf = (x: number, y: number): number => mapSymbolPainter.depthOf(mountains, x, y);
 
   const items: DepthItem[] = [];
   for (const pass of passes) {
     for (const tree of pass.items()) {
+      // Основание горы — зона без деревьев: крона не должна просвечивать сквозь
+      // скалу.
       if (mapSymbolPainter.hiddenAt(mountains, tree.x, tree.y)) continue;
-      items.push({ y: depthOf(tree.x, tree.y), sortOrder: 0, tree });
+      // Передний план: дерево накроет гору, а его тень надо нарисовать уже
+      // после неё — иначе она останется под скалой.
+      const over = mapSymbolPainter.frontAt(mountains, tree.x, tree.y);
+      items.push({ y: depthOf(tree.x, tree.y), sortOrder: 0, tree, shadow: over });
     }
   }
   for (const symbol of symbols) {
@@ -1650,6 +1674,7 @@ function drawDepthPasses(
     if ('symbol' in item) {
       mapSymbolPainter.paintOne(context, item.symbol, () => invalidateStatic());
     } else {
+      if (item.shadow === true) item.tree.shadow(context);
       item.tree.paint(context);
     }
   }
@@ -1889,7 +1914,7 @@ function drawSelection(context: CanvasRenderingContext2D): void {
   }
 }
 
-/** Обводка выбранного штампа и его непроходимого контура. */
+/** Обводка выбранного штампа и его контуров. */
 function drawSymbolSelection(context: CanvasRenderingContext2D): void {
   if (!props.editing) return;
   const id = props.selectedSymbolId;
@@ -1898,7 +1923,14 @@ function drawSymbolSelection(context: CanvasRenderingContext2D): void {
   if (!symbol) return;
   const lineWidth = 2 / (props.viewport.scale || 1);
   mapSymbolPainter.paintSelection(context, symbol, lineWidth);
-  if (!props.footprintEditing) mapSymbolPainter.paintFootprint(context, symbol, lineWidth);
+  if (!props.footprintEditing) {
+    mapSymbolPainter.paintFootprint(context, symbol, lineWidth, 'base');
+    mapSymbolPainter.paintFootprint(context, symbol, lineWidth, 'front');
+
+    return;
+  }
+  // Второй контур остаётся видимым, чтобы зоны не путались при правке.
+  mapSymbolPainter.paintFootprint(context, symbol, lineWidth, props.footprintZone === 'base' ? 'front' : 'base');
 }
 
 /** Черновик контура штампа: точки ещё не записаны. */
@@ -1906,22 +1938,39 @@ function drawFootprintDraft(context: CanvasRenderingContext2D): void {
   if (!props.editing || !props.footprintEditing) return;
   const point = props.footprintPreview;
   if (point.length === 0) return;
-  const lineWidth = 1.5 / (props.viewport.scale || 1);
+  const scale = props.viewport.scale || 1;
+  const color = MAP_SYMBOL_ZONE_COLORS[props.footprintZone];
+  const lineWidth = 1.5 / scale;
   context.save();
   context.beginPath();
   point.forEach(([x, y], index) => {
     if (index === 0) context.moveTo(x, y);
     else context.lineTo(x, y);
   });
+  if (point.length >= 3) context.closePath();
   context.setLineDash([6 * lineWidth, 4 * lineWidth]);
   context.lineWidth = lineWidth;
-  context.strokeStyle = '#ff9800';
+  context.strokeStyle = color.stroke;
   context.stroke();
   context.setLineDash([]);
-  context.fillStyle = '#ff9800';
+  // Середины рёбер: клик по ним вставляет новую вершину.
+  if (point.length >= 2) {
+    context.strokeStyle = color.stroke;
+    context.lineWidth = lineWidth;
+    for (let index = 0; index < point.length; index += 1) {
+      const next = (index + 1) % point.length;
+      if (point.length === 2 && next === 0) break;
+      const [x0, y0] = point[index];
+      const [x1, y1] = point[next];
+      context.beginPath();
+      context.arc((x0 + x1) / 2, (y0 + y1) / 2, 3 / scale, 0, Math.PI * 2);
+      context.stroke();
+    }
+  }
+  context.fillStyle = color.stroke;
   for (const [x, y] of point) {
     context.beginPath();
-    context.arc(x, y, 3 * lineWidth, 0, Math.PI * 2);
+    context.arc(x, y, MAP_CANVAS_CONFIG.vertexRadius / scale, 0, Math.PI * 2);
     context.fill();
   }
   context.restore();

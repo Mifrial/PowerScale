@@ -413,6 +413,7 @@ final class MapViewAssembler
                 'mirror' => $record->getMirror(),
                 'sortOrder' => $record->getSortOrder(),
                 'footprint' => $record->getFootprint(),
+                'front' => $record->getFront(),
                 'nodeId' => $record->getNodeId(),
             ];
         }

@@ -5,7 +5,7 @@ import type { MapDraftApi } from '@/modules/Roleplay/Map/Composables/useMapDraft
 import type { MapArea } from '@/modules/Roleplay/Map/Dto/MapArea';
 import type { MapDetail } from '@/modules/Roleplay/Map/Dto/MapDetail';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
-import type { MapSymbol, MapSymbolMeta } from '@/modules/Roleplay/Map/Dto/MapSymbol';
+import type { MapSymbol, MapSymbolMeta, MapSymbolZone } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapSymbolMirror } from '@/modules/Roleplay/Map/Enum/MapSymbolMirror';
 import {
   MAP_SYMBOL_BRUSH,
@@ -83,8 +83,10 @@ export function useMapSymbols(params: MapSymbolsOptions) {
   const tick = ref(0);
   /** Итог последней рассыпки: показывается в панели. */
   const lastScatter = ref<string | null>(null);
-  /** Рисование непроходимого контура выбранного штампа. */
+  /** Рисование контура выбранного штампа. */
   const footprintEditing = ref(false);
+  /** Какая зона редактируется: основание или передний план. */
+  const footprintZone = ref<MapSymbolZone>('base');
   const footprintSymbolId = ref<number | null>(null);
   const footprintDraft = ref<MapPoint[] | null>(null);
 
@@ -437,24 +439,56 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     });
   }
 
-  /** Начинает рисование контура: старый контур заменяется новым. */
-  function beginFootprint(): void {
+  /** Начинает редактирование контура: существующий контур загружается в черновик. */
+  function beginFootprint(zone: MapSymbolZone = 'base'): void {
     const symbol = selected.value;
     if (symbol === null) return;
+    const source = zone === 'front' ? symbol.front : symbol.footprint;
     footprintSymbolId.value = symbol.id;
-    footprintDraft.value = [];
+    footprintZone.value = zone;
+    footprintDraft.value = (source ?? []).map((point) => [point[0], point[1]] as MapPoint);
     footprintEditing.value = true;
+    params.draft.revision.value += 1;
   }
 
   /** Добавляет точку контура по мировой точке. */
   function addFootprintPoint(point: MapPoint): void {
     const symbol = selected.value;
     if (!footprintEditing.value || symbol === null || symbol.id !== footprintSymbolId.value) return;
-    const local = symbolWorldToLocal(symbol, point);
-    footprintDraft.value = [
-      ...(footprintDraft.value ?? []),
-      [Math.round(local[0] * 10) / 10, Math.round(local[1] * 10) / 10],
-    ];
+    footprintDraft.value = [...(footprintDraft.value ?? []), footprintLocal(symbol, point)];
+    params.draft.revision.value += 1;
+  }
+
+  /** Двигает вершину черновика. */
+  function setFootprintPoint(index: number, point: MapPoint): void {
+    const symbol = selected.value;
+    const points = footprintDraft.value;
+    if (!footprintEditing.value || symbol === null || symbol.id !== footprintSymbolId.value || points === null) return;
+    if (index < 0 || index >= points.length) return;
+    footprintDraft.value = points.map((current, position) =>
+      position === index ? footprintLocal(symbol, point) : current,
+    );
+    params.draft.revision.value += 1;
+  }
+
+  /** Вставляет вершину в ребро после точки `index`. */
+  function insertFootprintPoint(index: number, point: MapPoint): void {
+    const symbol = selected.value;
+    const points = footprintDraft.value;
+    if (!footprintEditing.value || symbol === null || symbol.id !== footprintSymbolId.value || points === null) return;
+    if (index < 0 || index >= points.length) return;
+    const next = [...points];
+    next.splice(index + 1, 0, footprintLocal(symbol, point));
+    footprintDraft.value = next;
+    params.draft.revision.value += 1;
+  }
+
+  /** Удаляет вершину, если в контуре останется хотя бы три точки. */
+  function removeFootprintPoint(index: number): void {
+    const points = footprintDraft.value;
+    if (!footprintEditing.value || points === null || points.length <= 3) return;
+    if (index < 0 || index >= points.length) return;
+    footprintDraft.value = points.filter((_, position) => position !== index);
     params.draft.revision.value += 1;
   }
 
@@ -463,31 +497,42 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     const symbol = selected.value;
     const points = footprintDraft.value;
     if (symbol !== null && points !== null && points.length >= 3) {
-      params.draft.updateSymbol(symbol.id, { footprint: points });
+      params.draft.updateSymbol(symbol.id, footprintZone.value === 'front' ? { front: points } : { footprint: points });
     }
-    footprintEditing.value = false;
-    footprintDraft.value = null;
-    footprintSymbolId.value = null;
+    resetFootprintEditing();
   }
 
   /** Отменяет рисование контура. */
   function cancelFootprint(): void {
     if (!footprintEditing.value) return;
-    footprintEditing.value = false;
-    footprintDraft.value = null;
-    footprintSymbolId.value = null;
+    resetFootprintEditing();
     params.draft.revision.value += 1;
   }
 
+  /** Сбрасывает состояние редактирования контура. */
+  function resetFootprintEditing(): void {
+    footprintEditing.value = false;
+    footprintDraft.value = null;
+    footprintSymbolId.value = null;
+    footprintZone.value = 'base';
+  }
+
   /** Убирает контур у выбранного штампа. */
-  function clearFootprint(): void {
+  function clearFootprint(zone: MapSymbolZone = 'base'): void {
     if (selected.value === null) return;
-    updateSelected({ footprint: null });
+    updateSelected(zone === 'front' ? { front: null } : { footprint: null });
+  }
+
+  /** Мировая точка → локальная точка контура с округлением до 0.1 px. */
+  function footprintLocal(symbol: MapSymbol, point: MapPoint): MapPoint {
+    const local = symbolWorldToLocal(symbol, point);
+
+    return [Math.round(local[0] * 10) / 10, Math.round(local[1] * 10) / 10];
   }
 
   /** Меняет параметры выбранного штампа. */
   function updateSelected(
-    fields: Partial<Pick<MapSymbol, 'scale' | 'rotation' | 'mirror' | 'x' | 'y' | 'footprint'>>,
+    fields: Partial<Pick<MapSymbol, 'scale' | 'rotation' | 'mirror' | 'x' | 'y' | 'footprint' | 'front'>>,
   ): void {
     const id = selectedId.value;
     if (id === null) return;
@@ -642,6 +687,7 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     tick,
     lastScatter,
     footprintEditing,
+    footprintZone,
     footprintPreview,
     selectedHeight,
     load,
@@ -662,6 +708,9 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     removeSelected,
     beginFootprint,
     addFootprintPoint,
+    setFootprintPoint,
+    insertFootprintPoint,
+    removeFootprintPoint,
     finishFootprint,
     cancelFootprint,
     clearFootprint,

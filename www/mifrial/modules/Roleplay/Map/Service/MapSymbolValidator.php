@@ -100,7 +100,8 @@ final class MapSymbolValidator
             'sortOrder' => array_key_exists('sortOrder', $row)
                 ? $this->fields->intValue($row, 'sortOrder', $path . '.sortOrder', 0)
                 : 0,
-            'footprint' => $this->footprint($row, $path),
+            'footprint' => $this->polygon($row, 'footprint', $path),
+            'front' => $this->polygon($row, 'front', $path),
             'nodeId' => $this->nodeId($row, $path, $nodeIds),
         ];
     }
@@ -131,34 +132,35 @@ final class MapSymbolValidator
     }
 
     /**
-     * Непроходимый контур штампа в локальных координатах.
+     * Контур штампа в локальных координатах.
      *
      * @param array<string|int, mixed> $row Строка.
+     * @param string $key Поле контура.
      * @param string $path Путь.
      *
      * @return array<int, array{0: float, 1: float}>|null Контур или null.
      *
      * @throws MapInvalidException Если контур неверен.
      */
-    private function footprint(array $row, string $path): ?array
+    private function polygon(array $row, string $key, string $path): ?array
     {
-        if (!array_key_exists('footprint', $row) || $row['footprint'] === null) {
+        if (!array_key_exists($key, $row) || $row[$key] === null) {
             return null;
         }
 
-        $value = $row['footprint'];
+        $value = $row[$key];
         if (!is_array($value) || !array_is_list($value)) {
-            throw new MapInvalidException($path . '.footprint is not a list');
+            throw new MapInvalidException($path . '.' . $key . ' is not a list');
         }
 
         $count = count($value);
         if ($count < 3 || $count > MapSymbol::FOOTPRINT_MAX_POINTS) {
-            throw new MapInvalidException($path . '.footprint has invalid point count');
+            throw new MapInvalidException($path . '.' . $key . ' has invalid point count');
         }
 
         $points = [];
         foreach ($value as $index => $point) {
-            $pointPath = $path . '.footprint[' . $index . ']';
+            $pointPath = $path . '.' . $key . '[' . $index . ']';
             if (!is_array($point) || !array_is_list($point) || count($point) !== 2) {
                 throw new MapInvalidException($pointPath . ' is not a point');
             }
