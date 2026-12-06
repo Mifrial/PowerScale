@@ -7,8 +7,9 @@ namespace Mifrial\Roleplay\Game\Dto;
 /**
  * Подготовленный контекст боя и сцены для дистанции удара.
  *
- * Бой, сцена, фигуры и элементы поля читаются один раз на объявление удара:
- * широкая атака не должна делать N+1 запросов на каждую цель.
+ * Бой, сцена, поля, фигуры и элементы читаются один раз на объявление удара:
+ * широкая атака не должна делать N+1 запросов на каждую цель. Элементы берутся
+ * со всех полей сцены — иначе не найти парный проём между корнями.
  */
 final class GameStrikeSceneContext
 {
@@ -18,6 +19,8 @@ final class GameStrikeSceneContext
      * @param GameSceneRecord|null $scene Сцена боя или null.
      * @param array<int, GamePieceRecord> $pieces Фигуры сцены.
      * @param array<int, GameSceneElementRecord> $elements Элементы полей сцены.
+     * @param array<int, GameSceneBoardRecord> $boards Поля сцены.
+     * @param array<int, GameSceneEnclosureRecord> $enclosures Вложения полей.
      * @param string|null $reason Причина, по которой дистанция недоступна.
      *
      * @return void
@@ -26,6 +29,8 @@ final class GameStrikeSceneContext
         private readonly ?GameSceneRecord $scene,
         private readonly array $pieces,
         private readonly array $elements,
+        private readonly array $boards,
+        private readonly array $enclosures,
         private readonly ?string $reason,
     ) {
     }
@@ -39,7 +44,7 @@ final class GameStrikeSceneContext
      */
     public static function unavailable(string $reason): self
     {
-        return new self(null, [], [], $reason);
+        return new self(null, [], [], [], [], $reason);
     }
 
     /**
@@ -70,6 +75,26 @@ final class GameStrikeSceneContext
     public function getElements(): array
     {
         return $this->elements;
+    }
+
+    /**
+     * Поля сцены.
+     *
+     * @return array<int, GameSceneBoardRecord> Поля.
+     */
+    public function getBoards(): array
+    {
+        return $this->boards;
+    }
+
+    /**
+     * Вложения полей.
+     *
+     * @return array<int, GameSceneEnclosureRecord> Вложения.
+     */
+    public function getEnclosures(): array
+    {
+        return $this->enclosures;
     }
 
     /**

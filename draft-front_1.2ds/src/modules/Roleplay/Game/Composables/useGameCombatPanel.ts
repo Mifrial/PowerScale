@@ -2313,7 +2313,9 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
 
       return strikeDistance.resolve({
         pieces: Object.values(sceneStore.pieces),
+        boards: sceneStore.geometry.boards,
         elements: sceneStore.geometry.elements,
+        enclosures: sceneStore.geometry.enclosures,
         resolution: sceneStore.geometry.resolution,
         initiatorKey: initiator,
         targetKey: target,

@@ -5,17 +5,16 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Game\Dto\GamePieceRecord;
-use Mifrial\Roleplay\Game\Dto\GameSceneElementRecord;
 use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Dto\GameStrikeSceneContext;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
 use Mifrial\Roleplay\Game\Repository\GameBattleRepository;
 use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneBoardRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneElementRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneEnclosureRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
-use Mifrial\Roleplay\Scene\Service\SceneContour;
-use Mifrial\Roleplay\Scene\Service\SceneGeometry;
 
 /**
  * Дистанция удара по сцене боя.
@@ -26,8 +25,6 @@ use Mifrial\Roleplay\Scene\Service\SceneGeometry;
  */
 final class GameStrikeSceneConditions
 {
-    private readonly GameSceneSurfaceResolver $surfaces;
-
     /**
      * Создаёт расчёт дистанции.
      *
@@ -35,8 +32,11 @@ final class GameStrikeSceneConditions
      * @param GameSceneRepository $scenes Сцены.
      * @param GamePieceRepository $pieces Фигуры.
      * @param GameSceneElementRepository $elements Элементы полей.
+     * @param GameSceneBoardRepository $boards Поля сцены.
+     * @param GameSceneEnclosureRepository $enclosures Вложения полей.
      * @param GameSceneRosterEntry $roster Пары состава.
      * @param GameStrikeSceneGeometry $geometry Чистая математика.
+     * @param GameScenePlacement $placement Преобразование полей в мир корня.
      *
      * @return void
      */
@@ -45,10 +45,12 @@ final class GameStrikeSceneConditions
         private readonly GameSceneRepository $scenes,
         private readonly GamePieceRepository $pieces,
         private readonly GameSceneElementRepository $elements,
+        private readonly GameSceneBoardRepository $boards,
+        private readonly GameSceneEnclosureRepository $enclosures,
         private readonly GameSceneRosterEntry $roster,
         private readonly GameStrikeSceneGeometry $geometry,
+        private readonly GameScenePlacement $placement,
     ) {
-        $this->surfaces = new GameSceneSurfaceResolver(new SceneGeometry(new SceneContour()));
     }
 
     /**
@@ -172,34 +174,20 @@ final class GameStrikeSceneConditions
      */
     private function contextOf(GameSceneRecord $scene): GameStrikeSceneContext
     {
-        $pieces = $this->pieces->findByScene($scene->getId());
+        $boards = $this->boards->findByScene($scene->getId());
+        $boardIds = [];
+        foreach ($boards as $board) {
+            $boardIds[] = $board->getId();
+        }
 
         return new GameStrikeSceneContext(
             $scene,
-            $pieces,
-            $this->elements->findByBoardIds($this->boardIds($pieces)),
+            $this->pieces->findByScene($scene->getId()),
+            $boardIds === [] ? [] : $this->elements->findByBoardIds($boardIds),
+            $boards,
+            $this->enclosures->findByScene($scene->getId()),
             null,
         );
-    }
-
-    /**
-     * Поля, на которых стоят фигуры сцены.
-     *
-     * @param array<int, GamePieceRecord> $pieces Фигуры.
-     *
-     * @return array<int, int> Id полей.
-     */
-    private function boardIds(array $pieces): array
-    {
-        $boardIds = [];
-        foreach ($pieces as $piece) {
-            $boardId = $piece->getBoardId();
-            if ($boardId !== null) {
-                $boardIds[$boardId] = $boardId;
-            }
-        }
-
-        return array_values($boardIds);
     }
 
     /**
@@ -271,7 +259,10 @@ final class GameStrikeSceneConditions
     }
 
     /**
-     * Причина по размещению и полю.
+     * Причина по размещению.
+     *
+     * Поля больше не ограничивают дистанцию: разные поля считаются прямым
+     * отрезком в общем корне или суммой через парный проём.
      *
      * @param GamePieceRecord $first Атакующий.
      * @param GamePieceRecord $second Цель.
@@ -291,15 +282,15 @@ final class GameStrikeSceneConditions
             && $first->getY() !== null
             && $second->getX() !== null
             && $second->getY() !== null;
-        if (!$placed) {
-            return 'piece_not_placed';
-        }
 
-        return $firstBoard === $secondBoard ? null : 'different_boards';
+        return $placed ? null : 'piece_not_placed';
     }
 
     /**
-     * Дистанция между размещёнными фигурами одного поля.
+     * Дистанция между размещёнными фигурами.
+     *
+     * Общий корень — прямой 3D-отрезок в мире корня. Разные корни — сумма
+     * «до входа + от выхода» через кратчайший парный проём.
      *
      * @param GameSceneRecord $scene Сцена.
      * @param GameStrikeSceneContext $context Контекст.
@@ -314,18 +305,54 @@ final class GameStrikeSceneConditions
         GamePieceRecord $first,
         GamePieceRecord $second,
     ): array {
-        $elements = $this->elementsOf($context, (int) $first->getBoardId());
-        $firstZ = $this->elevationOf($scene, $elements, $first);
-        $secondZ = $this->elevationOf($scene, $elements, $second);
-        if ($firstZ === null || $secondZ === null) {
+        $boards = $context->getBoards();
+        $enclosures = $context->getEnclosures();
+        $elements = $context->getElements();
+        $firstBoard = (int) $first->getBoardId();
+        $secondBoard = (int) $second->getBoardId();
+        if (
+            $this->placement->boardRoot($boards, $enclosures, $firstBoard) === null
+            || $this->placement->boardRoot($boards, $enclosures, $secondBoard) === null
+        ) {
+            return ['distance' => null, 'reason' => 'no_root'];
+        }
+
+        $firstPoint = $this->placement->boardPoint(
+            $boards,
+            $enclosures,
+            $elements,
+            $firstBoard,
+            (int) $first->getX(),
+            (int) $first->getY(),
+            $first->getSurfaceLevel(),
+            $scene->getResolution(),
+        );
+        $secondPoint = $this->placement->boardPoint(
+            $boards,
+            $enclosures,
+            $elements,
+            $secondBoard,
+            (int) $second->getX(),
+            (int) $second->getY(),
+            $second->getSurfaceLevel(),
+            $scene->getResolution(),
+        );
+        if ($firstPoint === null || $secondPoint === null) {
             return ['distance' => null, 'reason' => 'no_surface'];
         }
 
-        $center = $this->geometry->length3d(
-            (int) $second->getX() - (int) $first->getX(),
-            (int) $second->getY() - (int) $first->getY(),
-            $secondZ - $firstZ,
-        );
+        $center =
+            $firstPoint['rootBoardId'] === $secondPoint['rootBoardId']
+                ? $this->geometry->length3d(
+                    $secondPoint['x'] - $firstPoint['x'],
+                    $secondPoint['y'] - $firstPoint['y'],
+                    $secondPoint['z'] - $firstPoint['z'],
+                )
+                : $this->portalLength($context, $firstPoint, $secondPoint);
+        if ($center === null) {
+            return ['distance' => null, 'reason' => 'no_portal_path'];
+        }
+
         $units = $this->geometry->units($this->geometry->edge($center, $first->getRadius(), $second->getRadius()));
 
         return [
@@ -335,42 +362,48 @@ final class GameStrikeSceneConditions
     }
 
     /**
-     * Элементы одного поля.
+     * Длина суммы через кратчайший парный проём между корнями.
      *
-     * @param GameStrikeSceneContext $context Контекст.
-     * @param int $boardId Поле.
+     * @param GameStrikeSceneContext $context Контекст сцены.
+     * @param array{x: float, y: float, z: float, rootBoardId: int} $first Точка атакующего.
+     * @param array{x: float, y: float, z: float, rootBoardId: int} $second Точка цели.
      *
-     * @return array<int, GameSceneElementRecord> Элементы.
+     * @return float|null Длина или null, если связки между корнями нет.
      */
-    private function elementsOf(GameStrikeSceneContext $context, int $boardId): array
+    private function portalLength(GameStrikeSceneContext $context, array $first, array $second): ?float
     {
-        $elements = [];
-        foreach ($context->getElements() as $element) {
-            if ($element->getBoardId() === $boardId) {
-                $elements[] = $element;
+        $scene = $context->getScene();
+        if ($scene === null) {
+            return null;
+        }
+
+        $best = null;
+        $pairs = $this->placement->portalPairs(
+            $context->getBoards(),
+            $context->getEnclosures(),
+            $context->getElements(),
+            $scene->getResolution(),
+        );
+        foreach ($pairs as $pair) {
+            $length = null;
+            $from = $pair['from'];
+            $to = $pair['to'];
+            if ($from['rootBoardId'] === $first['rootBoardId'] && $to['rootBoardId'] === $second['rootBoardId']) {
+                $length =
+                    $this->geometry->length3d($from['x'] - $first['x'], $from['y'] - $first['y'], $from['z'] - $first['z'])
+                    + $this->geometry->length3d($second['x'] - $to['x'], $second['y'] - $to['y'], $second['z'] - $to['z']);
+            } elseif ($to['rootBoardId'] === $first['rootBoardId'] && $from['rootBoardId'] === $second['rootBoardId']) {
+                $length =
+                    $this->geometry->length3d($to['x'] - $first['x'], $to['y'] - $first['y'], $to['z'] - $first['z'])
+                    + $this->geometry->length3d($second['x'] - $from['x'], $second['y'] - $from['y'], $second['z'] - $from['z']);
+            }
+
+            if ($length !== null && ($best === null || $length < $best)) {
+                $best = $length;
             }
         }
 
-        return $elements;
-    }
-
-    /**
-     * Отметка поверхности под фигурой.
-     *
-     * @param GameSceneRecord $scene Сцена.
-     * @param array<int, GameSceneElementRecord> $elements Элементы поля.
-     * @param GamePieceRecord $piece Фигура.
-     *
-     * @return int|null Отметка или null.
-     */
-    private function elevationOf(GameSceneRecord $scene, array $elements, GamePieceRecord $piece): ?int
-    {
-        return $this->surfaces->elevationAt(
-            $elements,
-            (int) $piece->getX(),
-            (int) $piece->getY(),
-            $piece->getSurfaceLevel(),
-            $scene->getResolution(),
-        );
+        return $best;
     }
 }
+

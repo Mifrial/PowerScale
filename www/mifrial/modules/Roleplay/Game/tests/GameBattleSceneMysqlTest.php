@@ -23,7 +23,9 @@ use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
 use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
 use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneBoardRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneElementRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneEnclosureRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 use Mifrial\Roleplay\Game\Service\GameScenePieces;
@@ -235,38 +237,83 @@ final class GameBattleSceneMysqlTest extends TestCase
     }
 
     /**
-     * Фигуры на разных полях — отказ до B3.
+     * Разные корни без парного проёма — отказ, а не «примерно ноль».
      *
      * @return void
      */
-    public function testStrikeSceneDistanceRefusesDifferentBoards(): void
+    public function testStrikeSceneDistanceRefusesUnlinkedRoots(): void
     {
         [$gameId, $battleId, $sceneId, $characterId, $npcId] = $this->sceneBattle('boards');
         $boardId = $this->sceneBoard($sceneId);
-        $upperBoardId = $this->gateway()->open(GameSceneBoardTable::class)->records()->add([
-            'scene_id' => $sceneId,
-            'name' => 'Upper',
-            'sort_order' => 1,
-            'base_file_id' => null,
-            'base_file_width' => null,
-            'base_file_height' => null,
-            'bound_width' => 640,
-            'bound_height' => 480,
-            'occupancy_cell' => 16,
-            'z_quantum' => 16,
-            'grid_step' => 32,
-        ]);
+        $upperBoardId = $this->addSceneBoard($sceneId, 'Upper', 1);
         $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 100);
         $this->moveScenePiece($sceneId, 'npc:' . $npcId, $upperBoardId, 300, 300);
         $service = $this->sceneConditions();
         $context = $service->prepare($gameId, $battleId);
 
         self::assertSame(
-            'different_boards',
+            'no_portal_path',
             $service->resolve($context, ['type' => 'character', 'id' => $characterId], ['type' => 'npc', 'id' => $npcId])['reason'],
         );
         $this->expectException(GameInvalidException::class);
         $service->apply($this->sceneStrikeParsed($characterId, $npcId), $context, false);
+    }
+
+    /**
+     * Общий корень: прямой отрезок в мире корня, а не путь по лестнице.
+     *
+     * @return void
+     */
+    public function testStrikeSceneDistanceSharedRootUsesDirectSegment(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcId] = $this->sceneBattle('shared-root');
+        $boardId = $this->sceneBoard($sceneId);
+        $upperBoardId = $this->addSceneBoard($sceneId, 'Upper', 1);
+        $this->addSceneEnclosure($sceneId, $boardId, $upperBoardId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 100);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcId, $upperBoardId, 100, 100);
+        $service = $this->sceneConditions();
+
+        $resolution = $service->resolve(
+            $service->prepare($gameId, $battleId),
+            ['type' => 'character', 'id' => $characterId],
+            ['type' => 'npc', 'id' => $npcId],
+        );
+
+        self::assertNull($resolution['reason']);
+        self::assertSame(
+            ['type' => 'ipari', 'value' => ['type' => 'literal', 'value' => ['base' => 7, 'size' => -6]]],
+            $resolution['distance'],
+        );
+    }
+
+    /**
+     * Разные корни: сумма «до входа + от выхода» через парный проём.
+     *
+     * @return void
+     */
+    public function testStrikeSceneDistanceAcrossRootsUsesPortalSum(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcId] = $this->sceneBattle('portal-sum');
+        $boardId = $this->sceneBoard($sceneId);
+        $upperBoardId = $this->addSceneBoard($sceneId, 'Upper', 1);
+        $this->addOpening($boardId, ['type' => 'rect', 'x' => 340, 'y' => 80, 'w' => 60, 'h' => 40], $upperBoardId);
+        $this->addOpening($upperBoardId, ['type' => 'rect', 'x' => 300, 'y' => 100, 'w' => 60, 'h' => 40], $boardId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 100);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcId, $upperBoardId, 100, 100);
+        $service = $this->sceneConditions();
+
+        $resolution = $service->resolve(
+            $service->prepare($gameId, $battleId),
+            ['type' => 'character', 'id' => $characterId],
+            ['type' => 'npc', 'id' => $npcId],
+        );
+
+        self::assertNull($resolution['reason']);
+        self::assertSame(
+            ['type' => 'ipari', 'value' => ['type' => 'literal', 'value' => ['base' => 437, 'size' => -6]]],
+            $resolution['distance'],
+        );
     }
 
     /**
@@ -2489,6 +2536,75 @@ final class GameBattleSceneMysqlTest extends TestCase
     }
 
     /**
+     * Второе поле сцены.
+     *
+     * @param int $sceneId Сцена.
+     * @param string $name Имя поля.
+     * @param int $sortOrder Порядок.
+     *
+     * @return int Id поля.
+     */
+    private function addSceneBoard(int $sceneId, string $name, int $sortOrder): int
+    {
+        return $this->gateway()->open(GameSceneBoardTable::class)->records()->add([
+            'scene_id' => $sceneId,
+            'name' => $name,
+            'sort_order' => $sortOrder,
+            'base_file_id' => null,
+            'base_file_width' => null,
+            'base_file_height' => null,
+            'bound_width' => 640,
+            'bound_height' => 480,
+            'occupancy_cell' => 16,
+            'z_quantum' => 16,
+            'grid_step' => 32,
+        ]);
+    }
+
+    /**
+     * Вложение дочернего поля в родительское.
+     *
+     * @param int $sceneId Сцена.
+     * @param int $parentBoardId Родитель.
+     * @param int $childBoardId Ребёнок.
+     *
+     * @return void
+     */
+    private function addSceneEnclosure(int $sceneId, int $parentBoardId, int $childBoardId): void
+    {
+        $this->gateway()->open(GameSceneEnclosureTable::class)->records()->add([
+            'scene_id' => $sceneId,
+            'parent_board_id' => $parentBoardId,
+            'child_board_id' => $childBoardId,
+            'footprint' => ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 320, 'h' => 240],
+            'elevation' => 0,
+            'label' => null,
+            'sort_order' => 0,
+        ]);
+    }
+
+    /**
+     * Проём, ведущий на другое поле.
+     *
+     * @param int $boardId Поле.
+     * @param array<string, mixed> $shape Геометрия.
+     * @param int $targetBoardId Куда ведёт.
+     *
+     * @return int Id проёма.
+     */
+    private function addOpening(int $boardId, array $shape, int $targetBoardId): int
+    {
+        return $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+            'board_id' => $boardId,
+            'kind' => 'opening',
+            'shape' => $shape,
+            'props' => ['kind' => 'teleport', 'state' => 'open'],
+            'sort_order' => 0,
+            'target_board_id' => $targetBoardId,
+        ]);
+    }
+
+    /**
      * Персонаж, допущенный в игру.
      *
      * @param int $spaceId Мир.
@@ -2703,8 +2819,11 @@ final class GameBattleSceneMysqlTest extends TestCase
             new GameSceneRepository($gateway),
             new GamePieceRepository($gateway),
             new GameSceneElementRepository($gateway),
+            new GameSceneBoardRepository($gateway),
+            new GameSceneEnclosureRepository($gateway),
             $this->factory()->createRosterEntry($this->gameApplication()->getLocator()),
             new GameStrikeSceneGeometry(),
+            $this->factory()->createPlacement($this->gameApplication()->getLocator()),
         );
     }
 

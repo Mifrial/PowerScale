@@ -232,29 +232,42 @@ export class SceneFloorPlanService {
    * @returns Поле → отметка в единицах сцены.
    */
   elevations(model: SceneRenderModel): Map<number, number> {
-    const byChild = new Map(model.enclosures.map((enclosure) => [enclosure.childBoardId, enclosure]));
     const result = new Map<number, number>();
     for (const board of model.boards) {
-      let elevation = 0;
-      let current = board.id;
-      const seen = new Set<number>();
-      // Циклы запрещены валидатором; повтор поля обрывает цепочку, чтобы
-      // рендер не завис на кривых данных.
-      while (!seen.has(current)) {
-        seen.add(current);
-        const enclosure = byChild.get(current);
-        if (enclosure === undefined) {
-          break;
-        }
-
-        elevation += enclosure.elevation;
-        current = enclosure.parentBoardId;
-      }
-
-      result.set(board.id, elevation);
+      result.set(board.id, this.elevationOf(model.boards, model.enclosures, board.id));
     }
 
     return result;
+  }
+
+  /**
+   * Абсолютная отметка поля: сумма `enclosure.elevation` по цепочке вложений.
+   *
+   * @param boards Поля локации.
+   * @param enclosures Вложения.
+   * @param boardId Поле.
+   *
+   * @returns Отметка в единицах сцены; 0, если поля нет.
+   */
+  elevationOf(boards: readonly SceneBoard[], enclosures: readonly SceneEnclosure[], boardId: number): number {
+    const byChild = new Map(enclosures.map((enclosure) => [enclosure.childBoardId, enclosure]));
+    let elevation = 0;
+    let current = boardId;
+    const seen = new Set<number>();
+    // Циклы запрещены валидатором; повтор поля обрывает цепочку, чтобы
+    // рендер не завис на кривых данных.
+    while (!seen.has(current)) {
+      seen.add(current);
+      const enclosure = byChild.get(current);
+      if (enclosure === undefined) {
+        break;
+      }
+
+      elevation += enclosure.elevation;
+      current = enclosure.parentBoardId;
+    }
+
+    return elevation;
   }
 
   /**
@@ -270,8 +283,28 @@ export class SceneFloorPlanService {
       return model.boards[0]?.id ?? null;
     }
 
-    const parents = this.parents(model.enclosures);
-    let current = active.id;
+    return this.rootOf(model.boards, model.enclosures, active.id);
+  }
+
+  /**
+   * Корень стопки, в которую входит поле.
+   *
+   * В отличие от `rootBoardId()` не зависит от активного поля: нужен, когда
+   * сравниваются два поля сразу — например, для дистанции удара.
+   *
+   * @param boards Поля локации.
+   * @param enclosures Вложения.
+   * @param boardId Поле.
+   *
+   * @returns Id верхнего поля цепочки или null, если поля нет.
+   */
+  rootOf(boards: readonly SceneBoard[], enclosures: readonly SceneEnclosure[], boardId: number): number | null {
+    if (!boards.some((board) => board.id === boardId)) {
+      return null;
+    }
+
+    const parents = this.parents(enclosures);
+    let current = boardId;
     const seen = new Set<number>();
     while (!seen.has(current)) {
       seen.add(current);
@@ -295,7 +328,24 @@ export class SceneFloorPlanService {
    * @returns Преобразование; для неизвестного поля — единичное.
    */
   transform(model: SceneRenderModel, boardId: number): SceneFloorTransform {
-    return this.transformOf(model, boardId, new Set());
+    return this.transformFor(model.boards, model.enclosures, boardId);
+  }
+
+  /**
+   * Преобразование поля в мир корня по сырым массивам.
+   *
+   * @param boards Поля локации.
+   * @param enclosures Вложения.
+   * @param boardId Поле.
+   *
+   * @returns Преобразование; для неизвестного поля — единичное.
+   */
+  transformFor(
+    boards: readonly SceneBoard[],
+    enclosures: readonly SceneEnclosure[],
+    boardId: number,
+  ): SceneFloorTransform {
+    return this.transformOf(boards, enclosures, boardId, new Set());
   }
 
   /**
@@ -304,25 +354,31 @@ export class SceneFloorPlanService {
    * Циклы запрещены валидатором, но рендер не должен зависнуть на кривых
    * данных: повтор поля в цепочке обрывает её.
    *
-   * @param model Модель рендера.
+   * @param boards Поля локации.
+   * @param enclosures Вложения.
    * @param boardId Поле.
    * @param seen Уже пройденные поля.
    *
    * @returns Преобразование в мир корня.
    */
-  private transformOf(model: SceneRenderModel, boardId: number, seen: Set<number>): SceneFloorTransform {
+  private transformOf(
+    boards: readonly SceneBoard[],
+    enclosures: readonly SceneEnclosure[],
+    boardId: number,
+    seen: Set<number>,
+  ): SceneFloorTransform {
     if (seen.has(boardId)) {
       return IDENTITY;
     }
 
     seen.add(boardId);
-    const enclosure = model.enclosures.find((item) => item.childBoardId === boardId);
+    const enclosure = enclosures.find((item) => item.childBoardId === boardId);
     if (enclosure === undefined) {
       return IDENTITY;
     }
 
-    const parent = model.boards.find((item) => item.id === enclosure.parentBoardId);
-    const board = model.boards.find((item) => item.id === boardId);
+    const parent = boards.find((item) => item.id === enclosure.parentBoardId);
+    const board = boards.find((item) => item.id === boardId);
     if (parent === undefined || board === undefined) {
       return IDENTITY;
     }
@@ -332,7 +388,7 @@ export class SceneFloorPlanService {
       return IDENTITY;
     }
 
-    const parentTransform = this.transformOf(model, parent.id, seen);
+    const parentTransform = this.transformOf(boards, enclosures, parent.id, seen);
     const scaleX = (footprint.width / Math.max(1, board.boundWidth)) * parentTransform.scaleX;
     const scaleY = (footprint.height / Math.max(1, board.boundHeight)) * parentTransform.scaleY;
 
@@ -560,7 +616,7 @@ export class SceneFloorPlanService {
    *
    * @returns Карта родителей.
    */
-  private parents(enclosures: SceneEnclosure[]): Map<number, number> {
+  private parents(enclosures: readonly SceneEnclosure[]): Map<number, number> {
     const parents = new Map<number, number>();
     for (const enclosure of enclosures) {
       parents.set(enclosure.childBoardId, enclosure.parentBoardId);

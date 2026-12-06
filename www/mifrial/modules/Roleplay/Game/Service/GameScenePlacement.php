@@ -486,6 +486,350 @@ final class GameScenePlacement
     }
 
     /**
+     * Корень поля по цепочке вложений.
+     *
+     * Не зависит от активного поля и точки: нужен, чтобы понять, лежат ли две
+     * фигуры в одном мире координат.
+     *
+     * @param array<int, GameSceneBoardRecord> $boards Поля сцены.
+     * @param array<int, GameSceneEnclosureRecord> $enclosures Вложения.
+     * @param int $boardId Поле.
+     *
+     * @return int|null Id корня или null, если поля нет.
+     */
+    public function boardRoot(array $boards, array $enclosures, int $boardId): ?int
+    {
+        if ($this->boardOf($boards, $boardId) === null) {
+            return null;
+        }
+
+        $parents = [];
+        foreach ($enclosures as $enclosure) {
+            $parents[$enclosure->getChildBoardId()] = $enclosure->getParentBoardId();
+        }
+
+        $current = $boardId;
+        $seen = [];
+        while (!in_array($current, $seen, true)) {
+            $seen[] = $current;
+            if (!isset($parents[$current])) {
+                return $current;
+            }
+
+            $current = $parents[$current];
+        }
+
+        return $current;
+    }
+
+    /**
+     * Абсолютная отметка поля: сумма `elevation` по цепочке вложений.
+     *
+     * @param array<int, GameSceneEnclosureRecord> $enclosures Вложения.
+     * @param int $boardId Поле.
+     *
+     * @return int Отметка в единицах сцены.
+     */
+    public function boardElevation(array $enclosures, int $boardId): int
+    {
+        $byChild = [];
+        foreach ($enclosures as $enclosure) {
+            $byChild[$enclosure->getChildBoardId()] = $enclosure;
+        }
+
+        $elevation = 0;
+        $current = $boardId;
+        $seen = [];
+        while (!in_array($current, $seen, true)) {
+            $seen[] = $current;
+            if (!isset($byChild[$current])) {
+                break;
+            }
+
+            $elevation += $byChild[$current]->getElevation();
+            $current = $byChild[$current]->getParentBoardId();
+        }
+
+        return $elevation;
+    }
+
+    /**
+     * Точка поля в мире корня.
+     *
+     * @param array<int, GameSceneBoardRecord> $boards Поля сцены.
+     * @param array<int, GameSceneEnclosureRecord> $enclosures Вложения.
+     * @param array<int, GameSceneElementRecord> $elements Элементы сцены.
+     * @param int $boardId Поле.
+     * @param int $x Координата.
+     * @param int $y Координата.
+     * @param int|null $surfaceLevel Уровень поверхности; null — только отметка поля.
+     * @param int $resolution Разрешение сцены.
+     *
+     * @return array{x: float, y: float, z: float, rootBoardId: int}|null Точка или null.
+     */
+    public function boardPoint(
+        array $boards,
+        array $enclosures,
+        array $elements,
+        int $boardId,
+        int $x,
+        int $y,
+        ?int $surfaceLevel,
+        int $resolution,
+    ): ?array {
+        $root = $this->boardRoot($boards, $enclosures, $boardId);
+        if ($root === null) {
+            return null;
+        }
+
+        $elevation = $this->boardElevation($enclosures, $boardId);
+        if ($surfaceLevel !== null) {
+            $boardElements = [];
+            foreach ($elements as $element) {
+                if ($element->getBoardId() === $boardId) {
+                    $boardElements[] = $element;
+                }
+            }
+
+            $surface = $this->surfaces->elevationAt($boardElements, $x, $y, $surfaceLevel, $resolution);
+            if ($surface === null) {
+                return null;
+            }
+
+            $elevation += $surface;
+        }
+
+        $world = $this->toRoot($this->floorTransform($boards, $enclosures, $boardId), (float) $x, (float) $y);
+
+        return ['x' => $world[0], 'y' => $world[1], 'z' => (float) $elevation, 'rootBoardId' => $root];
+    }
+
+    /**
+     * Парные проёмы между разными корнями.
+     *
+     * Внутри одного корня пара — соседние этажи и для дистанции не нужна:
+     * там работает прямой отрезок. Пары между корнями связывают два мира
+     * координат, поэтому дистанция считается суммой «до входа + от выхода».
+     *
+     * @param array<int, GameSceneBoardRecord> $boards Поля сцены.
+     * @param array<int, GameSceneEnclosureRecord> $enclosures Вложения.
+     * @param array<int, GameSceneElementRecord> $elements Элементы сцены.
+     * @param int $resolution Разрешение сцены.
+     *
+     * @return list<array{
+     *     fromBoardId: int,
+     *     toBoardId: int,
+     *     kind: string,
+     *     from: array{x: float, y: float, z: float, rootBoardId: int},
+     *     to: array{x: float, y: float, z: float, rootBoardId: int}
+     * }> Переходы.
+     */
+    public function portalPairs(array $boards, array $enclosures, array $elements, int $resolution): array
+    {
+        $openings = [];
+        foreach ($elements as $element) {
+            if ($element->getKind() === 'opening' && $element->getTargetBoardId() !== null) {
+                $openings[] = $element;
+            }
+        }
+
+        $pairs = [];
+        $paired = [];
+        foreach ($openings as $opening) {
+            if (isset($paired[$opening->getId()])) {
+                continue;
+            }
+
+            $partner = $this->portalPartner($opening, $openings, $paired);
+            if ($partner === null) {
+                continue;
+            }
+
+            $fromRoot = $this->boardRoot($boards, $enclosures, $opening->getBoardId());
+            $toRoot = $this->boardRoot($boards, $enclosures, $partner->getBoardId());
+            if ($fromRoot === null || $toRoot === null || $fromRoot === $toRoot) {
+                continue;
+            }
+
+            $fromCenter = $this->elementCenter($opening);
+            $toCenter = $this->elementCenter($partner);
+            $from = $this->boardPoint(
+                $boards,
+                $enclosures,
+                $elements,
+                $opening->getBoardId(),
+                $fromCenter['x'],
+                $fromCenter['y'],
+                null,
+                $resolution,
+            );
+            $to = $this->boardPoint(
+                $boards,
+                $enclosures,
+                $elements,
+                $partner->getBoardId(),
+                $toCenter['x'],
+                $toCenter['y'],
+                null,
+                $resolution,
+            );
+            if ($from === null || $to === null) {
+                continue;
+            }
+
+            $paired[$opening->getId()] = true;
+            $paired[$partner->getId()] = true;
+            $pairs[] = [
+                'fromBoardId' => $opening->getBoardId(),
+                'toBoardId' => $partner->getBoardId(),
+                'kind' => $this->portalKind($opening),
+                'from' => $from,
+                'to' => $to,
+            ];
+        }
+
+        return $pairs;
+    }
+
+    /**
+     * Парный проём на целевом поле.
+     *
+     * Сгенерированные лестницей площадки связаны общим `generatedByStairs`;
+     * иначе берётся первый по id — детерминированный выбор, когда координаты
+     * двух миров не сравнимы.
+     *
+     * @param GameSceneElementRecord $opening Проём.
+     * @param array<int, GameSceneElementRecord> $openings Все проёмы.
+     * @param array<int, bool> $paired Уже связанные проёмы.
+     *
+     * @return GameSceneElementRecord|null Парный проём или null.
+     */
+    private function portalPartner(GameSceneElementRecord $opening, array $openings, array $paired): ?GameSceneElementRecord
+    {
+        $candidates = [];
+        foreach ($openings as $candidate) {
+            if ($candidate->getId() === $opening->getId() || isset($paired[$candidate->getId()])) {
+                continue;
+            }
+
+            if (
+                $candidate->getBoardId() === $opening->getTargetBoardId()
+                && $candidate->getTargetBoardId() === $opening->getBoardId()
+            ) {
+                $candidates[] = $candidate;
+            }
+        }
+
+        if ($candidates === []) {
+            return null;
+        }
+
+        $stairsId = $opening->getProps()['generatedByStairs'] ?? null;
+        if (is_int($stairsId)) {
+            foreach ($candidates as $candidate) {
+                if (($candidate->getProps()['generatedByStairs'] ?? null) === $stairsId) {
+                    return $candidate;
+                }
+            }
+        }
+
+        usort($candidates, static fn (GameSceneElementRecord $left, GameSceneElementRecord $right): int => $left->getId() <=> $right->getId());
+
+        return $candidates[0];
+    }
+
+    /**
+     * Вид проёма для подписи в интерфейсе.
+     *
+     * @param GameSceneElementRecord $element Проём.
+     *
+     * @return string Телепорт, дверь, ворота, лестница или прочее.
+     */
+    private function portalKind(GameSceneElementRecord $element): string
+    {
+        $kind = $element->getProps()['kind'] ?? null;
+
+        return in_array($kind, ['teleport', 'door', 'gate', 'stairs'], true) ? $kind : 'other';
+    }
+
+    /**
+     * Центр проёма: середина его габарита.
+     *
+     * @param GameSceneElementRecord $element Проём.
+     *
+     * @return array{x: int, y: int} Центр.
+     */
+    private function elementCenter(GameSceneElementRecord $element): array
+    {
+        $shape = $element->getShape();
+        $type = $shape['type'] ?? null;
+        if ($type === 'rect') {
+            return [
+                'x' => (int) round($this->number($shape['x'] ?? null) + $this->number($shape['w'] ?? null) / 2),
+                'y' => (int) round($this->number($shape['y'] ?? null) + $this->number($shape['h'] ?? null) / 2),
+            ];
+        }
+
+        if ($type === 'circle') {
+            return [
+                'x' => (int) round($this->number($shape['cx'] ?? null)),
+                'y' => (int) round($this->number($shape['cy'] ?? null)),
+            ];
+        }
+
+        if ($type === 'point') {
+            return [
+                'x' => (int) round($this->number($shape['x'] ?? null)),
+                'y' => (int) round($this->number($shape['y'] ?? null)),
+            ];
+        }
+
+        $points = $shape['points'] ?? null;
+        $minX = null;
+        $minY = null;
+        $maxX = null;
+        $maxY = null;
+        if (is_array($points)) {
+            foreach ($points as $point) {
+                if (!is_array($point) || count($point) < 2) {
+                    continue;
+                }
+
+                $x = $this->number($point[0] ?? null);
+                $y = $this->number($point[1] ?? null);
+                $minX = $minX === null ? $x : min($minX, $x);
+                $minY = $minY === null ? $y : min($minY, $y);
+                $maxX = $maxX === null ? $x : max($maxX, $x);
+                $maxY = $maxY === null ? $y : max($maxY, $y);
+            }
+        }
+
+        return [
+            'x' => (int) round((($minX ?? 0.0) + ($maxX ?? 0.0)) / 2),
+            'y' => (int) round((($minY ?? 0.0) + ($maxY ?? 0.0)) / 2),
+        ];
+    }
+
+    /**
+     * Поле сцены по id в уже загруженном списке.
+     *
+     * @param array<int, GameSceneBoardRecord> $boards Поля сцены.
+     * @param int $boardId Поле.
+     *
+     * @return GameSceneBoardRecord|null Поле или null.
+     */
+    private function boardOf(array $boards, int $boardId): ?GameSceneBoardRecord
+    {
+        foreach ($boards as $board) {
+            if ($board->getId() === $boardId) {
+                return $board;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Площадка перехода на поле, ведущая на заданное поле и накрывающая точку.
      *
      * @param array<int, GameSceneElementRecord> $elements Элементы поля.

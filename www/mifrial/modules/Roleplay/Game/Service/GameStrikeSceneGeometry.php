@@ -16,13 +16,13 @@ final class GameStrikeSceneGeometry
     /**
      * Длина 3D-отрезка между центрами фигур.
      *
-     * @param int $dx Разница по x.
-     * @param int $dy Разница по y.
-     * @param int $dz Разница отметок поверхностей.
+     * @param float $dx Разница по x.
+     * @param float $dy Разница по y.
+     * @param float $dz Разница отметок поверхностей.
      *
      * @return float Длина.
      */
-    public function length3d(int $dx, int $dy, int $dz): float
+    public function length3d(float $dx, float $dy, float $dz): float
     {
         return sqrt(($dx * $dx) + ($dy * $dy) + ($dz * $dz));
     }

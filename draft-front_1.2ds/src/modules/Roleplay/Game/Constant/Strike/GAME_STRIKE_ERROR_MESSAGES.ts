@@ -11,6 +11,8 @@ export const GAME_STRIKE_ERROR_MESSAGES: Record<SceneStrikeDistanceReason, strin
   scene_mismatch: 'Сцена боя не загружена, дистанцию взять неоткуда',
   piece_not_found: 'Фигура удара не найдена на сцене',
   piece_not_placed: 'Фигура не размещена на сцене',
-  different_boards: 'Дистанция между полями пока не считается',
+  no_root: 'Поле фигуры не входит в сцену',
+  no_portal_path: 'Между полями нет перехода для расчёта дистанции',
   no_surface: 'Не удалось определить высоту поверхности',
+  wall_blocked: 'Линию удара перекрывает стена или закрытый проём',
 };

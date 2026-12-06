@@ -240,9 +240,17 @@ const blockItemRuleCode = ref<string | null>(null);
 const selectedActionRuleCode = ref<string | null>(null);
 const distanceIpari = ref(1);
 /** Ведущий снял «по сцене»: дистанцию текущего удара вводит сам. */
-const distanceOverride = ref(false);
-/** То же для целей широкого удара: ручной ввод включается по цели. */
+const distanceOverride = ref(false); /** То же для целей широкого удара: ручной ввод включается по цели. */
 const wideDistanceOverride = ref<Record<string, boolean>>({});
+
+/** Подписи кросс-корневого перехода в чипе дистанции. */
+const SCENE_PORTAL_KIND_LABELS = {
+  teleport: 'через телепорт',
+  door: 'через дверь',
+  gate: 'через ворота',
+  stairs: 'через лестницу',
+  other: 'через переход',
+} as const;
 const cover = ref(0);
 const flank = ref(false);
 const turn = ref(false);
@@ -907,6 +915,28 @@ function sceneStrikeDistance(target: CombatEntityKey | null): SceneStrikeDistanc
 
 /** Метрика текущей цели: сцена ведёт дистанцию, пока ведущий не снял чип. */
 const sceneDistance = computed(() => sceneStrikeDistance(opponentKey.value));
+
+/** Подпись чипа: ручной ввод, прямой отрезок или переход между корнями. */
+const sceneDistanceChipLabel = computed<string>(() => {
+  if (distanceOverride.value) return 'вручную';
+  const distance = sceneDistance.value?.distance;
+  if (distance?.path === 'portal' && distance.portalKind !== null) {
+    return SCENE_PORTAL_KIND_LABELS[distance.portalKind];
+  }
+
+  return 'по сцене';
+});
+
+/** То же для цели широкого удара. */
+function wideDistanceChipLabel(key: CombatEntityKey): string {
+  if (wideDistanceOverride.value[key] === true) return 'вручную';
+  const distance = wideSceneDistances.value[key]?.distance;
+  if (distance?.path === 'portal' && distance.portalKind !== null) {
+    return SCENE_PORTAL_KIND_LABELS[distance.portalKind];
+  }
+
+  return 'по сцене';
+}
 
 /** Причина, по которой дистанцию со сцены взять нельзя. */
 const sceneDistanceMessage = computed<string | null>(() => {
@@ -4874,7 +4904,7 @@ const canSubmit = computed(() => {
               :closable="!distanceOverride && props.canWriteStrike"
               @click:close="enableDistanceOverride"
             >
-              {{ distanceOverride ? 'вручную' : 'по сцене' }}
+              {{ sceneDistanceChipLabel }}
             </v-chip>
             <DimensionalNumberInput
               v-if="isRanged && !isPreparationAction"
@@ -4952,7 +4982,7 @@ const canSubmit = computed(() => {
                 :closable="!wideDistanceOverride[key] && props.canWriteStrike"
                 @click:close="enableWideDistanceOverride(key)"
               >
-                {{ wideDistanceOverride[key] ? 'вручную' : 'по сцене' }}
+                {{ wideDistanceChipLabel(key) }}
               </v-chip>
               <v-checkbox
                 :model-value="wideConditionsDraft(key).flank"

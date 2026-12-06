@@ -25,7 +25,9 @@ use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
 use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
 use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneBoardRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneElementRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneEnclosureRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 use Mifrial\Roleplay\Rule\Service\FormulaEvaluations;
@@ -332,8 +334,11 @@ final class GameStrikeHttpFactory
             new GameSceneRepository($gateway),
             new GamePieceRepository($gateway),
             new GameSceneElementRepository($gateway),
+            new GameSceneBoardRepository($gateway),
+            new GameSceneEnclosureRepository($gateway),
             (new GameScenePortFactory())->createRosterEntry($serviceLocator),
             new GameStrikeSceneGeometry(),
+            (new GameScenePortFactory())->createPlacement($serviceLocator),
         );
     }
 

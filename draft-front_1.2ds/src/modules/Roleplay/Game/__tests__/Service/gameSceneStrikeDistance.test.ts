@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
+import type { SceneBoard } from '@/modules/Roleplay/Scene/Dto/SceneBoard';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
+import type { SceneEnclosure } from '@/modules/Roleplay/Scene/Dto/SceneEnclosure';
 import type { SceneStrikeDistanceInput } from '@/modules/Roleplay/Game/Dto/Strike/SceneStrikeDistanceInput';
 import { GameSceneStrikeDistanceService } from '@/modules/Roleplay/Game/Service/GameSceneStrikeDistanceService';
 
@@ -9,6 +11,34 @@ const service = new GameSceneStrikeDistanceService();
 
 const BOARD_ID = 1;
 const RESOLUTION = 64;
+
+function board(overrides: Partial<SceneBoard> = {}): SceneBoard {
+  return {
+    id: BOARD_ID,
+    name: 'Ground',
+    sortOrder: 0,
+    baseFile: null,
+    boundWidth: 640,
+    boundHeight: 480,
+    occupancyCell: 16,
+    zQuantum: 16,
+    gridStep: 32,
+    ...overrides,
+  };
+}
+
+function enclosure(overrides: Partial<SceneEnclosure> = {}): SceneEnclosure {
+  return {
+    id: 1,
+    parentBoardId: BOARD_ID,
+    childBoardId: BOARD_ID + 1,
+    footprint: { type: 'rect', x: 0, y: 0, w: 320, h: 240 },
+    elevation: 128,
+    label: null,
+    sortOrder: 0,
+    ...overrides,
+  };
+}
 
 function piece(overrides: Partial<GamePiece> = {}): GamePiece {
   return {
@@ -53,6 +83,17 @@ function element(overrides: Partial<SceneElement> = {}): SceneElement {
 const INITIATOR = 'character:100' as CombatEntityKey;
 const TARGET = 'character:200' as CombatEntityKey;
 
+function opening(overrides: Partial<SceneElement> = {}): SceneElement {
+  return element({
+    id: 10,
+    kind: 'opening',
+    shape: { type: 'rect', x: 100, y: 80, w: 40, h: 40 },
+    props: { kind: 'teleport' },
+    targetBoardId: BOARD_ID + 1,
+    ...overrides,
+  });
+}
+
 function input(
   attacker: GamePiece,
   defender: GamePiece,
@@ -60,7 +101,9 @@ function input(
 ): SceneStrikeDistanceInput {
   return {
     pieces: [attacker, defender],
+    boards: [board(), board({ id: BOARD_ID + 1, name: 'Upper' })],
     elements: [element()],
+    enclosures: [],
     resolution: RESOLUTION,
     initiatorKey: INITIATOR,
     targetKey: TARGET,
@@ -152,11 +195,82 @@ describe('GameSceneStrikeDistanceService', () => {
     });
   });
 
-  it('разные поля — отказ до B3', () => {
+  it('разные корни без парного проёма — отказ, а не «примерно ноль»', () => {
     const resolution = service.resolve(input(piece(), defender({ boardId: BOARD_ID + 1 })));
 
     expect(resolution.distance).toBeNull();
-    expect(resolution.reason).toBe('different_boards');
+    expect(resolution.reason).toBe('no_portal_path');
+  });
+
+  it('вложенные поля общего корня считаются прямым 3D-отрезком', () => {
+    const resolution = service.resolve(
+      input(piece({ x: 100, y: 100 }), defender({ boardId: BOARD_ID + 1, x: 100, y: 100 }), {
+        enclosures: [enclosure()],
+      }),
+    );
+
+    expect(resolution.reason).toBeNull();
+    expect(resolution.distance?.path).toBe('direct');
+    expect(resolution.distance?.portalKind).toBeNull();
+    expect(resolution.distance?.units).toBe(Math.round(Math.hypot(50, 50, 128)));
+  });
+
+  it('разные корни считаются суммой через телепорт', () => {
+    const elements = [
+      element(),
+      opening(),
+      opening({
+        id: 11,
+        boardId: BOARD_ID + 1,
+        shape: { type: 'rect', x: 200, y: 180, w: 40, h: 40 },
+        targetBoardId: BOARD_ID,
+      }),
+    ];
+    const resolution = service.resolve(
+      input(piece({ x: 0, y: 0, radius: 32 }), defender({ boardId: BOARD_ID + 1, x: 400, y: 400, radius: 32 }), {
+        elements,
+      }),
+    );
+
+    expect(resolution.reason).toBeNull();
+    expect(resolution.distance?.path).toBe('portal');
+    expect(resolution.distance?.portalKind).toBe('teleport');
+    expect(resolution.distance?.units).toBe(Math.round(Math.hypot(120, 100) + Math.hypot(180, 200) - 64));
+  });
+
+  it('между корнями берётся кратчайшая пара проёмов', () => {
+    const elements = [
+      element(),
+      opening({ id: 10, shape: { type: 'rect', x: 600, y: 380, w: 40, h: 40 } }),
+      opening({ id: 11, shape: { type: 'rect', x: 80, y: 80, w: 40, h: 40 } }),
+      opening({
+        id: 20,
+        boardId: BOARD_ID + 1,
+        shape: { type: 'rect', x: 600, y: 380, w: 40, h: 40 },
+        targetBoardId: BOARD_ID,
+      }),
+      opening({
+        id: 21,
+        boardId: BOARD_ID + 1,
+        shape: { type: 'rect', x: 80, y: 80, w: 40, h: 40 },
+        targetBoardId: BOARD_ID,
+      }),
+    ];
+    const resolution = service.resolve(
+      input(piece({ x: 0, y: 0, radius: 32 }), defender({ boardId: BOARD_ID + 1, x: 50, y: 50, radius: 32 }), {
+        elements,
+      }),
+    );
+
+    expect(resolution.distance?.path).toBe('portal');
+    expect(resolution.distance?.units).toBe(Math.round(Math.hypot(100, 100) + Math.hypot(50, 50) - 64));
+  });
+
+  it('поле вне сцены — no_root, а не no_surface', () => {
+    const resolution = service.resolve(input(piece(), defender({ boardId: 99 })));
+
+    expect(resolution.distance).toBeNull();
+    expect(resolution.reason).toBe('no_root');
   });
 
   it('неразмещённая фигура — отказ, а не дистанция', () => {

@@ -22,6 +22,9 @@ export { useSceneEditor } from '@/modules/Roleplay/Scene/Composables/useSceneEdi
 export { useSceneRenderPreferences } from '@/modules/Roleplay/Scene/Composables/useSceneRenderPreferences';
 export { SceneNavigationService } from '@/modules/Roleplay/Scene/Service/SceneNavigationService';
 export { SceneRouteService, type SceneRoutePoint } from '@/modules/Roleplay/Scene/Service/SceneRouteService';
+export { SceneWorldGeometryService } from '@/modules/Roleplay/Scene/Service/SceneWorldGeometryService';
+export type { ScenePortalKind, ScenePortalLink } from '@/modules/Roleplay/Scene/Dto/ScenePortalLink';
+export type { SceneWorldPoint } from '@/modules/Roleplay/Scene/Dto/SceneWorldPoint';
 export { SceneUnits } from '@/modules/Roleplay/Scene/Service/SceneUnits';
 export { sceneSurfaceSpecOf, sceneSurfaceTopAt } from '@/modules/Roleplay/Scene/Service/SceneSurfaceSpec';
 export { sceneSlopeElevation } from '@/modules/Roleplay/Scene/Service/SceneHeight';
