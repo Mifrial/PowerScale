@@ -162,7 +162,6 @@ let hopWait: ((value: { key: CombatEntityKey; distance: DimensionalNumberValue }
 const burstOpen = ref(false);
 let burstWait: ((value: SpellBurstTarget[]) => void) | null = null;
 const usedPower = ref<DimensionalNumberValue | null>(null);
-const hasTarget = ref(false);
 const targetKey = ref<CombatEntityKey | null>(null);
 /** Заявленное расстояние до цели при дальнем касте: размерное число, как у удара. */
 const castDistance = ref<DimensionalNumberValue | null>({ base: 1, size: 0 });
@@ -317,13 +316,23 @@ function defaultTouchActionCode(): string {
 
 touchActionCode.value = defaultTouchActionCode();
 
+/** Изученные заклинания листа. */
+const ownedSpells = computed(() => spellCastOptionsService.listOwnedSpells(overview.value, props.rules));
+/** Записи выбранного источника или носителя. */
+const recordedSpells = computed(() =>
+  spellCastOptionsService.listRecordedSpells(casterVersion.value, props.rules, sourceKey.value),
+);
+const recordedByCode = computed(() => new Map(recordedSpells.value.map((spell) => [spell.ruleCode, spell])));
+const ownedSpellCodes = computed(() => new Set(ownedSpells.value.map((spell) => spell.ruleCode)));
+
 const allSpells = computed(() => {
-  const recorded = spellCastOptionsService.listRecordedSpells(casterVersion.value, props.rules, sourceKey.value);
-  const owned = spellCastOptionsService.listOwnedSpells(overview.value, props.rules);
   // Список не сужается при смене пути: запись в предмете не должна прятать
   // изученные заклинания — иначе выбранное «Магическое укрепление» оставляет
   // в списке только записи и вернуться к остальным можно лишь переоткрытием.
-  const list = [...owned, ...recorded.filter((spell) => !owned.some((entry) => entry.ruleCode === spell.ruleCode))];
+  const list = [
+    ...ownedSpells.value,
+    ...recordedSpells.value.filter((spell) => !ownedSpellCodes.value.has(spell.ruleCode)),
+  ];
   const sustain = chargeSustain.value;
   const spec = sustain ? electrochargeService.chargeSpec(sustain.spellCode, props.rules) : null;
   if (!sustain || !spec) {
@@ -366,6 +375,10 @@ function clearSpellTargetFilter(): void {
 }
 const sources = computed(() => spellCastOptionsService.listSources(casterVersion.value, props.rules, keywords.value));
 const paths = computed(() => spellCastOptionsService.listPaths(casterVersion.value, props.rules));
+const selectedPath = computed(() => paths.value.find((path) => path.pathCode === pathCode.value) ?? null);
+/** Путь, который кастует записи предметов: «Простейшее волшебство». */
+const recordedPathCode = computed(() => paths.value.find((path) => path.recordedCasting)?.pathCode ?? null);
+
 function recordCarrierName(key: string): string | null {
   const [kind, raw = ''] = key.split(':', 2);
   if (kind !== 'inventory' || Number(raw) <= 0) return null;
@@ -375,26 +388,38 @@ function recordCarrierName(key: string): string | null {
   return props.rules.find((rule) => rule.code === item.ruleCode)?.name ?? item.ruleCode;
 }
 const spellItems = computed(() =>
-  spells.value.map((spell) => ({
-    ...spell,
-    name: spell.recordSourceKey
-      ? `${spell.name} · ${recordCarrierName(spell.recordSourceKey) ?? 'запись'}`
-      : spell.name,
-    powerLabel: spellCastDifficultyService.formatSpellRequirement(spell.requiredPower),
-    controlLabel: spellCastDifficultyService.formatSpellRequirement(spell.requiredControl),
-    disabled:
-      !overview.value ||
-      (spell.recordSourceKey
-        ? !recordedPathCode.value
-        : !selectedPath.value?.recordedCasting &&
-          !spellCastExecutionService.isSpellAvailableForUse({
-            spellCode: spell.ruleCode,
-            pathCode: pathCode.value || null,
-            casterOverview: overview.value,
-            casterAbilities: casterVersion.value?.abilities ?? [],
-            rules: props.rules,
-          })),
-  })),
+  spells.value.map((spell) => {
+    const currentOverview = overview.value;
+    const recorded = recordedByCode.value.get(spell.ruleCode);
+    const owned = ownedSpellCodes.value.has(spell.ruleCode);
+    // Изученное заклинание под путём записей кастуется только из записи носителя.
+    // Запись без изучения всегда идёт из носителя и сама переключает путь.
+    const recordSourceKey = owned
+      ? selectedPath.value?.recordedCasting
+        ? recorded?.recordSourceKey
+        : undefined
+      : spell.recordSourceKey;
+    const availableOnCurrentPath =
+      currentOverview !== null &&
+      !recordSourceKey &&
+      !selectedPath.value?.recordedCasting &&
+      spellCastExecutionService.isSpellAvailableForUse({
+        spellCode: spell.ruleCode,
+        pathCode: pathCode.value || null,
+        casterOverview: currentOverview,
+        casterAbilities: casterVersion.value?.abilities ?? [],
+        rules: props.rules,
+      });
+
+    return {
+      ...spell,
+      recordSourceKey,
+      name: recordSourceKey ? `${spell.name} · ${recordCarrierName(recordSourceKey) ?? 'запись'}` : spell.name,
+      powerLabel: spellCastDifficultyService.formatSpellRequirement(spell.requiredPower),
+      controlLabel: spellCastDifficultyService.formatSpellRequirement(spell.requiredControl),
+      disabled: !currentOverview || (!recordSourceKey && !availableOnCurrentPath && !spell.recordSourceKey),
+    };
+  }),
 );
 const sourceItems = computed(() =>
   sources.value.map((source) => ({
@@ -406,11 +431,10 @@ const sourceItems = computed(() =>
   })),
 );
 const pathItems = computed(() => paths.value.map((path) => ({ value: path.pathCode, title: path.name })));
-const selectedPath = computed(() => paths.value.find((path) => path.pathCode === pathCode.value) ?? null);
-/** Путь, который кастует записи предметов: «Простейшее волшебство». */
-const recordedPathCode = computed(() => paths.value.find((path) => path.recordedCasting)?.pathCode ?? null);
 const selectedSpell = computed(() => props.rules.find((rule) => rule.code === spellCode.value));
-const selectedSpellOption = computed(() => spells.value.find((spell) => spell.ruleCode === spellCode.value) ?? null);
+const selectedSpellOption = computed(
+  () => spellItems.value.find((spell) => spell.ruleCode === spellCode.value) ?? null,
+);
 /** Предмет-носитель выбранной записи; null — обычное изученное заклинание. */
 const selectedRecordSourceKey = computed(() => selectedSpellOption.value?.recordSourceKey ?? null);
 const spellSpec = computed(() => spellCastDifficultyService.asSpellAbilitySpec(selectedSpell.value));
@@ -429,7 +453,7 @@ const activeLimitMessage = computed(
 );
 const spellAvailable = computed(() => {
   if (!overview.value || !spellCode.value) return false;
-  if (selectedPath.value?.recordedCasting) return true;
+  if (selectedPath.value?.recordedCasting) return Boolean(selectedRecordSourceKey.value);
 
   return spellCastExecutionService.isSpellAvailableForUse({
     spellCode: spellCode.value,
@@ -443,6 +467,9 @@ const spellAvailable = computed(() => {
 const spellUnavailableReason = computed(() => {
   if (!spellCode.value) return 'Нет доступных заклинаний: проверьте путь волшебства и записи источника';
   if (spellAvailable.value) return null;
+  if (selectedPath.value?.recordedCasting) {
+    return 'Заклинание не записано в носителе: выберите запись источника';
+  }
 
   return 'Заклинание недоступно: путь не открыт или не хватает характеристик';
 });
@@ -463,6 +490,8 @@ const spellTargeting = computed(() => {
 const needsSpellTarget = computed(() => spellTargeting.value === 'entity' || rangeSelected.value);
 const isAreaSpell = computed(() => spellTargeting.value === 'area');
 const targetsSelf = computed(() => spellTargeting.value === 'self');
+/** Цель выбрана в автокомплите; «Без цели» оставляет поле пустым. */
+const hasTarget = computed(() => targetKey.value !== null);
 const areaTargetKeys = ref<CombatEntityKey[]>([]);
 const touchActions = computed(() =>
   listAttackActions(props.rules, overview.value, 'strike', keywords.value)
@@ -563,12 +592,6 @@ const spellTargetOptions = computed(() => {
         typeof item.value === 'string' && (item.value.startsWith('npc:') || item.value.startsWith('character:')),
     );
 });
-
-function toggleAreaTarget(value: CombatEntityKey): void {
-  areaTargetKeys.value = areaTargetKeys.value.includes(value)
-    ? areaTargetKeys.value.filter((key) => key !== value)
-    : [...areaTargetKeys.value, value];
-}
 
 function rememberedTarget(): CombatEntityKey | null {
   const caster = resolvedCasterKey.value;
@@ -1174,7 +1197,6 @@ watch(spellCode, () => {
       pathCode.value = preferred;
     }
   }
-  hasTarget.value = needsSpellTarget.value;
   if (!needsSpellTarget.value) {
     targetKey.value = null;
   }
@@ -1238,7 +1260,6 @@ watch([borrowMaxValues, appliedUpgradeCodes], () => {
 
 watch(rangeSelected, (range) => {
   if (range) {
-    hasTarget.value = true;
     castDistance.value = { base: 1, size: 0 };
   }
 });
@@ -2618,9 +2639,11 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
           <v-icon size="18" start>mdi-flash</v-icon>
           {{ powerStatName }}
           <span class="text-medium-emphasis ms-1">{{ usedPowerLabel }}</span>
-          <v-icon size="18" class="ms-3">mdi-head-cog-outline</v-icon>
-          {{ controlStatName }}
-          <span class="text-medium-emphasis ms-1">{{ controlLabel }}</span>
+          <template v-if="!selectedPath?.noControl">
+            <v-icon size="18" class="ms-3">mdi-head-cog-outline</v-icon>
+            {{ controlStatName }}
+            <span class="text-medium-emphasis ms-1">{{ controlLabel }}</span>
+          </template>
         </v-btn>
       </v-card-title>
       <v-card-text>
@@ -2813,42 +2836,37 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
             <div v-else-if="fixedSpellPower" class="text-caption text-medium-emphasis mb-3">
               Мощь заклинания: {{ fixedSpellPowerLabel }}
             </div>
-            <v-checkbox
-              v-if="showCastOptions && !targetsSelf"
-              v-model="hasTarget"
-              label="Направлен на цель"
-              hide-details
-              density="compact"
-            />
-            <div v-else-if="showCastOptions && targetsSelf" class="text-caption text-medium-emphasis mb-2">
-              Цель: вы
-            </div>
-            <div v-if="showCastOptions && isAreaSpell" class="mt-2">
+            <div v-if="targetsSelf" class="text-caption text-medium-emphasis mb-2">Цель: вы</div>
+            <div v-if="isAreaSpell" class="mt-2">
               <div class="text-subtitle-2 mb-1">Цели в конусе</div>
               <div class="text-caption text-medium-emphasis mb-1">
                 Геометрия не проверяется: отметьте всех, кто попал в конус.
               </div>
-              <v-checkbox
-                v-for="option in spellTargetOptions"
-                :key="option.value"
-                :model-value="areaTargetKeys.includes(option.value)"
-                :label="option.title"
+              <v-autocomplete
+                v-model="areaTargetKeys"
+                :items="spellTargetOptions"
+                item-title="title"
+                item-value="value"
+                label="Выбрать цели"
+                multiple
+                chips
+                closable-chips
                 density="compact"
                 hide-details
-                @update:model-value="toggleAreaTarget(option.value)"
               />
-              <div v-if="spellTargetOptions.length === 0" class="text-caption text-medium-emphasis">
+              <div v-if="spellTargetOptions.length === 0" class="text-caption text-medium-emphasis mt-1">
                 В бою нет других участников
               </div>
             </div>
             <CombatEntitySelect
-              v-if="hasTarget"
+              v-if="needsSpellTarget && !isAreaSpell"
               :model-value="targetKey"
               label="Цель заклинания"
               :characters="characters"
               :npcs="npcs"
               :initiative-keys="initiativeKeys"
               :exclude="resolvedCasterKey ? [resolvedCasterKey] : []"
+              :trailing="[{ title: 'Без цели', value: '' }]"
               participants-only
               class="mt-2"
               @update:model-value="onSpellTargetChange"

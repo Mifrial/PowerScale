@@ -257,8 +257,14 @@ final class GameRunActionSpellBody
                 throw $this->invalid();
             }
 
-            $side = $this->fields->side($target);
-            $expected = $target['expectedVersion'] ?? null;
+            $keys = array_keys($target);
+            sort($keys);
+            if ($keys !== ['expectedVersion', 'id', 'type']) {
+                throw $this->invalid();
+            }
+
+            $side = $this->fields->side(['type' => $target['type'], 'id' => $target['id']]);
+            $expected = $target['expectedVersion'];
             if (!is_int($expected) || $expected < 0) {
                 throw $this->invalid();
             }

@@ -10,6 +10,7 @@ import { keywords as fullKeywords } from '@/modules/Roleplay/Keyword/Mock/mockKe
 import { weaponProficiencyService } from '@/modules/Roleplay/Character/Service/Instance/weaponProficiencyService';
 import type { Keyword } from '@/modules/Roleplay/Keyword/Dto/Keyword';
 import type { Mechanic } from '@/modules/Roleplay/Mechanic/Dto/Mechanic';
+import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpec';
 
 const service = new CharacterEditorService();
 const config: CharacterCreationConfig = { osTotal: 20, orTotal: 12, moneyBudget: 100 };
@@ -59,6 +60,72 @@ function makeBuild(overrides: Partial<CharacterBuild> = {}): CharacterBuild {
 }
 
 describe('CharacterEditorService с каталогом правил (интеграция)', () => {
+  it('112: покупные черты драконидов видны по уровню расы', () => {
+    const visible = (raceRuleCode: string): Set<string> => {
+      const model = service.build(makeBuild({ raceRuleCode }), ruleCatalog, config, keywords);
+
+      return new Set(model.abilities.filter((ability) => ability.visible).map((ability) => ability.code));
+    };
+
+    const arghat = visible('groghaar-arghat');
+    expect(arghat.has('natural-wings')).toBe(true);
+    expect(arghat.has('dragon-armor')).toBe(true);
+    expect(arghat.has('dragon-horns')).toBe(true);
+
+    const shvach = visible('groghaar-shvach');
+    expect(shvach.has('natural-maw')).toBe(true);
+    expect(shvach.has('hidden-claws')).toBe(true);
+    expect(shvach.has('dragon-armor')).toBe(true);
+    expect(shvach.has('natural-wings')).toBe(false);
+
+    const darhat = visible('groghaar-darhat');
+    expect(darhat.has('natural-claws')).toBe(true);
+    expect(darhat.has('natural-wings')).toBe(true);
+  });
+
+  it('113: бесплатные расовые trait-черты закрывают требования улучшений', () => {
+    const model = service.build(makeBuild({ raceRuleCode: 'groghaar-arghat' }), ruleCatalog, config, keywords);
+    const byCode = new Map(model.abilities.map((ability) => [ability.code, ability]));
+
+    for (const code of ['dragon-maw', 'sharp-claws', 'hidden-claws', 'piercing-horns']) {
+      expect(byCode.get(code)?.levels[0].met, code).toBe(true);
+    }
+  });
+
+  it('113: огненное дыхание покупается за 1 ОС у всех трёх рас', () => {
+    for (const raceRuleCode of ['groghaar-shvach', 'groghaar-darhat', 'groghaar-arghat']) {
+      const model = service.build(makeBuild({ raceRuleCode }), ruleCatalog, config, keywords);
+      const fireBreath = model.abilities.find((ability) => ability.code === 'fire-breath');
+
+      expect(fireBreath?.visible, raceRuleCode).toBe(true);
+      expect(fireBreath?.automatic, raceRuleCode).toBe(false);
+      expect(fireBreath?.multiple, raceRuleCode).toBe(false);
+      expect(fireBreath?.domainRef, raceRuleCode).toBeNull();
+      expect(fireBreath?.zones.find((zone) => zone.zoneCode === 'os')?.levelCosts, raceRuleCode).toEqual([1]);
+    }
+  });
+
+  it('118: огненное дыхание — простое заклинание, записанное в Пасти', () => {
+    const rule = ruleCatalog.find((entry) => entry.code === 'fire-breath');
+    const spec = rule?.spec as AbilitySpec | undefined;
+
+    expect(spec?.type).toBe('spell');
+    if (spec?.type !== 'spell') return;
+
+    expect(spec.spell.control).toEqual({ base: 0, size: 0 });
+    expect(spec.requirements).toEqual([
+      { level: 1, requirements: [{ type: 'has_ability', ability_code: 'natural-maw', min_level: 1 }] },
+    ]);
+    const grants = spec.grants.flatMap((row) => row.grants);
+    expect(grants).toContainEqual({ type: 'magic_path', path_code: 'simple-magic', permanent: true });
+    expect(grants).toContainEqual({
+      type: 'item_recorded_spell',
+      item_code: 'maw',
+      spell_code: 'fire-breath',
+      permanent: true,
+    });
+  });
+
   it('каталог содержит углублённое образование Арканиста', () => {
     const model = service.build(makeBuild(), ruleCatalog, config, keywords);
     const codes = new Set(model.abilities.map((ability) => ability.code));

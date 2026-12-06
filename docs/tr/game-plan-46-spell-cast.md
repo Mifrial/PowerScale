@@ -182,8 +182,10 @@ game.runAction
       }
       target?: {type: character|npc, id: int}  // обязателен при targeting: entity
       expectedTargetVersion?: int     // CAS листа цели; только при наличии target
+      targets?: {type: character|npc, id: int, expectedVersion: int}[] // площадь; взаимоисключимо с target
       distanceIpari?: int             // 0; поле зарезервировано под battleground
       upgrades?: {code: string, value?: int, sourceKey?: string}[]
+      recordSourceKey?: string        // предмет-носитель записи для пути записей
       instrumentInventoryId?: int     // выбранный магический инструмент
 ```
 
@@ -213,6 +215,9 @@ game.runAction
   `none`. Запрос без цели — `INVALID_PARAMS`, а не autoFail. AutoFail «цель
   стала невалидной во время исполнения» — будущая игровая логика, не этот
   срез;
+- `targets` — непустой список для `targeting: area`; каждый элемент несёт
+  `expectedVersion` листа. `target`/`expectedTargetVersion` и `targets`
+  вместе запрещены; кастер в списке запрещён;
 - `distanceIpari` не может быть отрицательным; в этом срезе значение по
   умолчанию `0`, falloff не режет урон;
 - неизвестные ключи отклоняются, как в `game.runAction`.
@@ -887,3 +892,4 @@ Frontend:
 | 2026-11-09 | Чат последствий: размерные числа через `getDimensionalText`; строка «получает N истощения, итого …»; сложности проверок истощения и увечья; сами проверки через `getExhaustionText`/`getMaimPayload`; состояния от хуков (`Шок`) из нового `consequence.states`. |
 | 2026-11-09 | `SpellCastDialog` по умолчанию берёт последний профиль касания (`useAttackFavorites`) и последнюю цель (`useLastTargetsStore`); `AttackLaunchDialog` тоже подставляет последнюю цель. |
 | 2026-11-09 | 46.5: ручная проверка пройдена (треды, последние профиль/цель, строки истощения/увечья/Шока, интеллект). Полный `tools/test-full.sh` отложен по решению пользователя; статус остаётся `~ЧАСТИЧНО~`. Продолжение магии — [`spell-real-roadmap.md`](spell-real-roadmap.md). |
+| 2026-12-06 | Площадной каст через `game.runAction kind: spell`: `GameRunActionSpellBody` принимает `context.targets` строго с `type/id/expectedVersion` (лишние ключи отклоняются, `side` получает только `type/id`), а `GameRunActionSpellDeclare` передаёт список в `CastGameSpellInput`/`GameSpellCastBody`. Без этого каст площади из интерфейса падал с `Invalid parameter: side`, затем `Game spell targets are required`. Тест `testRunActionAreaSpellPassesTargetsWithVersions`. |

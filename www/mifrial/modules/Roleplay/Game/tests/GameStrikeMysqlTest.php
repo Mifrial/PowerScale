@@ -612,6 +612,86 @@ final class GameStrikeMysqlTest extends TestCase
     }
 
     /**
+     * Площадные цели через единый вход game.runAction не теряют версии листов.
+     *
+     * @return void
+     */
+    public function testRunActionAreaSpellPassesTargetsWithVersions(): void
+    {
+        $scene = $this->spellScene(
+            ap: 10,
+            extraAbilities: [['ruleCode' => 'fire-breath', 'level' => 1]],
+            extraCards: ['fire-breath' => $this->fireBreathCard()],
+            extraRules: [
+                'fire' => [
+                    'type' => 'damage_type',
+                    'spec' => [
+                        'forms' => ['genitive' => 'fire', 'dative' => 'fire'],
+                        'max_success_rating' => 3,
+                    ],
+                ],
+            ],
+            npcs: 2,
+        );
+        $versions = [];
+        foreach ($scene['npcIds'] as $npcId) {
+            $versions[$npcId] = (int) $this->dispatch('game.getNpc', [
+                'gameId' => $scene['gameId'],
+                'npcId' => $npcId,
+            ])['data']['actualVersion'];
+        }
+
+        $body = [
+            'gameId' => $scene['gameId'],
+            'battleId' => $scene['battleId'],
+            'idempotencyKey' => 'run-area-cast-1',
+            'expectedVersion' => 1,
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'spell',
+                'code' => 'fire-breath',
+                'actor' => ['type' => 'character', 'id' => $scene['hero']],
+                'context' => [
+                    'expectedSheetVersion' => $scene['heroVersion'],
+                    'pathCode' => 'arcanist',
+                    'parameters' => ['x' => ['base' => 4, 'size' => 0]],
+                    'usedPower' => [
+                        'source' => ['kind' => 'characteristic', 'code' => 'magic-power'],
+                        'value' => ['base' => 5, 'size' => 1],
+                    ],
+                    'targets' => [
+                        [
+                            'type' => 'npc',
+                            'id' => $scene['npcIds'][0],
+                            'expectedVersion' => $versions[$scene['npcIds'][0]],
+                        ],
+                        [
+                            'type' => 'npc',
+                            'id' => $scene['npcIds'][1],
+                            'expectedVersion' => $versions[$scene['npcIds'][1]],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+
+        $cast = $this->dispatch('game.runAction', $body);
+
+        self::assertTrue($cast['success'], json_encode($cast));
+        self::assertCount(2, $cast['data']['targets'] ?? []);
+        self::assertNull($cast['data']['target']);
+        foreach ($scene['npcIds'] as $npcId) {
+            self::assertSame(
+                $versions[$npcId] + 1,
+                (int) $this->dispatch('game.getNpc', [
+                    'gameId' => $scene['gameId'],
+                    'npcId' => $npcId,
+                ])['data']['actualVersion'],
+            );
+        }
+    }
+
+    /**
      * Карточка огненного дыхания для площадного каста.
      *
      * @return array<string, mixed> Карточка.

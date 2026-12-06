@@ -1588,13 +1588,26 @@ const importedRules: Rule[] = [
     type: 'ability',
     name: 'Огненное дыхание',
     description:
-      'Выдох пламени: 3 ОД, мгновенно. Требуемая мощь X, конус размером X ипари и X урона огнём по всем выбранным целям в конусе. Геометрия не проверяется — цели отмечаются вручную.',
+      'Выдох пламени: 3 ОД, мгновенно. Требуемая мощь X, конус размером X ипари и X урона огнём по всем выбранным целям в конусе. Геометрия не проверяется — цели отмечаются вручную. Простейшее заклинание: записано в Пасти, кастуется через источник без Контроля. Требует Пасть.',
     spaceId: 1,
     spec: {
       type: 'spell',
       zones: osCost(1),
-      requirements: [],
-      grants: [],
+      requirements: [
+        {
+          level: 1,
+          requirements: [{ type: 'has_ability', ability_code: 'natural-maw', min_level: 1 }],
+        },
+      ],
+      grants: [
+        {
+          level: 1,
+          grants: [
+            { type: 'magic_path', path_code: 'simple-magic', permanent: true },
+            { type: 'item_recorded_spell', item_code: 'maw', spell_code: 'fire-breath', permanent: true },
+          ],
+        },
+      ],
       parent_ability_code: null,
       multiple: false,
       domain_ref: null,
@@ -1615,7 +1628,7 @@ const importedRules: Rule[] = [
       ],
       spell: {
         power: { type: 'parameter', parameter_code: 'x' },
-        control: dim(3, 0),
+        control: dim(0, 0),
         duration: { type: 'instant' },
         targeting: 'area',
         area: { shape: 'cone', size: { from: 'power' } },

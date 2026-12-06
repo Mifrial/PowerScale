@@ -45,6 +45,7 @@ final class GameRunActionSpellDeclare
             throw new GameInvalidException('Game spell actor is invalid');
         }
 
+        $targets = $context['targets'] ?? [];
         $body = $this->body->parse(new CastGameSpellInput(
             $call->gameId,
             $call->battleId,
@@ -63,7 +64,7 @@ final class GameRunActionSpellDeclare
             $context['chargeSpellId'] ?? null,
             $context['distance'] ?? null,
             $context['recordSourceKey'] ?? null,
-            null,
+            $targets === [] ? null : $targets,
             $context['instrumentInventoryId'] ?? null,
         ));
         $result = ($parsed['phase'] ?? 'declare') === 'check'
