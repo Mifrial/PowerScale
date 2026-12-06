@@ -74,9 +74,16 @@ function formatAt(value: number): string {
 /** Подпись кода трассы: в панели нужен русский термин, а не имя метода. */
 function traceLabel(code: string): string {
   if (code === 'route') return 'маршрут';
+  if (code === 'route.find') return 'поиск пути';
+  if (code === 'route.build') return 'сборка пути';
+  if (code === 'route.smooth') return 'спрямление';
+  if (code === 'route.measure') return 'обмер пути';
   if (code === 'plan') return 'план';
   if (code === 'navmesh') return 'навмеш';
   if (code === 'click') return 'клик';
+  if (code === 'cards') return 'карточки';
+  if (code === 'target') return 'точка';
+  if (code === 'check') return 'проверка';
 
   return code;
 }

@@ -195,6 +195,22 @@ export class SceneNavigationService {
    */
   private readonly caches = new Map<number, { key: string; mesh: SceneNavMesh | null }>();
 
+  /**
+   * Скорость по ячейкам выборки.
+   *
+   * Спрямление маршрута перебирает отрезки-кандидаты и сэмплирует одни и те
+   * же места по много раз. Проверка точки в регионе — дорогая операция с
+   * полигонами, поэтому на сетку накладывается кэш: ячейка считается один раз
+   * за сессию. Точность та же, что у сэмплирования с шагом `sampleStep`.
+   */
+  private readonly sampledSpeeds = new WeakMap<SceneNavMesh, { step: number; values: Map<number, number> }>();
+
+  /** Габариты контура региона: отсекают проверку полигона для далёких точек. */
+  private readonly regionBounds = new WeakMap<
+    SceneNavRegion,
+    { x: number; y: number; width: number; height: number }
+  >();
+
   constructor(private readonly geometry: SceneGeometryService = new SceneGeometryService()) {}
 
   /** Строит навигацию по активному полю; результат кэшируется. */
@@ -275,12 +291,20 @@ export class SceneNavigationService {
         : this.closestPointOnTriangle(from, startTriangle.points);
     const goalPoint =
       this.speedAt(mesh, to, goalTriangle.level) > 0 ? to : this.closestPointOnTriangle(to, goalTriangle.points);
+    const findStarted = performance.now();
     const chain = this.findChain(mesh, start, goal, startPoint, goalPoint, options.maxStep, options.levelCost);
     if (chain === null) {
+      scenePerfTraceService.record('route.find', performance.now() - findStarted, 'путь не найден');
+
       return null;
     }
+    scenePerfTraceService.record('route.find', performance.now() - findStarted, `${chain.length} треугольников`);
 
-    return this.buildRoute(mesh, chain, startPoint, goalPoint, options.levelCost);
+    const buildStarted = performance.now();
+    const built = this.buildRoute(mesh, chain, startPoint, goalPoint, options.levelCost);
+    scenePerfTraceService.record('route.build', performance.now() - buildStarted, `цепочка ${chain.length}`);
+
+    return built;
   }
 
   /**
@@ -322,7 +346,15 @@ export class SceneNavigationService {
       start = end;
     }
 
-    return segments.length === 0 ? null : this.measure(mesh, segments, levelCost);
+    if (segments.length === 0) {
+      return null;
+    }
+
+    const measureStarted = performance.now();
+    const measured = this.measure(mesh, segments, levelCost);
+    scenePerfTraceService.record('route.measure', performance.now() - measureStarted, `${segments.length} участков`);
+
+    return measured;
   }
 
   /** Режет цепочку на участки одного уровня. */
@@ -1883,6 +1915,7 @@ export class SceneNavigationService {
       return points;
     }
 
+    const started = performance.now();
     // Стоимость вдоль исходной цепочки: спрямление допустимо, только если
     // прямой отрезок не дороже заменяемого участка. Иначе маршрут через мост
     // схлопнулся бы в прямую через воду: та тоже проходима, но медленнее.
@@ -1894,11 +1927,19 @@ export class SceneNavigationService {
     const result: ScenePoint[] = [points[0]];
     let anchor = 0;
     while (anchor < points.length - 1) {
-      let next = points.length - 1;
+      let next = Math.min(points.length - 1, anchor + SCENE_NAVIGATION.smoothLookahead);
       while (next > anchor + 1) {
-        const direct = this.segmentCost(mesh, points[anchor], points[next], level);
         const alongCost = along[next] - along[anchor];
-        if (Number.isFinite(alongCost) && Number.isFinite(direct) && direct <= alongCost + 1e-6) {
+        if (!Number.isFinite(alongCost)) {
+          next -= 1;
+          continue;
+        }
+
+        // Стоимость только растёт вдоль отрезка: как только она превысила
+        // стоимость заменяемого участка, дальше сэмплировать незачем. На
+        // изломанных маршрутах это отсекает почти все неудачные кандидаты.
+        const direct = this.segmentCost(mesh, points[anchor], points[next], level, alongCost + 1e-6);
+        if (Number.isFinite(direct) && direct <= alongCost + 1e-6) {
           break;
         }
         next -= 1;
@@ -1907,11 +1948,19 @@ export class SceneNavigationService {
       anchor = next;
     }
 
+    scenePerfTraceService.record('route.smooth', performance.now() - started, `${points.length} точек`);
+
     return result;
   }
 
   /** Стоимость отрезка на уровне; `Infinity`, если он выходит из области. */
-  private segmentCost(mesh: SceneNavMesh, from: ScenePoint, to: ScenePoint, level: number): number {
+  private segmentCost(
+    mesh: SceneNavMesh,
+    from: ScenePoint,
+    to: ScenePoint,
+    level: number,
+    limit = Number.POSITIVE_INFINITY,
+  ): number {
     const length = this.distance(from, to);
     const step = Math.max(1, this.sampleStep(mesh));
     const steps = Math.max(1, Math.ceil(length / step));
@@ -1920,11 +1969,14 @@ export class SceneNavigationService {
     for (let index = 0; index < steps; index += 1) {
       const t = (index + 0.5) / steps;
       const point: ScenePoint = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
-      const speed = this.speedAt(mesh, point, level);
+      const speed = this.speedAtSample(mesh, point, level);
       if (speed <= 0) {
         return Number.POSITIVE_INFINITY;
       }
       cost += piece * (100 / Math.max(1, speed));
+      if (cost > limit) {
+        return cost;
+      }
     }
 
     return cost;
@@ -1956,15 +2008,20 @@ export class SceneNavigationService {
         distance += length;
         // В подписи freeform показываем длину пути с учётом высоты: у съезда
         // она больше горизонтальной проекции, у подъёма добавляет перепад.
-        const rise = this.elevationAtLevel(mesh, segment.level, to) - this.elevationAtLevel(mesh, segment.level, from);
+        // У ровного участка перепада нет: искать регион на каждой паре точек
+        // незачем.
+        const rise =
+          segment.slope === null
+            ? 0
+            : this.elevationAtLevel(mesh, segment.level, to) - this.elevationAtLevel(mesh, segment.level, from);
         spatialDistance += Math.hypot(length, rise);
         const steps = Math.max(1, Math.ceil(length / step));
         const piece = length / steps;
-        const fallback = this.speedAt(mesh, from, segment.level) || this.speedAt(mesh, to, segment.level);
+        const fallback = this.speedAtSample(mesh, from, segment.level) || this.speedAtSample(mesh, to, segment.level);
         for (let sample = 0; sample < steps; sample += 1) {
           const t = (sample + 0.5) / steps;
           const point: ScenePoint = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
-          const speed = this.speedAt(mesh, point, segment.level) || fallback;
+          const speed = this.speedAtSample(mesh, point, segment.level) || fallback;
           cost += piece * (100 / Math.max(1, speed));
         }
       }
@@ -2016,8 +2073,46 @@ export class SceneNavigationService {
     return 0;
   }
 
+  /** Скорость в ячейке выборки: спрямление перепроверяет одни и те же места. */
+  private speedAtSample(mesh: SceneNavMesh, point: ScenePoint, level: number): number {
+    const step = Math.max(1, this.sampleStep(mesh));
+    let cache = this.sampledSpeeds.get(mesh);
+    if (cache === undefined || cache.step !== step) {
+      cache = { step, values: new Map() };
+      this.sampledSpeeds.set(mesh, cache);
+    }
+
+    const cellX = Math.floor(point[0] / step);
+    const cellY = Math.floor(point[1] / step);
+    const key = (level + 1024) * 4194304 + (cellX + 2048) * 2048 + (cellY + 2048);
+    const known = cache.values.get(key);
+    if (known !== undefined) {
+      return known;
+    }
+
+    const value = this.speedAt(mesh, point, level);
+    cache.values.set(key, value);
+
+    return value;
+  }
+
   /** Точка внутри региона; небольшая граница считается проходимой. */
   private regionContains(region: SceneNavRegion, point: ScenePoint): boolean {
+    let bounds = this.regionBounds.get(region);
+    if (bounds === undefined) {
+      bounds = this.boundsOfRing(region.outer);
+      this.regionBounds.set(region, bounds);
+    }
+    const epsilon = SCENE_NAVIGATION.linkEpsilon;
+    if (
+      point[0] < bounds.x - epsilon ||
+      point[1] < bounds.y - epsilon ||
+      point[0] > bounds.x + bounds.width + epsilon ||
+      point[1] > bounds.y + bounds.height + epsilon
+    ) {
+      return false;
+    }
+
     const inside = this.geometry.pointInPolygon(point, region.outer);
     if (!inside && this.geometry.distanceToPolyline(point, region.outer, true) > SCENE_NAVIGATION.linkEpsilon) {
       return false;

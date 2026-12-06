@@ -906,6 +906,7 @@ export function useGameScenePlay(
       return;
     }
 
+    const targetStarted = performance.now();
     const target: GameSceneMoveTarget = {
       boardId,
       x: Math.round(point[0]),
@@ -913,6 +914,7 @@ export function useGameScenePlay(
       surfaceLevel: surfaceLevelAt(boardId, point),
       invalid: false,
     };
+    scenePerfTraceService.record('target', performance.now() - targetStarted, `поле ${boardId}`);
     const previous = moveTarget.value;
     const same =
       previous !== null &&
@@ -931,7 +933,9 @@ export function useGameScenePlay(
     desiredFacing.value = null;
     facingPreview.value = null;
     const started = performance.now();
+    const checkStarted = performance.now();
     target.invalid = !isPlacementValid(piece, target.boardId, [target.x, target.y], target.surfaceLevel);
+    scenePerfTraceService.record('check', performance.now() - checkStarted, `поле ${boardId}`);
     moveTarget.value = target;
     refreshMoveRoute(piece, target);
     actionError.value = target.invalid ? 'В этой точке поставить фигуру нельзя' : null;
@@ -952,7 +956,9 @@ export function useGameScenePlay(
       return;
     }
 
+    const cardsStarted = performance.now();
     const capabilities = selectedCapabilities(piece);
+    scenePerfTraceService.record('cards', performance.now() - cardsStarted, `${capabilities.length} карточек`);
     moveRoute.value = routeService.route({
       model: model.value,
       from: { boardId: piece.boardId, point: [piece.x, piece.y], surfaceLevel: piece.surfaceLevel },

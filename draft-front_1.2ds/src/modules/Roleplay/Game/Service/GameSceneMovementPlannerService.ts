@@ -128,13 +128,26 @@ export class GameSceneMovementPlannerService {
     }
     const total = cursor;
     if (total <= 0) return this.fail('no_route');
+    const limit = Math.max(0, request.actionPoints.limit);
+    // За один ход можно пройти не больше расстояния всех действий хода. Если
+    // даже эта оценка снизу не укладывается в лимит ОД, полный перебор
+    // состояний не нужен: ответ «не хватает ОД» уже известен.
+    if (!request.actionPoints.refill) {
+      const perOd = Math.max(
+        ...movementOptions.map((option) =>
+          option.odCost > 0 ? option.maxUnits / option.odCost : Number.POSITIVE_INFINITY,
+        ),
+      );
+      if (Number.isFinite(perOd) && perOd > 0 && Math.ceil(total / perOd) > limit) {
+        return this.fail('not_enough_od');
+      }
+    }
     const levelAt = this.levelPositions(geometry.breakpoints, total);
     const elevationAt = this.elevationPositions(geometry.breakpoints, total);
     const lowEdges = geometry.lowEdges;
     const runAt = this.runPositions(runs, total);
     const landings = this.landings(request, geometry.breakpoints, runs, runAt, levelAt, total);
 
-    const limit = Math.max(0, request.actionPoints.limit);
     const initialTurnOd = Math.max(0, Math.min(limit, limit - request.actionPoints.current));
     const initialCanSprint = this.canSprint(request.currentSpeed);
     const desiredAngle = request.desiredFacing == null ? null : this.roundAngle(request.desiredFacing);
