@@ -29,10 +29,10 @@ const actor = (overrides: Partial<SceneActor> = {}): SceneActor => ({
 describe('SceneActorService', () => {
   const service = new SceneActorService();
 
-  it('собирает группу: тень, стендалка, кольцо, стрелка и подпись', () => {
+  it('собирает группу: тень, стендалка, кольцо, стрелка и подписи', () => {
     const painted = service.paint(actor(), 64, 1);
 
-    expect(painted.node.children.length).toBe(5);
+    expect(painted.node.children.length).toBe(6);
     expect(painted.node.position.x).toBe(10);
     expect(painted.node.position.y).toBe(20);
   });
@@ -88,6 +88,30 @@ describe('SceneActorService', () => {
     expect(painted.label.text).toBe('Капитан');
     service.update(painted, actor({ label: '' }), 1);
     expect(painted.label.visible).toBe(false);
+  });
+
+  it('держит вторую строку под именем и убирает её без статуса', () => {
+    const painted = service.paint(actor({ label: 'Стражник', caption: { text: '3 ОД' } }), 64, 1);
+
+    expect(painted.caption.text).toBe('3 ОД');
+    expect(painted.caption.visible).toBe(true);
+    expect(painted.caption.position.y).toBeGreaterThan(painted.label.position.y);
+
+    service.update(painted, actor({ label: 'Стражник' }), 1);
+    expect(painted.caption.visible).toBe(false);
+    expect(painted.caption.position.y).toBeCloseTo(-painted.sprite.height - SCENE_ACTOR.labelOffset);
+    expect(painted.label.position.y).toBeCloseTo(painted.caption.position.y);
+  });
+
+  it('пишет состояние вместо ОД и выделяет его цветом ошибки', () => {
+    const painted = service.paint(actor({ label: 'Стражник', caption: { text: 'Без сознания', alert: true } }), 64, 1);
+
+    expect(painted.caption.text).toBe('Без сознания');
+    expect(painted.caption.style.fill).toBe(SCENE_ACTOR.captionAlertColor);
+
+    service.update(painted, actor({ label: 'Стражник', caption: { text: '2 ОД' } }), 1);
+    expect(painted.caption.text).toBe('2 ОД');
+    expect(painted.caption.style.fill).toBe(SCENE_ACTOR.captionColor);
   });
 
   it('по-разному подсвечивает актора под курсором и выбранного', () => {

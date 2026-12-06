@@ -10,6 +10,10 @@ export interface SceneActorPaint {
   sprite: Sprite;
   label: Text;
   labelValue: string;
+  /** Вторая строка под именем: ОД или состояние. */
+  caption: Text;
+  captionValue: string;
+  captionAlert: boolean;
   /** Радиус кольца в единицах сцены. */
   radius: number;
   /** Зум, под который нарисована толщина кольца. */
@@ -87,6 +91,20 @@ export class SceneActorService {
     label.anchor.set(0.5, 1);
     node.addChild(label);
 
+    const caption = new Text({
+      text: actor.caption?.text ?? '',
+      style: {
+        fontFamily: 'Arial, sans-serif',
+        fontSize: SCENE_ACTOR.captionFontSize,
+        fill: actor.caption?.alert === true ? SCENE_ACTOR.captionAlertColor : SCENE_ACTOR.captionColor,
+        stroke: { color: SCENE_ACTOR.labelStrokeColor, width: SCENE_ACTOR.captionStrokeWidth },
+        align: 'center',
+      },
+      resolution: textResolution,
+    });
+    caption.anchor.set(0.5, 1);
+    node.addChild(caption);
+
     const painted: SceneActorPaint = {
       node,
       ring,
@@ -94,6 +112,9 @@ export class SceneActorService {
       sprite,
       label,
       labelValue: actor.label,
+      caption,
+      captionValue: actor.caption?.text ?? '',
+      captionAlert: actor.caption?.alert === true,
       radius,
       zoom: 0,
       textResolution,
@@ -148,18 +169,38 @@ export class SceneActorService {
     painted.arrow.alpha = alpha;
 
     const label = actor.label ?? '';
+    const caption = actor.caption ?? null;
+    const captionText = caption?.text ?? '';
+    const captionAlert = caption?.alert === true;
     if (painted.textResolution !== textResolution) {
       painted.textResolution = textResolution;
       painted.label.resolution = textResolution;
+      painted.caption.resolution = textResolution;
     }
     if (painted.labelValue !== label) {
       painted.label.text = label;
       painted.labelValue = label;
     }
+    if (painted.captionValue !== captionText) {
+      painted.caption.text = captionText;
+      painted.captionValue = captionText;
+    }
+    if (painted.captionAlert !== captionAlert) {
+      painted.captionAlert = captionAlert;
+      painted.caption.style.fill = captionAlert ? SCENE_ACTOR.captionAlertColor : SCENE_ACTOR.captionColor;
+    }
     painted.label.visible = label !== '';
-    painted.label.position.set(0, -painted.sprite.height - SCENE_ACTOR.labelOffset);
-    // Размер подписи остаётся одинаковым на экране при любом зуме карты.
-    painted.label.scale.set(1 / Math.max(0.001, zoom));
+    painted.caption.visible = captionText !== '';
+    // Размер подписей остаётся одинаковым на экране при любом зуме карты.
+    const scale = 1 / Math.max(0.001, zoom);
+    const labelBottom = -painted.sprite.height - SCENE_ACTOR.labelOffset;
+    painted.caption.position.set(0, labelBottom);
+    painted.caption.scale.set(scale);
+    painted.caption.alpha = alpha;
+    // Имя поднимается над второй строкой; без неё остаётся на прежнем месте.
+    const captionLift = captionText === '' ? 0 : (SCENE_ACTOR.captionLineHeight + SCENE_ACTOR.captionGap) * scale;
+    painted.label.position.set(0, labelBottom - captionLift);
+    painted.label.scale.set(scale);
     painted.label.alpha = alpha;
   }
 

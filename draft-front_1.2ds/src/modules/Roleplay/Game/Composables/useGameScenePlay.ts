@@ -15,6 +15,7 @@ import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
+import type { SceneActorCaption } from '@/modules/Roleplay/Scene/Dto/SceneActorCaption';
 import type { SceneFacingHandle } from '@/modules/Roleplay/Scene/Dto/SceneFacingHandle';
 import type { SceneMovementPlanResult } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanResult';
 import type { SceneMovementPlan } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlan';
@@ -53,6 +54,7 @@ export function useGameScenePlay(
     | 'onStateChanged'
     | 'battleRoster'
     | 'movementBridge'
+    | 'pieceStatuses'
     | 'onBattleChanged'
     | 'onMovementBegin'
     | 'onMovementEnd'
@@ -261,17 +263,30 @@ export function useGameScenePlay(
     return { pieceId: piece.id, facing: facingHandle.value.facing };
   });
 
-  /** Подпись призрака цели: дистанция, взгляд и цена доворота. */
-  const targetLabel = computed<string | null>(() => {
-    const distance = moveDistanceLabel.value;
-    if (distance === null) return null;
-    const handle = facingHandle.value;
-    if (handle === null || moveTarget.value === null) return distance;
-    const planFacing = movementPlan.value?.plan?.steps.at(-1)?.facingAfter ?? null;
-    const facing = desiredFacing.value ?? planFacing ?? handle.facing;
-    const cost = facingCostLabel({ ...handle, facing, chosen: desiredFacing.value !== null });
+  /**
+   * Вторая строка под именем фигуры: текущие ОД или состояние.
+   *
+   * Статусы приходят только по видимым листам боя, поэтому скрытый профиль
+   * не получает подписи. Имя без статуса остаётся одной строкой.
+   */
+  const actorCaptions = computed<ReadonlyMap<number, SceneActorCaption>>(() => {
+    const statuses = props.pieceStatuses;
+    const captions = new Map<number, SceneActorCaption>();
+    if (statuses == null) return captions;
 
-    return `${distance} · взгляд ${Math.round(facing)}° · ${cost}`;
+    for (const piece of pieces.value) {
+      const entry = rosterService.entryOfPiece(piece);
+      if (entry === null) continue;
+      const status = statuses[`${entry.kind}:${entry.id}`];
+      if (status === undefined) continue;
+      if (status.unconscious) {
+        captions.set(piece.id, { text: 'Без сознания', alert: true });
+      } else if (status.actionPoints !== null) {
+        captions.set(piece.id, { text: `${status.actionPoints} ОД` });
+      }
+    }
+
+    return captions;
   });
 
   /** Подсказка к маркеру шага под курсором. */
@@ -298,9 +313,9 @@ export function useGameScenePlay(
       selectedPieceId.value,
       selectedPiece.value,
       moveTarget.value,
-      targetLabel.value,
       facingHandle.value?.facing ?? null,
       pieceFacingPreview.value,
+      actorCaptions.value,
     ),
   );
   // Фигура в колодце лестницы видна с верхнего этажа — её тоже можно выбрать.
@@ -1063,17 +1078,6 @@ export function useGameScenePlay(
     const normalized = angle % 360;
 
     return normalized < 0 ? normalized + 360 : normalized;
-  }
-
-  /** Подпись цены доворота у призрака цели. */
-  function facingCostLabel(handle: SceneFacingHandle): string {
-    if (!handle.chosen) return 'бесплатно';
-    if (handle.freeFrom !== null && angleDelta(handle.freeFrom, handle.facing) <= handle.freeDegrees) {
-      return 'бесплатно';
-    }
-    if (handle.turnCost === null) return 'нет поворота';
-
-    return `+${handle.turnCost} ОД`;
   }
 
   /** Живой взгляд под курсором: план не пересчитываем до отпускания. */

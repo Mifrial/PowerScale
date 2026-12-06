@@ -12,6 +12,7 @@ import { useGameChatPanel } from '@/modules/Roleplay/Game/Composables/useGameCha
 import { useGameSessionCommands } from '@/modules/Roleplay/Game/Composables/useGameSessionCommands';
 import { useGameSessionPanels } from '@/modules/Roleplay/Game/Composables/useGameSessionPanels';
 import { combatCardModelService } from '@/modules/Roleplay/Game/Service/Instance/combatCardModelService';
+import { UNCONSCIOUS_STATE_CODE } from '@/modules/Roleplay/Rule/Constant/State/STATE_CODES';
 import { gameSceneActorMenuService } from '@/modules/Roleplay/Game/Service/Instance/gameSceneActorMenuService';
 import type {
   GameSceneActorMenuCode,
@@ -27,6 +28,7 @@ import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
 import type { GameSceneActorSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneActorSummary';
 import type { GameSceneBattleRosterBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneBattleRosterBridge';
 import type { GameSceneMovementBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneMovementBridge';
+import type { GameScenePieceStatus } from '@/modules/Roleplay/Game/Dto/Scene/GameScenePieceStatus';
 import type { GameSceneFolder } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFolder';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
 import type { GameBattlegroundPolicy } from '@/modules/Roleplay/Game/Dto/Scene/GameBattlegroundPolicy';
@@ -253,6 +255,28 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
       actionPoints: { current: points.current.base, limit: points.max.base, refill: spec?.turn_refill === true },
       resourceCode: resource.code,
     };
+  });
+
+  /**
+   * Видимые листы участников боя: подпись под именем фигуры на карте.
+   *
+   * `getBattleSheets` уже отдаёт только те листы, которые игрок вправе видеть.
+   * Если ресурса ОД на листе нет (маска видимости), записи не будет; скрытый
+   * профиль сюда просто не попадает.
+   */
+  const scenePieceStatuses = computed<Record<string, GameScenePieceStatus>>(() => {
+    const statuses: Record<string, GameScenePieceStatus> = {};
+    const model = combat.model;
+    for (const [key, version] of Object.entries(model.liveSheetByKey)) {
+      const points = combatCardModelService.combatActionPoints(version, model.revisionRules);
+      const unconscious = version.states.some(
+        (state) => state.stateRuleCode === UNCONSCIOUS_STATE_CODE && (state.value === undefined || state.value > 0),
+      );
+      if (points === null && !unconscious) continue;
+      statuses[key] = { actionPoints: points?.current ?? null, unconscious };
+    }
+
+    return statuses;
   });
 
   function preferredScene(list: GameSceneSummary[]): GameSceneSummary | null {
@@ -657,6 +681,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     combatSceneId,
     battleRoster,
     movementBridge,
+    scenePieceStatuses,
     turnKey,
     turnName,
     turnMetrics,

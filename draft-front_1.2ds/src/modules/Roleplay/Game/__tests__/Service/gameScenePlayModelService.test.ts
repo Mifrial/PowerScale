@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { SceneMovementPlan } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlan';
 import type { SceneMovementPlanStep } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanStep';
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
+import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
+import type { GameSceneMoveTarget } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneMoveTarget';
 import { gameScenePlayModelService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayModelService';
 
 function route(): SceneNavRoute {
@@ -91,5 +93,71 @@ describe('GameScenePlayModelService.waypoints', () => {
 
   it('без плана маркеров нет', () => {
     expect(gameScenePlayModelService.waypoints(null, 64)).toEqual([]);
+  });
+});
+
+function piece(overrides: Partial<GamePiece> = {}): GamePiece {
+  return {
+    id: 7,
+    pieceKind: 'character',
+    actorKind: 'character',
+    actorId: 3,
+    rosterId: 3,
+    objectTemplateId: null,
+    label: 'Эльфотест',
+    boardId: 1,
+    x: 0,
+    y: 0,
+    surfaceLevel: 0,
+    facing: 0,
+    radius: 16,
+    height: null,
+    tint: null,
+    isPlaced: true,
+    isHidden: false,
+    controlMode: 'users',
+    version: 1,
+    canMove: true,
+    ...overrides,
+  };
+}
+
+function target(overrides: Partial<GameSceneMoveTarget> = {}): GameSceneMoveTarget {
+  return { boardId: 1, x: 128, y: 64, surfaceLevel: 0, invalid: false, ...overrides };
+}
+
+describe('GameScenePlayModelService.actors', () => {
+  it('подставляет вторую строку с ОД по видимому статусу', () => {
+    const actors = gameScenePlayModelService.actors(
+      [piece()],
+      new Map(),
+      {},
+      null,
+      null,
+      null,
+      null,
+      null,
+      new Map([[7, { text: '3 ОД' }]]),
+    );
+
+    expect(actors[0].caption).toEqual({ text: '3 ОД' });
+  });
+
+  it('не подписывает цель маршрута: у призрака только номер шага', () => {
+    const actors = gameScenePlayModelService.actors(
+      [piece()],
+      new Map(),
+      {},
+      7,
+      piece(),
+      target(),
+      null,
+      null,
+      new Map([[7, { text: '3 ОД' }]]),
+    );
+    const ghost = actors.find((actor) => actor.target === true);
+
+    expect(ghost?.label).toBe('');
+    expect(ghost?.caption).toBeUndefined();
   });
 });

@@ -1,5 +1,6 @@
 import type { GameSceneBattleRosterBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneBattleRosterBridge';
 import type { GameSceneMovementBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneMovementBridge';
+import type { GameScenePieceStatus } from '@/modules/Roleplay/Game/Dto/Scene/GameScenePieceStatus';
 
 /** Входные данные рабочей области игровой сцены. */
 export interface GameSceneWorkspaceProps {
@@ -21,4 +22,6 @@ export interface GameSceneWorkspaceProps {
   battleRoster?: GameSceneBattleRosterBridge | null;
   /** Текущий участник боя: правила, лист, скорость и ОД для планировщика. */
   movementBridge?: GameSceneMovementBridge | null;
+  /** Видимые листы участников боя: подпись с ОД или состоянием под именем. */
+  pieceStatuses?: Readonly<Record<string, GameScenePieceStatus>> | null;
 }

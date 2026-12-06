@@ -1,3 +1,5 @@
+import type { SceneActorCaption } from '@/modules/Roleplay/Scene/Dto/SceneActorCaption';
+
 /**
  * Актор на поле: стендалка с якорем в ногах.
  *
@@ -23,6 +25,8 @@ export interface SceneActor {
   /** Тинт стендалки. */
   tint: number;
   label: string;
+  /** Вторая строка под именем: ОД или состояние; нет — подписи нет. */
+  caption?: SceneActorCaption;
   /** Выбран в предпросмотре или в режиме расстановки. */
   selected?: boolean;
   /** Под курсором: подсветка кольца на холсте. */
