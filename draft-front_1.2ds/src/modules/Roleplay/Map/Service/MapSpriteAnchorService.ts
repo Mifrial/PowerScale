@@ -61,7 +61,24 @@ export function spriteAnchorFromAlpha(data: Uint8ClampedArray, width: number, he
     bottomInset: height - 1 - last,
     baseX: base ?? width / 2,
     ground: groundProfile(data, width, height),
+    alpha: alphaMask(data, width, height),
   };
+}
+
+/**
+ * Альфа-маска картинки: по ней гора отличает дерево за склоном от дерева перед ним.
+ *
+ * @param data RGBA-пиксели.
+ * @param width Ширина.
+ * @param height Высота.
+ *
+ * @returns Байты альфы, по одному на пиксель.
+ */
+function alphaMask(data: Uint8ClampedArray, width: number, height: number): Uint8Array {
+  const mask = new Uint8Array(width * height);
+  for (let index = 0; index < mask.length; index += 1) mask[index] = data[index * 4 + 3];
+
+  return mask;
 }
 
 /**

@@ -1,20 +1,17 @@
 import type { MapGroundLine } from '@/modules/Roleplay/Map/Dto/MapGroundLine';
+import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 
 /**
- * Слои горы для общего порядка по глубине.
+ * Гора для общего порядка по глубине.
  *
- * Тело и передний гребень — один спрайт, но деревья в ущелье должны оказаться
- * между ними: крона над гребнем, ствол под ним.
+ * Подножие задаёт, где дерево стоит перед скалой, а альфа спрайта — где оно
+ * стоит на её склоне и потому должно уйти за скалу.
  */
 export interface MapMountainDepth {
-  /** Штамп-гора: по нему строится передний слой. */
-  symbolId: number;
+  /** Штамп-гора: по нему проверяется непрозрачность спрайта. */
+  symbol: MapSymbol;
   /** Y основания штампа. */
   anchorY: number;
-  /** Доля высоты переднего гребня. */
-  frontDepth: number;
   /** Нижний контур спрайта. */
   ground: MapGroundLine;
-  /** Верхняя кромка переднего гребня; null — контур ещё не измерен. */
-  front: MapGroundLine | null;
 }

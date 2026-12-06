@@ -32,7 +32,7 @@ import {
   placeLodOf,
   placeSymbolWidth,
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_PLACE_SYMBOL';
-import { MAP_SYMBOL_DEPTH_BANDS, mapSymbolSizeOf } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
+import { mapSymbolSizeOf } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
 import { MAP_RECOGNITION } from '@/modules/Roleplay/Map/Constant/Map/MAP_RECOGNITION';
 import {
   mapDecorPainter,
@@ -1576,10 +1576,6 @@ interface SymbolDepthItem {
   y: number;
   sortOrder: number;
   symbol: MapSymbol;
-  /** Тело горы или её передний гребень. */
-  layer: 'body' | 'skirt';
-  /** Доля высоты гребня; есть только у слоя `skirt`. */
-  frontDepth?: number;
 }
 
 /** Дерево в общем проходе: ключ глубины может сдвинуться подножием горы. */
@@ -1616,16 +1612,13 @@ function drawDepthPasses(
   symbols: MapSymbol[],
   skipId: number | null,
 ): void {
-  // Горы измеряются один раз: тело, подножие и передний гребень. Дерево в
-  // ущелье поднимается над телом, но остаётся под гребнем.
+  // Горы измеряются один раз: подножие и альфа спрайта. Дерево на склоне
+  // уходит за тело горы, дерево перед подножием остаётся поверх.
   const mountains: MapMountainDepth[] = [];
-  const mountainById = new Map<number, MapMountainDepth>();
   for (const symbol of symbols) {
     if (symbol.id === skipId || symbol.assetMeta.kind !== 'mountain') continue;
     const profile = mapSymbolPainter.mountainDepth(symbol, () => invalidateStatic());
-    if (profile === null) continue;
-    mountains.push(profile);
-    mountainById.set(symbol.id, profile);
+    if (profile !== null) mountains.push(profile);
   }
   const depthOf = (x: number, y: number): number => mapSymbolPainter.depthOf(mountains, x, y);
 
@@ -1635,22 +1628,11 @@ function drawDepthPasses(
   }
   for (const symbol of symbols) {
     if (symbol.id === skipId) continue;
-    const profile = mountainById.get(symbol.id);
-    if (profile === undefined) {
-      items.push({ y: depthOf(symbol.x, symbol.y), sortOrder: symbol.sortOrder, symbol, layer: 'body' });
-
-      continue;
-    }
-    items.push({ y: symbol.y, sortOrder: symbol.sortOrder, symbol, layer: 'body' });
-    if (profile.front !== null) {
-      items.push({
-        y: symbol.y + MAP_SYMBOL_DEPTH_BANDS.skirt,
-        sortOrder: symbol.sortOrder,
-        symbol,
-        layer: 'skirt',
-        frontDepth: profile.frontDepth,
-      });
-    }
+    items.push({
+      y: symbol.assetMeta.kind === 'mountain' ? symbol.y : depthOf(symbol.x, symbol.y),
+      sortOrder: symbol.sortOrder,
+      symbol,
+    });
   }
   items.sort((left, right) => {
     const depth = left.y - right.y;
@@ -1663,11 +1645,7 @@ function drawDepthPasses(
   });
   for (const item of items) {
     if ('symbol' in item) {
-      if (item.layer === 'skirt' && item.frontDepth !== undefined) {
-        mapSymbolPainter.paintSkirt(context, item.symbol, item.frontDepth, () => invalidateStatic());
-      } else {
-        mapSymbolPainter.paintOne(context, item.symbol, () => invalidateStatic());
-      }
+      mapSymbolPainter.paintOne(context, item.symbol, () => invalidateStatic());
     } else {
       item.tree.paint(context);
     }

@@ -99,9 +99,16 @@ describe('MapSymbolPainter', () => {
     expect(painter.groundYAt(line!, 40)).toBeNull();
   });
 
-  it('делит гору на тело, ущелье и передний гребень', () => {
+  it('прячет дерево на склоне горы за её телом', () => {
     const anchors: IMapSpriteAnchors = {
-      of: () => ({ width: 10, height: 10, bottomInset: 0, baseX: 5, ground: [0.5, 1] }),
+      of: () => ({
+        width: 10,
+        height: 10,
+        bottomInset: 0,
+        baseX: 5,
+        ground: [0.95, 1],
+        alpha: new Uint8Array(100).fill(255),
+      }),
     };
     const painter = new MapSymbolPainter(anchors);
     const publicId = 'mountain-2';
@@ -113,20 +120,24 @@ describe('MapSymbolPainter', () => {
 
     const depth = painter.mountainDepth(mountain, () => {});
 
-    expect(depth?.frontDepth).toBe(0.15);
-    expect(depth?.front?.points).toEqual([
-      [50, 35],
-      [150, 85],
-    ]);
-    // За гребнем — без сдвига, в ущелье — над телом, перед горой — над гребнем.
+    // Основание на непрозрачном пикселе: дерево за телом горы, хотя измеренный
+    // контур (97.5) прошёл выше точки и считал бы её стоящей перед скалой.
+    expect(painter.depthOf([depth!], 100, 99)).toBe(99);
     expect(painter.depthOf([depth!], 100, 50)).toBe(50);
-    expect(painter.depthOf([depth!], 100, 60)).toBe(100.01);
-    expect(painter.depthOf([depth!], 100, 90)).toBe(100.03);
+    // X вне подножия — обычный порядок по Y.
+    expect(painter.depthOf([depth!], 40, 50)).toBe(50);
   });
 
-  it('перерисовывает передний гребень с обрезкой', () => {
+  it('поднимает дерево перед подножием над телом горы', () => {
     const anchors: IMapSpriteAnchors = {
-      of: () => ({ width: 10, height: 10, bottomInset: 0, baseX: 5, ground: [0.5, 1] }),
+      of: () => ({
+        width: 10,
+        height: 10,
+        bottomInset: 0,
+        baseX: 5,
+        ground: [0.95, 1],
+        alpha: new Uint8Array(100),
+      }),
     };
     const painter = new MapSymbolPainter(anchors);
     const publicId = 'mountain-3';
@@ -135,28 +146,15 @@ describe('MapSymbolPainter', () => {
       assetPublicId: publicId,
       assetMeta: { code: 'mountain.peak-01', kind: 'mountain', size: 100 },
     });
-    const context = recordingContext();
 
-    painter.paintSkirt(context as unknown as CanvasRenderingContext2D, mountain, 0.15, () => {});
+    const depth = painter.mountainDepth(mountain, () => {});
 
-    expect(context.clip).toHaveBeenCalled();
-    expect(context.drawImage).toHaveBeenCalled();
+    // Пиксель прозрачный: дерево стоит перед скалой и рисуется поверх.
+    expect(painter.depthOf([depth!], 100, 99)).toBeCloseTo(100.01, 5);
   });
 });
 
-type DrawHook =
-  | 'save'
-  | 'restore'
-  | 'translate'
-  | 'rotate'
-  | 'scale'
-  | 'drawImage'
-  | 'fillRect'
-  | 'beginPath'
-  | 'moveTo'
-  | 'lineTo'
-  | 'closePath'
-  | 'clip';
+type DrawHook = 'save' | 'restore' | 'translate' | 'rotate' | 'scale' | 'drawImage' | 'fillRect';
 
 type RecordingContext = Record<DrawHook, ReturnType<typeof vi.fn>>;
 
@@ -169,11 +167,6 @@ function recordingContext(): RecordingContext {
     scale: vi.fn(),
     drawImage: vi.fn(),
     fillRect: vi.fn(),
-    beginPath: vi.fn(),
-    moveTo: vi.fn(),
-    lineTo: vi.fn(),
-    closePath: vi.fn(),
-    clip: vi.fn(),
   };
 }
 

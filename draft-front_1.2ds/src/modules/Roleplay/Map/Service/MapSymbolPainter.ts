@@ -5,7 +5,7 @@ import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import {
   MAP_SYMBOL_DEPTH_BANDS,
   MAP_SYMBOL_SHADOW,
-  mapSymbolFrontDepth,
+  MAP_SYMBOL_SOLID_ALPHA,
   mapSymbolHasShadow,
   mapSymbolMirrorOf,
   mapSymbolSizeOf,
@@ -310,36 +310,44 @@ export class MapSymbolPainter {
    * @returns Линия подножия или null, если контур не измерен.
    */
   groundLine(symbol: MapSymbol, onImageLoad: () => void): MapGroundLine | null {
-    return this.profileLine(symbol, onImageLoad, 0);
+    const image = this.imageOf(symbol.assetPublicId, onImageLoad);
+    if (image === null) return null;
+    const anchor = this.anchors.of(symbol.assetPublicId, image);
+    const ground = anchor.ground;
+    if (ground === undefined || ground.length < 2 || anchor.height <= 0) return null;
+
+    const height = mapSymbolSizeOf(symbol.assetMeta);
+    const width = height * (anchor.width > 0 ? anchor.width / anchor.height : 1);
+    const inset = (anchor.bottomInset / anchor.height) * height;
+    const points = ground.map((share, index) =>
+      symbolLocalToWorld(symbol, [(index / (ground.length - 1) - 0.5) * width, -height + inset + share * height]),
+    );
+    points.sort((left, right) => left[0] - right[0]);
+
+    return { anchorY: symbol.y, points };
   }
 
   /**
-   * Слои горы для общего порядка по глубине.
+   * Гора для общего порядка по глубине.
    *
    * @param symbol Штамп-гора.
    * @param onImageLoad Картинка догрузилась: слой пора пересобрать.
    *
-   * @returns Тело, подножие и передний гребень или null без контура.
+   * @returns Подножие и альфа-маска спрайта или null без контура.
    */
   mountainDepth(symbol: MapSymbol, onImageLoad: () => void): MapMountainDepth | null {
     const ground = this.groundLine(symbol, onImageLoad);
     if (ground === null) return null;
-    const frontDepth = mapSymbolFrontDepth(symbol.assetMeta);
 
-    return {
-      symbolId: symbol.id,
-      anchorY: symbol.y,
-      frontDepth,
-      ground,
-      front: this.profileLine(symbol, onImageLoad, frontDepth),
-    };
+    return { symbol, anchorY: symbol.y, ground };
   }
 
   /**
    * Ключ глубины точки с учётом гор.
    *
-   * Дерево в ущелье поднимается над телом горы, но остаётся под её передним
-   * гребнем; дерево перед горой — над гребнем.
+   * Точка ниже подножия — перед горой, её надо нарисовать поверх. Точка на
+   * непрозрачном пикселе спрайта — на склоне горы, её надо спрятать за телом.
+   * Одна нижняя линия этого не различает: склон занимает всю высоту спрайта.
    *
    * @param mountains Измеренные горы.
    * @param x Мировой X точки.
@@ -352,39 +360,51 @@ export class MapSymbolPainter {
     for (const mountain of mountains) {
       const ground = this.groundYAt(mountain.ground, x);
       if (ground === null) continue;
-      if (y > ground) {
-        depth = Math.max(depth, mountain.anchorY + MAP_SYMBOL_DEPTH_BANDS.front);
+      // Точка на теле спрайта — дерево стоит на склоне: его место за горой,
+      // даже если измеренный контур прошёл ниже настоящего подножия.
+      if (this.opaqueAt(mountain.symbol, x, y)) {
+        depth = Math.min(depth, mountain.anchorY - MAP_SYMBOL_DEPTH_BANDS.behind);
 
         continue;
       }
 
-      const front = mountain.front === null ? null : this.groundYAt(mountain.front, x);
-      if (front !== null && y >= front) depth = Math.max(depth, mountain.anchorY + MAP_SYMBOL_DEPTH_BANDS.middle);
+      if (y > ground) depth = Math.max(depth, mountain.anchorY + MAP_SYMBOL_DEPTH_BANDS.front);
     }
 
     return depth;
   }
 
-  /** Линия контура, поднятая над подножием на долю высоты. */
-  private profileLine(symbol: MapSymbol, onImageLoad: () => void, shift: number): MapGroundLine | null {
-    const image = this.imageOf(symbol.assetPublicId, onImageLoad);
-    if (image === null) return null;
+  /**
+   * Лежит ли мировая точка на непрозрачном пикселе спрайта штампа.
+   *
+   * Альфа-маска измеряется один раз на ассет. Штамп поворачивается, зеркалится
+   * и масштабируется, поэтому точка сначала переводится в его локальные
+   * координаты, а уже оттуда — в пиксели картинки.
+   *
+   * @param symbol Штамп.
+   * @param x Мировой X.
+   * @param y Мировой Y.
+   *
+   * @returns true, если точка попадает в тело спрайта.
+   */
+  opaqueAt(symbol: MapSymbol, x: number, y: number): boolean {
+    const image = symbol.assetPublicId === null ? undefined : this.images.get(symbol.assetPublicId);
+    if (image === undefined || image.naturalWidth <= 0) return false;
     const anchor = this.anchors.of(symbol.assetPublicId, image);
-    const ground = anchor.ground;
-    if (ground === undefined || ground.length < 2 || anchor.height <= 0) return null;
+    const mask = anchor.alpha;
+    if (mask === undefined || mask.length < anchor.width * anchor.height) return false;
+    if (anchor.width <= 0 || anchor.height <= 0) return false;
 
     const height = mapSymbolSizeOf(symbol.assetMeta);
-    const width = height * (anchor.width > 0 ? anchor.width / anchor.height : 1);
+    if (height <= 0) return false;
+    const width = height * (anchor.width / anchor.height);
     const inset = (anchor.bottomInset / anchor.height) * height;
-    const points = ground.map((share, index) =>
-      symbolLocalToWorld(symbol, [
-        (index / (ground.length - 1) - 0.5) * width,
-        -height + inset + Math.max(0, share - shift) * height,
-      ]),
-    );
-    points.sort((left, right) => left[0] - right[0]);
+    const local = symbolWorldToLocal(symbol, [x, y]);
+    const column = Math.floor(((local[0] + width / 2) / width) * anchor.width);
+    const row = Math.floor(((local[1] + height - inset) / height) * anchor.height);
+    if (column < 0 || column >= anchor.width || row < 0 || row >= anchor.height) return false;
 
-    return { anchorY: symbol.y, points };
+    return mask[row * anchor.width + column] > MAP_SYMBOL_SOLID_ALPHA;
   }
 
   /**
@@ -481,45 +501,6 @@ export class MapSymbolPainter {
 
     this.applyRotation(context, symbol, box.mirror);
     context.drawImage(image, -box.width / 2, -box.height + box.bottomInset, box.width, box.height);
-    context.restore();
-  }
-
-  /**
-   * Перерисовывает только передний гребень горы.
-   *
-   * Вызывается после деревьев, стоящих в ущелье: их стволы должны уйти под
-   * гребень, а кроны остаться над ним. Полоса обрезается по верхней кромке,
-   * поднятой над подножием на `frontDepth` высоты спрайта.
-   *
-   * @param context Контекст в мировых координатах.
-   * @param symbol Штамп-гора.
-   * @param frontDepth Доля высоты переднего гребня.
-   * @param onImageLoad Картинка догрузилась: слой пора пересобрать.
-   */
-  paintSkirt(context: CanvasRenderingContext2D, symbol: MapSymbol, frontDepth: number, onImageLoad: () => void): void {
-    const image = this.imageOf(symbol.assetPublicId, onImageLoad);
-    if (image === null) return;
-    const box = this.boxOf(symbol, image);
-    if (box.width <= 0 || box.height <= 0) return;
-    const ground = this.anchors.of(symbol.assetPublicId, image).ground;
-    if (ground === undefined || ground.length < 2) return;
-
-    const bottom = box.bottomInset;
-    const columnX = (index: number): number => (index / (ground.length - 1) - 0.5) * box.width;
-    const columnY = (index: number): number =>
-      -box.height + bottom + Math.max(0, ground[index] - frontDepth) * box.height;
-
-    context.save();
-    context.translate(symbol.x, symbol.y);
-    this.applyRotation(context, symbol, box.mirror);
-    context.beginPath();
-    context.moveTo(columnX(0), columnY(0));
-    for (let index = 1; index < ground.length; index += 1) context.lineTo(columnX(index), columnY(index));
-    context.lineTo(columnX(ground.length - 1), bottom);
-    context.lineTo(columnX(0), bottom);
-    context.closePath();
-    context.clip();
-    context.drawImage(image, -box.width / 2, -box.height + bottom, box.width, box.height);
     context.restore();
   }
 

@@ -46,26 +46,20 @@ export const MAP_SYMBOL_MIRROR_OPTIONS: { value: MapSymbolMirror; title: string 
 export const MAP_SYMBOL_ROTATION_STEPS = [0, 90, 180, 270] as const;
 
 /**
- * Передний гребень горы: доля высоты спрайта над подножием.
+ * Сдвиг глубины относительно основания горы.
  *
- * У горы под ущельем бывает нарисован передний склон. Его надо перерисовать
- * после деревьев, стоящих в ущелье, иначе ствол дерева ложится поверх гребня.
+ * Дерево перед горой рисуется чуть ниже её основания, дерево на её склоне —
+ * чуть выше: так порядок не зависит от дробных пикселей и совпадений Y.
  */
-export const MAP_SYMBOL_FRONT_DEPTH = 0.15;
-
-/** Полосы глубины: тело горы, дерево в ущелье, передний гребень, дерево перед горой. */
 export const MAP_SYMBOL_DEPTH_BANDS = {
-  middle: 0.01,
-  skirt: 0.02,
-  front: 0.03,
+  /** Дерево перед горой. */
+  front: 0.01,
+  /** Дерево за горой, на её склоне. */
+  behind: 0.01,
 } as const;
 
-/** Доля высоты переднего гребня: `meta.frontDepth` важнее значения по умолчанию. */
-export function mapSymbolFrontDepth(meta: MapSymbolMeta): number {
-  const value = Number(meta.frontDepth);
-
-  return Number.isFinite(value) && value > 0 && value < 1 ? value : MAP_SYMBOL_FRONT_DEPTH;
-}
+/** Альфа, начиная с которой пиксель горы считается плотным. */
+export const MAP_SYMBOL_SOLID_ALPHA = 16;
 
 /** Тень под штампом. */
 export const MAP_SYMBOL_SHADOW = {
