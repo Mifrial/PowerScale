@@ -18,3 +18,21 @@ describe('GamePhpBattleContext.battleVersion', () => {
     expect(seen).toEqual([1, 8, 9]);
   });
 });
+
+describe('GamePhpBattleContext.sceneId', () => {
+  it('реактивен и не затирается без аргумента', () => {
+    gamePhpBattleContext.clear();
+    const seen: (number | null)[] = [];
+    const runner = effect(() => {
+      seen.push(gamePhpBattleContext.sceneId);
+    });
+
+    gamePhpBattleContext.rememberBattle(5, 8, 12);
+    gamePhpBattleContext.rememberBattle(5, 9);
+    gamePhpBattleContext.rememberBattle(6, 10, null);
+    runner.effect.stop();
+    gamePhpBattleContext.clear();
+
+    expect(seen).toEqual([null, 12, null]);
+  });
+});

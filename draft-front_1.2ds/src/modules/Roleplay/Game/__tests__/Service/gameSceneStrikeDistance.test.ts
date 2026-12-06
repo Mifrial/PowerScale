@@ -1,0 +1,213 @@
+import { describe, expect, it } from 'vitest';
+import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
+import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
+import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
+import type { SceneStrikeDistanceInput } from '@/modules/Roleplay/Game/Dto/Strike/SceneStrikeDistanceInput';
+import { GameSceneStrikeDistanceService } from '@/modules/Roleplay/Game/Service/GameSceneStrikeDistanceService';
+
+const service = new GameSceneStrikeDistanceService();
+
+const BOARD_ID = 1;
+const RESOLUTION = 64;
+
+function piece(overrides: Partial<GamePiece> = {}): GamePiece {
+  return {
+    id: 1,
+    pieceKind: 'character',
+    actorKind: 'character',
+    actorId: 10,
+    rosterId: 100,
+    objectTemplateId: null,
+    label: '',
+    boardId: BOARD_ID,
+    x: 0,
+    y: 0,
+    surfaceLevel: 0,
+    facing: 0,
+    radius: 0,
+    height: null,
+    tint: null,
+    isPlaced: true,
+    isHidden: false,
+    controlMode: null,
+    version: 1,
+    canMove: true,
+    ...overrides,
+  };
+}
+
+function element(overrides: Partial<SceneElement> = {}): SceneElement {
+  return {
+    id: 1,
+    boardId: BOARD_ID,
+    kind: 'terrain',
+    shape: { type: 'rect', x: 0, y: 0, w: 1000, h: 800 },
+    props: {},
+    sortOrder: 0,
+    targetBoardId: null,
+    asset: null,
+    ...overrides,
+  };
+}
+
+const INITIATOR = 'character:100' as CombatEntityKey;
+const TARGET = 'character:200' as CombatEntityKey;
+
+function input(
+  attacker: GamePiece,
+  defender: GamePiece,
+  overrides: Partial<SceneStrikeDistanceInput> = {},
+): SceneStrikeDistanceInput {
+  return {
+    pieces: [attacker, defender],
+    elements: [element()],
+    resolution: RESOLUTION,
+    initiatorKey: INITIATOR,
+    targetKey: TARGET,
+    ...overrides,
+  };
+}
+
+function defender(overrides: Partial<GamePiece> = {}): GamePiece {
+  return piece({ id: 2, rosterId: 200, x: 100, ...overrides });
+}
+
+describe('GameSceneStrikeDistanceService', () => {
+  it('вплотную даёт ноль', () => {
+    const resolution = service.resolve(input(piece({ radius: 32 }), defender({ x: 0, radius: 32 })));
+
+    expect(resolution.distance?.units).toBe(0);
+    expect(resolution.reason).toBeNull();
+  });
+
+  it('центры на одну ипари при радиусах по половине — ноль', () => {
+    const resolution = service.resolve(input(piece({ radius: 32 }), defender({ x: RESOLUTION, radius: 32 })));
+
+    expect(resolution.distance?.units).toBe(0);
+    expect(resolution.distance?.ipari).toEqual({ base: 0, size: 0 });
+  });
+
+  it('вычитает оба радиуса и переводит в ипари', () => {
+    const resolution = service.resolve(input(piece({ radius: 10 }), defender({ x: 100, radius: 20 })));
+
+    expect(resolution.distance?.units).toBe(70);
+    expect(resolution.distance?.ipari).toEqual({ base: 35, size: -5 });
+  });
+
+  it('учитывает высоту поверхности под целью', () => {
+    const elements = [
+      element(),
+      element({
+        id: 2,
+        kind: 'support',
+        shape: { type: 'rect', x: 0, y: 0, w: 200, h: 200 },
+        props: { kind: 'roof', walkable: true, elevation: 128 },
+      }),
+    ];
+    const resolution = service.resolve(
+      input(piece({ x: 100, y: 100 }), defender({ x: 100, y: 100, surfaceLevel: 1 }), { elements }),
+    );
+
+    expect(resolution.distance?.units).toBe(128);
+  });
+
+  it('считает 3D-отрезок, а не только горизонталь', () => {
+    const elements = [
+      element(),
+      element({
+        id: 2,
+        kind: 'support',
+        shape: { type: 'rect', x: 200, y: 0, w: 200, h: 200 },
+        props: { kind: 'roof', walkable: true, elevation: 128 },
+      }),
+    ];
+    const resolution = service.resolve(
+      input(piece({ x: 0, y: 100 }), defender({ x: 300, y: 100, surfaceLevel: 1 }), { elements }),
+    );
+
+    expect(resolution.distance?.units).toBe(Math.round(Math.hypot(300, 128)));
+  });
+
+  it('округляет до целых единиц сцены', () => {
+    const resolution = service.resolve(input(piece(), defender({ x: 3, y: 4 })));
+
+    expect(resolution.distance?.units).toBe(5);
+  });
+
+  it('переводит единицы в ипари на разрешениях 32/64/128', () => {
+    const attacker = piece();
+    const target = defender({ x: 30 });
+
+    expect(service.resolve(input(attacker, target, { resolution: 32 })).distance?.ipari).toEqual({
+      base: 15,
+      size: -4,
+    });
+    expect(service.resolve(input(attacker, target, { resolution: 64 })).distance?.ipari).toEqual({
+      base: 15,
+      size: -5,
+    });
+    expect(service.resolve(input(attacker, target, { resolution: 128 })).distance?.ipari).toEqual({
+      base: 15,
+      size: -6,
+    });
+  });
+
+  it('разные поля — отказ до B3', () => {
+    const resolution = service.resolve(input(piece(), defender({ boardId: BOARD_ID + 1 })));
+
+    expect(resolution.distance).toBeNull();
+    expect(resolution.reason).toBe('different_boards');
+  });
+
+  it('неразмещённая фигура — отказ, а не дистанция', () => {
+    const resolution = service.resolve(input(piece({ isPlaced: false }), defender()));
+
+    expect(resolution.distance).toBeNull();
+    expect(resolution.reason).toBe('piece_not_placed');
+  });
+
+  it('фигура без поля — отказ', () => {
+    const resolution = service.resolve(input(piece(), defender({ boardId: null })));
+
+    expect(resolution.distance).toBeNull();
+    expect(resolution.reason).toBe('piece_not_placed');
+  });
+
+  it('неизвестный ключ — отказ', () => {
+    const resolution = service.resolve(input(piece(), defender(), { targetKey: 'npc:999' as CombatEntityKey }));
+
+    expect(resolution.distance).toBeNull();
+    expect(resolution.reason).toBe('piece_not_found');
+  });
+
+  it('находит НПС по id и не путает фигуры между собой', () => {
+    const npc = piece({ id: 3, pieceKind: 'npc', actorKind: 'npc', actorId: 20, rosterId: 20, x: 64 });
+    const resolution = service.resolve(input(piece(), npc, { targetKey: 'npc:20' as CombatEntityKey }));
+
+    expect(resolution.reason).toBeNull();
+    expect(resolution.distance?.units).toBe(64);
+  });
+
+  it('отсутствие отметки поверхности — отказ', () => {
+    const resolution = service.resolve(input(piece(), defender({ surfaceLevel: 5 })));
+
+    expect(resolution.distance).toBeNull();
+    expect(resolution.reason).toBe('no_surface');
+  });
+
+  it('элементы чужого поля не участвуют в высоте', () => {
+    const elements: SceneElement[] = [
+      element(),
+      element({
+        id: 2,
+        boardId: BOARD_ID + 1,
+        kind: 'support',
+        shape: { type: 'rect', x: 0, y: 0, w: 500, h: 500 },
+        props: { kind: 'roof', walkable: true, elevation: 256 },
+      }),
+    ];
+    const resolution = service.resolve(input(piece(), defender({ x: 64 }), { elements }));
+
+    expect(resolution.distance?.units).toBe(64);
+  });
+});

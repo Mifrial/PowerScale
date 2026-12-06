@@ -12,6 +12,7 @@ import { ref, type Ref } from 'vue';
 /** Числовой бой PHP для команд P4. */
 export class GamePhpBattleContext {
   private readonly battleVersionRef = ref(1);
+  private readonly sceneIdRef = ref<number | null>(null);
 
   battleId: number | null = null;
   sheetVersionByKey: Record<string, number> = {};
@@ -42,9 +43,25 @@ export class GamePhpBattleContext {
     this.battleVersionRef.value = version;
   }
 
-  rememberBattle(battleId: number, version: number): void {
+  /**
+   * Сцена привязанного боя.
+   *
+   * Реактивная, как `battleVersion`: дистанция удара — computed, и без
+   * зависимости от сцены она осталась бы «ручной» после `game.get`.
+   */
+  get sceneId(): number | null {
+    return this.sceneIdRef.value;
+  }
+
+  set sceneId(sceneId: number | null) {
+    this.sceneIdRef.value = sceneId;
+  }
+
+  /** Запомнить бой. Сцена не затирается, если аргумент не передан. */
+  rememberBattle(battleId: number, version: number, sceneId?: number | null): void {
     this.battleId = battleId;
     this.battleVersion = version;
+    if (sceneId !== undefined) this.sceneId = sceneId;
   }
 
   rememberOrder(order: GameInitiativeOrderEntry[]): void {
@@ -120,6 +137,7 @@ export class GamePhpBattleContext {
   clear(): void {
     this.battleId = null;
     this.battleVersion = 1;
+    this.sceneId = null;
     this.sheetVersionByKey = {};
     this.lastDebt = false;
     this.lastOrder = null;

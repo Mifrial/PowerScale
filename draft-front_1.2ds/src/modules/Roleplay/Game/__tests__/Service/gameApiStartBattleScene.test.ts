@@ -51,4 +51,37 @@ describe('GameApi: старт боя со сценой', () => {
 
     expect(runAction.mock.calls[0]?.[1]).not.toHaveProperty('sceneId');
   });
+
+  it('запоминает сцену боя из команды', async () => {
+    await api.startGameBattle({
+      commandId: 'battle-3',
+      commandType: 'startBattle',
+      gameId: 3,
+      sessionId: 'php',
+      battleId: null,
+      expectedSessionStateVersion: 1,
+      payload: {},
+      participants: [{ type: 'character', id: 10 }],
+      sceneId: 42,
+    });
+
+    expect(gamePhpBattleContext.sceneId).toBe(42);
+  });
+
+  it('новый бой без сцены не наследует сцену прошлого боя', async () => {
+    gamePhpBattleContext.rememberBattle(1, 1, 42);
+
+    await api.startGameBattle({
+      commandId: 'battle-4',
+      commandType: 'startBattle',
+      gameId: 3,
+      sessionId: 'php',
+      battleId: null,
+      expectedSessionStateVersion: 1,
+      payload: {},
+      participants: [{ type: 'character', id: 10 }],
+    });
+
+    expect(gamePhpBattleContext.sceneId).toBeNull();
+  });
 });

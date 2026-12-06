@@ -186,7 +186,7 @@ export class GameApi implements IGameApi {
     if (res.error) throw GameApiError.fromActionError(res.error);
     if (!res.data) throw new GameApiError('GAME_EMPTY_RESPONSE', 'Game battle start failed');
     if ('kind' in res.data) return res.data;
-    gamePhpBattleContext.rememberBattle(res.data.battleId, res.data.version);
+    gamePhpBattleContext.rememberBattle(res.data.battleId, res.data.version, command.sceneId ?? null);
     if (res.data.order !== undefined) {
       gamePhpBattleContext.rememberOrder(res.data.order);
       gamePhpBattleContext.rememberScale(this.scaleOf(command.gameId, res.data.order, 0, 1));
@@ -2212,7 +2212,8 @@ export class GameApi implements IGameApi {
     const battleId = record.battleId;
     const version = record.version;
     if (typeof battleId !== 'number' || typeof version !== 'number') return;
-    gamePhpBattleContext.rememberBattle(battleId, version);
+    const sceneId = typeof record.sceneId === 'number' ? record.sceneId : null;
+    gamePhpBattleContext.rememberBattle(battleId, version, sceneId);
     const order = Array.isArray(record.order) ? (record.order as GameInitiativeOrderEntry[]) : [];
     if (order.length > 0) {
       gamePhpBattleContext.rememberOrder(order);
