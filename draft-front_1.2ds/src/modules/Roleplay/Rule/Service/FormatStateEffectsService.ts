@@ -1,6 +1,8 @@
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
 import type { StatePeriodicity } from '@/modules/Roleplay/Rule/Dto/State/Periodicity';
 import type { StateDecay } from '@/modules/Roleplay/Rule/Dto/State/StateDecay';
+import type { StateTickEffect } from '@/modules/Roleplay/Rule/Dto/State/StateTickEffect';
+import type { ScalarFormula } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFormula';
 import { formatPeriodicity } from '@/modules/Roleplay/Rule/Utils/State/formatPeriodicity';
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
 
@@ -53,6 +55,27 @@ export class FormatStateEffectsService {
     if (effect.decay) parts.push(`затухание ${this.decayLabel(effect.decay, nameByCode)}`);
 
     return parts.join(', ');
+  }
+
+  /** Подпись тика состояния: одна строка для карточки, выбора кода и чата. */
+  stateTickLabel(tick: StateTickEffect, nameByCode: (code: string) => string): string {
+    if (tick.type === 'state_add') return `Добавляет «${nameByCode(tick.target_state_code)}»`;
+    if (tick.type === 'state_remove') {
+      return `Снимает ${this.scalarLabel(tick.amount)} с «${nameByCode(tick.target_state_code)}»`;
+    }
+    if (tick.type === 'state_raise') return `Поднимает «${nameByCode(tick.target_state_code)}» каждые ${tick.every}`;
+    if (tick.type === 'state_value_step') return `Шаг ${tick.field === 'value' ? 'значения' : 'срока'}`;
+    if (tick.type === 'parameter_check') return `Проверка «${nameByCode(tick.check_code)}» параметра ${tick.parameter}`;
+    if (tick.type === 'state_check') {
+      return `Проверка «${nameByCode(tick.check_code)}» → «${nameByCode(tick.target_state_code)}»`;
+    }
+
+    return this.dotEffectLabel(tick, nameByCode);
+  }
+
+  /** Скалярная формула коротко: фиксированное число или пометка. */
+  private scalarLabel(formula: ScalarFormula): string {
+    return formula.type === 'fixed' ? String(formula.value) : 'по формуле';
   }
 
   stateEffectLabel(effect: StateEffect, nameByCode: (code: string) => string): string {

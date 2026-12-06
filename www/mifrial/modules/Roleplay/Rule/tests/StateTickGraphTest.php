@@ -130,6 +130,29 @@ final class StateTickGraphTest extends TestCase
     }
 
     /**
+     * Тик по коду даёт ребро к цели снятия.
+     *
+     * @return void
+     */
+    public function testTicksByCodeTargetIsEdge(): void
+    {
+        $specs = [
+            'exhaustion' => $this->state([]),
+            'lineage' => RootSpecs::state([
+                'value_type' => 'flag',
+                'aggregation' => 'max',
+                'ticks_by_code' => ['lineage-energy' => [[
+                    'type' => 'state_remove',
+                    'target_state_code' => 'exhaustion',
+                    'amount' => ['type' => 'fixed', 'value' => 1],
+                ]]],
+            ]),
+        ];
+
+        self::assertSame(['lineage', 'exhaustion'], (new StateTickGraph())->order($specs));
+    }
+
+    /**
      * Состояние с тиками.
      *
      * @param array<int, array<string, mixed>> $ticks Тики.

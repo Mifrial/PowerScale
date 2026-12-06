@@ -21,6 +21,7 @@ final class GameTurnTicks
      * @param GameTurnSheetStates $states Строки листа.
      * @param GameTurnTickStates $tickStates Новый конвейер тиков.
      * @param GameStateIncreaseChecks $increase Проверки прироста.
+     * @param GameStrikeConsequenceWill $will Проверка Воли при снижении истощения.
      *
      * @return void
      */
@@ -28,6 +29,7 @@ final class GameTurnTicks
         private readonly GameTurnSheetStates $states,
         private readonly GameTurnTickStates $tickStates,
         private readonly GameStateIncreaseChecks $increase,
+        private readonly GameStrikeConsequenceWill $will,
     ) {
     }
 
@@ -83,6 +85,31 @@ final class GameTurnTicks
 
             foreach ($planned['rolls'] as $roll) {
                 $rolls[] = $roll;
+            }
+        }
+
+        foreach ($state['decrease'] as $code => $change) {
+            $delta = $change['after'] - $change['before'];
+            if ($delta >= 0 || !$this->will->hasDecline($slice, $working->sheet())) {
+                continue;
+            }
+
+            $will = $this->will->forDelta($slice, $working->sheet(), $delta);
+            if ($will['roll'] !== null) {
+                $label = is_string($will['roll']['label'] ?? null) && $will['roll']['label'] !== ''
+                    ? $will['roll']['label']
+                    : 'проверка';
+                $name = $slice->findLive($code)?->getName() ?? $code;
+                $rolls[] = [
+                    'roll' => $will['roll'],
+                    'text' => 'проходит проверку «' . $label . '» против «' . $name . '» ' . $change['after'] . '.',
+                    'verdict' => is_array($will['operation']) ? 'упадок ослабевает.' : null,
+                ];
+            }
+
+            foreach ($will['operations'] as $operation) {
+                $working->append([$operation]);
+                $operations[] = $operation;
             }
         }
 

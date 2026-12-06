@@ -15,6 +15,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\State\StateAddTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateCheckTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateRaiseTick;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\StateRemoveTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateValueStepTick;
 use Mifrial\Roleplay\Rule\Exception\RuleSpecShapeException;
 use Mifrial\Roleplay\Rule\Spec\AbilityGrants;
@@ -29,6 +30,46 @@ use PHPUnit\Framework\TestCase;
  */
 final class StateSpecTest extends TestCase
 {
+    /**
+     * Каталог тиков по кодам разбирается; прочие типы в нём запрещены.
+     *
+     * @return void
+     */
+    public function testTicksByCodeAreParsed(): void
+    {
+        $spec = RootSpecs::state([
+            'value_type' => 'flag',
+            'aggregation' => 'max',
+            'ticks_by_code' => [
+                'lineage-energy' => [[
+                    'type' => 'state_remove',
+                    'target_state_code' => 'exhaustion',
+                    'amount' => ['type' => 'fixed', 'value' => 1],
+                    'per_unit' => false,
+                ]],
+            ],
+        ]);
+
+        self::assertArrayHasKey('lineage-energy', $spec->getTicksByCode());
+        $tick = $spec->getTicksByCode()['lineage-energy'][0];
+        self::assertInstanceOf(StateRemoveTick::class, $tick);
+        self::assertSame('exhaustion', $tick->getTargetStateCode());
+        self::assertSame(1, $tick->getAmount()->getValue());
+
+        $this->expectException(RuleSpecShapeException::class);
+        RootSpecs::state([
+            'value_type' => 'flag',
+            'aggregation' => 'max',
+            'ticks_by_code' => [
+                'lineage-energy' => [[
+                    'type' => 'state_add',
+                    'target_state_code' => 'exhaustion',
+                    'amount' => ['type' => 'fixed', 'value' => 1],
+                ]],
+            ],
+        ]);
+    }
+
     /**
      * Параметры, границы и тики читаются из карточки состояния.
      *

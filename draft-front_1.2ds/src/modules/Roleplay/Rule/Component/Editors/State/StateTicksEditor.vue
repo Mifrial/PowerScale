@@ -14,6 +14,8 @@ const props = defineProps<{
   characteristics: { code: string; name: string }[];
   abilities?: { code: string; name: string }[];
   parameters?: { code: string; label: string; kind: ParameterValueKind }[];
+  /** Разрешённые типы: пусто — все. */
+  allowedTypes?: string[];
 }>();
 
 const emit = defineEmits<{
@@ -22,14 +24,21 @@ const emit = defineEmits<{
 
 const ticks = computed(() => props.modelValue ?? []);
 
-const typeOptions = [
+const allTypeOptions = [
   { title: 'Добавить состояние', value: 'state_add' },
+  { title: 'Снять состояние', value: 'state_remove' },
   { title: 'Поднять состояние', value: 'state_raise' },
   { title: 'Шаг значения', value: 'state_value_step' },
   { title: 'Проверка параметра', value: 'parameter_check' },
   { title: 'Проверка состояния', value: 'state_check' },
   { title: 'Периодический урон', value: 'damage_over_time' },
 ];
+
+const typeOptions = computed(() =>
+  props.allowedTypes?.length
+    ? allTypeOptions.filter((option) => props.allowedTypes?.includes(option.value))
+    : allTypeOptions,
+);
 
 function replace(next: StateTickEffect[]): void {
   emit('update:modelValue', next);
@@ -58,6 +67,9 @@ function addTick(type: string): void {
 }
 
 function createTick(type: string): StateTickEffect {
+  if (type === 'state_remove') {
+    return { type: 'state_remove', target_state_code: '', amount: { type: 'fixed', value: 1 } };
+  }
   if (type === 'state_raise') return { type: 'state_raise', target_state_code: '', every: 1 };
   if (type === 'state_value_step') {
     return { type: 'state_value_step', field: 'value', amount: { type: 'fixed', value: -1 } };
@@ -89,6 +101,7 @@ function createTick(type: string): StateTickEffect {
 
 function tickTitle(tick: StateTickEffect): string {
   if (tick.type === 'state_add') return 'Добавить состояние';
+  if (tick.type === 'state_remove') return 'Снять состояние';
   if (tick.type === 'state_raise') return 'Поднять состояние';
   if (tick.type === 'state_value_step') return 'Шаг значения';
   if (tick.type === 'parameter_check') return 'Проверка параметра';

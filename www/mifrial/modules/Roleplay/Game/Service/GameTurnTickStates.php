@@ -27,6 +27,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\State\ParameterCheckTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateAddTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateCheckTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateRaiseTick;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\StateRemoveTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateValueStepTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
 use Mifrial\Roleplay\Rule\Dto\StateRow;
@@ -86,6 +87,7 @@ final class GameTurnTickStates
      *     operations: list<array<string, mixed>>,
      *     rolls: list<array<string, mixed>>,
      *     increase: array<string, array{before: int, after: int, check_code: string|null}>,
+     *     decrease: array<string, array{before: int, after: int}>,
      *     working: StateWorkingCopy
      * } Итог.
      *
@@ -98,6 +100,7 @@ final class GameTurnTickStates
         $operations = [];
         $rolls = [];
         $increase = [];
+        $decrease = [];
         foreach ($this->order($slice) as $code) {
             $spec = $this->spec($slice, $code);
             if ($spec === null || $this->rowsOf($working->fields(), $code) === []) {
@@ -117,9 +120,21 @@ final class GameTurnTickStates
                     $this->stateCheck($slice, $working, $code, $tick, $start, $rolls, $operations);
                 }
             }
+
+            foreach ($this->rowsOf($working->fields(), $code) as $row) {
+                foreach ($this->codeTicks($spec, $row) as $tick) {
+                    $this->stateRemove($working, $code, $row, $tick, $start, $operations, $decrease);
+                }
+            }
         }
 
-        return ['operations' => $operations, 'rolls' => $rolls, 'increase' => $increase, 'working' => $working];
+        return [
+            'operations' => $operations,
+            'rolls' => $rolls,
+            'increase' => $increase,
+            'decrease' => $decrease,
+            'working' => $working,
+        ];
     }
 
     /**
@@ -412,6 +427,88 @@ final class GameTurnTickStates
             $this->write($working, ['kind' => 'putState', 'stateRuleCode' => $target, 'value' => $amount], $operations);
             $this->reportIncrease($slice, $working, $target, $start, $increase);
         }
+    }
+
+    /**
+     * Тики выбранных кодов строки источника.
+     *
+     * @param StateSpec $spec Состояние.
+     * @param array<string, mixed> $row Строка.
+     *
+     * @return array<int, StateRemoveTick> Тики.
+     */
+    private function codeTicks(StateSpec $spec, array $row): array
+    {
+        $parameters = is_array($row['parameters'] ?? null) ? $row['parameters'] : [];
+        $codes = $parameters['codes'] ?? [];
+        if (!is_array($codes)) {
+            return [];
+        }
+
+        $catalog = $spec->getTicksByCode();
+        $ticks = [];
+        foreach ($codes as $code) {
+            if (!is_string($code)) {
+                continue;
+            }
+
+            foreach ($catalog[$code] ?? [] as $tick) {
+                if ($tick instanceof StateRemoveTick) {
+                    $ticks[] = $tick;
+                }
+            }
+        }
+
+        return $ticks;
+    }
+
+    /**
+     * Снимает с цели, не ниже текущего итога.
+     *
+     * @param StateWorkingCopy $working Копия.
+     * @param string $code Источник.
+     * @param array<string, mixed> $row Строка источника.
+     * @param StateRemoveTick $tick Тик.
+     * @param array<string, mixed> $start Итоги начала прохода.
+     * @param list<array<string, mixed>> $operations Операции.
+     * @param array<string, array{before: int, after: int}> $decrease Отчёт.
+     *
+     * @return void
+     */
+    private function stateRemove(
+        StateWorkingCopy $working,
+        string $code,
+        array $row,
+        StateRemoveTick $tick,
+        array $start,
+        array &$operations,
+        array &$decrease,
+    ): void {
+        if (!$this->exists($working->fields(), $code, $row)) {
+            return;
+        }
+
+        $amount = $this->evaluations->evaluateScalar($tick->getAmount(), $this->context($working, $row));
+        if ($tick->isPerUnit()) {
+            $amount *= $this->unit($row);
+        }
+
+        $target = $tick->getTargetStateCode();
+        $available = $this->totalOf($working->fields(), $target);
+        if ($amount <= 0 || $available <= 0) {
+            return;
+        }
+
+        $value = min($amount, $available);
+        $this->write(
+            $working,
+            ['kind' => 'putState', 'stateRuleCode' => $target, 'value' => -$value],
+            $operations,
+        );
+        $decrease[$target] = [
+            'before' => $decrease[$target]['before'] ?? $this->totalOf($start, $target),
+            'after' => $this->totalOf($working->fields(), $target),
+        ];
     }
 
     /**

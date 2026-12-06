@@ -48,6 +48,16 @@ export const mockLineageImport: Rule[] = [
         'lineage-endurance': [{ type: 'characteristic_modify', characteristic_code: 'endurance', amount: 3 }],
         'lineage-magic': [{ type: 'characteristic_modify', characteristic_code: 'magic-power', amount: 3 }],
       },
+      ticks_by_code: {
+        'lineage-energy': [
+          {
+            type: 'state_remove',
+            target_state_code: 'exhaustion',
+            amount: { type: 'fixed', value: 1 },
+            per_unit: false,
+          },
+        ],
+      },
       parameters: [
         { code: 'codes', type: 'code', max_choices: 3, default: [] },
         { code: 'duration', type: 'duration', default: 2 },
@@ -91,7 +101,26 @@ export const mockLineageImport: Rule[] = [
       concomitant: true,
       zones: {},
       requirements: [{ level: 1, requirements: [{ type: 'state_absent', state_code: 'lineage-cooldown' }] }],
-      grants: [],
+      grants: [
+        {
+          level: 1,
+          grants: [
+            {
+              type: 'lineage_access',
+              codes: [
+                'lineage-resistance',
+                'lineage-defense',
+                'lineage-dexterity',
+                'lineage-perception',
+                'lineage-strength',
+                'lineage-endurance',
+                'lineage-magic',
+              ],
+              permanent: true,
+            },
+          ],
+        },
+      ],
       parent_ability_code: null,
       parameters: [
         { code: 'x', label: 'X', kind: 'scalar', resolution: 'purchase', default: 1, min: 1, max: 3 },

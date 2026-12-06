@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Rule\Spec;
 
+use Mifrial\Core\Kernel\Value\JsonObject;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\DamageOverTimeTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ParameterCheckTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateAddTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateCheckDifficulty;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateCheckTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateRaiseTick;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\StateRemoveTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateTickEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateValueStepTick;
 use Mifrial\Roleplay\Rule\Exception\RuleSpecShapeException;
@@ -39,6 +41,56 @@ final class StateTicks
     }
 
     /**
+     * Каталог тиков по кодам выбора.
+     *
+     * Сейчас каталог несёт только `state_remove`: остальные тики привязаны
+     * к состоянию целиком, а не к выбранному коду.
+     *
+     * @param array<string|int, mixed> $document Документ.
+     *
+     * @return array<string, array<int, StateTickEffect>> Коды и их тики.
+     *
+     * @throws RuleSpecShapeException Если ключ, список или тип тика чужие.
+     */
+    public static function byCode(array $document): array
+    {
+        $map = SpecShape::object($document, 'ticks_by_code');
+        if ($map === null) {
+            return [];
+        }
+
+        if ($map === []) {
+            throw new RuleSpecShapeException('ticks_by_code');
+        }
+
+        $catalog = [];
+        foreach ($map as $code => $rows) {
+            if ($code === '') {
+                throw new RuleSpecShapeException('ticks_by_code');
+            }
+
+            $items = $rows instanceof JsonObject ? $rows->getMembers() : $rows;
+            if (!is_array($items) || !array_is_list($items) || $items === []) {
+                throw new RuleSpecShapeException('ticks_by_code');
+            }
+
+            $ticks = [];
+            foreach ($items as $row) {
+                $tick = self::one($row);
+                if (!$tick instanceof StateRemoveTick) {
+                    throw new RuleSpecShapeException('ticks_by_code');
+                }
+
+                $ticks[] = $tick;
+            }
+
+            $catalog[$code] = $ticks;
+        }
+
+        return $catalog;
+    }
+
+    /**
      * Один тик.
      *
      * @param mixed $row Строка.
@@ -53,6 +105,11 @@ final class StateTicks
 
         return match (SpecShape::string($row, 'type')) {
             'state_add' => new StateAddTick(
+                self::stateCode($row, 'target_state_code'),
+                Formulas::scalar($row, 'amount'),
+                SpecShape::bool($row, 'per_unit'),
+            ),
+            'state_remove' => new StateRemoveTick(
                 self::stateCode($row, 'target_state_code'),
                 Formulas::scalar($row, 'amount'),
                 SpecShape::bool($row, 'per_unit'),

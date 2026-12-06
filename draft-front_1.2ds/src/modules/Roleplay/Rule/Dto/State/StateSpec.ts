@@ -74,4 +74,9 @@ export interface StateSpec {
   parameters?: StateParameter[];
   /** Упорядоченный список тиков. */
   ticks?: StateTickEffect[];
+  /**
+   * Каталог тиков по кодам выбора для состояния с параметром типа `code`.
+   * Сейчас несёт только `state_remove`; активные тики берутся по выбранным кодам строки.
+   */
+  ticks_by_code?: Record<string, StateTickEffect[]>;
 }

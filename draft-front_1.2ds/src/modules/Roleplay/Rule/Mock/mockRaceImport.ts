@@ -348,6 +348,7 @@ export const mockRaceImport: Rule[] = [
       { ability_code: 'full-blood', automatic: false },
       { ability_code: 'strong-blood', automatic: false },
       { ability_code: 'blood-recovery', automatic: false },
+      { ability_code: 'blood-energy', automatic: false },
     ],
     'humanoid',
     140,

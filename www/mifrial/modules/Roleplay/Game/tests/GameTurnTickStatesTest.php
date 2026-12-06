@@ -265,6 +265,96 @@ final class GameTurnTickStatesTest extends TestCase
     }
 
     /**
+     * Тик по выбранному коду снимает истощение и попадает в отчёт decrease.
+     *
+     * @return void
+     */
+    public function testTicksByCodeRemoveExhaustion(): void
+    {
+        $slice = $this->slice([
+            $this->state('exhaustion', ['value_type' => 'number', 'aggregation' => 'sum']),
+            $this->state('lineage', [
+                'value_type' => 'flag',
+                'aggregation' => 'max',
+                'parameters' => [[
+                    'code' => 'codes',
+                    'type' => 'code',
+                    'max_choices' => 3,
+                    'default' => [],
+                ]],
+                'effects_by_code' => ['lineage-magic' => [[
+                    'type' => 'characteristic_modify',
+                    'characteristic_code' => 'magic-power',
+                    'amount' => 3,
+                ]]],
+                'ticks_by_code' => ['lineage-energy' => [[
+                    'type' => 'state_remove',
+                    'target_state_code' => 'exhaustion',
+                    'amount' => ['type' => 'fixed', 'value' => 1],
+                    'per_unit' => false,
+                ]]],
+            ]),
+        ]);
+        $built = $this->engine()->buildState($slice, $this->sheet([
+            'states' => [
+                ['stateRuleCode' => 'exhaustion', 'value' => 2, 'id' => 1],
+                ['stateRuleCode' => 'lineage', 'id' => 2, 'parameters' => ['codes' => ['lineage-energy']]],
+            ],
+        ]), []);
+
+        self::assertSame(1, $built['working']->fields()['exhaustion']['total']);
+        self::assertSame(2, $built['decrease']['exhaustion']['before']);
+        self::assertSame(1, $built['decrease']['exhaustion']['after']);
+        self::assertContains(
+            ['kind' => 'putState', 'stateRuleCode' => 'exhaustion', 'value' => -1],
+            $built['operations'],
+        );
+    }
+
+    /**
+     * Без выбранного кода тик не срабатывает; на нуле цель не уходит в минус.
+     *
+     * @return void
+     */
+    public function testTicksByCodeRequireSelectedCodeAndDoNotGoBelowZero(): void
+    {
+        $slice = $this->slice([
+            $this->state('exhaustion', ['value_type' => 'number', 'aggregation' => 'sum']),
+            $this->state('lineage', [
+                'value_type' => 'flag',
+                'aggregation' => 'max',
+                'parameters' => [[
+                    'code' => 'codes',
+                    'type' => 'code',
+                    'max_choices' => 3,
+                    'default' => [],
+                ]],
+                'ticks_by_code' => ['lineage-energy' => [[
+                    'type' => 'state_remove',
+                    'target_state_code' => 'exhaustion',
+                    'amount' => ['type' => 'fixed', 'value' => 1],
+                ]]],
+            ]),
+        ]);
+        $built = $this->engine()->buildState($slice, $this->sheet([
+            'states' => [
+                ['stateRuleCode' => 'exhaustion', 'value' => 0, 'id' => 1],
+                ['stateRuleCode' => 'lineage', 'id' => 2, 'parameters' => ['codes' => ['lineage-energy']]],
+            ],
+        ]), []);
+        self::assertSame([], $built['operations']);
+        self::assertSame([], $built['decrease']);
+
+        $built = $this->engine()->buildState($slice, $this->sheet([
+            'states' => [
+                ['stateRuleCode' => 'exhaustion', 'value' => 2, 'id' => 1],
+                ['stateRuleCode' => 'lineage', 'id' => 2, 'parameters' => ['codes' => []]],
+            ],
+        ]), []);
+        self::assertSame([], $built['operations']);
+    }
+
+    /**
      * Движок без проверок и DOT: конструктор не нужен.
      *
      * @return GameTurnTickStates Движок.

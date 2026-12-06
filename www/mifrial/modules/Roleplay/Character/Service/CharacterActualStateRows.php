@@ -992,7 +992,7 @@ final class CharacterActualStateRows
             throw new CharacterInvalidException('Character state parameter is invalid');
         }
 
-        $catalog = $spec->getEffectsByCode();
+        $catalog = $spec->getEffectsByCode() + $spec->getTicksByCode();
         $seen = [];
         foreach ($value as $code) {
             if (!is_string($code) || $code === '' || isset($seen[$code]) || !isset($catalog[$code])) {

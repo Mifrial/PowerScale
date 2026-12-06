@@ -448,6 +448,7 @@ describe('mockRaceImport (S6)', () => {
       'full-blood',
       'strong-blood',
       'blood-recovery',
+      'blood-energy',
     ]);
     expect(purchases('groghaar')).toEqual([
       'fire-breath',

@@ -91,6 +91,13 @@ describe('ConcomitantRiderViewService (G4b)', () => {
     expect(row.codesLabel).toBe('Модификатор: Сила +3, Слой защиты 4 (без износа, источник Даргран Блют)');
   });
 
+  it('подписывает код из ticks_by_code, если эффектов у него нет', () => {
+    const exhaustion = rule('exhaustion', 'Истощение', 'state');
+    const [row] = service.rows([rider({ codes: ['lineage-energy'] })], [exhaustion, ...mockLineageImport]);
+
+    expect(row.codes).toEqual([{ code: 'lineage-energy', label: 'Снимает 1 с «Истощение»' }]);
+  });
+
   it('оставляет код без подписи, если каталог его не знает', () => {
     const [row] = service.rows([rider({ codes: ['unknown-code'] })], mockLineageImport);
 

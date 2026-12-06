@@ -158,6 +158,16 @@ final class GameStrikeRuleWiring
     }
 
     /**
+     * Проверка Воли для тиков конца хода.
+     *
+     * @return GameStrikeConsequenceWill Воля.
+     */
+    public function willChecker(): GameStrikeConsequenceWill
+    {
+        return $this->will($this->states(), new GameStateDecline());
+    }
+
+    /**
      * Проверка воли последствий.
      *
      * @param GameStrikeConsequenceStates $states Состояния.

@@ -164,7 +164,7 @@ export class FormulaValidationService {
       this.rejectIgnoredDecay(rule, effect.decay?.kind, errors);
     }
     for (const tick of state?.ticks ?? []) {
-      if (tick.type === 'state_add' || tick.type === 'state_value_step') {
+      if (tick.type === 'state_add' || tick.type === 'state_remove' || tick.type === 'state_value_step') {
         const problem = this.scalarProblem(tick.amount, undefined);
         if (problem) errors.push(this.error(rule, `${tick.type}: ${problem}`));
       }
@@ -174,6 +174,14 @@ export class FormulaValidationService {
       }
       if (tick.type === 'damage_over_time') {
         this.rejectIgnoredDecay(rule, tick.decay?.kind, errors);
+      }
+    }
+    for (const ticks of Object.values(state?.ticks_by_code ?? {})) {
+      for (const tick of ticks) {
+        if (tick.type === 'state_remove') {
+          const problem = this.scalarProblem(tick.amount, undefined);
+          if (problem) errors.push(this.error(rule, `state_remove: ${problem}`));
+        }
       }
     }
     for (const effect of state?.effects ?? []) {

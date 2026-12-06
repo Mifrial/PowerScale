@@ -20,6 +20,7 @@ import type { BodyItemOverride, BodyPlanSpec } from '@/modules/Roleplay/Rule/Dto
 import type { CharacteristicSpec } from '@/modules/Roleplay/Rule/Dto/CharacteristicSpec';
 import type { ResourceSpec } from '@/modules/Roleplay/Rule/Dto/ResourceSpec';
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
+import type { StateTickEffect } from '@/modules/Roleplay/Rule/Dto/State/StateTickEffect';
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
 import { MAIM_THRESHOLD_KEYS } from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
 import type { PoisonSpec } from '@/modules/Roleplay/Rule/Dto/Poison/PoisonSpec';
@@ -673,11 +674,31 @@ export class RuleValidationService {
       if (catalog !== undefined && (catalog === null || typeof catalog !== 'object' || Array.isArray(catalog))) {
         fail('effects_by_code должен быть объектом код → список эффектов');
       }
-      if (codeParameterCount > 0 && !hasCatalog) {
-        fail('параметр типа code требует непустой effects_by_code');
+
+      const tickCatalog = spec.ticks_by_code;
+      const hasTickCatalog =
+        tickCatalog !== null && typeof tickCatalog === 'object' && Object.keys(tickCatalog).length > 0;
+      if (tickCatalog !== undefined && tickCatalog !== null && !Array.isArray(tickCatalog)) {
+        for (const [code, list] of Object.entries(tickCatalog)) {
+          if (!code.trim()) fail('тик каталога без кода');
+          if (!Array.isArray(list) || list.length === 0) {
+            fail(`тики каталога «${code}»: нужен непустой список`);
+          } else if (list.some((tick) => tick.type !== 'state_remove')) {
+            fail(`тики каталога «${code}»: поддерживается только state_remove`);
+          }
+        }
       }
-      if (codeParameterCount === 0 && hasCatalog) {
-        fail('effects_by_code требует параметр типа code');
+      if (
+        tickCatalog !== undefined &&
+        (tickCatalog === null || typeof tickCatalog !== 'object' || Array.isArray(tickCatalog))
+      ) {
+        fail('ticks_by_code должен быть объектом код → список тиков');
+      }
+      if (codeParameterCount > 0 && !hasCatalog && !hasTickCatalog) {
+        fail('параметр типа code требует непустой effects_by_code или ticks_by_code');
+      }
+      if (codeParameterCount === 0 && (hasCatalog || hasTickCatalog)) {
+        fail('effects_by_code/ticks_by_code требует параметр типа code');
       }
 
       const checkEffects = (list: StateEffect[], prefix: string): void => {
@@ -723,28 +744,38 @@ export class RuleValidationService {
       }
 
       let dots = 0;
-      for (const tick of spec.ticks ?? []) {
+      const checkTick = (tick: StateTickEffect, prefix: string): void => {
+        const failTick = (message: string) => fail(prefix ? `${prefix}: ${message}` : message);
         if (tick.type === 'damage_over_time') dots += 1;
-        if (tick.type === 'state_add' && !tick.target_state_code) fail('state_add без целевого состояния');
+        if (tick.type === 'state_add' && !tick.target_state_code) failTick('state_add без целевого состояния');
+        if (tick.type === 'state_remove') {
+          if (!tick.target_state_code) failTick('state_remove без целевого состояния');
+          if (!(tick.amount as { type?: string } | undefined)) failTick('state_remove без формулы снятия');
+        }
         if (tick.type === 'state_raise') {
-          if (!tick.target_state_code) fail('state_raise без целевого состояния');
-          if (!(tick.every > 0)) fail('state_raise: шаг должен быть положительным');
+          if (!tick.target_state_code) failTick('state_raise без целевого состояния');
+          if (!(tick.every > 0)) failTick('state_raise: шаг должен быть положительным');
         }
         if (tick.type === 'state_value_step' && !(tick.amount as { type?: string } | undefined)) {
-          fail('state_value_step без формулы шага');
+          failTick('state_value_step без формулы шага');
         }
         if (tick.type === 'parameter_check') {
-          if (!tick.parameter) fail('parameter_check без параметра');
+          if (!tick.parameter) failTick('parameter_check без параметра');
           else if (!parameterCodes.has(tick.parameter)) {
-            fail(`parameter_check: параметр «${tick.parameter}» не объявлен`);
+            failTick(`parameter_check: параметр «${tick.parameter}» не объявлен`);
           }
-          if (!tick.check_code) fail('parameter_check без проверки');
+          if (!tick.check_code) failTick('parameter_check без проверки');
         }
         if (tick.type === 'state_check') {
-          if (!tick.target_state_code) fail('state_check без целевого состояния');
-          if (!tick.check_code) fail('state_check без проверки');
-          if (!(tick.step > 0)) fail('state_check: шаг должен быть положительным');
+          if (!tick.target_state_code) failTick('state_check без целевого состояния');
+          if (!tick.check_code) failTick('state_check без проверки');
+          if (!(tick.step > 0)) failTick('state_check: шаг должен быть положительным');
         }
+      };
+      for (const tick of spec.ticks ?? []) checkTick(tick, '');
+      for (const [code, list] of Object.entries(tickCatalog ?? {})) {
+        if (!Array.isArray(list)) continue;
+        for (const tick of list) checkTick(tick as StateTickEffect, `тики каталога «${code}»`);
       }
       if (dots > 1) fail('у состояния допустим только один damage_over_time');
 
@@ -752,6 +783,12 @@ export class RuleValidationService {
       if (spec.maim === true && spec.check_code) serverChecks.add(spec.check_code);
       for (const tick of spec.ticks ?? []) {
         if (tick.type === 'parameter_check' || tick.type === 'state_check') serverChecks.add(tick.check_code);
+      }
+      for (const list of Object.values(tickCatalog ?? {})) {
+        if (!Array.isArray(list)) continue;
+        for (const tick of list) {
+          if (tick.type === 'parameter_check' || tick.type === 'state_check') serverChecks.add(tick.check_code);
+        }
       }
     }
 
@@ -1892,6 +1929,14 @@ export class RuleValidationService {
           }
           if (tick.type === 'damage_over_time' && tick.damage_type_code) {
             collect({ code: tick.damage_type_code, type: 'damage_type' });
+          }
+        }
+        for (const list of Object.values(state.ticks_by_code ?? {})) {
+          for (const tick of list) {
+            if (tick.type === 'state_remove') {
+              collect({ code: tick.target_state_code, type: 'state' });
+              this.walkFormula(tick.amount, 'state', collect);
+            }
           }
         }
         break;

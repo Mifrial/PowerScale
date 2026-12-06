@@ -1,6 +1,6 @@
 # G11 — Энергия родословной
 
-**Статус:** ~ПЛАН~, 2026-12-06.
+**Статус:** ~В РАБОТЕ~, 2026-12-06 — PHP, TS, моки и миграция 121 готовы, dry-run чистый; публикация и ручная проверка впереди.
 **Реализация:** ~PHP~, ~VUE~, ~МОК~ — новый код каталога `lineage-energy`, тик снятия истощения и проверка Воли при снижении, доступ через `lineage_access`; PHP-миграция.
 **Опираться на:** ~PHP~ (`StateSpec`, `StateTicks`, `GameTurnTickStates`, `GameTurnTicks`, `StateWorkingCopy`, `GameStrikeConsequenceWill::forDelta`, `GameStrikeConsequenceStates`, `CharacterActualStateRows`, `CharacterLineageGrants`, `AbilityGrants`, `GameConcomitantActions`, `StateSpecReferences`), ~VUE~ (`StateSpec`, `StateEditor`, `StateTicksEditor`, `StateTickEffectEditor`, `StateCard`, `activeStateEffects`, `ActionStateChoicesService`, `ConcomitantRiderViewService`, `CharacterLineageGrantService`), ~МОК~ (`mockLineageImport.ts`, `mockRuleImport.ts`, `mockRaceImport.ts`), ~НЕ ОСНОВА~ ([AI.md](<../rule/race/draconic/groghaar/[AI] Дракониды/AI.md>) — старая «Энергия родословной»).
 
@@ -38,7 +38,7 @@
 - **Q1. Энергия — обычный код.** Не эксклюзивный режим. `x` — число выбранных эффектов; Энергия занимает одну позицию.
 - **Q2. Карточка покупается.** 1 ОС, общая драконидская покупка на `draconids`; без карточки код недоступен.
 - **Q3. Доступ через `lineage_access`.** На `dragon-blood` добавляется грант уровня 1 с семью базовыми кодами. Это делает `CharacterLineageAccess.codes` непустым и не ломает существующие семь кодов. Карточка Энергии добавляет `lineage-energy` через `lineage_modify.codes`.
-- **Q4. Код только с тиком.** `lineage-energy` живёт в `ticks_by_code`, без записи в `effects_by_code`. Код считается существующим, если он есть в любом из двух каталогов.
+- **Q4. Код только с тиком.** `lineage-energy` живёт в `ticks_by_code`, без записи в `effects_by_code`. Код считается существующим, если он есть в любом из двух каталогов. Сейчас `ticks_by_code` допускает только `state_remove`: остальные тики привязаны к состоянию целиком, а не к выбранному коду; разбор и валидация это фиксируют.
 - **Q5. Новый тик `state_remove`.** Снимает значение с целевого состояния, не ниже 0; при отсутствии строки — ничего не делает. Для Энергии: `target_state_code: exhaustion`, `amount: fixed(1)`. Снятие пишется отрицательной `putState`-операцией на сумму не больше текущего итога; отрицательная строка не создаётся.
 - **Q6. Время — конец хода актора.** Используется существующий конвейер тиков; для игрока это снятие перед следующим ходом. Отдельный старт хода не вводим. Тик срабатывает и в конце хода активации — автор подтвердил 2026-12-06.
 - **Q7. Проверка Воли при снижении — нужна.** Автор подтвердил 2026-12-06. Используем существующий `GameStrikeConsequenceWill::forDelta()`: он уже различает рост и спад и двигает шкалу decline только вниз (`change(false, …)`), а при успехе снимает упадок. Бросок делается только если на персонаже есть строка упадка: без неё снижение истощения ничего не меняет и лишний бросок не нужен.
@@ -132,7 +132,7 @@ ticks_by_code?: Record<string, StateTickEffect[]>;
 ### 5.1 PHP
 
 - `StateSpec` — поле `ticksByCode`, геттер; `RootSpecs::state()` читает `ticks_by_code`; конструктор получает поле в конец списка, чтобы не ломать существующие вызовы.
-- `StateTicks` — `byCode()` и helper активных тиков по выбранным кодам.
+- `StateTicks` — `byCode()` и helper активных тиков по выбранным кодам; в каталоге допускается только `state_remove`.
 - `StateRemoveTick` — DTO и разбор `StateTicks::one()`.
 - `StateTickGraph` — учесть `ticks_by_code` и `state_remove`: сейчас рёбра строятся только по `ticks` и только для `state_add`/`state_raise`/`state_check`. Без этого порядок «снять истощение» может оказаться произвольным относительно других тиков; добавить цель `state_remove` и ссылки формул `amount`. То же в TS `StateTickGraphService`.
 - `GameTurnTickStates::buildState()` — ветка `StateRemoveTick`; активные тики собираются по каждой строке из `parameters.codes`, а не один раз на код состояния. Возвращаемый отчёт получает отдельный список `decrease` (по образцу `increase`), чтобы `GameTurnTicks` знал, по каким состояниям бросать проверку.
@@ -225,3 +225,4 @@ ticks_by_code?: Record<string, StateTickEffect[]>;
 | --- | --- |
 | 2026-12-06 | План написан. Автор подтвердил: Энергия — обычный вариант бафа, не эксклюзив; при `x = 1` можно взять только её, при `x = 2` — вместе с другим эффектом. Доступ решено закрыть базовым `lineage_access` на `dragon-blood` и карточкой с `lineage_modify.codes`. Снятие истощения — тик в конце хода актора. |
 | 2026-12-06 | Перепроверка: проверка Воли при снижении подтверждена автором; используем существующий `GameStrikeConsequenceWill::forDelta()` и прокидываем его в конвейер тиков. Уточнено, что `ticks_by_code` читается по строке из `parameters.codes`, а коды без эффектов должны попадать в выбор и подписи через тики. Добавлены `StateTicksByCodeEditor.vue`, ветка `state_remove` в редакторах и показ тиков в карточке — это расширяет объём G11 по сравнению с первой версией плана. |
+| 2026-12-06 | Реализовано. PHP: `StateSpec.ticksByCode`, `StateTicks::byCode()` (только `state_remove`), `StateRemoveTick`, граф и валидация учитывают каталог; `GameTurnTickStates` снимает истощение по выбранному коду и отдаёт `decrease`; `GameTurnTicks` при спаде зовёт `GameStrikeConsequenceWill::forDelta()` и только при наличии строки упадка. Доступ: базовый `lineage_access` на `dragon-blood`, карточка `blood-energy` добавляет `lineage-energy`. TS: схема, граф, редактор `StateTicksByCodeEditor`, `state_remove` в редакторах, карточка, валидация, подписи в выборе и сопутствующих действиях. Миграция 121 от 120 — dry-run чистый. Тесты: PHP 1784, Character+Rule+Game vitest 335 файлов / 2595. Ревизия 121 ждёт подтверждения публикации и ручной проверки. |

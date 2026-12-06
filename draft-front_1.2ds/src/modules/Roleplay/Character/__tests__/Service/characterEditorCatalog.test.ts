@@ -74,6 +74,7 @@ describe('CharacterEditorService с каталогом правил (интег�
     expect(arghat.has('full-blood')).toBe(true);
     expect(arghat.has('strong-blood')).toBe(true);
     expect(arghat.has('blood-recovery')).toBe(true);
+    expect(arghat.has('blood-energy')).toBe(true);
 
     const shvach = visible('groghaar-shvach');
     expect(shvach.has('natural-maw')).toBe(true);

@@ -5,6 +5,7 @@ import type { AbilityParameter } from '@/modules/Roleplay/Rule/Dto/Ability/Abili
 import type { AbilitySpecBase } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpecBase';
 import type { StateParameter } from '@/modules/Roleplay/Rule/Dto/State/StateParameter';
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
+import type { StateTickEffect } from '@/modules/Roleplay/Rule/Dto/State/StateTickEffect';
 import type { LineageGrantResolution } from '@/modules/Roleplay/Character/Dto/Lineage/LineageGrantResolution';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
@@ -65,7 +66,7 @@ export class ActionStateChoicesService {
         const ruleOfState = byCode.get(effect.state_code);
         const parameter = this.codeParameter(state?.parameters, parameterCode);
         if (!state || !parameter) continue;
-        const options = this.options(state.effects_by_code, nameByCode).filter(
+        const options = this.options(state.effects_by_code, state.ticks_by_code, nameByCode).filter(
           (option) => lineage.codes === null || lineage.codes.includes(option.code),
         );
         if (options.length === 0) continue;
@@ -121,16 +122,26 @@ export class ActionStateChoicesService {
     return parameter?.type === 'code' ? parameter : null;
   }
 
-  /** Коды каталога состояния с подписями из эффектов. */
+  /** Коды каталога состояния с подписями из эффектов и тиков. */
   private options(
-    catalog: Record<string, unknown> | undefined,
+    effectsCatalog: Record<string, unknown> | undefined,
+    ticksCatalog: Record<string, unknown> | undefined,
     nameByCode: (code: string) => string,
   ): ActionStateChoiceOption[] {
-    if (!catalog) return [];
+    const codes = [
+      ...Object.keys(effectsCatalog ?? {}),
+      ...Object.keys(ticksCatalog ?? {}).filter((code) => !(effectsCatalog && code in effectsCatalog)),
+    ];
 
-    return Object.entries(catalog).map(([code, effects]) => {
-      const list = Array.isArray(effects) ? (effects as StateEffect[]) : [];
-      const labels = list.map((effect) => formatStateEffectsService.stateEffectLabel(effect, nameByCode));
+    return codes.map((code) => {
+      const effects = effectsCatalog?.[code];
+      const ticks = ticksCatalog?.[code];
+      const effectList = Array.isArray(effects) ? (effects as StateEffect[]) : [];
+      const tickList = Array.isArray(ticks) ? (ticks as StateTickEffect[]) : [];
+      const labels = [
+        ...effectList.map((effect) => formatStateEffectsService.stateEffectLabel(effect, nameByCode)),
+        ...tickList.map((tick) => formatStateEffectsService.stateTickLabel(tick, nameByCode)),
+      ];
 
       return { code, label: labels.length > 0 ? labels.join('; ') : code };
     });

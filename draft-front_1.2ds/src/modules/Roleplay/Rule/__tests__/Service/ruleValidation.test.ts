@@ -2345,8 +2345,47 @@ describe('validateStateStructure', () => {
       }),
     ]);
 
-    expect(withoutCatalog.some((error) => error.message.includes('требует непустой effects_by_code'))).toBe(true);
+    expect(
+      withoutCatalog.some((error) => error.message.includes('требует непустой effects_by_code или ticks_by_code')),
+    ).toBe(true);
     expect(withoutParameter.some((error) => error.message.includes('требует параметр типа code'))).toBe(true);
+  });
+
+  it('принимает ticks_by_code и отклоняет чужие типы и пустые коды', () => {
+    const valid = ruleValidationService.validateStateStructure([
+      baseRule(null, 'lineage', 'state', {
+        value_type: 'flag',
+        aggregation: 'max',
+        parameters: [{ code: 'codes', type: 'code', max_choices: 3, default: [] }],
+        ticks_by_code: {
+          'lineage-energy': [
+            {
+              type: 'state_remove',
+              target_state_code: 'exhaustion',
+              amount: { type: 'fixed', value: 1 },
+            },
+          ],
+        },
+      }),
+      baseRule(null, 'exhaustion', 'state', { value_type: 'number', aggregation: 'sum' }),
+    ]);
+    expect(valid).toEqual([]);
+
+    const invalid = ruleValidationService.validateStateStructure([
+      baseRule(null, 'lineage', 'state', {
+        value_type: 'flag',
+        aggregation: 'max',
+        parameters: [{ code: 'codes', type: 'code', max_choices: 3, default: [] }],
+        ticks_by_code: {
+          '': [{ type: 'state_remove', target_state_code: 'exhaustion', amount: { type: 'fixed', value: 1 } }],
+          broken: [{ type: 'state_add', target_state_code: 'exhaustion', amount: { type: 'fixed', value: 1 } }],
+        },
+      }),
+    ]);
+    const messages = invalid.map((error) => error.message);
+
+    expect(messages.some((message) => message.includes('тик каталога без кода'))).toBe(true);
+    expect(messages.some((message) => message.includes('поддерживается только state_remove'))).toBe(true);
   });
 
   it('проверяет max_choices, default и единственность code-параметра', () => {

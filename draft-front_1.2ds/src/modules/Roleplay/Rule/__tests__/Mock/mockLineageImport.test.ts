@@ -40,6 +40,14 @@ describe('mockLineageImport (G3, Даргран Блют)', () => {
       source_code: 'lineage',
       durability: null,
     });
+    expect(spec.ticks_by_code?.['lineage-energy']).toEqual([
+      {
+        type: 'state_remove',
+        target_state_code: 'exhaustion',
+        amount: { type: 'fixed', value: 1 },
+        per_unit: false,
+      },
+    ]);
   });
 
   it('dragon-blood — сопутствующее действие с картами параметров и откатом', () => {
@@ -62,6 +70,20 @@ describe('mockLineageImport (G3, Даргран Блют)', () => {
       { type: 'apply_state', state_code: 'lineage-cooldown', parameter_map: { duration: 't' } },
     ]);
     expect(spec.parameters?.map((parameter) => parameter.code)).toEqual(['x', 'n', 't']);
+    expect(spec.grants?.[0]?.grants).toContainEqual(
+      expect.objectContaining({
+        type: 'lineage_access',
+        codes: [
+          'lineage-resistance',
+          'lineage-defense',
+          'lineage-dexterity',
+          'lineage-perception',
+          'lineage-strength',
+          'lineage-endurance',
+          'lineage-magic',
+        ],
+      }),
+    );
   });
 
   it('вид draconids даёт dragon-blood автоматически', () => {

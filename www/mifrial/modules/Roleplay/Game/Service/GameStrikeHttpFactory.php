@@ -668,6 +668,7 @@ final class GameStrikeHttpFactory
             new GameTurnSheetStates(),
             $this->tickStates($serviceLocator, $rulesWiring, $consequences),
             $rulesWiring->checks(),
+            $rulesWiring->willChecker(),
         );
     }
 

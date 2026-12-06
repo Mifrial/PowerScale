@@ -29,7 +29,7 @@ final class StateLineageReferencesTest extends TestCase
             ]),
         ]);
 
-        self::assertContains('state.effects_by_code: каталог требует code-параметр', $messages);
+        self::assertContains('state.effects_by_code/ticks_by_code: каталог требует code-параметр', $messages);
     }
 
     /**
@@ -45,7 +45,7 @@ final class StateLineageReferencesTest extends TestCase
             ]),
         ]);
 
-        self::assertContains('state.parameters: code «codes» без effects_by_code', $messages);
+        self::assertContains('state.parameters: code «codes» без effects_by_code/ticks_by_code', $messages);
     }
 
     /**
@@ -189,6 +189,30 @@ final class StateLineageReferencesTest extends TestCase
         self::assertContains('grant.purchase_discount: группа «not-a-group» не является группой', $messages);
         self::assertNotContains('grant.purchase_discount: группа «card-group» не является группой', $messages);
         self::assertNotContains('grant.purchase_discount: группа «card-group» не найдена', $messages);
+    }
+
+    /**
+     * Тики по кодам: цель снятия обязана существовать.
+     *
+     * @return void
+     */
+    public function testTicksByCodeRemoveTargetIsChecked(): void
+    {
+        $messages = $this->messages([
+            $this->state('lineage', [
+                'parameters' => [['code' => 'codes', 'type' => 'code', 'max_choices' => 3, 'default' => []]],
+                'ticks_by_code' => ['lineage-energy' => [[
+                    'type' => 'state_remove',
+                    'target_state_code' => 'missing',
+                    'amount' => ['type' => 'fixed', 'value' => 1],
+                ]]],
+            ]),
+        ]);
+
+        self::assertContains(
+            'state.ticks_by_code[lineage-energy]: state.ticks.state_remove: состояние «missing» не найдено',
+            $messages,
+        );
     }
 
     /**

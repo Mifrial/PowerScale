@@ -1363,7 +1363,7 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
         icon_code: 'mdi-weather-sunny',
         value_type: 'number',
         aggregation: 'sum',
-        check_code: 'check-exhaustion',
+        increase_check_code: 'check-exhaustion',
         damage_exhaustion: true,
         effects: [],
       },

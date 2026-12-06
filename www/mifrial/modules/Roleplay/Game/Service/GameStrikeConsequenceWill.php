@@ -37,6 +37,25 @@ final class GameStrikeConsequenceWill
     }
 
     /**
+     * Есть ли на листе строка упадка от истощения.
+     *
+     * @param CharacterRuleSlice $slice Срез правил.
+     * @param array<string, mixed> $sheet Лист.
+     *
+     * @return bool true, если проверка Воли что-то меняет.
+     *
+     * @throws GameInvalidException Если карточка Воли или состояние битые.
+     */
+    public function hasDecline(CharacterRuleSlice $slice, array $sheet): bool
+    {
+        $exhaustion = $this->states->single($slice, 'exhaustion');
+        $checkCode = $this->willCheckCode($slice, $exhaustion);
+        $check = $this->stateCheck->check($slice, $exhaustion, $checkCode);
+
+        return $this->decline->current($sheet, $check) !== null;
+    }
+
+    /**
      * Воля при изменении истощения. Рост без сознания — пустой итог; спад проверяется.
      *
      * @param CharacterRuleSlice $slice Срез правил.

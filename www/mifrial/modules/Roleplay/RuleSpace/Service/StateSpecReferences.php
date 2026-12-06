@@ -19,6 +19,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\State\StateModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateParameter;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StatePeriodicity;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateRaiseTick;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\StateRemoveTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateTickEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateValueStepTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
@@ -163,6 +164,20 @@ final class StateSpecReferences
             }
         }
 
+        $tickCatalog = $document['ticks_by_code'] ?? null;
+        if (is_array($tickCatalog)) {
+            foreach ($tickCatalog as $catalogCode => $rows) {
+                if (!is_string($catalogCode) || $catalogCode === '') {
+                    $messages[] = 'state.ticks_by_code: ключ должен быть непустым кодом';
+                }
+
+                if (!is_array($rows) || $rows === []) {
+                    $messages[] = 'state.ticks_by_code: у кода «' . (string) $catalogCode
+                        . '» должен быть непустой список тиков';
+                }
+            }
+        }
+
         foreach (self::LEGACY_FLAGS as $flag) {
             if (($document[$flag] ?? false) === true) {
                 $messages[] = 'state.' . $flag . ': тиковый флаг удалён, тик задаётся в ticks';
@@ -205,6 +220,14 @@ final class StateSpecReferences
         foreach ($spec->getTicks() as $tick) {
             foreach ($this->tickMessages($code, $spec, $tick, $types, $states) as $message) {
                 $messages[] = $message;
+            }
+        }
+
+        foreach ($spec->getTicksByCode() as $catalogCode => $ticks) {
+            foreach ($ticks as $tick) {
+                foreach ($this->tickMessages($code, $spec, $tick, $types, $states) as $message) {
+                    $messages[] = 'state.ticks_by_code[' . $catalogCode . ']: ' . $message;
+                }
             }
         }
 
@@ -288,7 +311,7 @@ final class StateSpecReferences
         $messages = [];
         $seen = [];
         $codeParameters = 0;
-        $catalog = $spec->getEffectsByCode() !== [];
+        $catalog = $spec->getEffectsByCode() !== [] || $spec->getTicksByCode() !== [];
         foreach ($spec->getParameters() as $parameter) {
             $code = $parameter->getCode();
             if (isset($seen[$code])) {
@@ -312,7 +335,7 @@ final class StateSpecReferences
                 }
 
                 if (!$catalog) {
-                    $messages[] = 'state.parameters: code «' . $code . '» без effects_by_code';
+                    $messages[] = 'state.parameters: code «' . $code . '» без effects_by_code/ticks_by_code';
                 }
             } elseif ($parameter->getMaxChoices() !== null) {
                 $messages[] = 'state.parameters: max_choices только у code';
@@ -362,7 +385,7 @@ final class StateSpecReferences
         }
 
         if ($catalog && $codeParameters === 0) {
-            $messages[] = 'state.effects_by_code: каталог требует code-параметр';
+            $messages[] = 'state.effects_by_code/ticks_by_code: каталог требует code-параметр';
         }
 
         return $messages;
@@ -410,7 +433,42 @@ final class StateSpecReferences
             return $this->dotTickMessages($spec, $tick, $types);
         }
 
+        if ($tick instanceof StateRemoveTick) {
+            return $this->removeTickMessages($code, $tick, $states);
+        }
+
         return [];
+    }
+
+    /**
+     * state_remove.
+     *
+     * @param string $code Источник.
+     * @param StateRemoveTick $tick Тик.
+     * @param array<string, StateSpec> $states Состояния.
+     *
+     * @return array<int, string> Сообщения.
+     */
+    private function removeTickMessages(string $code, StateRemoveTick $tick, array $states): array
+    {
+        $targetCode = $tick->getTargetStateCode();
+        $target = $states[$targetCode] ?? null;
+        $messages = [];
+        if ($target === null) {
+            $messages[] = 'state.ticks.state_remove: состояние «' . $targetCode . '» не найдено';
+
+            return $messages;
+        }
+
+        if ($target->getValueType() !== 'number') {
+            $messages[] = 'state.ticks.state_remove: цель «' . $targetCode . '» должна быть number';
+        }
+
+        if ($targetCode === $code) {
+            $messages[] = 'state.ticks.state_remove: цель не может совпадать с источником';
+        }
+
+        return $messages;
     }
 
     /**
@@ -824,6 +882,13 @@ final class StateSpecReferences
             foreach ($state->getTicks() as $tick) {
                 if ($tick instanceof StateAddTick && $tick->getTargetStateCode() === $code) {
                     return true;
+                }
+            }
+            foreach ($state->getTicksByCode() as $ticks) {
+                foreach ($ticks as $tick) {
+                    if ($tick instanceof StateAddTick && $tick->getTargetStateCode() === $code) {
+                        return true;
+                    }
                 }
             }
         }
@@ -1355,6 +1420,13 @@ final class StateSpecReferences
                     $checks[] = $tick->getCheckCode();
                 }
             }
+            foreach ($state->getTicksByCode() as $ticks) {
+                foreach ($ticks as $tick) {
+                    if ($tick instanceof ParameterCheckTick || $tick instanceof StateCheckTick) {
+                        $checks[] = $tick->getCheckCode();
+                    }
+                }
+            }
 
             foreach (array_unique($checks) as $checkCode) {
                 if (!isset($specs[$checkCode])) {
@@ -1488,7 +1560,7 @@ final class StateSpecReferences
             (new StateTickGraph())->order($states);
         } catch (RuleInvalidException $exception) {
             foreach ($states as $code => $state) {
-                if ($state->getTicks() !== []) {
+                if ($state->getTicks() !== [] || $state->getTicksByCode() !== []) {
                     $messages[$code][] = 'state.ticks: ' . $exception->getMessage();
                 }
             }

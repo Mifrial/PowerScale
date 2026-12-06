@@ -85,4 +85,26 @@ describe('StateTickGraphService', () => {
       }),
     ).toEqual(['burning']);
   });
+
+  it('orders a state before the target of its code tick', () => {
+    const service = new StateTickGraphService();
+    const order = service.order({
+      exhaustion: state([]),
+      lineage: {
+        value_type: 'flag',
+        aggregation: 'max',
+        ticks_by_code: {
+          'lineage-energy': [
+            {
+              type: 'state_remove',
+              target_state_code: 'exhaustion',
+              amount: { type: 'fixed', value: 1 },
+            },
+          ],
+        },
+      },
+    });
+
+    expect(order).toEqual(['lineage', 'exhaustion']);
+  });
 });

@@ -12,6 +12,7 @@ const props = defineProps<{
 const spec = computed<StateSpec | null>(() => (props.rule.spec as StateSpec) ?? null);
 
 const catalogEntries = computed(() => Object.entries(spec.value?.effects_by_code ?? {}));
+const tickCatalogEntries = computed(() => Object.entries(spec.value?.ticks_by_code ?? {}));
 
 const rulesByCode = computed(() => {
   const map = new Map<string, Rule>();
@@ -39,6 +40,7 @@ function nameByCode(code: string): string {
 
 function tickLabel(tick: NonNullable<StateSpec['ticks']>[number]): string {
   if (tick.type === 'state_add') return `Добавляет «${nameByCode(tick.target_state_code)}»`;
+  if (tick.type === 'state_remove') return `Снимает с «${nameByCode(tick.target_state_code)}»`;
   if (tick.type === 'state_raise') return `Поднимает «${nameByCode(tick.target_state_code)}» каждые ${tick.every}`;
   if (tick.type === 'state_value_step') return `Шаг ${tick.field === 'value' ? 'значения' : 'срока'}`;
   if (tick.type === 'parameter_check') return `Проверка «${nameByCode(tick.check_code)}» параметра ${tick.parameter}`;
@@ -113,6 +115,18 @@ function tickLabel(tick: NonNullable<StateSpec['ticks']>[number]): string {
           <template v-else>
             {{ formatStateEffectsService.stateEffectLabel(effect, nameByCode) }}
           </template>
+        </div>
+      </v-card-text>
+    </v-card>
+
+    <v-card v-if="tickCatalogEntries.length" variant="tonal" class="mb-3">
+      <v-card-text>
+        <div class="text-subtitle-2 mb-1">Тики по кодам</div>
+        <div v-for="[code, ticks] in tickCatalogEntries" :key="code" class="mb-2">
+          <div class="text-body-2 font-weight-medium">{{ code }}</div>
+          <div v-for="(tick, index) in ticks" :key="index" class="text-body-2 py-1">
+            {{ tickLabel(tick) }}
+          </div>
         </div>
       </v-card-text>
     </v-card>

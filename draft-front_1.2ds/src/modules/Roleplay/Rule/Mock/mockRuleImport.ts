@@ -1709,6 +1709,20 @@ const importedRules: Rule[] = [
     true,
     1223,
   ),
+  traitRule(
+    'blood-energy',
+    'Прилив крови',
+    'Кровь возвращает силы: пока действует выбранный эффект, в конце хода снимается 1 истощение.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      grants: [{ type: 'lineage_modify', codes: ['lineage-energy'], permanent: true }],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1224,
+  ),
 ];
 
 /** Черты импорта S2, готовые к врезке в ruleCatalog. */

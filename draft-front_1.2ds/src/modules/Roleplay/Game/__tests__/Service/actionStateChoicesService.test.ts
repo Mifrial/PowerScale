@@ -53,8 +53,12 @@ function characterVersion(raceRuleCode: string | null): CharacterVersion {
   };
 }
 
+function exhaustionRule(): Rule {
+  return baseRule('exhaustion', 'state', 'Истощение', { value_type: 'number', aggregation: 'sum' });
+}
+
 function lineageRules(): Rule[] {
-  return [...structuredClone(mockLineageImport), strengthRule()];
+  return [...structuredClone(mockLineageImport), strengthRule(), exhaustionRule()];
 }
 
 /** Ветка Грогхаара: корень, вид и аргхат — потолок родословной задан ссылкой расы. */
@@ -102,8 +106,9 @@ describe('ActionStateChoicesService', () => {
       parameterCode: 'codes',
       maxChoices: 1,
     });
-    expect(groups[0].options).toHaveLength(7);
+    expect(groups[0].options).toHaveLength(8);
     expect(groups[0].options.find((option) => option.code === 'lineage-strength')?.label).toBe('Модификатор: Сила +3');
+    expect(groups[0].options.find((option) => option.code === 'lineage-energy')?.label).toBe('Снимает 1 с «Истощение»');
   });
 
   it('берёт потолок из автоматической ссылки вида, а не только из дефолта спеки', () => {
@@ -142,6 +147,7 @@ describe('ActionStateChoicesService', () => {
     const lineage = rules.find((entry) => entry.code === 'lineage');
     if (!lineage) throw new Error('mockLineageImport: нет правила lineage');
     (lineage.spec as StateSpec).effects_by_code = {};
+    (lineage.spec as StateSpec).ticks_by_code = {};
 
     expect(service.list({ rule: actionOf(rules), rules, version: characterVersion(null) })).toEqual([]);
   });
@@ -187,6 +193,24 @@ describe('ActionStateChoicesService', () => {
 
     expect(groups[0]?.maxChoices).toBe(3);
     expect(groups[0]?.options).toHaveLength(7);
+  });
+
+  it('Прилив крови виден только после покупки карточки', () => {
+    const rules = [
+      ...groghaarArghatRules(),
+      ...structuredClone(mockRuleImport.filter((rule) => rule.code === 'blood-energy')),
+    ];
+    const without = characterVersion('groghaar-arghat');
+    const base = service.list({ rule: actionOf(rules), rules, version: without });
+    expect(base[0]?.options.map((option) => option.code)).not.toContain('lineage-energy');
+
+    const withCard = characterVersion('groghaar-arghat');
+    withCard.abilities = [{ ruleCode: 'blood-energy', level: 1 }];
+    const unlocked = service.list({ rule: actionOf(rules), rules, version: withCard });
+    expect(unlocked[0]?.options).toHaveLength(8);
+    expect(unlocked[0]?.options.find((option) => option.code === 'lineage-energy')?.label).toBe(
+      'Снимает 1 с «Истощение»',
+    );
   });
 
   it('lineage_access фильтрует каталог, lineage_modify.x задаёт потолок', () => {

@@ -3,6 +3,7 @@ import type { ConcomitantRiderCodeLabel } from '@/modules/Roleplay/Game/Dto/Conc
 import type { ConcomitantRiderRow } from '@/modules/Roleplay/Game/Dto/ConcomitantRiderRow';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
+import type { StateTickEffect } from '@/modules/Roleplay/Rule/Dto/State/StateTickEffect';
 import { formatStateEffectsService, stateSpecQueryService } from '@/modules/Roleplay/Rule/init';
 
 /**
@@ -33,16 +34,22 @@ export class ConcomitantRiderViewService {
     return `${rider.progress} / ${rider.required}`;
   }
 
-  /** Подпись кода: эффекты состояния, в каталоге которого он лежит; иначе сам код. */
+  /** Подпись кода: эффекты или тики состояния, в каталоге которого он лежит; иначе сам код. */
   private codeLabel(code: string, rules: Rule[], nameByCode: (code: string) => string): ConcomitantRiderCodeLabel {
     for (const rule of rules) {
       if (rule.type !== 'state') continue;
-      const catalog = stateSpecQueryService.stateSpec(rule)?.effects_by_code;
-      const effects = catalog?.[code];
-      if (!Array.isArray(effects)) continue;
-      const labels = (effects as StateEffect[]).map((effect) =>
-        formatStateEffectsService.stateEffectLabel(effect, nameByCode),
-      );
+      const spec = stateSpecQueryService.stateSpec(rule);
+      const effects = spec?.effects_by_code?.[code];
+      const ticks = spec?.ticks_by_code?.[code];
+      if (!Array.isArray(effects) && !Array.isArray(ticks)) continue;
+      const labels = [
+        ...((effects as StateEffect[] | undefined) ?? []).map((effect) =>
+          formatStateEffectsService.stateEffectLabel(effect, nameByCode),
+        ),
+        ...((ticks as StateTickEffect[] | undefined) ?? []).map((tick) =>
+          formatStateEffectsService.stateTickLabel(tick, nameByCode),
+        ),
+      ];
 
       return { code, label: labels.length > 0 ? labels.join('; ') : code };
     }

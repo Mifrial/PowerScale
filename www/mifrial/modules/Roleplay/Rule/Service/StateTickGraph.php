@@ -7,6 +7,7 @@ namespace Mifrial\Roleplay\Rule\Service;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateAddTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateCheckTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateRaiseTick;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\StateRemoveTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateTickEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateValueStepTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
@@ -16,8 +17,9 @@ use Mifrial\Roleplay\Rule\Exception\RuleInvalidException;
  * Общий граф тиков состояний: один топологический порядок для публикации и рантайма.
  *
  * Рёбра дают только целевые коды тиков: `state_add`, `state_raise`,
- * `state_check`. Внутри состояния порядок тиков — порядок массива; строки
- * сортирует рантайм. Независимые компоненты — по коду состояния.
+ * `state_check`, `state_remove`. Внутри состояния порядок тиков — порядок
+ * массива; строки сортирует рантайм. Тики по кодам выбора входят в тот же
+ * граф. Независимые компоненты — по коду состояния.
  */
 final class StateTickGraph
 {
@@ -89,7 +91,7 @@ final class StateTickGraph
         }
 
         foreach ($specs as $code => $spec) {
-            foreach ($spec->getTicks() as $tick) {
+            foreach ($this->ticksOf($spec) as $tick) {
                 $target = $this->targetOf($tick);
                 if ($target !== null) {
                     $this->addEdge($edges, $code, $target);
@@ -104,6 +106,25 @@ final class StateTickGraph
         }
 
         return $edges;
+    }
+
+    /**
+     * Все тики состояния: базовые и по кодам выбора.
+     *
+     * @param StateSpec $spec Состояние.
+     *
+     * @return array<int, StateTickEffect> Тики.
+     */
+    private function ticksOf(StateSpec $spec): array
+    {
+        $ticks = $spec->getTicks();
+        foreach ($spec->getTicksByCode() as $rows) {
+            foreach ($rows as $tick) {
+                $ticks[] = $tick;
+            }
+        }
+
+        return $ticks;
     }
 
     /**
@@ -139,7 +160,7 @@ final class StateTickGraph
      */
     private function formulaCodes(StateTickEffect $tick): array
     {
-        if ($tick instanceof StateAddTick) {
+        if ($tick instanceof StateAddTick || $tick instanceof StateRemoveTick) {
             return ScalarStateReferences::codes($tick->getAmount());
         }
 
@@ -159,7 +180,12 @@ final class StateTickGraph
      */
     private function targetOf(StateTickEffect $tick): ?string
     {
-        if ($tick instanceof StateAddTick || $tick instanceof StateRaiseTick || $tick instanceof StateCheckTick) {
+        if (
+            $tick instanceof StateAddTick
+            || $tick instanceof StateRaiseTick
+            || $tick instanceof StateCheckTick
+            || $tick instanceof StateRemoveTick
+        ) {
             return $tick->getTargetStateCode();
         }
 

@@ -480,7 +480,7 @@ final class GameConcomitantActions
         }
 
         $allowed = $access->getCodes();
-        $catalog = $state->getEffectsByCode();
+        $catalog = $state->getEffectsByCode() + $state->getTicksByCode();
         $seen = [];
         foreach ($codes as $code) {
             if (

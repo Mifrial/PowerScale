@@ -3,9 +3,9 @@ import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 
 /**
  * Общий граф тиков состояний: один топологический порядок для публикации и
- * рантайма. Рёбра дают целевые коды state_add, state_raise и state_check,
- * а также чужие коды формул тиков; damage_over_time пишет HP и в state-граф
- * не входит.
+ * рантайма. Рёбра дают целевые коды state_add, state_remove, state_raise и
+ * state_check, а также чужие коды формул тиков; damage_over_time пишет HP
+ * и в state-граф не входит. Тики по кодам выбора входят в тот же граф.
  */
 export class StateTickGraphService {
   /**
@@ -49,12 +49,20 @@ export class StateTickGraphService {
     for (const code of Object.keys(specs)) edges[code] = [];
 
     for (const [code, spec] of Object.entries(specs)) {
-      for (const tick of spec.ticks ?? []) {
-        if (tick.type === 'state_add' || tick.type === 'state_raise' || tick.type === 'state_check') {
+      for (const tick of this.ticksOf(spec)) {
+        if (
+          tick.type === 'state_add' ||
+          tick.type === 'state_remove' ||
+          tick.type === 'state_raise' ||
+          tick.type === 'state_check'
+        ) {
           this.addEdge(edges, code, tick.target_state_code);
         }
 
-        const formula = tick.type === 'state_add' || tick.type === 'state_value_step' ? tick.amount : null;
+        const formula =
+          tick.type === 'state_add' || tick.type === 'state_remove' || tick.type === 'state_value_step'
+            ? tick.amount
+            : null;
         if (formula) {
           for (const reference of this.formulaCodes(formula)) {
             if (reference !== code) this.addEdge(edges, reference, code);
@@ -64,6 +72,16 @@ export class StateTickGraphService {
     }
 
     return edges;
+  }
+
+  /** Все тики состояния: базовые и по кодам выбора. */
+  private ticksOf(spec: StateSpec): NonNullable<StateSpec['ticks']> {
+    const ticks = [...(spec.ticks ?? [])];
+    for (const rows of Object.values(spec.ticks_by_code ?? {})) {
+      ticks.push(...rows);
+    }
+
+    return ticks;
   }
 
   /** Добавляет ребро «раньше → позже». */

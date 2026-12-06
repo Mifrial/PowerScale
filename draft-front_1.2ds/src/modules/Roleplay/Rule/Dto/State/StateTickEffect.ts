@@ -16,6 +16,13 @@ export type StateTickEffect =
       per_unit?: boolean;
     }
   | {
+      type: 'state_remove';
+      target_state_code: string;
+      amount: ScalarFormula;
+      /** Умножить на effective-значение строки источника. */
+      per_unit?: boolean;
+    }
+  | {
       type: 'state_raise';
       target_state_code: string;
       every: number;

@@ -115,6 +115,36 @@ function setRemoveAtZero(value: boolean | null): void {
       />
     </template>
 
+    <template v-else-if="inner.type === 'state_remove'">
+      <v-autocomplete
+        :model-value="inner.target_state_code"
+        :items="stateOptions"
+        item-title="title"
+        item-value="value"
+        label="Снимаемое состояние"
+        density="compact"
+        hide-details
+        @update:model-value="patch({ target_state_code: String($event ?? '') })"
+      />
+      <FormulaInput
+        class="mt-2"
+        :model-value="inner.amount"
+        :characteristics="characteristics"
+        :abilities="abilities"
+        :parameters="parameters"
+        :modes="SCALAR_FORMULA_MODES"
+        @update:model-value="setFormula('amount', $event)"
+      />
+      <v-switch
+        class="mt-1"
+        :model-value="inner.per_unit === true"
+        label="Умножить на значение строки"
+        density="compact"
+        hide-details
+        @update:model-value="patch({ per_unit: $event === true ? true : undefined })"
+      />
+    </template>
+
     <template v-else-if="inner.type === 'state_raise'">
       <v-autocomplete
         :model-value="inner.target_state_code"

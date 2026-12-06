@@ -5,6 +5,7 @@ import StateParametersEditor from '@/modules/Roleplay/Rule/Component/Editors/Sta
 import StateTicksEditor from '@/modules/Roleplay/Rule/Component/Editors/State/StateTicksEditor.vue';
 import StateEffectsEditor from '@/modules/Roleplay/Rule/Component/Editors/State/StateEffectsEditor.vue';
 import StateEffectsByCodeEditor from '@/modules/Roleplay/Rule/Component/Editors/State/StateEffectsByCodeEditor.vue';
+import StateTicksByCodeEditor from '@/modules/Roleplay/Rule/Component/Editors/State/StateTicksByCodeEditor.vue';
 import { stateSpecService } from '@/modules/Roleplay/Rule/Service/Instance/stateSpecService';
 import { ruleReferenceService } from '@/modules/Roleplay/Rule/Service/Instance/ruleReferenceService';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
@@ -90,6 +91,7 @@ function stateFromSpec(value: RuleSpec | null): StateSpec {
     value_max: existing.value_max ?? null,
     parameters: existing.parameters ?? [],
     ticks: existing.ticks ?? [],
+    ticks_by_code: existing.ticks_by_code,
   };
 }
 
@@ -167,6 +169,9 @@ const specToEmit = computed<StateSpec>(() => ({
   ...(typeof innerSpec.value.value_max === 'number' ? { value_max: innerSpec.value.value_max } : {}),
   ...(innerSpec.value.parameters?.length ? { parameters: innerSpec.value.parameters } : {}),
   ...(innerSpec.value.ticks?.length ? { ticks: innerSpec.value.ticks } : {}),
+  ...(innerSpec.value.ticks_by_code && Object.keys(innerSpec.value.ticks_by_code).length
+    ? { ticks_by_code: innerSpec.value.ticks_by_code }
+    : {}),
   ...(innerSpec.value.effects_by_code && Object.keys(innerSpec.value.effects_by_code).length
     ? { effects_by_code: innerSpec.value.effects_by_code }
     : {}),
@@ -409,6 +414,25 @@ function setThreshold(key: MaimThresholdKey, value: unknown): void {
             :state-parameters="innerSpec.parameters ?? []"
             :characteristics="characteristicFormulaOptions"
             @update:model-value="($event) => (innerSpec.ticks = $event)"
+          />
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+
+      <v-expansion-panel value="ticksByCode">
+        <v-expansion-panel-title>Тики по кодам</v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <div class="text-caption text-medium-emphasis mb-2">
+            Тики выбранного кода: срабатывают в конце хода, пока код есть в параметрах строки. Сейчас поддерживается
+            только снятие с состояния.
+          </div>
+          <StateTicksByCodeEditor
+            :model-value="innerSpec.ticks_by_code ?? {}"
+            :state-options="stateOptions"
+            :check-options="checkOptions"
+            :damage-type-options="damageTypeOptions"
+            :state-parameters="innerSpec.parameters ?? []"
+            :characteristics="characteristicFormulaOptions"
+            @update:model-value="(v) => (innerSpec.ticks_by_code = v)"
           />
         </v-expansion-panel-text>
       </v-expansion-panel>
