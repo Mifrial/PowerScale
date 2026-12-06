@@ -4,6 +4,7 @@ import type { IAssetApi } from '@/modules/Library/Asset/Interface/IAssetApi';
 import type { IFileApi } from '@/modules/Core/File/Interface/IFileApi';
 import type { MapArea } from '@/modules/Roleplay/Map/Dto/MapArea';
 import type { MapDetail } from '@/modules/Roleplay/Map/Dto/MapDetail';
+import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import { registerFileApi } from '@/modules/Core/File/init';
 import { registerAssetApi } from '@/modules/Library/Asset/init';
 import { useMapDraft } from '@/modules/Roleplay/Map/Composables/useMapDraft';
@@ -110,6 +111,27 @@ const mountainApi: IAssetApi = {
   update: () => Promise.reject(new Error('unused')),
   archive: () => Promise.reject(new Error('unused')),
 };
+
+/** Библиотека из одного ассета: пишет шаблон и запоминает вызовы `update`. */
+function templateApi(
+  item: AssetItem,
+  onUpdate?: (id: number, name: string, meta?: Record<string, unknown>) => void,
+): IAssetApi {
+  return {
+    findPage: (query) => {
+      const matches = query.scope === (item.isShared ? 'shared' : 'personal');
+
+      return Promise.resolve({ items: matches ? [item] : [], total: matches ? 1 : 0 });
+    },
+    create: () => Promise.reject(new Error('unused')),
+    update: (id, name, meta) => {
+      onUpdate?.(id, name, meta);
+
+      return Promise.resolve({ ...item, name, meta: meta ?? item.meta });
+    },
+    archive: () => Promise.reject(new Error('unused')),
+  };
+}
 
 function setup(areas: MapArea[] = []) {
   const value = detail();
@@ -317,5 +339,161 @@ describe('useMapSymbols', () => {
 
     symbols.clearFootprint();
     expect(draft.draft.value?.symbols[0].footprint).toBeNull();
+  });
+
+  it('новый штамп наследует контуры-шаблоны ассета', async () => {
+    const footprint: MapPoint[] = [
+      [-20, 20],
+      [20, 20],
+      [0, 60],
+    ];
+    const front: MapPoint[] = [
+      [-30, 10],
+      [30, 10],
+      [0, 50],
+    ];
+    const item = asset({
+      id: 41,
+      name: 'Гора с шаблоном',
+      filePublicId: 'pub-mountain',
+      isShared: false,
+      ownerId: 1,
+      meta: { code: 'mountain.peak-01', kind: 'mountain', size: 120, footprint, front },
+    });
+    registerAssetApi(templateApi(item));
+    const { draft, symbols } = setup();
+    await symbols.load();
+    symbols.pick(symbols.items.value[0]);
+
+    symbols.onPointerDown([100, 100]);
+    symbols.onPointerUp();
+
+    expect(draft.draft.value?.symbols[0].footprint).toEqual(footprint);
+    expect(draft.draft.value?.symbols[0].front).toEqual(front);
+  });
+
+  it('битые контуры-шаблоны не попадают в штамп', async () => {
+    const item = asset({
+      id: 42,
+      filePublicId: 'pub-mountain',
+      isShared: false,
+      ownerId: 1,
+      meta: {
+        code: 'mountain.peak-02',
+        kind: 'mountain',
+        size: 120,
+        footprint: [
+          [0, 0],
+          [10, 10],
+        ],
+        front: 'nope',
+      },
+    });
+    registerAssetApi(templateApi(item));
+    const { draft, symbols } = setup();
+    await symbols.load();
+    symbols.pick(symbols.items.value[0]);
+
+    symbols.onPointerDown([100, 100]);
+    symbols.onPointerUp();
+
+    expect(draft.draft.value?.symbols[0].footprint).toBeNull();
+    expect(draft.draft.value?.symbols[0].front).toBeNull();
+  });
+
+  it('запоминает контуры штампа в шаблоне личного ассета', async () => {
+    const calls: { id: number; name: string; meta?: Record<string, unknown> }[] = [];
+    const item = asset({
+      id: 43,
+      name: 'Гора',
+      filePublicId: 'pub-mountain',
+      isShared: false,
+      ownerId: 1,
+      meta: { code: 'mountain.peak-01', kind: 'mountain', size: 120 },
+    });
+    registerAssetApi(templateApi(item, (id, name, meta) => calls.push({ id, name, meta })));
+    const { draft, symbols } = setup();
+    await symbols.load();
+    symbols.pick(symbols.items.value[0]);
+    symbols.onPointerDown([100, 100]);
+    symbols.onPointerUp();
+    symbols.select(draft.draft.value?.symbols[0].id ?? null);
+    expect(symbols.canSaveTemplate.value).toBe(true);
+
+    symbols.beginFootprint();
+    symbols.addFootprintPoint([80, 120]);
+    symbols.addFootprintPoint([120, 120]);
+    symbols.addFootprintPoint([100, 160]);
+    symbols.finishFootprint();
+    expect(await symbols.saveContourToAsset('base')).toBe(true);
+
+    symbols.beginFootprint('front');
+    symbols.addFootprintPoint([70, 110]);
+    symbols.addFootprintPoint([130, 110]);
+    symbols.addFootprintPoint([100, 150]);
+    symbols.finishFootprint();
+    expect(await symbols.saveContourToAsset('front')).toBe(true);
+
+    expect(calls).toHaveLength(2);
+    expect(calls[0].id).toBe(43);
+    expect(calls[0].name).toBe('Гора');
+    expect(calls[0].meta).toMatchObject({
+      kind: 'mountain',
+      size: 120,
+      footprint: [
+        [-20, 20],
+        [20, 20],
+        [0, 60],
+      ],
+    });
+    expect(calls[1].meta).toMatchObject({
+      footprint: [
+        [-20, 20],
+        [20, 20],
+        [0, 60],
+      ],
+      front: [
+        [-30, 10],
+        [30, 10],
+        [0, 50],
+      ],
+    });
+    // Кисть сразу видит новый шаблон: обновлённый ассет заменил элемент палитры.
+    expect(symbols.items.value[0].meta).toMatchObject({
+      front: [
+        [-30, 10],
+        [30, 10],
+        [0, 50],
+      ],
+    });
+  });
+
+  it('общий ассет без bypass не перезаписывает шаблон', async () => {
+    let updated = false;
+    const item = asset({
+      id: 44,
+      filePublicId: 'pub-mountain',
+      isShared: true,
+      ownerId: null,
+      meta: { code: 'mountain.peak-01', kind: 'mountain', size: 120 },
+    });
+    registerAssetApi(templateApi(item, () => (updated = true)));
+    const { draft, symbols } = setup();
+    await symbols.load();
+    symbols.pick(symbols.items.value[0]);
+    symbols.onPointerDown([100, 100]);
+    symbols.onPointerUp();
+    symbols.select(draft.draft.value?.symbols[0].id ?? null);
+
+    symbols.beginFootprint();
+    symbols.addFootprintPoint([80, 120]);
+    symbols.addFootprintPoint([120, 120]);
+    symbols.addFootprintPoint([100, 160]);
+    symbols.finishFootprint();
+
+    expect(symbols.canSaveTemplate.value).toBe(false);
+    expect(await symbols.saveContourToAsset('base')).toBe(false);
+    expect(updated).toBe(false);
+    expect(symbols.error.value).toContain('права администратора');
   });
 });

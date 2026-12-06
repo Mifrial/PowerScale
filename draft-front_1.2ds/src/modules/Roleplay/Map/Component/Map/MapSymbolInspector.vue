@@ -22,6 +22,10 @@ const props = defineProps<{
   footprintEditing: boolean;
   /** Какая зона редактируется: основание или передний план. */
   footprintZone: MapSymbolZone;
+  /** Можно ли записать контур в шаблон ассета. */
+  canSaveTemplate: boolean;
+  /** Идёт запись шаблона. */
+  templateSaving: boolean;
 }>();
 
 const open = defineModel<boolean>('open', { default: false });
@@ -46,6 +50,11 @@ const mountainZones = computed(() => [
 
 const contourTitle = computed(() => (baseContour.value ? 'Перерисовать контур' : 'Нарисовать контур'));
 
+/** Подсказка кнопки шаблона: у общего ассета прав может не хватить. */
+const saveTemplateTitle = computed(() =>
+  props.canSaveTemplate ? 'Запомнить контур в шаблон ассета' : 'Общий ассет: нужны права администратора',
+);
+
 const contourHint = computed(() => {
   const base =
     'Тяните вершины, клик по ребру добавляет точку, двойной клик по вершине удаляет. Enter — готово, Esc — отмена';
@@ -64,6 +73,7 @@ const emit = defineEmits<{
   'finish-footprint': [];
   'cancel-footprint': [];
   'clear-footprint': [zone: MapSymbolZone];
+  'save-template': [zone: MapSymbolZone];
 }>();
 
 function onHeight(value: string | number): void {
@@ -172,6 +182,16 @@ function setMirror(value: unknown): void {
               >
                 Убрать
               </v-btn>
+              <v-btn
+                v-if="zone.has"
+                size="small"
+                variant="text"
+                icon="mdi-content-save-outline"
+                :disabled="!props.canSaveTemplate || props.templateSaving"
+                :title="saveTemplateTitle"
+                aria-label="Запомнить контур в шаблон ассета"
+                @click="emit('save-template', zone.value)"
+              />
             </div>
           </template>
           <template v-else>
@@ -193,6 +213,16 @@ function setMirror(value: unknown): void {
             >
               Убрать контур
             </v-btn>
+            <v-btn
+              v-if="baseContour"
+              size="small"
+              variant="text"
+              icon="mdi-content-save-outline"
+              :disabled="!props.canSaveTemplate || props.templateSaving"
+              :title="saveTemplateTitle"
+              aria-label="Запомнить контур в шаблон ассета"
+              @click="emit('save-template', 'base')"
+            />
           </template>
         </template>
         <v-spacer />

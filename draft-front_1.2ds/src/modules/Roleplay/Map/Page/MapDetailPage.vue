@@ -15,7 +15,7 @@ import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapSettlementEdit } from '@/modules/Roleplay/Map/Dto/MapSettlementEdit';
 import type { MapSize } from '@/modules/Roleplay/Map/Dto/MapSize';
 import type { MapSummary } from '@/modules/Roleplay/Map/Dto/MapSummary';
-import type { MapSymbolMeta } from '@/modules/Roleplay/Map/Dto/MapSymbol';
+import type { MapSymbolMeta, MapSymbolZone } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapVariantEdit } from '@/modules/Roleplay/Map/Dto/MapVariantEdit';
 import type { MapSpriteAsset } from '@/modules/Roleplay/Map/Dto/MapSpriteAsset';
 import type { MapDetailMode } from '@/modules/Roleplay/Map/Enum/MapDetailMode';
@@ -254,6 +254,14 @@ async function onScatter(request: {
   if (!area) return;
   const count = await symbolState.scatterArea(area, request);
   if (count > 0) notice.value = `Рассыпано штампов: ${count}`;
+}
+
+/** Запоминает контур выбранного штампа в шаблон его ассета. */
+async function onSaveSymbolTemplate(zone: MapSymbolZone): Promise<void> {
+  const saved = await symbolState.saveContourToAsset(zone);
+  if (saved) {
+    notice.value = zone === 'front' ? 'Передний план сохранён в шаблон' : 'Основание сохранено в шаблон';
+  }
 }
 
 const recognition = useMapRecognition({
@@ -1538,6 +1546,8 @@ onUnmounted(() => {
       :height="symbolState.selectedHeight.value"
       :footprint-editing="symbolState.footprintEditing.value"
       :footprint-zone="symbolState.footprintZone.value"
+      :can-save-template="symbolState.canSaveTemplate.value"
+      :template-saving="symbolState.templateSaving.value"
       @set-height="symbolState.setSelectedHeight"
       @update-selected="symbolState.updateSelected"
       @remove="symbolState.removeSelected"
@@ -1546,6 +1556,7 @@ onUnmounted(() => {
       @finish-footprint="symbolState.finishFootprint"
       @cancel-footprint="symbolState.cancelFootprint"
       @clear-footprint="symbolState.clearFootprint"
+      @save-template="onSaveSymbolTemplate"
     />
 
     <MapSettlementInspector

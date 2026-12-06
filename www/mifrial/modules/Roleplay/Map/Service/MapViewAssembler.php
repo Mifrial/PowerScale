@@ -401,11 +401,15 @@ final class MapViewAssembler
         $views = [];
         foreach ($records as $record) {
             $asset = $assets[$record->getAssetId()] ?? null;
+            $meta = $asset['meta'] ?? [];
+            // Контуры-шаблоны живут в ассете: у штампа действуют собственные
+            // поля, а копия шаблона в каждом штампе только раздувает снимок.
+            unset($meta['footprint'], $meta['front']);
             $views[] = [
                 'id' => $record->getId(),
                 'assetId' => $record->getAssetId(),
                 'assetPublicId' => $asset['filePublicId'] ?? null,
-                'assetMeta' => $asset['meta'] ?? [],
+                'assetMeta' => $meta,
                 'x' => $record->getX(),
                 'y' => $record->getY(),
                 'scale' => $record->getScale(),

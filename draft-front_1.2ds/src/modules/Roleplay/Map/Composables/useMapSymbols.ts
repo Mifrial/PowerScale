@@ -1,6 +1,8 @@
 import { computed, ref } from 'vue';
 import type { Ref } from 'vue';
+import { getActivePinia } from 'pinia';
 import type { AssetItem } from '@/modules/Library/Asset/Dto/AssetItem';
+import { useUserStore } from '@/modules/Core/User/init';
 import type { MapDraftApi } from '@/modules/Roleplay/Map/Composables/useMapDraft';
 import type { MapArea } from '@/modules/Roleplay/Map/Dto/MapArea';
 import type { MapDetail } from '@/modules/Roleplay/Map/Dto/MapDetail';
@@ -85,6 +87,8 @@ export function useMapSymbols(params: MapSymbolsOptions) {
   const lastScatter = ref<string | null>(null);
   /** Рисование контура выбранного штампа. */
   const footprintEditing = ref(false);
+  /** Идёт запись контура в шаблон ассета. */
+  const templateSaving = ref(false);
   /** Какая зона редактируется: основание или передний план. */
   const footprintZone = ref<MapSymbolZone>('base');
   const footprintSymbolId = ref<number | null>(null);
@@ -130,6 +134,49 @@ export function useMapSymbols(params: MapSymbolsOptions) {
   function sizeOf(item: AssetItem | null): number {
     return mapSymbolSizeOf((item?.meta ?? {}) as MapSymbolMeta);
   }
+
+  /** Контур из меты ассета: только массив из трёх и более конечных пар. */
+  function metaContour(value: unknown): MapPoint[] | null {
+    if (!Array.isArray(value) || value.length < 3) return null;
+    const points: MapPoint[] = [];
+    for (const entry of value as unknown[]) {
+      if (!Array.isArray(entry) || entry.length < 2) return null;
+      const [rawX, rawY] = entry as unknown[];
+      const x = Number(rawX);
+      const y = Number(rawY);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+      points.push([x, y]);
+    }
+
+    return points;
+  }
+
+  /** Контуры-шаблоны ассета: новый штамп наследует их при постановке. */
+  function symbolDefaults(meta: MapSymbolMeta | null | undefined): Pick<MapSymbol, 'footprint' | 'front'> {
+    const source = meta ?? {};
+
+    return {
+      footprint: metaContour(source.footprint),
+      front: metaContour(source.front),
+    };
+  }
+
+  /** Можно ли менять шаблон ассета: личный — свой, общий — только bypass. */
+  function canEditAsset(item: AssetItem): boolean {
+    if (!item.isShared) return true;
+    if (getActivePinia() === undefined) return false;
+
+    return useUserStore().currentUser?.bypass === true;
+  }
+
+  /** Есть ли у выбранного штампа право записать контур в шаблон ассета. */
+  const canSaveTemplate = computed<boolean>(() => {
+    const symbol = selected.value;
+    if (symbol === null) return false;
+    const item = items.value.find((candidate) => candidate.id === symbol.assetId);
+
+    return item !== undefined && canEditAsset(item);
+  });
 
   /** Варианты кисти-набора: только ассеты группы с картинкой. */
   function brushItems(group: string): AssetItem[] {
@@ -294,10 +341,12 @@ export function useMapSymbols(params: MapSymbolsOptions) {
       return null;
     }
     const [x, y] = clampPoint(point);
+    const meta = (armed.meta ?? {}) as MapSymbolMeta;
     const id = params.draft.addSymbol({
       assetId: armed.id,
       assetPublicId: armed.filePublicId,
-      assetMeta: (armed.meta ?? {}) as MapSymbolMeta,
+      assetMeta: meta,
+      ...symbolDefaults(meta),
       x,
       y,
       scale: scale.value,
@@ -523,6 +572,59 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     updateSelected(zone === 'front' ? { front: null } : { footprint: null });
   }
 
+  /**
+   * Копирует контур выбранного штампа в шаблон его ассета.
+   *
+   * Шаблон — данные потребителя в `asset_item.meta`: новые штампы этого
+   * спрайта получат контур сразу при постановке. Это запись библиотеки, а не
+   * карты, поэтому в историю карты она не попадает.
+   *
+   * @param zone Какой контур запоминаем.
+   *
+   * @returns true, если шаблон сохранён.
+   */
+  async function saveContourToAsset(zone: MapSymbolZone = 'base'): Promise<boolean> {
+    const symbol = selected.value;
+    if (symbol === null) return false;
+    const contour = zone === 'front' ? symbol.front : symbol.footprint;
+    if (contour === null || contour === undefined || contour.length < 3) {
+      error.value = 'Контур ещё не нарисован';
+
+      return false;
+    }
+    const item = items.value.find((candidate) => candidate.id === symbol.assetId);
+    if (item === undefined) {
+      error.value = 'Ассет штампа не найден в палитре';
+
+      return false;
+    }
+    if (!canEditAsset(item)) {
+      error.value = 'Общий ассет: нужны права администратора';
+
+      return false;
+    }
+
+    templateSaving.value = true;
+    try {
+      const meta = {
+        ...(item.meta ?? {}),
+        ...(zone === 'front' ? { front: contour } : { footprint: contour }),
+      };
+      const updated = await getAssetApi().update(item.id, item.name, meta);
+      items.value = items.value.map((candidate) => (candidate.id === updated.id ? updated : candidate));
+      if (asset.value?.id === updated.id) asset.value = updated;
+      error.value = null;
+
+      return true;
+    } catch (caught) {
+      error.value = caught instanceof Error ? caught.message : 'Не удалось сохранить шаблон';
+
+      return false;
+    } finally {
+      templateSaving.value = false;
+    }
+  }
+
   /** Мировая точка → локальная точка контура с округлением до 0.1 px. */
   function footprintLocal(symbol: MapSymbol, point: MapPoint): MapPoint {
     const local = symbolWorldToLocal(symbol, point);
@@ -643,10 +745,12 @@ export function useMapSymbols(params: MapSymbolsOptions) {
       const item = byCode.get(point.code);
       if (!item || item.filePublicId === null) continue;
       const pointScale = clampInt(Math.round(scale * point.size), MAP_SYMBOL_SCALE.min, MAP_SYMBOL_SCALE.max, scale);
+      const meta = (item.meta ?? {}) as MapSymbolMeta;
       params.draft.addSymbol({
         assetId: item.id,
         assetPublicId: item.filePublicId,
-        assetMeta: (item.meta ?? {}) as MapSymbolMeta,
+        assetMeta: meta,
+        ...symbolDefaults(meta),
         x: clampInt(Math.round(point.x), 0, bounds.width, 0),
         y: clampInt(Math.round(point.y), 0, bounds.height, 0),
         scale: pointScale,
@@ -690,6 +794,8 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     footprintZone,
     footprintPreview,
     selectedHeight,
+    templateSaving,
+    canSaveTemplate,
     load,
     pick,
     pickGroup,
@@ -714,6 +820,7 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     finishFootprint,
     cancelFootprint,
     clearFootprint,
+    saveContourToAsset,
     scatterArea,
   };
 }
