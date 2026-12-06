@@ -30,6 +30,23 @@ const title = computed(() => {
   return TITLES[code] ?? (code === '' ? 'Штамп' : code);
 });
 
+/** У горы контур — это окно ущелья, а не непроходимая зона. */
+const isMountain = computed(() => props.symbol.assetMeta.kind === 'mountain');
+
+const hasContour = computed(() => (props.symbol.footprint ?? []).length > 0);
+
+const contourTitle = computed(() => {
+  if (isMountain.value) return hasContour.value ? 'Перерисовать окно' : 'Окно ущелья';
+
+  return hasContour.value ? 'Перерисовать контур' : 'Нарисовать контур';
+});
+
+const contourHint = computed(() =>
+  isMountain.value
+    ? 'Обведите место, где деревья должны быть видны поверх горы. Кликайте по карте, Enter — готово, Esc — отмена'
+    : 'Кликайте по карте, Enter — готово, Esc — отмена',
+);
+
 const emit = defineEmits<{
   'set-height': [value: number];
   'update-selected': [fields: Partial<Pick<MapSymbol, 'scale' | 'rotation' | 'mirror'>>];
@@ -123,23 +140,21 @@ function setMirror(value: unknown): void {
             Готово
           </v-btn>
           <v-btn size="small" variant="text" prepend-icon="mdi-close" @click="emit('cancel-footprint')">Отмена</v-btn>
-          <span class="text-caption text-medium-emphasis">Кликайте по карте, Enter — готово, Esc — отмена</span>
+          <span class="text-caption text-medium-emphasis">{{ contourHint }}</span>
         </template>
         <template v-else>
           <v-btn size="small" variant="tonal" prepend-icon="mdi-vector-polygon" @click="emit('begin-footprint')">
-            {{
-              props.symbol.footprint && props.symbol.footprint.length > 0 ? 'Перерисовать контур' : 'Нарисовать контур'
-            }}
+            {{ contourTitle }}
           </v-btn>
           <v-btn
-            v-if="props.symbol.footprint && props.symbol.footprint.length > 0"
+            v-if="hasContour"
             size="small"
             color="error"
             variant="text"
             prepend-icon="mdi-delete-outline"
             @click="emit('clear-footprint')"
           >
-            Убрать контур
+            {{ isMountain ? 'Убрать окно' : 'Убрать контур' }}
           </v-btn>
         </template>
         <v-spacer />
