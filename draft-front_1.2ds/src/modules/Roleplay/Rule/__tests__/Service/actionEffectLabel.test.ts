@@ -77,6 +77,15 @@ describe('ActionEffectLabelService', () => {
     ).toBe('1 помехи к текущим проверкам на попадание (множественная атака)');
     expect(
       actionEffectLabelService.describe({
+        type: 'current_action_check_modifier',
+        check_codes: ['check-hit'],
+        delta: -1,
+        source_code: 'claws',
+        min_occupy_hands: 1,
+      }),
+    ).toBe('1 помехи к текущим проверкам на попадание, если оружие в 1+ руках (Когти)');
+    expect(
+      actionEffectLabelService.describe({
         type: 'next_action_attack_accuracy',
         delta: 1,
         same_target: true,

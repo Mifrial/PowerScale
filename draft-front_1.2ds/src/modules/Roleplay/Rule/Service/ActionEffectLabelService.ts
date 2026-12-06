@@ -2,6 +2,7 @@ import type { ActionEffect } from '@/modules/Roleplay/Rule/Dto/Ability/ActionEff
 import { DAMAGE_TYPE_FORMS } from '@/modules/Roleplay/Rule/Constant/DAMAGE_TYPE_FORMS';
 import {
   ADVANTAGE_SOURCE_ACTION,
+  ADVANTAGE_SOURCE_CLAWS,
   ADVANTAGE_SOURCE_MULTI_ATTACK,
   ADVANTAGE_SOURCE_TRAINING,
 } from '@/modules/Roleplay/Rule/Constant/ADVANTAGE_SOURCE';
@@ -22,6 +23,7 @@ export class ActionEffectLabelService {
     if (code === ADVANTAGE_SOURCE_ACTION) return 'действие';
     if (code === ADVANTAGE_SOURCE_MULTI_ATTACK) return 'множественная атака';
     if (code === ADVANTAGE_SOURCE_TRAINING) return 'тренировки';
+    if (code === ADVANTAGE_SOURCE_CLAWS) return 'Когти';
 
     return code;
   }
@@ -52,7 +54,9 @@ export class ActionEffectLabelService {
       return `+⌊РУ/${effect.floor_div}⌋ к силе удара, вплоть до +${effect.cap}`;
     }
     if (effect.type === 'current_action_check_modifier') {
-      return `${this.deltaLabel(effect.delta)} к текущим ${effect.check_codes.map((code) => this.checkLabel(code)).join(', ')}`;
+      const hands = effect.min_occupy_hands === undefined ? '' : `, если оружие в ${effect.min_occupy_hands}+ руках`;
+
+      return `${this.deltaLabel(effect.delta)} к текущим ${effect.check_codes.map((code) => this.checkLabel(code)).join(', ')}${hands}`;
     }
     if (effect.type === 'next_action_attack_cost') {
       return `${effect.delta > 0 ? '+' : ''}${effect.delta} ОД к следующей атаке, если она будет следующим действием`;

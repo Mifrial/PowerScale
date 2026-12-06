@@ -547,6 +547,91 @@ describe('ActionEffectService', () => {
     ]);
   });
 
+  it('собирает пассивную помеху когтей по занятым рукам и автоматическим чертам', () => {
+    const claws = {
+      id: null,
+      code: 'natural-claws',
+      type: 'ability',
+      name: 'Когти',
+      description: '',
+      spaceId: 1,
+      keywordIds: [],
+      mechanics: [],
+      createdAt: 1767225600,
+      spec: {
+        type: 'trait',
+        zones: {},
+        requirements: [],
+        grants: [],
+        parent_ability_code: null,
+        action_effects: [
+          {
+            type: 'current_action_check_modifier',
+            check_codes: ['check-hit'],
+            delta: -1,
+            source_code: 'claws',
+            min_occupy_hands: 1,
+          },
+        ],
+      },
+    } as Rule;
+    const hidden = {
+      ...claws,
+      code: 'hidden-claws',
+      name: 'Скрывающиеся когти',
+      spec: {
+        ...claws.spec,
+        action_effects: [
+          {
+            type: 'current_action_check_modifier',
+            check_codes: ['check-hit'],
+            delta: 1,
+            source_code: 'claws',
+            min_occupy_hands: 1,
+          },
+        ],
+      },
+    } as Rule;
+    const race = {
+      id: null,
+      code: 'arghat',
+      type: 'race',
+      name: 'Аргхат',
+      description: '',
+      spaceId: 1,
+      keywordIds: [],
+      mechanics: [],
+      createdAt: 1767225600,
+      spec: {
+        parent_race_code: null,
+        abilities: [{ ability_code: 'natural-claws', automatic: true }],
+      },
+    } as Rule;
+    const actor = { abilities: [{ ruleCode: 'natural-claws', level: 1 }], raceRuleCode: 'arghat' };
+    const both = { abilities: [...actor.abilities, { ruleCode: 'hidden-claws', level: 1 }], raceRuleCode: 'arghat' };
+
+    expect(
+      actionEffectService.passiveCheckModifiersForActor(actor, [claws, hidden, race], 'check-hit', { occupyHands: 0 }),
+    ).toEqual([]);
+    expect(
+      actionEffectService.passiveCheckModifiersForActor(actor, [claws, hidden, race], 'check-hit', { occupyHands: 1 }),
+    ).toEqual([{ source_code: 'claws', source_label: 'Когти', delta: -1 }]);
+    expect(
+      actionEffectService.passiveCheckModifiersForActor(
+        { abilities: [{ ruleCode: 'hidden-claws', level: 1 }], raceRuleCode: null },
+        [claws, hidden],
+        'check-hit',
+        { occupyHands: 1 },
+      ),
+    ).toEqual([]);
+    expect(
+      actionEffectService.passiveCheckModifiersForActor(both, [claws, hidden, race], 'check-hit', { occupyHands: 1 }),
+    ).toEqual([
+      { source_code: 'claws', source_label: 'Когти', delta: -1 },
+      { source_code: 'claws', source_label: 'Когти', delta: 1 },
+    ]);
+  });
+
   it('считает бонус Силы урона от РУ с потолком', () => {
     const rule = {
       id: null,

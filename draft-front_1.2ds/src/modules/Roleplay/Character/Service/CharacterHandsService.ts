@@ -5,7 +5,7 @@ import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { ActionComponent } from '@/modules/Roleplay/Rule/Dto/Ability/ActionComponent';
 import { DEFAULT_CHARACTER_HAND_COUNT } from '@/modules/Roleplay/Character/Constant/Inventory/DEFAULT_CHARACTER_HAND_COUNT';
 import { GRIP_STRENGTH_BONUS } from '@/modules/Roleplay/Character/Constant/Inventory/GRIP_STRENGTH_BONUS';
-import { INNATE_HAND_ITEM_CODE } from '@/modules/Roleplay/Character/Constant/Inventory/INNATE_HAND_ITEM_CODE';
+import { INNATE_HAND_WEAPON_CODES } from '@/modules/Roleplay/Character/Constant/Inventory/INNATE_HAND_WEAPON_CODES';
 
 /**
  * Слоты рук экипировки: занятость покоя, занятость действия, бонус удержания, лимит экипа.
@@ -155,7 +155,7 @@ export class CharacterHandsService {
     return this.actionOccupy(item, spec, extraHands);
   }
 
-  /** Сколько копий профиля показать. Врождённые руки — только свободные слоты. */
+  /** Сколько копий профиля показать. Врождённые оружия рук — только свободные слоты. */
   attackInstanceCount(
     item: InventoryItem,
     profileType: 'strike' | 'throw' | 'shoot',
@@ -164,7 +164,7 @@ export class CharacterHandsService {
   ): number {
     if (profileType === 'shoot') return 1;
     const copies = Math.max(1, Math.floor(item.quantity) || 1);
-    if (item.ruleCode !== INNATE_HAND_ITEM_CODE) return copies;
+    if (!item.ruleCode || !INNATE_HAND_WEAPON_CODES.includes(item.ruleCode)) return copies;
 
     return Math.min(copies, this.getRemainingHands(inventory, rules));
   }

@@ -59,6 +59,8 @@ export type ActionEffect =
       check_codes: string[];
       delta: number;
       source_code?: string;
+      /** Минимум слотов рук на оружии; нет — без фильтра. */
+      min_occupy_hands?: number;
     }
   | {
       type: 'next_action_attack_cost';

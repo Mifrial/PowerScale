@@ -9,6 +9,7 @@ import {
   actionEffectLabelService,
   aggregateSourceDeltasService,
   checkResolutionService,
+  raceSpecService,
 } from '@/modules/Roleplay/Rule/init';
 import {
   ADVANTAGE_SOURCE_CIRCUMSTANCES,
@@ -419,6 +420,56 @@ export class ActionEffectService {
     }
 
     return [...fromAction, ...extras];
+  }
+
+  /**
+   * Проверочные модификаторы пассивных способностей актора: купленные и автоматические расовые.
+   * Контекст удара отсекает эффекты с `min_occupy_hands`.
+   */
+  passiveCheckModifiersForActor(
+    actor: { abilities: CharacterAbility[]; raceRuleCode?: string | null } | null | undefined,
+    rules: Rule[],
+    checkCode: string,
+    attackContext?: { occupyHands?: number },
+  ): AdvantageModifier[] {
+    const byCode = new Map(rules.map((rule) => [rule.code, rule]));
+    const owned = new Map<string, number>();
+    for (const ability of actor?.abilities ?? []) {
+      if (ability.level >= 1) owned.set(ability.ruleCode, ability.level);
+    }
+    for (const ref of raceSpecService.automaticAbilities(actor?.raceRuleCode ?? null, byCode)) {
+      if ((owned.get(ref.ability_code) ?? 0) < 1) owned.set(ref.ability_code, 1);
+    }
+
+    const negatives: AdvantageModifier[] = [];
+    const positives: AdvantageModifier[] = [];
+    for (const code of owned.keys()) {
+      const rule = byCode.get(code);
+      if (!rule || rule.type !== 'ability') continue;
+      for (const effect of this.effectsOf(rule)) {
+        if (effect.type !== 'current_action_check_modifier') continue;
+        if (!effect.check_codes.includes(checkCode) || effect.delta === 0) continue;
+        if (effect.min_occupy_hands !== undefined && (attackContext?.occupyHands ?? 0) < effect.min_occupy_hands) {
+          continue;
+        }
+        const entry = {
+          source_code: effect.source_code ?? ADVANTAGE_SOURCE_CIRCUMSTANCES,
+          source_label: this.advantageSourceLabel(effect.source_code),
+          delta: effect.delta,
+        };
+        if (effect.delta < 0) negatives.push(entry);
+        else positives.push(entry);
+      }
+    }
+
+    const entries = [...negatives];
+    for (const entry of positives) {
+      const available = -this.sourceNet(entries, entry.source_code ?? undefined);
+      if (available <= 0) continue;
+      entries.push({ ...entry, delta: Math.min(entry.delta, available) });
+    }
+
+    return entries;
   }
 
   currentDodgeSoakCuts(

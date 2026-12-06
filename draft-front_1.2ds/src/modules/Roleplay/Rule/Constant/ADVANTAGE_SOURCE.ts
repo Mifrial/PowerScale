@@ -8,6 +8,7 @@ export const ADVANTAGE_SOURCE_ACTION = 'action';
 export const ADVANTAGE_SOURCE_MULTI_ATTACK = 'multi_attack';
 export const ADVANTAGE_SOURCE_TRAINING = 'training';
 export const ADVANTAGE_SOURCE_PREPARATION = 'preparation';
+export const ADVANTAGE_SOURCE_CLAWS = 'claws';
 
 /**
  * Подписи встроенных источников для превью. Источник истины — серверный
@@ -26,4 +27,5 @@ export const ADVANTAGE_SOURCE_LABELS: Readonly<Record<string, string>> = {
   flank: 'Фланговая атака',
   item: 'предмет',
   'damage-type-injury': 'тип урона',
+  [ADVANTAGE_SOURCE_CLAWS]: 'Когти',
 };

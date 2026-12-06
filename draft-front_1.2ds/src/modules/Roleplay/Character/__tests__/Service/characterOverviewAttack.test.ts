@@ -327,6 +327,67 @@ describe('CharacterOverviewService: формулы атак', () => {
     expect(names.filter((name) => name.startsWith('Рука'))).toHaveLength(1);
     expect(names).toContain('Кинжал');
   });
+
+  it('когти не дают второго удара, если рука занята оружием', () => {
+    const claws: Rule = base(null, 'claws', 'item', 'Когти', {
+      category: 'equipment',
+      cost_gm: null,
+      weight: null,
+      innate: true,
+      special_rule_codes: [],
+      weapon: {
+        min_strength: dim(3),
+        durability: dim(5, 2),
+        weapon_profiles: [
+          {
+            type: 'strike',
+            distance: {
+              min: { type: 'ipari', value: { type: 'fixed', value: 0 } },
+              max: { type: 'ipari', value: { type: 'dimensional', base: 0, size: 0 } },
+            },
+            damage: { formula: { type: 'fixed', value: 1 }, damage_type_code: 'cutting' },
+            penetration: { type: 'fixed', value: 0 },
+            accuracy: dim(4),
+            dodge_benefit: -6,
+          },
+        ],
+      },
+    });
+    const dagger: Rule = base(null, 'dagger', 'item', 'Кинжал', {
+      category: 'equipment',
+      cost_gm: 1,
+      weight: null,
+      special_rule_codes: [],
+      weapon: {
+        min_strength: dim(3),
+        durability: dim(5),
+        weapon_profiles: [
+          {
+            type: 'strike',
+            distance: {
+              min: { type: 'ipari', value: { type: 'fixed', value: 0 } },
+              max: { type: 'ipari', value: { type: 'dimensional', base: 0, size: 0 } },
+            },
+            damage: { formula: { type: 'fixed', value: 1 }, damage_type_code: 'piercing' },
+            penetration: { type: 'fixed', value: 0 },
+            accuracy: dim(4),
+            dodge_benefit: -1,
+          },
+        ],
+      },
+    });
+    const version = versionWith({
+      characteristics: [{ ruleCode: 'strength', base: dim(5), modifiers: [] }],
+      inventory: [
+        { id: 1, ruleCode: 'claws', quantity: 2, equipped: true },
+        { id: 2, ruleCode: 'dagger', quantity: 1, equipped: true, occupyHands: 1 },
+      ],
+    });
+    const names = service.build(version, [rules[0]!, claws, dagger]).attacks.map((attack) => attack.itemName);
+
+    expect(names.filter((name) => name.startsWith('Когти'))).toHaveLength(1);
+    expect(names).toContain('Кинжал');
+  });
 });
 
 describe('CharacterOverviewService: потолки экипировки', () => {

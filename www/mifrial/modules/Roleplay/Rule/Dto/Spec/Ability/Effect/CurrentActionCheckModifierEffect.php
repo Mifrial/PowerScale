@@ -15,6 +15,7 @@ final class CurrentActionCheckModifierEffect implements ActionEffect
      * @param array $checkCodes Проверки.
      * @param int $delta Сдвиг.
      * @param ?string $sourceCode Источник.
+     * @param ?int $minOccupyHands Минимум занятых рук для действия.
      *
      * @return void
      */
@@ -22,6 +23,7 @@ final class CurrentActionCheckModifierEffect implements ActionEffect
         private readonly array $checkCodes,
         private readonly int $delta,
         private readonly ?string $sourceCode,
+        private readonly ?int $minOccupyHands = null,
     ) {
     }
 
@@ -63,5 +65,15 @@ final class CurrentActionCheckModifierEffect implements ActionEffect
     public function getSourceCode(): ?string
     {
         return $this->sourceCode;
+    }
+
+    /**
+     * Минимум занятых рук действия.
+     *
+     * @return ?int Значение.
+     */
+    public function getMinOccupyHands(): ?int
+    {
+        return $this->minOccupyHands;
     }
 }

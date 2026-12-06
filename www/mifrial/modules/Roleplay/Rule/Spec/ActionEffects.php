@@ -195,6 +195,7 @@ final class ActionEffects
                 SpecShape::stringList($row, 'check_codes'),
                 SpecShape::int($row, 'delta'),
                 SpecShape::optionalString($row, 'source_code'),
+                self::minOccupyHands($row),
             ),
             'next_action_attack_cost' => new NextActionAttackCostEffect(
                 SpecShape::string($row, 'resource_code'),
@@ -440,6 +441,25 @@ final class ActionEffects
         }
 
         return new AttackScope(SpecShape::stringList($scope, 'components'), $hits);
+    }
+
+    /**
+     * Минимум занятых рук: неотрицательное целое или null.
+     *
+     * @param array<string, mixed> $row Строка.
+     *
+     * @return int|null Значение.
+     *
+     * @throws RuleSpecShapeException Если значение отрицательное.
+     */
+    private static function minOccupyHands(array $row): ?int
+    {
+        $value = SpecShape::optionalInt($row, 'min_occupy_hands');
+        if ($value !== null && $value < 0) {
+            throw new RuleSpecShapeException('min_occupy_hands');
+        }
+
+        return $value;
     }
 
     /**

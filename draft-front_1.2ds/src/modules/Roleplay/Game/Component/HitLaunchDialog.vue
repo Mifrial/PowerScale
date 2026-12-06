@@ -11,7 +11,11 @@ import { gamePhpCommandService } from '@/modules/Roleplay/Game/Service/Instance/
 import { createRandomId } from '@/modules/Core/Engine/Utils/createRandomId';
 import { resolveLaunchLoad } from '@/modules/Roleplay/Game/Utils/launchLoadState';
 import { phpStrikeWindowMode } from '@/modules/Roleplay/Game/Utils/phpStrikeWindow';
-import { characterOverviewService, movementContextService } from '@/modules/Roleplay/Character/init';
+import {
+  characterHandsService,
+  characterOverviewService,
+  movementContextService,
+} from '@/modules/Roleplay/Character/init';
 import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 import DimensionalNumberInput from '@/modules/Core/UI/Component/Input/DimensionalNumberInput.vue';
 import { ROLL_ATTACHMENT_TYPE } from '@/modules/Roleplay/Game/Constant/Roll/ROLL_ATTACHMENT_TYPE';
@@ -1208,6 +1212,29 @@ function actionCheckModifiers(
   );
 }
 
+const attackOccupyHands = computed(() => {
+  const actor = versionOf(resolvedAttackerKey.value);
+  const attack = currentAttack.value;
+  if (!actor || !attack) return 0;
+
+  return characterHandsService.occupyHandsForAttack(
+    actor.inventory,
+    attack.itemRuleCode,
+    attack.profileType,
+    attack.profileIndex ?? 0,
+    props.rules,
+  );
+});
+
+const passiveCheckModifiers = computed(() =>
+  actionEffectService.passiveCheckModifiersForActor(
+    versionOf(resolvedAttackerKey.value),
+    props.rules,
+    hitCheckCode.value,
+    { occupyHands: attackOccupyHands.value },
+  ),
+);
+
 const attackerHitAdvantageSummary = computed(() => {
   const entries = [
     ...stateRuntimeEffectsService.checkAdvantageModifiers(versionOf(resolvedAttackerKey.value), props.rules, {
@@ -1219,6 +1246,7 @@ const attackerHitAdvantageSummary = computed(() => {
       versionOf(resolvedAttackerKey.value),
       resolvedAttackAction.value?.strikes.length ?? 1,
     ),
+    ...passiveCheckModifiers.value,
     ...processStrikeModifiers.value,
     ...processWeaponModifiers.value,
     ...defensePrepModifiers(opponentKey.value, reaction.value),

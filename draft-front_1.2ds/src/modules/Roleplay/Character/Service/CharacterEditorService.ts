@@ -2068,6 +2068,12 @@ export class CharacterEditorService {
       if (level > 0) abilityLevels.set(code, level);
     }
 
+    // Автоматические ссылки расы считаются взятыми на 1 уровне. Без этого has_ability
+    // не видит бесплатные trait-черты (пасть, когти, рога), которые не пишутся в build.abilities.
+    for (const code of this.racialAutomaticCodes(build, reference, reference.rules())) {
+      if ((abilityLevels.get(code) ?? 0) < 1) abilityLevels.set(code, 1);
+    }
+
     // Уровни владения оружием по семьям: из «Владение оружием» (domain_ref 'weapon-family').
     const proficiencyLevels = this.weaponProficiency.weaponProficiencyLevels(build.abilities, reference.rules());
     // Тэги → семейства оружия с этим тэгом: вычисляются из предметов (proficiency_family_code + keywordIds).

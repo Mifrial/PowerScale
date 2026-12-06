@@ -132,4 +132,23 @@ describe('CharacterHandsService', () => {
     expect(service.attackInstanceCount(withDagger[0]!, 'strike', withDagger, handRules)).toBe(1);
     expect(service.attackInstanceCount(withDagger[1]!, 'strike', withDagger, handRules)).toBe(1);
   });
+
+  it('когти живут по одному на руку и не бьют занятой рукой', () => {
+    const clawRules: Rule[] = [
+      itemRule('claws', { innate: true, weapon: emptyWeapon }),
+      itemRule('dagger', { weapon: emptyWeapon }),
+      itemRule('great', { occupy_hands: { min: 2, max: 2 }, weapon: emptyWeapon }),
+    ];
+    const free = [row(1, 'claws', true)];
+    free[0]!.quantity = 2;
+    expect(service.attackInstanceCount(free[0]!, 'strike', free, clawRules)).toBe(2);
+
+    const withDagger = [row(1, 'claws', true), row(2, 'dagger', true, 1)];
+    withDagger[0]!.quantity = 2;
+    expect(service.attackInstanceCount(withDagger[0]!, 'strike', withDagger, clawRules)).toBe(1);
+
+    const bothHands = [row(1, 'claws', true), row(2, 'great', true, 2)];
+    bothHands[0]!.quantity = 2;
+    expect(service.attackInstanceCount(bothHands[0]!, 'strike', bothHands, clawRules)).toBe(0);
+  });
 });

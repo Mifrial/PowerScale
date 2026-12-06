@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
@@ -234,8 +235,15 @@ final class GameStrikeResolutionContext
             ? $this->rules->data->characterSnapshot($actorId)['sheet']
             : $this->sheets->getNpcSheet($game->getId(), $actorId);
         $levels = $sheet['abilityLevels'] ?? null;
+        $levels = is_array($levels) ? $levels : [];
+        $choices = $this->participantChoices($game, $kind, $actorId);
+        $raceCode = is_string($choices['raceCode'] ?? null) ? $choices['raceCode'] : null;
+        $slice = $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
+        foreach ((new CharacterRaceAbilityCodes())->getAutomaticCodes($slice, $raceCode) as $code) {
+            $levels[$code] = max($levels[$code] ?? 0, 1);
+        }
 
-        return is_array($levels) ? $levels : [];
+        return $levels;
     }
 
     /**

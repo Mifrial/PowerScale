@@ -75,6 +75,43 @@ final class GameStrikeRulesTest extends TestCase
     }
 
     /**
+     * Пассивная помеха когтей отсекается по занятым рукам, а вторая черта её снимает.
+     *
+     * @return void
+     */
+    public function testPassiveClawsPenaltyFiltersByHands(): void
+    {
+        $slice = $this->clawsSlice();
+        $rules = $this->rulesFor($slice);
+
+        self::assertSame([], $rules->modifiers->passiveCheckAdvantages(
+            $slice,
+            ['natural-claws' => 1],
+            'check-hit',
+            ['occupyHands' => 0],
+        ));
+        $penalty = $rules->modifiers->passiveCheckAdvantages(
+            $slice,
+            ['natural-claws' => 1],
+            'check-hit',
+            ['occupyHands' => 1],
+        );
+        self::assertCount(1, $penalty);
+        self::assertSame('claws', $penalty[0]->getSourceCode());
+        self::assertSame('Когти', $penalty[0]->getSourceLabel());
+        self::assertSame(-1, $penalty[0]->getDelta());
+
+        $both = $rules->modifiers->passiveCheckAdvantages(
+            $slice,
+            ['natural-claws' => 1, 'hidden-claws' => 1],
+            'check-hit',
+            ['occupyHands' => 1],
+        );
+        self::assertCount(2, $both);
+        self::assertSame(0, $both[0]->getDelta() + $both[1]->getDelta());
+    }
+
+    /**
      * Модификатор отсекается по типу урона и занятым рукам.
      *
      * @return void
@@ -346,6 +383,60 @@ final class GameStrikeRulesTest extends TestCase
                 DateTime::now(),
             ), []),
         ], []);
+    }
+
+    /**
+     * Срез с двумя чертами когтей.
+     *
+     * @return CharacterRuleSlice Срез.
+     */
+    private function clawsSlice(): CharacterRuleSlice
+    {
+        $claws = $this->clawRule(1, 'natural-claws', 'Когти', -1);
+        $hidden = $this->clawRule(2, 'hidden-claws', 'Скрывающиеся когти', 1);
+
+        return new CharacterRuleSlice(1, 1, 'world', [
+            new CharacterResolvedRule($claws, []),
+            new CharacterResolvedRule($hidden, []),
+        ], []);
+    }
+
+    /**
+     * Черта с проверочным модификатором когтей.
+     *
+     * @param int $id Идентификатор.
+     * @param string $code Код.
+     * @param string $name Имя.
+     * @param int $delta Сдвиг.
+     *
+     * @return RuleVersionRecord Правило.
+     */
+    private function clawRule(int $id, string $code, string $name, int $delta): RuleVersionRecord
+    {
+        return new RuleVersionRecord(
+            $id,
+            $id,
+            $code,
+            true,
+            'ability',
+            $name,
+            '',
+            [
+                'type' => 'trait',
+                'action_effects' => [[
+                    'type' => 'current_action_check_modifier',
+                    'check_codes' => ['check-hit'],
+                    'delta' => $delta,
+                    'source_code' => 'claws',
+                    'min_occupy_hands' => 1,
+                ]],
+            ],
+            [],
+            [],
+            'needs_work',
+            '',
+            DateTime::now(),
+        );
     }
 
     /**

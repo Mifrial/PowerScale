@@ -308,6 +308,7 @@ final class GameStrikeResolutionRolls
             $slice,
             $this->context->abilityLevels($game, $row['kind'], $row['attackerId']),
             $hitCode,
+            $this->context->attackFilterContext($game, $row),
         ));
         array_push($advantages, ...(new GamePendingActionCosts())->checkAdvantages(
             $pending,

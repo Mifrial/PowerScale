@@ -28,6 +28,7 @@ final class AdvantageSourceLabels
         'tool' => 'инструмент',
         'training' => 'тренировки',
         'preparation' => 'Подготовка',
+        'claws' => 'Когти',
     ];
 
     /**

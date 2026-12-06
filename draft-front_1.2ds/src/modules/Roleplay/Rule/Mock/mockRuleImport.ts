@@ -5,10 +5,12 @@ import type { Requirement } from '@/modules/Roleplay/Rule/Dto/Ability/Requiremen
 import type { Grant } from '@/modules/Roleplay/Rule/Dto/Ability/Grant';
 import type { AbilityParameter } from '@/modules/Roleplay/Rule/Dto/Ability/AbilityParameter';
 import type { SpellUpgrade } from '@/modules/Roleplay/Rule/Dto/Ability/SpellUpgrade';
+import type { ActionEffect } from '@/modules/Roleplay/Rule/Dto/Ability/ActionEffect';
 import { damageTypeSpecService } from '@/modules/Roleplay/Rule/Service/Instance/damageTypeSpecService';
 import { ATTRACTIVENESS_STATE_CODE } from '@/modules/Roleplay/Rule/Constant/State/STATE_CODES';
 import {
   CHECK_FINE_MOTOR_CODE,
+  CHECK_HIT_CODE,
   CHECK_INSIGHT_CODE,
   CHECK_INTIMIDATION_CODE,
   CHECK_VOICE_MUSIC_CODE,
@@ -66,6 +68,7 @@ interface TraitSpec {
   grants?: Grant[];
   parameters?: AbilityParameter[];
   spell_upgrade?: SpellUpgrade;
+  action_effects?: ActionEffect[];
   keywordIds?: number[];
   movement_step_size_delta?: number;
   contentNote?: string;
@@ -90,6 +93,7 @@ const traitRule = (
     ...(spec.group_code ? { group_code: spec.group_code } : {}),
     ...(spec.parameters ? { parameters: spec.parameters } : {}),
     ...(spec.spell_upgrade ? { spell_upgrade: spec.spell_upgrade } : {}),
+    ...(spec.action_effects ? { action_effects: spec.action_effects } : {}),
     ...(spec.movement_step_size_delta !== undefined ? { movement_step_size_delta: spec.movement_step_size_delta } : {}),
   };
   const typeKeyword = spec.type === 'trait' ? TRAIT_KEYWORD : FEATURE_KEYWORD;
@@ -1277,11 +1281,20 @@ const importedRules: Rule[] = [
   traitRule(
     'natural-claws',
     'Когти',
-    'Когти вместо ногтей: по одному оружию «Когти» на каждую руку. Рука с когтями даёт помеху оружию, удерживаемому в ней.',
+    'Когти вместо ногтей: по одному оружию «Когти» на каждую руку. Рука с когтями даёт помеху −1 на попадание оружием, удерживаемым в ней.',
     {
       type: 'trait',
       zones: osCost(1),
       grants: [{ type: 'item', item_code: 'claws', quantity: 2 }],
+      action_effects: [
+        {
+          type: 'current_action_check_modifier',
+          check_codes: [CHECK_HIT_CODE],
+          delta: -1,
+          source_code: 'claws',
+          min_occupy_hands: 1,
+        },
+      ],
       catalogSection: 'abilities-innate-individual',
     },
     false,
@@ -1356,13 +1369,21 @@ const importedRules: Rule[] = [
   traitRule(
     'hidden-claws',
     'Скрывающиеся когти',
-    'Когти втягиваются в пальцы: оружие в руке с когтями не получает помеху. Пока штраф когтей не реализован, эффект остаётся текстовым.',
+    'Когти втягиваются в пальцы: помеха −1 на попадание оружием в руке с когтями снимается.',
     {
       type: 'trait',
       zones: osCost(1),
       requirements: [{ type: 'has_ability', ability_code: 'natural-claws', min_level: 1 }],
+      action_effects: [
+        {
+          type: 'current_action_check_modifier',
+          check_codes: [CHECK_HIT_CODE],
+          delta: 1,
+          source_code: 'claws',
+          min_occupy_hands: 1,
+        },
+      ],
       catalogSection: 'abilities-innate-individual',
-      contentNote: 'Механика не реализована: штраф «оружие в руке с когтями» и его снятие делаются парой в G9.',
     },
     false,
     true,

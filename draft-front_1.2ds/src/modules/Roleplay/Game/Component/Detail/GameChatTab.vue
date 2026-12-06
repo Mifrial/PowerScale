@@ -22,12 +22,14 @@ const chat = useGameChatPanel(reactive({ active, detail, canEdit, combat: combat
 <template>
   <div class="game-chat-tab">
     <div class="game-chat-body">
-      <GameCombatPanel
-        :model="combat.model"
-        :actions="combat.actions"
-        topbar-target="#editor-actions"
-        :on-turn="chat.onTurn"
-      />
+      <div class="game-chat-side">
+        <GameCombatPanel
+          :model="combat.model"
+          :actions="combat.actions"
+          topbar-target="#editor-actions"
+          :on-turn="chat.onTurn"
+        />
+      </div>
       <GameChatPanel :model="chat.model.value" :actions="chat.actions" :active="props.active" />
     </div>
   </div>
@@ -44,6 +46,25 @@ const chat = useGameChatPanel(reactive({ active, detail, canEdit, combat: combat
   gap: 12px;
   width: 100%;
   min-width: 0;
+}
+/*
+ * Боковая колонка чата: плашки боя и инициатива — одна колонка.
+ * Без обёртки каждая плашка становилась отдельным flex-ребёнком строки
+ * и растягивалась на всю ширину чата.
+ */
+.game-chat-side {
+  flex: 21 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: calc(100vh - var(--v-layout-top) - 70px);
+  min-height: 360px;
+}
+.game-chat-side :deep(div.game-chat-sidebar) {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
 }
 </style>
 

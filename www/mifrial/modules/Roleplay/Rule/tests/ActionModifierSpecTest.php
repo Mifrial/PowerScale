@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Rule\Tests;
 
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Effect\ActionModifierEffect;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Effect\CurrentActionCheckModifierEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Effect\ModifierOutcomeEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Effect\SelfDamageOutcomeEffect;
 use Mifrial\Roleplay\Rule\Exception\RuleSpecShapeException;
@@ -69,6 +70,45 @@ final class ActionModifierSpecTest extends TestCase
     {
         $this->expectException(RuleSpecShapeException::class);
         $this->selfDamage(['mode' => 'sum']);
+    }
+
+    /**
+     * Проверочный модификатор читает минимум занятых рук.
+     *
+     * @return void
+     */
+    public function testCheckModifierReadsMinOccupyHands(): void
+    {
+        $effect = ActionEffects::one([
+            'type' => 'current_action_check_modifier',
+            'check_codes' => ['check-hit'],
+            'delta' => -1,
+            'source_code' => 'claws',
+            'min_occupy_hands' => 1,
+        ], 'action_effects');
+        self::assertInstanceOf(CurrentActionCheckModifierEffect::class, $effect);
+        self::assertSame(1, $effect->getMinOccupyHands());
+        self::assertNull(ActionEffects::one([
+            'type' => 'current_action_check_modifier',
+            'check_codes' => ['check-hit'],
+            'delta' => -1,
+        ], 'action_effects')->getMinOccupyHands());
+    }
+
+    /**
+     * Отрицательный минимум рук отклоняется.
+     *
+     * @return void
+     */
+    public function testCheckModifierRejectsNegativeHands(): void
+    {
+        $this->expectException(RuleSpecShapeException::class);
+        ActionEffects::one([
+            'type' => 'current_action_check_modifier',
+            'check_codes' => ['check-hit'],
+            'delta' => -1,
+            'min_occupy_hands' => -1,
+        ], 'action_effects');
     }
 
     /**

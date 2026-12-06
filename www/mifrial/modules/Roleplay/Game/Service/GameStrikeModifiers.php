@@ -36,11 +36,17 @@ final class GameStrikeModifiers
      * @param CharacterRuleSlice $slice Срез.
      * @param array<string, int> $levels Уровни способностей актора.
      * @param string $checkCode Код проверки.
+     * @param array{damageTypeCode?: string|null, occupyHands?: int} $attackContext
+     *        Контекст профиля: тип урона и занятые оружием руки.
      *
      * @return array<int, RollAdvantage> Записи.
      */
-    public function passiveCheckAdvantages(CharacterRuleSlice $slice, array $levels, string $checkCode): array
-    {
+    public function passiveCheckAdvantages(
+        CharacterRuleSlice $slice,
+        array $levels,
+        string $checkCode,
+        array $attackContext = [],
+    ): array {
         $rows = [];
         foreach ($slice->getLiveRules() as $rule) {
             $base = $this->passiveBase($rule, $levels);
@@ -48,7 +54,7 @@ final class GameStrikeModifiers
                 continue;
             }
 
-            array_push($rows, ...$this->advantagesOf($base, $checkCode));
+            array_push($rows, ...$this->advantagesOf($base, $checkCode, $attackContext));
         }
 
         return $rows;
@@ -186,14 +192,16 @@ final class GameStrikeModifiers
      *
      * @param AbilityBase $base База.
      * @param string $checkCode Код проверки.
+     * @param array{damageTypeCode?: string|null, occupyHands?: int} $attackContext Контекст удара.
      *
      * @return array<int, RollAdvantage> Записи.
      */
-    private function advantagesOf(AbilityBase $base, string $checkCode): array
+    private function advantagesOf(AbilityBase $base, string $checkCode, array $attackContext = []): array
     {
+        $occupyHands = $attackContext['occupyHands'] ?? 0;
         $rows = [];
         foreach ($base->getActionEffects() as $effect) {
-            $row = GameStrikeCheckAdvantage::of($effect, $checkCode);
+            $row = GameStrikeCheckAdvantage::of($effect, $checkCode, $occupyHands);
             if ($row !== null) {
                 $rows[] = $row;
             }

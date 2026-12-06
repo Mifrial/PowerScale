@@ -32,6 +32,7 @@ final class AdvantageSourceLabelsTest extends TestCase
         self::assertSame('инструмент', AdvantageSourceLabels::getLabel('tool'));
         self::assertSame('тренировки', AdvantageSourceLabels::getLabel('training'));
         self::assertSame('Подготовка', AdvantageSourceLabels::getLabel('preparation'));
+        self::assertSame('Когти', AdvantageSourceLabels::getLabel('claws'));
     }
 
     /**

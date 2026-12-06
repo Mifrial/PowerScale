@@ -18,16 +18,22 @@ final class GameStrikeCheckAdvantage
      *
      * @param mixed $effect Эффект карточки.
      * @param string $checkCode Код проверки.
+     * @param int $occupyHands Занятые руки действия.
      *
      * @return RollAdvantage|null Запись или null.
      */
-    public static function of(mixed $effect, string $checkCode): ?RollAdvantage
+    public static function of(mixed $effect, string $checkCode, int $occupyHands = 0): ?RollAdvantage
     {
         if (!$effect instanceof CurrentActionCheckModifierEffect) {
             return null;
         }
 
         if (!in_array($checkCode, $effect->getCheckCodes(), true)) {
+            return null;
+        }
+
+        $minHands = $effect->getMinOccupyHands();
+        if ($minHands !== null && $occupyHands < $minHands) {
             return null;
         }
 
