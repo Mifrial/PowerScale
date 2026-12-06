@@ -1,6 +1,7 @@
 # План: дистанция удара по сцене
 
-**Статус:** ~ПЛАН~, 2026-12-06
+**Статус:** ~СДЕЛАНО~, 2026-12-06 — клиент и сервер считают дистанцию по сцене;
+unit-тесты и MySQL-тесты зелёные, ручная проверка окна удара — за пользователем.
 **Реализация:** ~VUE~, ~PHP~
 **Опираться на:** ~PHP~, ~VUE~
 
@@ -8,6 +9,24 @@
 Канон сцены и боя — [`battleground-system.md`](battleground-system.md).
 Обязательное продолжение для разных полей —
 [`game-battleground-plan-06-strike-distance-across-boards.md`](game-battleground-plan-06-strike-distance-across-boards.md).
+
+## Что вошло
+
+- `GameSceneStrikeDistanceService` + DTO в `Game/Dto/Strike/` и enum причин:
+  край-край, 3D, округление, `SceneUnits.toIpari`.
+- `GamePhpBattleContext.sceneId` реактивен; `getGame` читает `battle.sceneId`,
+  `startGameBattle` передаёт `command.sceneId`.
+- `ISpatialResolver.resolveStrikeDistance`; `spatialResolver` в
+  `GameCombatPanelModel`, методы читают стор сцены лениво.
+- `HitLaunchDialog`: read-only дистанция, чип «по сцене», «×» по
+  `canWriteStrike`, ручной ввод для ведущего, `distanceOverride` в строке
+  удара (single/multi/wide), проверка минимума wide, русские причины.
+- Сервер: `GameStrikeSceneConditions` (`prepare`/`resolve`/`apply`),
+  `GameStrikeSceneGeometry`, `GameStrikeSceneContext`; `distanceOverride`
+  разбирается `GameRunActionStrikeBody`; `apply` вызывается в
+  `GameRunActionStrikeDeclare`; `GameStrikeConditions::withDistance`.
+- Тесты: `GameStrikeSceneDistanceTest.php` (чистая геометрия) и сценарии
+  `testStrikeSceneDistance*` в `GameBattleSceneMysqlTest.php`.
 
 ## Цель первого среза
 

@@ -147,6 +147,7 @@ final class GameRunActionStrikeBody
         return $values + [
             'target' => $target,
             'conditions' => $conditions,
+            'distanceOverride' => $this->distanceOverride($row['distanceOverride'] ?? null),
             'modifiers' => $this->modifiers($row['modifiers'] ?? null),
         ];
     }
@@ -215,13 +216,35 @@ final class GameRunActionStrikeBody
     private function rowKeys(array $row): array
     {
         $allowed = ['itemInventoryId', 'itemRuleCode', 'profileIndex', 'profileType', 'target'];
-        foreach (['modifiers', 'ammunitionInventoryId', 'conditions', 'instanceIndex'] as $key) {
+        foreach (['modifiers', 'ammunitionInventoryId', 'conditions', 'instanceIndex', 'distanceOverride'] as $key) {
             if (array_key_exists($key, $row)) {
                 $allowed[] = $key;
             }
         }
 
         return $allowed;
+    }
+
+    /**
+     * Признак ручной дистанции ведущего.
+     *
+     * @param mixed $value Сырое значение.
+     *
+     * @return bool Флаг override.
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function distanceOverride(mixed $value): bool
+    {
+        if ($value === null) {
+            return false;
+        }
+
+        if (!is_bool($value)) {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: strike row');
+        }
+
+        return $value;
     }
 
     /**

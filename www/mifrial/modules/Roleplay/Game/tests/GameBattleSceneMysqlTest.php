@@ -16,25 +16,29 @@ use Mifrial\Roleplay\Character\Dto\NewCharacter;
 use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Dto\GamePieceRecord;
 use Mifrial\Roleplay\Game\Dto\NewGame;
+use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Repository\GameBattleRepository;
 use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
 use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
 use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
 use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneElementRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 use Mifrial\Roleplay\Game\Service\GameScenePieces;
 use Mifrial\Roleplay\Game\Service\GameScenePortFactory;
+use Mifrial\Roleplay\Game\Service\GameStrikeSceneConditions;
+use Mifrial\Roleplay\Game\Service\GameStrikeSceneGeometry;
 use Mifrial\Roleplay\Game\Table\GameBattleTable;
 use Mifrial\Roleplay\Game\Table\GamePieceTable;
 use Mifrial\Roleplay\Game\Table\GameSceneBoardTable;
 use Mifrial\Roleplay\Game\Table\GameSceneElementTable;
 use Mifrial\Roleplay\Game\Table\GameSceneEnclosureTable;
-use Mifrial\Roleplay\Scene\Schema\SceneSchema;
 use Mifrial\Roleplay\Rule\Dto\RuleCommitEntry;
 use Mifrial\Roleplay\Rule\Dto\RuleVersionBody;
 use Mifrial\Roleplay\RuleSpace\Dto\RuleSpaceRecord;
+use Mifrial\Roleplay\Scene\Schema\SceneSchema;
 use Mifrial\Roleplay\Scene\Table\SceneBoardTable;
 use Mifrial\Roleplay\Scene\Table\SceneLocationTable;
 use PHPUnit\Framework\TestCase;
@@ -123,6 +127,179 @@ final class GameBattleSceneMysqlTest extends TestCase
         self::assertNull($pieces['npc:' . $npcId]->getHeight());
         self::assertSame('Guard', $pieces['npc:' . $npcId]->getLabel());
         self::assertSame('master', $pieces['npc:' . $npcId]->getControlMode());
+    }
+
+    /**
+     * Дистанция удара по сцене считается край-край по фигурам.
+     *
+     * @return void
+     */
+    public function testStrikeSceneDistanceCountsPieces(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcId] = $this->sceneBattle('distance');
+        $boardId = $this->sceneBoard($sceneId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 100);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcId, $boardId, 300, 300);
+        $service = $this->sceneConditions();
+
+        $resolution = $service->resolve(
+            $service->prepare($gameId, $battleId),
+            ['type' => 'character', 'id' => $characterId],
+            ['type' => 'npc', 'id' => $npcId],
+        );
+
+        self::assertNull($resolution['reason']);
+        self::assertSame(
+            ['type' => 'ipari', 'value' => ['type' => 'literal', 'value' => ['base' => 219, 'size' => -6]]],
+            $resolution['distance'],
+        );
+    }
+
+    /**
+     * Серверная дистанция заменяет клиентскую и не попадает в строку как флаг.
+     *
+     * @return void
+     */
+    public function testStrikeSceneDistanceReplacesClientValue(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcId] = $this->sceneBattle('replace');
+        $boardId = $this->sceneBoard($sceneId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 100);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcId, $boardId, 300, 300);
+        $service = $this->sceneConditions();
+
+        $parsed = $service->apply(
+            $this->sceneStrikeParsed($characterId, $npcId),
+            $service->prepare($gameId, $battleId),
+            false,
+        );
+        $strike = $parsed['context']['strikes'][0];
+
+        self::assertSame(
+            ['type' => 'ipari', 'value' => ['type' => 'literal', 'value' => ['base' => 219, 'size' => -6]]],
+            $strike['conditions']['distance'],
+        );
+        self::assertArrayNotHasKey('distanceOverride', $strike);
+    }
+
+    /**
+     * Игрок не обходит сцену даже с флагом ручной дистанции.
+     *
+     * @return void
+     */
+    public function testStrikeSceneDistanceIgnoresPlayerOverride(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcId] = $this->sceneBattle('player-override');
+        $boardId = $this->sceneBoard($sceneId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 100);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcId, $boardId, 300, 300);
+        $service = $this->sceneConditions();
+
+        $parsed = $service->apply(
+            $this->sceneStrikeParsed($characterId, $npcId, true),
+            $service->prepare($gameId, $battleId),
+            false,
+        );
+
+        self::assertSame(
+            ['type' => 'ipari', 'value' => ['type' => 'literal', 'value' => ['base' => 219, 'size' => -6]]],
+            $parsed['context']['strikes'][0]['conditions']['distance'],
+        );
+    }
+
+    /**
+     * Ведущий оставляет ручную дистанцию.
+     *
+     * @return void
+     */
+    public function testStrikeSceneDistanceKeepsMasterOverride(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcId] = $this->sceneBattle('master-override');
+        $boardId = $this->sceneBoard($sceneId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 100);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcId, $boardId, 300, 300);
+        $service = $this->sceneConditions();
+
+        $parsed = $service->apply(
+            $this->sceneStrikeParsed($characterId, $npcId, true),
+            $service->prepare($gameId, $battleId),
+            true,
+        );
+        $strike = $parsed['context']['strikes'][0];
+
+        self::assertSame(
+            ['type' => 'ipari', 'value' => ['type' => 'fixed', 'value' => 0]],
+            $strike['conditions']['distance'],
+        );
+        self::assertArrayNotHasKey('distanceOverride', $strike);
+    }
+
+    /**
+     * Фигуры на разных полях — отказ до B3.
+     *
+     * @return void
+     */
+    public function testStrikeSceneDistanceRefusesDifferentBoards(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcId] = $this->sceneBattle('boards');
+        $boardId = $this->sceneBoard($sceneId);
+        $upperBoardId = $this->gateway()->open(GameSceneBoardTable::class)->records()->add([
+            'scene_id' => $sceneId,
+            'name' => 'Upper',
+            'sort_order' => 1,
+            'base_file_id' => null,
+            'base_file_width' => null,
+            'base_file_height' => null,
+            'bound_width' => 640,
+            'bound_height' => 480,
+            'occupancy_cell' => 16,
+            'z_quantum' => 16,
+            'grid_step' => 32,
+        ]);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 100);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcId, $upperBoardId, 300, 300);
+        $service = $this->sceneConditions();
+        $context = $service->prepare($gameId, $battleId);
+
+        self::assertSame(
+            'different_boards',
+            $service->resolve($context, ['type' => 'character', 'id' => $characterId], ['type' => 'npc', 'id' => $npcId])['reason'],
+        );
+        $this->expectException(GameInvalidException::class);
+        $service->apply($this->sceneStrikeParsed($characterId, $npcId), $context, false);
+    }
+
+    /**
+     * Бой без сцены оставляет клиентскую дистанцию.
+     *
+     * @return void
+     */
+    public function testStrikeSceneDistanceKeepsClientValueWithoutScene(): void
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'no-scene-battle',
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        $service = $this->sceneConditions();
+        $context = $service->prepare($gameId, $started['data']['battleId']);
+
+        self::assertSame('no_scene', $context->getReason());
+        $parsed = $service->apply($this->sceneStrikeParsed($characterId, $npcId), $context, false);
+
+        self::assertSame(
+            ['type' => 'ipari', 'value' => ['type' => 'fixed', 'value' => 0]],
+            $parsed['context']['strikes'][0]['conditions']['distance'],
+        );
     }
 
     /**
@@ -2441,6 +2618,124 @@ final class GameBattleSceneMysqlTest extends TestCase
         self::assertIsInt($sessionId);
 
         return $sessionId;
+    }
+
+    /**
+     * Бой на сцене с персонажем и НПС.
+     *
+     * @param string $key Ключ идемпотентности.
+     *
+     * @return array{0: int, 1: int, 2: int, 3: int, 4: int} Игра, бой, сцена, персонаж, НПС.
+     */
+    private function sceneBattle(string $key): array
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'strike-scene-' . $key,
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+
+        return [$gameId, $started['data']['battleId'], $sceneId, $characterId, $npcId];
+    }
+
+    /**
+     * Ставит фигуру сцены в точку поля.
+     *
+     * @param int $sceneId Сцена.
+     * @param string $pieceKey Ключ фигуры `kind:id`.
+     * @param int $boardId Поле.
+     * @param int $x Координата.
+     * @param int $y Координата.
+     *
+     * @return void
+     */
+    private function moveScenePiece(int $sceneId, string $pieceKey, int $boardId, int $x, int $y): void
+    {
+        $piece = $this->pieceMap($sceneId)[$pieceKey];
+        $this->scenePieces()->movePiece(
+            $this->actor(),
+            $piece->getId(),
+            $piece->getVersion(),
+            $boardId,
+            $x,
+            $y,
+            0,
+            0,
+        );
+    }
+
+    /**
+     * Ключ фигуры персонажа: фигура хранит `game_character.id`.
+     *
+     * @param int $gameId Игра.
+     * @param int $characterId Character id.
+     *
+     * @return string Ключ фигуры.
+     */
+    private function characterKey(int $gameId, int $characterId): string
+    {
+        return 'character:' . $this->characterRepository()->getByPair($gameId, $characterId)->getId();
+    }
+
+    /**
+     * Расчёт дистанции по сцене.
+     *
+     * @return GameStrikeSceneConditions Сервис.
+     */
+    private function sceneConditions(): GameStrikeSceneConditions
+    {
+        $gateway = $this->gateway();
+
+        return new GameStrikeSceneConditions(
+            new GameBattleRepository($gateway),
+            new GameSceneRepository($gateway),
+            new GamePieceRepository($gateway),
+            new GameSceneElementRepository($gateway),
+            $this->factory()->createRosterEntry($this->gameApplication()->getLocator()),
+            new GameStrikeSceneGeometry(),
+        );
+    }
+
+    /**
+     * Разбор строки удара с клиентской дистанцией.
+     *
+     * @param int $characterId Атакующий.
+     * @param int $npcId Цель.
+     * @param bool $override Флаг ручной дистанции.
+     *
+     * @return array<string, mixed> Разбор.
+     */
+    private function sceneStrikeParsed(int $characterId, int $npcId, bool $override = false): array
+    {
+        return [
+            'actor' => ['type' => 'character', 'id' => $characterId],
+            'context' => [
+                'strikes' => [
+                    [
+                        'target' => ['type' => 'npc', 'id' => $npcId],
+                        'conditions' => [
+                            'distance' => ['type' => 'ipari', 'value' => ['type' => 'fixed', 'value' => 0]],
+                            'cover' => ['base' => 0, 'size' => 0],
+                            'flank' => false,
+                            'turn' => false,
+                        ],
+                        'distanceOverride' => $override,
+                    ],
+                ],
+            ],
+        ];
     }
 
     /**

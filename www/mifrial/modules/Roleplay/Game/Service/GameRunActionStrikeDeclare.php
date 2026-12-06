@@ -21,6 +21,8 @@ final class GameRunActionStrikeDeclare
      * @param IGameWideStrikes $wideStrikes Широкий удар.
      * @param IGames $games Игра.
      * @param GameStrikeRules $rules Карточки.
+     * @param GameStrikeSceneConditions $scene Дистанция по сцене.
+     * @param GameStrikeAccess $access Право на ручную дистанцию.
      *
      * @return void
      */
@@ -29,6 +31,8 @@ final class GameRunActionStrikeDeclare
         private readonly IGameWideStrikes $wideStrikes,
         private readonly IGames $games,
         private readonly GameStrikeRules $rules,
+        private readonly GameStrikeSceneConditions $scene,
+        private readonly GameStrikeAccess $access,
     ) {
     }
 
@@ -44,6 +48,11 @@ final class GameRunActionStrikeDeclare
      */
     public function declare(array $parsed, GameRunActionCall $call): array
     {
+        $parsed = $this->scene->apply(
+            $parsed,
+            $this->scene->prepare($call->gameId, $call->battleId),
+            $this->access->isWriter($this->games->get($call->gameId), $call->actorUserId, $call->editAll),
+        );
         $context = $parsed['context'];
         $strikes = $context['strikes'];
         $wide = $this->isWide($parsed, $call);

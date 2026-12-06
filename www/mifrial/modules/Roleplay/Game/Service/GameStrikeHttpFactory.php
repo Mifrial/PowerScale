@@ -25,6 +25,7 @@ use Mifrial\Roleplay\Game\Repository\GameMemberRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
 use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
 use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneElementRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 use Mifrial\Roleplay\Rule\Service\FormulaEvaluations;
@@ -63,7 +64,14 @@ final class GameStrikeHttpFactory
                     $wounds,
                     new GameRunActionSpellDeclare($this->spellCast($serviceLocator), new GameSpellCastBody()),
                 ),
-                new GameRunActionStrikeDeclare($strikes, $wideStrikes, $ports->games(), $rules),
+                new GameRunActionStrikeDeclare(
+                    $strikes,
+                    $wideStrikes,
+                    $ports->games(),
+                    $rules,
+                    $this->sceneConditions($serviceLocator, $gateway),
+                    $this->strikeAccess($serviceLocator, $gateway),
+                ),
                 new GameRunActionRespond($strikes, $wideStrikes, $repository, $commands),
                 new GameRunActionSpellPhase($this->spellCast($serviceLocator)),
                 new GameMovementState(new GameBattleRepository($gateway)),
@@ -304,6 +312,46 @@ final class GameStrikeHttpFactory
             new GameSessionRepository($gateway),
             new GameActiveEffectRepository($gateway),
             new GameActiveEffectView(),
+        );
+    }
+
+    /**
+     * Дистанция удара по сцене.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     * @param ISmartTableGateway $gateway Шлюз.
+     *
+     * @return GameStrikeSceneConditions Сервис.
+     */
+    private function sceneConditions(
+        IServiceLocator $serviceLocator,
+        ISmartTableGateway $gateway,
+    ): GameStrikeSceneConditions {
+        return new GameStrikeSceneConditions(
+            new GameBattleRepository($gateway),
+            new GameSceneRepository($gateway),
+            new GamePieceRepository($gateway),
+            new GameSceneElementRepository($gateway),
+            (new GameScenePortFactory())->createRosterEntry($serviceLocator),
+            new GameStrikeSceneGeometry(),
+        );
+    }
+
+    /**
+     * Права объявления удара: в том числе override дистанции.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     * @param ISmartTableGateway $gateway Шлюз.
+     *
+     * @return GameStrikeAccess Права.
+     */
+    private function strikeAccess(IServiceLocator $serviceLocator, ISmartTableGateway $gateway): GameStrikeAccess
+    {
+        return new GameStrikeAccess(
+            new GameMemberRepository($gateway),
+            new GameCharacterRepository($gateway),
+            new GameBattleRepository($gateway),
+            (new GameStrikeCardWiring())->card($serviceLocator),
         );
     }
 

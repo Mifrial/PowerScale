@@ -82,6 +82,21 @@ final class GameStrikeConditions
     }
 
     /**
+     * Условия с дистанцией, посчитанной по сцене.
+     *
+     * @param array<string, mixed> $conditions Условия.
+     * @param array<string, mixed> $distance Дистанция в форме `type/value`.
+     *
+     * @return array<string, mixed> Условия.
+     */
+    public function withDistance(array $conditions, array $distance): array
+    {
+        $conditions['distance'] = $distance;
+
+        return $conditions;
+    }
+
+    /**
      * Нормализует и проверяет форму.
      *
      * @param mixed $raw Сырое значение.
