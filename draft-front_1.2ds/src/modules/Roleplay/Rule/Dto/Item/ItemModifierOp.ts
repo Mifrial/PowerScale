@@ -1,5 +1,6 @@
 import type { DimensionalFormula } from '@/modules/Roleplay/Rule/Dto/Ability/DimensionalFormula';
 import type { ScalarFormula } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFormula';
+import type { SpellCastEffect } from '@/modules/Roleplay/Rule/Dto/Ability/SpellCastEffect';
 
 /** Структурная операция модификатора предмета. Применяется к клону ItemSpec в applyStack. */
 export type ItemModifierOp =
@@ -44,5 +45,6 @@ export type ItemModifierOp =
   | { type: 'keyword'; add?: string[]; remove?: string[] }
   | { type: 'min_action_cost'; min: number }
   | { type: 'magic_conductor'; value: number }
+  | { type: 'spell_effect'; effect: SpellCastEffect }
   | { type: 'advantage'; delta: number; source_code: string }
   | { type: 'check_advantage'; delta: number; characteristic_codes: string[]; includes_hit?: boolean };

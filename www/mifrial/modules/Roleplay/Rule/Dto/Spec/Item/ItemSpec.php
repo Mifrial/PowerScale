@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Rule\Dto\Spec\Item;
 
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityGrant;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellCastEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\RuleSpec;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
@@ -40,6 +41,7 @@ final class ItemSpec implements RuleSpec
      * @param ItemStorage|null $storage Хранилище магии или null.
      * @param bool $inventoryVisible Показывать строку в инвентаре.
      * @param int $manaCapacity Ёмкость маны без блока хранилища.
+     * @param array<int, SpellCastEffect> $spellEffects Эффекты магического инструмента.
      *
      * @return void
      */
@@ -64,6 +66,7 @@ final class ItemSpec implements RuleSpec
         private readonly ?ItemStorage $storage = null,
         private readonly bool $inventoryVisible = true,
         private readonly int $manaCapacity = 0,
+        private readonly array $spellEffects = [],
     ) {
     }
 
@@ -275,5 +278,15 @@ final class ItemSpec implements RuleSpec
     public function getManaCapacity(): int
     {
         return $this->manaCapacity;
+    }
+
+    /**
+     * Эффекты магического инструмента.
+     *
+     * @return array<int, SpellCastEffect> Список.
+     */
+    public function getSpellEffects(): array
+    {
+        return $this->spellEffects;
     }
 }

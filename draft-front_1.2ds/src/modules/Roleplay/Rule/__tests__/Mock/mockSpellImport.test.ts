@@ -223,8 +223,12 @@ describe('mockSpellImport (M4)', () => {
     const careful = abilitySpec('careful-magic');
     expect(byCode.get('careful-magic')?.description.includes('Общий навык волшебства')).toBe(false);
     expect(careful && careful.type !== 'group' ? careful.spell_upgrade : null).toEqual({
-      action_point_delta: 1,
-      check_advantage: 1,
+      activation: 'cast',
+      effects: [
+        { type: 'action_points', value: 1 },
+        { type: 'check_advantage', value: 1 },
+      ],
+      scope: { spell: 'any', path: 'own' },
     });
     expect(careful && careful.type !== 'group' ? careful.domain_ref : null).toBe('magic-path');
     expect(careful && careful.type !== 'group' ? careful.multiple : null).toBe(true);
@@ -329,13 +333,18 @@ describe('mockSpellImport (M4)', () => {
     if (chain?.type === 'group' || !chain) return;
     expect(chain.parent_ability_code).toBe('lightning-strike');
     expect(chain.spell_upgrade).toEqual({
-      action_point_delta: 1,
-      chain: {
-        damage_size_per_hop: 1,
-        min: { base: 3, size: -1 },
-        retarget: 'from_last_hit',
-        same_target: 'via_other',
-      },
+      activation: 'cast',
+      effects: [
+        { type: 'action_points', value: 1 },
+        {
+          type: 'chain',
+          damage_size_per_hop: 1,
+          min: { base: 3, size: -1 },
+          retarget: 'from_last_hit',
+          same_target: 'via_other',
+        },
+      ],
+      scope: { spell: 'parent', path: 'own' },
     });
     expect(byCode.get('chain-lightning')?.keywordIds).toEqual([13, 3, 227]);
     expect(byCode.get('chain-lightning')?.description.includes('3↓')).toBe(true);
@@ -423,9 +432,10 @@ describe('mockSpellImport (M4)', () => {
     expect(byCode.get('check-spell-cast')?.catalogSection).toBe('magic-rules-checks');
     const piercing = abilitySpec('piercing-magic');
     expect(piercing && 'spell_upgrade' in piercing ? piercing.spell_upgrade : null).toEqual({
-      action_point_delta: 0,
-      any_path: true,
-      resistance_penetration_per_step: 2,
+      activation: 'cast',
+      effects: [{ type: 'resistance_penetration', value: 2, per_step: true }],
+      scope: { spell: 'any', path: 'any' },
+      steps: { required_power_per_step: 1 },
     });
   });
 

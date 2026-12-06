@@ -270,11 +270,12 @@ function addInstance(): void {
 }
 
 function isSpellCatalogRow(): boolean {
-  // Карточка заклинания и карточка изучения в рамках пути (domain_ref = magic-path) изучаются
-  // через выбор пути, даже если у неё нет экземпляров (одиночная карточка пути).
+  // Карточка изучения в рамках пути (domain_ref = magic-path) изучается через выбор пути,
+  // даже если у неё нет экземпляров (одиночная карточка пути). Расовое заклинание без
+  // domain_ref покупается напрямую, как обычная черта.
   if (isInstanceRow()) return false;
 
-  return props.ability.type === 'spell' || props.ability.domainRef === 'magic-path';
+  return props.ability.domainRef === 'magic-path';
 }
 
 /** Одиночная карточка пути: путь выбирается при изучении и хранится в самой записи. */

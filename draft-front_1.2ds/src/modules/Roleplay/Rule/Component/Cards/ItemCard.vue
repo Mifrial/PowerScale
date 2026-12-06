@@ -188,6 +188,15 @@ function armorLimitLabel(limit: CharacteristicLimit): string {
       </v-card-text>
     </v-card>
 
+    <v-card v-if="spec.spell_effects?.length" variant="tonal" class="mb-3">
+      <v-card-text>
+        <div class="text-subtitle-2 mb-1">Магический инструмент</div>
+        <div v-for="(effect, index) in spec.spell_effects" :key="`spell-${index}`" class="text-body-2">
+          {{ ruleViewLabelService.modifierOp({ type: 'spell_effect', effect }, rules, []) }}
+        </div>
+      </v-card-text>
+    </v-card>
+
     <v-card v-if="advantages.length || checkAdvantages.length" variant="tonal" class="mb-3">
       <v-card-text>
         <div class="text-subtitle-2 mb-1">Помехи и преимущества</div>

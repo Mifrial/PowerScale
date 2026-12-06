@@ -76,7 +76,7 @@ final class GameCheckMysqlTest extends TestCase
         self::assertArrayHasKey('faces', $solo['data']);
         self::assertArrayHasKey('advantages', $solo['data']);
         $messages = $this->allMessages($gameId);
-        $checkMessages = $this->messagesOfThread($messages, 'check-1');
+        $checkMessages = $this->messagesOfThread($messages, 'check-' . $solo['data']['processId']);
         self::assertCount(3, $checkMessages);
         self::assertCount(1, array_filter(
             $checkMessages,

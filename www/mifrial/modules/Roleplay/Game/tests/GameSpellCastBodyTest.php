@@ -171,6 +171,29 @@ final class GameSpellCastBodyTest extends TestCase
     }
 
     /**
+     * Строка инструмента нормализуется.
+     *
+     * @return void
+     */
+    public function testNormalizesInstrument(): void
+    {
+        $body = (new GameSpellCastBody())->parse($this->input(instrumentInventoryId: 5));
+
+        self::assertSame(5, $body['instrumentInventoryId']);
+    }
+
+    /**
+     * Неположительная строка инструмента отклоняется.
+     *
+     * @return void
+     */
+    public function testRejectsInvalidInstrument(): void
+    {
+        $this->expectException(ActionException::class);
+        (new GameSpellCastBody())->parse($this->input(instrumentInventoryId: 0));
+    }
+
+    /**
      * Площадные цели нормализуются списком.
      *
      * @return void
@@ -236,6 +259,7 @@ final class GameSpellCastBodyTest extends TestCase
      * @param string|null $recordSourceKey Носитель записи.
      * @param array<mixed>|null $targets Цели площади.
      * @param bool $noTarget Не подставлять цель по умолчанию.
+     * @param int|null $instrumentInventoryId Строка инструмента.
      *
      * @return CastGameSpellInput Вход.
      */
@@ -250,6 +274,7 @@ final class GameSpellCastBodyTest extends TestCase
         ?string $recordSourceKey = null,
         ?array $targets = null,
         bool $noTarget = false,
+        ?int $instrumentInventoryId = null,
     ): CastGameSpellInput {
         return new CastGameSpellInput(
             1,
@@ -273,6 +298,7 @@ final class GameSpellCastBodyTest extends TestCase
             $distance,
             $recordSourceKey,
             $targets,
+            $instrumentInventoryId,
         );
     }
 }

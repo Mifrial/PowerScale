@@ -5,6 +5,7 @@ import type { ScalarFormula } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFo
 import type { Grant } from '@/modules/Roleplay/Rule/Dto/Ability/Grant';
 import type { Requirement } from '@/modules/Roleplay/Rule/Dto/Ability/Requirement';
 import type { ItemModifierOp } from '@/modules/Roleplay/Rule/Dto/Item/ItemModifierOp';
+import type { SpellCastEffect } from '@/modules/Roleplay/Rule/Dto/Ability/SpellCastEffect';
 import type { ResistanceSlot } from '@/modules/Roleplay/Rule/Dto/Item/ResistanceSlot';
 import type { WeaponProfile } from '@/modules/Roleplay/Rule/Dto/Item/WeaponProfile';
 import type { DistanceValue } from '@/modules/Roleplay/Rule/Dto/Item/DistanceValue';
@@ -384,6 +385,8 @@ export class RuleViewLabelService {
         return `Минимум ОД: ${op.min}`;
       case 'magic_conductor':
         return `Проводник магии: ${op.value}`;
+      case 'spell_effect':
+        return this.spellCastEffectLabel(op.effect);
       case 'advantage':
         return `Помеха/преимущество: ${op.delta >= 0 ? '+' : ''}${op.delta} (${this.ruleName(rules, op.source_code)})`;
       case 'check_advantage': {
@@ -392,6 +395,27 @@ export class RuleViewLabelService {
 
         return `Помеха на проверки (${chars}${hit}): ${op.delta >= 0 ? '+' : ''}${op.delta}`;
       }
+    }
+  }
+
+  private spellCastEffectLabel(effect: SpellCastEffect): string {
+    switch (effect.type) {
+      case 'action_points':
+        return `Сотворение: ${effect.value >= 0 ? '+' : ''}${effect.value} ОД`;
+      case 'resistance_penetration':
+        return `Пробитие сопротивления: ${effect.value}${effect.per_step ? ' за шаг' : ''}`;
+      case 'check_advantage':
+        return `Преимущество на сотворение: ${effect.value >= 0 ? '+' : ''}${effect.value}`;
+      case 'range':
+        return `Дальность: ${effect.power_per_step} мощи и ${effect.control_base} контроля за шаг`;
+      case 'resource_spend':
+        return `Заём маны предмета: +${effect.power_per_spend} мощи, ${effect.control_per_spend} контроля за шаг`;
+      case 'chain':
+        return 'Цепь прыжков';
+      case 'charge_cap':
+        return `Потолок зарядов: ${effect.base}`;
+      case 'state_permanence':
+        return 'Состояние остаётся после срока';
     }
   }
 

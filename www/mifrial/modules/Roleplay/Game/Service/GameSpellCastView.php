@@ -58,6 +58,7 @@ final class GameSpellCastView
                 'roll' => $check['roll'],
                 'castOk' => $check['castOk'],
                 'upgrades' => $this->upgrades($prepared),
+                'instrument' => $this->instrument($prepared),
                 'usedPower' => $this->pair($prepared->usedPower),
                 'usedPowerAtStart' => $this->pair($prepared->usedPowerAtStart),
             ],
@@ -160,6 +161,27 @@ final class GameSpellCastView
         }
 
         return $rows;
+    }
+
+    /**
+     * Выбранный инструмент каста.
+     *
+     * @param GameSpellCastPrepared $prepared Подготовка.
+     *
+     * @return array{inventoryId: int, code: string, name: string}|null Инструмент или null.
+     */
+    private function instrument(GameSpellCastPrepared $prepared): ?array
+    {
+        $instrument = $prepared->upgrades->getInstrument();
+        if ($instrument === null) {
+            return null;
+        }
+
+        return [
+            'inventoryId' => $instrument->getInventoryId(),
+            'code' => $instrument->getCode(),
+            'name' => $instrument->getName(),
+        ];
     }
 
     /**

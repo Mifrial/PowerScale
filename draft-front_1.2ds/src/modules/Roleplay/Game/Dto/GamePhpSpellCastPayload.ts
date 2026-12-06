@@ -19,4 +19,6 @@ export interface GamePhpSpellCastPayload {
   chargeSpellId?: string;
   /** Предмет-носитель записи заклинания; источник мощи остаётся в usedPower.source. */
   recordSourceKey?: string;
+  /** Строка выбранного магического инструмента. */
+  instrumentInventoryId?: number;
 }

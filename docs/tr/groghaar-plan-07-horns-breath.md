@@ -1,6 +1,6 @@
 # G5 — Рога Грогхаар и Огненное дыхание
 
-**Статус:** ~СДЕЛАНО~ — ревизия 108 опубликована 2026-12-03 (851 правило); PHP/TS/моки и проверки зелёные; ручная проверка в интерфейсе — за автором.
+**Статус:** ~СДЕЛАНО~ — ревизия 108 опубликована 2026-12-03 (851 правило); PHP/TS/моки и проверки зелёные; ручная проверка в интерфейсе — за автором. В ревизии 114 `fire-breath` стал прямой покупкой за 1 ОС (см. Q8).
 **Реализация:** ~PHP~, ~VUE~, ~МОК~ — площадь `SpellSpec`, список целей каста, серверный лимит группы, карточки `fire-breath` и двух черт рогов.
 **Опираться на:** ~PHP~ (`SpellSpecs`, `GameSpellCastFacts`, `GameSpellCastDamage`, `GameSpellCastWrite`, `GameSpellCastView`, `GameSpellCastChat`, `CharacterSaveAssembly`), ~МОК~ (`mockRuleImport.ts`, `mockRaceImport.ts`), ~НЕ ОСНОВА~ (старый профиль драконидов — только сырьё).
 
@@ -29,8 +29,17 @@
 - **Q4. Одиночный каст не меняется.** `target`/`damageTarget` остаются для `entity`/`self`/касания; площадь идёт отдельной веткой и не включает цепь (цепи нужна одна цель).
 - **Q5. Серверный лимит группы.** `CharacterAbilityGroupGate` читает `group_code` у выбранных способностей и `selectLimit` группового правила. При превышении возвращает `CHARACTER_ABILITY_GROUP` на лишние `abilities.N`. Это дополняет TS-редактор, а не заменяет его.
 - **Q6. Бонусы G2 не трогаем.** Рога-черты G5 — только `spell_upgrade`; модификатор `dragon-horns-upgrade` остаётся как есть.
-- **Q7. Две черты рогов — члены группы `groghaar-horns`.** Требование — природные рога (`natural-horns`). `any_spell: true`, цена 1 ОС. Первая: `resistance_penetration_per_step: 2`; вторая: `check_advantage: 1`, `check_advantage_source: 'groghaar-horns'`.
+- **Q7. Две черты рогов — члены группы `groghaar-horns`.** Требование — природные рога (`natural-horns`). `any_spell: true`, цена 2 ОС. Первая: `resistance_penetration_per_step: 2`; вторая: `check_advantage: 1`, `check_advantage_source: 'groghaar-horns'`.
 - **Q8. `fire-breath` даётся виду `groghaar`.** Автоматическая ссылка наследуется тремя расами (швач, дархат, аргхат). Отдельный `if (code === ...)` не нужен.
+
+> **Ревизии 113–114 (2026-12-03):** решение отменено по просьбе автора. `fire-breath` — покупная карточка за **1 ОС**; ссылка на виде `groghaar` осталась, но с `automatic: false`. Карточка покупается напрямую, без пути магии (`multiple: false`, `domain_ref: null`). Наследование тремя расами сохранено.
+
+> **M24 (план, 2026-12-04), уточнение к Q6–Q7:** рога — магический инструмент
+> (предмет `horns`), а не `spell_upgrade` с шагами: черты дают
+> `item_modification` с `spell_effect` — 4 пробития / 2 преимущества, без
+> Требуемой мощи и ОД. Бонусы G2 (`dragon-horns-upgrade`) не меняются. См.
+> [`spell-real-plan-24-effects-and-instruments.md`](spell-real-plan-24-effects-and-instruments.md);
+> ревизия 116 заменит текущую реализацию (115 занята миграцией движения).
 
 ## 3. Контракты
 
@@ -87,8 +96,8 @@ interface GamePhpSpellCastRequest {
 | Код | Тип | Имя | Цена | Механика |
 | --- | --- | --- | --- | --- |
 | `groghaar-horns` | ability/group | Рога Грогхаар | — | `type: group`, `selectLimit: 1` |
-| `groghaar-horns-power` | ability/trait | Рога Грогхаар: магическая мощь | 1 ОС | требует `natural-horns`; `group_code: groghaar-horns`; `spell_upgrade { any_spell, resistance_penetration_per_step: 2 }` |
-| `groghaar-horns-advantage` | ability/trait | Рога Грогхаар: магическое превосходство | 1 ОС | требует `natural-horns`; `group_code: groghaar-horns`; `spell_upgrade { any_spell, check_advantage: 1, check_advantage_source: 'groghaar-horns' }` |
+| `groghaar-horns-power` | ability/trait | Рога Грогхаар: магическая мощь | 2 ОС | требует `natural-horns`; `group_code: groghaar-horns`; M24: `item_modification` → `spell_effect` 4 пробития (вместо `spell_upgrade`) |
+| `groghaar-horns-advantage` | ability/trait | Рога Грогхаар: магическое превосходство | 2 ОС | требует `natural-horns`; `group_code: groghaar-horns`; M24: `item_modification` → `spell_effect` 2 преимущества (вместо `spell_upgrade`) |
 | `fire-breath` | ability/spell | Огненное дыхание | 0 ОС (расовая выдача) | 3 ОД, мгновенно, вербальный компонент; мощь `X`; `targeting: area`, `area: cone / power`; урон `X` типа `fire` |
 
 Автоматическая ссылка: вид `groghaar` → `fire-breath`, `automatic: true`.
@@ -128,3 +137,5 @@ interface GamePhpSpellCastRequest {
 | 2026-12-03 | План написан. Решено: `area/cone` без геометрии, ручной список целей, серверный `selectLimit`, карточки `fire-breath` и двух рогов, миграция 108 от 107. |
 | 2026-12-03 | PHP/TS/моки готовы. `composer stan`, `composer test:unit` (1711/5107), `GameStrikeMysqlTest` (219/10483), frontend Rule+Character+Game (320/2430), `vue-tsc`, eslint, prettier — зелёные. Попутно обнулён `null` в проверке сопутствующего действия. Миграция 108 — dry-run чистый; публикация ждёт подтверждения. |
 | 2026-12-03 | **Ревизия 108 опубликована** (851 правило): `groghaar-horns`, `groghaar-horns-power`, `groghaar-horns-advantage`, `fire-breath` в `abilities-innate-individual` 3217–3220; вид `groghaar` получил автоматическую ссылку `fire-breath`. `fire-breath` в слайсе: `targeting: area`, `area: { shape: cone, size: { from: power } }`, 3 ОД, вербальный компонент. Повторная самопроверка: `composer stan`, unit 1724/5131 (1 skip), фронт 322 файла / 2445 тестов, `vue-tsc`/eslint/prettier — чисто. |
+| 2026-12-03 | **Ревизии 113–114:** по просьбе автора `fire-breath` больше не выдаётся автоматически. Ссылка вида `groghaar` стала покупной (`automatic: false`), карточка получила цену 1 ОС и покупается напрямую, без пути магии (`multiple: false`, `domain_ref: null`); наследование тремя расами сохранено. |
+| 2026-12-06 | **Ревизия 117:** цена обеих черт рогов поднята с 1 до 2 ОС. Заодно исправлен отказ сохранения `has_ability natural-horns`: автоматические расовые коды терялись при повторной проверке требований в `CharacterAbilityActivity`; сообщение об отказе теперь называет карточку. |

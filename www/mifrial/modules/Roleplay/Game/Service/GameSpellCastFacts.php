@@ -16,6 +16,7 @@ use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterAbilityGrantReader;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDonorGrants;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
+use Mifrial\Roleplay\Game\Dto\GameSpellCastInstrument;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastPrepared;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastUpgradeResolution;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
@@ -65,6 +66,8 @@ final class GameSpellCastFacts
 
     private readonly GameSpellCastDistance $distance;
 
+    private readonly GameSpellCastInstrumentResolver $instruments;
+
     /**
      * Создаёт подготовку каста.
      *
@@ -106,6 +109,7 @@ final class GameSpellCastFacts
         );
         $this->mana = new GameSpellMana();
         $this->distance = new GameSpellCastDistance();
+        $this->instruments = new GameSpellCastInstrumentResolver();
     }
 
     /**
@@ -145,6 +149,12 @@ final class GameSpellCastFacts
 
         $caster = $this->participant($game, $actor['type'], $actor['id']);
         $model = $this->model($caster['choices']);
+        $instrument = $this->instruments->resolve(
+            $slice,
+            $caster['choices'],
+            $model,
+            $this->instrumentInventoryId($body),
+        );
         $power = $this->usedPower($body, $path, $caster, $model, $slice);
         $recordSourceKey = $this->recordSourceKey($body);
         $this->assertCastingSource($path, $power['key'], $recordSourceKey, $spellCode, $caster);
@@ -168,6 +178,7 @@ final class GameSpellCastFacts
             $pathCode,
             $body,
             $recorded ? $this->recordedUpgrades($caster['choices'], $recordSourceKey ?? $power['key'], $spellCode) : null,
+            $instrument,
         );
         if ($upgrades->isRange() && $touchTarget !== null) {
             throw new GameInvalidException('Game spell touch is not allowed at range');
@@ -762,12 +773,18 @@ final class GameSpellCastFacts
             }
 
             $domain = $ability->getDomainCode();
+            if ($domain === '') {
+                // Расовое заклинание без пути магии кастуется на любом открытом пути.
+                $exact = true;
+                continue;
+            }
+
             if ($domain === $pathCode) {
                 $exact = true;
                 continue;
             }
 
-            if ($domain !== '' && $this->paths->reaches($slice, $pathCode, $domain)) {
+            if ($this->paths->reaches($slice, $pathCode, $domain)) {
                 $covered[$domain] = true;
             }
         }
@@ -1269,6 +1286,7 @@ final class GameSpellCastFacts
      * @param string $pathCode Путь.
      * @param array<string, mixed> $body Тело.
      * @param array<int, string>|null $recordedCodes Улучшения записи источника или null.
+     * @param GameSpellCastInstrument|null $instrument Инструмент.
      *
      * @return GameSpellCastUpgradeResolution Разрешение.
      *
@@ -1282,6 +1300,7 @@ final class GameSpellCastFacts
         string $pathCode,
         array $body,
         ?array $recordedCodes = null,
+        ?GameSpellCastInstrument $instrument = null,
     ): GameSpellCastUpgradeResolution {
         $levels = $caster['sheet']['abilityLevels'] ?? [];
 
@@ -1293,7 +1312,31 @@ final class GameSpellCastFacts
             $pathCode,
             $this->upgradeSelection($body),
             $recordedCodes,
+            $instrument,
         );
+    }
+
+    /**
+     * Строка инструмента из тела.
+     *
+     * @param array<string, mixed> $body Тело.
+     *
+     * @return int|null Строка или null.
+     *
+     * @throws GameInvalidException Если значение не положительный int.
+     */
+    private function instrumentInventoryId(array $body): ?int
+    {
+        $value = $body['instrumentInventoryId'] ?? null;
+        if ($value === null) {
+            return null;
+        }
+
+        if (!is_int($value) || $value < 1) {
+            throw new GameInvalidException('Game spell instrument is invalid');
+        }
+
+        return $value;
     }
 
     /**

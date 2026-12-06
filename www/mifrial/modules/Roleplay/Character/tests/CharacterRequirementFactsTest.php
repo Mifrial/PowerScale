@@ -11,6 +11,8 @@ use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Character\Service\Save\CharacterChoiceAssembler;
 use Mifrial\Roleplay\Character\Service\Sheet\CharacterRequirementFacts;
 use Mifrial\Roleplay\Rule\Dto\RuleVersionRecord;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Requirement\HasAbilityRequirement;
+use Mifrial\Roleplay\Rule\Service\AbilityRequirementCheck;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 use PHPUnit\Framework\TestCase;
 
@@ -143,6 +145,37 @@ final class CharacterRequirementFactsTest extends TestCase
         );
 
         self::assertSame(['physiology' => 3, 'laws' => 2], $facts->knowledge->fieldLevels);
+    }
+
+    /**
+     * Автоматические trait-способности расы считаются взятыми на 1 уровне.
+     *
+     * @return void
+     */
+    public function testAutomaticRaceTraitsCountAsLevelOne(): void
+    {
+        $slice = $this->slice([
+            $this->rule('human', 'race', [
+                'abilities' => [
+                    ['ability_code' => 'natural-horns', 'automatic' => true],
+                    ['ability_code' => 'natural-claws', 'automatic' => false],
+                ],
+            ]),
+            $this->rule('natural-horns', 'ability', ['type' => 'trait']),
+            $this->rule('natural-claws', 'ability', ['type' => 'trait']),
+        ]);
+        $facts = (new CharacterRequirementFacts())->forModel(
+            $slice,
+            $this->choices([]),
+            [],
+            [],
+            [],
+        );
+
+        self::assertSame(1, $facts->numbers->levels['natural-horns'] ?? null);
+        self::assertArrayNotHasKey('natural-claws', $facts->numbers->levels);
+        $check = new AbilityRequirementCheck();
+        self::assertTrue($check->check(new HasAbilityRequirement('natural-horns', null), $facts));
     }
 
     /**

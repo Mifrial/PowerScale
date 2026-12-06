@@ -272,12 +272,56 @@ function setHasSpellUpgrade(enabled: boolean) {
 }
 
 function patchSpellUpgradeDelta(delta: number) {
-  innerSpec.value = abilitySpecService.patchSpellUpgrade(innerSpec.value, { action_point_delta: delta });
+  const effect = delta ? ({ type: 'action_points', value: delta } as const) : null;
+  innerSpec.value = abilitySpecService.setSpellUpgradeEffect(innerSpec.value, 'action_points', effect);
 }
 
 function patchSpellUpgradeAdvantage(amount: number) {
+  const effect = amount ? ({ type: 'check_advantage', value: amount } as const) : null;
+  innerSpec.value = abilitySpecService.setSpellUpgradeEffect(innerSpec.value, 'check_advantage', effect);
+}
+
+function spellUpgradeActionPoints(): number {
+  const effect = innerSpec.value.spell_upgrade?.effects?.find((entry) => entry.type === 'action_points');
+
+  return effect?.type === 'action_points' ? effect.value : 0;
+}
+
+function spellUpgradeAdvantage(): number {
+  const effect = innerSpec.value.spell_upgrade?.effects?.find((entry) => entry.type === 'check_advantage');
+
+  return effect?.type === 'check_advantage' ? effect.value : 0;
+}
+
+function spellUpgradeScopeValue(): string {
+  return innerSpec.value.spell_upgrade?.scope?.spell ?? 'any';
+}
+
+function patchSpellUpgradeScope(value: string) {
+  const spell = value === 'parent' || value === 'code' ? value : 'any';
   innerSpec.value = abilitySpecService.patchSpellUpgrade(innerSpec.value, {
-    check_advantage: amount === 0 ? undefined : amount,
+    scope: { ...(innerSpec.value.spell_upgrade?.scope ?? {}), spell },
+  });
+}
+
+function spellUpgradeScopeCode(): string {
+  return innerSpec.value.spell_upgrade?.scope?.code ?? '';
+}
+
+function patchSpellUpgradeScopeCode(value: string) {
+  innerSpec.value = abilitySpecService.patchSpellUpgrade(innerSpec.value, {
+    scope: { ...(innerSpec.value.spell_upgrade?.scope ?? {}), code: value || undefined },
+  });
+}
+
+function spellUpgradePath(): string {
+  return innerSpec.value.spell_upgrade?.scope?.path ?? 'own';
+}
+
+function patchSpellUpgradePath(value: string) {
+  const path = value === 'any' ? 'any' : 'own';
+  innerSpec.value = abilitySpecService.patchSpellUpgrade(innerSpec.value, {
+    scope: { ...(innerSpec.value.spell_upgrade?.scope ?? {}), path },
   });
 }
 
@@ -798,7 +842,7 @@ function hasActionPointCost(): boolean {
           />
           <div v-if="innerSpec.spell_upgrade" class="d-flex ga-2 mt-2 flex-wrap">
             <ClampedNumberField
-              :model-value="innerSpec.spell_upgrade.action_point_delta"
+              :model-value="spellUpgradeActionPoints()"
               label="Дельта ОД сотворения"
               density="compact"
               hide-details
@@ -806,12 +850,46 @@ function hasActionPointCost(): boolean {
               @update:model-value="patchSpellUpgradeDelta($event ?? 0)"
             />
             <ClampedNumberField
-              :model-value="innerSpec.spell_upgrade.check_advantage ?? 0"
+              :model-value="spellUpgradeAdvantage()"
               label="Преимущество на сотворение"
               density="compact"
               hide-details
               style="max-width: 220px"
               @update:model-value="patchSpellUpgradeAdvantage($event ?? 0)"
+            />
+            <v-select
+              :model-value="spellUpgradeScopeValue()"
+              :items="[
+                { title: 'Любое заклинание', value: 'any' },
+                { title: 'Родитель', value: 'parent' },
+                { title: 'Код заклинания', value: 'code' },
+              ]"
+              label="Заклинание"
+              density="compact"
+              hide-details
+              style="max-width: 200px"
+              @update:model-value="patchSpellUpgradeScope(String($event ?? 'any'))"
+            />
+            <v-select
+              :model-value="spellUpgradePath()"
+              :items="[
+                { title: 'Свой путь', value: 'own' },
+                { title: 'Любой путь', value: 'any' },
+              ]"
+              label="Путь"
+              density="compact"
+              hide-details
+              style="max-width: 180px"
+              @update:model-value="patchSpellUpgradePath(String($event ?? 'own'))"
+            />
+            <v-text-field
+              v-if="spellUpgradeScopeValue() === 'code'"
+              :model-value="spellUpgradeScopeCode()"
+              label="Код заклинания"
+              density="compact"
+              hide-details
+              style="max-width: 200px"
+              @update:model-value="(v: string) => patchSpellUpgradeScopeCode(v)"
             />
           </div>
           <v-checkbox

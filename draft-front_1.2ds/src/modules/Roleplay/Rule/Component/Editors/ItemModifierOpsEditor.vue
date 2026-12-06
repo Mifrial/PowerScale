@@ -65,7 +65,32 @@ function emptyOp(type: ItemModifierOp['type'] = 'weight'): ItemModifierOperation
       return { type, delta: -1, source_code: 'tool' };
     case 'check_advantage':
       return { type, delta: -1, characteristic_codes: ['attention'] };
+    case 'spell_effect':
+      return { type, effect: { type: 'resistance_penetration', value: 1 } };
   }
+}
+
+function patchSpellEffect(index: number, type: string): void {
+  const effect =
+    type === 'action_points'
+      ? { type: 'action_points' as const, value: 1 }
+      : type === 'check_advantage'
+        ? { type: 'check_advantage' as const, value: 1 }
+        : type === 'state_permanence'
+          ? { type: 'state_permanence' as const }
+          : { type: 'resistance_penetration' as const, value: 1 };
+  patch(index, { effect });
+}
+
+function spellEffectValue(op: ItemModifierOperation): number {
+  if (op.type !== 'spell_effect' || !('value' in op.effect)) return 0;
+
+  return op.effect.value;
+}
+
+function patchSpellEffectValue(index: number, op: ItemModifierOperation, value: number): void {
+  if (op.type !== 'spell_effect' || !('value' in op.effect)) return;
+  patch(index, { effect: { ...op.effect, value } });
 }
 
 function setOps(ops: ItemModifierOperation[]): void {
@@ -433,8 +458,49 @@ function splitCodes(value: string): string[] {
           @update:model-value="(v: string) => patch(index, { characteristic_codes: splitCodes(v) })"
         />
       </template>
+      <template v-else-if="op.type === 'spell_effect'">
+        <v-select
+          :model-value="op.effect.type"
+          :items="[
+            { title: 'Пробитие', value: 'resistance_penetration' },
+            { title: 'Преимущество', value: 'check_advantage' },
+            { title: 'ОД', value: 'action_points' },
+            { title: 'Постоянство', value: 'state_permanence' },
+          ]"
+          item-title="title"
+          item-value="value"
+          label="Эффект"
+          density="compact"
+          hide-details
+          style="flex: 0 0 160px"
+          @update:model-value="(v: string) => patchSpellEffect(index, v)"
+        />
+        <ClampedNumberField
+          v-if="op.effect.type !== 'state_permanence'"
+          :model-value="spellEffectValue(op)"
+          label="Величина"
+          density="compact"
+          hide-details
+          style="flex: 1 1 100px"
+          @update:model-value="(v) => patchSpellEffectValue(index, op, v ?? 0)"
+        />
+        <v-text-field
+          v-if="op.effect.type === 'check_advantage'"
+          :model-value="op.effect.source ?? ''"
+          label="Источник преимущества"
+          density="compact"
+          hide-details
+          style="flex: 1 1 160px"
+          @update:model-value="
+            (v: string) =>
+              patch(index, {
+                effect: { ...op.effect, source: v || undefined },
+              })
+          "
+        />
+      </template>
       <v-text-field
-        v-if="op.type !== 'advantage'"
+        v-if="op.type !== 'advantage' && op.type !== 'spell_effect'"
         :model-value="op.source_code ?? ''"
         label="Источник"
         density="compact"

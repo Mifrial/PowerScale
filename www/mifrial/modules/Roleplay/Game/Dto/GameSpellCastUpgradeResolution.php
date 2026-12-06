@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Dto;
 
 use Mifrial\Roleplay\Mechanic\Dto\RollAdvantage;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellCastEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellChain;
 
 /**
@@ -17,13 +18,25 @@ final class GameSpellCastUpgradeResolution
      *
      * @param array<int, GameSpellCastAppliedUpgrade> $applied Применённые улучшения.
      * @param array<int, RollAdvantage> $advantages Преимущества сотворения.
+     * @param GameSpellCastInstrument|null $instrument Выбранный инструмент.
      *
      * @return void
      */
     public function __construct(
         private readonly array $applied,
         private readonly array $advantages,
+        private readonly ?GameSpellCastInstrument $instrument = null,
     ) {
+    }
+
+    /**
+     * Выбранный инструмент.
+     *
+     * @return GameSpellCastInstrument|null Инструмент или null.
+     */
+    public function getInstrument(): ?GameSpellCastInstrument
+    {
+        return $this->instrument;
     }
 
     /**
@@ -46,6 +59,12 @@ final class GameSpellCastUpgradeResolution
         $total = 0;
         foreach ($this->applied as $upgrade) {
             $total += $upgrade->getActionPointDelta();
+        }
+
+        foreach ($this->instrumentEffects() as $effect) {
+            if ($effect->getType() === 'action_points') {
+                $total += $effect->getValue();
+            }
         }
 
         return $total;
@@ -172,6 +191,12 @@ final class GameSpellCastUpgradeResolution
             }
         }
 
+        foreach ($this->instrumentEffects() as $effect) {
+            if ($effect->getType() === 'state_permanence') {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -185,6 +210,12 @@ final class GameSpellCastUpgradeResolution
         $total = 0;
         foreach ($this->applied as $upgrade) {
             $total += $upgrade->getResistancePenetration();
+        }
+
+        foreach ($this->instrumentEffects() as $effect) {
+            if ($effect->getType() === 'resistance_penetration') {
+                $total += $effect->getValue();
+            }
         }
 
         return $total;
@@ -207,7 +238,17 @@ final class GameSpellCastUpgradeResolution
      */
     public function isEmpty(): bool
     {
-        return $this->applied === [];
+        return $this->applied === [] && $this->instrument === null;
+    }
+
+    /**
+     * Эффекты выбранного инструмента.
+     *
+     * @return array<int, SpellCastEffect> Список.
+     */
+    private function instrumentEffects(): array
+    {
+        return $this->instrument === null ? [] : $this->instrument->getEffects();
     }
 
     /**

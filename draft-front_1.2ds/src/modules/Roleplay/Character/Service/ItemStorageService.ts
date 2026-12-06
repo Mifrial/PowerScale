@@ -1,7 +1,9 @@
 import { keywordExperienceService } from '@/modules/Roleplay/Character/Service/Instance/keywordExperienceService';
 import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpec';
+import type { SpellUpgrade } from '@/modules/Roleplay/Rule/Dto/Ability/SpellUpgrade';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { ItemStorage } from '@/modules/Roleplay/Rule/Dto/Item/ItemStorage';
+import { spellUpgradeNormalizer } from '@/modules/Roleplay/Rule/init';
 
 /** Запись заклинания в предмете-хранилище: карточка и записанные улучшения. */
 export interface RecordedSpellEntry {
@@ -126,13 +128,15 @@ export class ItemStorageService {
         if (rule.type !== 'ability' || !rule.spec || typeof rule.spec !== 'object') return false;
         const spec = rule.spec as {
           parent_ability_code?: string | null;
-          spell_upgrade?: { chain?: unknown; charge_cap?: unknown } | null;
+          spell_upgrade?: SpellUpgrade | null;
         };
         if (!spec.spell_upgrade) return false;
         if ((spec.parent_ability_code ?? null) !== spellCode) return false;
 
+        const upgrade = spellUpgradeNormalizer.normalize(spec.spell_upgrade, spec.parent_ability_code ?? null);
+
         // Цепь и заряды runtime не исполняет: записывать их в кристалл незачем.
-        return !spec.spell_upgrade.chain && !spec.spell_upgrade.charge_cap;
+        return upgrade.effects.every((effect) => effect.type !== 'chain' && effect.type !== 'charge_cap');
       })
       .sort((left, right) => left.name.localeCompare(right.name));
   }

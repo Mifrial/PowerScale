@@ -32,6 +32,7 @@ final class CastGameSpellInput implements IActionInput
      * @param array|null $distance Размерная дистанция заявки.
      * @param string|null $recordSourceKey Предмет-носитель записи заклинания.
      * @param array|null $targets Цели площадного заклинания.
+     * @param int|null $instrumentInventoryId Строка магического инструмента.
      *
      * @return void
      */
@@ -54,6 +55,7 @@ final class CastGameSpellInput implements IActionInput
         public readonly ?array $distance = null,
         public readonly ?string $recordSourceKey = null,
         public readonly ?array $targets = null,
+        public readonly ?int $instrumentInventoryId = null,
     ) {
     }
 }

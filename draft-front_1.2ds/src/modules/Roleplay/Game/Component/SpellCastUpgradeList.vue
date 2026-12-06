@@ -31,12 +31,25 @@ function isOn(code: string): boolean {
   return props.modelValue.includes(code);
 }
 
+function hasEffect(option: SpellCastUpgradeOption, type: string): boolean {
+  return option.upgrade.effects.some((effect) => effect.type === type);
+}
+
+function hasPerStep(option: SpellCastUpgradeOption): boolean {
+  return option.upgrade.effects.some(
+    (effect) =>
+      effect.type === 'range' ||
+      effect.type === 'resource_spend' ||
+      (effect.type === 'resistance_penetration' && effect.per_step === true),
+  );
+}
+
 function toggle(option: SpellCastUpgradeOption, on: boolean | null): void {
   const code = option.ruleCode;
   const next = props.modelValue.filter((item) => item !== code);
   if (on) {
     next.push(code);
-    if (option.upgrade.resource_spend && !sourceValue(code) && (props.sources?.length ?? 0) > 0) {
+    if (hasEffect(option, 'resource_spend') && !sourceValue(code) && (props.sources?.length ?? 0) > 0) {
       emit('update:sourceValues', { ...(props.sourceValues ?? {}), [code]: props.sources?.[0]?.key ?? '' });
     }
   }
@@ -128,17 +141,17 @@ function chipLabel(option: SpellCastUpgradeOption): string {
               @update:model-value="toggle(option, $event)"
             />
             <ClampedNumberField
-              v-if="(option.upgrade.resistance_penetration_per_step || option.upgrade.range) && isOn(option.ruleCode)"
+              v-if="hasPerStep(option) && isOn(option.ruleCode)"
               :model-value="parameterValue(option.ruleCode)"
-              :label="option.upgrade.range ? 'Дальность (макс.), ипари' : 'х'"
-              :min="option.upgrade.range ? 1 : 0"
+              :label="hasEffect(option, 'range') ? 'Дальность (макс.), ипари' : 'х'"
+              :min="hasEffect(option, 'range') ? 1 : 0"
               :max="999"
               density="compact"
               hide-details
               class="mb-2 ms-8"
               @update:model-value="setParameterValue(option.ruleCode, $event)"
             />
-            <template v-if="option.upgrade.resource_spend && isOn(option.ruleCode)">
+            <template v-if="hasEffect(option, 'resource_spend') && isOn(option.ruleCode)">
               <v-select
                 :model-value="sourceValue(option.ruleCode)"
                 :items="sources ?? []"

@@ -4,19 +4,8 @@ import { mockRaceImport } from '@/modules/Roleplay/Rule/Mock/mockRaceImport';
 import { keywords } from '@/modules/Roleplay/Keyword/Mock/mockKeywords';
 import type { RaceSpec } from '@/modules/Roleplay/Rule/Dto/Race/RaceSpec';
 import type { AbilitySpecBase } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpecBase';
-import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpec';
 
 const byCode = new Map(ruleCatalog.map((r) => [r.code, r]));
-
-const LINEAGE_CODES = [
-  'lineage-resistance',
-  'lineage-defense',
-  'lineage-dexterity',
-  'lineage-perception',
-  'lineage-strength',
-  'lineage-endurance',
-  'lineage-magic',
-];
 
 const dim = (base: number, size = 0) => ({ base, size });
 
@@ -391,67 +380,85 @@ describe('mockRaceImport (S6)', () => {
     }
   });
 
-  it('G7: у трёх рас полный пакет автоматических черт и своя обёртка родословной, без дублей', () => {
-    const packets: Record<string, { traits: string[]; wrapper: string }> = {
-      'groghaar-darhat': {
-        traits: ['natural-horns', 'dragon-visage'],
-        wrapper: 'dragon-blood-darhat',
-      },
-      'groghaar-shvach': {
-        traits: ['natural-claws', 'natural-tail', 'dragon-visage', 'fire-resistance', 'natural-horns'],
-        wrapper: 'dragon-blood-shvach',
-      },
-      'groghaar-arghat': {
-        traits: [
-          'natural-maw',
-          'natural-horns',
-          'natural-claws',
-          'hidden-claws',
-          'natural-tail',
-          'dragon-visage',
-          'fire-resistance',
-          'great-selection',
-        ],
-        wrapper: 'dragon-blood-arghat',
-      },
+  it('112: у трёх рас прежний пакет автоматических черт, без обёрток родословной', () => {
+    const packets: Record<string, string[]> = {
+      'groghaar-darhat': ['natural-horns', 'dragon-visage'],
+      'groghaar-shvach': ['natural-claws', 'natural-tail', 'dragon-visage', 'fire-resistance', 'natural-horns'],
+      'groghaar-arghat': [
+        'natural-maw',
+        'natural-horns',
+        'natural-claws',
+        'hidden-claws',
+        'natural-tail',
+        'dragon-visage',
+        'fire-resistance',
+        'great-selection',
+      ],
     };
 
-    for (const [raceCode, packet] of Object.entries(packets)) {
+    for (const [raceCode, traits] of Object.entries(packets)) {
       const automatic = (raceSpec(raceCode)?.abilities ?? []).filter((ref) => ref.automatic);
       const codes = automatic.map((ref) => ref.ability_code);
 
       expect(new Set(codes).size).toBe(codes.length);
-      for (const code of [...packet.traits, packet.wrapper]) {
+      for (const code of traits) {
         expect(codes.filter((entry) => entry === code)).toHaveLength(1);
       }
-      // Общая способность вида и дыхание клана не дублируются на расе.
-      expect(codes).not.toContain('dragon-blood');
       expect(codes).not.toContain('fire-breath');
-      expect(byCode.get(packet.wrapper)?.catalogSection).toBe('abilities-innate-individual');
+      if (raceCode === 'groghaar-arghat') {
+        expect(codes.filter((entry) => entry === 'dragon-blood')).toHaveLength(1);
+      } else {
+        expect(codes).not.toContain('dragon-blood');
+      }
+    }
+
+    for (const wrapper of ['dragon-blood-shvach', 'dragon-blood-darhat', 'dragon-blood-arghat']) {
+      expect(byCode.get(wrapper)).toBeUndefined();
     }
   });
 
-  it('G7: обёртки родословной — trait, семь кодов доступа, x 1/1/2, n 2, t 6000', () => {
-    const expectedX: Record<string, number> = {
-      'dragon-blood-shvach': 1,
-      'dragon-blood-darhat': 1,
-      'dragon-blood-arghat': 2,
-    };
+  it('112: Даргран Блют живёт на виде, у аргхата потолок x=2 в ссылке расы', () => {
+    expect(treeSpec('draconids')?.abilities.find((ref) => ref.ability_code === 'dragon-blood')?.parameters).toEqual({
+      x: dim(1),
+      n: dim(2),
+      t: dim(6000),
+    });
 
-    for (const [code, x] of Object.entries(expectedX)) {
-      const rule = byCode.get(code);
-      expect(rule?.type).toBe('ability');
-      expect(rule?.keywordIds).toEqual([31, 11]);
-      const spec = rule?.spec as AbilitySpec | undefined;
-      expect(spec?.type).toBe('trait');
-      const grants = spec && spec.type !== 'group' ? (spec.grants?.[0]?.grants ?? []) : [];
-      expect(grants).toContainEqual(
-        expect.objectContaining({ type: 'lineage_access', codes: LINEAGE_CODES, permanent: true }),
-      );
-      expect(grants).toContainEqual(
-        expect.objectContaining({ type: 'lineage_modify', x, n: 2, t: 6000, permanent: true }),
-      );
+    expect(treeSpec('groghaar-arghat')?.abilities.filter((ref) => ref.ability_code === 'dragon-blood')).toEqual([
+      { ability_code: 'dragon-blood', automatic: true, parameters: { x: dim(2) } },
+    ]);
+
+    for (const code of ['groghaar-shvach', 'groghaar-darhat']) {
+      expect(treeSpec(code)?.abilities.some((ref) => ref.ability_code === 'dragon-blood')).toBe(false);
     }
+  });
+
+  it('113: покупной каталог разложен по видам и расам', () => {
+    const purchases = (code: string): string[] =>
+      (treeSpec(code)?.abilities ?? []).filter((ref) => !ref.automatic).map((ref) => ref.ability_code);
+
+    expect(purchases('draconids')).toEqual([
+      'natural-maw',
+      'dragon-maw',
+      'natural-claws',
+      'sharp-claws',
+      'hidden-claws',
+      'natural-tail',
+      'perfect-attention',
+    ]);
+    expect(purchases('groghaar')).toEqual([
+      'fire-breath',
+      'flexible-scales',
+      'dragon-armor',
+      'piercing-horns',
+      'dragon-horns',
+      'groghaar-horns-power',
+      'groghaar-horns-advantage',
+      'fire-resistance',
+    ]);
+    expect(purchases('groghaar-darhat')).toEqual(['magic-core-capacity', 'natural-wings', 'dragon-wings']);
+    expect(purchases('groghaar-arghat')).toEqual(['magic-core-capacity', 'natural-wings', 'dragon-wings']);
+    expect(purchases('groghaar-shvach')).toEqual(['magic-core-capacity']);
   });
 
   it('G7: цены рас и потолки Магии не изменились', () => {

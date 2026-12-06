@@ -27,6 +27,12 @@
 [`magic-content-plan-01-arcanist-entry.md`](magic-content-plan-01-arcanist-entry.md),
 [`magic-content-plan-04-arcanist-mastery.md`](magic-content-plan-04-arcanist-mastery.md).
 
+> **M24 (2026-12-04):** плоская форма `spell_upgrade` сохраняется только как
+> адаптер для старых ревизий. Новый канон — пакет
+> `{activation, effects[], scope, steps}` и предметы-инструменты; см.
+> [`spell-real-plan-24-effects-and-instruments.md`](spell-real-plan-24-effects-and-instruments.md).
+> Ревизия 116 переводит оставшиеся карточки на `effects[]` (115 занята миграцией движения).
+
 M1 закрыл общий слой компонентов действия. M2 впервые подключает к касту
 `spell_upgrade`: улучшение выбирает игрок, но применяет сервер. Шаг узкий:
 только три скалярных поля — `action_point_delta`, `check_advantage`,

@@ -99,7 +99,7 @@ final class CharacterSaveAssembly
         $sheet = Character::fromDocument($slice, $choices, $sheet, $this->sheets)->getSheet();
         $previous = $this->previousAbilities($previousChoices);
         $studied = $this->pathStudy->problems($slice, $model, $sheet, $previous);
-        $required = $this->requirementGate->problems($model, $sheet, $previous);
+        $required = $this->requirementGate->problems($model, $sheet, $previous, $slice);
         $groupProblems = $this->groupGate->problems($slice, $model);
         $name = $this->stringOf($choices, 'name');
 

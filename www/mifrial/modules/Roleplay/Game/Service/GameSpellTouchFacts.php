@@ -113,6 +113,7 @@ final class GameSpellTouchFacts
             'upgrades' => $payload['upgrades'] ?? [],
             'chargeSpellId' => $payload['chargeSpellId'] ?? null,
             'recordSourceKey' => $payload['recordSourceKey'] ?? null,
+            'instrumentInventoryId' => $payload['instrumentInventoryId'] ?? null,
         ];
         $prepared = $this->facts->prepare($game, $body, $this->touchTarget($game, $defender));
         if (!$prepared->spell->getBase()->getHitResolution() instanceof AttackHit) {

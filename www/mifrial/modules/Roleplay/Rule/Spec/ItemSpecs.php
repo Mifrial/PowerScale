@@ -56,6 +56,12 @@ final class ItemSpecs
             self::storage($document),
             SpecShape::boolOr($document, 'inventory_visible', true),
             max(0, SpecShape::intOr($document, 'mana_capacity', 0)),
+            SpellCastEffects::read(
+                $document,
+                'spell_effects',
+                SpellCastEffects::MODE_INSTRUMENT,
+                'spell_effects',
+            ),
         );
     }
 

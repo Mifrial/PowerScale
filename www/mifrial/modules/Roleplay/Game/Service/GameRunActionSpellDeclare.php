@@ -63,6 +63,8 @@ final class GameRunActionSpellDeclare
             $context['chargeSpellId'] ?? null,
             $context['distance'] ?? null,
             $context['recordSourceKey'] ?? null,
+            null,
+            $context['instrumentInventoryId'] ?? null,
         ));
         $result = ($parsed['phase'] ?? 'declare') === 'check'
             ? $this->cast->check(

@@ -147,7 +147,7 @@ export class ActionStateChoicesService {
     if (lineageValue !== null) return lineageValue;
 
     const ref = raceSpecService
-      .referencedAbilities(version?.raceRuleCode ?? null, byCode)
+      .nearestAbilities(version?.raceRuleCode ?? null, byCode, true)
       .find((entry) => entry.ability_code === rule?.code);
     const refValue = this.numberOf(ref?.parameters?.[capCode]);
     if (refValue !== null) return refValue;

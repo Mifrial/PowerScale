@@ -1360,6 +1360,7 @@ const importedRules: Rule[] = [
     {
       type: 'trait',
       zones: osCost(1),
+      requirements: [{ type: 'has_ability', ability_code: 'natural-claws', min_level: 1 }],
       catalogSection: 'abilities-innate-individual',
       contentNote: 'Механика не реализована: штраф «оружие в руке с когтями» и его снятие делаются парой в G9.',
     },
@@ -1374,6 +1375,7 @@ const importedRules: Rule[] = [
     {
       type: 'trait',
       zones: osCost(1),
+      requirements: [{ type: 'has_ability', ability_code: 'natural-maw', min_level: 1 }],
       grants: [{ type: 'item_modification', item_code: 'maw', modifier_code: 'dragon-maw-strength' }],
       catalogSection: 'abilities-innate-individual',
       contentNote:
@@ -1390,6 +1392,7 @@ const importedRules: Rule[] = [
     {
       type: 'trait',
       zones: osCost(1),
+      requirements: [{ type: 'has_ability', ability_code: 'natural-claws', min_level: 1 }],
       grants: [{ type: 'item_modification', item_code: 'claws', modifier_code: 'sharp-claws-penetration' }],
       catalogSection: 'abilities-innate-individual',
     },
@@ -1404,6 +1407,7 @@ const importedRules: Rule[] = [
     {
       type: 'trait',
       zones: osCost(1),
+      requirements: [{ type: 'has_ability', ability_code: 'natural-horns', min_level: 1 }],
       grants: [{ type: 'item_modification', item_code: 'horns', modifier_code: 'piercing-horns-penetration' }],
       catalogSection: 'abilities-innate-individual',
     },
@@ -1480,6 +1484,7 @@ const importedRules: Rule[] = [
     {
       type: 'trait',
       zones: osCost(1),
+      requirements: [{ type: 'has_ability', ability_code: 'natural-wings', min_level: 1 }],
       grants: [
         {
           type: 'item_modification',
@@ -1507,6 +1512,7 @@ const importedRules: Rule[] = [
           characteristic_code: 'magic-power',
           min: dim(4, 0),
         },
+        { type: 'has_ability', ability_code: 'natural-horns', min_level: 1 },
       ],
       grants: [
         {
@@ -1535,17 +1541,19 @@ const importedRules: Rule[] = [
   traitRule(
     'groghaar-horns-power',
     'Рога Грогхаар: магическая мощь',
-    'Нерасходуемый материальный компонент. Каждый шаг улучшения повышает Требуемую мощь на 1 и игнорирует 2 Сопротивления магии цели.',
+    'Нерасходуемый материальный компонент и магический инструмент. Если сотворять через рога, заклинание игнорирует 4 Сопротивления магии цели.',
     {
       type: 'trait',
-      zones: osCost(1),
+      zones: osCost(2),
       group_code: 'groghaar-horns',
       requirements: [{ type: 'has_ability', ability_code: 'natural-horns', min_level: 1 }],
-      spell_upgrade: {
-        action_point_delta: 0,
-        any_spell: true,
-        resistance_penetration_per_step: 2,
-      },
+      grants: [
+        {
+          type: 'item_modification',
+          item_code: 'horns',
+          modifier_code: 'groghaar-horns-power-upgrade',
+        },
+      ],
       catalogSection: 'abilities-innate-individual',
     },
     false,
@@ -1555,18 +1563,19 @@ const importedRules: Rule[] = [
   traitRule(
     'groghaar-horns-advantage',
     'Рога Грогхаар: магическое превосходство',
-    'Нерасходуемый материальный компонент. Даёт преимущество на проверку сотворения; несколько источников не складываются.',
+    'Нерасходуемый материальный компонент и магический инструмент. Если сотворять через рога, проверка сотворения получает 2 преимущества.',
     {
       type: 'trait',
-      zones: osCost(1),
+      zones: osCost(2),
       group_code: 'groghaar-horns',
       requirements: [{ type: 'has_ability', ability_code: 'natural-horns', min_level: 1 }],
-      spell_upgrade: {
-        action_point_delta: 0,
-        any_spell: true,
-        check_advantage: 1,
-        check_advantage_source: 'groghaar-horns',
-      },
+      grants: [
+        {
+          type: 'item_modification',
+          item_code: 'horns',
+          modifier_code: 'groghaar-horns-advantage-upgrade',
+        },
+      ],
       catalogSection: 'abilities-innate-individual',
     },
     false,
@@ -1583,12 +1592,12 @@ const importedRules: Rule[] = [
     spaceId: 1,
     spec: {
       type: 'spell',
-      zones: {},
+      zones: osCost(1),
       requirements: [],
       grants: [],
       parent_ability_code: null,
-      multiple: true,
-      domain_ref: 'magic-path',
+      multiple: false,
+      domain_ref: null,
       action_components: [
         { type: 'resource', resource_code: 'action-points', amount: 3, label: 'Сотворение' },
         { type: 'verbal', note: 'выдох воздуха' },

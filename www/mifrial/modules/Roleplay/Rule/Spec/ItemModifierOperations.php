@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Rule\Spec;
 
 use Mifrial\Roleplay\Rule\Dto\FormulaContext;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellCastEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemModifierOperation;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemModifierSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
+use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\SpellEffectOp;
 
 /**
  * Применяет operations модификатора к предмету. Эффекты с подписью не читает.
@@ -33,11 +35,44 @@ final class ItemModifierOperations
         $context ??= new FormulaContext();
         $entries = self::entries($modifiers, $keywordCodes, $context);
         $actions = ItemModifierOperationActions::collect($modifiers, $keywordCodes, $context);
-        $changed = $entries === [] && $actions === []
+        $effects = self::effects($modifiers, $keywordCodes);
+        $changed = $entries === [] && $actions === [] && $effects === []
             ? $item
-            : ItemModifierOperationItems::write($item, ItemModifierOperationNumbers::collapse($entries), $actions);
+            : ItemModifierOperationItems::write(
+                $item,
+                ItemModifierOperationNumbers::collapse($entries),
+                $actions,
+                $effects,
+            );
 
         return ItemModifierOperationSlots::apply($changed, $modifiers, $keywordCodes, $context);
+    }
+
+    /**
+     * Эффекты инструмента из операций, чьё условие выполнено.
+     *
+     * @param array<int, ItemModifierSpec> $modifiers Модификаторы.
+     * @param array<int, string> $keywordCodes Признаки.
+     *
+     * @return array<int, SpellCastEffect> Эффекты.
+     */
+    private static function effects(array $modifiers, array $keywordCodes): array
+    {
+        $effects = [];
+        foreach ($modifiers as $modifier) {
+            foreach ($modifier->getOperations() as $operation) {
+                if (!ItemModifierOperationWhen::matches($operation->getWhen(), $keywordCodes)) {
+                    continue;
+                }
+
+                $op = $operation->getOp();
+                if ($op instanceof SpellEffectOp) {
+                    $effects[] = $op->getEffect();
+                }
+            }
+        }
+
+        return $effects;
     }
 
     /**

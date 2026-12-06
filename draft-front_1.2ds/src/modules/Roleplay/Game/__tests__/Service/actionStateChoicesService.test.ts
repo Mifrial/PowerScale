@@ -56,7 +56,7 @@ function lineageRules(): Rule[] {
   return [...structuredClone(mockLineageImport), strengthRule()];
 }
 
-/** Ветка Грогхаара: корень, вид и аргхат — с обёрткой родословной. */
+/** Ветка Грогхаара: корень, вид и аргхат — потолок родословной задан ссылкой расы. */
 function groghaarArghatRules(): Rule[] {
   const tree = mockRaceImport.filter((rule) => ['draconids', 'groghaar', 'groghaar-arghat'].includes(rule.code));
 
@@ -157,7 +157,7 @@ describe('ActionStateChoicesService', () => {
     expect(service.list({ rule: null, rules: lineageRules(), version: characterVersion('human') })).toEqual([]);
   });
 
-  it('обёртка аргхата поднимает потолок выбора до 2', () => {
+  it('ссылка аргхата побеждает ссылку вида и поднимает потолок выбора до 2', () => {
     const rules = groghaarArghatRules();
     const groups = service.list({ rule: actionOf(rules), rules, version: characterVersion('groghaar-arghat') });
 

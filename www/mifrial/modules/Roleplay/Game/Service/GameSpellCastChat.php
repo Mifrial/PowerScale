@@ -10,10 +10,12 @@ use Mifrial\Messages\Chat\Interface\Service\IChats;
 use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastAppliedUpgrade;
+use Mifrial\Roleplay\Game\Dto\GameSpellCastInstrument;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastPrepared;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastSaturationResult;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Hit\AttackHit;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellCastEffect;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
@@ -103,6 +105,7 @@ final class GameSpellCastChat
         foreach ($prepared->borrowSpends as $plan) {
             $cost += $plan['cost'];
         }
+
         if ($cost <= 0) {
             return '';
         }
@@ -124,6 +127,7 @@ final class GameSpellCastChat
      * @param GameSpellCastSaturationResult|null $saturation Итог насыщения.
      * @param array<int, array<string, mixed>> $nextCast Поставленные хвосты.
      * @param array<string, mixed>|null $deviation Отклонение.
+     * @param array<int, array<string, mixed>> $areaDamages Урон по целям площади.
      *
      * @return void
      *
@@ -337,12 +341,81 @@ final class GameSpellCastChat
             $rows[] = $label;
         }
 
-        $this->send(
-            $chatId,
-            $actorUserId,
-            $token . ' применяет улучшения: ' . implode(', ', $rows) . '.',
-            $attachments,
-        );
+        $instrument = $prepared->upgrades->getInstrument();
+        $instrumentText = $instrument === null ? '' : $this->instrumentText($instrument);
+        if ($rows === [] && $instrumentText === '') {
+            return;
+        }
+
+        $text = $rows === []
+            ? $token . ' использует инструмент: ' . $instrumentText . '.'
+            : $token . ' применяет улучшения: ' . implode(', ', $rows)
+                . ($instrumentText === '' ? '.' : '. Инструмент: ' . $instrumentText . '.');
+        $this->send($chatId, $actorUserId, $text, $attachments);
+    }
+
+    /**
+     * Подпись инструмента и его эффектов.
+     *
+     * @param GameSpellCastInstrument $instrument Инструмент.
+     *
+     * @return string Текст.
+     */
+    private function instrumentText(GameSpellCastInstrument $instrument): string
+    {
+        $parts = [];
+        foreach ($instrument->getEffects() as $effect) {
+            $label = $this->effectText($effect);
+            if ($label !== '') {
+                $parts[] = $label;
+            }
+        }
+
+        if ($parts === []) {
+            return '[[rule:' . $instrument->getCode() . ']]';
+        }
+
+        return '[[rule:' . $instrument->getCode() . ']] — ' . implode(', ', $parts);
+    }
+
+    /**
+     * Подпись одного эффекта инструмента.
+     *
+     * @param SpellCastEffect $effect Эффект.
+     *
+     * @return string Текст.
+     */
+    private function effectText(SpellCastEffect $effect): string
+    {
+        return match ($effect->getType()) {
+            'action_points' => $this->signed($effect->getValue()) . ' ОД',
+            'resistance_penetration' => $effect->getValue() . ' ' . $this->plural(
+                $effect->getValue(),
+                'пробитие',
+                'пробития',
+                'пробития',
+            ),
+            'check_advantage' => $effect->getValue() . ' ' . $this->plural(
+                $effect->getValue(),
+                'преимущество',
+                'преимущества',
+                'преимуществ',
+            ),
+            'state_permanence' => 'состояние постоянно',
+            default => '',
+        };
+    }
+
+    /**
+     * Знак числа.
+     *
+     * @param int $value Число.
+     *
+     * @return string Текст.
+     */
+    private function signed(int $value): string
+    {
+        return $value >= 0 ? '+' . $value : (string) $value;
     }
 
     /**

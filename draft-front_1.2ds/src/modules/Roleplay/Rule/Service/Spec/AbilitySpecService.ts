@@ -8,6 +8,7 @@ import type { Grant } from '@/modules/Roleplay/Rule/Dto/Ability/Grant';
 import type { ActionComponent } from '@/modules/Roleplay/Rule/Dto/Ability/ActionComponent';
 import type { SpellDamage } from '@/modules/Roleplay/Rule/Dto/Ability/SpellDamage';
 import type { SpellUpgrade } from '@/modules/Roleplay/Rule/Dto/Ability/SpellUpgrade';
+import type { SpellCastEffect } from '@/modules/Roleplay/Rule/Dto/Ability/SpellCastEffect';
 import type { StrikeUpgrade } from '@/modules/Roleplay/Rule/Dto/Ability/StrikeUpgrade';
 import type { StrikeUpgradeMode } from '@/modules/Roleplay/Rule/Dto/Ability/StrikeUpgradeMode';
 import type { StrikeManeuver } from '@/modules/Roleplay/Rule/Dto/Ability/StrikeManeuver';
@@ -21,6 +22,7 @@ import type { HitResolution } from '@/modules/Roleplay/Rule/Dto/Ability/HitResol
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import type { ResourceRef } from '@/modules/Roleplay/Rule/Dto/Ability/ResourceRef';
 import { GROUP_DOMAIN_KEYWORD_CODES } from '@/modules/Roleplay/Rule/Constant/Ability/GROUP_DOMAIN_KEYWORD_CODES';
+import { spellUpgradeNormalizer } from '@/modules/Roleplay/Rule/Service/Spec/SpellUpgradeNormalizer';
 
 export class AbilitySpecService {
   constructor(
@@ -538,7 +540,10 @@ export class AbilitySpecService {
   }
 
   createEmptySpellUpgrade(): SpellUpgrade {
-    return { action_point_delta: 1 };
+    return {
+      activation: 'cast',
+      effects: [{ type: 'action_points', value: 1 }],
+    };
   }
 
   setSpellUpgrade(spec: AbilitySpecDraft, upgrade: SpellUpgrade | null): AbilitySpecDraft {
@@ -549,17 +554,44 @@ export class AbilitySpecService {
       return next;
     }
 
-    return { ...spec, spell_upgrade: upgrade };
+    return { ...spec, spell_upgrade: this.packageSpellUpgrade(spec, upgrade, {}) };
   }
 
   patchSpellUpgrade(spec: AbilitySpecDraft, patch: Partial<SpellUpgrade>): AbilitySpecDraft {
     const current = spec.spell_upgrade ?? this.createEmptySpellUpgrade();
-    const next: SpellUpgrade = { ...current, ...patch };
-    if (!next.check_advantage) {
-      delete next.check_advantage;
-    }
 
-    return { ...spec, spell_upgrade: next };
+    return { ...spec, spell_upgrade: this.packageSpellUpgrade(spec, current, patch) };
+  }
+
+  /** Меняет один эффект, сохраняя остальные. */
+  setSpellUpgradeEffect(
+    spec: AbilitySpecDraft,
+    type: SpellCastEffect['type'],
+    effect: SpellCastEffect | null,
+  ): AbilitySpecDraft {
+    const current = spellUpgradeNormalizer.normalize(
+      spec.spell_upgrade ?? this.createEmptySpellUpgrade(),
+      spec.parent_ability_code ?? null,
+    );
+    const effects = current.effects.filter((entry) => entry.type !== type);
+
+    return this.patchSpellUpgrade(spec, { effects: effect ? [...effects, effect] : effects });
+  }
+
+  private packageSpellUpgrade(
+    spec: AbilitySpecDraft,
+    upgrade: SpellUpgrade,
+    patch: Partial<SpellUpgrade>,
+  ): SpellUpgrade {
+    const current = spellUpgradeNormalizer.normalize(upgrade, spec.parent_ability_code ?? null);
+    const next = { ...current, ...patch, scope: { ...current.scope, ...(patch.scope ?? {}) } };
+
+    return {
+      activation: next.activation,
+      effects: next.effects,
+      scope: next.scope,
+      ...(next.steps ? { steps: next.steps } : {}),
+    };
   }
 
   createEmptyStrikeUpgrade(): StrikeUpgrade {

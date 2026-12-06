@@ -23,7 +23,8 @@ final class GameSpellTouchBody
      *     usedPower: array{source: array<string, mixed>, value: array{base: int, size: int}},
      *     spellTarget: array{type: string, id: int}|null,
      *     chargeSpellId: string|null,
-     *     recordSourceKey: string|null
+     *     recordSourceKey: string|null,
+     *     instrumentInventoryId: int|null
      * }|null Блок или null.
      *
      * @throws ActionException INVALID_PARAMS.
@@ -39,7 +40,7 @@ final class GameSpellTouchBody
         }
 
         $allowed = ['spellCode', 'pathCode', 'parameters', 'usedPower'];
-        foreach (['spellTarget', 'upgrades', 'chargeSpellId', 'recordSourceKey'] as $key) {
+        foreach (['spellTarget', 'upgrades', 'chargeSpellId', 'recordSourceKey', 'instrumentInventoryId'] as $key) {
             if (array_key_exists($key, $raw)) {
                 $allowed[] = $key;
             }
@@ -58,7 +59,30 @@ final class GameSpellTouchBody
             'upgrades' => (new GameSpellCastUpgradeBody())->parse($raw['upgrades'] ?? null),
             'chargeSpellId' => $this->chargeSpellId($raw['chargeSpellId'] ?? null),
             'recordSourceKey' => $this->recordSourceKey($raw['recordSourceKey'] ?? null),
+            'instrumentInventoryId' => $this->instrumentInventoryId($raw['instrumentInventoryId'] ?? null),
         ];
+    }
+
+    /**
+     * Положительный id строки инструмента.
+     *
+     * @param mixed $raw Значение.
+     *
+     * @return int|null Id или null.
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function instrumentInventoryId(mixed $raw): ?int
+    {
+        if ($raw === null) {
+            return null;
+        }
+
+        if (!is_int($raw) || $raw < 1) {
+            throw $this->invalid();
+        }
+
+        return $raw;
     }
 
     /**

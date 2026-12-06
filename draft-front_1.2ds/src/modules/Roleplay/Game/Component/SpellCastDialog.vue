@@ -73,6 +73,10 @@ import SpellChainHopDialog from '@/modules/Roleplay/Game/Component/SpellChainHop
 import SpellArcaneBurstDialog from '@/modules/Roleplay/Game/Component/SpellArcaneBurstDialog.vue';
 import SpellBurstTargetPicker from '@/modules/Roleplay/Game/Component/SpellBurstTargetPicker.vue';
 import { spellCastUpgradeService } from '@/modules/Roleplay/Game/Service/Instance/spellCastUpgradeService';
+import {
+  spellCastInstrumentService,
+  type SpellCastInstrumentOption,
+} from '@/modules/Roleplay/Game/Service/SpellCastInstrumentService';
 import { spellDeviationService } from '@/modules/Roleplay/Game/Service/Instance/spellDeviationService';
 import { toBurstTargetRequest } from '@/modules/Roleplay/Game/Utils/spellBurstTargets';
 import { electrochargeService } from '@/modules/Roleplay/Game/Service/Instance/electrochargeService';
@@ -147,6 +151,7 @@ const spellTargetFilter = ref<SpellTargetKind | null>(null);
 const sourceKey = ref('');
 const pathCode = ref('');
 const appliedUpgradeCodes = ref<string[]>([]);
+const selectedInstrumentId = ref<number | null>(null);
 const appliedUpgradeValues = ref<Record<string, number>>({});
 const appliedUpgradeSources = ref<Record<string, string>>({});
 const activeSpells = ref<ActiveSpell[]>([]);
@@ -599,6 +604,7 @@ const actionPointCost = computed(() =>
     casterAbilities: casterVersion.value?.abilities ?? [],
     pathCode: pathCode.value || null,
     appliedUpgradeCodes: appliedUpgradeCodes.value,
+    instrumentActionPoints: instrumentActionPoints.value,
     chargeSpendCost: chargeSpendCost.value,
   }),
 );
@@ -650,6 +656,30 @@ const upgradeOptions = computed(() => {
 const selectedUpgradeOptions = computed(() =>
   spellCastUpgradeService.selectedOf(upgradeOptions.value, appliedUpgradeCodes.value),
 );
+function hasUpgradeEffect(option: { upgrade: { effects: { type: string }[] } }, type: string): boolean {
+  return option.upgrade.effects.some((effect) => effect.type === type);
+}
+
+const instrumentOptions = computed<SpellCastInstrumentOption[]>(() =>
+  spellCastInstrumentService.list(casterVersion.value, props.rules, keywords.value),
+);
+const selectedInstrument = computed(() =>
+  spellCastInstrumentService.selected(instrumentOptions.value, selectedInstrumentId.value),
+);
+const instrumentAdvantageModifiers = computed(() =>
+  spellCastInstrumentService.advantageModifiers(selectedInstrument.value),
+);
+const instrumentActionPoints = computed(() => spellCastInstrumentService.actionPointDelta(selectedInstrument.value));
+const instrumentPenetration = computed(() =>
+  spellCastInstrumentService.resistancePenetration(selectedInstrument.value),
+);
+const instrumentItems = computed(() => [
+  { title: 'Без инструмента', value: null },
+  ...instrumentOptions.value.map((option) => ({
+    title: `${option.name} — ${spellCastInstrumentService.label(option)}`,
+    value: option.inventoryId,
+  })),
+]);
 const rangeSelected = computed(() => spellCastUpgradeService.hasRange(selectedUpgradeOptions.value));
 const requiredPowerDelta = computed(() =>
   spellCastUpgradeService.requiredPowerDelta(selectedUpgradeOptions.value, appliedUpgradeValues.value),
@@ -669,8 +699,10 @@ const rangeOutOfLimit = computed(() => rangeLimit.value !== null && castDistance
 const distanceProposal = computed<DistanceValue | null>(() =>
   castDistance.value === null ? null : { type: 'ipari', value: { type: 'literal', value: castDistance.value } },
 );
-const resistancePenetration = computed(() =>
-  spellCastUpgradeService.resistancePenetration(selectedUpgradeOptions.value, appliedUpgradeValues.value),
+const resistancePenetration = computed(
+  () =>
+    spellCastUpgradeService.resistancePenetration(selectedUpgradeOptions.value, appliedUpgradeValues.value) +
+    instrumentPenetration.value,
 );
 const casterAp = computed(() => {
   if (!overview.value) {
@@ -708,7 +740,7 @@ const borrowMaxValues = computed<Record<string, number>>(() => {
   const max: Record<string, number> = {};
   const costPerStep = borrowPowerUnits.value * borrowTurns.value;
   for (const option of upgradeOptions.value) {
-    if (!option.upgrade.resource_spend) continue;
+    if (!hasUpgradeEffect(option, 'resource_spend')) continue;
     const key = appliedUpgradeSources.value[option.ruleCode] ?? borrowSources.value[0]?.key ?? '';
     const source = borrowSources.value.find((row) => row.key === key);
     max[option.ruleCode] = source && costPerStep > 0 ? Math.floor(source.mana / costPerStep) : 0;
@@ -725,7 +757,7 @@ const availableControlDelta = computed(() =>
 const borrowManaCost = computed(() =>
   selectedUpgradeOptions.value.reduce(
     (sum, option) =>
-      option.upgrade.resource_spend
+      hasUpgradeEffect(option, 'resource_spend')
         ? sum +
           spellCastUpgradeService.borrowCost(
             usedPower.value,
@@ -744,7 +776,7 @@ const upgradeHints = computed<Record<string, string>>(() => {
     const steps = Math.max(0, Math.floor(appliedUpgradeValues.value[option.ruleCode] ?? 1));
     const effect = spellCastUpgradeService.effectLabel(option, steps);
     let hint = effect;
-    if (option.upgrade.resource_spend) {
+    if (hasUpgradeEffect(option, 'resource_spend')) {
       const sourceKey = appliedUpgradeSources.value[option.ruleCode] ?? borrowSources.value[0]?.key ?? '';
       const source = borrowSources.value.find((row) => row.key === sourceKey);
       const cost = spellCastUpgradeService.borrowCost(usedPower.value, steps, actionPointCost.value, turnApMax.value);
@@ -1069,6 +1101,9 @@ async function loadCastContext(open: boolean): Promise<void> {
   if (generation !== loadGeneration) return;
   appliedUpgradeCodes.value = [];
   appliedUpgradeValues.value = {};
+  selectedInstrumentId.value = resolvedCasterKey.value
+    ? spellCastInstrumentService.defaultId(resolvedCasterKey.value, instrumentOptions.value)
+    : null;
   await nextTick();
   if (generation !== loadGeneration) return;
   const sustain = chargeSustain.value;
@@ -1149,6 +1184,29 @@ watch(spellCode, () => {
   }
 });
 
+watch(instrumentOptions, (options) => {
+  const casterKey = resolvedCasterKey.value;
+  if (!casterKey) {
+    selectedInstrumentId.value = null;
+
+    return;
+  }
+  if (
+    selectedInstrumentId.value !== null &&
+    options.some((option) => option.inventoryId === selectedInstrumentId.value)
+  ) {
+    return;
+  }
+  selectedInstrumentId.value = spellCastInstrumentService.defaultId(casterKey, options);
+});
+
+watch(resolvedCasterKey, () => {
+  const casterKey = resolvedCasterKey.value;
+  selectedInstrumentId.value = casterKey
+    ? spellCastInstrumentService.defaultId(casterKey, instrumentOptions.value)
+    : null;
+});
+
 watch(sourceKey, () => {
   if (usedPower.value && casterMaxPower.value) {
     usedPower.value = spellCastDifficultyService.clampToAtMost(usedPower.value, casterMaxPower.value);
@@ -1160,7 +1218,7 @@ watch(upgradeOptions, (options) => {
   const nextSources: Record<string, string> = {};
   const fallback = borrowSources.value[0]?.key ?? '';
   for (const option of options) {
-    if (!option.upgrade.resource_spend) continue;
+    if (!hasUpgradeEffect(option, 'resource_spend')) continue;
     if (!appliedUpgradeCodes.value.includes(option.ruleCode)) continue;
     nextSources[option.ruleCode] = appliedUpgradeSources.value[option.ruleCode] || fallback;
   }
@@ -1473,7 +1531,8 @@ async function runCast(): Promise<void> {
       pathCode: pathCode.value || null,
       appliedUpgradeCodes: appliedUpgradeCodes.value,
       appliedUpgradeValues: appliedUpgradeValues.value,
-      extraCheckAdvantages,
+      extraCheckAdvantages: [...extraCheckAdvantages, ...instrumentAdvantageModifiers.value],
+      instrumentActionPoints: instrumentActionPoints.value,
       chargeSpendCost: chargeSpendCost.value,
     };
     const executionCost = spellCastExecutionService.actionPointCost(executionInput);
@@ -1613,6 +1672,7 @@ async function runPhpCast(): Promise<void> {
     ),
     ...(chargeSustain.value ? { chargeSpellId: chargeSustain.value.id } : {}),
     ...(selectedRecordSourceKey.value ? { recordSourceKey: selectedRecordSourceKey.value } : {}),
+    ...(selectedInstrumentId.value !== null ? { instrumentInventoryId: selectedInstrumentId.value } : {}),
   };
   const result = await getGameApi().castSpell(request);
   rememberSheet(result.caster);
@@ -1624,6 +1684,9 @@ async function runPhpCast(): Promise<void> {
     emit('update:open', false);
 
     return;
+  }
+  if (resolvedCasterKey.value && result.phase !== 'abort') {
+    spellCastInstrumentService.remember(resolvedCasterKey.value, selectedInstrumentId.value);
   }
   if (result.phase === 'check' && result.castId && (result.saturation || result.deviation?.burst)) {
     phpSaturationSteps.value = 0;
@@ -1705,8 +1768,12 @@ async function runPhpTouchCast(caster: CombatEntityKey): Promise<void> {
     ),
     ...(chargeSustain.value ? { chargeSpellId: chargeSustain.value.id } : {}),
     ...(selectedRecordSourceKey.value ? { recordSourceKey: selectedRecordSourceKey.value } : {}),
+    ...(selectedInstrumentId.value !== null ? { instrumentInventoryId: selectedInstrumentId.value } : {}),
   };
 
+  if (resolvedCasterKey.value) {
+    spellCastInstrumentService.remember(resolvedCasterKey.value, selectedInstrumentId.value);
+  }
   emit('touch-cast', { attack, spellCast });
   emit('update:open', false);
 }
@@ -2689,6 +2756,20 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
                 </v-chip>
               </div>
             </SpellCastUpgradeList>
+            <div v-if="instrumentOptions.length" class="d-flex ga-2 mb-3 align-center">
+              <v-select
+                v-model="selectedInstrumentId"
+                :items="instrumentItems"
+                label="Магический инструмент"
+                density="compact"
+                hide-details
+                clearable
+                class="flex-grow-1"
+              />
+              <div v-if="selectedInstrument" class="text-caption text-medium-emphasis">
+                {{ spellCastInstrumentService.label(selectedInstrument) }}
+              </div>
+            </div>
             <div v-if="showCastOptions" class="d-flex ga-2 mb-3">
               <v-select
                 v-model="sourceKey"

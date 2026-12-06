@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Rule\Spec;
 
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\CharacteristicModifyGrant;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellCastEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\CharacteristicNode;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalFormula;
 use Mifrial\Roleplay\Rule\Dto\Spec\Formula\DimensionalNode;
@@ -30,10 +31,11 @@ final class ItemModifierOperationItems
      * @param ItemSpec $item Исходный предмет.
      * @param array<string, array{factor: float, delta: int, size: int}> $collapsed Итоги.
      * @param array<int, array<string, mixed>> $actions Прибавки урона.
+     * @param array<int, SpellCastEffect> $effects Эффекты инструмента.
      *
      * @return ItemSpec Копия.
      */
-    public static function write(ItemSpec $item, array $collapsed, array $actions): ItemSpec
+    public static function write(ItemSpec $item, array $collapsed, array $actions, array $effects = []): ItemSpec
     {
         return new ItemSpec(
             $item->getCategory(),
@@ -56,6 +58,7 @@ final class ItemModifierOperationItems
             $item->getStorage(),
             $item->isInventoryVisible(),
             $item->getManaCapacity(),
+            [...$item->getSpellEffects(), ...$effects],
         );
     }
 
@@ -74,8 +77,7 @@ final class ItemModifierOperationItems
         ?ArmorBlock $armor,
         ?BlockProfile $block,
         ?int $manaCapacity = null,
-    ): ItemSpec
-    {
+    ): ItemSpec {
         return new ItemSpec(
             $item->getCategory(),
             $item->getCostGm(),
@@ -97,6 +99,7 @@ final class ItemModifierOperationItems
             $item->getStorage(),
             $item->isInventoryVisible(),
             $manaCapacity ?? $item->getManaCapacity(),
+            $item->getSpellEffects(),
         );
     }
 

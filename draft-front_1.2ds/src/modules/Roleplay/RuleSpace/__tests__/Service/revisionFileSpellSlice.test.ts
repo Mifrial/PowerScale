@@ -71,8 +71,10 @@ describe('revisionFile spell slice (M4/M5)', () => {
     expect(spec.type).toBe('skill');
     if (spec.type === 'group') return;
     expect(spec.parent_ability_code).toBe('lightning-strike');
-    expect(spec.spell_upgrade?.action_point_delta).toBe(1);
-    expect(spec.spell_upgrade?.chain?.same_target).toBe('via_other');
+    expect(spec.spell_upgrade?.effects).toEqual([
+      { type: 'action_points', value: 1 },
+      expect.objectContaining({ type: 'chain', same_target: 'via_other' }),
+    ]);
 
     const generator = materialized.find((rule) => rule.code === 'lightning-generator')?.spec as AbilitySpec;
     expect(generator.type).toBe('spell');

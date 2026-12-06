@@ -34,7 +34,7 @@ final class CharacterRaceAbilityCodes
             return [];
         }
 
-        return $this->collectCodes($slice, $race->getCode(), $race->getType(), []);
+        return array_values(array_unique($this->collectCodes($slice, $race->getCode(), $race->getType(), [])));
     }
 
     /**
@@ -63,7 +63,7 @@ final class CharacterRaceAbilityCodes
             }
         }
 
-        return $codes;
+        return array_values(array_unique($codes));
     }
 
     /**

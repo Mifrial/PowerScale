@@ -26,6 +26,11 @@ export { stateSpecQueryService } from '@/modules/Roleplay/Rule/Service/Instance/
 export { stateTickGraphService } from '@/modules/Roleplay/Rule/Service/Instance/stateTickGraphService';
 export { raceSpecService } from '@/modules/Roleplay/Rule/Service/Instance/raceSpecService';
 export {
+  spellUpgradeNormalizer,
+  SpellUpgradeNormalizer,
+} from '@/modules/Roleplay/Rule/Service/Spec/SpellUpgradeNormalizer';
+export type { NormalizedSpellUpgrade } from '@/modules/Roleplay/Rule/Service/Spec/SpellUpgradeNormalizer';
+export {
   bodyPlanService,
   BodyPlanService,
   DEFAULT_BODY_PLAN,

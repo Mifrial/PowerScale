@@ -8,6 +8,7 @@ use Mifrial\Roleplay\Character\Dto\CharacterAbilityChoice;
 use Mifrial\Roleplay\Character\Dto\CharacterChoices;
 use Mifrial\Roleplay\Character\Dto\CharacterProblem;
 use Mifrial\Roleplay\Character\Dto\CharacterProblemList;
+use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 
 /**
  * Жёсткая проверка требований новых покупок при сохранении.
@@ -20,11 +21,16 @@ final class CharacterRequirementGate
      * @param CharacterChoices $choices Выборы.
      * @param array<string, mixed> $sheet Посчитанный лист.
      * @param array<int, array{code: string, level: int, domainCode: string}> $previous Купленные экземпляры до изменения.
+     * @param CharacterRuleSlice|null $slice Срез для подписи карточки.
      *
      * @return array<int, CharacterProblem> Отказы.
      */
-    public function problems(CharacterChoices $choices, array $sheet, array $previous): array
-    {
+    public function problems(
+        CharacterChoices $choices,
+        array $sheet,
+        array $previous,
+        ?CharacterRuleSlice $slice = null,
+    ): array {
         $effective = $this->levelsOf($sheet);
         $problems = new CharacterProblemList();
         foreach ($choices->getAbilities() as $index => $ability) {
@@ -41,7 +47,7 @@ final class CharacterRequirementGate
             if ($effective[$code] < $level) {
                 $problems->add(
                     'CHARACTER_REQUIREMENT',
-                    'Ability requirements are not met',
+                    'Ability requirements are not met: ' . $this->label($slice, $code),
                     'requirement',
                     'abilities.' . $index,
                 );
@@ -49,6 +55,21 @@ final class CharacterRequirementGate
         }
 
         return $problems->all();
+    }
+
+    /**
+     * Подпись карточки для сообщения об отказе.
+     *
+     * @param CharacterRuleSlice|null $slice Срез.
+     * @param string $code Код.
+     *
+     * @return string Название или код.
+     */
+    private function label(?CharacterRuleSlice $slice, string $code): string
+    {
+        $name = $slice?->findLive($code)?->getName();
+
+        return is_string($name) && $name !== '' ? $name : $code;
     }
 
     /**

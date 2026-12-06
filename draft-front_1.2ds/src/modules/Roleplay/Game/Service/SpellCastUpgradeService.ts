@@ -3,10 +3,14 @@ import type { GamePhpSpellCastUpgrade } from '@/modules/Roleplay/Game/Dto/GamePh
 import type { SpellCastUpgradeOption } from '@/modules/Roleplay/Game/Dto/Spell/SpellCastUpgradeOption';
 import type { AdvantageModifier } from '@/modules/Roleplay/Rule/Dto/AdvantageModifier';
 import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpec';
+import type { SpellCastEffect } from '@/modules/Roleplay/Rule/Dto/Ability/SpellCastEffect';
 import type { SpellUpgrade } from '@/modules/Roleplay/Rule/Dto/Ability/SpellUpgrade';
+import type { SpellUpgradeScope } from '@/modules/Roleplay/Rule/Dto/Ability/SpellUpgradeScope';
 import type { Keyword } from '@/modules/Roleplay/Keyword/Dto/Keyword';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import { magicStudyUnlockService } from '@/modules/Roleplay/Character/init';
+import type { NormalizedSpellUpgrade } from '@/modules/Roleplay/Rule/init';
+import { spellUpgradeNormalizer } from '@/modules/Roleplay/Rule/init';
 
 /** Какие `spell_upgrade` можно отметить на этот каст. */
 export class SpellCastUpgradeService {
@@ -29,34 +33,29 @@ export class SpellCastUpgradeService {
       if (!rule || !spec) {
         continue;
       }
+      if (spec.upgrade.activation !== 'cast') {
+        continue;
+      }
       if (!this.matches(spec, ability, pathCode, spellCode, rules)) {
         continue;
       }
-      if (!this.matchesKeywords(spec, spellCode, rules, keywords)) {
+      if (!this.matchesKeywords(spec.upgrade, spellCode, rules, keywords)) {
         continue;
       }
-      if (spec.spell_upgrade.range && !this.isTouchSpell(spellCode, rules)) {
+      if (this.effectOf(spec.upgrade, 'range') && !this.isTouchSpell(spellCode, rules)) {
         continue;
       }
-      if (spec.spell_upgrade.resistance_penetration_per_step && !this.spellUsesMagicResistance(spellCode, rules)) {
+      if (this.effectOf(spec.upgrade, 'resistance_penetration') && !this.spellUsesMagicResistance(spellCode, rules)) {
         continue;
       }
-      if (
-        !spec.spell_upgrade.action_point_delta &&
-        !spec.spell_upgrade.check_advantage &&
-        !spec.spell_upgrade.resistance_penetration_per_step &&
-        !spec.spell_upgrade.range &&
-        !spec.spell_upgrade.state_permanence &&
-        !spec.spell_upgrade.chain &&
-        !spec.spell_upgrade.resource_spend
-      ) {
+      if (spec.upgrade.effects.length === 0) {
         continue;
       }
       if (seen.has(rule.code)) {
         continue;
       }
       seen.add(rule.code);
-      options.push({ ruleCode: rule.code, name: rule.name, upgrade: spec.spell_upgrade });
+      options.push({ ruleCode: rule.code, name: rule.name, upgrade: spec.upgrade });
     }
 
     return options;
@@ -79,26 +78,16 @@ export class SpellCastUpgradeService {
       const rule = rules.find((entry) => entry.code === code);
       const spec = this.upgradeSpec(rule);
       if (!rule || !spec) continue;
-      const parent = spec.parent_ability_code;
-      if (parent && parent !== spellCode && spec.spell_upgrade.any_spell !== true) continue;
-      if (!this.matchesKeywords(spec, spellCode, rules, keywords)) continue;
-      if (spec.spell_upgrade.range && !this.isTouchSpell(spellCode, rules)) continue;
-      if (spec.spell_upgrade.resistance_penetration_per_step && !this.spellUsesMagicResistance(spellCode, rules)) {
+      if (spec.upgrade.activation !== 'cast') continue;
+      if (!this.matchesSpellScope(spec.upgrade.scope, spec.parent, spellCode)) continue;
+      if (!this.matchesKeywords(spec.upgrade, spellCode, rules, keywords)) continue;
+      if (this.effectOf(spec.upgrade, 'range') && !this.isTouchSpell(spellCode, rules)) continue;
+      if (this.effectOf(spec.upgrade, 'resistance_penetration') && !this.spellUsesMagicResistance(spellCode, rules)) {
         continue;
       }
-      if (
-        !spec.spell_upgrade.action_point_delta &&
-        !spec.spell_upgrade.check_advantage &&
-        !spec.spell_upgrade.resistance_penetration_per_step &&
-        !spec.spell_upgrade.range &&
-        !spec.spell_upgrade.state_permanence &&
-        !spec.spell_upgrade.chain &&
-        !spec.spell_upgrade.resource_spend
-      ) {
-        continue;
-      }
+      if (spec.upgrade.effects.length === 0) continue;
       seen.add(code);
-      options.push({ ruleCode: rule.code, name: rule.name, upgrade: spec.spell_upgrade });
+      options.push({ ruleCode: rule.code, name: rule.name, upgrade: spec.upgrade });
     }
 
     return options;
@@ -127,9 +116,9 @@ export class SpellCastUpgradeService {
     );
   }
 
-  /** Runtime исполняет скалярные примитивы и цепь; заряды пока не умеет. */
+  /** Runtime не выбирает пассивные пакеты; активные пакеты исполняются целиком. */
   isRuntimeSupported(option: SpellCastUpgradeOption): boolean {
-    return !option.upgrade.charge_cap;
+    return option.upgrade.activation === 'cast' && !this.effectOf(option.upgrade, 'charge_cap');
   }
 
   /** Запрос улучшений: value уходит только для улучшения с шагами, sourceKey — для заёма. */
@@ -139,14 +128,14 @@ export class SpellCastUpgradeService {
     sources: Readonly<Record<string, string>> = {},
   ): GamePhpSpellCastUpgrade[] {
     return selected.map((option) => {
-      if (option.upgrade.resource_spend) {
+      if (this.effectOf(option.upgrade, 'resource_spend')) {
         return {
           code: option.ruleCode,
           sourceKey: sources[option.ruleCode] ?? '',
           value: this.parameterValue(option, values),
         };
       }
-      if (!option.upgrade.resistance_penetration_per_step && !option.upgrade.range) {
+      if (!spellUpgradeNormalizer.hasPerStep(option.upgrade)) {
         return { code: option.ruleCode };
       }
 
@@ -169,29 +158,32 @@ export class SpellCastUpgradeService {
   /** Что улучшение даёт выбранное число шагов: для заёма — сдвиг мощи и контроля. */
   effectLabel(option: SpellCastUpgradeOption, parameterValue = 0): string {
     const bits: string[] = [];
-    const spend = option.upgrade.resource_spend;
-    if (spend) {
+    const spend = this.effectOf(option.upgrade, 'resource_spend');
+    if (spend && spend.type === 'resource_spend') {
       const power = parameterValue * spend.power_per_spend;
       const control = parameterValue * spend.control_per_spend;
       if (power !== 0) bits.push(`+${power} к используемой мощи`);
       if (control !== 0) bits.push(`${control} к доступному контролю`);
     }
-    if (option.upgrade.action_point_delta) {
-      bits.push(`${option.upgrade.action_point_delta > 0 ? '+' : ''}${option.upgrade.action_point_delta} ОД`);
+    const actionPoints = this.sumEffect(option.upgrade, 'action_points');
+    if (actionPoints) {
+      bits.push(`${actionPoints > 0 ? '+' : ''}${actionPoints} ОД`);
     }
-    if (option.upgrade.check_advantage) {
-      bits.push(`${option.upgrade.check_advantage > 0 ? '+' : ''}${option.upgrade.check_advantage} к проверке`);
+    const advantage = this.sumEffect(option.upgrade, 'check_advantage');
+    if (advantage) {
+      bits.push(`${advantage > 0 ? '+' : ''}${advantage} к проверке`);
     }
-    if (option.upgrade.chain) {
+    if (this.effectOf(option.upgrade, 'chain')) {
       bits.push('цепь');
     }
-    if (option.upgrade.resistance_penetration_per_step) {
-      bits.push(`пробитие ${parameterValue}`);
+    const penetration = this.resistancePenetration([option], { [option.ruleCode]: parameterValue });
+    if (penetration) {
+      bits.push(`пробитие ${penetration}`);
     }
-    if (option.upgrade.range) {
+    if (this.effectOf(option.upgrade, 'range')) {
       bits.push(`дальность ${parameterValue} ипари`);
     }
-    if (option.upgrade.state_permanence) {
+    if (this.effectOf(option.upgrade, 'state_permanence')) {
       bits.push('состояние остаётся');
     }
 
@@ -200,25 +192,26 @@ export class SpellCastUpgradeService {
 
   chipLabel(option: SpellCastUpgradeOption, parameterValue = 0): string {
     const bits: string[] = [];
-    if (option.upgrade.action_point_delta) {
-      bits.push(`+${option.upgrade.action_point_delta} ОД`);
+    const actionPoints = this.sumEffect(option.upgrade, 'action_points');
+    if (actionPoints) {
+      bits.push(`+${actionPoints} ОД`);
     }
-    if (option.upgrade.check_advantage) {
+    if (this.sumEffect(option.upgrade, 'check_advantage')) {
       bits.push('преимущество');
     }
-    if (option.upgrade.chain) {
+    if (this.effectOf(option.upgrade, 'chain')) {
       bits.push('цепь');
     }
-    if (option.upgrade.resistance_penetration_per_step) {
+    if (spellUpgradeNormalizer.hasPerStep(option.upgrade)) {
       bits.push(`х = ${parameterValue}`);
     }
-    if (option.upgrade.range) {
+    if (this.effectOf(option.upgrade, 'range')) {
       bits.push(`дальность ${parameterValue} ипари`);
     }
-    if (option.upgrade.resource_spend) {
+    if (this.effectOf(option.upgrade, 'resource_spend')) {
       bits.push(`заём × ${parameterValue}`);
     }
-    if (option.upgrade.state_permanence) {
+    if (this.effectOf(option.upgrade, 'state_permanence')) {
       bits.push('постоянно');
     }
     if (bits.length === 0) {
@@ -229,49 +222,60 @@ export class SpellCastUpgradeService {
   }
 
   actionPointDelta(selected: SpellCastUpgradeOption[]): number {
-    return selected.reduce((sum, option) => sum + option.upgrade.action_point_delta, 0);
+    return selected.reduce((sum, option) => sum + this.sumEffect(option.upgrade, 'action_points'), 0);
   }
 
   advantageModifiers(selected: SpellCastUpgradeOption[]): AdvantageModifier[] {
-    return selected
-      .filter((option) => option.upgrade.check_advantage)
-      .map((option) => ({
-        source_code: option.upgrade.check_advantage_source ?? option.ruleCode,
-        source_label: option.name,
-        delta: option.upgrade.check_advantage ?? 0,
-      }));
-  }
-
-  requiredPowerDelta(selected: SpellCastUpgradeOption[], values: Readonly<Record<string, number>>): number {
-    return selected.reduce(
-      (sum, option) =>
-        sum +
-        (option.upgrade.resistance_penetration_per_step ? this.parameterValue(option, values) : 0) +
-        this.rangePowerDelta(option, values),
-      0,
+    return selected.flatMap((option) =>
+      option.upgrade.effects
+        .filter(
+          (effect): effect is Extract<SpellCastEffect, { type: 'check_advantage' }> =>
+            effect.type === 'check_advantage',
+        )
+        .filter((effect) => effect.value !== 0)
+        .map((effect) => ({
+          source_code: effect.source ?? option.ruleCode,
+          source_label: option.name,
+          delta: effect.value,
+        })),
     );
   }
 
+  requiredPowerDelta(selected: SpellCastUpgradeOption[], values: Readonly<Record<string, number>>): number {
+    return selected.reduce((sum, option) => {
+      const steps = option.upgrade.steps?.required_power_per_step ?? 0;
+      const stepValue = spellUpgradeNormalizer.hasPerStep(option.upgrade) ? this.parameterValue(option, values) : 0;
+
+      return sum + stepValue * steps + this.rangePowerDelta(option, values);
+    }, 0);
+  }
+
   requiredControlDelta(selected: SpellCastUpgradeOption[]): number {
-    return selected.reduce((sum, option) => sum + (option.upgrade.range?.control_base ?? 0), 0);
+    return selected.reduce((sum, option) => {
+      const range = this.effectOf(option.upgrade, 'range');
+
+      return sum + (range?.type === 'range' ? range.control_base : 0);
+    }, 0);
   }
 
   /** Сдвиг используемой мощи от заёма: `power_per_spend × x`. */
   usedPowerDelta(selected: SpellCastUpgradeOption[], values: Readonly<Record<string, number>>): number {
-    return selected.reduce(
-      (sum, option) =>
-        sum + this.parameterValue(option, values) * (option.upgrade.resource_spend?.power_per_spend ?? 0),
-      0,
-    );
+    return selected.reduce((sum, option) => {
+      const spend = this.effectOf(option.upgrade, 'resource_spend');
+
+      return sum + this.parameterValue(option, values) * (spend?.type === 'resource_spend' ? spend.power_per_spend : 0);
+    }, 0);
   }
 
   /** Сдвиг доступного контроля от заёма: `control_per_spend × x` (обычно отрицательный). */
   availableControlDelta(selected: SpellCastUpgradeOption[], values: Readonly<Record<string, number>>): number {
-    return selected.reduce(
-      (sum, option) =>
-        sum + this.parameterValue(option, values) * (option.upgrade.resource_spend?.control_per_spend ?? 0),
-      0,
-    );
+    return selected.reduce((sum, option) => {
+      const spend = this.effectOf(option.upgrade, 'resource_spend');
+
+      return (
+        sum + this.parameterValue(option, values) * (spend?.type === 'resource_spend' ? spend.control_per_spend : 0)
+      );
+    }, 0);
   }
 
   /** Цена заёма: мощь до заёма × `x` × ходы. */
@@ -290,14 +294,14 @@ export class SpellCastUpgradeService {
 
   /** Дальность заменяет касание: каст становится целевым. */
   hasRange(selected: SpellCastUpgradeOption[]): boolean {
-    return selected.some((option) => option.upgrade.range !== undefined);
+    return selected.some((option) => this.effectOf(option.upgrade, 'range') !== undefined);
   }
 
   /** Предел дальности выбранного улучшения: максимальное N среди дальних. */
   rangeLimit(selected: SpellCastUpgradeOption[], values: Readonly<Record<string, number>>): number | null {
     let limit: number | null = null;
     for (const option of selected) {
-      if (!option.upgrade.range) continue;
+      if (!this.effectOf(option.upgrade, 'range')) continue;
       const value = this.parameterValue(option, values);
       limit = limit === null ? value : Math.max(limit, value);
     }
@@ -306,16 +310,23 @@ export class SpellCastUpgradeService {
   }
 
   resistancePenetration(selected: SpellCastUpgradeOption[], values: Readonly<Record<string, number>>): number {
-    return selected.reduce(
-      (sum, option) =>
-        sum + this.parameterValue(option, values) * (option.upgrade.resistance_penetration_per_step ?? 0),
-      0,
-    );
+    return selected.reduce((sum, option) => {
+      return (
+        sum +
+        option.upgrade.effects.reduce((total, effect) => {
+          if (effect.type !== 'resistance_penetration') {
+            return total;
+          }
+
+          return total + (effect.per_step === true ? this.parameterValue(option, values) * effect.value : effect.value);
+        }, 0)
+      );
+    }, 0);
   }
 
   private rangePowerDelta(option: SpellCastUpgradeOption, values: Readonly<Record<string, number>>): number {
-    const range = option.upgrade.range;
-    if (!range) {
+    const range = this.effectOf(option.upgrade, 'range');
+    if (!range || range.type !== 'range') {
       return 0;
     }
 
@@ -323,12 +334,21 @@ export class SpellCastUpgradeService {
   }
 
   private parameterValue(option: SpellCastUpgradeOption, values: Readonly<Record<string, number>>): number {
-    if (!option.upgrade.resistance_penetration_per_step && !option.upgrade.range && !option.upgrade.resource_spend) {
+    if (!spellUpgradeNormalizer.hasPerStep(option.upgrade)) {
       return 0;
     }
 
-    return Math.max(0, Math.floor(values[option.ruleCode] ?? 1));
+    return Math.max(1, Math.floor(values[option.ruleCode] ?? 1));
   }
+
+  private effectOf(upgrade: NormalizedSpellUpgrade, type: SpellCastEffect['type']): SpellCastEffect | undefined {
+    return spellUpgradeNormalizer.effectOf(upgrade, type);
+  }
+
+  private sumEffect(upgrade: NormalizedSpellUpgrade, type: 'action_points' | 'check_advantage'): number {
+    return upgrade.effects.reduce((sum, effect) => (effect.type === type ? sum + effect.value : sum), 0);
+  }
+
   /** Дальность заменяет касание, поэтому нужен касательный способ доставки. */
   private isTouchSpell(spellCode: string, rules: Rule[]): boolean {
     const rule = rules.find((entry) => entry.code === spellCode && entry.type === 'ability');
@@ -342,12 +362,12 @@ export class SpellCastUpgradeService {
 
   /** Улучшение применимо только к заклинанию со всеми его признаками. */
   private matchesKeywords(
-    spec: { spell_upgrade: SpellUpgrade },
+    upgrade: NormalizedSpellUpgrade,
     spellCode: string,
     rules: Rule[],
     keywords?: Keyword[],
   ): boolean {
-    const required = spec.spell_upgrade.keyword_codes ?? [];
+    const required = upgrade.scope.keywords;
     if (required.length === 0 || !keywords || keywords.length === 0) {
       return true;
     }
@@ -384,43 +404,45 @@ export class SpellCastUpgradeService {
     return damageSpec?.modifies_spell_difficulty === true;
   }
 
-  /** Привязка улучшения: конкретное заклинание либо экземпляр домена. */
+  /** Привязка улучшения: конкретное заклинание, родитель или любой заклинание без проверки родителя. */
   private matches(
-    spec: { parent_ability_code: string | null; spell_upgrade: SpellUpgrade },
+    spec: { parent: string | null; upgrade: NormalizedSpellUpgrade },
     ability: CharacterAbility,
     pathCode: string | null,
     spellCode: string,
     rules: Rule[],
   ): boolean {
-    if (spec.spell_upgrade.any_spell === true) {
-      return true;
-    }
-
-    const parent = spec.parent_ability_code;
-    if (parent) {
-      if (parent !== spellCode) {
-        return false;
-      }
-
-      return this.upgradeOnPath(spec, ability, pathCode, rules);
-    }
-
-    if (!pathCode || !ability.domainCode) {
+    if (!this.matchesSpellScope(spec.upgrade.scope, spec.parent, spellCode)) {
       return false;
     }
 
-    return this.upgradeOnPath(spec, ability, pathCode, rules);
+    return this.upgradeOnPath(spec.upgrade.scope, ability, pathCode, rules, spec.parent);
+  }
+
+  private matchesSpellScope(scope: NormalizedSpellUpgrade['scope'], parent: string | null, spellCode: string): boolean {
+    if (scope.spell === 'code') {
+      return scope.code === spellCode;
+    }
+    if (scope.spell === 'parent') {
+      return parent !== null && parent === spellCode;
+    }
+
+    return true;
   }
 
   /** Улучшение пути применимо к домену экземпляра или включённому пути. */
   private upgradeOnPath(
-    spec: { spell_upgrade: SpellUpgrade },
+    scope: SpellUpgradeScope,
     ability: CharacterAbility,
     pathCode: string | null,
     rules: Rule[],
+    parent: string | null,
   ): boolean {
-    if (spec.spell_upgrade.any_path === true || !ability.domainCode) {
+    if (scope.path === 'any') {
       return true;
+    }
+    if (!ability.domainCode) {
+      return parent !== null;
     }
     if (!pathCode) {
       return false;
@@ -430,8 +452,8 @@ export class SpellCastUpgradeService {
   }
 
   private upgradeSpec(rule: Rule | undefined): {
-    parent_ability_code: string | null;
-    spell_upgrade: SpellUpgrade;
+    parent: string | null;
+    upgrade: NormalizedSpellUpgrade;
   } | null {
     if (!rule || rule.type !== 'ability' || !rule.spec || typeof rule.spec !== 'object') {
       return null;
@@ -440,10 +462,11 @@ export class SpellCastUpgradeService {
       return null;
     }
     const parent = 'parent_ability_code' in rule.spec ? rule.spec.parent_ability_code : null;
+    const normalizedParent = parent ?? null;
 
     return {
-      parent_ability_code: parent ?? null,
-      spell_upgrade: rule.spec.spell_upgrade,
+      parent: normalizedParent,
+      upgrade: spellUpgradeNormalizer.normalize(rule.spec.spell_upgrade as SpellUpgrade, normalizedParent),
     };
   }
 }

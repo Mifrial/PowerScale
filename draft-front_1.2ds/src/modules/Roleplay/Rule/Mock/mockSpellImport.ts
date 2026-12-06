@@ -333,9 +333,10 @@ const spellImportRules: Rule[] = [
       multiple: true,
       domain_ref: 'magic-path',
       spell_upgrade: {
-        action_point_delta: 0,
-        any_path: true,
-        resistance_penetration_per_step: 2,
+        activation: 'cast',
+        effects: [{ type: 'resistance_penetration', value: 2, per_step: true }],
+        scope: { spell: 'any', path: 'any' },
+        steps: { required_power_per_step: 1 },
       },
     },
     catalogSection: 'abilities-acquired-magic-paths-arcanist-skills',
@@ -514,7 +515,14 @@ const spellImportRules: Rule[] = [
       parent_ability_code: null,
       multiple: true,
       domain_ref: 'magic-path',
-      spell_upgrade: { action_point_delta: 1, check_advantage: 1 },
+      spell_upgrade: {
+        activation: 'cast',
+        effects: [
+          { type: 'action_points', value: 1 },
+          { type: 'check_advantage', value: 1 },
+        ],
+        scope: { spell: 'any', path: 'own' },
+      },
     },
     catalogSection: 'abilities-acquired-magic-common',
     keywordIds: [SKILL_KEYWORD, MAGIC_KEYWORD],
@@ -713,13 +721,18 @@ const spellImportRules: Rule[] = [
       parent_ability_code: 'lightning-strike',
       multiple: true,
       spell_upgrade: {
-        action_point_delta: 1,
-        chain: {
-          damage_size_per_hop: 1,
-          min: dim(3, -1),
-          retarget: 'from_last_hit',
-          same_target: 'via_other',
-        },
+        activation: 'cast',
+        effects: [
+          { type: 'action_points', value: 1 },
+          {
+            type: 'chain',
+            damage_size_per_hop: 1,
+            min: dim(3, -1),
+            retarget: 'from_last_hit',
+            same_target: 'via_other',
+          },
+        ],
+        scope: { spell: 'parent', path: 'own' },
       },
     },
     catalogSection: 'abilities-acquired-magic-spells-electromancy',
@@ -740,15 +753,19 @@ const spellImportRules: Rule[] = [
       parent_ability_code: 'lightning-generator',
       multiple: true,
       spell_upgrade: {
-        action_point_delta: 0,
-        charge_cap: {
-          base: 2,
-          experience_keyword_code: 'electromancy',
-          steps: [
-            { min_experience: 20, cap: 3 },
-            { min_experience: 40, per_experience: 10 },
-          ],
-        },
+        activation: 'passive',
+        effects: [
+          {
+            type: 'charge_cap',
+            base: 2,
+            experience_keyword_code: 'electromancy',
+            steps: [
+              { min_experience: 20, cap: 3 },
+              { min_experience: 40, per_experience: 10 },
+            ],
+          },
+        ],
+        scope: { spell: 'parent', path: 'any' },
       },
     },
     catalogSection: 'abilities-acquired-magic-spells-electromancy',

@@ -58,7 +58,7 @@ final class ItemModifierOperationWhen
     {
         $op = $operation->getOp();
         $type = $op->getType();
-        if ($type === 'min_action_cost' || $type === 'min_resource_cost') {
+        if ($type === 'min_action_cost' || $type === 'min_resource_cost' || $type === 'spell_effect') {
             return [];
         }
 

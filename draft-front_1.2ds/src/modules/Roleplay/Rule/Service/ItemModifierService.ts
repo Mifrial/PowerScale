@@ -455,7 +455,7 @@ export class ItemModifierService {
   }
 
   private componentScopes(operation: ItemModifierOperation): ItemModifierApplyScope[] {
-    if (operation.type === 'weight') return ['all'];
+    if (operation.type === 'weight' || operation.type === 'spell_effect') return ['all'];
     const codes = [...(operation.when?.keyword_all ?? []), ...(operation.when?.keyword_any ?? [])];
     const scopes: ItemModifierApplyScope[] = [];
     if (codes.includes('weapon')) scopes.push('weapon');
@@ -563,6 +563,10 @@ export class ItemModifierService {
         return;
       case 'magic_conductor':
         spec.magic_conductor = Math.max(spec.magic_conductor ?? 0, op.value);
+
+        return;
+      case 'spell_effect':
+        spec.spell_effects = [...(spec.spell_effects ?? []), op.effect];
 
         return;
       case 'advantage':

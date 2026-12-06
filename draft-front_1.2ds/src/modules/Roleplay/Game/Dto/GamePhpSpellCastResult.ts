@@ -58,6 +58,7 @@ export interface GamePhpSpellCastResult {
     roll: Record<string, unknown> | null;
     castOk?: boolean;
     upgrades?: GamePhpSpellCastAppliedUpgrade[];
+    instrument?: { inventoryId: number; code: string; name: string } | null;
     usedPower?: DimensionalNumberValue;
     usedPowerAtStart?: DimensionalNumberValue;
   };

@@ -36,6 +36,8 @@ final class CharacterRequirementFacts
 
     private readonly CharacterAbilityGrantReader $grants;
 
+    private readonly CharacterRaceAbilityCodes $raceAbilityCodes;
+
     private readonly CharacterStudyPaths $paths;
 
     private readonly CharacterKeywordExperience $experience;
@@ -49,7 +51,8 @@ final class CharacterRequirementFacts
     {
         $this->assembler = new CharacterChoiceAssembler();
         $this->arithmetic = new CharacterResourceArithmetic();
-        $this->grants = new CharacterAbilityGrantReader(new CharacterDonorGrants(), new CharacterRaceAbilityCodes());
+        $this->raceAbilityCodes = new CharacterRaceAbilityCodes();
+        $this->grants = new CharacterAbilityGrantReader(new CharacterDonorGrants(), $this->raceAbilityCodes);
         $this->paths = new CharacterStudyPaths();
         $this->experience = new CharacterKeywordExperience();
     }
@@ -77,7 +80,11 @@ final class CharacterRequirementFacts
         array $stateCodes = [],
     ): RequirementValues {
         return new RequirementValues(
-            new RequirementNumbers($levels, $characteristics, $resourceLimits),
+            new RequirementNumbers(
+                $this->withRaceAutomatic($slice, $choices, $levels),
+                $characteristics,
+                $resourceLimits,
+            ),
             $this->traits($slice, $choices, $characteristics),
             new RequirementUnmodelled(
                 $speed,
@@ -115,6 +122,27 @@ final class CharacterRequirementFacts
             $speed,
             $this->stateCodes($sheet),
         );
+    }
+
+    /**
+     * Автоматические расовые способности считаются взятыми на 1 уровне.
+     *
+     * Бесплатные trait-черты (пасть, когти, рога) не пишутся в choices и sheet,
+     * поэтому has_ability-требования улучшений иначе не видят базу.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param CharacterChoices $choices Выборы.
+     * @param array<string, int> $levels Уровни.
+     *
+     * @return array<string, int> Уровни с расовыми автоматическими кодами.
+     */
+    private function withRaceAutomatic(CharacterRuleSlice $slice, CharacterChoices $choices, array $levels): array
+    {
+        foreach ($this->raceAbilityCodes->getAutomaticCodes($slice, $choices->getRaceCode()) as $code) {
+            $levels[$code] = max($levels[$code] ?? 0, 1);
+        }
+
+        return $levels;
     }
 
     /**

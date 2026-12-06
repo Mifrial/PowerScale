@@ -77,7 +77,30 @@ final class GameSpellCastBody
             'upgrades' => (new GameSpellCastUpgradeBody())->parse($input->upgrades),
             'chargeSpellId' => $chargeSpellId,
             'recordSourceKey' => $this->recordSourceKey($input->recordSourceKey),
+            'instrumentInventoryId' => $this->inventoryId($input->instrumentInventoryId),
         ];
+    }
+
+    /**
+     * Положительный id строки инвентаря или null.
+     *
+     * @param int|null $value Значение.
+     *
+     * @return int|null Id или null.
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function inventoryId(?int $value): ?int
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if ($value < 1) {
+            throw $this->invalid();
+        }
+
+        return $value;
     }
 
     /**

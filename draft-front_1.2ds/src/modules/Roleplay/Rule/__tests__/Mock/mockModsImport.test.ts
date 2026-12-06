@@ -18,7 +18,7 @@ describe('mockModsImport (R29)', () => {
     const codes = mockModsImport.map((rule) => rule.code);
     expect(new Set(ids).size).toBe(ids.length);
     expect(new Set(codes).size).toBe(codes.length);
-    expect(mockModsImport.length).toBe(38);
+    expect(mockModsImport.length).toBe(40);
     for (const rule of mockModsImport) {
       expect(rule.type).toBe('item_modifier');
       expect(ruleCatalog.some((entry) => entry.id === rule.id)).toBe(true);

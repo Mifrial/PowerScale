@@ -92,7 +92,13 @@ final class GameRunActionSpellBody
             if (!is_string($recordSourceKey) || preg_match('/^inventory:([1-9]\d*)$/', $recordSourceKey, $matches) !== 1) {
                 throw $this->invalid();
             }
+
             $recordSourceKey = 'inventory:' . (int) $matches[1];
+        }
+
+        $instrumentInventoryId = $context['instrumentInventoryId'] ?? null;
+        if ($instrumentInventoryId !== null && (!is_int($instrumentInventoryId) || $instrumentInventoryId < 1)) {
+            throw $this->invalid();
         }
 
         return [
@@ -108,6 +114,7 @@ final class GameRunActionSpellBody
             'upgrades' => (new GameSpellCastUpgradeBody())->parse($context['upgrades'] ?? null),
             'chargeSpellId' => $chargeSpellId,
             'recordSourceKey' => $recordSourceKey,
+            'instrumentInventoryId' => $instrumentInventoryId,
         ];
     }
 
@@ -213,6 +220,7 @@ final class GameRunActionSpellBody
                 'upgrades',
                 'chargeSpellId',
                 'recordSourceKey',
+                'instrumentInventoryId',
             ] as $key
         ) {
             if (array_key_exists($key, $context)) {

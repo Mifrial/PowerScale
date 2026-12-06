@@ -331,7 +331,9 @@ final class CharacterPathStudyTest extends TestCase
         ], [], [], [], true);
         $sheet = ['abilityLevels' => ['mage' => 0], 'characteristics' => []];
 
-        self::assertSame(['CHARACTER_REQUIREMENT'], $this->codes($gate->problems($choices, $sheet, [])));
+        $problems = $gate->problems($choices, $sheet, []);
+        self::assertSame(['CHARACTER_REQUIREMENT'], $this->codes($problems));
+        self::assertStringContainsString('mage', $problems[0]->getMessage());
         self::assertSame([], $gate->problems($choices, $sheet, [['code' => 'mage', 'level' => 1, 'domainCode' => '']]));
     }
 

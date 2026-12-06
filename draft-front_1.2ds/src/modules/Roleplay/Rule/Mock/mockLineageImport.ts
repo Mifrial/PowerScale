@@ -1,53 +1,10 @@
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 
-/** Полный каталог эффектов родословной — доступ расовых обёрток. */
-const LINEAGE_CODES = [
-  'lineage-resistance',
-  'lineage-defense',
-  'lineage-dexterity',
-  'lineage-perception',
-  'lineage-strength',
-  'lineage-endurance',
-  'lineage-magic',
-];
-
 /**
- * Обёртка расовой ступени Дарграна Блюта: доступ к каталогу и правка `x/n/t`.
- * Ступень задаётся только формой грантов, без проверок кода карточки.
- */
-const lineageRaceWrapper = (id: number, code: string, name: string, description: string, x: number): Rule => ({
-  id,
-  code,
-  type: 'ability',
-  name,
-  description,
-  spaceId: 1,
-  spec: {
-    type: 'trait',
-    zones: {},
-    requirements: [],
-    grants: [
-      {
-        level: 1,
-        grants: [
-          { type: 'lineage_access', codes: [...LINEAGE_CODES], permanent: true },
-          { type: 'lineage_modify', x, n: 2, t: 6000, permanent: true },
-        ],
-      },
-    ],
-    parent_ability_code: null,
-  },
-  catalogSection: 'abilities-innate-individual',
-  keywordIds: [31, 11],
-  mechanics: [],
-  createdAt: 1796592000,
-});
-
-/**
- * G3/G7 «Даргран Блют»: состояние-каталог, откат, активирующая способность
- * и три расовые обёртки-ступени (швач/дархат/аргхат).
+ * «Даргран Блют»: состояние-каталог, откат и активирующая способность.
  * Каталог эффектов живёт в `lineage.effects_by_code`; выбор кодов приходит
  * параметром `codes`, схема — тип `code` с `max_choices`.
+ * Потолок `x` задаётся ссылкой расы на `dragon-blood`, а не отдельной обёрткой.
  */
 export const mockLineageImport: Rule[] = [
   {
@@ -156,25 +113,4 @@ export const mockLineageImport: Rule[] = [
     mechanics: [],
     createdAt: 1796169600,
   },
-  lineageRaceWrapper(
-    1221,
-    'dragon-blood-shvach',
-    'Даргран Блют: швач',
-    'Ступень швача: доступны все эффекты родословной, выбирается один, длительность 2 хода, откат 6000 ходов.',
-    1,
-  ),
-  lineageRaceWrapper(
-    1222,
-    'dragon-blood-darhat',
-    'Даргран Блют: дархат',
-    'Ступень дархата: доступны все эффекты родословной, выбирается один, длительность 2 хода, откат 6000 ходов.',
-    1,
-  ),
-  lineageRaceWrapper(
-    1223,
-    'dragon-blood-arghat',
-    'Даргран Блют: аргхат',
-    'Ступень аргхата: доступны все эффекты родословной, выбираются два, длительность 2 хода, откат 6000 ходов.',
-    2,
-  ),
 ];

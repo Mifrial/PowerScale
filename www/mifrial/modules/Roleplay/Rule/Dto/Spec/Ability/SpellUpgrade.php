@@ -5,161 +5,75 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Rule\Dto\Spec\Ability;
 
 /**
- * Модификатор сотворения.
+ * Пакет улучшения каста: активация, эффекты, область и шаги.
  */
 final class SpellUpgrade
 {
     /**
-     * Создаёт модификатор.
+     * Создаёт пакет.
      *
-     * @param int $actionPointDelta Дельта ОД.
-     * @param SpellChargeCap|null $chargeCap Потолок зарядов.
-     * @param int|null $checkAdvantage Помеха сотворения.
-     * @param bool $anyPath Любой путь.
-     * @param int|null $resistancePenetrationPerStep Пробитие на шаг.
-     * @param SpellChain|null $chain Цепь.
-     * @param array<int, string> $keywordCodes Признаки, которые обязано иметь заклинание.
-     * @param string|null $checkAdvantageSource Источник преимущества; одинаковый — одно преимущество.
-     * @param SpellUpgradeRange|null $range Замена касания дальностью.
-     * @param bool $statePermanence Состояние остаётся после срока заклинания.
-     * @param bool $anySpell Улучшение подходит к любому заклинанию.
-     * @param SpellUpgradeResourceSpend|null $resourceSpend Заём ресурса предмета.
+     * @param string $activation Cast или passive.
+     * @param array<int, SpellCastEffect> $effects Эффекты.
+     * @param SpellUpgradeScope|null $scope Область применимости.
+     * @param SpellUpgradeSteps|null $steps Шаги.
      *
      * @return void
      */
     public function __construct(
-        private readonly int $actionPointDelta,
-        private readonly ?SpellChargeCap $chargeCap,
-        private readonly ?int $checkAdvantage,
-        private readonly bool $anyPath,
-        private readonly ?int $resistancePenetrationPerStep,
-        private readonly ?SpellChain $chain,
-        private readonly array $keywordCodes = [],
-        private readonly ?string $checkAdvantageSource = null,
-        private readonly ?SpellUpgradeRange $range = null,
-        private readonly bool $statePermanence = false,
-        private readonly bool $anySpell = false,
-        private readonly ?SpellUpgradeResourceSpend $resourceSpend = null,
+        private readonly string $activation,
+        private readonly array $effects,
+        private readonly ?SpellUpgradeScope $scope = null,
+        private readonly ?SpellUpgradeSteps $steps = null,
     ) {
     }
 
     /**
-     * Дельта ОД.
+     * Активация.
      *
-     * @return int Число.
+     * @return string cast или passive.
      */
-    public function getActionPointDelta(): int
+    public function getActivation(): string
     {
-        return $this->actionPointDelta;
+        return $this->activation;
     }
 
     /**
-     * Потолок зарядов.
+     * Эффекты.
      *
-     * @return SpellChargeCap|null Потолок или null.
+     * @return array<int, SpellCastEffect> Список.
      */
-    public function getChargeCap(): ?SpellChargeCap
+    public function getEffects(): array
     {
-        return $this->chargeCap;
+        return $this->effects;
     }
 
     /**
-     * Помеха сотворения.
+     * Область применимости.
      *
-     * @return int|null Число или null.
+     * @return SpellUpgradeScope|null Область или null.
      */
-    public function getCheckAdvantage(): ?int
+    public function getScope(): ?SpellUpgradeScope
     {
-        return $this->checkAdvantage;
+        return $this->scope;
     }
 
     /**
-     * Любой путь.
+     * Шаги.
      *
-     * @return bool true, если any_path.
+     * @return SpellUpgradeSteps|null Шаги или null.
      */
-    public function isAnyPath(): bool
+    public function getSteps(): ?SpellUpgradeSteps
     {
-        return $this->anyPath;
+        return $this->steps;
     }
 
     /**
-     * Пробитие на шаг.
+     * Пакет пассивный и не выбирается в касте.
      *
-     * @return int|null Число или null.
+     * @return bool true, если activation = passive.
      */
-    public function getResistancePenetrationPerStep(): ?int
+    public function isPassive(): bool
     {
-        return $this->resistancePenetrationPerStep;
-    }
-
-    /**
-     * Цепь.
-     *
-     * @return SpellChain|null Цепь или null.
-     */
-    public function getChain(): ?SpellChain
-    {
-        return $this->chain;
-    }
-
-    /**
-     * Признаки заклинания.
-     *
-     * @return array<int, string> Коды.
-     */
-    public function getKeywordCodes(): array
-    {
-        return $this->keywordCodes;
-    }
-
-    /**
-     * Источник преимущества.
-     *
-     * @return string|null Код или null.
-     */
-    public function getCheckAdvantageSource(): ?string
-    {
-        return $this->checkAdvantageSource;
-    }
-
-    /**
-     * Дальность вместо касания.
-     *
-     * @return SpellUpgradeRange|null Форма или null.
-     */
-    public function getRange(): ?SpellUpgradeRange
-    {
-        return $this->range;
-    }
-
-    /**
-     * Состояние остаётся после срока.
-     *
-     * @return bool true, если состояние постоянное.
-     */
-    public function isStatePermanence(): bool
-    {
-        return $this->statePermanence;
-    }
-
-    /**
-     * Улучшение подходит к любому заклинанию.
-     *
-     * @return bool true, если any_spell.
-     */
-    public function isAnySpell(): bool
-    {
-        return $this->anySpell;
-    }
-
-    /**
-     * Заём ресурса предмета.
-     *
-     * @return SpellUpgradeResourceSpend|null Форма или null.
-     */
-    public function getResourceSpend(): ?SpellUpgradeResourceSpend
-    {
-        return $this->resourceSpend;
+        return $this->activation === 'passive';
     }
 }

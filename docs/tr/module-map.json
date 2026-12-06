@@ -2804,6 +2804,30 @@
             ],
             "plans": [
                 {
+                    "path": "docs/tr/game-battleground-plan-04-turn-focus.md",
+                    "title": "План: автофокус текущего участника при входе и перезагрузке",
+                    "kind": "plan",
+                    "state": "ПЛАН",
+                    "date": "2026-12-06",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-battleground-plan-05-strike-distance.md",
+                    "title": "План: дистанция удара по сцене",
+                    "kind": "plan",
+                    "state": "ПЛАН",
+                    "date": "2026-12-06",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-battleground-plan-06-strike-distance-across-boards.md",
+                    "title": "План: дистанция удара между полями и этажами — обязательный срез",
+                    "kind": "plan",
+                    "state": "ПЛАН",
+                    "date": "2026-12-06",
+                    "hasStatus": true
+                },
+                {
                     "path": "docs/tr/game-battleground-plan-01-freeform.md",
                     "title": "План: `freeform`-срез battleground",
                     "kind": "plan",
@@ -2816,7 +2840,7 @@
                     "title": "План: рост, полосы высоты и платформы",
                     "kind": "plan",
                     "state": "В РАБОТЕ",
-                    "date": "2026-12-03",
+                    "date": "2026-12-04",
                     "hasStatus": true
                 },
                 {
@@ -3590,7 +3614,7 @@
                     "title": "Карты: связанные карты и окрестности Аустана",
                     "kind": "plan",
                     "state": "В РАБОТЕ",
-                    "date": "2026-12-02",
+                    "date": "2026-12-04",
                     "hasStatus": true
                 },
                 {
@@ -3917,6 +3941,14 @@
                     "kind": "plan",
                     "state": "В РАБОТЕ",
                     "date": "2026-11-17",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/spell-real-plan-24-effects-and-instruments.md",
+                    "title": "План M24 — эффекты заклинаний и магические инструменты",
+                    "kind": "plan",
+                    "state": "В РАБОТЕ",
+                    "date": "2026-12-06",
                     "hasStatus": true
                 },
                 {
@@ -4662,6 +4694,14 @@
                 "Roleplay/Game"
             ],
             "plans": [
+                {
+                    "path": "docs/tr/scene-plan-11-play-performance.md",
+                    "title": "План: разбор и решение нагрузки браузера в режиме `play`",
+                    "kind": "plan",
+                    "state": "ПЛАН",
+                    "date": "2026-12-06",
+                    "hasStatus": true
+                },
                 {
                     "path": "docs/tr/scene-renderer.md",
                     "title": "Рендерер локаций сцен",

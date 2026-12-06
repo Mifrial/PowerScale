@@ -47,6 +47,7 @@ import type { SpellValue } from '@/modules/Roleplay/Rule/Dto/Ability/SpellValue'
 import type { HitResolution } from '@/modules/Roleplay/Rule/Dto/Ability/HitResolution';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import { FormulaValidationService } from '@/modules/Roleplay/Rule/Service/FormulaValidationService';
+import { spellUpgradeNormalizer } from '@/modules/Roleplay/Rule/Service/Spec/SpellUpgradeNormalizer';
 
 export class RuleValidationService {
   constructor(
@@ -79,6 +80,7 @@ export class RuleValidationService {
       ...this.validateSpeciesStructure(effective),
       ...this.validateBodyPlanStructure(effective),
       ...this.validateItemModifierStructure(effective),
+      ...this.validateItemSpellEffects(effective),
       ...this.validateWeaponDodgeBenefit(effective),
       ...this.validateCheckStructure(effective),
       ...this.validateStateStructure(effective),
@@ -1212,6 +1214,57 @@ export class RuleValidationService {
           });
         }
       }
+    }
+
+    return errors;
+  }
+
+  /** Проверка эффектов магического инструмента у предмета и операции модификатора. */
+  validateItemSpellEffects(rules: Rule[]): { ruleCode: string; ruleName: string; message: string }[] {
+    const errors: { ruleCode: string; ruleName: string; message: string }[] = [];
+    for (const rule of rules) {
+      if (rule.type === 'item') {
+        const spec = rule.spec as ItemSpec | undefined;
+        for (const effect of spec?.spell_effects ?? []) {
+          errors.push(...this.instrumentEffectErrors(rule, effect));
+        }
+      }
+      if (rule.type === 'item_modifier') {
+        const spec = rule.spec as ItemModifierSpec | undefined;
+        for (const operation of spec?.operations ?? []) {
+          if (operation.type === 'spell_effect') {
+            errors.push(...this.instrumentEffectErrors(rule, operation.effect));
+          }
+        }
+      }
+    }
+
+    return errors;
+  }
+
+  private instrumentEffectErrors(
+    rule: Rule,
+    effect: NonNullable<ItemSpec['spell_effects']>[number],
+  ): { ruleCode: string; ruleName: string; message: string }[] {
+    const errors: { ruleCode: string; ruleName: string; message: string }[] = [];
+    const push = (message: string) => errors.push({ ruleCode: rule.code, ruleName: rule.name, message });
+    if (!['action_points', 'check_advantage', 'resistance_penetration', 'state_permanence'].includes(effect.type)) {
+      push('инструмент поддерживает только ОД, преимущество, фиксированное пробитие и постоянство');
+
+      return errors;
+    }
+    if (effect.type === 'action_points' && !Number.isInteger(effect.value)) {
+      push('эффект ОД инструмента должен быть целым');
+    }
+    if (effect.type === 'check_advantage') {
+      if (!Number.isInteger(effect.value)) push('преимущество инструмента должно быть целым');
+      if (effect.source !== undefined && !effect.source.trim()) push('источник преимущества не может быть пустым');
+    }
+    if (effect.type === 'resistance_penetration') {
+      if (!Number.isInteger(effect.value) || effect.value <= 0) {
+        push('пробитие инструмента должно быть целым числом больше нуля');
+      }
+      if (effect.per_step === true) push('инструмент не поддерживает пошаговое пробитие');
     }
 
     return errors;
@@ -2532,16 +2585,24 @@ export class RuleValidationService {
   private validateSpellUpgrade(rule: Rule, spec: AbilitySpec, rules: Rule[]): AbilityStructureError[] {
     if (spec.type === 'group' || !spec.spell_upgrade) return [];
     const errors: AbilityStructureError[] = [];
-    if (!spec.parent_ability_code && spec.multiple !== true && spec.spell_upgrade.any_spell !== true) {
+    const upgrade = spellUpgradeNormalizer.normalize(spec.spell_upgrade, spec.parent_ability_code ?? null);
+    const scope = upgrade.scope;
+
+    if (scope.spell === 'parent' && !spec.parent_ability_code) {
       errors.push({
         ruleName: rule.name,
         ruleCode: rule.code,
-        message: 'модификатор каста задаётся только у улучшения с родителем или у множественного навыка',
+        message: 'родительское улучшение требует родителя-заклинание',
       });
-
-      return errors;
     }
-    if (spec.parent_ability_code && spec.spell_upgrade.any_spell !== true) {
+    if (scope.spell === 'code' && !scope.code) {
+      errors.push({
+        ruleName: rule.name,
+        ruleCode: rule.code,
+        message: 'улучшение конкретного заклинания требует код заклинания',
+      });
+    }
+    if (spec.parent_ability_code && scope.spell !== 'any' && scope.spell !== 'code') {
       const parent = rules.find((entry) => entry.code === spec.parent_ability_code && entry.type === 'ability');
       const parentSpec = parent?.spec as AbilitySpec | undefined;
       if (!parentSpec || parentSpec.type !== 'spell') {
@@ -2552,91 +2613,189 @@ export class RuleValidationService {
         });
       }
     }
-    if (!Number.isInteger(spec.spell_upgrade.action_point_delta)) {
+    if (upgrade.effects.length === 0) {
       errors.push({
         ruleName: rule.name,
         ruleCode: rule.code,
-        message: 'дельта ОД улучшения должна быть целой',
+        message: 'улучшение каста требует хотя бы один эффект',
       });
+
+      return errors;
     }
-    if (spec.spell_upgrade.check_advantage !== undefined && !Number.isInteger(spec.spell_upgrade.check_advantage)) {
-      errors.push({
-        ruleName: rule.name,
-        ruleCode: rule.code,
-        message: 'преимущество сотворения должно быть целым',
-      });
-    }
-    if (
-      spec.spell_upgrade.resistance_penetration_per_step !== undefined &&
-      (!Number.isInteger(spec.spell_upgrade.resistance_penetration_per_step) ||
-        spec.spell_upgrade.resistance_penetration_per_step <= 0)
-    ) {
-      errors.push({
-        ruleName: rule.name,
-        ruleCode: rule.code,
-        message: 'пробивание сопротивления за шаг должно быть целым числом больше нуля',
-      });
-    }
-    const resourceSpend = spec.spell_upgrade.resource_spend;
-    if (resourceSpend) {
-      if (resourceSpend.resource_kind !== 'item_mana') {
+    if (upgrade.activation === 'passive') {
+      const only = upgrade.effects[0];
+      if (upgrade.effects.length !== 1 || only.type !== 'charge_cap') {
         errors.push({
           ruleName: rule.name,
           ruleCode: rule.code,
-          message: 'заём поддерживает только ману предмета',
+          message: 'пассивный пакет содержит только потолок зарядов',
         });
       }
-      if (!Number.isInteger(resourceSpend.power_per_spend) || resourceSpend.power_per_spend < 1) {
+    } else if (upgrade.effects.some((effect) => effect.type === 'charge_cap')) {
+      errors.push({
+        ruleName: rule.name,
+        ruleCode: rule.code,
+        message: 'потолок зарядов допустим только в пассивном пакете',
+      });
+    }
+
+    if (upgrade.steps) {
+      if (upgrade.steps.max != null && (!Number.isInteger(upgrade.steps.max) || upgrade.steps.max < 1)) {
         errors.push({
           ruleName: rule.name,
           ruleCode: rule.code,
-          message: 'заём требует целую прибавку мощи ≥ 1',
+          message: 'предел шагов улучшения должен быть целым числом больше нуля',
         });
       }
-      if (!Number.isInteger(resourceSpend.control_per_spend) || resourceSpend.control_per_spend > 0) {
+      const requiredPower = upgrade.steps.required_power_per_step ?? 0;
+      if (!Number.isInteger(requiredPower) || requiredPower < 0) {
         errors.push({
           ruleName: rule.name,
           ruleCode: rule.code,
-          message: 'заём требует целый штраф контроля ≤ 0',
+          message: 'Требуемая мощь за шаг должна быть целой и неотрицательной',
         });
       }
-      if (spec.spell_upgrade.resistance_penetration_per_step !== undefined || spec.spell_upgrade.range !== undefined) {
+    }
+
+    errors.push(...this.validateSpellCastEffects(rule, upgrade));
+
+    return errors;
+  }
+
+  private validateSpellCastEffects(
+    rule: Rule,
+    upgrade: ReturnType<typeof spellUpgradeNormalizer.normalize>,
+  ): AbilityStructureError[] {
+    const errors: AbilityStructureError[] = [];
+    const unique = new Set<string>();
+    for (const effect of upgrade.effects) {
+      if (
+        ['range', 'resource_spend', 'chain', 'charge_cap', 'state_permanence'].includes(effect.type) &&
+        unique.has(effect.type)
+      ) {
         errors.push({
           ruleName: rule.name,
           ruleCode: rule.code,
-          message: 'заём не сочетается с пробитием или дальностью',
+          message: `эффект ${effect.type} не повторяется в пакете`,
         });
       }
-    }
-    const chain = spec.spell_upgrade.chain;
-    if (!chain) return errors;
-    if (!Number.isInteger(chain.damage_size_per_hop) || chain.damage_size_per_hop < 1) {
-      errors.push({
-        ruleName: rule.name,
-        ruleCode: rule.code,
-        message: 'цепь требует снижение урона на целый размер ≥ 1',
-      });
-    }
-    if (!Number.isInteger(chain.min.base) || !Number.isInteger(chain.min.size)) {
-      errors.push({
-        ruleName: rule.name,
-        ruleCode: rule.code,
-        message: 'порог цепи должен быть размерным числом',
-      });
-    }
-    if (chain.retarget !== 'from_last_hit') {
-      errors.push({
-        ruleName: rule.name,
-        ruleCode: rule.code,
-        message: 'цепь считает дистанцию от последнего попадания',
-      });
-    }
-    if (chain.same_target !== 'via_other') {
-      errors.push({
-        ruleName: rule.name,
-        ruleCode: rule.code,
-        message: 'цепь бьёт ту же цель только через другую',
-      });
+      unique.add(effect.type);
+
+      if (effect.type === 'action_points' && !Number.isInteger(effect.value)) {
+        errors.push({
+          ruleName: rule.name,
+          ruleCode: rule.code,
+          message: 'дельта ОД улучшения должна быть целой',
+        });
+      }
+      if (effect.type === 'check_advantage') {
+        if (!Number.isInteger(effect.value)) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'преимущество сотворения должно быть целым',
+          });
+        }
+        if (effect.source !== undefined && !effect.source.trim()) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'источник преимущества не может быть пустым',
+          });
+        }
+      }
+      if (effect.type === 'resistance_penetration') {
+        if (!Number.isInteger(effect.value) || effect.value <= 0) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'пробивание сопротивления должно быть целым числом больше нуля',
+          });
+        }
+        if (effect.per_step === true && !upgrade.steps) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'пошаговое пробитие требует блок steps',
+          });
+        }
+      }
+      if (effect.type === 'range') {
+        if (!Number.isInteger(effect.power_per_step) || effect.power_per_step < 1) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'дальность требует целую прибавку мощи за шаг ≥ 1',
+          });
+        }
+        if (!Number.isInteger(effect.control_base) || effect.control_base < 0) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'дальность требует целую добавку контроля ≥ 0',
+          });
+        }
+      }
+      if (effect.type === 'resource_spend') {
+        if (effect.resource_kind !== 'item_mana') {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'заём поддерживает только ману предмета',
+          });
+        }
+        if (!Number.isInteger(effect.power_per_spend) || effect.power_per_spend < 1) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'заём требует целую прибавку мощи ≥ 1',
+          });
+        }
+        if (!Number.isInteger(effect.control_per_spend) || effect.control_per_spend > 0) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'заём требует целый штраф контроля ≤ 0',
+          });
+        }
+        if (upgrade.effects.some((entry) => entry.type === 'resistance_penetration' || entry.type === 'range')) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'заём не сочетается с пробитием или дальностью',
+          });
+        }
+      }
+      if (effect.type === 'chain') {
+        if (!Number.isInteger(effect.damage_size_per_hop) || effect.damage_size_per_hop < 1) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'цепь требует снижение урона на целый размер ≥ 1',
+          });
+        }
+        if (!Number.isInteger(effect.min.base) || !Number.isInteger(effect.min.size)) {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'порог цепи должен быть размерным числом',
+          });
+        }
+        if (effect.retarget !== 'from_last_hit') {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'цепь считает дистанцию от последнего попадания',
+          });
+        }
+        if (effect.same_target !== 'via_other') {
+          errors.push({
+            ruleName: rule.name,
+            ruleCode: rule.code,
+            message: 'цепь бьёт ту же цель только через другую',
+          });
+        }
+      }
     }
 
     return errors;

@@ -860,4 +860,29 @@ export const mockModsImport: Rule[] = [
       },
     ],
   ),
+  modifier(
+    66,
+    'groghaar-horns-power-upgrade',
+    'Рога Грогхаар: магическая мощь',
+    'racial',
+    { keyword_all: ['horns'], keyword_any: [], keyword_none: [] },
+    price({}),
+    [{ text: 'Магический инструмент: +4 пробития.' }],
+    [{ type: 'spell_effect', effect: { type: 'resistance_penetration', value: 4 } }],
+  ),
+  modifier(
+    67,
+    'groghaar-horns-advantage-upgrade',
+    'Рога Грогхаар: магическое превосходство',
+    'racial',
+    { keyword_all: ['horns'], keyword_any: [], keyword_none: [] },
+    price({}),
+    [{ text: 'Магический инструмент: +2 преимущества на сотворение.' }],
+    [
+      {
+        type: 'spell_effect',
+        effect: { type: 'check_advantage', value: 2, source: 'groghaar-horns' },
+      },
+    ],
+  ),
 ];

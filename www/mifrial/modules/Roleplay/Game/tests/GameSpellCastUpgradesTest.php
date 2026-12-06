@@ -9,10 +9,12 @@ use Mifrial\Roleplay\Character\Dto\CharacterAbilityChoice;
 use Mifrial\Roleplay\Character\Dto\CharacterChoices;
 use Mifrial\Roleplay\Character\Dto\CharacterResolvedRule;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
+use Mifrial\Roleplay\Game\Dto\GameSpellCastInstrument;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastUpgradeResolution;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Service\GameSpellCastUpgrades;
 use Mifrial\Roleplay\Rule\Dto\RuleVersionRecord;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellCastEffect;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -156,15 +158,21 @@ final class GameSpellCastUpgradesTest extends TestCase
      *
      * @return void
      */
-    public function testRejectsDomainlessUpgradeWithoutParent(): void
+    /**
+     * Любой путь не требует домена экземпляра.
+     *
+     * @return void
+     */
+    public function testAllowsDomainlessUpgradeWithAnyPath(): void
     {
-        $this->expectException(GameInvalidException::class);
-        $this->resolve(
+        $resolution = $this->resolve(
             [$this->upgradeRule('piercing', $this->anyPathUpgrade())],
             [$this->ability('piercing', '')],
             'arcanist',
             [['code' => 'piercing', 'value' => 1]],
         );
+
+        self::assertSame(2, $resolution->getResistancePenetration());
     }
 
     /**
@@ -613,6 +621,7 @@ final class GameSpellCastUpgradesTest extends TestCase
         array $selected,
         string $spellCode = 'lightning-strike',
         ?array $recordedCodes = null,
+        ?GameSpellCastInstrument $instrument = null,
     ): GameSpellCastUpgradeResolution {
         $slice = new CharacterRuleSlice(1, 1, 'world', $rules, []);
         $model = new CharacterChoices('Caster', null, $abilities, [], [], [], null);
@@ -629,6 +638,7 @@ final class GameSpellCastUpgradesTest extends TestCase
             $pathCode,
             $selected,
             $recordedCodes,
+            $instrument,
         );
     }
 
@@ -741,6 +751,59 @@ final class GameSpellCastUpgradesTest extends TestCase
     private function skill(array $extra): array
     {
         return array_merge(['type' => 'skill'], $extra);
+    }
+
+    /**
+     * Пакет даёт несколько эффектов одной карточкой.
+     *
+     * @return void
+     */
+    public function testPackageAppliesSeveralEffects(): void
+    {
+        $resolution = $this->resolve(
+            [
+                $this->upgradeRule('careful', $this->skill([
+                    'spell_upgrade' => [
+                        'activation' => 'cast',
+                        'effects' => [
+                            ['type' => 'action_points', 'value' => 1],
+                            ['type' => 'check_advantage', 'value' => 1],
+                        ],
+                        'scope' => ['spell' => 'any', 'path' => 'any'],
+                    ],
+                ])),
+            ],
+            [$this->ability('careful', 'arcanist')],
+            'arcanist',
+            [['code' => 'careful', 'value' => null]],
+        );
+
+        self::assertSame(1, $resolution->getActionPointDelta());
+        self::assertCount(1, $resolution->getAdvantages());
+        self::assertSame(1, $resolution->getAdvantages()[0]->getDelta());
+    }
+
+    /**
+     * Инструмент даёт фиксированные эффекты, но не попадает в applied.
+     *
+     * @return void
+     */
+    public function testInstrumentEffectsAreSeparate(): void
+    {
+        $instrument = new GameSpellCastInstrument(7, 'horns', 'Рога', [
+            new SpellCastEffect('resistance_penetration', 4),
+            new SpellCastEffect('check_advantage', 2, false, 'groghaar-horns'),
+        ]);
+        $resolution = $this->resolve([], [], 'arcanist', [], 'lightning-strike', null, $instrument);
+
+        self::assertFalse($resolution->isEmpty());
+        self::assertSame([], $resolution->getApplied());
+        self::assertNotNull($resolution->getInstrument());
+        self::assertSame(4, $resolution->getResistancePenetration());
+        self::assertSame(0, $resolution->getRequiredPowerDelta());
+        self::assertCount(1, $resolution->getAdvantages());
+        self::assertSame(2, $resolution->getAdvantages()[0]->getDelta());
+        self::assertSame('groghaar-horns', $resolution->getAdvantages()[0]->getSourceCode());
     }
 
     /**

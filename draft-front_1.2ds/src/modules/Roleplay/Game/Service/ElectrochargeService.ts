@@ -12,6 +12,7 @@ import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpe
 import type { SpellChargeSpec } from '@/modules/Roleplay/Rule/Dto/Ability/SpellChargeSpec';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import { spellCastDifficultyService } from '@/modules/Roleplay/Game/Service/Instance/spellCastDifficultyService';
+import { spellUpgradeNormalizer } from '@/modules/Roleplay/Rule/init';
 
 /** Кап, выдача, трата и фильтр каста электрозаряда без Vue. */
 export class ElectrochargeService {
@@ -180,14 +181,18 @@ export class ElectrochargeService {
       if (!rule || rule.type !== 'ability' || !rule.spec || typeof rule.spec !== 'object') {
         continue;
       }
-      if (!('spell_upgrade' in rule.spec) || !rule.spec.spell_upgrade?.charge_cap) {
+      if (!('spell_upgrade' in rule.spec) || !rule.spec.spell_upgrade) {
         continue;
       }
       if (!('parent_ability_code' in rule.spec) || rule.spec.parent_ability_code !== spellCode) {
         continue;
       }
 
-      return rule.spec.spell_upgrade.charge_cap;
+      const upgrade = spellUpgradeNormalizer.normalize(rule.spec.spell_upgrade, rule.spec.parent_ability_code ?? null);
+      const cap = upgrade.effects.find((effect) => effect.type === 'charge_cap');
+      if (cap?.type === 'charge_cap') {
+        return cap;
+      }
     }
 
     return null;

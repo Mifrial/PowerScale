@@ -10,13 +10,18 @@ use Mifrial\Roleplay\Character\Dto\CharacterResolvedRule;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Character\Service\Sheet\CharacterStudyPaths;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastAppliedUpgrade;
+use Mifrial\Roleplay\Game\Dto\GameSpellCastInstrument;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastUpgradeResolution;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Mechanic\Dto\RollAdvantage;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilitySpellSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityWithBase;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Hit\AttackHit;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellCastEffect;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellChain;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellUpgrade;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellUpgradeResourceSpend;
+use Mifrial\Roleplay\Rule\Spec\SpellCastEffects;
 
 /**
  * Разрешение улучшений каста по форме spell_upgrade.
@@ -48,6 +53,7 @@ final class GameSpellCastUpgrades
      * @param string $pathCode Путь каста.
      * @param array<int, array{code: string, value: int|null, sourceKey?: string|null}> $selected Выбранные улучшения.
      * @param array<int, string>|null $recordedCodes Коды улучшений записи источника; null — каст по изученным.
+     * @param GameSpellCastInstrument|null $instrument Выбранный инструмент.
      *
      * @return GameSpellCastUpgradeResolution Разрешение.
      *
@@ -61,6 +67,7 @@ final class GameSpellCastUpgrades
         string $pathCode,
         array $selected,
         ?array $recordedCodes = null,
+        ?GameSpellCastInstrument $instrument = null,
     ): GameSpellCastUpgradeResolution {
         $applied = [];
         $advantages = [];
@@ -75,12 +82,12 @@ final class GameSpellCastUpgrades
             $rule = $this->ruleOf($slice, $code);
             $spec = $this->specOf($rule);
             $upgrade = $this->upgradeOf($spec);
-            if (!$this->supports($upgrade)) {
-                throw new GameInvalidException('Game spell upgrade is not supported');
+            if ($upgrade->isPassive()) {
+                throw new GameInvalidException('Game spell upgrade is passive');
             }
 
-            $chain = $upgrade->getChain();
-            if ($chain !== null) {
+            $chain = $this->effectOf($upgrade->getEffects(), 'chain')?->getChain();
+            if ($chain instanceof SpellChain) {
                 $this->chain->assertSupported($chain);
             }
 
@@ -96,12 +103,21 @@ final class GameSpellCastUpgrades
                     $pathCode,
                 );
             } else {
-                $this->assertRecorded($slice, $upgrade, $recordedCodes, $code, $parent, $spellCode);
+                $this->assertRecorded(
+                    $slice,
+                    $upgrade,
+                    $recordedCodes,
+                    $code,
+                    $parent,
+                    $spellCode,
+                    $pathCode,
+                    $this->maybeInstancesOf($model, $code),
+                );
             }
 
             $value = $this->valueOf($upgrade, $row['value'] ?? null);
             $sourceKey = $row['sourceKey'] ?? null;
-            if ($upgrade->getResourceSpend() !== null) {
+            if ($this->effectOf($upgrade->getEffects(), 'resource_spend') !== null) {
                 if (!is_string($sourceKey) || $sourceKey === '') {
                     throw new GameInvalidException('Game spell borrow source is missing');
                 }
@@ -111,17 +127,24 @@ final class GameSpellCastUpgrades
 
             $applied[] = $this->appliedOf($rule, $upgrade, $value, $sourceKey);
 
-            $advantage = $upgrade->getCheckAdvantage() ?? 0;
-            if ($advantage !== 0) {
+            foreach ($upgrade->getEffects() as $effect) {
+                if ($effect->getType() !== 'check_advantage' || $effect->getValue() === 0) {
+                    continue;
+                }
+
                 $advantages[] = new RollAdvantage(
-                    $upgrade->getCheckAdvantageSource() ?? $code,
-                    $advantage,
+                    $effect->getSource() ?? $code,
+                    $effect->getValue(),
                     $rule->getName(),
                 );
             }
         }
 
-        return new GameSpellCastUpgradeResolution($applied, $advantages);
+        if ($instrument !== null) {
+            $advantages = [...$advantages, ...$this->instrumentAdvantages($instrument)];
+        }
+
+        return new GameSpellCastUpgradeResolution($applied, $advantages, $instrument);
     }
 
     /**
@@ -183,15 +206,22 @@ final class GameSpellCastUpgrades
     }
 
     /**
-     * Runtime исполняет все примитивы улучшения.
+     * Первый эффект указанного типа.
      *
-     * @param SpellUpgrade $upgrade Улучшение.
+     * @param array<int, SpellCastEffect> $effects Эффекты.
+     * @param string $type Тип.
      *
-     * @return bool true, если поддерживается.
+     * @return SpellCastEffect|null Эффект или null.
      */
-    private function supports(SpellUpgrade $upgrade): bool
+    private function effectOf(array $effects, string $type): ?SpellCastEffect
     {
-        return $upgrade->getChargeCap() === null;
+        foreach ($effects as $effect) {
+            if ($effect->getType() === $type) {
+                return $effect;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -221,6 +251,8 @@ final class GameSpellCastUpgrades
      * @param string $code Код улучшения.
      * @param string|null $parent Родитель заклинания.
      * @param string $spellCode Заклинание каста.
+     * @param string $pathCode Путь каста.
+     * @param array<int, CharacterAbilityChoice> $instances Экземпляры, если изучено.
      *
      * @return void
      *
@@ -233,15 +265,14 @@ final class GameSpellCastUpgrades
         string $code,
         ?string $parent,
         string $spellCode,
+        string $pathCode,
+        array $instances,
     ): void {
         if (!in_array($code, $recordedCodes, true)) {
             throw new GameInvalidException('Game spell upgrade is not recorded');
         }
 
-        if (!$upgrade->isAnySpell() && $parent !== null && $parent !== '' && $parent !== $spellCode) {
-            throw new GameInvalidException('Game spell upgrade belongs to another spell');
-        }
-
+        $this->assertSpellScope($slice, $upgrade, $parent, $instances, $spellCode, $pathCode);
         $this->assertSpellKeywords($slice, $upgrade, $spellCode);
         $this->assertRangeApplicable($slice, $upgrade, $spellCode);
     }
@@ -273,8 +304,29 @@ final class GameSpellCastUpgrades
     }
 
     /**
+     * Экземпляры способности, если они есть. Не требует изучения.
+     *
+     * @param CharacterChoices $model Выборы кастера.
+     * @param string $code Код.
+     *
+     * @return array<int, CharacterAbilityChoice> Экземпляры.
+     */
+    private function maybeInstancesOf(CharacterChoices $model, string $code): array
+    {
+        $instances = [];
+        foreach ($model->getAbilities() as $ability) {
+            if ($ability->getRuleCode() === $code && $ability->getLevel() >= 1) {
+                $instances[] = $ability;
+            }
+        }
+
+        return $instances;
+    }
+
+    /**
      * Улучшение применимо к заклинанию и пути.
      *
+     * @param CharacterRuleSlice $slice Срез.
      * @param SpellUpgrade $upgrade Улучшение.
      * @param string|null $parent Родитель заклинания.
      * @param array<int, CharacterAbilityChoice> $instances Экземпляры.
@@ -293,34 +345,67 @@ final class GameSpellCastUpgrades
         string $spellCode,
         string $pathCode,
     ): void {
+        $this->assertSpellScope($slice, $upgrade, $parent, $instances, $spellCode, $pathCode);
         $this->assertSpellKeywords($slice, $upgrade, $spellCode);
         $this->assertRangeApplicable($slice, $upgrade, $spellCode);
-        if ($upgrade->isAnySpell()) {
+    }
+
+    /**
+     * Проверка заклинания и пути по scope.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param SpellUpgrade $upgrade Улучшение.
+     * @param string|null $parent Родитель.
+     * @param array<int, CharacterAbilityChoice> $instances Экземпляры.
+     * @param string $spellCode Заклинание.
+     * @param string $pathCode Путь каста.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если заклинание или путь чужие.
+     */
+    private function assertSpellScope(
+        CharacterRuleSlice $slice,
+        SpellUpgrade $upgrade,
+        ?string $parent,
+        array $instances,
+        string $spellCode,
+        string $pathCode,
+    ): void {
+        $scope = $upgrade->getScope();
+        $spell = $scope === null
+            ? ($parent !== null && $parent !== '' ? 'parent' : 'any')
+            : $scope->getSpell();
+
+        if ($spell === 'code') {
+            if ($scope === null || $scope->getCode() !== $spellCode) {
+                throw new GameInvalidException('Game spell upgrade belongs to another spell');
+            }
+        } elseif ($spell === 'parent') {
+            if ($parent === null || $parent === '' || $parent !== $spellCode) {
+                throw new GameInvalidException('Game spell upgrade belongs to another spell');
+            }
+        }
+
+        if ($scope !== null && $scope->getPath() === 'any') {
             return;
         }
 
-        if ($parent !== null && $parent !== '') {
-            if ($parent !== $spellCode) {
-                throw new GameInvalidException('Game spell upgrade belongs to another spell');
-            }
-
-            foreach ($instances as $instance) {
-                $domain = $instance->getDomainCode();
-                if ($this->covers($slice, $pathCode, $upgrade, $domain)) {
-                    return;
-                }
-            }
-
-            throw new GameInvalidException('Game spell upgrade belongs to another path');
+        if ($instances === []) {
+            return;
         }
 
         foreach ($instances as $instance) {
             $domain = $instance->getDomainCode();
             if ($domain === '') {
+                if ($spell === 'parent') {
+                    return;
+                }
+
                 continue;
             }
 
-            if ($this->covers($slice, $pathCode, $upgrade, $domain)) {
+            if ($this->paths->reaches($slice, $pathCode, $domain)) {
                 return;
             }
         }
@@ -341,7 +426,8 @@ final class GameSpellCastUpgrades
      */
     private function assertSpellKeywords(CharacterRuleSlice $slice, SpellUpgrade $upgrade, string $spellCode): void
     {
-        $required = $upgrade->getKeywordCodes();
+        $scope = $upgrade->getScope();
+        $required = $scope === null ? [] : $scope->getKeywords();
         if ($required === []) {
             return;
         }
@@ -366,7 +452,7 @@ final class GameSpellCastUpgrades
      */
     private function assertRangeApplicable(CharacterRuleSlice $slice, SpellUpgrade $upgrade, string $spellCode): void
     {
-        if ($upgrade->getRange() === null) {
+        if ($this->effectOf($upgrade->getEffects(), 'range') === null) {
             return;
         }
 
@@ -382,29 +468,6 @@ final class GameSpellCastUpgrades
     }
 
     /**
-     * Улучшение пути применимо к экземпляру на этом пути или на включённом.
-     *
-     * @param CharacterRuleSlice $slice Срез.
-     * @param string $pathCode Путь каста.
-     * @param SpellUpgrade $upgrade Улучшение.
-     * @param string $domain Домен экземпляра.
-     *
-     * @return bool true, если применимо.
-     */
-    private function covers(
-        CharacterRuleSlice $slice,
-        string $pathCode,
-        SpellUpgrade $upgrade,
-        string $domain,
-    ): bool {
-        if ($upgrade->isAnyPath() || $domain === '') {
-            return true;
-        }
-
-        return $this->paths->reaches($slice, $pathCode, $domain);
-    }
-
-    /**
      * Выбранное значение шага.
      *
      * @param SpellUpgrade $upgrade Улучшение.
@@ -416,15 +479,8 @@ final class GameSpellCastUpgrades
      */
     private function valueOf(SpellUpgrade $upgrade, ?int $value): int
     {
-        if ($value !== null && $value < 0) {
-            throw new GameInvalidException('Game spell upgrade value is invalid');
-        }
-
-        if ($upgrade->getResourceSpend() !== null) {
-            return $value ?? 1;
-        }
-
-        if ($upgrade->getResistancePenetrationPerStep() === null && $upgrade->getRange() === null) {
+        $effects = $upgrade->getEffects();
+        if (!SpellCastEffects::hasPerStep($effects)) {
             if ($value !== null && $value !== 0) {
                 throw new GameInvalidException('Game spell upgrade value is not allowed');
             }
@@ -432,9 +488,18 @@ final class GameSpellCastUpgrades
             return 0;
         }
 
+        if ($value !== null && $value < 0) {
+            throw new GameInvalidException('Game spell upgrade value is invalid');
+        }
+
         $value ??= 1;
-        if ($upgrade->getRange() !== null && $value < 1) {
+        if ($this->effectOf($effects, 'range') !== null && $value < 1) {
             throw new GameInvalidException('Game spell upgrade range is invalid');
+        }
+
+        $steps = $upgrade->getSteps();
+        if ($steps !== null && $steps->getMax() !== null && $value > $steps->getMax()) {
+            throw new GameInvalidException('Game spell upgrade value is invalid');
         }
 
         return $value;
@@ -446,6 +511,7 @@ final class GameSpellCastUpgrades
      * @param CharacterResolvedRule $rule Карточка.
      * @param SpellUpgrade $upgrade Улучшение.
      * @param int $value Значение шага.
+     * @param string|null $sourceKey Строка-источник заёма.
      *
      * @return GameSpellCastAppliedUpgrade Запись.
      */
@@ -455,24 +521,91 @@ final class GameSpellCastUpgrades
         int $value,
         ?string $sourceKey = null,
     ): GameSpellCastAppliedUpgrade {
-        $perStep = $upgrade->getResistancePenetrationPerStep();
-        $range = $upgrade->getRange();
-        $rangePower = $range === null ? 0 : $value * $range->getPowerPerStep();
+        $actionPoints = 0;
+        $advantage = 0;
+        $penetration = 0;
+        $rangePower = 0;
+        $control = 0;
+        $range = false;
+        $statePermanence = false;
+        $chain = null;
+        $resourceSpend = null;
+        foreach ($upgrade->getEffects() as $effect) {
+            switch ($effect->getType()) {
+                case 'action_points':
+                    $actionPoints += $effect->getValue();
+                    break;
+                case 'resistance_penetration':
+                    $penetration += $effect->isPerStep()
+                        ? $value * $effect->getValue()
+                        : $effect->getValue();
+                    break;
+                case 'check_advantage':
+                    $advantage += $effect->getValue();
+                    break;
+                case 'range':
+                    $range = true;
+                    $rangePower += $value * $effect->getPowerPerStep();
+                    $control += $effect->getControlBase();
+                    break;
+                case 'resource_spend':
+                    $resourceSpend = new SpellUpgradeResourceSpend(
+                        $effect->getResourceKind(),
+                        $effect->getPowerPerSpend(),
+                        $effect->getControlPerSpend(),
+                    );
+                    break;
+                case 'chain':
+                    $chain = $effect->getChain();
+                    break;
+                case 'state_permanence':
+                    $statePermanence = true;
+                    break;
+            }
+        }
+
+        $steps = $upgrade->getSteps();
+        $requiredPower = $value * ($steps === null ? 0 : $steps->getRequiredPowerPerStep()) + $rangePower;
 
         return new GameSpellCastAppliedUpgrade(
             $rule->getCode(),
             $rule->getName(),
             $value,
-            $upgrade->getActionPointDelta(),
-            $upgrade->getCheckAdvantage() ?? 0,
-            $perStep === null ? 0 : $value * $perStep,
-            ($perStep === null ? 0 : $value) + $rangePower,
-            $upgrade->getChain(),
-            $range === null ? 0 : $range->getControlBase(),
-            $range !== null,
-            $upgrade->isStatePermanence(),
-            $upgrade->getResourceSpend(),
+            $actionPoints,
+            $advantage,
+            $penetration,
+            $requiredPower,
+            $chain,
+            $control,
+            $range,
+            $statePermanence,
+            $resourceSpend,
             $sourceKey,
         );
+    }
+
+    /**
+     * Преимущества инструмента.
+     *
+     * @param GameSpellCastInstrument $instrument Инструмент.
+     *
+     * @return array<int, RollAdvantage> Список.
+     */
+    private function instrumentAdvantages(GameSpellCastInstrument $instrument): array
+    {
+        $advantages = [];
+        foreach ($instrument->getEffects() as $effect) {
+            if ($effect->getType() !== 'check_advantage' || $effect->getValue() === 0) {
+                continue;
+            }
+
+            $advantages[] = new RollAdvantage(
+                $effect->getSource() ?? $instrument->getCode(),
+                $effect->getValue(),
+                $instrument->getName(),
+            );
+        }
+
+        return $advantages;
     }
 }

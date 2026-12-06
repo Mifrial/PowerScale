@@ -12,6 +12,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilitySpellSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityWithBase;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellCharge;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellChargeCap;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellUpgrade;
 
 /**
  * Заряд заклинания: кап, строки состояния на источнике и операции листа.
@@ -328,9 +329,27 @@ final class GameSpellCharge
                 continue;
             }
 
-            $cap = $upgrade->getChargeCap();
+            $cap = $this->chargeCapOf($upgrade);
             if ($cap instanceof SpellChargeCap) {
                 return $cap;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Потолок зарядов из эффектов пакета.
+     *
+     * @param SpellUpgrade $upgrade Улучшение.
+     *
+     * @return SpellChargeCap|null Потолок или null.
+     */
+    private function chargeCapOf(SpellUpgrade $upgrade): ?SpellChargeCap
+    {
+        foreach ($upgrade->getEffects() as $effect) {
+            if ($effect->getChargeCap() instanceof SpellChargeCap) {
+                return $effect->getChargeCap();
             }
         }
 

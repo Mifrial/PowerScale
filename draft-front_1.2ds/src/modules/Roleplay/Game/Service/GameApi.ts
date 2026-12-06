@@ -1601,6 +1601,7 @@ export class GameApi implements IGameApi {
             ...(body.upgrades ? { upgrades: body.upgrades } : {}),
             ...(body.chargeSpellId ? { chargeSpellId: body.chargeSpellId } : {}),
             ...(body.recordSourceKey ? { recordSourceKey: body.recordSourceKey } : {}),
+            ...(body.instrumentInventoryId ? { instrumentInventoryId: body.instrumentInventoryId } : {}),
           },
         },
       },

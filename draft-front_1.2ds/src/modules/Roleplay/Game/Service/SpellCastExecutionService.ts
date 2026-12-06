@@ -35,6 +35,7 @@ export class SpellCastExecutionService {
       | 'chargeSpendCost'
     > & {
       casterOverview?: SpellCastExecutionInput['casterOverview'];
+      instrumentActionPoints?: number;
     },
   ): number {
     if (input.chargeSpendCost != null) {
@@ -71,7 +72,10 @@ export class SpellCastExecutionService {
       input.appliedUpgradeCodes ?? [],
     );
 
-    return Math.max(spellOd + spellCastUpgradeService.actionPointDelta(selected), touchOd);
+    return Math.max(
+      spellOd + spellCastUpgradeService.actionPointDelta(selected) + (input.instrumentActionPoints ?? 0),
+      touchOd,
+    );
   }
 
   isSpellAvailableForUse(

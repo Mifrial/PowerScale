@@ -1,37 +1,45 @@
+import type { SpellCastEffect } from '@/modules/Roleplay/Rule/Dto/Ability/SpellCastEffect';
 import type { SpellChain } from '@/modules/Roleplay/Rule/Dto/Ability/SpellChain';
 import type { SpellChargeCapUpgrade } from '@/modules/Roleplay/Rule/Dto/Ability/SpellChargeCapUpgrade';
+import type { SpellUpgradeScope } from '@/modules/Roleplay/Rule/Dto/Ability/SpellUpgradeScope';
+import type { SpellUpgradeSteps } from '@/modules/Roleplay/Rule/Dto/Ability/SpellUpgradeSteps';
 
-/** Модификатор каста: дельта ОД, преимущества, пробивание сопротивления и цепочка. */
+/**
+ * Пакет улучшения каста. Поля плоской формы оставлены только для чтения ревизий ≤ 115;
+ * `SpellUpgradeNormalizer` приводит их к `effects[]`.
+ */
 export interface SpellUpgrade {
-  action_point_delta: number;
+  activation?: 'cast' | 'passive';
+  effects?: SpellCastEffect[];
+  scope?: SpellUpgradeScope;
+  steps?: SpellUpgradeSteps;
+
+  /** Старое плоское поле: дельта ОД. */
+  action_point_delta?: number;
+  /** Старый потолок зарядов. */
   charge_cap?: SpellChargeCapUpgrade;
-  /**
-   * Преимущество (отрицательное — помеха) на проверку сотворения того каста, к которому применили навык.
-   * Не постоянный грант: только если модификатор выбран при сотворении.
-   */
+  /** Старое преимущество проверки сотворения. */
   check_advantage?: number;
-  /** Позволяет применять модификатор к заклинанию любого пути при владении навыком пути. */
+  /** Старое «любой путь». */
   any_path?: boolean;
-  /** Каждый выбранный шаг повышает Требуемую мощь на 1 и снижает сопротивление на указанное число. */
+  /** Старое пробитие на шаг. */
   resistance_penetration_per_step?: number;
-  /** Признаки, которые обязано иметь заклинание (все сразу). */
+  /** Старые признаки заклинания. */
   keyword_codes?: string[];
-  /** Источник преимущества: одинаковый у нескольких улучшений даёт одно преимущество, а не сумму. */
+  /** Старый источник преимущества. */
   check_advantage_source?: string;
-  /**
-   * Дальность вместо касания: `value` — предел дальности в ипари.
-   * Требуемая мощь растёт на `power_per_step` пунктов за шаг, контроль — на `control_base`.
-   */
+  /** Старая дальность. */
   range?: { power_per_step: number; control_base: number };
-  /** Состояние остаётся после срока заклинания (постоянно). */
+  /** Старое постоянство состояния. */
   state_permanence?: boolean;
-  /** Улучшение подходит к любому заклинанию, без родителя и домена. */
+  /** Старое «любое заклинание». */
   any_spell?: boolean;
-  /** Заём маны предмета: мощь растёт, контроль ухудшается за каждый шаг. */
+  /** Старый заём маны предмета. */
   resource_spend?: {
     resource_kind: 'item_mana';
     power_per_spend: number;
     control_per_spend: number;
   };
+  /** Старая цепь. */
   chain?: SpellChain;
 }

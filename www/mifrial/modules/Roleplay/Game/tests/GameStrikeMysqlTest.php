@@ -554,7 +554,7 @@ final class GameStrikeMysqlTest extends TestCase
     {
         $scene = $this->spellScene(
             ap: 10,
-            extraAbilities: [['ruleCode' => 'fire-breath', 'level' => 1, 'domainCode' => 'arcanist']],
+            extraAbilities: [['ruleCode' => 'fire-breath', 'level' => 1]],
             extraCards: ['fire-breath' => $this->fireBreathCard()],
             extraRules: [
                 'fire' => [

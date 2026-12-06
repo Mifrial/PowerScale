@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Character\Service\Sheet;
 
 use Mifrial\Roleplay\Character\Dto\CharacterChoices;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityActionSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityPlainSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityProcessSpec;
@@ -25,6 +26,8 @@ final class CharacterAbilityActivity
 
     private readonly AbilityRequirementCheck $check;
 
+    private readonly CharacterRaceAbilityCodes $raceAbilityCodes;
+
     /**
      * Собирает проверку.
      *
@@ -34,6 +37,7 @@ final class CharacterAbilityActivity
     {
         $this->facts = new CharacterRequirementFacts();
         $this->check = new AbilityRequirementCheck();
+        $this->raceAbilityCodes = new CharacterRaceAbilityCodes();
     }
 
     /**
@@ -57,6 +61,12 @@ final class CharacterAbilityActivity
         array $requirementLevels = [],
     ): array {
         $derived = $requirementLevels;
+        // withLevels заменяет уровни целиком: без расовых автоматических кодов
+        // повторная проверка теряет базу вроде natural-horns у рогов.
+        foreach ($this->raceAbilityCodes->getAutomaticCodes($slice, $choices->getRaceCode()) as $code) {
+            $derived[$code] = max($derived[$code] ?? 0, 1);
+        }
+
         $levels = $chosen;
         for ($pass = 0; $pass < 3; $pass++) {
             $facts = $this->facts->forModel(

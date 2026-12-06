@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 434,
-        "plans": 301,
+        "documents": 441,
+        "plans": 308,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 10,
             "specs": 22,
-            "tr": 334,
+            "tr": 341,
             "tz": 2
         },
         "byZoneState": {
@@ -72,9 +72,9 @@
             "tr": {
                 "нет": 27,
                 "СДЕЛАНО": 216,
-                "В РАБОТЕ": 17,
+                "В РАБОТЕ": 20,
                 "ЧАСТИЧНО": 43,
-                "ПЛАН": 13,
+                "ПЛАН": 17,
                 "СНИМОК": 13,
                 "ОТМЕНЁН": 1,
                 "ОТЛОЖЕН": 4
@@ -88,8 +88,8 @@
             "СНИМОК": 70,
             "нет": 60,
             "СДЕЛАНО": 218,
-            "ПЛАН": 17,
-            "В РАБОТЕ": 18,
+            "ПЛАН": 21,
+            "В РАБОТЕ": 21,
             "ОТЛОЖЕН": 7,
             "ЧАСТИЧНО": 43,
             "ОТМЕНЁН": 1
@@ -239,19 +239,20 @@
             }
         },
         "Roleplay/Game": {
-            "docs": 62,
+            "docs": 65,
             "state": {
                 "СНИМОК": 4,
                 "В РАБОТЕ": 5,
                 "СДЕЛАНО": 48,
+                "ПЛАН": 3,
                 "ЧАСТИЧНО": 3,
                 "ОТМЕНЁН": 1,
                 "нет": 1
             },
             "layer": {
-                "PHP": 54,
-                "VUE": 21,
-                "МОК": 10
+                "PHP": 56,
+                "VUE": 24,
+                "МОК": 11
             }
         },
         "Roleplay/Keyword": {
@@ -289,7 +290,7 @@
             }
         },
         "Roleplay/Rule": {
-            "docs": 67,
+            "docs": 68,
             "state": {
                 "нет": 3,
                 "СДЕЛАНО": 37,
@@ -297,12 +298,12 @@
                 "ОТЛОЖЕН": 3,
                 "ПЛАН": 6,
                 "СНИМОК": 1,
-                "В РАБОТЕ": 2
+                "В РАБОТЕ": 3
             },
             "layer": {
-                "VUE": 32,
-                "МОК": 4,
-                "PHP": 31
+                "VUE": 33,
+                "МОК": 5,
+                "PHP": 32
             }
         },
         "Roleplay/RuleSpace": {
@@ -316,14 +317,15 @@
             }
         },
         "Roleplay/Scene": {
-            "docs": 12,
+            "docs": 13,
             "state": {
                 "СДЕЛАНО": 10,
+                "ПЛАН": 1,
                 "В РАБОТЕ": 2
             },
             "layer": {
                 "PHP": 10,
-                "VUE": 11,
+                "VUE": 12,
                 "МОК": 4
             }
         },
@@ -337,21 +339,21 @@
             }
         },
         "—": {
-            "docs": 180,
+            "docs": 182,
             "state": {
                 "СНИМОК": 62,
                 "нет": 49,
                 "СДЕЛАНО": 44,
                 "ПЛАН": 8,
-                "В РАБОТЕ": 6,
+                "В РАБОТЕ": 8,
                 "ОТЛОЖЕН": 4,
                 "ЧАСТИЧНО": 7
             },
             "layer": {
-                "PHP": 44,
+                "PHP": 46,
                 "НИГДЕ": 8,
-                "VUE": 50,
-                "МОК": 36
+                "VUE": 52,
+                "МОК": 37
             }
         }
     },
@@ -2622,6 +2624,33 @@
             ]
         },
         {
+            "path": "docs/tr/battleground-roadmap.md",
+            "title": "Роудмап: бой на сцене — ход, дистанция и цена play",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~, 2026-12-06 — порядок зафиксирован после решений по автовыбору хода и дистанции удара.",
+            "layers": [
+                "PHP",
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-06",
+            "bytes": 11355,
+            "lines": 154,
+            "modules": [],
+            "linksCount": 8,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/battleground-system.md",
+                "docs/tr/game-battleground-plan-04-turn-focus.md",
+                "docs/tr/game-battleground-plan-05-strike-distance.md",
+                "docs/tr/game-battleground-plan-06-strike-distance-across-boards.md",
+                "docs/tr/scene-plan-11-play-performance.md"
+            ]
+        },
+        {
             "path": "docs/tr/battleground-system.md",
             "title": "Система battleground",
             "zone": "tr",
@@ -2634,22 +2663,25 @@
             ],
             "basis": null,
             "date": "2026-12-02",
-            "bytes": 41994,
-            "lines": 443,
+            "bytes": 42584,
+            "lines": 447,
             "modules": [],
-            "linksCount": 8,
+            "linksCount": 12,
             "brokenLinks": [],
             "backlinks": [
                 "docs/review/tr-decisions-2026-08.md",
                 "docs/specs/battlegroundPerformanceBenchmarkPlan.md",
                 "docs/tr/TR.md",
                 "docs/tr/architecture.md",
+                "docs/tr/battleground-roadmap.md",
                 "docs/tr/cross-domain.md",
                 "docs/tr/data-model.md",
                 "docs/tr/file-plan-01.md",
                 "docs/tr/game-battleground-plan-01-freeform.md",
                 "docs/tr/game-battleground-plan-02-assisted-movement.md",
                 "docs/tr/game-battleground-plan-03-height-and-platforms.md",
+                "docs/tr/game-battleground-plan-04-turn-focus.md",
+                "docs/tr/game-battleground-plan-05-strike-distance.md",
                 "docs/tr/game-roadmap.md",
                 "docs/tr/game-system.md",
                 "docs/tr/scene-plan-01.md",
@@ -4048,6 +4080,7 @@
             "linksCount": 4,
             "brokenLinks": [],
             "backlinks": [
+                "docs/tr/battleground-roadmap.md",
                 "docs/tr/battleground-system.md",
                 "docs/tr/game-battleground-plan-01-freeform.md",
                 "docs/tr/game-battleground-plan-03-height-and-platforms.md",
@@ -4061,22 +4094,104 @@
             "kind": "plan",
             "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-12-03 — модель согласована; P1 (walk и порталы) и P2 (рост и полосы) сделаны, дальше P3.",
+            "statusRaw": "~В РАБОТЕ~, 2026-12-04 — модель согласована; P1 (walk и порталы), P2 (рост и полосы) и P3a (перешаг полосы) сделаны, дальше P3b.",
             "layers": [
                 "PHP",
                 "VUE"
             ],
             "basis": "PHP",
-            "date": "2026-12-03",
-            "bytes": 8889,
-            "lines": 110,
+            "date": "2026-12-04",
+            "bytes": 9701,
+            "lines": 117,
             "modules": [
                 "Roleplay/Game"
             ],
             "linksCount": 4,
             "brokenLinks": [],
             "backlinks": [
-                "docs/tr/game-battleground-plan-02-assisted-movement.md"
+                "docs/tr/battleground-roadmap.md",
+                "docs/tr/game-battleground-plan-02-assisted-movement.md",
+                "docs/tr/game-battleground-plan-06-strike-distance-across-boards.md"
+            ]
+        },
+        {
+            "path": "docs/tr/game-battleground-plan-04-turn-focus.md",
+            "title": "План: автофокус текущего участника при входе и перезагрузке",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~, 2026-12-06",
+            "layers": [
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-06",
+            "bytes": 13236,
+            "lines": 259,
+            "modules": [
+                "Roleplay/Game"
+            ],
+            "linksCount": 2,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/battleground-roadmap.md",
+                "docs/tr/battleground-system.md"
+            ]
+        },
+        {
+            "path": "docs/tr/game-battleground-plan-05-strike-distance.md",
+            "title": "План: дистанция удара по сцене",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~, 2026-12-06",
+            "layers": [
+                "PHP",
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-06",
+            "bytes": 18725,
+            "lines": 410,
+            "modules": [
+                "Roleplay/Game"
+            ],
+            "linksCount": 3,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/battleground-roadmap.md",
+                "docs/tr/battleground-system.md",
+                "docs/tr/game-battleground-plan-06-strike-distance-across-boards.md"
+            ]
+        },
+        {
+            "path": "docs/tr/game-battleground-plan-06-strike-distance-across-boards.md",
+            "title": "План: дистанция удара между полями и этажами — обязательный срез",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~, 2026-12-06",
+            "layers": [
+                "PHP",
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-06",
+            "bytes": 13211,
+            "lines": 255,
+            "modules": [
+                "Roleplay/Game"
+            ],
+            "linksCount": 3,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/battleground-roadmap.md",
+                "docs/tr/battleground-system.md",
+                "docs/tr/game-battleground-plan-05-strike-distance.md"
             ]
         },
         {
@@ -5339,8 +5454,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-09",
-            "bytes": 73234,
-            "lines": 886,
+            "bytes": 73585,
+            "lines": 890,
             "modules": [
                 "Roleplay/Game"
             ],
@@ -5355,6 +5470,7 @@
                 "docs/tr/spell-real-plan-04-saturation.md",
                 "docs/tr/spell-real-plan-05-magic-deviation.md",
                 "docs/tr/spell-real-plan-06-active-spells.md",
+                "docs/tr/spell-real-plan-24-effects-and-instruments.md",
                 "docs/tr/spell-real-roadmap.md",
                 "docs/tr/spell-roadmap.md"
             ]
@@ -5681,13 +5797,14 @@
             ],
             "basis": "PHP",
             "date": "2026-12-01",
-            "bytes": 30615,
-            "lines": 226,
+            "bytes": 32941,
+            "lines": 236,
             "modules": [],
-            "linksCount": 1,
+            "linksCount": 2,
             "brokenLinks": [],
             "backlinks": [
-                "docs/tr/groghaar-roadmap.md"
+                "docs/tr/groghaar-roadmap.md",
+                "docs/tr/spell-real-plan-24-effects-and-instruments.md"
             ]
         },
         {
@@ -5851,7 +5968,7 @@
             "kind": "plan",
             "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~СДЕЛАНО~ — ревизия 108 опубликована 2026-12-03 (851 правило); PHP/TS/моки и проверки зелёные; ручная проверка в интерфейсе — за автором.",
+            "statusRaw": "~СДЕЛАНО~ — ревизия 108 опубликована 2026-12-03 (851 правило); PHP/TS/моки и проверки зелёные; ручная проверка в интерфейсе — за автором. В ревизии 114 `fire-breath` стал прямой покупкой за 1 ОС (см. Q8).",
             "layers": [
                 "PHP",
                 "VUE",
@@ -5859,12 +5976,14 @@
             ],
             "basis": "PHP",
             "date": "2026-12-03",
-            "bytes": 13785,
-            "lines": 131,
+            "bytes": 15953,
+            "lines": 142,
             "modules": [],
-            "linksCount": 0,
+            "linksCount": 1,
             "brokenLinks": [],
-            "backlinks": []
+            "backlinks": [
+                "docs/tr/spell-real-plan-24-effects-and-instruments.md"
+            ]
         },
         {
             "path": "docs/tr/groghaar-plan-08-great-selection.md",
@@ -5903,8 +6022,30 @@
             ],
             "basis": "PHP",
             "date": "2026-12-03",
-            "bytes": 13103,
-            "lines": 135,
+            "bytes": 14549,
+            "lines": 139,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/groghaar-plan-10-rollout.md",
+            "title": "G8 — Раскатка и закрытие линии Грогхаар",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~, 2026-12-04 — аудит PHP-контракта и проверка слайса 110 выполнены; ручные проверки выявили неподключённый покупной каталог (112), сломанные требования у автоматических trait-черт (113–114) и неверную форму рогов (инструмент, M24); исправления 112–114 сделаны, M24 зафиксирован планом; закрытие ждёт реализации M24, повторной ручной проверки и полного прогона.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-04",
+            "bytes": 45835,
+            "lines": 295,
             "modules": [],
             "linksCount": 0,
             "brokenLinks": [],
@@ -5925,8 +6066,8 @@
             ],
             "basis": "PHP",
             "date": "2026-12-01",
-            "bytes": 24128,
-            "lines": 113,
+            "bytes": 28821,
+            "lines": 120,
             "modules": [],
             "linksCount": 1,
             "brokenLinks": [],
@@ -6696,16 +6837,16 @@
             "kind": "plan",
             "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-12-02 — ссылки узлов, карта региона и штампы; ручная проверка впереди.",
+            "statusRaw": "~В РАБОТЕ~, 2026-12-04 — засев, подложка чащи, мягкие тени, край карты, мировой кэш панорамы и русла рек; ручная проверка впереди.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-12-02",
-            "bytes": 29014,
-            "lines": 282,
+            "date": "2026-12-04",
+            "bytes": 54951,
+            "lines": 510,
             "modules": [
                 "Roleplay/Map"
             ],
@@ -8587,8 +8728,8 @@
             ],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 35403,
-            "lines": 267,
+            "bytes": 36023,
+            "lines": 269,
             "modules": [
                 "Roleplay/Rule"
             ],
@@ -9010,8 +9151,10 @@
             "linksCount": 1,
             "brokenLinks": [],
             "backlinks": [
+                "docs/tr/battleground-roadmap.md",
                 "docs/tr/scene-plan-02-battleground.md",
-                "docs/tr/scene-plan-08-fog.md"
+                "docs/tr/scene-plan-08-fog.md",
+                "docs/tr/scene-plan-11-play-performance.md"
             ]
         },
         {
@@ -9142,6 +9285,30 @@
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/scene-renderer.md"
+            ]
+        },
+        {
+            "path": "docs/tr/scene-plan-11-play-performance.md",
+            "title": "План: разбор и решение нагрузки браузера в режиме `play`",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~, 2026-12-06",
+            "layers": [
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-06",
+            "bytes": 14449,
+            "lines": 238,
+            "modules": [
+                "Roleplay/Scene"
+            ],
+            "linksCount": 2,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/battleground-roadmap.md"
             ]
         },
         {
@@ -9932,6 +10099,7 @@
                 "docs/tr/spell-real-plan-09-core.md",
                 "docs/tr/spell-real-plan-10-crystal.md",
                 "docs/tr/spell-real-plan-11-psionic-shaman.md",
+                "docs/tr/spell-real-plan-24-effects-and-instruments.md",
                 "docs/tr/spell-real-roadmap.md",
                 "docs/tr/spell-review-01.md"
             ]
@@ -10259,12 +10427,12 @@
             ],
             "basis": "PHP",
             "date": "2026-11-10",
-            "bytes": 38471,
-            "lines": 534,
+            "bytes": 39014,
+            "lines": 540,
             "modules": [
                 "Roleplay/Rule"
             ],
-            "linksCount": 7,
+            "linksCount": 8,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/game-plan-46-spell-cast.md",
@@ -10274,6 +10442,7 @@
                 "docs/tr/spell-real-plan-05-magic-deviation.md",
                 "docs/tr/spell-real-plan-06-active-spells.md",
                 "docs/tr/spell-real-plan-18-nolomancy.md",
+                "docs/tr/spell-real-plan-24-effects-and-instruments.md",
                 "docs/tr/spell-real-roadmap.md"
             ]
         },
@@ -10707,6 +10876,35 @@
             ]
         },
         {
+            "path": "docs/tr/spell-real-plan-24-effects-and-instruments.md",
+            "title": "План M24 — эффекты заклинаний и магические инструменты",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~, 2026-12-06. Решения по форме приняты: единый список",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-06",
+            "bytes": 59294,
+            "lines": 771,
+            "modules": [
+                "Roleplay/Rule"
+            ],
+            "linksCount": 6,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/groghaar-concept.md",
+                "docs/tr/groghaar-plan-07-horns-breath.md",
+                "docs/tr/spell-real-plan-02-spell-upgrades.md",
+                "docs/tr/spell-real-roadmap.md"
+            ]
+        },
+        {
             "path": "docs/tr/spell-real-roadmap.md",
             "title": "Роудмап магии: реальный runtime",
             "zone": "tr",
@@ -10720,12 +10918,12 @@
             ],
             "basis": "PHP",
             "date": "2026-11-09",
-            "bytes": 50092,
-            "lines": 496,
+            "bytes": 52369,
+            "lines": 521,
             "modules": [
                 "Roleplay/Rule"
             ],
-            "linksCount": 21,
+            "linksCount": 22,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/game-plan-46-spell-cast.md",
@@ -10752,6 +10950,7 @@
                 "docs/tr/spell-real-plan-21-magic-resistance.md",
                 "docs/tr/spell-real-plan-22-nolomancy-skills.md",
                 "docs/tr/spell-real-plan-23-nolomancy-states.md",
+                "docs/tr/spell-real-plan-24-effects-and-instruments.md",
                 "docs/tr/spell-roadmap.md"
             ]
         },

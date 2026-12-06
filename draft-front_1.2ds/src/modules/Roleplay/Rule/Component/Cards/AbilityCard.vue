@@ -12,6 +12,7 @@ import type { SpellValue } from '@/modules/Roleplay/Rule/Dto/Ability/SpellValue'
 import { abilityTypeChipLabelService } from '@/modules/Roleplay/Rule/Service/Instance/abilityTypeChipLabelService';
 import { abilitySpecService } from '@/modules/Roleplay/Rule/Service/Instance/abilitySpecService';
 import { ruleViewLabelService } from '@/modules/Roleplay/Rule/Service/Instance/ruleViewLabelService';
+import { spellUpgradeNormalizer } from '@/modules/Roleplay/Rule/Service/Spec/SpellUpgradeNormalizer';
 import { resourceShortName } from '@/modules/Roleplay/Rule/Utils/resourceShortName';
 import { actionEffectLabelService } from '@/modules/Roleplay/Rule/Service/Instance/actionEffectLabelService';
 import { HIT_RESOLUTION_OPTIONS } from '@/modules/Roleplay/Rule/Constant/Ability/HIT_RESOLUTION_OPTIONS';
@@ -145,11 +146,15 @@ const spellDamageText = computed(() => {
   return spellDamageService.describe(damage, typeName);
 });
 
-const spellUpgrade = computed(() => spec.value?.spell_upgrade ?? null);
+const spellUpgrade = computed(() =>
+  spec.value?.spell_upgrade
+    ? spellUpgradeNormalizer.normalize(spec.value.spell_upgrade, spec.value.parent_ability_code ?? null)
+    : null,
+);
 
 const spellUpgradeChainLabel = computed(() => {
-  const chain = spellUpgrade.value?.chain;
-  if (!chain) return null;
+  const chain = spellUpgrade.value?.effects.find((effect) => effect.type === 'chain');
+  if (chain?.type !== 'chain') return null;
 
   return `цепь: −${chain.damage_size_per_hop} размер за прыжок, порог ${ruleViewLabelService.dimensional(chain.min)}, дистанция от последнего попадания, ту же цель только через другую`;
 });
@@ -157,15 +162,37 @@ const spellUpgradeChainLabel = computed(() => {
 const spellUpgradeCastLabel = computed(() => {
   const upgrade = spellUpgrade.value;
   if (!upgrade) return null;
-  const sign = upgrade.action_point_delta >= 0 ? '+' : '';
-  const parts = [`${sign}${upgrade.action_point_delta} ОД`];
-  const advantage = upgrade.check_advantage;
-  if (advantage) {
-    parts.push(
-      advantage > 0
-        ? `+${advantage} преимущества на проверку сотворения`
-        : `${Math.abs(advantage)} помехи на проверку сотворения`,
-    );
+  const parts: string[] = [];
+  const actionPoints = upgrade.effects.reduce(
+    (sum, effect) => (effect.type === 'action_points' ? sum + effect.value : sum),
+    0,
+  );
+  if (actionPoints) {
+    parts.push(`${actionPoints >= 0 ? '+' : ''}${actionPoints} ОД`);
+  }
+  for (const effect of upgrade.effects) {
+    if (effect.type === 'check_advantage' && effect.value) {
+      parts.push(
+        effect.value > 0
+          ? `+${effect.value} преимущества на проверку сотворения`
+          : `${Math.abs(effect.value)} помехи на проверку сотворения`,
+      );
+    }
+    if (effect.type === 'resistance_penetration') {
+      parts.push(effect.per_step === true ? `пробитие ${effect.value} за шаг` : `пробитие ${effect.value}`);
+    }
+    if (effect.type === 'range') {
+      parts.push(`дальность за шаг, контроль +${effect.control_base}`);
+    }
+    if (effect.type === 'resource_spend') {
+      parts.push('заём маны предмета');
+    }
+    if (effect.type === 'state_permanence') {
+      parts.push('состояние остаётся');
+    }
+  }
+  if (parts.length === 0) {
+    return upgrade.activation === 'passive' ? 'Пассивный источник' : null;
   }
 
   return `При сотворении: ${parts.join(', ')}`;

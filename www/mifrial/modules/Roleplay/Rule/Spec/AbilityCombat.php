@@ -17,7 +17,10 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellChargeCap;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellChargeCapStep;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellSaturation;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellTouch;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellCastEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellUpgrade;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellUpgradeScope;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellUpgradeSteps;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellUpgradeRange;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellUpgradeResourceSpend;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\StrikeUpgrade;
@@ -208,6 +211,63 @@ final class AbilityCombat
             return null;
         }
 
+        if (array_key_exists('effects', $row)) {
+            return self::upgradePackage($row, $document);
+        }
+
+        return self::legacyUpgrade($row, $document);
+    }
+
+    /**
+     * Пакетная форма улучшения.
+     *
+     * @param array<string, mixed> $row Строка улучшения.
+     * @param array<string|int, mixed> $document Документ способности.
+     *
+     * @return SpellUpgrade Пакет.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function upgradePackage(array $row, array $document): SpellUpgrade
+    {
+        self::rejectKeys($row, self::legacyUpgradeKeys(), 'spell_upgrade');
+
+        $activation = SpecShape::optionalString($row, 'activation') ?? 'cast';
+        if ($activation !== 'cast' && $activation !== 'passive') {
+            throw new RuleSpecShapeException('spell_upgrade.activation');
+        }
+
+        $effects = SpellCastEffects::read(
+            $row,
+            'effects',
+            SpellCastEffects::MODE_UPGRADE,
+            'spell_upgrade.effects',
+        );
+        if ($effects === []) {
+            throw new RuleSpecShapeException('spell_upgrade.effects');
+        }
+
+        $steps = self::upgradeSteps($row);
+        $scope = self::upgradeScope($row, $document);
+        self::assertPackage($activation, $effects, $steps);
+
+        return new SpellUpgrade($activation, $effects, $scope, $steps);
+    }
+
+    /**
+     * Старая плоская форма: только чтение.
+     *
+     * @param array<string, mixed> $row Строка улучшения.
+     * @param array<string|int, mixed> $document Документ способности.
+     *
+     * @return SpellUpgrade Пакет.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function legacyUpgrade(array $row, array $document): SpellUpgrade
+    {
+        self::rejectKeys($row, ['activation', 'scope', 'steps'], 'spell_upgrade');
+
         $penetration = SpecShape::optionalInt($row, 'resistance_penetration_per_step');
         $range = self::upgradeRange($row);
         if ($penetration !== null && $range !== null) {
@@ -219,20 +279,258 @@ final class AbilityCombat
             throw new RuleSpecShapeException('spell_upgrade.resource_spend');
         }
 
-        return new SpellUpgrade(
-            SpecShape::int($row, 'action_point_delta'),
-            self::chargeCap($row),
-            SpecShape::optionalInt($row, 'check_advantage'),
-            SpecShape::bool($row, 'any_path'),
-            $penetration,
-            self::chain($row),
+        $chargeCap = self::chargeCap($row);
+        $chain = self::chain($row);
+        $actionPoints = SpecShape::int($row, 'action_point_delta');
+        $advantage = SpecShape::optionalInt($row, 'check_advantage');
+        $advantageSource = SpecShape::optionalString($row, 'check_advantage_source');
+        $statePermanence = SpecShape::bool($row, 'state_permanence');
+
+        $effects = [];
+        if ($actionPoints !== 0) {
+            $effects[] = new SpellCastEffect('action_points', $actionPoints);
+        }
+
+        if ($advantage !== null && $advantage !== 0) {
+            $effects[] = new SpellCastEffect('check_advantage', $advantage, false, $advantageSource);
+        }
+
+        if ($penetration !== null) {
+            $effects[] = new SpellCastEffect('resistance_penetration', $penetration, true);
+        }
+
+        if ($range !== null) {
+            $effects[] = new SpellCastEffect(
+                'range',
+                powerPerStep: $range->getPowerPerStep(),
+                controlBase: $range->getControlBase(),
+            );
+        }
+
+        if ($resourceSpend !== null) {
+            $effects[] = new SpellCastEffect(
+                'resource_spend',
+                resourceKind: $resourceSpend->getResourceKind(),
+                powerPerSpend: $resourceSpend->getPowerPerSpend(),
+                controlPerSpend: $resourceSpend->getControlPerSpend(),
+            );
+        }
+
+        if ($chain !== null) {
+            $effects[] = new SpellCastEffect('chain', chain: $chain);
+        }
+
+        if ($chargeCap !== null) {
+            $effects[] = new SpellCastEffect('charge_cap', chargeCap: $chargeCap);
+        }
+
+        if ($statePermanence) {
+            $effects[] = new SpellCastEffect('state_permanence');
+        }
+
+        $activation = count($effects) === 1 && $effects[0]->getType() === 'charge_cap' ? 'passive' : 'cast';
+        $anySpell = SpecShape::bool($row, 'any_spell');
+        $parent = SpecShape::optionalString($document, 'parent_ability_code');
+        $scope = new SpellUpgradeScope(
+            self::legacySpellScope($anySpell, $parent),
+            null,
+            $anySpell || SpecShape::bool($row, 'any_path') ? 'any' : 'own',
             SpecShape::stringList($row, 'keyword_codes'),
-            SpecShape::optionalString($row, 'check_advantage_source'),
-            $range,
-            SpecShape::bool($row, 'state_permanence'),
-            SpecShape::bool($row, 'any_spell'),
-            $resourceSpend,
         );
+        $steps = $penetration === null ? null : new SpellUpgradeSteps(null, 1);
+
+        return new SpellUpgrade($activation, $effects, $scope, $steps);
+    }
+
+    /**
+     * Шаги пакета.
+     *
+     * @param array<string, mixed> $row Строка улучшения.
+     *
+     * @return SpellUpgradeSteps|null Шаги или null.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function upgradeSteps(array $row): ?SpellUpgradeSteps
+    {
+        $steps = SpecShape::object($row, 'steps');
+        if ($steps === null) {
+            return null;
+        }
+
+        self::assertKeys($steps, ['max', 'required_power_per_step'], 'spell_upgrade.steps');
+        $max = SpecShape::optionalInt($steps, 'max');
+        $power = SpecShape::optionalInt($steps, 'required_power_per_step') ?? 0;
+        if (($max !== null && $max < 1) || $power < 0) {
+            throw new RuleSpecShapeException('spell_upgrade.steps');
+        }
+
+        return new SpellUpgradeSteps($max, $power);
+    }
+
+    /**
+     * Область применимости пакета.
+     *
+     * @param array<string, mixed> $row Строка улучшения.
+     * @param array<string|int, mixed> $document Документ способности.
+     *
+     * @return SpellUpgradeScope Область.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function upgradeScope(array $row, array $document): SpellUpgradeScope
+    {
+        $parent = SpecShape::optionalString($document, 'parent_ability_code');
+        $defaultSpell = $parent !== null && $parent !== '' ? 'parent' : 'any';
+        $scope = SpecShape::object($row, 'scope');
+        if ($scope === null) {
+            return new SpellUpgradeScope($defaultSpell, null, 'own', []);
+        }
+
+        self::assertKeys($scope, ['spell', 'code', 'path', 'keywords'], 'spell_upgrade.scope');
+        $spell = SpecShape::optionalString($scope, 'spell') ?? $defaultSpell;
+        if (!in_array($spell, ['any', 'parent', 'code'], true)) {
+            throw new RuleSpecShapeException('spell_upgrade.scope');
+        }
+
+        $code = SpecShape::optionalString($scope, 'code');
+        if ($spell === 'code') {
+            if ($code === null || $code === '') {
+                throw new RuleSpecShapeException('spell_upgrade.scope');
+            }
+        } elseif ($code !== null) {
+            throw new RuleSpecShapeException('spell_upgrade.scope');
+        }
+
+        $path = SpecShape::optionalString($scope, 'path') ?? 'own';
+        if ($path !== 'any' && $path !== 'own') {
+            throw new RuleSpecShapeException('spell_upgrade.scope');
+        }
+
+        if ($spell === 'parent' && ($parent === null || $parent === '')) {
+            throw new RuleSpecShapeException('spell_upgrade.scope');
+        }
+
+        return new SpellUpgradeScope($spell, $code, $path, SpecShape::stringList($scope, 'keywords'));
+    }
+
+    /**
+     * Ограничения активации и комбинации эффектов.
+     *
+     * @param string $activation cast или passive.
+     * @param array<int, SpellCastEffect> $effects Эффекты.
+     * @param SpellUpgradeSteps|null $steps Шаги.
+     *
+     * @return void
+     *
+     * @throws RuleSpecShapeException Если пакет некорректен.
+     */
+    private static function assertPackage(string $activation, array $effects, ?SpellUpgradeSteps $steps): void
+    {
+        $chargeCaps = 0;
+        foreach ($effects as $effect) {
+            if ($effect->getType() === 'charge_cap') {
+                $chargeCaps += 1;
+            }
+
+            if (
+                $effect->getType() === 'resistance_penetration'
+                && $effect->isPerStep()
+                && $steps === null
+            ) {
+                throw new RuleSpecShapeException('spell_upgrade.steps');
+            }
+        }
+
+        if ($activation === 'passive') {
+            if ($chargeCaps !== 1 || count($effects) !== 1) {
+                throw new RuleSpecShapeException('spell_upgrade.effects');
+            }
+
+            return;
+        }
+
+        if ($chargeCaps !== 0) {
+            throw new RuleSpecShapeException('spell_upgrade.effects');
+        }
+    }
+
+    /**
+     * Старая проверка заклинания.
+     *
+     * @param bool $anySpell Улучшение подходит к любому.
+     * @param string|null $parent Родитель.
+     *
+     * @return string any или parent.
+     */
+    private static function legacySpellScope(bool $anySpell, ?string $parent): string
+    {
+        if ($anySpell) {
+            return 'any';
+        }
+
+        return $parent !== null && $parent !== '' ? 'parent' : 'any';
+    }
+
+    /**
+     * Отказ на ключи чужой формы.
+     *
+     * @param array<string, mixed> $row Строка.
+     * @param array<int, string> $keys Запрещённые ключи.
+     * @param string $path Путь ошибки.
+     *
+     * @return void
+     *
+     * @throws RuleSpecShapeException Если ключ есть.
+     */
+    private static function rejectKeys(array $row, array $keys, string $path): void
+    {
+        foreach ($keys as $key) {
+            if (array_key_exists($key, $row)) {
+                throw new RuleSpecShapeException($path);
+            }
+        }
+    }
+
+    /**
+     * Проверяет, что лишних полей нет.
+     *
+     * @param array<string, mixed> $row Строка.
+     * @param array<int, string> $allowed Поля.
+     * @param string $path Путь ошибки.
+     *
+     * @return void
+     *
+     * @throws RuleSpecShapeException Если поле лишнее.
+     */
+    private static function assertKeys(array $row, array $allowed, string $path): void
+    {
+        if (array_diff(array_keys($row), $allowed) !== []) {
+            throw new RuleSpecShapeException($path);
+        }
+    }
+
+    /**
+     * Поля старой плоской формы.
+     *
+     * @return array<int, string> Ключи.
+     */
+    private static function legacyUpgradeKeys(): array
+    {
+        return [
+            'action_point_delta',
+            'charge_cap',
+            'check_advantage',
+            'any_path',
+            'resistance_penetration_per_step',
+            'chain',
+            'keyword_codes',
+            'check_advantage_source',
+            'range',
+            'state_permanence',
+            'any_spell',
+            'resource_spend',
+        ];
     }
 
     /**

@@ -29,7 +29,7 @@ final class SpellUpgradeSpecTest extends TestCase
         self::assertFalse($read->isBroken(), (string) $read->getShapeKey());
         $spec = $read->getSpec();
         self::assertInstanceOf(AbilityWithBase::class, $spec);
-        $range = $spec->getBase()->getSpellUpgrade()?->getRange();
+        $range = $this->effect($spec->getBase()->getSpellUpgrade(), 'range');
         self::assertNotNull($range);
         self::assertSame(1, $range->getPowerPerStep());
         self::assertSame(2, $range->getControlBase());
@@ -93,11 +93,13 @@ final class SpellUpgradeSpecTest extends TestCase
         self::assertInstanceOf(AbilityWithBase::class, $spec);
         $upgrade = $spec->getBase()->getSpellUpgrade();
         self::assertNotNull($upgrade);
-        self::assertTrue($upgrade->isAnySpell());
-        self::assertNotNull($upgrade->getResourceSpend());
-        self::assertSame('item_mana', $upgrade->getResourceSpend()?->getResourceKind());
-        self::assertSame(2, $upgrade->getResourceSpend()?->getPowerPerSpend());
-        self::assertSame(-1, $upgrade->getResourceSpend()?->getControlPerSpend());
+        self::assertSame('any', $upgrade->getScope()?->getSpell());
+        self::assertSame('any', $upgrade->getScope()?->getPath());
+        $resource = $this->effect($upgrade, 'resource_spend');
+        self::assertNotNull($resource);
+        self::assertSame('item_mana', $resource->getResourceKind());
+        self::assertSame(2, $resource->getPowerPerSpend());
+        self::assertSame(-1, $resource->getControlPerSpend());
     }
 
     /**
@@ -138,6 +140,158 @@ final class SpellUpgradeSpecTest extends TestCase
         ]));
 
         self::assertTrue($read->isBroken());
+    }
+
+    /**
+     * Пакетная форма разбирается в эффекты и scope.
+     *
+     * @return void
+     */
+    public function testPackageIsParsed(): void
+    {
+        $read = RuleSpecs::read('ability', $this->skill([
+            'activation' => 'cast',
+            'effects' => [
+                ['type' => 'action_points', 'value' => 1],
+                ['type' => 'check_advantage', 'value' => 2, 'source' => 'horns'],
+                ['type' => 'resistance_penetration', 'value' => 2, 'per_step' => true],
+            ],
+            'scope' => ['spell' => 'any', 'path' => 'any', 'keywords' => ['nolomancy']],
+            'steps' => ['required_power_per_step' => 1],
+        ]));
+
+        self::assertFalse($read->isBroken(), (string) $read->getShapeKey());
+        $spec = $read->getSpec();
+        self::assertInstanceOf(AbilityWithBase::class, $spec);
+        $upgrade = $spec->getBase()->getSpellUpgrade();
+        self::assertNotNull($upgrade);
+        self::assertSame('cast', $upgrade->getActivation());
+        self::assertCount(3, $upgrade->getEffects());
+        self::assertSame('any', $upgrade->getScope()?->getSpell());
+        self::assertSame('any', $upgrade->getScope()?->getPath());
+        self::assertSame(['nolomancy'], $upgrade->getScope()?->getKeywords());
+        self::assertSame(1, $upgrade->getSteps()?->getRequiredPowerPerStep());
+    }
+
+    /**
+     * Пошаговое пробитие требует блок steps.
+     *
+     * @return void
+     */
+    public function testPerStepPenetrationRequiresSteps(): void
+    {
+        $read = RuleSpecs::read('ability', $this->skill([
+            'effects' => [['type' => 'resistance_penetration', 'value' => 2, 'per_step' => true]],
+        ]));
+
+        self::assertTrue($read->isBroken());
+    }
+
+    /**
+     * Потолок зарядов допустим только в пассивном пакете.
+     *
+     * @return void
+     */
+    public function testChargeCapRequiresPassiveActivation(): void
+    {
+        $cap = [
+            'type' => 'charge_cap',
+            'base' => 2,
+            'experience_keyword_code' => 'electromancy',
+            'steps' => [],
+        ];
+        $cast = RuleSpecs::read('ability', $this->skill([
+            'activation' => 'cast',
+            'effects' => [$cap],
+        ]));
+        $passiveWithExtra = RuleSpecs::read('ability', $this->skill([
+            'activation' => 'passive',
+            'effects' => [$cap, ['type' => 'action_points', 'value' => 1]],
+        ]));
+        $passive = RuleSpecs::read('ability', $this->skill([
+            'activation' => 'passive',
+            'effects' => [$cap],
+        ]));
+
+        self::assertTrue($cast->isBroken());
+        self::assertTrue($passiveWithExtra->isBroken());
+        self::assertFalse($passive->isBroken(), (string) $passive->getShapeKey());
+    }
+
+    /**
+     * Старая плоская форма читается адаптером.
+     *
+     * @return void
+     */
+    public function testLegacyFlatIsAdapted(): void
+    {
+        $read = RuleSpecs::read('ability', $this->skill([
+            'action_point_delta' => 1,
+            'check_advantage' => 1,
+            'resistance_penetration_per_step' => 2,
+            'any_path' => true,
+        ]));
+
+        self::assertFalse($read->isBroken(), (string) $read->getShapeKey());
+        $spec = $read->getSpec();
+        self::assertInstanceOf(AbilityWithBase::class, $spec);
+        $upgrade = $spec->getBase()->getSpellUpgrade();
+        self::assertNotNull($upgrade);
+        self::assertSame('cast', $upgrade->getActivation());
+        self::assertSame('any', $upgrade->getScope()?->getPath());
+        self::assertSame(1, $upgrade->getSteps()?->getRequiredPowerPerStep());
+        self::assertCount(3, $upgrade->getEffects());
+    }
+
+    /**
+     * Смешивать пакет и старые поля нельзя.
+     *
+     * @return void
+     */
+    public function testMixedPackageAndLegacyIsBroken(): void
+    {
+        $read = RuleSpecs::read('ability', $this->skill([
+            'effects' => [['type' => 'action_points', 'value' => 1]],
+            'action_point_delta' => 1,
+        ]));
+
+        self::assertTrue($read->isBroken());
+    }
+
+    /**
+     * Инструмент не принимает пошаговое пробитие.
+     *
+     * @return void
+     */
+    public function testInstrumentRejectsPerStepPenetration(): void
+    {
+        $read = RuleSpecs::read('item', [
+            'category' => 'equipment',
+            'spell_effects' => [
+                ['type' => 'resistance_penetration', 'value' => 4, 'per_step' => true],
+            ],
+        ]);
+
+        self::assertTrue($read->isBroken());
+    }
+
+    /**
+     * Первый эффект указанного типа.
+     *
+     * @param \Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellUpgrade|null $upgrade Пакет.
+     * @param string $type Тип.
+     *
+     * @return \Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellCastEffect|null Эффект.
+     */
+    private function effect($upgrade, string $type)
+    {
+        foreach ($upgrade?->getEffects() ?? [] as $effect) {
+            if ($effect->getType() === $type) {
+                return $effect;
+            }
+        }
+
+        return null;
     }
 
     /**

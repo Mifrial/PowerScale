@@ -628,6 +628,33 @@ final class ItemModifierOperationTest extends TestCase
     }
 
     /**
+     * spell_effect добавляет эффект инструмента и не теряется без числовых вкладов.
+     *
+     * @return void
+     */
+    public function testSpellEffectIsApplied(): void
+    {
+        $modifier = ItemModifiers::read([
+            'type_code' => 'racial',
+            'applies' => ['keyword_all' => ['horns'], 'keyword_any' => [], 'keyword_none' => []],
+            'price' => [],
+            'effects' => [],
+            'operations' => [
+                [
+                    'type' => 'spell_effect',
+                    'effect' => ['type' => 'resistance_penetration', 'value' => 4],
+                ],
+            ],
+        ]);
+
+        $changed = ItemModifierOperations::apply($this->item(false, false, false), [$modifier], ['horns']);
+        $effects = $changed->getSpellEffects();
+        self::assertCount(1, $effects);
+        self::assertSame('resistance_penetration', $effects[0]->getType());
+        self::assertSame(4, $effects[0]->getValue());
+    }
+
+    /**
      * Предмет с бронёй и слотами.
      *
      * @param array<int, DefenseSlot> $defense Слоты защиты.

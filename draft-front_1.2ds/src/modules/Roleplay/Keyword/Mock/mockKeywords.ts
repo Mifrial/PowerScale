@@ -4,7 +4,7 @@ import type { UpdateKeywordData } from '@/modules/Roleplay/Keyword/Dto/UpdateKey
 
 const delay = (ms = 300) => new Promise((r) => setTimeout(r, ms));
 
-let nextId = 247;
+let nextId = 248;
 
 export const keywords: Keyword[] = [
   { id: 1, code: 'melee', name: 'Ближний бой', description: 'Оружие и навыки ближнего боя', active: true },
@@ -426,6 +426,13 @@ export const keywords: Keyword[] = [
   },
   { id: 194, code: 'shield-any', name: 'Любой щит', description: 'Признак щита: любой тип', active: true },
   { id: 195, code: 'horns', name: 'Рога', description: 'Признак оружия: рога', active: true },
+  {
+    id: 247,
+    code: 'spell-instrument',
+    name: 'Магический инструмент',
+    description: 'Предмет можно выбрать инструментом при сотворении заклинания.',
+    active: true,
+  },
   { id: 196, code: 'saber', name: 'Сабля', description: 'Признак оружия: сабля', active: true },
   { id: 197, code: 'flamberge', name: 'Фламберг', description: 'Признак оружия: фламберг', active: true },
   {

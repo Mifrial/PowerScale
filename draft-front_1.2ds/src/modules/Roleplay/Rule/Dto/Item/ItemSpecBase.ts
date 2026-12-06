@@ -3,6 +3,7 @@ import type { AdvantageModifier } from '@/modules/Roleplay/Rule/Dto/AdvantageMod
 import type { ItemCheckAdvantage } from '@/modules/Roleplay/Rule/Dto/Item/ItemCheckAdvantage';
 import type { ItemHandsSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemHandsSpec';
 import type { Grant } from '@/modules/Roleplay/Rule/Dto/Ability/Grant';
+import type { SpellCastEffect } from '@/modules/Roleplay/Rule/Dto/Ability/SpellCastEffect';
 
 /** Общие поля предмета (не подтип-специфичные). */
 export interface ItemSpecBase {
@@ -31,4 +32,6 @@ export interface ItemSpecBase {
   inventory_visible?: boolean;
   /** Ёмкость маны без блока `storage`; 0/нет — предмет не хранит ману. */
   mana_capacity?: number;
+  /** Эффекты магического инструмента. */
+  spell_effects?: SpellCastEffect[];
 }

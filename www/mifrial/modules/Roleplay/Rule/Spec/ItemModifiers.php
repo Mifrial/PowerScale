@@ -31,6 +31,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\MinActionCostOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\MinResourceCostOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\MinStrengthOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\ResistanceOp;
+use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\SpellEffectOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\StrengthPenaltyOp;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\Op\WeightOp;
 use Mifrial\Roleplay\Rule\Exception\RuleSpecShapeException;
@@ -374,6 +375,11 @@ final class ItemModifiers
                 self::nativeNumber($row, 'minimum'),
             ),
             'magic_conductor' => new MagicConductorOp(SpecShape::int($row, 'value')),
+            'spell_effect' => new SpellEffectOp(SpellCastEffects::one(
+                SpecShape::requireMap($row['effect'] ?? null, 'effect'),
+                SpellCastEffects::MODE_INSTRUMENT,
+                'spell_effect',
+            )),
             default => null,
         };
     }

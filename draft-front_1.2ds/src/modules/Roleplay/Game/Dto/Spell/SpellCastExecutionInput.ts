@@ -42,6 +42,8 @@ export interface SpellCastExecutionInput {
   appliedUpgradeValues?: Record<string, number>;
   extraCheckAdvantages?: AdvantageModifier[];
   chargeSpendCost?: number;
+  /** Добавка ОД от магического инструмента. */
+  instrumentActionPoints?: number;
   /** Шаги динамического энергонасыщения. Нет поля — 0. */
   saturationSteps?: number;
 }

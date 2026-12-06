@@ -187,6 +187,7 @@ export { stateRuntimeEffectsService } from '@/modules/Roleplay/Character/Service
 export { stateParametersService } from '@/modules/Roleplay/Character/Service/Instance/stateParametersService';
 export { stateEffectiveFieldsService } from '@/modules/Roleplay/Character/Service/Instance/stateEffectiveFieldsService';
 export { itemCheckAdvantagesService } from '@/modules/Roleplay/Character/Service/Instance/itemCheckAdvantagesService';
+export { grantedItemService } from '@/modules/Roleplay/Character/Service/GrantedItemService';
 export { abilityCheckAdvantagesService } from '@/modules/Roleplay/Character/Service/Instance/abilityCheckAdvantagesService';
 export { liveActionPointsLimitService } from '@/modules/Roleplay/Character/Service/Instance/liveActionPointsLimitService';
 export { racialInnateGearService } from '@/modules/Roleplay/Character/Service/Instance/racialInnateGearService';

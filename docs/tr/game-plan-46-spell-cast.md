@@ -183,6 +183,8 @@ game.runAction
       target?: {type: character|npc, id: int}  // обязателен при targeting: entity
       expectedTargetVersion?: int     // CAS листа цели; только при наличии target
       distanceIpari?: int             // 0; поле зарезервировано под battleground
+      upgrades?: {code: string, value?: int, sourceKey?: string}[]
+      instrumentInventoryId?: int     // выбранный магический инструмент
 ```
 
 Прежний плоский `game.castSpell` принимает те же поля без оболочки
@@ -221,7 +223,9 @@ game.runAction
 cast: {
   difficulty: {base, size},
   needsCheck: bool,
-  roll: null | {difficulty, roll, success, rating, faces, ...}
+  roll: null | {difficulty, roll, success, rating, faces, ...},
+  upgrades?: object[],             // выбранные пакеты upgrade
+  instrument?: {inventoryId, code, name} | null  // инструмент не входит в upgrades
 }
 spent: int                         // списано ОД
 caster: {type, id, sheetVersion}

@@ -57,6 +57,7 @@
 
 | Документ | Тип | Состояние | Дата |
 |---|---|---|---|
+| [scene-plan-11-play-performance.md](../../scene-plan-11-play-performance.md) | план | `~ПЛАН~` | 2026-12-06 |
 | [scene-renderer.md](../../scene-renderer.md) | канон | `~В РАБОТЕ~` | 2026-11-17 |
 | [scene-system.md](../../scene-system.md) | канон | `~В РАБОТЕ~` | 2026-11-17 |
 | [scene-plan-01.md](../../scene-plan-01.md) | план | `~СДЕЛАНО~` | 2026-11-27 |
