@@ -38,4 +38,5 @@ export type { SceneSurfaceSpec, SceneSurfaceEntry } from '@/modules/Roleplay/Sce
 export { sceneViewportService } from '@/modules/Roleplay/Scene/Service/Instance/sceneViewportService';
 export { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/sceneGeometryService';
 export { sceneHitTestService } from '@/modules/Roleplay/Scene/Service/Instance/sceneHitTestService';
+export { scenePerfTraceService } from '@/modules/Roleplay/Scene/Service/Instance/scenePerfTraceService';
 export { createPixiSceneRenderer } from '@/modules/Roleplay/Scene/Service/Instance/pixiSceneRenderer';

@@ -8,6 +8,7 @@ import {
   type SceneRoutePoint,
 } from '@/modules/Roleplay/Scene/init';
 import { GameSceneSurfaceService } from '@/modules/Roleplay/Game/Service/GameSceneSurfaceService';
+import { scenePerfTraceService } from '@/modules/Roleplay/Scene/init';
 
 /** Точка информационного маршрута: уровень хранится как `surface_level` фигуры. */
 export interface GameSceneRouteEndpoint {
@@ -46,6 +47,7 @@ export class GameSceneRouteService {
 
   /** Маршрут между фигурой и точкой; null — пути нет, перенос это не блокирует. */
   route(input: GameSceneRouteInput): SceneNavRoute | null {
+    const started = performance.now();
     const agentRadius = Math.max(1, input.agentRadius);
     const route = this.routes.route(
       input.model,
@@ -58,15 +60,23 @@ export class GameSceneRouteService {
     // своим глобальным индексом настилов поля. У пола они совпадают, у
     // лестницы или настила с мебелью вокруг — нет: план отправил бы на сервер
     // номер слоя навмеша вместо `surface_level`.
-    return route === null
-      ? null
-      : {
-          ...route,
-          segments: route.segments.map((segment) => ({
-            ...segment,
-            level: this.surfaceLevelOf(segment, input.model),
-          })),
-        };
+    const result =
+      route === null
+        ? null
+        : {
+            ...route,
+            segments: route.segments.map((segment) => ({
+              ...segment,
+              level: this.surfaceLevelOf(segment, input.model),
+            })),
+          };
+    scenePerfTraceService.record(
+      'route',
+      performance.now() - started,
+      `${input.model.boards.length} полей, ${input.model.elements.length} элементов`,
+    );
+
+    return result;
   }
 
   /**

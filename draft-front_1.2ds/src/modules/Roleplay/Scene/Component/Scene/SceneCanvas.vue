@@ -9,6 +9,7 @@ import type { SceneLevelMenu } from '@/modules/Roleplay/Scene/Dto/SceneLevelMenu
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { SceneOverlay } from '@/modules/Roleplay/Scene/Dto/SceneOverlay';
 import type { SceneOverlayPaint } from '@/modules/Roleplay/Scene/Dto/SceneOverlayPaint';
+import type { ScenePerfTraceEntry } from '@/modules/Roleplay/Scene/Dto/ScenePerfTraceEntry';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
 import type { SceneRendererDiagnostics } from '@/modules/Roleplay/Scene/Dto/SceneRendererDiagnostics';
@@ -38,6 +39,7 @@ import { sceneCanRotate, sceneRotateGrip, sceneRotation } from '@/modules/Rolepl
 import { sceneVertexService } from '@/modules/Roleplay/Scene/Service/Instance/sceneVertexService';
 import { sceneViewportService } from '@/modules/Roleplay/Scene/Service/Instance/sceneViewportService';
 import { scenePixelBudgetService } from '@/modules/Roleplay/Scene/Service/Instance/scenePixelBudgetService';
+import { scenePerfTraceService } from '@/modules/Roleplay/Scene/Service/Instance/scenePerfTraceService';
 import { sceneFloorPlanService } from '@/modules/Roleplay/Scene/Service/Instance/sceneFloorPlanService';
 import { scenePieceDragService } from '@/modules/Roleplay/Scene/Service/Instance/scenePieceDragService';
 import { isSceneRoof } from '@/modules/Roleplay/Scene/Service/SceneHeight';
@@ -180,6 +182,7 @@ const renderWarning = ref<string | null>(null);
 const perfEnabled =
   typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('scenePerf') === '1';
 const perfSnapshot = ref<SceneRendererDiagnostics | null>(null);
+const perfTraces = ref<ScenePerfTraceEntry[]>([]);
 let perfTimer = 0;
 const legendOpen = ref(false);
 const shapeBuilder = new SceneToolShape();
@@ -424,9 +427,12 @@ onMounted(async () => {
   sceneRenderer.setFacingHandle(props.facingHandle ?? null);
   refreshOverlay();
   if (perfEnabled) {
+    scenePerfTraceService.reset();
     perfSnapshot.value = sceneRenderer.diagnostics();
+    perfTraces.value = scenePerfTraceService.snapshot();
     perfTimer = window.setInterval(() => {
       perfSnapshot.value = sceneRenderer.diagnostics();
+      perfTraces.value = scenePerfTraceService.snapshot();
     }, SCENE_PERF.sampleIntervalMs);
   }
   observer = new ResizeObserver(() => handleResize());
@@ -1805,7 +1811,7 @@ defineExpose({ fit, zoomBy, reveal });
       {{ renderWarning }}
     </div>
 
-    <ScenePerfOverlay v-if="perfEnabled && perfSnapshot" :snapshot="perfSnapshot" />
+    <ScenePerfOverlay v-if="perfEnabled && perfSnapshot" :snapshot="perfSnapshot" :traces="perfTraces" />
 
     <div v-if="props.legend" class="scene-canvas__legend" @pointerdown.stop @wheel.stop>
       <button class="scene-canvas__legend-toggle" type="button" @click="legendOpen = !legendOpen">?</button>

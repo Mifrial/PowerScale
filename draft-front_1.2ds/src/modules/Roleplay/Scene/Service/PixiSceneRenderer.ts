@@ -93,6 +93,7 @@ import { SCENE_FLOOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FLOOR
 import { SCENE_ROOF } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_ROOF';
 import { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/sceneGeometryService';
 import { scenePixelBudgetService } from '@/modules/Roleplay/Scene/Service/Instance/scenePixelBudgetService';
+import { sceneRefreshRateService } from '@/modules/Roleplay/Scene/Service/Instance/sceneRefreshRateService';
 import { sceneCurveService } from '@/modules/Roleplay/Scene/Service/Instance/sceneCurveService';
 import { sceneRibbonService } from '@/modules/Roleplay/Scene/Service/Instance/sceneRibbonService';
 import { sceneFloorPlanService } from '@/modules/Roleplay/Scene/Service/Instance/sceneFloorPlanService';
@@ -389,6 +390,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   private dpr = 1;
 
+  /** Частота дисплея, измеренная при attach; на ней держится решение о maxFPS. */
+  private refreshRate = 60;
+
   /** Диагностика: короткая история кадров и сборок, чтобы панель не ждала профилировщика. */
   private readonly frameTimes: number[] = [];
 
@@ -444,7 +448,10 @@ export class PixiSceneRenderer implements ISceneRenderer {
     const app = await this.createApplication(host);
     this.resolveRendererInfo(app);
     app.ticker.stop();
-    app.ticker.maxFPS = SCENE_RENDER_BUDGET.maxFps;
+    this.refreshRate = await sceneRefreshRateService.measure();
+    // На 60 Гц `maxFPS = 60` может пропускать каждый второй кадр: ограничение
+    // нужно только высокочастотным экранам.
+    app.ticker.maxFPS = this.refreshRate > SCENE_RENDER_BUDGET.maxFps ? SCENE_RENDER_BUDGET.maxFps : 0;
     app.ticker.remove(app.render, app);
     app.ticker.add(this.handleRenderTick, this, UPDATE_PRIORITY.LOW);
     app.ticker.add(this.handlePerfTick, this);
@@ -984,6 +991,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
       canvasHeight: canvas?.height ?? 0,
       dpr: this.dpr,
       resolution: app?.renderer.resolution ?? this.dpr,
+      refreshRate: this.refreshRate,
+      maxFps: app?.ticker.maxFPS ?? 0,
       fps: Number.isFinite(fps) ? Math.round(fps) : 0,
       frameP50Ms: this.percentile(this.frameTimes, 0.5),
       frameP95Ms: this.percentile(this.frameTimes, 0.95),

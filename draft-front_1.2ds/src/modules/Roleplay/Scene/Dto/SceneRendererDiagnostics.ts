@@ -10,6 +10,8 @@ export interface SceneRendererDiagnostics {
   canvasHeight: number;
   dpr: number;
   resolution: number;
+  refreshRate: number;
+  maxFps: number;
   fps: number;
   frameP50Ms: number;
   frameP95Ms: number;

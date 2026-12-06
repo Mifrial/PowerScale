@@ -37,6 +37,7 @@ import { gameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/Inst
 import { gameScenePlayStateService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayStateService';
 import { gameSceneMovementCatalogService } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementCatalogService';
 import { gameSceneMovementPlannerService } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementPlannerService';
+import { scenePerfTraceService } from '@/modules/Roleplay/Scene/init';
 import { gameSceneTurnPlannerService } from '@/modules/Roleplay/Game/Service/Instance/gameSceneTurnPlannerService';
 import { gameSceneMovementExecutor } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementExecutor';
 import { gameSceneMovementPendingStore } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementPendingStore';
@@ -1149,6 +1150,7 @@ export function useGameScenePlay(
     if (!isAssistedActive.value || bridge == null || route == null) return;
     if (bridge.actorKey !== selectedCombatKey.value || piece.boardId === null) return;
 
+    const started = performance.now();
     movementPlan.value = gameSceneMovementPlannerService.plan({
       route,
       pose: {
@@ -1169,6 +1171,11 @@ export function useGameScenePlay(
       desiredFacing: desiredFacing.value,
       standable: (boardId, point, surfaceLevel) => movementPointValid(piece, boardId, point, surfaceLevel),
     });
+    scenePerfTraceService.record(
+      'plan',
+      performance.now() - started,
+      `${route.segments.length} участков, ${capabilities.length} карточек`,
+    );
   }
 
   /** Финальная точка остатка: куда ведёт последний шаг. */

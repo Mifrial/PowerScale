@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue';
+import type { ScenePerfTraceEntry } from '@/modules/Roleplay/Scene/Dto/ScenePerfTraceEntry';
 import type { SceneRendererDiagnostics } from '@/modules/Roleplay/Scene/Dto/SceneRendererDiagnostics';
 
 const props = defineProps<{
   snapshot: SceneRendererDiagnostics;
+  traces: readonly ScenePerfTraceEntry[];
 }>();
 
 const copyState = ref<'idle' | 'copied' | 'error'>('idle');
@@ -62,6 +64,14 @@ function formatMs(value: number): string {
   return value > 0 ? `${value.toFixed(1)} ms` : '—';
 }
 
+/** Подпись кода трассы: в панели нужен русский термин, а не имя метода. */
+function traceLabel(code: string): string {
+  if (code === 'route') return 'маршрут';
+  if (code === 'plan') return 'план';
+
+  return code;
+}
+
 onBeforeUnmount(() => {
   if (copyTimer !== 0) {
     window.clearTimeout(copyTimer);
@@ -93,7 +103,10 @@ onBeforeUnmount(() => {
       </dd>
 
       <dt>dpr</dt>
-      <dd>{{ props.snapshot.dpr.toFixed(2) }} · resolution {{ props.snapshot.resolution.toFixed(2) }}</dd>
+      <dd>
+        {{ props.snapshot.dpr.toFixed(2) }} · resolution {{ props.snapshot.resolution.toFixed(2) }} · refresh
+        {{ Math.round(props.snapshot.refreshRate) }} Hz · cap {{ props.snapshot.maxFps || 'off' }}
+      </dd>
 
       <dt>frame</dt>
       <dd>
@@ -140,6 +153,16 @@ onBeforeUnmount(() => {
         {{ props.snapshot.overlayBuildCount }}× · last {{ formatMs(props.snapshot.overlayBuildLastMs) }} · p95
         {{ formatMs(props.snapshot.overlayBuildP95Ms) }}
       </dd>
+    </dl>
+
+    <dl v-if="props.traces.length" class="scene-perf__grid scene-perf__grid--traces">
+      <template v-for="trace in props.traces" :key="trace.code">
+        <dt>{{ traceLabel(trace.code) }}</dt>
+        <dd>
+          last {{ formatMs(trace.lastMs) }} · max {{ formatMs(trace.maxMs) }} · {{ trace.count }}× ·
+          {{ trace.detail }}
+        </dd>
+      </template>
     </dl>
   </div>
 </template>
@@ -213,5 +236,11 @@ onBeforeUnmount(() => {
 .scene-perf__grid dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.scene-perf__grid--traces {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.3);
 }
 </style>
