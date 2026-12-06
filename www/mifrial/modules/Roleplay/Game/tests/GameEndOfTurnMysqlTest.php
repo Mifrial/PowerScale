@@ -23,6 +23,7 @@ use Mifrial\Roleplay\Game\Repository\GameActiveEffectRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
 use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
+use Mifrial\Roleplay\Game\Service\GameCombatThread;
 use Mifrial\Roleplay\Game\Service\GamePermissionKeys;
 use Mifrial\Roleplay\Game\Service\GameStrikeSheetWrites;
 use Mifrial\Roleplay\Game\Table\GameBattleTable;
@@ -343,11 +344,13 @@ final class GameEndOfTurnMysqlTest extends TestCase
         $chats = $this->gameApplication()->getLocator()->get(IChatContainer::class)->get(IChats::class);
         self::assertInstanceOf(IChats::class, $chats);
         $clottingRolls = [];
+        $clottingMessages = [];
         foreach ($chats->findMessagePage($chatId, $this->ownerUserId, 100, 0)->getItems() as $message) {
             if (!str_contains($message->getContent(), 'Clot')) {
                 continue;
             }
 
+            $clottingMessages[] = $message;
             foreach ($this->attachmentsOfType([$message], 'roll') as $payload) {
                 $clottingRolls[] = $payload;
             }
@@ -360,6 +363,15 @@ final class GameEndOfTurnMysqlTest extends TestCase
             self::assertArrayHasKey('success', $payload);
             self::assertArrayHasKey('label', $payload);
             self::assertArrayHasKey('faces', $payload);
+        }
+
+        $expectedThread = GameCombatThread::buildTurn($scene['battleId'], 1, 0);
+        self::assertNotEmpty($clottingMessages);
+        foreach ($clottingMessages as $message) {
+            $thread = $this->threadOf($message);
+            self::assertSame($expectedThread['id'], $thread['id'] ?? null);
+            self::assertSame($expectedThread['parentId'], $thread['parentId'] ?? null);
+            self::assertSame($expectedThread['kind'], $thread['kind'] ?? null);
         }
 
         $rows = $this->rowsByCode($scene['hero']);
@@ -412,6 +424,19 @@ final class GameEndOfTurnMysqlTest extends TestCase
         self::assertSame(1, $this->stateTotal($small['hero'], 'tired'));
         self::assertArrayHasKey('weak', $smallRows);
         self::assertArrayNotHasKey('maim', $smallRows);
+        $increaseMessages = array_values(array_filter(
+            $this->chatMessagesOfKind($small['gameId'], 'turn'),
+            static fn (MessageRecord $message): bool => str_starts_with($message->getContent(), 'Blood: +')
+                || str_starts_with($message->getContent(), 'Tired: +'),
+        ));
+        self::assertNotEmpty($increaseMessages);
+        $smallThread = GameCombatThread::buildTurn($small['battleId'], 1, 0);
+        foreach ($increaseMessages as $message) {
+            $thread = $this->threadOf($message);
+            self::assertSame($smallThread['id'], $thread['id'] ?? null);
+            self::assertSame($smallThread['parentId'], $thread['parentId'] ?? null);
+            self::assertSame($smallThread['kind'], $thread['kind'] ?? null);
+        }
 
         $past = $this->battlePair();
         $pastVersion = $this->mutate($past['hero'], [[

@@ -97,7 +97,7 @@ final class GameTurnEnd
             $this->announce->wait($game, $actorUserId, $current, $battle, $performed['waitCode'], $performed);
         }
 
-        $this->announce->rolls($game, $ticked['rolls']);
+        $this->announce->rolls($game, $ticked['rolls'], $thread);
         $this->announce->damage($game, $actorUserId, $current, $ticked['damage'], $thread);
         $this->announce->passed($game, $actorUserId, $battle, $result);
 

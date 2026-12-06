@@ -75,12 +75,13 @@ final class GameTurnAnnounce
      *
      * @param GameRecord $game Игра.
      * @param list<array{roll: array<string, mixed>, text: string}> $rolls Сообщения.
+     * @param array{id: string, parentId: string, kind: string} $thread Нить хода.
      *
      * @return void
      *
      * @throws GameInvalidException Если чата нет или участника не принять.
      */
-    public function rolls(GameRecord $game, array $rolls): void
+    public function rolls(GameRecord $game, array $rolls, array $thread): void
     {
         $chatId = $game->getGameChatId();
         if ($chatId === null) {
@@ -90,10 +91,11 @@ final class GameTurnAnnounce
         try {
             foreach ($rolls as $roll) {
                 $payload = $roll['roll'];
-                $attachment = isset($payload['roll']) && is_array($payload['roll'])
+                $attachments = isset($payload['roll']) && is_array($payload['roll'])
                     ? [['type' => 'roll', 'payload' => $payload]]
                     : [];
-                $this->chats->send($chatId, $game->getOwnerId(), $roll['text'], $attachment, null);
+                $attachments[] = ['type' => 'chat_system', 'payload' => ['thread' => $thread]];
+                $this->chats->send($chatId, $game->getOwnerId(), $roll['text'], $attachments, null);
             }
         } catch (ChatNotFoundException | ChatInvalidException $exception) {
             throw new GameInvalidException('Game chat member is invalid', $exception);
