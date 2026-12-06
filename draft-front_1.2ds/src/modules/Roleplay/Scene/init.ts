@@ -23,6 +23,12 @@ export { useSceneRenderPreferences } from '@/modules/Roleplay/Scene/Composables/
 export { SceneNavigationService } from '@/modules/Roleplay/Scene/Service/SceneNavigationService';
 export { SceneRouteService, type SceneRoutePoint } from '@/modules/Roleplay/Scene/Service/SceneRouteService';
 export { SceneWorldGeometryService } from '@/modules/Roleplay/Scene/Service/SceneWorldGeometryService';
+export { SceneFloorSightService } from '@/modules/Roleplay/Scene/Service/SceneFloorSightService';
+export type {
+  SceneFloorSightOptions,
+  SceneFloorSightPoint,
+  SceneFloorSightScene,
+} from '@/modules/Roleplay/Scene/Service/SceneFloorSightService';
 export type { ScenePortalKind, ScenePortalLink } from '@/modules/Roleplay/Scene/Dto/ScenePortalLink';
 export type { SceneWorldPoint } from '@/modules/Roleplay/Scene/Dto/SceneWorldPoint';
 export { SceneUnits } from '@/modules/Roleplay/Scene/Service/SceneUnits';

@@ -107,8 +107,10 @@ export class SceneWorldGeometryService {
 
       paired.add(opening.id);
       paired.add(partner.id);
-      const from = this.worldPoint(boards, enclosures, opening.boardId, this.portals.center(opening));
-      const to = this.worldPoint(boards, enclosures, partner.boardId, this.portals.center(partner));
+      const fromCenter = this.portals.center(opening);
+      const toCenter = this.portals.center(partner);
+      const from = this.worldPoint(boards, enclosures, opening.boardId, fromCenter);
+      const to = this.worldPoint(boards, enclosures, partner.boardId, toCenter);
       if (from === null || to === null) {
         continue;
       }
@@ -119,6 +121,8 @@ export class SceneWorldGeometryService {
         kind: this.portalKind(opening),
         from,
         to,
+        fromPoint: fromCenter,
+        toPoint: toCenter,
       });
     }
 

@@ -85,6 +85,8 @@ describe('SceneWorldGeometryService', () => {
         kind: 'teleport',
         from: { x: 120, y: 100, z: 0, rootBoardId: 1 },
         to: { x: 220, y: 200, z: 0, rootBoardId: 2 },
+        fromPoint: [120, 100],
+        toPoint: [220, 200],
       },
     ]);
   });

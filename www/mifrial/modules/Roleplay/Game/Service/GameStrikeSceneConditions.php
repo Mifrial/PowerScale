@@ -37,6 +37,7 @@ final class GameStrikeSceneConditions
      * @param GameSceneRosterEntry $roster Пары состава.
      * @param GameStrikeSceneGeometry $geometry Чистая математика.
      * @param GameScenePlacement $placement Преобразование полей в мир корня.
+     * @param GameStrikeLineOfSight $lineOfSight Минимальная проверка линии.
      *
      * @return void
      */
@@ -50,6 +51,7 @@ final class GameStrikeSceneConditions
         private readonly GameSceneRosterEntry $roster,
         private readonly GameStrikeSceneGeometry $geometry,
         private readonly GameScenePlacement $placement,
+        private readonly GameStrikeLineOfSight $lineOfSight,
     ) {
     }
 
@@ -341,16 +343,59 @@ final class GameStrikeSceneConditions
             return ['distance' => null, 'reason' => 'no_surface'];
         }
 
-        $center =
-            $firstPoint['rootBoardId'] === $secondPoint['rootBoardId']
-                ? $this->geometry->length3d(
-                    $secondPoint['x'] - $firstPoint['x'],
-                    $secondPoint['y'] - $firstPoint['y'],
-                    $secondPoint['z'] - $firstPoint['z'],
+        if ($firstPoint['rootBoardId'] === $secondPoint['rootBoardId']) {
+            if (
+                !$this->lineOfSight->clear(
+                    $boards,
+                    $enclosures,
+                    $elements,
+                    $scene->getResolution(),
+                    $firstPoint,
+                    $first->getHeight(),
+                    $secondPoint,
+                    $second->getHeight(),
                 )
-                : $this->portalLength($context, $firstPoint, $secondPoint);
-        if ($center === null) {
-            return ['distance' => null, 'reason' => 'no_portal_path'];
+            ) {
+                return ['distance' => null, 'reason' => 'wall_blocked'];
+            }
+
+            $center = $this->geometry->length3d(
+                $secondPoint['x'] - $firstPoint['x'],
+                $secondPoint['y'] - $firstPoint['y'],
+                $secondPoint['z'] - $firstPoint['z'],
+            );
+        } else {
+            $path = $this->portalPath($context, $firstPoint, $secondPoint);
+            if ($path === null) {
+                return ['distance' => null, 'reason' => 'no_portal_path'];
+            }
+
+            if (
+                !$this->lineOfSight->clear(
+                    $boards,
+                    $enclosures,
+                    $elements,
+                    $scene->getResolution(),
+                    $firstPoint,
+                    $first->getHeight(),
+                    $path['from'],
+                    1,
+                )
+                || !$this->lineOfSight->clear(
+                    $boards,
+                    $enclosures,
+                    $elements,
+                    $scene->getResolution(),
+                    $path['to'],
+                    1,
+                    $secondPoint,
+                    $second->getHeight(),
+                )
+            ) {
+                return ['distance' => null, 'reason' => 'wall_blocked'];
+            }
+
+            $center = $path['length'];
         }
 
         $units = $this->geometry->units($this->geometry->edge($center, $first->getRadius(), $second->getRadius()));
@@ -362,15 +407,19 @@ final class GameStrikeSceneConditions
     }
 
     /**
-     * Длина суммы через кратчайший парный проём между корнями.
+     * Кратчайший путь через парный проём между корнями.
      *
      * @param GameStrikeSceneContext $context Контекст сцены.
      * @param array{x: float, y: float, z: float, rootBoardId: int} $first Точка атакующего.
      * @param array{x: float, y: float, z: float, rootBoardId: int} $second Точка цели.
      *
-     * @return float|null Длина или null, если связки между корнями нет.
+     * @return array{
+     *     length: float,
+     *     from: array{x: float, y: float, z: float, rootBoardId: int},
+     *     to: array{x: float, y: float, z: float, rootBoardId: int}
+     * }|null Путь или null, если связки между корнями нет.
      */
-    private function portalLength(GameStrikeSceneContext $context, array $first, array $second): ?float
+    private function portalPath(GameStrikeSceneContext $context, array $first, array $second): ?array
     {
         $scene = $context->getScene();
         if ($scene === null) {
@@ -390,20 +439,37 @@ final class GameStrikeSceneConditions
             $to = $pair['to'];
             if ($from['rootBoardId'] === $first['rootBoardId'] && $to['rootBoardId'] === $second['rootBoardId']) {
                 $length =
-                    $this->geometry->length3d($from['x'] - $first['x'], $from['y'] - $first['y'], $from['z'] - $first['z'])
-                    + $this->geometry->length3d($second['x'] - $to['x'], $second['y'] - $to['y'], $second['z'] - $to['z']);
+                    $this->geometry->length3d(
+                        $from['x'] - $first['x'],
+                        $from['y'] - $first['y'],
+                        $from['z'] - $first['z'],
+                    )
+                    + $this->geometry->length3d(
+                        $second['x'] - $to['x'],
+                        $second['y'] - $to['y'],
+                        $second['z'] - $to['z'],
+                    );
             } elseif ($to['rootBoardId'] === $first['rootBoardId'] && $from['rootBoardId'] === $second['rootBoardId']) {
                 $length =
-                    $this->geometry->length3d($to['x'] - $first['x'], $to['y'] - $first['y'], $to['z'] - $first['z'])
-                    + $this->geometry->length3d($second['x'] - $from['x'], $second['y'] - $from['y'], $second['z'] - $from['z']);
+                    $this->geometry->length3d(
+                        $to['x'] - $first['x'],
+                        $to['y'] - $first['y'],
+                        $to['z'] - $first['z'],
+                    )
+                    + $this->geometry->length3d(
+                        $second['x'] - $from['x'],
+                        $second['y'] - $from['y'],
+                        $second['z'] - $from['z'],
+                    );
+                $from = $pair['to'];
+                $to = $pair['from'];
             }
 
-            if ($length !== null && ($best === null || $length < $best)) {
-                $best = $length;
+            if ($length !== null && ($best === null || $length < $best['length'])) {
+                $best = ['length' => $length, 'from' => $from, 'to' => $to];
             }
         }
 
         return $best;
     }
 }
-

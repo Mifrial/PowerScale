@@ -8,7 +8,19 @@ import { gameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/Inst
 import type { SceneStrikeDistanceReason } from '@/modules/Roleplay/Game/Enum/SceneStrikeDistanceReason';
 import type { ScenePortalLink } from '@/modules/Roleplay/Scene/Dto/ScenePortalLink';
 import type { SceneWorldPoint } from '@/modules/Roleplay/Scene/Dto/SceneWorldPoint';
-import { SceneUnits, SceneWorldGeometryService } from '@/modules/Roleplay/Scene/init';
+import {
+  SceneFloorSightService,
+  type SceneFloorSightPoint,
+  type SceneFloorSightScene,
+  SceneUnits,
+  SceneWorldGeometryService,
+} from '@/modules/Roleplay/Scene/init';
+
+/** Точка фигуры в мире корня и её локальная высота поверхности. */
+interface ScenePiecePoint {
+  point: SceneWorldPoint;
+  surface: number;
+}
 
 /**
  * Дистанция удара по загруженной сцене.
@@ -16,13 +28,16 @@ import { SceneUnits, SceneWorldGeometryService } from '@/modules/Roleplay/Scene/
  * Метрика — край-край: центры фигур в 3D (высота поверхности под ногами),
  * минус оба радиуса, округление до целых единиц сцены. Поля с общим корнем
  * дают прямой отрезок в мире корня; поля разных корней — сумму «до входа +
- * от выхода» через парный проём. Профиль оружия, `reach`, falloff и «Выпад»
- * считает диалог, не этот сервис.
+ * от выхода» через парный проём. Линию проверяет то же дерево препятствий,
+ * что и обзор сцены: стена, плита и закрытая дверь удар не пропускают.
+ * Профиль оружия, `reach`, falloff и «Выпад» считает диалог, не этот сервис.
  */
 export class GameSceneStrikeDistanceService {
   private readonly surfaces = new GameSceneSurfaceService();
   private readonly units = new SceneUnits();
   private readonly world = new SceneWorldGeometryService();
+  private readonly sight = new SceneFloorSightService();
+  private readonly sightCache = new Map<string, SceneFloorSightScene>();
   private readonly roster = gameScenePlayRosterService;
 
   resolve(input: SceneStrikeDistanceInput): SceneStrikeDistanceResolution {
@@ -42,25 +57,51 @@ export class GameSceneStrikeDistanceService {
       return this.failure('no_root');
     }
 
-    const initiatorPoint = this.worldPointOf(input, initiator, initiatorBoardId);
+    const initiatorPoint = this.pointOf(input, initiator, initiatorBoardId);
     if (initiatorPoint === null) return this.failure('no_surface');
-    const targetPoint = this.worldPointOf(input, target, targetBoardId);
+    const targetPoint = this.pointOf(input, target, targetBoardId);
     if (targetPoint === null) return this.failure('no_surface');
 
-    if (initiatorPoint.rootBoardId === targetPoint.rootBoardId) {
-      return this.distance(input, this.distance3d(initiatorPoint, targetPoint), initiator, target, 'direct', null);
+    const initiatorSight = this.sightOf(initiator, initiatorBoardId, initiatorPoint.surface);
+    const targetSight = this.sightOf(target, targetBoardId, targetPoint.surface);
+
+    if (initiatorPoint.point.rootBoardId === targetPoint.point.rootBoardId) {
+      if (!this.visible(input, initiatorPoint.point.rootBoardId, initiatorSight, targetSight)) {
+        return this.failure('wall_blocked');
+      }
+
+      return this.distance(
+        input,
+        this.distance3d(initiatorPoint.point, targetPoint.point),
+        initiator,
+        target,
+        'direct',
+        null,
+      );
     }
 
     const link = this.closestLink(
       this.world.portalLinks(input.boards, input.enclosures, input.elements),
-      initiatorPoint,
-      targetPoint,
+      initiatorPoint.point,
+      targetPoint.point,
     );
     if (link === null) return this.failure('no_portal_path');
+    if (
+      !this.portalVisible(
+        input,
+        link,
+        initiatorPoint.point.rootBoardId,
+        initiatorSight,
+        targetPoint.point.rootBoardId,
+        targetSight,
+      )
+    ) {
+      return this.failure('wall_blocked');
+    }
 
     return this.distance(
       input,
-      this.distance3d(initiatorPoint, link.from) + this.distance3d(link.to, targetPoint),
+      this.distance3d(initiatorPoint.point, link.from) + this.distance3d(link.to, targetPoint.point),
       initiator,
       target,
       'portal',
@@ -69,22 +110,147 @@ export class GameSceneStrikeDistanceService {
   }
 
   /**
-   * Точка фигуры в мире корня.
+   * Линия через переход проверяется по сегментам в своих корнях.
+   *
+   * @param input Данные сцены.
+   * @param link Парный проём.
+   * @param initiatorRoot Корень атакующего.
+   * @param initiatorSight Глаза атакующего.
+   * @param targetRoot Корень цели.
+   * @param targetSight Тело цели.
+   *
+   * @returns true — оба сегмента свободны.
+   */
+  private portalVisible(
+    input: SceneStrikeDistanceInput,
+    link: ScenePortalLink,
+    initiatorRoot: number,
+    initiatorSight: SceneFloorSightPoint,
+    targetRoot: number,
+    targetSight: SceneFloorSightPoint,
+  ): boolean {
+    const entry = this.portalSight(link.fromBoardId, link.fromPoint);
+    const exit = this.portalSight(link.toBoardId, link.toPoint);
+
+    return (
+      this.visible(input, initiatorRoot, initiatorSight, entry) && this.visible(input, targetRoot, exit, targetSight)
+    );
+  }
+
+  /**
+   * Точка проёма как цель луча: на уровне пола, без роста тела.
+   *
+   * @param boardId Поле проёма.
+   * @param point Локальная точка.
+   *
+   * @returns Точка для проверки линии.
+   */
+  private portalSight(boardId: number, point: SceneFloorSightPoint['point']): SceneFloorSightPoint {
+    return { boardId, point, surface: 0, height: 1 };
+  }
+
+  /**
+   * Свободна ли линия между точками в одном корне.
+   *
+   * @param input Данные сцены.
+   * @param rootBoardId Корень.
+   * @param from Глаза.
+   * @param to Тело цели.
+   *
+   * @returns true — стена или плита не перекрыли луч.
+   */
+  private visible(
+    input: SceneStrikeDistanceInput,
+    rootBoardId: number,
+    from: SceneFloorSightPoint,
+    to: SceneFloorSightPoint,
+  ): boolean {
+    const scene = this.sightScene(input, rootBoardId);
+    if (scene === null) return true;
+
+    return this.sight.seesPoint(scene, from, to);
+  }
+
+  /**
+   * Дерево препятствий одного корня.
+   *
+   * Сцена рендера строится по подмножеству полей корня: растр стен лежит в
+   * координатах корня, и чужие корни в него попасть не должны. Кэш привязан
+   * к версии геометрии; без версии (тесты) сцена собирается каждый раз.
+   *
+   * @param input Данные сцены.
+   * @param rootBoardId Корень.
+   *
+   * @returns Дерево препятствий или null, если полей нет.
+   */
+  private sightScene(input: SceneStrikeDistanceInput, rootBoardId: number): SceneFloorSightScene | null {
+    const boardIds = new Set<number>();
+    const boards = input.boards.filter((board) => {
+      const root = this.world.rootOf(input.boards, input.enclosures, board.id);
+      if (root !== rootBoardId) return false;
+      boardIds.add(board.id);
+
+      return true;
+    });
+    if (boards.length === 0) return null;
+
+    const key = input.geometryVersion === undefined ? null : `${input.geometryVersion}:${rootBoardId}`;
+    if (key !== null) {
+      const cached = this.sightCache.get(key);
+      if (cached !== undefined) return cached;
+    }
+
+    const scene = this.sight.scene({
+      activeBoardId: rootBoardId,
+      resolution: input.resolution,
+      boards: [...boards],
+      elements: input.elements.filter((element) => boardIds.has(element.boardId)),
+      enclosures: input.enclosures.filter(
+        (enclosure) => boardIds.has(enclosure.parentBoardId) && boardIds.has(enclosure.childBoardId),
+      ),
+      selection: [],
+      mode: 'play',
+    });
+    if (key !== null) {
+      if (this.sightCache.size > 8) this.sightCache.clear();
+      this.sightCache.set(key, scene);
+    }
+
+    return scene;
+  }
+
+  /** Точка наблюдения фигуры: поле, локальная точка, рост и высота под ногами. */
+  private sightOf(piece: GamePiece, boardId: number, surface: number): SceneFloorSightPoint {
+    return {
+      boardId,
+      point: [piece.x, piece.y],
+      height: piece.height ?? undefined,
+      surface,
+    };
+  }
+
+  /**
+   * Точка фигуры в мире корня и локальная высота поверхности.
    *
    * @param input Данные сцены.
    * @param piece Фигура.
    * @param boardId Поле фигуры.
    *
-   * @returns Точка или null, если отметку поверхности получить нельзя.
+   * @returns Точка и высота или null, если отметить поверхность нельзя.
    */
-  private worldPointOf(input: SceneStrikeDistanceInput, piece: GamePiece, boardId: number): SceneWorldPoint | null {
+  private pointOf(input: SceneStrikeDistanceInput, piece: GamePiece, boardId: number): ScenePiecePoint | null {
     const elements = input.elements.filter((element) => element.boardId === boardId);
-    const elevation = this.surfaces.elevationAt(elements, [piece.x, piece.y], piece.surfaceLevel, input.resolution);
-    if (elevation === null) {
+    const surface = this.surfaces.elevationAt(elements, [piece.x, piece.y], piece.surfaceLevel, input.resolution);
+    if (surface === null) {
       return null;
     }
 
-    return this.world.worldPoint(input.boards, input.enclosures, boardId, [piece.x, piece.y], elevation);
+    const point = this.world.worldPoint(input.boards, input.enclosures, boardId, [piece.x, piece.y], surface);
+    if (point === null) {
+      return null;
+    }
+
+    return { point, surface };
   }
 
   /**

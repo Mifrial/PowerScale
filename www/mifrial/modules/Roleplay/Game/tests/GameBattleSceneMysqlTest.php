@@ -32,6 +32,7 @@ use Mifrial\Roleplay\Game\Service\GameScenePieces;
 use Mifrial\Roleplay\Game\Service\GameScenePortFactory;
 use Mifrial\Roleplay\Game\Service\GameStrikeSceneConditions;
 use Mifrial\Roleplay\Game\Service\GameStrikeSceneGeometry;
+use Mifrial\Roleplay\Game\Service\GameStrikeLineOfSight;
 use Mifrial\Roleplay\Game\Table\GameBattleTable;
 use Mifrial\Roleplay\Game\Table\GamePieceTable;
 use Mifrial\Roleplay\Game\Table\GameSceneBoardTable;
@@ -41,6 +42,8 @@ use Mifrial\Roleplay\Rule\Dto\RuleCommitEntry;
 use Mifrial\Roleplay\Rule\Dto\RuleVersionBody;
 use Mifrial\Roleplay\RuleSpace\Dto\RuleSpaceRecord;
 use Mifrial\Roleplay\Scene\Schema\SceneSchema;
+use Mifrial\Roleplay\Scene\Service\SceneContour;
+use Mifrial\Roleplay\Scene\Service\SceneGeometry;
 use Mifrial\Roleplay\Scene\Table\SceneBoardTable;
 use Mifrial\Roleplay\Scene\Table\SceneLocationTable;
 use PHPUnit\Framework\TestCase;
@@ -313,6 +316,105 @@ final class GameBattleSceneMysqlTest extends TestCase
         self::assertSame(
             ['type' => 'ipari', 'value' => ['type' => 'literal', 'value' => ['base' => 437, 'size' => -6]]],
             $resolution['distance'],
+        );
+    }
+
+    /**
+     * Глухая стена на одном поле блокирует удар.
+     *
+     * @return void
+     */
+    public function testStrikeSceneDistanceRefusesWall(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcId] = $this->sceneBattle('wall');
+        $boardId = $this->sceneBoard($sceneId);
+        $this->addWall($boardId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 100);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcId, $boardId, 300, 100);
+        $service = $this->sceneConditions();
+        $context = $service->prepare($gameId, $battleId);
+
+        self::assertSame(
+            'wall_blocked',
+            $service->resolve($context, ['type' => 'character', 'id' => $characterId], ['type' => 'npc', 'id' => $npcId])['reason'],
+        );
+        $this->expectException(GameInvalidException::class);
+        $service->apply($this->sceneStrikeParsed($characterId, $npcId), $context, false);
+    }
+
+    /**
+     * Открытая дверь пропускает удар, закрытая — нет.
+     *
+     * @return void
+     */
+    public function testStrikeSceneDistanceDoorState(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcId] = $this->sceneBattle('door');
+        $boardId = $this->sceneBoard($sceneId);
+        $this->addWall($boardId);
+        $doorId = $this->addDoor($boardId, 'open');
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 100);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcId, $boardId, 300, 100);
+        $service = $this->sceneConditions();
+        $context = $service->prepare($gameId, $battleId);
+
+        $open = $service->resolve($context, ['type' => 'character', 'id' => $characterId], ['type' => 'npc', 'id' => $npcId]);
+        self::assertNull($open['reason']);
+        self::assertSame(
+            ['type' => 'ipari', 'value' => ['type' => 'literal', 'value' => ['base' => 17, 'size' => -3]]],
+            $open['distance'],
+        );
+
+        $this->gateway()->open(GameSceneElementTable::class)->records()->update($doorId, [
+            'props' => [
+                'kind' => 'door',
+                'state' => 'closed',
+                'sill' => 0,
+                'lintel' => 0,
+                'blocksVision' => true,
+                'blocksMovement' => true,
+            ],
+        ]);
+        $context = $service->prepare($gameId, $battleId);
+        self::assertSame(
+            'wall_blocked',
+            $service->resolve($context, ['type' => 'character', 'id' => $characterId], ['type' => 'npc', 'id' => $npcId])['reason'],
+        );
+    }
+
+    /**
+     * Плита этажа блокирует удар, колодец лестницы — пропускает.
+     *
+     * @return void
+     */
+    public function testStrikeSceneDistanceFloorSlab(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcId] = $this->sceneBattle('slab');
+        $boardId = $this->sceneBoard($sceneId);
+        $upperBoardId = $this->addSceneBoard($sceneId, 'Upper', 1);
+        $this->addSceneEnclosureFull($sceneId, $boardId, $upperBoardId, 128);
+        $this->addTerrain($upperBoardId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $upperBoardId, 100, 100);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcId, $boardId, 100, 100);
+        $service = $this->sceneConditions();
+        $context = $service->prepare($gameId, $battleId);
+
+        self::assertSame(
+            'wall_blocked',
+            $service->resolve($context, ['type' => 'character', 'id' => $characterId], ['type' => 'npc', 'id' => $npcId])['reason'],
+        );
+
+        $this->addStairsHole($upperBoardId);
+        $context = $service->prepare($gameId, $battleId);
+        $throughHole = $service->resolve(
+            $context,
+            ['type' => 'character', 'id' => $characterId],
+            ['type' => 'npc', 'id' => $npcId],
+        );
+        self::assertNull($throughHole['reason']);
+        self::assertSame(
+            ['type' => 'ipari', 'value' => ['type' => 'literal', 'value' => ['base' => 1, 'size' => 0]]],
+            $throughHole['distance'],
         );
     }
 
@@ -2605,6 +2707,114 @@ final class GameBattleSceneMysqlTest extends TestCase
     }
 
     /**
+     * Сцена с общей стены поперёк линии удара.
+     *
+     * @param int $boardId Поле.
+     *
+     * @return void
+     */
+    private function addWall(int $boardId): void
+    {
+        $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+            'board_id' => $boardId,
+            'kind' => 'obstacle',
+            'shape' => ['type' => 'wall', 'width' => 16, 'points' => [[200, 0], [200, 400]]],
+            'props' => ['height' => 128, 'blocksVision' => true, 'blocksMovement' => true],
+            'sort_order' => 0,
+            'target_board_id' => null,
+        ]);
+    }
+
+    /**
+     * Дверь в стене поперёк линии удара.
+     *
+     * @param int $boardId Поле.
+     * @param string $state open или closed.
+     * @param bool $blocksVision Перекрывает ли створка обзор.
+     *
+     * @return int Id проёма.
+     */
+    private function addDoor(int $boardId, string $state, bool $blocksVision = true): int
+    {
+        return $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+            'board_id' => $boardId,
+            'kind' => 'opening',
+            'shape' => ['type' => 'wall', 'width' => 16, 'points' => [[200, 80], [200, 120]]],
+            'props' => [
+                'kind' => 'door',
+                'state' => $state,
+                'sill' => 0,
+                'lintel' => 0,
+                'blocksVision' => $blocksVision,
+                'blocksMovement' => true,
+            ],
+            'sort_order' => 1,
+            'target_board_id' => null,
+        ]);
+    }
+
+    /**
+     * Плита этажа: террейн на всё поле.
+     *
+     * @param int $boardId Поле.
+     *
+     * @return void
+     */
+    private function addTerrain(int $boardId): void
+    {
+        $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+            'board_id' => $boardId,
+            'kind' => 'terrain',
+            'shape' => ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 640, 'h' => 480],
+            'props' => ['kind' => 'grass', 'speed' => 100],
+            'sort_order' => 0,
+            'target_board_id' => null,
+        ]);
+    }
+
+    /**
+     * Колодец лестницы в плите этажа.
+     *
+     * @param int $boardId Поле.
+     *
+     * @return void
+     */
+    private function addStairsHole(int $boardId): void
+    {
+        $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+            'board_id' => $boardId,
+            'kind' => 'opening',
+            'shape' => ['type' => 'rect', 'x' => 80, 'y' => 80, 'w' => 40, 'h' => 40],
+            'props' => ['kind' => 'stairs', 'state' => 'open', 'blocksVision' => false],
+            'sort_order' => 1,
+            'target_board_id' => null,
+        ]);
+    }
+
+    /**
+     * Вложение на всё поле с заданной отметкой.
+     *
+     * @param int $sceneId Сцена.
+     * @param int $parentBoardId Родитель.
+     * @param int $childBoardId Ребёнок.
+     * @param int $elevation Отметка.
+     *
+     * @return void
+     */
+    private function addSceneEnclosureFull(int $sceneId, int $parentBoardId, int $childBoardId, int $elevation): void
+    {
+        $this->gateway()->open(GameSceneEnclosureTable::class)->records()->add([
+            'scene_id' => $sceneId,
+            'parent_board_id' => $parentBoardId,
+            'child_board_id' => $childBoardId,
+            'footprint' => ['type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 640, 'h' => 480],
+            'elevation' => $elevation,
+            'label' => null,
+            'sort_order' => 0,
+        ]);
+    }
+
+    /**
      * Персонаж, допущенный в игру.
      *
      * @param int $spaceId Мир.
@@ -2813,6 +3023,7 @@ final class GameBattleSceneMysqlTest extends TestCase
     private function sceneConditions(): GameStrikeSceneConditions
     {
         $gateway = $this->gateway();
+        $placement = $this->factory()->createPlacement($this->gameApplication()->getLocator());
 
         return new GameStrikeSceneConditions(
             new GameBattleRepository($gateway),
@@ -2823,7 +3034,8 @@ final class GameBattleSceneMysqlTest extends TestCase
             new GameSceneEnclosureRepository($gateway),
             $this->factory()->createRosterEntry($this->gameApplication()->getLocator()),
             new GameStrikeSceneGeometry(),
-            $this->factory()->createPlacement($this->gameApplication()->getLocator()),
+            $placement,
+            new GameStrikeLineOfSight($placement, new SceneGeometry(new SceneContour())),
         );
     }
 

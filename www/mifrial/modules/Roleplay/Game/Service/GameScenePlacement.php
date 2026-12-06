@@ -605,6 +605,24 @@ final class GameScenePlacement
     }
 
     /**
+     * Точка мира корня в координатах поля.
+     *
+     * @param array<int, GameSceneBoardRecord> $boards Поля сцены.
+     * @param array<int, GameSceneEnclosureRecord> $enclosures Вложения.
+     * @param int $boardId Поле.
+     * @param float $x Координата мира корня.
+     * @param float $y Координата мира корня.
+     *
+     * @return array{x: float, y: float} Локальная точка.
+     */
+    public function toLocalPoint(array $boards, array $enclosures, int $boardId, float $x, float $y): array
+    {
+        $local = $this->toLocal($this->floorTransform($boards, $enclosures, $boardId), $x, $y);
+
+        return ['x' => $local[0], 'y' => $local[1]];
+    }
+
+    /**
      * Парные проёмы между разными корнями.
      *
      * Внутри одного корня пара — соседние этажи и для дистанции не нужна:
@@ -704,8 +722,11 @@ final class GameScenePlacement
      *
      * @return GameSceneElementRecord|null Парный проём или null.
      */
-    private function portalPartner(GameSceneElementRecord $opening, array $openings, array $paired): ?GameSceneElementRecord
-    {
+    private function portalPartner(
+        GameSceneElementRecord $opening,
+        array $openings,
+        array $paired,
+    ): ?GameSceneElementRecord {
         $candidates = [];
         foreach ($openings as $candidate) {
             if ($candidate->getId() === $opening->getId() || isset($paired[$candidate->getId()])) {
@@ -733,7 +754,12 @@ final class GameScenePlacement
             }
         }
 
-        usort($candidates, static fn (GameSceneElementRecord $left, GameSceneElementRecord $right): int => $left->getId() <=> $right->getId());
+        usort(
+            $candidates,
+            static function (GameSceneElementRecord $left, GameSceneElementRecord $right): int {
+                return $left->getId() <=> $right->getId();
+            },
+        );
 
         return $candidates[0];
     }

@@ -66,6 +66,14 @@ export interface SceneFloorSightOpening {
   top: number;
   /** Окно: у него полоса ограничена и сверху, а не только снизу. */
   window: boolean;
+  /**
+   * Проём перекрывает взгляд: закрытая дверь или ворота.
+   *
+   * Обычный обзор по маскам считает такие проёмы прозрачными, а удар — нет:
+   * закрытая створка останавливает линию. Стекло (`blocksVision = false`)
+   * не блокирует.
+   */
+  blocking: boolean;
 }
 
 /** Стена этажа: фигура и её верх от нуля корня. */
@@ -233,6 +241,7 @@ export class SceneFloorSightService {
               bottom: level.elevation + sill,
               top: lintel > 0 ? Math.min(SCENE_SIGHT_SKY, level.elevation + lintel) : SCENE_SIGHT_SKY,
               window,
+              blocking: !window && element.props.state === 'closed' && element.props.blocksVision !== false,
             });
           }
 
@@ -616,6 +625,30 @@ export class SceneFloorSightService {
       return true;
     }
 
+    return this.seesPoint(scene, from, to, options);
+  }
+
+  /**
+   * Видна ли точка цели, в том числе на своём поле.
+   *
+   * В отличие от `sees()` не пропускает луч на одном поле: удар из-за угла
+   * или через глухую стену должен упираться в стену и там. Закрытая дверь и
+   * ворота с `blocksVision = true` перекрывают линию; открытая или стекло —
+   * нет. Окно пропускает только между `sill` и `lintel`.
+   *
+   * @param scene Препятствия из `scene()`.
+   * @param from Глаза наблюдателя.
+   * @param to Цель: поле, точка и рост.
+   * @param options Настройки луча.
+   *
+   * @returns true — между глазами и телом цели нет стены и плиты.
+   */
+  seesPoint(
+    scene: SceneFloorSightScene,
+    from: SceneFloorSightPoint,
+    to: SceneFloorSightPoint,
+    options: SceneFloorSightOptions = {},
+  ): boolean {
     const fromLevel = scene.levels.get(from.boardId);
     const toLevel = scene.levels.get(to.boardId);
     if (fromLevel === undefined || toLevel === undefined) {
@@ -633,7 +666,20 @@ export class SceneFloorSightService {
     // подоконником или краем колодца, когда ноги ещё закрыты.
     for (const share of BODY_SHARES) {
       const target = toLevel.elevation + targetSurface + body * share;
-      if (this.clear(scene, from.boardId, rootFrom, rootTo, eye, target, slabs, options.cut, options.onRoof === true)) {
+      if (
+        this.clear(
+          scene,
+          from.boardId,
+          rootFrom,
+          rootTo,
+          eye,
+          target,
+          slabs,
+          options.cut,
+          options.onRoof === true,
+          true,
+        )
+      ) {
         return true;
       }
     }
@@ -688,6 +734,7 @@ export class SceneFloorSightService {
       options.slabs !== false,
       options.cut,
       options.onRoof === true,
+      false,
     );
   }
 
@@ -703,6 +750,7 @@ export class SceneFloorSightService {
    * @param slabs Проверять плиты.
    * @param cut Разрез этажа под плитой фокуса.
    * @param onRoof Наблюдатель на крыше: стены его этажа ниже.
+   * @param doorsBlock Закрытая дверь перекрывает луч.
    *
    * @returns true — ни плита, ни стена не перекрыли луч.
    */
@@ -716,12 +764,13 @@ export class SceneFloorSightService {
     slabs: boolean,
     cut: SceneFloorSightOptions['cut'],
     onRoof: boolean,
+    doorsBlock: boolean,
   ): boolean {
     if (slabs && !this.clearSlabs(scene, from, to, eye, target)) {
       return false;
     }
 
-    return this.clearWalls(scene, fromBoardId, from, to, eye, target, cut, onRoof);
+    return this.clearWalls(scene, fromBoardId, from, to, eye, target, cut, onRoof, doorsBlock);
   }
 
   /**
@@ -790,6 +839,7 @@ export class SceneFloorSightService {
     target: number,
     cut: SceneFloorSightOptions['cut'],
     onRoof: boolean,
+    doorsBlock: boolean,
   ): boolean {
     const distance = Math.hypot(to[0] - from[0], to[1] - from[1]);
     const step = Math.max(1, scene.resolution / 16);
@@ -833,11 +883,14 @@ export class SceneFloorSightService {
 
         // Стена найдена: луч проходит, только если здесь проём и высота луча
         // попадает в его полосу. У окна это подоконник и перемычка, у двери —
-        // вся высота.
+        // вся высота. Закрытая дверь линию удара не пропускает.
         if (
           !level.openings.some(
             (opening) =>
-              opening.probe.contains(local, opening.tolerance) && height >= opening.bottom && height < opening.top,
+              opening.probe.contains(local, opening.tolerance) &&
+              height >= opening.bottom &&
+              height < opening.top &&
+              !(doorsBlock && opening.blocking),
           )
         ) {
           return false;

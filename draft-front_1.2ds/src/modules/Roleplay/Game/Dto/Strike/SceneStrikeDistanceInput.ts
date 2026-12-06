@@ -11,6 +11,8 @@ export interface SceneStrikeDistanceInput {
   elements: readonly SceneElement[];
   enclosures: readonly SceneEnclosure[];
   resolution: number;
+  /** Версия геометрии: по ней кэшируется дерево препятствий. */
+  geometryVersion?: number;
   initiatorKey: CombatEntityKey;
   targetKey: CombatEntityKey;
 }

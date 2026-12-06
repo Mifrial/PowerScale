@@ -32,6 +32,8 @@ use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 use Mifrial\Roleplay\Rule\Service\FormulaEvaluations;
 use Mifrial\Roleplay\Rule\Service\StateTickGraph;
+use Mifrial\Roleplay\Scene\Service\SceneContour;
+use Mifrial\Roleplay\Scene\Service\SceneGeometry;
 
 /**
  * HTTP-сценарии ударного домена.
@@ -329,6 +331,8 @@ final class GameStrikeHttpFactory
         IServiceLocator $serviceLocator,
         ISmartTableGateway $gateway,
     ): GameStrikeSceneConditions {
+        $placement = (new GameScenePortFactory())->createPlacement($serviceLocator);
+
         return new GameStrikeSceneConditions(
             new GameBattleRepository($gateway),
             new GameSceneRepository($gateway),
@@ -338,7 +342,8 @@ final class GameStrikeHttpFactory
             new GameSceneEnclosureRepository($gateway),
             (new GameScenePortFactory())->createRosterEntry($serviceLocator),
             new GameStrikeSceneGeometry(),
-            (new GameScenePortFactory())->createPlacement($serviceLocator),
+            $placement,
+            new GameStrikeLineOfSight($placement, new SceneGeometry(new SceneContour())),
         );
     }
 

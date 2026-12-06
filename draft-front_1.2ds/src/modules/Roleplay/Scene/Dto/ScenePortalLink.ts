@@ -1,3 +1,4 @@
+import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneWorldPoint } from '@/modules/Roleplay/Scene/Dto/SceneWorldPoint';
 
 /** Вид проёма, связывающего два корня. */
@@ -20,4 +21,8 @@ export interface ScenePortalLink {
   from: SceneWorldPoint;
   /** Выход в мире корня цели. */
   to: SceneWorldPoint;
+  /** Центр входа в координатах своего поля: нужен для проверки линии. */
+  fromPoint: ScenePoint;
+  /** Центр выхода в координатах своего поля. */
+  toPoint: ScenePoint;
 }

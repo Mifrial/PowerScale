@@ -65,7 +65,7 @@
 | --- | --- | --- | --- | --- |
 | B1 | ~СДЕЛАНО~ | Автофокус текущего участника при входе, перезагрузке и смене сцены | [`game-battleground-plan-04-turn-focus.md`](game-battleground-plan-04-turn-focus.md) | — |
 | B2 | ~СДЕЛАНО~ | Дистанция удара по сцене: край-край, 3D, клиент + сервер, ручной override ведущего | [`game-battleground-plan-05-strike-distance.md`](game-battleground-plan-05-strike-distance.md) | — |
-| B3 | ~ПЛАН~ **обязательно** | Дистанция между полями и этажами: прямой 3D в укладке enclosure, сумма через парный проём (телепорт — частный случай) | [`game-battleground-plan-06-strike-distance-across-boards.md`](game-battleground-plan-06-strike-distance-across-boards.md) | B2 |
+| B3 | ~СДЕЛАНО~ **обязательно** | Дистанция между полями и этажами: прямой 3D в укладке enclosure, сумма через парный проём (телепорт — частный случай) | [`game-battleground-plan-06-strike-distance-across-boards.md`](game-battleground-plan-06-strike-distance-across-boards.md) | B2 |
 | B4 | ~ПЛАН~ | Разбор и решение высокой нагрузки браузера в `play` | [`scene-plan-11-play-performance.md`](scene-plan-11-play-performance.md) | B1–B3, но замер можно начинать раньше |
 | B5 | ~ПЛАН~ | Защита на реакции: окно пропадает после клика, повтор даёт конфликт, инициатива набивается лишними телами | — | после B3 |
 
@@ -187,3 +187,5 @@ B1 и B2 можно делать параллельно. B3 нельзя счи�
 | 2026-12-06 | Решено: кросс-корневая связь — любой парный проём, не только `teleport`; B3.6 расширяет `SceneFloorSightService` (`seesPoint`), а не пишет второй расчёт. |
 | 2026-12-06 | B1 реализован: `GameActiveTurn`, `focusTurn`/`loaded`, `GameTurnFocusGuard`; `onTurn` больше не двигает камеру. Тесты зелёные, ждёт ручной проверки. |
 | 2026-12-06 | B2 реализован: клиентская метрика и серверный `GameStrikeSceneConditions`, `distanceOverride` только для ведущего. Unit + MySQL-тесты зелёные, ждёт ручной проверки. |
+| 2026-12-06 | B3 реализован: `SceneWorldGeometryService`, прямой 3D в мире корня, сумма через парный проём, `portalPairs` на сервере. Ждёт ручной проверки. |
+| 2026-12-06 | B3.6 реализован: `SceneFloorSightService.seesPoint` и `GameStrikeLineOfSight` — стена, плита, закрытая дверь, окно между `sill`/`lintel`. B2/B3 теперь player-ready по линии. |

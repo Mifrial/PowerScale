@@ -94,6 +94,42 @@ function opening(overrides: Partial<SceneElement> = {}): SceneElement {
   });
 }
 
+/** Стена поперёк линии между фигурами. */
+function wall(overrides: Partial<SceneElement> = {}): SceneElement {
+  return element({
+    id: 30,
+    kind: 'obstacle',
+    shape: {
+      type: 'wall',
+      points: [
+        [150, 0],
+        [150, 400],
+      ],
+      width: 16,
+    },
+    props: { height: 128, blocksMovement: true, blocksVision: true },
+    ...overrides,
+  });
+}
+
+/** Дверь или окно в той же стене. */
+function door(overrides: Partial<SceneElement> = {}): SceneElement {
+  return element({
+    id: 31,
+    kind: 'opening',
+    shape: {
+      type: 'wall',
+      points: [
+        [150, 80],
+        [150, 120],
+      ],
+      width: 16,
+    },
+    props: { kind: 'door', state: 'open', sill: 0, lintel: 0, blocksVision: true },
+    ...overrides,
+  });
+}
+
 function input(
   attacker: GamePiece,
   defender: GamePiece,
@@ -323,5 +359,111 @@ describe('GameSceneStrikeDistanceService', () => {
     const resolution = service.resolve(input(piece(), defender({ x: 64 }), { elements }));
 
     expect(resolution.distance?.units).toBe(64);
+  });
+
+  it('глухая стена на одном поле блокирует линию', () => {
+    const resolution = service.resolve(
+      input(piece({ x: 100, y: 100, height: 64 }), defender({ x: 200, y: 100, height: 64 }), {
+        elements: [element(), wall()],
+      }),
+    );
+
+    expect(resolution.distance).toBeNull();
+    expect(resolution.reason).toBe('wall_blocked');
+  });
+
+  it('открытая дверь пропускает линию', () => {
+    const resolution = service.resolve(
+      input(piece({ x: 100, y: 100, height: 64 }), defender({ x: 200, y: 100, height: 64 }), {
+        elements: [element(), wall(), door({ props: { kind: 'door', state: 'open', blocksVision: true } })],
+      }),
+    );
+
+    expect(resolution.reason).toBeNull();
+    expect(resolution.distance?.units).toBe(100);
+  });
+
+  it('закрытая дверь блокирует линию', () => {
+    const resolution = service.resolve(
+      input(piece({ x: 100, y: 100, height: 64 }), defender({ x: 200, y: 100, height: 64 }), {
+        elements: [element(), wall(), door({ props: { kind: 'door', state: 'closed', blocksVision: true } })],
+      }),
+    );
+
+    expect(resolution.distance).toBeNull();
+    expect(resolution.reason).toBe('wall_blocked');
+  });
+
+  it('закрытая стеклянная дверь линию пропускает', () => {
+    const resolution = service.resolve(
+      input(piece({ x: 100, y: 100, height: 64 }), defender({ x: 200, y: 100, height: 64 }), {
+        elements: [element(), wall(), door({ props: { kind: 'door', state: 'closed', blocksVision: false } })],
+      }),
+    );
+
+    expect(resolution.reason).toBeNull();
+    expect(resolution.distance?.units).toBe(100);
+  });
+
+  it('окно пропускает между подоконником и перемычкой', () => {
+    const resolution = service.resolve(
+      input(piece({ x: 100, y: 100, height: 64 }), defender({ x: 200, y: 100, height: 64 }), {
+        elements: [
+          element(),
+          wall(),
+          door({ props: { kind: 'window', state: 'closed', sill: 40, lintel: 120, blocksVision: false } }),
+        ],
+      }),
+    );
+
+    expect(resolution.reason).toBeNull();
+    expect(resolution.distance?.units).toBe(100);
+  });
+
+  it('окно ниже подоконника и выше перемычки линию не пропускает', () => {
+    const below = service.resolve(
+      input(piece({ x: 100, y: 100, height: 64 }), defender({ x: 200, y: 100, height: 64 }), {
+        elements: [
+          element(),
+          wall(),
+          door({ props: { kind: 'window', state: 'closed', sill: 80, lintel: 200, blocksVision: false } }),
+        ],
+      }),
+    );
+    const above = service.resolve(
+      input(piece({ x: 100, y: 100, height: 64 }), defender({ x: 200, y: 100, height: 64 }), {
+        elements: [
+          element(),
+          wall(),
+          door({ props: { kind: 'window', state: 'closed', sill: 0, lintel: 20, blocksVision: false } }),
+        ],
+      }),
+    );
+
+    expect(below.reason).toBe('wall_blocked');
+    expect(above.reason).toBe('wall_blocked');
+  });
+
+  it('плита этажа блокирует линию, колодец — пропускает', () => {
+    const boards = [board(), board({ id: BOARD_ID + 1, name: 'Upper' })];
+    const enclosures = [enclosure({ elevation: 128, footprint: { type: 'rect', x: 0, y: 0, w: 640, h: 480 } })];
+    const floors = [element(), element({ id: 2, boardId: BOARD_ID + 1 })];
+    const hole = opening({
+      id: 40,
+      boardId: BOARD_ID + 1,
+      shape: { type: 'rect', x: 80, y: 80, w: 40, h: 40 },
+      props: { kind: 'stairs', state: 'open' },
+      targetBoardId: null,
+    });
+    const attacker = piece({ x: 100, y: 100, boardId: BOARD_ID + 1, height: 64 });
+    const target = defender({ x: 100, y: 100, height: 64 });
+
+    const blocked = service.resolve(input(attacker, target, { boards, enclosures, elements: floors }));
+    const throughHole = service.resolve(input(attacker, target, { boards, enclosures, elements: [...floors, hole] }));
+
+    expect(blocked.distance).toBeNull();
+    expect(blocked.reason).toBe('wall_blocked');
+    expect(throughHole.reason).toBeNull();
+    expect(throughHole.distance?.units).toBeGreaterThan(0);
   });
 });

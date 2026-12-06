@@ -1,6 +1,7 @@
 # План: дистанция удара между полями и этажами — обязательный срез
 
-**Статус:** ~В РАБОТЕ~, 2026-12-06 — B3.1–B3.5 сделаны; B3.6 (линия) в работе.
+**Статус:** ~СДЕЛАНО~, 2026-12-06 — B3.1–B3.6 сделаны;
+ручная проверка крыши, лестницы и закрытой двери — за пользователем.
 **Реализация:** ~VUE~, ~PHP~
 **Опираться на:** ~PHP~, ~VUE~
 **Метрика:** принята — прямой 3D в укладке enclosure; сумма «до A + от B» через
@@ -307,6 +308,28 @@ public function portalPairs(GameSceneRecord $scene): array;
 `SceneGeometryService` есть). Нужен маленький общий helper центра фигуры
 (rect/polygon/wall), если `portalPairs()` будет считать центры проёмов.
 
+## Что вошло
+
+- Клиент: `SceneWorldGeometryService` (`rootOf`/`worldPoint`/`portalLinks`) с
+  локальными точками проёма и экспорт из `Scene/init.ts`;
+  `SceneFloorPlanService.elevationOf`/`rootOf`/`transformFor` на сырых массивах.
+- `GameSceneStrikeDistanceService`: прямой 3D в мире корня, сумма через
+  кратчайший парный проём, `path`/`portalKind`, причины `no_root`/
+  `no_portal_path`; дерево препятствий корня кэшируется по `geometryVersion`.
+- `SceneFloorSightService.seesPoint`: луч без same-board short-circuit, закрытая
+  дверь (`state` + `blocksVision`) перекрывает линию, окно — только между
+  `sill`/`lintel`, плита — вне колодца лестницы.
+- `HitLaunchDialog`: чип «через телепорт/дверь/ворота/лестницу/переход»,
+  причины `no_root`/`no_portal_path`/`wall_blocked` по-русски.
+- Сервер: `GameScenePlacement.boardRoot`/`boardElevation`/`boardPoint`/
+  `portalPairs`/`toLocalPoint`; `GameStrikeSceneContext` носит поля, вложения и
+  элементы всех полей; `GameStrikeSceneConditions` считает общий корень и сумму
+  через проём; `GameStrikeLineOfSight` проверяет стену, плиту, двери и окно
+  на обоих сегментах перехода; `GameStrikeSceneGeometry.length3d` — на float.
+- Тесты: `sceneWorldGeometryService.test.ts`, сценарии B3/B3.6 в
+  `gameSceneStrikeDistance.test.ts`, `testStrikeSceneDistance*` в
+  `GameBattleSceneMysqlTest.php` (11 сценариев).
+
 ## Поведение
 
 | Случай | Результат |
@@ -412,7 +435,7 @@ public function portalPairs(GameSceneRecord $scene): array;
   ручной ввод только как явный override ведущего, как в B2;
 - «×» ведущего работает так же, как в B2.
 
-### B3.6. Минимальная проверка линии — release gate — ~В РАБОТЕ~
+### B3.6. Минимальная проверка линии — release gate — ~СДЕЛАНО~
 
 Дистанция может быть верной, но линия не должна проходить сквозь глухую
 стену или плиту этажа. Это не полный LOS, а минимальный запрет:

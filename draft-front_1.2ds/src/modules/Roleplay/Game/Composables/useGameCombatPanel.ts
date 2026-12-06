@@ -2317,6 +2317,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
         elements: sceneStore.geometry.elements,
         enclosures: sceneStore.geometry.enclosures,
         resolution: sceneStore.geometry.resolution,
+        geometryVersion: sceneStore.geometry.geometryVersion,
         initiatorKey: initiator,
         targetKey: target,
       });
