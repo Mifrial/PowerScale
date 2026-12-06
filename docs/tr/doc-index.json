@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 441,
-        "plans": 308,
+        "documents": 447,
+        "plans": 314,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 10,
             "specs": 22,
-            "tr": 341,
+            "tr": 347,
             "tz": 2
         },
         "byZoneState": {
@@ -71,10 +71,10 @@
             },
             "tr": {
                 "нет": 27,
-                "СДЕЛАНО": 216,
-                "В РАБОТЕ": 20,
-                "ЧАСТИЧНО": 43,
-                "ПЛАН": 17,
+                "СДЕЛАНО": 222,
+                "В РАБОТЕ": 21,
+                "ЧАСТИЧНО": 44,
+                "ПЛАН": 15,
                 "СНИМОК": 13,
                 "ОТМЕНЁН": 1,
                 "ОТЛОЖЕН": 4
@@ -87,11 +87,11 @@
         "byState": {
             "СНИМОК": 70,
             "нет": 60,
-            "СДЕЛАНО": 218,
-            "ПЛАН": 21,
-            "В РАБОТЕ": 21,
+            "СДЕЛАНО": 224,
+            "ПЛАН": 19,
+            "В РАБОТЕ": 22,
             "ОТЛОЖЕН": 7,
-            "ЧАСТИЧНО": 43,
+            "ЧАСТИЧНО": 44,
             "ОТМЕНЁН": 1
         }
     },
@@ -239,19 +239,18 @@
             }
         },
         "Roleplay/Game": {
-            "docs": 65,
+            "docs": 68,
             "state": {
                 "СНИМОК": 4,
                 "В РАБОТЕ": 5,
-                "СДЕЛАНО": 48,
-                "ПЛАН": 3,
+                "СДЕЛАНО": 54,
                 "ЧАСТИЧНО": 3,
                 "ОТМЕНЁН": 1,
                 "нет": 1
             },
             "layer": {
-                "PHP": 56,
-                "VUE": 24,
+                "PHP": 58,
+                "VUE": 27,
                 "МОК": 11
             }
         },
@@ -320,8 +319,7 @@
             "docs": 13,
             "state": {
                 "СДЕЛАНО": 10,
-                "ПЛАН": 1,
-                "В РАБОТЕ": 2
+                "В РАБОТЕ": 3
             },
             "layer": {
                 "PHP": 10,
@@ -339,21 +337,21 @@
             }
         },
         "—": {
-            "docs": 182,
+            "docs": 185,
             "state": {
                 "СНИМОК": 62,
                 "нет": 49,
                 "СДЕЛАНО": 44,
-                "ПЛАН": 8,
+                "ПЛАН": 10,
                 "В РАБОТЕ": 8,
                 "ОТЛОЖЕН": 4,
-                "ЧАСТИЧНО": 7
+                "ЧАСТИЧНО": 8
             },
             "layer": {
-                "PHP": 46,
+                "PHP": 49,
                 "НИГДЕ": 8,
-                "VUE": 52,
-                "МОК": 37
+                "VUE": 55,
+                "МОК": 40
             }
         }
     },
@@ -1864,8 +1862,8 @@
             ],
             "basis": null,
             "date": "2026-11-28",
-            "bytes": 34678,
-            "lines": 391,
+            "bytes": 35006,
+            "lines": 394,
             "modules": [],
             "linksCount": 0,
             "brokenLinks": [],
@@ -1875,6 +1873,7 @@
                 "docs/specs/battlegroundPerformanceBenchmarkPlan.md",
                 "docs/tr/battleground-system.md",
                 "docs/tr/game-battleground-plan-01-freeform.md",
+                "docs/tr/game-battleground-plan-06-strike-distance-across-boards.md",
                 "docs/tr/scene-plan-03-decor-occlusion.md",
                 "docs/tr/scene-system.md"
             ]
@@ -2637,16 +2636,19 @@
             ],
             "basis": "PHP",
             "date": "2026-12-06",
-            "bytes": 11355,
-            "lines": 154,
+            "bytes": 20501,
+            "lines": 226,
             "modules": [],
-            "linksCount": 8,
+            "linksCount": 11,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/battleground-system.md",
                 "docs/tr/game-battleground-plan-04-turn-focus.md",
                 "docs/tr/game-battleground-plan-05-strike-distance.md",
                 "docs/tr/game-battleground-plan-06-strike-distance-across-boards.md",
+                "docs/tr/game-battleground-plan-07-reaction-window.md",
+                "docs/tr/game-battleground-plan-08-strike-window-stability.md",
+                "docs/tr/game-battleground-plan-09-awaiting-hints.md",
                 "docs/tr/scene-plan-11-play-performance.md"
             ]
         },
@@ -2682,6 +2684,7 @@
                 "docs/tr/game-battleground-plan-03-height-and-platforms.md",
                 "docs/tr/game-battleground-plan-04-turn-focus.md",
                 "docs/tr/game-battleground-plan-05-strike-distance.md",
+                "docs/tr/game-battleground-plan-07-reaction-window.md",
                 "docs/tr/game-roadmap.md",
                 "docs/tr/game-system.md",
                 "docs/tr/scene-plan-01.md",
@@ -4119,17 +4122,17 @@
             "title": "План: автофокус текущего участника при входе и перезагрузке",
             "zone": "tr",
             "kind": "plan",
-            "state": "ПЛАН",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~ПЛАН~, 2026-12-06",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-06 — автофокус, `focusTurn` и guard в коде; unit-тесты",
             "layers": [
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
             "date": "2026-12-06",
-            "bytes": 13236,
-            "lines": 259,
+            "bytes": 19843,
+            "lines": 337,
             "modules": [
                 "Roleplay/Game"
             ],
@@ -4145,17 +4148,17 @@
             "title": "План: дистанция удара по сцене",
             "zone": "tr",
             "kind": "plan",
-            "state": "ПЛАН",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~ПЛАН~, 2026-12-06",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-06 — клиент и сервер считают дистанцию по сцене;",
             "layers": [
                 "PHP",
                 "VUE"
             ],
             "basis": "PHP",
             "date": "2026-12-06",
-            "bytes": 18725,
-            "lines": 410,
+            "bytes": 36356,
+            "lines": 619,
             "modules": [
                 "Roleplay/Game"
             ],
@@ -4172,26 +4175,102 @@
             "title": "План: дистанция удара между полями и этажами — обязательный срез",
             "zone": "tr",
             "kind": "plan",
-            "state": "ПЛАН",
+            "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~ПЛАН~, 2026-12-06",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-06 — B3.1–B3.6 сделаны;",
             "layers": [
                 "PHP",
                 "VUE"
             ],
             "basis": "PHP",
             "date": "2026-12-06",
-            "bytes": 13211,
-            "lines": 255,
+            "bytes": 37745,
+            "lines": 563,
             "modules": [
                 "Roleplay/Game"
             ],
-            "linksCount": 3,
+            "linksCount": 4,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/battleground-roadmap.md",
                 "docs/tr/battleground-system.md",
                 "docs/tr/game-battleground-plan-05-strike-distance.md"
+            ]
+        },
+        {
+            "path": "docs/tr/game-battleground-plan-07-reaction-window.md",
+            "title": "План: окно защиты на реакции — сбой сервера и потеря окна",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-06 — сервер больше не падает на состояниях NPC;",
+            "layers": [
+                "PHP",
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-06",
+            "bytes": 5632,
+            "lines": 85,
+            "modules": [
+                "Roleplay/Game"
+            ],
+            "linksCount": 2,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/battleground-roadmap.md",
+                "docs/tr/game-battleground-plan-08-strike-window-stability.md"
+            ]
+        },
+        {
+            "path": "docs/tr/game-battleground-plan-08-strike-window-stability.md",
+            "title": "План: окно удара мигает и закрывается от раннего клика",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-06 — окно защиты получает удар из боевого",
+            "layers": [
+                "PHP",
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-06",
+            "bytes": 6013,
+            "lines": 92,
+            "modules": [
+                "Roleplay/Game"
+            ],
+            "linksCount": 2,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/battleground-roadmap.md",
+                "docs/tr/game-battleground-plan-09-awaiting-hints.md"
+            ]
+        },
+        {
+            "path": "docs/tr/game-battleground-plan-09-awaiting-hints.md",
+            "title": "План: плашки манёвров и ожидания в боевой панели",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-06 — плашка манёвров по контенту; удар и",
+            "layers": [
+                "VUE"
+            ],
+            "basis": null,
+            "date": "2026-12-06",
+            "bytes": 4687,
+            "lines": 68,
+            "modules": [
+                "Roleplay/Game"
+            ],
+            "linksCount": 2,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/battleground-roadmap.md"
             ]
         },
         {
@@ -5454,8 +5533,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-09",
-            "bytes": 73585,
-            "lines": 890,
+            "bytes": 75227,
+            "lines": 897,
             "modules": [
                 "Roleplay/Game"
             ],
@@ -5797,7 +5876,7 @@
             ],
             "basis": "PHP",
             "date": "2026-12-01",
-            "bytes": 32941,
+            "bytes": 33292,
             "lines": 236,
             "modules": [],
             "linksCount": 2,
@@ -5844,10 +5923,10 @@
             ],
             "basis": "PHP",
             "date": "2026-12-02",
-            "bytes": 22221,
-            "lines": 324,
+            "bytes": 22454,
+            "lines": 326,
             "modules": [],
-            "linksCount": 1,
+            "linksCount": 2,
             "brokenLinks": [],
             "backlinks": []
         },
@@ -5866,10 +5945,10 @@
             ],
             "basis": "PHP",
             "date": "2026-12-02",
-            "bytes": 17473,
+            "bytes": 17594,
             "lines": 223,
             "modules": [],
-            "linksCount": 0,
+            "linksCount": 1,
             "brokenLinks": [],
             "backlinks": []
         },
@@ -5910,10 +5989,10 @@
             ],
             "basis": "PHP",
             "date": "2026-12-02",
-            "bytes": 20636,
-            "lines": 193,
+            "bytes": 21742,
+            "lines": 194,
             "modules": [],
-            "linksCount": 0,
+            "linksCount": 2,
             "brokenLinks": [],
             "backlinks": []
         },
@@ -5968,7 +6047,7 @@
             "kind": "plan",
             "state": "СДЕЛАНО",
             "stateSource": "token",
-            "statusRaw": "~СДЕЛАНО~ — ревизия 108 опубликована 2026-12-03 (851 правило); PHP/TS/моки и проверки зелёные; ручная проверка в интерфейсе — за автором. В ревизии 114 `fire-breath` стал прямой покупкой за 1 ОС (см. Q8).",
+            "statusRaw": "~СДЕЛАНО~ — ревизия 108 опубликована 2026-12-03 (851 правило); PHP/TS/моки и проверки зелёные; ручная проверка в интерфейсе — за автором. В ревизии 114 `fire-breath` стал прямой покупкой за 1 ОС; в ревизии 118 — простейшее заклинание в Пасти (см. Q8).",
             "layers": [
                 "PHP",
                 "VUE",
@@ -5976,8 +6055,8 @@
             ],
             "basis": "PHP",
             "date": "2026-12-03",
-            "bytes": 15953,
-            "lines": 142,
+            "bytes": 18167,
+            "lines": 145,
             "modules": [],
             "linksCount": 1,
             "brokenLinks": [],
@@ -6044,12 +6123,85 @@
             ],
             "basis": "PHP",
             "date": "2026-12-04",
-            "bytes": 45835,
-            "lines": 295,
+            "bytes": 46437,
+            "lines": 296,
             "modules": [],
             "linksCount": 0,
             "brokenLinks": [],
             "backlinks": []
+        },
+        {
+            "path": "docs/tr/groghaar-plan-11-claws-penalty.md",
+            "title": "G9 — Когти и оружие в руке",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ЧАСТИЧНО",
+            "stateSource": "token",
+            "statusRaw": "~ЧАСТИЧНО~, 2026-12-06 — ревизия 119 опубликована; ждёт ручной проверки и полного прогона.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-06",
+            "bytes": 18217,
+            "lines": 130,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/groghaar-plan-02-weapon-profiles.md",
+                "docs/tr/groghaar-plan-03-body-traits.md"
+            ]
+        },
+        {
+            "path": "docs/tr/groghaar-plan-12-lineage-blood-traits.md",
+            "title": "G10 — Кровные черты Дарграна Блюта",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~, 2026-12-06.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-06",
+            "bytes": 17713,
+            "lines": 179,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/groghaar-plan-05-lineage-model.md"
+            ]
+        },
+        {
+            "path": "docs/tr/groghaar-plan-13-lineage-energy.md",
+            "title": "G11 — Энергия родословной",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~, 2026-12-06.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-06",
+            "bytes": 22659,
+            "lines": 228,
+            "modules": [],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/groghaar-plan-05-lineage-model.md"
+            ]
         },
         {
             "path": "docs/tr/groghaar-roadmap.md",
@@ -6066,8 +6218,8 @@
             ],
             "basis": "PHP",
             "date": "2026-12-01",
-            "bytes": 28821,
-            "lines": 120,
+            "bytes": 33125,
+            "lines": 130,
             "modules": [],
             "linksCount": 1,
             "brokenLinks": [],
@@ -6837,16 +6989,16 @@
             "kind": "plan",
             "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-12-04 — засев, подложка чащи, мягкие тени, край карты, мировой кэш панорамы и русла рек; ручная проверка впереди.",
+            "statusRaw": "~В РАБОТЕ~, 2026-12-06 — засев, подложка чащи, мягкие тени, край карты, мировой кэш панорамы, русла рек; лес переведён на мелкую густую крону, кроны и штампы сортируются общей глубиной; поселение-штамп связано с узлом и редактируется как один объект; ручная проверка впереди.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-12-04",
-            "bytes": 54951,
-            "lines": 510,
+            "date": "2026-12-06",
+            "bytes": 58503,
+            "lines": 540,
             "modules": [
                 "Roleplay/Map"
             ],
@@ -9292,16 +9444,16 @@
             "title": "План: разбор и решение нагрузки браузера в режиме `play`",
             "zone": "tr",
             "kind": "plan",
-            "state": "ПЛАН",
+            "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~ПЛАН~, 2026-12-06",
+            "statusRaw": "~В РАБОТЕ~, 2026-12-06 — диагностика рендера и первый бюджет кадра",
             "layers": [
                 "VUE"
             ],
             "basis": "PHP",
             "date": "2026-12-06",
-            "bytes": 14449,
-            "lines": 238,
+            "bytes": 19433,
+            "lines": 302,
             "modules": [
                 "Roleplay/Scene"
             ],

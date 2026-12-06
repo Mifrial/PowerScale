@@ -13,7 +13,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 
 `doc-index.json` — машинный источник для `show.php`; целиком его не читать.
 Карточки `module-map/` — факты из кода; здесь — заявленные статусы документов.
-Документов: 441, планов: 308.
+Документов: 447, планов: 314.
 
 ## Схема статусов
 
@@ -41,7 +41,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | `review` | 63 | 1 | 0 | 0 | 2 | 0 | 0 | 49 | 11 |
 | `rule` | 10 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 8 |
 | `specs` | 22 | 3 | 0 | 0 | 0 | 3 | 0 | 5 | 11 |
-| `tr` | 341 | 17 | 20 | 43 | 216 | 4 | 1 | 13 | 27 |
+| `tr` | 347 | 15 | 21 | 44 | 222 | 4 | 1 | 13 | 27 |
 | `tz` | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 
 ## Модуль × состояние × слой
@@ -61,15 +61,15 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | [Messages/Chat](module-map/Messages/Chat.md) | 9 | 0 | 0 | 0 | 8 | 1 | 8 | 4 | 1 |
 | [Messages/Notes](module-map/Messages/Notes.md) | 6 | 0 | 0 | 1 | 5 | 0 | 4 | 5 | 2 |
 | [Roleplay/Character](module-map/Roleplay/Character.md) | 19 | 2 | 0 | 3 | 11 | 2 | 15 | 3 | 0 |
-| [Roleplay/Game](module-map/Roleplay/Game.md) | 65 | 3 | 5 | 3 | 48 | 1 | 56 | 24 | 11 |
+| [Roleplay/Game](module-map/Roleplay/Game.md) | 68 | 0 | 5 | 3 | 54 | 1 | 58 | 27 | 11 |
 | [Roleplay/Keyword](module-map/Roleplay/Keyword.md) | 3 | 0 | 0 | 3 | 0 | 0 | 3 | 2 | 0 |
 | [Roleplay/Map](module-map/Roleplay/Map.md) | 5 | 0 | 3 | 0 | 2 | 0 | 5 | 5 | 5 |
 | [Roleplay/Mechanic](module-map/Roleplay/Mechanic.md) | 9 | 0 | 0 | 2 | 6 | 0 | 6 | 4 | 0 |
 | [Roleplay/Rule](module-map/Roleplay/Rule.md) | 68 | 6 | 3 | 15 | 37 | 3 | 32 | 33 | 5 |
 | [Roleplay/RuleSpace](module-map/Roleplay/RuleSpace.md) | 8 | 0 | 0 | 8 | 0 | 0 | 6 | 3 | 0 |
-| [Roleplay/Scene](module-map/Roleplay/Scene.md) | 13 | 1 | 2 | 0 | 10 | 0 | 10 | 12 | 4 |
+| [Roleplay/Scene](module-map/Roleplay/Scene.md) | 13 | 0 | 3 | 0 | 10 | 0 | 10 | 12 | 4 |
 | [Versioning/Space](module-map/Versioning/Space.md) | 2 | 0 | 0 | 0 | 2 | 0 | 2 | 0 | 0 |
-| — | 182 | 8 | 8 | 7 | 44 | 49 | 46 | 52 | 37 |
+| — | 185 | 10 | 8 | 8 | 44 | 49 | 49 | 55 | 40 |
 
 ## Реализация: где есть PHP и где только мок
 

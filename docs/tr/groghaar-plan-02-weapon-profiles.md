@@ -255,6 +255,8 @@
 
 Стили (3 шт.) и навыки когтей/рогов — существующие `ability`-правила из `mockWeaponSkillsImport.ts`; этот шаг их не трогает.
 
+**2026-12-06:** помеха когтей вынесена в G9 — [`groghaar-plan-11-claws-penalty.md`](groghaar-plan-11-claws-penalty.md). Остальные свойства из таблицы остаются текстом.
+
 ## 5. Показ `action_characteristics`
 
 Сейчас поле живёт в DTO, читается расчётом (`WeaponAttackRangeService`, `FormulaValidationService`, PHP `FormulaContext`), но нигде не отображается. Закрываем:
