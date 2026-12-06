@@ -1,4 +1,4 @@
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue';
 import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
@@ -709,19 +709,21 @@ export function useGameScenePlay(
   }
 
   function isPlacementValid(piece: GamePiece, boardId: number, point: ScenePoint, surfaceLevel: number): boolean {
+    const raw = toRaw(geometry.value);
+
     return placementValidator.isValid({
-      board: geometry.value?.boards.find((item) => item.id === boardId),
-      elements: geometry.value?.elements ?? [],
-      pieces: Object.values(store.pieces),
+      board: raw?.boards.find((item) => item.id === boardId),
+      elements: raw?.elements ?? [],
+      pieces: Object.values(toRaw(store.pieces)),
       point,
       radius: piece.radius,
-      bodyHeight: piece.height ?? geometry.value?.resolution ?? 64,
+      bodyHeight: piece.height ?? raw?.resolution ?? 64,
       surfaceLevel,
       draggedPieceId: piece.id,
-      allowBlockedPlacement: geometry.value?.allowBlockedPlacement === true,
+      allowBlockedPlacement: raw?.allowBlockedPlacement === true,
       canEdit: canEdit.value,
       phase: state.value?.status ?? 'draft',
-      resolution: geometry.value?.resolution ?? 64,
+      resolution: raw?.resolution ?? 64,
     });
   }
 
@@ -734,31 +736,31 @@ export function useGameScenePlay(
    * пересечением тела.
    */
   function movementPointValid(piece: GamePiece, boardId: number, point: ScenePoint, surfaceLevel: number): boolean {
+    // Геометрия и фигуры — глубоко реактивные: без `toRaw` каждая проверка в
+    // поиске плана идёт через прокси Vue и в dev-режиме стоит в разы дороже.
+    const raw = toRaw(geometry.value);
+
     return placementValidator.isValid({
-      board: geometry.value?.boards.find((item) => item.id === boardId),
-      elements: geometry.value?.elements ?? [],
-      pieces: Object.values(store.pieces),
+      board: raw?.boards.find((item) => item.id === boardId),
+      elements: raw?.elements ?? [],
+      pieces: Object.values(toRaw(store.pieces)),
       point,
       radius: piece.radius,
-      bodyHeight: piece.height ?? geometry.value?.resolution ?? 64,
+      bodyHeight: piece.height ?? raw?.resolution ?? 64,
       surfaceLevel,
       draggedPieceId: piece.id,
       allowBlockedPlacement: false,
       canEdit: true,
       phase: state.value?.status ?? 'draft',
-      resolution: geometry.value?.resolution ?? 64,
+      resolution: raw?.resolution ?? 64,
     });
   }
 
   /** Уровень точки: лестница и настил доступны и при скрытой крыше. */
   function surfaceLevelAt(boardId: number, point: ScenePoint): number {
-    return surfaces.levelAtPoint(
-      geometry.value?.elements ?? [],
-      boardId,
-      point,
-      roofVisible.value,
-      geometry.value?.resolution ?? 64,
-    );
+    const raw = toRaw(geometry.value);
+
+    return surfaces.levelAtPoint(raw?.elements ?? [], boardId, point, roofVisible.value, raw?.resolution ?? 64);
   }
 
   function setActionMode(value: unknown): void {
