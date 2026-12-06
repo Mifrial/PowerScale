@@ -438,5 +438,9 @@ SSE: смена version, token, opening, current, knowledge — не 40k instanc
 - [`data-model.md`](data-model.md) — `Core/File` для assets; таблиц сцены нет.
 - План первого среза: [`game-battleground-plan-01-freeform.md`](game-battleground-plan-01-freeform.md).
 - План проверяемой сцены: [`game-battleground-plan-02-assisted-movement.md`](game-battleground-plan-02-assisted-movement.md).
+- Роудмап хода, дистанции и цены `play`: [`battleground-roadmap.md`](battleground-roadmap.md).
+- Автофокус хода: [`game-battleground-plan-04-turn-focus.md`](game-battleground-plan-04-turn-focus.md).
+- Дистанция удара по сцене: [`game-battleground-plan-05-strike-distance.md`](game-battleground-plan-05-strike-distance.md).
+- Дистанция между полями — обязательный срез: [`game-battleground-plan-06-strike-distance-across-boards.md`](game-battleground-plan-06-strike-distance-across-boards.md).
 - Дизайн: [`docs/specs/battlegroundLockedDecisions.md`](../specs/battlegroundLockedDecisions.md).
 - `DEC-026`, `DEC-069`.
