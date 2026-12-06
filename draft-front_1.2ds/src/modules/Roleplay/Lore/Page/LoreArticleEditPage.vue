@@ -20,10 +20,10 @@ import { getRuleApi } from '@/modules/Roleplay/Rule/init';
 import { getRuleSpaceApi } from '@/modules/Roleplay/RuleSpace/init';
 import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 import TreeSelect from '@/modules/Core/UI/Component/Input/TreeSelect.vue';
+import NoticeSnackbar from '@/modules/Core/UI/Component/NoticeSnackbar.vue';
 import LoreArticleBody from '@/modules/Roleplay/Lore/Component/LoreArticleBody.vue';
 import LoreArticleEditor from '@/modules/Roleplay/Lore/Component/LoreArticleEditor.vue';
 import LoreConflictDialog from '@/modules/Roleplay/Lore/Component/LoreConflictDialog.vue';
-import LoreNotice from '@/modules/Roleplay/Lore/Component/LoreNotice.vue';
 import LoreReadersField from '@/modules/Roleplay/Lore/Component/LoreReadersField.vue';
 import { useLoreCrumbStore } from '@/modules/Roleplay/Lore/Store/crumbs';
 
@@ -522,7 +522,7 @@ function onSortOrderUpdate(value: number | null): void {
       @overwrite="overwrite"
     />
 
-    <LoreNotice
+    <NoticeSnackbar
       :model-value="notice !== null"
       :text="notice?.text ?? ''"
       :color="notice?.color ?? 'success'"

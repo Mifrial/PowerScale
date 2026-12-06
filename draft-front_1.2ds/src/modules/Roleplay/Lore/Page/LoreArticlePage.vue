@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import NoticeSnackbar from '@/modules/Core/UI/Component/NoticeSnackbar.vue';
 import type { LoreArticleDetail } from '@/modules/Roleplay/Lore/Dto/LoreArticleDetail';
 import type { LoreTocItem } from '@/modules/Roleplay/Lore/Dto/LoreTocItem';
 import type { LoreWorldDetail } from '@/modules/Roleplay/Lore/Dto/LoreWorldDetail';
@@ -11,7 +12,6 @@ import { buildLoreTree } from '@/modules/Roleplay/Lore/Utils/loreTree';
 import { flattenLoreNav } from '@/modules/Roleplay/Lore/Utils/loreNav';
 import LoreArticleBody from '@/modules/Roleplay/Lore/Component/LoreArticleBody.vue';
 import LoreArticleSlider from '@/modules/Roleplay/Lore/Component/LoreArticleSlider.vue';
-import LoreNotice from '@/modules/Roleplay/Lore/Component/LoreNotice.vue';
 import { useLoreCrumbStore } from '@/modules/Roleplay/Lore/Store/crumbs';
 import { getRuleApi } from '@/modules/Roleplay/Rule/init';
 import { getRuleSpaceApi } from '@/modules/Roleplay/RuleSpace/init';
@@ -306,7 +306,7 @@ function formatDate(unix: number): string {
 
     <RuleSlider v-model:open="ruleOpen" :rule-code="ruleCode" :space-id="ruleSpaceId" />
 
-    <LoreNotice
+    <NoticeSnackbar
       :model-value="notice !== null"
       :text="notice?.text ?? ''"
       :color="notice?.color ?? 'success'"

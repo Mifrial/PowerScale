@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import NoticeSnackbar from '@/modules/Core/UI/Component/NoticeSnackbar.vue';
 import type { LoreConflict } from '@/modules/Roleplay/Lore/Dto/LoreConflict';
 import type { LoreSectionInput } from '@/modules/Roleplay/Lore/Dto/LoreSectionInput';
 import type { LoreWorldDetail } from '@/modules/Roleplay/Lore/Dto/LoreWorldDetail';
@@ -12,7 +13,6 @@ import { useSpaceCatalog } from '@/modules/Roleplay/RuleSpace/init';
 import LoreConflictDialog from '@/modules/Roleplay/Lore/Component/LoreConflictDialog.vue';
 import LoreExportDialog from '@/modules/Roleplay/Lore/Component/LoreExportDialog.vue';
 import LoreImportDialog from '@/modules/Roleplay/Lore/Component/LoreImportDialog.vue';
-import LoreNotice from '@/modules/Roleplay/Lore/Component/LoreNotice.vue';
 import LoreSectionEditor from '@/modules/Roleplay/Lore/Component/LoreSectionEditor.vue';
 import { useLoreCrumbStore } from '@/modules/Roleplay/Lore/Store/crumbs';
 
@@ -311,7 +311,7 @@ function imported(worldCodeValue: string): void {
 
     <LoreConflictDialog :conflict="conflict" :current-version="meta.version" @reload="reload" @overwrite="overwrite" />
 
-    <LoreNotice
+    <NoticeSnackbar
       :model-value="notice !== null"
       :text="notice?.text ?? ''"
       :color="notice?.color ?? 'success'"

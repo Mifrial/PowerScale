@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
+import NoticeSnackbar from '@/modules/Core/UI/Component/NoticeSnackbar.vue';
 import type { MapAreaEdit } from '@/modules/Roleplay/Map/Dto/MapAreaEdit';
 import type { MapCityDefaults } from '@/modules/Roleplay/Map/Dto/MapCityDefaults';
 import type { MapCityOptions } from '@/modules/Roleplay/Map/Dto/MapCityOptions';
@@ -1359,7 +1360,9 @@ onUnmounted(() => {
       @redo="redoEdit"
     />
 
-    <div class="text-caption text-medium-emphasis mt-2">{{ editor.hint.value }}</div>
+    <div v-if="editor.hint.value" class="text-caption text-medium-emphasis mt-2">
+      {{ editor.hint.value }}
+    </div>
     <div v-if="mode === 'edit' && editor.selectedIds.value.length > 0" class="d-flex flex-wrap align-center ga-2 mt-1">
       <v-chip size="small" color="primary" variant="tonal"> Выбрано: {{ editor.selectedIds.value.length }} </v-chip>
       <v-btn size="small" color="error" variant="tonal" prepend-icon="mdi-delete" @click="deleteSelection">
@@ -1382,9 +1385,6 @@ onUnmounted(() => {
       <template #append>
         <v-btn size="small" variant="tonal" @click="draftState.clearError()">Скрыть</v-btn>
       </template>
-    </v-alert>
-    <v-alert v-if="notice" type="success" variant="tonal" class="mt-3" closable @click:close="notice = null">
-      {{ notice }}
     </v-alert>
 
     <div class="map-workbench mt-3">
@@ -1674,6 +1674,8 @@ onUnmounted(() => {
     />
 
     <MapHelpDialog v-model:open="helpOpen" />
+
+    <NoticeSnackbar :model-value="notice !== null" :text="notice ?? ''" @update:model-value="notice = null" />
   </v-container>
 </template>
 

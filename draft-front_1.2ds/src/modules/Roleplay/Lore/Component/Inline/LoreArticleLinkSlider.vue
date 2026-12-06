@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
+import NoticeSnackbar from '@/modules/Core/UI/Component/NoticeSnackbar.vue';
 import type { LoreWorldDetail } from '@/modules/Roleplay/Lore/Dto/LoreWorldDetail';
 import LoreArticleSlider from '@/modules/Roleplay/Lore/Component/LoreArticleSlider.vue';
-import LoreNotice from '@/modules/Roleplay/Lore/Component/LoreNotice.vue';
 import { getLoreApi } from '@/modules/Roleplay/Lore/init';
 import { getRuleSpaceApi } from '@/modules/Roleplay/RuleSpace/init';
 
@@ -99,5 +99,10 @@ async function openRule(code: string): Promise<void> {
     :rules-revision="ruleRevision"
   />
 
-  <LoreNotice :model-value="notice !== null" :text="notice ?? ''" color="warning" @update:model-value="notice = null" />
+  <NoticeSnackbar
+    :model-value="notice !== null"
+    :text="notice ?? ''"
+    color="warning"
+    @update:model-value="notice = null"
+  />
 </template>

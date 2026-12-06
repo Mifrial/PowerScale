@@ -233,7 +233,7 @@ export function useMapEditor(params: {
       }
 
       if (!params.editing.value) {
-        return 'Клик — выбрать объект; тяните — панорама; колесо — зум';
+        return '';
       }
 
       if (params.selected.value === null) {
