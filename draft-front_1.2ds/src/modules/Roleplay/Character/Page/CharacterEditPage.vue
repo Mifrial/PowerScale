@@ -294,6 +294,7 @@ watch(() => [route.name, route.params.id, gameId.value], load, { immediate: true
       v-else
       :draft-key="draftKey"
       :require-race="true"
+      fill-height
       :save-choices="handleSaveChoices"
       @cancel="handleIntegrityCancel"
     />

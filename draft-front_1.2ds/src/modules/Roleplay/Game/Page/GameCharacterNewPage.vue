@@ -152,6 +152,7 @@ onMounted(load);
       v-else-if="draftKey"
       :draft-key="draftKey"
       :require-race="true"
+      fill-height
       :save-choices="handleSaveChoices"
     />
     <v-alert v-if="saveError" type="error" variant="tonal" class="ma-4">{{ saveError }}</v-alert>

@@ -6,6 +6,7 @@ import type { RaceCharacteristic } from '@/modules/Roleplay/Rule/Dto/Race/RaceCh
 import type { RacePurchaseLevel } from '@/modules/Roleplay/Rule/Dto/Race/RacePurchaseLevel';
 import type { RaceCharacteristicMode } from '@/modules/Roleplay/Rule/Enum/Race/RaceCharacteristicMode';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
+import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 
 export class RaceSpecService {
@@ -193,6 +194,52 @@ export class RaceSpecService {
    */
   automaticAbilities(raceRuleCode: string | null, rulesByCode: Map<string, Rule>): RaceAbilityRef[] {
     return this.referencedAbilities(raceRuleCode, rulesByCode).filter((ref) => ref.automatic);
+  }
+
+  /**
+   * Ближайшая ссылка на каждую способность: своя ссылка расы, затем ближний вид.
+   * Дубли по коду схлопываются — раса побеждает вид. С `automatic` фильтрует
+   * «Даёт способности» и «Даёт приобрести» отдельно, сохраняя пару
+   * автоматическая + доступная у одной способности (ядро 3 и докупка до 4).
+   */
+  nearestAbilities(
+    raceRuleCode: string | null,
+    rulesByCode: Map<string, Rule>,
+    automatic?: boolean,
+  ): (RaceAbilityRef & { fromName: string | null })[] {
+    if (!raceRuleCode) return [];
+    const rule = rulesByCode.get(raceRuleCode);
+    if (!rule || (rule.type !== 'race' && rule.type !== 'species')) return [];
+
+    const spec = rule.spec as RaceSpec | SpeciesSpec | null | undefined;
+    const own = (spec?.abilities ?? []).map((ref) => ({ ...ref, fromName: null }));
+    const inherited = spec?.parent_race_code ? this.collectInheritedAbilities(spec.parent_race_code, rulesByCode) : [];
+    const result: (RaceAbilityRef & { fromName: string | null })[] = [];
+    const seen = new Set<string>();
+    for (const ref of [...own, ...inherited]) {
+      if (automatic !== undefined && ref.automatic !== automatic) continue;
+      if (seen.has(ref.ability_code)) continue;
+      seen.add(ref.ability_code);
+      result.push(ref);
+    }
+
+    return result;
+  }
+
+  /**
+   * Покупка той же способности нужна только если поднимает её потолок:
+   * ядро 3 + докупка до 4 — нужна, рога даром + рога за ОС — нет.
+   */
+  purchaseRaisesCap(purchase: RaceAbilityRef, free: RaceAbilityRef): boolean {
+    if (!purchase.parameters || Object.keys(purchase.parameters).length === 0) return false;
+
+    return Object.entries(purchase.parameters).some(([code, value]) => {
+      const base = free.parameters?.[code];
+      const numeric = (entry?: DimensionalNumberValue): number =>
+        entry ? DimensionalNumber.from(entry).toNumber() : 0;
+
+      return !base || numeric(value) > numeric(base);
+    });
   }
 
   /** Код вида: сам `species` или предок расы по `parent_race_code`. */

@@ -39,10 +39,12 @@ const props = withDefaults(
     requireRace?: boolean;
     /** Цель телепорта кнопок «Черновик»/«Сохранить». Дефолт — топбар; внутри слайдера — локальный контейнер. */
     actionsTarget?: string;
+    /** Занимать ровно остаток вьюпорта: полноэкранные страницы, а не встраиваемые панели. */
+    fillHeight?: boolean;
     save?: (version: CharacterVersion) => Promise<void> | void;
     saveChoices?: (build: CharacterBuild, preview: CharacterVersion) => Promise<void> | void;
   }>(),
-  { requireRace: true, actionsTarget: '#editor-actions' },
+  { requireRace: true, actionsTarget: '#editor-actions', fillHeight: false },
 );
 
 const emit = defineEmits<{
@@ -287,6 +289,7 @@ onMounted(() => {
     </v-dialog>
     <EditorStageNav
       class="editor-nav-bleed"
+      :class="{ 'editor-stage-nav--fill': fillHeight }"
       :model="model"
       :build="draft.build"
       :rules="rules"
@@ -342,71 +345,73 @@ onMounted(() => {
         <div v-else-if="rulesError" class="muted-text pa-4">{{ rulesError }}</div>
 
         <template v-else-if="model">
-          <RaceTab
-            v-if="activeTab === 'race'"
-            :build="draft.build"
-            :rules="rules"
-            :model="model"
-            :draft-key="draftKey"
-            :keywords="keywords"
-            :config="config"
-          />
-          <CharacteristicsTab
-            v-else-if="activeTab === 'characteristics'"
-            :build="draft.build"
-            :rules="rules"
-            :model="model"
-            :keywords="keywords"
-            :draft-key="draftKey"
-          />
-          <BaseTab
-            v-else-if="activeTab === 'base'"
-            :build="draft.build"
-            :model="model"
-            :draft-key="draftKey"
-            :keywords="keywords"
-            :rules="rules"
-          />
-          <PersonalityTab
-            v-else-if="activeTab === 'personality'"
-            :build="draft.build"
-            :model="model"
-            :draft-key="draftKey"
-            :keywords="keywords"
-            :rules="rules"
-          />
-          <DevelopmentTab
-            v-else-if="activeTab === 'development'"
-            :build="draft.build"
-            :model="model"
-            :draft-key="draftKey"
-            :keywords="keywords"
-            :rules="rules"
-            :sections="sections"
-          />
-          <ExtraBudgetTab
-            v-else-if="isExtraTab"
-            :build="draft.build"
-            :model="model"
-            :draft-key="draftKey"
-            :keywords="keywords"
-            :rules="rules"
-          />
-          <InventoryTab
-            v-else-if="activeTab === 'inventory'"
-            :build="draft.build"
-            :model="model"
-            :draft-key="draftKey"
-            :keywords="keywords"
-            :rules="rules"
-          />
-          <EditorDescriptionTab
-            v-else-if="activeTab === 'description'"
-            :build="draft.build"
-            :draft-key="draftKey"
-            :model="model"
-            :rules="rules"
-          />
+          <div class="editor-tab-body">
+            <RaceTab
+              v-if="activeTab === 'race'"
+              :build="draft.build"
+              :rules="rules"
+              :model="model"
+              :draft-key="draftKey"
+              :keywords="keywords"
+              :config="config"
+            />
+            <CharacteristicsTab
+              v-else-if="activeTab === 'characteristics'"
+              :build="draft.build"
+              :rules="rules"
+              :model="model"
+              :keywords="keywords"
+              :draft-key="draftKey"
+            />
+            <BaseTab
+              v-else-if="activeTab === 'base'"
+              :build="draft.build"
+              :model="model"
+              :draft-key="draftKey"
+              :keywords="keywords"
+              :rules="rules"
+            />
+            <PersonalityTab
+              v-else-if="activeTab === 'personality'"
+              :build="draft.build"
+              :model="model"
+              :draft-key="draftKey"
+              :keywords="keywords"
+              :rules="rules"
+            />
+            <DevelopmentTab
+              v-else-if="activeTab === 'development'"
+              :build="draft.build"
+              :model="model"
+              :draft-key="draftKey"
+              :keywords="keywords"
+              :rules="rules"
+              :sections="sections"
+            />
+            <ExtraBudgetTab
+              v-else-if="isExtraTab"
+              :build="draft.build"
+              :model="model"
+              :draft-key="draftKey"
+              :keywords="keywords"
+              :rules="rules"
+            />
+            <InventoryTab
+              v-else-if="activeTab === 'inventory'"
+              :build="draft.build"
+              :model="model"
+              :draft-key="draftKey"
+              :keywords="keywords"
+              :rules="rules"
+            />
+            <EditorDescriptionTab
+              v-else-if="activeTab === 'description'"
+              :build="draft.build"
+              :draft-key="draftKey"
+              :model="model"
+              :rules="rules"
+            />
+          </div>
         </template>
 
         <RuleSlider
@@ -432,9 +437,21 @@ onMounted(() => {
 }
 
 .editor-content {
+  display: flex;
+  flex: 1 1 auto;
   width: 100%;
   min-width: 0;
+  min-height: 0;
+  flex-direction: column;
   padding: 10px 10px 10px;
+}
+
+.editor-tab-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  overflow-y: auto;
 }
 
 .editor-validation-alert {

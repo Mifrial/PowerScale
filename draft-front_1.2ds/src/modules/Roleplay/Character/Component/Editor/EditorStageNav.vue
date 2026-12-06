@@ -147,10 +147,17 @@ onMounted(() => {
   background: rgb(var(--v-theme-surface));
 }
 
+/* Полноэкранный редактор: занимает ровно остаток вьюпорта, внутренние области сами скроллятся. */
+.editor-stage-nav--fill {
+  height: calc(100dvh - var(--v-layout-top));
+  min-height: 0;
+}
+
 .editor-stage-main {
   display: flex;
   flex: 1 1 auto;
   min-width: 0;
+  min-height: 0;
   flex-direction: column;
 }
 </style>

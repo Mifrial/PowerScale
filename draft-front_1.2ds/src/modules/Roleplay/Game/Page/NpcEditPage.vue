@@ -244,6 +244,7 @@ onMounted(load);
       v-else-if="npcRef && draftKey"
       :draft-key="draftKey"
       :require-race="false"
+      fill-height
       :save-choices="handleSave"
     />
 

@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { useCharacterDraftStore } from '@/modules/Roleplay/Character/Store/characterDraft';
 import { characterBuildService } from '@/modules/Roleplay/Character/Service/Instance/characterBuildService';
 import { raceSpecService, parameterLimitName } from '@/modules/Roleplay/Rule/init';
+import type { RaceAbilityRef } from '@/modules/Roleplay/Rule/Dto/Race/RaceAbilityRef';
 import { bodyPlanService } from '@/modules/Roleplay/Rule/init';
 import { buildRaceCharacteristicLabels } from '@/modules/Roleplay/Character/Utils/raceCharacteristicLabels';
 import { useFilteredRows } from '@/modules/Core/UI/Composables/useFilteredRows';
@@ -16,6 +17,7 @@ import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { RaceSpec } from '@/modules/Roleplay/Rule/Dto/Race/RaceSpec';
 import type { SpeciesSpec } from '@/modules/Roleplay/Rule/Dto/Race/SpeciesSpec';
 import DescriptionHtml from '@/modules/Core/UI/Component/DescriptionHtml.vue';
+import { useRuleDetailSlider } from '@/modules/Roleplay/Character/Composables/useRuleDetailSlider';
 
 const props = defineProps<{
   build: CharacterBuild;
@@ -27,6 +29,7 @@ const props = defineProps<{
 }>();
 
 const draftStore = useCharacterDraftStore();
+const { openRule } = useRuleDetailSlider();
 const confirmDialog = ref(false);
 const pendingLoss = ref<RaceChangeLoss | null>(null);
 const collapsedKeys = ref<Set<string>>(new Set());
@@ -191,61 +194,42 @@ const selectedCharacteristics = computed(() => {
 });
 
 interface AbilityEntry {
+  code: string;
   name: string;
   inheritedFrom: string | null;
   automatic: boolean;
 }
 
-const selectedFreeAbilities = computed<AbilityEntry[]>(() => {
-  if (!selectedSpec.value) return [];
-  const inherited = selectedSpec.value.parent_race_code
-    ? raceSpecService.collectInheritedAbilities(selectedSpec.value.parent_race_code, byCode.value)
-    : [];
-  const entries: AbilityEntry[] = [];
-  for (const ref of selectedSpec.value.abilities ?? []) {
-    if (!ref.automatic) continue;
-    entries.push({
-      name: parameterLimitName(byCode.value.get(ref.ability_code)?.name ?? ref.ability_code, ref.parameters),
-      inheritedFrom: null,
-      automatic: true,
-    });
-  }
-  for (const ref of inherited) {
-    if (!ref.automatic) continue;
-    entries.push({
-      name: parameterLimitName(byCode.value.get(ref.ability_code)?.name ?? ref.ability_code, ref.parameters),
-      inheritedFrom: ref.fromName,
-      automatic: true,
-    });
-  }
+const nearestRefs = (automatic: boolean): (RaceAbilityRef & { fromName: string | null })[] =>
+  raceSpecService.nearestAbilities(selectedRule.value?.code ?? null, byCode.value, automatic);
 
-  return entries;
-});
+const abilityName = (ref: RaceAbilityRef): string =>
+  parameterLimitName(byCode.value.get(ref.ability_code)?.name ?? ref.ability_code, ref.parameters);
+
+const selectedFreeAbilities = computed<AbilityEntry[]>(() =>
+  nearestRefs(true).map((ref) => ({
+    code: ref.ability_code,
+    name: abilityName(ref),
+    inheritedFrom: ref.fromName,
+    automatic: true,
+  })),
+);
 
 const selectedAccessAbilities = computed<AbilityEntry[]>(() => {
-  if (!selectedSpec.value) return [];
-  const inherited = selectedSpec.value.parent_race_code
-    ? raceSpecService.collectInheritedAbilities(selectedSpec.value.parent_race_code, byCode.value)
-    : [];
-  const entries: AbilityEntry[] = [];
-  for (const ref of selectedSpec.value.abilities ?? []) {
-    if (ref.automatic) continue;
-    entries.push({
-      name: parameterLimitName(byCode.value.get(ref.ability_code)?.name ?? ref.ability_code, ref.parameters),
-      inheritedFrom: null,
-      automatic: false,
-    });
-  }
-  for (const ref of inherited) {
-    if (ref.automatic) continue;
-    entries.push({
-      name: parameterLimitName(byCode.value.get(ref.ability_code)?.name ?? ref.ability_code, ref.parameters),
+  const freeByCode = new Map(nearestRefs(true).map((ref) => [ref.ability_code, ref]));
+
+  return nearestRefs(false)
+    .filter((ref) => {
+      const free = freeByCode.get(ref.ability_code);
+
+      return !free || raceSpecService.purchaseRaisesCap(ref, free);
+    })
+    .map((ref) => ({
+      code: ref.ability_code,
+      name: abilityName(ref),
       inheritedFrom: ref.fromName,
       automatic: false,
-    });
-  }
-
-  return entries;
+    }));
 });
 
 const isSelected = computed(() => props.build.raceRuleCode === selectedRaceId.value);
@@ -319,7 +303,7 @@ function applyRace(ruleCode: string): void {
 </script>
 
 <template>
-  <div>
+  <div class="race-tab">
     <div class="race-layout">
       <div class="race-tree-column">
         <v-alert v-if="selectedRaceUnavailable" type="warning" variant="tonal" density="compact" class="mb-2">
@@ -367,21 +351,16 @@ function applyRace(ruleCode: string): void {
 
       <div class="race-card-column">
         <v-card v-if="selectedRule" class="race-card">
-          <v-card-text>
-            <div class="d-flex align-center ga-3 mb-2">
-              <h2 class="text-h6">{{ selectedRule.name }}</h2>
-              <v-chip size="x-small" variant="tonal">{{ selectedSpec?.cost_os ?? 0 }} ОС</v-chip>
-              <v-spacer />
-              <v-btn
-                color="primary"
-                :disabled="isSelected"
-                :variant="isSelected ? 'tonal' : 'flat'"
-                @click="chooseRace"
-              >
-                {{ isSelected ? 'Выбрана' : 'Выбрать расу' }}
-              </v-btn>
-            </div>
+          <div class="race-card__header">
+            <h2 class="text-h6">{{ selectedRule.name }}</h2>
+            <v-chip size="x-small" variant="tonal">{{ selectedSpec?.cost_os ?? 0 }} ОС</v-chip>
+            <v-spacer />
+            <v-btn color="primary" :disabled="isSelected" :variant="isSelected ? 'tonal' : 'flat'" @click="chooseRace">
+              {{ isSelected ? 'Выбрана' : 'Выбрать расу' }}
+            </v-btn>
+          </div>
 
+          <v-card-text class="race-card__body">
             <DescriptionHtml :html="selectedRule.description" class="text-body-2 mb-3" />
 
             <template v-if="selectedCharacteristics.length">
@@ -401,7 +380,16 @@ function applyRace(ruleCode: string): void {
             <template v-if="selectedFreeAbilities.length">
               <div class="text-caption muted-text mb-1">Даёт способности</div>
               <div class="d-flex ga-2 flex-wrap mb-3">
-                <v-chip v-for="ability in selectedFreeAbilities" :key="ability.name" size="small" variant="outlined">
+                <v-chip
+                  v-for="ability in selectedFreeAbilities"
+                  :key="ability.code"
+                  size="small"
+                  variant="outlined"
+                  link
+                  role="button"
+                  title="Открыть способность"
+                  @click="openRule(ability.code)"
+                >
                   {{ ability.name }}<template v-if="ability.inheritedFrom"> (от {{ ability.inheritedFrom }})</template>
                 </v-chip>
               </div>
@@ -420,7 +408,16 @@ function applyRace(ruleCode: string): void {
             <template v-if="selectedAccessAbilities.length">
               <div class="text-caption muted-text mb-1">Даёт приобрести способности</div>
               <div class="d-flex ga-2 flex-wrap mb-3">
-                <v-chip v-for="ability in selectedAccessAbilities" :key="ability.name" size="small" variant="outlined">
+                <v-chip
+                  v-for="ability in selectedAccessAbilities"
+                  :key="ability.code"
+                  size="small"
+                  variant="outlined"
+                  link
+                  role="button"
+                  title="Открыть способность"
+                  @click="openRule(ability.code)"
+                >
                   {{ ability.name }}<template v-if="ability.inheritedFrom"> (от {{ ability.inheritedFrom }})</template>
                 </v-chip>
               </div>
@@ -437,64 +434,93 @@ function applyRace(ruleCode: string): void {
           </v-card-text>
         </v-card>
       </div>
-
-      <v-dialog v-model="confirmDialog" max-width="480">
-        <v-card>
-          <v-card-title>Смена расы</v-card-title>
-          <v-card-text>
-            <p class="mb-2">При смене расы будут сброшены:</p>
-            <ul v-if="pendingLoss" class="loss-list">
-              <li v-if="pendingLoss.abilities.length">Способности: {{ pendingLoss.abilities.join(', ') }}</li>
-              <li v-if="pendingLoss.items.length">Предметы: {{ pendingLoss.items.join(', ') }}</li>
-              <li v-if="pendingLoss.purchases > 0">Покупки характеристик: {{ pendingLoss.purchases }}</li>
-            </ul>
-            <p class="mt-2 mb-0">Продолжить?</p>
-          </v-card-text>
-          <v-card-actions>
-            <v-spacer />
-            <v-btn variant="text" @click="confirmDialog = false">Отмена</v-btn>
-            <v-btn color="primary" @click="confirmRaceChange">Продолжить</v-btn>
-          </v-card-actions>
-        </v-card>
-      </v-dialog>
     </div>
+
+    <v-dialog v-model="confirmDialog" max-width="480">
+      <v-card>
+        <v-card-title>Смена расы</v-card-title>
+        <v-card-text>
+          <p class="mb-2">При смене расы будут сброшены:</p>
+          <ul v-if="pendingLoss" class="loss-list">
+            <li v-if="pendingLoss.abilities.length">Способности: {{ pendingLoss.abilities.join(', ') }}</li>
+            <li v-if="pendingLoss.items.length">Предметы: {{ pendingLoss.items.join(', ') }}</li>
+            <li v-if="pendingLoss.purchases > 0">Покупки характеристик: {{ pendingLoss.purchases }}</li>
+          </ul>
+          <p class="mt-2 mb-0">Продолжить?</p>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" @click="confirmDialog = false">Отмена</v-btn>
+          <v-btn color="primary" @click="confirmRaceChange">Продолжить</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 
 <style scoped>
+.race-tab {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+}
+
 .race-layout {
   display: flex;
-  align-items: flex-start;
+  flex: 1 1 auto;
+  align-items: stretch;
   gap: 16px;
+  min-height: 0;
 }
 
 .race-tree-column {
+  flex: 0 0 300px;
   width: 300px;
-  flex-shrink: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
 .race-card-column {
+  display: flex;
   flex: 1 1 auto;
   min-width: 0;
+  min-height: 0;
 }
 
 .race-tree {
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
   border-radius: 8px;
   background: rgb(var(--v-theme-surface));
-  height: calc(100vh - 220px);
-  min-height: 220px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
   padding: 4px 0;
   margin-bottom: 8px;
 }
 
 .race-card {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  height: calc(100vh - 172px);
+}
+
+.race-card__header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 16px 8px;
+}
+
+.race-card__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .tree-species {
@@ -566,11 +592,18 @@ function applyRace(ruleCode: string): void {
   }
 
   .race-tree-column {
+    flex: 0 0 auto;
     width: 100%;
   }
 
   .race-tree {
+    flex: 0 0 320px;
     height: 320px;
+  }
+
+  .race-card-column {
+    flex: 1 1 auto;
+    min-height: 280px;
   }
 }
 </style>
