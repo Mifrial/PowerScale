@@ -72,6 +72,12 @@ export interface GameActiveTurn {
 `round` уже есть в `GameInitiative`; отдельного поля в `GameBattleState`
 (mock) нет, поэтому `battleId` берётся из `gamePhpBattleContext.battleId`.
 
+`battleId` в `GamePhpBattleContext` — обычное поле, не `ref`. `activeTurn()`
+читает его внутри `computed`, поэтому смена боя без смены `initiative` не
+пересчитает подпись. Сейчас `rememberScale()` кладёт новый объект шкалы, и
+`computed` пересчитывается; если появится смена боя без новой шкалы, `battleId`
+нужно сделать реактивным так же, как `battleVersion`.
+
 ### `InitiativeTrack`
 
 - `activeTurn(): GameActiveTurn | null` — по `initiative.value`:
@@ -122,7 +128,7 @@ readonly loaded: boolean;
   `store.load()` выставляет `loading = false` только после загрузки фигур.
 - `focusTurn(key): boolean`:
   - `null` → `false`;
-  - фигура не найдена или `!isPlaced` → `false`;
+  - фигура не найдена, `!isPlaced` или `boardId === null` → `false`;
   - `!canEdit && isHidden` → `false`;
   - выставить `activeBoardId`, `roofVisible`, `nextTick(canvas.reveal)`;
   - если `piece.canMove` — `selectPieceForControl(piece.id)`;

@@ -131,9 +131,10 @@
 - `PixiSceneRenderer.createApplication()`: `preference` сейчас `webgl`
   (`SCENE_RENDERER_PREFERENCE`), `resolution: this.dpr`, `autoDensity: true`,
   `antialias: true`, `autoStart: false`.
-- `SceneCanvas.pixelRatio()`: `(window.devicePixelRatio || 1) * renderScale`,
-  без верхнего предела. `renderScale` — пользовательская настройка в
-  `localStorage` (`scene.renderScale`), значения 1 / 0.75 / 0.5.
+- `SceneCanvas.pixelRatio()`: `(window.devicePixelRatio || 1) * renderScale`;
+  `renderScale` зажат в 0.25–1, но `devicePixelRatio` сверху не ограничен.
+  `renderScale` — пользовательская настройка в `localStorage`
+  (`scene.renderScale`), варианты 1 / 0.75 / 0.5.
 - Общий `app.ticker` запускается только при активном water/fire/trail/rain
   тикере и останавливается на скрытой вкладке (`document.hidden`); в простое
   без анимированных слоёв он не крутится. Значит «постоянный рендер» возможен

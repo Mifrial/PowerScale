@@ -72,35 +72,19 @@ ipari = SceneUnits.toIpari(units, resolution)
 `draft-front_1.2ds/src/modules/Roleplay/Game/Service/GameSceneStrikeDistanceService.ts`:
 
 ```ts
-import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
-import type { SceneStrikeDistanceReason } from '@/modules/Roleplay/Game/Enum/SceneStrikeDistanceReason';
-
-interface SceneStrikeDistanceInput {
-  pieces: readonly GamePiece[];
-  elements: readonly SceneElement[];
-  resolution: number;
-  initiatorKey: CombatEntityKey;
-  targetKey: CombatEntityKey;
-}
-
-interface SceneStrikeDistance {
-  /** Целые единицы сцены после округления: для тестов и диагностики. */
-  units: number;
-  /** Готовое `{base|size}`. Не number: `SceneUnits.toIpari` возвращает пару. */
-  ipari: DimensionalNumberValue;
-}
-
-interface SceneStrikeDistanceResolution {
-  distance: SceneStrikeDistance | null;
-  reason: SceneStrikeDistanceReason | null;
-}
-
 resolve(input: SceneStrikeDistanceInput): SceneStrikeDistanceResolution;
 ```
 
+`SceneStrikeDistanceInput`, `SceneStrikeDistance` и
+`SceneStrikeDistanceResolution` — отдельные файлы в `Game/Dto/Strike/`, не в
+`Service/`: правила фронта запрещают именованные типы в сервисных файлах.
+`SceneStrikeDistance` хранит `units` (целые единицы сцены после округления) и
+`ipari` (готовое `{base|size}`, не `number`: `SceneUnits.toIpari` возвращает
+пару).
+
 `SceneStrikeDistanceReason` — `Enum/SceneStrikeDistanceReason.ts`:
 `'no_scene' | 'scene_mismatch' | 'piece_not_found' | 'piece_not_placed' | 'different_boards' | 'no_surface'`.
-B3 расширяет union `'no_portal_path'` и `'wall_blocked'`.
+B3 расширяет union `'no_root'`, `'no_portal_path'` и `'wall_blocked'`.
 UI по нему различает «ручной режим» и «отказ».
 
 Правила:
@@ -169,9 +153,11 @@ export interface ISpatialResolver {
 
 - добавить `sceneId` на `ref`, публичный getter/setter, сброс в `clear()`;
 - `rememberPhpBattle()` читает `battle.sceneId` (поле уже есть в ответе
-  `GameViewAssembler::battleOf`);
+  `GameViewAssembler::battleOf`) и передаёт его в `rememberBattle`;
 - `rememberBattle(..., sceneId?)` не затирает `sceneId`, если аргумент не
   передан: этот метод вызывается из десятков ответов без сцены.
+  `startGameBattle` передаёт `command.sceneId ?? null`, чтобы новый бой не
+  унаследовал сцену предыдущего.
 
 ### Право на ручной ввод
 
@@ -211,31 +197,39 @@ multi- и широкого удара одним путём, не попадае
 БД, а `GameStrikeSceneConditions` отвечает только за данные сцены.
 
 ```php
+/** Один раз за объявление: бой, сцена, поля и фигуры. */
+public function prepare(int $gameId, int $battleId): GameStrikeSceneContext;
+
 /**
  * @return array{distance: array<string, mixed>|null, reason: string|null}
  */
 public function resolve(
-    int $gameId,
-    int $battleId,
+    GameStrikeSceneContext $context,
     array $attacker,
     array $defender,
 ): array;
 ```
 
+`GameStrikeSceneContext` — новый DTO в `Game/Dto`; он хранит бой, сцену, поля,
+вложения и фигуры, уже прочитанные из репозиториев. `prepare()` нужен, чтобы
+широкая атака не делала N+1 запросов на каждую цель. Если боя или сцены нет,
+контекст всё равно возвращается с `reason: 'no_scene'`, а `resolve()` сразу
+отдаёт этот `reason`.
+
 `reason` нужен, чтобы не смешивать «сцены нет», «фигура не размещена» и
 «разные поля». В B2 вызывающий слой по нему либо применяет сцену, либо
 отказывает; ручной ввод остаётся только при `no_scene`. Строки причин —
 `no_scene`, `scene_mismatch`, `piece_not_found`, `piece_not_placed`,
-`different_boards`, `no_surface`, `no_portal_path` (B3), `wall_blocked`
-(B3.6).
+`different_boards`, `no_surface`, `no_root` (B3), `no_portal_path` (B3),
+`wall_blocked` (B3.6).
 
 Шаги:
 
 1. `GameBattleRepository::find($battleId)`; нет боя или `sceneId === null` →
    `['distance' => null, 'reason' => 'no_scene']`.
 2. `GameSceneRepository::getById($sceneId)`; проверить `getGameId() === $gameId`.
-   `getById` бросает `GameNotFoundException` — поймать и вернуть
-   `reason: 'scene_mismatch'`, а не 500.
+   Несовпадение игры, `GameNotFoundException` или битая строка — поймать и
+   вернуть `reason: 'scene_mismatch'`, а не 500.
 3. `GamePieceRepository::findByScene($sceneId)`; найти обе фигуры по
    `getActorKind() + getActorId()`. Подходит и `character`, и `npc`.
 4. Обе `isPlaced()`, `getBoardId() !== null`.
@@ -247,7 +241,7 @@ public function resolve(
    для обеих точек.
 8. `center = hypot(dx, dy, dz)`; `edge = max(0, center - radiusA - radiusB)`.
 9. `units = (int) round(edge)`.
-10. `SceneUnits::toIpari($units, $resolution)` → `DimensionalNumber`.
+10. `(new SceneUnits())->toIpari($units, $resolution)` → `DimensionalNumber`.
 11. Вернуть `DistanceValue` через `$value->getBase()` / `$value->getSize()`:
 
 ```php
@@ -298,6 +292,9 @@ public function withDistance(array $conditions, array $distance): array;
     (`different_boards`, `piece_not_placed`, `no_surface`,
     `scene_mismatch`). Ручной fallback для игрока запрещён.
 
+`distanceOverride` меняет только дистанцию. Проверку линии (B3.6) он не
+отменяет: ведущий не должен получать выстрел сквозь глухую стену.
+
 Сообщения сервера остаются английскими; клиент маппит их в русские. Для
 `different_boards` — «Дистанция между полями пока не считается»; для
 `piece_not_placed` — «Фигура не размещена на сцене»; для `no_surface` —
@@ -326,10 +323,9 @@ $strikes = $context['strikes'];
 `apply()` проходит по всем строкам:
 
 - для single/multi/wide одинаково;
-- один раз за объявление загружает бой, сцену и фигуры и переиспользует их
-  для всех целей (иначе wide даёт N+1 запросов);
-- вызывает `resolve()` для пары `attacker/target` на подготовленном
-  контексте;
+- один раз за объявление вызывает `prepare()` и переиспользует полученный
+  `GameStrikeSceneContext` для всех целей (иначе wide даёт N+1 запросов);
+- вызывает `resolve($context, $attacker, $target)` для пары `attacker/target`;
 - если `reason === 'no_scene'` — оставляет клиентскую дистанцию;
 - если `distance` есть — заменяет `conditions.distance`;
 - если `distanceOverride === true` и `$canOverride` — не заменяет;
@@ -356,8 +352,13 @@ $strikes = $context['strikes'];
 - широкая атака отказывает целиком, если хотя бы одна цель вне диапазона —
   это уже делает `GameStrikeOpenTargets::assert()` до открытия удара;
 - `GameStrikeHttpFactory::createRunActionHttp()` создаёт
-  `GameStrikeSceneConditions` из gateway-репозиториев и `GameStrikeAccess` и
-  передаёт в `GameRunActionStrikeDeclare`.
+  `GameStrikeSceneConditions` из gateway-репозиториев
+  (`GameBattleRepository`, `GameSceneRepository`, `GamePieceRepository`,
+  `GameSceneElementRepository`) и `SceneGeometry(new SceneContour())` +
+  `GameSceneSurfaceResolver`; `GameStrikeAccess` собирается там же из
+  `GameMemberRepository`, `GameCharacterRepository`, `GameBattleRepository` и
+  `GameCardAccess` (как в `GameStrikeShared`). Оба сервиса передаются в
+  `GameRunActionStrikeDeclare`.
 
 ## Клиентский UI
 
@@ -406,7 +407,10 @@ prop уже существует, менять его тип не нужно.
   `WideTargetConditionsDraft` получает `distanceOverride`; в
   `Utils/wideStrikeRows.ts` цель расширяется до
   `GamePhpParticipant & { conditions?: ...; distanceOverride?: boolean }`,
-  и поле переносится рядом с `conditions`, а не внутрь них.
+  и поле переносится рядом с `conditions`, а не внутрь них. В самой
+  `wideStrikeRows()` `distanceOverride` нужно вынуть из `target` вместе с
+  `conditions`: иначе он попадёт в объект цели, а серверный разбор запрещает
+  лишние ключи в `target`.
 
 ### Ошибки
 
@@ -416,9 +420,13 @@ prop уже существует, менять его тип не нужно.
 - `Game strike distance is out of range` → «Дистанция не входит в пределы
   оружия»;
 - для wide — «Дистанция до «Имя» больше/меньше предела оружия»;
-- `different_boards` → «Дистанция между полями пока не считается»;
+- `different_boards` → «Дистанция между полями пока не считается» (B2);
 - `piece_not_placed` → «Фигура не размещена на сцене»;
-- `no_surface` → «Не удалось определить высоту поверхности».
+- `no_surface` → «Не удалось определить высоту поверхности»;
+- `no_root` → «Не удалось связать поля сцены» (B3);
+- `no_portal_path` → «Между полями нет перехода» (B3);
+- `wall_blocked` → «Линию удара перекрывает стена, плита или закрытый проём»
+  (B3.6).
 
 Клиентская проверка должна отдавать причину до отправки, чтобы игрок не видел
 технический отказ сервера в обычном случае.
@@ -428,6 +436,9 @@ prop уже существует, менять его тип не нужно.
 Клиент:
 
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Service/GameSceneStrikeDistanceService.ts` — новый.
+- `draft-front_1.2ds/src/modules/Roleplay/Game/Dto/Strike/SceneStrikeDistanceInput.ts` — новый.
+- `draft-front_1.2ds/src/modules/Roleplay/Game/Dto/Strike/SceneStrikeDistance.ts` — новый.
+- `draft-front_1.2ds/src/modules/Roleplay/Game/Dto/Strike/SceneStrikeDistanceResolution.ts` — новый.
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Enum/SceneStrikeDistanceReason.ts` — новый.
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Composables/useGameCombatPanel.ts`.
 - `draft-front_1.2ds/src/modules/Roleplay/Game/Dto/CombatPanel/GameCombatPanelModel.ts`.
@@ -445,6 +456,8 @@ prop уже существует, менять его тип не нужно.
 
 Сервер:
 
+- `www/mifrial/modules/Roleplay/Game/Dto/GameStrikeSceneContext.php` — новый,
+  подготовленный контекст боя/сцены.
 - `www/mifrial/modules/Roleplay/Game/Service/GameStrikeSceneConditions.php` — новый.
 - `www/mifrial/modules/Roleplay/Game/Service/GameStrikeSceneGeometry.php` —
   новый, чистая математика для unit-теста.
@@ -554,11 +567,16 @@ prop уже существует, менять его тип не нужно.
 ## Не входит в B2
 
 - LOS, стены, закрытые двери/окна, укрытие, фланг.
-- Разные `boardId`, вложенные этажи и телепорты — это обязательный B3.
+- Разные `boardId`, вложенные этажи и переходы между корнями — это
+  обязательный B3.
 - Учёт `height` тела как вертикального размера.
 - Траектории стрельбы и препятствия на линии.
 - Дистанция заклинаний.
 - Автоматический выбор «Выпада» или подсказка «подойди ближе».
+
+B2 сам по себе не считать player-ready: на одном поле прямой отрезок тоже
+может пройти сквозь стену или плиту этажа. Минимальная проверка линии —
+B3.6, и она нужна как для B2, так и для B3.
 
 ## Риски
 
