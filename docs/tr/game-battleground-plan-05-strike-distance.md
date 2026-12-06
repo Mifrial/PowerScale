@@ -100,6 +100,7 @@ resolve(input: SceneStrikeDistanceInput): SceneStrikeDistanceResolution;
 
 `SceneStrikeDistanceReason` — `Enum/SceneStrikeDistanceReason.ts`:
 `'no_scene' | 'scene_mismatch' | 'piece_not_found' | 'piece_not_placed' | 'different_boards' | 'no_surface'`.
+B3 расширяет union `'no_portal_path'` и `'wall_blocked'`.
 UI по нему различает «ручной режим» и «отказ».
 
 Правила:
@@ -225,7 +226,8 @@ public function resolve(
 «разные поля». В B2 вызывающий слой по нему либо применяет сцену, либо
 отказывает; ручной ввод остаётся только при `no_scene`. Строки причин —
 `no_scene`, `scene_mismatch`, `piece_not_found`, `piece_not_placed`,
-`different_boards`, `no_surface`, `no_portal_path` (последняя — B3).
+`different_boards`, `no_surface`, `no_portal_path` (B3), `wall_blocked`
+(B3.6).
 
 Шаги:
 
