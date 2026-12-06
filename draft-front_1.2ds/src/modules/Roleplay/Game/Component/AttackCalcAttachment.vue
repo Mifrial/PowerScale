@@ -47,8 +47,8 @@ const remainingHpDamageLabel = computed(() => {
         icon
         variant="text"
         size="x-small"
-        title="Подробности расчёта атаки"
-        aria-label="Подробности расчёта атаки"
+        title="Подробности расчёта"
+        aria-label="Подробности расчёта"
         @click.stop
       >
         <v-icon>mdi-information-outline</v-icon>

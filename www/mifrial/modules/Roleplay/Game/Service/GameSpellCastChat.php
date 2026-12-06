@@ -268,7 +268,10 @@ final class GameSpellCastChat
                             . ' '
                             . $this->plural($areaInjury->getBase(), 'повреждение', 'повреждения', 'повреждений')
                             . '.',
-                        $attachments,
+                        [
+                            ['type' => 'attack-calc', 'payload' => $this->calc($areaDamage, 'Урон заклинания', 'РУ каста')],
+                            ...$attachments,
+                        ],
                     );
                 }
 
@@ -293,7 +296,10 @@ final class GameSpellCastChat
                     . ' '
                     . $this->plural($injury->getBase(), 'повреждение', 'повреждения', 'повреждений')
                     . '.',
-                $attachments,
+                [
+                    ['type' => 'attack-calc', 'payload' => $this->calc($damage, 'Урон заклинания', 'РУ каста')],
+                    ...$attachments,
+                ],
             );
         }
 

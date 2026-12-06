@@ -187,6 +187,11 @@ final class GameStrikeMysqlTest extends TestCase
         $messages = $this->chatMessages($gameId);
         $contents = array_map(static fn (MessageRecord $message): string => $message->getContent(), $messages);
         self::assertSame([], array_values(array_filter($contents, static fn (string $text): bool => str_contains($text, '|'))));
+        $calcs = $this->attachmentsOfType($messages, 'attack-calc');
+        self::assertCount(1, $calcs);
+        self::assertSame(['base' => 4, 'size' => 0], $calcs[0]['damage'] ?? null);
+        self::assertSame('2', $calcs[0]['attackSrLabel'] ?? null);
+        self::assertIsInt($calcs[0]['resistance'] ?? null);
         $damageIndex = $this->messageIndexOf($contents, 'поражает');
         $thread = $this->threadOf($messages[$damageIndex]);
         self::assertNotNull($thread);
@@ -600,6 +605,15 @@ final class GameStrikeMysqlTest extends TestCase
         self::assertTrue($cast['success'], json_encode($cast));
         self::assertCount(2, $cast['data']['targets'] ?? []);
         self::assertNull($cast['data']['target']);
+        $calcs = $this->attachmentsOfType($this->chatMessages($scene['gameId']), 'attack-calc');
+        self::assertCount(2, $calcs);
+        foreach ($calcs as $calc) {
+            self::assertSame('Урон заклинания', $calc['heading'] ?? null);
+            self::assertSame(['base' => 4, 'size' => 0], $calc['damage'] ?? null);
+            self::assertSame('fire', $calc['damageTypeName'] ?? null);
+            self::assertSame(0, $calc['resistance'] ?? null);
+            self::assertSame(['base' => 4, 'size' => 0], $calc['injury'] ?? null);
+        }
         foreach ($scene['npcIds'] as $npcId) {
             self::assertSame(
                 $versions[$npcId] + 1,

@@ -10,6 +10,7 @@ use Mifrial\Roleplay\Game\Dto\GameSpellCastPrepared;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Hit\AutoHit;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellDamage;
+use Mifrial\Roleplay\Rule\Dto\Spec\DamageTypeSpec;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
@@ -52,6 +53,12 @@ final class GameSpellCastDamage
      * @return array{
      *     spellSr: int|null,
      *     spellDamage: DimensionalNumber|null,
+     *     damage: DimensionalNumber|null,
+     *     resistance: DimensionalNumber,
+     *     endurance: DimensionalNumber|null,
+     *     defenseIgnored: bool,
+     *     damageName: string,
+     *     successRating: int|null,
      *     injury: DimensionalNumber|null,
      *     operations: list<array<string, mixed>>,
      *     consequence: array<string, mixed>
@@ -83,6 +90,12 @@ final class GameSpellCastDamage
      * @return array{
      *     spellSr: int|null,
      *     spellDamage: DimensionalNumber|null,
+     *     damage: DimensionalNumber|null,
+     *     resistance: DimensionalNumber,
+     *     endurance: DimensionalNumber|null,
+     *     defenseIgnored: bool,
+     *     damageName: string,
+     *     successRating: int|null,
      *     injury: DimensionalNumber|null,
      *     operations: list<array<string, mixed>>,
      *     consequence: array<string, mixed>
@@ -112,6 +125,12 @@ final class GameSpellCastDamage
         $empty = [
             'spellSr' => $spellSr,
             'spellDamage' => null,
+            'damage' => null,
+            'resistance' => $this->amounts->zero(),
+            'endurance' => null,
+            'defenseIgnored' => false,
+            'damageName' => '',
+            'successRating' => null,
             'injury' => null,
             'operations' => [],
             'consequence' => [],
@@ -167,6 +186,9 @@ final class GameSpellCastDamage
             $owner,
             $damage->getDamageTypeCode(),
         );
+        $type = $prepared->slice->findLive($damage->getDamageTypeCode())?->getSpec();
+        $damageName = $type instanceof DamageTypeSpec ? $type->getGenitive() : '';
+        $defenseIgnored = $type instanceof DamageTypeSpec && $type->isDefenseIgnored();
         $effects = $this->consequences->effects(
             $game,
             $target['sheet'],
@@ -183,6 +205,12 @@ final class GameSpellCastDamage
         return [
             'spellSr' => $spellSr,
             'spellDamage' => $amount,
+            'damage' => $amount,
+            'resistance' => $resistance,
+            'endurance' => $endurance,
+            'defenseIgnored' => $defenseIgnored,
+            'damageName' => $damageName,
+            'successRating' => $spellSr,
             'injury' => $injury,
             'operations' => $effects['operations'],
             'consequence' => $effects['consequence'],
