@@ -291,6 +291,8 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
   const pendingNpcProjectionKeys = new Set<CombatEntityKey>();
   let projectionEpoch = 0;
   let realtimeCursor = 0;
+  /** Поколение окна удара: ответ старого вызова не должен закрыть новое окно. */
+  let strikeWindowGeneration = 0;
   let stopRealtimeSubscription: (() => void) | null = null;
   const realtimeQueue = new GameRealtimeEventQueue(applyRealtimeEvent, (event) => {
     const entityKey = event.entityKey;
@@ -997,6 +999,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     if (!gamePhpMode.isEnabled()) {
       return;
     }
+    const generation = ++strikeWindowGeneration;
     const wide = gamePhpBattleContext.openWideStrike;
     if (wide) {
       phpOpenStrike.value = null;
@@ -1065,6 +1068,9 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
       }
     }
     await loadRuntimeProjections([attackerKey, defenderKey]);
+    // Пока грузились листы, окно могло открыть более свежее событие. Явное
+    // «ответить» (force) не отменяем: это действие пользователя.
+    if (!force && generation !== strikeWindowGeneration) return;
     const version = runtimeByKey.value[attackerKey]?.version;
     const attacks = visibleAttacksOf(version);
     // Атакующий может быть виден защитнику без инвентаря: тогда профиль удара

@@ -68,6 +68,7 @@
 | B3 | ~СДЕЛАНО~ **обязательно** | Дистанция между полями и этажами: прямой 3D в укладке enclosure, сумма через парный проём (телепорт — частный случай) | [`game-battleground-plan-06-strike-distance-across-boards.md`](game-battleground-plan-06-strike-distance-across-boards.md) | B2 |
 | B4 | ~ПЛАН~ | Разбор и решение высокой нагрузки браузера в `play` | [`scene-plan-11-play-performance.md`](scene-plan-11-play-performance.md) | B1–B3, но замер можно начинать раньше |
 | B5 | ~СДЕЛАНО~ | Защита на реакции: окно пропадает после клика, повтор даёт конфликт, инициатива набивается лишними телами | [`game-battleground-plan-07-reaction-window.md`](game-battleground-plan-07-reaction-window.md) | после B3 |
+| B6 | ~СДЕЛАНО~ | Окно удара мигает и закрывается от раннего клика: удар не приходит в боевом ответе, ответы `game.get` применяются не по порядку | [`game-battleground-plan-08-strike-window-stability.md`](game-battleground-plan-08-strike-window-stability.md) | после B5 |
 
 B1 и B2 можно делать параллельно. B3 нельзя считать закрытым, пока B2 не
 даёт стабильную метрику на одном поле. B4 стоит последним по порядку
@@ -167,6 +168,18 @@ B1 и B2 можно делать параллельно. B3 нельзя счи�
 состояние до закрытия окна и возвращает предложения, если удар ещё открыт.
 Подробности — [`game-battleground-plan-07-reaction-window.md`](game-battleground-plan-07-reaction-window.md).
 
+## B6. Стабильность окна удара
+
+Критерий: окно защиты появляется один раз с полными данными и не
+перезагружается; ранний клик по кнопке не закрывает его; запоздавший ответ
+`game.get` не воскрешает уже закрытый удар.
+
+**Итог:** `game.getBattleSheets` отдаёт `openStrike` и `battleVersion`;
+клиент не откатывает версию боя и применяет только последний ответ `game.get`;
+окно удара стало `persistent`, а `hydrate()` перезапускается по ключу удара,
+а не по каждой новой ссылке. Подробности —
+[`game-battleground-plan-08-strike-window-stability.md`](game-battleground-plan-08-strike-window-stability.md).
+
 ## Definition of done линии
 
 - B1: перезагрузка во время боя не требует ручного выбора ходящего.
@@ -195,3 +208,4 @@ B1 и B2 можно делать параллельно. B3 нельзя счи�
 | 2026-12-06 | B3 реализован: `SceneWorldGeometryService`, прямой 3D в мире корня, сумма через парный проём, `portalPairs` на сервере. Ждёт ручной проверки. |
 | 2026-12-06 | B3.6 реализован: `SceneFloorSightService.seesPoint` и `GameStrikeLineOfSight` — стена, плита, закрытая дверь, окно между `sill`/`lintel`. B2/B3 теперь player-ready по линии. |
 | 2026-12-06 | B5: сервер падал на листе NPC без `stateFields` при проверке Воли/увечья — лист проецируется перед последствиями; окно реакции возвращается после сбоя. |
+| 2026-12-06 | B6: окно удара мигало из-за регрессии `3c1b3371` (`strike` больше не перечитывал `openStrike`) и гонки ответов `game.get`. `getBattleSheets` теперь отдаёт `openStrike`/`battleVersion`, контекст не откатывает версию, окно удара `persistent`. |

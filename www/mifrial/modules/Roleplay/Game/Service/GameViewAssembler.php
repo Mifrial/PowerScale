@@ -105,7 +105,7 @@ final class GameViewAssembler
             'order' => $battle->getTurnOrder(),
             'activeIndex' => $battle->getActiveIndex(),
             'round' => $battle->getRound(),
-            'openStrike' => $this->openStrikeOf($openStrike),
+            'openStrike' => $this->openStrike($openStrike),
             'pendingActionEffects' => $battle->getPendingActionEffects(),
             'pendingSpellCast' => $battle->getPendingSpellCast(),
             'marks' => $this->marksOf($battle->getMarks()),
@@ -134,11 +134,14 @@ final class GameViewAssembler
     /**
      * JSON открытого удара.
      *
+     * Публичный вход для ответов, которые отдают удар отдельно от карточки
+     * игры (`game.getBattleSheets`), чтобы форма была ровно та же.
+     *
      * @param array<string, mixed>|null $row Колонки.
      *
      * @return array<string, mixed>|null JSON.
      */
-    private function openStrikeOf(?array $row): ?array
+    public function openStrike(?array $row): ?array
     {
         if ($row === null) {
             return null;

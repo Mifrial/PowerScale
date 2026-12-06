@@ -439,6 +439,19 @@ const phpStrike = computed(() =>
     ? null
     : (phpDeclaredStrike.value ?? props.phpOpenStrike ?? gamePhpBattleContext.openStrike ?? phpFallbackStrike.value),
 );
+/**
+ * Ключ серверного удара.
+ *
+ * Обновление того же удара (новая ссылка из `game.get`/`getBattleSheets`)
+ * не должно перезапускать окно: сбрасываем шаг только на новом ударе.
+ */
+const phpStrikeWindowKey = computed(() => {
+  const strike = props.phpOpenStrike;
+  if (!strike) return null;
+  if (strike.strikeId !== undefined && strike.strikeId > 0) return `strike:${strike.strikeId}`;
+
+  return `${strike.attackerKind}:${strike.attackerId}:${strike.itemInventoryId}:${strike.profileIndex}`;
+});
 const phpCanResolve = computed(() => {
   const strike = phpStrike.value;
   if (!strike) return false;
@@ -1713,7 +1726,7 @@ async function hydrate(): Promise<void> {
 }
 
 watch(
-  () => [props.open, props.resumePhpStrike, props.phpOpenStrike] as const,
+  () => [props.open, props.resumePhpStrike, phpStrikeWindowKey.value] as const,
   async ([open, resumePhpStrike]) => {
     const mode = phpStrikeWindowMode(open, resumePhpStrike === true);
     if (mode === 'close') {
@@ -4736,6 +4749,7 @@ const canSubmit = computed(() => {
     max-width="480"
     max-height="90vh"
     scrollable
+    persistent
     @update:model-value="emit('update:open', $event)"
   >
     <v-card class="hit-dialog">

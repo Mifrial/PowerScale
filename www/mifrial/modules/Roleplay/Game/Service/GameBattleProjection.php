@@ -67,6 +67,23 @@ final class GameBattleProjection
     }
 
     /**
+     * Версия состояния боя.
+     *
+     * Нужна клиенту, чтобы не применять запоздавший ответ поверх более
+     * свежего: окно удара и защита идут по одной версии боя.
+     *
+     * @param int $battleId Бой.
+     *
+     * @return int Версия или 0, если боя нет.
+     */
+    public function version(int $battleId): int
+    {
+        $battle = $this->battles->find($battleId);
+
+        return $battle === null ? 0 : $battle->getStateVersion();
+    }
+
+    /**
      * Производная карта скоростей боя.
      *
      * @param int $battleId Бой.

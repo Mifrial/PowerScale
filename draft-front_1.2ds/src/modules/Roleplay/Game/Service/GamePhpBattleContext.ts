@@ -59,6 +59,7 @@ export class GamePhpBattleContext {
 
   /** Запомнить бой. Сцена не затирается, если аргумент не передан. */
   rememberBattle(battleId: number, version: number, sceneId?: number | null): void {
+    if (this.battleId === battleId && version < this.battleVersion) return;
     this.battleId = battleId;
     this.battleVersion = version;
     if (sceneId !== undefined) this.sceneId = sceneId;
@@ -72,11 +73,19 @@ export class GamePhpBattleContext {
     this.lastScale = scale;
   }
 
-  rememberOpenStrike(strike: GamePhpOpenStrike | null): void {
+  /**
+   * Открытый удар и версия боя, к которой он относится.
+   *
+   * Ответ, снятый до более свежей версии, не должен воскрешать уже закрытое
+   * окно защиты: такой удар отбрасываем.
+   */
+  rememberOpenStrike(strike: GamePhpOpenStrike | null, version?: number): void {
+    if (version !== undefined && this.battleId !== null && version < this.battleVersion) return;
     this.openStrike = strike;
   }
 
-  rememberOpenWideStrike(strike: GamePhpOpenWideStrike | null): void {
+  rememberOpenWideStrike(strike: GamePhpOpenWideStrike | null, version?: number): void {
+    if (version !== undefined && this.battleId !== null && version < this.battleVersion) return;
     this.openWideStrike = strike;
   }
 

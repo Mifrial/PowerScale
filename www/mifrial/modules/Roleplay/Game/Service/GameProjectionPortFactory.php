@@ -72,6 +72,7 @@ final class GameProjectionPortFactory
             $this->characterProjection($serviceLocator, $access, $gateway),
             $npcs,
             $this->battleProjection($gateway, $strikes, $serviceLocator),
+            $this->strikeProjection($gateway),
             $this->wideStrikeProjection($gateway, $cardAccess, $npcs),
             $this->concomitantProjection($gateway, $strikes, $serviceLocator),
         );
@@ -161,6 +162,18 @@ final class GameProjectionPortFactory
             $strikes->createProcessFlow($serviceLocator),
             $strikes->createSheets($serviceLocator),
         );
+    }
+
+    /**
+     * Открытый удар 1→1 боя.
+     *
+     * @param ISmartTableGateway $gateway Шлюз.
+     *
+     * @return GameStrikeProjection Чтение.
+     */
+    private function strikeProjection(ISmartTableGateway $gateway): GameStrikeProjection
+    {
+        return new GameStrikeProjection(new GameActionRepository($gateway), new GameViewAssembler());
     }
 
     /**

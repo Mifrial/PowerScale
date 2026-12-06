@@ -9962,6 +9962,39 @@ final class GameStrikeMysqlTest extends TestCase
     }
 
     /**
+     * Боевой ответ несёт открытый удар 1→1 и версию боя.
+     *
+     * @return void
+     */
+    public function testBattleSheetsCarryOpenStrike(): void
+    {
+        $world = $this->worldWithWeapon(1, true, 1, true);
+        $gameId = $this->addGame($world->getId(), $this->worldRevision());
+        $attackerId = $this->admit($world->getId(), $gameId, 'Open-Attacker');
+        $defenderId = $this->admit($world->getId(), $gameId, 'Open-Defender');
+        $battle = $this->openStrikeBattle($gameId, $attackerId, $defenderId, 'bs-open');
+
+        $this->setActor($this->ownerUserId, []);
+        $sheets = $this->dispatch('game.getBattleSheets', [
+            'gameId' => $gameId,
+            'battleId' => $battle['battleId'],
+        ]);
+        self::assertTrue($sheets['success'], json_encode($sheets));
+        self::assertSame($battle['version'], $sheets['data']['battleVersion'] ?? null);
+        self::assertSame($attackerId, $sheets['data']['openStrike']['attackerId'] ?? null);
+        self::assertSame($defenderId, $sheets['data']['openStrike']['defenderId'] ?? null);
+
+        $this->setActor($this->ownerUserId, [GamePermissionKeys::CREATE]);
+        $this->closeStrike($gameId, $battle['battleId'], $battle['version'], $defenderId, 'bs-open');
+        $closed = $this->dispatch('game.getBattleSheets', [
+            'gameId' => $gameId,
+            'battleId' => $battle['battleId'],
+        ]);
+        self::assertTrue($closed['success'], json_encode($closed));
+        self::assertNull($closed['data']['openStrike'] ?? null);
+    }
+
+    /**
      * Published damage types resolve reliability through live Rule and catalog.
      *
      * @return void

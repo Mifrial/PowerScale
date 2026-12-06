@@ -26,6 +26,7 @@ final class GameProjections implements IGameProjections
      * @param GameCharacterProjection $characters Листы персонажей.
      * @param GameNpcProjection $npcs Листы NPC.
      * @param GameBattleProjection $battles Бой и процессы.
+     * @param GameStrikeProjection $strikes Открытый удар 1→1.
      * @param GameWideStrikeProjection $wideStrikes Широкий удар.
      * @param GameConcomitantProjection $concomitants Сопутствующие действия.
      *
@@ -37,6 +38,7 @@ final class GameProjections implements IGameProjections
         private readonly GameCharacterProjection $characters,
         private readonly GameNpcProjection $npcs,
         private readonly GameBattleProjection $battles,
+        private readonly GameStrikeProjection $strikes,
         private readonly GameWideStrikeProjection $wideStrikes,
         private readonly GameConcomitantProjection $concomitants,
     ) {
@@ -111,11 +113,13 @@ final class GameProjections implements IGameProjections
         $collected = $this->collect($game, $actorUserId, $this->battles->participants($battleId));
 
         return ['battleId' => $battleId]
+            + ['battleVersion' => $this->battles->version($battleId)]
             + $this->battleBriefs($gameId, $collected)
             + $collected
             + $this->battles->processes($game, $battleId)
             + ['currentSpeed' => $this->battles->currentSpeeds($battleId)]
             + ['concomitant' => $this->concomitants->of($game, $battleId, $this->sheetIndex($collected['sheets']))]
+            + ['openStrike' => $this->strikes->of($battleId)]
             + ['openWideStrike' => $this->wideStrikes->of($game, $actorUserId, $editAll, $battleId)];
     }
 

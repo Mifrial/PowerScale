@@ -36,3 +36,39 @@ describe('GamePhpBattleContext.sceneId', () => {
     expect(seen).toEqual([null, 12, null]);
   });
 });
+
+describe('GamePhpBattleContext версия боя', () => {
+  it('не откатывается запоздавшим ответом', () => {
+    gamePhpBattleContext.clear();
+    gamePhpBattleContext.rememberBattle(5, 8);
+    gamePhpBattleContext.rememberBattle(5, 7);
+
+    expect(gamePhpBattleContext.battleVersion).toBe(8);
+    gamePhpBattleContext.clear();
+  });
+
+  it('не воскрешает закрытый удар старой версией', () => {
+    gamePhpBattleContext.clear();
+    gamePhpBattleContext.rememberBattle(5, 8);
+    gamePhpBattleContext.rememberOpenStrike(null);
+
+    gamePhpBattleContext.rememberOpenStrike(
+      {
+        strikeId: 3,
+        attackerKind: 'character',
+        attackerId: 1,
+        defenderKind: 'character',
+        defenderId: 2,
+        actionRuleCode: 'swing',
+        itemInventoryId: 1,
+        itemRuleCode: 'sword',
+        profileType: 'strike',
+        profileIndex: 0,
+      },
+      7,
+    );
+
+    expect(gamePhpBattleContext.openStrike).toBeNull();
+    gamePhpBattleContext.clear();
+  });
+});

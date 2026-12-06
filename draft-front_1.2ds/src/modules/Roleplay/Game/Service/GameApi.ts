@@ -112,6 +112,15 @@ import { createRandomId } from '@/modules/Core/Engine/Utils/createRandomId';
 
 /** HTTP-клиент `game.*` для PHP. Action, которых нет в бэке, не уходят в сеть. */
 export class GameApi implements IGameApi {
+  /**
+   * Номер последнего запроса карточки по игре.
+   *
+   * `game.get` ходит из загрузки, realtime и действий; ответы могут прийти
+   * не по порядку. Боевой контекст применяет только последний запрос, иначе
+   * запоздавший снимок воскрешает закрытый удар.
+   */
+  private readonly gameRequestSequence = new Map<number, number>();
+
   constructor(private readonly engine: Engine) {}
 
   async getGames(signal?: AbortSignal): Promise<Game[]> {
@@ -121,8 +130,10 @@ export class GameApi implements IGameApi {
   }
 
   async getGame(id: number, signal?: AbortSignal): Promise<GameDetail> {
+    const sequence = (this.gameRequestSequence.get(id) ?? 0) + 1;
+    this.gameRequestSequence.set(id, sequence);
     const row = await this.requireData<unknown>('game.get', { id }, signal);
-    this.rememberPhpBattle(id, row);
+    if (this.gameRequestSequence.get(id) === sequence) this.rememberPhpBattle(id, row);
 
     return this.detailWithMembers(gamePhpCardService.detailOf(row), signal);
   }
@@ -1523,7 +1534,11 @@ export class GameApi implements IGameApi {
 
   async getBattleSheets(query: { gameId: number; battleId: number }, signal?: AbortSignal): Promise<GameBattleSheets> {
     const result = await this.requireData<GameBattleSheets>('game.getBattleSheets', query, signal);
-    gamePhpBattleContext.rememberOpenWideStrike(result.openWideStrike ?? null);
+    const version =
+      typeof result.battleVersion === 'number' && result.battleVersion > 0 ? result.battleVersion : undefined;
+    if (version !== undefined) gamePhpBattleContext.rememberBattle(query.battleId, version);
+    if (result.openStrike !== undefined) gamePhpBattleContext.rememberOpenStrike(result.openStrike, version);
+    gamePhpBattleContext.rememberOpenWideStrike(result.openWideStrike ?? null, version);
     if (result.concomitant !== undefined) {
       gamePhpBattleContext.rememberConcomitant(result.concomitant);
     }
@@ -2221,7 +2236,7 @@ export class GameApi implements IGameApi {
       const round = typeof record.round === 'number' && record.round > 0 ? record.round : 1;
       gamePhpBattleContext.rememberScale(this.scaleOf(gameId, order, activeIndex, round));
     }
-    gamePhpBattleContext.rememberOpenStrike(this.openStrikeOf(record.openStrike));
+    gamePhpBattleContext.rememberOpenStrike(this.openStrikeOf(record.openStrike), version);
     gamePhpBattleContext.rememberPending(this.pendingOf(record.pendingActionEffects));
     gamePhpBattleContext.rememberPendingSpellCast(this.pendingSpellCastOf(record.pendingSpellCast));
     gamePhpBattleContext.rememberBattleMarks(this.battleMarksOf(record.marks));
