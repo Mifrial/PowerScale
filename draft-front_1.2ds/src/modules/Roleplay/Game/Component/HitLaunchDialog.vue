@@ -44,6 +44,8 @@ import type { CharacterOverview } from '@/modules/Roleplay/Character/Dto/Overvie
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { CharacterStateValue } from '@/modules/Roleplay/Character/Dto/CharacterStateValue';
 import type { ISpatialResolver } from '@/modules/Roleplay/Game/Interface/ISpatialResolver';
+import type { SceneStrikeDistanceResolution } from '@/modules/Roleplay/Game/Dto/Strike/SceneStrikeDistanceResolution';
+import { GAME_STRIKE_ERROR_MESSAGES } from '@/modules/Roleplay/Game/Constant/Strike/GAME_STRIKE_ERROR_MESSAGES';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import type { DistanceValue } from '@/modules/Roleplay/Rule/Dto/Item/DistanceValue';
 import type { ItemSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemSpec';
@@ -237,6 +239,10 @@ const defenseEfficiency = ref<DimensionalNumberValue>({ base: 5, size: -1 });
 const blockItemRuleCode = ref<string | null>(null);
 const selectedActionRuleCode = ref<string | null>(null);
 const distanceIpari = ref(1);
+/** Ведущий снял «по сцене»: дистанцию текущего удара вводит сам. */
+const distanceOverride = ref(false);
+/** То же для целей широкого удара: ручной ввод включается по цели. */
+const wideDistanceOverride = ref<Record<string, boolean>>({});
 const cover = ref(0);
 const flank = ref(false);
 const turn = ref(false);
@@ -891,6 +897,107 @@ function applyPhpConditions(conditions: GamePhpStrikeConditions | null | undefin
   if (typeof conditions.turn === 'boolean') turn.value = conditions.turn;
 }
 
+/** Дистанция по сцене для пары атакующий/цель; null — нет резолвера или сцены. */
+function sceneStrikeDistance(target: CombatEntityKey | null): SceneStrikeDistanceResolution | null {
+  const initiator = resolvedAttackerKey.value;
+  if (initiator === null || target === null) return null;
+
+  return props.spatialResolver?.resolveStrikeDistance?.(initiator, target) ?? null;
+}
+
+/** Метрика текущей цели: сцена ведёт дистанцию, пока ведущий не снял чип. */
+const sceneDistance = computed(() => sceneStrikeDistance(opponentKey.value));
+
+/** Причина, по которой дистанцию со сцены взять нельзя. */
+const sceneDistanceMessage = computed<string | null>(() => {
+  const reason = sceneDistance.value?.reason;
+  if (reason === null || reason === undefined) return null;
+
+  return GAME_STRIKE_ERROR_MESSAGES[reason];
+});
+
+/** Поле дистанции ведёт сцена: метрика есть или причина отказа. */
+const sceneDistanceLocked = computed(() => isCompose.value && sceneDistance.value !== null && !distanceOverride.value);
+
+/** Сцена отказала в дистанции, а ведущий не включил ручной ввод. */
+function isSceneDistanceRefused(resolution: SceneStrikeDistanceResolution | null, overridden: boolean): boolean {
+  return resolution !== null && resolution.distance === null && resolution.reason !== null && !overridden;
+}
+
+const sceneDistanceRefused = computed(
+  () => isCompose.value && !isGroupAttack.value && isSceneDistanceRefused(sceneDistance.value, distanceOverride.value),
+);
+
+/** Ведущий снял «по сцене» для текущего удара. */
+function enableDistanceOverride(): void {
+  distanceOverride.value = true;
+}
+
+/** Ведущий снял «по сцене» для одной цели широкого удара. */
+function enableWideDistanceOverride(key: CombatEntityKey): void {
+  wideDistanceOverride.value = { ...wideDistanceOverride.value, [key]: true };
+}
+
+// Сцена — источник дистанции, пока не включён ручной ввод ведущего.
+watch(
+  () => (sceneDistanceLocked.value ? sceneDistance.value : null),
+  (resolution) => {
+    if (resolution?.distance === null || resolution?.distance === undefined) return;
+    const exact = exactDistance(resolution.distance.ipari);
+    if (exact === null || distanceIpari.value === exact) return;
+    distanceIpari.value = exact;
+  },
+  { immediate: true },
+);
+
+/** Дистанция по сцене для каждой цели широкого удара. */
+const wideSceneDistances = computed<Record<string, SceneStrikeDistanceResolution | null>>(() => {
+  const result: Record<string, SceneStrikeDistanceResolution | null> = {};
+  if (!isCompose.value || !isGroupAttack.value) return result;
+  for (const key of phpWideTargets.value) {
+    result[key] = sceneStrikeDistance(key);
+  }
+
+  return result;
+});
+
+function wideSceneDistanceMessage(key: CombatEntityKey): string | null {
+  const reason = wideSceneDistances.value[key]?.reason;
+
+  return reason === null || reason === undefined ? null : GAME_STRIKE_ERROR_MESSAGES[reason];
+}
+
+function isWideDistanceLocked(key: CombatEntityKey): boolean {
+  return isCompose.value && wideSceneDistances.value[key] != null && wideDistanceOverride.value[key] !== true;
+}
+
+function isWideSceneDistanceRefused(key: CombatEntityKey): boolean {
+  return isSceneDistanceRefused(wideSceneDistances.value[key] ?? null, wideDistanceOverride.value[key] === true);
+}
+
+/** Причины отказа по целям широкого удара для подписи под полями. */
+const wideSceneMessages = computed(() =>
+  uniqueTargetKeys.value
+    .map((key) => ({ key, message: wideSceneDistanceMessage(key) }))
+    .filter((item) => item.message !== null),
+);
+
+// Широкая атака: сцена выставляет дистанцию каждой цели, пока цель не переопределена.
+watch(
+  wideSceneDistances,
+  (distances) => {
+    for (const key of phpWideTargets.value) {
+      const resolution = distances[key];
+      if (resolution?.distance === null || resolution?.distance === undefined) continue;
+      const exact = exactDistance(resolution.distance.ipari);
+      if (exact === null || wideConditionsDraft(key).distanceIpari === exact) continue;
+      const dimensional = DimensionalNumber.fromDecimal(exact)?.value ?? null;
+      if (dimensional !== null) setWideDistance(key, dimensional);
+    }
+  },
+  { immediate: true },
+);
+
 const distanceDimensional = computed<DimensionalNumberValue | null>({
   get: () => DimensionalNumber.fromDecimal(distanceIpari.value)?.value ?? null,
   set: (value) => {
@@ -1232,10 +1339,17 @@ const distanceRangeMessage = computed<string | null>(() => {
 
 function assertWideConditions(keys: CombatEntityKey[]): void {
   const max = maxAttackDistance.value;
+  const min = minAttackDistance.value;
   for (const key of keys) {
     const draft = wideConditionsDraft(key);
     if (DimensionalNumber.fromDecimal(draft.distanceIpari) === null) {
       throw new Error('Дистанция должна быть представима размерным числом');
+    }
+    if (isWideSceneDistanceRefused(key)) {
+      throw new Error(wideSceneDistanceMessage(key) ?? 'Дистанция по сцене недоступна');
+    }
+    if (draft.distanceIpari + 1e-9 < min) {
+      throw new Error(`Дистанция до «${nameOf(key)}» меньше минимума оружия (${min} ипари)`);
     }
     if (max !== null && draft.distanceIpari - 1e-9 > max) {
       throw new Error(`Дистанция до «${nameOf(key)}» больше досягаемости (${max} ипари)`);
@@ -1431,6 +1545,15 @@ function isAbortError(cause: unknown): boolean {
   return cause instanceof Error && cause.name === 'AbortError';
 }
 
+/** Технический ответ сервера переводим в понятную игроку причину. */
+function strikeErrorMessage(message: string): string {
+  for (const [reason, text] of Object.entries(GAME_STRIKE_ERROR_MESSAGES)) {
+    if (message.includes(reason)) return text;
+  }
+
+  return message;
+}
+
 async function hydrate(): Promise<void> {
   loadAbort?.abort();
   const controller = new AbortController();
@@ -1565,6 +1688,8 @@ watch(
     const mode = phpStrikeWindowMode(open, resumePhpStrike === true);
     if (mode === 'close') {
       // Закрытие окна: полный сброс шага.
+      distanceOverride.value = false;
+      wideDistanceOverride.value = {};
       phpDeclared.value = false;
       phpDeclaredStrike.value = null;
       phpPendingStrike.value = null;
@@ -1581,6 +1706,8 @@ watch(
     }
     if (mode === 'server') {
       // Окно перевели на серверный удар: локальное объявление сбрасываем.
+      distanceOverride.value = false;
+      wideDistanceOverride.value = {};
       phpDeclared.value = true;
       phpDeclaredStrike.value = null;
       phpPendingStrike.value = null;
@@ -1589,12 +1716,24 @@ watch(
       phpDebtRemaining.value = 0;
       phpDebtTotal.value = 0;
     }
+    // Новое окно: сценическая метрика снова главная, ручной ввод сброшен.
+    distanceOverride.value = false;
+    wideDistanceOverride.value = {};
     phpWideProjection.value = props.openWideStrike ?? gamePhpBattleContext.openWideStrike;
     phpWideTargets.value = [];
     phpWideChoices.value = [];
     await hydrate();
   },
 );
+
+// Смена цели — новый удар: ручной ввод дистанции не переносим.
+watch(opponentKey, () => {
+  distanceOverride.value = false;
+});
+
+watch(phpWideTargets, () => {
+  wideDistanceOverride.value = {};
+});
 
 watch(
   () => props.openWideStrike,
@@ -1707,6 +1846,11 @@ async function sendOffer(): Promise<CheckOffer> {
   }
   if (!distanceRepresentable.value) throw new Error('Дистанция должна быть представима размерным числом');
   if (isRanged.value && !(distanceIpari.value > 0)) throw new Error('Укажите дистанцию в ипари');
+  if (sceneDistanceRefused.value) throw new Error(sceneDistanceMessage.value ?? 'Дистанция по сцене недоступна');
+  if (isGroupAttack.value && uniqueTargetKeys.value.some((key) => isWideSceneDistanceRefused(key))) {
+    const key = uniqueTargetKeys.value.find((item) => isWideSceneDistanceRefused(item));
+    throw new Error((key ? wideSceneDistanceMessage(key) : null) ?? 'Дистанция по сцене недоступна');
+  }
   if (!isGroupAttack.value && distanceRangeMessage.value) throw new Error(distanceRangeMessage.value);
   const attackerApCost = resolvedSelectedAction.value?.odCost || DEFAULT_ATTACK_AP;
   if (attackerApCost > remainingAp(initiator)) throw new Error('Недостаточно ОД для атаки');
@@ -3717,6 +3861,7 @@ async function phpStrikeAttack() {
             : {}),
           ...(ammunitionInventoryId.value !== null ? { ammunitionInventoryId: ammunitionInventoryId.value } : {}),
           conditions: phpConditions(),
+          ...(distanceOverride.value ? { distanceOverride: true } : {}),
           target: gamePhpCommandService.participantOf(strike.targetKey),
         })),
       },
@@ -3729,6 +3874,7 @@ async function phpStrikeAttack() {
       ...phpWeaponFields(),
       defender: gamePhpCommandService.participantOf(defender),
       conditions: phpConditions(),
+      ...(distanceOverride.value ? { distanceOverride: true } : {}),
       chosenAmounts: {},
       ...(resolvedAttackAction.value?.actionModifierCodes?.length
         ? { modifiers: [...resolvedAttackAction.value.actionModifierCodes] }
@@ -3780,6 +3926,7 @@ async function phpWideStrikeAttack() {
       targets: targets.map((key) => ({
         ...gamePhpCommandService.participantOf(key),
         conditions: wideConditionsPayload(key),
+        ...(wideDistanceOverride.value[key] === true ? { distanceOverride: true } : {}),
       })),
       ...(resolvedAttackAction.value?.actionModifierCodes?.length
         ? { modifiers: [...resolvedAttackAction.value.actionModifierCodes] }
@@ -3938,6 +4085,7 @@ type PhpSingleAttack = {
   instanceIndex?: number;
   ammunitionInventoryId?: number;
   conditions?: Record<string, unknown>;
+  distanceOverride?: boolean;
   chosenAmounts?: Record<string, unknown>;
   modifiers?: string[];
 };
@@ -3954,6 +4102,7 @@ type PhpMultiAttack = {
     instanceIndex?: number;
     ammunitionInventoryId?: number;
     conditions?: Record<string, unknown>;
+    distanceOverride?: boolean;
     target: GamePhpParticipant;
   }[];
 };
@@ -3966,6 +4115,7 @@ function phpStrikeRow(row: {
   instanceIndex?: number;
   ammunitionInventoryId?: number;
   conditions?: Record<string, unknown>;
+  distanceOverride?: boolean;
   modifiers?: string[];
   target: GamePhpParticipant;
 }) {
@@ -3977,6 +4127,7 @@ function phpStrikeRow(row: {
     instanceIndex: row.instanceIndex ?? 0,
     ...(row.ammunitionInventoryId !== undefined ? { ammunitionInventoryId: row.ammunitionInventoryId } : {}),
     ...(row.conditions !== undefined ? { conditions: row.conditions } : {}),
+    ...(row.distanceOverride === true ? { distanceOverride: true } : {}),
     ...(row.modifiers?.length ? { modifiers: [...row.modifiers] } : {}),
     target: row.target,
   };
@@ -3993,6 +4144,7 @@ function phpSingleStrikeEnvelope(attack: {
   instanceIndex?: number;
   ammunitionInventoryId?: number;
   conditions?: Record<string, unknown>;
+  distanceOverride?: boolean;
   chosenAmounts?: Record<string, unknown>;
   modifiers?: string[];
   processRuleCode?: string;
@@ -4052,7 +4204,7 @@ function phpMultiStrikeEnvelope(attack: {
 
 function phpWideStrikeEnvelope(attack: {
   attacker: GamePhpParticipant;
-  targets: (GamePhpParticipant & { conditions?: Record<string, unknown> })[];
+  targets: (GamePhpParticipant & { conditions?: Record<string, unknown>; distanceOverride?: boolean })[];
   actionRuleCode: string;
   itemInventoryId: number;
   itemRuleCode: string;
@@ -4411,7 +4563,7 @@ async function submit(): Promise<void> {
       close();
     }
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Не удалось запустить попадание';
+    error.value = e instanceof Error ? strikeErrorMessage(e.message) : 'Не удалось запустить попадание';
     if (gamePhpMode.isEnabled()) emit('strike-refresh');
   } finally {
     busy.value = false;
@@ -4501,6 +4653,8 @@ const canSubmit = computed(() => {
     }
     if (!distanceRepresentable.value) return false;
     if (isRanged.value && !(distanceIpari.value > 0)) return false;
+    if (sceneDistanceRefused.value) return false;
+    if (isGroupAttack.value && uniqueTargetKeys.value.some((key) => isWideSceneDistanceRefused(key))) return false;
     if (!isGroupAttack.value && distanceRangeMessage.value !== null) return false;
 
     return (
@@ -4710,8 +4864,18 @@ const canSubmit = computed(() => {
               label="Дистанция"
               :min="0"
               class="flex-grow-1"
-              :disabled="!isCompose"
+              :disabled="!isCompose || sceneDistanceLocked"
             />
+            <v-chip
+              v-if="sceneDistance"
+              size="small"
+              variant="tonal"
+              :color="distanceOverride ? 'info' : 'success'"
+              :closable="!distanceOverride && props.canWriteStrike"
+              @click:close="enableDistanceOverride"
+            >
+              {{ distanceOverride ? 'вручную' : 'по сцене' }}
+            </v-chip>
             <DimensionalNumberInput
               v-if="isRanged && !isPreparationAction"
               v-model="coverDimensional"
@@ -4749,6 +4913,12 @@ const canSubmit = computed(() => {
               :disabled="!isCompose"
             />
           </div>
+          <div
+            v-if="!isPreparationAction && !isGroupAttack && sceneDistanceMessage && !distanceOverride"
+            class="text-caption text-error"
+          >
+            {{ sceneDistanceMessage }}
+          </div>
           <div v-if="!isPreparationAction && !isGroupAttack && distanceRangeMessage" class="text-caption text-error">
             {{ distanceRangeMessage }}
           </div>
@@ -4771,8 +4941,19 @@ const canSubmit = computed(() => {
                 label="Дистанция"
                 :min="0"
                 class="flex-grow-1"
+                :disabled="isWideDistanceLocked(key)"
                 @update:model-value="setWideDistance(key, $event)"
               />
+              <v-chip
+                v-if="wideSceneDistances[key]"
+                size="small"
+                variant="tonal"
+                :color="wideDistanceOverride[key] ? 'info' : 'success'"
+                :closable="!wideDistanceOverride[key] && props.canWriteStrike"
+                @click:close="enableWideDistanceOverride(key)"
+              >
+                {{ wideDistanceOverride[key] ? 'вручную' : 'по сцене' }}
+              </v-chip>
               <v-checkbox
                 :model-value="wideConditionsDraft(key).flank"
                 label="Фланг"
@@ -4781,6 +4962,9 @@ const canSubmit = computed(() => {
                 class="hit-check flex-grow-0"
                 @update:model-value="setWideFlank(key, $event === true)"
               />
+            </div>
+            <div v-for="item in wideSceneMessages" :key="`reason-${item.key}`" class="text-caption text-error mt-1">
+              {{ nameOf(item.key) }}: {{ item.message }}
             </div>
           </div>
           <div v-if="hasFixedTargets" class="text-body-2">Цели: {{ targetNamesLabel }}</div>

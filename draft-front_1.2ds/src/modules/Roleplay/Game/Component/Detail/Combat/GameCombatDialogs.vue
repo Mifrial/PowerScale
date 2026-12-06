@@ -109,6 +109,7 @@ const props = defineProps<{
     :process-context="props.model.processActionContext"
     :initiative-keys="props.model.initiativeKeys"
     :runtime-projections="props.model.runtimeByKey"
+    :spatial-resolver="props.model.spatialResolver"
     @update:open="props.actions.onHitClosed"
     @settled="props.actions.onHitSettled"
     @overlay-changed="props.actions.onOverlayChanged"

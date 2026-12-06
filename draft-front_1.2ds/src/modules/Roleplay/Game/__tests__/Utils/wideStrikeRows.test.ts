@@ -48,4 +48,18 @@ describe('wideStrikeRows', () => {
     expect(rows[0].modifiers).toEqual(['rush']);
     expect(rows[1].modifiers).toEqual(['rush']);
   });
+
+  it('вынимает ручную дистанцию из цели в строку удара', () => {
+    const rows = wideStrikeRows(
+      [
+        { type: 'character', id: 7, distanceOverride: true },
+        { type: 'npc', id: 8 },
+      ],
+      { itemInventoryId: 1, itemRuleCode: 'sword', profileType: 'strike', profileIndex: 0 },
+    );
+
+    expect(rows[0].target).toEqual({ type: 'character', id: 7 });
+    expect(rows[0].distanceOverride).toBe(true);
+    expect(rows[1]).not.toHaveProperty('distanceOverride');
+  });
 });

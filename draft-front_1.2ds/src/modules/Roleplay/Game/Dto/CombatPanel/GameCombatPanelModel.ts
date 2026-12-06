@@ -28,6 +28,7 @@ import type { ProcessSession } from '@/modules/Roleplay/Game/Dto/ProcessSession'
 import type { SpellCastLaunchContext } from '@/modules/Roleplay/Game/Dto/Spell/SpellCastLaunchContext';
 import type { SpellTargetKind } from '@/modules/Roleplay/Game/Service/SpellTargetAvailabilityService';
 import type { StrikeManeuverOption } from '@/modules/Roleplay/Game/Service/StrikeManeuverService';
+import type { ISpatialResolver } from '@/modules/Roleplay/Game/Interface/ISpatialResolver';
 
 /** Готовые данные боевой панели: шкала инициативы, карточка, статусы и окна диалогов. */
 export interface GameCombatPanelModel {
@@ -128,4 +129,6 @@ export interface GameCombatPanelModel {
   /** Можно ли говорить от лица фигуры. */
   canActAs: (key: string) => boolean;
   setActiveSpeakerKey: (key: string | null) => void;
+  /** Дистанция удара по сцене: null — сцены нет, дистанция ручная. */
+  spatialResolver: ISpatialResolver | null;
 }

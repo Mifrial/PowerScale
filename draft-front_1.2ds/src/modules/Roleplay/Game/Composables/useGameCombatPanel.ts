@@ -45,6 +45,9 @@ import type { PendingActionEffect } from '@/modules/Roleplay/Game/Dto/PendingAct
 import { gameBattleSheetVersionService } from '@/modules/Roleplay/Game/Service/Instance/gameBattleSheetVersionService';
 import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameRealtimeEventQueue';
 import { GameRefreshCoalescer } from '@/modules/Roleplay/Game/Service/GameRefreshCoalescer';
+import { GameSceneStrikeDistanceService } from '@/modules/Roleplay/Game/Service/GameSceneStrikeDistanceService';
+import { useGameScenesStore } from '@/modules/Roleplay/Game/Store/gameScenes';
+import type { ISpatialResolver } from '@/modules/Roleplay/Game/Interface/ISpatialResolver';
 import { GAME_BATTLE_REFRESH_DELAY_MS } from '@/modules/Roleplay/Game/Constant/Game/GAME_BATTLE_REFRESH_DELAY_MS';
 import { GAME_CHAT_REFRESH_DELAY_MS } from '@/modules/Roleplay/Game/Constant/Game/GAME_CHAT_REFRESH_DELAY_MS';
 import { processSessionSourceService } from '@/modules/Roleplay/Game/Service/Instance/processSessionSourceService';
@@ -2291,6 +2294,33 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     chatRefresh.dispose();
     disconnectRealtime();
   });
+  const sceneStore = useGameScenesStore();
+  const strikeDistance = new GameSceneStrikeDistanceService();
+
+  /**
+   * Дистанция удара по сцене для окна удара.
+   *
+   * Метод читает стор лениво: снимок в замыкании застыл бы на моменте
+   * открытия панели и не заметил сдвиг фигуры.
+   */
+  const spatialResolver: ISpatialResolver = {
+    resolveStrikeDistance: (initiator, target) => {
+      const sceneId = gamePhpBattleContext.sceneId;
+      if (sceneId === null) return null;
+      if (sceneStore.state === null || sceneStore.geometry === null || sceneStore.state.sceneId !== sceneId) {
+        return { distance: null, reason: 'scene_mismatch' };
+      }
+
+      return strikeDistance.resolve({
+        pieces: Object.values(sceneStore.pieces),
+        elements: sceneStore.geometry.elements,
+        resolution: sceneStore.geometry.resolution,
+        initiatorKey: initiator,
+        targetKey: target,
+      });
+    },
+  };
+
   const model = reactive({
     gameId,
     chatId,
@@ -2374,6 +2404,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     canCastSpellAt,
     canActAs,
     setActiveSpeakerKey,
+    spatialResolver,
   }) as unknown as GameCombatPanelModel;
 
   const bridge = reactive({

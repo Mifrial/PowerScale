@@ -127,7 +127,7 @@ export class ActionOperationResolutionService {
       request?.vertical,
       context,
     );
-    const resolved = this.spatialResolver?.resolveMovement(request ?? {}) ?? {
+    const resolved = this.spatialResolver?.resolveMovement?.(request ?? {}) ?? {
       status: 'completed' as const,
       horizontal: { traversedDistance: horizontal.requestedDistance.value },
       vertical: { traversedDistance: vertical.requestedDistance.value },

@@ -15,14 +15,14 @@ export interface WideStrikeFields {
 /**
  * Строки `context.strikes` широкого удара.
  *
- * Условия живут на строке удара, а `target` — только пара `{type, id}`:
- * серверный разбор отвергает лишние ключи в цели.
+ * Условия и признак ручной дистанции живут на строке удара, а `target` — только
+ * пара `{type, id}`: серверный разбор отвергает лишние ключи в цели.
  */
 export function wideStrikeRows(
-  targets: (GamePhpParticipant & { conditions?: Record<string, unknown> })[],
+  targets: (GamePhpParticipant & { conditions?: Record<string, unknown>; distanceOverride?: boolean })[],
   fields: WideStrikeFields,
 ) {
-  return targets.map(({ conditions, ...target }) => ({
+  return targets.map(({ conditions, distanceOverride, ...target }) => ({
     itemInventoryId: fields.itemInventoryId,
     itemRuleCode: fields.itemRuleCode,
     profileType: fields.profileType,
@@ -31,6 +31,7 @@ export function wideStrikeRows(
     ...(fields.ammunitionInventoryId !== undefined ? { ammunitionInventoryId: fields.ammunitionInventoryId } : {}),
     ...(fields.modifiers?.length ? { modifiers: [...fields.modifiers] } : {}),
     ...(conditions !== undefined ? { conditions } : {}),
+    ...(distanceOverride === true ? { distanceOverride: true } : {}),
     target,
   }));
 }
