@@ -76,6 +76,33 @@ describe('ProcessNoticeService', () => {
     expect(notice).toEqual({ text: 'Серия ударов: шаг «Вторая часть» выполнен', entityKey: 'character:1' });
   });
 
+  it('подсказывает продолжение выполненного шага с переходами', () => {
+    expect(
+      service.continueHint(
+        session('part-1', 'completed', [
+          { code: 'part-2', name: 'Вторая часть', description: '', actionPoints: 0, execution: 'strike' },
+        ]),
+        rules,
+      ),
+    ).toEqual({
+      entityKey: 'character:1',
+      text: 'Процесс «Серия ударов»: шаг «Первая часть» выполнен. Вас ждут — выберите следующий шаг.',
+      actionLabel: 'Продолжить',
+    });
+  });
+
+  it('не подсказывает продолжение ожидающего шага или шага без переходов', () => {
+    expect(
+      service.continueHint(
+        session('part-1', 'pending', [
+          { code: 'part-2', name: 'Вторая часть', description: '', actionPoints: 0, execution: 'strike' },
+        ]),
+        rules,
+      ),
+    ).toBeNull();
+    expect(service.continueHint(session('part-2', 'completed'), rules)).toBeNull();
+  });
+
   it('сообщает о прерывании процесса', () => {
     expect(service.aborted('Серия ударов', 'character:1')).toEqual({
       text: 'Серия ударов: процесс прерван',

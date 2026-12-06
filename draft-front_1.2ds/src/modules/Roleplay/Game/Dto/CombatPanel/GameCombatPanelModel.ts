@@ -28,6 +28,8 @@ import type { ProcessSession } from '@/modules/Roleplay/Game/Dto/ProcessSession'
 import type { SpellCastLaunchContext } from '@/modules/Roleplay/Game/Dto/Spell/SpellCastLaunchContext';
 import type { SpellTargetKind } from '@/modules/Roleplay/Game/Service/SpellTargetAvailabilityService';
 import type { StrikeManeuverOption } from '@/modules/Roleplay/Game/Service/StrikeManeuverService';
+import type { GameCombatStrikeHint } from '@/modules/Roleplay/Game/Dto/CombatPanel/GameCombatStrikeHint';
+import type { ProcessContinueHint } from '@/modules/Roleplay/Game/Dto/ProcessContinueHint';
 import type { ISpatialResolver } from '@/modules/Roleplay/Game/Interface/ISpatialResolver';
 
 /** Готовые данные боевой панели: шкала инициативы, карточка, статусы и окна диалогов. */
@@ -52,6 +54,10 @@ export interface GameCombatPanelModel {
   hasReaction: boolean;
   reactionLabel: string;
   maneuverHintOptions: StrikeManeuverOption[];
+  /** Процесс текущего участника ждёт выбора следующего шага. */
+  processAwaitingHint: ProcessContinueHint | null;
+  /** Открытый удар ждёт ответа защиты, а окно закрыто. */
+  strikeAwaitingHint: GameCombatStrikeHint | null;
   pendingSpellCast: GamePhpPendingSpellCast | null;
   pendingSpellCastName: string;
   canResolvePendingSpell: boolean;

@@ -54,6 +54,19 @@ defineExpose({
 
 const tokenAsk = useConcentrationTokenAsk();
 provide(CONCENTRATION_TOKEN_ASK_INJECT_KEY, (input) => tokenAsk.askTokenSpend(input.maxSpend, input.remaining));
+
+/**
+ * Продолжение процесса из плашки.
+ *
+ * Всплывающее уведомление в чате живёт несколько секунд; здесь кнопка —
+ * постоянная точка входа, пока шаг ждёт выбора.
+ */
+function continueProcess(): void {
+  const hint = props.model.processAwaitingHint;
+  if (!hint) return;
+  props.actions.clearProcessNotice();
+  props.actions.onContinueProcess(hint.entityKey);
+}
 </script>
 
 <template>
@@ -115,8 +128,30 @@ provide(CONCENTRATION_TOKEN_ASK_INJECT_KEY, (input) => tokenAsk.askTokenSpend(in
     </v-btn-group>
   </Teleport>
 
-  <v-alert v-if="props.model.maneuverHintOptions.length" type="info" variant="tonal" density="compact" class="mb-3">
+  <v-alert
+    v-if="props.model.strikeAwaitingHint"
+    type="warning"
+    variant="tonal"
+    density="compact"
+    class="game-combat-panel__notice mb-3"
+    data-test="strike-awaiting-hint"
+  >
     <div class="d-flex flex-wrap align-center ga-2">
+      <span class="text-body-2">{{ props.model.strikeAwaitingHint.text }}</span>
+      <v-btn size="small" variant="flat" color="warning" @click="props.actions.onAnswerPhpStrike()">
+        {{ props.model.strikeAwaitingHint.actionLabel }}
+      </v-btn>
+    </div>
+  </v-alert>
+  <v-alert
+    v-if="props.model.maneuverHintOptions.length || props.model.processAwaitingHint"
+    type="info"
+    variant="tonal"
+    density="compact"
+    class="game-combat-panel__notice mb-3"
+    data-test="combat-hint"
+  >
+    <div v-if="props.model.maneuverHintOptions.length" class="d-flex flex-wrap align-center ga-2">
       <span class="text-body-2 font-weight-medium">Можно совершить один из манёвров:</span>
       <v-btn
         v-for="option in props.model.maneuverHintOptions"
@@ -135,13 +170,23 @@ provide(CONCENTRATION_TOKEN_ASK_INJECT_KEY, (input) => tokenAsk.askTokenSpend(in
         <v-tooltip activator="parent" location="bottom">{{ option.label }}</v-tooltip>
       </v-btn>
     </div>
+    <div
+      v-if="props.model.processAwaitingHint"
+      class="d-flex flex-wrap align-center ga-2"
+      :class="{ 'mt-2': props.model.maneuverHintOptions.length }"
+    >
+      <span class="text-body-2">{{ props.model.processAwaitingHint.text }}</span>
+      <v-btn size="small" variant="tonal" @click="continueProcess()">
+        {{ props.model.processAwaitingHint.actionLabel }}
+      </v-btn>
+    </div>
   </v-alert>
   <v-alert
     v-if="props.model.pendingSpellCast && (!props.model.spellOpen || props.model.pendingSpellCast.touch)"
     type="info"
     variant="tonal"
     density="compact"
-    class="mb-3"
+    class="game-combat-panel__notice mb-3"
   >
     <div class="d-flex flex-wrap align-center ga-2">
       <span class="text-body-2">Незавершённое сотворение: {{ props.model.pendingSpellCastName }}</span>
@@ -149,7 +194,13 @@ provide(CONCENTRATION_TOKEN_ASK_INJECT_KEY, (input) => tokenAsk.askTokenSpend(in
       <v-btn size="small" variant="tonal" @click="props.actions.setSaturationDialogOpen(true)">К насыщению</v-btn>
     </div>
   </v-alert>
-  <v-alert v-if="props.model.statusError" type="error" variant="tonal" density="compact" class="mb-3">
+  <v-alert
+    v-if="props.model.statusError"
+    type="error"
+    variant="tonal"
+    density="compact"
+    class="game-combat-panel__notice mb-3"
+  >
     {{ props.model.statusError }}
   </v-alert>
 
@@ -254,6 +305,14 @@ provide(CONCENTRATION_TOKEN_ASK_INJECT_KEY, (input) => tokenAsk.askTokenSpend(in
   /* Высота всегда ровно как у блока чата (тот же calc, что у ChatThread). */
   height: calc(100vh - var(--v-layout-top) - 70px);
   min-height: 360px;
+}
+/*
+ * `.session-panel__body` — flex-колонка, а у Vuetify `.v-alert` стоит
+ * `flex: 1 1`. Без явного сброса плашка делит свободную высоту с блоками
+ * инициативы и быстрых бросков и раздувается на всю панель.
+ */
+.game-combat-panel__notice {
+  flex: 0 0 auto;
 }
 .game-chat-sidebar__initiative {
   flex: 1 1 55%;

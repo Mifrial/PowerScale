@@ -63,8 +63,10 @@ import type { CheckOffer } from '@/modules/Roleplay/Game/Dto/CheckOffer';
 import type { AttackOverview } from '@/modules/Roleplay/Character/Dto/Overview/AttackOverview';
 import { characterOverviewService } from '@/modules/Roleplay/Character/init';
 import type { ProcessActionContext } from '@/modules/Roleplay/Game/Dto/ProcessActionContext';
+import type { ProcessContinueHint } from '@/modules/Roleplay/Game/Dto/ProcessContinueHint';
 import type { ProcessSession } from '@/modules/Roleplay/Game/Dto/ProcessSession';
 import type { ProcessNotice } from '@/modules/Roleplay/Game/Dto/ProcessNotice';
+import type { GameCombatStrikeHint } from '@/modules/Roleplay/Game/Dto/CombatPanel/GameCombatStrikeHint';
 import { processNoticeService } from '@/modules/Roleplay/Game/Service/Instance/processNoticeService';
 import type { AttackAction } from '@/modules/Roleplay/Game/Dto/AttackAction';
 import type { GamePhpSpellCastPayload } from '@/modules/Roleplay/Game/Dto/GamePhpSpellCastPayload';
@@ -1925,6 +1927,64 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     return strikeManeuverService.listAvailable(version.abilities ?? [], revisionRules.value, snapshot);
   });
 
+  /** Процесс текущего участника, который ждёт выбора следующего шага. */
+  const processAwaitingHint = computed<ProcessContinueHint | null>(() => {
+    if (!gamePhpMode.isEnabled()) return null;
+    // Пока открыт выбор действия, атаки или удар, человек уже выбирает:
+    // вторая кнопка «Продолжить» поверх окна только мешает.
+    if (actionOpen.value || attackOpen.value || hitOpen.value) return null;
+    const key = speakerEntityKey.value;
+    if (key === null) return null;
+    if (
+      !combatCardModelService.combatCardCanEdit(key, props.canEdit, currentUser.value?.id ?? null, memberships.value)
+    ) {
+      return null;
+    }
+
+    return processNoticeService.continueHint(processSessionsByEntity.value[key], revisionRules.value);
+  });
+
+  /**
+   * Открытый удар, на который нужен ответ, но окно защиты закрыто.
+   *
+   * Плашка — точка входа после «Закрыть»: окно само больше не всплывёт,
+   * а внутри окна набора атаки баннер уже есть.
+   */
+  const strikeAwaitingHint = computed<GameCombatStrikeHint | null>(() => {
+    if (!gamePhpMode.isEnabled() || hitOpen.value) return null;
+    const userId = currentUser.value?.id ?? null;
+    const wide = gamePhpBattleContext.openWideStrike ?? openWideStrike.value;
+    if (wide) {
+      if (gameWideDefenseService.pendingTargets(wide).length === 0) return null;
+      const canAnswer =
+        gameWideDefenseService.canAnswerAny(wide, userId, memberships.value, canWriteStrike.value) ||
+        canWriteStrike.value;
+      if (!canAnswer) return null;
+
+      return {
+        text: 'Вас ждут: широкий удар ждёт ответа защитников.',
+        actionLabel: 'Ответить на удар',
+      };
+    }
+    const strike = gamePhpBattleContext.openStrike ?? phpOpenStrike.value;
+    if (!strike) return null;
+    // Защита уже записана: решение идёт в окне манёвра, а не в защите.
+    if ((strike.awaiting ?? []).length > 0) return null;
+    if (!gameStrikeDefenseService.canAnswerPending(strike, userId, memberships.value, canWriteStrike.value))
+      return null;
+    const owner = gameStrikeDefenseService.isDefenderOwner(strike, userId, memberships.value);
+    const defenderName =
+      strike.defenderKind === 'character'
+        ? (gameStrikeDefenseService.defenderMembership(strike, memberships.value)?.characterName ??
+          `#${strike.defenderId}`)
+        : (npcs.value.find((npc) => npc.id === strike.defenderId)?.name ?? `НПС #${strike.defenderId}`);
+
+    return {
+      text: `Вас ждут: удар по «${defenderName}» ждёт защиты. Выберите реакцию.`,
+      actionLabel: owner ? 'Ответить на удар' : 'Показать удар',
+    };
+  });
+
   const actionableOfferCount = computed(
     () =>
       pendingOffers.value.filter(
@@ -2384,6 +2444,8 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     hasReaction,
     reactionLabel,
     maneuverHintOptions,
+    processAwaitingHint,
+    strikeAwaitingHint,
     pendingSpellCast,
     pendingSpellCastName,
     canResolvePendingSpell,

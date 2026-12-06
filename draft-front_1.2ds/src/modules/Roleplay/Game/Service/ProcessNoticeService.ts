@@ -1,4 +1,5 @@
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
+import type { ProcessContinueHint } from '@/modules/Roleplay/Game/Dto/ProcessContinueHint';
 import type { ProcessNotice } from '@/modules/Roleplay/Game/Dto/ProcessNotice';
 import type { ProcessSession } from '@/modules/Roleplay/Game/Dto/ProcessSession';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
@@ -37,6 +38,33 @@ export class ProcessNoticeService {
       text: `${name}: шаг «${stepName}» выполнен`,
       entityKey,
       ...(canContinue ? { continueLabel: 'Продолжить' } : {}),
+    };
+  }
+
+  /**
+   * Подсказка о процессе, который ждёт выбора следующего шага.
+   *
+   * Нужна боевой панели: всплывающее уведомление живёт несколько секунд,
+   * а кнопка продолжения должна оставаться на виду, пока выбор не сделан.
+   *
+   * @param session Сессия процесса участника.
+   * @param rules Правила ревизии.
+   *
+   * @returns Подсказка или null, если продолжать нечего.
+   */
+  continueHint(session: ProcessSession | null | undefined, rules: Rule[]): ProcessContinueHint | null {
+    if (!session || session.currentStepStatus !== 'completed') return null;
+    if ((session.availableSteps?.length ?? 0) === 0) return null;
+    const rule = rules.find((entry) => entry.code === session.processRuleCode);
+    const spec = rule ? asProcessAbilitySpec(rule) : null;
+    const step = spec?.steps.find((entry) => entry.code === session.currentStepCode);
+    const name = rule?.name ?? session.processRuleCode;
+    const stepName = step?.name ?? session.currentStepCode;
+
+    return {
+      entityKey: session.entityKey,
+      text: `Процесс «${name}»: шаг «${stepName}» выполнен. Вас ждут — выберите следующий шаг.`,
+      actionLabel: 'Продолжить',
     };
   }
 
