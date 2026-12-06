@@ -66,6 +66,57 @@ final class GameStrikeMysqlTest extends TestCase
     }
 
     /**
+     * Увечье читает состояния NPC из сохранённого листа без проекции.
+     *
+     * Сохранённый лист NPC не содержит `stateFields`; строгая проверка
+     * увечья должна видеть пересчитанную проекцию, а не падать на сырых
+     * `states`.
+     *
+     * @return void
+     */
+    public function testStrikeMaimCheckUsesStoredNpcStates(): void
+    {
+        $world = $this->worldWithWeapon(1, true, 1, true);
+        $gameId = $this->addGame($world->getId(), $this->worldRevision());
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $this->setActor($this->ownerUserId, [GamePermissionKeys::CREATE]);
+        $npc = $this->endureNpc($gameId, $this->dispatch('game.createNpc', [
+            'gameId' => $gameId,
+            'name' => 'Guard',
+            'visibility' => ['scope' => 'all', 'userIds' => [], 'sections' => []],
+        ]));
+        $npcId = $npc['data']['npcId'] ?? null;
+        self::assertIsInt($npcId);
+        $npcActual = $this->storeNpcState($gameId, $npcId, 'hurt', ['base' => 1, 'size' => 0]);
+        self::assertTrue($this->dispatch('game.startSession', ['gameId' => $gameId])['success']);
+        $battle = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'b1',
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+        ]);
+        $opened = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battle['data']['battleId'],
+            'idempotencyKey' => 's1',
+            'expectedVersion' => 1,
+            'action' => $this->strikeEnvelope($this->attack($characterId, $npcId)),
+        ]);
+        self::assertTrue($opened['success'], json_encode($opened));
+        $closed = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battle['data']['battleId'],
+            'idempotencyKey' => 'd1',
+            'expectedVersion' => 2,
+            'action' => $this->strikeDefenseEnvelope(['reaction' => 'ignore'], $npcActual),
+        ]);
+
+        self::assertTrue($closed['success'], json_encode($closed));
+    }
+
+    /**
      * Атака пишет выбор, защита закрывает удар и пишет лист с версией.
      *
      * @return void
@@ -16422,6 +16473,39 @@ final class GameStrikeMysqlTest extends TestCase
         $npc['data']['actualVersion'] = $saved->getActualVersion();
 
         return $npc;
+    }
+
+    /**
+     * Кладёт строку состояния в сохранённый лист NPC без проекции.
+     *
+     * @param int $gameId Игра.
+     * @param int $npcId NPC.
+     * @param string $stateCode Код состояния.
+     * @param int|array{base: int, size: int} $value Значение строки.
+     *
+     * @return int Новая версия листа.
+     */
+    private function storeNpcState(
+        int $gameId,
+        int $npcId,
+        string $stateCode,
+        int|array $value = 1,
+    ): int {
+        $gateway = $this->smartTableGateway;
+        self::assertInstanceOf(ISmartTableGateway::class, $gateway);
+        $repo = new GameNpcRepository($gateway);
+        $record = $repo->getById($npcId);
+        self::assertSame($gameId, $record->getGameId());
+        $version = $record->getVersion();
+        $sheet = is_array($version['sheet'] ?? null) ? $version['sheet'] : [];
+        $states = is_array($sheet['states'] ?? null) ? $sheet['states'] : [];
+        $states[] = ['id' => count($states) + 1, 'value' => $value, 'stateRuleCode' => $stateCode];
+        $sheet['states'] = $states;
+        unset($sheet['stateFields'], $sheet['checkScopes'], $sheet['damageScopes']);
+        $version['sheet'] = $sheet;
+        $saved = $repo->replaceVersion($npcId, $version, $record->getActualVersion());
+
+        return $saved->getActualVersion();
     }
 
     private function endureNpc(int $gameId, array $npc): array

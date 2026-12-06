@@ -388,6 +388,18 @@ final class GameStrikeResolutionDamage
         $snapshot ??= $this->sheets->snapshot($game, $kind, $id);
         [$sheet, $choices, $version] = $this->snapshotParts($snapshot);
         $owner = $this->sheets->ownerSlice($game, $snapshot);
+        // Сохранённый лист NPC хранится без проекции состояний; строгие
+        // проверки (увечье) читают только `stateFields`, поэтому лист нужно
+        // посчитать заново вместе с наложенными состояниями.
+        $sheet = $this->sheets->project(
+            $game,
+            $kind,
+            $id,
+            $sheet,
+            $choices,
+            is_int($snapshot['spaceId'] ?? null) ? $snapshot['spaceId'] : null,
+            is_int($snapshot['rulesRevision'] ?? null) ? $snapshot['rulesRevision'] : null,
+        );
         $effects = $this->consequences->effects(
             $game,
             $sheet,

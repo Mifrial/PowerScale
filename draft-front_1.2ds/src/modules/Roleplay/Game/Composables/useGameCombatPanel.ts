@@ -942,11 +942,15 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
           payload.offer.target,
         ),
       );
+      // Сначала дочитываем состояние, и только потом закрываем окно: сбой
+      // чтения не должен оставлять игрока без реакции и без объяснения.
+      const game = await getGameApi().getGame(gameId.value);
+      const sheets = wide ? await getGameApi().getBattleSheets({ gameId: gameId.value, battleId }) : null;
       if (offerKey !== null) dismissedReactionKey.value = offerKey;
       closeReactionOffer();
-      store.applyGameUpdate(await getGameApi().getGame(gameId.value));
-      if (wide) {
-        applyBattleSheets(await getGameApi().getBattleSheets({ gameId: gameId.value, battleId }));
+      store.applyGameUpdate(game);
+      if (wide && sheets !== null) {
+        applyBattleSheets(sheets);
         await tryOpenPhpStrike();
       } else {
         phpOpenStrike.value = gamePhpBattleContext.openStrike;
@@ -954,8 +958,38 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
       battleRevision.value += 1;
     } catch (cause) {
       reactionError.value = cause instanceof Error ? cause.message : 'Не удалось объявить реакцию';
+      await restoreReactionAfterFailure();
     } finally {
       reactionBusy.value = false;
+    }
+  }
+
+  /**
+   * Возвращает окно реакции после сбоя объявления.
+   *
+   * Фоновое обновление боя могло закрыть окно, пока запрос падал; если удар
+   * всё ещё открыт, предложения возвращаются на место, чтобы игрок повторил
+   * выбор без перезагрузки страницы.
+   */
+  async function restoreReactionAfterFailure(): Promise<void> {
+    try {
+      store.applyGameUpdate(await getGameApi().getGame(gameId.value));
+      const wide = gamePhpBattleContext.openWideStrike;
+      const strike = gamePhpBattleContext.openStrike;
+      phpOpenStrike.value = strike;
+      openWideStrike.value = wide;
+      if (wide === null && strike === null) {
+        closeReactionOffer();
+
+        return;
+      }
+
+      const options = reactionCandidates.value;
+      if (options.length === 0) return;
+      reactionOptions.value = options;
+      reactionOpen.value = true;
+    } catch {
+      // Состояние не прочиталось: оставляем окно как есть и не теряем ошибку.
     }
   }
 
