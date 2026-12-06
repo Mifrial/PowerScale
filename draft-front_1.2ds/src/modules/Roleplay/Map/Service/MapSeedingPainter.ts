@@ -35,6 +35,8 @@ export interface MapSeedPaintOptions {
 
 /** Дерево в общем проходе по глубине: ключ сортировки и отрисовка кроны. */
 export interface MapSeedTree {
+  /** Мировой X ствола: по нему сверяется подножие горы. */
+  x: number;
   /** Основание ствола: по нему дерево сортируется со штампами. */
   y: number;
   paint(context: CanvasRenderingContext2D): void;
@@ -124,6 +126,7 @@ export class MapSeedingPainter {
     }
 
     const items: MapSeedTree[] = draws.map((draw) => ({
+      x: draw.point.x,
       y: draw.point.y,
       paint: (context) => this.paintTree(context, draw),
     }));

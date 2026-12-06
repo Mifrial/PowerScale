@@ -7,6 +7,7 @@ import type { MapAreaDecor, MapAreaSeeding } from '@/modules/Roleplay/Map/Dto/Ma
 import type { MapEditTarget } from '@/modules/Roleplay/Map/Dto/MapEditTarget';
 import type { MapAreaShape } from '@/modules/Roleplay/Map/Dto/MapAreaShape';
 import type { MapHandle } from '@/modules/Roleplay/Map/Dto/MapHandle';
+import type { MapGroundLine } from '@/modules/Roleplay/Map/Dto/MapGroundLine';
 import type { MapHit } from '@/modules/Roleplay/Map/Dto/MapHit';
 import type { MapLine } from '@/modules/Roleplay/Map/Dto/MapLine';
 import type { MapNode } from '@/modules/Roleplay/Map/Dto/MapNode';
@@ -1577,8 +1578,15 @@ interface SymbolDepthItem {
   symbol: MapSymbol;
 }
 
+/** Дерево в общем проходе: ключ глубины может сдвинуться подножием горы. */
+interface TreeDepthItem {
+  y: number;
+  sortOrder: number;
+  tree: MapSeedTree;
+}
+
 /** Общий проход: крона дерева или штамп поселения. */
-type DepthItem = MapSeedTree | SymbolDepthItem;
+type DepthItem = TreeDepthItem | SymbolDepthItem;
 
 /**
  * Тени всех засевов одним проходом.
@@ -1604,13 +1612,30 @@ function drawDepthPasses(
   symbols: MapSymbol[],
   skipId: number | null,
 ): void {
+  // Подножия гор: по ним видно, какие кроны стоят перед скалой, хотя их
+  // основание выше точки установки штампа.
+  const groundLines = symbols
+    .filter((symbol) => symbol.id !== skipId && symbol.assetMeta.kind === 'mountain')
+    .map((symbol) => mapSymbolPainter.groundLine(symbol, () => invalidateStatic()))
+    .filter((line): line is MapGroundLine => line !== null);
+  const depthOf = (x: number, y: number): number => {
+    let depth = y;
+    for (const line of groundLines) {
+      const ground = mapSymbolPainter.groundYAt(line, x);
+      if (ground !== null && y >= ground && y <= line.anchorY) depth = Math.max(depth, line.anchorY + 0.01);
+    }
+
+    return depth;
+  };
+
   const items: DepthItem[] = [];
   for (const pass of passes) {
-    for (const tree of pass.items()) items.push(tree);
+    for (const tree of pass.items()) items.push({ y: depthOf(tree.x, tree.y), sortOrder: 0, tree });
   }
   for (const symbol of symbols) {
     if (symbol.id === skipId) continue;
-    items.push({ y: symbol.y, sortOrder: symbol.sortOrder, symbol });
+    const y = symbol.assetMeta.kind === 'mountain' ? symbol.y : depthOf(symbol.x, symbol.y);
+    items.push({ y, sortOrder: symbol.sortOrder, symbol });
   }
   items.sort((left, right) => {
     const depth = left.y - right.y;
@@ -1625,7 +1650,7 @@ function drawDepthPasses(
     if ('symbol' in item) {
       mapSymbolPainter.paintOne(context, item.symbol, () => invalidateStatic());
     } else {
-      item.paint(context);
+      item.tree.paint(context);
     }
   }
 }

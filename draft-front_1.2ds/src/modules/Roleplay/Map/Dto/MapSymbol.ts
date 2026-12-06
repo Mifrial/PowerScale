@@ -11,6 +11,8 @@ export interface MapSymbolMeta {
   mirror?: MapSymbolMirror;
   /** Рисовать ли контактную тень. */
   shadow?: boolean;
+  /** Группа кисти-набора; пусто — группа совпадает с `kind`. */
+  brush?: string;
   [key: string]: unknown;
 }
 

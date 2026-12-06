@@ -58,9 +58,28 @@ describe('spriteAnchorFromAlpha', () => {
     expect(anchor.baseX).toBe(4.5);
   });
 
+  it('измеряет подножие по столбцам спрайта', () => {
+    const anchor = spriteAnchorFromAlpha(
+      pixels(10, 12, [
+        [1, 10],
+        [5, 7],
+        [8, 11],
+      ]),
+      10,
+      12,
+    );
+    const ground = anchor.ground ?? [];
+    const at = (x: number) => ground[Math.round((x / 9) * (ground.length - 1))];
+
+    expect(ground.length).toBeGreaterThan(1);
+    expect(at(1)).toBeCloseTo(11 / 12, 5);
+    expect(at(5)).toBeCloseTo(8 / 12, 5);
+    expect(at(8)).toBeCloseTo(12 / 12, 5);
+  });
+
   it('для пустой картинки возвращает безопасный центр', () => {
     const anchor = spriteAnchorFromAlpha(pixels(10, 12, []), 10, 12);
 
-    expect(anchor).toMatchObject({ bottomInset: 0, baseX: 5, width: 10, height: 12 });
+    expect(anchor).toMatchObject({ bottomInset: 0, baseX: 5, width: 10, height: 12, ground: [] });
   });
 });

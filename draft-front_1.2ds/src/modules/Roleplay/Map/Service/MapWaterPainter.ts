@@ -408,10 +408,7 @@ export class MapWaterPainter {
       const normal: MapPoint = [-tangent[1], tangent[0]];
       const halfWidth = Math.max(1, flat.widths[indexAt] ?? 1) / 2;
       const shift = (random() * 1.2 - 0.6) * halfWidth;
-      const envelope = Math.min(
-        this.smoothStep(0, fade, distance),
-        1 - this.smoothStep(total - fade, total, distance),
-      );
+      const envelope = Math.min(this.smoothStep(0, fade, distance), 1 - this.smoothStep(total - fade, total, distance));
       const alpha = (config.alpha.min + random() * (config.alpha.max - config.alpha.min)) * envelope;
       if (alpha <= 0.003) continue;
 
@@ -533,10 +530,7 @@ export class MapWaterPainter {
       const length = halfWidth * (config.length.min + random() * (config.length.max - config.length.min));
       const width = config.width.min + random() * (config.width.max - config.width.min);
       const lateral = random() * 1.5 - 0.75;
-      const envelope = Math.min(
-        this.smoothStep(0, fade, distance),
-        1 - this.smoothStep(total - fade, total, distance),
-      );
+      const envelope = Math.min(this.smoothStep(0, fade, distance), 1 - this.smoothStep(total - fade, total, distance));
       const alpha = (config.alpha.min + random() * (config.alpha.max - config.alpha.min)) * envelope;
       if (alpha <= 0.004) continue;
 

@@ -9,6 +9,9 @@ const BASE_ALPHA = 64;
 /** Сколько нижних строк считаем основанием ствола. */
 const BASE_ROWS = 6;
 
+/** Сколько столбцов нижнего контура запоминаем: больше не нужно для глубины. */
+const GROUND_SAMPLES = 33;
+
 /**
  * Якорь по альфа-каналу: нижнее поле и центр ствола.
  *
@@ -29,6 +32,7 @@ export function spriteAnchorFromAlpha(data: Uint8ClampedArray, width: number, he
     height,
     bottomInset: 0,
     baseX: width / 2,
+    ground: [],
   };
   if (width <= 0 || height <= 0 || data.length < width * height * 4) return fallback;
 
@@ -50,7 +54,39 @@ export function spriteAnchorFromAlpha(data: Uint8ClampedArray, width: number, he
     height,
     bottomInset: height - 1 - last,
     baseX: base ?? width / 2,
+    ground: groundProfile(data, width, height),
   };
+}
+
+/**
+ * Нижний контур по альфе: для каждого столбца — последняя видимая строка.
+ *
+ * Скала накрывает лес не по одной точке основания: её подножие изгибается, и
+ * дерево, стоящее чуть ниже этого изгиба, должно оказаться перед скалой.
+ *
+ * @param data RGBA-пиксели.
+ * @param width Ширина.
+ * @param height Высота.
+ *
+ * @returns Доли высоты от верха, 0–1; пусто — видимых пикселей нет.
+ */
+function groundProfile(data: Uint8ClampedArray, width: number, height: number): number[] {
+  const bottom = new Array<number>(width).fill(-1);
+  for (let y = height - 1; y >= 0; y -= 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (bottom[x] < 0 && data[(y * width + x) * 4 + 3] > BOTTOM_ALPHA) bottom[x] = y;
+    }
+  }
+
+  const samples = Math.min(GROUND_SAMPLES, width);
+  const profile: number[] = [];
+  for (let index = 0; index < samples; index += 1) {
+    const share = samples > 1 ? index / (samples - 1) : 0.5;
+    const column = Math.round(share * (width - 1));
+    if (bottom[column] >= 0) profile.push((bottom[column] + 1) / height);
+  }
+
+  return profile;
 }
 
 /** Центр непрозрачной полосы в нижних строках спрайта. */

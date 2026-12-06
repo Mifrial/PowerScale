@@ -46,21 +46,30 @@ final class MapSymbolImport
     private bool $update;
 
     /**
+     * Коды, которые нужно обработать; пусто — весь набор.
+     *
+     * @var array<int, string>
+     */
+    private array $codes;
+
+    /**
      * Создаёт импорт.
      *
      * @param string $setPath Путь к `set.json`.
      * @param string $dir Папка с готовыми WebP.
      * @param int $ownerId Владелец личной части библиотеки.
      * @param bool $update Заменять файл и мету уже залитых ассетов.
+     * @param array<int, string> $codes Коды для точечного обновления; пусто — весь набор.
      *
      * @return void
      */
-    public function __construct(string $setPath, string $dir, int $ownerId, bool $update = false)
+    public function __construct(string $setPath, string $dir, int $ownerId, bool $update = false, array $codes = [])
     {
         $this->setPath = $setPath;
         $this->dir = rtrim($dir, '/');
         $this->ownerId = $ownerId;
         $this->update = $update;
+        $this->codes = $codes;
     }
 
     /**
@@ -94,6 +103,10 @@ final class MapSymbolImport
         $set = json_decode((string) file_get_contents($this->setPath), true, 512, JSON_THROW_ON_ERROR);
         foreach ($set['assets'] ?? [] as $asset) {
             $code = (string) $asset['code'];
+            if ($this->codes !== [] && !in_array($code, $this->codes, true)) {
+                continue;
+            }
+
             if (isset($existing[$code]) && !$this->update) {
                 printf("%-22s уже есть: id=%d\n", $code, $existing[$code]);
                 continue;
@@ -115,6 +128,7 @@ final class MapSymbolImport
             }
 
             $created = $this->createAsset($app, $fileRecord->getPublicId(), $asset);
+            $this->allowPreview($app->getLocator(), $created);
             printf("%-22s создан: id=%d\n", $code, (int) ($created['id'] ?? 0));
         }
     }
@@ -137,6 +151,7 @@ final class MapSymbolImport
         if (!$gateway instanceof ISmartTableGateway) {
             throw new RuntimeException('Нет шлюза таблиц');
         }
+
         $gateway->open(AssetItemTable::class)->records()->update($assetId, [
             'file_id' => $fileRecord->getId(),
             // Старое превью показывает прежний спрайт: пусть FileImage возьмёт файл.
@@ -154,12 +169,18 @@ final class MapSymbolImport
      */
     private function metaOf(array $asset): array
     {
-        return [
+        $meta = [
             'code' => (string) $asset['code'],
             'kind' => (string) $asset['kind'],
             'size' => (int) $asset['size'],
             'mirror' => (string) ($asset['mirror'] ?? 'none'),
         ];
+        $brush = $asset['brush'] ?? null;
+        if (is_string($brush) && $brush !== '') {
+            $meta['brush'] = $brush;
+        }
+
+        return $meta;
     }
 
     /**
@@ -191,6 +212,36 @@ final class MapSymbolImport
         }
 
         return (array) ($result['data'] ?? []);
+    }
+
+    /**
+     * Открывает превью для веб-сервера.
+     *
+     * Превью пишет CLI-пользователь с правами 640, а отдаёт веб-сервер из-под
+     * другого пользователя: без общей читаемости картинка отвечает 500.
+     *
+     * @param IServiceLocator $locator Каталог.
+     * @param array<string, mixed> $created JSON-вид созданного ассета.
+     *
+     * @return void
+     */
+    private function allowPreview(IServiceLocator $locator, array $created): void
+    {
+        $publicId = $created['previewPublicId'] ?? null;
+        if (!is_string($publicId) || strlen($publicId) < 5) {
+            return;
+        }
+
+        $path = $this->storageRoot($locator)
+            . '/'
+            . substr($publicId, 0, 2)
+            . '/'
+            . substr($publicId, 2, 2)
+            . '/'
+            . $publicId;
+        if (is_file($path)) {
+            @chmod($path, 0644);
+        }
     }
 
     /**
@@ -300,15 +351,25 @@ final class MapSymbolImport
     }
 }
 
-$options = getopt('', ['dir:', 'owner::', 'update']);
+$options = getopt('', ['dir:', 'owner::', 'update', 'code:']);
 if (!isset($options['dir'])) {
-    fwrite(STDERR, "usage: php tools/map-symbols/import.php --dir=DIR [--owner=1] [--update]\n");
+    fwrite(STDERR, "usage: php tools/map-symbols/import.php --dir=DIR [--owner=1] [--update] [--code=a,b]\n");
     exit(1);
 }
+
+$codes = isset($options['code'])
+    ? array_values(
+        array_filter(
+            array_map('trim', explode(',', (string) $options['code'])),
+            static fn (string $code): bool => $code !== '',
+        ),
+    )
+    : [];
 
 (new MapSymbolImport(
     __DIR__ . '/set.json',
     (string) $options['dir'],
     isset($options['owner']) ? (int) $options['owner'] : 1,
     isset($options['update']),
+    $codes,
 ))->run();

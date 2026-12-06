@@ -3,12 +3,21 @@ import { watch, onUnmounted } from 'vue';
 import type { RouteLocationRaw } from 'vue-router';
 import { useSlidePanelStack } from '@/modules/Core/UI/Composables/useSlidePanelStack';
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     width?: string;
     maxWidth?: string;
     bodyFlex?: boolean;
     closeOnBackdrop?: boolean;
+    /** Закрывать по Escape; редактор карты гасит панель снятием выбора. */
+    closeOnEscape?: boolean;
+    /**
+     * Блокировать фон подложкой.
+     *
+     * Редактор карты оставляет холст живым: размер штампа подбирают, глядя на
+     * карту, а контур рисуют кликами мимо панели.
+     */
+    blocking?: boolean;
     /** Поверх диалогов Vuetify: их overlay поднимает свой z-index через useStack. */
     zIndex?: number;
     /** Страница сущности слайдера: под кнопкой закрытия появляется кнопка перехода. */
@@ -19,6 +28,8 @@ withDefaults(
     width: '520px',
     bodyFlex: false,
     closeOnBackdrop: true,
+    closeOnEscape: true,
+    blocking: true,
     zIndex: 2000,
     pageTo: null,
     pageLabel: 'Открыть страницу',
@@ -35,7 +46,7 @@ function close() {
 }
 
 function onKeydown(e: KeyboardEvent) {
-  if (e.key === 'Escape') {
+  if (e.key === 'Escape' && props.closeOnEscape) {
     close();
   }
 }
@@ -81,11 +92,20 @@ onUnmounted(() => {
   <!-- Внутри .v-application: иначе оверлеи Vuetify (v-menu) снаружи VApp ломают patch. -->
   <Teleport to=".v-application" defer>
     <Transition name="slide">
-      <div v-if="open" class="slide-wrapper" :style="{ zIndex }" @keydown.esc="close">
+      <div
+        v-if="open"
+        class="slide-wrapper"
+        :class="{ 'slide-wrapper--through': !blocking }"
+        :style="{ zIndex }"
+        @keydown.esc="closeOnEscape && close()"
+      >
         <div
           class="slide-backdrop"
-          :class="{ 'slide-backdrop--closable': closeOnBackdrop }"
-          @click="closeOnBackdrop && close()"
+          :class="{
+            'slide-backdrop--closable': closeOnBackdrop && blocking,
+            'slide-backdrop--through': !blocking,
+          }"
+          @click="closeOnBackdrop && blocking && close()"
         />
         <div class="slide-panel" :style="{ width, maxWidth }">
           <div class="slide-close-tab" aria-label="Закрыть" @click="close">
@@ -133,6 +153,20 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   background: rgba(var(--v-theme-scrim), var(--v-scrim-opacity));
+}
+
+/* Фон остаётся живым: клики уходят на холст под панелью. */
+.slide-backdrop--through {
+  background: transparent;
+  pointer-events: none;
+}
+
+.slide-wrapper--through {
+  pointer-events: none;
+}
+
+.slide-wrapper--through .slide-panel {
+  pointer-events: auto;
 }
 
 .slide-panel {

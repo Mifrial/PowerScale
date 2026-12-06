@@ -95,6 +95,12 @@ final class MapSymbolPrepare
                 continue;
             }
 
+            // Набор общий, а исходники лежат по папкам: батч готовит только то,
+            // что попало в --in, остальное не ошибка.
+            if (!is_file($this->inDir . '/' . $asset['source'])) {
+                continue;
+            }
+
             $this->prepare($asset);
             $count++;
         }

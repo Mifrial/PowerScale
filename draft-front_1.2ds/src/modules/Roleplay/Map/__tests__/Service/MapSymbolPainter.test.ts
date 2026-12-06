@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
+import type { IMapSpriteAnchors } from '@/modules/Roleplay/Map/Service/MapSpriteAnchorService';
 import { MapSymbolPainter } from '@/modules/Roleplay/Map/Service/MapSymbolPainter';
 
 function symbol(overrides: Partial<MapSymbol> = {}): MapSymbol {
@@ -72,6 +73,30 @@ describe('MapSymbolPainter', () => {
     });
 
     expect(painter.hitTest([rock], [100, 210])?.id).toBe(1);
+  });
+
+  it('строит подножие горы в мире и отдаёт его Y по X', () => {
+    const anchors: IMapSpriteAnchors = {
+      of: () => ({ width: 10, height: 10, bottomInset: 0, baseX: 5, ground: [0.5, 1] }),
+    };
+    const painter = new MapSymbolPainter(anchors);
+    const publicId = 'mountain-1';
+    cacheImage(painter, publicId, fakeImage(10, 10));
+    const mountain = symbol({
+      assetPublicId: publicId,
+      assetMeta: { code: 'mountain.peak-01', kind: 'mountain', size: 100 },
+    });
+
+    const line = painter.groundLine(mountain, () => {});
+
+    expect(line).not.toBeNull();
+    expect(line?.anchorY).toBe(100);
+    expect(line?.points).toEqual([
+      [50, 50],
+      [150, 100],
+    ]);
+    expect(painter.groundYAt(line!, 100)).toBeCloseTo(75, 5);
+    expect(painter.groundYAt(line!, 40)).toBeNull();
   });
 });
 

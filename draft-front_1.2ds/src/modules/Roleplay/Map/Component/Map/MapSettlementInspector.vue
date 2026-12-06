@@ -9,6 +9,7 @@ import type { MapSymbol, MapSymbolMeta } from '@/modules/Roleplay/Map/Dto/MapSym
 import type { MapSymbolMirror } from '@/modules/Roleplay/Map/Enum/MapSymbolMirror';
 import { MAP_SYMBOL_MIRROR_OPTIONS } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
 import { mapSettlementService } from '@/modules/Roleplay/Map/init';
+import SlidePanel from '@/modules/Core/UI/Component/SlidePanel.vue';
 
 const props = defineProps<{
   node: MapNode;
@@ -29,6 +30,8 @@ const emit = defineEmits<{
   cancelFootprint: [];
   clearFootprint: [];
 }>();
+
+const open = defineModel<boolean>('open', { default: false });
 
 const form = reactive({
   name: '',
@@ -114,8 +117,8 @@ function submit(): void {
 </script>
 
 <template>
-  <v-card variant="outlined" class="settlement-inspector">
-    <v-card-text class="settlement-inspector__body">
+  <SlidePanel v-model="open" width="640px" :blocking="false" :close-on-escape="false">
+    <div class="settlement-inspector">
       <div class="settlement-inspector__head">
         <v-chip size="small" color="primary" variant="tonal">Поселение</v-chip>
         <span class="text-caption text-medium-emphasis">Место и спрайт — один объект</span>
@@ -262,21 +265,16 @@ function submit(): void {
           Применить
         </v-btn>
       </div>
-    </v-card-text>
-  </v-card>
+    </div>
+  </SlidePanel>
 </template>
 
 <style scoped>
 .settlement-inspector {
-  margin-top: 8px;
-  flex: 0 0 auto;
-}
-
-.settlement-inspector__body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: 10px;
+  padding: 16px;
 }
 
 .settlement-inspector__head,

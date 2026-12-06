@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import type { AssetItem } from '@/modules/Library/Asset/Dto/AssetItem';
-import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
+import type { MapSymbol, MapSymbolMeta } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapSymbolMirror } from '@/modules/Roleplay/Map/Enum/MapSymbolMirror';
-import { MAP_SYMBOL_BRUSH, MAP_SYMBOL_COLLECTION } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
+import {
+  MAP_SYMBOL_BRUSH,
+  MAP_SYMBOL_BRUSH_GROUPS,
+  MAP_SYMBOL_COLLECTION,
+  mapSymbolBrushOf,
+} from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
 import {
   MAP_SCATTER_LIMITS,
   MAP_SCATTER_PRESETS,
@@ -22,6 +27,8 @@ const props = defineProps<{
   error: string | null;
   /** Вооружённый штамп: что поставит кисть. */
   asset: AssetItem | null;
+  /** Вооружённый набор: клик ставит случайный вариант группы. */
+  brushGroup: string | null;
   /** Выбранный на карте штамп. */
   selected: MapSymbol | null;
   scale: number;
@@ -38,6 +45,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   pick: [item: AssetItem];
+  'pick-group': [group: string];
   reload: [];
   'set-scale': [value: number];
   'set-rotation': [value: number];
@@ -73,6 +81,16 @@ const scatterAssets = computed(() =>
     .filter((item) => item.meta?.kind === 'tree' || item.meta?.kind === 'rock' || item.meta?.kind === 'mountain')
     .map((item) => ({ value: String(item.meta?.code ?? ''), title: item.name }))
     .filter((item) => item.value !== ''),
+);
+
+/** Кисти-наборы, для которых в библиотеке есть хотя бы один спрайт. */
+const brushGroups = computed(() =>
+  MAP_SYMBOL_BRUSH_GROUPS.map((entry) => ({
+    ...entry,
+    count: props.items.filter(
+      (item) => mapSymbolBrushOf((item.meta ?? {}) as MapSymbolMeta) === entry.group && item.filePublicId !== null,
+    ).length,
+  })).filter((entry) => entry.count > 0),
 );
 
 function applyScatterDefaults(code: string | null = scatterPreset.value): void {
@@ -139,6 +157,11 @@ const selectedTitle = computed(() => {
 });
 
 const armedTitle = computed(() => {
+  const group = props.brushGroup;
+  if (group !== null) {
+    const matched = brushGroups.value.find((candidate) => candidate.group === group);
+    if (matched !== undefined) return `${matched.title} · вариантов: ${matched.count}`;
+  }
   const code = props.asset?.meta?.code;
 
   return typeof code === 'string' && code !== '' ? code : (props.asset?.name ?? '');
@@ -178,6 +201,18 @@ function setSpacing(value: number | number[]): void {
         </v-alert>
         <div v-if="props.items.length === 0 && !props.loading" class="text-caption text-medium-emphasis">
           В библиотеке нет штампов.
+        </div>
+        <div v-if="brushGroups.length > 0" class="symbol-kinds">
+          <v-chip
+            v-for="group in brushGroups"
+            :key="group.group"
+            size="small"
+            variant="tonal"
+            :color="props.brushGroup === group.group ? 'primary' : undefined"
+            @click="emit('pick-group', group.group)"
+          >
+            {{ group.title }} · {{ group.count }}
+          </v-chip>
         </div>
         <div class="symbol-grid">
           <button
@@ -362,8 +397,8 @@ function setSpacing(value: number | number[]): void {
     </v-card>
 
     <div class="text-caption text-medium-emphasis mt-2">
-      Клик по карте ставит штамп, клик по штампу — выбирает. Тяните, чтобы перенести; Alt+клик — поставить поверх;
-      Delete — удалить.
+      Клик по карте ставит штамп, клик по штампу — выбирает. Набор вида ставит случайный вариант на каждый клик. Тяните,
+      чтобы перенести; Alt+клик — поставить поверх; Delete — удалить.
     </div>
 
     <AssetLibraryDialog
@@ -405,6 +440,13 @@ function setSpacing(value: number | number[]): void {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.symbol-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 6px;
 }
 
 .symbol-grid {

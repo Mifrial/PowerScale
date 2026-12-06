@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import { MAP_SYMBOL_MIRROR_OPTIONS } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
+import SlidePanel from '@/modules/Core/UI/Component/SlidePanel.vue';
 
 const TITLES: Record<string, string> = {
   'settle.city-01': 'Город',
@@ -20,6 +21,8 @@ const props = defineProps<{
   /** Идёт рисование контура. */
   footprintEditing: boolean;
 }>();
+
+const open = defineModel<boolean>('open', { default: false });
 
 const title = computed(() => {
   const code = String(props.symbol.assetMeta.code ?? '');
@@ -49,8 +52,8 @@ function setMirror(value: unknown): void {
 </script>
 
 <template>
-  <v-card variant="outlined" class="symbol-inspector">
-    <v-card-text class="symbol-inspector__body">
+  <SlidePanel v-model="open" width="440px" :blocking="false" :close-on-escape="false">
+    <div class="symbol-inspector">
       <div class="symbol-inspector__head">
         <v-chip size="small" color="primary" variant="tonal">{{ title }}</v-chip>
         <span class="text-caption text-medium-emphasis">Выбранный объект</span>
@@ -144,21 +147,16 @@ function setMirror(value: unknown): void {
           Удалить
         </v-btn>
       </div>
-    </v-card-text>
-  </v-card>
+    </div>
+  </SlidePanel>
 </template>
 
 <style scoped>
 .symbol-inspector {
-  margin-top: 8px;
-  flex: 0 0 auto;
-}
-
-.symbol-inspector__body {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: 10px;
+  padding: 16px;
 }
 
 .symbol-inspector__head,

@@ -11,6 +11,7 @@ import {
   MAP_SYMBOL_BRUSH,
   MAP_SYMBOL_COLLECTION,
   MAP_SYMBOL_SCALE,
+  mapSymbolBrushOf,
   mapSymbolSizeOf,
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
 import {
@@ -27,6 +28,7 @@ import {
 } from '@/modules/Roleplay/Map/init';
 import { symbolLocalToWorld, symbolWorldToLocal } from '@/modules/Roleplay/Map/Service/MapSymbolPainter';
 import { stampPointsAlong } from '@/modules/Roleplay/Map/Utils/symbolStamp';
+import { pickBrushVariant } from '@/modules/Roleplay/Map/Utils/pickBrushVariant';
 import { clampInt } from '@/modules/Roleplay/Map/Utils/clampInt';
 import { getAssetApi } from '@/modules/Library/Asset/init';
 
@@ -69,6 +71,8 @@ export function useMapSymbols(params: MapSymbolsOptions) {
   const error = ref<string | null>(null);
   /** Вооружённый штамп: что поставит клик по карте. */
   const asset = ref<AssetItem | null>(null);
+  /** Группа кисти-набора: клик ставит случайный вариант этой группы. */
+  const brushGroup = ref<string | null>(null);
   const scale = ref(100);
   const rotation = ref(0);
   const mirror = ref<MapSymbolMirror>('none');
@@ -90,6 +94,8 @@ export function useMapSymbols(params: MapSymbolsOptions) {
   let lastStamp: MapPoint | null = null;
   let strokeIds: number[] = [];
   let loadToken = 0;
+  /** Прошлый вариант кисти: соседние отпечатки не повторяются. */
+  let lastBrushId: number | null = null;
 
   const selected = computed<MapSymbol | null>(() => {
     const id = selectedId.value;
@@ -121,6 +127,13 @@ export function useMapSymbols(params: MapSymbolsOptions) {
   /** Высота спрайта при масштабе 100 %. */
   function sizeOf(item: AssetItem | null): number {
     return mapSymbolSizeOf((item?.meta ?? {}) as MapSymbolMeta);
+  }
+
+  /** Варианты кисти-набора: только ассеты группы с картинкой. */
+  function brushItems(group: string): AssetItem[] {
+    return items.value.filter(
+      (item) => mapSymbolBrushOf((item.meta ?? {}) as MapSymbolMeta) === group && item.filePublicId !== null,
+    );
   }
 
   /** Границы мира: штамп не должен уезжать за подложку текущего варианта. */
@@ -202,7 +215,13 @@ export function useMapSymbols(params: MapSymbolsOptions) {
             left.name.localeCompare(right.name, 'ru'),
         );
       const armedId = asset.value?.id ?? null;
-      if (armedId !== null) asset.value = items.value.find((item) => item.id === armedId) ?? null;
+      if (brushGroup.value !== null) {
+        // Набор переподбирается по свежей палитре: ассет могли залить позже.
+        asset.value = brushItems(brushGroup.value)[0] ?? null;
+        if (asset.value === null) brushGroup.value = null;
+      } else if (armedId !== null) {
+        asset.value = items.value.find((item) => item.id === armedId) ?? null;
+      }
     } catch (caught) {
       if (token !== loadToken) return;
       error.value = caught instanceof Error ? caught.message : 'Не удалось загрузить штампы';
@@ -219,6 +238,21 @@ export function useMapSymbols(params: MapSymbolsOptions) {
       return;
     }
     asset.value = item;
+    brushGroup.value = null;
+    error.value = null;
+  }
+
+  /** Вооружает кисть набором: каждый клик ставит случайный вариант группы. */
+  function pickGroup(group: string): void {
+    const candidates = brushItems(group);
+    if (candidates.length === 0) {
+      error.value = 'Для этого набора в библиотеке нет спрайтов';
+
+      return;
+    }
+    asset.value = candidates[0];
+    brushGroup.value = group;
+    lastBrushId = null;
     error.value = null;
   }
 
@@ -238,9 +272,19 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     spacing.value = clampInt(value, MAP_SYMBOL_BRUSH.spacingMin, MAP_SYMBOL_BRUSH.spacingMax, MAP_SYMBOL_BRUSH.spacing);
   }
 
+  /** Ассет текущего отпечатка: у набора — случайный вариант группы. */
+  function armedAsset(): AssetItem | null {
+    if (brushGroup.value === null) return asset.value;
+    const picked = pickBrushVariant(brushItems(brushGroup.value), lastBrushId, Math.random);
+    if (picked === null) return null;
+    lastBrushId = picked.id;
+
+    return picked;
+  }
+
   /** Ставит один отпечаток; null — кисть не вооружена. */
   function stamp(point: MapPoint): number | null {
-    const armed = asset.value;
+    const armed = armedAsset();
     if (armed === null || armed.filePublicId === null) return null;
     if (mapSettlementService.isSettlementAsset(armed.meta as MapSymbolMeta | null | undefined)) {
       error.value = 'Поселение ставится через карточку, а не кистью';
@@ -294,7 +338,7 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     }
 
     if (asset.value === null) {
-      error.value = 'Сначала выберите штамп в палитре';
+      error.value = 'Сначала выберите штамп или набор в палитре';
 
       return;
     }
@@ -587,6 +631,7 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     loading,
     error,
     asset,
+    brushGroup,
     scale,
     rotation,
     mirror,
@@ -601,6 +646,7 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     selectedHeight,
     load,
     pick,
+    pickGroup,
     setScale,
     setRotation,
     setMirror,

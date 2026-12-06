@@ -19,7 +19,7 @@ export interface MapScatterPreset {
 }
 
 /** Коды пресетов рассыпки. */
-export type MapScatterPresetCode = 'forest-cypress' | 'forest-olive' | 'forest-mixed' | 'thicket' | 'rocks' | 'ridges';
+export type MapScatterPresetCode = 'forest-cypress' | 'forest-olive' | 'forest-mixed' | 'thicket' | 'rocks';
 
 /**
  * Пресеты рассыпки по области.
@@ -66,13 +66,6 @@ export const MAP_SCATTER_PRESETS: Record<MapScatterPresetCode, MapScatterPreset>
     title: 'Камни',
     layers: [{ code: 'rock.stone-01', share: 1 }],
     density: 5,
-    jitter: 100,
-    scale: 100,
-  },
-  ridges: {
-    title: 'Горные гряды',
-    layers: [{ code: 'mountain.ridge-01', share: 1 }],
-    density: 3,
     jitter: 100,
     scale: 100,
   },

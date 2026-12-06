@@ -170,6 +170,61 @@
       "side": 1024,
       "mirror": "none",
       "alpha": true
+    },
+    {
+      "source": "Вставленное изображение (7).png",
+      "code": "mountain.peak-01",
+      "name": "Гора — одиночная",
+      "kind": "mountain",
+      "brush": "mountain",
+      "size": 120,
+      "side": 360,
+      "mirror": "none",
+      "alpha": true
+    },
+    {
+      "source": "Вставленное изображение (6).png",
+      "code": "mountain.peak-02",
+      "name": "Гора — одиночная, вторая",
+      "kind": "mountain",
+      "brush": "mountain",
+      "size": 120,
+      "side": 360,
+      "mirror": "none",
+      "alpha": true
+    },
+    {
+      "source": "Вставленное изображение.png",
+      "code": "mountain.peak-03",
+      "name": "Гора — массив",
+      "kind": "mountain",
+      "brush": "mountain-range",
+      "size": 140,
+      "side": 480,
+      "mirror": "none",
+      "alpha": true
+    },
+    {
+      "source": "Вставленное изображение (5).png",
+      "code": "mountain.peak-04",
+      "name": "Гора — широкий массив",
+      "kind": "mountain",
+      "brush": "mountain-range",
+      "size": 120,
+      "side": 640,
+      "mirror": "none",
+      "alpha": true
+    },
+    {
+      "source": "Вставленное изображение (9).png",
+      "code": "mountain.ridge-01",
+      "name": "Горный хребет",
+      "kind": "mountain",
+      "brush": "mountain-range",
+      "size": 100,
+      "side": 700,
+      "mirror": "none",
+      "alpha": true
     }
   ]
 }

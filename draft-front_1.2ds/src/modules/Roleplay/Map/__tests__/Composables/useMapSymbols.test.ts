@@ -86,6 +86,31 @@ const assetApi: IAssetApi = {
   archive: () => Promise.reject(new Error('unused')),
 };
 
+const mountains: AssetItem[] = [1, 2, 3].map((index) =>
+  asset({
+    id: 30 + index,
+    name: `Гора ${index}`,
+    meta: { code: `mountain.peak-0${index}`, kind: 'mountain', size: 120 },
+  }),
+);
+const ridge = asset({
+  id: 34,
+  name: 'Горный хребет',
+  meta: { code: 'mountain.ridge-01', kind: 'mountain', brush: 'mountain-range', size: 100 },
+});
+const mountainLibrary = [...mountains, ridge];
+
+const mountainApi: IAssetApi = {
+  findPage: (query) =>
+    Promise.resolve({
+      items: query.scope === 'shared' ? mountainLibrary : [],
+      total: query.scope === 'shared' ? mountainLibrary.length : 0,
+    }),
+  create: () => Promise.reject(new Error('unused')),
+  update: () => Promise.reject(new Error('unused')),
+  archive: () => Promise.reject(new Error('unused')),
+};
+
 function setup(areas: MapArea[] = []) {
   const value = detail();
   value.areas = areas;
@@ -233,6 +258,35 @@ describe('useMapSymbols', () => {
 
     expect(symbols.selectedId.value).toBe(draft.draft.value?.symbols[0].id);
     expect(draft.draft.value?.symbols).toHaveLength(before);
+  });
+
+  it('кисть-набор ставит случайные варианты группы и не повторяет соседние', async () => {
+    registerAssetApi(mountainApi);
+    const { draft, symbols } = setup();
+    await symbols.load();
+
+    symbols.pickGroup('mountain');
+    expect(symbols.brushGroup.value).toBe('mountain');
+    expect(symbols.asset.value?.meta?.kind).toBe('mountain');
+
+    for (let index = 0; index < 6; index += 1) {
+      symbols.onPointerDown([index * 400, 100]);
+      symbols.onPointerUp();
+    }
+
+    const placed = draft.draft.value?.symbols ?? [];
+    expect(placed).toHaveLength(6);
+    expect(placed.every((symbol) => symbol.assetMeta.kind === 'mountain')).toBe(true);
+    // Хребет в группу одиночных гор не входит, хотя вид у него тот же.
+    expect(placed.every((symbol) => symbol.assetId !== ridge.id)).toBe(true);
+    expect(new Set(placed.map((symbol) => symbol.assetId)).size).toBeGreaterThan(1);
+    for (let index = 1; index < placed.length; index += 1) {
+      expect(placed[index].assetId).not.toBe(placed[index - 1].assetId);
+    }
+
+    // Одиночный штамп снимает набор и ставит только себя.
+    symbols.pick(asset());
+    expect(symbols.brushGroup.value).toBeNull();
   });
 
   it('меняет высоту штампа в пикселях и рисует контур', () => {

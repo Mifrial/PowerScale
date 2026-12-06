@@ -211,6 +211,22 @@ const settlementNode = computed(() => {
   return draft.value?.nodes.find((node) => node.id === nodeId) ?? null;
 });
 const settlementAssets = computed(() => mapSettlementService.settlementAssets(symbolState.items.value));
+
+/** Панель штампа открыта, пока он выбран; закрытие снимает выбор. */
+const symbolInspectorOpen = computed({
+  get: () => symbolState.selected.value !== null && !(settlementSymbol.value && settlementNode.value),
+  set: (open) => {
+    if (!open) symbolState.select(null);
+  },
+});
+
+/** Панель поселения: место и спрайт правятся одним слайдером. */
+const settlementInspectorOpen = computed({
+  get: () => settlementSymbol.value !== null && settlementNode.value !== null,
+  set: (open) => {
+    if (!open) symbolState.select(null);
+  },
+});
 /** Место, открытое кликом в просмотре: только узел, без технических объектов. */
 const viewPlace = computed(() => (mode.value === 'view' && selected.value?.kind === 'node' ? selected.value : null));
 
@@ -1267,21 +1283,6 @@ onUnmounted(() => {
       </span>
     </div>
 
-    <MapSymbolInspector
-      v-if="mode === 'edit' && symbolState.selected.value && !(settlementSymbol && settlementNode)"
-      :symbol="symbolState.selected.value"
-      :height="symbolState.selectedHeight.value"
-      :footprint-editing="symbolState.footprintEditing.value"
-      @set-height="symbolState.setSelectedHeight"
-      @update-selected="symbolState.updateSelected"
-      @remove="symbolState.removeSelected"
-      @deselect="symbolState.select(null)"
-      @begin-footprint="symbolState.beginFootprint"
-      @finish-footprint="symbolState.finishFootprint"
-      @cancel-footprint="symbolState.cancelFootprint"
-      @clear-footprint="symbolState.clearFootprint"
-    />
-
     <v-alert v-if="loadError" type="error" variant="tonal" class="mt-3">
       {{ loadError }}
       <template #append>
@@ -1354,29 +1355,13 @@ onUnmounted(() => {
       </div>
 
       <div v-if="mode !== 'view'" class="map-workbench__panel">
-        <MapSettlementInspector
-          v-if="mode === 'edit' && settlementSymbol && settlementNode"
-          :node="settlementNode"
-          :symbol="settlementSymbol"
-          :height="symbolState.selectedHeight.value"
-          :assets="settlementAssets"
-          :map-options="mapOptions"
-          :footprint-editing="symbolState.footprintEditing.value"
-          :submitting="saving"
-          @update="updateSettlement"
-          @remove="removeSettlement"
-          @deselect="symbolState.select(null)"
-          @begin-footprint="symbolState.beginFootprint"
-          @finish-footprint="symbolState.finishFootprint"
-          @cancel-footprint="symbolState.cancelFootprint"
-          @clear-footprint="symbolState.clearFootprint"
-        />
         <MapSymbolPanel
-          v-else-if="mode === 'edit' && draft && editor.tool.value === 'symbol'"
+          v-if="mode === 'edit' && draft && editor.tool.value === 'symbol'"
           :items="symbolState.items.value"
           :loading="symbolState.loading.value"
           :error="symbolState.error.value"
           :asset="symbolState.asset.value"
+          :brush-group="symbolState.brushGroup.value"
           :selected="symbolState.selected.value"
           :scale="symbolState.scale.value"
           :rotation="symbolState.rotation.value"
@@ -1386,6 +1371,7 @@ onUnmounted(() => {
           :scatter-options="scatterOptions"
           :scatter-result="symbolState.lastScatter.value"
           @pick="symbolState.pick"
+          @pick-group="symbolState.pickGroup"
           @reload="symbolState.load"
           @set-scale="symbolState.setScale"
           @set-rotation="symbolState.setRotation"
@@ -1463,6 +1449,41 @@ onUnmounted(() => {
         </v-alert>
       </div>
     </div>
+
+    <MapSymbolInspector
+      v-if="mode === 'edit' && symbolState.selected.value && !(settlementSymbol && settlementNode)"
+      v-model:open="symbolInspectorOpen"
+      :symbol="symbolState.selected.value"
+      :height="symbolState.selectedHeight.value"
+      :footprint-editing="symbolState.footprintEditing.value"
+      @set-height="symbolState.setSelectedHeight"
+      @update-selected="symbolState.updateSelected"
+      @remove="symbolState.removeSelected"
+      @deselect="symbolState.select(null)"
+      @begin-footprint="symbolState.beginFootprint"
+      @finish-footprint="symbolState.finishFootprint"
+      @cancel-footprint="symbolState.cancelFootprint"
+      @clear-footprint="symbolState.clearFootprint"
+    />
+
+    <MapSettlementInspector
+      v-if="mode === 'edit' && settlementSymbol && settlementNode"
+      v-model:open="settlementInspectorOpen"
+      :node="settlementNode"
+      :symbol="settlementSymbol"
+      :height="symbolState.selectedHeight.value"
+      :assets="settlementAssets"
+      :map-options="mapOptions"
+      :footprint-editing="symbolState.footprintEditing.value"
+      :submitting="saving"
+      @update="updateSettlement"
+      @remove="removeSettlement"
+      @deselect="symbolState.select(null)"
+      @begin-footprint="symbolState.beginFootprint"
+      @finish-footprint="symbolState.finishFootprint"
+      @cancel-footprint="symbolState.cancelFootprint"
+      @clear-footprint="symbolState.clearFootprint"
+    />
 
     <MapNodeDialog
       v-model:open="nodeOpen"

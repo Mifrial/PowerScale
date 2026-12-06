@@ -1,3 +1,4 @@
+import type { MapGroundLine } from '@/modules/Roleplay/Map/Dto/MapGroundLine';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import {
@@ -291,6 +292,62 @@ export class MapSymbolPainter {
   /** Спрайт по адресу: общий кэш картинок для штампов и засева. */
   image(publicId: string | null, onLoad: () => void): HTMLImageElement | null {
     return this.imageOf(publicId, onLoad);
+  }
+
+  /**
+   * Подножие штампа в мире.
+   *
+   * Контур измеряется по альфе картинки и поворачивается вместе со штампом:
+   * так общий проход по глубине знает, где основание скалы, а не только где
+   * стоит её точка установки.
+   *
+   * @param symbol Штамп.
+   * @param onImageLoad Картинка догрузилась: слой пора пересобрать.
+   *
+   * @returns Линия подножия или null, если контур не измерен.
+   */
+  groundLine(symbol: MapSymbol, onImageLoad: () => void): MapGroundLine | null {
+    const image = this.imageOf(symbol.assetPublicId, onImageLoad);
+    if (image === null) return null;
+    const anchor = this.anchors.of(symbol.assetPublicId, image);
+    const ground = anchor.ground;
+    if (ground === undefined || ground.length < 2 || anchor.height <= 0) return null;
+
+    const height = mapSymbolSizeOf(symbol.assetMeta);
+    const width = height * (anchor.width > 0 ? anchor.width / anchor.height : 1);
+    const inset = (anchor.bottomInset / anchor.height) * height;
+    const points = ground.map((share, index) =>
+      symbolLocalToWorld(symbol, [(index / (ground.length - 1) - 0.5) * width, -height + inset + share * height]),
+    );
+    points.sort((left, right) => left[0] - right[0]);
+
+    return { anchorY: symbol.y, points };
+  }
+
+  /**
+   * Y подножия в мировом X.
+   *
+   * @param line Линия подножия.
+   * @param x Мировой X точки.
+   *
+   * @returns Y контура или null, если X вне подножия.
+   */
+  groundYAt(line: MapGroundLine, x: number): number | null {
+    const points = line.points;
+    if (points.length < 2) return null;
+    if (x < points[0][0] || x > points[points.length - 1][0]) return null;
+    let left = 0;
+    let right = points.length - 1;
+    while (right - left > 1) {
+      const middle = (left + right) >> 1;
+      if (points[middle][0] <= x) left = middle;
+      else right = middle;
+    }
+    const [x0, y0] = points[left];
+    const [x1, y1] = points[right];
+    if (x1 === x0) return Math.max(y0, y1);
+
+    return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
   }
 
   /** Сбрасывает кэш картинок и масок подсветки. */

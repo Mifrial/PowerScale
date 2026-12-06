@@ -21,6 +21,20 @@ export const MAP_SYMBOL_BRUSH = {
   spacingMax: 200,
 } as const;
 
+/**
+ * Кисти-наборы: каждый клик ставит случайный вариант выбранной группы.
+ *
+ * Группа шире вида: одиночные горы и горные массивы — один вид, но кистью они
+ * смешиваться не должны, поэтому ассет может задать `meta.brush` с названием
+ * своей группы.
+ */
+export const MAP_SYMBOL_BRUSH_GROUPS: { group: string; title: string }[] = [
+  { group: 'tree', title: 'Деревья' },
+  { group: 'rock', title: 'Камни' },
+  { group: 'mountain', title: 'Горы' },
+  { group: 'mountain-range', title: 'Горные массивы' },
+];
+
 /** Подписи зеркала для панели. */
 export const MAP_SYMBOL_MIRROR_OPTIONS: { value: MapSymbolMirror; title: string }[] = [
   { value: 'none', title: 'Нет' },
@@ -59,8 +73,13 @@ export const MAP_SYMBOL_SHADOW = {
   alpha: 0.26,
 } as const;
 
-/** Виды, у которых тень по умолчанию рисует движок. */
-const ENGINE_SHADOW_KINDS = new Set(['tree', 'rock', 'mountain']);
+/**
+ * Виды, у которых тень по умолчанию рисует движок.
+ *
+ * Горам эллипс не нужен: у них запечённое подножие и собственная опора, а
+ * контактная тень читается как случайное пятно под скалой.
+ */
+const ENGINE_SHADOW_KINDS = new Set(['tree', 'rock']);
 
 /** Мировая высота штампа при масштабе 100 %. */
 export function mapSymbolSizeOf(meta: MapSymbolMeta): number {
@@ -75,6 +94,13 @@ export function mapSymbolMirrorOf(mirror: MapSymbolMirror, meta: MapSymbolMeta):
   const assetMirror = meta.mirror;
 
   return assetMirror === 'x' || assetMirror === 'y' ? assetMirror : 'none';
+}
+
+/** Группа кисти: `meta.brush` важнее вида, если задана. */
+export function mapSymbolBrushOf(meta: MapSymbolMeta): string {
+  const brush = meta.brush;
+
+  return typeof brush === 'string' && brush !== '' ? brush : String(meta.kind ?? '');
 }
 
 /** Рисовать ли контактную тень: у поселений она уже запечена в спрайт. */
