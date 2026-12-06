@@ -243,6 +243,25 @@ final class GameConcomitantActions
     }
 
     /**
+     * Снимает одного попутчика актора.
+     *
+     * @param GameBattleRecord $battle Бой.
+     * @param string $kind Вид.
+     * @param int $id Актор.
+     * @param string $actionCode Карточка.
+     *
+     * @return void
+     */
+    public function cancel(GameBattleRecord $battle, string $kind, int $id, string $actionCode): void
+    {
+        $before = $battle->getActionProgress();
+        $progress = $this->rules->remove($before, $kind . ':' . $id, [$actionCode]);
+        if ($progress !== $before) {
+            $this->battles->replaceActionProgress($battle->getId(), $progress);
+        }
+    }
+
+    /**
      * Снимает попутчиков актора.
      *
      * @param GameBattleRecord $battle Бой.

@@ -1861,6 +1861,29 @@ export class GameApi implements IGameApi {
     return this.turnCommand('game.abortProcess', body, signal);
   }
 
+  async cancelConcomitant(
+    body: {
+      gameId: number;
+      idempotencyKey: string;
+      battleId: number;
+      expectedBattleVersion: number;
+      actor: { type: 'character' | 'npc'; id: number };
+      actionCode: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<{ battleId: number; version: number; cancelled: boolean }> {
+    const result = await this.requireData<{ battleId: number; version: number; cancelled: boolean }>(
+      'game.cancelConcomitant',
+      body,
+      signal,
+    );
+    if (typeof result.version === 'number') {
+      gamePhpBattleContext.rememberBattle(body.battleId, result.version);
+    }
+
+    return result;
+  }
+
   private async turnCommand(
     action: string,
     body: {

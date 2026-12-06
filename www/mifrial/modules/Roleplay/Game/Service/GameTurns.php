@@ -30,6 +30,7 @@ final class GameTurns
      * @param GameTurnProcessAbort $abortProcess Прерывание процесса.
      * @param GameActiveSpellSustain $sustain Поддержание заклинания.
      * @param GameActiveSpellDrop $drop Прекращение поддержания.
+     * @param GameTurnConcomitantCancel $concomitant Отмена сопутствующего действия.
      *
      * @return void
      */
@@ -42,6 +43,7 @@ final class GameTurns
         private readonly GameTurnProcessAbort $abortProcess,
         private readonly GameActiveSpellSustain $sustain,
         private readonly GameActiveSpellDrop $drop,
+        private readonly GameTurnConcomitantCancel $concomitant,
     ) {
     }
 
@@ -287,6 +289,46 @@ final class GameTurns
                 $actorUserId,
                 $editAll,
             ),
+        );
+    }
+
+    /**
+     * Отменяет живое сопутствующее действие участника.
+     *
+     * @param int $gameId Игра.
+     * @param int $actorUserId Актор.
+     * @param bool $editAll Право.
+     * @param bool $viewAll Просмотр.
+     * @param array<string, mixed> $body Тело.
+     *
+     * @return array<string, mixed> Итог.
+     *
+     * @throws GameInvalidException Если ключ, поля или актор битые.
+     * @throws GameNotFoundException Если игра или бой скрыты.
+     * @throws ActionException AUTH_DENIED.
+     * @throws GameBattleConflictException Если версия боя чужая.
+     */
+    public function cancelConcomitant(
+        int $gameId,
+        int $actorUserId,
+        bool $editAll,
+        bool $viewAll,
+        array $body,
+    ): array {
+        return $this->envelope->execute(
+            $gameId,
+            $actorUserId,
+            $viewAll,
+            $body,
+            'concomitant',
+            fn (GameRecord $game, int $sessionId): array => $this->concomitant->cancel(
+                $game,
+                $sessionId,
+                $actorUserId,
+                $editAll,
+                $body,
+            ),
+            false,
         );
     }
 

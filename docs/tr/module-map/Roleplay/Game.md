@@ -40,6 +40,7 @@
 - `Mifrial\Roleplay\Game\Action\ContinueGameAction`
 - `Mifrial\Roleplay\Game\Action\AbortGameAction`
 - `Mifrial\Roleplay\Game\Action\AbortProcessGameAction`
+- `Mifrial\Roleplay\Game\Action\CancelGameConcomitantAction`
 - `Mifrial\Roleplay\Game\Action\RunGameActionAction`
 - `Mifrial\Roleplay\Game\Action\CastGameSpellAction`
 - `Mifrial\Roleplay\Game\Action\SustainGameSpellAction`
@@ -228,6 +229,7 @@
 | `game.continueAction` | `ContinueGameAction` | да |
 | `game.abortAction` | `AbortGameAction` | да |
 | `game.abortProcess` | `AbortProcessGameAction` | да |
+| `game.cancelConcomitant` | `CancelGameConcomitantAction` | да |
 | `game.runAction` | `RunGameActionAction` | да |
 | `game.castSpell` | `CastGameSpellAction` | да |
 | `game.sustainSpell` | `SustainGameSpellAction` | да |
@@ -270,9 +272,6 @@
 
 | Документ | Тип | Состояние | Дата |
 |---|---|---|---|
-| [game-battleground-plan-04-turn-focus.md](../../game-battleground-plan-04-turn-focus.md) | план | `~ПЛАН~` | 2026-12-06 |
-| [game-battleground-plan-05-strike-distance.md](../../game-battleground-plan-05-strike-distance.md) | план | `~ПЛАН~` | 2026-12-06 |
-| [game-battleground-plan-06-strike-distance-across-boards.md](../../game-battleground-plan-06-strike-distance-across-boards.md) | план | `~ПЛАН~` | 2026-12-06 |
 | [game-battleground-plan-01-freeform.md](../../game-battleground-plan-01-freeform.md) | план | `~В РАБОТЕ~` | 2026-11-30 |
 | [game-battleground-plan-03-height-and-platforms.md](../../game-battleground-plan-03-height-and-platforms.md) | план | `~В РАБОТЕ~` | 2026-12-04 |
 | [game-plan-49-mass-npc-translate.md](../../game-plan-49-mass-npc-translate.md) | план | `~В РАБОТЕ~` | 2026-11-20 |
@@ -283,6 +282,12 @@
 | [game-plan-46-spell-cast.md](../../game-plan-46-spell-cast.md) | план | `~ЧАСТИЧНО~` | 2026-11-09 |
 | [game-plan-19.md](../../game-plan-19.md) | план | `~ОТМЕНЁН~` | — |
 | [game-battleground-plan-02-assisted-movement.md](../../game-battleground-plan-02-assisted-movement.md) | план | `~СДЕЛАНО~` | — |
+| [game-battleground-plan-04-turn-focus.md](../../game-battleground-plan-04-turn-focus.md) | план | `~СДЕЛАНО~` | 2026-12-06 |
+| [game-battleground-plan-05-strike-distance.md](../../game-battleground-plan-05-strike-distance.md) | план | `~СДЕЛАНО~` | 2026-12-06 |
+| [game-battleground-plan-06-strike-distance-across-boards.md](../../game-battleground-plan-06-strike-distance-across-boards.md) | план | `~СДЕЛАНО~` | 2026-12-06 |
+| [game-battleground-plan-07-reaction-window.md](../../game-battleground-plan-07-reaction-window.md) | план | `~СДЕЛАНО~` | 2026-12-06 |
+| [game-battleground-plan-08-strike-window-stability.md](../../game-battleground-plan-08-strike-window-stability.md) | план | `~СДЕЛАНО~` | 2026-12-06 |
+| [game-battleground-plan-09-awaiting-hints.md](../../game-battleground-plan-09-awaiting-hints.md) | план | `~СДЕЛАНО~` | 2026-12-06 |
 | [game-plan-02.md](../../game-plan-02.md) | план | `~СДЕЛАНО~` | 2026-10-04 |
 | [game-plan-03.md](../../game-plan-03.md) | план | `~СДЕЛАНО~` | 2026-10-04 |
 | [game-plan-04.md](../../game-plan-04.md) | план | `~СДЕЛАНО~` | 2026-10-04 |

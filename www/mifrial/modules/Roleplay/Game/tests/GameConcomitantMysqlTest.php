@@ -92,6 +92,73 @@ final class GameConcomitantMysqlTest extends TestCase
     }
 
     /**
+     * Ожидание в конце хода кредитует попутчиков и завершает Даргран.
+     *
+     * @return void
+     */
+    public function testEndTurnWaitCreditsAndCompletes(): void
+    {
+        $scene = $this->scene();
+        $this->setActor($this->ownerUserId, [GamePermissionKeys::CREATE]);
+        $declared = $this->action($scene, 'declare-wait', [
+            'actionRuleCode' => 'dragon-blood',
+            'stateParameters' => ['lineage' => ['codes' => ['lineage-strength']]],
+        ]);
+        self::assertTrue($declared['success'], json_encode($declared));
+        self::assertSame(0, $declared['data']['concomitant']['riders'][0]['progress'] ?? null);
+
+        $battle = $this->battleRow($scene['battleId']);
+        $ended = $this->dispatch('game.endTurn', [
+            'gameId' => $scene['gameId'],
+            'idempotencyKey' => 'wait-credit',
+            'battleId' => $scene['battleId'],
+            'expectedBattleVersion' => $battle['state_version'],
+            'expectedSheetVersion' => $this->characterFacade()->get($scene['hero'])->getActualVersion(),
+        ]);
+        self::assertTrue($ended['success'], json_encode($ended));
+
+        $states = $this->statesOf($scene['hero']);
+        $lineage = $this->stateRow($states, 'lineage');
+        self::assertNotNull($lineage, json_encode($states));
+        self::assertSame(['codes' => ['lineage-strength'], 'duration' => 2], $lineage['parameters'] ?? null);
+        self::assertSame([], $this->battleRow($scene['battleId'])['action_progress'] ?? []);
+    }
+
+    /**
+     * Отмена снимает попутчика и позволяет объявить его снова.
+     *
+     * @return void
+     */
+    public function testCancelRemovesRider(): void
+    {
+        $scene = $this->scene();
+        $this->setActor($this->ownerUserId, [GamePermissionKeys::CREATE]);
+        $declared = $this->action($scene, 'declare-cancel', [
+            'actionRuleCode' => 'dragon-blood',
+            'stateParameters' => ['lineage' => ['codes' => ['lineage-strength']]],
+        ]);
+        self::assertTrue($declared['success'], json_encode($declared));
+
+        $battle = $this->battleRow($scene['battleId']);
+        $cancelled = $this->dispatch('game.cancelConcomitant', [
+            'gameId' => $scene['gameId'],
+            'idempotencyKey' => 'cancel-rider',
+            'battleId' => $scene['battleId'],
+            'expectedBattleVersion' => $battle['state_version'],
+            'actor' => ['type' => 'character', 'id' => $scene['hero']],
+            'actionCode' => 'dragon-blood',
+        ]);
+        self::assertTrue($cancelled['success'], json_encode($cancelled));
+        self::assertSame([], $this->battleRow($scene['battleId'])['action_progress'] ?? []);
+
+        $again = $this->action($scene, 'declare-again', [
+            'actionRuleCode' => 'dragon-blood',
+            'stateParameters' => ['lineage' => ['codes' => ['lineage-strength']]],
+        ]);
+        self::assertTrue($again['success'], json_encode($again));
+    }
+
+    /**
      * Без выбранного кода объявление отвергается.
      *
      * @return void
@@ -225,6 +292,13 @@ final class GameConcomitantMysqlTest extends TestCase
             'participants' => [['type' => 'character', 'id' => $hero]],
         ]);
         self::assertTrue($battle['success'], json_encode($battle));
+        $rolled = $this->dispatch('game.rollInitiative', [
+            'gameId' => $gameId,
+            'battleId' => $battle['data']['battleId'],
+            'idempotencyKey' => 'roll-' . $hero,
+            'expectedVersion' => 1,
+        ]);
+        self::assertTrue($rolled['success'], json_encode($rolled));
 
         return ['gameId' => $gameId, 'battleId' => $battle['data']['battleId'], 'hero' => $hero];
     }
@@ -336,6 +410,20 @@ final class GameConcomitantMysqlTest extends TestCase
                 'mechanic_id' => $rollId,
                 'mechanic_payload' => ['type' => 'roll', 'data' => ['diceCount' => 1, 'dieFaces' => 1]],
             ]], 'needs_work')),
+            RuleCommitEntry::put('initiative', new RuleVersionBody('check', 'Initiative', '', [
+                'allow_characteristic_override' => false,
+                'allowed_modes' => 'both',
+                'ordinary_root' => true,
+                'concentration_token' => false,
+                'willpower' => false,
+                'unstable_check' => false,
+                'hit_check' => false,
+                'initiative' => true,
+                'difficulty_input' => ['kind' => 'none', 'state_code' => ''],
+            ], [], [[
+                'mechanic_id' => $rollId,
+                'mechanic_payload' => ['type' => 'roll', 'data' => ['diceCount' => 1, 'dieFaces' => 1]],
+            ]], 'needs_work')),
             RuleCommitEntry::put('lineage', new RuleVersionBody('state', 'Даргран Блют', '', [
                 'value_type' => 'flag',
                 'aggregation' => 'max',
@@ -361,6 +449,16 @@ final class GameConcomitantMysqlTest extends TestCase
             RuleCommitEntry::put('swing-one', new RuleVersionBody('ability', 'Swing one', '', [
                 'type' => 'action',
                 'action_components' => [['type' => 'resource', 'resource_code' => 'action-points', 'amount' => 1]],
+            ], [], [], 'needs_work')),
+            RuleCommitEntry::put('wait', new RuleVersionBody('ability', 'Ожидание', '', [
+                'type' => 'action',
+                'combat_action' => 'wait',
+                'zones' => ['or' => ['kind' => 'automatic']],
+                'action_components' => [[
+                    'type' => 'resource',
+                    'resource_code' => 'action-points',
+                    'amount' => 4,
+                ]],
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('blood-turn', new RuleVersionBody('ability', 'Даргран ход', '', [
                 'type' => 'action',

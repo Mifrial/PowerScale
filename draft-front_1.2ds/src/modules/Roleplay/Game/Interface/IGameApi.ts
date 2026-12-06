@@ -500,4 +500,15 @@ export interface IGameApi {
     },
     signal?: AbortSignal,
   ): Promise<GamePhpTurnResult>;
+  cancelConcomitant(
+    body: {
+      gameId: number;
+      idempotencyKey: string;
+      battleId: number;
+      expectedBattleVersion: number;
+      actor: { type: 'character' | 'npc'; id: number };
+      actionCode: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<{ battleId: number; version: number; cancelled: boolean }>;
 }

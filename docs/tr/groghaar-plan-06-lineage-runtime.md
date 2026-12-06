@@ -167,6 +167,7 @@
 
 ### 4.6 Конец хода и снятие
 
+- `GameTurnEnd` сначала исполняет Ожидание, затем тики листа и только после этого кредитует попутчиков на фактически списанные Ожиданием ОД; без этого прогресс не рос при передаче хода. Кредит идёт до `recheck`, а бой перечитывается, чтобы `recheck` не записал старую карту прогресса.
 - `GameTurnEnd` после смены хода вызывает `recheck` — «живой лимит» мог измениться (новый ход, эффекты, урон).
 - `GameCharacterRelease` — `release` для выходящего.
 - `GameBattleMutator::removeMember`/`setRoster` — `release` для исключённых.
@@ -214,3 +215,4 @@
 | 2026-12-03 | PHP-модель: `AbilityBase.concomitant`, `ApplyStateEffect.parameter_map`/`choices`, `StateAbsentRequirement`, факты `RequirementStates`, манифест спеки. Рантайм: `GameConcomitant` + `GameConcomitantActions`, поле боя `action_progress`, объявление без списания, кредит в действии/ударе/касте/реакции, завершение с параметрами, `recheck` в конце хода, снятие при выходе и смене состава. Миграция 107 (от 106) — dry-run чистый. Тесты: `GameConcomitantTest`, `GameConcomitantMysqlTest` (объявление, кредит ударом, `lineage`/откат, повторный отказ), `RuleSpecTest`, `AbilityRequirementCheckTest`; `composer stan` и unit 1699 — OK. |
 | 2026-12-03 | Кредит добавлен в доплату действия (`GameActionDebtStep`), доплату на конце хода (`GameTurnContinue`) и прикрытие (`GameStrikeSingleCoverPhase`). Итог действия отдаёт `concomitant: {declared, riders}`. Выбор кодов обязателен: пропуск `choices`-параметра — отказ. `php bin/setup.php` добавил колонку `action_progress`. |
 | 2026-12-03 | G4b: `game.getBattleSheets` отдаёт `concomitant` (готовая проекция, `required` по живому лимиту), сырой `actionProgress` убран из `game.detail`. Потолок `x` в объявлении теперь берётся из разрешённых параметров (автоматическая ссылка вида → дефолт спеки), а не только из дефолта. |
+| 2026-12-06 | Ожидание конца хода тоже кредитует попутчиков: `GameTurnEnd` после тиков листа передаёт фактически списанные ОД в `GameConcomitantActions::credit` и перечитывает бой перед `recheck`. Ручная проверка показала, что при передаче хода прогресс оставался нулевым. Добавлена отмена одного попутчика (`game.cancelConcomitant`) с проверкой владельца/ГМа. |

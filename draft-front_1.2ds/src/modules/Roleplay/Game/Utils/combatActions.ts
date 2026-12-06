@@ -25,6 +25,8 @@ export interface CombatActionOption {
   name: string;
   odCost: number;
   isVariableCost?: boolean;
+  /** Сопутствующее действие: цена карточки — цель, а не платёж. */
+  isConcomitant?: boolean;
   effects?: ActionEffect[];
   isAttack?: boolean;
   isReaction?: boolean;

@@ -204,4 +204,24 @@ describe('ActionLaunchCatalogService', () => {
 
     expect(options.map((action) => action.code)).toEqual(['rest']);
   });
+
+  it('помечает сопутствующее действие, чтобы показать цену как цель', () => {
+    const base = actionRule('dragon-blood', []);
+    const rule = {
+      ...base,
+      spec: {
+        ...base.spec,
+        concomitant: true,
+        action_components: [{ type: 'resource', resource_code: 'action-points', amount: 2 }],
+      },
+    } as unknown as Rule;
+    const [option] = actionLaunchCatalogService.listOptions({
+      rules: [rule],
+      currentSpeed: stopped,
+      actorVersion: null,
+      woundOverlay: null,
+    });
+
+    expect(option?.isConcomitant).toBe(true);
+  });
 });

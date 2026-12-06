@@ -42,7 +42,7 @@ describe('ConcomitantRiderViewService (G4b)', () => {
       mockLineageImport,
     );
 
-    expect(rows.map((row) => row.progressLabel)).toEqual(['2 / 2', '1 / 3', 'набрано 2']);
+    expect(rows.map((row) => row.progressLabel)).toEqual(['2 / 2 ОД', '1 / 3 ОД', 'набрано 2 ОД']);
   });
 
   it('берёт имя карточки из правил ревизии и оставляет код при отсутствии правила', () => {

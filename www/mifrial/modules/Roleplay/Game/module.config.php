@@ -19,6 +19,7 @@ use Mifrial\Roleplay\Game\Action\ApplyGameEconomyAction;
 use Mifrial\Roleplay\Game\Action\ApproveGameCharacterAction;
 use Mifrial\Roleplay\Game\Action\AttachBestiaryPackAction;
 use Mifrial\Roleplay\Game\Action\CancelGameCheckAction;
+use Mifrial\Roleplay\Game\Action\CancelGameConcomitantAction;
 use Mifrial\Roleplay\Game\Action\CastGameSpellAction;
 use Mifrial\Roleplay\Game\Action\CheckBestiaryPackCompatibilityAction;
 use Mifrial\Roleplay\Game\Action\ContinueGameAction;
@@ -237,6 +238,11 @@ return [
         },
         AbortProcessGameAction::class => static function (IServiceLocator $serviceLocator): AbortProcessGameAction {
             return new AbortProcessGameAction((new GameStrikeHttpFactory())->createTurnHttp($serviceLocator));
+        },
+        CancelGameConcomitantAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): CancelGameConcomitantAction {
+            return new CancelGameConcomitantAction((new GameStrikeHttpFactory())->createTurnHttp($serviceLocator));
         },
         RunGameActionAction::class => static function (IServiceLocator $serviceLocator): RunGameActionAction {
             return new RunGameActionAction((new GameStrikeHttpFactory())->createRunActionHttp($serviceLocator));
@@ -1052,6 +1058,10 @@ return [
         ],
         'game.abortProcess' => [
             'handler' => AbortProcessGameAction::class,
+            'csrf' => true,
+        ],
+        'game.cancelConcomitant' => [
+            'handler' => CancelGameConcomitantAction::class,
             'csrf' => true,
         ],
         'game.runAction' => [

@@ -24,6 +24,7 @@ import {
   CharacterCombatSheet,
   magicSourcePowerService,
   stateParametersService,
+  RuleLink,
 } from '@/modules/Roleplay/Character/init';
 import type { ItemStorageValue } from '@/modules/Roleplay/Character/Dto/ItemStorageValue';
 import { ROLL_ATTACHMENT_TYPE } from '@/modules/Roleplay/Game/Constant/Roll/ROLL_ATTACHMENT_TYPE';
@@ -67,6 +68,7 @@ import type { InventoryItemOverview } from '@/modules/Roleplay/Character/Dto/Ove
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GamePhpBattleMark } from '@/modules/Roleplay/Game/Dto/GamePhpBattleMark';
 import type { ConcomitantRider } from '@/modules/Roleplay/Game/Dto/ConcomitantRider';
+import type { ConcomitantRiderRow } from '@/modules/Roleplay/Game/Dto/ConcomitantRiderRow';
 import { concomitantRiderViewService } from '@/modules/Roleplay/Game/Service/Instance/concomitantRiderViewService';
 import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
 import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
@@ -841,6 +843,28 @@ function launchHit(attack: AttackOverview): void {
 function notifyMutation(): void {
   viewEpoch.value += 1;
   emit('overlay-changed');
+}
+
+/** Отменяет живое сопутствующее действие участника. */
+async function cancelConcomitant(row: ConcomitantRiderRow): Promise<void> {
+  const key = props.entityKey;
+  if (!key || !model.value?.canEdit) return;
+  error.value = null;
+  try {
+    const battleId = gamePhpBattleContext.battleId;
+    if (battleId === null) throw new Error('Бой ещё не известен');
+    await getGameApi().cancelConcomitant({
+      gameId: props.gameId,
+      idempotencyKey: createRandomId(),
+      battleId,
+      expectedBattleVersion: gamePhpBattleContext.battleVersion,
+      actor: gamePhpCommandService.participantOf(key),
+      actionCode: row.actionCode,
+    });
+    emit('overlay-changed');
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : 'Не удалось отменить сопутствующее действие';
+  }
 }
 
 function characteristicLabel(characteristic: CharacteristicOverview): string {
@@ -1637,17 +1661,35 @@ function onSheetToggleEquipped(itemId: number): void {
                 Сопутствующие действия
               </button>
               <div v-show="isSectionOpen('concomitant')" class="combat-card-concomitants">
-                <div v-for="row in concomitantRows" :key="row.actionCode" class="combat-card-concomitant">
-                  <div class="combat-card-row">
-                    <span class="combat-card-row__label">{{ row.actionName }}</span>
-                    <span class="combat-card-row__value">{{ row.progressLabel }}</span>
+                <v-sheet
+                  v-for="row in concomitantRows"
+                  :key="row.actionCode"
+                  class="combat-card-concomitant pa-2 rounded border"
+                >
+                  <div class="d-flex align-center ga-2">
+                    <RuleLink
+                      :rule-code="row.actionCode"
+                      class="text-body-2 font-weight-medium combat-card-concomitant__name"
+                    >
+                      {{ row.actionName }}
+                    </RuleLink>
+                    <span class="text-body-2 text-medium-emphasis flex-shrink-0">{{ row.progressLabel }}</span>
+                    <v-spacer />
+                    <v-btn
+                      v-if="model?.canEdit"
+                      icon="mdi-close"
+                      size="x-small"
+                      variant="text"
+                      aria-label="Отменить сопутствующее действие"
+                      @click="cancelConcomitant(row)"
+                    />
                   </div>
-                  <div v-if="row.codes.length > 0" class="d-flex flex-wrap ga-1">
+                  <div v-if="row.codes.length > 0" class="d-flex flex-wrap ga-1 mt-1">
                     <v-chip v-for="entry in row.codes" :key="entry.code" size="x-small" variant="tonal" label>
                       {{ entry.label }}
                     </v-chip>
                   </div>
-                </div>
+                </v-sheet>
               </div>
             </section>
 
@@ -1894,6 +1936,12 @@ function onSheetToggleEquipped(itemId: number): void {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+.combat-card-concomitant__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .combat-card-state__entries {
   display: flex;

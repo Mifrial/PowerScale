@@ -270,6 +270,8 @@ function isActionItemDisabled(item: CombatActionOption): boolean {
     return true;
   const allowed = lastStrikeService.followUpTargetKeys(findRuleByRef(props.rules, item.code), actorSnapshot.value);
   if (allowed !== null && allowed.length === 0) return true;
+  // Объявление сопутствующего действия бесплатно: его цена — цель по ОД, не платёж.
+  if (item.isConcomitant) return false;
   if (item.isVariableCost) return false;
   if (item.odCost <= actionPoints.value) return false;
 
@@ -1285,7 +1287,9 @@ watch(
                 :title="
                   item.raw.isProcess
                     ? `${item.raw.name} · процесс`
-                    : `${item.raw.name} · ${item.raw.isVariableCost ? 'выберите ОД' : `${item.raw.odCost} ОД`}`
+                    : item.raw.isConcomitant
+                      ? `${item.raw.name} · цель ${item.raw.odCost} ОД`
+                      : `${item.raw.name} · ${item.raw.isVariableCost ? 'выберите ОД' : `${item.raw.odCost} ОД`}`
                 "
               />
             </template>

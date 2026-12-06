@@ -77,6 +77,22 @@ final class GameTurnEnd
             $current,
             $battle->getConcentrationCycle(),
         );
+        if ($performed['performed'] === true && $performed['spent'] > 0) {
+            $credited = $this->concomitant->credit(
+                $game,
+                $battle,
+                $current['type'],
+                $current['id'],
+                $performed['spent'],
+                $ticked['sheetVersion'],
+            );
+            $ticked['sheetVersion'] = $credited['sheetVersion'];
+            $refreshed = $this->battles->find($battle->getId());
+            if ($refreshed !== null) {
+                $battle = $refreshed;
+            }
+        }
+
         $recheck = $this->concomitant->recheck($game, $battle);
         $thread = GameCombatThread::buildTurn($battle->getId(), $battle->getRound(), $battle->getActiveIndex());
         $this->activeEffects->tick($game, $battle, $current, $actorUserId, $thread);

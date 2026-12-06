@@ -2102,6 +2102,7 @@
                 "Mifrial\\Roleplay\\Game\\Action\\ContinueGameAction",
                 "Mifrial\\Roleplay\\Game\\Action\\AbortGameAction",
                 "Mifrial\\Roleplay\\Game\\Action\\AbortProcessGameAction",
+                "Mifrial\\Roleplay\\Game\\Action\\CancelGameConcomitantAction",
                 "Mifrial\\Roleplay\\Game\\Action\\RunGameActionAction",
                 "Mifrial\\Roleplay\\Game\\Action\\CastGameSpellAction",
                 "Mifrial\\Roleplay\\Game\\Action\\SustainGameSpellAction",
@@ -2656,6 +2657,11 @@
                     "csrf": true
                 },
                 {
+                    "action": "game.cancelConcomitant",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\CancelGameConcomitantAction",
+                    "csrf": true
+                },
+                {
                     "action": "game.runAction",
                     "handler": "Mifrial\\Roleplay\\Game\\Action\\RunGameActionAction",
                     "csrf": true
@@ -2804,30 +2810,6 @@
             ],
             "plans": [
                 {
-                    "path": "docs/tr/game-battleground-plan-04-turn-focus.md",
-                    "title": "План: автофокус текущего участника при входе и перезагрузке",
-                    "kind": "plan",
-                    "state": "ПЛАН",
-                    "date": "2026-12-06",
-                    "hasStatus": true
-                },
-                {
-                    "path": "docs/tr/game-battleground-plan-05-strike-distance.md",
-                    "title": "План: дистанция удара по сцене",
-                    "kind": "plan",
-                    "state": "ПЛАН",
-                    "date": "2026-12-06",
-                    "hasStatus": true
-                },
-                {
-                    "path": "docs/tr/game-battleground-plan-06-strike-distance-across-boards.md",
-                    "title": "План: дистанция удара между полями и этажами — обязательный срез",
-                    "kind": "plan",
-                    "state": "ПЛАН",
-                    "date": "2026-12-06",
-                    "hasStatus": true
-                },
-                {
                     "path": "docs/tr/game-battleground-plan-01-freeform.md",
                     "title": "План: `freeform`-срез battleground",
                     "kind": "plan",
@@ -2905,6 +2887,54 @@
                     "kind": "plan",
                     "state": "СДЕЛАНО",
                     "date": null,
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-battleground-plan-04-turn-focus.md",
+                    "title": "План: автофокус текущего участника при входе и перезагрузке",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-06",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-battleground-plan-05-strike-distance.md",
+                    "title": "План: дистанция удара по сцене",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-06",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-battleground-plan-06-strike-distance-across-boards.md",
+                    "title": "План: дистанция удара между полями и этажами — обязательный срез",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-06",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-battleground-plan-07-reaction-window.md",
+                    "title": "План: окно защиты на реакции — сбой сервера и потеря окна",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-06",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-battleground-plan-08-strike-window-stability.md",
+                    "title": "План: окно удара мигает и закрывается от раннего клика",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-06",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-battleground-plan-09-awaiting-hints.md",
+                    "title": "План: плашки манёвров и ожидания в боевой панели",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-06",
                     "hasStatus": true
                 },
                 {
@@ -3614,7 +3644,7 @@
                     "title": "Карты: связанные карты и окрестности Аустана",
                     "kind": "plan",
                     "state": "В РАБОТЕ",
-                    "date": "2026-12-04",
+                    "date": "2026-12-06",
                     "hasStatus": true
                 },
                 {
@@ -4698,7 +4728,7 @@
                     "path": "docs/tr/scene-plan-11-play-performance.md",
                     "title": "План: разбор и решение нагрузки браузера в режиме `play`",
                     "kind": "plan",
-                    "state": "ПЛАН",
+                    "state": "В РАБОТЕ",
                     "date": "2026-12-06",
                     "hasStatus": true
                 },

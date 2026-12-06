@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Core\Kernel\Exception\ActionException;
 use Mifrial\Core\User\Interface\Service\IUserAccess;
+use Mifrial\Roleplay\Game\Dto\Action\CancelGameConcomitantInput;
 use Mifrial\Roleplay\Game\Dto\Action\GameTurnInput;
 
 /**
@@ -81,6 +82,28 @@ final class GameTurnHttp
     public function abortProcess(GameTurnInput $input): array
     {
         return $this->call($input, 'abort_process');
+    }
+
+    /**
+     * Отменяет живое сопутствующее действие участника.
+     *
+     * @param CancelGameConcomitantInput $input Вход.
+     *
+     * @return array<string, mixed> Итог.
+     *
+     * @throws ActionException AUTH_REQUIRED.
+     */
+    public function cancelConcomitant(CancelGameConcomitantInput $input): array
+    {
+        $actor = $this->userAccess->requireActor();
+
+        return $this->turns->cancelConcomitant(
+            $input->gameId,
+            $actor->getUserId(),
+            $actor->hasKey(GamePermissionKeys::EDIT_ALL),
+            $actor->hasKey(GamePermissionKeys::VIEW_ALL),
+            $input->body(),
+        );
     }
 
     /**

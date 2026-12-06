@@ -232,4 +232,5 @@ export const mockGameApi: IGameApi = {
   abortProcess: async () => {
     throw new Error('abortProcess is a PHP command');
   },
+  cancelConcomitant: async ({ battleId }) => ({ battleId, version: 1, cancelled: true }),
 };

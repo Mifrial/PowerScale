@@ -55,6 +55,7 @@ export class ActionLaunchCatalogService {
         name: rule.name,
         odCost,
         isVariableCost: spec ? actionUsesChosenCost(spec.action_components) : false,
+        isConcomitant: spec?.concomitant === true,
         effects: spec ? actionEffectService.effectsOf(rule) : [],
         isAttack: false,
         isReaction: Boolean(spec?.reaction),

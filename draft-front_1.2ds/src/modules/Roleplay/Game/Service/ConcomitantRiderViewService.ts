@@ -27,11 +27,11 @@ export class ConcomitantRiderViewService {
     });
   }
 
-  /** Счётчик прогресса; `required = 0` — цель неизвестна, показываем только набранное. */
+  /** Счётчик прогресса в ОД; `required = 0` — цель неизвестна, показываем только набранное. */
   private progressLabel(rider: ConcomitantRider): string {
-    if (rider.required <= 0) return `набрано ${rider.progress}`;
+    if (rider.required <= 0) return `набрано ${rider.progress} ОД`;
 
-    return `${rider.progress} / ${rider.required}`;
+    return `${rider.progress} / ${rider.required} ОД`;
   }
 
   /** Подпись кода: эффекты или тики состояния, в каталоге которого он лежит; иначе сам код. */

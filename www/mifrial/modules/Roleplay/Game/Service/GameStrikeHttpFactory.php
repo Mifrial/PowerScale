@@ -493,6 +493,7 @@ final class GameStrikeHttpFactory
             $this->turnProcessAbort($rules, $write, $gateway, $access, $battles),
             $active->sustain,
             $active->drop,
+            new GameTurnConcomitantCancel($access, $battles, $write->concomitant($rules)),
         );
     }
 
