@@ -20,9 +20,12 @@ export class GameScenePlayRosterService {
 
   /** Пара состава для записи: у персонажа — Character id, у НПС — NPC id. */
   entryOfPiece(piece: GamePiece): GameSceneRosterEntry | null {
-    if (piece.rosterId == null) return null;
-    if (piece.pieceKind === 'character') return { kind: 'character', id: piece.rosterId };
-    if (piece.pieceKind === 'npc') return { kind: 'npc', id: piece.rosterId };
+    // У НПС actorId и есть id в составе; rosterId приходит только с отдельным
+    // запросом состава, поэтому без него фигура не должна выпадать из пары.
+    const id = piece.rosterId ?? (piece.pieceKind === 'npc' ? piece.actorId : null);
+    if (id === null) return null;
+    if (piece.pieceKind === 'character') return { kind: 'character', id };
+    if (piece.pieceKind === 'npc') return { kind: 'npc', id };
 
     return null;
   }

@@ -194,7 +194,7 @@ function setCanvas(value: unknown): void {
             :board="play.activeBoard"
             :actors="play.actors"
             :draggable-piece-ids="play.draggablePieceIds"
-            :route="play.moveRoute"
+            :route="play.routeLine"
             :waypoints="play.waypoints"
             :facing-handle="play.facingHandle"
             :scene-style="play.sceneStyle"

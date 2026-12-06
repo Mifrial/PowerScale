@@ -51,11 +51,14 @@ describe('GameScenePlayRosterService', () => {
     expect(keys).toEqual(['character:100']);
   });
 
+  it('для НПС без rosterId берёт id из actorId', () => {
+    const entry = service.entryOfPiece(piece({ pieceKind: 'npc', actorKind: 'npc', actorId: 20, rosterId: null }));
+
+    expect(entry).toEqual({ kind: 'npc', id: 20 });
+  });
+
   it('в идущую шкалу добавляет только тех, кого в ней нет', () => {
-    const missing = service.missingInScale(
-      ['character:100', 'npc:20', 'character:300'],
-      ['character:100', 'npc:20'],
-    );
+    const missing = service.missingInScale(['character:100', 'npc:20', 'character:300'], ['character:100', 'npc:20']);
 
     expect(missing).toEqual(['character:300']);
   });

@@ -74,6 +74,8 @@ export function useGameScenePlay(
   const geometry = computed(() => store.geometry);
   const state = computed(() => store.state);
   const pieces = computed(() => Object.values(store.pieces));
+  /** Состав отдельно от фигур: только у него есть Character id для пары боя. */
+  const rosterPieces = computed(() => new Map(store.roster.map((piece) => [piece.id, piece])));
   const loading = computed(() => store.loading);
   const loadError = computed(() => store.error);
   /**
@@ -161,7 +163,7 @@ export function useGameScenePlay(
       .slice()
       .sort((left, right) => left.id - right.id),
   );
-  const rosterEntries = computed(() => rosterService.rosterEntries(pieces.value));
+  const rosterEntries = computed(() => rosterService.rosterEntries(store.roster));
   const activeBoard = computed(() => geometry.value?.boards.find((board) => board.id === activeBoardId.value) ?? null);
   const activeBoardName = computed(() => activeBoard.value?.name ?? 'не выбрано');
   const roofElements = computed(() => modelService.roofElements(geometry.value, activeBoardId.value));
@@ -169,11 +171,23 @@ export function useGameScenePlay(
   const isAssisted = computed(() => geometry.value?.battlegroundPolicy === 'assisted');
   /** Проверяемая сцена в игре: ручной перенос запрещён, ход считает сервер. */
   const isAssistedActive = computed(() => isAssisted.value && state.value?.status === 'active');
+  /**
+   * Ключ боя фигуры по составу сцены.
+   *
+   * В `pieces` у персонажа нет Character id: он приходит только в отдельном
+   * составе. НПС адресуется своим actorId и без состава.
+   */
+  function combatKeyOf(piece: GamePiece): CombatEntityKey | null {
+    const source = piece.rosterId == null ? (rosterPieces.value.get(piece.id) ?? piece) : piece;
+
+    return rosterService.combatKeys([source])[0] ?? null;
+  }
+
   /** Выбранная фигура в терминах боя: по нему открываются действия. */
   const selectedCombatKey = computed<CombatEntityKey | null>(() => {
     const piece = selectedPiece.value;
 
-    return piece === null ? null : (rosterService.combatKeys([piece])[0] ?? null);
+    return piece === null ? null : combatKeyOf(piece);
   });
   /**
    * Расстояние до поставленного силуэта: только во время игры.
@@ -275,9 +289,9 @@ export function useGameScenePlay(
     if (statuses == null) return captions;
 
     for (const piece of pieces.value) {
-      const entry = rosterService.entryOfPiece(piece);
-      if (entry === null) continue;
-      const status = statuses[`${entry.kind}:${entry.id}`];
+      const key = combatKeyOf(piece);
+      if (key === null) continue;
+      const status = statuses[key];
       if (status === undefined) continue;
       if (status.unconscious) {
         captions.set(piece.id, { text: 'Без сознания', alert: true });
@@ -333,6 +347,18 @@ export function useGameScenePlay(
     stateService.phaseWarnings(geometry.value?.elements ?? [], pieces.value, characterNames.value),
   );
   const routeDistance = computed(() => routeService.distance(moveRoute.value, geometry.value?.resolution ?? 64));
+  /**
+   * Линия маршрута на карте.
+   *
+   * В проверяемой сцене план — единственное доказательство, что маршрут вообще
+   * проходим: без него остаётся линия в никуда без шагов и без возможности
+   * дойти. В freeform маршрут информационный и остаётся даже без плана.
+   */
+  const routeLine = computed<SceneNavRoute | null>(() => {
+    if (isAssistedActive.value && movementPlan.value?.plan == null) return null;
+
+    return moveRoute.value;
+  });
   const waypoints = computed(() =>
     modelService.waypoints(movementPlan.value?.plan ?? null, geometry.value?.resolution ?? 64),
   );
@@ -802,7 +828,7 @@ export function useGameScenePlay(
    */
   function focusTurn(key: CombatEntityKey | null): boolean {
     if (key === null) return false;
-    const piece = pieces.value.find((item) => rosterService.combatKeys([item])[0] === key);
+    const piece = pieces.value.find((item) => combatKeyOf(item) === key);
     if (piece === undefined || !piece.isPlaced || piece.boardId === null) return false;
     // Скрытую от игроков фигуру камера не выдаёт.
     if (!canEdit.value && piece.isHidden) return false;
@@ -854,7 +880,7 @@ export function useGameScenePlay(
 
     return {
       pieceId: piece.id,
-      key: rosterService.combatKeys([piece])[0] ?? null,
+      key: combatKeyOf(piece),
       name: rosterService.nameOf(piece, characterNames.value),
       canSelect: piece.canMove && piece.id !== selectedPieceId.value,
       clientX: screen.clientX,
@@ -998,7 +1024,7 @@ export function useGameScenePlay(
   function capabilitiesOf(piece: GamePiece): SceneMovementCapability[] {
     const bridge = props.movementBridge;
     if (!isAssistedActive.value || bridge == null) return [];
-    const key = rosterService.combatKeys([piece])[0] ?? null;
+    const key = combatKeyOf(piece);
     if (key === null || bridge.actorKey !== key) return [];
 
     return gameSceneMovementCatalogService.collect({
@@ -1734,6 +1760,7 @@ export function useGameScenePlay(
     phaseActions,
     phaseWarnings,
     moveRoute,
+    routeLine,
     movementPlan,
     movementPlanSummary,
     movementPlanFailure,

@@ -29,6 +29,7 @@ import type { GameSceneActorSummary } from '@/modules/Roleplay/Game/Dto/Scene/Ga
 import type { GameSceneBattleRosterBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneBattleRosterBridge';
 import type { GameSceneMovementBridge } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneMovementBridge';
 import type { GameScenePieceStatus } from '@/modules/Roleplay/Game/Dto/Scene/GameScenePieceStatus';
+import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { GameSceneFolder } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFolder';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
 import type { GameBattlegroundPolicy } from '@/modules/Roleplay/Game/Dto/Scene/GameBattlegroundPolicy';
@@ -267,7 +268,18 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
   const scenePieceStatuses = computed<Record<string, GameScenePieceStatus>>(() => {
     const statuses: Record<string, GameScenePieceStatus> = {};
     const model = combat.model;
+    // Основной источник — листы боя; полная проекция участника страхует,
+    // когда боевой лист ещё не перечитан, но шкала уже знает ОД и состояния.
+    const versions = new Map<string, CharacterVersion>();
+    for (const [key, projection] of Object.entries(model.runtimeByKey)) {
+      if (projection.projectionLevel === 'full' && projection.version !== null) {
+        versions.set(key, projection.version);
+      }
+    }
     for (const [key, version] of Object.entries(model.liveSheetByKey)) {
+      versions.set(key, version);
+    }
+    for (const [key, version] of versions) {
       const points = combatCardModelService.combatActionPoints(version, model.revisionRules);
       const unconscious = version.states.some(
         (state) => state.stateRuleCode === UNCONSCIOUS_STATE_CODE && (state.value === undefined || state.value > 0),
