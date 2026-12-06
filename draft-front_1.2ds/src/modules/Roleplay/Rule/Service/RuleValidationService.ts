@@ -3261,6 +3261,14 @@ export class RuleValidationService {
         checkNumber(grant.x, 'x', 1);
         checkNumber(grant.n, 'n', 1);
         checkNumber(grant.t, 't', 0);
+        checkNumber(grant.x_add, 'x_add', 0);
+        checkNumber(grant.n_factor, 'n_factor', 1);
+        if (grant.x !== undefined && grant.x_add !== undefined) {
+          push('lineage_modify: x и x_add взаимоисключают друг друга');
+        }
+        if (grant.n !== undefined && grant.n_factor !== undefined) {
+          push('lineage_modify: n и n_factor взаимоисключают друг друга');
+        }
         if (grant.codes !== undefined) checkCodes(grant.codes, 'lineage_modify');
       }
     }

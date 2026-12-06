@@ -445,6 +445,9 @@ describe('mockRaceImport (S6)', () => {
       'hidden-claws',
       'natural-tail',
       'perfect-attention',
+      'full-blood',
+      'strong-blood',
+      'blood-recovery',
     ]);
     expect(purchases('groghaar')).toEqual([
       'fire-breath',

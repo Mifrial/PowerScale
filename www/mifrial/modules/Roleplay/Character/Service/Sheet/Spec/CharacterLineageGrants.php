@@ -20,6 +20,7 @@ final class CharacterLineageGrants
      * Коды доступа объединяются; коды правки добавляются к ним. Без гранта
      * доступа `codes` равен null — доступен весь каталог. Значения `x/n/t`
      * заданных правок заменяют предыдущие: побеждает последняя непустая.
+     * Относительные `x_add` суммируются, `n_factor` перемножаются.
      *
      * @param array<int, CharacterDonorGrant> $grants Гранты способностей.
      *
@@ -32,6 +33,8 @@ final class CharacterLineageGrants
         $x = null;
         $n = null;
         $t = null;
+        $xAdd = null;
+        $nFactor = null;
         foreach ($grants as $donorGrant) {
             $grant = $donorGrant->getGrant();
             if ($grant instanceof LineageAccessGrant) {
@@ -46,6 +49,12 @@ final class CharacterLineageGrants
             $x = $grant->getX() ?? $x;
             $n = $grant->getN() ?? $n;
             $t = $grant->getT() ?? $t;
+            if ($grant->getXAdd() !== null) {
+                $xAdd = ($xAdd ?? 0) + $grant->getXAdd();
+            }
+            if ($grant->getNFactor() !== null) {
+                $nFactor = ($nFactor ?? 1) * $grant->getNFactor();
+            }
             $modifyCodes = $this->merge($modifyCodes, $grant->getCodes());
         }
 
@@ -53,11 +62,11 @@ final class CharacterLineageGrants
             $codes = $this->merge($codes, $modifyCodes);
         }
 
-        return new CharacterLineageAccess($codes, $x, $n, $t);
+        return new CharacterLineageAccess($codes, $x, $n, $t, $xAdd, $nFactor);
     }
 
     /**
-     * Накладывает правки `x/n/t` на параметры способности.
+     * Накладывает правки `x/n/t`, затем относительные `x_add`/`n_factor`.
      *
      * @param array<string, int> $parameters Параметры из ссылки расы и дефолтов.
      * @param CharacterLineageAccess $access Доступ и правки.
@@ -71,6 +80,16 @@ final class CharacterLineageGrants
             if ($value !== null) {
                 $parameters[$code] = $value;
             }
+        }
+
+        $xAdd = $access->getXAdd();
+        if ($xAdd !== null) {
+            $parameters['x'] = ($parameters['x'] ?? 0) + $xAdd;
+        }
+
+        $nFactor = $access->getNFactor();
+        if ($nFactor !== null) {
+            $parameters['n'] = max(1, ($parameters['n'] ?? 1) * $nFactor);
         }
 
         return $parameters;

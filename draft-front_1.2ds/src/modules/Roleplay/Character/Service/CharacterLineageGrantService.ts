@@ -26,6 +26,8 @@ export class CharacterLineageGrantService {
     let x: number | null = null;
     let n: number | null = null;
     let t: number | null = null;
+    let xAdd: number | null = null;
+    let nFactor: number | null = null;
 
     const collect = (grant: Grant): void => {
       if (grant.type === 'lineage_access') {
@@ -39,6 +41,8 @@ export class CharacterLineageGrantService {
       if (grant.x !== undefined) x = grant.x;
       if (grant.n !== undefined) n = grant.n;
       if (grant.t !== undefined) t = grant.t;
+      if (grant.x_add !== undefined) xAdd = (xAdd ?? 0) + grant.x_add;
+      if (grant.n_factor !== undefined) nFactor = (nFactor ?? 1) * grant.n_factor;
     };
 
     if (version) {
@@ -58,6 +62,8 @@ export class CharacterLineageGrantService {
       x,
       n,
       t,
+      xAdd,
+      nFactor,
     };
   }
 

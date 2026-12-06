@@ -16,6 +16,8 @@ final class CharacterLineageAccess
      * @param int|null $x Число выбираемых эффектов или null.
      * @param int|null $n Длительность в ходах или null.
      * @param int|null $t Откат в ходах или null.
+     * @param int|null $xAdd Суммарная прибавка к числу эффектов или null.
+     * @param int|null $nFactor Произведение множителей длительности или null.
      *
      * @return void
      */
@@ -24,6 +26,8 @@ final class CharacterLineageAccess
         private readonly ?int $x,
         private readonly ?int $n,
         private readonly ?int $t,
+        private readonly ?int $xAdd = null,
+        private readonly ?int $nFactor = null,
     ) {
     }
 
@@ -65,5 +69,25 @@ final class CharacterLineageAccess
     public function getT(): ?int
     {
         return $this->t;
+    }
+
+    /**
+     * Суммарная прибавка к числу эффектов.
+     *
+     * @return int|null Значение или null.
+     */
+    public function getXAdd(): ?int
+    {
+        return $this->xAdd;
+    }
+
+    /**
+     * Произведение множителей длительности.
+     *
+     * @return int|null Значение или null.
+     */
+    public function getNFactor(): ?int
+    {
+        return $this->nFactor;
     }
 }

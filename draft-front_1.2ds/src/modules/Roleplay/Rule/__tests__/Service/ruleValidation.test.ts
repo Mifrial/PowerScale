@@ -726,6 +726,7 @@ describe('validateAbilityStructure', () => {
                 t: 6000,
                 codes: ['lineage-magic'],
               },
+              { type: 'lineage_modify', x_add: 1, n_factor: 2 },
             ],
           },
         ],
@@ -744,6 +745,9 @@ describe('validateAbilityStructure', () => {
             grants: [
               { type: 'lineage_access', codes: ['', 'lineage-defense', 'lineage-defense'] },
               { type: 'lineage_modify', x: 0, n: 0, t: -1, codes: ['lineage-magic', 'lineage-magic'] },
+              { type: 'lineage_modify', x: 2, x_add: 1 },
+              { type: 'lineage_modify', n: 2, n_factor: 2 },
+              { type: 'lineage_modify', x_add: -1, n_factor: 0 },
             ],
           },
         ],
@@ -759,6 +763,10 @@ describe('validateAbilityStructure', () => {
     expect(messages.some((message) => message.includes('lineage_modify: x должен быть ≥ 1'))).toBe(true);
     expect(messages.some((message) => message.includes('lineage_modify: n должен быть ≥ 1'))).toBe(true);
     expect(messages.some((message) => message.includes('lineage_modify: t должен быть ≥ 0'))).toBe(true);
+    expect(messages.some((message) => message.includes('lineage_modify: x_add должен быть ≥ 0'))).toBe(true);
+    expect(messages.some((message) => message.includes('lineage_modify: n_factor должен быть ≥ 1'))).toBe(true);
+    expect(messages.some((message) => message.includes('lineage_modify: x и x_add'))).toBe(true);
+    expect(messages.some((message) => message.includes('lineage_modify: n и n_factor'))).toBe(true);
     expect(messages.some((message) => message.includes('lineage_modify: коды повторяются'))).toBe(true);
   });
 

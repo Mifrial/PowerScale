@@ -38,9 +38,10 @@ export interface ActionStateChoiceInput {
  * Выбор кодов `apply_state.choices` при объявлении действия.
  *
  * Читает только форму карточки: каталог состояния, тип параметра и потолок.
- * Каталог фильтруется доступом родословной; потолок берётся из грантов
- * `lineage_modify`, затем из автоматической ссылки расы/вида, экземпляра
- * способности и дефолта спеки — как в серверном рантайме.
+ * Каталог фильтруется доступом родословной; потолок берётся из базы
+ * (переопределение грантов, автоматическая ссылка расы/вида, экземпляр
+ * способности, дефолт спеки), поверх которой ложатся относительные
+ * `x_add`/`n_factor` — как в серверном рантайме.
  */
 export class ActionStateChoicesService {
   list(input: ActionStateChoiceInput): ActionStateChoiceGroup[] {
@@ -135,7 +136,7 @@ export class ActionStateChoicesService {
     });
   }
 
-  /** Потолок выбора: гранты родословной → ссылка расы/вида → экземпляр способности → дефолт спеки. */
+  /** Потолок выбора: база (правка → ссылка расы → экземпляр → дефолт), затем относительные правки. */
   private capOf(
     rule: Rule | null | undefined,
     capCode: string,
@@ -143,22 +144,31 @@ export class ActionStateChoicesService {
     byCode: Map<string, Rule>,
     lineage: LineageGrantResolution,
   ): number | null {
-    const lineageValue = this.lineageValue(lineage, capCode);
-    if (lineageValue !== null) return lineageValue;
-
+    const override = this.lineageValue(lineage, capCode);
     const ref = raceSpecService
       .nearestAbilities(version?.raceRuleCode ?? null, byCode, true)
       .find((entry) => entry.ability_code === rule?.code);
     const refValue = this.numberOf(ref?.parameters?.[capCode]);
-    if (refValue !== null) return refValue;
 
     const own = version?.abilities.find((ability) => ability.ruleCode === rule?.code)?.parameters?.[capCode];
     const ownValue = this.numberOf(own);
-    if (ownValue !== null) return ownValue;
 
     const parameter = this.abilityParameter(rule, capCode);
+    const base = override ?? refValue ?? ownValue ?? this.numberOf(parameter?.default);
 
-    return this.numberOf(parameter?.default);
+    return this.applyLineageRelative(base, capCode, lineage);
+  }
+
+  /** Относительные правки родословной: `x_add` прибавляется, `n_factor` умножает. */
+  private applyLineageRelative(base: number | null, capCode: string, lineage: LineageGrantResolution): number | null {
+    if (capCode === 'x' && lineage.xAdd !== null) {
+      return (base ?? 0) + lineage.xAdd;
+    }
+    if (capCode === 'n' && lineage.nFactor !== null) {
+      return Math.max(1, (base ?? 1) * lineage.nFactor);
+    }
+
+    return base;
   }
 
   /** Определение параметра способности по коду. */

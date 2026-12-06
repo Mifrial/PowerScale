@@ -1665,6 +1665,50 @@ const importedRules: Rule[] = [
     createdAt: 1786096800,
     catalogSection: 'abilities-innate-individual',
   },
+
+  // --- Дракониды, кровные черты (G10): правки Дарграна Блюта ---
+  traitRule(
+    'full-blood',
+    'Полнокровие',
+    'Кровь Дарграна Блюта густа: при активации родословной можно выбрать на один эффект больше.',
+    {
+      type: 'trait',
+      zones: osCost(2),
+      grants: [{ type: 'lineage_modify', x_add: 1, permanent: true }],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1221,
+  ),
+  traitRule(
+    'strong-blood',
+    'Стойкая кровь',
+    'Драконья кровь держится дольше: время действия выбранных эффектов родословной удваивается.',
+    {
+      type: 'trait',
+      zones: osCost(2),
+      grants: [{ type: 'lineage_modify', n_factor: 2, permanent: true }],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1222,
+  ),
+  traitRule(
+    'blood-recovery',
+    'Обновление крови',
+    'Кровь восстанавливается за час: откат Дарграна Блюта сокращается до 600 ходов.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      grants: [{ type: 'lineage_modify', t: 600, permanent: true }],
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1223,
+  ),
 ];
 
 /** Черты импорта S2, готовые к врезке в ruleCatalog. */

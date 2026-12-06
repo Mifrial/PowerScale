@@ -264,6 +264,7 @@ final class LineageModelSpecTest extends TestCase
                 ['type' => 'lineage_access', 'codes' => ['lineage-strength']],
                 ['type' => 'lineage_modify', 'x' => 2, 'n' => 2, 't' => 0, 'codes' => ['lineage-magic']],
                 ['type' => 'lineage_modify'],
+                ['type' => 'lineage_modify', 'x_add' => 1, 'n_factor' => 2],
             ],
         ]);
 
@@ -279,6 +280,50 @@ final class LineageModelSpecTest extends TestCase
 
         self::assertNull($grants[2]->getX());
         self::assertSame([], $grants[2]->getCodes());
+
+        self::assertSame(1, $grants[3]->getXAdd());
+        self::assertSame(2, $grants[3]->getNFactor());
+    }
+
+    /**
+     * Одновременные x и x_add (как и n и n_factor) — отказ.
+     *
+     * @return void
+     */
+    public function testOverrideAndRelativeEditConflictIsRejected(): void
+    {
+        $this->expectException(RuleSpecShapeException::class);
+
+        AbilityGrants::flat(['grants' => [['type' => 'lineage_modify', 'x' => 2, 'x_add' => 1]]]);
+    }
+
+    /**
+     * Одновременные n и n_factor — отказ.
+     *
+     * @return void
+     */
+    public function testDurationOverrideAndFactorConflictIsRejected(): void
+    {
+        $this->expectException(RuleSpecShapeException::class);
+
+        AbilityGrants::flat(['grants' => [['type' => 'lineage_modify', 'n' => 2, 'n_factor' => 2]]]);
+    }
+
+    /**
+     * Отрицательная прибавка и множитель меньше единицы — отказ.
+     *
+     * @return void
+     */
+    public function testInvalidRelativeEditsAreRejected(): void
+    {
+        foreach ([['x_add' => -1], ['n_factor' => 0]] as $row) {
+            try {
+                AbilityGrants::flat(['grants' => [['type' => 'lineage_modify'] + $row]]);
+                self::fail('Ожидался отказ для ' . json_encode($row));
+            } catch (RuleSpecShapeException) {
+                self::assertTrue(true);
+            }
+        }
     }
 
     /**

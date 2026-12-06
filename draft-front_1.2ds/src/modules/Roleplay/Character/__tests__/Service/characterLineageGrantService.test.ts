@@ -28,7 +28,7 @@ function baseRule(code: string, type: Rule['type'], spec: Rule['spec']): Rule {
 function wrapperRule(
   code: string,
   access: string[] | null,
-  modify: { x?: number; n?: number; t?: number; codes?: string[] } | null,
+  modify: { x?: number; n?: number; t?: number; x_add?: number; n_factor?: number; codes?: string[] } | null,
 ): Rule {
   const grants: Grant[] = [];
   if (access) grants.push({ type: 'lineage_access', codes: access });
@@ -80,7 +80,14 @@ describe('CharacterLineageGrantService', () => {
   it('нет грантов — доступен весь каталог, параметры не переопределены', () => {
     const rules = [raceRule('human', null, [])];
 
-    expect(service.resolve(rules, version('human'))).toEqual({ codes: null, x: null, n: null, t: null });
+    expect(service.resolve(rules, version('human'))).toEqual({
+      codes: null,
+      x: null,
+      n: null,
+      t: null,
+      xAdd: null,
+      nFactor: null,
+    });
   });
 
   it('объединяет коды нескольких lineage_access без повторов', () => {
@@ -118,7 +125,7 @@ describe('CharacterLineageGrantService', () => {
       ]),
     );
 
-    expect(result).toEqual({ codes: null, x: 2, n: 2, t: 6000 });
+    expect(result).toEqual({ codes: null, x: 2, n: 2, t: 6000, xAdd: null, nFactor: null });
   });
 
   it('автоматическая расовая обёртка задаёт доступ и x/n/t', () => {
@@ -132,7 +139,14 @@ describe('CharacterLineageGrantService', () => {
 
     const result = service.resolve(rules, version('arghat'));
 
-    expect(result).toEqual({ codes: ['lineage-strength', 'lineage-magic'], x: 2, n: 2, t: 6000 });
+    expect(result).toEqual({
+      codes: ['lineage-strength', 'lineage-magic'],
+      x: 2,
+      n: 2,
+      t: 6000,
+      xAdd: null,
+      nFactor: null,
+    });
   });
 
   it('учитывает уровень блока и permanent: непостоянный грант живёт только на своём уровне', () => {
@@ -149,10 +163,10 @@ describe('CharacterLineageGrantService', () => {
     const rules = [baseRule('leveled', 'ability', spec)];
 
     const firstLevel = service.resolve(rules, version(null, [{ ruleCode: 'leveled', level: 1 }]));
-    expect(firstLevel).toEqual({ codes: null, x: 1, n: null, t: null });
+    expect(firstLevel).toEqual({ codes: null, x: 1, n: null, t: null, xAdd: null, nFactor: null });
 
     const secondLevel = service.resolve(rules, version(null, [{ ruleCode: 'leveled', level: 2 }]));
-    expect(secondLevel).toEqual({ codes: ['lineage-strength'], x: null, n: null, t: null });
+    expect(secondLevel).toEqual({ codes: ['lineage-strength'], x: null, n: null, t: null, xAdd: null, nFactor: null });
   });
 
   it('уже выбранная способность не задваивается расовой автоматикой', () => {
@@ -163,6 +177,29 @@ describe('CharacterLineageGrantService', () => {
 
     const result = service.resolve(rules, version('race', [{ ruleCode: 'wrapper', level: 1 }]));
 
-    expect(result).toEqual({ codes: ['lineage-strength'], x: 2, n: null, t: null });
+    expect(result).toEqual({ codes: ['lineage-strength'], x: 2, n: null, t: null, xAdd: null, nFactor: null });
+  });
+
+  it('x_add суммируется, n_factor перемножается', () => {
+    const rules = [
+      wrapperRule('full-a', null, { x_add: 1 }),
+      wrapperRule('full-b', null, { x_add: 1 }),
+      wrapperRule('strong-a', null, { n_factor: 2 }),
+      wrapperRule('strong-b', null, { n_factor: 2 }),
+    ];
+
+    const result = service.resolve(
+      rules,
+      version(null, [
+        { ruleCode: 'full-a', level: 1 },
+        { ruleCode: 'full-b', level: 1 },
+        { ruleCode: 'strong-a', level: 1 },
+        { ruleCode: 'strong-b', level: 1 },
+      ]),
+    );
+
+    expect(result.xAdd).toBe(2);
+    expect(result.nFactor).toBe(4);
+    expect(result.codes).toBeNull();
   });
 });

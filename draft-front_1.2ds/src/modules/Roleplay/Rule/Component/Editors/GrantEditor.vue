@@ -818,6 +818,17 @@ const MAIM_THRESHOLD_OPTIONS = MAIM_THRESHOLD_KEYS.map((value) => ({
           :nullable="true"
           @update:model-value="patch('x', $event ?? undefined)"
           label="Число эффектов (x)"
+          hint="Переопределение; не сочетается с x_add"
+          density="compact"
+          hide-details
+        />
+        <ClampedNumberField
+          :model-value="inner.x_add ?? null"
+          :min="0"
+          :nullable="true"
+          @update:model-value="patch('x_add', $event ?? undefined)"
+          label="Прибавка к числу эффектов (x_add)"
+          hint="Суммируется с базой; не сочетается с x"
           density="compact"
           hide-details
         />
@@ -827,6 +838,17 @@ const MAIM_THRESHOLD_OPTIONS = MAIM_THRESHOLD_KEYS.map((value) => ({
           :nullable="true"
           @update:model-value="patch('n', $event ?? undefined)"
           label="Длительность (n)"
+          hint="Переопределение; не сочетается с n_factor"
+          density="compact"
+          hide-details
+        />
+        <ClampedNumberField
+          :model-value="inner.n_factor ?? null"
+          :min="1"
+          :nullable="true"
+          @update:model-value="patch('n_factor', $event ?? undefined)"
+          label="Множитель длительности (n_factor)"
+          hint="Перемножается; не сочетается с n"
           density="compact"
           hide-details
         />

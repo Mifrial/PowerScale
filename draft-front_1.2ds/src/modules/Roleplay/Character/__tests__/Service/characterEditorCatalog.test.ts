@@ -71,6 +71,9 @@ describe('CharacterEditorService с каталогом правил (интег�
     expect(arghat.has('natural-wings')).toBe(true);
     expect(arghat.has('dragon-armor')).toBe(true);
     expect(arghat.has('dragon-horns')).toBe(true);
+    expect(arghat.has('full-blood')).toBe(true);
+    expect(arghat.has('strong-blood')).toBe(true);
+    expect(arghat.has('blood-recovery')).toBe(true);
 
     const shvach = visible('groghaar-shvach');
     expect(shvach.has('natural-maw')).toBe(true);

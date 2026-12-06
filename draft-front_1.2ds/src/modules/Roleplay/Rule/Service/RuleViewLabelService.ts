@@ -273,7 +273,9 @@ export class RuleViewLabelService {
       case 'lineage_modify': {
         const parts: string[] = [];
         if (grant.x != null) parts.push(`эффектов ${grant.x}`);
+        if (grant.x_add != null) parts.push(`${grant.x_add >= 0 ? '+' : ''}${grant.x_add} к числу эффектов`);
         if (grant.n != null) parts.push(`длительность ${grant.n}`);
+        if (grant.n_factor != null) parts.push(`длительность ×${grant.n_factor}`);
         if (grant.t != null) parts.push(`откат ${grant.t}`);
         if (grant.codes?.length) parts.push(`коды: ${grant.codes.join(', ')}`);
 

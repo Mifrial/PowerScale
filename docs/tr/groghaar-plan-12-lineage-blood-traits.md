@@ -1,6 +1,6 @@
 # G10 — Кровные черты Дарграна Блюта
 
-**Статус:** ~ПЛАН~, 2026-12-06.
+**Статус:** ~В РАБОТЕ~, 2026-12-06 — код и миграция 120 готовы, dry-run чистый; публикация и ручная проверка впереди.
 **Реализация:** ~PHP~, ~VUE~, ~МОК~ — три карточки, расширение `lineage_modify` полями `x_add` и `n_factor`, потолок выбора 3; PHP-миграция.
 **Опираться на:** ~PHP~ (`LineageModifyGrant`, `AbilityGrants`, `CharacterLineageAccess`, `CharacterLineageGrants`), ~VUE~ (`Grant`, `GrantEditor.vue`, `RuleValidationService`, `CharacterLineageGrantService`, `LineageGrantResolution`, `ActionStateChoicesService`), ~МОК~ (`mockRuleImport.ts`, `mockLineageImport.ts`, `mockRaceImport.ts`), ~НЕ ОСНОВА~ ([AI.md](<../rule/race/draconic/groghaar/[AI] Дракониды/AI.md>) — старая «Чистая родословная» как сырьё).
 
@@ -149,14 +149,14 @@
 
 - **PHP.** `CharacterLineageGrantsTest`: `x_add` суммируется, `n_factor` перемножается, старые `x/n/t` по-прежнему переопределяют; комбинация «аргхат x=2 + Полнокровие» даёт 3; «Стойкая кровь» даёт n=4; «Обновление крови» даёт t=600.
 - **Валидация.** `x_add < 0`, `n_factor < 1`, одновременные `x`/`x_add`, `n`/`n_factor` — ошибки; старые карточки с `x` без `x_add` валидны.
-- **Фронт.** `characterLineageGrantService.test.ts`: та же формула; `actionStateChoicesService.test.ts`: аргхат с «Полнокровием» получает `maxChoices = 3`, без неё — 2, швач — 2, дархат — 1; `ruleValidation.test.ts`: новые проверки; каталог персонажа видит три карточки у `draconids`.
+- **Фронт.** `characterLineageGrantService.test.ts`: та же формула; `actionStateChoicesService.test.ts`: аргхат с «Полнокровием» получает `maxChoices = 3`, без неё — 2, швач и дархат — 1 (базовый `x = 1` из ссылки вида; в ранней редакции плана у швача ошибочно стояло 2); `ruleValidation.test.ts`: новые проверки; каталог персонажа видит три карточки у `draconids`.
 - **Схема.** `lineage.codes.max_choices = 3`; `ActionStateChoicesService` не даёт выбрать больше `x`; `dragon-blood.x.max = 3`; `x_add` не обходит `x.max`.
 - **Документация.** `composer maps`, `composer docs-check`.
 
 ## 8. Гейт шага
 
 - карточки видны в редакторе и покупаются на `draconids`;
-- аргхат с «Полнокровием» выбирает 3 эффекта, без неё — 2; швач и дархат — 2 и 1 соответственно;
+- аргхат с «Полнокровием» выбирает 3 эффекта, без неё — 2; швач и дархат — 1;
 - «Стойкая кровь» удваивает длительность состояния, «Обновление крови» ставит откат 600;
 - PHP dry-run миграции 120 чистый;
 - затронутые vitest, `vue-tsc`, lint зелёные;
@@ -176,3 +176,4 @@
 | --- | --- |
 | 2026-12-06 | План написан. Автор разложил старую «Чистую родословную» на три черты: «Полнокровие» 2 ОС (`+1` эффект), «Сильная кровь» 2 ОС (длительность ×2), «Восстановление крови» 1 ОС (откат 1 час). Решено расширить `lineage_modify` относительными `x_add`/`n_factor`, поднять `max_choices` и `x.max` до 3. |
 | 2026-12-06 | Перепроверка и варианты имён. Рабочие имена уточнены: «Полнокровие», «Стойкая кровь», «Обновление крови»; добавлена таблица 3.1 с лорными вариантами, включая ряд «Кровь Блюта: …». Технически главное — `ActionStateChoicesService.capOf` должен применять `x_add`/`n_factor` к базе из ссылки расы, иначе «Полнокровие» не сработает у аргхата. Конструкторы DTO расширяются в конец, чтобы не ломать позиционные вызовы. |
+| 2026-12-06 | Реализовано. PHP: `LineageModifyGrant.xAdd/nFactor`, разбор и валидация в `AbilityGrants`, накопление в `CharacterLineageAccess`/`CharacterLineageGrants` (сумма `x_add`, произведение `n_factor`, затем формула Q3). TS: поля гранта, `LineageGrantResolution.xAdd/nFactor`, `capOf` применяет относительные правки к базе, проверки `RuleValidationService`, подписи, поля редактора. Моки: `max_choices: 3`, `x.max: 3`, три карточки, покупки на `draconids`. Миграция `rule-migrate-120.php` от 119: dry-run чистый, меняет `lineage`, `dragon-blood`, `draconids` и добавляет три карточки в `abilities-innate-individual` (3226–3228). Тесты: PHP 1779, Character+Rule vitest 147 файлов / 1304. Ревизия 120 ждёт подтверждения публикации и ручной проверки. |

@@ -116,6 +116,9 @@ describe('RuleViewLabelService', () => {
         keywords,
       ),
     ).toBe('Правка параметров родословной: эффектов 2, длительность 2, откат 6000, коды: lineage-magic');
+    expect(ruleViewLabelService.grant({ type: 'lineage_modify', x_add: 1, n_factor: 2 }, rules, keywords)).toBe(
+      'Правка параметров родословной: +1 к числу эффектов, длительность ×2',
+    );
     expect(ruleViewLabelService.grant({ type: 'lineage_modify' }, rules, keywords)).toBe(
       'Правка параметров родословной',
     );

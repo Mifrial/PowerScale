@@ -98,6 +98,56 @@ final class CharacterLineageGrantsTest extends TestCase
     }
 
     /**
+     * Относительные правки: x_add суммируется, n_factor перемножается.
+     *
+     * @return void
+     */
+    public function testRelativeEditsAccumulate(): void
+    {
+        $access = (new CharacterLineageGrants())->resolve([
+            new CharacterDonorGrant('full', new LineageModifyGrant(null, null, null, [], false, 1)),
+            new CharacterDonorGrant('full-again', new LineageModifyGrant(null, null, null, [], false, 1)),
+            new CharacterDonorGrant('strong', new LineageModifyGrant(null, null, null, [], false, null, 2)),
+            new CharacterDonorGrant('strong-again', new LineageModifyGrant(null, null, null, [], false, null, 2)),
+        ]);
+
+        self::assertSame(2, $access->getXAdd());
+        self::assertSame(4, $access->getNFactor());
+    }
+
+    /**
+     * Прибавка и множитель ложатся поверх базы из ссылки расы.
+     *
+     * @return void
+     */
+    public function testApplyRelativeEditsAfterBase(): void
+    {
+        $service = new CharacterLineageGrants();
+        $access = new CharacterLineageAccess(null, null, null, null, 1, 2);
+
+        self::assertSame(
+            ['x' => 3, 'n' => 4, 't' => 6000],
+            $service->apply(['x' => 2, 'n' => 2, 't' => 6000], $access),
+        );
+    }
+
+    /**
+     * Переопределение применяется до относительной правки.
+     *
+     * @return void
+     */
+    public function testOverrideThenRelativeEdit(): void
+    {
+        $service = new CharacterLineageGrants();
+        $access = new CharacterLineageAccess(null, 1, 2, null, 1, 2);
+
+        self::assertSame(
+            ['x' => 2, 'n' => 4],
+            $service->apply(['x' => 2, 'n' => 2], $access),
+        );
+    }
+
+    /**
      * Правки накладываются поверх параметров ссылки расы и дефолтов.
      *
      * @return void

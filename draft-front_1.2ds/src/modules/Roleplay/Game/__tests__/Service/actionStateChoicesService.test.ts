@@ -8,6 +8,7 @@ import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import { ActionStateChoicesService } from '@/modules/Roleplay/Game/Service/ActionStateChoicesService';
 import { mockLineageImport } from '@/modules/Roleplay/Rule/Mock/mockLineageImport';
 import { mockRaceImport } from '@/modules/Roleplay/Rule/Mock/mockRaceImport';
+import { mockRuleImport } from '@/modules/Roleplay/Rule/Mock/mockRuleImport';
 
 function baseRule(code: string, type: Rule['type'], name: string, spec: Rule['spec']): Rule {
   return {
@@ -162,6 +163,29 @@ describe('ActionStateChoicesService', () => {
     const groups = service.list({ rule: actionOf(rules), rules, version: characterVersion('groghaar-arghat') });
 
     expect(groups[0]?.maxChoices).toBe(2);
+    expect(groups[0]?.options).toHaveLength(7);
+  });
+
+  it('швач и дархат остаются на базовом x = 1', () => {
+    for (const race of ['groghaar-shvach', 'groghaar-darhat']) {
+      const rules = groghaarArghatRules();
+      const groups = service.list({ rule: actionOf(rules), rules, version: characterVersion(race) });
+
+      expect(groups[0]?.maxChoices).toBe(1);
+    }
+  });
+
+  it('Полнокровие прибавляет эффект к базе аргхата: 2 + 1 = 3', () => {
+    const rules = [
+      ...groghaarArghatRules(),
+      ...structuredClone(mockRuleImport.filter((rule) => rule.code === 'full-blood')),
+    ];
+    const version = characterVersion('groghaar-arghat');
+    version.abilities = [{ ruleCode: 'full-blood', level: 1 }];
+
+    const groups = service.list({ rule: actionOf(rules), rules, version });
+
+    expect(groups[0]?.maxChoices).toBe(3);
     expect(groups[0]?.options).toHaveLength(7);
   });
 

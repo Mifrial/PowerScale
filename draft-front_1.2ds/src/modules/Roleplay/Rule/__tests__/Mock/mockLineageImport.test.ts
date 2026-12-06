@@ -26,7 +26,7 @@ describe('mockLineageImport (G3, Даргран Блют)', () => {
     ]);
     expect(spec.parameters).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ code: 'codes', type: 'code', max_choices: 2 }),
+        expect.objectContaining({ code: 'codes', type: 'code', max_choices: 3 }),
         expect.objectContaining({ code: 'duration', type: 'duration' }),
       ]),
     );

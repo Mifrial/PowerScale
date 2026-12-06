@@ -12,11 +12,13 @@ final class LineageModifyGrant implements AbilityGrant
     /**
      * Создаёт грант.
      *
-     * @param int|null $x Число выбираемых эффектов.
-     * @param int|null $n Длительность в ходах.
-     * @param int|null $t Откат в ходах.
+     * @param int|null $x Переопределение числа выбираемых эффектов.
+     * @param int|null $n Переопределение длительности в ходах.
+     * @param int|null $t Переопределение отката в ходах.
      * @param array $codes Добавляемые коды.
      * @param bool $permanent Постоянный.
+     * @param int|null $xAdd Прибавка к числу выбираемых эффектов.
+     * @param int|null $nFactor Множитель длительности.
      *
      * @return void
      */
@@ -26,6 +28,8 @@ final class LineageModifyGrant implements AbilityGrant
         private readonly ?int $t,
         private readonly array $codes,
         private readonly bool $permanent,
+        private readonly ?int $xAdd = null,
+        private readonly ?int $nFactor = null,
     ) {
     }
 
@@ -47,6 +51,26 @@ final class LineageModifyGrant implements AbilityGrant
     public function getX(): ?int
     {
         return $this->x;
+    }
+
+    /**
+     * Прибавка к числу выбираемых эффектов.
+     *
+     * @return int|null Значение.
+     */
+    public function getXAdd(): ?int
+    {
+        return $this->xAdd;
+    }
+
+    /**
+     * Множитель длительности.
+     *
+     * @return int|null Значение.
+     */
+    public function getNFactor(): ?int
+    {
+        return $this->nFactor;
     }
 
     /**

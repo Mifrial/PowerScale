@@ -184,7 +184,8 @@ final class AbilityGrants
     }
 
     /**
-     * Правка родословной: x/n/t переопределяют параметры, codes добавляют доступ.
+     * Правка родословной: x/n/t переопределяют параметры, x_add/n_factor правят относительно,
+     * codes добавляют доступ.
      *
      * @param array<string, mixed> $row Объект.
      * @param bool $permanent Постоянный.
@@ -198,11 +199,21 @@ final class AbilityGrants
         $x = SpecShape::optionalInt($row, 'x');
         $n = SpecShape::optionalInt($row, 'n');
         $t = SpecShape::optionalInt($row, 't');
-        if (($x !== null && $x < 1) || ($n !== null && $n < 1) || ($t !== null && $t < 0)) {
+        $xAdd = SpecShape::optionalInt($row, 'x_add');
+        $nFactor = SpecShape::optionalInt($row, 'n_factor');
+        if (
+            ($x !== null && $x < 1)
+            || ($n !== null && $n < 1)
+            || ($t !== null && $t < 0)
+            || ($xAdd !== null && $xAdd < 0)
+            || ($nFactor !== null && $nFactor < 1)
+            || ($x !== null && $xAdd !== null)
+            || ($n !== null && $nFactor !== null)
+        ) {
             throw new RuleSpecShapeException('lineage_modify');
         }
 
-        return new LineageModifyGrant($x, $n, $t, self::uniqueCodes($row, 'codes'), $permanent);
+        return new LineageModifyGrant($x, $n, $t, self::uniqueCodes($row, 'codes'), $permanent, $xAdd, $nFactor);
     }
 
     /**

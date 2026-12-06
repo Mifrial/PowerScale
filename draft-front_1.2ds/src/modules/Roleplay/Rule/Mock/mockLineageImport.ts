@@ -49,7 +49,7 @@ export const mockLineageImport: Rule[] = [
         'lineage-magic': [{ type: 'characteristic_modify', characteristic_code: 'magic-power', amount: 3 }],
       },
       parameters: [
-        { code: 'codes', type: 'code', max_choices: 2, default: [] },
+        { code: 'codes', type: 'code', max_choices: 3, default: [] },
         { code: 'duration', type: 'duration', default: 2 },
       ],
       ticks: [],
@@ -94,7 +94,7 @@ export const mockLineageImport: Rule[] = [
       grants: [],
       parent_ability_code: null,
       parameters: [
-        { code: 'x', label: 'X', kind: 'scalar', resolution: 'purchase', default: 1, min: 1, max: 2 },
+        { code: 'x', label: 'X', kind: 'scalar', resolution: 'purchase', default: 1, min: 1, max: 3 },
         { code: 'n', label: 'N', kind: 'scalar', resolution: 'purchase', default: 2, min: 1 },
         { code: 't', label: 'T', kind: 'scalar', resolution: 'purchase', default: 6000, min: 0 },
       ],
