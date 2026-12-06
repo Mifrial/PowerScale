@@ -77,6 +77,24 @@ describe('spriteAnchorFromAlpha', () => {
     expect(at(8)).toBeCloseTo(12 / 12, 5);
   });
 
+  it('не берёт за подножие одиночную бахрому на краю', () => {
+    const width = 30;
+    const height = 100;
+    const opaque: [number, number][] = [
+      [0, 40],
+      [1, 40],
+      [2, 40],
+    ];
+    for (let x = 3; x < width; x += 1) {
+      for (let y = 94; y < 97; y += 1) opaque.push([x, y]);
+    }
+
+    const anchor = spriteAnchorFromAlpha(pixels(width, height, opaque), width, height);
+
+    // Левая точка контура взята с настоящего основания, а не с усика на y=40.
+    expect(anchor.ground?.[0]).toBeCloseTo(97 / 100, 5);
+  });
+
   it('для пустой картинки возвращает безопасный центр', () => {
     const anchor = spriteAnchorFromAlpha(pixels(10, 12, []), 10, 12);
 

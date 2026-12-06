@@ -12,6 +12,12 @@ const BASE_ROWS = 6;
 /** Сколько столбцов нижнего контура запоминаем: больше не нужно для глубины. */
 const GROUND_SAMPLES = 33;
 
+/** Какая доля высоты столбца должна быть видимой, чтобы он задавал подножие. */
+const GROUND_SUPPORT = 0.02;
+
+/** Скачок контура, после которого точку считаем бахромой, а не склоном. */
+const GROUND_JUMP = 0.1;
+
 /**
  * Якорь по альфа-каналу: нижнее поле и центр ствола.
  *
@@ -72,21 +78,77 @@ export function spriteAnchorFromAlpha(data: Uint8ClampedArray, width: number, he
  */
 function groundProfile(data: Uint8ClampedArray, width: number, height: number): number[] {
   const bottom = new Array<number>(width).fill(-1);
+  // Одиночные пиксели по краям — бахрома генерации, а не склон: такой столбец
+  // не должен поднимать подножие и пускать деревья поверх горы.
+  const support = new Array<number>(width).fill(0);
   for (let y = height - 1; y >= 0; y -= 1) {
     for (let x = 0; x < width; x += 1) {
-      if (bottom[x] < 0 && data[(y * width + x) * 4 + 3] > BOTTOM_ALPHA) bottom[x] = y;
+      if (data[(y * width + x) * 4 + 3] <= BOTTOM_ALPHA) continue;
+      support[x] += 1;
+      if (bottom[x] < 0) bottom[x] = y;
     }
   }
+
+  const minSupport = Math.max(1, Math.round(height * GROUND_SUPPORT));
+  const isSupported = (column: number): boolean => bottom[column] >= 0 && support[column] >= minSupport;
+  const supportedNear = (column: number): number => {
+    for (let distance = 0; distance < width; distance += 1) {
+      if (column - distance >= 0 && isSupported(column - distance)) return column - distance;
+      if (column + distance < width && isSupported(column + distance)) return column + distance;
+    }
+
+    return -1;
+  };
 
   const samples = Math.min(GROUND_SAMPLES, width);
   const profile: number[] = [];
   for (let index = 0; index < samples; index += 1) {
     const share = samples > 1 ? index / (samples - 1) : 0.5;
-    const column = Math.round(share * (width - 1));
-    if (bottom[column] >= 0) profile.push((bottom[column] + 1) / height);
+    const column = supportedNear(Math.round(share * (width - 1)));
+    if (column >= 0) profile.push((bottom[column] + 1) / height);
   }
 
-  return profile;
+  return trimFringe(profile);
+}
+
+/**
+ * Срезает одиночные выбросы контура на краях.
+ *
+ * У спрайтов бывает тонкий усик, торчащий выше настоящего подножия. Если
+ * оставить его точкой контура, дерево рядом окажется «перед» горой и закроет
+ * склон. Выброс удаляется, только если соседние точки ниже или выше него.
+ *
+ * @param profile Доли высоты, 0–1.
+ *
+ * @returns Выровненный контур.
+ */
+function trimFringe(profile: number[]): number[] {
+  if (profile.length < 2) return profile;
+  const result = [...profile];
+  const last = profile.length - 1;
+  for (let index = 0; index <= last; index += 1) {
+    if (index === 0) {
+      if (Math.abs(profile[0] - profile[1]) > GROUND_JUMP) result[0] = profile[1];
+
+      continue;
+    }
+
+    if (index === last) {
+      if (Math.abs(profile[last] - profile[last - 1]) > GROUND_JUMP) result[last] = profile[last - 1];
+
+      continue;
+    }
+
+    const previous = profile[index - 1];
+    const next = profile[index + 1];
+    const left = profile[index] - previous;
+    const right = profile[index] - next;
+    if (Math.abs(left) > GROUND_JUMP && Math.abs(right) > GROUND_JUMP && Math.sign(left) === Math.sign(right)) {
+      result[index] = (previous + next) / 2;
+    }
+  }
+
+  return result;
 }
 
 /** Центр непрозрачной полосы в нижних строках спрайта. */
