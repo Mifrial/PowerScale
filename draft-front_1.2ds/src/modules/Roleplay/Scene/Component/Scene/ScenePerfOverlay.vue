@@ -1,0 +1,186 @@
+<script setup lang="ts">
+import { onBeforeUnmount, ref } from 'vue';
+import type { SceneRendererDiagnostics } from '@/modules/Roleplay/Scene/Dto/SceneRendererDiagnostics';
+
+const props = defineProps<{
+  snapshot: SceneRendererDiagnostics;
+}>();
+
+const copyState = ref<'idle' | 'copied' | 'error'>('idle');
+let copyTimer = 0;
+
+/** Копирует снимок целиком: так проще прислать диагностику с проблемной машины. */
+async function copySnapshot(): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(JSON.stringify(props.snapshot, null, 2));
+    copyState.value = 'copied';
+  } catch {
+    copyState.value = 'error';
+  }
+
+  if (copyTimer !== 0) {
+    window.clearTimeout(copyTimer);
+  }
+  copyTimer = window.setTimeout(() => {
+    copyTimer = 0;
+    copyState.value = 'idle';
+  }, 1800);
+}
+
+function formatMs(value: number): string {
+  return value > 0 ? `${value.toFixed(1)} ms` : '—';
+}
+
+onBeforeUnmount(() => {
+  if (copyTimer !== 0) {
+    window.clearTimeout(copyTimer);
+  }
+});
+</script>
+
+<template>
+  <div class="scene-perf" @pointerdown.stop @wheel.stop>
+    <div class="scene-perf__head">
+      <span>Scene perf</span>
+      <button type="button" class="scene-perf__copy" @click="copySnapshot">
+        {{ copyState === 'copied' ? 'Скопировано' : copyState === 'error' ? 'Не удалось' : 'Копировать' }}
+      </button>
+    </div>
+
+    <div v-if="props.snapshot.software" class="scene-perf__warn">Программный WebGL: сцену рисует CPU, а не GPU.</div>
+
+    <dl class="scene-perf__grid">
+      <dt>renderer</dt>
+      <dd>{{ props.snapshot.rendererType }} · {{ props.snapshot.rendererName || '—' }}</dd>
+
+      <dt>buffer</dt>
+      <dd>
+        {{ props.snapshot.cssWidth }}×{{ props.snapshot.cssHeight }} CSS → {{ props.snapshot.canvasWidth }}×{{
+          props.snapshot.canvasHeight
+        }}
+        px
+      </dd>
+
+      <dt>dpr</dt>
+      <dd>{{ props.snapshot.dpr.toFixed(2) }} · resolution {{ props.snapshot.resolution.toFixed(2) }}</dd>
+
+      <dt>frame</dt>
+      <dd>
+        {{ props.snapshot.fps }} fps · p50 {{ formatMs(props.snapshot.frameP50Ms) }} · p95
+        {{ formatMs(props.snapshot.frameP95Ms) }} · max {{ formatMs(props.snapshot.frameMaxMs) }}
+      </dd>
+
+      <dt>renders</dt>
+      <dd>{{ props.snapshot.rendersPerSecond }}/s · всего {{ props.snapshot.renderCount }}</dd>
+
+      <dt>render</dt>
+      <dd>
+        p50 {{ formatMs(props.snapshot.renderP50Ms) }} · p95 {{ formatMs(props.snapshot.renderP95Ms) }} · max
+        {{ formatMs(props.snapshot.renderMaxMs) }}
+      </dd>
+
+      <dt>ticker</dt>
+      <dd>
+        {{ props.snapshot.tickerStarted ? 'on' : 'off' }} ·
+        {{ props.snapshot.activeTickers.length ? props.snapshot.activeTickers.join(', ') : '—' }}
+      </dd>
+
+      <dt>scene</dt>
+      <dd>
+        {{ props.snapshot.sceneMode }} · полей {{ props.snapshot.sceneBoards }} · элементов
+        {{ props.snapshot.sceneElements }} · вода {{ props.snapshot.waterNodes }}/{{ props.snapshot.waterlineNodes }} ·
+        огонь {{ props.snapshot.fireNodes }}
+      </dd>
+
+      <dt>setScene</dt>
+      <dd>
+        {{ props.snapshot.sceneBuildCount }}× · last {{ formatMs(props.snapshot.sceneBuildLastMs) }} · p95
+        {{ formatMs(props.snapshot.sceneBuildP95Ms) }}
+      </dd>
+
+      <dt>setActors</dt>
+      <dd>
+        {{ props.snapshot.actorsBuildCount }}× · last {{ formatMs(props.snapshot.actorsBuildLastMs) }} · p95
+        {{ formatMs(props.snapshot.actorsBuildP95Ms) }}
+      </dd>
+
+      <dt>overlay</dt>
+      <dd>
+        {{ props.snapshot.overlayBuildCount }}× · last {{ formatMs(props.snapshot.overlayBuildLastMs) }} · p95
+        {{ formatMs(props.snapshot.overlayBuildP95Ms) }}
+      </dd>
+    </dl>
+  </div>
+</template>
+
+<style scoped>
+.scene-perf {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  width: min(430px, calc(100% - 24px));
+  max-height: 70%;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.94);
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.scene-perf__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.scene-perf__copy {
+  padding: 3px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: none;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.scene-perf__copy:hover {
+  background: rgba(96, 165, 250, 0.18);
+}
+
+.scene-perf__warn {
+  margin-bottom: 6px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  background: rgba(220, 38, 38, 0.25);
+  color: #fecaca;
+}
+
+.scene-perf__grid {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0;
+}
+
+.scene-perf__grid dt {
+  color: #94a3b8;
+}
+
+.scene-perf__grid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+</style>

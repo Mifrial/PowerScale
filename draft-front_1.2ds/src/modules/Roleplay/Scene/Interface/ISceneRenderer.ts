@@ -4,6 +4,7 @@ import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { SceneOverlayPaint } from '@/modules/Roleplay/Scene/Dto/SceneOverlayPaint';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
+import type { SceneRendererDiagnostics } from '@/modules/Roleplay/Scene/Dto/SceneRendererDiagnostics';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
 import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { SceneVertexTarget } from '@/modules/Roleplay/Scene/Dto/SceneVertexTarget';
@@ -48,6 +49,8 @@ export interface ISceneRenderer {
   setHoverPoint(point: ScenePoint | null): void;
   /** Соотношение сторон текстуры ассета: высота / ширина; null — нет текстуры. */
   assetAspect(publicId: string | null): number | null;
+  /** Снимок производительности: renderer, буфер, кадры, сборки. */
+  diagnostics(): SceneRendererDiagnostics;
   render(): void;
   destroy(): void;
 }

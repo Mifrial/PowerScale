@@ -1,5 +1,16 @@
-import { Application, ColorMatrixFilter, Container, Geometry, Graphics, Mesh, Sprite, Text, Texture } from 'pixi.js';
-import type { Shader } from 'pixi.js';
+import {
+  Application,
+  ColorMatrixFilter,
+  Container,
+  Geometry,
+  Graphics,
+  Mesh,
+  RendererType,
+  Sprite,
+  Text,
+  Texture,
+} from 'pixi.js';
+import type { Shader, WebGLRenderer } from 'pixi.js';
 import type { ImageContentBox } from '@/modules/Core/File/Dto/ImageContentBox';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
 import type { SceneBoard } from '@/modules/Roleplay/Scene/Dto/SceneBoard';
@@ -16,6 +27,7 @@ import type {
 import type { SceneNavRoute, SceneNavSegment } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
+import type { SceneRendererDiagnostics } from '@/modules/Roleplay/Scene/Dto/SceneRendererDiagnostics';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
 import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { SceneVertexPart, SceneVertexTarget } from '@/modules/Roleplay/Scene/Dto/SceneVertexTarget';
@@ -39,6 +51,8 @@ import {
   type SceneWorldFootprint,
 } from '@/modules/Roleplay/Scene/Service/SceneDecorFootprint';
 import { SCENE_LIGHTING_PRESETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_LIGHTING_PRESETS';
+import { SCENE_PERF } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_PERF';
+import { SCENE_RENDER_BUDGET } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_RENDER_BUDGET';
 import { SCENE_WEATHER_PRESETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WEATHER_PRESETS';
 import { SceneGrassMeshService } from '@/modules/Roleplay/Scene/Service/SceneGrassMeshService';
 import { SceneRainService } from '@/modules/Roleplay/Scene/Service/SceneRainService';
@@ -77,6 +91,7 @@ import { SCENE_RENDERER_PREFERENCE } from '@/modules/Roleplay/Scene/Constant/Sce
 import { SCENE_FLOOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FLOOR';
 import { SCENE_ROOF } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_ROOF';
 import { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/sceneGeometryService';
+import { scenePixelBudgetService } from '@/modules/Roleplay/Scene/Service/Instance/scenePixelBudgetService';
 import { sceneCurveService } from '@/modules/Roleplay/Scene/Service/Instance/sceneCurveService';
 import { sceneRibbonService } from '@/modules/Roleplay/Scene/Service/Instance/sceneRibbonService';
 import { sceneFloorPlanService } from '@/modules/Roleplay/Scene/Service/Instance/sceneFloorPlanService';
@@ -373,6 +388,31 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   private dpr = 1;
 
+  /** Диагностика: короткая история кадров и сборок, чтобы панель не ждала профилировщика. */
+  private readonly frameTimes: number[] = [];
+
+  private readonly renderTimes: number[] = [];
+
+  private readonly renderMarks: number[] = [];
+
+  private readonly sceneBuildTimes: number[] = [];
+
+  private readonly actorsBuildTimes: number[] = [];
+
+  private readonly overlayBuildTimes: number[] = [];
+
+  private renderCount = 0;
+
+  private rendererType: SceneRendererDiagnostics['rendererType'] = 'unknown';
+
+  private rendererName = '';
+
+  private softwareRenderer = false;
+
+  private readonly handlePerfTick = (ticker: { elapsedMS: number }): void => {
+    this.rememberTime(this.frameTimes, ticker.elapsedMS);
+  };
+
   /** Запрошенный через rAF кадр, пока тикер не запущен. */
   private frameHandle: number | null = null;
 
@@ -394,9 +434,12 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
 
     this.host = host;
-    this.dpr = window.devicePixelRatio || 1;
+    this.dpr = scenePixelBudgetService.ratio(host.clientWidth, host.clientHeight, window.devicePixelRatio || 1);
     const app = await this.createApplication(host);
+    this.resolveRendererInfo(app);
     app.ticker.stop();
+    app.ticker.maxFPS = SCENE_RENDER_BUDGET.maxFps;
+    app.ticker.add(this.handlePerfTick, this);
     app.canvas.style.display = 'block';
     app.canvas.style.width = '100%';
     app.canvas.style.height = '100%';
@@ -420,17 +463,21 @@ export class PixiSceneRenderer implements ISceneRenderer {
   private async createApplication(host: HTMLElement): Promise<Application> {
     const preferences: ('webgl' | 'webgpu')[] =
       SCENE_RENDERER_PREFERENCE === 'webgpu' ? ['webgpu', 'webgl'] : ['webgl'];
+    const width = Math.max(host.clientWidth, 1);
+    const height = Math.max(host.clientHeight, 1);
+    const pixels = scenePixelBudgetService.bufferPixels(width, height, this.dpr);
     let failure: unknown = null;
     for (const preference of preferences) {
       const app = new Application();
       try {
         await app.init({
           preference,
-          width: Math.max(host.clientWidth, 1),
-          height: Math.max(host.clientHeight, 1),
+          width,
+          height,
           resolution: this.dpr,
           autoDensity: true,
-          antialias: true,
+          antialias: pixels <= SCENE_RENDER_BUDGET.antialiasMaxPixels,
+          powerPreference: SCENE_RENDER_BUDGET.powerPreference,
           backgroundAlpha: 0,
           autoStart: false,
         });
@@ -442,6 +489,32 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
 
     throw failure ?? new Error('GPU context is unavailable');
+  }
+
+  /**
+   * Запоминает backend и имя GPU.
+   *
+   * Имя нужно именно расширение `WEBGL_debug_renderer_info`: обычный
+   * `gl.RENDERER` в Chrome отдаёт обезличенную строку. По имени ловим
+   * SwiftShader/llvmpipe — тогда тормозит не сцена, а программный растеризатор.
+   */
+  private resolveRendererInfo(app: Application): void {
+    const renderer = app.renderer;
+    if (renderer.type === RendererType.WEBGL) {
+      this.rendererType = 'webgl';
+      const gl = (renderer as WebGLRenderer).gl;
+      const info = gl.getExtension('WEBGL_debug_renderer_info') as { UNMASKED_RENDERER_WEBGL: number } | null;
+      const name = gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+      this.rendererName = typeof name === 'string' ? name : '';
+    } else if (renderer.type === RendererType.WEBGPU) {
+      this.rendererType = 'webgpu';
+      this.rendererName = 'WebGPU';
+    } else {
+      this.rendererType = 'unknown';
+      this.rendererName = '';
+    }
+
+    this.softwareRenderer = SCENE_PERF.softwareRendererPattern.test(this.rendererName);
   }
 
   detach(): void {
@@ -569,8 +642,10 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
+    const buildStarted = performance.now();
     this.rebuild();
     this.applyViewport();
+    this.rememberTime(this.sceneBuildTimes, performance.now() - buildStarted);
     this.requestFrame();
     this.syncWaterAnimation();
     this.syncFireTicker();
@@ -601,6 +676,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   /** Акторы видимых этажей: позиции и facing приходят снаружи, состояние — у игры. */
   setActors(actors: SceneActor[]): void {
+    const started = performance.now();
     this.actors = actors;
     this.paintActors();
 
@@ -616,6 +692,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       this.syncTrailTicker();
     }
 
+    this.rememberTime(this.actorsBuildTimes, performance.now() - started);
     this.requestFrame();
   }
 
@@ -638,12 +715,14 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   /** Готовые оверлеи по полям; null — оверлеи выключены. */
   setOverlayPaint(paints: readonly SceneOverlayPaint[] | null): void {
+    const started = performance.now();
     this.overlayPaints.clear();
     for (const paint of paints ?? []) {
       this.overlayPaints.set(paint.boardId, paint);
     }
 
     this.drawOverlay();
+    this.rememberTime(this.overlayBuildTimes, performance.now() - started);
     this.requestFrame();
   }
 
@@ -861,7 +940,104 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
+    const started = performance.now();
     this.app.render();
+    const now = performance.now();
+    this.renderCount += 1;
+    this.rememberTime(this.renderTimes, now - started);
+    this.renderMarks.push(now);
+    this.trimRenderMarks(now);
+  }
+
+  /**
+   * Снимок диагностики: backend, буфер, частота кадров и цена сборок.
+   *
+   * Метод дешёвый — панель зовёт его раз в полсекунды, а не каждый кадр.
+   */
+  diagnostics(): SceneRendererDiagnostics {
+    const app = this.app;
+    const canvas = app?.canvas ?? null;
+    const now = performance.now();
+    this.trimRenderMarks(now);
+    const tickers: string[] = [];
+    if (this.waterTickerActive) tickers.push('water');
+    if (this.fireTickerActive) tickers.push('fire');
+    if (this.trailTickerActive) tickers.push('trail');
+    if (this.rainTickerActive) tickers.push('rain');
+    const fps = app?.ticker.started ? app.ticker.FPS : 0;
+
+    return {
+      rendererType: this.rendererType,
+      rendererName: this.rendererName,
+      software: this.softwareRenderer,
+      cssWidth: this.host?.clientWidth ?? 0,
+      cssHeight: this.host?.clientHeight ?? 0,
+      canvasWidth: canvas?.width ?? 0,
+      canvasHeight: canvas?.height ?? 0,
+      dpr: this.dpr,
+      resolution: app?.renderer.resolution ?? this.dpr,
+      fps: Number.isFinite(fps) ? Math.round(fps) : 0,
+      frameP50Ms: this.percentile(this.frameTimes, 0.5),
+      frameP95Ms: this.percentile(this.frameTimes, 0.95),
+      frameMaxMs: this.percentile(this.frameTimes, 1),
+      renderP50Ms: this.percentile(this.renderTimes, 0.5),
+      renderP95Ms: this.percentile(this.renderTimes, 0.95),
+      renderMaxMs: this.percentile(this.renderTimes, 1),
+      rendersPerSecond: this.renderMarks.length,
+      renderCount: this.renderCount,
+      tickerStarted: app?.ticker.started ?? false,
+      activeTickers: tickers,
+      sceneMode: this.model?.mode ?? '',
+      sceneBoards: this.model?.boards.length ?? 0,
+      sceneElements: this.model?.elements.length ?? 0,
+      sceneEnclosures: this.model?.enclosures.length ?? 0,
+      waterNodes: this.waterNodes.length,
+      waterlineNodes: this.waterlineNodes.length,
+      fireNodes: this.fireNodes.length,
+      sceneBuildCount: this.sceneBuildTimes.length,
+      sceneBuildLastMs: this.lastOf(this.sceneBuildTimes),
+      sceneBuildP95Ms: this.percentile(this.sceneBuildTimes, 0.95),
+      actorsBuildCount: this.actorsBuildTimes.length,
+      actorsBuildLastMs: this.lastOf(this.actorsBuildTimes),
+      actorsBuildP95Ms: this.percentile(this.actorsBuildTimes, 0.95),
+      overlayBuildCount: this.overlayBuildTimes.length,
+      overlayBuildLastMs: this.lastOf(this.overlayBuildTimes),
+      overlayBuildP95Ms: this.percentile(this.overlayBuildTimes, 0.95),
+    };
+  }
+
+  /** Оставляет в истории последние замеры: старые кадры уже не про эту сцену. */
+  private rememberTime(target: number[], value: number): void {
+    target.push(value);
+    if (target.length > SCENE_PERF.sampleHistory) {
+      target.shift();
+    }
+  }
+
+  /** Отметки рендеров за последнюю секунду: по ним считается `rendersPerSecond`. */
+  private trimRenderMarks(now: number): void {
+    while (this.renderMarks.length > 0 && this.renderMarks[0] < now - 1000) {
+      this.renderMarks.shift();
+    }
+  }
+
+  /** Перцентиль по копии истории; пустая история — ноль. */
+  private percentile(values: readonly number[], ratio: number): number {
+    if (values.length === 0) {
+      return 0;
+    }
+
+    const sorted = [...values].sort((left, right) => left - right);
+    const index = Math.min(sorted.length - 1, Math.max(0, Math.round((sorted.length - 1) * ratio)));
+    const value = sorted[index];
+
+    return Math.round(value * 10) / 10;
+  }
+
+  private lastOf(values: readonly number[]): number {
+    const value = values[values.length - 1] ?? 0;
+
+    return Math.round(value * 10) / 10;
   }
 
   /**
@@ -1010,6 +1186,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
     if (this.app === null) {
       return;
     }
+
+    this.app.ticker.remove(this.handlePerfTick, this);
 
     if (this.waterTickerActive) {
       this.app.ticker.remove(this.handleWaterTick, this);

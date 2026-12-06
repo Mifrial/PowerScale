@@ -66,7 +66,7 @@
 | B1 | ~СДЕЛАНО~ | Автофокус текущего участника при входе, перезагрузке и смене сцены | [`game-battleground-plan-04-turn-focus.md`](game-battleground-plan-04-turn-focus.md) | — |
 | B2 | ~СДЕЛАНО~ | Дистанция удара по сцене: край-край, 3D, клиент + сервер, ручной override ведущего | [`game-battleground-plan-05-strike-distance.md`](game-battleground-plan-05-strike-distance.md) | — |
 | B3 | ~СДЕЛАНО~ **обязательно** | Дистанция между полями и этажами: прямой 3D в укладке enclosure, сумма через парный проём (телепорт — частный случай) | [`game-battleground-plan-06-strike-distance-across-boards.md`](game-battleground-plan-06-strike-distance-across-boards.md) | B2 |
-| B4 | ~ПЛАН~ | Разбор и решение высокой нагрузки браузера в `play` | [`scene-plan-11-play-performance.md`](scene-plan-11-play-performance.md) | B1–B3, но замер можно начинать раньше |
+| B4 | ~В РАБОТЕ~ | Разбор и решение высокой нагрузки браузера в `play` | [`scene-plan-11-play-performance.md`](scene-plan-11-play-performance.md) | B1–B3, но замер можно начинать раньше |
 | B5 | ~СДЕЛАНО~ | Защита на реакции: окно пропадает после клика, повтор даёт конфликт, инициатива набивается лишними телами | [`game-battleground-plan-07-reaction-window.md`](game-battleground-plan-07-reaction-window.md) | после B3 |
 | B6 | ~СДЕЛАНО~ | Окно удара мигает и закрывается от раннего клика: удар не приходит в боевом ответе, ответы `game.get` применяются не по порядку | [`game-battleground-plan-08-strike-window-stability.md`](game-battleground-plan-08-strike-window-stability.md) | после B5 |
 | B7 | ~СДЕЛАНО~ | Плашка манёвров раздута по высоте; после закрытия удара/шага процесса нет кнопки «вас ждут» | [`game-battleground-plan-09-awaiting-hints.md`](game-battleground-plan-09-awaiting-hints.md) | после B6 |

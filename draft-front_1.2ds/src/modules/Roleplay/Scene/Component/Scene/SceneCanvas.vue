@@ -11,6 +11,7 @@ import type { SceneOverlay } from '@/modules/Roleplay/Scene/Dto/SceneOverlay';
 import type { SceneOverlayPaint } from '@/modules/Roleplay/Scene/Dto/SceneOverlayPaint';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
+import type { SceneRendererDiagnostics } from '@/modules/Roleplay/Scene/Dto/SceneRendererDiagnostics';
 import type { SceneRectHandle } from '@/modules/Roleplay/Scene/Dto/SceneRectHandle';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
 import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
@@ -22,9 +23,11 @@ import type { SceneHandleSide } from '@/modules/Roleplay/Scene/Enum/SceneHandleS
 import type { SceneTool } from '@/modules/Roleplay/Scene/Enum/SceneTool';
 import type { ISceneRenderer } from '@/modules/Roleplay/Scene/Interface/ISceneRenderer';
 import { SCENE_OVERLAY } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_OVERLAY';
+import { SCENE_PERF } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_PERF';
 import { SCENE_TOOLS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_TOOLS';
 import { SceneOverlayService } from '@/modules/Roleplay/Scene/Service/SceneOverlayService';
 import { SceneFogRefreshService } from '@/modules/Roleplay/Scene/Service/SceneFogRefreshService';
+import ScenePerfOverlay from '@/modules/Roleplay/Scene/Component/Scene/ScenePerfOverlay.vue';
 import { sceneFootprintShape, sceneSilhouetteShape } from '@/modules/Roleplay/Scene/Service/SceneDecorFootprint';
 import { SceneToolShape } from '@/modules/Roleplay/Scene/Service/SceneToolShape';
 import { createPixiSceneRenderer } from '@/modules/Roleplay/Scene/Service/Instance/pixiSceneRenderer';
@@ -34,6 +37,7 @@ import { sceneHitTestService } from '@/modules/Roleplay/Scene/Service/Instance/s
 import { sceneCanRotate, sceneRotateGrip, sceneRotation } from '@/modules/Roleplay/Scene/Service/SceneRotation';
 import { sceneVertexService } from '@/modules/Roleplay/Scene/Service/Instance/sceneVertexService';
 import { sceneViewportService } from '@/modules/Roleplay/Scene/Service/Instance/sceneViewportService';
+import { scenePixelBudgetService } from '@/modules/Roleplay/Scene/Service/Instance/scenePixelBudgetService';
 import { sceneFloorPlanService } from '@/modules/Roleplay/Scene/Service/Instance/sceneFloorPlanService';
 import { scenePieceDragService } from '@/modules/Roleplay/Scene/Service/Instance/scenePieceDragService';
 import { isSceneRoof } from '@/modules/Roleplay/Scene/Service/SceneHeight';
@@ -171,6 +175,12 @@ const hoveredActorId = ref<number | null>(null);
 const hoveredWaypointId = ref<number | null>(null);
 const facingHover = ref(false);
 const renderError = ref<string | null>(null);
+const renderWarning = ref<string | null>(null);
+/** Диагностика включается только адресом `?scenePerf=1`: в обычной игре не мешает. */
+const perfEnabled =
+  typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('scenePerf') === '1';
+const perfSnapshot = ref<SceneRendererDiagnostics | null>(null);
+let perfTimer = 0;
 const legendOpen = ref(false);
 const shapeBuilder = new SceneToolShape();
 let renderer: ISceneRenderer | null = null;
@@ -391,9 +401,15 @@ onMounted(async () => {
     return;
   }
 
+  const info = sceneRenderer.diagnostics();
+  if (info.software) {
+    renderWarning.value =
+      'Браузер рисует сцену программно (WebGL без GPU). Включи аппаратное ускорение в настройках браузера.';
+  }
+
   const size = sizeOf(element);
   viewport = fitViewport(size);
-  sceneRenderer.resize(size.width, size.height, pixelRatio());
+  sceneRenderer.resize(size.width, size.height, pixelRatio(size));
   sceneRenderer.setViewport(viewport);
   await sceneRenderer.setScene(props.model);
   sceneRenderer.setSceneAnimation(props.sceneAnimation);
@@ -407,6 +423,12 @@ onMounted(async () => {
   sceneRenderer.setWaypoints(props.waypoints);
   sceneRenderer.setFacingHandle(props.facingHandle ?? null);
   refreshOverlay();
+  if (perfEnabled) {
+    perfSnapshot.value = sceneRenderer.diagnostics();
+    perfTimer = window.setInterval(() => {
+      perfSnapshot.value = sceneRenderer.diagnostics();
+    }, SCENE_PERF.sampleIntervalMs);
+  }
   observer = new ResizeObserver(() => handleResize());
   observer.observe(element);
   window.addEventListener('keydown', onClickKeydown);
@@ -414,6 +436,10 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onClickKeydown);
+  if (perfTimer !== 0) {
+    window.clearInterval(perfTimer);
+    perfTimer = 0;
+  }
   if (fogTimer !== 0) {
     window.clearTimeout(fogTimer);
     fogTimer = 0;
@@ -942,16 +968,14 @@ function handleResize(): void {
   if (renderer === null || host.value === null) return;
   const size = sizeOf(host.value);
   viewport = viewport === null ? fitViewport(size) : sceneViewportService.resize(viewport, size);
-  renderer.resize(size.width, size.height, pixelRatio());
+  renderer.resize(size.width, size.height, pixelRatio(size));
   renderer.setViewport(viewport);
   emit('viewport', viewport);
 }
 
-/** Плотность пикселей буфера: экранная, урезанная настройкой разрешения карты. */
-function pixelRatio(): number {
-  const scale = Math.min(1, Math.max(0.25, props.renderScale));
-
-  return (window.devicePixelRatio || 1) * scale;
+/** Плотность пикселей буфера: экранная, урезанная настройкой и бюджетом площади. */
+function pixelRatio(size: { width: number; height: number }): number {
+  return scenePixelBudgetService.ratio(size.width, size.height, window.devicePixelRatio || 1, props.renderScale);
 }
 
 function sizeOf(element: HTMLElement): { width: number; height: number } {
@@ -1777,6 +1801,12 @@ defineExpose({ fit, zoomBy, reveal });
   >
     <div v-if="renderError" class="scene-canvas__error">{{ renderError }}</div>
 
+    <div v-if="renderWarning" class="scene-canvas__warning" @pointerdown.stop>
+      {{ renderWarning }}
+    </div>
+
+    <ScenePerfOverlay v-if="perfEnabled && perfSnapshot" :snapshot="perfSnapshot" />
+
     <div v-if="props.legend" class="scene-canvas__legend" @pointerdown.stop @wheel.stop>
       <button class="scene-canvas__legend-toggle" type="button" @click="legendOpen = !legendOpen">?</button>
       <ul v-if="legendOpen" class="scene-canvas__legend-list">
@@ -1837,6 +1867,21 @@ defineExpose({ fit, zoomBy, reveal });
   padding: 24px;
   color: #fecaca;
   text-align: center;
+}
+
+.scene-canvas__warning {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 3;
+  max-width: min(520px, calc(100% - 24px));
+  padding: 7px 10px;
+  border: 1px solid rgba(251, 146, 60, 0.55);
+  border-radius: 7px;
+  background: rgba(67, 20, 7, 0.9);
+  color: #fed7aa;
+  font-size: 0.72rem;
+  line-height: 1.3;
 }
 
 .scene-canvas__legend {
