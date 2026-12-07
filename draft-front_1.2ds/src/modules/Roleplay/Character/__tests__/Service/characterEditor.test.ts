@@ -938,6 +938,36 @@ describe('CharacterEditorService: возраст и деньги (заход C)'
     expect(dexterity?.delta).toBe(-3);
   });
 
+  it('эффекты выбранной ступени попадают в сводку личности с именами характеристик', () => {
+    const model = service.build(makeBuild({ raceRuleCode: 'human', ageYears: 70 }), ageCatalog, config);
+
+    expect(model.personality.ageEffects).toEqual([
+      { characteristicCode: 'dexterity', characteristicName: 'Ловкость', delta: -3, scope: null },
+      { characteristicCode: 'intellect', characteristicName: 'Интеллект', delta: -2, scope: null },
+    ]);
+  });
+
+  it('условный эффект возраста сохраняет scope; у ступени без эффектов список пуст', () => {
+    const adult = service.build(makeBuild({ raceRuleCode: 'human', ageYears: 30 }), ageCatalog, config);
+    expect(adult.personality.ageEffects).toEqual([
+      {
+        characteristicCode: 'intellect',
+        characteristicName: 'Интеллект',
+        delta: -1,
+        scope: 'для проверок на усвоение нового',
+      },
+    ]);
+
+    const young = service.build(makeBuild({ raceRuleCode: 'human', ageYears: 22 }), ageCatalog, config);
+    expect(young.personality.ageEffects).toEqual([]);
+  });
+
+  it('без выбранного возраста эффектов возраста нет', () => {
+    const model = service.build(makeBuild({ raceRuleCode: 'human', ageYears: null }), ageCatalog, config);
+
+    expect(model.personality.ageEffects).toEqual([]);
+  });
+
   it('шкала возраста: все ступени правила, за диапазонами — «Старый» от последнего максимума', () => {
     const model = service.build(makeBuild({ raceRuleCode: 'human', ageYears: 22 }), ageCatalog, config);
 

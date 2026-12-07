@@ -1,4 +1,6 @@
-/** Сводка «Личности» в модели редактора: возраст, ОЛ/лимит, особенности богатства. */
+import type { EditorAgeEffect } from '@/modules/Roleplay/Character/Dto/Editor/EditorAgeEffect';
+
+/** Сводка «Личности» в модели редактора: возраст с эффектами, ОЛ/лимит, особенности богатства. */
 export interface EditorPersonality {
   /** В ревизии есть правило «возраст» (иначе этапа «Личность» нет). */
   hasAgeRule: boolean;
@@ -10,6 +12,8 @@ export interface EditorPersonality {
   ol: number | null;
   /** Лимит числа особенностей личности (без признака «Богатство»; null — не определён). */
   featureLimit: number | null;
+  /** Эффекты выбранной ступени возраста на характеристики (включая условные). */
+  ageEffects: EditorAgeEffect[];
   /** ruleCode особенностей богатства: не учитываются в лимите числа особенностей. */
   wealthRuleIds: string[];
   /**

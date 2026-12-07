@@ -64,6 +64,11 @@ const stages = computed(() => {
       subtitle: os ? `ОС: ${os.total === null ? os.spent : `${os.spent} / ${os.total}`}` : 'ОС: —',
     },
     {
+      key: 'age',
+      title: 'Возраст',
+      subtitle: props.model?.personality.ageName ?? 'не выбран',
+    },
+    {
       key: 'personality',
       title: 'Личность',
       subtitle: ol ? `ОЛ: ${ol.total === null ? ol.spent : `${ol.spent} / ${ol.total}`}` : 'ОЛ: —',
@@ -100,7 +105,11 @@ const stages = computed(() => {
     })),
   );
 
-  return list.filter((stage) => stage.key !== 'personality' || hasAgeRule);
+  return list.filter((stage) => {
+    if (stage.key !== 'personality' && stage.key !== 'age') return true;
+
+    return hasAgeRule;
+  });
 });
 
 function go(key: string): void {

@@ -17,6 +17,7 @@ import CharacteristicsTab from '@/modules/Roleplay/Character/Component/Editor/Ch
 import BaseTab from '@/modules/Roleplay/Character/Component/Editor/BaseTab.vue';
 import ExtraBudgetTab from '@/modules/Roleplay/Character/Component/Editor/ExtraBudgetTab.vue';
 import PersonalityTab from '@/modules/Roleplay/Character/Component/Editor/PersonalityTab.vue';
+import AgeTab from '@/modules/Roleplay/Character/Component/Editor/AgeTab.vue';
 import DevelopmentTab from '@/modules/Roleplay/Character/Component/Editor/DevelopmentTab.vue';
 import EditorDescriptionTab from '@/modules/Roleplay/Character/Component/Editor/EditorDescriptionTab.vue';
 import InventoryTab from '@/modules/Roleplay/Character/Component/Editor/InventoryTab.vue';
@@ -371,6 +372,7 @@ onMounted(() => {
               :keywords="keywords"
               :rules="rules"
             />
+            <AgeTab v-else-if="activeTab === 'age'" :model="model" :draft-key="draftKey" />
             <PersonalityTab
               v-else-if="activeTab === 'personality'"
               :build="draft.build"

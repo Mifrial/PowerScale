@@ -40,6 +40,7 @@ import type { CharacterSenseValue } from '@/modules/Roleplay/Character/Dto/Chara
 import type { ResourceValue } from '@/modules/Roleplay/Character/Dto/ResourceValue';
 import type { ResourceLimitBonus } from '@/modules/Roleplay/Character/Dto/ResourceLimitBonus';
 import type { EditorPersonality } from '@/modules/Roleplay/Character/Dto/Editor/EditorPersonality';
+import type { EditorAgeEffect } from '@/modules/Roleplay/Character/Dto/Editor/EditorAgeEffect';
 import type { Age } from '@/modules/Roleplay/Rule/Dto/Age/Age';
 import type { AgeSpec } from '@/modules/Roleplay/Rule/Dto/Age/AgeSpec';
 import type { AgeRange } from '@/modules/Roleplay/Rule/Dto/Race/AgeRange';
@@ -1283,7 +1284,7 @@ export class CharacterEditorService {
     return null;
   }
 
-  /** Сводка «Личности» для модели редактора: возраст, ОЛ/лимит, особенности богатства. */
+  /** Сводка «Личности» для модели редактора: возраст с эффектами, ОЛ/лимит, особенности богатства. */
   private buildPersonality(
     build: CharacterBuild,
     reference: CharacterReferenceService,
@@ -1294,6 +1295,12 @@ export class CharacterEditorService {
     const wealthRuleIds = this.wealthRuleIds(reference, keywords);
     const ageScale = this.ageScaleOf(ageRule, build, reference);
     const hasAgeTable = (this.ageYearsOf(build, reference) ?? []).length > 0;
+    const ageEffects: EditorAgeEffect[] = (ageContext?.age.effects ?? []).map((effect) => ({
+      characteristicCode: effect.characteristic_code,
+      characteristicName: reference.ruleByCode(effect.characteristic_code)?.name ?? effect.characteristic_code,
+      delta: effect.delta,
+      scope: effect.scope ?? null,
+    }));
 
     return {
       hasAgeRule: ageRule !== undefined,
@@ -1301,6 +1308,7 @@ export class CharacterEditorService {
       ageName: ageContext?.age.name ?? null,
       ol: ageContext?.age.ol ?? null,
       featureLimit: ageContext?.age.featureLimit ?? null,
+      ageEffects,
       wealthRuleIds: [...wealthRuleIds],
       ageScale,
       defaultAgeYears: this.defaultAgeYearsOf(ageScale, hasAgeTable),

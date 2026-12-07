@@ -145,22 +145,6 @@ const effectiveOpenSet = computed(() => new Set([...openSet.value, ...autoOpenSe
 /** Сброс скролла каталога наверх при смене любого фильтра. */
 const resetKey = computed(() => JSON.stringify([appliedFilters.value, chosenOnly.value]));
 
-/** Высота скролл-области каталога: вьюпорт под шапкой, карточкой возраста и фильтрами. */
-const catalogHeight = 'calc(100vh - 355px)';
-
-/** Выбор ступени на шкале возраста: годы = минимум её диапазона (уточняется на этапе «Описание»). */
-function pickAge(step: { name: string; min: number; max: number | null }): void {
-  draftStore.patchBuild(props.draftKey, { ageYears: step.min });
-}
-
-/** Подпись диапазона ступени: «до N» (Младенец) / «от N» (Старый) / «от N до M». */
-function rangeLabel(step: { name: string; min: number; max: number | null }): string {
-  if (step.min === 0) return `до ${step.max}`;
-  if (step.max === null) return `от ${step.min}`;
-
-  return `от ${step.min} до ${step.max}`;
-}
-
 function setOpen(ruleCode: string, open: boolean): void {
   if (open) openSet.value.add(ruleCode);
   else openSet.value.delete(ruleCode);
@@ -221,42 +205,16 @@ function setAbilityDomain(ruleCode: string, domain: string, domainCode: string |
 </script>
 
 <template>
-  <div>
+  <div class="personality-tab">
     <div v-if="!model.race.ruleCode" class="text-medium-emphasis pa-4">
-      Сначала выберите расу — возраст и особенности личности зависят от вида.
+      Сначала выберите расу — особенности личности зависят от вида.
     </div>
     <div v-else-if="!personality.hasAgeRule" class="text-medium-emphasis pa-4">
       В этой ревизии правил нет возраста — этап «Личность» недоступен.
     </div>
 
     <template v-else>
-      <v-card variant="outlined" class="mb-4 pa-4">
-        <div class="d-flex align-center justify-space-between ga-2 mb-2">
-          <span class="text-subtitle-2">Возраст</span>
-          <span class="text-caption text-medium-emphasis">
-            От выбранного возраста зависит число ОЛ и предел числа особенностей
-          </span>
-        </div>
-        <div v-if="personality.ageScale.length" class="age-scale">
-          <button
-            v-for="step in personality.ageScale"
-            :key="step.name"
-            type="button"
-            class="age-scale-cell"
-            :class="{ active: personality.ageName === step.name }"
-            @click="pickAge(step)"
-          >
-            <span class="age-scale-name">{{ step.name }}</span>
-            <span class="age-scale-range">{{ rangeLabel(step) }}</span>
-          </button>
-        </div>
-        <div v-else class="text-body-2 text-medium-emphasis">
-          Сначала выберите расу — возрастная шкала зависит от вида.
-        </div>
-      </v-card>
-
       <div class="d-flex align-center ga-2 mb-3 flex-wrap">
-        <span class="text-subtitle-2">Особенности личности</span>
         <v-chip size="small" variant="tonal">
           ОЛ: {{ model.budgets.ol.spent }}
           <template v-if="personality.ol !== null"> / {{ personality.ol }}</template>
@@ -267,7 +225,7 @@ function setAbilityDomain(ruleCode: string, domain: string, domainCode: string |
           variant="tonal"
           :color="featureLimitReached ? 'primary' : undefined"
         >
-          особенности: {{ takenNonWealth.length }} / {{ personality.featureLimit }}
+          Особенности: {{ takenNonWealth.length }} / {{ personality.featureLimit }}
         </v-chip>
         <v-chip v-if="personality.wealthRuleIds.length" size="small" variant="tonal">
           Богатство не считается в лимите
@@ -275,6 +233,7 @@ function setAbilityDomain(ruleCode: string, domain: string, domainCode: string |
         <v-chip
           size="small"
           variant="tonal"
+          class="ml-auto"
           :color="chosenOnly ? 'primary' : undefined"
           @click="chosenOnly = !chosenOnly"
         >
@@ -291,95 +250,69 @@ function setAbilityDomain(ruleCode: string, domain: string, domainCode: string |
         @update:model-value="onFilterChange"
       />
 
-      <VirtualList
-        :items="catalogItems"
-        :estimate-size="56"
-        :get-item-key="itemKey"
-        :reset-key="resetKey"
-        :height="catalogHeight"
-        empty-text="Особенности не найдены."
-      >
-        <template #default="{ item }">
-          <EditorAbilityGroupNode
-            v-if="item.kind === 'group'"
-            :group="item.group"
-            :members="item.members"
-            :keywords="keywords"
-            :rules="rules"
-            :locked-rule-codes="lockedRuleCodes"
-            zone-code="ol"
-            zone-label="ОЛ"
-            :open-set="effectiveOpenSet"
-            @update:open="setOpen"
-            @set-level="setLevel"
-            @add-instance="addInstance"
-            @set-instance-level="setInstanceLevel"
-            @set-instance-domain="setInstanceDomain"
-            @remove-instance="removeInstance"
-            @set-ability-domain="setAbilityDomain"
-          />
-          <EditorAbilityRow
-            v-else
-            :ability="item.ability"
-            :keywords="keywords"
-            :rules="rules"
-            :locked-rule-codes="lockedRuleCodes"
-            zone-code="ol"
-            zone-label="ОЛ"
-            :open="effectiveOpenSet.has(item.ability.ruleCode)"
-            @update:open="setOpen(item.ability.ruleCode, $event)"
-            @set-level="setLevel"
-            @add-instance="addInstance"
-            @set-instance-level="setInstanceLevel"
-            @set-instance-domain="setInstanceDomain"
-            @remove-instance="removeInstance"
-            @set-ability-domain="setAbilityDomain"
-          />
-        </template>
-      </VirtualList>
+      <div class="personality-tab__catalog">
+        <VirtualList
+          :items="catalogItems"
+          :estimate-size="56"
+          :get-item-key="itemKey"
+          :reset-key="resetKey"
+          height="100%"
+          empty-text="Особенности не найдены."
+        >
+          <template #default="{ item }">
+            <EditorAbilityGroupNode
+              v-if="item.kind === 'group'"
+              :group="item.group"
+              :members="item.members"
+              :keywords="keywords"
+              :rules="rules"
+              :locked-rule-codes="lockedRuleCodes"
+              zone-code="ol"
+              zone-label="ОЛ"
+              :open-set="effectiveOpenSet"
+              @update:open="setOpen"
+              @set-level="setLevel"
+              @add-instance="addInstance"
+              @set-instance-level="setInstanceLevel"
+              @set-instance-domain="setInstanceDomain"
+              @remove-instance="removeInstance"
+              @set-ability-domain="setAbilityDomain"
+            />
+            <EditorAbilityRow
+              v-else
+              :ability="item.ability"
+              :keywords="keywords"
+              :rules="rules"
+              :locked-rule-codes="lockedRuleCodes"
+              zone-code="ol"
+              zone-label="ОЛ"
+              :open="effectiveOpenSet.has(item.ability.ruleCode)"
+              @update:open="setOpen(item.ability.ruleCode, $event)"
+              @set-level="setLevel"
+              @add-instance="addInstance"
+              @set-instance-level="setInstanceLevel"
+              @set-instance-domain="setInstanceDomain"
+              @remove-instance="removeInstance"
+              @set-ability-domain="setAbilityDomain"
+            />
+          </template>
+        </VirtualList>
+      </div>
     </template>
   </div>
 </template>
 
 <style scoped>
-/* Шкала возраста: ячейки в одну строку с переносом, две строки текста в каждой. */
-.age-scale {
+.personality-tab {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.age-scale-cell {
-  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
   flex-direction: column;
-  gap: 2px;
-  padding: 6px 12px;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 6px;
-  background: transparent;
-  cursor: pointer;
-  text-align: left;
 }
 
-.age-scale-cell:hover {
-  background: rgba(var(--v-theme-primary), 0.06);
-}
-
-.age-scale-cell.active {
-  background: rgba(var(--v-theme-primary), 0.12);
-  border-color: rgba(var(--v-theme-primary), 0.5);
-}
-
-.age-scale-name {
-  font-weight: 500;
-  font-size: 13px;
-  line-height: 1.3;
-}
-
-.age-scale-range {
-  font-size: 11px;
-  color: rgba(var(--v-theme-on-surface), 0.72);
-  line-height: 1.3;
+.personality-tab__catalog {
+  flex: 1 1 0;
+  min-height: 200px;
 }
 
 :deep(.virtual-list .expandable-item__trigger) {
