@@ -388,7 +388,11 @@ function addEntry(id: string): void {
     characteristicsReady: !hasSheet,
   };
   entries.value.push(entry);
-  if (hasSheet) void applyPhpSheetToEntry(entry);
+  if (hasSheet) {
+    // Мутации должны идти через прокси из reactive-массива, иначе Vue не увидит загрузку листа.
+    const stored = entries.value.find((item) => item.participant.id === id);
+    if (stored) void applyPhpSheetToEntry(stored);
+  }
 }
 
 function removeEntry(id: string): void {
