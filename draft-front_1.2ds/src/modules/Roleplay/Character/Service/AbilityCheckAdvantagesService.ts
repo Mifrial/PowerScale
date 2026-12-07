@@ -68,12 +68,7 @@ export class AbilityCheckAdvantagesService {
       const targets = this.derived.targetCodes(grant.characteristic_code, rules);
       if (!targets.some((target) => this.derived.dependsOn(characteristicCode, target, rules))) return;
       const ability = version.abilities.find((entry) => entry.ruleCode === rule.code);
-      const delta = this.formulaValue(
-        grant.amount,
-        ability?.parameters ?? {},
-        version.abilities,
-        rules,
-      );
+      const delta = this.formulaValue(grant.amount, ability?.parameters ?? {}, version.abilities, rules);
       if (delta === 0) return;
       const sourceCode = grant.source_code ?? rule.code;
       for (const target of targets) {

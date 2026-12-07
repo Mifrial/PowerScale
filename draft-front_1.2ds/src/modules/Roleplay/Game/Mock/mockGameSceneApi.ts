@@ -56,7 +56,10 @@ function piecesOf(sceneId: number): GamePiece[] {
 /** Папки сцен игры; демо-дерево появляется при первом чтении. */
 function foldersOfGame(gameId: number): GameSceneFolder[] {
   if (!sceneFoldersByGame.has(gameId)) {
-    sceneFoldersByGame.set(gameId, demoSceneFolders.map((folder) => ({ ...folder })));
+    sceneFoldersByGame.set(
+      gameId,
+      demoSceneFolders.map((folder) => ({ ...folder })),
+    );
   }
 
   return sceneFoldersByGame.get(gameId) ?? [];
@@ -319,9 +322,7 @@ export const mockGameSceneApi: IGameSceneApi = {
     return { stateVersion: scene.stateVersion, showGrid: scene.showGrid, snapToGrid: scene.snapToGrid };
   },
 
-  async setPolicy(
-    data: SetGameScenePolicyData,
-  ): Promise<{ stateVersion: number; battlegroundPolicy: string }> {
+  async setPolicy(data: SetGameScenePolicyData): Promise<{ stateVersion: number; battlegroundPolicy: string }> {
     const scene = sceneOf(data.sceneId);
     if (scene.stateVersion !== data.expectedStateVersion) conflict(scene);
     if (data.policy !== 'freeform' && data.policy !== 'assisted') {

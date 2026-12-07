@@ -52,10 +52,10 @@ export class SceneViewportService {
     const screen = this.sceneToScreen(viewport, point);
     const inset = Math.min(margin, viewport.width / 4, viewport.height / 4);
     const inside =
-      screen.x >= inset
-      && screen.x <= viewport.width - inset
-      && screen.y >= inset
-      && screen.y <= viewport.height - inset;
+      screen.x >= inset &&
+      screen.x <= viewport.width - inset &&
+      screen.y >= inset &&
+      screen.y <= viewport.height - inset;
     if (inside) {
       return viewport;
     }

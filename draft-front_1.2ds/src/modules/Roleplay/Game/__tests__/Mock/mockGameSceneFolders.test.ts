@@ -33,8 +33,8 @@ describe('mockGameSceneApi: папки сцен', () => {
   it('отвергает неизвестную папку', async () => {
     const copied = await mockGameSceneApi.copy({ gameId, locationId: 1 });
 
-    await expect(
-      mockGameSceneApi.moveSceneToFolder(gameId, { sceneId: copied.id, folderCode: 'нет' }),
-    ).rejects.toThrow('Папка не найдена');
+    await expect(mockGameSceneApi.moveSceneToFolder(gameId, { sceneId: copied.id, folderCode: 'нет' })).rejects.toThrow(
+      'Папка не найдена',
+    );
   });
 });

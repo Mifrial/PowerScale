@@ -14,9 +14,7 @@ describe('GameSceneApi папки сцен', () => {
   it('читает дерево папок сцен', async () => {
     runAction.mockResolvedValue({
       data: {
-        folders: [
-          { code: 'city', name: 'Город', description: '', parentCode: '', sortOrder: 0, icon: 'mdi-city' },
-        ],
+        folders: [{ code: 'city', name: 'Город', description: '', parentCode: '', sortOrder: 0, icon: 'mdi-city' }],
       },
     });
 

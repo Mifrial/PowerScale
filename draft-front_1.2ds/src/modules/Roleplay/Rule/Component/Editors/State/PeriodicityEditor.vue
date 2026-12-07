@@ -17,9 +17,7 @@ const emit = defineEmits<{
   'update:modelValue': [value: StatePeriodicity];
 }>();
 
-const literalValue = computed<number>(() =>
-  props.modelValue?.kind === 'literal' ? props.modelValue.value : 1,
-);
+const literalValue = computed<number>(() => (props.modelValue?.kind === 'literal' ? props.modelValue.value : 1));
 
 const literalStep = computed<PeriodStep>({
   get: () => (props.modelValue?.kind === 'literal' ? props.modelValue.step : 'turn'),

@@ -167,7 +167,12 @@ describe('GameSceneSurfaceService', () => {
       }),
     ];
 
-    expect(service.levels(elements.filter((item) => item.boardId === 1), [500, 400])).toEqual([0, 64, 128]);
+    expect(
+      service.levels(
+        elements.filter((item) => item.boardId === 1),
+        [500, 400],
+      ),
+    ).toEqual([0, 64, 128]);
     expect(service.onRoof(elements, 1, [500, 400], 2)).toBe(true);
     expect(service.onRoof(elements, 1, [500, 400], 1)).toBe(false);
     expect(service.onRoof(elements, 1, [500, 400], 0)).toBe(false);
@@ -186,10 +191,7 @@ describe('GameSceneSurfaceService', () => {
     expect(service.onRoof(elements, 1, [500, 400], 1)).toBe(false);
     expect(
       service.onRoof(
-        [
-          element({}),
-          element({ id: 2, kind: 'support', props: { kind: 'roof', walkable: true, elevation: 128 } }),
-        ],
+        [element({}), element({ id: 2, kind: 'support', props: { kind: 'roof', walkable: true, elevation: 128 } })],
         2,
         [500, 400],
         1,

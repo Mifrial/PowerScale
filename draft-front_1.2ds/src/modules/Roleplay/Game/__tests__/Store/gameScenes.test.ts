@@ -77,7 +77,15 @@ describe('gameScenes store', () => {
       geometryVersion: 1,
       stateVersion: 9,
       phase: 'preparing',
-      changed: { pieces: [], removed: [piece.id], geometry: false, phase: false, roster: false, current: false, policy: false },
+      changed: {
+        pieces: [],
+        removed: [piece.id],
+        geometry: false,
+        phase: false,
+        roster: false,
+        current: false,
+        policy: false,
+      },
     });
 
     expect(store.pieces[piece.id]).toBeUndefined();
@@ -104,7 +112,15 @@ describe('gameScenes store', () => {
       geometryVersion: 5,
       stateVersion: 50,
       phase: 'active',
-      changed: { pieces: [piece.id], removed: [], geometry: true, phase: true, roster: true, current: true, policy: false },
+      changed: {
+        pieces: [piece.id],
+        removed: [],
+        geometry: true,
+        phase: true,
+        roster: true,
+        current: true,
+        policy: false,
+      },
     });
     expect(store.state?.stateVersion).not.toBe(50);
   });

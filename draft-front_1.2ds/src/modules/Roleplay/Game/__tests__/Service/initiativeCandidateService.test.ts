@@ -4,9 +4,7 @@ import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
 import { InitiativeCandidateService } from '@/modules/Roleplay/Game/Service/InitiativeCandidateService';
 
 const service = new InitiativeCandidateService();
-const characters = [
-  { characterId: 100, characterName: 'Орлет' },
-] as unknown as GameCharacterMembership[];
+const characters = [{ characterId: 100, characterName: 'Орлет' }] as unknown as GameCharacterMembership[];
 const npcs = [
   { id: 20, name: 'Тестовичок' },
   { id: 21, name: 'Вторец' },
@@ -23,11 +21,7 @@ describe('InitiativeCandidateService', () => {
   });
 
   it('пропускает неизвестные ключи и не повторяет кандидатов', () => {
-    const candidates = service.preselected(
-      ['npc:20', 'npc:20', 'npc:999', 'character:999'],
-      characters,
-      npcs,
-    );
+    const candidates = service.preselected(['npc:20', 'npc:20', 'npc:999', 'character:999'], characters, npcs);
 
     expect(candidates.map((candidate) => candidate.entityKey)).toEqual(['npc:20']);
   });

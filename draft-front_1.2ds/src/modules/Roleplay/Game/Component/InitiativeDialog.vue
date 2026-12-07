@@ -173,8 +173,8 @@ function onNpcsSelected(candidates: GameParticipantCandidate[]): void {
 const poolDefaults = computed(() => rollPoolDefaults(props.rules));
 const defaultCharacteristicCode = computed(() => gameInitiativeSpecService.defaultCharacteristicCode(props.rules));
 const isJoin = computed(() => props.mode === 'join');
-const existingKeys = computed<CombatEntityKey[]>(
-  () => (props.joinScale?.participants ?? []).map((participant) => participant.id as CombatEntityKey),
+const existingKeys = computed<CombatEntityKey[]>(() =>
+  (props.joinScale?.participants ?? []).map((participant) => participant.id as CombatEntityKey),
 );
 
 const candidates = computed<CandidateOption[]>(() =>
@@ -205,9 +205,8 @@ const candidateSelectItems = computed(() => {
   return candidates.value
     .filter(
       (candidate) =>
-        !existing.has(candidate.participant.id as CombatEntityKey)
-        && (candidate.participant.kind === 'character'
-          || selectedIds.value.includes(candidate.participant.id)),
+        !existing.has(candidate.participant.id as CombatEntityKey) &&
+        (candidate.participant.kind === 'character' || selectedIds.value.includes(candidate.participant.id)),
     )
     .map((candidate) => ({
       value: candidate.participant.id,
@@ -310,8 +309,7 @@ async function phpRosterCandidates(query: string): Promise<GameParticipantCandid
 
   return characterRosterCandidates().filter(
     (candidate) =>
-      !existing.has(candidate.entityKey)
-      && (needle === '' || candidate.name.toLocaleLowerCase().includes(needle)),
+      !existing.has(candidate.entityKey) && (needle === '' || candidate.name.toLocaleLowerCase().includes(needle)),
   );
 }
 

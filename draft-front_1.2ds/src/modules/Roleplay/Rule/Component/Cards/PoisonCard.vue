@@ -42,10 +42,7 @@ function nameByCode(code: string): string {
 
     <v-card
       v-if="
-        spec.default_strength != null ||
-        spec.default_periodicity ||
-        spec.default_decay ||
-        (spec.default_delay ?? 0) > 0
+        spec.default_strength != null || spec.default_periodicity || spec.default_decay || (spec.default_delay ?? 0) > 0
       "
       variant="tonal"
       class="mb-3"
