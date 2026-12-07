@@ -144,7 +144,15 @@ let staticViewport: MapViewport | null = null;
 let staticSize: MapSize = { width: 0, height: 0 };
 /** Пауза после последнего движения вида: тогда слой собирается начисто. */
 let settleTimer: ReturnType<typeof setTimeout> | null = null;
-/** Мировой кэш в низком разрешении: закрывает полосу, которую открыл жест. */
+/** Указатель зажат на холсте: отличает протяжку вида от перетаскивания объекта. */
+let pointerDown = false;
+/** Идёт именно панорама/зум указателем: непрерывное движение держит прошлый слой. */
+let panGestureActive = false;
+/** Идёт серия щелчков колеса: чёткую картину ждём до затишья. */
+let wheelActive = false;
+/** Начало серии движения вида: ограничивает максимальное ожидание колеса. */
+let settleStartedAt = 0;
+/** Мировой кэш 1×: закрывает полосу, которую открыл жест. */
 let worldCanvas: HTMLCanvasElement | null = null;
 let worldDirty = true;
 let worldScale = 0;
@@ -658,18 +666,72 @@ function invalidateStatic(): void {
  * съедала бы больше времени, чем сам жест.
  */
 const REPAINT_DELAY = 120;
+/**
+ * Пауза внутри жеста: указатель замер, но кнопка ещё зажата.
+ *
+ * Жёсткая пересборка в этот момент не тормозит движение — двигать нечего, —
+ * зато качество подтягивается, не дожидаясь отпускания. Непрерывную протяжку
+ * по-прежнему не трогаем: таймер сбрасывается каждым движением.
+ */
+const PAUSE_REPAINT_DELAY = 260;
+/** Колесо не имеет события конца: держим слой дольше, чтобы не ловить паузы между щелчками. */
+const WHEEL_REPAINT_DELAY = 260;
+/** Предел ожидания при непрерывном колесе: дольше прошлый слой не держим. */
+const REPAINT_MAX_WAIT = 900;
 
+function cancelSettleRepaint(): void {
+  if (settleTimer === null) return;
+  clearTimeout(settleTimer);
+  settleTimer = null;
+}
+
+/** Слой растянут: его масштаб не совпадает с текущим видом. */
+function layerScaleStale(): boolean {
+  return staticViewport !== null && Math.abs(props.viewport.scale - staticViewport.scale) > 1e-6;
+}
+
+/**
+ * Задержка чёткой пересборки для текущего положения.
+ *
+ * Непрерывная протяжка без пауз держит прошлый кадр. Исключение — растянутый
+ * после зума слой: он мыльный целиком, поэтому серия ограничена предельным
+ * ожиданием, как у колеса. После первой чёткой сборки масштабы совпадают, и
+ * дальше обычная протяжка снова ждёт паузы или отпускания.
+ */
+function settleDelay(elapsed: number): number {
+  if (panGestureActive) {
+    return layerScaleStale()
+      ? Math.max(0, Math.min(PAUSE_REPAINT_DELAY, REPAINT_MAX_WAIT - elapsed))
+      : PAUSE_REPAINT_DELAY;
+  }
+
+  return wheelActive ? Math.max(0, Math.min(WHEEL_REPAINT_DELAY, REPAINT_MAX_WAIT - elapsed)) : REPAINT_DELAY;
+}
+
+/**
+ * Откладывает чёткую пересборку до затишья.
+ *
+ * Непрерывное движение сбрасывает таймер: слой тянется за указателем. Пауза
+ * внутри протяжки (или серия щелчков колеса) даёт чёткий кадр, не дожидаясь
+ * отпускания. У колеса нет события конца, поэтому серия ограничена предельным
+ * ожиданием.
+ */
 function scheduleSettleRepaint(): void {
-  if (settleTimer !== null) clearTimeout(settleTimer);
+  cancelSettleRepaint();
+  const now = performance.now();
+  if (settleStartedAt === 0) settleStartedAt = now;
+  const delay = settleDelay(now - settleStartedAt);
   settleTimer = setTimeout(() => {
     settleTimer = null;
+    settleStartedAt = 0;
+    wheelActive = false;
     staticDirty = true;
     scheduleDraw();
-  }, REPAINT_DELAY);
+  }, delay);
 }
 
 function startFlow(): void {
-  if (flowFrame !== 0 || !flowAvailable.value) return;
+  if (flowFrame !== 0 || !flowAvailable.value || !isCanvasVisible()) return;
   // Пока тянут объект, каждый кадр уже занят динамикой: анимация ряби только
   // добавляет второй полный проход отрисовки и удваивает время кадра.
   if (props.liveDrag !== null) return;
@@ -685,17 +747,42 @@ function stopFlow(): void {
 
 function flowTick(timestamp: number): void {
   flowFrame = 0;
-  if (!flowAvailable.value || document.hidden) return;
+  // Скрытая панель не тратит кадры: цикл возобновится из resizeCanvas, когда
+  // холст снова получит размер.
+  if (!flowAvailable.value || document.hidden || !isCanvasVisible()) return;
+  // Пока идёт жест, рябь заморожена: drawFlow в такой кадр не рисуется.
+  // После паузы в протяжке слой уже чёткий, и рябь может вернуться.
+  if (settleTimer !== null) {
+    flowFrame = requestAnimationFrame(flowTick);
+
+    return;
+  }
   // Ограничение ~66 fps: на 120-Гц экране не удваиваем нагрузку.
   if (timestamp - lastFlowDraw >= 15) {
     lastFlowDraw = timestamp;
-    draw(timestamp);
+    // Рябь не рисует кадр сама: она делит его с панорамой, иначе на карте с
+    // рекой выходит два полных draw на один кадр.
+    scheduleDraw();
   }
   flowFrame = requestAnimationFrame(flowTick);
 }
 
+/** Завершает жест указателя: чёткий слой собирается после него, если ещё нужен. */
+function finishPointerGesture(): void {
+  if (!pointerDown) return;
+  pointerDown = false;
+  if (!panGestureActive) return;
+  panGestureActive = false;
+  // Если пауза внутри протяжки уже дала чёткий кадр, на отпускании его не
+  // повторяем: вид с тех пор не менялся.
+  if (staticDirty) scheduleSettleRepaint();
+}
+
 function onVisibilityChange(): void {
   if (document.hidden) {
+    // Вкладку могли скрыть с зажатой кнопкой: pointerup не придёт, и жест
+    // остался бы «висящим», блокируя чёткую пересборку.
+    finishPointerGesture();
     stopFlow();
   } else {
     startFlow();
@@ -724,7 +811,8 @@ function draw(timestamp = performance.now()): void {
   if (liveChanged) livePainted = liveKey;
   const liveFrozen = !liveChanged && live !== null;
   // Пока идёт жест, слой не пересобираем: панорама переносит готовый кадр,
-  // зум растягивает его. Чёткая картина приходит по затишью.
+  // зум растягивает его. Чёткая картина приходит по затишью — в том числе в
+  // паузе с зажатой кнопкой, когда таймер паузы уже сработал.
   const stale = staticDirty && paintedStatic && settleTimer !== null && sizeKept && staticViewport !== null;
   // Смена «живого» объекта важнее растянутого кадра: слой обязан потерять
   // старую фигуру сразу, иначе под новой останется призрак.
@@ -742,10 +830,9 @@ function draw(timestamp = performance.now()): void {
   context.clearRect(0, 0, width, height);
   if (staticCanvas) {
     if (stale && staticViewport) {
-      // Под старым кадром — весь мир в низком разрешении: полоса, которую
-      // открыл жест, показывает карту, а не бежевую дыру.
-      drawWorldCache(context, width, height, dpr);
-      compositeScaled(context, staticCanvas, staticViewport);
+      // Под старым кадром — мировой кэш: полоса, которую открыл жест,
+      // показывает карту, а не бежевую дыру. Кэш рисуется только в этой полосе.
+      compositeStale(context, staticCanvas, width, height);
     } else {
       context.drawImage(staticCanvas, 0, 0, width, height);
     }
@@ -761,9 +848,9 @@ function draw(timestamp = performance.now()): void {
   }
   drawLiveLine(context);
   drawLiveArea(context);
-  // Во время перетаскивания рябь заморожена: рисовать её кадр за кадром
-  // бессмысленно, а на картах с десятками рек это лишний полный проход.
-  if (props.liveDrag === null) drawFlow(context);
+  // Во время перетаскивания и движения вида рябь заморожена: рисовать её кадр
+  // за кадром бессмысленно, а на картах с десятками рек это лишний проход.
+  if (props.liveDrag === null && !stale) drawFlow(context);
   drawSelection(context);
   drawSymbolSelection(context);
   drawFootprintDraft(context);
@@ -809,6 +896,67 @@ function compositeScaled(context: CanvasRenderingContext2D, layer: HTMLCanvasEle
     lastSize.width * ratio,
     lastSize.height * ratio,
   );
+}
+
+/**
+ * Прошлый кадр и подложка под ним.
+ *
+ * Кэш нужен только там, где статичный слой не закрывает холст: обычно это
+ * узкая полоса, открытая жестом. Раньше он рисовался на весь экран и тут же
+ * полностью перекрывался слоем — лишний полноэкранный blit на каждый кадр.
+ */
+function compositeStale(
+  context: CanvasRenderingContext2D,
+  layer: HTMLCanvasElement,
+  width: number,
+  height: number,
+): void {
+  const from = staticViewport;
+  if (from === null) return;
+  const ratio = props.viewport.scale / (from.scale || 1);
+  const left = props.viewport.offsetX - from.offsetX * ratio;
+  const top = props.viewport.offsetY - from.offsetY * ratio;
+  const right = left + lastSize.width * ratio;
+  const bottom = top + lastSize.height * ratio;
+  const coveredLeft = Math.max(0, left);
+  const coveredTop = Math.max(0, top);
+  const coveredRight = Math.min(width, right);
+  const coveredBottom = Math.min(height, bottom);
+  const coversScreen =
+    coveredLeft <= 0.5 && coveredTop <= 0.5 && coveredRight >= width - 0.5 && coveredBottom >= height - 0.5;
+  if (!coversScreen) {
+    context.save();
+    context.beginPath();
+    context.rect(0, 0, width, height);
+    // Кэш заходит под край прошлого кадра: иначе антиалиасинг клипа и края
+    // растянутого слоя оставляет между ними просвечивающий 1-px шов.
+    const overlap = 2;
+    const holeLeft = coveredLeft + overlap;
+    const holeTop = coveredTop + overlap;
+    const holeRight = coveredRight - overlap;
+    const holeBottom = coveredBottom - overlap;
+    if (holeRight > holeLeft && holeBottom > holeTop) {
+      context.rect(holeLeft, holeTop, holeRight - holeLeft, holeBottom - holeTop);
+    }
+    // Дополнение прямоугольника слоя: кэш остаётся только в открытой полосе.
+    context.clip('evenodd');
+    if (hasWorldCache()) {
+      drawWorldCache(context, width, height);
+    } else {
+      // Кэш ещё не собран (первый жест после открытия карты или её правки).
+      // Растянутый прошлый кадр даёт полосе цвет и фактуру карты: голый беж
+      // без областей и декора читался как белая полоса.
+      scheduleWorldCache();
+      context.drawImage(layer, 0, 0, width, height);
+    }
+    context.restore();
+  }
+  compositeScaled(context, layer, from);
+}
+
+/** Мировой кэш собран и соответствует текущему масштабу. */
+function hasWorldCache(): boolean {
+  return !worldDirty && worldScale === worldCacheScale() && worldCanvas !== null;
 }
 
 /** Превью распознавания: подсветка пикселей и контуры поверх сцены. */
@@ -972,32 +1120,37 @@ function paintScene(context: CanvasRenderingContext2D, width: number, height: nu
   context.restore();
 }
 
-/** Низкое разрешение мирового кэша: хватает, чтобы не было пустого края. */
-function worldCacheScale(dpr: number): number {
-  return Math.min(2, Math.max(1, dpr));
+/** Масштаб мирового кэша: 1× в координатах мира. */
+function worldCacheScale(): number {
+  // Кэш живёт один жест и всегда накрыт чётким слоем после затишья: держим
+  // его в 1×, не умножая память и blit на DPR.
+  return 1;
 }
 
 /**
- * Подложка жеста: весь мир в низком разрешении.
+ * Мировой кэш под краем прошлого кадра.
  *
  * Готовый экранный слой не имеет пикселей за своим краем, поэтому панорама
  * показывает под ним мировой кэш. Он собирается в мировом масштабе 1× и живёт
  * до правки карты, а не до сдвига вида.
  */
-function drawWorldCache(context: CanvasRenderingContext2D, width: number, height: number, dpr: number): void {
-  const cacheScale = worldCacheScale(dpr);
-  if (worldDirty || worldScale !== cacheScale) paintWorldLayer(dpr);
-
-  context.fillStyle = '#ece7db';
-  context.fillRect(0, 0, width, height);
-  if (worldCanvas === null) {
+function drawWorldCache(context: CanvasRenderingContext2D, width: number, height: number): void {
+  const cacheScale = worldCacheScale();
+  if (worldCanvas === null || worldScale !== cacheScale) {
+    scheduleWorldCache();
     paintBackdrop(context, width, height);
 
     return;
   }
 
+  context.fillStyle = '#ece7db';
+  context.fillRect(0, 0, width, height);
   const { scale, offsetX, offsetY } = props.viewport;
   const margin = WORLD_CACHE_MARGIN * scale;
+  context.save();
+  // Кэш заведомо низкого разрешения: сглаживание только замедляет blit, а
+  // чёткая картина приходит по затишью. Края полосы всё равно под слоем.
+  context.imageSmoothingEnabled = false;
   context.drawImage(
     worldCanvas,
     offsetX - margin,
@@ -1005,6 +1158,7 @@ function drawWorldCache(context: CanvasRenderingContext2D, width: number, height
     worldWidth() * scale + margin * 2,
     worldHeight() * scale + margin * 2,
   );
+  context.restore();
 }
 
 /** Откладывает сборку кэша до простоя: первый жест не должен ждать. */
@@ -1014,9 +1168,11 @@ function scheduleWorldCache(): void {
   const build = () => {
     worldTask = null;
     if (!worldDirty) return;
-    paintWorldLayer(window.devicePixelRatio || 1);
+    // Во время жеста полную сцену мира не собираем: кадр останется за ним.
+    if (panGestureActive) return;
+    paintWorldLayer();
   };
-  worldTask = worldTaskIdle ? window.requestIdleCallback(build, { timeout: 1500 }) : window.setTimeout(build, 250);
+  worldTask = worldTaskIdle ? window.requestIdleCallback(build, { timeout: 600 }) : window.setTimeout(build, 250);
 }
 
 /** Снимает отложенную сборку: слой пересоберётся сам или карта закрыта. */
@@ -1031,15 +1187,16 @@ function cancelWorldTask(): void {
 }
 
 /** Собирает мировой кэш: тот же проход сцены, но в фиксированном виде 1×. */
-function paintWorldLayer(dpr: number): void {
+function paintWorldLayer(): void {
   if (!rawMap()) {
     worldCanvas = null;
+    worldScale = worldCacheScale();
     worldDirty = false;
 
     return;
   }
 
-  const scale = worldCacheScale(dpr);
+  const scale = worldCacheScale();
   const width = worldWidth() + WORLD_CACHE_MARGIN * 2;
   const height = worldHeight() + WORLD_CACHE_MARGIN * 2;
   worldCanvas = resizeLayer(worldCanvas, width, height, scale);
@@ -2751,14 +2908,33 @@ function drawRuler(context: CanvasRenderingContext2D): void {
   }
 }
 
+/** Холст реально показан: скрытая панель не должна тратить кадры. */
+function isCanvasVisible(): boolean {
+  const element = wrapper.value;
+
+  return element !== null && element.clientWidth > 0 && element.clientHeight > 0;
+}
+
 function resizeCanvas(): void {
   const element = canvas.value;
   const container = wrapper.value;
   const context = element?.getContext('2d');
   if (!element || !container || !context) return;
-  const width = Math.max(1, Math.floor(container.clientWidth));
-  const height = Math.max(1, Math.floor(container.clientHeight));
-  if (width === lastSize.width && height === lastSize.height) return;
+  const width = Math.floor(container.clientWidth);
+  const height = Math.floor(container.clientHeight);
+  // Скрытая панель не должна сжимать канвас до 1×1: при возврате вид
+  // пересчитывался бы от мусорного размера, а цикл ряби продолжал кадры.
+  if (width <= 0 || height <= 0) {
+    stopFlow();
+
+    return;
+  }
+  if (width === lastSize.width && height === lastSize.height) {
+    if (flowAvailable.value) startFlow();
+    scheduleDraw();
+
+    return;
+  }
   lastSize = { width, height };
   const dpr = window.devicePixelRatio || 1;
   element.width = Math.round(width * dpr);
@@ -2767,6 +2943,7 @@ function resizeCanvas(): void {
   element.style.height = `${height}px`;
   emit('resize', lastSize);
   draw();
+  if (flowAvailable.value) startFlow();
 }
 
 function screenPointOf(event: MouseEvent | WheelEvent): CanvasPoint {
@@ -2783,6 +2960,11 @@ function onPointerDown(event: PointerEvent): void {
   } catch {
     // Синтетические события и некоторые браузеры не дают захват указателя.
   }
+  pointerDown = true;
+  panGestureActive = false;
+  wheelActive = false;
+  settleStartedAt = 0;
+  cancelSettleRepaint();
   const screen = screenPointOf(event);
   emit('pointer-down', toWorld(screen), screen, event.button, event.altKey, event.shiftKey);
 }
@@ -2795,19 +2977,33 @@ function onPointerMove(event: PointerEvent): void {
   scheduleDraw();
 }
 
-function onPointerLeave(): void {
+function onPointerLeave(event: PointerEvent): void {
   if (props.viewMode) hoverPoint.value = null;
   clearHoverTarget();
+  // Захват указателя обычно доставляет pointerup, но синтетические события и
+  // часть браузеров его не дают: отпускание за холстом не должно оставлять
+  // жест «висящим» и блокировать чёткую пересборку.
+  if (event.buttons === 0) finishPointerGesture();
   scheduleDraw();
+}
+
+/** Запасной конец жеста: указатель отпустили вне холста без захвата. */
+function onWindowPointerUp(event: PointerEvent): void {
+  if (event.isPrimary === false) return;
+  finishPointerGesture();
 }
 
 function onPointerUp(event: PointerEvent): void {
   const screen = screenPointOf(event);
   emit('pointer-up', toWorld(screen), screen);
+  // Панорама закончилась: только теперь собираем чёткий слой. Короткий клик
+  // вид не менял, поэтому пересборка не нужна.
+  finishPointerGesture();
 }
 
 function onWheel(event: WheelEvent): void {
   event.preventDefault();
+  wheelActive = true;
   emit('wheel', screenPointOf(event), event.deltaY);
 }
 
@@ -2889,6 +3085,9 @@ watch(
       return;
     }
     staticDirty = true;
+    // Вид меняется, пока зажат указатель, — это панорама. Перетаскивание
+    // объекта в редакторе вид не двигает, поэтому его пересборку не тормозим.
+    if (pointerDown) panGestureActive = true;
     // Любое движение вида — панорама или зум — сначала тянет прошлый слой,
     // а начисто сцена собирается после затишья. Иначе каждый pointermove
     // перерисовывает весь лес и карта отстаёт от курсора.
@@ -2938,6 +3137,10 @@ function mount(): void {
   resizeObserver = new ResizeObserver(resizeCanvas);
   resizeObserver.observe(container);
   document.addEventListener('visibilitychange', onVisibilityChange);
+  // Жест мог начаться на холсте, а закончиться за его пределами: без захвата
+  // pointerup до холста не дойдёт, и слой остался бы растянутым.
+  window.addEventListener('pointerup', onWindowPointerUp);
+  window.addEventListener('pointercancel', onWindowPointerUp);
   resizeCanvas();
   // Иконки узлов рисуются шрифтом mdi: после его загрузки кэш символов
   // перечитывается, иначе первый кадр может остаться с «тофу».
@@ -2949,6 +3152,8 @@ function mount(): void {
 
 function unmount(): void {
   document.removeEventListener('visibilitychange', onVisibilityChange);
+  window.removeEventListener('pointerup', onWindowPointerUp);
+  window.removeEventListener('pointercancel', onWindowPointerUp);
   stopFlow();
   resizeObserver?.disconnect();
   resizeObserver = null;

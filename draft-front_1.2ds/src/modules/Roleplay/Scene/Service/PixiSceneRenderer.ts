@@ -390,6 +390,12 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   private dpr = 1;
 
+  /** Хост сцены реально показан: скрытая панель не крутит тикер и не рисует. */
+  private hostVisible = true;
+
+  /** Следит за видимостью хоста: панель сцены может быть просто `display:none`. */
+  private visibilityObserver: IntersectionObserver | null = null;
+
   /** Частота дисплея, измеренная при attach; на ней держится решение о maxFPS. */
   private refreshRate = 60;
 
@@ -467,6 +473,32 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.rain.setOpacity(SCENE_LIGHTING_PRESETS[this.style.lighting].rainAlphaShare);
     app.stage.addChild(this.rain.view);
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    this.observeHostVisibility(host);
+  }
+
+  /**
+   * Следит за видимостью хоста сцены.
+   *
+   * Панели игровой сессии не размонтируются: скрытая сцена остаётся в DOM с
+   * `display:none`, и раньше её тикер продолжал полный проход рендера при
+   * открытой карте. Наблюдатель гасит анимации, пока хост не пересекает экран.
+   */
+  private observeHostVisibility(host: HTMLElement): void {
+    if (typeof IntersectionObserver !== 'function') return;
+    this.visibilityObserver = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      if (entry === undefined) return;
+      const visible = entry.isIntersecting && entry.intersectionRatio > 0;
+      if (visible === this.hostVisible) return;
+      this.hostVisible = visible;
+      this.syncWaterAnimation();
+      this.syncFireTicker();
+      this.syncTrailTicker();
+      this.syncRainTicker();
+      // Пока сцена была скрыта, могли прийти новые данные: рисуем свежий кадр.
+      if (visible) this.requestFrame();
+    });
+    this.visibilityObserver.observe(host);
   }
 
   /**
@@ -541,6 +573,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
     app.canvas.removeEventListener('webglcontextlost', this.handleContextLost);
     app.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
     document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    this.visibilityObserver?.disconnect();
+    this.visibilityObserver = null;
+    this.hostVisible = true;
     this.stopTickers();
     app.canvas.parentElement?.removeChild(app.canvas);
     this.host = null;
@@ -1092,13 +1127,18 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.frameHandle = null;
   }
 
+  /** Сцена не должна анимироваться: вкладка браузера или сама панель скрыты. */
+  private isSceneHidden(): boolean {
+    return (typeof document !== 'undefined' && document.hidden) || !this.hostVisible;
+  }
+
   /** Тикер воды: preview/play, общая и специализированная настройки, видимая вкладка. */
   private syncWaterAnimation(): void {
     if (this.app === null) {
       return;
     }
 
-    const hidden = typeof document !== 'undefined' && document.hidden;
+    const hidden = this.isSceneHidden();
     const shouldRun =
       this.animationEnabled &&
       this.waterAnimationEnabled &&
@@ -1122,7 +1162,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
-    const hidden = typeof document !== 'undefined' && document.hidden;
+    const hidden = this.isSceneHidden();
     const shouldRun = this.animationEnabled && this.model?.mode !== 'edit' && this.fireNodes.length > 0 && !hidden;
     if (shouldRun && !this.fireTickerActive) {
       this.app.ticker.add(this.handleFireTick, this);
@@ -1141,7 +1181,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
-    const hidden = typeof document !== 'undefined' && document.hidden;
+    const hidden = this.isSceneHidden();
     const shouldRun = this.animationEnabled && !hidden && this.grassTrail.hasPoints();
     if (shouldRun && !this.trailTickerActive) {
       this.app.ticker.add(this.handleTrailTick, this);
@@ -1160,7 +1200,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
-    const hidden = typeof document !== 'undefined' && document.hidden;
+    const hidden = this.isSceneHidden();
     const shouldRun = this.animationEnabled && this.style.weather === 'rain' && !hidden;
     if (shouldRun && !this.rainTickerActive) {
       this.app.ticker.add(this.handleRainTick, this);
@@ -1233,6 +1273,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
   destroy(): void {
     ++this.sceneToken;
     document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    this.visibilityObserver?.disconnect();
+    this.visibilityObserver = null;
     this.stopTickers();
     this.releaseFogSprites();
     this.costPaints.clear();
