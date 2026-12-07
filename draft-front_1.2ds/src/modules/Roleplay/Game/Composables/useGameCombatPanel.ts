@@ -46,6 +46,7 @@ import { gameBattleSheetVersionService } from '@/modules/Roleplay/Game/Service/I
 import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameRealtimeEventQueue';
 import { GameRefreshCoalescer } from '@/modules/Roleplay/Game/Service/GameRefreshCoalescer';
 import { GameSceneStrikeDistanceService } from '@/modules/Roleplay/Game/Service/GameSceneStrikeDistanceService';
+import { GameSceneAreaTargetService } from '@/modules/Roleplay/Game/Service/GameSceneAreaTargetService';
 import { useGameScenesStore } from '@/modules/Roleplay/Game/Store/gameScenes';
 import type { ISpatialResolver } from '@/modules/Roleplay/Game/Interface/ISpatialResolver';
 import { GAME_BATTLE_REFRESH_DELAY_MS } from '@/modules/Roleplay/Game/Constant/Game/GAME_BATTLE_REFRESH_DELAY_MS';
@@ -2405,6 +2406,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
   });
   const sceneStore = useGameScenesStore();
   const strikeDistance = new GameSceneStrikeDistanceService();
+  const areaTargets = new GameSceneAreaTargetService();
 
   /**
    * Дистанция удара по сцене для окна удара.
@@ -2429,6 +2431,53 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
         geometryVersion: sceneStore.geometry.geometryVersion,
         initiatorKey: initiator,
         targetKey: target,
+      });
+    },
+    resolveSpellDistance: (initiator, target) => {
+      const sceneId = gamePhpBattleContext.sceneId;
+      if (sceneId === null) return null;
+      if (sceneStore.state === null || sceneStore.geometry === null || sceneStore.state.sceneId !== sceneId) {
+        return { distance: null, reason: 'scene_mismatch' };
+      }
+      if (sceneStore.geometry.battlegroundPolicy !== 'assisted') return null;
+
+      return strikeDistance.resolve({
+        pieces: Object.values(sceneStore.pieces),
+        boards: sceneStore.geometry.boards,
+        elements: sceneStore.geometry.elements,
+        enclosures: sceneStore.geometry.enclosures,
+        resolution: sceneStore.geometry.resolution,
+        geometryVersion: sceneStore.geometry.geometryVersion,
+        initiatorKey: initiator,
+        targetKey: target,
+      });
+    },
+    isSpellSceneActive: () => {
+      const sceneId = gamePhpBattleContext.sceneId;
+      if (sceneId === null) return false;
+      if (sceneStore.state === null || sceneStore.geometry === null || sceneStore.state.sceneId !== sceneId) {
+        return false;
+      }
+
+      return sceneStore.geometry.battlegroundPolicy === 'assisted';
+    },
+    resolveSpellAreaTargets: (initiator, size) => {
+      const sceneId = gamePhpBattleContext.sceneId;
+      if (sceneId === null) return null;
+      if (sceneStore.state === null || sceneStore.geometry === null || sceneStore.state.sceneId !== sceneId) {
+        return { keys: [], reason: 'scene_mismatch' };
+      }
+      if (sceneStore.geometry.battlegroundPolicy !== 'assisted') return null;
+
+      return areaTargets.resolve({
+        pieces: Object.values(sceneStore.pieces),
+        boards: sceneStore.geometry.boards,
+        elements: sceneStore.geometry.elements,
+        enclosures: sceneStore.geometry.enclosures,
+        resolution: sceneStore.geometry.resolution,
+        geometryVersion: sceneStore.geometry.geometryVersion,
+        casterKey: initiator,
+        size,
       });
     },
   };

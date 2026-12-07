@@ -53,6 +53,8 @@ import {
   useAttackFavorites,
 } from '@/modules/Roleplay/Character/init';
 import type { AttackOverview } from '@/modules/Roleplay/Character/Dto/Overview/AttackOverview';
+import type { ISpatialResolver } from '@/modules/Roleplay/Game/Interface/ISpatialResolver';
+import { GAME_SPELL_ERROR_MESSAGES } from '@/modules/Roleplay/Game/Constant/Spell/GAME_SPELL_ERROR_MESSAGES';
 import { INNATE_HAND_ITEM_CODE } from '@/modules/Roleplay/Character/Constant/Inventory/INNATE_HAND_ITEM_CODE';
 import {
   actionOdCost,
@@ -126,6 +128,8 @@ const props = defineProps<{
   initiativeKeys?: string[];
   runtimeProjections?: Record<CombatEntityKey, GameRuntimeEntityProjection>;
   ensureRuntimeProjection?: (entityKey: CombatEntityKey) => Promise<void>;
+  /** Дистанция и площадь по загруженной сцене. */
+  spatialResolver?: ISpatialResolver | null;
 }>();
 
 const emit = defineEmits<{
@@ -704,6 +708,27 @@ const instrumentItems = computed(() => [
   })),
 ]);
 const rangeSelected = computed(() => spellCastUpgradeService.hasRange(selectedUpgradeOptions.value));
+/** Дистанция до цели по сцене: null — сцена дистанцией не владеет. */
+const sceneSpellDistance = computed(() => {
+  const caster = resolvedCasterKey.value;
+  const target = targetKey.value;
+  if (!caster || !target) return null;
+
+  return props.spatialResolver?.resolveSpellDistance?.(caster, target) ?? null;
+});
+const sceneSpellDistanceValue = computed(() => sceneSpellDistance.value?.distance?.ipari ?? null);
+const sceneSpellDistanceMessage = computed(() => {
+  const reason = sceneSpellDistance.value?.reason;
+
+  return reason ? GAME_SPELL_ERROR_MESSAGES[reason] : null;
+});
+const sceneSpellDistanceLocked = computed(() => sceneSpellDistance.value !== null);
+/** Текущий бой идёт в проверяемой сцене: ручные дистанции скрыты. */
+const spellSceneActive = computed(() => props.spatialResolver?.isSpellSceneActive?.() ?? false);
+const effectiveCastDistance = computed(() => sceneSpellDistanceValue.value ?? castDistance.value);
+const sceneSpellDistanceLabel = computed(() =>
+  sceneSpellDistanceValue.value ? DimensionalNumber.from(sceneSpellDistanceValue.value).toString() : '',
+);
 const requiredPowerDelta = computed(() =>
   spellCastUpgradeService.requiredPowerDelta(selectedUpgradeOptions.value, appliedUpgradeValues.value),
 );
@@ -716,11 +741,13 @@ const rangeLimit = computed(() =>
 function exactDistance(value: DimensionalNumberValue | null | undefined): number | null {
   return value === null || value === undefined ? null : value.base * 2 ** value.size;
 }
-const castDistanceExact = computed(() => exactDistance(castDistance.value) ?? 0);
+const castDistanceExact = computed(() => exactDistance(effectiveCastDistance.value) ?? 0);
 const rangeOutOfLimit = computed(() => rangeLimit.value !== null && castDistanceExact.value > rangeLimit.value);
 /** Заявка несёт размерную дистанцию: `{ type: 'ipari', value: { base, size } }`. */
 const distanceProposal = computed<DistanceValue | null>(() =>
-  castDistance.value === null ? null : { type: 'ipari', value: { type: 'literal', value: castDistance.value } },
+  effectiveCastDistance.value === null
+    ? null
+    : { type: 'ipari', value: { type: 'literal', value: effectiveCastDistance.value } },
 );
 const resistancePenetration = computed(
   () =>
@@ -918,6 +945,125 @@ const parameterValues = computed((): Record<string, DimensionalNumberValue> => {
 
   return { [spellSpec.value.spell.power.parameter_code]: parameterPower.value };
 });
+
+/** Размер конуса в ипари из `area.size`; null — источник не поддержан. */
+const areaSizeIpari = computed<DimensionalNumberValue | null>(() => {
+  const spell = spellSpec.value;
+  const area = spell?.spell.area;
+  if (!spell || !area) return null;
+
+  if (area.size.from === 'power') {
+    return spellCastDifficultyService.resolveSpellValue(spell.spell.power, parameterValues.value);
+  }
+  if (area.size.from === 'control') {
+    return spellCastDifficultyService.resolveSpellValue(spell.spell.control, parameterValues.value);
+  }
+  if (area.size.from === 'parameter' && area.size.parameter_code) {
+    return parameterValues.value[area.size.parameter_code] ?? null;
+  }
+
+  return null;
+});
+
+/** Подпись размера конуса. */
+const areaSizeLabel = computed(() =>
+  areaSizeIpari.value ? DimensionalNumber.from(areaSizeIpari.value).toString() : '',
+);
+
+/** Снятые ведущим цели конуса: при пересчёте набора они не возвращаются. */
+const areaRemovedKeys = ref<CombatEntityKey[]>([]);
+/** Набор конуса по сцене: null — сцена площадью не владеет. */
+const sceneArea = computed(() => {
+  if (!isAreaSpell.value || !areaSizeIpari.value) return null;
+  const caster = resolvedCasterKey.value;
+  if (!caster) return null;
+
+  return props.spatialResolver?.resolveSpellAreaTargets?.(caster, areaSizeIpari.value) ?? null;
+});
+const sceneAreaMessage = computed(() => {
+  const reason = sceneArea.value?.reason;
+
+  return reason ? GAME_SPELL_ERROR_MESSAGES[reason] : null;
+});
+const sceneAreaLocked = computed(() => sceneArea.value !== null);
+const sceneAreaKeys = computed<CombatEntityKey[] | null>(() => {
+  const area = sceneArea.value;
+  if (area === null) return null;
+  if (area.reason !== null) return [];
+
+  const visible = new Set(targetOptionKeys.value);
+
+  return area.keys.filter((key) => visible.has(key));
+});
+/** Варианты автокомплита: в проверяемом режиме только цели из конуса. */
+const areaOptions = computed(() => {
+  const keys = sceneAreaKeys.value;
+  if (keys === null) return spellTargetOptions.value;
+
+  return spellTargetOptions.value.filter((item) => keys.includes(item.value));
+});
+
+watch(
+  sceneAreaKeys,
+  (keys) => {
+    if (keys === null) {
+      areaRemovedKeys.value = [];
+
+      return;
+    }
+    areaTargetKeys.value = keys.filter((key) => !areaRemovedKeys.value.includes(key));
+  },
+  { immediate: true },
+);
+
+watch(spellCode, () => {
+  areaRemovedKeys.value = [];
+});
+
+/** Ведущий снимает цель конуса; игрок набор не меняет. */
+function onAreaTargetsChange(value: CombatEntityKey[]): void {
+  if (!sceneAreaLocked.value) {
+    areaTargetKeys.value = value;
+
+    return;
+  }
+  if (!props.canEdit) return;
+
+  areaRemovedKeys.value = (sceneAreaKeys.value ?? []).filter((key) => !value.includes(key));
+  areaTargetKeys.value = value;
+}
+
+/** Подпись цели конуса. */
+function areaTitle(key: CombatEntityKey): string {
+  return spellTargetOptions.value.find((item) => item.value === key)?.title ?? key;
+}
+
+/** Дистанция цели взрыва от кастера по сцене. */
+function burstDistanceOf(key: CombatEntityKey): { distance: number | null; reason: string | null } | null {
+  const caster = resolvedCasterKey.value;
+  if (!caster) return null;
+  const resolution = props.spatialResolver?.resolveSpellDistance?.(caster, key) ?? null;
+  if (resolution === null) return null;
+
+  return {
+    distance: resolution.distance ? Math.round(DimensionalNumber.from(resolution.distance.ipari).toNumber()) : null,
+    reason: resolution.reason ? GAME_SPELL_ERROR_MESSAGES[resolution.reason] : null,
+  };
+}
+
+/** Дистанция прыжка цепи от прошлой цели по сцене. */
+function chainDistanceOf(
+  from: CombatEntityKey,
+  to: CombatEntityKey,
+): { distance: DimensionalNumberValue | null; reason: string | null } | null {
+  const resolution = props.spatialResolver?.resolveSpellDistance?.(from, to) ?? null;
+  if (resolution === null) return null;
+
+  return {
+    distance: resolution.distance?.ipari ?? null,
+    reason: resolution.reason ? GAME_SPELL_ERROR_MESSAGES[resolution.reason] : null,
+  };
+}
 
 const powerParameter = computed(() => {
   if (!powerIsParameter.value || !spellSpec.value || !('type' in spellSpec.value.spell.power)) {
@@ -1598,8 +1744,25 @@ function castErrorMessage(cause: unknown): string {
   if (message === 'Game action would leave no action points') {
     return 'Это действие обнулит лимит ОД — персонаж не сможет выйти из состояния';
   }
+  if (message === 'Game spell target is out of range') return 'Цель дальше предела улучшения';
+  if (message === 'Game spell area targets do not match the scene') {
+    return 'Набор целей в конусе изменился — обновите сцену';
+  }
+  if (message === 'Game spell area targets are outside the cone') return 'Цель вне конуса заклинания';
+  if (message === 'Game spell area targets are required') return 'В конусе нет целей';
+  if (message.startsWith('Game spell distance is unavailable: ')) {
+    return spellSceneReason(message.slice('Game spell distance is unavailable: '.length));
+  }
+  if (message.startsWith('Game spell area is unavailable: ')) {
+    return spellSceneReason(message.slice('Game spell area is unavailable: '.length));
+  }
 
   return message || 'Не удалось сотворить заклинание';
+}
+
+/** Русская причина отказа сцены по коду. */
+function spellSceneReason(reason: string): string {
+  return GAME_SPELL_ERROR_MESSAGES[reason as keyof typeof GAME_SPELL_ERROR_MESSAGES] ?? 'Сцена не дала метрику';
 }
 
 async function runPhpCast(): Promise<void> {
@@ -1624,6 +1787,26 @@ async function runPhpCast(): Promise<void> {
   }
   if (needsSpellTarget.value && !targetKey.value) {
     error.value = 'Выберите цель';
+
+    return;
+  }
+  if (sceneSpellDistanceMessage.value) {
+    error.value = sceneSpellDistanceMessage.value;
+
+    return;
+  }
+  if (sceneAreaMessage.value) {
+    error.value = sceneAreaMessage.value;
+
+    return;
+  }
+  if (isAreaSpell.value && spellSceneActive.value && !areaSizeIpari.value) {
+    error.value = 'Сцена не умеет считать размер этой площади';
+
+    return;
+  }
+  if (isAreaSpell.value && sceneAreaLocked.value && areaTargetKeys.value.length === 0) {
+    error.value = 'В конусе нет целей';
 
     return;
   }
@@ -1875,6 +2058,14 @@ async function resolvePhpCast(steps: number): Promise<void> {
   const pending = phpPendingCast.value;
   const battleId = gamePhpBattleContext.battleId;
   if (!pending || busy.value || battleId === null) return;
+  const burstProblem = spellSceneActive.value
+    ? phpBurstTargets.value.find((target) => burstDistanceOf(target.key)?.reason)
+    : undefined;
+  if (burstProblem) {
+    error.value = burstDistanceOf(burstProblem.key)?.reason ?? 'Дистанция цели взрыва недоступна';
+
+    return;
+  }
   busy.value = true;
   error.value = null;
   try {
@@ -2689,6 +2880,8 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
               :caster-key="resolvedCasterKey"
               :caster-name="casterModel?.name ?? ''"
               :radius="phpBurstRadius"
+              :distance-of="burstDistanceOf"
+              :scene-mode="spellSceneActive"
               class="mb-3"
             />
             <SpellSaturationPanel
@@ -2839,24 +3032,58 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
             <div v-if="targetsSelf" class="text-caption text-medium-emphasis mb-2">Цель: вы</div>
             <div v-if="isAreaSpell" class="mt-2">
               <div class="text-subtitle-2 mb-1">Цели в конусе</div>
-              <div class="text-caption text-medium-emphasis mb-1">
-                Геометрия не проверяется: отметьте всех, кто попал в конус.
-              </div>
-              <v-autocomplete
-                v-model="areaTargetKeys"
-                :items="spellTargetOptions"
-                item-title="title"
-                item-value="value"
-                label="Выбрать цели"
-                multiple
-                chips
-                closable-chips
-                density="compact"
-                hide-details
-              />
-              <div v-if="spellTargetOptions.length === 0" class="text-caption text-medium-emphasis mt-1">
-                В бою нет других участников
-              </div>
+              <template v-if="sceneAreaLocked">
+                <div class="d-flex align-center ga-2 flex-wrap mb-1">
+                  <span class="text-caption text-medium-emphasis">Цели в конусе по сцене.</span>
+                  <v-chip size="small" variant="tonal" color="success">по сцене</v-chip>
+                  <span v-if="areaSizeIpari" class="text-caption text-medium-emphasis">
+                    Конус: {{ areaSizeLabel }} ипари
+                  </span>
+                </div>
+                <div v-if="sceneAreaMessage" class="text-caption text-error mb-1">{{ sceneAreaMessage }}</div>
+                <v-autocomplete
+                  v-else-if="canEdit"
+                  :model-value="areaTargetKeys"
+                  :items="areaOptions"
+                  item-title="title"
+                  item-value="value"
+                  label="Цели в конусе"
+                  multiple
+                  chips
+                  closable-chips
+                  density="compact"
+                  hide-details
+                  @update:model-value="onAreaTargetsChange($event as CombatEntityKey[])"
+                />
+                <div v-else class="d-flex align-center ga-1 flex-wrap">
+                  <v-chip v-for="key in areaTargetKeys" :key="key" size="small" variant="tonal">
+                    {{ areaTitle(key) }}
+                  </v-chip>
+                  <span v-if="areaTargetKeys.length === 0" class="text-caption text-medium-emphasis">
+                    В конусе нет целей
+                  </span>
+                </div>
+              </template>
+              <template v-else>
+                <div class="text-caption text-medium-emphasis mb-1">
+                  Геометрия не проверяется: отметьте всех, кто попал в конус.
+                </div>
+                <v-autocomplete
+                  v-model="areaTargetKeys"
+                  :items="spellTargetOptions"
+                  item-title="title"
+                  item-value="value"
+                  label="Выбрать цели"
+                  multiple
+                  chips
+                  closable-chips
+                  density="compact"
+                  hide-details
+                />
+                <div v-if="spellTargetOptions.length === 0" class="text-caption text-medium-emphasis mt-1">
+                  В бою нет других участников
+                </div>
+              </template>
             </div>
             <CombatEntitySelect
               v-if="needsSpellTarget && !isAreaSpell"
@@ -2871,12 +3098,24 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
               class="mt-2"
               @update:model-value="onSpellTargetChange"
             />
-            <template v-if="rangeSelected && hasTarget">
+            <div
+              v-if="sceneSpellDistanceValue && needsSpellTarget && !isAreaSpell"
+              class="text-caption text-medium-emphasis mt-1"
+            >
+              Дистанция по сцене: {{ sceneSpellDistanceLabel }} ипари
+            </div>
+            <div v-if="sceneSpellDistanceMessage" class="text-caption text-error mt-1">
+              {{ sceneSpellDistanceMessage }}
+            </div>
+            <template v-if="rangeSelected && hasTarget && !sceneSpellDistanceLocked">
               <DimensionalNumberInput v-model="castDistance" label="Расстояние до цели, ипари" :min="0" class="mt-2" />
-              <div v-if="rangeLimit !== null" class="text-caption text-medium-emphasis mt-1">
-                Дальность улучшения: до {{ rangeLimit }} ипари.
-              </div>
             </template>
+            <div
+              v-if="rangeSelected && hasTarget && rangeLimit !== null"
+              class="text-caption text-medium-emphasis mt-1"
+            >
+              Дальность улучшения: до {{ rangeLimit }} ипари.
+            </div>
             <template v-if="needsTouchAttack">
               <v-select
                 v-model="touchActionCode"
@@ -3041,6 +3280,7 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
     :last-key="hopLastKey"
     :chain="hopChain"
     :exclude="excludedHopKeys"
+    :distance-of="chainDistanceOf"
     @update:open="hopOpen = $event"
     @hop="resolveHop"
     @stop="stopHop"

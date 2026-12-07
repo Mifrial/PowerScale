@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
 import SpellSaturationPanel from '@/modules/Roleplay/Game/Component/SpellSaturationPanel.vue';
 import SpellBurstTargetPicker from '@/modules/Roleplay/Game/Component/SpellBurstTargetPicker.vue';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
@@ -12,6 +13,8 @@ import { findRuleByRef } from '@/modules/Roleplay/Game/Utils/combatActions';
 import { getGameApi } from '@/modules/Roleplay/Game/init';
 import { gamePhpBattleContext } from '@/modules/Roleplay/Game/Service/Instance/gamePhpBattleContext';
 import { toBurstTargetRequest } from '@/modules/Roleplay/Game/Utils/spellBurstTargets';
+import type { ISpatialResolver } from '@/modules/Roleplay/Game/Interface/ISpatialResolver';
+import { GAME_SPELL_ERROR_MESSAGES } from '@/modules/Roleplay/Game/Constant/Spell/GAME_SPELL_ERROR_MESSAGES';
 
 const props = defineProps<{
   open: boolean;
@@ -23,6 +26,8 @@ const props = defineProps<{
   initiativeKeys?: string[];
   canResolve: boolean;
   canAbort: boolean;
+  /** Дистанция целей взрыва по сцене. */
+  spatialResolver?: ISpatialResolver | null;
 }>();
 
 const emit = defineEmits<{
@@ -51,6 +56,8 @@ const sourceName = computed(() => {
 });
 const title = computed(() => (saturation.value ? sourceName.value : 'Магическое отклонение'));
 const burstRadius = computed(() => props.pending?.deviation?.burst?.radius ?? 0);
+/** Текущий бой идёт в проверяемой сцене: ручные дистанции взрыва скрыты. */
+const spellSceneActive = computed(() => props.spatialResolver?.isSpellSceneActive?.() ?? false);
 const casterKey = computed<CombatEntityKey | null>(() => {
   const actor = props.pending?.actor;
   if (!actor) {
@@ -72,6 +79,19 @@ const casterName = computed(() => {
   return props.characters.find((entry) => entry.characterId === actor.id)?.characterName ?? `Персонаж ${actor.id}`;
 });
 
+/** Дистанция цели взрыва от кастера по сцене. */
+function burstDistanceOf(key: CombatEntityKey): { distance: number | null; reason: string | null } | null {
+  const caster = casterKey.value;
+  if (!caster) return null;
+  const resolution = props.spatialResolver?.resolveSpellDistance?.(caster, key) ?? null;
+  if (resolution === null) return null;
+
+  return {
+    distance: resolution.distance ? Math.round(DimensionalNumber.from(resolution.distance.ipari).toNumber()) : null,
+    reason: resolution.reason ? GAME_SPELL_ERROR_MESSAGES[resolution.reason] : null,
+  };
+}
+
 watch(
   () => [props.open, props.pending?.castId],
   () => {
@@ -86,6 +106,14 @@ async function apply(stepsToSend: number | null = null): Promise<void> {
   const pending = props.pending;
   const battleId = gamePhpBattleContext.battleId;
   if (!pending || !props.canResolve || busy.value || battleId === null) return;
+  const burstProblem = spellSceneActive.value
+    ? burstTargets.value.find((target) => burstDistanceOf(target.key)?.reason)
+    : undefined;
+  if (burstProblem) {
+    error.value = burstDistanceOf(burstProblem.key)?.reason ?? 'Дистанция цели взрыва недоступна';
+
+    return;
+  }
   const chosen = Math.min(stepsToSend ?? steps.value, saturation.value?.maxSteps ?? 0);
   const burstTargetsToSend = toBurstTargetRequest(burstTargets.value);
   busy.value = true;
@@ -172,6 +200,8 @@ async function abort(): Promise<void> {
           :caster-key="casterKey"
           :caster-name="casterName"
           :radius="burstRadius"
+          :distance-of="burstDistanceOf"
+          :scene-mode="spellSceneActive"
           class="mb-3"
         />
         <SpellSaturationPanel

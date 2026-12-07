@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 449,
-        "plans": 316,
+        "documents": 450,
+        "plans": 317,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 10,
             "specs": 22,
-            "tr": 349,
+            "tr": 350,
             "tz": 2
         },
         "byZoneState": {
@@ -72,7 +72,7 @@
             "tr": {
                 "нет": 27,
                 "СДЕЛАНО": 222,
-                "В РАБОТЕ": 23,
+                "В РАБОТЕ": 24,
                 "ЧАСТИЧНО": 46,
                 "ПЛАН": 13,
                 "СНИМОК": 13,
@@ -89,7 +89,7 @@
             "нет": 60,
             "СДЕЛАНО": 224,
             "ПЛАН": 17,
-            "В РАБОТЕ": 24,
+            "В РАБОТЕ": 25,
             "ОТЛОЖЕН": 7,
             "ЧАСТИЧНО": 46,
             "ОТМЕНЁН": 1
@@ -289,7 +289,7 @@
             }
         },
         "Roleplay/Rule": {
-            "docs": 68,
+            "docs": 69,
             "state": {
                 "нет": 3,
                 "СДЕЛАНО": 37,
@@ -297,12 +297,12 @@
                 "ОТЛОЖЕН": 3,
                 "ПЛАН": 6,
                 "СНИМОК": 1,
-                "В РАБОТЕ": 3
+                "В РАБОТЕ": 4
             },
             "layer": {
-                "VUE": 33,
+                "VUE": 34,
                 "МОК": 5,
-                "PHP": 32
+                "PHP": 33
             }
         },
         "Roleplay/RuleSpace": {
@@ -2636,10 +2636,10 @@
             ],
             "basis": "PHP",
             "date": "2026-12-06",
-            "bytes": 20501,
-            "lines": 226,
+            "bytes": 20766,
+            "lines": 229,
             "modules": [],
-            "linksCount": 11,
+            "linksCount": 12,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/battleground-system.md",
@@ -2665,8 +2665,8 @@
             ],
             "basis": null,
             "date": "2026-12-02",
-            "bytes": 42872,
-            "lines": 450,
+            "bytes": 43180,
+            "lines": 453,
             "modules": [],
             "linksCount": 12,
             "brokenLinks": [],
@@ -4167,7 +4167,8 @@
             "backlinks": [
                 "docs/tr/battleground-roadmap.md",
                 "docs/tr/battleground-system.md",
-                "docs/tr/game-battleground-plan-06-strike-distance-across-boards.md"
+                "docs/tr/game-battleground-plan-06-strike-distance-across-boards.md",
+                "docs/tr/spell-real-plan-25-scene-distance.md"
             ]
         },
         {
@@ -5559,12 +5560,12 @@
             ],
             "basis": "PHP",
             "date": "2026-11-09",
-            "bytes": 75227,
-            "lines": 897,
+            "bytes": 75331,
+            "lines": 898,
             "modules": [
                 "Roleplay/Game"
             ],
-            "linksCount": 9,
+            "linksCount": 10,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/character-plan-13-path-study.md",
@@ -5576,6 +5577,7 @@
                 "docs/tr/spell-real-plan-05-magic-deviation.md",
                 "docs/tr/spell-real-plan-06-active-spells.md",
                 "docs/tr/spell-real-plan-24-effects-and-instruments.md",
+                "docs/tr/spell-real-plan-25-scene-distance.md",
                 "docs/tr/spell-real-roadmap.md",
                 "docs/tr/spell-roadmap.md"
             ]
@@ -6081,13 +6083,14 @@
             ],
             "basis": "PHP",
             "date": "2026-12-03",
-            "bytes": 18167,
-            "lines": 145,
+            "bytes": 18689,
+            "lines": 148,
             "modules": [],
-            "linksCount": 1,
+            "linksCount": 2,
             "brokenLinks": [],
             "backlinks": [
-                "docs/tr/spell-real-plan-24-effects-and-instruments.md"
+                "docs/tr/spell-real-plan-24-effects-and-instruments.md",
+                "docs/tr/spell-real-plan-25-scene-distance.md"
             ]
         },
         {
@@ -7015,7 +7018,7 @@
             "kind": "plan",
             "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-12-07 — засев, подложка чащи, мягкие тени, край карты, мировой кэш панорамы, русла рек; лес переведён на мелкую густую крону, кроны и штампы сортируются общей глубиной; поселение-штамп связано с узлом и редактируется как один объект; у засева появились режим теней и отступ от лент; ручная проверка впереди.",
+            "statusRaw": "~В РАБОТЕ~, 2026-12-07 — засев, подложка чащи, мягкие тени, край карты, мировой кэш панорамы, русла рек; лес переведён на мелкую густую крону, кроны и штампы сортируются общей глубиной; поселение-штамп связано с узлом и редактируется как один объект; у засева появились режим теней и отступ от лент; рваная кромка террейна вместо обводки; ручная проверка впереди.",
             "layers": [
                 "PHP",
                 "VUE",
@@ -7023,8 +7026,8 @@
             ],
             "basis": "PHP",
             "date": "2026-12-07",
-            "bytes": 61390,
-            "lines": 563,
+            "bytes": 64890,
+            "lines": 594,
             "modules": [
                 "Roleplay/Map"
             ],
@@ -11041,15 +11044,16 @@
             ],
             "basis": "PHP",
             "date": "2026-11-17",
-            "bytes": 12392,
-            "lines": 150,
+            "bytes": 12573,
+            "lines": 152,
             "modules": [
                 "Roleplay/Rule"
             ],
-            "linksCount": 4,
+            "linksCount": 5,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/spell-real-plan-23-nolomancy-states.md",
+                "docs/tr/spell-real-plan-25-scene-distance.md",
                 "docs/tr/spell-real-roadmap.md"
             ]
         },
@@ -11107,6 +11111,34 @@
             ]
         },
         {
+            "path": "docs/tr/spell-real-plan-25-scene-distance.md",
+            "title": "План M25 — дистанция и площадь заклинаний по запущенной сцене",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~, 2026-12-07 — согласован первый срез; сервер, клиент и тесты в работе.",
+            "layers": [
+                "PHP",
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-07",
+            "bytes": 13651,
+            "lines": 193,
+            "modules": [
+                "Roleplay/Rule"
+            ],
+            "linksCount": 5,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/battleground-roadmap.md",
+                "docs/tr/game-plan-46-spell-cast.md",
+                "docs/tr/groghaar-plan-07-horns-breath.md",
+                "docs/tr/spell-real-plan-22-nolomancy-skills.md"
+            ]
+        },
+        {
             "path": "docs/tr/spell-real-roadmap.md",
             "title": "Роудмап магии: реальный runtime",
             "zone": "tr",
@@ -11120,8 +11152,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-09",
-            "bytes": 52369,
-            "lines": 521,
+            "bytes": 52955,
+            "lines": 523,
             "modules": [
                 "Roleplay/Rule"
             ],
@@ -11153,6 +11185,7 @@
                 "docs/tr/spell-real-plan-22-nolomancy-skills.md",
                 "docs/tr/spell-real-plan-23-nolomancy-states.md",
                 "docs/tr/spell-real-plan-24-effects-and-instruments.md",
+                "docs/tr/spell-real-plan-25-scene-distance.md",
                 "docs/tr/spell-roadmap.md"
             ]
         },

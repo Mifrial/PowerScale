@@ -822,8 +822,9 @@ Frontend:
 
 ## 12. Риски и открытые вопросы
 
-- **Дистанция.** Battleground нет; `distanceIpari` пока `0`. Когда появится
-  расстояние, falloff начнёт резать урон без изменения контракта.
+- **Дистанция.** В `assisted`-сцене дистанцию и площадь считает сервер по
+  фигурам — см. [`spell-real-plan-25-scene-distance.md`](spell-real-plan-25-scene-distance.md).
+  Без сцены и в `freeform` `distance` остаётся ручной заявкой.
 - **Соматика.** `occupy_hands` в M7 не проверялась; соматику и свободные
   руки закрывает [`spell-real-plan-01-action-components.md`](spell-real-plan-01-action-components.md).
 - **Улучшения каста.** `spell_upgrade` в M2 считает сервер; `chain` и

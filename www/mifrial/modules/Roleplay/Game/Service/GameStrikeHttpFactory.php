@@ -34,6 +34,7 @@ use Mifrial\Roleplay\Rule\Service\FormulaEvaluations;
 use Mifrial\Roleplay\Rule\Service\StateTickGraph;
 use Mifrial\Roleplay\Scene\Service\SceneContour;
 use Mifrial\Roleplay\Scene\Service\SceneGeometry;
+use Mifrial\Roleplay\Scene\Service\SceneUnits;
 
 /**
  * HTTP-сценарии ударного домена.
@@ -156,6 +157,15 @@ final class GameStrikeHttpFactory
             $chainHop,
             $chainPending,
         );
+        $sceneConditions = $this->sceneConditions($serviceLocator, $gateway);
+        $sceneDistance = new GameSpellSceneDistance($sceneConditions, new GameSpellCastDistance());
+        $sceneArea = new GameSpellSceneArea(
+            $sceneConditions,
+            new GameSpellAreaGeometry(new GameMovementSectors()),
+            new GameSpellAreaSize(),
+            (new GameScenePortFactory())->createRosterEntry($serviceLocator),
+            new SceneUnits(),
+        );
 
         return new GameSpellCast(
             $shared->ready,
@@ -166,6 +176,8 @@ final class GameStrikeHttpFactory
             $shared->access,
             $write->perform($rules),
             $facts,
+            $sceneDistance,
+            $sceneArea,
             new GameSpellTouchFacts($facts, $shared->sheets, $activeGuard),
             new GameSpellCastCheck(
                 $ruleWiring->checkRoll(),

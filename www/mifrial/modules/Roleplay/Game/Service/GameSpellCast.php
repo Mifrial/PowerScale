@@ -39,6 +39,8 @@ final class GameSpellCast
      * @param GameStrikeAccess $access Права и состав боя.
      * @param GameActionPerform $perform Траты.
      * @param GameSpellCastFacts $facts Подготовка.
+     * @param GameSpellSceneDistance $sceneDistance Дистанция по сцене.
+     * @param GameSpellSceneArea $sceneArea Площадь по сцене.
      * @param GameSpellTouchFacts $touchFacts Подготовка касания.
      * @param GameSpellCastCheck $check Сложность и бросок.
      * @param GameSpellCastDamage $damage Урон.
@@ -76,6 +78,8 @@ final class GameSpellCast
         private readonly GameStrikeAccess $access,
         private readonly GameActionPerform $perform,
         private readonly GameSpellCastFacts $facts,
+        private readonly GameSpellSceneDistance $sceneDistance,
+        private readonly GameSpellSceneArea $sceneArea,
         private readonly GameSpellTouchFacts $touchFacts,
         private readonly GameSpellCastCheck $check,
         private readonly GameSpellCastDamage $damage,
@@ -239,7 +243,7 @@ final class GameSpellCast
         $body['expectedVersion'] = $battle->getStateVersion();
         $body['expectedSheetVersion'] = $sheetVersion;
 
-        return $this->work($game, $sessionId, $actorUserId, $body, true, true);
+        return $this->work($game, $sessionId, $actorUserId, $body, false, true, true);
     }
 
     /**
@@ -325,6 +329,7 @@ final class GameSpellCast
                 $sessionId,
                 $actorUserId,
                 $body,
+                $editAll,
                 $allowPause,
             ),
         );
@@ -467,6 +472,7 @@ final class GameSpellCast
      * @param int $sessionId Сессия.
      * @param int $actorUserId Пользователь.
      * @param array<string, mixed> $body Тело.
+     * @param bool $editAll Право править чужое.
      * @param bool $allowPause Разрешить паузу.
      * @param bool $prepaid Каст уже оплачен долгом.
      *
@@ -481,6 +487,7 @@ final class GameSpellCast
         int $sessionId,
         int $actorUserId,
         array $body,
+        bool $editAll,
         bool $allowPause,
         bool $prepaid = false,
     ): array {
@@ -504,7 +511,20 @@ final class GameSpellCast
 
         $this->access->assertRoster($battleId, $actor, $roster);
 
+        if (!$prepaid) {
+            $body = $this->sceneDistance->apply($game, $battle, $body);
+        }
+
         $prepared = $this->facts->prepare($game, $body);
+        if (!$prepaid) {
+            $this->sceneArea->assertTargets(
+                $game,
+                $battle,
+                $prepared,
+                $this->access->isWriter($game, $actorUserId, $editAll),
+            );
+        }
+
         if ($prepared->chargeSpellId === null) {
             $this->activeGuard->assertSourceFree(
                 $battle->getId(),
@@ -1128,6 +1148,7 @@ final class GameSpellCast
             return [];
         }
 
+        $body = $this->sceneDistance->applyBurst($game, $battle, $prepared, $body);
         $targets = $this->burstTargetsOf($body, $prepared, $battle);
         $rows = $this->burst->plan($game, $prepared, $deviation, $burst, $targets);
         foreach ($rows as $index => $row) {
@@ -1513,6 +1534,7 @@ final class GameSpellCast
             throw new GameInvalidException('Game spell chain target is invalid');
         }
 
+        $target = $this->sceneDistance->applyChain($game, $battle, $chain, $target);
         $hop = $this->chainDamage->hop($game, $chain, $target);
         $row = $hop['row'];
         $broken = $row === null || $this->chainBroke($row);

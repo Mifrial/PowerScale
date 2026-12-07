@@ -4061,6 +4061,14 @@
                     "hasStatus": true
                 },
                 {
+                    "path": "docs/tr/spell-real-plan-25-scene-distance.md",
+                    "title": "План M25 — дистанция и площадь заклинаний по запущенной сцене",
+                    "kind": "plan",
+                    "state": "В РАБОТЕ",
+                    "date": "2026-12-07",
+                    "hasStatus": true
+                },
+                {
                     "path": "docs/tr/rule-content-plan-02-concentration.md",
                     "title": "C2 — план реализации концентрации",
                     "kind": "plan",

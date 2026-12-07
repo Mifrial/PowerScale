@@ -15,6 +15,7 @@ use Mifrial\Messages\Chat\Table\ChatMessageTable;
 use Mifrial\Roleplay\Character\Dto\NewCharacter;
 use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Dto\GamePieceRecord;
+use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Dto\NewGame;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Game\Repository\GameBattleRepository;
@@ -23,13 +24,20 @@ use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
 use Mifrial\Roleplay\Game\Repository\GameNpcRepository;
 use Mifrial\Roleplay\Game\Repository\GamePieceRepository;
 use Mifrial\Roleplay\Game\Repository\GameProcessRepository;
+use Mifrial\Roleplay\Game\Repository\GameRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneBoardRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneElementRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneEnclosureRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
+use Mifrial\Roleplay\Game\Service\GameMovementSectors;
 use Mifrial\Roleplay\Game\Service\GameScenePieces;
 use Mifrial\Roleplay\Game\Service\GameScenePortFactory;
+use Mifrial\Roleplay\Game\Service\GameSpellAreaGeometry;
+use Mifrial\Roleplay\Game\Service\GameSpellAreaSize;
+use Mifrial\Roleplay\Game\Service\GameSpellCastDistance;
+use Mifrial\Roleplay\Game\Service\GameSpellSceneArea;
+use Mifrial\Roleplay\Game\Service\GameSpellSceneDistance;
 use Mifrial\Roleplay\Game\Service\GameStrikeLineOfSight;
 use Mifrial\Roleplay\Game\Service\GameStrikeSceneConditions;
 use Mifrial\Roleplay\Game\Service\GameStrikeSceneGeometry;
@@ -40,10 +48,12 @@ use Mifrial\Roleplay\Game\Table\GameSceneElementTable;
 use Mifrial\Roleplay\Game\Table\GameSceneEnclosureTable;
 use Mifrial\Roleplay\Rule\Dto\RuleCommitEntry;
 use Mifrial\Roleplay\Rule\Dto\RuleVersionBody;
+use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 use Mifrial\Roleplay\RuleSpace\Dto\RuleSpaceRecord;
 use Mifrial\Roleplay\Scene\Schema\SceneSchema;
 use Mifrial\Roleplay\Scene\Service\SceneContour;
 use Mifrial\Roleplay\Scene\Service\SceneGeometry;
+use Mifrial\Roleplay\Scene\Service\SceneUnits;
 use Mifrial\Roleplay\Scene\Table\SceneBoardTable;
 use Mifrial\Roleplay\Scene\Table\SceneLocationTable;
 use PHPUnit\Framework\TestCase;
@@ -512,6 +522,126 @@ final class GameBattleSceneMysqlTest extends TestCase
             ['type' => 'ipari', 'value' => ['type' => 'fixed', 'value' => 0]],
             $parsed['context']['strikes'][0]['conditions']['distance'],
         );
+    }
+
+    /**
+     * Дистанция заклинания по сцене заменяет клиентскую.
+     *
+     * @return void
+     */
+    public function testSpellSceneDistanceUsesPieces(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcIds] = $this->sceneBattleWithNpcs(['Guard']);
+        $boardId = $this->sceneBoard($sceneId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 100);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcIds[0], $boardId, 300, 300);
+        $this->setScenePolicy($sceneId, 'assisted');
+        $body = [
+            'battleId' => $battleId,
+            'actor' => ['type' => 'character', 'id' => $characterId],
+            'target' => ['type' => 'npc', 'id' => $npcIds[0]],
+            'distance' => ['type' => 'ipari', 'value' => ['type' => 'fixed', 'value' => 0]],
+            'distanceIpari' => 0,
+        ];
+
+        $result = $this->spellSceneDistance()->apply($this->game($gameId), $this->battle($battleId), $body);
+
+        self::assertSame(
+            ['type' => 'ipari', 'value' => ['type' => 'literal', 'value' => ['base' => 219, 'size' => -6]]],
+            $result['distance'],
+        );
+        self::assertSame(3, $result['distanceIpari']);
+    }
+
+    /**
+     * Свободная сцена оставляет клиентскую дистанцию заклинания.
+     *
+     * @return void
+     */
+    public function testSpellSceneDistanceKeepsClientValueInFreeform(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcIds] = $this->sceneBattleWithNpcs(['Guard']);
+        $boardId = $this->sceneBoard($sceneId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 100);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcIds[0], $boardId, 300, 300);
+        $body = [
+            'battleId' => $battleId,
+            'actor' => ['type' => 'character', 'id' => $characterId],
+            'target' => ['type' => 'npc', 'id' => $npcIds[0]],
+            'distance' => ['type' => 'ipari', 'value' => ['type' => 'fixed', 'value' => 7]],
+            'distanceIpari' => 7,
+        ];
+
+        $result = $this->spellSceneDistance()->apply($this->game($gameId), $this->battle($battleId), $body);
+
+        self::assertSame(7, $result['distanceIpari']);
+        self::assertSame(['type' => 'ipari', 'value' => ['type' => 'fixed', 'value' => 7]], $result['distance']);
+    }
+
+    /**
+     * Неразмещённая цель в проверяемой сцене — отказ.
+     *
+     * @return void
+     */
+    public function testSpellSceneDistanceRejectsUnplacedTarget(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcIds] = $this->sceneBattleWithNpcs(['Guard']);
+        $boardId = $this->sceneBoard($sceneId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 100);
+        $this->setScenePolicy($sceneId, 'assisted');
+        $body = [
+            'battleId' => $battleId,
+            'actor' => ['type' => 'character', 'id' => $characterId],
+            'target' => ['type' => 'npc', 'id' => $npcIds[0]],
+        ];
+
+        $this->expectException(GameInvalidException::class);
+        $this->spellSceneDistance()->apply($this->game($gameId), $this->battle($battleId), $body);
+    }
+
+    /**
+     * Конус берёт только цели перед кастером в пределах длины.
+     *
+     * @return void
+     */
+    public function testSpellSceneAreaTakesConeTargets(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcIds] = $this->sceneBattleWithNpcs(
+            ['Front', 'Behind', 'Side', 'Far'],
+        );
+        $boardId = $this->sceneBoard($sceneId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 300, 240);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcIds[0], $boardId, 400, 240);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcIds[1], $boardId, 200, 240);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcIds[2], $boardId, 300, 340);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcIds[3], $boardId, 520, 240);
+        $this->setScenePolicy($sceneId, 'assisted');
+        $context = $this->sceneConditions()->prepare($gameId, $battleId);
+        $keys = $this->spellSceneArea()->getTargets(
+            $context,
+            ['type' => 'character', 'id' => $characterId],
+            new DimensionalNumber(25, -3),
+            $this->battle($battleId)->getTurnOrder(),
+        );
+
+        self::assertSame(['npc:' . $npcIds[0]], $keys);
+    }
+
+    /**
+     * Набор конуса: игрок — точный, ведущий — подмножество.
+     *
+     * @return void
+     */
+    public function testSpellSceneAreaSetRules(): void
+    {
+        $service = $this->spellSceneArea();
+        $expected = ['npc:1', 'npc:2'];
+
+        self::assertTrue($service->isAllowedSet($expected, $expected, false));
+        self::assertFalse($service->isAllowedSet(['npc:1'], $expected, false));
+        self::assertTrue($service->isAllowedSet(['npc:1'], $expected, true));
+        self::assertFalse($service->isAllowedSet(['npc:3'], $expected, true));
+        self::assertFalse($service->isAllowedSet([], $expected, true));
     }
 
     /**
@@ -3062,6 +3192,62 @@ final class GameBattleSceneMysqlTest extends TestCase
     }
 
     /**
+     * Бой на сцене с несколькими НПС и политикой.
+     *
+     * @param list<string> $names Имена НПС.
+     *
+     * @return array{0: int, 1: int, 2: int, 3: int, 4: list<int>} Игра, бой, сцена, персонаж, НПС.
+     */
+    private function sceneBattleWithNpcs(array $names): array
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $participants = [['type' => 'character', 'id' => $characterId]];
+        $npcIds = [];
+        foreach ($names as $name) {
+            $npcId = $this->addNpc($gameId, $name);
+            $npcIds[] = $npcId;
+            $participants[] = ['type' => 'npc', 'id' => $npcId];
+        }
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'spell-scene-' . implode('-', $names),
+            'participants' => $participants,
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        $order = [['type' => 'character', 'id' => $characterId, 'initiative' => 10]];
+        foreach ($npcIds as $index => $npcId) {
+            $order[] = ['type' => 'npc', 'id' => $npcId, 'initiative' => 9 - $index];
+        }
+        $this->battleRepository()->replaceTurnOrder($started['data']['battleId'], $order, 0, 1);
+
+        return [$gameId, $started['data']['battleId'], $sceneId, $characterId, $npcIds];
+    }
+
+    /**
+     * Меняет политику сцены.
+     *
+     * @param int $sceneId Сцена.
+     * @param string $policy Политика.
+     *
+     * @return void
+     */
+    private function setScenePolicy(int $sceneId, string $policy): void
+    {
+        $this->factory()->createPolicy($this->gameApplication()->getLocator())->set(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            $policy,
+        );
+    }
+
+    /**
      * Ставит фигуру сцены в точку поля.
      *
      * @param int $sceneId Сцена.
@@ -3121,6 +3307,44 @@ final class GameBattleSceneMysqlTest extends TestCase
             new GameStrikeSceneGeometry(),
             $placement,
             new GameStrikeLineOfSight($placement, new SceneGeometry(new SceneContour())),
+        );
+    }
+
+    /**
+     * Запись игры.
+     *
+     * @param int $gameId Игра.
+     *
+     * @return GameRecord Игра.
+     */
+    private function game(int $gameId): GameRecord
+    {
+        return (new GameRepository($this->gateway()))->getById($gameId);
+    }
+
+    /**
+     * Дистанция заклинания по сцене.
+     *
+     * @return GameSpellSceneDistance Сервис.
+     */
+    private function spellSceneDistance(): GameSpellSceneDistance
+    {
+        return new GameSpellSceneDistance($this->sceneConditions(), new GameSpellCastDistance());
+    }
+
+    /**
+     * Площадь заклинания по сцене.
+     *
+     * @return GameSpellSceneArea Сервис.
+     */
+    private function spellSceneArea(): GameSpellSceneArea
+    {
+        return new GameSpellSceneArea(
+            $this->sceneConditions(),
+            new GameSpellAreaGeometry(new GameMovementSectors()),
+            new GameSpellAreaSize(),
+            $this->factory()->createRosterEntry($this->gameApplication()->getLocator()),
+            new SceneUnits(),
         );
     }
 

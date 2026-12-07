@@ -28,6 +28,9 @@
   позициями фигур.
 - `GameBattleRecord::getSceneId()` и `GameViewAssembler` уже отдают `sceneId`
   боя, но клиент это поле пока не сохраняет.
+- В `assisted`-сцене заклинания берут дистанцию, falloff, взрыв, цепь и конус
+  из тех же фигур, что и удар — см.
+  [`spell-real-plan-25-scene-distance.md`](spell-real-plan-25-scene-distance.md).
 
 ## Принятые решения
 
