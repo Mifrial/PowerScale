@@ -63,7 +63,14 @@ export const mockLineageImport: Rule[] = [
         { code: 'codes', type: 'code', max_choices: 3, default: [] },
         { code: 'duration', type: 'duration', default: 2 },
       ],
-      ticks: [],
+      ticks: [
+        {
+          type: 'state_value_step',
+          field: 'duration',
+          amount: { type: 'fixed', value: -1 },
+          remove_at_zero: false,
+        },
+      ],
     },
     keywordIds: [],
     mechanics: [],
@@ -82,7 +89,14 @@ export const mockLineageImport: Rule[] = [
       aggregation: 'max',
       effects: [],
       parameters: [{ code: 'duration', type: 'duration', default: 6000 }],
-      ticks: [],
+      ticks: [
+        {
+          type: 'state_value_step',
+          field: 'duration',
+          amount: { type: 'fixed', value: -1 },
+          remove_at_zero: false,
+        },
+      ],
     },
     keywordIds: [],
     mechanics: [],

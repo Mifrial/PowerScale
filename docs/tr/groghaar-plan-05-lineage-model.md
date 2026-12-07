@@ -44,7 +44,8 @@
 | --- | --- |
 | `value_type` | `flag` |
 | `aggregation` | `max` (одна активная запись; `set` для флага запрещён валидацией) |
-| `parameters` | `codes` — тип `code`, `max_choices: 2`, default `[]`; `duration` — тип `duration`, default 2 |
+| `parameters` | `codes` — тип `code`, `max_choices: 3`, default `[]`; `duration` — тип `duration`, default 2 |
+| `ticks` | `state_value_step` по `duration` на `-1`: срок идёт в конце хода владельца, на нуле строка снимается |
 | `effects` | пусто |
 | `effects_by_code` | семь записей ниже |
 
@@ -67,6 +68,7 @@
 | `value_type` | `flag` |
 | `aggregation` | `max` |
 | `parameters` | `duration` — тип `duration`, default 6000 |
+| `ticks` | `state_value_step` по `duration` на `-1`: откат тикает в конце хода владельца и снимается на нуле |
 | `effects` | пусто |
 
 ### 3.3 Способность `dragon-blood`
@@ -196,3 +198,4 @@ effects_by_code?: Record<string, StateEffect[]>;
 | 2026-12-06 | G10 реализован: относительные правки накапливаются в резолвере (`x_add` суммой, `n_factor` произведением) и применяются после переопределений. `ActionStateChoicesService.capOf` сначала берёт базу из ссылки расы, затем относительную правку — аргхат с «Полнокровием» получает 3. Ревизия 120 опубликована, ждёт ручной проверки. |
 | 2026-12-06 | G11 добавил `ticks_by_code` (пока только `state_remove`) и базовый доступ: `dragon-blood` выдаёт семь кодов родословной, карточка `blood-energy` открывает `lineage-energy`. Ревизия 121 опубликована, ждёт ручной проверки. |
 | 2026-12-07 | Ручная проверка: отдельный абсолютный слой «Даргран Блют» неудобен и не читается как усиление кожи. Добавлен `StateEffect.defense_slot` (`target_item_code`, значение, надёжность, источник) — по форме `defense_slot` модификатора предмета. `lineage-defense` стал слотом кожи `{4\|0}` с надёжностью `10` и источником `strengthening` («Усиление»). Слот входит в плитку «Кожа», ступени и `constantDefense`, отдельной плитки нет. Ревизия 122; редактор, PHP/TS-рантайм и моки обновлены. |
+| 2026-12-07 | Ручная проверка: срок бафа не уменьшался при передаче хода. У `lineage` и `lineage-cooldown` не был объявлен `state_value_step` по `duration` — движок сам срок не тикает. Ревизия 124 добавляет оба тика; поведение шага уже покрыто тестом `GameTurnTickStatesTest::testDurationStepCountsDownAndRemovesExpiredRow`, моки обновлены. |

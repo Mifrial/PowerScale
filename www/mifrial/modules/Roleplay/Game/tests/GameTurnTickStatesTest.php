@@ -355,6 +355,40 @@ final class GameTurnTickStatesTest extends TestCase
     }
 
     /**
+     * Шаг duration уменьшает срок и снимает строку на нуле.
+     *
+     * @return void
+     */
+    public function testDurationStepCountsDownAndRemovesExpiredRow(): void
+    {
+        $slice = $this->slice([
+            $this->state('lineage', [
+                'value_type' => 'flag',
+                'aggregation' => 'max',
+                'parameters' => [['code' => 'duration', 'type' => 'duration', 'default' => 2]],
+                'ticks' => [[
+                    'type' => 'state_value_step',
+                    'field' => 'duration',
+                    'amount' => ['type' => 'fixed', 'value' => -1],
+                    'remove_at_zero' => false,
+                ]],
+            ]),
+        ]);
+        $built = $this->engine()->buildState($slice, $this->sheet([
+            'states' => [['stateRuleCode' => 'lineage', 'id' => 1, 'parameters' => ['duration' => 2]]],
+        ]), []);
+        self::assertContains(
+            ['kind' => 'patchState', 'id' => 1, 'parameters' => ['duration' => 1]],
+            $built['operations'],
+        );
+
+        $expired = $this->engine()->buildState($slice, $this->sheet([
+            'states' => [['stateRuleCode' => 'lineage', 'id' => 2, 'parameters' => ['duration' => 1]]],
+        ]), []);
+        self::assertContains(['kind' => 'removeState', 'id' => 2], $expired['operations']);
+    }
+
+    /**
      * Движок без проверок и DOT: конструктор не нужен.
      *
      * @return GameTurnTickStates Движок.
