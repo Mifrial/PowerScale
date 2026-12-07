@@ -24,6 +24,8 @@ const props = withDefaults(
     leftLabel: string;
     valueLabel: string;
     details?: CombatStateDetailRow[];
+    /** Подписи выбранных кодов каталога состояния. */
+    selections?: string[];
     canEdit?: boolean;
     /** Снятие строки разрешено; эфемерная строка эффекта снимается самим эффектом. */
     removable?: boolean;
@@ -50,6 +52,7 @@ const props = withDefaults(
   {
     iconCode: null,
     details: () => [],
+    selections: () => [],
     canEdit: false,
     removable: true,
     editKind: 'none',
@@ -273,6 +276,15 @@ function submitRemove(): void {
           <span class="text-medium-emphasis">{{ row.label }}</span>
           <span class="font-weight-medium">{{ row.value }}</span>
         </div>
+        <div v-if="selections.length" class="d-flex flex-column ga-1 mt-2">
+          <v-sheet
+            v-for="(label, index) in selections"
+            :key="`${name}_selection_${index}`"
+            class="combat-card-state__effect pa-2 rounded border text-body-2"
+          >
+            {{ label }}
+          </v-sheet>
+        </div>
         <template v-if="canEdit && editKind === 'numeric'">
           <ClampedNumberField
             v-model="draft"
@@ -467,5 +479,8 @@ function submitRemove(): void {
   font-size: 13px;
   font-weight: 500;
   flex-shrink: 0;
+}
+.combat-card-state__effect {
+  background: rgba(var(--v-theme-surface-variant), 0.35);
 }
 </style>

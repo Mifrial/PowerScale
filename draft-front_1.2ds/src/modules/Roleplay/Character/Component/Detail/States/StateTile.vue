@@ -71,11 +71,14 @@ function aggregationLabel(): string {
           <span class="text-medium-emphasis">Длительность</span>
           <span class="font-weight-medium">{{ state.durationLabel }}</span>
         </div>
-        <div v-if="state.selectionLabels?.length" class="py-1">
-          <div class="text-medium-emphasis text-body-2">Выбрано</div>
-          <div v-for="(label, index) in state.selectionLabels" :key="`${state.id}_${index}`" class="text-body-2">
-            • {{ label }}
-          </div>
+        <div v-if="state.selectionLabels?.length" class="d-flex flex-column ga-1 py-1">
+          <v-sheet
+            v-for="(label, index) in state.selectionLabels"
+            :key="`${state.id}_${index}`"
+            class="pa-2 rounded border text-body-2"
+          >
+            {{ label }}
+          </v-sheet>
         </div>
         <div class="pt-2">
           <RuleLink v-if="state.ruleCode" :rule-code="state.ruleCode" class="text-body-2"> Открыть правило → </RuleLink>

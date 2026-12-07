@@ -66,7 +66,7 @@ export class ActionStateChoicesService {
         const ruleOfState = byCode.get(effect.state_code);
         const parameter = this.codeParameter(state?.parameters, parameterCode);
         if (!state || !parameter) continue;
-        const options = this.options(state.effects_by_code, state.ticks_by_code, nameByCode).filter(
+        const options = this.options(state.effects_by_code, state.ticks_by_code, nameByCode, rules).filter(
           (option) => lineage.codes === null || lineage.codes.includes(option.code),
         );
         if (options.length === 0) continue;
@@ -127,6 +127,7 @@ export class ActionStateChoicesService {
     effectsCatalog: Record<string, unknown> | undefined,
     ticksCatalog: Record<string, unknown> | undefined,
     nameByCode: (code: string) => string,
+    rules: Rule[],
   ): ActionStateChoiceOption[] {
     const codes = [
       ...Object.keys(effectsCatalog ?? {}),
@@ -139,7 +140,7 @@ export class ActionStateChoicesService {
       const effectList = Array.isArray(effects) ? (effects as StateEffect[]) : [];
       const tickList = Array.isArray(ticks) ? (ticks as StateTickEffect[]) : [];
       const labels = [
-        ...effectList.map((effect) => formatStateEffectsService.stateEffectLabel(effect, nameByCode)),
+        ...effectList.map((effect) => formatStateEffectsService.stateEffectLabel(effect, nameByCode, rules)),
         ...tickList.map((tick) => formatStateEffectsService.stateTickLabel(tick, nameByCode)),
       ];
 

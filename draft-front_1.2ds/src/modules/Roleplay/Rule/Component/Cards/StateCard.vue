@@ -107,14 +107,7 @@ function tickLabel(tick: NonNullable<StateSpec['ticks']>[number]): string {
       <v-card-text>
         <div class="text-subtitle-2 mb-1">Эффекты</div>
         <div v-for="(effect, index) in spec.effects" :key="index" class="text-body-2 py-1">
-          <template v-if="effect.type === 'characteristic_modify'">
-            Модификатор: <strong>{{ nameByCode(effect.characteristic_code) }}</strong> {{ effect.amount >= 0 ? '+' : ''
-            }}{{ effect.amount }}
-            <span v-if="effect.per_unit"> за каждую единицу состояния</span>
-          </template>
-          <template v-else>
-            {{ formatStateEffectsService.stateEffectLabel(effect, nameByCode) }}
-          </template>
+          {{ formatStateEffectsService.stateEffectLabel(effect, nameByCode, rules) }}
         </div>
       </v-card-text>
     </v-card>
@@ -137,7 +130,7 @@ function tickLabel(tick: NonNullable<StateSpec['ticks']>[number]): string {
         <div v-for="[code, effects] in catalogEntries" :key="code" class="mb-2">
           <div class="text-body-2 font-weight-medium">{{ code }}</div>
           <div v-for="(effect, index) in effects" :key="index" class="text-body-2 py-1">
-            {{ formatStateEffectsService.stateEffectLabel(effect, nameByCode) }}
+            {{ formatStateEffectsService.stateEffectLabel(effect, nameByCode, rules) }}
           </div>
         </div>
       </v-card-text>

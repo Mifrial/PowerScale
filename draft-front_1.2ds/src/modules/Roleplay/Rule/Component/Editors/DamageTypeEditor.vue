@@ -63,7 +63,7 @@ function setMaxSuccessRatingEnabled(enabled: boolean): void {
       <v-text-field
         v-model="draft.forms.dative"
         label="Дательный (сопротивление чему)"
-        hint="«сопротивления рубящему урону», «огню»"
+        hint="«сопротивления магии», «сопротивление рубящему»"
         persistent-hint
         :rules="[(v) => !!v?.trim() || 'Обязательное поле']"
         hide-details="auto"

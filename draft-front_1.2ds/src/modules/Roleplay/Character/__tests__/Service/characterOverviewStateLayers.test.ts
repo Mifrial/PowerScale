@@ -94,7 +94,7 @@ describe('CharacterOverviewService: слои состояний', () => {
       sourceCode: 'lineage',
       sourceLabel: 'Даргран Блют',
       damageTypeLabel: 'Магический урон',
-      damageTypeDative: 'магическому урону',
+      damageTypeDative: 'магии',
       damageTypeCode: 'magic-damage',
       protectsInternal: false,
     });

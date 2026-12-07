@@ -1,3 +1,4 @@
+import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import type { StateTickEffect } from '@/modules/Roleplay/Rule/Dto/State/StateTickEffect';
@@ -36,6 +37,7 @@ export class StateInstanceViewService {
     spec: StateSpec | null,
     parameters: Record<string, unknown> | undefined,
     nameByCode: (code: string) => string,
+    rules: Rule[] = [],
   ): StateSelectionView[] {
     if (!spec) return [];
     const result: StateSelectionView[] = [];
@@ -47,7 +49,7 @@ export class StateInstanceViewService {
       for (const code of value) {
         if (typeof code !== 'string' || code === '' || seen.has(code)) continue;
         seen.add(code);
-        result.push({ code, label: this.codeLabel(spec, code, nameByCode) });
+        result.push({ code, label: this.codeLabel(spec, code, nameByCode, rules) });
       }
     }
 
@@ -55,11 +57,11 @@ export class StateInstanceViewService {
   }
 
   /** Подпись одного кода каталога. */
-  codeLabel(spec: StateSpec, code: string, nameByCode: (code: string) => string): string {
+  codeLabel(spec: StateSpec, code: string, nameByCode: (code: string) => string, rules: Rule[] = []): string {
     const effects = (spec.effects_by_code?.[code] ?? []) as StateEffect[];
     const ticks = (spec.ticks_by_code?.[code] ?? []) as StateTickEffect[];
     const labels = [
-      ...effects.map((effect) => formatStateEffectsService.stateEffectLabel(effect, nameByCode)),
+      ...effects.map((effect) => formatStateEffectsService.stateEffectLabel(effect, nameByCode, rules)),
       ...ticks.map((tick) => formatStateEffectsService.stateTickLabel(tick, nameByCode)),
     ];
 

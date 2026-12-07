@@ -27,8 +27,8 @@ describe('StateInstanceViewService', () => {
     const rows = service.selections(spec, { codes: ['lineage-strength', 'lineage-defense'] }, nameByCode);
 
     expect(rows.map((row) => row.code)).toEqual(['lineage-strength', 'lineage-defense']);
-    expect(rows[0].label).toBe('Модификатор: Сила +3');
-    expect(rows[1].label).toBe('Слот защиты 4 у «Кожа» (надёжность 10, источник Усиление)');
+    expect(rows[0].label).toBe('Сила +3');
+    expect(rows[1].label).toBe('+4 защиты от «Усиление» (Кожа)');
   });
 
   it('не подставляет коды правил в логику: читает только параметры типа code', () => {
@@ -41,9 +41,7 @@ describe('StateInstanceViewService', () => {
       },
     } as StateSpec;
 
-    expect(service.selections(other, { codes: ['alpha'] }, nameByCode)).toEqual([
-      { code: 'alpha', label: 'Модификатор: Сила +1' },
-    ]);
+    expect(service.selections(other, { codes: ['alpha'] }, nameByCode)).toEqual([{ code: 'alpha', label: 'Сила +1' }]);
   });
 
   it('оставляет код без подписи, если каталог его не знает', () => {

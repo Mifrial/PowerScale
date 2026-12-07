@@ -107,7 +107,7 @@ describe('ActionStateChoicesService', () => {
       maxChoices: 1,
     });
     expect(groups[0].options).toHaveLength(8);
-    expect(groups[0].options.find((option) => option.code === 'lineage-strength')?.label).toBe('Модификатор: Сила +3');
+    expect(groups[0].options.find((option) => option.code === 'lineage-strength')?.label).toBe('Сила +3');
     expect(groups[0].options.find((option) => option.code === 'lineage-energy')?.label).toBe('Снимает 1 с «Истощение»');
   });
 

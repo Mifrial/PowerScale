@@ -402,6 +402,8 @@ type CombatStateTileModel = {
   current: number;
   minValue: number;
   details: CombatStateDetailRow[];
+  /** Выбранные коды каталога: плашки под деталями. */
+  selections: string[];
   index: number;
   code: string;
   dimensionalValue: DimensionalNumberValue | null;
@@ -454,16 +456,24 @@ function stateParameterDetails(state: CharacterStateValue): CombatStateDetailRow
   const rows: CombatStateDetailRow[] = [];
   const spec = stateSpecQueryService.specByCode(props.rules, state.stateRuleCode);
   if (!spec) return rows;
-  const nameByCode = (code: string): string => props.rules.find((rule) => rule.code === code)?.name ?? code;
   const duration = stateInstanceViewService.durationLabel(state.parameters);
   if (duration && (!props.canEdit || state.runtime === true)) {
     rows.push({ label: 'Длительность', value: duration });
   }
-  for (const selection of stateInstanceViewService.selections(spec, state.parameters, nameByCode)) {
-    rows.push({ label: 'Выбрано', value: selection.label });
-  }
 
   return rows;
+}
+
+/** Подписи выбранных кодов каталога — отдельными плашками, без строки «Выбрано». */
+function stateSelectionLabels(state: CharacterStateValue | undefined): string[] {
+  if (!state) return [];
+  const spec = stateSpecQueryService.specByCode(props.rules, state.stateRuleCode);
+  if (!spec) return [];
+  const nameByCode = (code: string): string => props.rules.find((rule) => rule.code === code)?.name ?? code;
+
+  return stateInstanceViewService
+    .selections(spec, state.parameters, nameByCode, props.rules)
+    .map((entry) => entry.label);
 }
 
 function stateTileDetails(state: CharacterStateValue, row: CombatStateRow): CombatStateDetailRow[] {
@@ -590,6 +600,7 @@ const stateTiles = computed((): CombatStateTileModel[] => {
         current,
         minValue: 0,
         details: state ? stateTileDetails(state, row) : [],
+        selections: stateSelectionLabels(state),
         index,
         code: row.code,
         dimensionalValue: state?.dimensionalValue ?? null,
@@ -1645,6 +1656,7 @@ function onSheetToggleEquipped(itemId: number): void {
                     :wound-held="tile.woundHeld"
                     :is-master="canEdit"
                     :duration="tile.duration"
+                    :selections="tile.selections"
                     :can-edit-duration="canEdit && !tile.runtime"
                     :linked-actions="tile.linkedActions"
                     @apply="(next) => applyStateTile(tile, next)"

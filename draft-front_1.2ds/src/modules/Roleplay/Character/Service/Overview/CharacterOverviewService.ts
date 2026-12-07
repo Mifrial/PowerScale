@@ -1030,7 +1030,7 @@ export class CharacterOverviewService {
     reference: CharacterReferenceService,
   ): { durationLabel: string | null; selectionLabels: string[] } {
     const nameByCode = (code: string): string => reference.ruleByCode(code)?.name ?? code;
-    const selections = stateInstanceViewService.selections(spec, parameters, nameByCode);
+    const selections = stateInstanceViewService.selections(spec, parameters, nameByCode, reference.rules());
 
     return {
       durationLabel: stateInstanceViewService.durationLabel(parameters),

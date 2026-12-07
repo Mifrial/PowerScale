@@ -21,7 +21,7 @@ describe('FormatStateEffectsService: resistance и defense', () => {
     };
 
     expect(formatStateEffectsService.stateEffectLabel(effect, nameByCode)).toBe(
-      'Сопротивление магический урон 3 (источник Родословная, внутренний урон)',
+      '+3 сопротивления магии от «Родословная», внутренний урон',
     );
   });
 
@@ -40,10 +40,10 @@ describe('FormatStateEffectsService: resistance и defense', () => {
     };
 
     expect(formatStateEffectsService.stateEffectLabel(durable, nameByCode)).toBe(
-      'Слой защиты 4 (надёжность 2, источник Родословная)',
+      '+4 защиты от «Родословная», надёжность 2',
     );
     expect(formatStateEffectsService.stateEffectLabel(permanent, nameByCode)).toBe(
-      'Слой защиты 4 (без износа, источник Родословная)',
+      '+4 защиты от «Родословная», без износа',
     );
   });
 
@@ -56,8 +56,6 @@ describe('FormatStateEffectsService: resistance и defense', () => {
       source_code: 'strengthening',
     };
 
-    expect(formatStateEffectsService.stateEffectLabel(effect, nameByCode)).toBe(
-      'Слот защиты 4 у «Кожа» (надёжность 10, источник Усиление)',
-    );
+    expect(formatStateEffectsService.stateEffectLabel(effect, nameByCode)).toBe('+4 защиты от «Усиление» (Кожа)');
   });
 });

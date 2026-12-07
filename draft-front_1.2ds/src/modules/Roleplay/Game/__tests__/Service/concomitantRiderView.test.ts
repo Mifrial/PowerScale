@@ -57,8 +57,8 @@ describe('ConcomitantRiderViewService (G4b)', () => {
     const strength = rule('strength', 'Сила', 'characteristic');
     const [row] = service.rows([rider({ codes: ['lineage-strength'] })], [strength, ...mockLineageImport]);
 
-    expect(row.codes).toEqual([{ code: 'lineage-strength', label: 'Модификатор: Сила +3' }]);
-    expect(row.codesLabel).toBe('Модификатор: Сила +3');
+    expect(row.codes).toEqual([{ code: 'lineage-strength', label: 'Сила +3' }]);
+    expect(row.codesLabel).toBe('Сила +3');
   });
 
   it('ищет код в каталоге любого состояния и склеивает эффекты через «; »', () => {
@@ -78,7 +78,7 @@ describe('ConcomitantRiderViewService (G4b)', () => {
 
     const [row] = service.rows([rider({ codes: ['other-code'] })], [strength, actionPoints, otherState]);
 
-    expect(row.codes[0].label).toBe('Модификатор: Сила +1; Лимит ресурса ОД +1');
+    expect(row.codes[0].label).toBe('Сила +1; Лимит ОД +1');
   });
 
   it('склеивает подписи разных кодов через запятую', () => {
@@ -90,7 +90,7 @@ describe('ConcomitantRiderViewService (G4b)', () => {
       [strength, skin, strengthening, ...mockLineageImport],
     );
 
-    expect(row.codesLabel).toBe('Модификатор: Сила +3, Слот защиты 4 у «Кожа» (надёжность 10, источник Усиление)');
+    expect(row.codesLabel).toBe('Сила +3, +4 защиты от «Усиление» (Кожа)');
   });
 
   it('подписывает код из ticks_by_code, если эффектов у него нет', () => {

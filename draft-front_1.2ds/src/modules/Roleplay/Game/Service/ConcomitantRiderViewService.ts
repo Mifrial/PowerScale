@@ -44,7 +44,7 @@ export class ConcomitantRiderViewService {
       if (!Array.isArray(effects) && !Array.isArray(ticks)) continue;
       const labels = [
         ...((effects as StateEffect[] | undefined) ?? []).map((effect) =>
-          formatStateEffectsService.stateEffectLabel(effect, nameByCode),
+          formatStateEffectsService.stateEffectLabel(effect, nameByCode, rules),
         ),
         ...((ticks as StateTickEffect[] | undefined) ?? []).map((tick) =>
           formatStateEffectsService.stateTickLabel(tick, nameByCode),

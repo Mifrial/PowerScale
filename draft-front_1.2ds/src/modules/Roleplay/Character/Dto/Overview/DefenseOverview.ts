@@ -12,7 +12,7 @@ export interface DefenseLineOverview {
   /** Имя источника из каталога (напр. «Доспех», «Поддоспешник»). */
   sourceLabel: string | null;
   damageTypeLabel: string | null;
-  /** Дательный падеж типа урона для надписи сопротивления (напр. «рубящему урону»). */
+  /** Дательный падеж типа урона для надписи сопротивления (напр. «сопротивления магии»). */
   damageTypeDative: string | null;
   /** Код типа урона линии сопротивления; у защиты — null. */
   damageTypeCode: string | null;

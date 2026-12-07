@@ -1,3 +1,4 @@
+import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect';
 import type { StatePeriodicity } from '@/modules/Roleplay/Rule/Dto/State/Periodicity';
 import type { StateDecay } from '@/modules/Roleplay/Rule/Dto/State/StateDecay';
@@ -5,6 +6,7 @@ import type { StateTickEffect } from '@/modules/Roleplay/Rule/Dto/State/StateTic
 import type { ScalarFormula } from '@/modules/Roleplay/Rule/Dto/Ability/ScalarFormula';
 import { formatPeriodicity } from '@/modules/Roleplay/Rule/Utils/State/formatPeriodicity';
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
+import { damageTypeSpecService } from '@/modules/Roleplay/Rule/Service/Instance/damageTypeSpecService';
 
 export class FormatStateEffectsService {
   periodicityLabel(value: StatePeriodicity | undefined): string {
@@ -78,21 +80,31 @@ export class FormatStateEffectsService {
     return formula.type === 'fixed' ? String(formula.value) : 'по формуле';
   }
 
-  stateEffectLabel(effect: StateEffect, nameByCode: (code: string) => string): string {
+  /** Знак перед числом: «+3», «−1»; минус приходит из самого числа. */
+  private signed(value: number | string): string {
+    const text = String(value);
+
+    return text.startsWith('-') ? text : `+${text}`;
+  }
+
+  /** Дательный падеж типа урона для «сопротивления магии»; без правила — имя как есть. */
+  private damageTypeDative(code: string, rules: Rule[], nameByCode: (code: string) => string): string {
+    return damageTypeSpecService.damageTypeForms(code, rules)?.dative || nameByCode(code);
+  }
+
+  stateEffectLabel(effect: StateEffect, nameByCode: (code: string) => string, rules: Rule[] = []): string {
     if (effect.type === 'characteristic_modify') {
-      const amount = `${effect.amount >= 0 ? '+' : ''}${effect.amount}`;
       const per = effect.per_unit ? ' за каждую единицу состояния' : '';
 
-      return `Модификатор: ${nameByCode(effect.characteristic_code)} ${amount}${per}${this.scopeLabel(effect)}`;
+      return `${nameByCode(effect.characteristic_code)} ${this.signed(effect.amount)}${per}${this.scopeLabel(effect)}`;
     }
     if (effect.type === 'resource_limit_modify') {
-      const amount = `${effect.amount >= 0 ? '+' : ''}${effect.amount}`;
       const per = effect.per_unit ? ' за единицу' : '';
 
-      return `Лимит ресурса ${nameByCode(effect.resource_code)} ${amount}${per}`;
+      return `Лимит ${nameByCode(effect.resource_code)} ${this.signed(effect.amount)}${per}`;
     }
     if (effect.type === 'resource_limit_set') {
-      return `Лимит ресурса ${nameByCode(effect.resource_code)} = ${effect.value}`;
+      return `Лимит ${nameByCode(effect.resource_code)} = ${effect.value}`;
     }
     if (effect.type === 'check_advantage') {
       const amount = `${effect.amount >= 0 ? '+' : ''}${effect.amount}`;
@@ -125,21 +137,22 @@ export class FormatStateEffectsService {
     }
     if (effect.type === 'resistance') {
       const internal = effect.protects_internal ? ', внутренний урон' : '';
-      const value = new DimensionalNumber(effect.value).toString();
+      const value = this.signed(new DimensionalNumber(effect.value).toString());
+      const dative = this.damageTypeDative(effect.damage_type_code, rules, nameByCode);
 
-      return `Сопротивление ${nameByCode(effect.damage_type_code)} ${value} (источник ${nameByCode(effect.source_code)}${internal})`;
+      return `${value} сопротивления ${dative} от «${nameByCode(effect.source_code)}»${internal}`;
     }
     if (effect.type === 'defense') {
-      const durability = effect.durability == null ? 'без износа' : `надёжность ${effect.durability}`;
-      const value = new DimensionalNumber(effect.value).toString();
+      const durability = effect.durability == null ? ', без износа' : `, надёжность ${effect.durability}`;
+      const value = this.signed(new DimensionalNumber(effect.value).toString());
 
-      return `Слой защиты ${value} (${durability}, источник ${nameByCode(effect.source_code)})`;
+      return `${value} защиты от «${nameByCode(effect.source_code)}»${durability}`;
     }
     if (effect.type === 'defense_slot') {
-      const durability = effect.durability == null ? 'без износа' : `надёжность ${effect.durability}`;
-      const value = new DimensionalNumber(effect.value).toString();
+      const value = this.signed(new DimensionalNumber(effect.value).toString());
+      const item = nameByCode(effect.target_item_code);
 
-      return `Слот защиты ${value} у «${nameByCode(effect.target_item_code)}» (${durability}, источник ${nameByCode(effect.source_code)})`;
+      return `${value} защиты от «${nameByCode(effect.source_code)}» (${item})`;
     }
     if (effect.type === 'state_modify') {
       return `Модификатор состояния ${nameByCode(effect.target_state_code)}: ${effect.target}, ${effect.operation}`;

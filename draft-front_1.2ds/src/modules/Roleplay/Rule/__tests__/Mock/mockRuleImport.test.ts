@@ -178,7 +178,7 @@ describe('mockRuleImport (S2)', () => {
     expect(magicDamage?.type).toBe('damage_type');
     expect(magicDamage?.spec).toMatchObject({
       type: 'damage_type',
-      forms: { genitive: 'магического урона', dative: 'магическому урону' },
+      forms: { genitive: 'магического урона', dative: 'магии' },
     });
   });
 
