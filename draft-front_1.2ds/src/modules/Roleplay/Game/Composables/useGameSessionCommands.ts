@@ -20,6 +20,15 @@ export function useGameSessionCommands(input: GameSessionCommandInput) {
         run: input.toggleFullscreen,
       },
       {
+        id: 'end-battle',
+        group: 'session',
+        title: 'Завершить бой',
+        icon: 'mdi-sword-cross',
+        color: 'warning',
+        visible: model.canEdit && model.sessionRunning && model.initiativeKeys.length > 0,
+        run: () => void input.endBattle(),
+      },
+      {
         id: 'stop-session',
         group: 'session',
         title: 'Остановить сессию',

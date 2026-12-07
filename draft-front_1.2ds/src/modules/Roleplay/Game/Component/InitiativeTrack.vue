@@ -62,7 +62,7 @@ type SystemNotification = { content: string; kind: ChatMessage['kind']; thread?:
 
 /**
  * Шкала инициативы (ТР §8 «Чат игры»). Жизненный цикл: «Инициатива» (окно проверки, ГМ) →
- * активная шкала (порядок + «Передать ход»/«Добавить»/«Закончить») → завершена («Продолжить», только пока сессия запущена).
+ * активная шкала (порядок + «Передать ход»/«Добавить»/«Завершить бой») → завершена («Продолжить», только пока сессия запущена).
  * Остановка сессии сбрасывает шкалу.
  * Порядок хода хранится как есть (результат броска не хранится); при передаче хода в чат
  * постится системное уведомление «Ходит Имя». Эмитит `turn` (id активного участника) —
@@ -108,6 +108,7 @@ const emit = defineEmits<{
   participants: [keys: string[]];
   'runtime-projections': [projections: GameRuntimeEntityProjection[]];
   'process-aborted': [payload: { entityKey: CombatEntityKey; name: string }];
+  'battle-ended': [];
 }>();
 
 const { currentUser } = useCurrentUser();
@@ -290,6 +291,7 @@ defineExpose({
   activeScaleKeys,
   metricsOf,
   activeTurn,
+  endBattle,
 });
 
 const waitDialogOpen = ref(false);
@@ -445,7 +447,11 @@ async function load(): Promise<void> {
   try {
     const [nextInitiative, nextProcesses, nextPendingEffects, nextCommitted] = await Promise.all([
       gamePhpMode.isEnabled()
-        ? Promise.resolve(props.sessionRunning ? (gamePhpBattleContext.getScale() ?? initiative.value) : null)
+        ? Promise.resolve(
+            props.sessionRunning && gamePhpBattleContext.battleId !== null
+              ? (gamePhpBattleContext.getScale() ?? initiative.value)
+              : null,
+          )
         : getGameApi()
             .getInitiative(props.gameId)
             .catch(() => null),
@@ -477,6 +483,8 @@ async function load(): Promise<void> {
       combatThread.recoverFromMessages(chatStore.messagesOf(props.chatId));
     } else if (initiative.value && !initiative.value.active) {
       combatThread.clearLive();
+    } else if (initiative.value === null) {
+      combatThread.closeBattle();
     }
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Не удалось загрузить шкалу инициативы';
@@ -1278,14 +1286,27 @@ async function clearAccumulatedDamage(entityKey: string): Promise<void> {
   emit('overlay-changed');
 }
 
-function endScale(): void {
+async function endBattle(): Promise<void> {
   const data = initiative.value;
-  if (!data) return;
-  if (gamePhpMode.isEnabled()) {
-    const battleId = gamePhpBattleContext.battleId;
-    combatThread.closeBattle();
-    if (battleId === null) return;
-    void getGameApi().endGameBattle({
+  if (!data || saving.value) return;
+  if (!gamePhpMode.isEnabled()) {
+    combatThread.clearLive();
+    await save({ ...data, active: false });
+
+    return;
+  }
+
+  const battleId = gamePhpBattleContext.battleId;
+  if (battleId === null) {
+    error.value = 'Бой не открыт';
+
+    return;
+  }
+
+  saving.value = true;
+  error.value = null;
+  try {
+    await getGameApi().endGameBattle({
       commandId: createRandomId(),
       gameId: props.gameId,
       commandType: 'endBattle',
@@ -1295,11 +1316,15 @@ function endScale(): void {
       expectedSessionStateVersion: 1,
       expectedBattleStateVersion: gamePhpBattleContext.battleVersion,
     });
-
-    return;
+    initiative.value = null;
+    combatThread.closeBattle();
+    emit('participants', []);
+    emit('battle-ended');
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Не удалось завершить бой';
+  } finally {
+    saving.value = false;
   }
-  combatThread.clearLive();
-  void save({ ...data, active: false });
 }
 
 function continueScale(): void {
@@ -1454,14 +1479,14 @@ function kindIcon(kind: 'character' | 'npc'): string {
               color="warning"
               block
               :disabled="saving"
-              @click="endScale"
+              @click="endBattle"
             >
-              Закончить
+              Завершить бой
             </v-btn>
           </div>
         </div>
 
-        <!-- Завершена: «Продолжить» (отмена случайного «Закончить») или новый бросок -->
+        <!-- Завершена: «Продолжить» (отмена случайного завершения) или новый бросок -->
         <div v-else class="initiative-track__ended">
           <span class="text-caption text-medium-emphasis">Шкала завершена</span>
           <v-btn

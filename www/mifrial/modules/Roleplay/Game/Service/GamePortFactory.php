@@ -647,6 +647,7 @@ final class GamePortFactory
                 $gateway,
                 $sessionRepository,
                 (new GameProcessPortFactory())->create($serviceLocator),
+                (new GameScenePortFactory())->createState($serviceLocator),
             ),
         );
     }

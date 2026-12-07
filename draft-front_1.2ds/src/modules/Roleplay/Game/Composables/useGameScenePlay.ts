@@ -702,6 +702,9 @@ export function useGameScenePlay(
         ? change.changed.pieces
         : change.changed.pieces.filter((pieceId) => pieceId !== movingPieceId);
     await store.applyChanged({ ...change, changed: { ...change.changed, pieces } });
+    if (change.changed.phase || change.changed.current) {
+      props.onStateChanged?.();
+    }
 
     return true;
   }

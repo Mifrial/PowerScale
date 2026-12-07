@@ -25,6 +25,8 @@ export interface GameSessionCommandInput {
   /** Личные настройки вида сцены: анимации и разрешение карты. */
   openSceneViewSettings: () => void;
   startScene: () => void;
+  /** Завершить бой из рейла: тот же сценарий, что кнопка в шкале. */
+  endBattle: () => Promise<void>;
   returnToCurrent: () => void;
   /** Оверлей на весь экран: состояние нужно заголовку и иконке команды. */
   fullscreen: Readonly<Ref<boolean>>;

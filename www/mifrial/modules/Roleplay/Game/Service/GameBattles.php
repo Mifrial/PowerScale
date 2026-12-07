@@ -24,6 +24,7 @@ final class GameBattles implements IGameBattles
      *
      * @param IGames $games Строка игры.
      * @param GameBattleMutator $battleMutator Запись боя.
+     * @param GameBattleStartRefill $startRefill Пул хода на старте.
      * @param GameCombatNotices $notices Сообщения боя.
      * @param GameDeliverySignal $delivery Сигнал доставки.
      * @param GameAccess $access Права и сессия.
@@ -34,6 +35,7 @@ final class GameBattles implements IGameBattles
     public function __construct(
         private readonly IGames $games,
         private readonly GameBattleMutator $battleMutator,
+        private readonly GameBattleStartRefill $startRefill,
         private readonly GameCombatNotices $notices,
         private readonly GameDeliverySignal $delivery,
         private readonly GameAccess $access,
@@ -149,7 +151,7 @@ final class GameBattles implements IGameBattles
         string $idempotencyKey,
         int $expectedVersion,
     ): array {
-        return $this->execute(
+        $executed = $this->execute(
             $gameId,
             $actorUserId,
             $editAll,
@@ -163,7 +165,10 @@ final class GameBattles implements IGameBattles
                 $idempotencyKey,
                 $expectedVersion,
             ),
-        )['result'];
+        );
+        $this->announceEnded($gameId, $idempotencyKey, $executed);
+
+        return $executed['result'];
     }
 
     /**
@@ -244,6 +249,31 @@ final class GameBattles implements IGameBattles
         $battleId = $opened['battleId'] ?? null;
         if ($executed['wrote'] && is_array($order) && is_int($battleId)) {
             $this->announce($gameId, $actorUserId, $executed['sessionId'], $battleId, $idempotencyKey, $order);
+        }
+    }
+
+    /**
+     * Сигнал конца боя после записи.
+     *
+     * Повтор того же ключа не пишет второй строки: журнал уже есть, а
+     * подписчики получают тот же кадр один раз.
+     *
+     * @param int $gameId Игра.
+     * @param string $idempotencyKey Ключ.
+     * @param array{result: array<string, mixed>, sessionId: int, wrote: bool} $executed Итог.
+     *
+     * @return void
+     */
+    private function announceEnded(int $gameId, string $idempotencyKey, array $executed): void
+    {
+        $battleId = $executed['result']['battleId'] ?? null;
+        if (!$executed['wrote'] || !is_int($battleId)) {
+            return;
+        }
+
+        $stored = $this->ledger->find($gameId, 'battle', $idempotencyKey);
+        if ($stored !== null) {
+            $this->delivery->recorded($gameId, 'battle', $stored['id'], []);
         }
     }
 
@@ -547,8 +577,7 @@ final class GameBattles implements IGameBattles
         ?int $sceneId,
     ): array {
         $game = $this->games->get($gameId);
-
-        return $this->battleMutator->start(
+        $result = $this->battleMutator->start(
             $gameId,
             $sessionId,
             $idempotencyKey,
@@ -558,6 +587,9 @@ final class GameBattles implements IGameBattles
             $rolls,
             $sceneId,
         );
+        $this->startRefill->refill($game, $participants);
+
+        return $result;
     }
 
     /**

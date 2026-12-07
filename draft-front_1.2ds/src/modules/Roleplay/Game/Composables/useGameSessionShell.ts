@@ -52,6 +52,8 @@ export interface GameCombatPanelHandle {
   combatMetrics: (key: CombatEntityKey) => { exhaustion: number | null; maim: number | null };
   /** Текущий ход шкалы: автофокус сцены при входе и перезагрузке. */
   activeTurn: () => GameActiveTurn | null;
+  /** Завершить бой из рейла тем же сценарием, что кнопка в шкале. */
+  endBattle: () => Promise<void>;
 }
 
 /** Открытое меню действий по фигуре: цель, действующее лицо и готовые пункты. */
@@ -531,6 +533,15 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     })();
   }
 
+  /** Бой завершён: сервер уже закрыл сцену, оболочке остаётся перечитать её. */
+  function onBattleEnded(): void {
+    turnKey.value = null;
+    void loadScenes();
+    void sceneWorkspace.value?.reload();
+    combat.actions.refreshAfterAction();
+    void combat.actions.refreshPendingOffers();
+  }
+
   /**
    * Ход перешёл к другому участнику.
    *
@@ -666,6 +677,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     openParticipants: () => sceneWorkspace.value?.openParticipants(),
     openSceneViewSettings: () => sceneWorkspace.value?.openViewSettings(),
     startScene: () => void startScenePlay(),
+    endBattle: () => combatPanel.value?.endBattle() ?? Promise.resolve(),
     returnToCurrent,
     fullscreen: shellFullscreen.full,
     toggleFullscreen: () => void shellFullscreen.toggle(),
@@ -681,6 +693,15 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
   watch(
     () => [sceneWorkspace.value?.sceneId, sceneWorkspace.value?.phase],
     () => tryStartPending(),
+  );
+  watch(
+    () => combat.model.sessionRunning,
+    (running) => {
+      if (running) return;
+      turnKey.value = null;
+      void loadScenes();
+      void sceneWorkspace.value?.reload();
+    },
   );
   onMounted(() => void loadScenes());
 
@@ -726,6 +747,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     moveSceneToFolder,
     startScene,
     onInitiativeLaunched,
+    onBattleEnded,
     onTurn,
     onSceneChangeRequest,
     onActorClick,

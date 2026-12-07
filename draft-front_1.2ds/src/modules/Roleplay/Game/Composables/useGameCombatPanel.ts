@@ -1189,10 +1189,24 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
 
       return true;
     }
+    if (event.source === 'battle') {
+      // Старт и конец боя меняют саму карточку: она же обновляет контекст боя.
+      await refreshGameCard();
+      if (gamePhpBattleContext.battleId !== null) {
+        battleRefresh.request();
+      }
+      await refreshProcessSessions(event.gameId);
+      void refreshPendingEffects();
+      void refreshPendingOffers();
+      battleRevision.value += 1;
+      chatRefresh.request();
+      realtimeCursor = event.cursor;
+
+      return true;
+    }
     if (
       event.source === 'strike' ||
       event.source === 'turn' ||
-      event.source === 'battle' ||
       event.source === 'wound' ||
       event.source === 'action' ||
       event.source === 'manual_sheet'
@@ -1208,11 +1222,6 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
       if (knownBattleId !== null && knownBattleId > 0) {
         gamePhpBattleContext.rememberBattle(knownBattleId, gamePhpBattleContext.battleVersion);
         battleRefresh.request();
-      }
-      if (event.source === 'battle') {
-        // Смена боя меняет карточку игры, а не только листы: перечитываем её
-        // отдельно от частых кадров действий.
-        void refreshGameCard();
       }
       chatRefresh.request();
       realtimeCursor = event.cursor;

@@ -177,10 +177,15 @@ final class GameBattleMutator
             throw new GameBattleConflictException($battle->getStateVersion());
         }
 
+        $sceneId = $battle->getSceneId();
         $this->processes->cancelOpenForBattle($battleId);
         $this->activeSpells->deleteForBattle($battleId);
         $this->activeEffects->deleteForBattle($battleId);
         $this->battles->delete($battleId);
+        if ($sceneId !== null) {
+            $this->scene->finish($gameId, $sceneId);
+        }
+
         $result = [
             'battleId' => $battleId,
             'ended' => true,

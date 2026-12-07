@@ -78,6 +78,7 @@ function setup(
     busy?: boolean;
     preview?: boolean;
     fullscreen?: boolean;
+    battleActive?: boolean;
   } = {},
 ) {
   const scenes = ref(overrides.scenes ?? [scene(1, { isCurrent: true }), scene(2, { status: 'preparing' })]);
@@ -92,6 +93,7 @@ function setup(
     canEdit: overrides.canEdit ?? true,
     sessionRunning: true,
     statusUpdating: false,
+    initiativeKeys: overrides.battleActive === true ? ['character:1'] : [],
   } as unknown as GameCombatPanelModel;
   const actions = {
     openCheckLaunch: vi.fn(),
@@ -105,6 +107,7 @@ function setup(
   const openParticipants = vi.fn();
   const openSceneViewSettings = vi.fn();
   const startScene = vi.fn();
+  const endBattle = vi.fn().mockResolvedValue(undefined);
   const returnToCurrent = vi.fn();
   const toggleFullscreen = vi.fn();
 
@@ -122,6 +125,7 @@ function setup(
     openParticipants,
     openSceneViewSettings,
     startScene,
+    endBattle,
     returnToCurrent,
     fullscreen: computed(() => overrides.fullscreen ?? false),
     toggleFullscreen,
@@ -138,6 +142,7 @@ function setup(
     openParticipants,
     openSceneViewSettings,
     startScene,
+    endBattle,
     returnToCurrent,
     toggleFullscreen,
   };
@@ -238,6 +243,23 @@ describe('useGameSessionCommands', () => {
     const { commands } = setup({ canEdit: false });
 
     expect(commands.lifecycleCommands.value.some((command) => command.id === 'stop-session')).toBe(false);
+  });
+
+  it('завершает бой из рейла, пока шкала активна', () => {
+    const { commands, endBattle } = setup({ battleActive: true });
+    const command = commands.lifecycleCommands.value.find((item) => item.id === 'end-battle');
+
+    expect(command?.title).toBe('Завершить бой');
+    command?.run?.();
+    expect(endBattle).toHaveBeenCalledTimes(1);
+  });
+
+  it('не показывает завершение боя без активной шкалы и игроку', () => {
+    const idle = setup({ battleActive: false });
+    expect(idle.commands.lifecycleCommands.value.some((command) => command.id === 'end-battle')).toBe(false);
+
+    const player = setup({ canEdit: false, battleActive: true });
+    expect(player.commands.lifecycleCommands.value.some((command) => command.id === 'end-battle')).toBe(false);
   });
 
   it('режим действий доступен только при открытой сцене', () => {

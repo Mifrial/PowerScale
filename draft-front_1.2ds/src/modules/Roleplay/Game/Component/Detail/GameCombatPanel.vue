@@ -19,6 +19,8 @@ const props = defineProps<{
   onTurn: (participantId: string | null) => void;
   /** Инициатива сохранена: оболочка запускает сцену. */
   onInitiativeLaunched?: () => void;
+  /** Бой завершён: оболочка перечитывает сцену. */
+  onBattleEnded?: () => void;
   /** Панель встроена в оболочку: занимает высоту контейнера. */
   embedded?: boolean;
   /** Текущая сцена: бой привязывается к ней при старте. */
@@ -35,6 +37,7 @@ interface InitiativeTrackHandle {
   activeScaleKeys: () => CombatEntityKey[];
   metricsOf: (key: CombatEntityKey) => { exhaustion: number | null; maim: number | null };
   activeTurn: () => GameActiveTurn | null;
+  endBattle: () => Promise<void>;
 }
 
 const initiativeTrack = ref<InitiativeTrackHandle | null>(null);
@@ -50,6 +53,7 @@ defineExpose({
   activeScaleKeys: () => initiativeTrack.value?.activeScaleKeys() ?? [],
   combatMetrics: (key: CombatEntityKey) => initiativeTrack.value?.metricsOf(key) ?? { exhaustion: null, maim: null },
   activeTurn: () => initiativeTrack.value?.activeTurn() ?? null,
+  endBattle: () => initiativeTrack.value?.endBattle() ?? Promise.resolve(),
 });
 
 const tokenAsk = useConcentrationTokenAsk();
@@ -231,6 +235,7 @@ function continueProcess(): void {
       @participants="props.actions.onInitiativeParticipants"
       @runtime-projections="props.actions.onInitiativeRuntimeProjections"
       @process-aborted="props.actions.onProcessAborted"
+      @battle-ended="props.onBattleEnded"
     />
     <CombatQuickRolls
       :game-id="props.model.gameId"

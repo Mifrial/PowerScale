@@ -16,6 +16,7 @@ use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Messages\Chat\Interface\Container\IChatContainer;
 use Mifrial\Messages\Chat\Interface\Service\IChats;
 use Mifrial\Roleplay\Character\Interface\Container\ICharacterContainer;
+use Mifrial\Roleplay\Character\Interface\Service\ICharacterActualMutations;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterFormulaContexts;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacters;
@@ -76,6 +77,7 @@ final class GameBattlePortFactory
                 new GameActiveEffectRepository($gateway),
                 $this->battleScene($serviceLocator, $gateway),
             ),
+            $this->startRefill($serviceLocator, $gateway),
             $this->notices($serviceLocator),
             new GameDeliverySignal($this->events($serviceLocator)),
             $this->access($serviceLocator, $gateway),
@@ -157,6 +159,31 @@ final class GameBattlePortFactory
                 $mutator,
                 new GameScenePieceOwners(new GameCharacterRepository($gateway)),
             ),
+        );
+    }
+
+    /**
+     * Восстановление пула хода на старте боя.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     * @param ISmartTableGateway $gateway Шлюз.
+     *
+     * @return GameBattleStartRefill Сервис.
+     *
+     * @throws KernelException Если нет порта.
+     */
+    private function startRefill(IServiceLocator $serviceLocator, ISmartTableGateway $gateway): GameBattleStartRefill
+    {
+        return new GameBattleStartRefill(
+            $this->port($serviceLocator, ICharacterContainer::class, ICharacters::class),
+            $this->port($serviceLocator, ICharacterContainer::class, ICharacterRuleSlices::class),
+            new GameNpcRepository($gateway),
+            $this->refresh($serviceLocator),
+            new GameStrikeSheetWrites(
+                $this->port($serviceLocator, ICharacterContainer::class, ICharacterActualMutations::class),
+                new GameNpcRepository($gateway),
+            ),
+            new GameActionDebt(),
         );
     }
 

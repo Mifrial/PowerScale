@@ -61,6 +61,7 @@ const {
   moveSceneToFolder,
   startScene,
   onInitiativeLaunched,
+  onBattleEnded,
   onTurn,
   onSceneChangeRequest,
   onActorClick,
@@ -148,6 +149,7 @@ function openTurnCard(): void {
           :topbar-target="null"
           :on-turn="onTurn"
           :on-initiative-launched="onInitiativeLaunched"
+          :on-battle-ended="onBattleEnded"
           :scene-id="combatSceneId"
           embedded
         />

@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
+use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
 use Mifrial\Roleplay\Game\Exception\GameSceneConflictException;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 
@@ -62,6 +63,32 @@ final class GameBattleScene
         }
 
         return $this->state->activate($sceneId);
+    }
+
+    /**
+     * Завершает сцену после конца боя.
+     *
+     * Сцену из другой игры не трогаем: связь боя проверена при старте, но
+     * запись могла переехать между играми. Неактивную сцену закрывать нечего:
+     * `draft` и `preparing` остаются ведущему.
+     *
+     * @param int $gameId Игра боя.
+     * @param int $sceneId Сцена.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если сцена чужая.
+     * @throws GameNotFoundException Если сцены нет.
+     * @throws GameSceneConflictException Если версия состояния устарела.
+     */
+    public function finish(int $gameId, int $sceneId): void
+    {
+        $scene = $this->scenes->getById($sceneId);
+        if ($scene->getGameId() !== $gameId) {
+            throw new GameInvalidException('Game battle scene belongs to another game');
+        }
+
+        $this->state->finish($sceneId);
     }
 
     /**

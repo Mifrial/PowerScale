@@ -30,9 +30,9 @@ use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 use Mifrial\Roleplay\Game\Service\GameScenePieces;
 use Mifrial\Roleplay\Game\Service\GameScenePortFactory;
+use Mifrial\Roleplay\Game\Service\GameStrikeLineOfSight;
 use Mifrial\Roleplay\Game\Service\GameStrikeSceneConditions;
 use Mifrial\Roleplay\Game\Service\GameStrikeSceneGeometry;
-use Mifrial\Roleplay\Game\Service\GameStrikeLineOfSight;
 use Mifrial\Roleplay\Game\Table\GameBattleTable;
 use Mifrial\Roleplay\Game\Table\GamePieceTable;
 use Mifrial\Roleplay\Game\Table\GameSceneBoardTable;
@@ -132,6 +132,69 @@ final class GameBattleSceneMysqlTest extends TestCase
         self::assertNull($pieces['npc:' . $npcId]->getHeight());
         self::assertSame('Guard', $pieces['npc:' . $npcId]->getLabel());
         self::assertSame('master', $pieces['npc:' . $npcId]->getControlMode());
+    }
+
+    /**
+     * Старт боя восстанавливает пул хода всем участникам по спеке.
+     *
+     * @return void
+     */
+    public function testStartBattleRefillsActionPoints(): void
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero', null, 1);
+        $this->startSession($gameId);
+        self::assertSame(1, $this->actionPointsOf($characterId));
+
+        $battle = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'refill-start',
+            'participants' => [['type' => 'character', 'id' => $characterId]],
+        ]);
+
+        self::assertTrue($battle['success']);
+        self::assertSame(4, $this->actionPointsOf($characterId));
+    }
+
+    /**
+     * Конец боя завершает связанную сцену, но не гасит сессию.
+     *
+     * @return void
+     */
+    public function testEndBattleFinishesLinkedScene(): void
+    {
+        [$gameId, $battleId, $sceneId] = $this->sceneBattle('end-finishes-scene');
+        $beforeVersion = $this->stateVersion($sceneId);
+
+        $ended = $this->dispatch('game.endBattle', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'end-finishes-scene',
+            'expectedVersion' => 1,
+        ]);
+
+        self::assertTrue($ended['success']);
+        self::assertSame('finished', $this->sceneStatus($sceneId));
+        self::assertGreaterThan($beforeVersion, $this->stateVersion($sceneId));
+        self::assertNull($this->battleRepository()->find($battleId));
+        self::assertTrue($this->dispatch('game.get', ['id' => $gameId])['data']['sessionRunning']);
+    }
+
+    /**
+     * Остановка сессии завершает сцену её боя.
+     *
+     * @return void
+     */
+    public function testStopSessionFinishesLinkedScene(): void
+    {
+        [$gameId, $battleId, $sceneId] = $this->sceneBattle('stop-finishes-scene');
+
+        $stopped = $this->dispatch('game.stopSession', ['gameId' => $gameId]);
+
+        self::assertTrue($stopped['success']);
+        self::assertSame('finished', $this->sceneStatus($sceneId));
+        self::assertNull($this->battleRepository()->find($battleId));
     }
 
     /**
@@ -2823,12 +2886,12 @@ final class GameBattleSceneMysqlTest extends TestCase
      *
      * @return int Id персонажа Character.
      */
-    private function admit(int $spaceId, int $gameId, string $name, ?array $height = null): int
+    private function admit(int $spaceId, int $gameId, string $name, ?array $height = null, int $actionPoints = 4): int
     {
         $characterId = $this->addCharacter($spaceId, $name);
         $this->characterFacade()->replaceMigrated($characterId, $name, true, $this->storedChoices($name, $height), [
             'abilityLevels' => [],
-            'resources' => [['ruleCode' => 'action-points', 'current' => 4]],
+            'resources' => [['ruleCode' => 'action-points', 'current' => $actionPoints]],
             'characteristicPurchases' => [
                 ['characteristicCode' => 'strength', 'value' => ['base' => 3, 'size' => 0]],
             ],
@@ -2881,6 +2944,28 @@ final class GameBattleSceneMysqlTest extends TestCase
             'customRules' => [],
             'active' => true,
         ];
+    }
+
+    /**
+     * Текущий пул хода персонажа.
+     *
+     * @param int $characterId Персонаж.
+     *
+     * @return int Значение.
+     */
+    private function actionPointsOf(int $characterId): int
+    {
+        $resources = $this->characterFacade()->get($characterId)->getSheet()['resources'] ?? [];
+        self::assertIsArray($resources);
+        foreach ($resources as $row) {
+            if (is_array($row) && ($row['ruleCode'] ?? null) === 'action-points') {
+                self::assertIsInt($row['current'] ?? null);
+
+                return $row['current'];
+            }
+        }
+
+        self::fail('Action points are missing');
     }
 
     /**

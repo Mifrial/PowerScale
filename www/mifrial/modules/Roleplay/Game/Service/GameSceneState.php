@@ -9,6 +9,7 @@ use Mifrial\Core\Kernel\Interface\Service\ITransactionRunner;
 use Mifrial\Roleplay\Game\Dto\GameSceneChange;
 use Mifrial\Roleplay\Game\Dto\GameSceneRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
+use Mifrial\Roleplay\Game\Exception\GameNotFoundException;
 use Mifrial\Roleplay\Game\Exception\GameSceneConflictException;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 
@@ -144,6 +145,38 @@ final class GameSceneState
         $this->assertTransition($scene->getStatus(), 'active');
 
         $updated = $this->scenes->advanceState($sceneId, $scene->getStateVersion(), ['status' => 'active']);
+        $this->announce($updated, $idempotencyKey);
+
+        return $updated;
+    }
+
+    /**
+     * Завершает активную сцену.
+     *
+     * Конец боя и остановка сессии гасят связанную сцену без актора: право
+     * уже проверил боевой сценарий. Уже завершённую сцену повторно не пишем,
+     * `draft` и `preparing` не трогаем — их закрывает ведущий вручную.
+     *
+     * @param int $sceneId Сцена.
+     * @param string|null $idempotencyKey Ключ клиента или null.
+     *
+     * @return GameSceneRecord|null Сцена после записи или null, если завершать нечего.
+     *
+     * @throws GameNotFoundException Если сцены нет.
+     * @throws GameSceneConflictException Если версия состояния устарела.
+     */
+    public function finish(int $sceneId, ?string $idempotencyKey = null): ?GameSceneRecord
+    {
+        $scene = $this->scenes->getById($sceneId);
+        if ($scene->getStatus() === 'finished') {
+            return $scene;
+        }
+
+        if ($scene->getStatus() !== 'active') {
+            return null;
+        }
+
+        $updated = $this->scenes->advanceState($sceneId, $scene->getStateVersion(), ['status' => 'finished']);
         $this->announce($updated, $idempotencyKey);
 
         return $updated;
