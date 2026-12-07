@@ -135,6 +135,12 @@ export class FormatStateEffectsService {
 
       return `Слой защиты ${value} (${durability}, источник ${nameByCode(effect.source_code)})`;
     }
+    if (effect.type === 'defense_slot') {
+      const durability = effect.durability == null ? 'без износа' : `надёжность ${effect.durability}`;
+      const value = new DimensionalNumber(effect.value).toString();
+
+      return `Слот защиты ${value} у «${nameByCode(effect.target_item_code)}» (${durability}, источник ${nameByCode(effect.source_code)})`;
+    }
     if (effect.type === 'state_modify') {
       return `Модификатор состояния ${nameByCode(effect.target_state_code)}: ${effect.target}, ${effect.operation}`;
     }

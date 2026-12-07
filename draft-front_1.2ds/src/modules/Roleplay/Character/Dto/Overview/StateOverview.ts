@@ -16,6 +16,10 @@ export interface StateEntryOverview {
   aggregation: StateAggregation;
   /** Профиль урона со временем одной строкой или null. */
   dotLabel: string | null;
+  /** Срок жизни экземпляра, если у состояния есть параметр duration. */
+  durationLabel?: string | null;
+  /** Выбранные коды каталога с подписями эффектов. */
+  selectionLabels?: string[];
   href: string;
   isResolved: boolean;
 }

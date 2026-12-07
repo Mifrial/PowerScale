@@ -14,6 +14,7 @@ const props = defineProps<{
   stateOptions: { title: string; value: string }[];
   senseOptions: { title: string; value: string }[];
   resourceOptions: { title: string; value: string }[];
+  itemOptions: { title: string; value: string }[];
   keywordCodeOptions?: { title: string; value: string }[];
   characteristicFormulaOptions: { code: string; name: string }[];
 }>();
@@ -126,6 +127,18 @@ function addDefenseEffect(): void {
   });
 }
 
+function addDefenseSlotEffect(): void {
+  addEffect({
+    type: 'defense_slot',
+    target_item_code: '',
+    value: { base: 0, size: 0 },
+    durability: 10,
+    source_code: '',
+    protects_internal: false,
+    per_unit: false,
+  });
+}
+
 function isModifyEffect(effect: StateEffect): effect is Extract<StateEffect, { type: 'characteristic_modify' }> {
   return effect.type === 'characteristic_modify';
 }
@@ -158,6 +171,10 @@ function isDefenseEffect(effect: StateEffect): effect is Extract<StateEffect, { 
   return effect.type === 'defense';
 }
 
+function isDefenseSlotEffect(effect: StateEffect): effect is Extract<StateEffect, { type: 'defense_slot' }> {
+  return effect.type === 'defense_slot';
+}
+
 function effectTitle(effect: StateEffect): string {
   if (effect.type === 'characteristic_modify') return 'Модификатор характеристики';
   if (effect.type === 'resource_limit_modify') return 'Модификатор лимита ресурса';
@@ -167,6 +184,7 @@ function effectTitle(effect: StateEffect): string {
   if (effect.type === 'state_modify') return 'Модификатор поля состояния';
   if (effect.type === 'resistance') return 'Сопротивление урону';
   if (effect.type === 'defense') return 'Слой защиты';
+  if (effect.type === 'defense_slot') return 'Слот защиты предмета';
 
   return 'Урон со временем';
 }
@@ -187,6 +205,9 @@ function effectTitle(effect: StateEffect): string {
         Сопротивление
       </v-btn>
       <v-btn size="small" variant="text" prepend-icon="mdi-shield" @click="addDefenseEffect">Слой защиты</v-btn>
+      <v-btn size="small" variant="text" prepend-icon="mdi-shield-plus" @click="addDefenseSlotEffect">
+        Слот защиты предмета
+      </v-btn>
     </div>
 
     <v-sheet v-for="(effect, index) in rows" :key="index" class="pa-2 rounded border mb-2">
@@ -522,6 +543,60 @@ function effectTitle(effect: StateEffect): string {
         </div>
         <div class="text-caption text-medium-emphasis mt-1">
           Пустая надёжность — слой не изнашивается. Источник задаёт метку слоя.
+        </div>
+      </template>
+
+      <template v-else-if="isDefenseSlotEffect(effect)">
+        <v-select
+          :model-value="effect.target_item_code"
+          :items="itemOptions"
+          label="Предмет"
+          density="compact"
+          hide-details
+          @update:model-value="(v) => patchAt(index, effect, { target_item_code: String(v ?? '') })"
+        />
+        <DimensionalNumberInput
+          class="mt-2"
+          :model-value="dimensionalValue(effect.value)"
+          label="Защита"
+          @update:model-value="(v) => patchAt(index, effect, { value: dimensionalValue(v) })"
+        />
+        <v-text-field
+          class="mt-2"
+          :model-value="effect.durability ?? ''"
+          label="Надёжность (пусто — без износа)"
+          type="number"
+          min="0"
+          density="compact"
+          hide-details
+          @update:model-value="(v) => patchAt(index, effect, { durability: parseDurability(v) })"
+        />
+        <v-text-field
+          class="mt-2"
+          :model-value="effect.source_code"
+          label="Источник"
+          density="compact"
+          hide-details
+          @update:model-value="(v) => patchAt(index, effect, { source_code: String(v ?? '') })"
+        />
+        <div class="d-flex ga-2 align-center flex-wrap mt-2">
+          <v-switch
+            :model-value="effect.protects_internal === true"
+            label="Держит внутренний урон"
+            density="compact"
+            hide-details
+            @update:model-value="(v) => patchAt(index, effect, { protects_internal: v === true })"
+          />
+          <v-switch
+            :model-value="effect.per_unit === true"
+            label="За единицу"
+            density="compact"
+            hide-details
+            @update:model-value="(v) => patchAt(index, effect, { per_unit: v === true })"
+          />
+        </div>
+        <div class="text-caption text-medium-emphasis mt-1">
+          Слот добавляется к броне выбранного предмета и не заменяет его собственные слоты.
         </div>
       </template>
 

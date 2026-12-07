@@ -16,6 +16,7 @@ const props = defineProps<{
   stateOptions: { title: string; value: string }[];
   senseOptions: { title: string; value: string }[];
   resourceOptions: { title: string; value: string }[];
+  itemOptions: { title: string; value: string }[];
   keywordCodeOptions?: { title: string; value: string }[];
   characteristicFormulaOptions: { code: string; name: string }[];
 }>();
@@ -84,6 +85,7 @@ function setEffects(index: number, effects: StateEffect[]): void {
           :state-options="stateOptions"
           :sense-options="senseOptions"
           :resource-options="resourceOptions"
+          :item-options="itemOptions"
           :keyword-code-options="keywordCodeOptions"
           :characteristic-formula-options="characteristicFormulaOptions"
           @update:model-value="(v) => setEffects(index, v)"

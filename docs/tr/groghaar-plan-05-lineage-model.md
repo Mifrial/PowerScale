@@ -1,7 +1,7 @@
 # G3 — Даргран Блют: модель
 
-**Статус:** ~СДЕЛАНО~ — модель, рантайм листа/боя, обзор, редактор, моки и миграция 105 сделаны 2026-12-02; ревизия 105 опубликована. Ручная проверка в редакторе — за пользователем.
-**Реализация:** ~PHP~, ~VUE~, ~МОК~ — новые поля `StateSpec`, тип параметра `code`, эффекты состояния `resistance`/`defense`, гранты `lineage_access`/`lineage_modify`, карточка `dragon-blood`, состояние `lineage`, PHP/TS-паритет, редактор.
+**Статус:** ~СДЕЛАНО~ — модель, рантайм листа/боя, обзор, редактор, моки и миграция 105 сделаны 2026-12-02; ревизия 105 опубликована. 2026-12-07 защита родословной переведена на `defense_slot` кожи, ревизия 122.
+**Реализация:** ~PHP~, ~VUE~, ~МОК~ — новые поля `StateSpec`, тип параметра `code`, эффекты состояния `resistance`/`defense`/`defense_slot`, гранты `lineage_access`/`lineage_modify`, карточка `dragon-blood`, состояние `lineage`, PHP/TS-паритет, редактор.
 **Опираться на:** ~PHP~ (`StateSpec`, `StateEffects`, `StateParameters`, `StateEffectiveFields`, `CharacterStateDeltas`, `CharacterCheckScopes`, `CharacterCombatLayers`, `CharacterCombatGrantLayers`, `AbilityGrants`), ~МОК~ (`mockRules.ts` — `trance`/`poisoning`/`wound` как образцы состояния с параметрами; `mockRuleImport.ts` — карточки способностей), ~НЕ ОСНОВА~ ([AI.md](<../rule/race/draconic/groghaar/[AI] Дракониды/AI.md>) — сырьё, старые «Следы драконьей родословной»).
 
 ## 1. Цель и границы
@@ -27,8 +27,8 @@
 - **Q1. `x` — число эффектов.** Состояние `lineage` объявляет `codes` с `max_choices: 2` (потолок всех ступеней); сколько именно выбрать, решает способность по своему параметру `x`. Состояние не знает код расы. **2026-12-06:** под G10 потолок поднят до 3 под «Полнокровие» (`groghaar-plan-12-lineage-blood-traits.md`).
 - **Q2. Каталог — на состоянии, один на всех.** `effects_by_code: Record<string, StateEffect[]>` на `lineage`; коды `lineage-*` стабильны и не зависят от расы. Доступ ограничивается грантом `lineage_access`, а не отдельными состояниями.
 - **Q3. Активные эффекты = `effects` + выбранные `effects_by_code`.** Механика не ветвится по карточке: helper читает схему параметров и берёт код-параметр. Больше одного код-параметра у состояния быть не может.
-- **Q4. `resistance` и `defense` — новые эффекты состояния.** `resistance` повторяет грант сопротивления: тип урона, значение, источник, флаг внутреннего урона. `defense` даёт слой защиты с источником и необязательной надёжностью (`null` — слой не изнашивается, как `runtimeDefense`). Оба работают в бою и в обзоре.
-- **Q5. Источник бафов — `lineage`.** Сопротивление и защита получают `source_code: 'lineage'`; в пределах источника берётся сильнейший бонус, разные источники складываются. Характеристики идут через обычный `characteristic_modify` (источник — код состояния).
+- **Q4. `resistance`, `defense` и `defense_slot` — эффекты состояния.** `resistance` повторяет грант сопротивления: тип урона, значение, источник, флаг внутреннего урона. `defense` даёт отдельный слой защиты с источником и необязательной надёжностью (`null` — слой не изнашивается, как `runtimeDefense`). **2026-12-07:** защита родословной больше не отдельный слой: `defense_slot` добавляет слот к броне предмета, как `defense_slot` модификатора предмета (Терон: «Одеревенелая кожа»). Слот адресуется `target_item_code`, сохраняет свою надёжность и источник.
+- **Q5. Источник бафов.** Сопротивление получает `source_code: 'lineage'`; в пределах источника берётся сильнейший бонус, разные источники складываются. **2026-12-07:** слот кожи Дарграна получает источник `strengthening` («Усиление»), а не `lineage` — так он читается как усиление кожи, а не как отдельный слой родословной. Характеристики идут через обычный `characteristic_modify` (источник — код состояния).
 - **Q6. `lineage_access` — объединение кодов.** Грант `{ type: 'lineage_access', codes: [...] }`; несколько грантов объединяются. Нет ни одного гранта — доступен весь каталог (совместимость и простота); если грант есть, выбирать можно только из него.
 - **Q7. `lineage_modify` — переопределение плюс относительные правки.** `{ x?, n?, t?, x_add?, n_factor?, codes? }`: `x/n/t` заменяют параметры способности `dragon-blood`, `x_add` прибавляется к `x`, `n_factor` умножает `n`, `codes` добавляют доступные коды. **2026-12-06:** старая «Чистая родословная» разложена на три черты — см. [`groghaar-plan-12-lineage-blood-traits.md`](groghaar-plan-12-lineage-blood-traits.md); «Энергия родословной» — [`groghaar-plan-13-lineage-energy.md`](groghaar-plan-13-lineage-energy.md).
 - **Q8. `n` и `t` — параметры способности, а не состояния.** У `dragon-blood` параметры `x` (по умолчанию 1, 1…2), `n` (2), `t` (6000 = 10 часов). Длительность состояния берётся из `n`, откат — из `t`; состояние `lineage` имеет запасной `duration: 2` для тестов и ручной выдачи. **2026-12-06:** `x.max` поднимается до 3 в G10.
@@ -51,7 +51,7 @@
 | Код | Эффект | Значение |
 | --- | --- | --- |
 | `lineage-resistance` | `resistance` | тип `magic-damage`, значение `{3\|0}`, источник `lineage` |
-| `lineage-defense` | `defense` | значение `{4\|0}`, надёжность `null`, источник `lineage` |
+| `lineage-defense` | `defense_slot` | кожа `skin`, значение `{4\|0}`, надёжность `10`, источник `strengthening` («Усиление») |
 | `lineage-dexterity` | `characteristic_modify` | `dexterity +3` |
 | `lineage-perception` | `characteristic_modify` | `perception +3` |
 | `lineage-strength` | `characteristic_modify` | `strength +3` |
@@ -106,18 +106,20 @@ effects_by_code?: Record<string, StateEffect[]>;
 - PHP — разбор в `StateParameters`, проверка значения в `CharacterActualStateRows::assertParameter` (коды должны существовать в каталоге);
 - TS — тип, валидация схемы и значения, редактор.
 
-### 4.3 Эффекты `resistance` и `defense`
+### 4.3 Эффекты `resistance`, `defense` и `defense_slot`
 
 ```ts
 | { type: 'resistance'; damage_type_code: string; value: DimensionalNumberValue; source_code: string; protects_internal?: boolean; per_unit?: boolean }
 | { type: 'defense'; value: DimensionalNumberValue; durability?: number | null; source_code: string; protects_internal?: boolean; per_unit?: boolean }
+| { type: 'defense_slot'; target_item_code: string; value: DimensionalNumberValue; durability?: number | null; source_code: string; protects_internal?: boolean; per_unit?: boolean }
 ```
 
-- `resistance` использует ту же форму, что грант сопротивления; `defense` — слой защиты, `durability: null` — не изнашивается;
-- PHP: `ResistanceEffect`/`DefenseEffect`, ветки `StateEffects`, проверка `damage_type_code`;
+- `resistance` использует ту же форму, что грант сопротивления; `defense` — отдельный слой защиты, `durability: null` — не изнашивается;
+- `defense_slot` добавляет слот к броне предмета с кодом `target_item_code`, не заменяя его собственные слоты. Сохраняются надёжность и источник слота, поэтому Даргран даёт коже `+4` с надёжностью `10` от «Усиления», как постоянное усиление Терона;
+- PHP: `ResistanceEffect`/`DefenseEffect`/`DefenseSlotEffect`, ветки `StateEffects`, проверка `damage_type_code` и `target_item_code`;
 - TS: union `StateEffect`, подписи `FormatStateEffectsService`, редактор;
-- бой: PHP `CharacterCombatLayers` добавляет слои состояний рядом с грантами и `runtimeDefense`;
-- обзор: TS `CharacterOverviewService.buildDefense` добавляет сопротивление в `resistances` (схлопывание по источнику/типу) и защиту — псевдо-доспехом, как `runtimeDefense` (вклад в `constantDefense` и ступени).
+- бой: PHP `CharacterCombatLayers` добавляет слои сопротивления и отдельной защиты, а `defense_slot` передаёт в `CharacterCombatItemLayers` как дополнительный слот предмета;
+- обзор: TS `CharacterOverviewService.buildDefense` добавляет сопротивление в `resistances` (схлопывание по источнику/типу), отдельную защиту — псевдо-доспехом, а `defense_slot` — строкой в плитке целевого предмета (вклад в `constantDefense` и ступени).
 
 ### 4.4 Активные эффекты
 
@@ -167,8 +169,8 @@ effects_by_code?: Record<string, StateEffect[]>;
 
 - `lineage` в редакторе: каталог из семи кодов, параметр `codes` с `max_choices: 2`; выбор двух кодов даёт два эффекта, выбор одного — один.
 - Состояние с `codes: ['lineage-strength', 'lineage-dexterity']` даёт +3 к Силе и Ловкости; без `codes` — ничего.
-- `lineage-resistance` виден в обзоре как сопротивление магии 3 от источника `lineage`; `lineage-defense` — как слой защиты 4, не изнашивающийся.
-- В бою (PHP) те же два слоя попадают в `CharacterCombatLayers` рядом с грантами и `runtimeDefense`.
+- `lineage-resistance` виден в обзоре как сопротивление магии 3 от источника `lineage`; `lineage-defense` — как слот кожи `+4` с надёжностью `10` от «Усиления», внутри плитки «Кожа», без отдельной плитки «Даргран Блют».
+- В бою (PHP) сопротивление и отдельная защита попадают в `CharacterCombatLayers` рядом с грантами и `runtimeDefense`, а `defense_slot` — в броню целевого предмета.
 - `dragon-blood` в редакторе: действие с параметрами `x/n/t`, `apply_state` на `lineage`; `draconids` даёт его автоматически.
 - Валидация: `code` без `effects_by_code`, два код-параметра, `max_choices < 1`, код вне каталога, пустой список эффектов — ошибки.
 - Миграция 105 — dry-run чистый, затем публикация.
@@ -193,3 +195,4 @@ effects_by_code?: Record<string, StateEffect[]>;
 | 2026-12-06 | G10 уточнил `lineage_modify`: `x_add` прибавляется, `n_factor` умножает, старые `x/n/t` остаются переопределением; потолок `max_choices` и `x.max` поднят до 3. Старая «Чистая родословная» разложена на три черты, «Энергия родословной» вынесена в G11. |
 | 2026-12-06 | G10 реализован: относительные правки накапливаются в резолвере (`x_add` суммой, `n_factor` произведением) и применяются после переопределений. `ActionStateChoicesService.capOf` сначала берёт базу из ссылки расы, затем относительную правку — аргхат с «Полнокровием» получает 3. Ревизия 120 опубликована, ждёт ручной проверки. |
 | 2026-12-06 | G11 добавил `ticks_by_code` (пока только `state_remove`) и базовый доступ: `dragon-blood` выдаёт семь кодов родословной, карточка `blood-energy` открывает `lineage-energy`. Ревизия 121 опубликована, ждёт ручной проверки. |
+| 2026-12-07 | Ручная проверка: отдельный абсолютный слой «Даргран Блют» неудобен и не читается как усиление кожи. Добавлен `StateEffect.defense_slot` (`target_item_code`, значение, надёжность, источник) — по форме `defense_slot` модификатора предмета. `lineage-defense` стал слотом кожи `{4\|0}` с надёжностью `10` и источником `strengthening` («Усиление»). Слот входит в плитку «Кожа», ступени и `constantDefense`, отдельной плитки нет. Ревизия 122; редактор, PHP/TS-рантайм и моки обновлены. |

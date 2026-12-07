@@ -83,12 +83,14 @@ describe('ConcomitantRiderViewService (G4b)', () => {
 
   it('склеивает подписи разных кодов через запятую', () => {
     const strength = rule('strength', 'Сила', 'characteristic');
+    const skin = rule('skin', 'Кожа', 'item');
+    const strengthening = rule('strengthening', 'Усиление', 'source');
     const [row] = service.rows(
       [rider({ codes: ['lineage-strength', 'lineage-defense'] })],
-      [strength, ...mockLineageImport],
+      [strength, skin, strengthening, ...mockLineageImport],
     );
 
-    expect(row.codesLabel).toBe('Модификатор: Сила +3, Слой защиты 4 (без износа, источник Даргран Блют)');
+    expect(row.codesLabel).toBe('Модификатор: Сила +3, Слот защиты 4 у «Кожа» (надёжность 10, источник Усиление)');
   });
 
   it('подписывает код из ticks_by_code, если эффектов у него нет', () => {

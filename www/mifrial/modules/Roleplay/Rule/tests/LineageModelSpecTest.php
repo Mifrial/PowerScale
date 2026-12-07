@@ -8,6 +8,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\Ability\LineageAccessGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\LineageModifyGrant;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\CharacteristicModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\DefenseEffect;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\DefenseSlotEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ResistanceEffect;
 use Mifrial\Roleplay\Rule\Exception\RuleSpecShapeException;
 use Mifrial\Roleplay\Rule\Spec\AbilityGrants;
@@ -48,10 +49,11 @@ final class LineageModelSpecTest extends TestCase
                     'source_code' => 'lineage',
                 ]],
                 'lineage-defense' => [[
-                    'type' => 'defense',
+                    'type' => 'defense_slot',
+                    'target_item_code' => 'skin',
                     'value' => ['base' => 4, 'size' => 0],
-                    'durability' => null,
-                    'source_code' => 'lineage',
+                    'durability' => 10,
+                    'source_code' => 'strengthening',
                 ]],
             ],
         ]);
@@ -62,6 +64,7 @@ final class LineageModelSpecTest extends TestCase
             array_keys($catalog),
         );
         self::assertInstanceOf(CharacteristicModifyEffect::class, $catalog['lineage-strength'][0]);
+        self::assertInstanceOf(DefenseSlotEffect::class, $catalog['lineage-defense'][0]);
 
         $codes = $spec->getParameters()[0];
         self::assertSame('code', $codes->getType());

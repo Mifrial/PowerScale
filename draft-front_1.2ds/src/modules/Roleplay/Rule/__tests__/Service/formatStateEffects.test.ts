@@ -5,6 +5,8 @@ import type { StateEffect } from '@/modules/Roleplay/Rule/Dto/State/StateEffect'
 const labels: Record<string, string> = {
   'magic-damage': 'магический урон',
   lineage: 'Родословная',
+  skin: 'Кожа',
+  strengthening: 'Усиление',
 };
 const nameByCode = (code: string): string => labels[code] ?? code;
 
@@ -42,6 +44,20 @@ describe('FormatStateEffectsService: resistance и defense', () => {
     );
     expect(formatStateEffectsService.stateEffectLabel(permanent, nameByCode)).toBe(
       'Слой защиты 4 (без износа, источник Родословная)',
+    );
+  });
+
+  it('подписывает слот защиты предмета', () => {
+    const effect: StateEffect = {
+      type: 'defense_slot',
+      target_item_code: 'skin',
+      value: { base: 4, size: 0 },
+      durability: 10,
+      source_code: 'strengthening',
+    };
+
+    expect(formatStateEffectsService.stateEffectLabel(effect, nameByCode)).toBe(
+      'Слот защиты 4 у «Кожа» (надёжность 10, источник Усиление)',
     );
   });
 });

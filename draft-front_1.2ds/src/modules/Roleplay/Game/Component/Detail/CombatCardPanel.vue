@@ -24,6 +24,7 @@ import {
   CharacterCombatSheet,
   magicSourcePowerService,
   stateParametersService,
+  stateInstanceViewService,
   RuleLink,
 } from '@/modules/Roleplay/Character/init';
 import type { ItemStorageValue } from '@/modules/Roleplay/Character/Dto/ItemStorageValue';
@@ -410,6 +411,8 @@ type CombatStateTileModel = {
   woundInternal: boolean;
   woundHeld: boolean;
   linkedActions: CombatStateLinkedAction[];
+  /** Срок жизни экземпляра, если у состояния есть параметр duration. */
+  duration: number | null;
   /** Строка наложенного эффекта: правится и снимается только через эффект. */
   runtime: boolean;
 };
@@ -445,6 +448,22 @@ function poisonTickSchedule(state: CharacterStateValue, row: CombatStateRow): { 
   const periodLeft = typeof parameters.period_left === 'number' ? parameters.period_left : undefined;
 
   return { turns: dotTickMathService.nextTickTurns(delay, periodLeft, period), period };
+}
+
+function stateParameterDetails(state: CharacterStateValue): CombatStateDetailRow[] {
+  const rows: CombatStateDetailRow[] = [];
+  const spec = stateSpecQueryService.specByCode(props.rules, state.stateRuleCode);
+  if (!spec) return rows;
+  const nameByCode = (code: string): string => props.rules.find((rule) => rule.code === code)?.name ?? code;
+  const duration = stateInstanceViewService.durationLabel(state.parameters);
+  if (duration && (!props.canEdit || state.runtime === true)) {
+    rows.push({ label: 'Длительность', value: duration });
+  }
+  for (const selection of stateInstanceViewService.selections(spec, state.parameters, nameByCode)) {
+    rows.push({ label: 'Выбрано', value: selection.label });
+  }
+
+  return rows;
 }
 
 function stateTileDetails(state: CharacterStateValue, row: CombatStateRow): CombatStateDetailRow[] {
@@ -515,6 +534,7 @@ function stateTileDetails(state: CharacterStateValue, row: CombatStateRow): Comb
       rows.push({ label: 'Сводка', value: row.summary });
     }
   }
+  rows.push(...stateParameterDetails(state));
 
   return rows;
 }
@@ -582,6 +602,7 @@ const stateTiles = computed((): CombatStateTileModel[] => {
         woundInternal: state ? woundInstanceService.payload(state).internal : false,
         woundHeld: state ? woundInstanceService.isHeld(state) : false,
         linkedActions: row.linkedActions,
+        duration: state ? stateInstanceViewService.duration(state.parameters) : null,
         runtime: state?.runtime === true,
       });
     }
@@ -1126,6 +1147,18 @@ async function afterStateSideEffects(
   }
 }
 
+async function applyStateDuration(tile: CombatStateTileModel, next: number): Promise<void> {
+  const prev = effectiveVersion.value?.states[tile.index];
+  if (!prev) return;
+  await replaceStateAt(tile.index, {
+    ...prev,
+    parameters: {
+      ...(prev.parameters ?? {}),
+      duration: Math.max(0, Math.trunc(next)),
+    },
+  });
+}
+
 async function applyStateTile(tile: CombatStateTileModel, next: number): Promise<void> {
   try {
     if (tile.code === WOUND_STATE_CODE) {
@@ -1611,8 +1644,11 @@ function onSheetToggleEquipped(itemId: number): void {
                     :wound-internal="tile.woundInternal"
                     :wound-held="tile.woundHeld"
                     :is-master="canEdit"
+                    :duration="tile.duration"
+                    :can-edit-duration="canEdit && !tile.runtime"
                     :linked-actions="tile.linkedActions"
                     @apply="(next) => applyStateTile(tile, next)"
+                    @apply-duration="(next) => applyStateDuration(tile, next)"
                     @apply-dimensional="(next) => applyDimensionalTile(tile, next)"
                     @apply-poison="(next) => applyPoisonTile(tile, next)"
                     @apply-wound="(next) => applyWoundTile(tile, next)"

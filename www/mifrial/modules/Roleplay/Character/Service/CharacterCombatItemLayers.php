@@ -43,6 +43,7 @@ final class CharacterCombatItemLayers
      * @param array<int, int> $itemMana Мана строк по id.
      * @param array<int, array<string, mixed>> $runtimeDefense Временные прибавки к слотам защиты предметов.
      * @param FormulaContext|null $context Контекст характеристик листа или null.
+     * @param array<int, array<string, mixed>> $stateSlots Слоты защиты от состояний.
      *
      * @return array<int, CharacterCombatLayer> Слои.
      *
@@ -55,6 +56,7 @@ final class CharacterCombatItemLayers
         array $itemMana = [],
         array $runtimeDefense = [],
         ?FormulaContext $context = null,
+        array $stateSlots = [],
     ): array {
         $layers = [];
         foreach ($inventory as $row) {
@@ -64,7 +66,11 @@ final class CharacterCombatItemLayers
             }
 
             $code = is_string($row['ruleCode'] ?? null) ? $row['ruleCode'] : '';
-            array_push($layers, ...$this->armorOf($item, $this->runtimeBoost($code, $runtimeDefense)));
+            $boost = $this->runtimeBoost($code, $runtimeDefense);
+            array_push(
+                $layers,
+                ...$this->armorOf($item, $boost, $this->stateSlots($code, $stateSlots)),
+            );
         }
 
         return $layers;
@@ -292,14 +298,42 @@ final class CharacterCombatItemLayers
     }
 
     /**
+     * Слоты защиты, которые состояния добавляют предмету.
+     *
+     * @param string $itemCode Код предмета.
+     * @param array<int, array<string, mixed>> $rows Слоты.
+     *
+     * @return array<int, array<string, mixed>> Слоты этого предмета.
+     */
+    private function stateSlots(string $itemCode, array $rows): array
+    {
+        if ($itemCode === '') {
+            return [];
+        }
+
+        $slots = [];
+        foreach ($rows as $row) {
+            $value = $row['value'] ?? null;
+            if (($row['targetItemCode'] ?? null) !== $itemCode || !$value instanceof DimensionalNumber) {
+                continue;
+            }
+
+            $slots[] = $row;
+        }
+
+        return $slots;
+    }
+
+    /**
      * Слоты брони предмета.
      *
      * @param ItemSpec $item Предмет.
      * @param DimensionalNumber|null $boost Прибавка к каждому слоту защиты.
+     * @param array<int, array<string, mixed>> $stateSlots Слоты защиты от состояний.
      *
      * @return array<int, CharacterCombatLayer> Слои.
      */
-    private function armorOf(ItemSpec $item, ?DimensionalNumber $boost = null): array
+    private function armorOf(ItemSpec $item, ?DimensionalNumber $boost = null, array $stateSlots = []): array
     {
         $armor = $item->getArmor();
         if ($armor === null) {
@@ -315,6 +349,23 @@ final class CharacterCombatItemLayers
                 $slot->getSourceCode(),
                 false,
                 $slot->isProtectsInternal(),
+            );
+        }
+
+        foreach ($stateSlots as $slot) {
+            $value = $slot['value'] ?? null;
+            if (!$value instanceof DimensionalNumber) {
+                continue;
+            }
+
+            $durability = $slot['durability'] ?? null;
+            $sourceCode = $slot['sourceCode'] ?? null;
+            $layers[] = $this->defense(
+                $boost === null ? $value : $value->add($boost),
+                is_int($durability) ? $durability : null,
+                is_string($sourceCode) ? $sourceCode : null,
+                false,
+                ($slot['protectsInternal'] ?? false) === true,
             );
         }
 

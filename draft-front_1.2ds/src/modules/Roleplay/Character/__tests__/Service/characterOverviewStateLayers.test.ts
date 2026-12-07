@@ -22,9 +22,22 @@ const base = (id: number | null, code: string, type: Rule['type'], name: string,
 
 const damageTypeRule = base(null, 'magic-damage', 'damage_type', 'Магический урон');
 const strengthRule = base(null, 'strength', 'characteristic', 'Сила', { type: 'characteristic' });
+const strengtheningRule = base(null, 'strengthening', 'source', 'Усиление');
+const skinRule = base(null, 'skin', 'item', 'Кожа', {
+  category: 'equipment',
+  cost_gm: null,
+  innate: true,
+  weight: null,
+  inventory_visible: false,
+  special_rule_codes: [],
+  projectile: false,
+  armor: { defense_slots: [], resistance_slots: [], characteristic_limits: [] },
+});
 const lineageRule = mockLineageImport.find((rule) => rule.code === 'lineage');
 if (!lineageRule) throw new Error('mockLineageImport: нет правила lineage');
-const rules: Rule[] = [lineageRule, damageTypeRule, strengthRule];
+const rules: Rule[] = [lineageRule, damageTypeRule, strengthRule, strengtheningRule, skinRule];
+
+const skin = { id: 1, ruleCode: 'skin', quantity: 1, equipped: true };
 
 const bloodChargeRule = base(null, 'blood-charge', 'state', 'Заряд крови', {
   value_type: 'number',
@@ -65,9 +78,11 @@ function versionWith(states: CharacterStateValue[], overrides: Partial<Character
 const service = new CharacterOverviewService();
 
 describe('CharacterOverviewService: слои состояний', () => {
-  it('выбранные коды дают сопротивление магии и слой защиты', () => {
+  it('выбранные коды дают сопротивление магии и слот защиты кожи', () => {
     const overview = service.build(
-      versionWith([{ stateRuleCode: 'lineage', parameters: { codes: ['lineage-resistance', 'lineage-defense'] } }]),
+      versionWith([{ stateRuleCode: 'lineage', parameters: { codes: ['lineage-resistance', 'lineage-defense'] } }], {
+        inventory: [skin],
+      }),
       rules,
     );
 
@@ -85,18 +100,19 @@ describe('CharacterOverviewService: слои состояний', () => {
     });
 
     const stateArmor = overview.defense?.armor.filter((item) => item.itemRuleCode === 'lineage') ?? [];
-    expect(stateArmor).toHaveLength(1);
-    expect(stateArmor[0].lines).toHaveLength(1);
-    expect(stateArmor[0].lines[0]).toMatchObject({
+    expect(stateArmor).toHaveLength(0);
+    const skinArmor = overview.defense?.armor.find((item) => item.itemRuleCode === 'skin');
+    expect(skinArmor?.lines).toHaveLength(1);
+    expect(skinArmor?.lines[0]).toMatchObject({
       kind: 'defense',
       value: 4,
-      durability: null,
-      sourceCode: 'lineage',
-      sourceLabel: 'Даргран Блют',
+      durability: 10,
+      sourceCode: 'strengthening',
+      sourceLabel: 'Усиление',
       damageTypeCode: null,
       protectsInternal: false,
     });
-    expect(stateArmor[0].tiers).toEqual([]);
+    expect(skinArmor?.tiers).toEqual([{ threshold: 10, defense: 4 }]);
     expect(overview.defense?.constantDefense).toBe(4);
   });
 
@@ -108,18 +124,24 @@ describe('CharacterOverviewService: слои состояний', () => {
 
   it('один код даёт только свой слой', () => {
     const defenseOnly = service.build(
-      versionWith([{ stateRuleCode: 'lineage', parameters: { codes: ['lineage-defense'] } }]),
+      versionWith([{ stateRuleCode: 'lineage', parameters: { codes: ['lineage-defense'] } }], {
+        inventory: [skin],
+      }),
       rules,
     );
     expect(defenseOnly.defense?.resistances).toHaveLength(0);
-    expect(defenseOnly.defense?.armor.filter((item) => item.itemRuleCode === 'lineage')).toHaveLength(1);
+    expect(defenseOnly.defense?.armor.filter((item) => item.itemRuleCode === 'lineage')).toHaveLength(0);
+    expect(defenseOnly.defense?.armor.find((item) => item.itemRuleCode === 'skin')?.lines).toHaveLength(1);
 
     const resistanceOnly = service.build(
-      versionWith([{ stateRuleCode: 'lineage', parameters: { codes: ['lineage-resistance'] } }]),
+      versionWith([{ stateRuleCode: 'lineage', parameters: { codes: ['lineage-resistance'] } }], {
+        inventory: [skin],
+      }),
       rules,
     );
     expect(resistanceOnly.defense?.resistances).toHaveLength(1);
     expect(resistanceOnly.defense?.armor.filter((item) => item.itemRuleCode === 'lineage')).toHaveLength(0);
+    expect(resistanceOnly.defense?.armor.find((item) => item.itemRuleCode === 'skin')?.lines).toHaveLength(0);
   });
 
   it('выбранный характеристический баф состояния попадает в обзор, невыбранный — нет', () => {

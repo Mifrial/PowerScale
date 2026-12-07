@@ -37,6 +37,9 @@ function aggregationLabel(): string {
           <span class="d-flex align-center ga-1">
             <v-chip v-if="state.count > 1" size="x-small" variant="tonal">×{{ state.count }}</v-chip>
             <span v-if="state.valueLabel" class="text-body-2 font-weight-medium">{{ state.valueLabel }}</span>
+            <span v-else-if="state.durationLabel" class="text-body-2 text-medium-emphasis">
+              {{ state.durationLabel }}
+            </span>
           </span>
         </div>
       </v-sheet>
@@ -63,6 +66,16 @@ function aggregationLabel(): string {
         <div v-if="state.dotLabel" class="py-1">
           <div class="text-medium-emphasis text-body-2">Профиль урона</div>
           <div class="text-body-2">{{ state.dotLabel }}</div>
+        </div>
+        <div v-if="state.durationLabel" class="d-flex align-center justify-space-between py-1 text-body-2">
+          <span class="text-medium-emphasis">Длительность</span>
+          <span class="font-weight-medium">{{ state.durationLabel }}</span>
+        </div>
+        <div v-if="state.selectionLabels?.length" class="py-1">
+          <div class="text-medium-emphasis text-body-2">Выбрано</div>
+          <div v-for="(label, index) in state.selectionLabels" :key="`${state.id}_${index}`" class="text-body-2">
+            • {{ label }}
+          </div>
         </div>
         <div class="pt-2">
           <RuleLink v-if="state.ruleCode" :rule-code="state.ruleCode" class="text-body-2"> Открыть правило → </RuleLink>

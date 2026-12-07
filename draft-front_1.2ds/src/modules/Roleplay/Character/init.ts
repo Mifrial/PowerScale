@@ -185,6 +185,7 @@ export { sheetAccessService } from '@/modules/Roleplay/Character/Service/Instanc
 export { characterSheetValidationService } from '@/modules/Roleplay/Character/Service/Instance/characterSheetValidationService';
 export { stateRuntimeEffectsService } from '@/modules/Roleplay/Character/Service/Instance/stateRuntimeEffectsService';
 export { stateParametersService } from '@/modules/Roleplay/Character/Service/Instance/stateParametersService';
+export { stateInstanceViewService } from '@/modules/Roleplay/Character/Service/Instance/stateInstanceViewService';
 export { stateEffectiveFieldsService } from '@/modules/Roleplay/Character/Service/Instance/stateEffectiveFieldsService';
 export { itemCheckAdvantagesService } from '@/modules/Roleplay/Character/Service/Instance/itemCheckAdvantagesService';
 export { grantedItemService } from '@/modules/Roleplay/Character/Service/GrantedItemService';

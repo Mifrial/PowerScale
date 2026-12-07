@@ -722,6 +722,17 @@ export class RuleValidationService {
               failEffect('defense: durability должен быть null или целым ≥ 0');
             }
           }
+          if (effect.type === 'defense_slot') {
+            if (!effect.target_item_code?.trim()) failEffect('defense_slot без предмета');
+            if (!effect.source_code?.trim()) failEffect('defense_slot без источника');
+            if (
+              effect.durability !== undefined &&
+              effect.durability !== null &&
+              (!Number.isInteger(effect.durability) || effect.durability < 0)
+            ) {
+              failEffect('defense_slot: durability должен быть null или целым ≥ 0');
+            }
+          }
           if (effect.type !== 'state_modify') continue;
           const key = `${effect.target_state_code}:${effect.target}`;
           if (!effect.target_state_code) failEffect('state_modify без целевого состояния');
@@ -1898,6 +1909,9 @@ export class RuleValidationService {
           }
           if (effect.type === 'resistance' && effect.damage_type_code) {
             collect({ code: effect.damage_type_code, type: 'damage_type' });
+          }
+          if (effect.type === 'defense_slot' && effect.target_item_code) {
+            collect({ code: effect.target_item_code, type: 'item' });
           }
           if (effect.type === 'damage_over_time') {
             if (effect.damage_type_code) {

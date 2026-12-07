@@ -499,6 +499,51 @@ final class CharacterCombatLayerTest extends TestCase
     }
 
     /**
+     * defense_slot состояния добавляет слот брони предмета, не отдельный слой.
+     *
+     * @return void
+     */
+    public function testStateDefenseSlotTargetsSkin(): void
+    {
+        $rules = [
+            ...$this->rules(),
+            $this->rule('skin', 'item', [
+                'category' => 'equipment',
+                'innate' => true,
+                'armor' => ['defense_slots' => [], 'resistance_slots' => [], 'characteristic_limits' => []],
+            ], ['armor-item']),
+            $this->rule('lineage', 'state', [
+                'value_type' => 'flag',
+                'aggregation' => 'max',
+                'parameters' => [['code' => 'codes', 'type' => 'code', 'default' => []]],
+                'effects_by_code' => [
+                    'lineage-defense' => [[
+                        'type' => 'defense_slot',
+                        'target_item_code' => 'skin',
+                        'source_code' => 'strengthening',
+                        'durability' => 10,
+                        'value' => ['base' => 4, 'size' => 0],
+                    ]],
+                ],
+            ], []),
+        ];
+        $sheet = $this->sheet([]);
+        $sheet['stateFields'] = ['lineage' => [
+            'total' => 1,
+            'rows' => [['value' => 1, 'parameters' => ['codes' => ['lineage-defense']]]],
+        ]];
+        $layers = $this->project($rules, [
+            'inventory' => [['id' => 1, 'ruleCode' => 'skin', 'equipped' => true]],
+        ], null, [], $sheet);
+
+        self::assertCount(1, $layers);
+        self::assertSame('defense', $layers[0]->getKind());
+        self::assertSame(4, $layers[0]->getValue()->getBase());
+        self::assertSame(10, $layers[0]->getDurability());
+        self::assertSame('strengthening', $layers[0]->getSourceCode());
+    }
+
+    /**
      * Слой Волшебной кожи считается от текущей маны строки.
      *
      * @return void

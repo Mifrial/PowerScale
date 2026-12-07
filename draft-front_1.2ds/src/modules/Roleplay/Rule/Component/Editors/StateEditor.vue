@@ -128,6 +128,9 @@ const senseOptions = computed(() =>
 const damageTypeOptions = computed(() =>
   ruleReferenceService.damageTypeOptions(props.rules).map((item) => ({ title: item.name, value: item.code })),
 );
+const itemOptions = computed(() =>
+  ruleReferenceService.itemOptions(props.rules).map((item) => ({ title: item.name, value: item.code })),
+);
 const stateOptions = computed(() =>
   props.rules
     .filter((rule) => rule.type === 'state' && rule.spaceId === props.spaceId && rule.code !== props.code)
@@ -356,6 +359,7 @@ function setThreshold(key: MaimThresholdKey, value: unknown): void {
               :state-options="stateOptions"
               :sense-options="senseOptions"
               :resource-options="resourceOptions"
+              :item-options="itemOptions"
               :keyword-code-options="keywordCodeOptions"
               :characteristic-formula-options="characteristicFormulaOptions"
               @update:model-value="(v) => (innerSpec.effects = v)"
@@ -378,6 +382,7 @@ function setThreshold(key: MaimThresholdKey, value: unknown): void {
             :state-options="stateOptions"
             :sense-options="senseOptions"
             :resource-options="resourceOptions"
+            :item-options="itemOptions"
             :keyword-code-options="keywordCodeOptions"
             :characteristic-formula-options="characteristicFormulaOptions"
             @update:model-value="(v) => (innerSpec.effects_by_code = v)"

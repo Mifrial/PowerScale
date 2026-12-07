@@ -74,7 +74,8 @@ final class CharacterCombatLayers implements ICharacterCombatLayers
         $itemMana = $this->itemMana($sheet);
         $runtime = is_array($sheet['runtimeDefense'] ?? null) ? $sheet['runtimeDefense'] : [];
         $context = (new CharacterSheetFormulaContext())->optional($sheet);
-        $layers = $this->items->armor($slice, $choices, $inventory, $itemMana, $runtime, $context);
+        $stateSlots = $this->states->itemSlots($slice, $sheet);
+        $layers = $this->items->armor($slice, $choices, $inventory, $itemMana, $runtime, $context, $stateSlots);
         if ($blockInventoryId !== null) {
             array_push($layers, ...$this->items->block($slice, $choices, $inventory, $blockInventoryId, $context));
         }

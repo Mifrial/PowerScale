@@ -9,6 +9,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\State\CharacteristicModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\CheckAdvantageEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\DamageOverTimeEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\DefenseEffect;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\DefenseSlotEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ResistanceEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ResourceLimitModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ResourceLimitSetEffect;
@@ -174,6 +175,7 @@ final class StateEffects
             'state_modify' => StateModifies::effect($row),
             'resistance' => self::resistance($row),
             'defense' => self::defense($row),
+            'defense_slot' => self::defenseSlot($row),
             default => throw new RuleSpecShapeException('effects'),
         };
     }
@@ -215,6 +217,32 @@ final class StateEffects
         }
 
         return new DefenseEffect(
+            self::dimensional($row, 'value'),
+            $durability,
+            self::code($row, 'source_code'),
+            SpecShape::bool($row, 'protects_internal'),
+            SpecShape::bool($row, 'per_unit'),
+        );
+    }
+
+    /**
+     * Слот защиты предмета.
+     *
+     * @param array<string, mixed> $row Строка.
+     *
+     * @return DefenseSlotEffect Эффект.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function defenseSlot(array $row): DefenseSlotEffect
+    {
+        $durability = SpecShape::optionalInt($row, 'durability');
+        if ($durability !== null && $durability < 0) {
+            throw new RuleSpecShapeException('durability');
+        }
+
+        return new DefenseSlotEffect(
+            self::code($row, 'target_item_code'),
             self::dimensional($row, 'value'),
             $durability,
             self::code($row, 'source_code'),

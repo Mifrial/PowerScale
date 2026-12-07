@@ -102,4 +102,18 @@ export type StateEffect =
       /** true — умножается на текущее значение состояния. */
       per_unit?: boolean;
     }
+  | {
+      type: 'defense_slot';
+      /** Предмет, к которому добавляется слот защиты. */
+      target_item_code: string;
+      value: DimensionalNumberValue;
+      /** `null` — слой не изнашивается; нет поля — умолчание движка. */
+      durability?: number | null;
+      /** Источник слота. */
+      source_code: string;
+      /** Слот держит и внутренний урон. */
+      protects_internal?: boolean;
+      /** true — умножается на текущее значение состояния. */
+      per_unit?: boolean;
+    }
   | ({ type: 'state_modify' } & StateModify);

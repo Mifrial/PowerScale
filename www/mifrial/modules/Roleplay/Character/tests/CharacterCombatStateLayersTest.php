@@ -54,6 +54,27 @@ final class CharacterCombatStateLayersTest extends TestCase
     }
 
     /**
+     * Выбранный defense_slot не даёт отдельного слоя, а адресует предмету слот.
+     *
+     * @return void
+     */
+    public function testSelectedDefenseSlotTargetsItem(): void
+    {
+        $parameters = ['codes' => ['lineage-defense-slot']];
+        $sheet = $this->sheet($parameters, 1);
+        $layers = (new CharacterCombatStateLayers())->collect($this->slice(), $sheet);
+        $slots = (new CharacterCombatStateLayers())->itemSlots($this->slice(), $sheet);
+
+        self::assertSame([], $layers);
+        self::assertCount(1, $slots);
+        self::assertSame('skin', $slots[0]['targetItemCode']);
+        self::assertSame(4, $slots[0]['value']->getBase());
+        self::assertSame(10, $slots[0]['durability']);
+        self::assertSame('strengthening', $slots[0]['sourceCode']);
+        self::assertFalse($slots[0]['protectsInternal']);
+    }
+
+    /**
      * Невыбранный код каталога слоя не даёт.
      *
      * @return void
@@ -87,12 +108,23 @@ final class CharacterCombatStateLayersTest extends TestCase
      */
     private function collect(array $parameters, int $value): array
     {
-        $sheet = ['stateFields' => ['lineage' => [
+        return (new CharacterCombatStateLayers())->collect($this->slice(), $this->sheet($parameters, $value));
+    }
+
+    /**
+     * Лист с одной строкой lineage.
+     *
+     * @param array<string, mixed> $parameters Параметры строки.
+     * @param int $value Величина строки.
+     *
+     * @return array<string, mixed> Лист.
+     */
+    private function sheet(array $parameters, int $value): array
+    {
+        return ['stateFields' => ['lineage' => [
             'total' => $value,
             'rows' => [['value' => $value, 'parameters' => $parameters]],
         ]]];
-
-        return (new CharacterCombatStateLayers())->collect($this->slice(), $sheet);
     }
 
     /**
@@ -123,6 +155,13 @@ final class CharacterCombatStateLayersTest extends TestCase
                 'type' => 'defense',
                 'source_code' => 'lineage',
                 'durability' => 7,
+                'value' => ['base' => 4, 'size' => 0],
+            ]],
+            'lineage-defense-slot' => [[
+                'type' => 'defense_slot',
+                'target_item_code' => 'skin',
+                'source_code' => 'strengthening',
+                'durability' => 10,
                 'value' => ['base' => 4, 'size' => 0],
             ]],
             'lineage-scaled' => [[

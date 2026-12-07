@@ -74,6 +74,7 @@ import type { StatePeriodicity } from '@/modules/Roleplay/Rule/Dto/State/Periodi
 import type { StateDecay } from '@/modules/Roleplay/Rule/Dto/State/StateDecay';
 import type { PoisonSpec } from '@/modules/Roleplay/Rule/Dto/Poison/PoisonSpec';
 import { stateParametersService } from '@/modules/Roleplay/Character/Service/Instance/stateParametersService';
+import { stateInstanceViewService } from '@/modules/Roleplay/Character/Service/Instance/stateInstanceViewService';
 import type { ResolvedReference } from '@/modules/Roleplay/Character/Dto/Overview/ResolvedReference';
 import { activeStateEffects } from '@/modules/Roleplay/Character/Utils/State/activeStateEffects';
 
@@ -996,6 +997,7 @@ export class CharacterOverviewService {
             count: 1,
             aggregation: spec.aggregation,
             dotLabel: this.dotLabelOf(spec, reference, entry.parameters),
+            ...this.stateExtras(spec, entry.parameters, reference),
             href: resolved.href ?? '',
             isResolved: resolved.isResolved,
           });
@@ -1012,12 +1014,28 @@ export class CharacterOverviewService {
         count: entries.length,
         aggregation: spec.aggregation,
         dotLabel: this.dotLabelOf(spec, reference, entries[0]?.parameters),
+        ...this.stateExtras(spec, entries[0]?.parameters, reference),
         href: resolved.href ?? '',
         isResolved: resolved.isResolved,
       });
     }
 
     return result;
+  }
+
+  /** Параметры экземпляра для карточки: срок и выбранные коды. */
+  private stateExtras(
+    spec: StateSpec,
+    parameters: Record<string, unknown> | undefined,
+    reference: CharacterReferenceService,
+  ): { durationLabel: string | null; selectionLabels: string[] } {
+    const nameByCode = (code: string): string => reference.ruleByCode(code)?.name ?? code;
+    const selections = stateInstanceViewService.selections(spec, parameters, nameByCode);
+
+    return {
+      durationLabel: stateInstanceViewService.durationLabel(parameters),
+      selectionLabels: selections.map((selection) => selection.label),
+    };
   }
 
   /** Строка отравления: имя/иконка из правила-яда, параметры — из строки. */
@@ -1145,6 +1163,9 @@ export class CharacterOverviewService {
       runtimeByItem.set(code, rows);
     }
 
+    // Слоты защиты, которые состояния добавляют предметам.
+    const stateSlotsByItem = this.stateDefenseSlots(version, reference);
+
     for (const item of version.inventory) {
       if (!item.equipped || item.ruleCode === null) continue;
       const rule = reference.ruleByCode(item.ruleCode);
@@ -1168,6 +1189,15 @@ export class CharacterOverviewService {
             damageTypeDative: null,
             damageTypeCode: null,
             protectsInternal: slot.protects_internal === true,
+          });
+        }
+        for (const slot of item.ruleCode ? (stateSlotsByItem.get(item.ruleCode) ?? []) : []) {
+          const base = new DimensionalNumber({ base: slot.value, size: 0 });
+          const defense = runtimeBoost === null ? base : base.add(runtimeBoost);
+          lines.push({
+            ...slot,
+            value: defense.toNumber(),
+            valueLabel: defense.toString(),
           });
         }
         for (const slot of spec.armor.resistance_slots) {
@@ -1397,6 +1427,48 @@ export class CharacterOverviewService {
       tiers,
       shield,
     };
+  }
+
+  /**
+   * Слоты защиты, которые активные состояния добавляют предметам.
+   *
+   * Слот адресуется кодом предмета и не становится отдельной плиткой:
+   * он попадает в строки брони этого предмета, как `defense_slot` модификатора.
+   */
+  private stateDefenseSlots(
+    version: CharacterVersion,
+    reference: CharacterReferenceService,
+  ): Map<string, DefenseLineOverview[]> {
+    const byItem = new Map<string, DefenseLineOverview[]>();
+    for (const state of version.states) {
+      const stateRule = reference.ruleByCode(state.stateRuleCode);
+      const stateSpec = stateRule?.type === 'state' ? (stateRule.spec as StateSpec) : null;
+      if (!stateSpec) continue;
+      const units = this.runtimeEffects.stateMagnitude(state, stateSpec);
+      for (const effect of activeStateEffects(stateSpec, state.parameters)) {
+        if (effect.type !== 'defense_slot') continue;
+        const value =
+          effect.per_unit === true
+            ? new DimensionalNumber(effect.value).multiply(units)
+            : new DimensionalNumber(effect.value);
+        const rows = byItem.get(effect.target_item_code) ?? [];
+        rows.push({
+          kind: 'defense',
+          value: value.toNumber(),
+          valueLabel: value.toString(),
+          durability: effect.durability ?? null,
+          sourceCode: effect.source_code,
+          sourceLabel: this.sourceLabelOf(effect.source_code, reference),
+          damageTypeLabel: null,
+          damageTypeDative: null,
+          damageTypeCode: null,
+          protectsInternal: effect.protects_internal === true,
+        });
+        byItem.set(effect.target_item_code, rows);
+      }
+    }
+
+    return byItem;
   }
 
   private resistanceGrantValue(

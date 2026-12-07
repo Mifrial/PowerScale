@@ -17,6 +17,16 @@ function lowerSource(source: string): string {
 function lineKey(line: DefenseLineOverview, index: number): string {
   return `${line.kind}_${index}`;
 }
+
+function lineKind(line: DefenseLineOverview): string {
+  if (line.kind === 'defense') return 'защиты';
+
+  return `сопротивления ${line.damageTypeDative ?? line.damageTypeLabel ?? ''}`.trim();
+}
+
+function signed(value: string): string {
+  return value.startsWith('-') ? value : `+${value}`;
+}
 </script>
 
 <template>
@@ -64,6 +74,21 @@ function lineKey(line: DefenseLineOverview, index: number): string {
         </v-card>
       </v-menu>
     </div>
+    <div
+      v-for="(line, index) in item.lines"
+      :key="`summary_${lineKey(line, index)}`"
+      class="text-body-2 text-medium-emphasis armor-tile__summary"
+    >
+      {{ signed(line.valueLabel) }} {{ lineKind(line) }}
+      <span v-if="line.sourceLabel"> от {{ lowerSource(line.sourceLabel) }}</span>
+    </div>
+    <div
+      v-for="(bonus, index) in item.runtimeBonuses ?? []"
+      :key="`runtime_summary_${index}`"
+      class="text-body-2 text-medium-emphasis armor-tile__summary"
+    >
+      в том числе {{ signed(bonus.valueLabel) }} от {{ bonus.sourceLabel ?? bonus.sourceCode ?? 'заклинания' }}
+    </div>
     <div class="armor-tile__value">
       <DefenseValue :tiers="item.tiers" />
     </div>
@@ -81,6 +106,10 @@ function lineKey(line: DefenseLineOverview, index: number): string {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.armor-tile__summary {
+  line-height: 1.35;
 }
 
 .armor-tile__line {

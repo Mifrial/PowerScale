@@ -41,6 +41,10 @@ const props = withDefaults(
     woundInternal?: boolean;
     woundHeld?: boolean;
     isMaster?: boolean;
+    /** Срок жизни экземпляра, если у состояния есть параметр duration. */
+    duration?: number | null;
+    /** Срок меняет только ведущий. */
+    canEditDuration?: boolean;
     linkedActions?: CombatStateLinkedAction[];
   }>(),
   {
@@ -61,6 +65,8 @@ const props = withDefaults(
     woundInternal: false,
     woundHeld: false,
     isMaster: false,
+    duration: null,
+    canEditDuration: false,
     linkedActions: () => [],
   },
 );
@@ -72,6 +78,7 @@ const emit = defineEmits<{
   applyWound: [next: { value: number; internal: boolean }];
   applyMaim: [next: { value: number; maim: NonNullable<CharacterStateValue['maim']> }];
   applyInternal: [internal: boolean];
+  applyDuration: [next: number];
   releaseHold: [];
   remove: [];
   action: [];
@@ -79,6 +86,11 @@ const emit = defineEmits<{
 }>();
 
 const menuOpen = ref(false);
+const tileValueLabel = computed(() => {
+  if (props.valueLabel === '•' && props.duration !== null) return `${props.duration} х.`;
+
+  return props.valueLabel === '•' ? '' : props.valueLabel;
+});
 const draft = ref(0);
 const draftDim = ref<DimensionalNumberValue>({ base: 1, size: 0 });
 const draftPoisonRuleId = ref('');
@@ -103,6 +115,7 @@ const draftInternal = ref(false);
 const draftMaimPermanent = ref(false);
 const draftHealTotal = ref(1);
 const draftHealUnit = ref<'days' | 'decades' | 'months' | 'years'>('months');
+const draftDuration = ref(0);
 
 watch(menuOpen, (open) => {
   if (!open) return;
@@ -118,6 +131,7 @@ watch(menuOpen, (open) => {
   draftMaimPermanent.value = props.maim?.permanent === true;
   draftHealTotal.value = props.maim?.healTotal ?? 1;
   draftHealUnit.value = props.maim?.healUnit ?? 'months';
+  draftDuration.value = props.duration ?? 0;
 });
 
 function submitNumeric(): void {
@@ -157,6 +171,11 @@ function onPoisonRuleChange(next: unknown): void {
   draftPeriodicity.value = templated.periodicity;
   draftDecay.value = templated.decay;
   draftDelay.value = templated.delay ?? 0;
+}
+
+function submitDuration(): void {
+  emit('applyDuration', Math.max(0, Math.trunc(draftDuration.value)));
+  menuOpen.value = false;
 }
 
 function submitWound(): void {
@@ -213,7 +232,7 @@ function submitRemove(): void {
       <div v-bind="menuProps" class="combat-card-state" role="button" tabindex="0">
         <v-icon v-if="iconCode" :icon="iconCode" size="16" class="flex-shrink-0" />
         <span class="combat-card-state__label text-truncate">{{ leftLabel }}</span>
-        <span class="combat-card-state__value">{{ valueLabel }}</span>
+        <span class="combat-card-state__value">{{ tileValueLabel }}</span>
       </div>
     </template>
     <v-card class="rounded border" elevation="8" style="width: max-content; min-width: 280px; max-width: 420px">
@@ -221,6 +240,7 @@ function submitRemove(): void {
       <v-card-text class="pt-0">
         <template
           v-if="
+            valueLabel !== '•' &&
             !(
               canEdit &&
               (editKind === 'dimensional' || editKind === 'poison' || editKind === 'wound' || editKind === 'maim')
@@ -231,6 +251,19 @@ function submitRemove(): void {
             <span class="text-medium-emphasis">Сила</span>
             <span class="font-weight-medium">{{ valueLabel }}</span>
           </div>
+        </template>
+        <template v-if="canEditDuration && duration !== null">
+          <ClampedNumberField
+            v-model="draftDuration"
+            class="mt-3"
+            label="Длительность (ходов)"
+            :min="0"
+            density="compact"
+            hide-details
+          />
+          <v-btn class="mt-2" color="primary" variant="tonal" size="small" block @click.stop="submitDuration">
+            Изменить срок
+          </v-btn>
         </template>
         <div
           v-for="row in details"

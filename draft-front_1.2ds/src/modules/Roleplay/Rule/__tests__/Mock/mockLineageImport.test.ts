@@ -36,9 +36,10 @@ describe('mockLineageImport (G3, Даргран Блют)', () => {
       source_code: 'lineage',
     });
     expect(spec.effects_by_code?.['lineage-defense']?.[0]).toMatchObject({
-      type: 'defense',
-      source_code: 'lineage',
-      durability: null,
+      type: 'defense_slot',
+      target_item_code: 'skin',
+      source_code: 'strengthening',
+      durability: 10,
     });
     expect(spec.ticks_by_code?.['lineage-energy']).toEqual([
       {

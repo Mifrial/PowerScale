@@ -9,6 +9,7 @@ use Mifrial\Roleplay\Rule\Dto\Spec\State\CharacteristicModifyEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\CheckAdvantageEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\DamageOverTimeTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\DefenseEffect;
+use Mifrial\Roleplay\Rule\Dto\Spec\State\DefenseSlotEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ParameterCheckTick;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\ResistanceEffect;
 use Mifrial\Roleplay\Rule\Dto\Spec\State\StateAddTick;
@@ -292,6 +293,17 @@ final class StateSpecReferences
 
             if ($effect instanceof DefenseEffect && $effect->getSourceCode() === '') {
                 $messages[] = 'state.effects.defense: source_code обязателен';
+            }
+
+            if ($effect instanceof DefenseSlotEffect) {
+                if (($types[$effect->getTargetItemCode()] ?? null) !== 'item') {
+                    $messages[] = 'state.effects.defense_slot: предмет «'
+                        . $effect->getTargetItemCode() . '» не найден';
+                }
+
+                if ($effect->getSourceCode() === '') {
+                    $messages[] = 'state.effects.defense_slot: source_code обязателен';
+                }
             }
         }
 
