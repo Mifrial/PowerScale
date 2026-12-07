@@ -14,11 +14,13 @@ const props = defineProps<{
 const emit = defineEmits<{
   select: [item: AssetItem];
   rename: [item: AssetItem, name: string];
+  replace: [item: AssetItem, file: File];
   archive: [item: AssetItem];
 }>();
 
 const isEditing = ref(false);
 const draftName = ref('');
+const replaceInput = ref<HTMLInputElement | null>(null);
 
 const dimensions = computed(() =>
   props.item.width !== null && props.item.height !== null
@@ -49,6 +51,17 @@ function commitRename(): void {
     emit('rename', props.item, draftName.value);
   }
   isEditing.value = false;
+}
+
+function pickReplacement(): void {
+  replaceInput.value?.click();
+}
+
+function onReplacementPicked(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0] ?? null;
+  input.value = '';
+  if (file) emit('replace', props.item, file);
 }
 </script>
 
@@ -91,6 +104,14 @@ function commitRename(): void {
         {{ dimensions }}<template v-if="props.item.isShared"> · общий</template>
       </div>
     </v-card-text>
+    <input
+      ref="replaceInput"
+      class="asset-card__file"
+      type="file"
+      accept="image/png,image/jpeg,image/webp"
+      @click.stop
+      @change="onReplacementPicked"
+    />
     <v-menu v-if="props.canEdit" location="bottom end">
       <template #activator="{ props: menuProps }">
         <v-btn
@@ -104,6 +125,12 @@ function commitRename(): void {
       </template>
       <v-list density="compact">
         <v-list-item prepend-icon="mdi-pencil" title="Переименовать" @click="startRename" />
+        <v-list-item
+          prepend-icon="mdi-image-edit-outline"
+          title="Заменить файл"
+          :disabled="props.busy"
+          @click="pickReplacement"
+        />
         <v-list-item prepend-icon="mdi-archive" title="В архив" @click="emit('archive', props.item)" />
       </v-list>
     </v-menu>
@@ -146,5 +173,9 @@ function commitRename(): void {
   top: 4px;
   right: 4px;
   background: rgba(var(--v-theme-surface), 0.8);
+}
+
+.asset-card__file {
+  display: none;
 }
 </style>

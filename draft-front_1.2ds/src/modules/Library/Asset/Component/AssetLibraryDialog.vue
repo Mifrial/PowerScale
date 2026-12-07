@@ -18,6 +18,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: boolean];
   select: [item: AssetItem];
+  replace: [item: AssetItem];
 }>();
 
 const { currentUser } = useCurrentUser();
@@ -36,6 +37,7 @@ const {
   setScope,
   upload,
   rename,
+  replaceFile,
   archive,
 } = useAssetLibrary({
   getCollectionModule: () => props.collectionModule,
@@ -115,6 +117,11 @@ async function onArchive(item: AssetItem): Promise<void> {
 function onRename(item: AssetItem, name: string): void {
   void rename(item, name);
 }
+
+async function onReplace(item: AssetItem, file: File): Promise<void> {
+  const updated = await replaceFile(item, file);
+  if (updated) emit('replace', updated);
+}
 </script>
 
 <template>
@@ -174,6 +181,7 @@ function onRename(item: AssetItem, name: string): void {
               :busy="mutating"
               @select="selectedId = $event.id"
               @rename="onRename"
+              @replace="onReplace"
               @archive="onArchive"
             />
           </v-col>

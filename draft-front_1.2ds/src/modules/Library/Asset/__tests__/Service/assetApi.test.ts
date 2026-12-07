@@ -99,6 +99,17 @@ describe('AssetApi', () => {
     expect(JSON.parse(updateInit.body)).toEqual({ id: 7, name: 'Большое дерево' });
   });
 
+  it('replaceFile подменяет картинку, не меняя id и подпись', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    mockResponse({ success: true, data: { ...item, filePublicId: 'b'.repeat(32) } });
+
+    const replaced = await api().replaceFile(7, 'b'.repeat(32));
+    expect(replaced.filePublicId).toBe('b'.repeat(32));
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/run?action=asset.replaceFile');
+    expect(JSON.parse(init.body)).toEqual({ id: 7, filePublicId: 'b'.repeat(32) });
+  });
+
   it('archive принимает пустой успех', async () => {
     vi.stubGlobal('fetch', fetchMock);
     mockResponse({ success: true, data: [] });

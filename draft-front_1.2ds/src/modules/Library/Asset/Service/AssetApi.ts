@@ -30,6 +30,12 @@ export class AssetApi implements IAssetApi {
     return this.requireData(response, 'Asset update returned no data');
   }
 
+  async replaceFile(id: number, filePublicId: string, signal?: AbortSignal): Promise<AssetItem> {
+    const response = await this.engine.runAction<AssetItem>('asset.replaceFile', { id, filePublicId }, signal);
+
+    return this.requireData(response, 'Asset file replace returned no data');
+  }
+
   async archive(id: number, signal?: AbortSignal): Promise<void> {
     const response = await this.engine.runAction<unknown>('asset.archive', { id }, signal);
     if (!response.success) {

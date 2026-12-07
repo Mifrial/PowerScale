@@ -10,6 +10,7 @@ use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Library\Asset\Dto\Action\ArchiveAssetInput;
 use Mifrial\Library\Asset\Dto\Action\CreateAssetInput;
 use Mifrial\Library\Asset\Dto\Action\FindAssetPageInput;
+use Mifrial\Library\Asset\Dto\Action\ReplaceAssetFileInput;
 use Mifrial\Library\Asset\Dto\Action\UpdateAssetInput;
 use Mifrial\Library\Asset\Dto\AssetCollectionRecord;
 use Mifrial\Library\Asset\Dto\AssetPageQuery;
@@ -181,6 +182,41 @@ final class AssetHttpService
             $collectionRecord,
             $fileRecords[$assetRecord->getFileId()] ?? null,
             $previewFileId !== null ? ($fileRecords[$previewFileId] ?? null) : null,
+        );
+    }
+
+    /**
+     * Подменяет картинку ассета, сохраняя id, подпись и данные потребителя.
+     *
+     * Нужен правке спрайта «поверх» готового набора: код в `meta` не меняется,
+     * поэтому штампы и засев продолжают ссылаться на тот же ассет, а карта
+     * получает новую картинку.
+     *
+     * @param ReplaceAssetFileInput $input JSON.
+     *
+     * @return array<string, mixed> Обновлённый ассет.
+     *
+     * @throws ActionException Если актора нет, правка запрещена или файл недопустим.
+     */
+    public function replaceFile(ReplaceAssetFileInput $input): array
+    {
+        $actor = $this->userAccess->requireActor();
+        $assetRecord = $this->itemRepository->getById($input->id);
+        $this->assertCanEdit($actor, $assetRecord);
+        $fileRecord = $this->fileResolver->requireImage($input->filePublicId);
+        $previewRecord = $this->previewService->derive($fileRecord);
+        $this->itemRepository->updateFile(
+            $assetRecord->getId(),
+            $fileRecord->getId(),
+            $previewRecord?->getId(),
+        );
+        $collectionRecord = $this->collectionRepository->getById($assetRecord->getCollectionId());
+
+        return $this->viewAssembler->assemble(
+            $this->itemRepository->getById($assetRecord->getId()),
+            $collectionRecord,
+            $fileRecord,
+            $previewRecord,
         );
     }
 

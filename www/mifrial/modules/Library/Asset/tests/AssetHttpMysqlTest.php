@@ -40,6 +40,7 @@ use Mifrial\Core\User\Table\UserGroupMemberTable;
 use Mifrial\Core\User\Table\UserGroupTable;
 use Mifrial\Core\User\Table\UserTable;
 use Mifrial\Library\Asset\Dto\Action\CreateAssetInput;
+use Mifrial\Library\Asset\Dto\Action\ReplaceAssetFileInput;
 use Mifrial\Library\Asset\Exception\AssetFileInvalidException;
 use Mifrial\Library\Asset\Interface\Container\IAssetContainer;
 use Mifrial\Library\Asset\Interface\Service\IAssetCollections;
@@ -219,6 +220,65 @@ final class AssetHttpMysqlTest extends TestCase
         self::assertTrue($ownArchive['success']);
         self::assertSame(0, $this->dispatch('asset.findPage', $this->pagePayload('personal'))['data']['total']);
         self::assertTrue($this->hasFileRow($aliceFile));
+    }
+
+    /**
+     * Подмена файла сохраняет ассет и принимает только свой оригинал.
+     *
+     * @return void
+     */
+    public function testReplaceFileKeepsAssetAndRejectsForeignFile(): void
+    {
+        $alice = $this->addUser('alice');
+        $bob = $this->addUser('bob');
+        $this->collections()->ensure(self::MODULE, self::COLLECTION, 'Декор');
+        $meta = ['code' => 'tree.olive-02', 'kind' => 'tree', 'size' => 30];
+
+        $this->setActor($alice);
+        $firstFile = $this->insertRealImage($alice, 640, 480);
+        $created = $this->assetHttpService()->create(new CreateAssetInput(
+            self::MODULE,
+            self::COLLECTION,
+            $firstFile,
+            'personal',
+            OptionalString::present('Олива'),
+            OptionalArray::present($meta),
+        ));
+        $assetId = $created['id'];
+        $oldPreview = $created['previewPublicId'];
+        self::assertIsString($oldPreview);
+
+        $secondFile = $this->insertRealImage($alice, 800, 600);
+        $replaced = $this->assetHttpService()->replaceFile(new ReplaceAssetFileInput($assetId, $secondFile));
+        self::assertSame($assetId, $replaced['id']);
+        self::assertSame('Олива', $replaced['name']);
+        self::assertEquals($meta, $replaced['meta']);
+        self::assertSame($secondFile, $replaced['filePublicId']);
+        self::assertNotSame($oldPreview, $replaced['previewPublicId']);
+        self::assertSame(800, $replaced['width']);
+        self::assertSame(600, $replaced['height']);
+
+        // Маршрут тот же сценарий, но через контейнер приложения.
+        $thirdFile = $this->insertRealImage($alice, 700, 500);
+        $viaRoute = $this->dispatch('asset.replaceFile', ['id' => $assetId, 'filePublicId' => $thirdFile]);
+        self::assertTrue($viaRoute['success']);
+        self::assertSame($thirdFile, $viaRoute['data']['filePublicId']);
+        self::assertSame($assetId, $viaRoute['data']['id']);
+
+        $foreignFile = $this->insertRealImage($bob, 640, 480);
+        $foreign = $this->dispatch('asset.replaceFile', ['id' => $assetId, 'filePublicId' => $foreignFile]);
+        self::assertFalse($foreign['success']);
+        self::assertSame('ASSET_FILE_INVALID', $foreign['error']['code']);
+
+        $this->setActor($bob);
+        $denied = $this->dispatch('asset.replaceFile', ['id' => $assetId, 'filePublicId' => $foreignFile]);
+        self::assertFalse($denied['success']);
+        self::assertSame('ASSET_DENIED', $denied['error']['code']);
+
+        $this->setActor($alice);
+        $missing = $this->dispatch('asset.replaceFile', ['id' => 99999, 'filePublicId' => $thirdFile]);
+        self::assertFalse($missing['success']);
+        self::assertSame('ASSET_NOT_FOUND', $missing['error']['code']);
     }
 
     /**
@@ -634,6 +694,7 @@ final class AssetHttpMysqlTest extends TestCase
         self::assertArrayHasKey('asset.findPage', $application->getModuleManager()->getRoutes());
         self::assertArrayHasKey('asset.create', $application->getModuleManager()->getRoutes());
         self::assertArrayHasKey('asset.update', $application->getModuleManager()->getRoutes());
+        self::assertArrayHasKey('asset.replaceFile', $application->getModuleManager()->getRoutes());
         self::assertArrayHasKey('asset.archive', $application->getModuleManager()->getRoutes());
         $kernelContainer = $application->getLocator()->get(IKernelContainer::class);
         $requestContext = $kernelContainer->get(IRequestContext::class);

@@ -200,6 +200,28 @@ final class AssetItemRepository
     }
 
     /**
+     * Пишет новый файл ассета и его превью; null очищает превью.
+     *
+     * @param int $assetId Id.
+     * @param int $fileId Новый оригинал.
+     * @param int|null $previewFileId Производная-превью или null.
+     *
+     * @return void
+     *
+     * @throws AssetNotFoundException Если строки нет.
+     * @throws AssetInvalidException Если поле недопустимо.
+     */
+    public function updateFile(int $assetId, int $fileId, ?int $previewFileId): void
+    {
+        $this->errors->updateById(
+            $this->itemRecords,
+            $assetId,
+            ['file_id' => $fileId, 'preview_file_id' => $previewFileId],
+            'Asset file is invalid',
+        );
+    }
+
+    /**
      * Пишет ссылку на превью.
      *
      * Нужен data-шагу: превью строится после того, как строка уже существует.

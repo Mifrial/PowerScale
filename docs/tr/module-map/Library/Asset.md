@@ -20,6 +20,7 @@
 - `Mifrial\Library\Asset\Action\FindAssetPageAction`
 - `Mifrial\Library\Asset\Action\CreateAssetAction`
 - `Mifrial\Library\Asset\Action\UpdateAssetAction`
+- `Mifrial\Library\Asset\Action\ReplaceAssetFileAction`
 - `Mifrial\Library\Asset\Action\ArchiveAssetAction`
 
 ## Маршруты
@@ -29,6 +30,7 @@
 | `asset.findPage` | `FindAssetPageAction` | да |
 | `asset.create` | `CreateAssetAction` | да |
 | `asset.update` | `UpdateAssetAction` | да |
+| `asset.replaceFile` | `ReplaceAssetFileAction` | да |
 | `asset.archive` | `ArchiveAssetAction` | да |
 
 ## Контракты `Interface/`

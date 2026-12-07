@@ -208,6 +208,20 @@ export const mockAssetApi: IAssetApi = {
     return updated;
   },
 
+  async replaceFile(id: number, filePublicId: string, signal?: AbortSignal): Promise<AssetItem> {
+    await abortableDelay(80, signal);
+    const item = catalog.find((entry) => entry.id === id);
+    if (!item) throw new AssetApiError('ASSET_NOT_FOUND', 'Asset was not found');
+    if (!canEdit(item)) throw new AssetApiError('ASSET_DENIED', 'Asset access is denied');
+
+    // Мок не строит превью и не знает размеров: filePublicId — единственный
+    // признак, по которому потребитель увидит новую картинку.
+    const updated: AssetItem = { ...item, filePublicId, previewPublicId: null, width: null, height: null };
+    catalog = catalog.map((entry) => (entry.id === id ? updated : entry));
+
+    return updated;
+  },
+
   async archive(id: number, signal?: AbortSignal): Promise<void> {
     await abortableDelay(80, signal);
     const item = catalog.find((entry) => entry.id === id);

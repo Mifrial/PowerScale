@@ -115,6 +115,24 @@ export function useAssetLibrary(options: AssetLibraryOptions) {
     }
   }
 
+  async function replaceFile(item: AssetItem, file: File): Promise<AssetItem | null> {
+    mutating.value = true;
+    error.value = null;
+    try {
+      const fileRecord = await getFileApi().upload(file);
+      const updated = await getAssetApi().replaceFile(item.id, fileRecord.publicId);
+      items.value = items.value.map((entry) => (entry.id === updated.id ? updated : entry));
+
+      return updated;
+    } catch (caught) {
+      error.value = describeError(caught, 'Не удалось заменить файл ассета');
+
+      return null;
+    } finally {
+      mutating.value = false;
+    }
+  }
+
   async function archive(item: AssetItem): Promise<void> {
     mutating.value = true;
     error.value = null;
@@ -172,6 +190,7 @@ export function useAssetLibrary(options: AssetLibraryOptions) {
     setScope,
     upload,
     rename,
+    replaceFile,
     archive,
   };
 }

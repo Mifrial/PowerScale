@@ -6,6 +6,7 @@ use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
 use Mifrial\Library\Asset\Action\ArchiveAssetAction;
 use Mifrial\Library\Asset\Action\CreateAssetAction;
 use Mifrial\Library\Asset\Action\FindAssetPageAction;
+use Mifrial\Library\Asset\Action\ReplaceAssetFileAction;
 use Mifrial\Library\Asset\Action\UpdateAssetAction;
 use Mifrial\Library\Asset\Container\AssetContainer;
 use Mifrial\Library\Asset\Interface\Container\IAssetContainer;
@@ -40,6 +41,9 @@ return [
         UpdateAssetAction::class => static function (IServiceLocator $serviceLocator): UpdateAssetAction {
             return new UpdateAssetAction((new AssetPortFactory())->fromContainer($serviceLocator));
         },
+        ReplaceAssetFileAction::class => static function (IServiceLocator $serviceLocator): ReplaceAssetFileAction {
+            return new ReplaceAssetFileAction((new AssetPortFactory())->fromContainer($serviceLocator));
+        },
         ArchiveAssetAction::class => static function (IServiceLocator $serviceLocator): ArchiveAssetAction {
             return new ArchiveAssetAction((new AssetPortFactory())->fromContainer($serviceLocator));
         },
@@ -48,6 +52,7 @@ return [
         'asset.findPage' => ['handler' => FindAssetPageAction::class, 'csrf' => true],
         'asset.create' => ['handler' => CreateAssetAction::class, 'csrf' => true],
         'asset.update' => ['handler' => UpdateAssetAction::class, 'csrf' => true],
+        'asset.replaceFile' => ['handler' => ReplaceAssetFileAction::class, 'csrf' => true],
         'asset.archive' => ['handler' => ArchiveAssetAction::class, 'csrf' => true],
     ],
     'events' => [],
