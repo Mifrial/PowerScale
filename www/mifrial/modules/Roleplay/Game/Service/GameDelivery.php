@@ -162,6 +162,7 @@ final class GameDelivery implements IGameDelivery
             'action' => ['source' => 'action', 'keys' => []],
             'manual_sheet' => ['source' => 'manual_sheet', 'keys' => $this->keys->fromManualSheet($command['result'])],
             'scene' => ['source' => 'scene', 'keys' => $this->keys->fromScene($command['result'])],
+            'map' => ['source' => 'map', 'keys' => []],
             default => null,
         };
     }

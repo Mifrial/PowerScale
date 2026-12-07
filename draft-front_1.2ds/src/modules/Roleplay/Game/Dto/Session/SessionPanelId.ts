@@ -1,2 +1,2 @@
-/** Панель игровой оболочки: инициатива, чат или сцена. */
-export type SessionPanelId = 'initiative' | 'chat' | 'scene';
+/** Панель игровой оболочки: инициатива, карта, сцена или чат. */
+export type SessionPanelId = 'initiative' | 'map' | 'scene' | 'chat';

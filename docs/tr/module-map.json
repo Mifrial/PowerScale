@@ -2155,6 +2155,14 @@
                 "Mifrial\\Roleplay\\Game\\Action\\CreateGameWithSpaceAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameAction",
                 "Mifrial\\Roleplay\\Game\\Action\\GetGameListAction",
+                "Mifrial\\Roleplay\\Game\\Action\\GetGameWorldMapListAction",
+                "Mifrial\\Roleplay\\Game\\Action\\GetGameWorldMapAction",
+                "Mifrial\\Roleplay\\Game\\Action\\AddGameWorldMapAction",
+                "Mifrial\\Roleplay\\Game\\Action\\RemoveGameWorldMapAction",
+                "Mifrial\\Roleplay\\Game\\Action\\UpdateGameWorldMapAction",
+                "Mifrial\\Roleplay\\Game\\Action\\GetGameMapFoldersAction",
+                "Mifrial\\Roleplay\\Game\\Action\\SaveGameMapFoldersAction",
+                "Mifrial\\Roleplay\\Game\\Action\\MoveGameMapToFolderAction",
                 "Mifrial\\Roleplay\\Game\\Action\\UpdateGameAction",
                 "Mifrial\\Roleplay\\Game\\Action\\AddGameMemberAction",
                 "Mifrial\\Roleplay\\Game\\Action\\UpdateGameMemberAction",
@@ -2582,6 +2590,46 @@
                     "csrf": true
                 },
                 {
+                    "action": "game.worldMapList",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\GetGameWorldMapListAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.worldMapGet",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\GetGameWorldMapAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.worldMapAdd",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\AddGameWorldMapAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.worldMapRemove",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\RemoveGameWorldMapAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.worldMapUpdate",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\UpdateGameWorldMapAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.getMapFolders",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\GetGameMapFoldersAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.saveMapFolders",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\SaveGameMapFoldersAction",
+                    "csrf": true
+                },
+                {
+                    "action": "game.moveMapToFolder",
+                    "handler": "Mifrial\\Roleplay\\Game\\Action\\MoveGameMapToFolderAction",
+                    "csrf": true
+                },
+                {
                     "action": "game.startBattle",
                     "handler": "Mifrial\\Roleplay\\Game\\Action\\StartGameBattleAction",
                     "csrf": true
@@ -2800,6 +2848,7 @@
                 "Messages/Chat",
                 "Roleplay/Bestiary",
                 "Roleplay/Character",
+                "Roleplay/Map",
                 "Roleplay/Mechanic",
                 "Roleplay/Rule",
                 "Roleplay/RuleSpace",
@@ -2823,6 +2872,14 @@
                     "kind": "plan",
                     "state": "В РАБОТЕ",
                     "date": "2026-12-04",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-map-plan-01.md",
+                    "title": "План: набор карт игры в play-режиме",
+                    "kind": "plan",
+                    "state": "В РАБОТЕ",
+                    "date": "2026-12-07",
                     "hasStatus": true
                 },
                 {
@@ -3550,6 +3607,7 @@
                 "Mifrial\\Roleplay\\Map\\Service\\MapLibraryHttp",
                 "Mifrial\\Roleplay\\Map\\Service\\MapSaveHttp",
                 "Mifrial\\Roleplay\\Map\\Service\\MapRouteHttp",
+                "Mifrial\\Roleplay\\Map\\Interface\\Service\\IMapSharedViews",
                 "Mifrial\\Roleplay\\Map\\Action\\FindMapPageAction",
                 "Mifrial\\Roleplay\\Map\\Action\\GetMapAction",
                 "Mifrial\\Roleplay\\Map\\Action\\ArchiveMapAction",
@@ -3619,6 +3677,11 @@
                     "name": "IMapContainer",
                     "path": "Interface/Container/IMapContainer.php",
                     "summary": "Публичный контейнер модуля Roleplay/Map."
+                },
+                {
+                    "name": "IMapSharedViews",
+                    "path": "Interface/Service/IMapSharedViews.php",
+                    "summary": "Чтение карт для других модулей без обычной проверки `map.get`."
                 }
             ],
             "readme": false,
@@ -3629,7 +3692,9 @@
                 "Core/User",
                 "Library/Asset"
             ],
-            "dependedOnBy": [],
+            "dependedOnBy": [
+                "Roleplay/Game"
+            ],
             "plans": [
                 {
                     "path": "docs/tr/map-plan-03.md",
@@ -3652,7 +3717,7 @@
                     "title": "Пространственный слой: карты, локации сцен, сцены",
                     "kind": "plan",
                     "state": "В РАБОТЕ",
-                    "date": "2026-11-10",
+                    "date": "2026-12-07",
                     "hasStatus": true
                 },
                 {

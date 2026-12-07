@@ -34,6 +34,14 @@ final class GamePortBootTest extends TestCase
         self::assertArrayHasKey('game.removeMember', $routes);
         self::assertArrayHasKey('game.getMemberList', $routes);
         self::assertArrayHasKey('game.checkBestiaryPackCompatibility', $routes);
+        self::assertArrayHasKey('game.worldMapList', $routes);
+        self::assertArrayHasKey('game.worldMapGet', $routes);
+        self::assertArrayHasKey('game.worldMapAdd', $routes);
+        self::assertArrayHasKey('game.worldMapRemove', $routes);
+        self::assertArrayHasKey('game.worldMapUpdate', $routes);
+        self::assertArrayHasKey('game.getMapFolders', $routes);
+        self::assertArrayHasKey('game.saveMapFolders', $routes);
+        self::assertArrayHasKey('game.moveMapToFolder', $routes);
         self::assertSame(
             CheckBestiaryPackCompatibilityAction::class,
             $routes['game.checkBestiaryPackCompatibility']['handler'],

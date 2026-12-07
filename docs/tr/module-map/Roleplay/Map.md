@@ -18,6 +18,7 @@
 - `Mifrial\Roleplay\Map\Service\MapLibraryHttp`
 - `Mifrial\Roleplay\Map\Service\MapSaveHttp`
 - `Mifrial\Roleplay\Map\Service\MapRouteHttp`
+- `Mifrial\Roleplay\Map\Interface\Service\IMapSharedViews`
 - `Mifrial\Roleplay\Map\Action\FindMapPageAction`
 - `Mifrial\Roleplay\Map\Action\GetMapAction`
 - `Mifrial\Roleplay\Map\Action\ArchiveMapAction`
@@ -47,11 +48,12 @@
 ## Контракты `Interface/`
 
 - `Interface/Container/IMapContainer.php` — Публичный контейнер модуля Roleplay/Map.
+- `Interface/Service/IMapSharedViews.php` — Чтение карт для других модулей без обычной проверки `map.get`.
 
 ## Зависимости
 
 - **Зависит от:** [Core/File](../Core/File.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md), [Library/Asset](../Library/Asset.md)
-- **От него зависят:** —
+- **От него зависят:** [Roleplay/Game](Game.md)
 
 ## События
 
@@ -63,7 +65,7 @@
 |---|---|---|---|
 | [map-plan-03.md](../../map-plan-03.md) | план | `~В РАБОТЕ~` | 2026-12-01 |
 | [map-plan-04.md](../../map-plan-04.md) | план | `~В РАБОТЕ~` | 2026-12-06 |
-| [spatial-roadmap.md](../../spatial-roadmap.md) | план | `~В РАБОТЕ~` | 2026-11-10 |
+| [spatial-roadmap.md](../../spatial-roadmap.md) | план | `~В РАБОТЕ~` | 2026-12-07 |
 | [map-plan-01.md](../../map-plan-01.md) | план | `~СДЕЛАНО~` | 2026-11-16 |
 | [map-plan-02.md](../../map-plan-02.md) | план | `~СДЕЛАНО~` | 2026-11-16 |
 

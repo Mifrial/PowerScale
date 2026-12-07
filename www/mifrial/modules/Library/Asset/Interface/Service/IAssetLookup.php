@@ -33,4 +33,37 @@ interface IAssetLookup
      * }> id → данные ассета.
      */
     public function findByIds(array $assetIds): array;
+
+    /**
+     * Ассеты коллекции с указанными `meta.code`.
+     *
+     * Читает только строки нужной коллекции, не архивированные, и оставляет
+     * запрошенные коды. При совпадении кода личный ассет владельца важнее
+     * общего: карта рисует именно свою библиотеку.
+     *
+     * @param string $collectionModule Владелец коллекции.
+     * @param string $collectionCode Код коллекции.
+     * @param array<int, string> $codes Коды ассетов.
+     * @param int|null $ownerId Владелец личной части или null — только общие.
+     *
+     * @return array<int, array{
+     *     id: int,
+     *     code: string,
+     *     name: string,
+     *     collectionModule: string,
+     *     collectionCode: string,
+     *     filePublicId: string|null,
+     *     previewPublicId: string|null,
+     *     meta: array<string, mixed>,
+     *     isShared: bool,
+     *     ownerId: int|null,
+     *     isArchived: bool
+     * }> Список ассетов.
+     */
+    public function findByCodes(
+        string $collectionModule,
+        string $collectionCode,
+        array $codes,
+        ?int $ownerId = null,
+    ): array;
 }

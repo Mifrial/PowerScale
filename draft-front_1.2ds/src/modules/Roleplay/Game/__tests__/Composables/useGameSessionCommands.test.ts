@@ -101,6 +101,7 @@ function setup(
     stopSession: vi.fn(),
   } as unknown as GameCombatPanelActions;
   const openManager = vi.fn();
+  const openMapManager = vi.fn();
   const openParticipants = vi.fn();
   const openSceneViewSettings = vi.fn();
   const startScene = vi.fn();
@@ -117,6 +118,7 @@ function setup(
     scenesBusy: computed(() => overrides.busy ?? false),
     previewActive: computed(() => overrides.preview ?? false),
     openManager,
+    openMapManager,
     openParticipants,
     openSceneViewSettings,
     startScene,
@@ -132,6 +134,7 @@ function setup(
     scenes,
     sceneId,
     openManager,
+    openMapManager,
     openParticipants,
     openSceneViewSettings,
     startScene,
@@ -147,6 +150,14 @@ describe('useGameSessionCommands', () => {
 
     const player = setup({ canEdit: false });
     expect(player.commands.sceneCommands.value.some((command) => command.id === 'manage-scenes')).toBe(false);
+  });
+
+  it('открывает управление картами из рейла', () => {
+    const { commands, openMapManager } = setup();
+    const command = commands.gameCommands.value.find((item) => item.id === 'manage-maps');
+    expect(command?.title).toBe('Управление картами');
+    command?.run?.();
+    expect(openMapManager).toHaveBeenCalledTimes(1);
   });
 
   it('открывает управление сценами по команде рейла', () => {

@@ -55,6 +55,14 @@ use Mifrial\Roleplay\Game\Action\GetGameNpcAction;
 use Mifrial\Roleplay\Game\Action\GetGameNpcFoldersAction;
 use Mifrial\Roleplay\Game\Action\GetGameNpcListAction;
 use Mifrial\Roleplay\Game\Action\GetGameRosterAction;
+use Mifrial\Roleplay\Game\Action\GetGameWorldMapAction;
+use Mifrial\Roleplay\Game\Action\GetGameWorldMapListAction;
+use Mifrial\Roleplay\Game\Action\GetGameMapFoldersAction;
+use Mifrial\Roleplay\Game\Action\SaveGameMapFoldersAction;
+use Mifrial\Roleplay\Game\Action\MoveGameMapToFolderAction;
+use Mifrial\Roleplay\Game\Action\AddGameWorldMapAction;
+use Mifrial\Roleplay\Game\Action\RemoveGameWorldMapAction;
+use Mifrial\Roleplay\Game\Action\UpdateGameWorldMapAction;
 use Mifrial\Roleplay\Game\Action\GetGameSceneFoldersAction;
 use Mifrial\Roleplay\Game\Action\GetGameSceneGeometryAction;
 use Mifrial\Roleplay\Game\Action\GetGameScenePiecesAction;
@@ -132,6 +140,7 @@ use Mifrial\Roleplay\Game\Service\GameCheckPortFactory;
 use Mifrial\Roleplay\Game\Service\GameChroniclePortFactory;
 use Mifrial\Roleplay\Game\Service\GameEconomyPortFactory;
 use Mifrial\Roleplay\Game\Service\GameManualSheetPortFactory;
+use Mifrial\Roleplay\Game\Service\GameMapPortFactory;
 use Mifrial\Roleplay\Game\Service\GameNpcCreateHttp;
 use Mifrial\Roleplay\Game\Service\GameNpcFolderPortFactory;
 use Mifrial\Roleplay\Game\Service\GamePortFactory;
@@ -507,6 +516,46 @@ return [
         },
         GetGameListAction::class => static function (IServiceLocator $serviceLocator): GetGameListAction {
             return new GetGameListAction((new GamePortFactory())->createHttp($serviceLocator));
+        },
+        GetGameWorldMapListAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameWorldMapListAction {
+            return new GetGameWorldMapListAction((new GameMapPortFactory())->createHttp($serviceLocator));
+        },
+        GetGameWorldMapAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameWorldMapAction {
+            return new GetGameWorldMapAction((new GameMapPortFactory())->createHttp($serviceLocator));
+        },
+        AddGameWorldMapAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): AddGameWorldMapAction {
+            return new AddGameWorldMapAction((new GameMapPortFactory())->createHttp($serviceLocator));
+        },
+        RemoveGameWorldMapAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): RemoveGameWorldMapAction {
+            return new RemoveGameWorldMapAction((new GameMapPortFactory())->createHttp($serviceLocator));
+        },
+        UpdateGameWorldMapAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): UpdateGameWorldMapAction {
+            return new UpdateGameWorldMapAction((new GameMapPortFactory())->createHttp($serviceLocator));
+        },
+        GetGameMapFoldersAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameMapFoldersAction {
+            return new GetGameMapFoldersAction((new GameMapPortFactory())->createFolderHttp($serviceLocator));
+        },
+        SaveGameMapFoldersAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SaveGameMapFoldersAction {
+            return new SaveGameMapFoldersAction((new GameMapPortFactory())->createFolderHttp($serviceLocator));
+        },
+        MoveGameMapToFolderAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): MoveGameMapToFolderAction {
+            return new MoveGameMapToFolderAction((new GameMapPortFactory())->createFolderHttp($serviceLocator));
         },
         UpdateGameAction::class => static function (IServiceLocator $serviceLocator): UpdateGameAction {
             return new UpdateGameAction((new GamePortFactory())->createHttp($serviceLocator));
@@ -998,6 +1047,38 @@ return [
         ],
         'game.sceneRemovePiece' => [
             'handler' => RemoveGameScenePieceAction::class,
+            'csrf' => true,
+        ],
+        'game.worldMapList' => [
+            'handler' => GetGameWorldMapListAction::class,
+            'csrf' => true,
+        ],
+        'game.worldMapGet' => [
+            'handler' => GetGameWorldMapAction::class,
+            'csrf' => true,
+        ],
+        'game.worldMapAdd' => [
+            'handler' => AddGameWorldMapAction::class,
+            'csrf' => true,
+        ],
+        'game.worldMapRemove' => [
+            'handler' => RemoveGameWorldMapAction::class,
+            'csrf' => true,
+        ],
+        'game.worldMapUpdate' => [
+            'handler' => UpdateGameWorldMapAction::class,
+            'csrf' => true,
+        ],
+        'game.getMapFolders' => [
+            'handler' => GetGameMapFoldersAction::class,
+            'csrf' => true,
+        ],
+        'game.saveMapFolders' => [
+            'handler' => SaveGameMapFoldersAction::class,
+            'csrf' => true,
+        ],
+        'game.moveMapToFolder' => [
+            'handler' => MoveGameMapToFolderAction::class,
             'csrf' => true,
         ],
         'game.startBattle' => [

@@ -20,7 +20,7 @@ const emit = defineEmits<{
         :width="panel.width"
         :grow="panel.grow"
         :hidden="!panel.visible"
-        :padded="panel.id !== 'scene'"
+        :padded="panel.id !== 'scene' && panel.id !== 'map'"
       >
         <slot :name="panel.id" />
       </SessionPanelFrame>

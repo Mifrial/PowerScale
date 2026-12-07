@@ -91,6 +91,94 @@ final class AssetLookupService implements IAssetLookup
     }
 
     /**
+     * Ассеты коллекции с указанными `meta.code`.
+     *
+     * @param string $collectionModule Владелец коллекции.
+     * @param string $collectionCode Код коллекции.
+     * @param array<int, string> $codes Коды ассетов.
+     * @param int|null $ownerId Владелец личной части или null — только общие.
+     *
+     * @return array<int, array{
+     *     id: int,
+     *     code: string,
+     *     name: string,
+     *     collectionModule: string,
+     *     collectionCode: string,
+     *     filePublicId: string|null,
+     *     previewPublicId: string|null,
+     *     meta: array<string, mixed>,
+     *     isShared: bool,
+     *     ownerId: int|null,
+     *     isArchived: bool
+     * }> Список ассетов.
+     */
+    public function findByCodes(
+        string $collectionModule,
+        string $collectionCode,
+        array $codes,
+        ?int $ownerId = null,
+    ): array {
+        $wanted = array_fill_keys(
+            array_values(array_unique(array_filter($codes, static fn (string $code): bool => $code !== ''))),
+            true,
+        );
+        if ($wanted === []) {
+            return [];
+        }
+
+        try {
+            $collection = $this->collectionRepository->getActiveByModuleAndCode($collectionModule, $collectionCode);
+            $records = $this->itemRepository->findByCollection($collection->getId());
+        } catch (AssetException) {
+            return [];
+        }
+
+        $byCode = [];
+        foreach ($records as $record) {
+            if (!$record->isShared() && ($ownerId === null || $record->getOwnerId() !== $ownerId)) {
+                continue;
+            }
+            $code = $record->getMeta()['code'] ?? null;
+            if (!is_string($code) || !isset($wanted[$code])) {
+                continue;
+            }
+            // Личный ассет владельца важнее общего с тем же кодом.
+            $existing = $byCode[$code] ?? null;
+            if ($existing !== null && !($existing->isShared() && !$record->isShared())) {
+                continue;
+            }
+            $byCode[$code] = $record;
+        }
+        if ($byCode === []) {
+            return [];
+        }
+
+        $fileIds = [];
+        foreach ($byCode as $record) {
+            $fileIds[] = $record->getFileId();
+            if ($record->getPreviewFileId() !== null) {
+                $fileIds[] = $record->getPreviewFileId();
+            }
+        }
+        $fileRecords = $this->fileResolver->findPageFiles($fileIds);
+
+        $views = [];
+        foreach ($byCode as $code => $record) {
+            $previewFileId = $record->getPreviewFileId();
+            $view = $this->view(
+                $record,
+                $collectionModule,
+                $collectionCode,
+                $fileRecords[$record->getFileId()] ?? null,
+                $previewFileId === null ? null : ($fileRecords[$previewFileId] ?? null),
+            );
+            $views[] = ['code' => $code] + $view + ['name' => $record->getName()];
+        }
+
+        return $views;
+    }
+
+    /**
      * JSON-вид ассета для потребителя.
      *
      * @param AssetRecord $record Строка ассета.

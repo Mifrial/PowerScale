@@ -21,6 +21,7 @@ use Mifrial\Roleplay\Map\Action\SaveMapFoldersAction;
 use Mifrial\Roleplay\Map\Action\SaveMapLibraryAction;
 use Mifrial\Roleplay\Map\Container\MapContainer;
 use Mifrial\Roleplay\Map\Interface\Container\IMapContainer;
+use Mifrial\Roleplay\Map\Interface\Service\IMapSharedViews;
 use Mifrial\Roleplay\Map\Service\MapCatalogHttp;
 use Mifrial\Roleplay\Map\Service\MapLibraryHttp;
 use Mifrial\Roleplay\Map\Service\MapPortFactory;
@@ -61,6 +62,9 @@ return [
         },
         MapRouteHttp::class => static function (IServiceLocator $serviceLocator): MapRouteHttp {
             return (new MapPortFactory())->createRouteHttp($serviceLocator);
+        },
+        IMapSharedViews::class => static function (IServiceLocator $serviceLocator): IMapSharedViews {
+            return (new MapPortFactory())->createSharedViews($serviceLocator);
         },
         FindMapPageAction::class => static function (IServiceLocator $serviceLocator): FindMapPageAction {
             return new FindMapPageAction((new MapPortFactory())->fromCatalogContainer($serviceLocator));

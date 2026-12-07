@@ -30,6 +30,7 @@ const GAME_TAB_CRUMBS: Record<string, string> = {
   chronicle: 'Летопись',
   discussion: 'Обсуждение',
   scenes: 'Сцены',
+  maps: 'Карты',
 };
 
 function gameTabCrumb(to: RouteLocationNormalizedLoaded): BreadcrumbItem[] {

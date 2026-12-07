@@ -18,6 +18,7 @@ use Mifrial\Roleplay\Map\Dto\MapPlacementRecord;
 use Mifrial\Roleplay\Map\Dto\MapRecord;
 use Mifrial\Roleplay\Map\Dto\MapRoute;
 use Mifrial\Roleplay\Map\Dto\MapVariantRecord;
+use Mifrial\Roleplay\Map\Value\MapAssetCollections;
 
 /**
  * JSON-представление карт, мест, областей, лент и маршрута.
@@ -69,20 +70,31 @@ final class MapViewAssembler
      *
      * @param MapDetail $detail Снимок.
      * @param array<int, MapRecord> $linkedMaps Видимые цели ссылок: id → запись.
+     * @param bool $includePublicInfo Показать публичное описание без правки.
+     * @param bool $includeSpriteAssets Отдать спрайты засева для чужой отрисовки.
      *
      * @return array<string, mixed> JSON.
      */
-    public function assembleDetail(MapDetail $detail, array $linkedMaps = []): array
-    {
-        return $this->assembleSummary($detail->getMap()) + [
+    public function assembleDetail(
+        MapDetail $detail,
+        array $linkedMaps = [],
+        bool $includePublicInfo = false,
+        bool $includeSpriteAssets = false,
+    ): array {
+        $view = $this->assembleSummary($detail->getMap()) + [
             'canEdit' => $detail->canEdit(),
             'variants' => $this->variantViews($detail),
-            'nodes' => $this->nodeViews($detail, $linkedMaps),
+            'nodes' => $this->nodeViews($detail, $linkedMaps, $includePublicInfo),
             'areas' => $this->areaViews($detail),
             'groups' => $this->groupViews($detail),
             'lines' => $this->lineViews($detail),
             'symbols' => $this->symbolViews($detail),
         ];
+        if ($includeSpriteAssets) {
+            $view['spriteAssets'] = $this->spriteAssetViews($detail);
+        }
+
+        return $view;
     }
 
     /**
@@ -188,6 +200,7 @@ final class MapViewAssembler
      * @param array<int, MapPlacementRecord> $placements Размещения.
      * @param bool $canEdit Можно ли видеть секреты.
      * @param MapRecord|null $linkedMap Видимая цель ссылки или null.
+     * @param bool $includePublicInfo Показать публичное описание без правки.
      *
      * @return array<string, mixed> JSON.
      */
@@ -196,6 +209,7 @@ final class MapViewAssembler
         array $placements,
         bool $canEdit,
         ?MapRecord $linkedMap = null,
+        bool $includePublicInfo = false,
     ): array {
         $view = [
             'id' => $nodeRecord->getId(),
@@ -210,8 +224,10 @@ final class MapViewAssembler
             'icon' => $nodeRecord->getIcon(),
             'placements' => $this->placementViews($placements),
         ];
-        if ($canEdit) {
+        if ($canEdit || $includePublicInfo) {
             $view['publicInfo'] = $nodeRecord->getPublicInfo();
+        }
+        if ($canEdit) {
             $view['gmInfo'] = $nodeRecord->getGmInfo();
         }
 
@@ -324,10 +340,11 @@ final class MapViewAssembler
      *
      * @param MapDetail $detail Снимок.
      * @param array<int, MapRecord> $linkedMaps Видимые цели ссылок.
+     * @param bool $includePublicInfo Показать публичное описание без правки.
      *
      * @return array<int, array<string, mixed>> JSON.
      */
-    private function nodeViews(MapDetail $detail, array $linkedMaps): array
+    private function nodeViews(MapDetail $detail, array $linkedMaps, bool $includePublicInfo = false): array
     {
         $placements = $this->groupPlacements($detail->getPlacements());
         $views = [];
@@ -338,6 +355,7 @@ final class MapViewAssembler
                 $placements[$nodeRecord->getId()] ?? [],
                 $detail->canEdit(),
                 $linkedMapId === null ? null : ($linkedMaps[$linkedMapId] ?? null),
+                $includePublicInfo,
             );
         }
 
@@ -376,6 +394,58 @@ final class MapViewAssembler
             $views[] = [
                 'id' => $groupRecord->getId(),
                 'label' => $groupRecord->getLabel(),
+            ];
+        }
+
+        return $views;
+    }
+
+    /**
+     * Спрайты, нужные для засева областей карты.
+     *
+     * @param MapDetail $detail Снимок.
+     *
+     * @return array<int, array<string, mixed>> JSON.
+     */
+    private function spriteAssetViews(MapDetail $detail): array
+    {
+        $codes = [];
+        foreach ($detail->getAreas() as $area) {
+            $seeding = $area->getDecor()['seeding'] ?? null;
+            if (!is_array($seeding)) {
+                continue;
+            }
+            $sprites = $seeding['sprites'] ?? null;
+            if (!is_array($sprites)) {
+                continue;
+            }
+            foreach ($sprites as $sprite) {
+                $code = is_array($sprite) ? ($sprite['code'] ?? null) : null;
+                if (is_string($code) && $code !== '') {
+                    $codes[$code] = true;
+                }
+            }
+        }
+        if ($codes === []) {
+            return [];
+        }
+
+        $assets = $this->assetLookup->findByCodes(
+            MapAssetCollections::MODULE,
+            MapAssetCollections::SYMBOLS,
+            array_keys($codes),
+            $detail->getMap()->getOwnerId(),
+        );
+        $views = [];
+        foreach ($assets as $asset) {
+            if (!is_string($asset['filePublicId'] ?? null)) {
+                continue;
+            }
+            $views[] = [
+                'code' => $asset['code'],
+                'name' => $asset['name'],
+                'publicId' => $asset['filePublicId'],
+                'meta' => $asset['meta'],
             ];
         }
 

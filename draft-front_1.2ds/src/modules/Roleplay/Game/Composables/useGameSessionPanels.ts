@@ -43,8 +43,13 @@ export function useGameSessionPanels(gameId: Ref<number>) {
 
   const layout = computed<SessionPanelLayout[]>(() => {
     const visible = panels.value.filter((panel) => panel.visible);
-    // Сцена — главный кусок: растягивается всегда, где бы ни стояла.
-    const growId = visible.find((panel) => panel.id === 'scene')?.id ?? visible.at(-1)?.id ?? null;
+    // Сцена — главный кусок: растягивается всегда, где бы ни стояла. Если её
+    // скрыли, рабочую область забирает карта, затем последняя видимая панель.
+    const growId =
+      visible.find((panel) => panel.id === 'scene')?.id ??
+      visible.find((panel) => panel.id === 'map')?.id ??
+      visible.at(-1)?.id ??
+      null;
 
     return panels.value.map((panel) => ({ ...panel, grow: panel.id === growId }));
   });
@@ -79,6 +84,12 @@ export function useGameSessionPanels(gameId: Ref<number>) {
 
         return [{ ...panel, visible: saved.visible, width }];
       });
+      // Карта и сцена — взаимоисключающие окна: старая запись могла держать оба.
+      const mapPanel = panels.value.find((panel) => panel.id === 'map');
+      const scenePanel = panels.value.find((panel) => panel.id === 'scene');
+      if (mapPanel?.visible === true && scenePanel?.visible === true) {
+        panels.value = panels.value.map((panel) => (panel.id === 'map' ? { ...panel, visible: false } : panel));
+      }
       if (!panels.value.some((panel) => panel.visible)) {
         panels.value = defaultPanels();
       }
@@ -107,7 +118,20 @@ export function useGameSessionPanels(gameId: Ref<number>) {
   }
 
   function toggle(id: SessionPanelId): void {
-    const next = panels.value.map((panel) => (panel.id === id ? { ...panel, visible: !panel.visible } : panel));
+    const target = panels.value.find((panel) => panel.id === id);
+    if (target === undefined) return;
+    const nextVisible = !target.visible;
+    // Карта и сцена — взаимоисключающие окна: открытие одного закрывает другое.
+    const exclusiveId: SessionPanelId | null =
+      id === 'map' ? 'scene' : id === 'scene' ? 'map' : null;
+    const next = panels.value.map((panel) => {
+      if (panel.id === id) return { ...panel, visible: nextVisible };
+      if (nextVisible && exclusiveId !== null && panel.id === exclusiveId) {
+        return { ...panel, visible: false };
+      }
+
+      return panel;
+    });
     if (!next.some((panel) => panel.visible)) return;
     panels.value = next;
     save();

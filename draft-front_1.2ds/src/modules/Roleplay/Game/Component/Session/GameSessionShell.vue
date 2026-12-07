@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, toRef } from 'vue';
+import { computed, ref, toRef } from 'vue';
 import type { GameDetail } from '@/modules/Roleplay/Game/Dto/GameDetail';
 import { useGameSessionShell } from '@/modules/Roleplay/Game/Composables/useGameSessionShell';
 import { combatCardModelService } from '@/modules/Roleplay/Game/Service/Instance/combatCardModelService';
 import CombatConditionMarks from '@/modules/Roleplay/Game/Component/CombatConditionMarks.vue';
 import GameChatPanel from '@/modules/Roleplay/Game/Component/Detail/GameChatPanel.vue';
 import GameCombatPanel from '@/modules/Roleplay/Game/Component/Detail/GameCombatPanel.vue';
+import GameMapPanel from '@/modules/Roleplay/Game/Component/Session/GameMapPanel.vue';
+import SessionMapManager from '@/modules/Roleplay/Game/Component/Map/SessionMapManager.vue';
 import GameSceneActorMenu from '@/modules/Roleplay/Game/Component/Scene/GameSceneActorMenu.vue';
 import GameScenePolicyDialog from '@/modules/Roleplay/Game/Component/Scene/GameScenePolicyDialog.vue';
 import GameSceneWorkspace from '@/modules/Roleplay/Game/Component/Scene/GameSceneWorkspace.vue';
@@ -42,6 +44,7 @@ const {
   actorMenu,
   sceneWorkspace,
   managerOpen,
+  mapManagerOpen,
   selectedScene,
   panels,
   lifecycleCommands,
@@ -68,6 +71,26 @@ const {
 } = useGameSessionShell(gameId, detail);
 
 const { layout: panelLayout, startResize } = panels;
+
+/** Карта грузится только когда её панель открыта. */
+const mapPanelVisible = computed(() => panelLayout.value.some((panel) => panel.id === 'map' && panel.visible));
+
+const mapPanel = ref<{
+  open: (worldMapId: number) => Promise<void>;
+  reload: () => Promise<void>;
+  returnToCurrent: () => Promise<void>;
+} | null>(null);
+
+/** Открыть карту у себя: панель карты вытесняет сцену и грузит выбранную строку. */
+async function onMapManagerView(worldMapId: number): Promise<void> {
+  if (!mapPanelVisible.value) panels.toggle('map');
+  await mapPanel.value?.open(worldMapId);
+}
+
+/** Мутации набора в менеджере: панель перечитывает список и текущую. */
+function onMapManagerChanged(): void {
+  void mapPanel.value?.reload();
+}
 
 /** Плашка сцены вместо шапки панели: название и фаза, без интерактива. */
 const scenePhase = computed(() => sceneWorkspace.value?.phase ?? null);
@@ -128,6 +151,10 @@ function openTurnCard(): void {
           :scene-id="combatSceneId"
           embedded
         />
+      </template>
+
+      <template #map>
+        <GameMapPanel ref="mapPanel" :game-id="gameId" :active="mapPanelVisible" />
       </template>
 
       <template #chat>
@@ -198,6 +225,15 @@ function openTurnCard(): void {
       @save-folders="saveSceneFolders"
       @move-scene="moveSceneToFolder"
       @refresh="reloadScenes"
+    />
+
+    <SessionMapManager
+      v-model:open="mapManagerOpen"
+      :game-id="gameId"
+      :owner-id="detail.game.ownerId"
+      :can-manage="canEdit"
+      @view="onMapManagerView"
+      @changed="onMapManagerChanged"
     />
 
     <GameScenePolicyDialog v-model:open="policyDialogOpen" :conflicts="policyConflicts" />

@@ -9,7 +9,9 @@ use Mifrial\Core\File\Dto\FileRecord;
 use Mifrial\Core\File\Interface\Service\IFiles;
 use Mifrial\Core\Kernel\Value\DateTime;
 use Mifrial\Library\Asset\Interface\Service\IAssetLookup;
+use Mifrial\Roleplay\Map\Dto\MapAreaRecord;
 use Mifrial\Roleplay\Map\Dto\MapDetail;
+use Mifrial\Roleplay\Map\Dto\MapNodeRecord;
 use Mifrial\Roleplay\Map\Dto\MapRecord;
 use Mifrial\Roleplay\Map\Dto\MapSymbolRecord;
 use Mifrial\Roleplay\Map\Service\MapViewAssembler;
@@ -51,6 +53,113 @@ final class MapViewAssemblerTest extends TestCase
         // Действующий контур приходит из самого штампа.
         self::assertSame([[-10.0, 5.0], [10.0, 5.0], [0.0, 20.0]], $symbol['footprint']);
         self::assertSame([[-20.0, 10.0], [20.0, 10.0], [0.0, 30.0]], $symbol['front']);
+    }
+
+    /**
+     * Публичное описание отдаётся без правки, секреты ведущего — нет.
+     *
+     * @return void
+     */
+    public function testIncludePublicInfoKeepsGmInfoHidden(): void
+    {
+        $assembler = new MapViewAssembler($this->files(), $this->assets());
+        $detail = new MapDetail(
+            $this->mapRecord(),
+            [],
+            [$this->nodeRecord()],
+            [],
+            [],
+            [],
+            [],
+            [],
+            [],
+            false,
+        );
+
+        $readOnly = $assembler->assembleDetail($detail, [], true);
+        self::assertSame('Public note', $readOnly['nodes'][0]['publicInfo']);
+        self::assertArrayNotHasKey('gmInfo', $readOnly['nodes'][0]);
+
+        $plain = $assembler->assembleDetail($detail);
+        self::assertArrayNotHasKey('publicInfo', $plain['nodes'][0]);
+        self::assertArrayNotHasKey('gmInfo', $plain['nodes'][0]);
+    }
+
+    /**
+     * Спрайты засева отдаются только по запросу и только нужных кодов.
+     *
+     * @return void
+     */
+    public function testSpriteAssetsFollowAreaSeedingCodes(): void
+    {
+        $assembler = new MapViewAssembler($this->files(), $this->assets());
+        $detail = new MapDetail(
+            $this->mapRecord(),
+            [],
+            [],
+            [],
+            [$this->treeArea()],
+            [],
+            [],
+            [],
+            [],
+            false,
+        );
+
+        $plain = $assembler->assembleDetail($detail);
+        self::assertArrayNotHasKey('spriteAssets', $plain);
+
+        $shared = $assembler->assembleDetail($detail, [], true, true);
+        self::assertCount(1, $shared['spriteAssets']);
+        self::assertSame('tree.broadleaf-01', $shared['spriteAssets'][0]['code']);
+        self::assertSame('file-tree', $shared['spriteAssets'][0]['publicId']);
+        self::assertSame(180, $shared['spriteAssets'][0]['meta']['size']);
+    }
+
+    /**
+     * Лесная область с засевом.
+     *
+     * @return MapAreaRecord Запись.
+     */
+    private function treeArea(): MapAreaRecord
+    {
+        return MapAreaRecord::fromNormalized([
+            'id' => 77,
+            'map_id' => 4,
+            'layer' => 'surface',
+            'color' => '#3b6d2a',
+            'stroke' => '',
+            'stroke_width' => 1,
+            'decor' => [
+                'seeding' => [
+                    'sprites' => [['code' => 'tree.broadleaf-01', 'share' => 100]],
+                ],
+            ],
+            'speed' => 100,
+            'label' => 'Лес',
+            'node_id' => null,
+            'sort_order' => 0,
+            'group_id' => null,
+        ]);
+    }
+
+    /**
+     * Узел с публичным и ведущим описанием.
+     *
+     * @return MapNodeRecord Запись.
+     */
+    private function nodeRecord(): MapNodeRecord
+    {
+        return MapNodeRecord::fromNormalized([
+            'id' => 12,
+            'map_id' => 4,
+            'name' => 'Мельница',
+            'short_info' => 'У реки',
+            'public_info' => 'Public note',
+            'gm_info' => 'Secret note',
+            'linked_map_id' => null,
+            'icon' => 'mdi-home',
+        ]);
     }
 
     /**
@@ -230,6 +339,39 @@ final class MapViewAssemblerTest extends TestCase
                         ],
                         'isShared' => true,
                         'ownerId' => null,
+                        'isArchived' => false,
+                    ],
+                ];
+            }
+
+            /**
+             * Ассеты дерева по кодам.
+             *
+             * @param string $collectionModule Модуль коллекции.
+             * @param string $collectionCode Код коллекции.
+             * @param array<int, string> $codes Коды.
+             * @param int|null $ownerId Владелец.
+             *
+             * @return array<int, array<string, mixed>> Данные.
+             */
+            public function findByCodes(
+                string $collectionModule,
+                string $collectionCode,
+                array $codes,
+                ?int $ownerId = null,
+            ): array {
+                return [
+                    [
+                        'id' => 26,
+                        'code' => 'tree.broadleaf-01',
+                        'name' => 'Дуб',
+                        'collectionModule' => $collectionModule,
+                        'collectionCode' => $collectionCode,
+                        'filePublicId' => 'file-tree',
+                        'previewPublicId' => null,
+                        'meta' => ['code' => 'tree.broadleaf-01', 'kind' => 'tree', 'size' => 180],
+                        'isShared' => true,
+                        'ownerId' => $ownerId,
                         'isArchived' => false,
                     ],
                 ];

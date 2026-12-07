@@ -29,6 +29,8 @@ use Mifrial\Roleplay\Game\Table\GameDeliveryTable;
 use Mifrial\Roleplay\Game\Table\GameEconomyOperationTable;
 use Mifrial\Roleplay\Game\Table\GameInvitationTable;
 use Mifrial\Roleplay\Game\Table\GameJoinRequestTable;
+use Mifrial\Roleplay\Game\Table\GameMapFolderTable;
+use Mifrial\Roleplay\Game\Table\GameMapTable;
 use Mifrial\Roleplay\Game\Table\GameMemberTable;
 use Mifrial\Roleplay\Game\Table\GameNpcFolderTable;
 use Mifrial\Roleplay\Game\Table\GameNpcTable;
@@ -106,6 +108,8 @@ final class GameMysqlTables
             GameEconomyOperationTable::class,
             GameShopPositionTable::class,
             GameChronicleEntryTable::class,
+            GameMapTable::class,
+            GameMapFolderTable::class,
             GameMemberTable::class,
             GameTable::class,
             SceneEnclosureTable::class,

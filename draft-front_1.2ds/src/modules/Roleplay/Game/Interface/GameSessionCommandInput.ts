@@ -18,6 +18,8 @@ export interface GameSessionCommandInput {
   scenesBusy: Readonly<Ref<boolean>>;
   previewActive: Readonly<Ref<boolean>>;
   openManager: () => void;
+  /** Окно набора карт игры: папки, текущая карта и выбор для себя. */
+  openMapManager: () => void;
   /** Единый блок участников сцены и боя. */
   openParticipants: () => void;
   /** Личные настройки вида сцены: анимации и разрешение карты. */

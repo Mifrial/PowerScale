@@ -62,13 +62,36 @@ export class MapViewportService {
   }
 
   /**
+   * Наименьший масштаб, при котором мир накрывает кадр целиком.
+   *
+   * Ниже этого масштаба у краёв появился бы фон, поэтому в просмотре он же
+   * служит нижней границей зума.
+   */
+  coverScale(viewSize: MapSize, worldSize: MapSize): number {
+    return this.clampScale(
+      Math.max(viewSize.width / Math.max(worldSize.width, 1), viewSize.height / Math.max(worldSize.height, 1)),
+    );
+  }
+
+  /** Заполняет кадр миром: фон за краем карты не показывается. */
+  cover(viewSize: MapSize, worldSize: MapSize): MapViewport {
+    const scale = this.coverScale(viewSize, worldSize);
+
+    return {
+      scale,
+      offsetX: (viewSize.width - worldSize.width * scale) / 2,
+      offsetY: (viewSize.height - worldSize.height * scale) / 2,
+    };
+  }
+
+  /**
    * Держит мир в кадре, не давая утащить его целиком за край.
    *
    * @param padding Запас мира за краем, который тоже можно показать.
+   * @param margin Экранный запас за краем мира; 0 — край не заходит в кадр.
    */
-  constrain(viewport: MapViewport, viewSize: MapSize, worldSize: MapSize, padding = 0): MapViewport {
+  constrain(viewport: MapViewport, viewSize: MapSize, worldSize: MapSize, padding = 0, margin = 48): MapViewport {
     const scale = viewport.scale;
-    const margin = 48;
     const pad = Math.max(0, padding) * scale;
     const worldWidth = worldSize.width * scale;
     const worldHeight = worldSize.height * scale;

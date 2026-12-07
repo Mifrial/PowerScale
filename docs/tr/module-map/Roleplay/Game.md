@@ -93,6 +93,14 @@
 - `Mifrial\Roleplay\Game\Action\CreateGameWithSpaceAction`
 - `Mifrial\Roleplay\Game\Action\GetGameAction`
 - `Mifrial\Roleplay\Game\Action\GetGameListAction`
+- `Mifrial\Roleplay\Game\Action\GetGameWorldMapListAction`
+- `Mifrial\Roleplay\Game\Action\GetGameWorldMapAction`
+- `Mifrial\Roleplay\Game\Action\AddGameWorldMapAction`
+- `Mifrial\Roleplay\Game\Action\RemoveGameWorldMapAction`
+- `Mifrial\Roleplay\Game\Action\UpdateGameWorldMapAction`
+- `Mifrial\Roleplay\Game\Action\GetGameMapFoldersAction`
+- `Mifrial\Roleplay\Game\Action\SaveGameMapFoldersAction`
+- `Mifrial\Roleplay\Game\Action\MoveGameMapToFolderAction`
 - `Mifrial\Roleplay\Game\Action\UpdateGameAction`
 - `Mifrial\Roleplay\Game\Action\AddGameMemberAction`
 - `Mifrial\Roleplay\Game\Action\UpdateGameMemberAction`
@@ -214,6 +222,14 @@
 | `game.sceneMovePiece` | `MoveGameScenePieceAction` | да |
 | `game.sceneSetPieceVisibility` | `SetGameScenePieceVisibilityAction` | да |
 | `game.sceneRemovePiece` | `RemoveGameScenePieceAction` | да |
+| `game.worldMapList` | `GetGameWorldMapListAction` | да |
+| `game.worldMapGet` | `GetGameWorldMapAction` | да |
+| `game.worldMapAdd` | `AddGameWorldMapAction` | да |
+| `game.worldMapRemove` | `RemoveGameWorldMapAction` | да |
+| `game.worldMapUpdate` | `UpdateGameWorldMapAction` | да |
+| `game.getMapFolders` | `GetGameMapFoldersAction` | да |
+| `game.saveMapFolders` | `SaveGameMapFoldersAction` | да |
+| `game.moveMapToFolder` | `MoveGameMapToFolderAction` | да |
 | `game.startBattle` | `StartGameBattleAction` | да |
 | `game.setBattleRoster` | `SetGameBattleRosterAction` | да |
 | `game.endBattle` | `EndGameBattleAction` | да |
@@ -261,7 +277,7 @@
 
 ## Зависимости
 
-- **Зависит от:** [Core/Event](../Core/Event.md), [Core/File](../Core/File.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md), [Messages/Chat](../Messages/Chat.md), [Roleplay/Bestiary](Bestiary.md), [Roleplay/Character](Character.md), [Roleplay/Mechanic](Mechanic.md), [Roleplay/Rule](Rule.md), [Roleplay/RuleSpace](RuleSpace.md), [Roleplay/Scene](Scene.md)
+- **Зависит от:** [Core/Event](../Core/Event.md), [Core/File](../Core/File.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md), [Messages/Chat](../Messages/Chat.md), [Roleplay/Bestiary](Bestiary.md), [Roleplay/Character](Character.md), [Roleplay/Map](Map.md), [Roleplay/Mechanic](Mechanic.md), [Roleplay/Rule](Rule.md), [Roleplay/RuleSpace](RuleSpace.md), [Roleplay/Scene](Scene.md)
 - **От него зависят:** [Roleplay/Bestiary](Bestiary.md)
 
 ## События
@@ -274,6 +290,7 @@
 |---|---|---|---|
 | [game-battleground-plan-01-freeform.md](../../game-battleground-plan-01-freeform.md) | план | `~В РАБОТЕ~` | 2026-11-30 |
 | [game-battleground-plan-03-height-and-platforms.md](../../game-battleground-plan-03-height-and-platforms.md) | план | `~В РАБОТЕ~` | 2026-12-04 |
+| [game-map-plan-01.md](../../game-map-plan-01.md) | план | `~В РАБОТЕ~` | 2026-12-07 |
 | [game-plan-49-mass-npc-translate.md](../../game-plan-49-mass-npc-translate.md) | план | `~В РАБОТЕ~` | 2026-11-20 |
 | [game-plan-51-battle-sheets-performance.md](../../game-plan-51-battle-sheets-performance.md) | план | `~В РАБОТЕ~` | 2026-12-01 |
 | [game-roadmap.md](../../game-roadmap.md) | план | `~В РАБОТЕ~` | 2026-10-05 |

@@ -21,6 +21,7 @@ import LootTab from '@/modules/Roleplay/Game/Component/Detail/LootTab.vue';
 import ChronicleTab from '@/modules/Roleplay/Game/Component/Detail/ChronicleTab.vue';
 import GameChatTab from '@/modules/Roleplay/Game/Component/Detail/GameChatTab.vue';
 import GameScenesTab from '@/modules/Roleplay/Game/Component/Scene/GameScenesTab.vue';
+import GameMapsTab from '@/modules/Roleplay/Game/Component/Map/GameMapsTab.vue';
 import { ChatThread, chatInlineRendererContext } from '@/modules/Messages/Chat/init';
 import type { ChatRulesContext } from '@/modules/Messages/Chat/Dto/ChatRulesContext';
 import type { GameJoinRequest } from '@/modules/Roleplay/Game/Dto/GameJoinRequest';
@@ -48,6 +49,7 @@ const GAME_TABS = [
   'chronicle',
   'discussion',
   'scenes',
+  'maps',
 ] as const;
 
 type GameTab = (typeof GAME_TABS)[number];
@@ -285,6 +287,11 @@ watch([detail, canManageMembers, activeTab], ([loaded, canManage, tab]) => {
   if (loaded !== null && !canManage && tab === 'scenes') activeTab.value = 'overview';
 });
 
+// Карты — тоже инструмент ведущего: прямой URL без прав уводит на обзор.
+watch([detail, canManageMembers, activeTab], ([loaded, canManage, tab]) => {
+  if (loaded !== null && !canManage && tab === 'maps') activeTab.value = 'overview';
+});
+
 watch(detail, (value) => {
   if (!value?.game) {
     spaceName.value = null;
@@ -361,6 +368,7 @@ watch(detail, (value) => {
         <v-tab value="chronicle">Летопись</v-tab>
         <v-tab value="discussion">Обсуждение</v-tab>
         <v-tab v-if="canManageMembers" value="scenes">Сцены</v-tab>
+        <v-tab v-if="canManageMembers" value="maps">Карты</v-tab>
       </v-tabs>
 
       <v-window v-model="activeTab">
@@ -438,6 +446,14 @@ watch(detail, (value) => {
         <v-window-item v-if="canManageMembers" value="scenes">
           <!-- Сцены — инструмент ведущего; игроки увидят сцену на игре, когда она запущена. -->
           <GameScenesTab v-if="activeTab === 'scenes'" :game-id="detail.game.id" :can-edit="canManageMembers" />
+        </v-window-item>
+        <v-window-item v-if="canManageMembers" value="maps">
+          <!-- Набор карт игры: что игроки увидят в play-режиме. -->
+          <GameMapsTab
+            v-if="activeTab === 'maps'"
+            :game-id="detail.game.id"
+            :owner-id="detail.game.ownerId"
+          />
         </v-window-item>
         <v-window-item value="discussion">
           <!-- Чат живёт в глобальном чат-сторе; монтируем вкладку только при открытии, чтобы освобождать чат при уходе (D7) -->

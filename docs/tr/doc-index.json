@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 447,
-        "plans": 314,
+        "documents": 448,
+        "plans": 315,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 10,
             "specs": 22,
-            "tr": 347,
+            "tr": 348,
             "tz": 2
         },
         "byZoneState": {
@@ -72,7 +72,7 @@
             "tr": {
                 "нет": 27,
                 "СДЕЛАНО": 222,
-                "В РАБОТЕ": 21,
+                "В РАБОТЕ": 22,
                 "ЧАСТИЧНО": 46,
                 "ПЛАН": 13,
                 "СНИМОК": 13,
@@ -89,7 +89,7 @@
             "нет": 60,
             "СДЕЛАНО": 224,
             "ПЛАН": 17,
-            "В РАБОТЕ": 22,
+            "В РАБОТЕ": 23,
             "ОТЛОЖЕН": 7,
             "ЧАСТИЧНО": 46,
             "ОТМЕНЁН": 1
@@ -239,19 +239,19 @@
             }
         },
         "Roleplay/Game": {
-            "docs": 68,
+            "docs": 69,
             "state": {
                 "СНИМОК": 4,
-                "В РАБОТЕ": 5,
+                "В РАБОТЕ": 6,
                 "СДЕЛАНО": 54,
                 "ЧАСТИЧНО": 3,
                 "ОТМЕНЁН": 1,
                 "нет": 1
             },
             "layer": {
-                "PHP": 58,
-                "VUE": 27,
-                "МОК": 11
+                "PHP": 59,
+                "VUE": 28,
+                "МОК": 12
             }
         },
         "Roleplay/Keyword": {
@@ -4297,6 +4297,32 @@
                 "docs/review/plan-reliability-capability-2026-10-09.md",
                 "docs/tr/bestiary-concept.md",
                 "docs/tr/spell-real-plan-01-action-components.md"
+            ]
+        },
+        {
+            "path": "docs/tr/game-map-plan-01.md",
+            "title": "План: набор карт игры в play-режиме",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~, 2026-12-07 — реализовано, ждёт ручной проверки и полного гейта.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-07",
+            "bytes": 31463,
+            "lines": 492,
+            "modules": [
+                "Roleplay/Game"
+            ],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/spatial-roadmap.md"
             ]
         },
         {
@@ -10200,20 +10226,20 @@
             "kind": "plan",
             "state": "В РАБОТЕ",
             "stateSource": "token",
-            "statusRaw": "~В РАБОТЕ~, 2026-11-10 — видение и границы; карты — в работе, authoring-слой локаций сцен вытащен вперёд.",
+            "statusRaw": "~В РАБОТЕ~, 2026-12-07 — видение и границы; карты — в работе, authoring-слой локаций сцен вытащен вперёд, набор карт игры подключён первым срезом.",
             "layers": [
                 "PHP",
                 "VUE",
                 "МОК"
             ],
             "basis": "PHP",
-            "date": "2026-11-10",
-            "bytes": 12513,
-            "lines": 152,
+            "date": "2026-12-07",
+            "bytes": 12887,
+            "lines": 155,
             "modules": [
                 "Roleplay/Map"
             ],
-            "linksCount": 6,
+            "linksCount": 7,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/map-plan-01.md",

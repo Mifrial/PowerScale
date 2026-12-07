@@ -56,6 +56,38 @@ final class MapLinkResolver
     }
 
     /**
+     * Записи связанных карт в пределах разрешённого набора.
+     *
+     * Ссылка за пределы набора не раскрывается: имя цели остаётся скрытым.
+     *
+     * @param array<int, MapNodeRecord> $nodes Узлы снимка.
+     * @param array<int, int> $allowedMapIds Разрешённые id карт.
+     *
+     * @return array<int, MapRecord> Id цели → запись.
+     */
+    public function resolveAllowed(array $nodes, array $allowedMapIds): array
+    {
+        $allowed = [];
+        foreach ($allowedMapIds as $mapId) {
+            $allowed[$mapId] = true;
+        }
+
+        $visible = [];
+        foreach ($this->linkedIds($nodes) as $id) {
+            if (!isset($allowed[$id])) {
+                continue;
+            }
+            try {
+                $visible[$id] = $this->mapRepository->getById($id);
+            } catch (MapNotFoundException | MapInvalidException) {
+                continue;
+            }
+        }
+
+        return $visible;
+    }
+
+    /**
      * Уникальные id связанных карт.
      *
      * @param array<int, MapNodeRecord> $nodes Узлы.

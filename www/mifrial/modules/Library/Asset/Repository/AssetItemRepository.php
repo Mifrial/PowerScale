@@ -94,6 +94,41 @@ final class AssetItemRepository
     }
 
     /**
+     * Активные ассеты коллекции без фильтра владельца.
+     *
+     * Внутреннее чтение для отрисовки карт: потребитель сам решает, какие
+     * строки показывать. Архивные в ответ не попадают.
+     *
+     * @param int $collectionId Коллекция.
+     *
+     * @return array<int, AssetRecord> Записи.
+     *
+     * @throws AssetInvalidException Если выборка недопустима.
+     */
+    public function findByCollection(int $collectionId): array
+    {
+        $listResult = $this->errors->list(
+            $this->itemRecords,
+            ListQuery::fromOptions([
+                'filter' => [
+                    'LOGIC' => 'AND',
+                    ['=collection_id' => $collectionId],
+                    ['=is_archived' => false],
+                ],
+                'sort' => ['id' => 'asc'],
+                'limit' => ListQuery::MAX_LIMIT,
+            ]),
+            'Asset collection query is invalid',
+        );
+        $records = [];
+        foreach ($listResult->rows() as $row) {
+            $records[] = AssetRecord::fromNormalized($row);
+        }
+
+        return $records;
+    }
+
+    /**
      * Страница ассетов коллекции и части библиотеки.
      *
      * @param AssetPageQuery $pageQuery Запрос.
@@ -102,8 +137,7 @@ final class AssetItemRepository
      *
      * @throws AssetInvalidException Если фильтр или выборка недопустимы.
      */
-    public function findPage(AssetPageQuery $pageQuery): AssetPage
-    {
+    public function findPage(AssetPageQuery $pageQuery): AssetPage    {
         $listResult = $this->errors->list(
             $this->itemRecords,
             ListQuery::fromOptions([

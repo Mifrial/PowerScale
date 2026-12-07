@@ -104,6 +104,8 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
   const scenesBusy = ref(false);
   const scenesError = ref<string | null>(null);
   const managerOpen = ref(false);
+  /** Управление набором карт: отдельное окно рейла, как у сцен. */
+  const mapManagerOpen = ref(false);
   /** Конфликты расстановки: показываем их списком, как в рабочей области сцены. */
   const policyConflicts = ref<GameScenePolicyConflict[]>([]);
   const policyDialogOpen = ref(false);
@@ -658,6 +660,9 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     openManager: () => {
       managerOpen.value = true;
     },
+    openMapManager: () => {
+      mapManagerOpen.value = true;
+    },
     openParticipants: () => sceneWorkspace.value?.openParticipants(),
     openSceneViewSettings: () => sceneWorkspace.value?.openViewSettings(),
     startScene: () => void startScenePlay(),
@@ -704,6 +709,7 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     sceneId,
     sceneWorkspace,
     managerOpen,
+    mapManagerOpen,
     policyConflicts,
     policyDialogOpen,
     panels,

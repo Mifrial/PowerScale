@@ -9,7 +9,9 @@ use Mifrial\Roleplay\Map\Dto\MapAreaShapeRecord;
 use Mifrial\Roleplay\Map\Dto\MapDetail;
 use Mifrial\Roleplay\Map\Dto\MapLineRecord;
 use Mifrial\Roleplay\Map\Dto\MapPlacementRecord;
+use Mifrial\Roleplay\Map\Dto\MapRecord;
 use Mifrial\Roleplay\Map\Dto\MapVariantRecord;
+use Mifrial\Roleplay\Map\Repository\MapRepository;
 
 /**
  * Собирает полный снимок карты без JSON-маппинга.
@@ -20,6 +22,7 @@ final class MapDetailService
      * Создаёт сервис.
      *
      * @param MapAccessService $accessService Доступ.
+     * @param MapRepository $mapRepository Строки карт.
      * @param MapVariantService $variantService Варианты.
      * @param MapNodeStore $nodeStore Узлы.
      * @param MapAreaStore $areaStore Области.
@@ -31,6 +34,7 @@ final class MapDetailService
      */
     public function __construct(
         private readonly MapAccessService $accessService,
+        private readonly MapRepository $mapRepository,
         private readonly MapVariantService $variantService,
         private readonly MapNodeStore $nodeStore,
         private readonly MapAreaStore $areaStore,
@@ -51,6 +55,36 @@ final class MapDetailService
     public function load(RequestActor $actor, int $mapId): MapDetail
     {
         $mapRecord = $this->accessService->requireMapForView($actor, $mapId);
+
+        return $this->loadRecord($mapRecord, $this->accessService->canEdit($actor, $mapRecord));
+    }
+
+    /**
+     * Загружает карту без проверки обычной видимости.
+     *
+     * Вызывается только после того, как доступ проверил другой модуль: снимок
+     * для игры открывает приватные карты её владельца, но не даёт править.
+     *
+     * @param int $mapId Карта.
+     *
+     * @return MapDetail Снимок.
+     */
+    public function loadUnrestricted(int $mapId): MapDetail
+    {
+        return $this->loadRecord($this->mapRepository->getById($mapId), false);
+    }
+
+    /**
+     * Собирает снимок по уже прочитанной строке.
+     *
+     * @param MapRecord $mapRecord Карта.
+     * @param bool $canEdit Можно ли править.
+     *
+     * @return MapDetail Снимок.
+     */
+    private function loadRecord(MapRecord $mapRecord, bool $canEdit): MapDetail
+    {
+        $mapId = $mapRecord->getId();
         $variants = $this->variantService->findVariants($mapId);
         $placements = [];
         $shapes = [];
@@ -71,7 +105,7 @@ final class MapDetailService
             $shapes,
             $lines,
             $this->symbolStore->findSymbols($mapId),
-            $this->accessService->canEdit($actor, $mapRecord),
+            $canEdit,
         );
     }
 

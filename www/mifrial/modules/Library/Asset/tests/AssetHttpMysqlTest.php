@@ -49,6 +49,7 @@ use Mifrial\Library\Asset\Schema\AssetSchema;
 use Mifrial\Library\Asset\Service\AssetFileResolver;
 use Mifrial\Library\Asset\Service\AssetHttpService;
 use Mifrial\Library\Asset\Service\AssetInputValidator;
+use Mifrial\Library\Asset\Service\AssetLookupService;
 use Mifrial\Library\Asset\Service\AssetPreviewService;
 use Mifrial\Library\Asset\Service\AssetRowErrors;
 use Mifrial\Library\Asset\Service\AssetViewAssembler;
@@ -218,6 +219,49 @@ final class AssetHttpMysqlTest extends TestCase
         self::assertTrue($ownArchive['success']);
         self::assertSame(0, $this->dispatch('asset.findPage', $this->pagePayload('personal'))['data']['total']);
         self::assertTrue($this->hasFileRow($aliceFile));
+    }
+
+    /**
+     * Поиск ассетов по коду коллекции: личный владельца важнее общего.
+     *
+     * @return void
+     */
+    public function testLookupByCodesPrefersOwnerAndKeepsShared(): void
+    {
+        $alice = $this->addUser('alice');
+        $bob = $this->addUser('bob');
+        $admin = $this->addUser('admin');
+        $this->collections()->ensure(self::MODULE, self::COLLECTION, 'Декор');
+        $meta = ['code' => 'tree.broadleaf-01', 'kind' => 'tree', 'size' => 120];
+
+        $this->setActor($alice);
+        $aliceFile = $this->addFile($alice);
+        $personal = $this->dispatch('asset.create', $this->createPayload($aliceFile, 'personal', 'Дуб', $meta));
+        self::assertTrue($personal['success']);
+
+        $this->setActor($admin, [], true);
+        $sharedFile = $this->addFile($admin);
+        $shared = $this->dispatch('asset.create', $this->createPayload($sharedFile, 'shared', 'Общий дуб', $meta));
+        self::assertTrue($shared['success']);
+
+        $lookup = new AssetLookupService(
+            $this->itemRepository(),
+            $this->collectionRepository(),
+            new AssetFileResolver($this->filesService()),
+        );
+
+        $owner = $lookup->findByCodes(self::MODULE, self::COLLECTION, ['tree.broadleaf-01'], $alice);
+        self::assertCount(1, $owner);
+        self::assertSame($aliceFile, $owner[0]['filePublicId']);
+        self::assertSame('Дуб', $owner[0]['name']);
+
+        $sharedOnly = $lookup->findByCodes(self::MODULE, self::COLLECTION, ['tree.broadleaf-01']);
+        self::assertCount(1, $sharedOnly);
+        self::assertSame($sharedFile, $sharedOnly[0]['filePublicId']);
+
+        $foreign = $lookup->findByCodes(self::MODULE, self::COLLECTION, ['tree.broadleaf-01'], $bob);
+        self::assertCount(1, $foreign);
+        self::assertSame($sharedFile, $foreign[0]['filePublicId']);
     }
 
     /**

@@ -46,6 +46,24 @@ use Mifrial\Roleplay\Map\Table\MapVariantTable;
 final class MapPortFactory
 {
     /**
+     * Чтение карт для других модулей.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return MapSharedViews Порт.
+     */
+    public function createSharedViews(IServiceLocator $serviceLocator): MapSharedViews
+    {
+        return new MapSharedViews(
+            $this->mapRepository($serviceLocator),
+            $this->accessService($serviceLocator),
+            $this->detailService($serviceLocator),
+            $this->viewAssembler($serviceLocator),
+            $this->linkResolver($serviceLocator),
+        );
+    }
+
+    /**
      * HTTP каталога.
      *
      * @param IServiceLocator $serviceLocator Каталог.
@@ -441,6 +459,7 @@ final class MapPortFactory
     {
         return new MapDetailService(
             $this->accessService($serviceLocator),
+            $this->mapRepository($serviceLocator),
             $this->variantService($serviceLocator),
             $this->nodeStore($serviceLocator),
             $this->areaStore($serviceLocator),

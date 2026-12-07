@@ -271,6 +271,25 @@ final class MapSymbolValidatorTest extends TestCase
 
                 return array_intersect_key($assets, array_flip($assetIds));
             }
+
+            /**
+             * Коды не нужны валидатору.
+             *
+             * @param string $collectionModule Модуль.
+             * @param string $collectionCode Коллекция.
+             * @param array<int, string> $codes Коды.
+             * @param int|null $ownerId Владелец.
+             *
+             * @return array<int, array<string, mixed>> Пусто.
+             */
+            public function findByCodes(
+                string $collectionModule,
+                string $collectionCode,
+                array $codes,
+                ?int $ownerId = null,
+            ): array {
+                return [];
+            }
         };
     }
 }

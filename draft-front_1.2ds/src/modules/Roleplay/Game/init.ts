@@ -4,6 +4,7 @@ import type { IMacroApi } from '@/modules/Roleplay/Game/Interface/IMacroApi';
 import type { IGameApi } from '@/modules/Roleplay/Game/Interface/IGameApi';
 import type { IGameRealtimePort } from '@/modules/Roleplay/Game/Interface/IGameRealtimePort';
 import type { IGameSceneApi } from '@/modules/Roleplay/Game/Interface/IGameSceneApi';
+import type { IGameMapApi } from '@/modules/Roleplay/Game/Interface/IGameMapApi';
 import type { DiceRollSpec } from '@/modules/Roleplay/Game/Dto/DiceRollSpec';
 import type { DiceRollResult } from '@/modules/Roleplay/Game/Dto/DiceRollResult';
 import { rollService } from '@/modules/Roleplay/Game/Service/Instance/rollService';
@@ -86,6 +87,14 @@ export function registerGameSceneApi(api: IGameSceneApi): void {
 
 export function getGameSceneApi(): IGameSceneApi {
   return serviceLocator.get('Roleplay.Game.Service.GameSceneApi');
+}
+
+export function registerGameMapApi(api: IGameMapApi): void {
+  serviceLocator.set('Roleplay.Game.Service.GameMapApi', api);
+}
+
+export function getGameMapApi(): IGameMapApi {
+  return serviceLocator.get('Roleplay.Game.Service.GameMapApi');
 }
 
 export function getGameRealtimePort(): IGameRealtimePort {

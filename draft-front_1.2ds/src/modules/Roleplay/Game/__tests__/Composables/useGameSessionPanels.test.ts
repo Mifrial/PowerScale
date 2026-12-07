@@ -13,7 +13,7 @@ describe('useGameSessionPanels', () => {
   it('ставит сцену в середину и растягивает её, а не последнюю панель', () => {
     const panels = useGameSessionPanels(ref(5));
 
-    expect(panels.layout.value.map((panel) => panel.id)).toEqual(['initiative', 'scene', 'chat']);
+    expect(panels.layout.value.map((panel) => panel.id)).toEqual(['initiative', 'map', 'scene', 'chat']);
     expect(panels.layout.value.find((panel) => panel.id === 'scene')?.grow).toBe(true);
     expect(panels.layout.value.find((panel) => panel.id === 'chat')?.grow).toBe(false);
   });
@@ -22,10 +22,10 @@ describe('useGameSessionPanels', () => {
     const first = useGameSessionPanels(ref(5));
     first.movePanel('scene', 'chat');
 
-    expect(first.layout.value.map((panel) => panel.id)).toEqual(['initiative', 'chat', 'scene']);
+    expect(first.layout.value.map((panel) => panel.id)).toEqual(['initiative', 'map', 'chat', 'scene']);
 
     const second = useGameSessionPanels(ref(5));
-    expect(second.layout.value.map((panel) => panel.id)).toEqual(['initiative', 'chat', 'scene']);
+    expect(second.layout.value.map((panel) => panel.id)).toEqual(['initiative', 'map', 'chat', 'scene']);
   });
 
   it('берёт ширины и видимость из старой раскладки, но порядок — новый', () => {
@@ -40,7 +40,7 @@ describe('useGameSessionPanels', () => {
 
     const panels = useGameSessionPanels(ref(5));
 
-    expect(panels.layout.value.map((panel) => panel.id)).toEqual(['initiative', 'scene', 'chat']);
+    expect(panels.layout.value.map((panel) => panel.id)).toEqual(['initiative', 'map', 'scene', 'chat']);
     expect(panels.layout.value.find((panel) => panel.id === 'initiative')?.width).toBe(400);
     expect(panels.layout.value.find((panel) => panel.id === 'chat')?.visible).toBe(false);
     expect(panels.layout.value.find((panel) => panel.id === 'scene')?.grow).toBe(true);
@@ -52,5 +52,46 @@ describe('useGameSessionPanels', () => {
 
     expect(panels.layout.value.find((panel) => panel.id === 'chat')?.grow).toBe(true);
     expect(panels.layout.value.find((panel) => panel.id === 'scene')?.visible).toBe(false);
+  });
+
+  it('отдаёт остаток ширины карте, когда сцена скрыта', () => {
+    const panels = useGameSessionPanels(ref(5));
+    panels.toggle('scene');
+    panels.toggle('map');
+
+    expect(panels.layout.value.find((panel) => panel.id === 'map')?.grow).toBe(true);
+    expect(panels.layout.value.find((panel) => panel.id === 'chat')?.grow).toBe(false);
+  });
+
+  it('делает карту и сцену взаимоисключающими окнами', () => {
+    const panels = useGameSessionPanels(ref(5));
+
+    panels.toggle('map');
+    expect(panels.layout.value.find((panel) => panel.id === 'map')?.visible).toBe(true);
+    expect(panels.layout.value.find((panel) => panel.id === 'scene')?.visible).toBe(false);
+
+    panels.toggle('scene');
+    expect(panels.layout.value.find((panel) => panel.id === 'scene')?.visible).toBe(true);
+    expect(panels.layout.value.find((panel) => panel.id === 'map')?.visible).toBe(false);
+  });
+
+  it('при старой раскладке с двумя окнами оставляет сцену', () => {
+    localStorage.setItem(
+      storageKey,
+      JSON.stringify({
+        version: 2,
+        panels: [
+          { id: 'initiative', visible: false, width: 340 },
+          { id: 'map', visible: true, width: 560 },
+          { id: 'scene', visible: true, width: 0 },
+          { id: 'chat', visible: true, width: 420 },
+        ],
+      }),
+    );
+
+    const panels = useGameSessionPanels(ref(5));
+
+    expect(panels.layout.value.find((panel) => panel.id === 'map')?.visible).toBe(false);
+    expect(panels.layout.value.find((panel) => panel.id === 'scene')?.visible).toBe(true);
   });
 });

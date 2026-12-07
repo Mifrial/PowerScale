@@ -70,6 +70,14 @@ export function useGameSessionCommands(input: GameSessionCommandInput) {
         visible: model.chatId !== null,
         run: () => void actions.openActionLaunch(),
       },
+      {
+        id: 'manage-maps',
+        group: 'game',
+        title: 'Управление картами',
+        icon: 'mdi-map-legend',
+        visible: true,
+        run: input.openMapManager,
+      },
     ];
 
     return commands.filter((command) => command.visible);

@@ -70,4 +70,25 @@ describe('MapViewportService', () => {
     expect(padded.offsetX).toBe(zero.offsetX - 100);
     expect(padded.offsetY).toBe(zero.offsetY - 100);
   });
+
+  it('считает масштаб заполнения по большей стороне', () => {
+    const view = { width: 400, height: 300 };
+
+    expect(service.coverScale(view, { width: 1200, height: 900 })).toBeCloseTo(1 / 3, 6);
+    expect(service.coverScale(view, { width: 1200, height: 400 })).toBeCloseTo(0.75, 6);
+    expect(service.coverScale(view, { width: 400, height: 300 })).toBeCloseTo(1, 6);
+  });
+
+  it('заполняет кадр миром и не оставляет поля', () => {
+    const view = { width: 400, height: 400 };
+    const world = { width: 1200, height: 900 };
+    const viewport = service.cover(view, world);
+
+    expect(world.width * viewport.scale).toBeGreaterThanOrEqual(view.width);
+    expect(world.height * viewport.scale).toBeGreaterThanOrEqual(view.height);
+    expect(viewport.offsetX).toBeLessThanOrEqual(0);
+    expect(viewport.offsetY).toBeLessThanOrEqual(0);
+    expect(viewport.offsetX + world.width * viewport.scale).toBeGreaterThanOrEqual(view.width);
+    expect(viewport.offsetY + world.height * viewport.scale).toBeGreaterThanOrEqual(view.height);
+  });
 });
