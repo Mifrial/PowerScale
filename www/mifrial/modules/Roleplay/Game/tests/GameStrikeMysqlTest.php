@@ -15,6 +15,8 @@ use Mifrial\Messages\Chat\Dto\MessageRecord;
 use Mifrial\Messages\Chat\Interface\Container\IChatContainer;
 use Mifrial\Messages\Chat\Interface\Service\IChats;
 use Mifrial\Roleplay\Character\Dto\NewCharacter;
+use Mifrial\Roleplay\Character\Interface\Container\ICharacterContainer;
+use Mifrial\Roleplay\Character\Interface\Service\ICharacterActualMutations;
 use Mifrial\Roleplay\Game\Dto\NewGame;
 use Mifrial\Roleplay\Game\Dto\NewGameMember;
 use Mifrial\Roleplay\Game\Repository\GameActionRepository;
@@ -6334,6 +6336,9 @@ final class GameStrikeMysqlTest extends TestCase
             'participants' => $participants,
         ]);
         self::assertTrue($battle['success'], json_encode($battle));
+        if ($ap !== 10) {
+            $this->setActionPoints($hero, $ap);
+        }
 
         return [
             'gameId' => $gameId,
@@ -13098,6 +13103,7 @@ final class GameStrikeMysqlTest extends TestCase
             'participants' => [['type' => 'character', 'id' => $characterId]],
         ]);
         $battleId = $battle['data']['battleId'];
+        $this->setActionPoints($characterId, 5);
         $sheetVersion = $this->characterFacade()->get($characterId)->getActualVersion();
         $result = $this->dispatch('game.runAction', [
             'gameId' => $gameId,
@@ -13222,6 +13228,7 @@ final class GameStrikeMysqlTest extends TestCase
         ]);
         self::assertTrue($battle['success'], json_encode($battle));
         $battleId = $battle['data']['battleId'];
+        $this->setActionPoints($heroId, 5);
         $sheetVersion = $this->characterFacade()->get($heroId)->getActualVersion();
         $result = $this->dispatch('game.runAction', [
             'gameId' => $gameId,
@@ -13314,6 +13321,7 @@ final class GameStrikeMysqlTest extends TestCase
             'participants' => [['type' => 'character', 'id' => $heroId]],
         ]);
         $battleId = $battle['data']['battleId'];
+        $this->setActionPoints($heroId, 5);
         $sheetVersion = $this->characterFacade()->get($heroId)->getActualVersion();
         $result = $this->dispatch('game.runAction', [
             'gameId' => $gameId,
@@ -13361,6 +13369,7 @@ final class GameStrikeMysqlTest extends TestCase
             ],
         ]);
         $battleId = $battle['data']['battleId'];
+        $this->setActionPoints($attackerId, 10);
         $opened = $this->dispatch('game.runAction', [
             'gameId' => $gameId,
             'battleId' => $battleId,
@@ -13507,6 +13516,9 @@ final class GameStrikeMysqlTest extends TestCase
         ]);
         self::assertTrue($battle['success'], json_encode($battle));
         $battleId = $battle['data']['battleId'];
+        $this->setActionPoints($attackerId, 10);
+        $this->setActionPoints($defenderId, 10);
+        $this->setActionPoints($supporterId, 10);
         $opened = $this->dispatch('game.runAction', [
             'gameId' => $gameId,
             'battleId' => $battleId,
@@ -13606,6 +13618,9 @@ final class GameStrikeMysqlTest extends TestCase
         ]);
         self::assertTrue($battle['success'], json_encode($battle));
         $battleId = $battle['data']['battleId'];
+        $this->setActionPoints($attackerId, 10);
+        $this->setActionPoints($defenderId, 10);
+        $this->setActionPoints($covererId, 10);
         $opened = $this->dispatch('game.runAction', [
             'gameId' => $gameId,
             'battleId' => $battleId,
@@ -13864,6 +13879,9 @@ final class GameStrikeMysqlTest extends TestCase
         ]);
         self::assertTrue($battle['success'], json_encode($battle));
         $battleId = $battle['data']['battleId'];
+        $this->setActionPoints($attackerId, 10);
+        $this->setActionPoints($defenderId, 10);
+        $this->setActionPoints($covererId, 10);
         $opened = $this->dispatch('game.runAction', [
             'gameId' => $gameId,
             'battleId' => $battleId,
@@ -14455,6 +14473,7 @@ final class GameStrikeMysqlTest extends TestCase
             ],
         ]);
         $battleId = $battle['data']['battleId'];
+        $this->setActionPoints($attackerId, 10);
         $opened = $this->dispatch('game.runAction', [
             'gameId' => $gameId,
             'battleId' => $battleId,
@@ -16168,6 +16187,28 @@ final class GameStrikeMysqlTest extends TestCase
         }
 
         return $rows;
+    }
+
+    /**
+     * Ставит текущий пул хода после старта боя.
+     *
+     * @param int $characterId Персонаж.
+     * @param int $current Значение.
+     *
+     * @return void
+     */
+    private function setActionPoints(int $characterId, int $current): void
+    {
+        $mutations = $this->gameApplication()->getLocator()
+            ->get(ICharacterContainer::class)
+            ->get(ICharacterActualMutations::class);
+        self::assertInstanceOf(ICharacterActualMutations::class, $mutations);
+        $version = $this->characterFacade()->get($characterId)->getActualVersion();
+        $mutations->apply($characterId, $version, [[
+            'kind' => 'setResourceCurrent',
+            'resourceCode' => 'action-points',
+            'current' => $current,
+        ]]);
     }
 
     /**

@@ -1298,6 +1298,9 @@ final class GameEndOfTurnMysqlTest extends TestCase
         ]);
         self::assertTrue($rolled['success'], json_encode($rolled));
         self::assertSame(0, $this->battleRow($battle['data']['battleId'])['active_index']);
+        if ($heroAp !== 4) {
+            $this->mutate($hero, [['kind' => 'setResourceCurrent', 'resourceCode' => 'ap', 'current' => $heroAp]]);
+        }
 
         return [
             'gameId' => $gameId,
