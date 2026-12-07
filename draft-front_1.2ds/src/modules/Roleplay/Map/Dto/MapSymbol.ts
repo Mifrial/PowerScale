@@ -1,3 +1,4 @@
+import type { MapHandle } from '@/modules/Roleplay/Map/Dto/MapHandle';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapSymbolMirror } from '@/modules/Roleplay/Map/Enum/MapSymbolMirror';
 
@@ -11,6 +12,13 @@ export interface MapSymbolMeta {
   mirror?: MapSymbolMirror;
   /** Рисовать ли контактную тень. */
   shadow?: boolean;
+  /**
+   * Утоптанная земля вокруг штампа: площадка рисуется по контуру.
+   *
+   * Шаблон ассета задаёт значение новым штампам; действующий флаг живёт в
+   * штампе, как и контур.
+   */
+  trampled?: boolean;
   /** Группа кисти-набора; пусто — группа совпадает с `kind`. */
   brush?: string;
   /**
@@ -18,8 +26,20 @@ export interface MapSymbolMeta {
    * копирует его в новый штамп. Действующий контур всегда живёт в штампе.
    */
   footprint?: MapPoint[] | null;
+  /** Ручки Безье контура основания; пусто — прямые рёбра. */
+  footprintHandles?: MapHandle[] | null;
   /** Контур переднего плана по умолчанию; у остальных штампов пусто. */
   front?: MapPoint[] | null;
+  /** Ручки Безье переднего плана; пусто — прямые рёбра. */
+  frontHandles?: MapHandle[] | null;
+  /** Контур утоптанной земли по умолчанию; пусто — площадка берёт основание. */
+  trampledFootprint?: MapPoint[] | null;
+  /** Ручки Безье контура утоптанной земли. */
+  trampledHandles?: MapHandle[] | null;
+  /** Контур тени по умолчанию; пусто — тени нет. */
+  shadowFootprint?: MapPoint[] | null;
+  /** Ручки Безье контура тени. */
+  shadowHandles?: MapHandle[] | null;
   [key: string]: unknown;
 }
 
@@ -51,10 +71,43 @@ export interface MapSymbol {
    */
   footprint?: MapPoint[] | null;
   /**
+   * Ручки Безье контура основания, параллельные `footprint`. Нулевые ручки
+   * дают прежние прямые рёбра; кривая разворачивается в полигон при отрисовке
+   * и попадании, поэтому остальные потребители видят тот же контур.
+   */
+  footprintHandles?: MapHandle[] | null;
+  /**
    * Передний план горы в локальных координатах штампа: деревья с основанием
    * внутри рисуются поверх скалы. У остальных штампов пусто.
    */
   front?: MapPoint[] | null;
+  /** Ручки Безье переднего плана, параллельные `front`. */
+  frontHandles?: MapHandle[] | null;
+  /**
+   * Контур утоптанной земли в локальных координатах штампа.
+   *
+   * Площадка не обязана совпадать с силуэтом: у дороги её расширяют, у стены
+   * поджимают. Пусто — берётся `footprint`.
+   */
+  trampledFootprint?: MapPoint[] | null;
+  /** Ручки Безье контура утоптанной земли, параллельные `trampledFootprint`. */
+  trampledHandles?: MapHandle[] | null;
+  /**
+   * Контур тени в локальных координатах штампа.
+   *
+   * Тень стен и башен нарисована рукой: силуэт для неё не годится, потому что
+   * башни выше стен. Пусто — тени нет.
+   */
+  shadowFootprint?: MapPoint[] | null;
+  /** Ручки Безье контура тени, параллельные `shadowFootprint`. */
+  shadowHandles?: MapHandle[] | null;
+  /**
+   * Утоптанная земля: по контуру штампа рисуется площадка грунта.
+   *
+   * Флаг копируется из `assetMeta` при постановке и живёт в штампе: так его
+   * можно включить у одного города, не меняя остальные.
+   */
+  trampled?: boolean;
 }
 
 /**
@@ -64,3 +117,12 @@ export interface MapSymbol {
  * (деревья поверх горы). У остальных штампов используется только `base`.
  */
 export type MapSymbolZone = 'base' | 'front';
+
+/**
+ * Редактируемый контур штампа.
+ *
+ * Кроме основания и переднего плана горы у поселения есть площадка земли и
+ * нарисованная тень. Это разные контуры: силуэт отвечает за деревья и выбор,
+ * земля — за грунт, тень — за тень стен и башен.
+ */
+export type MapSymbolContourZone = MapSymbolZone | 'trampled' | 'shadow';

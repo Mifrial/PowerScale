@@ -21,7 +21,7 @@
 | Core | [Mail](Core/Mail.md) | `IMailContainer` | 2 | 0 | Core/Agent, Core/Kernel, Core/SmartTable | 2 |
 | Core | [SmartTable](Core/SmartTable.md) | `ISmartTableContainer` | 4 | 0 | Core/Cache, Core/Kernel | 22 |
 | Core | [User](Core/User.md) | `IUserContainer` | 20 | 13 | Core/File, Core/Image, Core/Kernel, Core/SmartTable | 10 |
-| Library | [Asset](Library/Asset.md) | `IAssetContainer` | 7 | 4 | Core/File, Core/Image, Core/Kernel, Core/SmartTable, Core/User | 2 |
+| Library | [Asset](Library/Asset.md) | `IAssetContainer` | 8 | 5 | Core/File, Core/Image, Core/Kernel, Core/SmartTable, Core/User | 2 |
 | Messages | [Chat](Messages/Chat.md) | `IChatContainer` | 11 | 7 | Core/Kernel, Core/SmartTable, Core/User | 9 |
 | Messages | [Notes](Messages/Notes.md) | `INotesContainer` | 10 | 8 | Core/Kernel, Core/SmartTable, Core/User | 6 |
 | Roleplay | [Bestiary](Roleplay/Bestiary.md) | `IBestiaryContainer` | 28 | 19 | Core/Kernel, Core/SmartTable, Core/User, Roleplay/Character, Roleplay/Game, Roleplay/RuleSpace | 0 |
@@ -29,7 +29,7 @@
 | Roleplay | [Game](Roleplay/Game.md) | `IGameContainer` | 126 | 111 | Core/Event, Core/File, Core/Kernel, Core/SmartTable, Core/User, Messages/Chat, Roleplay/Bestiary, Roleplay/Character, Roleplay/Map, Roleplay/Mechanic, Roleplay/Rule, Roleplay/RuleSpace, Roleplay/Scene | 66 |
 | Roleplay | [Keyword](Roleplay/Keyword.md) | `IKeywordContainer` | 7 | 5 | Core/Kernel, Core/SmartTable, Core/User | 3 |
 | Roleplay | [Lore](Roleplay/Lore.md) | `ILoreContainer` | 15 | 12 | Core/Kernel, Core/SmartTable, Core/User, Roleplay/Keyword | 0 |
-| Roleplay | [Map](Roleplay/Map.md) | `IMapContainer` | 15 | 10 | Core/File, Core/Kernel, Core/SmartTable, Core/User, Library/Asset | 5 |
+| Roleplay | [Map](Roleplay/Map.md) | `IMapContainer` | 15 | 10 | Core/File, Core/Kernel, Core/SmartTable, Core/User, Library/Asset | 6 |
 | Roleplay | [Mechanic](Roleplay/Mechanic.md) | `IMechanicContainer` | 8 | 4 | Core/Kernel, Core/SmartTable, Core/User | 8 |
 | Roleplay | [Rule](Roleplay/Rule.md) | `IRuleContainer` | 2 | 0 | Core/Kernel, Core/SmartTable, Roleplay/Keyword, Roleplay/Mechanic, Versioning/Space | 67 |
 | Roleplay | [RuleSpace](Roleplay/RuleSpace.md) | `IRuleSpaceContainer` | 13 | 11 | Core/Kernel, Core/SmartTable, Core/User, Roleplay/Rule | 8 |

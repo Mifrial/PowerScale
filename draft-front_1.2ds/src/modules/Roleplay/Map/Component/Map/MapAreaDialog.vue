@@ -4,6 +4,7 @@ import type { MapArea } from '@/modules/Roleplay/Map/Dto/MapArea';
 import type { MapAreaDecor, MapDecorSet } from '@/modules/Roleplay/Map/Dto/MapAreaDecor';
 import type { MapAreaEdit } from '@/modules/Roleplay/Map/Dto/MapAreaEdit';
 import type { MapSpriteAsset } from '@/modules/Roleplay/Map/Dto/MapSpriteAsset';
+import type { MapSeedingShadow } from '@/modules/Roleplay/Map/Enum/MapSeedingShadow';
 import type { MapAreaGroup } from '@/modules/Roleplay/Map/Dto/MapAreaGroup';
 import type { MapAreaLayer } from '@/modules/Roleplay/Map/Enum/MapAreaLayer';
 import type { MapLinkTarget } from '@/modules/Roleplay/Map/Dto/MapLinkTarget';
@@ -23,6 +24,7 @@ import {
   MAP_SEEDING_LIMITS,
   MAP_SEEDING_OPTIONS,
   MAP_SEEDING_PRESETS,
+  MAP_SEEDING_SHADOW_OPTIONS,
   isMapSeedingPreset,
   seedingShares,
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_SEEDING';
@@ -83,6 +85,8 @@ const form = reactive({
   seedingClump: MAP_SEEDING_DEFAULTS.clump,
   seedingJitter: MAP_SEEDING_DEFAULTS.jitter,
   seedingSeed: MAP_SEEDING_DEFAULTS.seed,
+  seedingShadow: MAP_SEEDING_DEFAULTS.shadow as MapSeedingShadow,
+  seedingAvoidLines: MAP_SEEDING_DEFAULTS.avoidLines,
   hasPlace: false,
   placeName: '',
   shortInfo: '',
@@ -226,6 +230,8 @@ function loadSeeding(decor: MapAreaDecor | undefined): void {
   form.seedingClump = seeding.clump;
   form.seedingJitter = seeding.jitter;
   form.seedingSeed = seeding.seed;
+  form.seedingShadow = seeding.shadow ?? MAP_SEEDING_DEFAULTS.shadow;
+  form.seedingAvoidLines = seeding.avoidLines ?? MAP_SEEDING_DEFAULTS.avoidLines;
   form.seedingPreset = null;
 }
 
@@ -236,6 +242,8 @@ function applySeedingDefaults(): void {
   form.seedingClump = MAP_SEEDING_DEFAULTS.clump;
   form.seedingJitter = MAP_SEEDING_DEFAULTS.jitter;
   form.seedingSeed = MAP_SEEDING_DEFAULTS.seed;
+  form.seedingShadow = MAP_SEEDING_DEFAULTS.shadow;
+  form.seedingAvoidLines = MAP_SEEDING_DEFAULTS.avoidLines;
 }
 
 function applySeedingPreset(code: string | null): void {
@@ -343,6 +351,8 @@ function submit(): void {
           MAP_SEEDING_LIMITS.seed.max,
           MAP_SEEDING_DEFAULTS.seed,
         ),
+        shadow: form.seedingShadow,
+        avoidLines: form.seedingAvoidLines,
       };
     }
   }
@@ -663,6 +673,31 @@ function remove(): void {
             density="comfortable"
             hide-details
           />
+          <v-select
+            v-model="form.seedingShadow"
+            :items="MAP_SEEDING_SHADOW_OPTIONS"
+            item-title="title"
+            item-value="value"
+            label="Тени деревьев"
+            variant="outlined"
+            density="comfortable"
+            class="mt-3"
+          />
+          <p class="text-caption text-medium-emphasis mt-1">
+            «У открытого края» — мягкая тень только на кромке массива; в чаще глубину дают заливка и кроны. «У всех
+            деревьев» добавляет контактную тень каждому стволу.
+          </p>
+          <v-switch
+            v-model="form.seedingAvoidLines"
+            label="Не сажать деревья на дороги и реки"
+            color="primary"
+            density="compact"
+            hide-details
+            class="mt-3"
+          />
+          <p class="text-caption text-medium-emphasis mt-1">
+            Низ ствола остаётся на траве; крона по-прежнему может нависать над водой и дорогой.
+          </p>
           <p class="text-caption text-medium-emphasis mt-2">
             Деревья производные: смена плотности, смеси или зерна сразу даёт новый лес, а в сохранении лежат только
             настройки. Отдельные деревья не выбираются — для одиночных есть штампы.

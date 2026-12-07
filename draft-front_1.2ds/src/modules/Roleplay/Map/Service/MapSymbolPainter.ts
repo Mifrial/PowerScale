@@ -1,4 +1,5 @@
 import type { MapGroundLine } from '@/modules/Roleplay/Map/Dto/MapGroundLine';
+import type { MapHandle } from '@/modules/Roleplay/Map/Dto/MapHandle';
 import type { MapMountainDepth } from '@/modules/Roleplay/Map/Dto/MapMountainDepth';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapSymbol, MapSymbolZone } from '@/modules/Roleplay/Map/Dto/MapSymbol';
@@ -14,6 +15,8 @@ import {
 import { getFileApi } from '@/modules/Core/File/init';
 import type { IMapSpriteAnchors } from '@/modules/Roleplay/Map/Service/MapSpriteAnchorService';
 import { MapSpriteAnchorService } from '@/modules/Roleplay/Map/Service/MapSpriteAnchorService';
+import { MapGeometryService } from '@/modules/Roleplay/Map/Service/MapGeometryService';
+import { MapSymbolShadowPainter } from '@/modules/Roleplay/Map/Service/MapSymbolShadowPainter';
 
 /** Что нужно рисованию от холста. */
 export interface MapSymbolPaintOptions {
@@ -21,6 +24,8 @@ export interface MapSymbolPaintOptions {
   onImageLoad: () => void;
   /** Штамп, который сейчас тянут: его рисует динамический слой. */
   skipId?: number | null;
+  /** Экранных пикселей на единицу мира: качество кэша тени. */
+  pixelScale?: number;
 }
 
 /** Размер спрайта в мире без поворота. */
@@ -130,23 +135,29 @@ export class MapSymbolPainter {
   /** Маски подсветки по адресу ассета; null — собрать не удалось. */
   private readonly highlights = new Map<string, MapSymbolHighlight | null>();
 
-  constructor(private readonly anchors: IMapSpriteAnchors = new MapSpriteAnchorService()) {}
+  private readonly geometry = new MapGeometryService();
+
+  constructor(
+    private readonly anchors: IMapSpriteAnchors = new MapSpriteAnchorService(),
+    private readonly shadows: MapSymbolShadowPainter = new MapSymbolShadowPainter(),
+  ) {}
 
   /** Рисует штампы от дальних к ближним по Y. */
   paint(context: CanvasRenderingContext2D, symbols: MapSymbol[], options: MapSymbolPaintOptions): void {
+    const pixelScale = options.pixelScale ?? 1;
     for (const symbol of this.ordered(symbols)) {
       if (options.skipId !== undefined && options.skipId !== null && symbol.id === options.skipId) continue;
       const image = this.imageOf(symbol.assetPublicId, options.onImageLoad);
       if (image === null) continue;
-      this.paintSymbol(context, symbol, image);
+      this.paintSymbol(context, symbol, image, pixelScale);
     }
   }
 
   /** Рисует один штамп: динамический слой при перетаскивании. */
-  paintOne(context: CanvasRenderingContext2D, symbol: MapSymbol, onImageLoad: () => void): void {
+  paintOne(context: CanvasRenderingContext2D, symbol: MapSymbol, onImageLoad: () => void, pixelScale = 1): void {
     const image = this.imageOf(symbol.assetPublicId, onImageLoad);
     if (image === null) return;
-    this.paintSymbol(context, symbol, image);
+    this.paintSymbol(context, symbol, image, pixelScale);
   }
 
   /**
@@ -299,8 +310,10 @@ export class MapSymbolPainter {
   /** Контур зоны штампа в мировых координатах. */
   private footprintWorld(symbol: MapSymbol, zone: MapSymbolZone = 'base'): MapPoint[] {
     const points = zone === 'front' ? symbol.front : symbol.footprint;
+    const handles = zone === 'front' ? symbol.frontHandles : symbol.footprintHandles;
+    const flat = this.geometry.flattenContour(points ?? [], handles ?? []);
 
-    return (points ?? []).map((point) => symbolLocalToWorld(symbol, point));
+    return flat.map((point) => symbolLocalToWorld(symbol, point));
   }
 
   /** Спрайт по адресу: общий кэш картинок для штампов и засева. */
@@ -355,8 +368,8 @@ export class MapSymbolPainter {
       symbol,
       anchorY: symbol.y,
       ground,
-      base: this.zoneWorld(symbol, symbol.footprint),
-      front: this.zoneWorld(symbol, symbol.front),
+      base: this.zoneWorld(symbol, symbol.footprint, symbol.footprintHandles),
+      front: this.zoneWorld(symbol, symbol.front, symbol.frontHandles),
     };
   }
 
@@ -368,10 +381,15 @@ export class MapSymbolPainter {
    *
    * @returns Мировые точки или null, если контура нет.
    */
-  private zoneWorld(symbol: MapSymbol, zone: MapPoint[] | null | undefined): MapPoint[] | null {
+  private zoneWorld(
+    symbol: MapSymbol,
+    zone: MapPoint[] | null | undefined,
+    handles: MapHandle[] | null | undefined,
+  ): MapPoint[] | null {
     if (zone === null || zone === undefined || zone.length < 3) return null;
+    const flat = this.geometry.flattenContour(zone, handles ?? []);
 
-    return zone.map((point) => symbolLocalToWorld(symbol, point));
+    return flat.map((point) => symbolLocalToWorld(symbol, point));
   }
 
   /**
@@ -553,14 +571,22 @@ export class MapSymbolPainter {
     return null;
   }
 
-  /** Один штамп: тень под основанием, затем спрайт с поворотом и зеркалом. */
-  private paintSymbol(context: CanvasRenderingContext2D, symbol: MapSymbol, image: HTMLImageElement): void {
+  /** Один штамп: нарисованная тень или эллипс, затем спрайт с поворотом и зеркалом. */
+  private paintSymbol(
+    context: CanvasRenderingContext2D,
+    symbol: MapSymbol,
+    image: HTMLImageElement,
+    pixelScale: number,
+  ): void {
     const box = this.boxOf(symbol, image);
     if (box.width <= 0 || box.height <= 0) return;
 
-    context.save();
-    context.translate(symbol.x, symbol.y);
-    if (mapSymbolHasShadow(symbol.assetMeta)) {
+    const shadow = this.shadows.contourOf(symbol);
+    if (shadow.length >= 3) {
+      this.shadows.paint(context, symbol, shadow, pixelScale);
+    } else if (mapSymbolHasShadow(symbol.assetMeta)) {
+      context.save();
+      context.translate(symbol.x, symbol.y);
       context.fillStyle = `rgba(40, 30, 20, ${MAP_SYMBOL_SHADOW.alpha})`;
       context.beginPath();
       context.ellipse(
@@ -573,8 +599,11 @@ export class MapSymbolPainter {
         Math.PI * 2,
       );
       context.fill();
+      context.restore();
     }
 
+    context.save();
+    context.translate(symbol.x, symbol.y);
     this.applyRotation(context, symbol, box.mirror);
     context.drawImage(image, -box.width / 2, -box.height + box.bottomInset, box.width, box.height);
     context.restore();

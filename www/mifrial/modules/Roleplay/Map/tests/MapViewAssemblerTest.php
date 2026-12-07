@@ -49,10 +49,30 @@ final class MapViewAssemblerTest extends TestCase
         self::assertSame('mountain', $symbol['assetMeta']['kind']);
         self::assertSame(120, $symbol['assetMeta']['size']);
         self::assertArrayNotHasKey('footprint', $symbol['assetMeta']);
+        self::assertArrayNotHasKey('footprintHandles', $symbol['assetMeta']);
         self::assertArrayNotHasKey('front', $symbol['assetMeta']);
+        self::assertArrayNotHasKey('frontHandles', $symbol['assetMeta']);
+        self::assertArrayNotHasKey('trampledFootprint', $symbol['assetMeta']);
+        self::assertArrayNotHasKey('trampledHandles', $symbol['assetMeta']);
+        self::assertArrayNotHasKey('shadowFootprint', $symbol['assetMeta']);
+        self::assertArrayNotHasKey('shadowHandles', $symbol['assetMeta']);
         // Действующий контур приходит из самого штампа.
         self::assertSame([[-10.0, 5.0], [10.0, 5.0], [0.0, 20.0]], $symbol['footprint']);
+        self::assertSame(
+            [
+                ['in' => [-1.5, 0.0], 'out' => [1.5, 0.0]],
+                ['in' => [0.0, 0.0], 'out' => [0.0, 0.0]],
+                ['in' => [0.0, -2.5], 'out' => [0.0, 2.5]],
+            ],
+            $symbol['footprintHandles'],
+        );
         self::assertSame([[-20.0, 10.0], [20.0, 10.0], [0.0, 30.0]], $symbol['front']);
+        self::assertCount(3, $symbol['frontHandles']);
+        self::assertSame([[-12.0, 4.0], [12.0, 4.0], [0.0, 24.0]], $symbol['trampledFootprint']);
+        self::assertCount(3, $symbol['trampledHandles']);
+        self::assertSame([[-14.0, 0.0], [14.0, 0.0], [2.0, 26.0]], $symbol['shadowFootprint']);
+        self::assertCount(3, $symbol['shadowHandles']);
+        self::assertTrue($symbol['trampled']);
     }
 
     /**
@@ -204,7 +224,22 @@ final class MapViewAssemblerTest extends TestCase
             'mirror' => 'none',
             'sort_order' => 0,
             'footprint' => [[-10, 5], [10, 5], [0, 20]],
+            'footprint_handles' => [
+                ['in' => [-1.5, 0], 'out' => [1.5, 0]],
+                ['in' => [0, 0], 'out' => [0, 0]],
+                ['in' => [0, -2.5], 'out' => [0, 2.5]],
+            ],
             'front' => [[-20, 10], [20, 10], [0, 30]],
+            'front_handles' => [],
+            'trampled_footprint' => [[-12, 4], [12, 4], [0, 24]],
+            'trampled_handles' => [],
+            'shadow_footprint' => [[-14, 0], [14, 0], [2, 26]],
+            'shadow_handles' => [
+                ['in' => [0, 0], 'out' => [0, 0]],
+                ['in' => [0, 0], 'out' => [0, 0]],
+                ['in' => [0, 0], 'out' => [0, 0]],
+            ],
+            'trampled' => true,
             'node_id' => null,
         ]);
     }
@@ -335,7 +370,13 @@ final class MapViewAssemblerTest extends TestCase
                             'kind' => 'mountain',
                             'size' => 120,
                             'footprint' => [[-10, 5], [10, 5], [0, 20]],
+                            'footprintHandles' => [['in' => [0, 0], 'out' => [0, 0]]],
                             'front' => [[-20, 10], [20, 10], [0, 30]],
+                            'frontHandles' => [],
+                            'trampledFootprint' => [[-12, 4], [12, 4], [0, 24]],
+                            'trampledHandles' => [],
+                            'shadowFootprint' => [[-14, 0], [14, 0], [2, 26]],
+                            'shadowHandles' => [],
                         ],
                         'isShared' => true,
                         'ownerId' => null,

@@ -1,3 +1,5 @@
+import type { MapSeedingShadow } from '@/modules/Roleplay/Map/Enum/MapSeedingShadow';
+
 /** Набор символов декора области. */
 export type MapDecorSet = 'grass' | 'tree' | 'pine' | 'field' | 'meadow' | 'mixed' | 'thicket' | 'felling' | 'burnt';
 
@@ -32,6 +34,10 @@ export interface MapAreaSeeding {
   jitter: number;
   /** Зерно раскладки; 0 — id области. */
   seed: number;
+  /** Тени деревьев; нет — как у края открытого массива. */
+  shadow?: MapSeedingShadow;
+  /** Не сажать деревья на дороги и реки; нет — как раньше, только по ядру. */
+  avoidLines?: boolean;
 }
 
 /** Визуальный декор области; пусто — без декора. */

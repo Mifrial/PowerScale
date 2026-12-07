@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { MapSymbol, MapSymbolZone } from '@/modules/Roleplay/Map/Dto/MapSymbol';
+import type { MapSymbol, MapSymbolContourZone } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import { MAP_SYMBOL_MIRROR_OPTIONS } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
 import SlidePanel from '@/modules/Core/UI/Component/SlidePanel.vue';
 
@@ -20,8 +20,8 @@ const props = defineProps<{
   height: number;
   /** Идёт рисование контура. */
   footprintEditing: boolean;
-  /** Какая зона редактируется: основание или передний план. */
-  footprintZone: MapSymbolZone;
+  /** Какая зона редактируется: основание, передний план, земля или тень. */
+  footprintZone: MapSymbolContourZone;
   /** Можно ли записать контур в шаблон ассета. */
   canSaveTemplate: boolean;
   /** Идёт запись шаблона. */
@@ -44,8 +44,8 @@ const frontContour = computed(() => (props.symbol.front ?? []).length > 0);
 
 /** Строки контуров горы: основание и передний план. */
 const mountainZones = computed(() => [
-  { value: 'base' as MapSymbolZone, label: 'Основание', has: baseContour.value },
-  { value: 'front' as MapSymbolZone, label: 'Передний план', has: frontContour.value },
+  { value: 'base' as MapSymbolContourZone, label: 'Основание', has: baseContour.value },
+  { value: 'front' as MapSymbolContourZone, label: 'Передний план', has: frontContour.value },
 ]);
 
 const contourTitle = computed(() => (baseContour.value ? 'Перерисовать контур' : 'Нарисовать контур'));
@@ -57,7 +57,7 @@ const saveTemplateTitle = computed(() =>
 
 const contourHint = computed(() => {
   const base =
-    'Тяните вершины, клик по ребру добавляет точку, двойной клик по вершине удаляет. Enter — готово, Esc — отмена';
+    'Клик по карте ставит или вставляет вершину в ближайшее ребро, перетаскивание двигает. Delete удаляет вершину, Alt освобождает вторую ручку. Enter или двойной клик — готово, Esc — отмена';
   if (props.footprintZone === 'front') return `Зона, где деревья рисуются поверх горы. ${base}`;
   if (isMountain.value) return `Зона у подножия, где деревья не растут. ${base}`;
 
@@ -69,11 +69,16 @@ const emit = defineEmits<{
   'update-selected': [fields: Partial<Pick<MapSymbol, 'scale' | 'rotation' | 'mirror'>>];
   remove: [];
   deselect: [];
-  'begin-footprint': [zone: MapSymbolZone];
+  'begin-footprint': [zone: MapSymbolContourZone];
+  'fit-footprint': [zone: MapSymbolContourZone];
   'finish-footprint': [];
   'cancel-footprint': [];
-  'clear-footprint': [zone: MapSymbolZone];
-  'save-template': [zone: MapSymbolZone];
+  'clear-footprint': [zone: MapSymbolContourZone];
+  'save-template': [zone: MapSymbolContourZone];
+  'smooth-footprint': [];
+  'corner-footprint': [];
+  'reset-footprint': [];
+  'remove-footprint-point': [];
 }>();
 
 function onHeight(value: string | number): void {
@@ -158,6 +163,42 @@ function setMirror(value: unknown): void {
             Готово
           </v-btn>
           <v-btn size="small" variant="text" prepend-icon="mdi-close" @click="emit('cancel-footprint')">Отмена</v-btn>
+          <v-btn
+            size="small"
+            variant="tonal"
+            prepend-icon="mdi-auto-fix"
+            title="Сгладить: ручки по соседним вершинам"
+            @click="emit('smooth-footprint')"
+          >
+            Сгладить
+          </v-btn>
+          <v-btn
+            size="small"
+            variant="tonal"
+            prepend-icon="mdi-vector-corner"
+            title="Прямые рёбра многоугольника"
+            @click="emit('corner-footprint')"
+          >
+            Углы
+          </v-btn>
+          <v-btn
+            size="small"
+            variant="text"
+            prepend-icon="mdi-vector-polygon"
+            title="Начать с пустого места: вершины ставятся кликами"
+            @click="emit('reset-footprint')"
+          >
+            С нуля
+          </v-btn>
+          <v-btn
+            size="small"
+            variant="text"
+            prepend-icon="mdi-delete-outline"
+            title="Удалить выбранную вершину (Delete)"
+            @click="emit('remove-footprint-point')"
+          >
+            Удалить точку
+          </v-btn>
           <span class="text-caption text-medium-emphasis">{{ contourHint }}</span>
         </template>
         <template v-else>
@@ -202,6 +243,15 @@ function setMirror(value: unknown): void {
               @click="emit('begin-footprint', 'base')"
             >
               {{ contourTitle }}
+            </v-btn>
+            <v-btn
+              v-if="!isMountain"
+              size="small"
+              variant="text"
+              prepend-icon="mdi-auto-fix"
+              @click="emit('fit-footprint', 'base')"
+            >
+              По силуэту
             </v-btn>
             <v-btn
               v-if="baseContour"

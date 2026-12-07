@@ -25,7 +25,17 @@ final class MapDecorValues
     /**
      * Ключи засева области.
      */
-    private const SEEDING_KEYS = ['sprites', 'density', 'scaleMin', 'scaleMax', 'clump', 'jitter', 'seed'];
+    private const SEEDING_KEYS = [
+        'sprites',
+        'density',
+        'scaleMin',
+        'scaleMax',
+        'clump',
+        'jitter',
+        'seed',
+        'shadow',
+        'avoidLines',
+    ];
 
     /**
      * Визуальный декор ленты.
@@ -154,6 +164,16 @@ final class MapDecorValues
             throw new MapInvalidException('Map area seeding scale is invalid');
         }
 
+        $shadow = $value['shadow'] ?? 'edge';
+        if (!is_string($shadow) || !in_array($shadow, MapDecor::SEEDING_SHADOWS, true)) {
+            throw new MapInvalidException('Map area seeding shadow is invalid');
+        }
+
+        $avoidLines = $value['avoidLines'] ?? true;
+        if (!is_bool($avoidLines)) {
+            throw new MapInvalidException('Map area seeding avoidLines is invalid');
+        }
+
         return [
             'sprites' => $list,
             'density' => self::decorInt($value['density'] ?? 115, 1, MapDecor::SEEDING_DENSITY_MAX),
@@ -162,6 +182,8 @@ final class MapDecorValues
             'clump' => self::decorInt($value['clump'] ?? 65, 0, 100),
             'jitter' => self::decorInt($value['jitter'] ?? 90, 0, 100),
             'seed' => self::decorInt($value['seed'] ?? 0, 0, MapDecor::SEED_MAX),
+            'shadow' => $shadow,
+            'avoidLines' => $avoidLines,
         ];
     }
 

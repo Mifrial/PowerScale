@@ -179,6 +179,28 @@ final class MapSymbolImport
         if (is_string($brush) && $brush !== '') {
             $meta['brush'] = $brush;
         }
+        // Утоптанная земля включается только у выбранного спрайта: это вид
+        // площадки, а не свойство всех поселений.
+        if (($asset['trampled'] ?? false) === true) {
+            $meta['trampled'] = true;
+        }
+        // Контуры и ручки Безье — шаблон ассета: новые штампы наследуют их.
+        $contourKeys = [
+            'footprint',
+            'footprintHandles',
+            'front',
+            'frontHandles',
+            'trampledFootprint',
+            'trampledHandles',
+            'shadowFootprint',
+            'shadowHandles',
+        ];
+        foreach ($contourKeys as $key) {
+            $contour = $asset[$key] ?? null;
+            if (is_array($contour) && $contour !== []) {
+                $meta[$key] = $contour;
+            }
+        }
 
         return $meta;
     }

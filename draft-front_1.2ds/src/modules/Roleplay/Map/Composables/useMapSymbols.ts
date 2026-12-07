@@ -6,8 +6,9 @@ import { useUserStore } from '@/modules/Core/User/init';
 import type { MapDraftApi } from '@/modules/Roleplay/Map/Composables/useMapDraft';
 import type { MapArea } from '@/modules/Roleplay/Map/Dto/MapArea';
 import type { MapDetail } from '@/modules/Roleplay/Map/Dto/MapDetail';
+import type { MapHandle } from '@/modules/Roleplay/Map/Dto/MapHandle';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
-import type { MapSymbol, MapSymbolMeta, MapSymbolZone } from '@/modules/Roleplay/Map/Dto/MapSymbol';
+import type { MapSymbol, MapSymbolContourZone, MapSymbolMeta } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapSymbolMirror } from '@/modules/Roleplay/Map/Enum/MapSymbolMirror';
 import {
   MAP_SYMBOL_BRUSH,
@@ -29,10 +30,25 @@ import {
   mapSymbolPainter,
 } from '@/modules/Roleplay/Map/init';
 import { symbolLocalToWorld, symbolWorldToLocal } from '@/modules/Roleplay/Map/Service/MapSymbolPainter';
+import { symbolDefaults, zeroHandle } from '@/modules/Roleplay/Map/Service/MapSymbolTemplate';
+import { MapSymbolContourFitter } from '@/modules/Roleplay/Map/Service/MapSymbolContourFitter';
+import { MAP_SYMBOL_CONTOUR } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL_CONTOUR';
+import { MapSpriteAnchorService } from '@/modules/Roleplay/Map/Service/MapSpriteAnchorService';
+import { getFileApi } from '@/modules/Core/File/init';
 import { stampPointsAlong } from '@/modules/Roleplay/Map/Utils/symbolStamp';
 import { pickBrushVariant } from '@/modules/Roleplay/Map/Utils/pickBrushVariant';
 import { clampInt } from '@/modules/Roleplay/Map/Utils/clampInt';
 import { getAssetApi } from '@/modules/Library/Asset/init';
+
+/** Ручки вершины контура в мире. */
+export interface MapFootprintHandle {
+  /** Вершина, от которой отложены ручки. */
+  point: MapPoint;
+  /** Конец входящей ручки; совпадает с вершиной, если ручки нет. */
+  in: MapPoint;
+  /** Конец исходящей ручки. */
+  out: MapPoint;
+}
 
 /** Запрос рассыпки по области. */
 export interface MapScatterRequest {
@@ -89,10 +105,13 @@ export function useMapSymbols(params: MapSymbolsOptions) {
   const footprintEditing = ref(false);
   /** Идёт запись контура в шаблон ассета. */
   const templateSaving = ref(false);
-  /** Какая зона редактируется: основание или передний план. */
-  const footprintZone = ref<MapSymbolZone>('base');
+  /** Какая зона редактируется: основание, передний план, земля или тень. */
+  const footprintZone = ref<MapSymbolContourZone>('base');
   const footprintSymbolId = ref<number | null>(null);
   const footprintDraft = ref<MapPoint[] | null>(null);
+  const footprintHandlesDraft = ref<MapHandle[] | null>(null);
+  const contourFitter = new MapSymbolContourFitter();
+  const anchorService = new MapSpriteAnchorService();
 
   let drag: { id: number; start: MapPoint; x: number; y: number } | null = null;
   const dragId = ref<number | null>(null);
@@ -126,39 +145,41 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     const symbol = selected.value;
     const points = footprintDraft.value;
     if (!footprintEditing.value || symbol === null || points === null) return [];
+    const flat = mapGeometryService.flattenContour(points, footprintHandlesDraft.value ?? []);
+
+    return flat.map((point) => symbolLocalToWorld(symbol, point));
+  });
+
+  /** Вершины черновика в мире: ручки контура рисуются отдельно от кривой. */
+  const footprintAnchors = computed<MapPoint[]>(() => {
+    const symbol = selected.value;
+    const points = footprintDraft.value;
+    if (!footprintEditing.value || symbol === null || points === null) return [];
 
     return points.map((point) => symbolLocalToWorld(symbol, point));
+  });
+
+  /** Ручки черновика в мире: начало и конец смещения от вершины. */
+  const footprintHandlesWorld = computed<MapFootprintHandle[]>(() => {
+    const symbol = selected.value;
+    const points = footprintDraft.value;
+    if (!footprintEditing.value || symbol === null || points === null) return [];
+    const handles = footprintHandlesDraft.value ?? [];
+
+    return points.map((point, index) => {
+      const handle = handles[index] ?? zeroHandle();
+
+      return {
+        point: symbolLocalToWorld(symbol, point),
+        in: symbolLocalToWorld(symbol, [point[0] + handle.in[0], point[1] + handle.in[1]]),
+        out: symbolLocalToWorld(symbol, [point[0] + handle.out[0], point[1] + handle.out[1]]),
+      };
+    });
   });
 
   /** Высота спрайта при масштабе 100 %. */
   function sizeOf(item: AssetItem | null): number {
     return mapSymbolSizeOf((item?.meta ?? {}) as MapSymbolMeta);
-  }
-
-  /** Контур из меты ассета: только массив из трёх и более конечных пар. */
-  function metaContour(value: unknown): MapPoint[] | null {
-    if (!Array.isArray(value) || value.length < 3) return null;
-    const points: MapPoint[] = [];
-    for (const entry of value as unknown[]) {
-      if (!Array.isArray(entry) || entry.length < 2) return null;
-      const [rawX, rawY] = entry as unknown[];
-      const x = Number(rawX);
-      const y = Number(rawY);
-      if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
-      points.push([x, y]);
-    }
-
-    return points;
-  }
-
-  /** Контуры-шаблоны ассета: новый штамп наследует их при постановке. */
-  function symbolDefaults(meta: MapSymbolMeta | null | undefined): Pick<MapSymbol, 'footprint' | 'front'> {
-    const source = meta ?? {};
-
-    return {
-      footprint: metaContour(source.footprint),
-      front: metaContour(source.front),
-    };
   }
 
   /** Можно ли менять шаблон ассета: личный — свой, общий — только bypass. */
@@ -488,14 +509,83 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     });
   }
 
+  /** Фактический контур зоны: без подстановок и производных форм. */
+  function zoneContour(
+    symbol: MapSymbol,
+    zone: MapSymbolContourZone,
+  ): { points: MapPoint[] | null; handles: MapHandle[] | null } {
+    switch (zone) {
+      case 'front':
+        return { points: symbol.front ?? null, handles: symbol.frontHandles ?? null };
+      case 'trampled':
+        return { points: symbol.trampledFootprint ?? null, handles: symbol.trampledHandles ?? null };
+      case 'shadow':
+        return { points: symbol.shadowFootprint ?? null, handles: symbol.shadowHandles ?? null };
+      default:
+        return { points: symbol.footprint ?? null, handles: symbol.footprintHandles ?? null };
+    }
+  }
+
+  /**
+   * Стартовый контур для правки.
+   *
+   * Земля и тень не нарисованы — начинаем с контура основания: тянуть готовую
+   * кривую проще, чем расставлять вершины с нуля.
+   */
+  function zoneSeed(
+    symbol: MapSymbol,
+    zone: MapSymbolContourZone,
+  ): { points: MapPoint[]; handles: MapHandle[] | null } {
+    const own = zoneContour(symbol, zone);
+    if (own.points !== null && own.points.length >= 3) return { points: own.points, handles: own.handles };
+    if (zone === 'trampled' || zone === 'shadow') {
+      const base = zoneContour(symbol, 'base');
+      if (base.points !== null && base.points.length >= 3) return { points: base.points, handles: base.handles };
+    }
+
+    return { points: [], handles: null };
+  }
+
+  /** Поля штампа для зоны: вершины и ручки соответствующего контура. */
+  function zoneFields(
+    zone: MapSymbolContourZone,
+    points: MapPoint[] | null,
+    handles: MapHandle[] | null,
+  ): Partial<
+    Pick<
+      MapSymbol,
+      | 'footprint'
+      | 'footprintHandles'
+      | 'front'
+      | 'frontHandles'
+      | 'trampledFootprint'
+      | 'trampledHandles'
+      | 'shadowFootprint'
+      | 'shadowHandles'
+    >
+  > {
+    switch (zone) {
+      case 'front':
+        return { front: points, frontHandles: handles };
+      case 'trampled':
+        return { trampledFootprint: points, trampledHandles: handles };
+      case 'shadow':
+        return { shadowFootprint: points, shadowHandles: handles };
+      default:
+        return { footprint: points, footprintHandles: handles };
+    }
+  }
+
   /** Начинает редактирование контура: существующий контур загружается в черновик. */
-  function beginFootprint(zone: MapSymbolZone = 'base'): void {
+  function beginFootprint(zone: MapSymbolContourZone = 'base'): void {
     const symbol = selected.value;
     if (symbol === null) return;
-    const source = zone === 'front' ? symbol.front : symbol.footprint;
+    const seed = zoneSeed(symbol, zone);
+    const points = seed.points.map((point) => [point[0], point[1]] as MapPoint);
     footprintSymbolId.value = symbol.id;
     footprintZone.value = zone;
-    footprintDraft.value = (source ?? []).map((point) => [point[0], point[1]] as MapPoint);
+    footprintDraft.value = points;
+    footprintHandlesDraft.value = normalizeHandles(seed.handles, points.length);
     footprintEditing.value = true;
     params.draft.revision.value += 1;
   }
@@ -504,7 +594,15 @@ export function useMapSymbols(params: MapSymbolsOptions) {
   function addFootprintPoint(point: MapPoint): void {
     const symbol = selected.value;
     if (!footprintEditing.value || symbol === null || symbol.id !== footprintSymbolId.value) return;
-    footprintDraft.value = [...(footprintDraft.value ?? []), footprintLocal(symbol, point)];
+    const local = footprintLocal(symbol, point);
+    const draft = footprintDraft.value ?? [];
+    // Двойной клик завершает рисование, но сначала даёт два одинаковых клика:
+    // второй точку не добавляет, иначе в контуре остаётся дубль.
+    const previous = draft[draft.length - 1];
+    if (previous !== undefined && Math.hypot(previous[0] - local[0], previous[1] - local[1]) < 1) return;
+    const points = [...draft, local];
+    footprintDraft.value = points;
+    footprintHandlesDraft.value = normalizeHandles(footprintHandlesDraft.value, points.length);
     params.draft.revision.value += 1;
   }
 
@@ -520,6 +618,32 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     params.draft.revision.value += 1;
   }
 
+  /**
+   * Двигает ручку вершины.
+   *
+   * По умолчанию вторая ручка зеркальна: кривая остаётся гладкой. Alt
+   * освобождает её — так на контуре появляется излом.
+   */
+  function setFootprintHandle(index: number, side: 'in' | 'out', point: MapPoint, mirror = true): void {
+    const symbol = selected.value;
+    const points = footprintDraft.value;
+    if (!footprintEditing.value || symbol === null || symbol.id !== footprintSymbolId.value || points === null) return;
+    if (index < 0 || index >= points.length) return;
+    const anchor = points[index];
+    const local = footprintLocal(symbol, point);
+    const offset: MapPoint = [roundTenth(local[0] - anchor[0]), roundTenth(local[1] - anchor[1])];
+    const handles = normalizeHandles(footprintHandlesDraft.value, points.length);
+    handles[index] = { ...handles[index], [side]: offset };
+    if (mirror) {
+      handles[index] = {
+        ...handles[index],
+        [side === 'in' ? 'out' : 'in']: [-offset[0], -offset[1]],
+      };
+    }
+    footprintHandlesDraft.value = handles;
+    params.draft.revision.value += 1;
+  }
+
   /** Вставляет вершину в ребро после точки `index`. */
   function insertFootprintPoint(index: number, point: MapPoint): void {
     const symbol = selected.value;
@@ -528,7 +652,10 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     if (index < 0 || index >= points.length) return;
     const next = [...points];
     next.splice(index + 1, 0, footprintLocal(symbol, point));
+    const handles = normalizeHandles(footprintHandlesDraft.value, points.length);
+    handles.splice(index + 1, 0, zeroHandle());
     footprintDraft.value = next;
+    footprintHandlesDraft.value = handles;
     params.draft.revision.value += 1;
   }
 
@@ -538,6 +665,54 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     if (!footprintEditing.value || points === null || points.length <= 3) return;
     if (index < 0 || index >= points.length) return;
     footprintDraft.value = points.filter((_, position) => position !== index);
+    footprintHandlesDraft.value = normalizeHandles(footprintHandlesDraft.value, points.length).filter(
+      (_, position) => position !== index,
+    );
+    params.draft.revision.value += 1;
+  }
+
+  /**
+   * Сглаживает черновик: ручки считаются по соседним вершинам.
+   *
+   * Замкнутый контур не имеет концов, поэтому гладкими становятся все вершины.
+   * Это действие по запросу: по умолчанию точки ставятся углами.
+   */
+  function smoothFootprint(): void {
+    const points = footprintDraft.value;
+    if (!footprintEditing.value || points === null || points.length < 3) return;
+    footprintHandlesDraft.value = points.map((point, index) => {
+      const previous = points[(index - 1 + points.length) % points.length];
+      const next = points[(index + 1) % points.length];
+      const tangentX = next[0] - previous[0];
+      const tangentY = next[1] - previous[1];
+      const length = Math.hypot(tangentX, tangentY);
+      if (length === 0) return zeroHandle();
+      const before = Math.hypot(point[0] - previous[0], point[1] - previous[1]) / 3;
+      const after = Math.hypot(next[0] - point[0], next[1] - point[1]) / 3;
+      const unitX = tangentX / length;
+      const unitY = tangentY / length;
+
+      return {
+        in: [roundTenth(-unitX * before), roundTenth(-unitY * before)],
+        out: [roundTenth(unitX * after), roundTenth(unitY * after)],
+      };
+    });
+    params.draft.revision.value += 1;
+  }
+
+  /** Убирает изгибы: контур становится многоугольником с прямыми рёбрами. */
+  function cornerFootprint(): void {
+    const points = footprintDraft.value;
+    if (!footprintEditing.value || points === null) return;
+    footprintHandlesDraft.value = points.map(() => zeroHandle());
+    params.draft.revision.value += 1;
+  }
+
+  /** Начинает черновик с пустого места: вершины ставятся кликами по карте. */
+  function resetFootprintDraft(): void {
+    if (!footprintEditing.value) return;
+    footprintDraft.value = [];
+    footprintHandlesDraft.value = [];
     params.draft.revision.value += 1;
   }
 
@@ -546,7 +721,8 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     const symbol = selected.value;
     const points = footprintDraft.value;
     if (symbol !== null && points !== null && points.length >= 3) {
-      params.draft.updateSymbol(symbol.id, footprintZone.value === 'front' ? { front: points } : { footprint: points });
+      const handles = normalizeHandles(footprintHandlesDraft.value, points.length);
+      params.draft.updateSymbol(symbol.id, zoneFields(footprintZone.value, points, handles));
     }
     resetFootprintEditing();
   }
@@ -562,36 +738,78 @@ export function useMapSymbols(params: MapSymbolsOptions) {
   function resetFootprintEditing(): void {
     footprintEditing.value = false;
     footprintDraft.value = null;
+    footprintHandlesDraft.value = null;
     footprintSymbolId.value = null;
     footprintZone.value = 'base';
   }
 
   /** Убирает контур у выбранного штампа. */
-  function clearFootprint(zone: MapSymbolZone = 'base'): void {
+  function clearFootprint(zone: MapSymbolContourZone = 'base'): void {
     if (selected.value === null) return;
-    updateSelected(zone === 'front' ? { front: null } : { footprint: null });
+    updateSelected(zoneFields(zone, null, null));
   }
 
   /**
-   * Копирует контур выбранного штампа в шаблон его ассета.
+   * Строит гладкий контур по силуэту спрайта.
    *
-   * Шаблон — данные потребителя в `asset_item.meta`: новые штампы этого
-   * спрайта получат контур сразу при постановке. Это запись библиотеки, а не
-   * карты, поэтому в историю карты она не попадает.
-   *
-   * @param zone Какой контур запоминаем.
-   *
-   * @returns true, если шаблон сохранён.
+   * Автоконтур по альфе повторяет внешнюю кромку подробно, а для земли нужен
+   * спокойный овал из десятка вершин: его видно и можно править руками.
    */
-  async function saveContourToAsset(zone: MapSymbolZone = 'base'): Promise<boolean> {
+  async function fitFootprint(zone: MapSymbolContourZone = 'base'): Promise<boolean> {
     const symbol = selected.value;
-    if (symbol === null) return false;
-    const contour = zone === 'front' ? symbol.front : symbol.footprint;
-    if (contour === null || contour === undefined || contour.length < 3) {
-      error.value = 'Контур ещё не нарисован';
+    if (symbol === null || symbol.assetPublicId === null) {
+      error.value = 'У штампа нет картинки';
 
       return false;
     }
+    try {
+      const image = await loadSprite(getFileApi().getViewUrl(symbol.assetPublicId));
+      const anchor = anchorService.of(symbol.assetPublicId, image);
+      if (anchor.alpha === undefined) throw new Error('Силуэт спрайта недоступен');
+      const fitted = contourFitter.fit(anchor.alpha, anchor.width, anchor.height, {
+        size: mapSymbolSizeOf(symbol.assetMeta),
+        bottomInset: anchor.bottomInset,
+        margin: zone === 'trampled' ? MAP_SYMBOL_CONTOUR.trampledMargin : MAP_SYMBOL_CONTOUR.margin,
+      });
+      if (fitted === null) throw new Error('Не удалось построить контур по силуэту');
+
+      if (footprintEditing.value && symbol.id === footprintSymbolId.value) {
+        footprintDraft.value = fitted.path;
+        footprintHandlesDraft.value = fitted.handles;
+        params.draft.revision.value += 1;
+      } else {
+        updateSelected(zoneFields(zone, fitted.path, fitted.handles));
+      }
+      error.value = null;
+
+      return true;
+    } catch (caught) {
+      error.value = caught instanceof Error ? caught.message : 'Не удалось построить контур по силуэту';
+
+      return false;
+    }
+  }
+
+  /** Поля шаблона для зоны: только нарисованный контур и его ручки. */
+  function templateFields(zone: MapSymbolContourZone, symbol: MapSymbol): Record<string, unknown> {
+    const source = zoneContour(symbol, zone);
+    if (source.points === null || source.points.length < 3) return {};
+    switch (zone) {
+      case 'front':
+        return { front: source.points, frontHandles: source.handles ?? [] };
+      case 'trampled':
+        return { trampledFootprint: source.points, trampledHandles: source.handles ?? [] };
+      case 'shadow':
+        return { shadowFootprint: source.points, shadowHandles: source.handles ?? [] };
+      default:
+        return { footprint: source.points, footprintHandles: source.handles ?? [] };
+    }
+  }
+
+  /** Записывает мету ассета; права и ошибки — общие для всех шаблонов. */
+  async function writeTemplate(patch: Record<string, unknown>): Promise<boolean> {
+    const symbol = selected.value;
+    if (symbol === null) return false;
     const item = items.value.find((candidate) => candidate.id === symbol.assetId);
     if (item === undefined) {
       error.value = 'Ассет штампа не найден в палитре';
@@ -606,10 +824,7 @@ export function useMapSymbols(params: MapSymbolsOptions) {
 
     templateSaving.value = true;
     try {
-      const meta = {
-        ...(item.meta ?? {}),
-        ...(zone === 'front' ? { front: contour } : { footprint: contour }),
-      };
+      const meta = { ...(item.meta ?? {}), ...patch };
       const updated = await getAssetApi().update(item.id, item.name, meta);
       items.value = items.value.map((candidate) => (candidate.id === updated.id ? updated : candidate));
       if (asset.value?.id === updated.id) asset.value = updated;
@@ -625,16 +840,105 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     }
   }
 
+  /**
+   * Копирует контур зоны выбранного штампа в шаблон его ассета.
+   *
+   * Шаблон — данные потребителя в `asset_item.meta`: новые штампы этого
+   * спрайта получат контур сразу при постановке. Это запись библиотеки, а не
+   * карты, поэтому в историю карты она не попадает.
+   *
+   * @param zone Какой контур запоминаем.
+   *
+   * @returns true, если шаблон сохранён.
+   */
+  async function saveContourToAsset(zone: MapSymbolContourZone = 'base'): Promise<boolean> {
+    const symbol = selected.value;
+    if (symbol === null) return false;
+    const fields = templateFields(zone, symbol);
+    // У земли и основания без контура всё равно есть что запомнить: флаг.
+    if (Object.keys(fields).length === 0 && (zone === 'front' || zone === 'shadow')) {
+      error.value = 'Контур ещё не нарисован';
+
+      return false;
+    }
+    if (zone === 'base' || zone === 'trampled') fields.trampled = symbol.trampled === true;
+
+    return writeTemplate(fields);
+  }
+
+  /** Запоминает весь вид поселения: силуэт, землю, тень и флаг земли. */
+  async function saveSymbolTemplate(): Promise<boolean> {
+    const symbol = selected.value;
+    if (symbol === null) return false;
+
+    return writeTemplate({
+      ...templateFields('base', symbol),
+      ...templateFields('trampled', symbol),
+      ...templateFields('shadow', symbol),
+      trampled: symbol.trampled === true,
+    });
+  }
+
+  /** Ручки по числу вершин: недостающие — нулевые. */
+  function normalizeHandles(handles: MapHandle[] | null | undefined, count: number): MapHandle[] {
+    const source = handles ?? [];
+
+    return Array.from({ length: count }, (_, index) => {
+      const handle = source[index];
+      if (!handle) return zeroHandle();
+
+      return {
+        in: [roundTenth(handle.in[0]), roundTenth(handle.in[1])],
+        out: [roundTenth(handle.out[0]), roundTenth(handle.out[1])],
+      };
+    });
+  }
+
+  /** Округление координаты до 0.1 px: сервер хранит контур с той же точностью. */
+  function roundTenth(value: number): number {
+    const rounded = Math.round(value * 10) / 10;
+
+    return rounded === 0 ? 0 : rounded;
+  }
+
   /** Мировая точка → локальная точка контура с округлением до 0.1 px. */
   function footprintLocal(symbol: MapSymbol, point: MapPoint): MapPoint {
     const local = symbolWorldToLocal(symbol, point);
 
-    return [Math.round(local[0] * 10) / 10, Math.round(local[1] * 10) / 10];
+    return [roundTenth(local[0]), roundTenth(local[1])];
+  }
+
+  /** Загружает картинку спрайта для замера силуэта. */
+  function loadSprite(url: string): Promise<HTMLImageElement> {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error('Не удалось загрузить спрайт'));
+      image.src = url;
+    });
   }
 
   /** Меняет параметры выбранного штампа. */
   function updateSelected(
-    fields: Partial<Pick<MapSymbol, 'scale' | 'rotation' | 'mirror' | 'x' | 'y' | 'footprint' | 'front'>>,
+    fields: Partial<
+      Pick<
+        MapSymbol,
+        | 'scale'
+        | 'rotation'
+        | 'mirror'
+        | 'x'
+        | 'y'
+        | 'footprint'
+        | 'footprintHandles'
+        | 'front'
+        | 'frontHandles'
+        | 'trampledFootprint'
+        | 'trampledHandles'
+        | 'shadowFootprint'
+        | 'shadowHandles'
+        | 'trampled'
+      >
+    >,
   ): void {
     const id = selectedId.value;
     if (id === null) return;
@@ -793,6 +1097,8 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     footprintEditing,
     footprintZone,
     footprintPreview,
+    footprintAnchors,
+    footprintHandlesWorld,
     selectedHeight,
     templateSaving,
     canSaveTemplate,
@@ -815,12 +1121,18 @@ export function useMapSymbols(params: MapSymbolsOptions) {
     beginFootprint,
     addFootprintPoint,
     setFootprintPoint,
+    setFootprintHandle,
     insertFootprintPoint,
     removeFootprintPoint,
+    smoothFootprint,
+    cornerFootprint,
+    resetFootprintDraft,
     finishFootprint,
     cancelFootprint,
     clearFootprint,
+    fitFootprint,
     saveContourToAsset,
+    saveSymbolTemplate,
     scatterArea,
   };
 }

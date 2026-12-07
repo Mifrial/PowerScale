@@ -336,7 +336,24 @@ export function useMapDraft() {
     nodeId: number,
     edit: MapNodeEdit,
     symbolFields: Partial<
-      Pick<MapSymbol, 'assetId' | 'assetPublicId' | 'assetMeta' | 'scale' | 'rotation' | 'mirror' | 'footprint'>
+      Pick<
+        MapSymbol,
+        | 'assetId'
+        | 'assetPublicId'
+        | 'assetMeta'
+        | 'scale'
+        | 'rotation'
+        | 'mirror'
+        | 'footprint'
+        | 'footprintHandles'
+        | 'front'
+        | 'frontHandles'
+        | 'trampledFootprint'
+        | 'trampledHandles'
+        | 'shadowFootprint'
+        | 'shadowHandles'
+        | 'trampled'
+      >
     >,
   ): void {
     beginHistory();
@@ -739,7 +756,14 @@ export function useMapDraft() {
         | 'mirror'
         | 'sortOrder'
         | 'footprint'
+        | 'footprintHandles'
         | 'front'
+        | 'frontHandles'
+        | 'trampledFootprint'
+        | 'trampledHandles'
+        | 'shadowFootprint'
+        | 'shadowHandles'
+        | 'trampled'
         | 'assetId'
         | 'assetPublicId'
         | 'assetMeta'
@@ -1245,7 +1269,14 @@ function symbolForSave(symbol: MapSymbol): MapSymbol {
     mirror: symbol.mirror,
     sortOrder: symbol.sortOrder,
     footprint: symbol.footprint ?? null,
+    footprintHandles: symbol.footprintHandles ?? null,
     front: symbol.front ?? null,
+    frontHandles: symbol.frontHandles ?? null,
+    trampledFootprint: symbol.trampledFootprint ?? null,
+    trampledHandles: symbol.trampledHandles ?? null,
+    shadowFootprint: symbol.shadowFootprint ?? null,
+    shadowHandles: symbol.shadowHandles ?? null,
+    trampled: symbol.trampled === true,
     nodeId: symbol.nodeId ?? null,
   };
 }
@@ -1578,6 +1609,8 @@ function normalizeAreaDecor(decor: MapAreaDecor | null | undefined): MapAreaDeco
           MAP_SEEDING_LIMITS.seed.max,
           MAP_SEEDING_DEFAULTS.seed,
         ),
+        shadow: seeding.shadow === 'all' || seeding.shadow === 'none' ? seeding.shadow : MAP_SEEDING_DEFAULTS.shadow,
+        avoidLines: typeof seeding.avoidLines === 'boolean' ? seeding.avoidLines : MAP_SEEDING_DEFAULTS.avoidLines,
       };
     }
   }

@@ -84,6 +84,7 @@ const assetApi: IAssetApi = {
     }),
   create: () => Promise.reject(new Error('unused')),
   update: () => Promise.reject(new Error('unused')),
+  replaceFile: () => Promise.reject(new Error('unused')),
   archive: () => Promise.reject(new Error('unused')),
 };
 
@@ -109,6 +110,7 @@ const mountainApi: IAssetApi = {
     }),
   create: () => Promise.reject(new Error('unused')),
   update: () => Promise.reject(new Error('unused')),
+  replaceFile: () => Promise.reject(new Error('unused')),
   archive: () => Promise.reject(new Error('unused')),
 };
 
@@ -129,6 +131,7 @@ function templateApi(
 
       return Promise.resolve({ ...item, name, meta: meta ?? item.meta });
     },
+    replaceFile: () => Promise.reject(new Error('unused')),
     archive: () => Promise.reject(new Error('unused')),
   };
 }
@@ -341,6 +344,122 @@ describe('useMapSymbols', () => {
     expect(draft.draft.value?.symbols[0].footprint).toBeNull();
   });
 
+  it('ведёт землю и тень отдельными контурами и стартует их с силуэта', () => {
+    const { draft, symbols } = setup();
+    symbols.pick(asset());
+    symbols.onPointerDown([50, 60]);
+    symbols.onPointerUp();
+    symbols.select(draft.draft.value?.symbols[0].id ?? null);
+
+    symbols.beginFootprint();
+    symbols.addFootprintPoint([30, 80]);
+    symbols.addFootprintPoint([70, 80]);
+    symbols.addFootprintPoint([50, 120]);
+    symbols.finishFootprint();
+    const silhouette = draft.draft.value?.symbols[0].footprint;
+
+    symbols.beginFootprint('trampled');
+    expect(symbols.footprintPreview.value).toHaveLength(3);
+    symbols.setFootprintPoint(0, [20, 70]);
+    symbols.finishFootprint();
+
+    expect(draft.draft.value?.symbols[0].trampledFootprint).toEqual([
+      [-30, 10],
+      [20, 20],
+      [0, 60],
+    ]);
+    expect(draft.draft.value?.symbols[0].footprint).toEqual(silhouette);
+
+    symbols.beginFootprint('shadow');
+    symbols.finishFootprint();
+
+    expect(draft.draft.value?.symbols[0].shadowFootprint).toEqual(silhouette);
+  });
+
+  it('тянет вершину, хотя черновик развёрнут в кривую', () => {
+    const { draft, symbols } = setup();
+    symbols.pick(asset());
+    symbols.onPointerDown([100, 100]);
+    symbols.onPointerUp();
+    symbols.select(draft.draft.value?.symbols[0].id ?? null);
+
+    symbols.beginFootprint();
+    symbols.addFootprintPoint([80, 120]);
+    symbols.addFootprintPoint([120, 120]);
+    symbols.addFootprintPoint([100, 160]);
+    // Ручка разворачивает черновик в десятки точек: индекс вершины и индекс
+    // точки кривой больше не совпадают.
+    symbols.setFootprintHandle(1, 'out', [130, 130]);
+    expect(symbols.footprintPreview.value.length).toBeGreaterThan(symbols.footprintAnchors.value.length);
+
+    symbols.setFootprintPoint(0, [70, 110]);
+
+    expect(symbols.footprintAnchors.value[0]).toEqual([70, 110]);
+    expect(symbols.footprintAnchors.value[1]).toEqual([120, 120]);
+  });
+
+  it('сглаживает черновик по запросу и разгибает его обратно в углы', () => {
+    const { draft, symbols } = setup();
+    symbols.pick(asset());
+    symbols.onPointerDown([100, 100]);
+    symbols.onPointerUp();
+    symbols.select(draft.draft.value?.symbols[0].id ?? null);
+
+    symbols.beginFootprint();
+    symbols.addFootprintPoint([80, 100]);
+    symbols.addFootprintPoint([100, 80]);
+    symbols.addFootprintPoint([120, 100]);
+    symbols.addFootprintPoint([100, 120]);
+
+    // По умолчанию клики дают многоугольник: ручек нет.
+    const isCorner = (handle: { point: number[]; in: number[]; out: number[] }): boolean =>
+      handle.in[0] === handle.point[0] &&
+      handle.in[1] === handle.point[1] &&
+      handle.out[0] === handle.point[0] &&
+      handle.out[1] === handle.point[1];
+    expect(symbols.footprintHandlesWorld.value.every(isCorner)).toBe(true);
+
+    symbols.smoothFootprint();
+    const smooth = symbols.footprintHandlesWorld.value;
+    expect(smooth.some((handle) => !isCorner(handle))).toBe(true);
+    expect(symbols.footprintPreview.value.length).toBeGreaterThan(symbols.footprintAnchors.value.length);
+
+    symbols.cornerFootprint();
+    expect(symbols.footprintHandlesWorld.value.every(isCorner)).toBe(true);
+
+    symbols.finishFootprint();
+    const handles = draft.draft.value?.symbols[0].footprintHandles ?? [];
+    expect(handles).toHaveLength(4);
+    expect(handles.every((handle) => handle.in[0] === 0 && handle.in[1] === 0)).toBe(true);
+  });
+
+  it('начинает контур с нуля и не добавляет дубль на двойном клике', () => {
+    const { draft, symbols } = setup();
+    symbols.pick(asset());
+    symbols.onPointerDown([100, 100]);
+    symbols.onPointerUp();
+    symbols.select(draft.draft.value?.symbols[0].id ?? null);
+
+    symbols.beginFootprint();
+    symbols.addFootprintPoint([80, 100]);
+    symbols.addFootprintPoint([80, 100]);
+    expect(symbols.footprintAnchors.value).toHaveLength(1);
+
+    symbols.resetFootprintDraft();
+    expect(symbols.footprintAnchors.value).toHaveLength(0);
+
+    symbols.addFootprintPoint([80, 100]);
+    symbols.addFootprintPoint([120, 100]);
+    symbols.addFootprintPoint([100, 120]);
+    symbols.finishFootprint();
+
+    expect(draft.draft.value?.symbols[0].footprint).toEqual([
+      [-20, 0],
+      [20, 0],
+      [0, 20],
+    ]);
+  });
+
   it('новый штамп наследует контуры-шаблоны ассета', async () => {
     const footprint: MapPoint[] = [
       [-20, 20],
@@ -352,13 +471,31 @@ describe('useMapSymbols', () => {
       [30, 10],
       [0, 50],
     ];
+    const trampled: MapPoint[] = [
+      [-40, 15],
+      [40, 15],
+      [0, 60],
+    ];
+    const shadow: MapPoint[] = [
+      [-35, 20],
+      [35, 20],
+      [10, 70],
+    ];
     const item = asset({
       id: 41,
       name: 'Гора с шаблоном',
       filePublicId: 'pub-mountain',
       isShared: false,
       ownerId: 1,
-      meta: { code: 'mountain.peak-01', kind: 'mountain', size: 120, footprint, front },
+      meta: {
+        code: 'mountain.peak-01',
+        kind: 'mountain',
+        size: 120,
+        footprint,
+        front,
+        trampledFootprint: trampled,
+        shadowFootprint: shadow,
+      },
     });
     registerAssetApi(templateApi(item));
     const { draft, symbols } = setup();
@@ -370,6 +507,37 @@ describe('useMapSymbols', () => {
 
     expect(draft.draft.value?.symbols[0].footprint).toEqual(footprint);
     expect(draft.draft.value?.symbols[0].front).toEqual(front);
+    expect(draft.draft.value?.symbols[0].trampledFootprint).toEqual(trampled);
+    expect(draft.draft.value?.symbols[0].shadowFootprint).toEqual(shadow);
+    expect(draft.draft.value?.symbols[0].footprintHandles).toEqual([
+      { in: [0, 0], out: [0, 0] },
+      { in: [0, 0], out: [0, 0] },
+      { in: [0, 0], out: [0, 0] },
+    ]);
+  });
+
+  it('двигает ручки контура и сохраняет их вместе с вершинами', () => {
+    const { draft, symbols } = setup();
+    symbols.pick(asset());
+    symbols.onPointerDown([100, 100]);
+    symbols.onPointerUp();
+    symbols.select(draft.draft.value?.symbols[0].id ?? null);
+
+    symbols.beginFootprint();
+    symbols.addFootprintPoint([80, 120]);
+    symbols.addFootprintPoint([120, 120]);
+    symbols.addFootprintPoint([100, 160]);
+    symbols.setFootprintHandle(0, 'out', [80, 100]);
+    symbols.finishFootprint();
+
+    const symbol = draft.draft.value?.symbols[0];
+    expect(symbol?.footprint).toEqual([
+      [-20, 20],
+      [20, 20],
+      [0, 60],
+    ]);
+    expect(symbol?.footprintHandles?.[0]).toEqual({ in: [0, 20], out: [0, -20] });
+    expect(symbol?.footprintHandles?.[1]).toEqual({ in: [0, 0], out: [0, 0] });
   });
 
   it('битые контуры-шаблоны не попадают в штамп', async () => {
@@ -464,6 +632,59 @@ describe('useMapSymbols', () => {
         [-30, 10],
         [30, 10],
         [0, 50],
+      ],
+    });
+  });
+
+  it('сохраняет силуэт, землю и тень одним шаблоном', async () => {
+    const calls: { id: number; name: string; meta?: Record<string, unknown> }[] = [];
+    const item = asset({
+      id: 45,
+      name: 'Город',
+      filePublicId: 'pub-city',
+      isShared: false,
+      ownerId: 1,
+      meta: { code: 'city.test-01', kind: 'tree', size: 180 },
+    });
+    registerAssetApi(templateApi(item, (id, name, meta) => calls.push({ id, name, meta })));
+    const { draft, symbols } = setup();
+    await symbols.load();
+    symbols.pick(symbols.items.value[0]);
+    symbols.onPointerDown([100, 100]);
+    symbols.onPointerUp();
+    symbols.select(draft.draft.value?.symbols[0].id ?? null);
+    symbols.updateSelected({ trampled: true });
+
+    symbols.beginFootprint();
+    symbols.addFootprintPoint([80, 120]);
+    symbols.addFootprintPoint([120, 120]);
+    symbols.addFootprintPoint([100, 160]);
+    symbols.finishFootprint();
+    symbols.beginFootprint('trampled');
+    symbols.setFootprintPoint(0, [70, 110]);
+    symbols.finishFootprint();
+    symbols.beginFootprint('shadow');
+    symbols.finishFootprint();
+
+    expect(await symbols.saveSymbolTemplate()).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].meta).toMatchObject({
+      kind: 'tree',
+      trampled: true,
+      footprint: [
+        [-20, 20],
+        [20, 20],
+        [0, 60],
+      ],
+      trampledFootprint: [
+        [-30, 10],
+        [20, 20],
+        [0, 60],
+      ],
+      shadowFootprint: [
+        [-20, 20],
+        [20, 20],
+        [0, 60],
       ],
     });
   });

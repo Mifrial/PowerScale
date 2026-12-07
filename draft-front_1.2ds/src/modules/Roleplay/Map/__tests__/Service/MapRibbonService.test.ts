@@ -165,6 +165,26 @@ describe('MapRibbonService', () => {
     expect(coreWidth).toBeGreaterThan(0);
   });
 
+  it('расширяет полосу наружу на заданный отступ', () => {
+    const layout = service.layout(line({ id: 12 }), 8);
+    const count = layout.flat.points.length;
+    const plain = service.ribbonBand(layout.flat, -1, 1, layout.organic);
+    const expanded = service.ribbonBand(layout.flat, -1, 1, layout.organic, 5);
+    const center = layout.flat.points[0];
+
+    const plainLeft = Math.hypot(plain[0][0] - center[0], plain[0][1] - center[1]);
+    const expandedLeft = Math.hypot(expanded[0][0] - center[0], expanded[0][1] - center[1]);
+    const plainRight = Math.hypot(plain[plain.length - 1][0] - center[0], plain[plain.length - 1][1] - center[1]);
+    const expandedRight = Math.hypot(
+      expanded[expanded.length - 1][0] - center[0],
+      expanded[expanded.length - 1][1] - center[1],
+    );
+
+    expect(expanded).toHaveLength(count * 2);
+    expect(expandedLeft - plainLeft).toBeCloseTo(5, 9);
+    expect(expandedRight - plainRight).toBeCloseTo(5, 9);
+  });
+
   it('darkens a colour without changing its format', () => {
     expect(service.shade('#3f6f8f', 0.12)).toBe('#37627e');
     expect(service.shade('#3f6f8f', 0)).toBe('#3f6f8f');

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Map\Tests;
 
+use Mifrial\Roleplay\Map\Dto\MapDecorValues;
 use Mifrial\Roleplay\Map\Exception\MapInvalidException;
 use Mifrial\Roleplay\Map\Service\MapSaveDecorFields;
 use Mifrial\Roleplay\Map\Service\MapSaveFields;
@@ -48,6 +49,8 @@ final class MapAreaSeedingTest extends TestCase
                         'clump' => 75,
                         'jitter' => 90,
                         'seed' => 3,
+                        'shadow' => 'all',
+                        'avoidLines' => false,
                     ],
                 ],
             ],
@@ -61,7 +64,74 @@ final class MapAreaSeedingTest extends TestCase
         self::assertSame(115, $decor['seeding']['scaleMax']);
         self::assertSame(75, $decor['seeding']['clump']);
         self::assertSame(3, $decor['seeding']['seed']);
+        self::assertSame('all', $decor['seeding']['shadow']);
+        self::assertFalse($decor['seeding']['avoidLines']);
         self::assertCount(2, $decor['seeding']['sprites']);
+    }
+
+    /**
+     * Новые поля получают безопасные умолчания для старых сохранений.
+     *
+     * @return void
+     */
+    public function testDefaultsSeedingShadowAndLineAvoidance(): void
+    {
+        $decor = $this->fields->areaDecorValue(
+            [
+                'decor' => [
+                    'seeding' => [
+                        'sprites' => [['code' => 'tree.broadleaf-01', 'share' => 100]],
+                    ],
+                ],
+            ],
+            'decor',
+            'areas[0].decor',
+        );
+
+        self::assertSame('edge', $decor['seeding']['shadow']);
+        self::assertTrue($decor['seeding']['avoidLines']);
+    }
+
+    /**
+     * Чтение сохранённого декора тоже знает новые поля засева.
+     *
+     * @return void
+     */
+    public function testReadsShadowAndLineAvoidance(): void
+    {
+        $decor = MapDecorValues::areaDecor([
+            'seeding' => [
+                'sprites' => [['code' => 'tree.broadleaf-01', 'share' => 100]],
+                'shadow' => 'none',
+                'avoidLines' => false,
+            ],
+        ]);
+
+        self::assertSame('none', $decor['seeding']['shadow']);
+        self::assertFalse($decor['seeding']['avoidLines']);
+    }
+
+    /**
+     * Неизвестный режим теней отклоняется.
+     *
+     * @return void
+     */
+    public function testRejectsUnknownShadowMode(): void
+    {
+        $this->expectException(MapInvalidException::class);
+
+        $this->fields->areaDecorValue(
+            [
+                'decor' => [
+                    'seeding' => [
+                        'sprites' => [['code' => 'tree.broadleaf-01', 'share' => 100]],
+                        'shadow' => 'soft',
+                    ],
+                ],
+            ],
+            'decor',
+            'areas[0].decor',
+        );
     }
 
     /**

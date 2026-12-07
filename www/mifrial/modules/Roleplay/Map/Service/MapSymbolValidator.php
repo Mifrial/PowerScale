@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Map\Service;
 
 use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Library\Asset\Interface\Service\IAssetLookup;
+use Mifrial\Roleplay\Map\Dto\MapGeometryValues;
 use Mifrial\Roleplay\Map\Exception\MapInvalidException;
 use Mifrial\Roleplay\Map\Value\MapAssetCollections;
 use Mifrial\Roleplay\Map\Value\MapSymbol;
@@ -84,6 +85,10 @@ final class MapSymbolValidator
     private function symbolRow(array $row, int $index, array $nodeIds): array
     {
         $path = 'symbols[' . $index . ']';
+        $footprint = $this->polygon($row, 'footprint', $path);
+        $front = $this->polygon($row, 'front', $path);
+        $trampledFootprint = $this->polygon($row, 'trampledFootprint', $path);
+        $shadowFootprint = $this->polygon($row, 'shadowFootprint', $path);
 
         return [
             'id' => $this->fields->optionalIdentifier($row, 'id', $path . '.id') ?? 0,
@@ -100,8 +105,29 @@ final class MapSymbolValidator
             'sortOrder' => array_key_exists('sortOrder', $row)
                 ? $this->fields->intValue($row, 'sortOrder', $path . '.sortOrder', 0)
                 : 0,
-            'footprint' => $this->polygon($row, 'footprint', $path),
-            'front' => $this->polygon($row, 'front', $path),
+            'footprint' => $footprint,
+            'footprintHandles' => MapGeometryValues::symbolHandles(
+                $row['footprintHandles'] ?? null,
+                count($footprint ?? []),
+            ),
+            'front' => $front,
+            'frontHandles' => MapGeometryValues::symbolHandles(
+                $row['frontHandles'] ?? null,
+                count($front ?? []),
+            ),
+            'trampledFootprint' => $trampledFootprint,
+            'trampledHandles' => MapGeometryValues::symbolHandles(
+                $row['trampledHandles'] ?? null,
+                count($trampledFootprint ?? []),
+            ),
+            'shadowFootprint' => $shadowFootprint,
+            'shadowHandles' => MapGeometryValues::symbolHandles(
+                $row['shadowHandles'] ?? null,
+                count($shadowFootprint ?? []),
+            ),
+            'trampled' => array_key_exists('trampled', $row)
+                ? $this->fields->boolValue($row, 'trampled', $path . '.trampled')
+                : false,
             'nodeId' => $this->nodeId($row, $path, $nodeIds),
         ];
     }

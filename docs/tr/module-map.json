@@ -1238,6 +1238,7 @@
                 "Mifrial\\Library\\Asset\\Action\\FindAssetPageAction",
                 "Mifrial\\Library\\Asset\\Action\\CreateAssetAction",
                 "Mifrial\\Library\\Asset\\Action\\UpdateAssetAction",
+                "Mifrial\\Library\\Asset\\Action\\ReplaceAssetFileAction",
                 "Mifrial\\Library\\Asset\\Action\\ArchiveAssetAction"
             ],
             "routes": [
@@ -1254,6 +1255,11 @@
                 {
                     "action": "asset.update",
                     "handler": "Mifrial\\Library\\Asset\\Action\\UpdateAssetAction",
+                    "csrf": true
+                },
+                {
+                    "action": "asset.replaceFile",
+                    "handler": "Mifrial\\Library\\Asset\\Action\\ReplaceAssetFileAction",
                     "csrf": true
                 },
                 {
@@ -3709,7 +3715,15 @@
                     "title": "Карты: связанные карты и окрестности Аустана",
                     "kind": "plan",
                     "state": "В РАБОТЕ",
-                    "date": "2026-12-06",
+                    "date": "2026-12-07",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/map-plan-05.md",
+                    "title": "Карты: утоптанная земля у поселений",
+                    "kind": "plan",
+                    "state": "В РАБОТЕ",
+                    "date": "2026-12-07",
                     "hasStatus": true
                 },
                 {

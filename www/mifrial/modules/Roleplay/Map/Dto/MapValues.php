@@ -101,6 +101,22 @@ final class MapValues
     }
 
     /**
+     * Необязательный bool.
+     *
+     * @param array<string, mixed> $fields Строка.
+     * @param string $key Поле.
+     * @param bool $default Значение без поля.
+     *
+     * @return bool Флаг.
+     */
+    public static function optionalBool(array $fields, string $key, bool $default = false): bool
+    {
+        $value = $fields[$key] ?? null;
+
+        return is_bool($value) ? $value : $default;
+    }
+
+    /**
      * Обязательная дата.
      *
      * @param array<string, mixed> $fields Строка.

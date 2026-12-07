@@ -315,8 +315,11 @@ export class MapRibbonService {
    * с берега на изгибах. Раньше здесь стояла касательная сэмпла, а стороны
    * шума ширины были перепутаны: светлая кромка выходила за берег и вдоль
    * реки «плавала» вторая граница.
+   *
+   * `clearance` расширяет полосу наружу на мировые пиксели: по ней строится
+   * зона, где ствол дерева не должен стоять на дороге или в воде.
    */
-  ribbonBand(flat: RibbonFlat, fromRatio: number, toRatio: number, organic?: RibbonOrganic): MapPoint[] {
+  ribbonBand(flat: RibbonFlat, fromRatio: number, toRatio: number, organic?: RibbonOrganic, clearance = 0): MapPoint[] {
     if (flat.points.length < 2) return [];
 
     const first: MapPoint[] = [];
@@ -326,14 +329,10 @@ export class MapRibbonService {
       const halfWidth = Math.max(1, flat.widths[index] ?? 1) / 2;
       const fromScale = organic ? this.sideScale(organic, index, fromRatio) : 1;
       const toScale = organic ? this.sideScale(organic, index, toRatio) : 1;
-      first.push([
-        point[0] + offset[0] * fromRatio * halfWidth * fromScale,
-        point[1] + offset[1] * fromRatio * halfWidth * fromScale,
-      ]);
-      second.push([
-        point[0] + offset[0] * toRatio * halfWidth * toScale,
-        point[1] + offset[1] * toRatio * halfWidth * toScale,
-      ]);
+      const fromDistance = fromRatio * halfWidth * fromScale + Math.sign(fromRatio) * clearance;
+      const toDistance = toRatio * halfWidth * toScale + Math.sign(toRatio) * clearance;
+      first.push([point[0] + offset[0] * fromDistance, point[1] + offset[1] * fromDistance]);
+      second.push([point[0] + offset[0] * toDistance, point[1] + offset[1] * toDistance]);
     });
 
     return [...first, ...second.reverse()];

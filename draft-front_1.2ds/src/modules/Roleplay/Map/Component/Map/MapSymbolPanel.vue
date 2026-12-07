@@ -407,6 +407,7 @@ function setSpacing(value: number | number[]): void {
       :collection-code="MAP_SYMBOL_COLLECTION.code"
       :collection-title="MAP_SYMBOL_COLLECTION.title"
       @select="onLibrarySelect"
+      @replace="emit('reload')"
     />
   </div>
 </template>

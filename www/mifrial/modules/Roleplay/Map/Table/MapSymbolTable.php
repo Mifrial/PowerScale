@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Map\Table;
 
 use Mifrial\Core\SmartTable\Dto\FieldSettings;
+use Mifrial\Core\SmartTable\Field\BoolField;
 use Mifrial\Core\SmartTable\Field\IdField;
 use Mifrial\Core\SmartTable\Field\IntField;
 use Mifrial\Core\SmartTable\Field\JsonField;
@@ -97,9 +98,29 @@ final class MapSymbolTable extends SmartTableDefinition
             // Хранится отдельно от областей: принадлежит штампу и масштабируется
             // вместе с ним. В просмотре не рисуется.
             new JsonField('footprint', FieldSettings::fromOptions([])),
+            // Ручки Безье по вершинам контура: кривая разворачивается в полигон
+            // при отрисовке. Пусто — рёбра прямые, как у старых контуров.
+            new JsonField('footprint_handles', FieldSettings::fromOptions([])),
             // Передний план горы в тех же локальных координатах: деревья внутри
             // рисуются поверх скалы. У остальных штампов пусто.
             new JsonField('front', FieldSettings::fromOptions([])),
+            // Ручки Безье переднего плана.
+            new JsonField('front_handles', FieldSettings::fromOptions([])),
+            // Контур утоптанной земли: площадка грунта не обязана совпадать с
+            // силуэтом. Пусто — площадка берёт контур основания.
+            new JsonField('trampled_footprint', FieldSettings::fromOptions([])),
+            // Ручки Безье контура утоптанной земли.
+            new JsonField('trampled_handles', FieldSettings::fromOptions([])),
+            // Контур тени: нарисованная от руки тень стен и башен. Тень есть
+            // только у штампа с контуром.
+            new JsonField('shadow_footprint', FieldSettings::fromOptions([])),
+            // Ручки Безье контура тени.
+            new JsonField('shadow_handles', FieldSettings::fromOptions([])),
+            // Утоптанная земля вокруг штампа: площадка грунта по контуру.
+            new BoolField('trampled', FieldSettings::fromOptions([
+                'required' => true,
+                'default' => false,
+            ])),
         ];
     }
 

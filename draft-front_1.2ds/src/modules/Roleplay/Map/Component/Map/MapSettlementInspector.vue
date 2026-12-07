@@ -5,7 +5,7 @@ import type { MapLinkTarget } from '@/modules/Roleplay/Map/Dto/MapLinkTarget';
 import type { MapNode } from '@/modules/Roleplay/Map/Dto/MapNode';
 import type { MapSettlementEdit } from '@/modules/Roleplay/Map/Dto/MapSettlementEdit';
 import type { MapSummary } from '@/modules/Roleplay/Map/Dto/MapSummary';
-import type { MapSymbol, MapSymbolMeta } from '@/modules/Roleplay/Map/Dto/MapSymbol';
+import type { MapSymbol, MapSymbolContourZone, MapSymbolMeta } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapSymbolMirror } from '@/modules/Roleplay/Map/Enum/MapSymbolMirror';
 import { MAP_SYMBOL_MIRROR_OPTIONS } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
 import { mapSettlementService } from '@/modules/Roleplay/Map/init';
@@ -18,6 +18,10 @@ const props = defineProps<{
   assets: AssetItem[];
   mapOptions: MapSummary[];
   footprintEditing: boolean;
+  /** Можно ли записать вид в шаблон ассета. */
+  canSaveTemplate: boolean;
+  /** Идёт запись шаблона. */
+  templateSaving: boolean;
   submitting: boolean;
 }>();
 
@@ -25,10 +29,17 @@ const emit = defineEmits<{
   update: [edit: MapSettlementEdit];
   remove: [];
   deselect: [];
-  beginFootprint: [];
+  'update-selected': [fields: Partial<Pick<MapSymbol, 'trampled'>>];
+  beginFootprint: [zone: MapSymbolContourZone];
+  fitFootprint: [zone: MapSymbolContourZone];
   finishFootprint: [];
   cancelFootprint: [];
-  clearFootprint: [];
+  clearFootprint: [zone: MapSymbolContourZone];
+  saveTemplate: [];
+  'smooth-footprint': [];
+  'corner-footprint': [];
+  'reset-footprint': [];
+  'remove-footprint-point': [];
 }>();
 
 const open = defineModel<boolean>('open', { default: false });
@@ -48,6 +59,23 @@ const form = reactive({
 const selectedAsset = computed<AssetItem | null>(() => props.assets.find((asset) => asset.id === form.assetId) ?? null);
 const canSubmit = computed(() => form.name.trim() !== '' && selectedAsset.value !== null);
 const hasFootprint = computed(() => (props.symbol.footprint ?? []).length >= 3);
+
+/** Контуры поселения: силуэт, площадка земли и нарисованная тень. */
+const contourZones = computed((): { value: MapSymbolContourZone; label: string; has: boolean; clear: string }[] => [
+  { value: 'base', label: 'Силуэт', has: hasFootprint.value, clear: 'Убрать' },
+  {
+    value: 'trampled',
+    label: 'Утоптанная земля',
+    has: (props.symbol.trampledFootprint ?? []).length >= 3,
+    clear: 'Сбросить',
+  },
+  {
+    value: 'shadow',
+    label: 'Тень',
+    has: (props.symbol.shadowFootprint ?? []).length >= 3,
+    clear: 'Убрать',
+  },
+]);
 
 const linkOptions = computed<MapLinkTarget[]>(() => {
   const options = props.mapOptions.map((candidate) => ({
@@ -184,6 +212,70 @@ function submit(): void {
         </v-col>
       </v-row>
 
+      <div class="settlement-inspector__trampled">
+        <v-switch
+          :model-value="props.symbol.trampled === true"
+          color="primary"
+          density="compact"
+          hide-details
+          label="Утоптанная земля"
+          @update:model-value="(value) => emit('update-selected', { trampled: value === true })"
+        />
+        <v-btn
+          size="small"
+          variant="text"
+          prepend-icon="mdi-content-save-outline"
+          :disabled="!props.canSaveTemplate || props.templateSaving"
+          :title="
+            props.canSaveTemplate
+              ? 'Запомнить силуэт, землю и тень в шаблон ассета'
+              : 'Общий ассет: нужны права администратора'
+          "
+          @click="emit('saveTemplate')"
+        >
+          В шаблон ассета
+        </v-btn>
+      </div>
+
+      <div class="settlement-inspector__contours">
+        <div v-for="zone in contourZones" :key="zone.value" class="settlement-inspector__contour">
+          <span class="text-caption">{{ zone.label }}</span>
+          <v-btn
+            size="small"
+            variant="tonal"
+            prepend-icon="mdi-vector-polygon"
+            :disabled="props.footprintEditing"
+            @click="emit('beginFootprint', zone.value)"
+          >
+            {{ zone.has ? 'Редактировать' : 'Нарисовать' }}
+          </v-btn>
+          <v-btn
+            size="small"
+            variant="text"
+            prepend-icon="mdi-auto-fix"
+            :disabled="props.footprintEditing"
+            @click="emit('fitFootprint', zone.value)"
+          >
+            По силуэту
+          </v-btn>
+          <v-btn
+            v-if="zone.has"
+            size="small"
+            color="error"
+            variant="text"
+            prepend-icon="mdi-delete-outline"
+            :disabled="props.footprintEditing"
+            @click="emit('clearFootprint', zone.value)"
+          >
+            {{ zone.clear }}
+          </v-btn>
+        </div>
+      </div>
+      <div class="text-caption text-medium-emphasis">
+        Контуры едут вместе со штампом. Силуэт запрещает деревья и ловит клик по городу; земля и тень — только рисунок.
+        «Сбросить» у земли возвращает ей контур силуэта.
+      </div>
+
       <v-textarea
         v-model="form.shortInfo"
         label="Короткая информация"
@@ -227,21 +319,46 @@ function submit(): void {
             Готово
           </v-btn>
           <v-btn size="small" variant="text" prepend-icon="mdi-close" @click="emit('cancelFootprint')">Отмена</v-btn>
-        </template>
-        <template v-else>
-          <v-btn size="small" variant="tonal" prepend-icon="mdi-vector-polygon" @click="emit('beginFootprint')">
-            {{ hasFootprint ? 'Перерисовать контур' : 'Нарисовать контур' }}
+          <v-btn
+            size="small"
+            variant="tonal"
+            prepend-icon="mdi-auto-fix"
+            title="Сгладить: ручки по соседним вершинам"
+            @click="emit('smooth-footprint')"
+          >
+            Сгладить
           </v-btn>
           <v-btn
-            v-if="hasFootprint"
             size="small"
-            color="error"
+            variant="tonal"
+            prepend-icon="mdi-vector-corner"
+            title="Прямые рёбра многоугольника"
+            @click="emit('corner-footprint')"
+          >
+            Углы
+          </v-btn>
+          <v-btn
+            size="small"
+            variant="text"
+            prepend-icon="mdi-vector-polygon"
+            title="Начать с пустого места: вершины ставятся кликами"
+            @click="emit('reset-footprint')"
+          >
+            С нуля
+          </v-btn>
+          <v-btn
+            size="small"
             variant="text"
             prepend-icon="mdi-delete-outline"
-            @click="emit('clearFootprint')"
+            title="Удалить выбранную вершину (Delete)"
+            @click="emit('remove-footprint-point')"
           >
-            Убрать контур
+            Удалить точку
           </v-btn>
+          <span class="text-caption text-medium-emphasis">
+            Клик по карте ставит или вставляет вершину в ближайшее ребро. Delete удаляет вершину. Enter или двойной клик
+            — готово, Esc — отмена
+          </span>
         </template>
         <v-spacer />
         <v-btn
@@ -278,10 +395,33 @@ function submit(): void {
 }
 
 .settlement-inspector__head,
-.settlement-inspector__actions {
+.settlement-inspector__actions,
+.settlement-inspector__trampled,
+.settlement-inspector__contours {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.settlement-inspector__contours {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.settlement-inspector__trampled {
+  justify-content: space-between;
+}
+
+.settlement-inspector__contour {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.settlement-inspector__contour > .text-caption {
+  min-width: 132px;
 }
 </style>

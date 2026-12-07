@@ -35,7 +35,14 @@ final class MapSymbolValidatorTest extends TestCase
         self::assertSame(0, $symbols[0]['rotation']);
         self::assertSame('none', $symbols[0]['mirror']);
         self::assertNull($symbols[0]['footprint']);
+        self::assertSame([], $symbols[0]['footprintHandles']);
         self::assertNull($symbols[0]['front']);
+        self::assertSame([], $symbols[0]['frontHandles']);
+        self::assertNull($symbols[0]['trampledFootprint']);
+        self::assertSame([], $symbols[0]['trampledHandles']);
+        self::assertNull($symbols[0]['shadowFootprint']);
+        self::assertSame([], $symbols[0]['shadowHandles']);
+        self::assertFalse($symbols[0]['trampled']);
         self::assertNull($symbols[0]['nodeId']);
     }
 
@@ -96,6 +103,144 @@ final class MapSymbolValidatorTest extends TestCase
         );
 
         self::assertSame([[-10.0, -5.0], [12.35, 4.57], [0.0, 18.0]], $symbols[0]['footprint']);
+    }
+
+    /**
+     * Ручки Безье контура сохраняются с дробной точностью.
+     *
+     * @return void
+     */
+    public function testAcceptsFootprintHandles(): void
+    {
+        $validator = new MapSymbolValidator(new MapSaveFields(), new MapSaveSets(), $this->lookup());
+
+        $symbols = $validator->symbols(
+            [
+                'symbols' => [[
+                    'id' => -1,
+                    'assetId' => 7,
+                    'x' => 10,
+                    'y' => 20,
+                    'footprint' => [[-10, -5], [12, 4], [0, 18]],
+                    'footprintHandles' => [
+                        ['in' => [-1.234, 2.345], 'out' => [3.4, -5.6]],
+                        ['in' => [0, 0], 'out' => [1, 1]],
+                        ['in' => [0, 0], 'out' => [-2, 2]],
+                    ],
+                ]],
+            ],
+            new RequestActor(1, [], false),
+        );
+
+        self::assertSame(
+            [
+                ['in' => [-1.23, 2.35], 'out' => [3.4, -5.6]],
+                ['in' => [0.0, 0.0], 'out' => [1.0, 1.0]],
+                ['in' => [0.0, 0.0], 'out' => [-2.0, 2.0]],
+            ],
+            $symbols[0]['footprintHandles'],
+        );
+    }
+
+    /**
+     * Ручки обязаны совпадать по числу с вершинами и быть числами.
+     *
+     * @return void
+     */
+    public function testRejectsBadFootprintHandles(): void
+    {
+        $validator = new MapSymbolValidator(new MapSaveFields(), new MapSaveSets(), $this->lookup());
+        $badHandles = [
+            [['in' => [0, 0], 'out' => [1, 1]]],
+            [['in' => [0, 'x'], 'out' => [1, 1]], ['in' => [0, 0], 'out' => [0, 0]], ['in' => [0, 0], 'out' => [0, 0]]],
+            'not-a-list',
+        ];
+        foreach ($badHandles as $handles) {
+            try {
+                $validator->symbols(
+                    ['symbols' => [[
+                        'id' => -1,
+                        'assetId' => 7,
+                        'x' => 0,
+                        'y' => 0,
+                        'footprint' => [[0, 0], [10, 0], [5, 10]],
+                        'footprintHandles' => $handles,
+                    ]]],
+                    new RequestActor(1, [], false),
+                );
+                self::fail('Expected MAP_INVALID');
+            } catch (MapInvalidException $exception) {
+                self::assertSame('MAP_INVALID', $exception->getErrorCode());
+            }
+        }
+    }
+
+    /**
+     * Флаг утоптанной земли сохраняется.
+     *
+     * @return void
+     */
+    public function testAcceptsTrampled(): void
+    {
+        $validator = new MapSymbolValidator(new MapSaveFields(), new MapSaveSets(), $this->lookup());
+
+        $symbols = $validator->symbols(
+            [
+                'symbols' => [[
+                    'id' => -1,
+                    'assetId' => 7,
+                    'x' => 10,
+                    'y' => 20,
+                    'trampled' => true,
+                ]],
+            ],
+            new RequestActor(1, [], false),
+        );
+
+        self::assertTrue($symbols[0]['trampled']);
+    }
+
+    /**
+     * Контуры земли и тени сохраняются отдельно от силуэта.
+     *
+     * @return void
+     */
+    public function testAcceptsTrampledAndShadowContours(): void
+    {
+        $validator = new MapSymbolValidator(new MapSaveFields(), new MapSaveSets(), $this->lookup());
+
+        $symbols = $validator->symbols(
+            [
+                'symbols' => [[
+                    'id' => -1,
+                    'assetId' => 7,
+                    'x' => 10,
+                    'y' => 20,
+                    'trampled' => true,
+                    'trampledFootprint' => [[-12, -6], [14.321, 5], [0, 20]],
+                    'trampledHandles' => [
+                        ['in' => [0, 0], 'out' => [1.234, -2]],
+                        ['in' => [0, 0], 'out' => [0, 0]],
+                        ['in' => [0, 0], 'out' => [0, 0]],
+                    ],
+                    'shadowFootprint' => [[-15, 0], [15, 0], [2, 25]],
+                    'shadowHandles' => [
+                        ['in' => [0, 0], 'out' => [0, 0]],
+                        ['in' => [0, 0], 'out' => [0, 0]],
+                        ['in' => [0, 0], 'out' => [0, 0]],
+                    ],
+                ]],
+            ],
+            new RequestActor(1, [], false),
+        );
+
+        self::assertSame(
+            [[-12.0, -6.0], [14.32, 5.0], [0.0, 20.0]],
+            $symbols[0]['trampledFootprint'],
+        );
+        self::assertSame([1.23, -2.0], $symbols[0]['trampledHandles'][0]['out']);
+        self::assertSame([[-15.0, 0.0], [15.0, 0.0], [2.0, 25.0]], $symbols[0]['shadowFootprint']);
+        self::assertCount(3, $symbols[0]['shadowHandles']);
     }
 
     /**

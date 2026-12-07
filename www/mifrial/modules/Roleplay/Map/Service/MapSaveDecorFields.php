@@ -24,7 +24,17 @@ final class MapSaveDecorFields
     /**
      * Ключи засева области.
      */
-    private const SEEDING_KEYS = ['sprites', 'density', 'scaleMin', 'scaleMax', 'clump', 'jitter', 'seed'];
+    private const SEEDING_KEYS = [
+        'sprites',
+        'density',
+        'scaleMin',
+        'scaleMax',
+        'clump',
+        'jitter',
+        'seed',
+        'shadow',
+        'avoidLines',
+    ];
 
     /**
      * Ключи течения.
@@ -208,6 +218,15 @@ final class MapSaveDecorFields
             throw new MapInvalidException($path . '.scaleMax is invalid');
         }
 
+        $shadow = $value['shadow'] ?? 'edge';
+        if (!is_string($shadow) || !in_array($shadow, MapDecor::SEEDING_SHADOWS, true)) {
+            throw new MapInvalidException($path . '.shadow is invalid');
+        }
+
+        $avoidLines = array_key_exists('avoidLines', $value)
+            ? $this->fields->boolValue($value, 'avoidLines', $path . '.avoidLines')
+            : true;
+
         return [
             'sprites' => $list,
             'density' => $this->seedingInt($value, 'density', $path . '.density', 1, MapDecor::SEEDING_DENSITY_MAX, 115),
@@ -216,6 +235,8 @@ final class MapSaveDecorFields
             'clump' => $this->seedingInt($value, 'clump', $path . '.clump', 0, 100, 65),
             'jitter' => $this->seedingInt($value, 'jitter', $path . '.jitter', 0, 100, 90),
             'seed' => $this->seedingInt($value, 'seed', $path . '.seed', 0, MapDecor::SEED_MAX, 0),
+            'shadow' => $shadow,
+            'avoidLines' => $avoidLines,
         ];
     }
 

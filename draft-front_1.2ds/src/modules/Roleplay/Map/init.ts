@@ -33,5 +33,6 @@ export { mapRecognitionService } from '@/modules/Roleplay/Map/Service/Instance/m
 export { mapNodeIconService } from '@/modules/Roleplay/Map/Service/Instance/mapNodeIconService';
 export { mapPlaceSymbolPainter } from '@/modules/Roleplay/Map/Service/Instance/mapPlaceSymbolPainter';
 export { mapSymbolPainter } from '@/modules/Roleplay/Map/Service/Instance/mapSymbolPainter';
+export { mapTrampledPainter } from '@/modules/Roleplay/Map/Service/Instance/mapTrampledPainter';
 export { mapCityStampService } from '@/modules/Roleplay/Map/Service/Instance/mapCityStampService';
 export { mapSettlementService } from '@/modules/Roleplay/Map/Service/Instance/mapSettlementService';

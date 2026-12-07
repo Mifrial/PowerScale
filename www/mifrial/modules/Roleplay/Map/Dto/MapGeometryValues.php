@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Map\Dto;
 
 use Mifrial\Roleplay\Map\Exception\MapInvalidException;
 use Mifrial\Roleplay\Map\Service\MapSpeed;
+use Mifrial\Roleplay\Map\Value\MapSymbol;
 
 /**
  * Строгий разбор JSON-геометрии строки карты: точки, ширины, ручки, сегменты.
@@ -116,6 +117,48 @@ final class MapGeometryValues
     }
 
     /**
+     * Ручки Безье контура штампа: дробные смещения.
+     *
+     * У области и ленты вершины целые, а контур штампа живёт в локальных
+     * координатах спрайта и хранит десятые доли пикселя.
+     *
+     * @param mixed $value Значение JSON.
+     * @param int $expected Ожидаемое число вершин.
+     *
+     * @return array<int, array{in: array{0: float, 1: float}, out: array{0: float, 1: float}}> Ручки.
+     *
+     * @throws MapInvalidException Если форма неверна.
+     */
+    public static function symbolHandles(mixed $value, int $expected): array
+    {
+        if ($expected <= 0) {
+            return [];
+        }
+
+        if ($value === null || $value === []) {
+            return array_fill(0, $expected, ['in' => [0.0, 0.0], 'out' => [0.0, 0.0]]);
+        }
+
+        if (!is_array($value) || count($value) !== $expected) {
+            throw new MapInvalidException('Map symbol handles are invalid');
+        }
+
+        $handles = [];
+        foreach ($value as $handle) {
+            if (!is_array($handle)) {
+                throw new MapInvalidException('Map symbol handle is invalid');
+            }
+
+            $handles[] = [
+                'in' => self::handleOffsetFloat($handle['in'] ?? null),
+                'out' => self::handleOffsetFloat($handle['out'] ?? null),
+            ];
+        }
+
+        return $handles;
+    }
+
+    /**
      * Ручки Безье по точкам ленты.
      *
      * @param mixed $value Значение JSON.
@@ -176,6 +219,39 @@ final class MapGeometryValues
         }
 
         return ['speed' => $speed, 'color' => $color];
+    }
+
+    /**
+     * Дробное смещение ручки контура штампа.
+     *
+     * @param mixed $value Значение.
+     *
+     * @return array{0: float, 1: float} Смещение.
+     *
+     * @throws MapInvalidException Если значение неверно.
+     */
+    private static function handleOffsetFloat(mixed $value): array
+    {
+        if (!is_array($value) || count($value) !== 2) {
+            throw new MapInvalidException('Map symbol handle offset is invalid');
+        }
+
+        $offsets = [];
+        foreach ([0, 1] as $index) {
+            $coordinate = $value[$index] ?? null;
+            if (!is_int($coordinate) && !is_float($coordinate)) {
+                throw new MapInvalidException('Map symbol handle offset is invalid');
+            }
+
+            $number = (float) $coordinate;
+            if (!is_finite($number) || abs($number) > MapSymbol::FOOTPRINT_COORDINATE_MAX) {
+                throw new MapInvalidException('Map symbol handle offset is out of range');
+            }
+
+            $offsets[] = round($number, 2);
+        }
+
+        return [$offsets[0], $offsets[1]];
     }
 
     /**

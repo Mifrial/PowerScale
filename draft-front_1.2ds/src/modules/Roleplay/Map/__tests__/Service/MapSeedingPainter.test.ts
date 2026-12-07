@@ -103,6 +103,46 @@ describe('MapSeedingPainter', () => {
     expect(context.drawImage).toHaveBeenCalledTimes(1);
   });
 
+  it('рисует тень у всех деревьев, когда режим all', () => {
+    const context = contextRecorder();
+    const painter = new MapSeedingPainter({
+      of: () => ({ width: 100, height: 200, bottomInset: 0, baseX: 50 }),
+    });
+
+    painter.paint(context as unknown as CanvasRenderingContext2D, {
+      points: [point({ edge: false })],
+      spriteOf: () => ({
+        publicId: 'sprite',
+        image: { naturalWidth: 100, naturalHeight: 200 } as HTMLImageElement,
+        meta: { size: 100 },
+      }),
+      onImageLoad: vi.fn(),
+      shadow: 'all',
+    });
+
+    expect(context.drawImage).toHaveBeenCalledTimes(2);
+  });
+
+  it('не рисует тени, когда режим none', () => {
+    const context = contextRecorder();
+    const painter = new MapSeedingPainter({
+      of: () => ({ width: 100, height: 200, bottomInset: 0, baseX: 50 }),
+    });
+
+    painter.paint(context as unknown as CanvasRenderingContext2D, {
+      points: [point()],
+      spriteOf: () => ({
+        publicId: 'sprite',
+        image: { naturalWidth: 100, naturalHeight: 200 } as HTMLImageElement,
+        meta: { size: 100 },
+      }),
+      onImageLoad: vi.fn(),
+      shadow: 'none',
+    });
+
+    expect(context.drawImage).toHaveBeenCalledTimes(1);
+  });
+
   it('не рисует деревья за видимой частью мира', () => {
     const context = contextRecorder();
     const painter = new MapSeedingPainter({

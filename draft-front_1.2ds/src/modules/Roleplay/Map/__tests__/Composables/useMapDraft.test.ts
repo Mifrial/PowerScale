@@ -572,6 +572,51 @@ describe('useMapDraft', () => {
     expect(savedPayload?.map.areas[0]).toMatchObject({ stroke: '#553311', strokeWidth: 3 });
   });
 
+  it('keeps seeding shadows and line avoidance when editing an area', () => {
+    const state = useMapDraft();
+    state.setBaseline(detail());
+    const areaId = state.addArea(
+      {
+        layer: 'surface',
+        color: '#3e5f3a',
+        decor: {
+          seeding: {
+            sprites: [{ code: 'tree.broadleaf-01', share: 100 }],
+            density: 100,
+            scaleMin: 45,
+            scaleMax: 85,
+            clump: 65,
+            jitter: 90,
+            seed: 0,
+            shadow: 'all',
+            avoidLines: false,
+          },
+        },
+        speed: 2000,
+        label: 'Лес',
+        nodeId: null,
+        groupId: null,
+        sortOrder: 0,
+        place: null,
+      },
+      1,
+      [
+        [0, 0],
+        [20, 0],
+        [20, 20],
+      ],
+    );
+
+    expect(state.draft.value?.areas[0].decor?.seeding).toMatchObject({ shadow: 'all', avoidLines: false });
+
+    state.updateAreas([areaId], { decor: { fillOpacity: 40 } });
+    expect(state.draft.value?.areas[0].decor?.seeding).toMatchObject({
+      shadow: 'all',
+      avoidLines: false,
+    });
+    expect(state.draft.value?.areas[0].decor?.fillOpacity).toBe(40);
+  });
+
   it('keeps a style override for a single line segment', () => {
     const state = useMapDraft();
     state.setBaseline(detail());

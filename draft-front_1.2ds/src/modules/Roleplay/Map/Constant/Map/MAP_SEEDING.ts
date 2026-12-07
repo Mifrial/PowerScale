@@ -1,4 +1,5 @@
 import type { MapAreaSeeding } from '@/modules/Roleplay/Map/Dto/MapAreaDecor';
+import type { MapSeedingShadow } from '@/modules/Roleplay/Map/Enum/MapSeedingShadow';
 
 /** Границы полей засева области. */
 export const MAP_SEEDING_LIMITS = {
@@ -18,6 +19,8 @@ export const MAP_SEEDING_DEFAULTS: {
   clump: number;
   jitter: number;
   seed: number;
+  shadow: MapSeedingShadow;
+  avoidLines: boolean;
 } = {
   density: 115,
   scaleMin: 45,
@@ -25,7 +28,28 @@ export const MAP_SEEDING_DEFAULTS: {
   clump: 65,
   jitter: 90,
   seed: 0,
+  shadow: 'edge',
+  avoidLines: true,
 };
+
+/**
+ * Отступ деревьев от дорог и рек, px мира.
+ *
+ * Блокер строится по живой кромке ленты; базовый отступ закрывает видимое
+ * затухание узкой дороги, а коэффициент — широкую ленту, где затухание
+ * уходит дальше от осевой.
+ */
+export const MAP_SEEDING_LINE_CLEARANCE = 4;
+
+/** Доля полуширины ленты, добавляемая к отступу деревьев. */
+export const MAP_SEEDING_LINE_CLEARANCE_RATIO = 0.55;
+
+/** Варианты теней деревьев для выпадающего списка. */
+export const MAP_SEEDING_SHADOW_OPTIONS: { value: MapSeedingShadow; title: string }[] = [
+  { value: 'edge', title: 'У открытого края' },
+  { value: 'all', title: 'У всех деревьев' },
+  { value: 'none', title: 'Без теней' },
+];
 
 /** Верхняя граница спрайтов на одну область: защита от гигантских полигонов. */
 export const MAP_SEEDING_MAX = 6000;

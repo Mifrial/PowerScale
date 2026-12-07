@@ -474,7 +474,16 @@ final class MapViewAssembler
             $meta = $asset['meta'] ?? [];
             // Контуры-шаблоны живут в ассете: у штампа действуют собственные
             // поля, а копия шаблона в каждом штампе только раздувает снимок.
-            unset($meta['footprint'], $meta['front']);
+            unset(
+                $meta['footprint'],
+                $meta['footprintHandles'],
+                $meta['front'],
+                $meta['frontHandles'],
+                $meta['trampledFootprint'],
+                $meta['trampledHandles'],
+                $meta['shadowFootprint'],
+                $meta['shadowHandles'],
+            );
             $views[] = [
                 'id' => $record->getId(),
                 'assetId' => $record->getAssetId(),
@@ -487,7 +496,14 @@ final class MapViewAssembler
                 'mirror' => $record->getMirror(),
                 'sortOrder' => $record->getSortOrder(),
                 'footprint' => $record->getFootprint(),
+                'footprintHandles' => $record->getFootprintHandles(),
                 'front' => $record->getFront(),
+                'frontHandles' => $record->getFrontHandles(),
+                'trampledFootprint' => $record->getTrampledFootprint(),
+                'trampledHandles' => $record->getTrampledHandles(),
+                'shadowFootprint' => $record->getShadowFootprint(),
+                'shadowHandles' => $record->getShadowHandles(),
+                'trampled' => $record->getTrampled(),
                 'nodeId' => $record->getNodeId(),
             ];
         }

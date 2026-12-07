@@ -22,7 +22,14 @@ final class MapSymbolRecord
      * @param string $mirror Зеркало: none, x, y.
      * @param int $sortOrder Порядок среди штампов.
      * @param array<int, array{0: float, 1: float}>|null $footprint Непроходимый контур.
+     * @param array<int, array{in: array{0: float, 1: float}, out: array{0: float, 1: float}}> $footprintHandles Ручки контура.
      * @param array<int, array{0: float, 1: float}>|null $front Передний план горы.
+     * @param array<int, array{in: array{0: float, 1: float}, out: array{0: float, 1: float}}> $frontHandles Ручки переднего плана.
+     * @param array<int, array{0: float, 1: float}>|null $trampledFootprint Контур утоптанной земли.
+     * @param array<int, array{in: array{0: float, 1: float}, out: array{0: float, 1: float}}> $trampledHandles Ручки земли.
+     * @param array<int, array{0: float, 1: float}>|null $shadowFootprint Контур тени.
+     * @param array<int, array{in: array{0: float, 1: float}, out: array{0: float, 1: float}}> $shadowHandles Ручки тени.
+     * @param bool $trampled Утоптанная земля вокруг штампа.
      * @param int|null $nodeId Узел, который изображает штамп.
      *
      * @return void
@@ -38,7 +45,14 @@ final class MapSymbolRecord
         private readonly string $mirror,
         private readonly int $sortOrder,
         private readonly ?array $footprint,
+        private readonly array $footprintHandles,
         private readonly ?array $front,
+        private readonly array $frontHandles,
+        private readonly ?array $trampledFootprint,
+        private readonly array $trampledHandles,
+        private readonly ?array $shadowFootprint,
+        private readonly array $shadowHandles,
+        private readonly bool $trampled,
         private readonly ?int $nodeId,
     ) {
     }
@@ -52,6 +66,11 @@ final class MapSymbolRecord
      */
     public static function fromNormalized(array $fields): self
     {
+        $footprint = self::polygon($fields['footprint'] ?? null);
+        $front = self::polygon($fields['front'] ?? null);
+        $trampledFootprint = self::polygon($fields['trampled_footprint'] ?? null);
+        $shadowFootprint = self::polygon($fields['shadow_footprint'] ?? null);
+
         return new self(
             MapValues::requireInt($fields, 'id'),
             MapValues::requireInt($fields, 'map_id'),
@@ -62,10 +81,73 @@ final class MapSymbolRecord
             MapValues::requireInt($fields, 'rotation'),
             MapValues::requireString($fields, 'mirror'),
             MapValues::optionalInt($fields, 'sort_order') ?? 0,
-            self::polygon($fields['footprint'] ?? null),
-            self::polygon($fields['front'] ?? null),
+            $footprint,
+            self::handles($fields['footprint_handles'] ?? null, count($footprint ?? [])),
+            $front,
+            self::handles($fields['front_handles'] ?? null, count($front ?? [])),
+            $trampledFootprint,
+            self::handles($fields['trampled_handles'] ?? null, count($trampledFootprint ?? [])),
+            $shadowFootprint,
+            self::handles($fields['shadow_handles'] ?? null, count($shadowFootprint ?? [])),
+            MapValues::optionalBool($fields, 'trampled'),
             MapValues::optionalInt($fields, 'node_id'),
         );
+    }
+
+    /**
+     * Ручки Безье из JSON-поля: по одной на вершину, недостающие — нулевые.
+     *
+     * @param mixed $value Значение из строки.
+     * @param int $expected Число вершин контура.
+     *
+     * @return array<int, array{in: array{0: float, 1: float}, out: array{0: float, 1: float}}> Ручки.
+     */
+    private static function handles(mixed $value, int $expected): array
+    {
+        if ($expected <= 0) {
+            return [];
+        }
+
+        if (!is_array($value) || $value === []) {
+            return array_fill(0, $expected, ['in' => [0.0, 0.0], 'out' => [0.0, 0.0]]);
+        }
+
+        $handles = [];
+        foreach (array_values($value) as $handle) {
+            if (!is_array($handle)) {
+                return array_fill(0, $expected, ['in' => [0.0, 0.0], 'out' => [0.0, 0.0]]);
+            }
+
+            $handles[] = [
+                'in' => self::offset($handle['in'] ?? null),
+                'out' => self::offset($handle['out'] ?? null),
+            ];
+        }
+
+        while (count($handles) < $expected) {
+            $handles[] = ['in' => [0.0, 0.0], 'out' => [0.0, 0.0]];
+        }
+
+        return array_slice($handles, 0, $expected);
+    }
+
+    /**
+     * Смещение ручки: пара чисел или ноль.
+     *
+     * @param mixed $value Значение.
+     *
+     * @return array{0: float, 1: float} Смещение.
+     */
+    private static function offset(mixed $value): array
+    {
+        if (!is_array($value) || !isset($value[0], $value[1])) {
+            return [0.0, 0.0];
+        }
+
+        $x = is_int($value[0]) || is_float($value[0]) ? (float) $value[0] : 0.0;
+        $y = is_int($value[1]) || is_float($value[1]) ? (float) $value[1] : 0.0;
+
+        return [$x, $y];
     }
 
     /**
@@ -209,6 +291,76 @@ final class MapSymbolRecord
     public function getFront(): ?array
     {
         return $this->front;
+    }
+
+    /**
+     * Ручки Безье контура основания.
+     *
+     * @return array<int, array{in: array{0: float, 1: float}, out: array{0: float, 1: float}}> Ручки.
+     */
+    public function getFootprintHandles(): array
+    {
+        return $this->footprintHandles;
+    }
+
+    /**
+     * Ручки Безье переднего плана.
+     *
+     * @return array<int, array{in: array{0: float, 1: float}, out: array{0: float, 1: float}}> Ручки.
+     */
+    public function getFrontHandles(): array
+    {
+        return $this->frontHandles;
+    }
+
+    /**
+     * Контур утоптанной земли в локальных координатах штампа.
+     *
+     * @return array<int, array{0: float, 1: float}>|null Контур или null.
+     */
+    public function getTrampledFootprint(): ?array
+    {
+        return $this->trampledFootprint;
+    }
+
+    /**
+     * Ручки Безье контура утоптанной земли.
+     *
+     * @return array<int, array{in: array{0: float, 1: float}, out: array{0: float, 1: float}}> Ручки.
+     */
+    public function getTrampledHandles(): array
+    {
+        return $this->trampledHandles;
+    }
+
+    /**
+     * Контур тени в локальных координатах штампа.
+     *
+     * @return array<int, array{0: float, 1: float}>|null Контур или null.
+     */
+    public function getShadowFootprint(): ?array
+    {
+        return $this->shadowFootprint;
+    }
+
+    /**
+     * Ручки Безье контура тени.
+     *
+     * @return array<int, array{in: array{0: float, 1: float}, out: array{0: float, 1: float}}> Ручки.
+     */
+    public function getShadowHandles(): array
+    {
+        return $this->shadowHandles;
+    }
+
+    /**
+     * Рисовать ли утоптанную землю вокруг штампа.
+     *
+     * @return bool Флаг площадки.
+     */
+    public function getTrampled(): bool
+    {
+        return $this->trampled;
     }
 
     /**

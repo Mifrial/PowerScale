@@ -103,7 +103,14 @@ final class MapSymbolSaveWriter
             'mirror' => $symbol['mirror'],
             'sort_order' => $symbol['sortOrder'],
             'footprint' => $symbol['footprint'] ?? null,
+            'footprint_handles' => $symbol['footprintHandles'] ?? [],
             'front' => $symbol['front'] ?? null,
+            'front_handles' => $symbol['frontHandles'] ?? [],
+            'trampled_footprint' => $symbol['trampledFootprint'] ?? null,
+            'trampled_handles' => $symbol['trampledHandles'] ?? [],
+            'shadow_footprint' => $symbol['shadowFootprint'] ?? null,
+            'shadow_handles' => $symbol['shadowHandles'] ?? [],
+            'trampled' => $symbol['trampled'] ?? false,
             'node_id' => $this->nodeId($symbol['nodeId'] ?? null, $nodeMap, $existing),
         ];
     }

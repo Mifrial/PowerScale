@@ -56,4 +56,9 @@ final class MapDecor
      * Максимум разных спрайтов в смеси засева.
      */
     public const SEEDING_SPRITES_MAX = 8;
+
+    /**
+     * Режимы теней деревьев засева.
+     */
+    public const SEEDING_SHADOWS = ['edge', 'all', 'none'];
 }

@@ -16,7 +16,7 @@ import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapSettlementEdit } from '@/modules/Roleplay/Map/Dto/MapSettlementEdit';
 import type { MapSize } from '@/modules/Roleplay/Map/Dto/MapSize';
 import type { MapSummary } from '@/modules/Roleplay/Map/Dto/MapSummary';
-import type { MapSymbolMeta, MapSymbolZone } from '@/modules/Roleplay/Map/Dto/MapSymbol';
+import type { MapSymbolContourZone, MapSymbolMeta } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapVariantEdit } from '@/modules/Roleplay/Map/Dto/MapVariantEdit';
 import type { MapSpriteAsset } from '@/modules/Roleplay/Map/Dto/MapSpriteAsset';
 import type { MapDetailMode } from '@/modules/Roleplay/Map/Enum/MapDetailMode';
@@ -27,6 +27,7 @@ import { useMapRecognition } from '@/modules/Roleplay/Map/Composables/useMapReco
 import { useMapRoute } from '@/modules/Roleplay/Map/Composables/useMapRoute';
 import { useMapSymbols } from '@/modules/Roleplay/Map/Composables/useMapSymbols';
 import { mapCityStampService, mapGeometryService, mapSettlementService } from '@/modules/Roleplay/Map/init';
+import { symbolDefaults } from '@/modules/Roleplay/Map/Service/MapSymbolTemplate';
 import MapCanvas from '@/modules/Roleplay/Map/Component/Map/MapCanvas.vue';
 import MapToolbar from '@/modules/Roleplay/Map/Component/Map/MapToolbar.vue';
 import MapSidebar from '@/modules/Roleplay/Map/Component/Map/MapSidebar.vue';
@@ -155,15 +156,29 @@ const symbolState = useMapSymbols({
 const symbolPointer = ref(false);
 /** Перетаскиваемая вершина контура штампа; null — не тянем. */
 const footprintDrag = ref<number | null>(null);
+/** Активная вершина: для неё видны направляющие-заглушки ручек. */
+const footprintActive = ref<number | null>(null);
+/** Перетаскиваемая ручка Безье; null — не тянем. */
+const footprintHandleDrag = ref<{ index: number; side: 'in' | 'out' } | null>(null);
 
 // Завершение правки любым способом отпускает вершину: Enter может прийти
 // посреди перетаскивания.
 watch(
   () => symbolState.footprintEditing.value,
   (editing) => {
-    if (!editing) footprintDrag.value = null;
+    if (!editing) {
+      footprintDrag.value = null;
+      footprintHandleDrag.value = null;
+      footprintActive.value = null;
+    }
   },
 );
+
+/** Запоминает контур по силуэту спрайта. */
+async function onFitFootprint(zone: MapSymbolContourZone): Promise<void> {
+  const fitted = await symbolState.fitFootprint(zone);
+  if (fitted) notice.value = 'Контур подобран по силуэту спрайта';
+}
 
 /** Области текущего варианта: по ним идёт рассыпка штампов. */
 const scatterAreas = computed(() => {
@@ -258,11 +273,23 @@ async function onScatter(request: {
 }
 
 /** Запоминает контур выбранного штампа в шаблон его ассета. */
-async function onSaveSymbolTemplate(zone: MapSymbolZone): Promise<void> {
+async function onSaveSymbolTemplate(zone: MapSymbolContourZone): Promise<void> {
   const saved = await symbolState.saveContourToAsset(zone);
   if (saved) {
-    notice.value = zone === 'front' ? 'Передний план сохранён в шаблон' : 'Основание сохранено в шаблон';
+    const titles: Record<MapSymbolContourZone, string> = {
+      base: 'Основание',
+      front: 'Передний план',
+      trampled: 'Земля',
+      shadow: 'Тень',
+    };
+    notice.value = `${titles[zone]} сохранён в шаблон`;
   }
+}
+
+/** Запоминает вид поселения — контуры, землю и тень — в шаблон ассета. */
+async function onSaveSettlementTemplate(): Promise<void> {
+  const saved = await symbolState.saveSymbolTemplate();
+  if (saved) notice.value = 'Вид поселения сохранён в шаблон ассета';
 }
 
 const recognition = useMapRecognition({
@@ -346,17 +373,14 @@ const rulerLabel = computed(() => {
   return `${text} · ${Math.round(editor.rulerPixels.value)} px`;
 });
 
-/** Мировые точки черновика контура. */
-function footprintPoints(): MapPoint[] {
-  return symbolState.footprintPreview.value;
-}
-
 /** Ближайшая вершина черновика в пределах экранного допуска. */
 function footprintVertexAt(point: MapPoint): number | null {
   const tolerance = MAP_CANVAS_CONFIG.vertexHitRadius / (editor.viewport.value.scale || 1);
   let nearest: number | null = null;
   let distance = tolerance;
-  const points = footprintPoints();
+  // Черновик на холсте — развёрнутая кривая, а тянуть надо вершины: индекс
+  // точки кривой не совпадает с индексом вершины.
+  const points = symbolState.footprintAnchors.value;
   for (let index = 0; index < points.length; index += 1) {
     const current = mapGeometryService.distance(point, points[index]);
     if (current <= distance) {
@@ -369,23 +393,87 @@ function footprintVertexAt(point: MapPoint): number | null {
 }
 
 /** Ближайшее ребро черновика: вставка идёт после его начальной вершины. */
-function footprintEdgeAt(point: MapPoint): number | null {
-  const points = footprintPoints();
-  if (points.length < 2) return null;
-  const tolerance = MAP_CANVAS_CONFIG.vertexHitRadius / (editor.viewport.value.scale || 1);
+function footprintEdgeAt(point: MapPoint, tolerance?: number): number | null {
+  const anchors = symbolState.footprintAnchors.value;
+  const preview = symbolState.footprintPreview.value;
+  if (anchors.length < 3 || preview.length < 3) return null;
+  const reach = tolerance ?? MAP_CANVAS_CONFIG.vertexHitRadius / (editor.viewport.value.scale || 1);
+  // Кривая развёрнута по сегментам: клик по её середине должен попадать в
+  // ребро между теми же вершинами, а не в далёкую хорду.
+  const samples = preview.length === anchors.length ? 1 : Math.max(1, Math.round(preview.length / anchors.length));
   let nearest: number | null = null;
-  let distance = tolerance;
-  const segments = points.length >= 3 ? points.length : points.length - 1;
-  for (let index = 0; index < segments; index += 1) {
-    const next = (index + 1) % points.length;
-    const current = mapGeometryService.distanceToSegment(point, points[index], points[next]);
+  let distance = reach;
+  for (let index = 0; index < preview.length; index += 1) {
+    const next = (index + 1) % preview.length;
+    const current = mapGeometryService.distanceToSegment(point, preview[index], preview[next]);
     if (current <= distance) {
-      nearest = index;
       distance = current;
+      nearest = Math.min(anchors.length - 1, Math.floor(index / samples));
     }
   }
 
   return nearest;
+}
+
+/** Экранная длина направляющей-заглушки в мировых единицах. */
+function footprintStub(): number {
+  return MAP_CANVAS_CONFIG.handleStub / (editor.viewport.value.scale || 1);
+}
+
+/** Точка ручки в мире: сохранённая или заглушка у активной вершины. */
+function footprintHandlePoint(index: number, side: 'in' | 'out'): MapPoint | null {
+  const handles = symbolState.footprintHandlesWorld.value;
+  const handle = handles[index];
+  if (!handle) return null;
+  const stored = handle[side];
+  const length = Math.hypot(stored[0] - handle.point[0], stored[1] - handle.point[1]);
+  if (length > 1) return stored;
+  if (footprintActive.value !== index) return null;
+  const anchors = symbolState.footprintAnchors.value;
+  if (anchors.length < 3) return null;
+  const previous = anchors[(index - 1 + anchors.length) % anchors.length];
+  const next = anchors[(index + 1) % anchors.length];
+  const dx = next[0] - previous[0];
+  const dy = next[1] - previous[1];
+  const direction = Math.hypot(dx, dy);
+  if (direction < 1e-6) return null;
+  const sign = side === 'in' ? -1 : 1;
+
+  return [
+    handle.point[0] + (dx / direction) * footprintStub() * sign,
+    handle.point[1] + (dy / direction) * footprintStub() * sign,
+  ];
+}
+
+/** Ближайшая ручка черновика в пределах допуска. */
+function footprintHandleAt(point: MapPoint): { index: number; side: 'in' | 'out' } | null {
+  const tolerance = MAP_CANVAS_CONFIG.vertexHitRadius / (editor.viewport.value.scale || 1);
+  const handles = symbolState.footprintHandlesWorld.value;
+  let nearest: { index: number; side: 'in' | 'out' } | null = null;
+  let distance = tolerance;
+  for (let index = 0; index < handles.length; index += 1) {
+    for (const side of ['in', 'out'] as const) {
+      const handle = footprintHandlePoint(index, side);
+      if (handle === null) continue;
+      const current = mapGeometryService.distance(point, handle);
+      if (current <= distance) {
+        nearest = { index, side };
+        distance = current;
+      }
+    }
+  }
+
+  return nearest;
+}
+
+/** Удаляет активную вершину: клавиша Delete или кнопка в панели. */
+function removeActiveFootprintPoint(): void {
+  const count = symbolState.footprintAnchors.value.length;
+  if (count <= 3) return;
+  const index = footprintActive.value ?? count - 1;
+  symbolState.removeFootprintPoint(index);
+  const left = symbolState.footprintAnchors.value.length;
+  footprintActive.value = left > 0 ? Math.min(index, left - 1) : null;
 }
 
 function onCanvasPointerDown(
@@ -403,8 +491,16 @@ function onCanvasPointerDown(
   // Контур рисуется кликами по карте, а не рамкой/панорамой: вершину тянем,
   // по ребру вставляем новую, по пустому месту добавляем точку.
   if (mode.value === 'edit' && button === 0 && symbolState.footprintEditing.value) {
+    const handle = footprintHandleAt(point);
+    if (handle !== null) {
+      footprintActive.value = handle.index;
+      footprintHandleDrag.value = handle;
+
+      return;
+    }
     const vertex = footprintVertexAt(point);
     if (vertex !== null) {
+      footprintActive.value = vertex;
       footprintDrag.value = vertex;
 
       return;
@@ -412,11 +508,27 @@ function onCanvasPointerDown(
     const edge = footprintEdgeAt(point);
     if (edge !== null) {
       symbolState.insertFootprintPoint(edge, point);
+      footprintActive.value = edge + 1;
       footprintDrag.value = edge + 1;
 
       return;
     }
-    if (footprintPoints().length < 3) symbolState.addFootprintPoint(point);
+    if (symbolState.footprintAnchors.value.length >= 3) {
+      // Клик мимо готового контура не рвёт его концом: вершина встаёт в
+      // ближайшее ребро, как при дорисовке области.
+      const nearest = footprintEdgeAt(point, Number.POSITIVE_INFINITY);
+      if (nearest !== null) {
+        symbolState.insertFootprintPoint(nearest, point);
+        footprintActive.value = nearest + 1;
+        footprintDrag.value = nearest + 1;
+
+        return;
+      }
+    }
+    // Первые три вершины ставятся подряд: клик по пустому месту достраивает
+    // многоугольник.
+    symbolState.addFootprintPoint(point);
+    footprintActive.value = Math.max(0, symbolState.footprintAnchors.value.length - 1);
 
     return;
   }
@@ -471,6 +583,12 @@ function onCanvasPointerDown(
 
 function onCanvasPointerMove(point: MapPoint, screen: { x: number; y: number }, alt: boolean, shift: boolean): void {
   if (mode.value === 'route') return;
+  if (mode.value === 'edit' && footprintHandleDrag.value !== null) {
+    const drag = footprintHandleDrag.value;
+    symbolState.setFootprintHandle(drag.index, drag.side, point, !alt);
+
+    return;
+  }
   if (mode.value === 'edit' && footprintDrag.value !== null) {
     symbolState.setFootprintPoint(footprintDrag.value, point);
 
@@ -486,9 +604,9 @@ function onCanvasPointerMove(point: MapPoint, screen: { x: number; y: number }, 
 
 function onCanvasDoubleClick(point: MapPoint): void {
   if (mode.value === 'edit' && symbolState.footprintEditing.value) {
-    const vertex = footprintVertexAt(point);
-    if (vertex !== null) symbolState.removeFootprintPoint(vertex);
-    else symbolState.finishFootprint();
+    // Как у области: двойной клик завершает рисование. Удаление вершины —
+    // Delete или кнопкой в панели, чтобы случайный двойной клик не съедал точку.
+    if (symbolState.footprintAnchors.value.length >= 3) symbolState.finishFootprint();
 
     return;
   }
@@ -497,6 +615,11 @@ function onCanvasDoubleClick(point: MapPoint): void {
 
 function onCanvasPointerUp(point: MapPoint): void {
   if (mode.value === 'route') return;
+  if (mode.value === 'edit' && footprintHandleDrag.value !== null) {
+    footprintHandleDrag.value = null;
+
+    return;
+  }
   if (mode.value === 'edit' && footprintDrag.value !== null) {
     footprintDrag.value = null;
 
@@ -702,7 +825,7 @@ function submitSettlement(edit: MapSettlementEdit): void {
       scale: mapSettlementService.scaleOf(meta, edit.symbol.height),
       rotation: mapSettlementService.rotationOf(edit.symbol.rotation),
       mirror: edit.symbol.mirror,
-      footprint: null,
+      ...symbolDefaults(meta),
     },
     currentVariant.id,
     point,
@@ -734,6 +857,7 @@ function updateSettlement(edit: MapSettlementEdit): void {
     rotation: mapSettlementService.rotationOf(edit.symbol.rotation),
     mirror: edit.symbol.mirror,
     footprint: edit.symbol.clearFootprint ? null : (symbol.footprint ?? null),
+    footprintHandles: edit.symbol.clearFootprint ? null : (symbol.footprintHandles ?? null),
   });
 }
 
@@ -1133,6 +1257,9 @@ function onKeydown(event: KeyboardEvent): void {
     } else if (event.key === 'Escape') {
       event.preventDefault();
       symbolState.cancelFootprint();
+    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault();
+      removeActiveFootprintPoint();
     }
 
     return;
@@ -1404,6 +1531,9 @@ onUnmounted(() => {
           :footprint-editing="symbolState.footprintEditing.value"
           :footprint-zone="symbolState.footprintZone.value"
           :footprint-preview="symbolState.footprintPreview.value"
+          :footprint-anchors="symbolState.footprintAnchors.value"
+          :footprint-handles="symbolState.footprintHandlesWorld.value"
+          :footprint-active="footprintActive"
           :live-symbol="symbolState.liveSymbol.value"
           :symbol-tick="symbolState.tick.value"
           :route="routeState.route.value"
@@ -1553,10 +1683,15 @@ onUnmounted(() => {
       @remove="symbolState.removeSelected"
       @deselect="symbolState.select(null)"
       @begin-footprint="symbolState.beginFootprint"
+      @fit-footprint="onFitFootprint"
       @finish-footprint="symbolState.finishFootprint"
       @cancel-footprint="symbolState.cancelFootprint"
       @clear-footprint="symbolState.clearFootprint"
       @save-template="onSaveSymbolTemplate"
+      @smooth-footprint="symbolState.smoothFootprint"
+      @corner-footprint="symbolState.cornerFootprint"
+      @reset-footprint="symbolState.resetFootprintDraft"
+      @remove-footprint-point="removeActiveFootprintPoint"
     />
 
     <MapSettlementInspector
@@ -1568,14 +1703,23 @@ onUnmounted(() => {
       :assets="settlementAssets"
       :map-options="mapOptions"
       :footprint-editing="symbolState.footprintEditing.value"
+      :can-save-template="symbolState.canSaveTemplate.value"
+      :template-saving="symbolState.templateSaving.value"
       :submitting="saving"
       @update="updateSettlement"
       @remove="removeSettlement"
       @deselect="symbolState.select(null)"
+      @update-selected="symbolState.updateSelected"
       @begin-footprint="symbolState.beginFootprint"
+      @fit-footprint="onFitFootprint"
       @finish-footprint="symbolState.finishFootprint"
       @cancel-footprint="symbolState.cancelFootprint"
       @clear-footprint="symbolState.clearFootprint"
+      @save-template="onSaveSettlementTemplate"
+      @smooth-footprint="symbolState.smoothFootprint"
+      @corner-footprint="symbolState.cornerFootprint"
+      @reset-footprint="symbolState.resetFootprintDraft"
+      @remove-footprint-point="removeActiveFootprintPoint"
     />
 
     <MapNodeDialog

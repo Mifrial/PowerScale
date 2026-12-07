@@ -1,5 +1,6 @@
 import type { MapSymbolMeta } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapSeedPoint } from '@/modules/Roleplay/Map/Service/MapDecorService';
+import type { MapSeedingShadow } from '@/modules/Roleplay/Map/Enum/MapSeedingShadow';
 import { MAP_SYMBOL_SHADOW } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
 import type { IMapSpriteAnchors } from '@/modules/Roleplay/Map/Service/MapSpriteAnchorService';
 import { MapSpriteAnchorService } from '@/modules/Roleplay/Map/Service/MapSpriteAnchorService';
@@ -31,6 +32,8 @@ export interface MapSeedPaintOptions {
   visible?: MapSeedPaintRect;
   /** Экранных пикселей на единицу мира: для миниатюр спрайтов. */
   pixelScale?: number;
+  /** Тени деревьев; нет — только у открытого края. */
+  shadow?: MapSeedingShadow;
 }
 
 /** Дерево в общем проходе по глубине: ключ сортировки и отрисовка кроны. */
@@ -127,15 +130,16 @@ export class MapSeedingPainter {
       });
     }
 
+    const shadow = options.shadow ?? 'edge';
     const items: MapSeedTree[] = draws.map((draw) => ({
       x: draw.point.x,
       y: draw.point.y,
       paint: (context) => this.paintTree(context, draw),
-      shadow: (context) => this.paintShadow(context, draw),
+      shadow: (context) => this.paintShadow(context, draw, shadow),
     }));
 
     return {
-      shadows: (context, skip) => this.paintShadows(context, draws, skip),
+      shadows: (context, skip) => this.paintShadows(context, draws, shadow, skip),
       trees: (context) => {
         for (const item of items) item.paint(context);
       },
@@ -208,14 +212,16 @@ export class MapSeedingPainter {
   private paintShadows(
     context: CanvasRenderingContext2D,
     draws: SeedDraw[],
+    mode: MapSeedingShadow,
     skip?: (x: number, y: number) => boolean,
   ): void {
+    if (mode === 'none') return;
     const sprite = this.shadowSpriteOf();
     if (sprite === null) return;
 
     context.save();
     for (const draw of draws) {
-      if (!draw.point.edge) continue;
+      if (mode === 'edge' && !draw.point.edge) continue;
       if (skip !== undefined && skip(draw.point.x, draw.point.y)) continue;
       this.drawShadow(context, sprite, draw);
     }
@@ -223,9 +229,10 @@ export class MapSeedingPainter {
   }
 
   /** Одна мягкая тень: центр плотный, к краю альфа сходит на нет. */
-  private paintShadow(context: CanvasRenderingContext2D, draw: SeedDraw): void {
+  private paintShadow(context: CanvasRenderingContext2D, draw: SeedDraw, mode: MapSeedingShadow): void {
+    if (mode === 'none' || (mode === 'edge' && !draw.point.edge)) return;
     const sprite = this.shadowSpriteOf();
-    if (sprite === null || !draw.point.edge) return;
+    if (sprite === null) return;
     context.save();
     this.drawShadow(context, sprite, draw);
     context.restore();

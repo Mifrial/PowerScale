@@ -14,7 +14,7 @@ import type { MapNode } from '@/modules/Roleplay/Map/Dto/MapNode';
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapRoute } from '@/modules/Roleplay/Map/Dto/MapRoute';
 import type { MapSize } from '@/modules/Roleplay/Map/Dto/MapSize';
-import type { MapSymbol, MapSymbolZone } from '@/modules/Roleplay/Map/Dto/MapSymbol';
+import type { MapSymbol, MapSymbolContourZone } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapVariant } from '@/modules/Roleplay/Map/Dto/MapVariant';
 import type { MapViewport } from '@/modules/Roleplay/Map/Dto/MapViewport';
 import type { MapToolMode } from '@/modules/Roleplay/Map/Enum/MapToolMode';
@@ -33,6 +33,12 @@ import {
   placeSymbolWidth,
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_PLACE_SYMBOL';
 import { MAP_SYMBOL_ZONE_COLORS, mapSymbolSizeOf } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
+import type { MapFootprintHandle } from '@/modules/Roleplay/Map/Composables/useMapSymbols';
+import {
+  MAP_SEEDING_DEFAULTS,
+  MAP_SEEDING_LINE_CLEARANCE,
+  MAP_SEEDING_LINE_CLEARANCE_RATIO,
+} from '@/modules/Roleplay/Map/Constant/Map/MAP_SEEDING';
 import { MAP_RECOGNITION } from '@/modules/Roleplay/Map/Constant/Map/MAP_RECOGNITION';
 import {
   mapDecorPainter,
@@ -45,6 +51,7 @@ import {
   mapNodeIconService,
   mapPlaceSymbolPainter,
   mapSymbolPainter,
+  mapTrampledPainter,
   mapSeedingPainter,
 } from '@/modules/Roleplay/Map/init';
 import { getFileApi } from '@/modules/Core/File/init';
@@ -71,9 +78,15 @@ const props = defineProps<{
   /** Рисуется новый контур: старый не показываем. */
   footprintEditing: boolean;
   /** Какая зона редактируется: основание или передний план. */
-  footprintZone: MapSymbolZone;
+  footprintZone: MapSymbolContourZone;
   /** Черновик контура в мировых координатах. */
   footprintPreview: MapPoint[];
+  /** Вершины черновика в мировых координатах. */
+  footprintAnchors: MapPoint[];
+  /** Ручки Безье по вершинам черновика. */
+  footprintHandles: MapFootprintHandle[];
+  /** Активная вершина: её ручки ярче. */
+  footprintActive: number | null;
   /** Штамп под перетаскиванием: динамический слой рисует его поверх. */
   liveSymbol: MapSymbol | null;
   /** Счётчик движения штампа: перерисовка без пересборки статичного слоя. */
@@ -205,6 +218,8 @@ interface SeedPointCache {
   rectKey: string;
   edge: number;
   spill: number;
+  /** Учитывать ли дороги и реки: переключение меняет набор точек. */
+  avoidLines: boolean;
   points: MapSeedPoint[];
 }
 /** Геометрия и путь кэшируются по области: правка пересобирает только её. */
@@ -396,7 +411,7 @@ function geometryOf(area: MapArea): AreaGeometry | null {
   const geometry: AreaGeometry = { path, minX, minY, maxX, maxY };
   const path2d = new Path2D();
   tracePath(path2d, path);
-  const blocker: DecorBlocker = { polygon: path, minX, minY, maxX, maxY, erase: true, path2d };
+  const blocker: DecorBlocker = { polygon: path, minX, minY, maxX, maxY, kind: 'object', erase: true, path2d };
   areaGeometryCache.set(area.id, { shape, pathRef: paths, handlesRef: handles, geometry, path2d, blocker });
 
   return geometry;
@@ -1105,19 +1120,38 @@ function paintScene(context: CanvasRenderingContext2D, width: number, height: nu
     dpr,
     hasSurfaceDecor ? decorBlockers(objectEntries) : [],
   );
+  const symbols = renderMap?.symbols ?? [];
+  // Утоптанная земля крупных городов ложится на декор, но под дороги.
+  drawTrampledGrounds(context, symbols, props.liveSymbol?.id ?? null);
   drawLineBodies(context);
   drawAreaEntries(context, objectEntries);
   // Деревья и штампы сортируются вместе по Y: крона ниже города ложится на
   // него, а лес за городом остаётся под стеной. Тени идут отдельным проходом
   // до крон, чтобы не ложиться на соседние стволы.
   const passes = [...surfacePasses, ...drawDecor(context, 'object', width, height, dpr, decorBlockers([]))];
-  const symbols = renderMap?.symbols ?? [];
   const mountains = measureMountains(symbols, props.liveSymbol?.id ?? null);
   drawTreeShadows(context, passes, (x, y) => mapSymbolPainter.frontAt(mountains, x, y));
   drawDepthPasses(context, passes, symbols, props.liveSymbol?.id ?? null, mountains);
   drawRoute(context);
   if (!props.clipWorld) drawWorldFrame(context);
   context.restore();
+}
+
+/**
+ * Утоптанная земля вокруг штампов.
+ *
+ * Флаг живёт в штампе; контур — его собственный `footprint` или производный
+ * эллипс. Патч кэшируется по форме и масштабу кадра, поэтому в кадре остаётся
+ * один `drawImage` на город.
+ */
+function drawTrampledGrounds(context: CanvasRenderingContext2D, symbols: MapSymbol[], skipId: number | null): void {
+  const pixelScale = Math.max(1, Math.min(4, view().scale));
+  for (const symbol of symbols) {
+    if (symbol.id === skipId || symbol.trampled !== true) continue;
+    const polygon = mapTrampledPainter.contourOf(symbol);
+    if (polygon.length < 3) continue;
+    mapTrampledPainter.paint(context, symbol, polygon, pixelScale);
+  }
 }
 
 /** Масштаб мирового кэша: 1× в координатах мира. */
@@ -1441,9 +1475,11 @@ function seededPoints(
   edge: number,
   spill: number,
   grid: BlockerGrid | null,
+  gridNoLines: BlockerGrid | null,
   layer: 'surface' | 'object',
   rectKey: string,
 ): MapSeedPoint[] {
+  const avoidLines = seeding.avoidLines ?? MAP_SEEDING_DEFAULTS.avoidLines;
   const cached = layer === 'surface' ? entry.seedingSurface : entry.seedingObject;
   if (
     cached !== undefined &&
@@ -1451,14 +1487,24 @@ function seededPoints(
     cached.revision === props.revision &&
     cached.rectKey === rectKey &&
     cached.edge === edge &&
-    cached.spill === spill
+    cached.spill === spill &&
+    cached.avoidLines === avoidLines
   ) {
     return cached.points;
   }
 
+  const blockers = avoidLines ? grid : gridNoLines;
   const raw = mapDecorService.seeding(area.id, entry.geometry.path, seeding, edge, spill);
-  const points = grid === null ? raw : raw.filter((point) => !insideAnyBlocker(point.x, point.y, grid));
-  const next: SeedPointCache = { ref: seeding, revision: props.revision, rectKey, edge, spill, points };
+  const points = blockers === null ? raw : raw.filter((point) => !insideAnyBlocker(point.x, point.y, blockers));
+  const next: SeedPointCache = {
+    ref: seeding,
+    revision: props.revision,
+    rectKey,
+    edge,
+    spill,
+    avoidLines,
+    points,
+  };
   if (layer === 'surface') {
     entry.seedingSurface = next;
   } else {
@@ -1564,6 +1610,7 @@ function drawDecor(
     baseColor: string;
     points: MapSeedPoint[];
     seed: number;
+    shadow: MapAreaSeeding['shadow'];
   }[] = [];
   const rect = visibleWorldRect();
   const margin = 64 / (view().scale || 1);
@@ -1579,6 +1626,9 @@ function drawDecor(
   const rectKey = layer === 'surface' ? `${rect.minX}|${rect.minY}|${rect.maxX}|${rect.maxY}` : '';
   // Блокеров тысячи: без сетки фильтрация точек даёт миллионы проверок.
   const grid = buildBlockerGrid(blockers);
+  // Засев может не учитывать ленты: у таких областей остаются только дома и
+  // поселения. Сетка строится один раз на кадр, как и общая.
+  const gridNoLines = buildBlockerGrid(blockers.filter((blocker) => blocker.kind !== 'line'));
   const live = liveAreaId();
   const sprites = new Map(props.spriteAssets.map((asset) => [asset.code, asset]));
   const pixelScale = view().scale * dpr;
@@ -1620,7 +1670,7 @@ function drawDecor(
       }
       const edge = tallest * ((seeding.scaleMax || 100) / 100) * 1.1;
       const spill = tallest * ((seeding.scaleMax || 100) / 100) * 0.9;
-      seedPoints = seededPoints(entry, area, seeding, edge, spill, grid, layer, rectKey);
+      seedPoints = seededPoints(entry, area, seeding, edge, spill, grid, gridNoLines, layer, rectKey);
       if (seedPoints.length > 0) {
         const fillOpacity = mapRenderService.areaFillOpacity(area, map.fillOpacity);
         seedings.push({
@@ -1630,6 +1680,7 @@ function drawDecor(
           baseColor: mixHex(MAP_CANVAS_CONFIG.ground, area.color, fillOpacity / 100),
           points: seedPoints,
           seed: seeding.seed ?? 0,
+          shadow: seeding.shadow,
         });
       }
     }
@@ -1701,7 +1752,7 @@ function drawDecor(
 
       return image === null ? null : { publicId: asset.publicId, image, meta: asset.meta };
     };
-    for (const { points } of seedings) {
+    for (const { points, shadow } of seedings) {
       passes.push(
         mapSeedingPainter.prepare({
           points,
@@ -1709,6 +1760,7 @@ function drawDecor(
           onImageLoad: invalidateStatic,
           visible,
           pixelScale,
+          shadow: shadow ?? MAP_SEEDING_DEFAULTS.shadow,
         }),
       );
     }
@@ -1829,7 +1881,7 @@ function drawDepthPasses(
   });
   for (const item of items) {
     if ('symbol' in item) {
-      mapSymbolPainter.paintOne(context, item.symbol, () => invalidateStatic());
+      mapSymbolPainter.paintOne(context, item.symbol, () => invalidateStatic(), view().scale);
     } else {
       if (item.shadow === true) item.tree.shadow(context);
       item.tree.paint(context);
@@ -1844,12 +1896,16 @@ interface DecorBlocker {
   minY: number;
   maxX: number;
   maxY: number;
+  /** Откуда блокер: засев может не учитывать ленты, но объекты учитывает. */
+  kind: 'line' | 'object' | 'settlement';
   /** Объект рисуется поверх декора и полупрозрачен — его полигон надо вырезать. */
   erase: boolean;
   /** Только вырезает деревья: готовый декор под штампом не стирается. */
   seedOnly?: boolean;
   /** Готовый путь объекта: маска стирания собирается одним fill. */
   path2d?: Path2D;
+  /** Исходная кромка ленты: расширенный блокер не должен стирать лишний грунт. */
+  erasePolygon?: MapPoint[];
 }
 
 /** Русла, дороги и объекты: под ними деревья не растут. */
@@ -1858,10 +1914,19 @@ function decorBlockers(objectEntries: RenderEntry[]): DecorBlocker[] {
   for (const line of sortedLines()) {
     if (line.id === liveLineId()) continue;
     // Декор вырезается по живой кромке заливки: иначе трава выглядывает на
-    // расширениях и на поворотах, где митра шире полосы.
-    const edges = mapRibbonService.layout(line).organic.edges;
-    const band = [...edges.left, ...[...edges.right].reverse()];
-    if (band.length >= 3) blockers.push(makeBlocker(band, false));
+    // расширениях и на поворотах, где митра шире полосы. Для деревьев блокер
+    // шире: ствол не должен стоять на затухании дороги или у кромки воды.
+    const layout = mapRibbonService.layout(line);
+    const maxHalfWidth = Math.max(1, ...layout.flat.widths) / 2;
+    const maxScale = Math.max(1, ...layout.organic.left, ...layout.organic.right);
+    // Ствол не должен стоять на видимом затухании дороги: к кромке добавляем
+    // долю полуширины и фиксированный след основания.
+    const clearance = Math.max(MAP_SEEDING_LINE_CLEARANCE, maxHalfWidth * MAP_SEEDING_LINE_CLEARANCE_RATIO * maxScale);
+    const band = mapRibbonService.ribbonBand(layout.flat, -1, 1, layout.organic, clearance);
+    const eraseBand = [...layout.organic.edges.left, ...[...layout.organic.edges.right].reverse()];
+    if (band.length >= 3 && eraseBand.length >= 3) {
+      blockers.push(makeBlocker(band, false, false, 'line', eraseBand));
+    }
   }
   for (const entry of objectEntries) blockers.push(entry.blocker);
   blockers.push(...settlementBlockers());
@@ -1885,7 +1950,7 @@ function settlementBlockers(): DecorBlocker[] {
     if (symbol.assetMeta.kind !== 'settlement') continue;
     const footprint = (symbol.footprint ?? []).map((point) => symbolLocalToWorld(symbol, point));
     if (footprint.length >= 3) {
-      blockers.push(makeBlocker(footprint, false, true));
+      blockers.push(makeBlocker(footprint, false, true, 'settlement'));
       continue;
     }
     const size = mapSymbolSizeOf(symbol.assetMeta) * (symbol.scale / 100);
@@ -1901,13 +1966,19 @@ function settlementBlockers(): DecorBlocker[] {
       const angle = (index / steps) * Math.PI * 2;
       points.push([symbol.x + Math.cos(angle) * radiusX, centerY + Math.sin(angle) * radiusY]);
     }
-    blockers.push(makeBlocker(points, false, true));
+    blockers.push(makeBlocker(points, false, true, 'settlement'));
   }
 
   return blockers;
 }
 
-function makeBlocker(polygon: MapPoint[], erase: boolean, seedOnly = false): DecorBlocker {
+function makeBlocker(
+  polygon: MapPoint[],
+  erase: boolean,
+  seedOnly = false,
+  kind: DecorBlocker['kind'] = 'object',
+  erasePolygon?: MapPoint[],
+): DecorBlocker {
   let minX = Number.POSITIVE_INFINITY;
   let minY = Number.POSITIVE_INFINITY;
   let maxX = Number.NEGATIVE_INFINITY;
@@ -1919,7 +1990,7 @@ function makeBlocker(polygon: MapPoint[], erase: boolean, seedOnly = false): Dec
     maxY = Math.max(maxY, y);
   }
 
-  return { polygon, minX, minY, maxX, maxY, erase, seedOnly };
+  return { polygon, minX, minY, maxX, maxY, kind, erase, seedOnly, erasePolygon };
 }
 
 /** Точка внутри блокера; сначала дешёвая проверка по прямоугольнику. */
@@ -1956,7 +2027,7 @@ function eraseBlockers(context: CanvasRenderingContext2D, mask: DecorBlocker[]):
   const maskPath = new Path2D();
   for (const blocker of mask) {
     if (blocker.path2d) maskPath.addPath(blocker.path2d);
-    else tracePath(maskPath, blocker.polygon);
+    else tracePath(maskPath, blocker.erasePolygon ?? blocker.polygon);
   }
   context.fill(maskPath);
   context.restore();
@@ -2080,64 +2151,127 @@ function drawSymbolSelection(context: CanvasRenderingContext2D): void {
   if (!symbol) return;
   const lineWidth = 2 / (props.viewport.scale || 1);
   mapSymbolPainter.paintSelection(context, symbol, lineWidth);
+  // Ссылочный контур других зон при правке не рисуем: его пунктир сливается
+  // с черновиком и мешает видеть, что тянешь.
   if (!props.footprintEditing) {
     mapSymbolPainter.paintFootprint(context, symbol, lineWidth, 'base');
     mapSymbolPainter.paintFootprint(context, symbol, lineWidth, 'front');
-
-    return;
   }
-  // Второй контур остаётся видимым, чтобы зоны не путались при правке.
-  mapSymbolPainter.paintFootprint(context, symbol, lineWidth, props.footprintZone === 'base' ? 'front' : 'base');
 }
 
-/** Черновик контура штампа: точки ещё не записаны. */
+/** Черновик контура штампа: гладкая кривая, вершины и ручки. */
 function drawFootprintDraft(context: CanvasRenderingContext2D): void {
   if (!props.editing || !props.footprintEditing) return;
-  const point = props.footprintPreview;
-  if (point.length === 0) return;
+  const points = props.footprintPreview;
+  if (points.length === 0) return;
   const scale = props.viewport.scale || 1;
   const color = MAP_SYMBOL_ZONE_COLORS[props.footprintZone];
-  const lineWidth = 1.5 / scale;
+  const lineWidth = 2 / scale;
   context.save();
   context.beginPath();
-  point.forEach(([x, y], index) => {
+  points.forEach(([x, y], index) => {
     if (index === 0) context.moveTo(x, y);
     else context.lineTo(x, y);
   });
-  if (point.length >= 3) context.closePath();
-  context.setLineDash([6 * lineWidth, 4 * lineWidth]);
+  if (points.length >= 3) context.closePath();
+  // Пунктир без сплошной подложки: сквозь промежутки видно кромку спрайта.
+  context.setLineDash([7 * lineWidth, 4 * lineWidth]);
   context.lineWidth = lineWidth;
   context.strokeStyle = color.stroke;
   context.stroke();
   context.setLineDash([]);
-  // Середины рёбер: клик по ним вставляет новую вершину.
-  if (point.length >= 2) {
-    context.strokeStyle = color.stroke;
-    context.lineWidth = lineWidth;
-    for (let index = 0; index < point.length; index += 1) {
-      const next = (index + 1) % point.length;
-      if (point.length === 2 && next === 0) break;
-      const [x0, y0] = point[index];
-      const [x1, y1] = point[next];
-      context.beginPath();
-      context.arc((x0 + x1) / 2, (y0 + y1) / 2, 3 / scale, 0, Math.PI * 2);
-      context.stroke();
-    }
+
+  // Ручки: сохранённые видны приглушённо, у активной вершины — направляющие-
+  // заглушки. Тянуть можно любую: заглушка сразу становится ручкой.
+  const active = props.footprintActive;
+  const stub = MAP_CANVAS_CONFIG.handleStub / scale;
+  const anchors = props.footprintAnchors;
+  for (let index = 0; index < props.footprintHandles.length; index += 1) {
+    const handle = props.footprintHandles[index];
+    const point = handle.point;
+    const hasIn = Math.hypot(handle.in[0] - point[0], handle.in[1] - point[1]) > 1e-6;
+    const hasOut = Math.hypot(handle.out[0] - point[0], handle.out[1] - point[1]) > 1e-6;
+    if (hasIn) drawDraftHandle(context, point, handle.in, color.stroke, 1 / scale, 3 / scale, index === active);
+    if (hasOut) drawDraftHandle(context, point, handle.out, color.stroke, 1 / scale, 3 / scale, index === active);
+    if (index !== active || anchors.length < 3) continue;
+    const previous = anchors[(index - 1 + anchors.length) % anchors.length];
+    const next = anchors[(index + 1) % anchors.length];
+    const dx = next[0] - previous[0];
+    const dy = next[1] - previous[1];
+    const length = Math.hypot(dx, dy);
+    if (length < 1e-6) continue;
+    const inPoint: MapPoint = [point[0] - (dx / length) * stub, point[1] - (dy / length) * stub];
+    const outPoint: MapPoint = [point[0] + (dx / length) * stub, point[1] + (dy / length) * stub];
+    if (!hasIn) drawDraftHandle(context, point, inPoint, color.stroke, 1 / scale, 3 / scale, true, true);
+    if (!hasOut) drawDraftHandle(context, point, outPoint, color.stroke, 1 / scale, 3 / scale, true, true);
   }
-  context.fillStyle = color.stroke;
-  for (const [x, y] of point) {
+
+  props.footprintAnchors.forEach(([x, y], index) => {
+    const isActive = index === active;
+    const radius = (isActive ? 5 : 4) / scale;
+    // Тёмный ореол: белая точка читается и на светлой траве, и на грунте.
     context.beginPath();
-    context.arc(x, y, MAP_CANVAS_CONFIG.vertexRadius / scale, 0, Math.PI * 2);
+    context.arc(x, y, radius + 1.5 / scale, 0, Math.PI * 2);
+    context.fillStyle = 'rgba(0, 0, 0, 0.55)';
     context.fill();
-  }
+    context.beginPath();
+    context.arc(x, y, radius, 0, Math.PI * 2);
+    context.fillStyle = isActive ? color.stroke : '#ffffff';
+    context.fill();
+    context.lineWidth = 1.5 / scale;
+    context.strokeStyle = isActive ? '#ffffff' : color.stroke;
+    context.stroke();
+  });
   context.restore();
+}
+
+/** Поводок ручки черновика в мировых координатах. */
+function drawDraftHandle(
+  context: CanvasRenderingContext2D,
+  base: MapPoint,
+  target: MapPoint,
+  color: string,
+  lineWidth: number,
+  radius: number,
+  active: boolean,
+  stub = false,
+): void {
+  context.beginPath();
+  context.moveTo(base[0], base[1]);
+  context.lineTo(target[0], target[1]);
+  context.lineWidth = lineWidth;
+  context.strokeStyle = color;
+  context.globalAlpha = active ? 0.95 : 0.55;
+  context.setLineDash(stub ? [2 * lineWidth * 2, 3 * lineWidth * 2] : [4 * lineWidth * 2, 3 * lineWidth * 2]);
+  context.stroke();
+  context.setLineDash([]);
+  context.beginPath();
+  context.arc(target[0], target[1], radius + 1.5 * lineWidth, 0, Math.PI * 2);
+  context.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  context.globalAlpha = 1;
+  context.fill();
+  context.beginPath();
+  context.arc(target[0], target[1], radius, 0, Math.PI * 2);
+  context.fillStyle = active ? color : '#ffffff';
+  context.globalAlpha = active ? 1 : 0.9;
+  context.fill();
+  context.lineWidth = lineWidth;
+  context.strokeStyle = active ? '#ffffff' : color;
+  context.stroke();
+  context.globalAlpha = 1;
 }
 
 /** Штамп под перетаскиванием: статичный слой его пропускает. */
 function drawLiveSymbol(context: CanvasRenderingContext2D): void {
   const symbol = props.liveSymbol;
   if (symbol === null) return;
-  mapSymbolPainter.paintOne(context, symbol, () => scheduleDraw());
+  if (symbol.trampled === true) {
+    const polygon = mapTrampledPainter.contourOf(symbol);
+    if (polygon.length >= 3) {
+      mapTrampledPainter.paint(context, symbol, polygon, Math.max(1, Math.min(4, view().scale)));
+    }
+  }
+  mapSymbolPainter.paintOne(context, symbol, () => scheduleDraw(), view().scale);
 }
 
 /** Подсветка наведения в просмотре: силуэт штампа поверх статичной сцены. */
@@ -3073,6 +3207,9 @@ watch(() => props.symbolTick, scheduleDraw);
 watch(() => props.selectedSymbolId, scheduleDraw);
 watch(() => props.footprintEditing, scheduleDraw);
 watch(() => props.footprintPreview, scheduleDraw, { deep: true });
+watch(() => props.footprintAnchors, scheduleDraw, { deep: true });
+watch(() => props.footprintHandles, scheduleDraw, { deep: true });
+watch(() => props.footprintActive, scheduleDraw);
 watch(() => props.showLabels, invalidateStatic);
 watch(() => props.clipWorld, invalidateStatic);
 // Вид — отдельно и неглубоко: панорама не должна обходить весь граф карты.
