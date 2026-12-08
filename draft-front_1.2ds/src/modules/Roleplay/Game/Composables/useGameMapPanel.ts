@@ -24,9 +24,7 @@ export function useGameMapPanel(gameId: Ref<number>, active: Ref<boolean>) {
 
   let stopRealtime: (() => void) | null = null;
 
-  const viewing = computed<GameWorldMap | null>(
-    () => maps.value.find((row) => row.id === viewingId.value) ?? null,
-  );
+  const viewing = computed<GameWorldMap | null>(() => maps.value.find((row) => row.id === viewingId.value) ?? null);
   const current = computed<GameWorldMap | null>(
     () => maps.value.find((row) => row.isCurrent && row.visibility === 'all') ?? null,
   );
@@ -106,8 +104,7 @@ export function useGameMapPanel(gameId: Ref<number>, active: Ref<boolean>) {
     try {
       const loaded = await getGameMapApi().get(gameId.value, rowId);
       detail.value = loaded.map;
-      const preferred =
-        loaded.map.variants.find((candidate) => candidate.isDefault) ?? loaded.map.variants[0] ?? null;
+      const preferred = loaded.map.variants.find((candidate) => candidate.isDefault) ?? loaded.map.variants[0] ?? null;
       variantId.value = preferred?.id ?? null;
     } catch (exception) {
       detail.value = null;

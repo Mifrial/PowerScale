@@ -2,9 +2,7 @@
 import { defineAsyncComponent } from 'vue';
 import type { MapSummary } from '@/modules/Roleplay/Map/Dto/MapSummary';
 
-const MapPickerDialog = defineAsyncComponent(
-  () => import('@/modules/Roleplay/Map/Component/Map/MapPickerDialog.vue'),
-);
+const MapPickerDialog = defineAsyncComponent(() => import('@/modules/Roleplay/Map/Component/Map/MapPickerDialog.vue'));
 
 const open = defineModel<boolean>('open', { default: false });
 

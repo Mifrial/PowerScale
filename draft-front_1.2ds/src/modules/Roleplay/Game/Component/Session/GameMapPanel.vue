@@ -3,9 +3,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch 
 import { useFullscreen } from '@/modules/Core/UI/Composables/useFullscreen';
 import { useGameMapPanel } from '@/modules/Roleplay/Game/Composables/useGameMapPanel';
 
-const MapViewer = defineAsyncComponent(
-  () => import('@/modules/Roleplay/Map/Component/Map/MapViewer.vue'),
-);
+const MapViewer = defineAsyncComponent(() => import('@/modules/Roleplay/Map/Component/Map/MapViewer.vue'));
 
 const props = defineProps<{
   gameId: number;
@@ -104,7 +102,12 @@ defineExpose({
       </template>
     </v-alert>
 
-    <div v-if="detail !== null" ref="viewerRoot" class="game-map-panel__viewer" :class="{ 'game-map-panel__viewer--full': mapFull }">
+    <div
+      v-if="detail !== null"
+      ref="viewerRoot"
+      class="game-map-panel__viewer"
+      :class="{ 'game-map-panel__viewer--full': mapFull }"
+    >
       <MapViewer
         ref="viewer"
         :map="detail"
@@ -159,12 +162,7 @@ defineExpose({
 
     <v-progress-linear v-if="loading && detail === null" indeterminate />
 
-    <v-alert
-      v-else-if="!loading && selectableMaps.length === 0"
-      type="info"
-      variant="tonal"
-      class="ma-2"
-    >
+    <v-alert v-else-if="!loading && selectableMaps.length === 0" type="info" variant="tonal" class="ma-2">
       {{ canManage ? 'В игре пока нет карт.' : 'Ведущий ещё не открыл игрокам ни одной карты.' }}
     </v-alert>
 

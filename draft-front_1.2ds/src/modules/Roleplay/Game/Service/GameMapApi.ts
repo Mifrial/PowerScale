@@ -13,12 +13,7 @@ export class GameMapApi implements IGameMapApi {
     return this.requireData<GameWorldMapList>('game.worldMapList', { gameId }, signal);
   }
 
-  async get(
-    gameId: number,
-    worldMapId: number,
-    variantId?: number,
-    signal?: AbortSignal,
-  ): Promise<GameWorldMapDetail> {
+  async get(gameId: number, worldMapId: number, variantId?: number, signal?: AbortSignal): Promise<GameWorldMapDetail> {
     const payload: Record<string, unknown> = { gameId, worldMapId };
     if (variantId !== undefined) payload.variantId = variantId;
 
@@ -56,17 +51,8 @@ export class GameMapApi implements IGameMapApi {
     await this.requireData<Record<string, never>>('game.saveMapFolders', { gameId, folders }, signal);
   }
 
-  async moveToFolder(
-    gameId: number,
-    worldMapId: number,
-    folderCode: string,
-    signal?: AbortSignal,
-  ): Promise<void> {
-    await this.requireData<Record<string, unknown>>(
-      'game.moveMapToFolder',
-      { gameId, worldMapId, folderCode },
-      signal,
-    );
+  async moveToFolder(gameId: number, worldMapId: number, folderCode: string, signal?: AbortSignal): Promise<void> {
+    await this.requireData<Record<string, unknown>>('game.moveMapToFolder', { gameId, worldMapId, folderCode }, signal);
   }
 
   private async requireData<T>(action: string, payload: unknown, signal?: AbortSignal): Promise<T> {

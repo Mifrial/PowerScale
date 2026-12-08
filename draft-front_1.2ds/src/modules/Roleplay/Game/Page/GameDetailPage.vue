@@ -449,11 +449,7 @@ watch(detail, (value) => {
         </v-window-item>
         <v-window-item v-if="canManageMembers" value="maps">
           <!-- Набор карт игры: что игроки увидят в play-режиме. -->
-          <GameMapsTab
-            v-if="activeTab === 'maps'"
-            :game-id="detail.game.id"
-            :owner-id="detail.game.ownerId"
-          />
+          <GameMapsTab v-if="activeTab === 'maps'" :game-id="detail.game.id" :owner-id="detail.game.ownerId" />
         </v-window-item>
         <v-window-item value="discussion">
           <!-- Чат живёт в глобальном чат-сторе; монтируем вкладку только при открытии, чтобы освобождать чат при уходе (D7) -->

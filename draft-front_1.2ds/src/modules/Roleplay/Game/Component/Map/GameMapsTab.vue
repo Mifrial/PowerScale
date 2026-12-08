@@ -37,16 +37,8 @@ function visibilityLabel(row: GameWorldMap): string {
 <template>
   <div>
     <Teleport to="#editor-actions" defer>
-      <v-btn variant="tonal" size="small" prepend-icon="mdi-refresh" :loading="loading" @click="load">
-        Обновить
-      </v-btn>
-      <v-btn
-        v-if="canManage"
-        color="primary"
-        size="small"
-        prepend-icon="mdi-plus"
-        @click="addOpen = true"
-      >
+      <v-btn variant="tonal" size="small" prepend-icon="mdi-refresh" :loading="loading" @click="load"> Обновить </v-btn>
+      <v-btn v-if="canManage" color="primary" size="small" prepend-icon="mdi-plus" @click="addOpen = true">
         Добавить карту
       </v-btn>
     </Teleport>
@@ -76,12 +68,7 @@ function visibilityLabel(row: GameWorldMap): string {
             <tr v-for="row in maps" :key="row.id">
               <td>
                 <template v-if="row.map !== null">
-                  <v-btn
-                    variant="text"
-                    class="px-0 text-none"
-                    :to="`/maps/${row.mapId}`"
-                    target="_blank"
-                  >
+                  <v-btn variant="text" class="px-0 text-none" :to="`/maps/${row.mapId}`" target="_blank">
                     {{ row.map.name }}
                   </v-btn>
                   <div class="text-caption text-medium-emphasis">{{ row.map.description }}</div>
@@ -96,11 +83,7 @@ function visibilityLabel(row: GameWorldMap): string {
               </td>
               <td>{{ kindLabel(row) }}</td>
               <td>
-                <v-chip
-                  size="x-small"
-                  variant="tonal"
-                  :color="row.visibility === 'all' ? 'success' : 'warning'"
-                >
+                <v-chip size="x-small" variant="tonal" :color="row.visibility === 'all' ? 'success' : 'warning'">
                   {{ visibilityLabel(row) }}
                 </v-chip>
               </td>

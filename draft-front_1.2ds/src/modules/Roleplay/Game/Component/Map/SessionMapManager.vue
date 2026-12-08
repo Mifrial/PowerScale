@@ -166,12 +166,7 @@ async function onRemove(row: GameWorldMap): Promise<void> {
 </script>
 
 <template>
-  <v-dialog
-    :model-value="props.open"
-    max-width="860"
-    scrollable
-    @update:model-value="emit('update:open', $event)"
-  >
+  <v-dialog :model-value="props.open" max-width="860" scrollable @update:model-value="emit('update:open', $event)">
     <v-card>
       <v-card-title class="d-flex align-center ga-2">
         <v-icon size="20">mdi-map-legend</v-icon>
@@ -240,30 +235,22 @@ async function onRemove(row: GameWorldMap): Promise<void> {
             <v-icon size="20">mdi-map-outline</v-icon>
           </template>
           <template #file-extra="{ file }">
-            <v-chip
-              v-if="rowOf(file.id)?.isCurrent"
-              size="x-small"
-              color="primary"
-              variant="tonal"
-            >
-              текущая
-            </v-chip>
-            <v-chip
-              v-if="rowOf(file.id)?.visibility === 'gm'"
-              size="x-small"
-              color="warning"
-              variant="tonal"
-            >
+            <v-chip v-if="rowOf(file.id)?.isCurrent" size="x-small" color="primary" variant="tonal"> текущая </v-chip>
+            <v-chip v-if="rowOf(file.id)?.visibility === 'gm'" size="x-small" color="warning" variant="tonal">
               только ведущему
             </v-chip>
-            <v-chip v-if="rowOf(file.id)?.isBroken" size="x-small" color="error" variant="tonal">
-              битая
-            </v-chip>
+            <v-chip v-if="rowOf(file.id)?.isBroken" size="x-small" color="error" variant="tonal"> битая </v-chip>
           </template>
           <template #file-actions="{ file }">
             <div class="d-flex align-center ga-1">
               <v-btn
-                v-if="props.canManage && canManageRows && !rowOf(file.id)?.isBroken && !rowOf(file.id)?.isCurrent && rowOf(file.id)?.visibility === 'all'"
+                v-if="
+                  props.canManage &&
+                  canManageRows &&
+                  !rowOf(file.id)?.isBroken &&
+                  !rowOf(file.id)?.isCurrent &&
+                  rowOf(file.id)?.visibility === 'all'
+                "
                 icon="mdi-map-marker-check-outline"
                 size="small"
                 variant="text"

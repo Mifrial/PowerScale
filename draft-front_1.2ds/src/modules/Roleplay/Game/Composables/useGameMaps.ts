@@ -20,10 +20,11 @@ export function useGameMaps(gameId: Ref<number>, auto = true) {
   const error = ref<string | null>(null);
 
   if (auto) watch(gameId, () => void load(), { immediate: true });
-  else watch(gameId, () => {
-    maps.value = [];
-    folders.value = [];
-  });
+  else
+    watch(gameId, () => {
+      maps.value = [];
+      folders.value = [];
+    });
 
   async function load(): Promise<void> {
     loading.value = true;

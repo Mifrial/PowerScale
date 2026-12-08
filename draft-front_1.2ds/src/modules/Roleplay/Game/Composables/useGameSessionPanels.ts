@@ -122,8 +122,7 @@ export function useGameSessionPanels(gameId: Ref<number>) {
     if (target === undefined) return;
     const nextVisible = !target.visible;
     // Карта и сцена — взаимоисключающие окна: открытие одного закрывает другое.
-    const exclusiveId: SessionPanelId | null =
-      id === 'map' ? 'scene' : id === 'scene' ? 'map' : null;
+    const exclusiveId: SessionPanelId | null = id === 'map' ? 'scene' : id === 'scene' ? 'map' : null;
     const next = panels.value.map((panel) => {
       if (panel.id === id) return { ...panel, visible: nextVisible };
       if (nextVisible && exclusiveId !== null && panel.id === exclusiveId) {
