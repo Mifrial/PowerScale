@@ -123,12 +123,7 @@ function kindLabel(map: MapSummary): string {
         <v-progress-linear v-if="loading && items.length === 0" indeterminate class="mt-3" />
 
         <v-list v-else-if="items.length > 0" density="compact" class="mt-3">
-          <v-list-item
-            v-for="map in items"
-            :key="map.id"
-            :disabled="excluded.has(map.id)"
-            @click="choose(map)"
-          >
+          <v-list-item v-for="map in items" :key="map.id" :disabled="excluded.has(map.id)" @click="choose(map)">
             <v-list-item-title>{{ map.name }}</v-list-item-title>
             <v-list-item-subtitle>
               {{ kindLabel(map) }}

@@ -9,7 +9,7 @@ import type {
 } from '@/modules/Roleplay/Map/Service/MapRibbonService';
 import type { MapRibbonService } from '@/modules/Roleplay/Map/Service/MapRibbonService';
 import { MAP_LINE_ROAD } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_ROAD';
-import { MapDirtTexture } from '@/modules/Roleplay/Map/Service/MapDirtTexture';
+import type { MapDirtTexture } from '@/modules/Roleplay/Map/Service/MapDirtTexture';
 import { mapDirtTexture } from '@/modules/Roleplay/Map/Service/Instance/mapDirtTexture';
 import { seededRandom } from '@/modules/Roleplay/Map/Utils/seededRandom';
 
@@ -57,6 +57,7 @@ export class MapRoadPainter {
   private readonly mottles = new WeakMap<RibbonFlat, RoadSpot[]>();
   private readonly grits = new WeakMap<RibbonFlat, RoadSpot[]>();
   private readonly stones = new WeakMap<RibbonFlat, RoadSpot[]>();
+  private readonly crumbPaths = new WeakMap<RibbonFlat, Path2D | null>();
 
   constructor(
     private readonly ribbon: MapRibbonService,
@@ -91,6 +92,112 @@ export class MapRoadPainter {
         );
       }
     }
+  }
+
+  /**
+   * Крошка грунта по кромкам мостовой.
+   *
+   * Клочок — кусок того же грунта, что и дорожная подложка: заливается цветом
+   * ленты и зерном дороги, поэтому читается землёй, а не плоским пятном.
+   * Центр клочка спрятан под полотно, наружу торчит только его край: клочок
+   * выползает из-под дороги. Обрезка по контуру полотна (even-odd) не даёт
+   * крошке лечь на камень, даже если кусок заходит внутрь.
+   */
+  paintPavedCrumbs(context: CanvasRenderingContext2D, ribbons: RoadRibbon[], strength: number): void {
+    if (strength <= 0.004) return;
+    const config = MAP_LINE_ROAD.paved.crumbs;
+    const paths = ribbons.map((ribbon) => this.crumbPathOf(ribbon));
+    if (paths.every((path) => path === null)) return;
+    const pad = config.layers.reduce((reach, layer) => Math.max(reach, layer.radius[1] * 2 + layer.reach), 0) + 2;
+    if (!this.clipOutsideRibbons(context, ribbons, pad)) return;
+
+    const grain = this.texture.grainPattern(context, 'dirt');
+    context.fillStyle = MAP_LINE_ROAD.dirt.base.color;
+    context.globalAlpha = this.clampAlpha(config.alpha * strength);
+    for (const path of paths) {
+      if (path === null) continue;
+      context.fill(path);
+    }
+    if (grain !== null) {
+      context.fillStyle = grain;
+      context.globalAlpha = this.clampAlpha(config.grain * strength);
+      for (const path of paths) {
+        if (path === null) continue;
+        context.fill(path);
+      }
+    }
+    context.restore();
+  }
+
+  /**
+   * Тонкий бордер грунта по кромке мостовой.
+   *
+   * Идёт по живой кромке, а не по данным ширины, поэтому повторяет ту же
+   * границу, что заливка и крошка. Ширина в px мира: у камня шов узкий.
+   */
+  paintPavedBorder(context: CanvasRenderingContext2D, ribbons: RoadRibbon[], strength: number): void {
+    const config = MAP_LINE_ROAD.paved.border;
+    const alpha = this.clampAlpha(config.alpha * strength);
+    if (alpha <= 0.004) return;
+
+    const path = new Path2D();
+    let traced = false;
+    for (const ribbon of ribbons) {
+      const flat = ribbon.layout.flat;
+      if (flat.points.length < 2) continue;
+      for (const side of [1, -1]) {
+        // Шов лежит снаружи кромки: камень остаётся чистым, а трава получает
+        // тонкую земляную линию вплотную к полотну.
+        this.traceBand(path, flat, side, side * (1 + config.span), ribbon.layout.organic);
+        traced = true;
+      }
+    }
+    if (!traced) return;
+
+    context.save();
+    context.fillStyle = MAP_LINE_ROAD.dirt.base.color;
+    context.globalAlpha = alpha;
+    context.fill(path);
+    context.restore();
+  }
+
+  /**
+   * Пыль у кромки: градиент цвета грунта в обе стороны.
+   *
+   * От кромки к траве и к центру полотна плотность падает от максимума до
+   * нуля. Каждый слой — узкая полоса между соседними долями ширины, поэтому
+   * градиент повторяет изгибы дороги, а не режется прямой.
+   */
+  paintPavedDust(context: CanvasRenderingContext2D, ribbons: RoadRibbon[], strength: number): void {
+    const config = MAP_LINE_ROAD.paved.dust;
+    const alpha = this.clampAlpha(config.alpha * strength);
+    if (alpha <= 0.002) return;
+
+    const steps = Math.max(1, Math.round(config.steps));
+    context.save();
+    context.fillStyle = MAP_LINE_ROAD.dirt.base.color;
+    for (let step = 0; step < steps; step += 1) {
+      const from = step / steps;
+      const to = (step + 1) / steps;
+      const path = new Path2D();
+      let traced = false;
+      for (const ribbon of ribbons) {
+        const flat = ribbon.layout.flat;
+        if (flat.points.length < 2) continue;
+        for (const side of [1, -1]) {
+          for (const direction of [1, -1]) {
+            const inner = side * (1 + direction * config.width * from);
+            const outer = side * (1 + direction * config.width * to);
+            this.traceBand(path, flat, Math.min(inner, outer), Math.max(inner, outer), ribbon.layout.organic);
+            traced = true;
+          }
+        }
+      }
+      if (!traced) continue;
+      context.globalAlpha = alpha * (1 - (from + to) / 2);
+      context.fill(path);
+    }
+    context.restore();
   }
 
   /**
@@ -382,6 +489,103 @@ export class MapRoadPainter {
     return spots;
   }
 
+  /**
+   * Путь крошки мостовой: клочки вдоль обеих кромок, спрятанные под полотно.
+   *
+   * Центр клочка заходит внутрь на долю радиуса, поэтому дорога перекрывает
+   * его внутреннюю часть, а наружу торчит рваный край. Дальний отход
+   * ограничен: у кромки гуще, дальше — реже. Форма считается радиальной
+   * волной в мировых координатах, поэтому силуэт не зависит от зума и кадра.
+   */
+  private crumbPathOf(ribbon: RoadRibbon): Path2D | null {
+    const flat = ribbon.layout.flat;
+    const cached = this.crumbPaths.get(flat);
+    if (cached !== undefined) return cached;
+
+    const config = MAP_LINE_ROAD.paved.crumbs;
+    const total = flat.totalLength;
+    if (total < 12 || flat.points.length < 2) {
+      this.crumbPaths.set(flat, null);
+
+      return null;
+    }
+
+    const random = seededRandom((ribbon.line.id * 2246822519) >>> 0 || 1);
+    const path = new Path2D();
+    let traced = false;
+
+    config.layers.forEach((layer, layerIndex) => {
+      const perSide = Math.max(2, Math.ceil(Math.min(layer.max, Math.round((total * 2) / layer.spacing)) / 2));
+      for (const side of [1, -1]) {
+        // Стороны и слои идут со сдвигом: крошка не выстраивается напротив
+        // друг друга и не читается пунктиром.
+        const phase = (side === 1 ? 0.15 : 0.65) + layerIndex * 0.31;
+        for (let index = 0; index < perSide; index += 1) {
+          const share = (index + phase + random() * 0.4) / perSide;
+          const distance = Math.max(0, Math.min(total, share * total));
+          if (this.envelopeAt(total, distance, config.endFade / total) <= 0) continue;
+
+          const radius = layer.radius[0] + random() * (layer.radius[1] - layer.radius[0]);
+          const halfWidth = Math.max(1, this.halfWidthAt(ribbon, distance));
+          // Минус — центр уходит под полотно; наружу торчит только край.
+          const offset = -radius * config.tuck + random() ** 1.5 * layer.reach;
+          const point = this.pointAt(ribbon, distance, side * (1 + offset / halfWidth));
+          const tangent = this.tangentAt(ribbon, distance);
+          this.traceCrumb(path, point, Math.atan2(tangent[1], tangent[0]), radius, random);
+          traced = true;
+        }
+      }
+    });
+
+    const result = traced ? path : null;
+    this.crumbPaths.set(flat, result);
+
+    return result;
+  }
+
+  /** Один клочок: амёбовидный контур, вытянутый вдоль кромки. */
+  private traceCrumb(
+    sink: Pick<CanvasRenderingContext2D, 'moveTo' | 'lineTo' | 'closePath'>,
+    center: MapPoint,
+    angle: number,
+    radius: number,
+    random: () => number,
+  ): void {
+    const along = 1 + random() * 0.25;
+    const across = 0.6 + random() * 0.25;
+    const wave = 2 + Math.floor(random() * 2);
+    const phaseA = random() * Math.PI * 2;
+    const phaseB = random() * Math.PI * 2;
+    const phaseC = random() * Math.PI * 2;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const steps = 24;
+
+    for (let index = 0; index <= steps; index += 1) {
+      const turn = (index / steps) * Math.PI * 2;
+      const bump =
+        1 +
+        0.18 * Math.sin(3 * turn + phaseA) +
+        0.12 * Math.sin(wave * turn + phaseB) +
+        0.07 * Math.sin((wave + 4) * turn + phaseC);
+      const localX = Math.cos(turn) * radius * bump * along;
+      const localY = Math.sin(turn) * radius * bump * across;
+      const x = center[0] + localX * cos - localY * sin;
+      const y = center[1] + localX * sin + localY * cos;
+      if (index === 0) sink.moveTo(x, y);
+      else sink.lineTo(x, y);
+    }
+    sink.closePath();
+  }
+
+  /** Половина ширины ленты на расстоянии: нужна для отступа крошки от кромки. */
+  private halfWidthAt(ribbon: RoadRibbon, distance: number): number {
+    const left = this.pointAt(ribbon, distance, -1);
+    const right = this.pointAt(ribbon, distance, 1);
+
+    return Math.hypot(left[0] - right[0], left[1] - right[1]) / 2;
+  }
+
   private stoneColorOf(random: () => number, config: typeof MAP_LINE_ROAD.paved.stone): string {
     const share = random();
     if (share < config.lightShare) return config.lightColor;
@@ -501,6 +705,49 @@ export class MapRoadPainter {
 
     context.save();
     context.clip(path);
+
+    return true;
+  }
+
+  /**
+   * Клип «всё, кроме полотна»: прямоугольник вокруг лент с вырезанными в нём
+   * контурами дорог (even-odd).
+   *
+   * Нужен крошке: она лежит снаружи кромки, но её спрайт может залезть на
+   * мостовую. Вырезанное полотно гарантирует, что на дорогу не попадёт ни
+   * пикселя, без подгонки радиусов.
+   */
+  private clipOutsideRibbons(context: CanvasRenderingContext2D, ribbons: RoadRibbon[], pad: number): boolean {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const ribbon of ribbons) {
+      for (const edge of [ribbon.layout.organic.edges.left, ribbon.layout.organic.edges.right]) {
+        for (const point of edge) {
+          minX = Math.min(minX, point[0]);
+          minY = Math.min(minY, point[1]);
+          maxX = Math.max(maxX, point[0]);
+          maxY = Math.max(maxY, point[1]);
+        }
+      }
+    }
+    if (!Number.isFinite(minX) || !Number.isFinite(minY)) return false;
+
+    const path = new Path2D();
+    path.moveTo(minX - pad, minY - pad);
+    path.lineTo(maxX + pad, minY - pad);
+    path.lineTo(maxX + pad, maxY + pad);
+    path.lineTo(minX - pad, maxY + pad);
+    path.closePath();
+    for (const ribbon of ribbons) {
+      const flat = ribbon.layout.flat;
+      if (flat.points.length < 2) continue;
+      this.traceBand(path, flat, -1, 1, ribbon.layout.organic);
+    }
+
+    context.save();
+    context.clip(path, 'evenodd');
 
     return true;
   }

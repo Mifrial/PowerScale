@@ -3,7 +3,7 @@ import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import { MAP_LINE_ROAD } from '@/modules/Roleplay/Map/Constant/Map/MAP_LINE_ROAD';
 import { MAP_TRAMPLED } from '@/modules/Roleplay/Map/Constant/Map/MAP_TRAMPLED';
 import { mapSymbolMirrorOf, mapSymbolSizeOf } from '@/modules/Roleplay/Map/Constant/Map/MAP_SYMBOL';
-import { MapDirtTexture } from '@/modules/Roleplay/Map/Service/MapDirtTexture';
+import type { MapDirtTexture } from '@/modules/Roleplay/Map/Service/MapDirtTexture';
 import { MapGeometryService } from '@/modules/Roleplay/Map/Service/MapGeometryService';
 import { mapDirtTexture } from '@/modules/Roleplay/Map/Service/Instance/mapDirtTexture';
 import { pathHash } from '@/modules/Roleplay/Map/Utils/pathHash';

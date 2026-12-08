@@ -10,7 +10,12 @@ import type { MapSymbol } from '@/modules/Roleplay/Map/Dto/MapSymbol';
 import type { MapVariant } from '@/modules/Roleplay/Map/Dto/MapVariant';
 import type { MapViewport } from '@/modules/Roleplay/Map/Dto/MapViewport';
 import { MAP_CANVAS_CONFIG } from '@/modules/Roleplay/Map/Constant/Canvas/MAP_CANVAS_CONFIG';
-import { mapGeometryService, mapHitTestService, mapSymbolPainter, mapViewportService } from '@/modules/Roleplay/Map/init';
+import {
+  mapGeometryService,
+  mapHitTestService,
+  mapSymbolPainter,
+  mapViewportService,
+} from '@/modules/Roleplay/Map/init';
 
 /**
  * Просмотр карты: панорама, зум и выбор места.
@@ -63,7 +68,9 @@ export function useMapViewer(params: {
     if (!detail) return [];
     const withInfo = new Set(detail.nodes.filter(nodeHasInfo).map((node) => node.id));
 
-    return detail.symbols.filter((symbol) => symbol.nodeId !== null && symbol.nodeId !== undefined && withInfo.has(symbol.nodeId));
+    return detail.symbols.filter(
+      (symbol) => symbol.nodeId !== null && symbol.nodeId !== undefined && withInfo.has(symbol.nodeId),
+    );
   });
 
   const nodes = computed<MapNodeHitCandidate[]>(() =>
@@ -99,7 +106,9 @@ export function useMapViewer(params: {
   });
 
   /** Узлы, у которых есть площадное место: точка не должна перебивать пятно. */
-  const areaNodeIds = computed(() => new Set((params.map.value?.areas ?? []).flatMap((area) => (area.nodeId === null ? [] : [area.nodeId]))));
+  const areaNodeIds = computed(
+    () => new Set((params.map.value?.areas ?? []).flatMap((area) => (area.nodeId === null ? [] : [area.nodeId]))),
+  );
 
   function fitToView(): void {
     viewport.value = mapViewportService.cover(canvasSize.value, worldSize.value);
@@ -115,7 +124,11 @@ export function useMapViewer(params: {
     const minScale = mapViewportService.coverScale(canvasSize.value, worldSize.value);
     const scaled =
       next.scale < minScale
-        ? mapViewportService.zoomAt(next, { x: canvasSize.value.width / 2, y: canvasSize.value.height / 2 }, minScale / next.scale)
+        ? mapViewportService.zoomAt(
+            next,
+            { x: canvasSize.value.width / 2, y: canvasSize.value.height / 2 },
+            minScale / next.scale,
+          )
         : next;
 
     return mapViewportService.constrain(scaled, canvasSize.value, worldSize.value, 0, 0);
@@ -158,10 +171,13 @@ export function useMapViewer(params: {
 
   function onPointerMove(point: MapPoint, screen: CanvasPoint): void {
     if (pointerStart !== null) {
-      moved = moved || Math.hypot(screen.x - pointerStart.x, screen.y - pointerStart.y) > MAP_CANVAS_CONFIG.dragThreshold;
+      moved =
+        moved || Math.hypot(screen.x - pointerStart.x, screen.y - pointerStart.y) > MAP_CANVAS_CONFIG.dragThreshold;
     }
     if (panning.value && pointerLast !== null) {
-      viewport.value = clampView(mapViewportService.pan(viewport.value, screen.x - pointerLast.x, screen.y - pointerLast.y));
+      viewport.value = clampView(
+        mapViewportService.pan(viewport.value, screen.x - pointerLast.x, screen.y - pointerLast.y),
+      );
     }
     pointerLast = screen;
   }

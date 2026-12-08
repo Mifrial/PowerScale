@@ -81,26 +81,34 @@ export class MapLinePainter {
     const passes = options.lines
       .filter((line) => line.isPresent && line.id !== options.skipId)
       .map((line) => this.passOf(line, options.mapOpacity));
-    for (const group of this.groups(passes)) this.paintGroup(context, group, options.scale);
+    const groups = this.groups(passes);
+    // Крошка мостовой ложится под все ленты: вода и соседние дороги
+    // перекрывают её край, поэтому на русле она не висит над водой.
+    for (const group of groups) {
+      if (!group.water && group.road === 'paved') {
+        this.road.paintPavedCrumbs(context, group.passes, this.waterStrength(group.passes[0]));
+      }
+    }
+    for (const group of groups) this.paintGroup(context, group, options.scale);
   }
 
   /** Одна лента: перетаскивание и предпросмотр. */
   paintOne(context: CanvasRenderingContext2D, line: MapLine, options: { mapOpacity: number; scale: number }): void {
     const pass = this.passOf(line, options.mapOpacity);
-    this.paintGroup(
-      context,
-      {
-        water: this.ribbon.isWater(line),
-        road: this.render.lineRoadKind(line),
-        color: line.color,
-        opacity: pass.opacity,
-        depth: pass.depth,
-        depthWidth: pass.depthWidth,
-        solid: this.canUnion(line),
-        passes: [pass],
-      },
-      options.scale,
-    );
+    const group: LineGroup = {
+      water: this.ribbon.isWater(line),
+      road: this.render.lineRoadKind(line),
+      color: line.color,
+      opacity: pass.opacity,
+      depth: pass.depth,
+      depthWidth: pass.depthWidth,
+      solid: this.canUnion(line),
+      passes: [pass],
+    };
+    if (!group.water && group.road === 'paved') {
+      this.road.paintPavedCrumbs(context, group.passes, this.waterStrength(pass));
+    }
+    this.paintGroup(context, group, options.scale);
   }
 
   private waterStrength(pass: LinePass): number {
@@ -191,6 +199,8 @@ export class MapLinePainter {
       this.paintDepth(context, group);
       this.road.paint(context, group.passes, group.road, strength, scale);
       this.paintEdge(context, group, scale);
+      this.road.paintPavedBorder(context, group.passes, strength);
+      this.road.paintPavedDust(context, group.passes, strength);
 
       return;
     }

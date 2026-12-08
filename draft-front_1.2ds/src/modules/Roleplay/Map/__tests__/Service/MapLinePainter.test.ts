@@ -300,6 +300,47 @@ describe('MapLinePainter', () => {
     expect(fill).toBeGreaterThan(shoulder);
   });
 
+  it('сыплет крошку грунта из-под полотна и не на камень', () => {
+    const context = contextStub();
+    const styles = fillStyles(context);
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [road({ id: 1, decor: { water: false, road: 'paved' } })],
+      mapOpacity: 55,
+      scale: 4,
+    });
+
+    // Крошка обрезается полотном: клип по прямоугольнику с вырезанными
+    // дорогами, поэтому на мостовую она не попадает.
+    const evenOdd = context.clip.mock.calls.some((call) => call[1] === 'evenodd');
+    expect(evenOdd).toBe(true);
+
+    // Крошка — тот же грунт: цвет дорожной подложки и зерно грунта.
+    const crumb = styles.indexOf(MAP_LINE_ROAD.dirt.base.color);
+    const fill = styles.indexOf('#9c7b4a');
+    expect(crumb).toBeGreaterThanOrEqual(0);
+    expect(fill).toBeGreaterThan(crumb);
+    expect(context.createPattern).toHaveBeenCalled();
+  });
+
+  it('кладёт поверх мостовой бордер и пыль цвета грунта', () => {
+    const context = contextStub();
+    const layers: { style: unknown; alpha: number }[] = [];
+    context.fill = vi.fn(function (this: { fillStyle: unknown; globalAlpha: number }) {
+      layers.push({ style: this.fillStyle, alpha: this.globalAlpha });
+    });
+    painter().paint(context as unknown as CanvasRenderingContext2D, {
+      lines: [road({ id: 1, decor: { water: false, road: 'paved' } })],
+      mapOpacity: 55,
+      scale: 4,
+    });
+
+    const ground = layers.filter((layer) => layer.style === MAP_LINE_ROAD.dirt.base.color);
+    // Крошка, бордер и слои пыли — всё того же грунта.
+    expect(ground.length).toBeGreaterThan(2);
+    // Пыль — самый прозрачный слой: к краю градиента она сходит на нет.
+    expect(Math.min(...ground.map((layer) => layer.alpha))).toBeLessThan(MAP_LINE_ROAD.paved.dust.alpha * 0.2);
+  });
+
   it('тон и зерно грунта не зависят от зума', () => {
     for (const scale of [0.4, 4]) {
       const context = contextStub();
@@ -365,7 +406,7 @@ describe('MapLinePainter', () => {
     });
 
     expect(styles).toContain(MAP_LINE_ROAD.paved.mortar.color);
-    expect(styles).not.toContain(MAP_LINE_ROAD.dirt.base.color);
+    expect(styles).toContain(MAP_LINE_ROAD.paved.base.color);
     expect(context.drawImage).toHaveBeenCalled();
   });
 
