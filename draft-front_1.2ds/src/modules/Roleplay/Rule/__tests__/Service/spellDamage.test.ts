@@ -32,4 +32,21 @@ describe('SpellDamageService', () => {
     expect(spellDamageService.applyFalloff({ base: 4, size: 0 }, 3, falloff)).toEqual({ base: 4, size: -1 });
     expect(spellDamageService.applyFalloff({ base: 3, size: 0 }, 4, falloff)).toBeNull();
   });
+
+  it('дробная дистанция перешагивает порог, как на сервере', () => {
+    const falloff = { free_ipari: 2, size_per_extra_ipari: 1, min: { base: 3, size: -1 } };
+    expect(spellDamageService.applyFalloff({ base: 4, size: 0 }, { base: 2, size: 0 }, falloff)).toEqual({
+      base: 4,
+      size: 0,
+    });
+    expect(spellDamageService.applyFalloff({ base: 4, size: 0 }, { base: 129, size: -6 }, falloff)).toEqual({
+      base: 4,
+      size: -1,
+    });
+    expect(spellDamageService.applyFalloff({ base: 4, size: 0 }, { base: 3, size: 0 }, falloff)).toEqual({
+      base: 4,
+      size: -1,
+    });
+    expect(spellDamageService.applyFalloff({ base: 4, size: 0 }, { base: 193, size: -6 }, falloff)).toBeNull();
+  });
 });

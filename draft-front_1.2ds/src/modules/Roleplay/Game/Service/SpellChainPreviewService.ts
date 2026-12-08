@@ -13,10 +13,11 @@ import { CHARACTERISTIC_BASE_RANGE, CharacteristicNumber } from '@/modules/Rolep
 export class SpellChainPreviewService {
   private readonly sizeStep = CHARACTERISTIC_BASE_RANGE.max - CHARACTERISTIC_BASE_RANGE.min + 1;
 
-  damage(chain: GamePhpSpellChain, distanceIpari: number): DimensionalNumberValue | null {
+  damage(chain: GamePhpSpellChain, distance: number | DimensionalNumberValue): DimensionalNumberValue | null {
     let reduced = CharacteristicNumber.from(chain.amount);
     if (chain.freeIpari !== null && chain.sizePerExtraIpari !== null) {
-      const extra = Math.max(0, distanceIpari - chain.freeIpari);
+      const exact = typeof distance === 'number' ? distance : distance.base * 2 ** distance.size;
+      const extra = Math.max(0, Math.ceil(exact) - chain.freeIpari);
       if (extra > 0) {
         reduced = reduced.modifyWith(-this.sizeStep * extra * chain.sizePerExtraIpari);
       }

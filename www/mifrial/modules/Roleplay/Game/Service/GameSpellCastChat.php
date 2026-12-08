@@ -697,6 +697,8 @@ final class GameSpellCastChat
             'injury' => $injury,
             'endurance' => $this->dimensionalPair($row['endurance'] ?? null) ?? ['base' => 0, 'size' => 0],
             'defenseIgnored' => ($row['defenseIgnored'] ?? false) === true,
+            'distance' => $this->dimensionalPair($row['distance'] ?? null),
+            'falloff' => is_array($row['falloff'] ?? null) ? $row['falloff'] : null,
             'attackSrLabel' => (string) (is_int($row['successRating'] ?? null) ? $row['successRating'] : 0),
             'attackSrCaption' => $srCaption,
             'appliedSr' => null,

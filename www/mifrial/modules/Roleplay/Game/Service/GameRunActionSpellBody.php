@@ -124,7 +124,7 @@ final class GameRunActionSpellBody
      * @param array<string, mixed> $context Контекст.
      * @param string $phase Фаза.
      *
-     * @return array{castId: string, saturationSteps?: int, burstTargets?: mixed, chainTarget?: array{type: string, id: int, distanceIpari: int}} Контекст.
+     * @return array{castId: string, saturationSteps?: int, burstTargets?: mixed, chainTarget?: array{type: string, id: int, distanceIpari: int, distance?: array<string, mixed>}} Контекст.
      *
      * @throws \Mifrial\Core\Kernel\Exception\ActionException INVALID_PARAMS.
      */
@@ -168,7 +168,7 @@ final class GameRunActionSpellBody
      *
      * @param mixed $value Значение.
      *
-     * @return array{type: string, id: int, distanceIpari: int} Цель.
+     * @return array{type: string, id: int, distanceIpari: int, distance?: array<string, mixed>} Цель.
      *
      * @throws ActionException INVALID_PARAMS.
      */
@@ -188,7 +188,8 @@ final class GameRunActionSpellBody
         $this->fields->assertKeys($value, $allowed, 'chain target');
         $type = $value['type'] ?? null;
         $id = $value['id'] ?? null;
-        $distance = $this->distanceIpari($value);
+        $distanceIpari = $this->distanceIpari($value);
+        $distance = $value['distance'] ?? null;
         if (
             !in_array($type, ['character', 'npc'], true)
             || !is_int($id)
@@ -197,7 +198,12 @@ final class GameRunActionSpellBody
             throw $this->invalid();
         }
 
-        return ['type' => $type, 'id' => $id, 'distanceIpari' => $distance];
+        return [
+            'type' => $type,
+            'id' => $id,
+            'distanceIpari' => $distanceIpari,
+            ...($distance === null ? [] : ['distance' => $distance]),
+        ];
     }
 
     /**

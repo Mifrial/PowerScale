@@ -47,7 +47,8 @@ final class GameSpellCastPrepared
      * @param GameSpellCastUpgradeResolution $upgrades Разрешённые улучшения.
      * @param list<ResourceSpend> $spends Траты компонентов.
      * @param int $spent Списанные ОД.
-     * @param int $distanceIpari Дистанция в ипари.
+     * @param DimensionalNumber $distance Точная дистанция в ипари.
+     * @param int $distanceIpari Дистанция в ипари (целое, для совместимости).
      * @param GameSpellCastSaturationSource|null $saturationSource Источник насыщения.
      * @param array<int, GameSpellCastNextCastSource> $nextCastSources Источники следующей Сложности.
      * @param int|null $chargeSpellId Строка поддержания, чей заряд тратится.
@@ -86,6 +87,7 @@ final class GameSpellCastPrepared
         public readonly GameSpellCastUpgradeResolution $upgrades,
         public readonly array $spends,
         public readonly int $spent,
+        public readonly DimensionalNumber $distance,
         public readonly int $distanceIpari,
         public readonly ?GameSpellCastSaturationSource $saturationSource = null,
         public readonly array $nextCastSources = [],

@@ -29,6 +29,14 @@ export interface AttackCalcPayload {
   injury?: DimensionalNumberValue;
   endurance: DimensionalNumberValue;
   defenseIgnored: boolean;
+  /** Дистанция заклинания в ипари; у ударов отсутствует. */
+  distance?: DimensionalNumberValue | null;
+  /** Правило falloff заклинания; null — снижения нет. */
+  falloff?: {
+    freeIpari: number;
+    sizePerExtraIpari: number;
+    min: DimensionalNumberValue | null;
+  } | null;
   attackSrLabel: string;
   /** Подпись РУ: по умолчанию зависит от наличия толчка. */
   attackSrCaption?: string;

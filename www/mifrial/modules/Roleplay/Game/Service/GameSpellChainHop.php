@@ -8,6 +8,7 @@ use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellChain;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellDamage;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
+use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
  * Прыжок цепи: следующая цель и урон от предыдущего попадания.
@@ -69,7 +70,7 @@ final class GameSpellChainHop
      * @param SpellChain $chain Цепь.
      * @param SpellDamage|null $damage Карточка урона; null — только размеры.
      * @param CharacteristicNumber $previous Урон предыдущего попадания.
-     * @param int $distanceIpari Дистанция прыжка в ипари.
+     * @param DimensionalNumber $distance Дистанция прыжка в ипари.
      *
      * @return CharacteristicNumber|null Урон или null, если цепь оборвалась.
      *
@@ -79,12 +80,12 @@ final class GameSpellChainHop
         SpellChain $chain,
         ?SpellDamage $damage,
         CharacteristicNumber $previous,
-        int $distanceIpari,
+        DimensionalNumber $distance,
     ): ?CharacteristicNumber {
         $this->assertSupported($chain);
         $afterFalloff = $damage === null
             ? $previous
-            : $this->falloff->apply($previous, $damage, $distanceIpari);
+            : $this->falloff->apply($previous, $damage, $distance);
         if (!$afterFalloff instanceof CharacteristicNumber) {
             return null;
         }

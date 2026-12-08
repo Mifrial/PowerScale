@@ -36,6 +36,7 @@ final class GameSpellChainDamage
      * @param GameSpellChainHop $hop Правила прыжка.
      * @param GameSpellChainPending $pending Состояние цепи.
      * @param GameSpellChainForce $force Остаток успеха против сопротивления.
+     * @param GameSpellCastDistance $distance Разбор дистанции прыжка.
      *
      * @return void
      */
@@ -50,6 +51,7 @@ final class GameSpellChainDamage
         private readonly GameSpellChainHop $hop,
         private readonly GameSpellChainPending $pending,
         private readonly GameSpellChainForce $force = new GameSpellChainForce(),
+        private readonly GameSpellCastDistance $distance = new GameSpellCastDistance(),
     ) {
     }
 
@@ -58,7 +60,7 @@ final class GameSpellChainDamage
      *
      * @param GameRecord $game Игра.
      * @param array<string, mixed> $chain Состояние цепи.
-     * @param array{type: string, id: int, distanceIpari: int} $target Цель.
+     * @param array{type: string, id: int, distanceIpari: int, distance?: array<string, mixed>} $target Цель.
      *
      * @return array{row: array<string, mixed>|null, rating: int, spend: int, avoided: bool} Прыжок.
      *
@@ -95,7 +97,7 @@ final class GameSpellChainDamage
             $this->pending->chainSpec($chain),
             $this->pending->damageSpec($chain),
             $this->pending->amount($chain),
-            $target['distanceIpari'],
+            $this->distance->value($target),
         );
         if (!$amount instanceof CharacteristicNumber) {
             return ['row' => null, 'rating' => $force['rating'], 'spend' => $force['spend'], 'avoided' => false];

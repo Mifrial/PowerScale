@@ -140,6 +140,7 @@ final class GameSpellSceneDistance
             throw new GameInvalidException('Game spell distance is unavailable: ' . $resolution['reason']);
         }
 
+        $target['distance'] = $resolution['distance'];
         $target['distanceIpari'] = $this->distance->document($resolution['distance'])->toInteger();
 
         return $target;

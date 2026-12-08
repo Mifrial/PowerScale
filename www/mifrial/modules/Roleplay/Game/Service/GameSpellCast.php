@@ -1697,7 +1697,7 @@ final class GameSpellCast
             $this->chainPending->chainSpec($chain),
             $this->chainPending->damageSpec($chain),
             $this->chainPending->amount($chain),
-            0,
+            new DimensionalNumber(0, 0),
         );
 
         return $amount === null ? null : $chain;

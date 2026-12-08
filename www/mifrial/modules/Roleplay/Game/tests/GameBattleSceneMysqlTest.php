@@ -36,6 +36,7 @@ use Mifrial\Roleplay\Game\Service\GameScenePortFactory;
 use Mifrial\Roleplay\Game\Service\GameSpellAreaGeometry;
 use Mifrial\Roleplay\Game\Service\GameSpellAreaSize;
 use Mifrial\Roleplay\Game\Service\GameSpellCastDistance;
+use Mifrial\Roleplay\Game\Service\GameSpellFalloff;
 use Mifrial\Roleplay\Game\Service\GameSpellSceneArea;
 use Mifrial\Roleplay\Game\Service\GameSpellSceneDistance;
 use Mifrial\Roleplay\Game\Service\GameStrikeLineOfSight;
@@ -48,6 +49,8 @@ use Mifrial\Roleplay\Game\Table\GameSceneElementTable;
 use Mifrial\Roleplay\Game\Table\GameSceneEnclosureTable;
 use Mifrial\Roleplay\Rule\Dto\RuleCommitEntry;
 use Mifrial\Roleplay\Rule\Dto\RuleVersionBody;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellDamage;
+use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 use Mifrial\Roleplay\RuleSpace\Dto\RuleSpaceRecord;
 use Mifrial\Roleplay\Scene\Schema\SceneSchema;
@@ -551,6 +554,38 @@ final class GameBattleSceneMysqlTest extends TestCase
             $result['distance'],
         );
         self::assertSame(3, $result['distanceIpari']);
+    }
+
+    /**
+     * Дробная сценная дистанция не теряется до falloff.
+     *
+     * @return void
+     */
+    public function testSpellSceneFractionalDistanceAppliesFalloff(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcIds] = $this->sceneBattleWithNpcs(['Guard']);
+        $boardId = $this->sceneBoard($sceneId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 100);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcIds[0], $boardId, 321, 100);
+        $this->setScenePolicy($sceneId, 'assisted');
+        $body = [
+            'battleId' => $battleId,
+            'actor' => ['type' => 'character', 'id' => $characterId],
+            'target' => ['type' => 'npc', 'id' => $npcIds[0]],
+        ];
+
+        $result = $this->spellSceneDistance()->apply($this->game($gameId), $this->battle($battleId), $body);
+        $distance = (new GameSpellCastDistance())->document($result['distance']);
+        $amount = (new GameSpellFalloff())->apply(
+            new CharacteristicNumber(4, 0),
+            new SpellDamage('electricity', 'electromancy', [], 2, 1, new DimensionalNumber(3, -1)),
+            $distance,
+        );
+
+        self::assertSame(157, $distance->getBase());
+        self::assertSame(-6, $distance->getSize());
+        self::assertInstanceOf(CharacteristicNumber::class, $amount);
+        self::assertSame(-1, $amount->getSize());
     }
 
     /**

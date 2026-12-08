@@ -8,7 +8,7 @@ import type { GamePhpSpellChain } from '@/modules/Roleplay/Game/Dto/GamePhpSpell
 import CombatEntitySelect from '@/modules/Roleplay/Game/Component/CombatEntitySelect.vue';
 import DimensionalNumber from '@/modules/Core/UI/Component/Input/DimensionalNumber.vue';
 import DimensionalNumberInput from '@/modules/Core/UI/Component/Input/DimensionalNumberInput.vue';
-import { DimensionalNumber as DimensionalNumberValueClass } from '@/modules/Core/Engine/Value/DimensionalNumber';
+import { SceneUnits } from '@/modules/Roleplay/Scene/init';
 import { SpellChainPreviewService } from '@/modules/Roleplay/Game/Service/SpellChainPreviewService';
 
 const props = defineProps<{
@@ -45,12 +45,12 @@ const sceneDistance = computed(() => {
 });
 const sceneLocked = computed(() => sceneDistance.value !== null);
 const sceneReason = computed(() => sceneDistance.value?.reason ?? null);
+const sceneUnits = new SceneUnits();
 const sceneDistanceLabel = computed(() =>
-  sceneDistance.value?.distance ? DimensionalNumberValueClass.from(sceneDistance.value.distance).toString() : '',
+  sceneDistance.value?.distance ? sceneUnits.formatDecimal(sceneDistance.value.distance) : '',
 );
 const effectiveDistance = computed(() => sceneDistance.value?.distance ?? distance.value);
-const distanceIpari = computed(() => new DimensionalNumberValueClass(effectiveDistance.value).toNumber());
-const damage = computed(() => (props.chain ? preview.damage(props.chain, distanceIpari.value) : null));
+const damage = computed(() => (props.chain ? preview.damage(props.chain, effectiveDistance.value) : null));
 
 watch(
   () => props.open,

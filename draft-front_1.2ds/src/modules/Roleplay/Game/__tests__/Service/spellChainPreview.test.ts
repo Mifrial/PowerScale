@@ -43,6 +43,12 @@ describe('SpellChainPreviewService', () => {
     expect(service.damage(chain({ amount: { base: 4, size: -1 } }), 3)).toBeNull();
   });
 
+  it('дробная дистанция перешагивает порог', () => {
+    const min = { base: 3, size: -2 };
+    expect(service.damage(chain({ min }), { base: 2, size: 0 })).toEqual({ base: 4, size: -1 });
+    expect(service.damage(chain({ min }), { base: 129, size: -6 })).toEqual({ base: 4, size: -2 });
+  });
+
   it('без данных о снижении считает только размер за прыжок', () => {
     expect(service.damage(chain({ freeIpari: null, sizePerExtraIpari: null }), 10)).toEqual({
       base: 4,

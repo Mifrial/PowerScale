@@ -317,6 +317,7 @@ final class GameSpellCastFacts
             $upgrades,
             $spends,
             $spent,
+            $distance,
             $distanceIpari,
             $saturationSource,
             $nextCastSources,

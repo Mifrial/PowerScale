@@ -24,14 +24,19 @@ export class SpellDamageService {
 
   /**
    * Снижает размер урона за ипари сверх бесплатных.
+   *
+   * Дистанция точная: `2.0` при `free_ipari = 2` бесплатна, `2.01` уже даёт
+   * первый размер, `3.0` — один, `3.01` — два. `extra` — число пройденных
+   * порогов, поэтому `ceil(distance) - free_ipari`, а не `floor`.
    * Null — урон ниже порога, попадание урона не наносит.
    */
   applyFalloff(
     amount: DimensionalNumberValue,
-    distanceIpari: number,
+    distance: number | DimensionalNumberValue,
     falloff: NonNullable<SpellDamage['falloff']>,
   ): DimensionalNumberValue | null {
-    const extra = Math.max(0, Math.floor(distanceIpari) - falloff.free_ipari);
+    const exact = typeof distance === 'number' ? distance : distance.base * 2 ** distance.size;
+    const extra = Math.max(0, Math.ceil(exact) - falloff.free_ipari);
     const sizeStep = CHARACTERISTIC_BASE_RANGE.max - CHARACTERISTIC_BASE_RANGE.min + 1;
     const reduced = CharacteristicNumber.from(amount).modifyWith(-sizeStep * extra * falloff.size_per_extra_ipari);
     if (reduced.modifyDiffTo(new DimensionalNumber(falloff.min)) < 0) return null;

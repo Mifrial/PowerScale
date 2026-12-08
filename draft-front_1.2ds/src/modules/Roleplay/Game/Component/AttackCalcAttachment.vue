@@ -3,6 +3,7 @@ import type { ChatAttachment } from '@/modules/Messages/Chat/Dto/ChatAttachment'
 import type { AttackCalcPayload } from '@/modules/Roleplay/Game/Dto/AttackCalcPayload';
 import { computed } from 'vue';
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
+import { SceneUnits } from '@/modules/Roleplay/Scene/init';
 
 const props = defineProps<{
   attachment: ChatAttachment<AttackCalcPayload>;
@@ -37,6 +38,19 @@ const remainingHpDamageLabel = computed(() => {
 
   return remainder.value.base > 0 ? remainder.toString() : null;
 });
+const distanceLabel = computed(() => {
+  const value = calc.value.distance;
+  if (!value) return null;
+
+  return new SceneUnits().formatDecimal(value);
+});
+const falloffLabel = computed(() => {
+  const falloff = calc.value.falloff;
+  if (!falloff) return null;
+  const min = falloff.min ? ` · минимум ${new DimensionalNumber(falloff.min).toString()}` : '';
+
+  return `−${falloff.sizePerExtraIpari} размер за ипари сверх ${falloff.freeIpari}${min}`;
+});
 </script>
 
 <template>
@@ -64,6 +78,14 @@ const remainingHpDamageLabel = computed(() => {
         <div class="d-flex align-center justify-space-between py-1 text-body-2 ga-3">
           <span class="text-medium-emphasis">Урон</span>
           <span class="font-weight-medium">{{ damageLabel }} {{ calc.damageTypeName }}</span>
+        </div>
+        <div v-if="distanceLabel !== null" class="d-flex align-center justify-space-between py-1 text-body-2">
+          <span class="text-medium-emphasis">Дистанция</span>
+          <span class="font-weight-medium">{{ distanceLabel }} ипари</span>
+        </div>
+        <div v-if="falloffLabel !== null" class="d-flex align-center justify-space-between py-1 text-body-2 ga-3">
+          <span class="text-medium-emphasis">Falloff</span>
+          <span class="font-weight-medium text-right">{{ falloffLabel }}</span>
         </div>
         <div v-if="(calc.penetration ?? 0) > 0" class="d-flex align-center justify-space-between py-1 text-body-2">
           <span class="text-medium-emphasis">Пробитие</span>

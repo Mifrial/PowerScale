@@ -60,6 +60,8 @@ final class GameSpellCastDamage
      *     damageName: string,
      *     successRating: int|null,
      *     injury: DimensionalNumber|null,
+     *     distance: array{base: int, size: int},
+     *     falloff: array{freeIpari: int, sizePerExtraIpari: int, min: array{base: int, size: int}|null}|null,
      *     operations: list<array<string, mixed>>,
      *     consequence: array<string, mixed>
      * } Итог урона.
@@ -97,6 +99,8 @@ final class GameSpellCastDamage
      *     damageName: string,
      *     successRating: int|null,
      *     injury: DimensionalNumber|null,
+     *     distance: array{base: int, size: int},
+     *     falloff: array{freeIpari: int, sizePerExtraIpari: int, min: array{base: int, size: int}|null}|null,
      *     operations: list<array<string, mixed>>,
      *     consequence: array<string, mixed>
      * } Итог урона.
@@ -132,6 +136,8 @@ final class GameSpellCastDamage
             'damageName' => '',
             'successRating' => null,
             'injury' => null,
+            'distance' => $this->distanceView($prepared),
+            'falloff' => $this->falloffView($damage),
             'operations' => [],
             'consequence' => [],
         ];
@@ -212,8 +218,51 @@ final class GameSpellCastDamage
             'damageName' => $damageName,
             'successRating' => $spellSr,
             'injury' => $injury,
+            'distance' => $this->distanceView($prepared),
+            'falloff' => $this->falloffView($damage),
             'operations' => $effects['operations'],
             'consequence' => $effects['consequence'],
+        ];
+    }
+
+    /**
+     * Дистанция для payload расчёта: пара база/размер.
+     *
+     * @param GameSpellCastPrepared $prepared Подготовка.
+     *
+     * @return array{base: int, size: int} Пара.
+     */
+    private function distanceView(GameSpellCastPrepared $prepared): array
+    {
+        return [
+            'base' => $prepared->distance->getBase(),
+            'size' => $prepared->distance->getSize(),
+        ];
+    }
+
+    /**
+     * Правило falloff для payload расчёта; null — снижения нет.
+     *
+     * @param SpellDamage|null $damage Карточка урона.
+     *
+     * @return array{freeIpari: int, sizePerExtraIpari: int, min: array{base: int, size: int}|null}|null Правило.
+     */
+    private function falloffView(?SpellDamage $damage): ?array
+    {
+        $free = $damage?->getFreeIpari();
+        $perExtra = $damage?->getSizePerExtraIpari();
+        if ($free === null || $perExtra === null) {
+            return null;
+        }
+
+        $min = $damage->getMin();
+
+        return [
+            'freeIpari' => $free,
+            'sizePerExtraIpari' => $perExtra,
+            'min' => $min instanceof DimensionalNumber
+                ? ['base' => $min->getBase(), 'size' => $min->getSize()]
+                : null,
         ];
     }
 
@@ -253,7 +302,7 @@ final class GameSpellCastDamage
             $prepared->spellPower->getSize(),
         ))->modify($modify + $powerDelta);
 
-        return $this->falloff->apply($amount, $damage, $prepared->distanceIpari);
+        return $this->falloff->apply($amount, $damage, $prepared->distance);
     }
 
     /**

@@ -30,7 +30,7 @@ import type { GamePhpSpellDeviation } from '@/modules/Roleplay/Game/Dto/GamePhpS
 import type { GamePhpSpellCastPayload } from '@/modules/Roleplay/Game/Dto/GamePhpSpellCastPayload';
 import type { AttackAction } from '@/modules/Roleplay/Game/Dto/AttackAction';
 import { resolveLaunchLoad } from '@/modules/Roleplay/Game/Utils/launchLoadState';
-import { checkResolutionService } from '@/modules/Roleplay/Rule/init';
+import { checkResolutionService, spellDamageService } from '@/modules/Roleplay/Rule/init';
 import { spellCastDifficultyService } from '@/modules/Roleplay/Game/Service/Instance/spellCastDifficultyService';
 import { spellCastOptionsService } from '@/modules/Roleplay/Game/Service/Instance/spellCastOptionsService';
 import { spellTargetAvailabilityService } from '@/modules/Roleplay/Game/Service/Instance/spellTargetAvailabilityService';
@@ -50,6 +50,7 @@ import {
   CHARACTERISTIC_BASE_RANGE,
   characterOverviewService,
   characterHandsService,
+  keywordExperienceService,
   useAttackFavorites,
 } from '@/modules/Roleplay/Character/init';
 import type { AttackOverview } from '@/modules/Roleplay/Character/Dto/Overview/AttackOverview';
@@ -66,6 +67,7 @@ import {
 } from '@/modules/Roleplay/Game/Utils/combatActions';
 import { useCombatChatThread } from '@/modules/Roleplay/Game/Composables/useCombatChatThread';
 import { useLastTargetsStore } from '@/modules/Roleplay/Game/Store/lastTargets';
+import { SceneUnits } from '@/modules/Roleplay/Scene/init';
 import { combatEntitySelectService } from '@/modules/Roleplay/Game/Service/Instance/combatEntitySelectService';
 import { useKeywords } from '@/modules/Roleplay/Keyword/init';
 import SpellCastSpellRequirementMarks from '@/modules/Roleplay/Game/Component/SpellCastSpellRequirementMarks.vue';
@@ -726,9 +728,68 @@ const sceneSpellDistanceLocked = computed(() => sceneSpellDistance.value !== nul
 /** Текущий бой идёт в проверяемой сцене: ручные дистанции скрыты. */
 const spellSceneActive = computed(() => props.spatialResolver?.isSpellSceneActive?.() ?? false);
 const effectiveCastDistance = computed(() => sceneSpellDistanceValue.value ?? castDistance.value);
+const sceneUnits = new SceneUnits();
 const sceneSpellDistanceLabel = computed(() =>
-  sceneSpellDistanceValue.value ? DimensionalNumber.from(sceneSpellDistanceValue.value).toString() : '',
+  sceneSpellDistanceValue.value ? sceneUnits.formatDecimal(sceneSpellDistanceValue.value) : '',
 );
+const spellDamageSpec = computed(() => spellSpec.value?.spell.damage ?? null);
+const spellHasFalloff = computed(() => Boolean(spellDamageSpec.value?.falloff));
+const falloffRuleLabel = computed(() => {
+  const falloff = spellDamageSpec.value?.falloff;
+  if (!falloff) return '';
+
+  const min = DimensionalNumber.from(falloff.min).toString();
+
+  return `Снижение: −${falloff.size_per_extra_ipari} размер за каждый ипари сверх ${falloff.free_ipari}; минимум ${min}.`;
+});
+const spellExperience = computed(() => {
+  const damage = spellDamageSpec.value;
+  if (!damage) return 0;
+
+  return keywordExperienceService.experienceOf(
+    damage.experience_keyword_code,
+    casterVersion.value?.abilities ?? [],
+    props.rules,
+    keywords.value,
+    (ability, _rule, priced) => keywordExperienceService.zoneLadderCost(ability, priced),
+  );
+});
+/** Предпросмотр урона с falloff до отправки каста. */
+const damagePreview = computed(() => {
+  const damage = spellDamageSpec.value;
+  const power = usedPower.value;
+  if (!damage || !power) return null;
+
+  const modify = spellDamageService.modifyForExperience(damage, spellExperience.value);
+  const amount = spellDamageService.amountFromPower(power, modify);
+  const falloff = damage.falloff;
+  if (!falloff) {
+    return { base: amount, result: amount, distance: null as DimensionalNumberValue | null };
+  }
+
+  const distance = effectiveCastDistance.value;
+  const result = distance ? spellDamageService.applyFalloff(amount, distance, falloff) : amount;
+
+  return { base: amount, result, distance };
+});
+const damagePreviewDistance = computed(() =>
+  damagePreview.value?.distance ? sceneUnits.formatDecimal(damagePreview.value.distance) : '',
+);
+const damagePreviewLabel = computed(() => {
+  const previewDamage = damagePreview.value;
+  const falloff = spellDamageSpec.value?.falloff;
+  if (!previewDamage || !falloff) return '';
+  if (previewDamage.result === null) {
+    return `Урон не будет нанесён: дистанция ${damagePreviewDistance.value} ипари, минимум ${DimensionalNumber.from(falloff.min).toString()}.`;
+  }
+  const reduced = DimensionalNumber.from(previewDamage.result).toString();
+  const base = DimensionalNumber.from(previewDamage.base).toString();
+  const same = DimensionalNumber.from(previewDamage.result).compare(DimensionalNumber.from(previewDamage.base)) === 0;
+
+  return same
+    ? `Урон: ${reduced} (дистанция ${damagePreviewDistance.value} ипари, без снижения).`
+    : `Урон: ${reduced} (без falloff ${base}, дистанция ${damagePreviewDistance.value} ипари).`;
+});
 const requiredPowerDelta = computed(() =>
   spellCastUpgradeService.requiredPowerDelta(selectedUpgradeOptions.value, appliedUpgradeValues.value),
 );
@@ -1345,6 +1406,8 @@ watch(spellCode, () => {
   }
   if (!needsSpellTarget.value) {
     targetKey.value = null;
+  } else if (!targetKey.value) {
+    targetKey.value = rememberedTarget();
   }
   areaTargetKeys.value = areaTargetKeys.value.filter((key) => targetOptionKeys.value.includes(key));
   if (!isAreaSpell.value) {
@@ -1407,6 +1470,9 @@ watch([borrowMaxValues, appliedUpgradeCodes], () => {
 watch(rangeSelected, (range) => {
   if (range) {
     castDistance.value = { base: 1, size: 0 };
+    if (!targetKey.value) {
+      targetKey.value = rememberedTarget();
+    }
   }
 });
 
@@ -1693,7 +1759,7 @@ async function runCast(): Promise<void> {
       touchTargetKey: touchKey,
       touchTargetOverview: touchKey ? overviewOf(touchKey) : null,
       effectTargetOverview: effectKey ? overviewOf(effectKey) : null,
-      distanceIpari: rangeSelected.value ? castDistanceExact.value : 0,
+      distanceIpari: rangeSelected.value || spellHasFalloff.value ? castDistanceExact.value : 0,
       sourceKey: sourceKey.value,
       pathCode: pathCode.value || null,
       appliedUpgradeCodes: appliedUpgradeCodes.value,
@@ -1868,7 +1934,9 @@ async function runPhpCast(): Promise<void> {
       : target && targetKey.value
         ? { target, expectedTargetVersion: gamePhpBattleContext.sheetVersionByKey[targetKey.value] ?? 1 }
         : {}),
-    ...(rangeSelected.value && distanceProposal.value ? { distance: distanceProposal.value } : {}),
+    ...(distanceProposal.value && (rangeSelected.value || spellHasFalloff.value)
+      ? { distance: distanceProposal.value }
+      : {}),
     upgrades: spellCastUpgradeService.requestOf(
       selectedUpgradeOptions.value,
       appliedUpgradeValues.value,
@@ -3100,14 +3168,15 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
             />
             <div
               v-if="sceneSpellDistanceValue && needsSpellTarget && !isAreaSpell"
-              class="text-caption text-medium-emphasis mt-1"
+              class="d-flex align-center ga-2 text-caption text-medium-emphasis mt-1"
             >
-              Дистанция по сцене: {{ sceneSpellDistanceLabel }} ипари
+              <span>Дистанция по сцене: {{ sceneSpellDistanceLabel }} ипари</span>
+              <v-chip size="x-small" variant="tonal" color="success">по сцене</v-chip>
             </div>
             <div v-if="sceneSpellDistanceMessage" class="text-caption text-error mt-1">
               {{ sceneSpellDistanceMessage }}
             </div>
-            <template v-if="rangeSelected && hasTarget && !sceneSpellDistanceLocked">
+            <template v-if="hasTarget && !sceneSpellDistanceLocked && (rangeSelected || spellHasFalloff)">
               <DimensionalNumberInput v-model="castDistance" label="Расстояние до цели, ипари" :min="0" class="mt-2" />
             </template>
             <div
@@ -3115,6 +3184,16 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
               class="text-caption text-medium-emphasis mt-1"
             >
               Дальность улучшения: до {{ rangeLimit }} ипари.
+            </div>
+            <div v-if="spellHasFalloff" class="text-caption text-medium-emphasis mt-1">
+              {{ falloffRuleLabel }}
+            </div>
+            <div
+              v-if="spellHasFalloff && damagePreviewLabel && hasTarget && !sceneSpellDistanceMessage"
+              class="text-caption mt-1"
+              :class="damagePreview?.result === null ? 'text-error' : 'text-medium-emphasis'"
+            >
+              {{ damagePreviewLabel }}
             </div>
             <template v-if="needsTouchAttack">
               <v-select

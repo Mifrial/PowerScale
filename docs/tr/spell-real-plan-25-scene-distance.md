@@ -190,3 +190,4 @@
 | --- | --- |
 | 2026-12-07 | План заведён: одиночная цель, взрыв, цепь и конус 90° в `assisted`; сервер — источник истины; ведущий может снять цель конуса. |
 | 2026-12-07 | Сервер: `GameSpellSceneDistance`, `GameSpellSceneArea`, `GameSpellAreaGeometry`, `GameSpellAreaSize`; встраивание в `GameSpellCast::work`/`applyBurst`/`chainWork`. Клиент: `resolveSpellDistance`, `resolveSpellAreaTargets`, `isSpellSceneActive`, авто-набор конуса, read-only дистанции взрыва и цепи. Unit/MySQL/Vue-тесты и `composer stan`/`test:unit`/Game зелёные. |
+| 2026-12-08 | Ручная проверка выявила дефекты: цель сбрасывается при смене заклинания, дистанция/falloff не показаны, falloff не применяется из-за `floor` точной сценной дистанции. Продолжение — [`spell-real-plan-26-scene-falloff-ui.md`](spell-real-plan-26-scene-falloff-ui.md). |

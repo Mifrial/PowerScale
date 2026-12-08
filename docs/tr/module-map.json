@@ -4069,6 +4069,14 @@
                     "hasStatus": true
                 },
                 {
+                    "path": "docs/tr/spell-real-plan-26-scene-falloff-ui.md",
+                    "title": "План M26 — falloff и информация о дистанции заклинаний",
+                    "kind": "plan",
+                    "state": "В РАБОТЕ",
+                    "date": "2026-12-08",
+                    "hasStatus": true
+                },
+                {
                     "path": "docs/tr/rule-content-plan-02-concentration.md",
                     "title": "C2 — план реализации концентрации",
                     "kind": "plan",

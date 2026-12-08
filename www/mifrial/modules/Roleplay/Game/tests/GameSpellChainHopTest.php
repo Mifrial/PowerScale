@@ -42,7 +42,7 @@ final class GameSpellChainHopTest extends TestCase
             $this->chain(),
             null,
             new CharacteristicNumber(4, 0),
-            0,
+            new DimensionalNumber(0, 0),
         );
 
         self::assertInstanceOf(CharacteristicNumber::class, $next);
@@ -61,7 +61,7 @@ final class GameSpellChainHopTest extends TestCase
             $this->chain(),
             null,
             new CharacteristicNumber(3, -1),
-            0,
+            new DimensionalNumber(0, 0),
         );
 
         self::assertNull($next);
@@ -83,7 +83,7 @@ final class GameSpellChainHopTest extends TestCase
             $this->chain(min: new DimensionalNumber(3, -2)),
             $this->damage(),
             new CharacteristicNumber(4, 0),
-            $distanceIpari,
+            new DimensionalNumber($distanceIpari, 0),
         );
 
         self::assertInstanceOf(CharacteristicNumber::class, $next);
@@ -113,10 +113,35 @@ final class GameSpellChainHopTest extends TestCase
             $this->chain(min: new DimensionalNumber(3, -1)),
             $this->damage(),
             new CharacteristicNumber(4, 0),
-            3,
+            new DimensionalNumber(3, 0),
         );
 
         self::assertNull($next);
+    }
+
+    /**
+     * Дробная дистанция перешагивает порог: 1.0 бесплатно, 1.25 — уже размер.
+     *
+     * @return void
+     */
+    public function testFractionalDistanceCrossesThreshold(): void
+    {
+        $hop = new GameSpellChainHop();
+        $free = $hop->nextAmount(
+            $this->chain(min: new DimensionalNumber(3, -2)),
+            $this->damage(),
+            new CharacteristicNumber(4, 0),
+            new DimensionalNumber(4, -2),
+        );
+        $over = $hop->nextAmount(
+            $this->chain(min: new DimensionalNumber(3, -2)),
+            $this->damage(),
+            new CharacteristicNumber(4, 0),
+            new DimensionalNumber(5, -2),
+        );
+
+        self::assertSame(-1, $free?->getSize());
+        self::assertSame(-2, $over?->getSize());
     }
 
     /**

@@ -52,6 +52,7 @@
 | [spell-real-plan-20-target-states.md](../../spell-real-plan-20-target-states.md) | план | `~В РАБОТЕ~` | 2026-11-17 |
 | [spell-real-plan-24-effects-and-instruments.md](../../spell-real-plan-24-effects-and-instruments.md) | план | `~В РАБОТЕ~` | 2026-12-06 |
 | [spell-real-plan-25-scene-distance.md](../../spell-real-plan-25-scene-distance.md) | план | `~В РАБОТЕ~` | 2026-12-07 |
+| [spell-real-plan-26-scene-falloff-ui.md](../../spell-real-plan-26-scene-falloff-ui.md) | план | `~В РАБОТЕ~` | 2026-12-08 |
 | [rule-content-plan-02-concentration.md](../../rule-content-plan-02-concentration.md) | план | `~ЧАСТИЧНО~` | 2026-09-13 |
 | [rule-content-plan-07-languages.md](../../rule-content-plan-07-languages.md) | план | `~ЧАСТИЧНО~` | 2026-11-16 |
 | [rule-content-plan-16-melee-tactics.md](../../rule-content-plan-16-melee-tactics.md) | план | `~ЧАСТИЧНО~` | 2026-11-16 |
