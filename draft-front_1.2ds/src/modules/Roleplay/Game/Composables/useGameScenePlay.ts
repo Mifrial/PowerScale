@@ -564,6 +564,26 @@ export function useGameScenePlay(
       return;
     }
 
+    if (isAssistedActive.value) {
+      if (!canEdit.value) {
+        actionError.value = 'В проверяемой сцене фигуру ставит ведущий';
+
+        return;
+      }
+      const snapped = snapDragPoint(boardId, point);
+      masterMove.value = {
+        pieceId: piece.id,
+        label: piece.label,
+        boardId,
+        x: snapped[0],
+        y: snapped[1],
+        surfaceLevel: surfaceLevelAt(boardId, snapped),
+      };
+      placingPieceId.value = null;
+
+      return;
+    }
+
     const placed = await runAction(async () => {
       await store.movePiece({
         pieceId: piece.id,
