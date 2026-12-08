@@ -360,11 +360,12 @@ function submit(): void {
   emit('submit', {
     layer: form.layer,
     color: form.color.trim() || MAP_AREA_DEFAULT_COLOR,
-    stroke: form.strokeEnabled
-      ? /^#[0-9a-fA-F]{6}$/.test(form.stroke.trim())
-        ? form.stroke.trim().toLowerCase()
-        : autoStrokeColor(form.color.trim() || MAP_AREA_DEFAULT_COLOR, MAP_AREA_STROKE.autoDarken)
-      : '',
+    stroke:
+      form.layer === 'object' && form.strokeEnabled
+        ? /^#[0-9a-fA-F]{6}$/.test(form.stroke.trim())
+          ? form.stroke.trim().toLowerCase()
+          : autoStrokeColor(form.color.trim() || MAP_AREA_DEFAULT_COLOR, MAP_AREA_STROKE.autoDarken)
+        : '',
     strokeWidth: clampInt(
       form.strokeWidth,
       MAP_AREA_STROKE.minWidth,
@@ -429,6 +430,7 @@ function remove(): void {
           <v-text-field v-model="form.color" label="Цвет" variant="outlined" density="comfortable" hide-details />
         </div>
         <v-switch
+          v-if="form.layer === 'object'"
           v-model="form.strokeEnabled"
           label="Граница"
           color="primary"
@@ -436,7 +438,7 @@ function remove(): void {
           hide-details
           class="mt-2"
         />
-        <template v-if="form.strokeEnabled">
+        <template v-if="form.layer === 'object' && form.strokeEnabled">
           <div class="d-flex align-center ga-2 mt-1">
             <input v-model="form.stroke" type="color" class="map-color" aria-label="Цвет границы" />
             <v-text-field

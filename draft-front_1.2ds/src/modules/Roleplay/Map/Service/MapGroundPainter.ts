@@ -1,5 +1,7 @@
 import type { MapPoint } from '@/modules/Roleplay/Map/Dto/MapPoint';
 import type { MapSeedPoint } from '@/modules/Roleplay/Map/Service/MapDecorService';
+import type { MapAreaEdge, MapAreaEdgeSample } from '@/modules/Roleplay/Map/Service/MapAreaEdge';
+import { MAP_TERRAIN_SEAM, type MapTerrainSeamProfile } from '@/modules/Roleplay/Map/Constant/Map/MAP_TERRAIN_SEAM';
 import { MapGeometryService } from '@/modules/Roleplay/Map/Service/MapGeometryService';
 import { mixHex, parseHex, withAlpha } from '@/modules/Roleplay/Map/Utils/color';
 import { pathHash } from '@/modules/Roleplay/Map/Utils/pathHash';
@@ -25,6 +27,15 @@ export interface MapGroundBlob {
   alpha: number;
 }
 
+/** Сэмпл настоящего контура: точка, нормаль и доля периметра. */
+export interface MapSeamSample {
+  point: MapPoint;
+  /** Единичная нормаль сегмента: по ней пятно уходит от контура. */
+  normal: MapPoint;
+  /** Пройденная доля периметра 0..1: по ней гуляет ширина кромки. */
+  progress: number;
+}
+
 /** Всё, что нужно подложке от области и холста. */
 export interface MapGroundPaintOptions {
   areaId: number;
@@ -32,6 +43,8 @@ export interface MapGroundPaintOptions {
   polygon: MapPoint[];
   /** Тот же полигон готовым путём: клип и юбка. */
   path: Path2D;
+  /** Выеденный контур: клип грунта, очистка с запасом и кромка. */
+  edge?: MapAreaEdge;
   /** Цвет заливки уже на подложке: тона считаются от него, а не от чистого цвета. */
   baseColor: string;
   /** Что лежит под заливкой: лес, луг или сухая земля полей. */
@@ -51,10 +64,12 @@ export interface MapGroundPaintOptions {
 }
 
 /** Профиль подложки: что именно лежит под заливкой области. */
-export type MapGroundProfile = 'canopy' | 'turf' | 'dry';
+export type MapGroundProfile = MapTerrainSeamProfile;
 
 /** Предел пятен на область: гигантский полигон не должен съедать кадр. */
 const MAX_BLOBS = 1400;
+/** Сколько разных форм клочка запекается на цвет. */
+const FLAKE_VARIANTS = 5;
 /** Во сколько раз маска плотности мельче мира. */
 const MASK_SCALE = 4;
 const MASK_TINT = '#101d10';
@@ -132,8 +147,19 @@ export class MapGroundPainter {
   /** Мягкие диски по цвету: тона и тень подложки. */
   private readonly discs = new Map<string, HTMLCanvasElement>();
 
+  /** Плотные клочья кромки: у них край резче диска подложки. */
+  private readonly flakes = new Map<string, HTMLCanvasElement>();
+
+  /** Тайл, выедающий середину клочка: пятно не должно быть наклейкой. */
+
   /** Тайлы крупы по цвету заливки. */
   private readonly grains = new Map<string, HTMLCanvasElement>();
+
+  /** Кромка области: пятна родного тона по обе стороны контура. */
+  private readonly seams = new Map<string, MapGroundBlob[]>();
+
+  /** Сэмплы контура: точки с нормалями переиспользуются всеми слоями. */
+  private readonly samples = new Map<string, { samples: MapSeamSample[]; perimeter: number }>();
 
   constructor(private readonly geometry: MapGroundGeometry = new MapGeometryService()) {}
 
@@ -147,25 +173,24 @@ export class MapGroundPainter {
 
     // Тона считаются от текущего цвета: смена цвета области не пересобирает
     // раскладку, но сразу перекрашивает пятна.
-    const tones = [
-      mixHex(options.baseColor, profile.tones.light, 0.5),
-      mixHex(options.baseColor, profile.tones.dark, 0.62),
-      mixHex(profile.tones.litter, options.baseColor, 0.35),
-    ];
+    const tones = this.tonesOf(options.baseColor, profile);
 
     // Земля под стволами, вышедшими за контур, рисуется до клипа: это корни
     // засева, а не ровная полоса по границе полигона.
-    if (profile.canopy) this.paintOutliers(context, options, tones);
+    if (profile.canopy) this.paintOutliers(context, options, tones, profile);
 
-    context.save();
-    context.clip(options.path);
+    const path = options.edge?.path ?? options.path;
+
     // Поздняя область владеет своим контуром: без очистки земля раннего леса
     // просвечивает сквозь полупрозрачную подложку гари и красит её в зелёный.
-    const bounds = boundsOf(options.polygon);
-    context.clearRect(bounds.minX, bounds.minY, bounds.maxX - bounds.minX, bounds.maxY - bounds.minY);
+    // Запас на бугры: язык наружу тоже должен очистить чужой грунт.
+    this.wipe(context, options);
+
+    context.save();
+    context.clip(path);
     // Ровная подложка чуть отходит от заливки: пятна поверх должны иметь опору.
     context.fillStyle = withAlpha(mixHex(options.baseColor, profile.wash.target, profile.wash.mix), profile.wash.alpha);
-    context.fill(options.path);
+    context.fill(path);
     for (const blob of blobs) {
       // На общем плане крупа мельче двух экранных пикселей не читается.
       if (blob.radius * options.pixelScale < 2) continue;
@@ -185,7 +210,7 @@ export class MapGroundPainter {
       if (pattern !== null) {
         context.globalAlpha = 1;
         context.fillStyle = pattern;
-        context.fill(options.path);
+        context.fill(path);
         context.globalAlpha = 1;
       }
     }
@@ -197,6 +222,158 @@ export class MapGroundPainter {
       context.globalAlpha = 1;
     }
     context.restore();
+  }
+
+  /**
+   * Стирает прежний грунт внутри контура области.
+   *
+   * Вынесено отдельно: когда земля рисуется через маску кромки, грунт
+   * собирается на своём слое, а чужой нужно стереть прямо на сцене.
+   */
+  private wipe(context: CanvasRenderingContext2D, options: MapGroundPaintOptions): void {
+    const path = options.edge?.path ?? options.path;
+    const pad = options.edge?.amplitude ?? 0;
+    const bounds = boundsOf(options.polygon);
+    context.save();
+    context.clip(path);
+    context.clearRect(
+      bounds.minX - pad,
+      bounds.minY - pad,
+      bounds.maxX - bounds.minX + pad * 2,
+      bounds.maxY - bounds.minY + pad * 2,
+    );
+    context.restore();
+  }
+
+  /**
+   * Крошка по кромке: мелкие куски грунта по обе стороны выеденного контура.
+   *
+   * Линию среза уже выели бугры контура; крошка докрывает остатки шва и даёт
+   * песчинки на чужой земле. Рисуется после всех заливок грунта, но до
+   * деревьев: следующий грунт не затирает чужую кромку своим `clearRect`.
+   */
+  paintSeam(context: CanvasRenderingContext2D, options: MapGroundPaintOptions): void {
+    const blobs = this.seamOf(options);
+    if (blobs.length === 0) return;
+    const profile = GROUND_PROFILES[options.profile];
+    const tones = this.seamTonesOf(options.baseColor, options.profile);
+
+    context.save();
+    for (const blob of blobs) {
+      if (blob.radius * options.pixelScale < 1.2) continue;
+      if (!this.visible(blob, options.visible)) continue;
+      // Вариант формы стабилен: он выводится из места пятна, а не из кадра.
+      const variant = ((Math.round(blob.x) ^ Math.round(blob.y)) >>> 0) % FLAKE_VARIANTS;
+      const sprite = this.plateOf(tones[blob.tone], options.baseColor, profile, variant);
+      if (sprite === null) continue;
+      const height = blob.radius * blob.squash;
+      context.globalAlpha = blob.alpha;
+      context.drawImage(sprite, blob.x - blob.radius, blob.y - height, blob.radius * 2, height * 2);
+    }
+    context.globalAlpha = 1;
+    context.restore();
+  }
+
+  /**
+   * Раскладка крошки: пятна вдоль выеденного контура, в обе стороны.
+   *
+   * Без кромки (например, у объектов) берётся сам полигон. Контур не меняется
+   * и здесь — смещение есть только у пятен.
+   */
+  seamOf(options: Pick<MapGroundPaintOptions, 'areaId' | 'polygon' | 'profile' | 'seed' | 'edge'>): MapGroundBlob[] {
+    const edge = options.edge;
+    const contour = edge?.points ?? options.polygon;
+    const key = `${options.profile}:${options.areaId}:${pathHash(contour)}:${options.seed}`;
+    const cached = this.seams.get(key);
+    if (cached !== undefined) {
+      this.seams.delete(key);
+      this.seams.set(key, cached);
+
+      return cached;
+    }
+
+    const { samples, perimeter } = this.seamSamplesOf(contour, edge?.samples);
+    if (samples.length === 0) return [];
+
+    const seed = ((options.seed || options.areaId || 1) ^ pathHash(contour)) >>> 0;
+    const random = seededRandom(seed);
+    const blobs: MapGroundBlob[] = [];
+    for (const layer of MAP_TERRAIN_SEAM.crumbs) {
+      const planned = Math.round(perimeter / layer.spacing);
+      const count = Math.max(6, Math.min(layer.max, planned));
+      for (let index = 0; index < count; index += 1) {
+        const sample = samples[Math.floor(random() * samples.length) % samples.length];
+        // Сумма трёх бросков даёт горб у кромки: ближе к ней крошки больше.
+        const shift = ((random() + random() + random()) / 1.5 - 1) * layer.spread;
+        const radius = layer.radius[0] + (layer.radius[1] - layer.radius[0]) * random() ** 1.6;
+        blobs.push({
+          x: sample.point[0] + sample.normal[0] * shift,
+          y: sample.point[1] + sample.normal[1] * shift,
+          radius: Math.max(1, radius),
+          squash: 0.55 + random() * 0.45,
+          tone: random() < MAP_TERRAIN_SEAM.light ? 0 : 1,
+          alpha: layer.alpha[0] + random() * (layer.alpha[1] - layer.alpha[0]),
+        });
+      }
+    }
+
+    this.seams.set(key, blobs);
+    if (this.seams.size > 64) {
+      const oldest = this.seams.keys().next().value;
+      if (oldest !== undefined) this.seams.delete(oldest);
+    }
+
+    return blobs;
+  }
+
+  /** Сэмплы настоящего контура: точка, нормаль и доля периметра. */
+  private seamSamplesOf(
+    polygon: MapPoint[],
+    prepared?: MapAreaEdgeSample[],
+  ): { samples: MapSeamSample[]; perimeter: number } {
+    const perimeter = perimeterOf(polygon);
+    if (prepared !== undefined && prepared.length > 0) return { samples: prepared, perimeter };
+
+    const key = String(pathHash(polygon));
+    const cached = this.samples.get(key);
+    if (cached !== undefined) return cached;
+
+    const empty = { samples: [], perimeter };
+    if (polygon.length < 3 || perimeter < MAP_TERRAIN_SEAM.minPerimeter) return empty;
+
+    const step = Math.max(MAP_TERRAIN_SEAM.step, perimeter / MAP_TERRAIN_SEAM.maxSamples);
+    const samples: MapSeamSample[] = [];
+    let distance = 0;
+    for (let index = 0; index < polygon.length; index += 1) {
+      const from = polygon[index];
+      const to = polygon[(index + 1) % polygon.length];
+      const dx = to[0] - from[0];
+      const dy = to[1] - from[1];
+      const length = Math.hypot(dx, dy);
+      if (length <= 1e-6) continue;
+      // Нормаль контура: пятна уходят по ней в обе стороны, поэтому её
+      // направление не важно — верх и низ кромки смешиваются одинаково.
+      const normal: MapPoint = [-dy / length, dx / length];
+      const steps = Math.max(1, Math.ceil(length / step));
+      for (let shift = 0; shift < steps; shift += 1) {
+        const t = shift / steps;
+        samples.push({
+          point: [from[0] + dx * t, from[1] + dy * t],
+          normal,
+          progress: (distance + length * t) / perimeter,
+        });
+      }
+      distance += length;
+    }
+
+    const result = { samples: thin(samples, MAP_TERRAIN_SEAM.maxSamples), perimeter };
+    this.samples.set(key, result);
+    if (this.samples.size > 64) {
+      const oldest = this.samples.keys().next().value;
+      if (oldest !== undefined) this.samples.delete(oldest);
+    }
+
+    return result;
   }
 
   /** Раскладка пятен: детерминирована путём, зерном, профилем и id области. */
@@ -281,6 +458,31 @@ export class MapGroundPainter {
     return blobs;
   }
 
+  /** Тона подложки от цвета заливки: светлый, тёмный и подстилка. */
+  private tonesOf(baseColor: string, profile: GroundProfile): string[] {
+    return [
+      mixHex(baseColor, profile.tones.light, 0.5),
+      mixHex(baseColor, profile.tones.dark, 0.62),
+      mixHex(profile.tones.litter, baseColor, 0.35),
+    ];
+  }
+
+  /**
+   * Тона кромки: та же земля, но без тени подложки и чуть светлее.
+   *
+   * Цвет берётся не от заливки, а от того, как земля выглядит на самом деле:
+   * заливка полупрозрачная, и у леса под ней лежит тёмная подстилка. Иначе
+   * клочья леса выходили светлыми клубами поверх собственного тёмного грунта.
+   */
+  private seamTonesOf(baseColor: string, profileKey: MapGroundProfile): string[] {
+    const ground = GROUND_PROFILES[profileKey];
+    // Клочок — не заливка, а сама земля: у леса она темнее цвета области,
+    // потому что под кронами лежит подстилка.
+    const base = mixHex(baseColor, ground.tones.dark, MAP_TERRAIN_SEAM.edges[profileKey].deepen);
+
+    return [mixHex(base, ground.tones.light, 0.4), base];
+  }
+
   /** Пятно пересекает кадр; без этого зум 9× заливает сотни больших кругов. */
   private visible(blob: MapGroundBlob, rect: MapGroundPaintOptions['visible']): boolean {
     if (!rect) return true;
@@ -301,12 +503,20 @@ export class MapGroundPainter {
    * соседние области тёмным ореолом и читалась как тень от невидимого леса.
    * Пятно по точке засева повторяет реальную посадку и не выходит за неё.
    */
-  private paintOutliers(context: CanvasRenderingContext2D, options: MapGroundPaintOptions, tones: string[]): void {
-    const sprite = this.discOf(mixHex(tones[1], options.baseColor, 0.35));
-    if (sprite === null) return;
-
+  /**
+   * Земля под корнями, вышедшими за контур.
+   *
+   * Кусок тот же, что и на кромке, только крупнее: плотный огрызок грунта с
+   * жёстким краем, а не мягкое пятно. Мягкий диск читался дымкой вокруг всего
+   * леса и съедал рваный контур, ради которого всё и делается.
+   */
+  private paintOutliers(
+    context: CanvasRenderingContext2D,
+    options: MapGroundPaintOptions,
+    tones: string[],
+    profile: GroundProfile,
+  ): void {
     context.save();
-    context.globalAlpha = 0.38;
     for (const point of options.points) {
       if (!this.inRect(point.x, point.y, options.visible)) continue;
       if (this.geometry.pointInPolygon([point.x, point.y], options.polygon)) continue;
@@ -314,6 +524,9 @@ export class MapGroundPainter {
       if (size <= 0) continue;
       // Пятно по корню, а не по всей кроне: иначе край снова станет полосой.
       const radius = Math.max(7, size * 0.22);
+      const variant = ((Math.round(point.x) ^ Math.round(point.y)) >>> 0) % FLAKE_VARIANTS;
+      const sprite = this.plateOf(tones[1], options.baseColor, profile, variant);
+      if (sprite === null) continue;
       context.drawImage(sprite, point.x - radius, point.y - radius * 0.75, radius * 2, radius * 1.5);
     }
     context.restore();
@@ -447,7 +660,8 @@ export class MapGroundPainter {
 
   /** Маска плотности крон: тёмные пятна под основаниями деревьев. */
   private maskOf(options: MapGroundPaintOptions): MapGroundMask | null {
-    const key = `${options.areaId}:${options.revision}:${pathHash(options.polygon)}`;
+    const pad = options.edge?.amplitude ?? 0;
+    const key = `${options.areaId}:${options.revision}:${pathHash(options.polygon)}:${pad}`;
     const cached = this.masks.get(key);
     if (cached !== undefined) {
       this.masks.delete(key);
@@ -462,8 +676,11 @@ export class MapGroundPainter {
     if (sprite === null) return null;
 
     const bounds = boundsOf(options.polygon);
-    const width = Math.max(1, Math.ceil((bounds.maxX - bounds.minX) / MASK_SCALE));
-    const height = Math.max(1, Math.ceil((bounds.maxY - bounds.minY) / MASK_SCALE));
+    // Бугры кромки выходят за габарит полигона: маска крон должна их накрыть.
+    const minX = bounds.minX - pad;
+    const minY = bounds.minY - pad;
+    const width = Math.max(1, Math.ceil((bounds.maxX - bounds.minX + pad * 2) / MASK_SCALE));
+    const height = Math.max(1, Math.ceil((bounds.maxY - bounds.minY + pad * 2) / MASK_SCALE));
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
@@ -471,7 +688,7 @@ export class MapGroundPainter {
     if (context === null) return null;
 
     // Мир → маска: точки засева ложатся в мелкую сетку один раз на правку.
-    context.setTransform(1 / MASK_SCALE, 0, 0, 1 / MASK_SCALE, -bounds.minX / MASK_SCALE, -bounds.minY / MASK_SCALE);
+    context.setTransform(1 / MASK_SCALE, 0, 0, 1 / MASK_SCALE, -minX / MASK_SCALE, -minY / MASK_SCALE);
     // Крон много и они перекрываются: большая альфа на точку быстро
     // насыщает маску и превращает подложку в ровное тёмное поле.
     context.globalAlpha = 0.075;
@@ -484,10 +701,10 @@ export class MapGroundPainter {
 
     const mask: MapGroundMask = {
       canvas,
-      minX: bounds.minX,
-      minY: bounds.minY,
-      width: bounds.maxX - bounds.minX,
-      height: bounds.maxY - bounds.minY,
+      minX,
+      minY,
+      width: bounds.maxX - bounds.minX + pad * 2,
+      height: bounds.maxY - bounds.minY + pad * 2,
     };
     this.masks.set(key, mask);
     if (this.masks.size > 24) {
@@ -522,6 +739,116 @@ export class MapGroundPainter {
     if (this.discs.size > 24) {
       const oldest = this.discs.keys().next().value;
       if (oldest !== undefined) this.discs.delete(oldest);
+    }
+
+    return canvas;
+  }
+
+  /**
+   * Кусок земли для кромки: форма, выедание и фактура грунта.
+   *
+   * Диск подложки на шве читался кругляшом и дымкой; нужен плотный огрызок
+   * травы или пашни. Форма и фактура запекаются один раз на цвет и вариант,
+   * в кадре остаётся один `drawImage`.
+   */
+  private plateOf(
+    color: string,
+    grainColor: string,
+    profile: GroundProfile,
+    variant: number,
+  ): HTMLCanvasElement | null {
+    const key = `${variant}:${color}`;
+    const cached = this.flakes.get(key);
+    if (cached !== undefined) return cached;
+
+    const size = 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d');
+    if (context === null) return null;
+
+    const center = size / 2;
+    const random = seededRandom((0x51ed270b + variant * 7919) >>> 0);
+    // Форма — замкнутая радиальная волна: силуэт куска земли амебовидный, без
+    // пересечений кругов, а значит без острых внутренних углов. Три гармоники
+    // дают округлые доли и заливы, а не звезду.
+    const shape = document.createElement('canvas');
+    shape.width = size;
+    shape.height = size;
+    const shapeContext = shape.getContext('2d');
+    if (shapeContext === null) return null;
+    const base = size * (0.3 + random() * 0.06);
+    const phaseA = random() * Math.PI * 2;
+    const phaseB = random() * Math.PI * 2;
+    const phaseC = random() * Math.PI * 2;
+    const lobes = 3;
+    const wave = 2 + Math.floor(random() * 2);
+    shapeContext.fillStyle = '#ffffff';
+    shapeContext.beginPath();
+    for (let index = 0; index <= 96; index += 1) {
+      const angle = (index / 96) * Math.PI * 2;
+      const radius =
+        base *
+        (1 +
+          0.24 * Math.sin(lobes * angle + phaseA) +
+          0.16 * Math.sin(wave * angle + phaseB) +
+          0.09 * Math.sin((lobes + wave + 1) * angle + phaseC));
+      const x = center + Math.cos(angle) * radius;
+      const y = center + Math.sin(angle) * radius;
+      if (index === 0) shapeContext.moveTo(x, y);
+      else shapeContext.lineTo(x, y);
+    }
+    shapeContext.closePath();
+    shapeContext.fill();
+    context.drawImage(shape, 0, 0);
+
+    // Цвет куска: та земля, из которой он вырезан.
+    context.globalCompositeOperation = 'source-in';
+    context.fillStyle = color;
+    context.fillRect(0, 0, size, size);
+    context.globalCompositeOperation = 'source-atop';
+
+    // Пятна мха и подстилки внутри куска: без них край читается наклейкой.
+    const tones = this.tonesOf(grainColor, profile);
+    const speckles = 5 + Math.floor(random() * 5);
+    for (let speckle = 0; speckle < speckles; speckle += 1) {
+      const radius = 2 + random() * 5;
+      const x = random() * size;
+      const y = random() * size;
+      context.globalAlpha = 0.18 + random() * 0.24;
+      context.fillStyle = random() < 0.5 ? tones[0] : tones[1];
+      context.beginPath();
+      context.arc(x, y, radius, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.globalAlpha = 1;
+
+    const grain = profile.grain === null ? null : this.grainOf(grainColor, tones, profile);
+    if (grain !== null) {
+      // Крупа ложится несколько раз: один проход тайла слишком бледный, и
+      // кусок земли читался ровным пятном.
+      for (let pass = 0; pass < 3; pass += 1) {
+        const offsetX = Math.floor(random() * (grain.width - size));
+        const offsetY = Math.floor(random() * (grain.height - size));
+        context.drawImage(grain, offsetX, offsetY, size, size, 0, 0, size, size);
+      }
+    }
+    context.globalCompositeOperation = 'source-over';
+
+    // Мягкий ободок: край хлопья не обрывается ступенькой, а тает на доле
+    // радиуса. Радиус пропорционален куску, поэтому на приближении ободок
+    // растёт вместе с ним, а не сжимается в нитку.
+    context.globalCompositeOperation = 'destination-in';
+    context.filter = 'blur(5px)';
+    context.drawImage(shape, 0, 0);
+    context.filter = 'none';
+    context.globalCompositeOperation = 'source-over';
+
+    this.flakes.set(key, canvas);
+    if (this.flakes.size > 96) {
+      const oldest = this.flakes.keys().next().value;
+      if (oldest !== undefined) this.flakes.delete(oldest);
     }
 
     return canvas;
@@ -566,6 +893,18 @@ function sampleNoise(grid: NoiseGrid, x: number, y: number): number {
   const bottom = values[y1 * cells + x0] + (values[y1 * cells + x1] - values[y1 * cells + x0]) * sx;
 
   return top + (bottom - top) * sy;
+}
+
+/** Периметр замкнутого контура, px мира. */
+function perimeterOf(polygon: MapPoint[]): number {
+  let perimeter = 0;
+  for (let index = 0; index < polygon.length; index += 1) {
+    const from = polygon[index];
+    const to = polygon[(index + 1) % polygon.length];
+    perimeter += Math.hypot(to[0] - from[0], to[1] - from[1]);
+  }
+
+  return perimeter;
 }
 
 /** Границы полигона. */

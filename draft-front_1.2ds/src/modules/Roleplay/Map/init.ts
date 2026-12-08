@@ -27,6 +27,8 @@ export { mapDecorService } from '@/modules/Roleplay/Map/Service/Instance/mapDeco
 export { mapDecorPainter } from '@/modules/Roleplay/Map/Service/Instance/mapDecorPainter';
 export { mapSeedingPainter } from '@/modules/Roleplay/Map/Service/Instance/mapSeedingPainter';
 export { mapGroundPainter } from '@/modules/Roleplay/Map/Service/Instance/mapGroundPainter';
+export { mapAreaEdge } from '@/modules/Roleplay/Map/Service/Instance/mapAreaEdge';
+export { mapSurfaceMaskPainter } from '@/modules/Roleplay/Map/Service/Instance/mapSurfaceMaskPainter';
 export { mapSpriteAnchorService } from '@/modules/Roleplay/Map/Service/Instance/mapSpriteAnchorService';
 export { mapHitTestService } from '@/modules/Roleplay/Map/Service/Instance/mapHitTestService';
 export { mapRecognitionService } from '@/modules/Roleplay/Map/Service/Instance/mapRecognitionService';

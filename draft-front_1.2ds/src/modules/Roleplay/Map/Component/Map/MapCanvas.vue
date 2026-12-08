@@ -21,6 +21,8 @@ import type { MapToolMode } from '@/modules/Roleplay/Map/Enum/MapToolMode';
 import type { RibbonEdges, RibbonLayout } from '@/modules/Roleplay/Map/Service/MapRibbonService';
 import type { MapDecorPoint, MapSeedPoint } from '@/modules/Roleplay/Map/Service/MapDecorService';
 import type { MapGroundProfile } from '@/modules/Roleplay/Map/Service/MapGroundPainter';
+import type { MapAreaEdge } from '@/modules/Roleplay/Map/Service/MapAreaEdge';
+import type { SurfaceMaskBounds } from '@/modules/Roleplay/Map/Service/MapSurfaceMaskPainter';
 import type { MapSeedPass, MapSeedTree } from '@/modules/Roleplay/Map/Service/MapSeedingPainter';
 import { symbolLocalToWorld } from '@/modules/Roleplay/Map/Service/MapSymbolPainter';
 import type { MapSpriteAsset } from '@/modules/Roleplay/Map/Dto/MapSpriteAsset';
@@ -40,11 +42,15 @@ import {
   MAP_SEEDING_LINE_CLEARANCE_RATIO,
 } from '@/modules/Roleplay/Map/Constant/Map/MAP_SEEDING';
 import { MAP_RECOGNITION } from '@/modules/Roleplay/Map/Constant/Map/MAP_RECOGNITION';
+import { MAP_TERRAIN_SEAM } from '@/modules/Roleplay/Map/Constant/Map/MAP_TERRAIN_SEAM';
+import { terrainFeatherPixels } from '@/modules/Roleplay/Map/Utils/terrainFeather';
 import {
   mapDecorPainter,
   mapDecorService,
   mapGeometryService,
   mapGroundPainter,
+  mapAreaEdge,
+  mapSurfaceMaskPainter,
   mapLinePainter,
   mapRenderService,
   mapRibbonService,
@@ -216,6 +222,8 @@ interface SeedPointCache {
   revision: number;
   /** Видимая рамка: от неё зависит набор вырезаемых рек и объектов. */
   rectKey: string;
+  /** Контур, по которому разложен засев: у поверхности — выеденный. */
+  pathRef: MapPoint[];
   edge: number;
   spill: number;
   /** Учитывать ли дороги и реки: переключение меняет набор точек. */
@@ -1104,11 +1112,11 @@ function paintScene(context: CanvasRenderingContext2D, width: number, height: nu
   }
 
   const rect = visibleWorldRect();
-  const margin = MAP_AREA_STROKE.maxWidth / (view().scale || 1);
+  const margin = MAP_TERRAIN_SEAM.margin + MAP_AREA_STROKE.maxWidth / (view().scale || 1);
   // Объекты собираются один раз: их пути рисуются после декора, а их полигоны
   // вырезают деревья из декора поверхности.
   const objectEntries = collectAreaEntries('object', rect, margin);
-  drawAreaEntries(context, collectAreaEntries('surface', rect, margin));
+  drawAreaEntries(context, collectAreaEntries('surface', rect, margin), 'surface');
   // Земля лежит под лентами, тени и кроны — поверх: лес свисает над водой,
   // а мокрый берег и обочина не перекрываются фактурой грунта.
   const hasSurfaceDecor = sortedAreas('surface').some((area) => area.decor?.set || area.decor?.seeding);
@@ -1122,9 +1130,9 @@ function paintScene(context: CanvasRenderingContext2D, width: number, height: nu
   );
   const symbols = renderMap?.symbols ?? [];
   // Утоптанная земля крупных городов ложится на декор, но под дороги.
-  drawTrampledGrounds(context, symbols, props.liveSymbol?.id ?? null);
+  drawTrampledGrounds(context, symbols, props.liveSymbol?.id ?? null, dpr);
   drawLineBodies(context);
-  drawAreaEntries(context, objectEntries);
+  drawAreaEntries(context, objectEntries, 'object');
   // Деревья и штампы сортируются вместе по Y: крона ниже города ложится на
   // него, а лес за городом остаётся под стеной. Тени идут отдельным проходом
   // до крон, чтобы не ложиться на соседние стволы.
@@ -1144,14 +1152,45 @@ function paintScene(context: CanvasRenderingContext2D, width: number, height: nu
  * эллипс. Патч кэшируется по форме и масштабу кадра, поэтому в кадре остаётся
  * один `drawImage` на город.
  */
-function drawTrampledGrounds(context: CanvasRenderingContext2D, symbols: MapSymbol[], skipId: number | null): void {
+function drawTrampledGrounds(
+  context: CanvasRenderingContext2D,
+  symbols: MapSymbol[],
+  skipId: number | null,
+  dpr: number,
+): void {
   const pixelScale = Math.max(1, Math.min(4, view().scale));
+  const feather = terrainFeatherPixels(view().scale || 1, dpr);
+  // Маски площадок живут один кадр: слой декора дальше сбросит кэш сам.
+  mapSurfaceMaskPainter.clearMasks();
   for (const symbol of symbols) {
     if (symbol.id === skipId || symbol.trampled !== true) continue;
     const polygon = mapTrampledPainter.contourOf(symbol);
     if (polygon.length < 3) continue;
-    mapTrampledPainter.paint(context, symbol, polygon, pixelScale);
+    const world = polygon.map((point) => symbolLocalToWorld(symbol, point));
+    const path = new Path2D();
+    tracePath(path, world);
+    mapSurfaceMaskPainter.paintClipped(
+      context,
+      { path, feather, bounds: boundsOfPoints(world), cacheKey: `trampled:${symbol.id}` },
+      (layer) => mapTrampledPainter.paint(layer, symbol, polygon, pixelScale),
+    );
   }
+}
+
+/** Рамка набора точек: по ней режется холст маски. */
+function boundsOfPoints(points: MapPoint[]): SurfaceMaskBounds {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const [x, y] of points) {
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  }
+
+  return { minX, minY, maxX, maxY };
 }
 
 /** Масштаб мирового кэша: 1× в координатах мира. */
@@ -1312,7 +1351,24 @@ function collectAreaEntries(layer: 'surface' | 'object', rect: WorldRect, margin
   return entries;
 }
 
-function drawAreaEntries(context: CanvasRenderingContext2D, entries: RenderEntry[]): void {
+/**
+ * Выеденная кромка поверхности.
+ *
+ * Фоновая область на всю карту кромку не трогает: у края мира нет соседа, и
+ * срез остаётся ровным.
+ */
+function surfaceEdgeOf(area: MapArea, geometry: AreaGeometry): MapAreaEdge | null {
+  if (coversWorld(geometry)) return null;
+
+  return mapAreaEdge.edgeOf(area.id, geometry.path, mapGroundProfileOf(area.decor));
+}
+
+/** Фоновая область на всю карту: у её края нет соседа. */
+function coversWorld(geometry: AreaGeometry): boolean {
+  return geometry.minX <= 0 && geometry.minY <= 0 && geometry.maxX >= worldWidth() && geometry.maxY >= worldHeight();
+}
+
+function drawAreaEntries(context: CanvasRenderingContext2D, entries: RenderEntry[], layer: 'surface' | 'object'): void {
   const map = rawMap();
   if (!map) return;
   const fillBase = map.fillOpacity;
@@ -1324,7 +1380,7 @@ function drawAreaEntries(context: CanvasRenderingContext2D, entries: RenderEntry
   const places: AreaBatch[] = [];
   let batch: AreaBatch | null = null;
   let batchKey = '';
-  for (const { area, path2d } of entries) {
+  for (const { area, geometry, path2d } of entries) {
     // Пятно места рисуется отдельно: мягкий край без контура, поверх объектов.
     if (area.nodeId !== null) {
       const fillOpacity = mapRenderService.areaFillOpacity(area, fillBase);
@@ -1338,14 +1394,24 @@ function drawAreaEntries(context: CanvasRenderingContext2D, entries: RenderEntry
           fill: area.color,
           stroke: '',
           strokeWidth: 0,
+          feathered: false,
+          minX: geometry.minX,
+          minY: geometry.minY,
+          maxX: geometry.maxX,
+          maxY: geometry.maxY,
         });
       }
       continue;
     }
     const fillOpacity = mapRenderService.areaFillOpacity(area, fillBase);
-    const stroke = area.stroke ?? '';
+    // У поверхностей нет обводки: шов смешивают клочья земли, а не линия.
+    // У объектов контур остаётся — дом должен стоять чётко.
+    const stroke = layer === 'object' ? (area.stroke ?? '') : '';
     const strokeWidth = area.strokeWidth || MAP_AREA_STROKE.defaultWidth;
-    const key = `${area.color}|${fillOpacity}|${stroke}|${strokeWidth}`;
+    // Фоновая область на всю карту не тает: у края мира нет соседа, и мягкий
+    // край открыл бы беж подложки полосой по рамке карты.
+    const feathered = layer === 'surface' && !coversWorld(geometry);
+    const key = `${area.color}|${fillOpacity}|${stroke}|${strokeWidth}|${feathered ? 'f' : 'r'}`;
     if (batch === null || key !== batchKey) {
       batch = {
         path: new Path2D(),
@@ -1353,13 +1419,38 @@ function drawAreaEntries(context: CanvasRenderingContext2D, entries: RenderEntry
         fill: area.color,
         stroke,
         strokeWidth,
+        feathered,
+        minX: geometry.minX,
+        minY: geometry.minY,
+        maxX: geometry.maxX,
+        maxY: geometry.maxY,
       };
       batchKey = key;
       batches.push(batch);
     }
-    batch.path.addPath(path2d);
+    batch.path.addPath(layer === 'surface' ? (surfaceEdgeOf(area, geometry)?.path ?? path2d) : path2d);
+    batch.minX = Math.min(batch.minX, geometry.minX);
+    batch.minY = Math.min(batch.minY, geometry.minY);
+    batch.maxX = Math.max(batch.maxX, geometry.maxX);
+    batch.maxY = Math.max(batch.maxY, geometry.maxY);
   }
+  // Край поверхности тает, а не обрывается: заливка идёт с размытием кромки.
+  // Радиус задан в мире и потому умножается на зум: в мировых координатах
+  // ширина растушёвки постоянна, и на 9× край не сжимается в резкую нитку.
+  const feather = terrainFeatherPixels(scale, window.devicePixelRatio || 1);
   for (const item of batches) {
+    if (item.feathered) {
+      // Растушёвка задаёт ширину, фактура внутри неё — рисунок стыка.
+      mapSurfaceMaskPainter.paint(context, {
+        path: item.path,
+        color: item.fill,
+        alpha: item.alpha,
+        feather,
+        bounds: { minX: item.minX, minY: item.minY, maxX: item.maxX, maxY: item.maxY },
+      });
+      continue;
+    }
+    context.filter = 'none';
     context.globalAlpha = item.alpha;
     context.fillStyle = item.fill;
     context.fill(item.path);
@@ -1370,6 +1461,7 @@ function drawAreaEntries(context: CanvasRenderingContext2D, entries: RenderEntry
       context.stroke(item.path);
     }
   }
+  context.filter = 'none';
   // Пятно города: только мягкая заливка и внутренняя тень. Контур превращал
   // площадку в наклейку поверх ландшафта.
   for (const place of places) {
@@ -1392,6 +1484,13 @@ interface AreaBatch {
   fill: string;
   stroke: string;
   strokeWidth: number;
+  /** Край заливки тает: у поверхности с соседом. */
+  feathered: boolean;
+  /** Рамка пачки в мире: по ней режется холст маски. */
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
 }
 
 /** Обводит замкнутый контур в путь. */
@@ -1478,14 +1577,19 @@ function seededPoints(
   gridNoLines: BlockerGrid | null,
   layer: 'surface' | 'object',
   rectKey: string,
+  path?: MapPoint[],
 ): MapSeedPoint[] {
   const avoidLines = seeding.avoidLines ?? MAP_SEEDING_DEFAULTS.avoidLines;
+  // Лес сажается по выеденной кромке: иначе ровный фронт стволов перекрывает
+  // рваный край земли и граница снова читается линией.
+  const source = path ?? entry.geometry.path;
   const cached = layer === 'surface' ? entry.seedingSurface : entry.seedingObject;
   if (
     cached !== undefined &&
     cached.ref === seeding &&
     cached.revision === props.revision &&
     cached.rectKey === rectKey &&
+    cached.pathRef === source &&
     cached.edge === edge &&
     cached.spill === spill &&
     cached.avoidLines === avoidLines
@@ -1494,12 +1598,13 @@ function seededPoints(
   }
 
   const blockers = avoidLines ? grid : gridNoLines;
-  const raw = mapDecorService.seeding(area.id, entry.geometry.path, seeding, edge, spill);
+  const raw = mapDecorService.seeding(area.id, source, seeding, edge, spill);
   const points = blockers === null ? raw : raw.filter((point) => !insideAnyBlocker(point.x, point.y, blockers));
   const next: SeedPointCache = {
     ref: seeding,
     revision: props.revision,
     rectKey,
+    pathRef: source,
     edge,
     spill,
     avoidLines,
@@ -1589,11 +1694,15 @@ function drawDecor(
       areaId: number;
       polygon: MapPoint[];
       path: Path2D;
+      edge?: MapAreaEdge;
       /** Цвет заливки на подложке: от него считаются тона земли. */
       baseColor: string;
       profile: MapGroundProfile;
       points: MapSeedPoint[];
       seed: number;
+      /** Подложку и борозды режет маска кромки: у поля край уже не ровный. */
+      masked: boolean;
+      bounds: SurfaceMaskBounds;
     } | null;
     drawing: {
       area: MapArea;
@@ -1601,7 +1710,10 @@ function drawDecor(
       angle: number;
       path: Path2D;
       polygon: MapPoint[];
+      bounds: SurfaceMaskBounds;
     } | null;
+    /** Смешивать кромку: только природный террейн поверхности. */
+    seam: boolean;
   }[] = [];
   const seedings: {
     area: MapArea;
@@ -1613,7 +1725,7 @@ function drawDecor(
     shadow: MapAreaSeeding['shadow'];
   }[] = [];
   const rect = visibleWorldRect();
-  const margin = 64 / (view().scale || 1);
+  const margin = 64 / (view().scale || 1) + MAP_TERRAIN_SEAM.margin;
   // Крона может заходить в кадр из-за края: painter отсекает по размеру
   // спрайта, а этот запас страхует тени у самой кромки.
   const visible = {
@@ -1639,11 +1751,14 @@ function drawDecor(
     const entry = geometryEntryOf(area);
     if (!entry || !intersects(entry.geometry, rect, margin)) continue;
 
-    const item: (typeof items)[number] = { ground: null, drawing: null };
+    const item: (typeof items)[number] = { ground: null, drawing: null, seam: false };
+    // У поверхности край выеден: по нему же сажается декор, иначе его фронт
+    // остаётся ровным над рваной землёй.
+    const edge = layer === 'surface' && area.nodeId === null ? surfaceEdgeOf(area, entry.geometry) : null;
     if (decor?.set) {
       let layout = entry.decorRef === area.decor ? entry.decorPoints : undefined;
       if (layout === undefined) {
-        layout = mapDecorService.layout(area.id, entry.geometry.path, area.decor);
+        layout = mapDecorService.layout(area.id, edge?.points ?? entry.geometry.path, area.decor);
         entry.decorRef = area.decor;
         entry.decorPoints = layout;
       }
@@ -1654,8 +1769,14 @@ function drawDecor(
           area,
           points,
           angle: furrowAngle(entry.geometry.path),
-          path: entry.path2d,
+          path: edge?.path ?? entry.path2d,
           polygon: entry.geometry.path,
+          bounds: {
+            minX: entry.geometry.minX,
+            minY: entry.geometry.minY,
+            maxX: entry.geometry.maxX,
+            maxY: entry.geometry.maxY,
+          },
         };
       }
     }
@@ -1668,9 +1789,20 @@ function drawDecor(
         const asset = sprites.get(sprite.code);
         if (asset) tallest = Math.max(tallest, Number(asset.meta.size ?? 0));
       }
-      const edge = tallest * ((seeding.scaleMax || 100) / 100) * 1.1;
+      const edgeHeight = tallest * ((seeding.scaleMax || 100) / 100) * 1.1;
       const spill = tallest * ((seeding.scaleMax || 100) / 100) * 0.9;
-      seedPoints = seededPoints(entry, area, seeding, edge, spill, grid, gridNoLines, layer, rectKey);
+      seedPoints = seededPoints(
+        entry,
+        area,
+        seeding,
+        edgeHeight,
+        spill,
+        grid,
+        gridNoLines,
+        layer,
+        rectKey,
+        edge?.points,
+      );
       if (seedPoints.length > 0) {
         const fillOpacity = mapRenderService.areaFillOpacity(area, map.fillOpacity);
         seedings.push({
@@ -1693,12 +1825,23 @@ function drawDecor(
       item.ground = {
         areaId: area.id,
         polygon: entry.geometry.path,
-        path: entry.path2d,
+        path: edge?.path ?? entry.path2d,
+        edge: edge ?? undefined,
         baseColor: mixHex(MAP_CANVAS_CONFIG.ground, area.color, fillOpacity / 100),
         profile: mapGroundProfileOf(decor),
         points: seedPoints,
         seed: seeding?.seed ?? 0,
+        // Рваную кромку получает любая земля поверхности с соседом, не
+        // только поле: иначе чудолесье и гарь обрываются сглаженным контуром.
+        masked: edge !== null,
+        bounds: {
+          minX: entry.geometry.minX,
+          minY: entry.geometry.minY,
+          maxX: entry.geometry.maxX,
+          maxY: entry.geometry.maxY,
+        },
       };
+      item.seam = edge !== null && (decor?.set !== undefined || decor?.seeding !== undefined);
     }
 
     if (item.ground !== null || item.drawing !== null) items.push(item);
@@ -1715,31 +1858,68 @@ function drawDecor(
   target.save();
   target.translate(view().offsetX, view().offsetY);
   target.scale(view().scale, view().scale);
+  // Маски обрезки живут один кадр: подложка и борозды поля делят одну.
+  mapSurfaceMaskPainter.clearMasks();
 
-  // Сначала земля области, затем её символы: борозды поля лежат на сухой
-  // земле, а не наоборот.
+  // Сначала земля всех областей, затем борозды и клочья кромки и только потом
+  // символы: `clearRect` следующей области не должен затирать чужую кромку, а
+  // борозда не должна полупрозрачной линией ложиться поверх клочка.
+  const groundOptionsOf = (ground: NonNullable<(typeof items)[number]['ground']>) => ({
+    ...ground,
+    sizeOf,
+    pixelScale,
+    revision: props.revision,
+    visible,
+  });
+  const feather = terrainFeatherPixels(view().scale || 1, dpr);
   for (const item of items) {
-    if (item.ground !== null) {
-      mapGroundPainter.paint(target, {
-        ...item.ground,
-        sizeOf,
-        pixelScale,
-        revision: props.revision,
-        visible,
-      });
+    if (item.ground === null) continue;
+    const ground = item.ground;
+    const options = groundOptionsOf(ground);
+    if (!ground.masked) {
+      mapGroundPainter.paint(target, options);
+
+      continue;
     }
-    if (item.drawing !== null) {
-      const field = item.drawing.area.decor?.set === 'field';
-      mapDecorPainter.paint(target, {
-        points: item.drawing.points,
-        color: item.drawing.area.color,
-        angle: item.drawing.angle,
-        clip: field ? item.drawing.path : undefined,
-        polygon: field ? item.drawing.polygon : undefined,
-        rowStep: field ? furrowStep(item.drawing.area.decor?.density) : undefined,
+    // Маска уже режет заливку поля; подложка и борозды должны гаснуть там же.
+    // Чужой грунт стирается на сцене по той же альфе: по ровному контуру
+    // оставалась бы пустая полоса и читалась дугой-разграничителем.
+    mapSurfaceMaskPainter.paintClipped(
+      target,
+      { path: ground.path, feather, bounds: ground.bounds, cacheKey: `field:${ground.areaId}`, erase: true },
+      (layer) => mapGroundPainter.paint(layer, options),
+    );
+  }
+  for (const item of items) {
+    if (item.drawing === null) continue;
+    const drawing = item.drawing;
+    const field = drawing.area.decor?.set === 'field';
+    const draw = (layer: CanvasRenderingContext2D) => {
+      mapDecorPainter.paint(layer, {
+        points: drawing.points,
+        color: drawing.area.color,
+        angle: drawing.angle,
+        clip: field ? drawing.path : undefined,
+        polygon: field ? drawing.polygon : undefined,
+        rowStep: field ? furrowStep(drawing.area.decor?.density) : undefined,
         minSize: 3 / view().scale,
       });
+    };
+    if (!field) {
+      draw(target);
+
+      continue;
     }
+    // Борозды поля режутся тем же контуром, что и заливка: в траве и на
+    // островках их быть не должно.
+    mapSurfaceMaskPainter.paintClipped(
+      target,
+      { path: drawing.path, feather, bounds: drawing.bounds, cacheKey: `field:${drawing.area.id}` },
+      draw,
+    );
+  }
+  for (const item of items) {
+    if (item.ground !== null && item.seam) mapGroundPainter.paintSeam(target, groundOptionsOf(item.ground));
   }
 
   // Засев ложится поверх травяной текстуры, но под объекты и штампы.
