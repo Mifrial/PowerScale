@@ -290,6 +290,42 @@
       "side": 700,
       "mirror": "none",
       "alpha": true
+    },
+    {
+      "source": "seedream-5.0-flash_Isometric_single_large_weathered_grey-brown_boulder_traditional_hand-painted_fan-0.jpg",
+      "code": "rock.stone-01",
+      "name": "Валун",
+      "kind": "rock",
+      "size": 22,
+      "side": 360,
+      "mirror": "none"
+    },
+    {
+      "source": "seedream-5.0-flash_Isometric_single_large_weathered_grey-brown_boulder_traditional_hand-painted_fan-0 (1).jpg",
+      "code": "rock.stone-02",
+      "name": "Валун — вытянутый",
+      "kind": "rock",
+      "size": 20,
+      "side": 360,
+      "mirror": "none"
+    },
+    {
+      "source": "seedream-5.0-flash_Isometric_single_wide_low_flat_weathered_boulder_split_by_a_diagonal_crack_resti-0.jpg",
+      "code": "rock.stone-03",
+      "name": "Камень — плита",
+      "kind": "rock",
+      "size": 19,
+      "side": 360,
+      "mirror": "none"
+    },
+    {
+      "source": "seedream-5.0-flash_Isometric_tightly_grouped_cluster_of_4_weathered_grey-brown_boulders_touching_ea-0.jpg",
+      "code": "rock.outcrop-01",
+      "name": "Выход породы",
+      "kind": "rock",
+      "size": 28,
+      "side": 512,
+      "mirror": "none"
     }
   ]
 }
