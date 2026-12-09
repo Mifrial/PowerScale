@@ -71,6 +71,7 @@ final class AbilityBase
      * @param StudyPaths|null $study Правило изучения пути или null.
      * @param SpellSourcePower|null $spellSourcePower Бонус к мощи источника или null.
      * @param bool $concomitant Сопутствующее действие.
+     * @param array<int, SceneVfxCue> $vfx Визуальные эффекты способности.
      *
      * @return void
      */
@@ -124,6 +125,7 @@ final class AbilityBase
         private readonly ?StudyPaths $study = null,
         private readonly ?SpellSourcePower $spellSourcePower = null,
         private readonly bool $concomitant = false,
+        private readonly array $vfx = [],
     ) {
     }
 
@@ -615,5 +617,15 @@ final class AbilityBase
     public function isConcomitant(): bool
     {
         return $this->concomitant;
+    }
+
+    /**
+     * Визуальные эффекты способности.
+     *
+     * @return array<int, SceneVfxCue> Эффекты.
+     */
+    public function getVfx(): array
+    {
+        return $this->vfx;
     }
 }

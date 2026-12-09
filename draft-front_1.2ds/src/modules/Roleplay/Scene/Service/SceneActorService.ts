@@ -1,4 +1,5 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import type { SceneFxHitPose } from '@/modules/Roleplay/Scene/Dto/SceneFxHitPose';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
 import { SCENE_ACTOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_ACTOR';
 
@@ -14,6 +15,9 @@ export interface SceneActorPaint {
   caption: Text;
   captionValue: string;
   captionAlert: boolean;
+  /** Базовый масштаб стендалки до реакции на удар и отражения по facing. */
+  baseScaleX: number;
+  baseScaleY: number;
   /** Радиус кольца в единицах сцены. */
   radius: number;
   /** Зум, под который нарисована толщина кольца. */
@@ -115,6 +119,8 @@ export class SceneActorService {
       caption,
       captionValue: actor.caption?.text ?? '',
       captionAlert: actor.caption?.alert === true,
+      baseScaleX: Math.abs(sprite.scale.x),
+      baseScaleY: Math.abs(sprite.scale.y),
       radius,
       zoom: 0,
       textResolution,
@@ -202,6 +208,44 @@ export class SceneActorService {
     painted.label.position.set(0, labelBottom - captionLift);
     painted.label.scale.set(scale);
     painted.label.alpha = alpha;
+  }
+
+  /**
+   * Поза попадания: дрожь, толчок, вспышка и сплющивание.
+   *
+   * Тряска задана в экранных пикселях, поэтому делится на зум: на крупном
+   * плане фигура дрожит на те же пиксели, а не разъезжается.
+   */
+  applyHitPose(painted: SceneActorPaint, actor: SceneActor, pose: SceneFxHitPose, zoom: number): void {
+    const flip = actor.facing > 90 && actor.facing < 270 ? -1 : 1;
+    const scale = Math.max(0.001, zoom);
+    painted.node.position.set(actor.x + pose.pushX + pose.shakeX / scale, actor.y + pose.pushY + pose.shakeY / scale);
+    painted.sprite.scale.set(
+      painted.baseScaleX * flip * (1 + pose.squash * 0.5),
+      painted.baseScaleY * (1 - pose.squash),
+    );
+    painted.sprite.tint = this.mixTint(actor.tint, 0xffffff, pose.flash);
+  }
+
+  /** Возвращает фигуру в исходное состояние после реакции. */
+  resetHitPose(painted: SceneActorPaint, actor: SceneActor): void {
+    const flip = actor.facing > 90 && actor.facing < 270 ? -1 : 1;
+    painted.node.position.set(actor.x, actor.y);
+    painted.sprite.scale.set(painted.baseScaleX * flip, painted.baseScaleY);
+    painted.sprite.tint = actor.tint;
+  }
+
+  /** Смешивает цвет фигуры с белым: доля 0 — исходный тон, 1 — чистый белый. */
+  private mixTint(from: number, to: number, share: number): number {
+    const k = Math.min(1, Math.max(0, share));
+    const mix = (shift: number): number => {
+      const a = (from >> shift) & 0xff;
+      const b = (to >> shift) & 0xff;
+
+      return Math.round(a + (b - a) * k);
+    };
+
+    return (mix(16) << 16) | (mix(8) << 8) | mix(0);
   }
 
   /** Кольцо footprint: радиус в сцене, толщина — постоянная на экране. */

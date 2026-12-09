@@ -1,0 +1,2 @@
+/** Идентификаторы запечённых эффектов, которые умеет играть сцена. */
+export type SceneEffectSheetId = 'lightning-strike';

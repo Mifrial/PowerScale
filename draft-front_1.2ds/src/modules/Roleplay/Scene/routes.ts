@@ -45,3 +45,16 @@ export const routes: RouteRecordRaw[] = [
     },
   },
 ];
+
+if (import.meta.env.DEV) {
+  // Стенд эффектов: только в dev, в боевой сборке маршрута нет вовсе.
+  routes.push({
+    path: 'scenes-fx-lab',
+    name: 'SceneFxLab',
+    component: () => import('@/modules/Roleplay/Scene/Page/SceneFxLabPage.vue'),
+    meta: {
+      title: 'FX-лаборатория',
+      crumb: () => [{ title: 'FX-лаборатория', to: '/scenes-fx-lab' }],
+    },
+  });
+}

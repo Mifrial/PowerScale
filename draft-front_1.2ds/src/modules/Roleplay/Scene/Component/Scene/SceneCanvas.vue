@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
 import type { SceneBoard } from '@/modules/Roleplay/Scene/Dto/SceneBoard';
+import type { SceneEffectCue } from '@/modules/Roleplay/Scene/Dto/SceneEffectCue';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { SceneFacingHandle } from '@/modules/Roleplay/Scene/Dto/SceneFacingHandle';
 import type { SceneHandleTarget } from '@/modules/Roleplay/Scene/Dto/SceneHandleTarget';
@@ -1798,7 +1799,17 @@ function localViewport(): SceneViewport | null {
   };
 }
 
-defineExpose({ fit, zoomBy, reveal });
+/**
+ * Играет одноразовый эффект сцены.
+ *
+ * Точка приходит в координатах активного поля: сцена переводит их в мир
+ * корня сама, поэтому вызывающему не нужно знать про этажи.
+ */
+async function playEffect(cue: SceneEffectCue): Promise<void> {
+  await renderer?.playEffect(cue);
+}
+
+defineExpose({ fit, zoomBy, reveal, playEffect });
 </script>
 
 <template>

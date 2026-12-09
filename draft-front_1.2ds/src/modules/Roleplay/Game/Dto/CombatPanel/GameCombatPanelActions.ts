@@ -8,6 +8,7 @@ import type { ActionLaunchHint } from '@/modules/Roleplay/Game/Dto/ActionLaunchH
 import type { ProcessActionContext } from '@/modules/Roleplay/Game/Dto/ProcessActionContext';
 import type { GamePhpSpellCastPayload } from '@/modules/Roleplay/Game/Dto/GamePhpSpellCastPayload';
 import type { GamePhpStrikeAwaitingOption } from '@/modules/Roleplay/Game/Dto/GamePhpStrikeAwaiting';
+import type { GameSceneEffectRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneEffectRequest';
 
 /** Обработчики боевой панели: панель только вызывает их, не зная об API и сторах. */
 export interface GameCombatPanelActions {
@@ -57,7 +58,8 @@ export interface GameCombatPanelActions {
   onLaunchInjury: () => void;
   onLaunchChargeCast: (payload: { casterKey: CombatEntityKey; sustainId: string }) => Promise<void>;
   onLaunchStateAction: (hint: ActionLaunchHint) => Promise<void>;
-  onSpellSettled: () => Promise<void>;
+  /** Каст завершён: обновить карточку и листы, затем сыграть эффект сцены. */
+  onSpellSettled: (effects?: GameSceneEffectRequest | null) => Promise<void>;
   refreshAfterSpellCast: () => Promise<void>;
   /** Лёгкое обновление после действия вне движения: листы и чат. */
   refreshAfterAction: () => void;

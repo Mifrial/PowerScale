@@ -15,6 +15,7 @@ use Mifrial\Roleplay\Game\Dto\GameSpellCastPrepared;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastSaturationResult;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Hit\AttackHit;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SceneVfxCue;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellCastEffect;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
@@ -128,6 +129,7 @@ final class GameSpellCastChat
      * @param array<int, array<string, mixed>> $nextCast Поставленные хвосты.
      * @param array<string, mixed>|null $deviation Отклонение.
      * @param array<int, array<string, mixed>> $areaDamages Урон по целям площади.
+     * @param string $castKey Ключ каста (идемпотентность запроса).
      *
      * @return void
      *
@@ -146,6 +148,7 @@ final class GameSpellCastChat
         array $nextCast = [],
         ?array $deviation = null,
         array $areaDamages = [],
+        string $castKey = '',
     ): void {
         $chatId = $this->chatId($game);
         $touch = $prepared->spell->getBase()->getHitResolution() instanceof AttackHit;
@@ -167,6 +170,15 @@ final class GameSpellCastChat
         }
 
         if ($announce) {
+            $announcement = $attachments;
+            // Эффект сцены — на итоговое объявление каста: его видят все
+            // участники, и оно одно на каст. Фаза выбора насыщения объявление не
+            // пишет, поэтому эффект не уйдёт раньше исхода.
+            $sceneFx = ($check['castOk'] ?? false) === true ? $this->sceneFxAttachment($prepared, $castKey) : null;
+            if ($sceneFx !== null) {
+                $announcement[] = $sceneFx;
+            }
+
             $this->send(
                 $chatId,
                 $actorUserId,
@@ -177,7 +189,7 @@ final class GameSpellCastChat
                         . ' за '
                         . $prepared->spent . ' ОД' . $this->manaText($prepared) . '.'
                     : $this->chargeSpentText($prepared, $token, $spell),
-                $attachments,
+                $announcement,
             );
         }
 
@@ -1124,6 +1136,48 @@ final class GameSpellCastChat
         return [
             ['type' => 'chat_system', 'payload' => ['thread' => $thread]],
             ['type' => 'chat_speaker', 'payload' => $this->tokens->getSpeakerOf($kind, $id)],
+        ];
+    }
+
+    /**
+     * Вложение с эффектами сцены из спеки заклинания.
+     *
+     * Форма без координат: где стоят фигуры, знает клиент. Вложение едет в чате,
+     * поэтому эффект видят все участники, а не только сотворивший.
+     *
+     * @param GameSpellCastPrepared $prepared Подготовка.
+     * @param string $castKey Ключ каста.
+     *
+     * @return array<string, mixed>|null Вложение или null, если эффектов нет.
+     */
+    private function sceneFxAttachment(GameSpellCastPrepared $prepared, string $castKey): ?array
+    {
+        $cues = $prepared->spell->getBase()->getVfx();
+        if ($cues === []) {
+            return null;
+        }
+
+        $targets = $prepared->targets;
+        if ($targets === []) {
+            $single = $prepared->damageTarget ?? $prepared->target;
+            $targets = $single === null ? [] : [$single];
+        }
+
+        return [
+            'type' => 'scene-fx',
+            'payload' => [
+                'trigger' => 'cast',
+                'cues' => array_map(
+                    static fn (SceneVfxCue $cue): array => $cue->toArray(),
+                    $cues,
+                ),
+                'casterKey' => $prepared->casterKind . ':' . $prepared->casterId,
+                'castKey' => $castKey,
+                'targetKeys' => array_map(
+                    static fn (array $target): string => $target['type'] . ':' . $target['id'],
+                    $targets,
+                ),
+            ],
         ];
     }
 

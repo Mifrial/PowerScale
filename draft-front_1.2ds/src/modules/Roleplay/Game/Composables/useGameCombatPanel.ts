@@ -48,6 +48,8 @@ import { GameRefreshCoalescer } from '@/modules/Roleplay/Game/Service/GameRefres
 import { GameSceneStrikeDistanceService } from '@/modules/Roleplay/Game/Service/GameSceneStrikeDistanceService';
 import { GameSceneAreaTargetService } from '@/modules/Roleplay/Game/Service/GameSceneAreaTargetService';
 import { useGameScenesStore } from '@/modules/Roleplay/Game/Store/gameScenes';
+import { gameSceneEffectBus } from '@/modules/Roleplay/Game/Service/Instance/gameSceneEffectBus';
+import type { GameSceneEffectRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneEffectRequest';
 import type { ISpatialResolver } from '@/modules/Roleplay/Game/Interface/ISpatialResolver';
 import { GAME_BATTLE_REFRESH_DELAY_MS } from '@/modules/Roleplay/Game/Constant/Game/GAME_BATTLE_REFRESH_DELAY_MS';
 import { GAME_CHAT_REFRESH_DELAY_MS } from '@/modules/Roleplay/Game/Constant/Game/GAME_CHAT_REFRESH_DELAY_MS';
@@ -265,9 +267,13 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
    * Без перезагрузки листов диалог следующего каста видел бы старые состояния
    * и полный потолок мощи.
    */
-  async function onSpellSettled(): Promise<void> {
+  async function onSpellSettled(effects: GameSceneEffectRequest | null = null): Promise<void> {
+    // Сначала данные: карточка и листы должны быть свежими сразу. Эффект играем
+    // после — иначе обновление на том же потоке замораживает кадры на середине
+    // анимации.
     await refreshAfterSpellCast();
     await refreshPendingOffers();
+    if (effects !== null) gameSceneEffectBus.play(effects);
   }
   const hitCheckCode = computed(() => checkResolutionService.firstCheckCode(revisionRules.value, 'hit_check'));
   const mechanics = ref<Mechanic[]>([]);

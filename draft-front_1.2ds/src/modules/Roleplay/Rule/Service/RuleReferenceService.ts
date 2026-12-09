@@ -43,6 +43,13 @@ export class RuleReferenceService {
       .map((r) => ({ code: r.code, name: r.name }));
   }
 
+  /** Только заклинания — для записей в предмет и улучшений каста. */
+  spellOptions(rules: Rule[]): NamedOption[] {
+    return rules
+      .filter((r) => r.type === 'ability' && (r.spec as { type?: string } | undefined)?.type === 'spell')
+      .map((r) => ({ code: r.code, name: r.name }));
+  }
+
   /** Группирующие правила (type 'group') — контейнеры, на которые ссылаются участники. */
   groupOptions(rules: Rule[]): NamedOption[] {
     return rules
@@ -70,6 +77,10 @@ export class RuleReferenceService {
 
   itemOptions(rules: Rule[]): NamedOption[] {
     return rules.filter((r) => r.type === 'item').map((r) => ({ code: r.code, name: r.name }));
+  }
+
+  itemModifierOptions(rules: Rule[]): NamedOption[] {
+    return rules.filter((r) => r.type === 'item_modifier').map((r) => ({ code: r.code, name: r.name }));
   }
 
   magicPathOptions(rules: Rule[]): NamedOption[] {

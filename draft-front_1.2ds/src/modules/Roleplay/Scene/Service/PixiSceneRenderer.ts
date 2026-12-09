@@ -16,6 +16,8 @@ import type { ImageContentBox } from '@/modules/Core/File/Dto/ImageContentBox';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
 import type { SceneBoard } from '@/modules/Roleplay/Scene/Dto/SceneBoard';
 import type { SceneBounds } from '@/modules/Roleplay/Scene/Dto/SceneBounds';
+import type { SceneEffectCue } from '@/modules/Roleplay/Scene/Dto/SceneEffectCue';
+import type { SceneFxReaction } from '@/modules/Roleplay/Scene/Dto/SceneFxReaction';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { SceneFacingHandle } from '@/modules/Roleplay/Scene/Dto/SceneFacingHandle';
 import type { SceneGrassTuft } from '@/modules/Roleplay/Scene/Dto/SceneGrassTuft';
@@ -55,6 +57,10 @@ import { SCENE_LIGHTING_PRESETS } from '@/modules/Roleplay/Scene/Constant/Scene/
 import { SCENE_PERF } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_PERF';
 import { SCENE_RENDER_BUDGET } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_RENDER_BUDGET';
 import { SCENE_WEATHER_PRESETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WEATHER_PRESETS';
+import { SCENE_FX_HITS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX_HITS';
+import { SceneEffectNode } from '@/modules/Roleplay/Scene/Service/SceneEffectNode';
+import { SceneEffectHitService } from '@/modules/Roleplay/Scene/Service/SceneEffectHitService';
+import { sceneEffectSheetService } from '@/modules/Roleplay/Scene/Service/Instance/sceneEffectSheetService';
 import { SceneGrassMeshService } from '@/modules/Roleplay/Scene/Service/SceneGrassMeshService';
 import { SceneRainService } from '@/modules/Roleplay/Scene/Service/SceneRainService';
 import { SceneGrassService } from '@/modules/Roleplay/Scene/Service/SceneGrassService';
@@ -372,6 +378,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.syncFireTicker();
     this.syncTrailTicker();
     this.syncRainTicker();
+    this.syncFxTicker();
   };
 
   private trailTickerActive = false;
@@ -383,6 +390,61 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.applyTrail();
     if (!alive) {
       this.syncTrailTicker();
+    }
+  };
+
+  /** Проигрываемые эффекты: живут в слое `fx` активного этажа. */
+  private readonly fxNodes: SceneEffectNode[] = [];
+
+  /** Реакции фигур на попадания: живут по таймингу эффекта, а не листа. */
+  private readonly fxReactions: SceneFxReaction[] = [];
+
+  private readonly hits = new SceneEffectHitService();
+
+  private fxTickerActive = false;
+
+  private readonly handleFxTick = (ticker: { deltaMS: number }): void => {
+    // 100 мс — предел тикера Pixi (minFPS 10): на медленных кадрах эффект идёт
+    // по реальному времени и пропускает кадры, а не растягивается в slow-motion.
+    const delta = Math.min(ticker.deltaMS, 100) / 1000;
+    for (let index = this.fxNodes.length - 1; index >= 0; index -= 1) {
+      const node = this.fxNodes[index];
+      if (node !== undefined && !node.update(delta)) {
+        node.destroy();
+        this.fxNodes.splice(index, 1);
+      }
+    }
+
+    for (let index = this.fxReactions.length - 1; index >= 0; index -= 1) {
+      const reaction = this.fxReactions[index];
+      if (reaction === undefined) {
+        continue;
+      }
+
+      reaction.elapsed += delta;
+      const actor = this.actors.find((item) => item.id === reaction.actorId);
+      const painted = this.actorNodes.get(reaction.actorId);
+      // Фигуру могли убрать со сцены, пока эффект играл: реакция просто гаснет.
+      if (actor === undefined || painted === undefined) {
+        this.fxReactions.splice(index, 1);
+        continue;
+      }
+
+      const zoom = Math.max(0.001, (this.viewport?.zoom ?? 1) * this.fieldScale);
+      const pose = this.hits.pose(reaction.hit, reaction.elapsed, reaction.directionX, reaction.directionY);
+      if (pose === null) {
+        if (reaction.elapsed > this.hits.duration(reaction.hit)) {
+          this.actorService.resetHitPose(painted, actor);
+          this.fxReactions.splice(index, 1);
+        }
+        continue;
+      }
+
+      this.actorService.applyHitPose(painted, actor, pose, zoom);
+    }
+
+    if (this.fxNodes.length === 0 && this.fxReactions.length === 0) {
+      this.syncFxTicker();
     }
   };
 
@@ -862,6 +924,77 @@ export class PixiSceneRenderer implements ISceneRenderer {
   }
 
   /**
+   * Играет запечённый эффект в точке сцены.
+   *
+   * Лист грузится асинхронно: первый удар ждёт сеть, повторный берёт кэш.
+   * Эффект только рисуется — домен и поле он не меняет.
+   */
+  async playEffect(cue: SceneEffectCue): Promise<void> {
+    const layer = this.layers.fx;
+    if (this.app === null || layer === undefined) {
+      return;
+    }
+
+    if (cue.boardId !== undefined && cue.boardId !== this.model?.activeBoardId) {
+      if (import.meta.env.DEV) {
+        console.warn('[scene-fx] эффект на другом этаже пропущен', cue.id, cue.boardId, this.model?.activeBoardId ?? null);
+      }
+
+      return;
+    }
+
+    const sheet = await sceneEffectSheetService.load(cue.id, cue.mode).catch((error: unknown) => {
+      console.warn('[scene-fx] лист эффекта не загрузился', cue.id, error);
+
+      return null;
+    });
+    // Пока лист грузился, сцену могли пересобрать или закрыть.
+    const target = this.layers.fx;
+    if (sheet === null || this.app === null || target === undefined) {
+      return;
+    }
+
+    // Размер считаем от экрана: на общем плане большой карты масштаб листа
+    // иначе даёт десятки пикселей и эффект теряется.
+    const zoom = Math.max(0.001, this.viewport?.zoom ?? 1);
+    const scale = sceneEffectSheetService.scaleFor(cue, sheet.frame.h, zoom, this.app.screen.height);
+    // Поле может быть вложено в другое со смещением и масштабом: слой эффектов
+    // живёт в координатах корня, как и фигуры.
+    const point =
+      cue.boardId !== undefined && this.model !== null
+        ? sceneFloorPlanService.toRoot(sceneFloorPlanService.transform(this.model, cue.boardId), [cue.x, cue.y])
+        : ([cue.x, cue.y] as const);
+    if (import.meta.env.DEV) {
+      console.warn('[scene-fx] удар', cue.id, { x: Math.round(point[0]), y: Math.round(point[1]), zoom, scale });
+    }
+
+    const node = new SceneEffectNode({ ...cue, x: point[0], y: point[1], scale }, sheet);
+    node.update(0);
+    target.addChild(node.container);
+    this.fxNodes.push(node);
+
+    const hit = SCENE_FX_HITS[cue.id];
+    if (cue.targetActorId !== undefined && hit !== null) {
+      const actor = this.actors.find((item) => item.id === cue.targetActorId);
+      if (actor !== undefined) {
+        const dx = actor.x - cue.x;
+        const dy = actor.y - cue.y;
+        const length = Math.hypot(dx, dy) || 1;
+        this.fxReactions.push({
+          actorId: cue.targetActorId,
+          hit,
+          elapsed: 0,
+          directionX: dx / length,
+          directionY: dy / length,
+        });
+      }
+    }
+
+    this.syncFxTicker();
+    this.render();
+  }
+
+  /**
    * Освещение и погода локации.
    *
    * Стиль обновляет юниформы уже созданных шейдеров и тонировку этажей, а не
@@ -1014,6 +1147,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     if (this.fireTickerActive) tickers.push('fire');
     if (this.trailTickerActive) tickers.push('trail');
     if (this.rainTickerActive) tickers.push('rain');
+    if (this.fxTickerActive) tickers.push('fx');
     const fps = app?.ticker.started ? app.ticker.FPS : 0;
 
     return {
@@ -1213,6 +1347,25 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.syncTicker(hidden);
   }
 
+  /** Тикер эффектов: пока есть что играть и вкладка видима. */
+  private syncFxTicker(): void {
+    if (this.app === null) {
+      return;
+    }
+
+    const hidden = this.isSceneHidden();
+    const shouldRun = !hidden && (this.fxNodes.length > 0 || this.fxReactions.length > 0);
+    if (shouldRun && !this.fxTickerActive) {
+      this.app.ticker.add(this.handleFxTick, this);
+      this.fxTickerActive = true;
+    } else if (!shouldRun && this.fxTickerActive) {
+      this.app.ticker.remove(this.handleFxTick, this);
+      this.fxTickerActive = false;
+    }
+
+    this.syncTicker(hidden);
+  }
+
   /** Общий тикер кадра: вода, огонь, след и дождь делят один цикл. */
   private syncTicker(hidden: boolean): void {
     if (this.app === null) {
@@ -1221,7 +1374,11 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
     if (
       !hidden &&
-      (this.waterTickerActive || this.fireTickerActive || this.trailTickerActive || this.rainTickerActive)
+      (this.waterTickerActive ||
+        this.fireTickerActive ||
+        this.trailTickerActive ||
+        this.rainTickerActive ||
+        this.fxTickerActive)
     ) {
       // Тикер отрисует кадр сам; запрошенный rAF больше не нужен.
       this.cancelFrame();
@@ -1260,6 +1417,11 @@ export class PixiSceneRenderer implements ISceneRenderer {
     if (this.trailTickerActive) {
       this.app.ticker.remove(this.handleTrailTick, this);
       this.trailTickerActive = false;
+    }
+
+    if (this.fxTickerActive) {
+      this.app.ticker.remove(this.handleFxTick, this);
+      this.fxTickerActive = false;
     }
 
     if (this.rainTickerActive) {
@@ -1361,6 +1523,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       'roofs',
       'overlay',
       'fog',
+      'fx',
       'route',
       'waypoints',
       'facing',
@@ -2761,6 +2924,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.waterNodes = [];
     this.waterlineNodes = [];
     this.fireNodes = [];
+    this.fxNodes.length = 0;
+    this.fxReactions.length = 0;
   }
 
   private clearLayer(name: SceneLayerName): void {

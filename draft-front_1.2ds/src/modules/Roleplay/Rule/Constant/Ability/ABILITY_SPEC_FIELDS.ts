@@ -3,8 +3,8 @@ import type { AbilitySpecDraft } from '@/modules/Roleplay/Rule/Dto/Ability/Abili
 
 /** Манифест: какие типоспецифичные поля валидны для каждого типа. */
 export const ABILITY_SPEC_FIELDS: Record<AbilityType, readonly (keyof AbilitySpecDraft)[]> = {
-  trait: [],
-  feature: [],
+  trait: ['action_effects'],
+  feature: ['action_effects'],
   skill: ['action_effects', 'lift_parent_max_weapons'],
   action: [
     'action_components',
@@ -23,6 +23,7 @@ export const ABILITY_SPEC_FIELDS: Record<AbilityType, readonly (keyof AbilitySpe
     'reaction',
     'support',
     'concomitant',
+    'vfx',
   ],
   process: ['process'],
   spell: [
@@ -33,6 +34,7 @@ export const ABILITY_SPEC_FIELDS: Record<AbilityType, readonly (keyof AbilitySpe
     'wide_target_check_advantage',
     'spell',
     'operations',
+    'vfx',
   ],
   group: ['selectLimit'],
 };

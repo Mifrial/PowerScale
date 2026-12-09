@@ -965,6 +965,7 @@ final class GameSpellCast
             $rows,
             $deviation,
             $areaDamages,
+            $castId,
         );
         if ($burst !== []) {
             $this->chat->postBurst(

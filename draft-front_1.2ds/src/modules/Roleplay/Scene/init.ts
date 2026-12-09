@@ -39,4 +39,5 @@ export { sceneViewportService } from '@/modules/Roleplay/Scene/Service/Instance/
 export { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/sceneGeometryService';
 export { sceneHitTestService } from '@/modules/Roleplay/Scene/Service/Instance/sceneHitTestService';
 export { scenePerfTraceService } from '@/modules/Roleplay/Scene/Service/Instance/scenePerfTraceService';
+export { sceneEffectSheetService } from '@/modules/Roleplay/Scene/Service/Instance/sceneEffectSheetService';
 export { createPixiSceneRenderer } from '@/modules/Roleplay/Scene/Service/Instance/pixiSceneRenderer';

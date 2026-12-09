@@ -70,6 +70,7 @@ final class AbilitySpecManifest
             'derived_level',
             'movement_step_size_delta',
             'operations',
+            'vfx',
         ];
     }
 
@@ -82,8 +83,10 @@ final class AbilitySpecManifest
     {
         return [
             'trait' => [
+                'action_effects',
             ],
             'feature' => [
+                'action_effects',
             ],
             'skill' => [
                 'action_effects',
@@ -106,6 +109,7 @@ final class AbilitySpecManifest
                 'reaction',
                 'support',
                 'concomitant',
+                'vfx',
             ],
             'process' => [
                 'process',
@@ -118,6 +122,7 @@ final class AbilitySpecManifest
                 'wide_target_check_advantage',
                 'spell',
                 'operations',
+                'vfx',
             ],
             'group' => [
                 'selectLimit',

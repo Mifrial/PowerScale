@@ -31,6 +31,7 @@ import SpellEditor from '@/modules/Roleplay/Rule/Component/Editors/SpellEditor.v
 import ZoneCostsEditor from '@/modules/Roleplay/Rule/Component/Editors/ZoneCostsEditor.vue';
 import ActionComponentsEditor from '@/modules/Roleplay/Rule/Component/Editors/ActionComponentsEditor.vue';
 import ActionEffectsEditor from '@/modules/Roleplay/Rule/Component/Editors/ActionEffectsEditor.vue';
+import SceneVfxEditor from '@/modules/Roleplay/Rule/Component/Editors/SceneVfxEditor.vue';
 import StrikeManeuverEditor from '@/modules/Roleplay/Rule/Component/Editors/StrikeManeuverEditor.vue';
 import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 import CatalogPlacementEditor from '@/modules/Roleplay/Rule/Component/Editors/CatalogPlacementEditor.vue';
@@ -152,6 +153,10 @@ const abilities = computed<AbilityRef[]>(() => ruleReferenceService.abilityOptio
 const groups = computed(() => ruleReferenceService.groupOptions(props.rules));
 
 const items = computed(() => ruleReferenceService.itemOptions(props.rules));
+
+const spells = computed(() => ruleReferenceService.spellOptions(props.rules));
+
+const itemModifiers = computed(() => ruleReferenceService.itemModifierOptions(props.rules));
 
 const magicPaths = computed(() => ruleReferenceService.magicPathOptions(props.rules));
 
@@ -714,6 +719,8 @@ function hasActionPointCost(): boolean {
                   :abilities="abilities"
                   :keywords="keywords"
                   :items="items"
+                  :spells="spells"
+                  :item-modifiers="itemModifiers"
                   :magic-paths="magicPaths"
                   :sources="sources"
                   :damage-types="damageTypes"
@@ -761,6 +768,13 @@ function hasActionPointCost(): boolean {
             :states="states"
             @update:model-value="updateActionEffects"
           />
+        </v-expansion-panel-text>
+      </v-expansion-panel>
+
+      <v-expansion-panel v-if="currentFields.includes('vfx')" value="vfx">
+        <v-expansion-panel-title>Эффекты сцены</v-expansion-panel-title>
+        <v-expansion-panel-text>
+          <SceneVfxEditor :model-value="innerSpec.vfx ?? []" @update:model-value="(v) => patchSpec('vfx', v)" />
         </v-expansion-panel-text>
       </v-expansion-panel>
 

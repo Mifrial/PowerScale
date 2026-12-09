@@ -1,4 +1,5 @@
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
+import type { SceneEffectCue } from '@/modules/Roleplay/Scene/Dto/SceneEffectCue';
 import type { SceneFacingHandle } from '@/modules/Roleplay/Scene/Dto/SceneFacingHandle';
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { SceneOverlayPaint } from '@/modules/Roleplay/Scene/Dto/SceneOverlayPaint';
@@ -41,6 +42,8 @@ export interface ISceneRenderer {
   setSceneStyle(style: SceneStyle): void;
   /** Общая анимация сцены: огонь, вода и след; работает в preview/play. */
   setSceneAnimation(enabled: boolean): void;
+  /** Одноразовый эффект в точке сцены: удар, вспышка, взрыв. */
+  playEffect(cue: SceneEffectCue): Promise<void>;
   /** Анимация воды: специализированная настройка поверх общей. */
   setWaterAnimation(enabled: boolean): void;
   /** Крыши скрыты: тумблер обзора в редакторе и на карте. */

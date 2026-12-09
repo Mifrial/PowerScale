@@ -126,6 +126,25 @@ describe('validateRuleReferences', () => {
     expect(ruleValidationService.validateRuleReferences(rules, [])).toEqual([]);
   });
 
+  it('validates item_recorded_spell references', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'maw', 'item'),
+      baseRule(null, 'recorded-maw', 'ability', {
+        type: 'trait',
+        grants: [
+          {
+            level: 1,
+            grants: [{ type: 'item_recorded_spell', item_code: 'maw', spell_code: 'missing-spell', permanent: true }],
+          },
+        ],
+        requirements: [],
+        parent_ability_code: null,
+      }),
+    ];
+    const errors = ruleValidationService.validateRuleReferences(rules, []);
+    expect(errors.some((error) => error.refCode === 'missing-spell' && error.expectedType === 'ability')).toBe(true);
+  });
+
   it('reports missing resource in ability action cost', () => {
     const rules: Rule[] = [
       baseRule(null, 'double-strike', 'ability', {
@@ -586,6 +605,41 @@ describe('validateAbilityStructure', () => {
     expect(ruleValidationService.validateAbilityStructure(rules, keywords)).toEqual([]);
   });
 
+  it('принимает эффект сцены из справочника', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'action-points', 'resource', { is_dimensional: false, auto_add: true }),
+      baseRule(null, 'bolt', 'ability', {
+        type: 'action',
+        action_components: [{ type: 'resource', resource_code: 'action-points', amount: 1 }],
+        vfx: [{ effect_id: 'lightning-strike', on: 'cast', anchor: 'target', scale: 1.5 }],
+        grants: [],
+        requirements: [],
+        parent_ability_code: null,
+      }),
+    ];
+
+    expect(ruleValidationService.validateAbilityStructure(rules, keywords)).toEqual([]);
+  });
+
+  it('предупреждает о неизвестном эффекте сцены и плохих числах', () => {
+    const rules: Rule[] = [
+      baseRule(null, 'action-points', 'resource', { is_dimensional: false, auto_add: true }),
+      baseRule(null, 'bolt', 'ability', {
+        type: 'action',
+        action_components: [{ type: 'resource', resource_code: 'action-points', amount: 1 }],
+        vfx: [{ effect_id: 'fireball', on: 'hit', anchor: 'targets', scale: 0, delay: -1 }],
+        grants: [],
+        requirements: [],
+        parent_ability_code: null,
+      }),
+    ];
+    const messages = ruleValidationService.validateAbilityStructure(rules, keywords).map((error) => error.message);
+
+    expect(messages.some((message) => message.includes('неизвестный id «fireball»'))).toBe(true);
+    expect(messages.some((message) => message.includes('размер должен быть положительным'))).toBe(true);
+    expect(messages.some((message) => message.includes('задержка не может быть отрицательной'))).toBe(true);
+  });
+
   it('принимает сопутствующее действие с ОД и apply_state', () => {
     const rules: Rule[] = [
       baseRule(null, 'action-points', 'resource', { is_dimensional: false, auto_add: true }),
@@ -897,19 +951,48 @@ describe('validateAbilityStructure', () => {
     expect(errors.some((error) => error.message.includes('kind scalar'))).toBe(true);
   });
 
-  it('requires at least two steps for a process', () => {
-    const rules: Rule[] = [
-      baseRule(null, 'movement', 'ability', {
-        type: 'process',
-        action_components: [],
-        process: { steps: [], transition: { mode: 'chain', max_shift: 1 } },
-        grants: [],
-        requirements: [],
-        parent_ability_code: null,
-      }),
-    ];
-    const errors = ruleValidationService.validateAbilityStructure(rules, keywords);
-    expect(errors.some((e) => e.message.includes('минимум 2 шага'))).toBe(true);
+  it('allows a one-step self-looping process and rejects an empty one', () => {
+    const empty = ruleValidationService.validateAbilityStructure(
+      [
+        baseRule(null, 'movement', 'ability', {
+          type: 'process',
+          action_components: [],
+          process: { steps: [], transition: { mode: 'chain', max_shift: 1 } },
+          grants: [],
+          requirements: [],
+          parent_ability_code: null,
+        }),
+      ],
+      keywords,
+    );
+    expect(empty.some((e) => e.message.includes('хотя бы один шаг'))).toBe(true);
+
+    const selfLoop = ruleValidationService.validateAbilityStructure(
+      [
+        baseRule(null, 'movement', 'ability', {
+          type: 'process',
+          action_components: [],
+          process: {
+            steps: [
+              {
+                code: 'run',
+                name: 'Бег',
+                description: '',
+                interruption: { mode: 'normal' },
+                costs: [{ resource_code: 'action-points', amount: 1 }],
+              },
+            ],
+            start_step_code: 'run',
+            transition: { mode: 'custom', edges: [{ from: 'run', to: 'run' }] },
+          },
+          grants: [],
+          requirements: [],
+          parent_ability_code: null,
+        }),
+      ],
+      keywords,
+    );
+    expect(selfLoop.some((e) => e.message.includes('хотя бы один шаг'))).toBe(false);
   });
 
   it('validates process steps have action point cost and existing start step', () => {
@@ -1378,7 +1461,173 @@ describe('validateAbilityStructure', () => {
       ],
       keywords,
     );
-    expect(lingeringOd.some((e) => e.message.includes('не тратят ОД'))).toBe(true);
+    expect(lingeringOd.some((e) => e.message.includes('не тратит ОД'))).toBe(true);
+  });
+
+  it('allows action_cost on sustained duration', () => {
+    const errors = ruleValidationService.validateAbilityStructure(
+      [
+        baseRule(null, 'ward', 'ability', {
+          type: 'spell',
+          action_components: [{ type: 'resource', resource_code: 'action-points', amount: 1 }],
+          spell: {
+            power: { base: 3, size: 0 },
+            control: { base: 3, size: -1 },
+            duration: {
+              type: 'sustained',
+              power: { type: 'parameter', parameter_code: 'x' },
+              action_cost: 0,
+            },
+          },
+          parameters: [
+            {
+              code: 'x',
+              label: 'X',
+              kind: 'dimensional',
+              resolution: 'activation',
+              default: { base: 3, size: 0 },
+              min: { base: 3, size: -1 },
+            },
+          ],
+          hit_resolution: { type: 'none' },
+          grants: [],
+          requirements: [],
+          parent_ability_code: null,
+        }),
+      ],
+      keywords,
+    );
+    expect(errors.some((e) => e.message.includes('не тратит ОД'))).toBe(false);
+  });
+
+  it('allows action_effects on trait and feature', () => {
+    for (const type of ['trait', 'feature'] as const) {
+      const errors = ruleValidationService.validateAbilityStructure(
+        [
+          baseRule(null, type, 'ability', {
+            type,
+            zones: {},
+            requirements: [],
+            grants: [],
+            action_effects: [
+              {
+                type: 'current_action_check_modifier',
+                check_codes: ['check-hit'],
+                delta: -1,
+                source_code: 'claws',
+                min_occupy_hands: 1,
+              },
+            ],
+            parent_ability_code: null,
+          }),
+        ],
+        keywords,
+      );
+      expect(
+        errors.some((e) => e.message.includes('временные эффекты')),
+        type,
+      ).toBe(false);
+    }
+  });
+
+  it('allows emergency interruption without effects and a single-step process', () => {
+    const errors = ruleValidationService.validateAbilityStructure(
+      [
+        baseRule(null, 'trance', 'ability', {
+          type: 'process',
+          zones: {},
+          requirements: [],
+          grants: [],
+          process: {
+            steps: [
+              {
+                code: 'deep',
+                name: 'Глубокое отрешение',
+                description: '',
+                costs: [],
+                interruption: { mode: 'emergency' },
+              },
+            ],
+            start_step_code: 'deep',
+            transition: { mode: 'chain', max_shift: 1, direction: 'both' },
+          },
+          parent_ability_code: null,
+        }),
+      ],
+      keywords,
+    );
+    expect(errors.some((e) => e.message.includes('требует эффект'))).toBe(false);
+  });
+
+  it('rejects spell control below 3↓ and accepts the minimum', () => {
+    const below = ruleValidationService.validateAbilityStructure(
+      [
+        baseRule(null, 'bolt', 'ability', {
+          type: 'spell',
+          action_components: [{ type: 'resource', resource_code: 'action-points', amount: 1 }],
+          spell: {
+            power: { base: 3, size: 0 },
+            control: { base: 0, size: 0 },
+            duration: { type: 'instant' },
+          },
+          hit_resolution: { type: 'none' },
+          grants: [],
+          requirements: [],
+          parent_ability_code: null,
+        }),
+      ],
+      keywords,
+    );
+    expect(below.some((e) => e.message.includes('не может быть меньше 3↓'))).toBe(true);
+
+    const minimum = ruleValidationService.validateAbilityStructure(
+      [
+        baseRule(null, 'bolt', 'ability', {
+          type: 'spell',
+          action_components: [{ type: 'resource', resource_code: 'action-points', amount: 1 }],
+          spell: {
+            power: { base: 3, size: 0 },
+            control: { base: 3, size: -1 },
+            duration: { type: 'instant' },
+          },
+          hit_resolution: { type: 'none' },
+          grants: [],
+          requirements: [],
+          parent_ability_code: null,
+        }),
+      ],
+      keywords,
+    );
+    expect(minimum.some((e) => e.message.includes('не может быть меньше 3↓'))).toBe(false);
+  });
+
+  it('allows damage without experience steps and keyword', () => {
+    const errors = ruleValidationService.validateAbilityStructure(
+      [
+        baseRule(null, 'fire', 'damage_type'),
+        baseRule(null, 'flame', 'ability', {
+          type: 'spell',
+          action_components: [{ type: 'resource', resource_code: 'action-points', amount: 1 }],
+          spell: {
+            power: { base: 3, size: 0 },
+            control: { base: 3, size: -1 },
+            duration: { type: 'instant' },
+            damage: {
+              damage_type_code: 'fire',
+              experience_keyword_code: '',
+              power_modify_steps: [],
+            },
+          },
+          hit_resolution: { type: 'none' },
+          grants: [],
+          requirements: [],
+          parent_ability_code: null,
+        }),
+      ],
+      keywords,
+    );
+    expect(errors.some((e) => e.message.includes('ступени'))).toBe(false);
+    expect(errors.some((e) => e.message.includes('keyword опыта'))).toBe(false);
   });
 
   it('derives type from keywords when spec.type is absent', () => {

@@ -1,0 +1,20 @@
+import type { SceneFxHit } from '@/modules/Roleplay/Scene/Dto/SceneFxHit';
+import type { SceneEffectSheetId } from '@/modules/Roleplay/Scene/Enum/SceneEffectSheetId';
+
+/**
+ * Когда и как бьёт каждый эффект.
+ *
+ * У эффектов библиотеки «актёрская» часть есть только у части листов (у
+ * `chain-lightning` она в метаданных), у удара молнии её нет — моменты удара
+ * задаём здесь. `null` — эффект не бьёт по цели (погода, аура).
+ */
+export const SCENE_FX_HITS: Record<SceneEffectSheetId, SceneFxHit | null> = {
+  'lightning-strike': {
+    at: 0.8,
+    duration: 0.26,
+    shakePixels: 5,
+    pushUnits: 0,
+    flashSeconds: 0.14,
+    squash: 0.14,
+  },
+};

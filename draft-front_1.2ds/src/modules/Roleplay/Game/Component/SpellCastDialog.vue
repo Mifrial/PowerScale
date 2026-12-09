@@ -26,6 +26,9 @@ import { gamePhpBattleContext } from '@/modules/Roleplay/Game/Service/Instance/g
 import { createRandomId } from '@/modules/Core/Engine/Utils/createRandomId';
 import type { GamePhpSpellCastRequest } from '@/modules/Roleplay/Game/Dto/GamePhpSpellCastRequest';
 import type { GamePhpSpellCastResult } from '@/modules/Roleplay/Game/Dto/GamePhpSpellCastResult';
+import { sceneEffectTargetKeys } from '@/modules/Roleplay/Game/Service/GameSceneEffectTargets';
+import { gameSceneEffectBus } from '@/modules/Roleplay/Game/Service/Instance/gameSceneEffectBus';
+import type { GameSceneEffectRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneEffectRequest';
 import type { GamePhpSpellDeviation } from '@/modules/Roleplay/Game/Dto/GamePhpSpellDeviation';
 import type { GamePhpSpellCastPayload } from '@/modules/Roleplay/Game/Dto/GamePhpSpellCastPayload';
 import type { AttackAction } from '@/modules/Roleplay/Game/Dto/AttackAction';
@@ -137,7 +140,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:open': [value: boolean];
   'overlay-changed': [];
-  settled: [];
+  /** Каст завершён; заказ эффекта сцены — чтобы сыграть его после обновления данных. */
+  settled: [effects?: GameSceneEffectRequest | null];
   'touch-cast': [payload: { attack: AttackAction; spellCast: GamePhpSpellCastPayload }];
 }>();
 
@@ -1977,9 +1981,35 @@ async function runPhpCast(): Promise<void> {
   lastMilk.value = false;
   lastAutoFail.value = result.autoFail;
   emit('overlay-changed');
-  emit('settled');
+  // Эффект отдаём вместе с «каст завершён»: панель сначала обновит карточку и
+  // листы, а сцена сыграет уже на свободном потоке, не замирая на середине.
+  const effects = sceneEffectRequest(result, request.idempotencyKey);
+  if (effects !== null) gameSceneEffectBus.markPlayed(request.idempotencyKey);
+  emit('settled', effects);
   emit('update:open', false);
   await runPhpChain(result.chain, result.castId ?? request.idempotencyKey, result.version ?? 0);
+}
+
+/**
+ * Что сцена должна показать по итогу каста.
+ *
+ * Сцена может быть закрыта — тогда очередь молчит. Эффект относится к касту,
+ * а не к урону: попадание и промах по цели сцена покажет сама по таймингу
+ * листа.
+ *
+ * @param result Ответ каста.
+ *
+ * @returns Заказ сцене или null, если играть нечего.
+ */
+function sceneEffectRequest(result: GamePhpSpellCastResult, castKey: string): GameSceneEffectRequest | null {
+  const cues = result.sceneEffects ?? [];
+  // Сервер уже сказал, кто сотворил: его слово главнее выбранного в окне лица.
+  const casterKey = resolvedCasterKey.value ?? (`${result.caster.type}:${result.caster.id}` as CombatEntityKey);
+  if (cues.length === 0 || result.cast.castOk === false) {
+    return null;
+  }
+
+  return { trigger: 'cast', cues, casterKey, targetKeys: sceneEffectTargetKeys(result), castKey };
 }
 
 function participantOf(key: CombatEntityKey): { type: 'character' | 'npc'; id: number } {
@@ -2158,7 +2188,11 @@ async function resolvePhpCast(steps: number): Promise<void> {
     phpPendingCast.value = null;
     phpBurstTargets.value = [];
     emit('overlay-changed');
-    emit('settled');
+    // Насыщение — второй шаг того же каста: эффект играет по итогу, а не по
+    // объявлению, иначе болт бьёт раньше, чем решён исход.
+    const effects = sceneEffectRequest(result, pending.castId);
+    if (effects !== null) gameSceneEffectBus.markPlayed(pending.castId);
+    emit('settled', effects);
     emit('update:open', false);
     await runPhpChain(result.chain, pending.castId, result.version ?? gamePhpBattleContext.battleVersion);
   } catch (caught) {

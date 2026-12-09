@@ -179,9 +179,14 @@ final class SpellSpecs
      */
     private static function steps(array $damage): array
     {
+        // Канон поля — power_modify_steps; steps читаем для старых фикстур.
+        $rows = array_key_exists('power_modify_steps', $damage)
+            ? SpecShape::list($damage, 'power_modify_steps')
+            : SpecShape::list($damage, 'steps');
+
         $steps = [];
-        foreach (SpecShape::list($damage, 'steps') as $row) {
-            $row = SpecShape::requireMap($row, 'steps');
+        foreach ($rows as $row) {
+            $row = SpecShape::requireMap($row, 'power_modify_steps');
 
             $steps[] = new SpellDamageStep(SpecShape::int($row, 'min_experience'), SpecShape::int($row, 'modify'));
         }

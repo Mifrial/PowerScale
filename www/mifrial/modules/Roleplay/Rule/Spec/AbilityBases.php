@@ -78,6 +78,7 @@ final class AbilityBases
             self::study($document),
             self::spellSourcePower($document),
             SpecShape::bool($document, 'concomitant'),
+            SceneVfx::list($document),
         );
     }
 

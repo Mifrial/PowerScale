@@ -1,0 +1,35 @@
+# Запечённые эффекты PixelFX
+
+Эффекты из библиотеки [`pixelfx`](https://github.com/patch-gg/pixelfx) — 244 процедурных
+пиксельных VFX, написанных как JS-код. Библиотека — **dev-инструмент**: в рантайм попадает
+только запечённый спрайт-лист (PNG + JSON), сам JS не импортируется и в `src/` не копируется.
+
+Лицензия — MIT, Copyright (c) 2026 Patch и Hugo Duprez (часть эффектов адаптирована из
+открытых работ Hugo Duprez). Условия и NOTICE библиотеки обязательны к сохранению.
+
+## Как переэкспортировать
+
+```bash
+git clone --depth 1 https://github.com/patch-gg/pixelfx.git /tmp/pixelfx
+cd /tmp/pixelfx
+node tools/render.mjs lightning/lightning-strike --sheet
+# → records/lightning/lightning-strike/lightning-strike.png
+# → records/lightning/lightning-strike/lightning-strike.json
+```
+
+Другие параметры экспорта: `--opts '{"palette":["#102","#215","#43a","#8cf","#cff","#fff"]}'`
+(палитра), `--seed N` (другой вариант случайности), `--gif`/`--mp4` (посмотреть движение),
+`--bg none` (контактный лист без подложки).
+
+## Формат листа
+
+Формат Aseprite: PNG-сетка кадров + JSON с прямоугольниками кадров и длительностями.
+Наши метаданные — в `meta.pixelfx`: `fps`, `loop`, `frames`, `frameSize`, `pivot`, `columns`.
+`pivot` — точка привязки в art-пикселях относительно левого верхнего угла кадра;
+у эффектов удара это точка в земле, поэтому спрайт ставится на точку ног фигуры.
+
+## Что лежит здесь
+
+| Лист                                   | Кадров | FPS | Длительность | Pivot        | Источник                     |
+| -------------------------------------- | ------ | --- | ------------ | ------------ | ---------------------------- |
+| `LightningStrike/lightning-strike.png` | 91     | 30  | 3.03 с       | `[120, 228]` | `lightning/lightning-strike` |

@@ -8,6 +8,7 @@ import { gameMembershipEligibilityService } from '@/modules/Roleplay/Game/Servic
 import { combatChatFoldService } from '@/modules/Roleplay/Game/Service/Instance/combatChatFoldService';
 import { gameChatSpeakerService } from '@/modules/Roleplay/Game/Service/Instance/gameChatSpeakerService';
 import { useCombatChatThread } from '@/modules/Roleplay/Game/Composables/useCombatChatThread';
+import { useGameSceneEffectsFromChat } from '@/modules/Roleplay/Game/Composables/useGameSceneEffectsFromChat';
 import type { ITokenSource } from '@/modules/Messages/Chat/Interface/ITokenSource';
 import type { ChatAttachment } from '@/modules/Messages/Chat/Dto/ChatAttachment';
 import type { ChatFoldChild } from '@/modules/Messages/Chat/Dto/ChatFoldChild';
@@ -26,6 +27,9 @@ export function useGameChatPanel(props: GameChatPanelInput) {
   const combatThread = useCombatChatThread(gameId);
   const messageThread = computed(() => combatThread.stamp());
   const liveFoldIds = combatThread.liveIds;
+
+  // Эффекты каста приходят вложением в сообщение: так их видят все участники.
+  useGameSceneEffectsFromChat(chatId);
 
   watch(
     () => ({

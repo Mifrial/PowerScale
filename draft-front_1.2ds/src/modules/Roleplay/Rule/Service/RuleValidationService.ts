@@ -1,4 +1,6 @@
 import { RULE_TYPE_LABELS } from '@/modules/Roleplay/Rule/Constant/RULE_TYPE_LABELS';
+import { SCENE_VFX_EFFECTS } from '@/modules/Roleplay/Rule/Constant/Ability/SCENE_VFX_EFFECTS';
+import type { SceneVfxSpec } from '@/modules/Roleplay/Rule/Dto/Ability/SceneVfxSpec';
 import type { AbilitySpecService } from '@/modules/Roleplay/Rule/Service/Spec/AbilitySpecService';
 import type { AbilitySpec } from '@/modules/Roleplay/Rule/Dto/Ability/AbilitySpec';
 import type { AbilityType } from '@/modules/Roleplay/Rule/Enum/Ability/AbilityType';
@@ -47,6 +49,7 @@ import type { SpellDamage } from '@/modules/Roleplay/Rule/Dto/Ability/SpellDamag
 import type { SpellValue } from '@/modules/Roleplay/Rule/Dto/Ability/SpellValue';
 import type { HitResolution } from '@/modules/Roleplay/Rule/Dto/Ability/HitResolution';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
+import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
 import { FormulaValidationService } from '@/modules/Roleplay/Rule/Service/FormulaValidationService';
 import { spellUpgradeNormalizer } from '@/modules/Roleplay/Rule/Service/Spec/SpellUpgradeNormalizer';
 
@@ -268,14 +271,18 @@ export class RuleValidationService {
         });
       }
       const actionEffects = 'action_effects' in spec ? (spec.action_effects ?? []) : [];
-      if (actionEffects.length > 0 && type !== 'action' && type !== 'spell' && type !== 'skill') {
+      if (
+        actionEffects.length > 0 &&
+        !(['action', 'spell', 'skill', 'trait', 'feature'] as AbilityType[]).includes(type)
+      ) {
         errors.push({
           ruleName: rule.name,
           ruleCode: rule.code,
-          message: 'временные эффекты действия доступны действию, заклинанию и навыку',
+          message: 'временные эффекты действия доступны действию, заклинанию, навыку, черте и особенности',
         });
       }
       errors.push(...this.validateConcomitant(rule, spec, type, components, actionEffects, turnResourceCode));
+      errors.push(...this.validateVfx(rule, spec));
       errors.push(...this.validateRequirementShape(rule, 'requirements' in spec ? (spec.requirements ?? []) : []));
       const push = 'push' in spec ? spec.push : undefined;
       if (push) {
@@ -466,11 +473,11 @@ export class RuleValidationService {
 
       if (type === 'process') {
         const steps = 'process' in spec ? (spec.process?.steps ?? []) : [];
-        if (steps.length < 2) {
+        if (steps.length === 0) {
           errors.push({
             ruleName: rule.name,
             ruleCode: rule.code,
-            message: 'процесс должен содержать минимум 2 шага',
+            message: 'процесс должен содержать хотя бы один шаг',
           });
         }
         const stepCodes = new Set(steps.filter((s) => s.code).map((s) => s.code));
@@ -481,12 +488,6 @@ export class RuleValidationService {
               ruleName: rule.name,
               ruleCode: rule.code,
               message: `шаг «${step.name || step.code}» должен иметь обычное или экстренное прерывание`,
-            });
-          } else if (step.interruption.mode === 'emergency' && !step.interruption.effects?.length) {
-            errors.push({
-              ruleName: rule.name,
-              ruleCode: rule.code,
-              message: `экстренное прерывание шага «${step.name || step.code}» требует эффект`,
             });
           }
           if (turnResourceCode && !this.hasActionPointCost(step.costs ?? [], turnResourceCode)) {
@@ -1783,7 +1784,7 @@ export class RuleValidationService {
         }
         if (ability.type === 'spell' && ability.spell.damage) {
           collect({ code: ability.spell.damage.damage_type_code, type: 'damage_type' });
-          if (ability.spell.damage.experience_keyword_code) {
+          if (ability.spell.damage.power_modify_steps?.length && ability.spell.damage.experience_keyword_code) {
             collect({ code: ability.spell.damage.experience_keyword_code, type: 'keyword' });
           }
         }
@@ -2261,6 +2262,10 @@ export class RuleValidationService {
       if (grant.item_code) collect({ code: grant.item_code, type: 'item' });
       if (grant.modifier_code) collect({ code: grant.modifier_code, type: 'item_modifier' });
     }
+    if (grant.type === 'item_recorded_spell') {
+      if (grant.item_code) collect({ code: grant.item_code, type: 'item' });
+      if (grant.spell_code) collect({ code: grant.spell_code, type: 'ability' });
+    }
     if (grant.type === 'magic_path' && grant.path_code) {
       collect({ code: grant.path_code, type: 'magic_path' });
     }
@@ -2330,6 +2335,50 @@ export class RuleValidationService {
 
   private hasActionPointCost(costs: { resource_code: string; amount: unknown }[], resourceCode: string): boolean {
     return costs.some((c) => c.resource_code === resourceCode && (this.amountValue(c.amount) ?? 0) >= 1);
+  }
+
+  /**
+   * Визуальные эффекты способности.
+   *
+   * Форма описана типами, поэтому проверяем только то, что нельзя поймать
+   * компилятором: id из справочника сцены и осмысленные числа. Неизвестный id
+   * не роняет правило — сцена его просто пропускает, но редактор обязан
+   * предупредить: иначе эффект молча не сработает.
+   */
+  private validateVfx(rule: Rule, spec: AbilitySpec): { ruleName: string; ruleCode: string; message: string }[] {
+    const errors: { ruleName: string; ruleCode: string; message: string }[] = [];
+    const effects: SceneVfxSpec[] = 'vfx' in spec ? (spec.vfx ?? []) : [];
+    if (effects.length === 0) {
+      return errors;
+    }
+
+    const known = new Set<string>(SCENE_VFX_EFFECTS.map((effect) => effect.id));
+    for (const [index, effect] of effects.entries()) {
+      const number = index + 1;
+      if (!known.has(effect.effect_id)) {
+        errors.push({
+          ruleName: rule.name,
+          ruleCode: rule.code,
+          message: `эффект сцены ${number}: неизвестный id «${effect.effect_id}»`,
+        });
+      }
+      if (effect.scale !== undefined && !(Number.isFinite(effect.scale) && effect.scale > 0)) {
+        errors.push({
+          ruleName: rule.name,
+          ruleCode: rule.code,
+          message: `эффект сцены ${number}: размер должен быть положительным числом`,
+        });
+      }
+      if (effect.delay !== undefined && !(Number.isFinite(effect.delay) && effect.delay >= 0)) {
+        errors.push({
+          ruleName: rule.name,
+          ruleCode: rule.code,
+          message: `эффект сцены ${number}: задержка не может быть отрицательной`,
+        });
+      }
+    }
+
+    return errors;
   }
 
   private validateConcomitant(
@@ -3051,24 +3100,16 @@ export class RuleValidationService {
     if (!damage.damage_type_code?.trim()) {
       errors.push({ ruleName: rule.name, ruleCode: rule.code, message: 'урон заклинания требует тип урона' });
     }
-    if (!damage.experience_keyword_code?.trim()) {
+    const steps = damage.power_modify_steps ?? [];
+    if (steps.length > 0 && !damage.experience_keyword_code?.trim()) {
       errors.push({
         ruleName: rule.name,
         ruleCode: rule.code,
         message: 'урон заклинания требует keyword опыта',
       });
     }
-    if (!damage.power_modify_steps?.length) {
-      errors.push({
-        ruleName: rule.name,
-        ruleCode: rule.code,
-        message: 'урон заклинания требует ступени сдвига мощи',
-      });
-
-      return errors;
-    }
     const seen = new Set<number>();
-    for (const step of damage.power_modify_steps) {
+    for (const step of steps) {
       if (!Number.isInteger(step.min_experience) || step.min_experience < 0) {
         errors.push({
           ruleName: rule.name,
@@ -3120,7 +3161,16 @@ export class RuleValidationService {
     return errors;
   }
 
-  private validateSpellValue(rule: Rule, spec: AbilitySpec, value: SpellValue, label: string): AbilityStructureError[] {
+  private validateSpellValue(
+    rule: Rule,
+    spec: AbilitySpec,
+    value: SpellValue,
+    label: string,
+    minimum: DimensionalNumberValue = { base: 3, size: -1 },
+  ): AbilityStructureError[] {
+    const belowMinimum = (candidate: DimensionalNumberValue): boolean =>
+      new DimensionalNumber(candidate).compare(new DimensionalNumber(minimum)) < 0;
+
     if (this.isSpellParameterValue(value)) {
       const parameter =
         'parameters' in spec ? spec.parameters?.find((entry) => entry.code === value.parameter_code) : undefined;
@@ -3134,7 +3184,17 @@ export class RuleValidationService {
         ];
       }
       for (const bound of [parameter.min, parameter.max]) {
-        if (this.isDimensionalNumberValue(bound) && (bound.base < 3 || bound.base > 5)) {
+        if (!this.isDimensionalNumberValue(bound)) continue;
+        if (belowMinimum(bound)) {
+          return [
+            {
+              ruleName: rule.name,
+              ruleCode: rule.code,
+              message: `${label}: граница параметра «${value.parameter_code}» не может быть меньше 3↓`,
+            },
+          ];
+        }
+        if (bound.base < 3 || bound.base > 5) {
           return [
             {
               ruleName: rule.name,
@@ -3153,6 +3213,15 @@ export class RuleValidationService {
           ruleName: rule.name,
           ruleCode: rule.code,
           message: `${label} должна быть размерным значением или параметром`,
+        },
+      ];
+    }
+    if (belowMinimum(value)) {
+      return [
+        {
+          ruleName: rule.name,
+          ruleCode: rule.code,
+          message: `${label} не может быть меньше 3↓`,
         },
       ];
     }
@@ -3193,12 +3262,12 @@ export class RuleValidationService {
 
       return [];
     }
-    if ((duration.type === 'lingering' || duration.type === 'sustained') && 'action_cost' in duration) {
+    if (duration.type === 'lingering' && 'action_cost' in duration) {
       return [
         {
           ruleName: rule.name,
           ruleCode: rule.code,
-          message: 'длительное и поддерживаемое не тратят ОД на длительность',
+          message: 'длительное не тратит ОД на длительность',
         },
       ];
     }

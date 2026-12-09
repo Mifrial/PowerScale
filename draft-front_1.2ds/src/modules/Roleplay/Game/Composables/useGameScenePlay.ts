@@ -42,7 +42,14 @@ import { scenePerfTraceService } from '@/modules/Roleplay/Scene/init';
 import { gameSceneTurnPlannerService } from '@/modules/Roleplay/Game/Service/Instance/gameSceneTurnPlannerService';
 import { gameSceneMovementExecutor } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementExecutor';
 import { gameSceneMovementPendingStore } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementPendingStore';
-import { SceneUnits, useSceneRenderPreferences } from '@/modules/Roleplay/Scene/init';
+import { gameSceneEffectBus } from '@/modules/Roleplay/Game/Service/Instance/gameSceneEffectBus';
+import { GameSceneEffectResolver } from '@/modules/Roleplay/Game/Service/GameSceneEffectResolver';
+import { GAME_SCENE_EFFECT } from '@/modules/Roleplay/Game/Constant/Scene/GAME_SCENE_EFFECT';
+import type { GameSceneEffectOrder } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneEffectOrder';
+import type { GameSceneEffectRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneEffectRequest';
+import { SCENE_FX_SHEETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX';
+import type { SceneEffectSheetId } from '@/modules/Roleplay/Scene/Enum/SceneEffectSheetId';
+import { SceneUnits, sceneEffectSheetService, useSceneRenderPreferences } from '@/modules/Roleplay/Scene/init';
 import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
 
 /** Состояние просмотра сцены: загрузка, CAS-действия, SSE, фазы, движение и проекции. */
@@ -67,6 +74,7 @@ export function useGameScenePlay(
   const routeService = new GameSceneRouteService();
   const units = new SceneUnits();
   const surfaces = new GameSceneSurfaceService();
+  const effectResolver = new GameSceneEffectResolver();
   const stateService = gameScenePlayStateService;
   const rosterService = gameScenePlayRosterService;
   const modelService = gameScenePlayModelService;
@@ -1716,8 +1724,56 @@ export function useGameScenePlay(
     commitFacing(current + (key === 'q' ? -step : step));
   }
 
+  /** Таймеры отложенных эффектов: при уходе со сцены их надо снять. */
+  const effectTimers: number[] = [];
+
+  /** Играет эффекты правила на открытой сцене: где стоят фигуры, знает только она. */
+  function playSceneEffects(request: GameSceneEffectRequest): void {
+    for (const order of effectResolver.resolve(request, pieces.value)) {
+      if (order.delaySeconds <= 0) {
+        void playOrder(order);
+        continue;
+      }
+
+      effectTimers.push(window.setTimeout(() => void playOrder(order), order.delaySeconds * 1000));
+    }
+  }
+
+  async function playOrder(order: GameSceneEffectOrder): Promise<void> {
+    const handle = canvas.value;
+    if (handle === null) {
+      if (import.meta.env.DEV) {
+        console.warn('[scene-fx] холста сцены нет, эффект пропущен', order.cue.id);
+      }
+
+      return;
+    }
+    // Эффект должен попасть в кадр: если точка удара за краем, камера подъезжает
+    // к ней, как при фокусе хода. Внутри кадра reveal ничего не двигает.
+    if (order.cue.boardId !== undefined && order.cue.boardId === activeBoardId.value) {
+      handle.reveal(order.cue.boardId, [order.cue.x, order.cue.y]);
+    }
+    if (import.meta.env.DEV) {
+      console.warn('[scene-fx] эффект на сцене', order.cue.id, Math.round(order.cue.x), Math.round(order.cue.y));
+    }
+
+    await handle.playEffect(order.cue);
+  }
+
+  /** Заранее тянет листы эффектов: в бою на первый удар уже нет времени ждать сеть. */
+  function warmEffectSheets(): void {
+    for (const id of Object.keys(SCENE_FX_SHEETS) as SceneEffectSheetId[]) {
+      void sceneEffectSheetService.load(id, GAME_SCENE_EFFECT.mode).catch(() => undefined);
+    }
+  }
+
+  /** Отложенный прогрев листов: не мешает первой сборке сцены. */
+  let warmTimer = 0;
+
   onMounted(() => {
     void boot();
+    gameSceneEffectBus.register(playSceneEffects);
+    warmTimer = window.setTimeout(warmEffectSheets, 2500);
     window.addEventListener('keydown', onFacingKeydown);
     stopRealtime = getGameRealtimePort().subscribe(
       props.gameId,
@@ -1730,6 +1786,12 @@ export function useGameScenePlay(
 
   onBeforeUnmount(() => {
     window.removeEventListener('keydown', onFacingKeydown);
+    gameSceneEffectBus.register(null);
+    window.clearTimeout(warmTimer);
+    for (const timer of effectTimers) {
+      window.clearTimeout(timer);
+    }
+    effectTimers.length = 0;
     stopRealtime?.();
     stopRealtime = null;
     store.clear();

@@ -333,6 +333,35 @@ final class SpellSpecsTest extends TestCase
     }
 
     /**
+     * Ступени урона читаются из power_modify_steps, старого steps — как запасной вариант.
+     *
+     * @return void
+     */
+    public function testDamageStepsUsePowerModifySteps(): void
+    {
+        $spec = SpellSpecs::read([
+            'spell' => [
+                'damage' => [
+                    'damage_type_code' => 'fire',
+                    'experience_keyword_code' => 'pyromancy',
+                    'power_modify_steps' => [
+                        ['min_experience' => 0, 'modify' => 3],
+                        ['min_experience' => 10, 'modify' => 4],
+                    ],
+                ],
+            ],
+        ]);
+
+        $steps = $spec->getDamage()?->getSteps();
+        self::assertNotNull($steps);
+        self::assertCount(2, $steps);
+        self::assertSame(0, $steps[0]->getMinExperience());
+        self::assertSame(3, $steps[0]->getModify());
+        self::assertSame(10, $steps[1]->getMinExperience());
+        self::assertSame(4, $steps[1]->getModify());
+    }
+
+    /**
      * Минимальная карточка заклинания.
      *
      * @return array<string, mixed> Документ.

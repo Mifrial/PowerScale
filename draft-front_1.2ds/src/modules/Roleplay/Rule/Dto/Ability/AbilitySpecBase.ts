@@ -15,6 +15,7 @@ import type { ProcessCloseSpec } from '@/modules/Roleplay/Rule/Dto/Ability/Proce
 import type { SpellSourcePowerSpec } from '@/modules/Roleplay/Rule/Dto/Ability/SpellSourcePowerSpec';
 import type { DeceptionManeuver } from '@/modules/Roleplay/Rule/Dto/Ability/DeceptionManeuver';
 import type { TokenSpendSpec } from '@/modules/Roleplay/Rule/Dto/Ability/TokenSpendSpec';
+import type { SceneVfxSpec } from '@/modules/Roleplay/Rule/Dto/Ability/SceneVfxSpec';
 
 /** Общие поля способности (не типоспецифичные). */
 export interface AbilitySpecBase {
@@ -183,4 +184,12 @@ export interface AbilitySpecBase {
   spell_source_power?: SpellSourcePowerSpec;
   /** Изменение размерности собственного шага, задаваемое врождённой/расовой способностью. */
   movement_step_size_delta?: number;
+  /**
+   * Визуальные эффекты способности.
+   *
+   * Поле описывает только форму: какой эффект из справочника, к какой точке и по
+   * какому событию. Тонкая настройка отрисовки (палитра, фильтрация, пиксели)
+   * остаётся в клиенте сцены: правило не должно превращаться в рендер-скрипт.
+   */
+  vfx?: SceneVfxSpec[];
 }

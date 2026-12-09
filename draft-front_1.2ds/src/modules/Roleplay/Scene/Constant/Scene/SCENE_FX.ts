@@ -1,0 +1,74 @@
+import type { SceneEffectSheet } from '@/modules/Roleplay/Scene/Dto/SceneEffectSheet';
+import type { SceneEffectSheetId } from '@/modules/Roleplay/Scene/Enum/SceneEffectSheetId';
+import type { SceneFxMode } from '@/modules/Roleplay/Scene/Enum/SceneFxMode';
+
+/** Запечённый лист эффекта: URL картинки и его метаданные. */
+export interface SceneEffectSheetEntry {
+  image: string;
+  sheet: SceneEffectSheet;
+}
+
+/** Ленивая загрузка листа: файлы эффекта лежат отдельным чанком. */
+export type SceneEffectSheetLoader = () => Promise<SceneEffectSheetEntry>;
+
+/**
+ * Реестр эффектов сцены.
+ *
+ * Лист грузится лениво: PNG весит больше мегабайта, и держать его в стартовом
+ * бандле незачем — эффект нужен только в бою. Список закрыт: добавить эффект
+ * можно только вместе с листом в `Asset/Fx`, а не строкой из данных.
+ */
+export const SCENE_FX_SHEETS: Record<SceneEffectSheetId, SceneEffectSheetLoader> = {
+  'lightning-strike': async () => {
+    const [image, sheet] = await Promise.all([
+      import('@/modules/Roleplay/Scene/Asset/Fx/LightningStrike/lightning-strike.png'),
+      import('@/modules/Roleplay/Scene/Asset/Fx/LightningStrike/lightning-strike.json'),
+    ]);
+
+    return { image: image.default, sheet: sheet.default };
+  },
+};
+
+/** Параметры отрисовки листа по режиму. */
+export interface SceneFxModeSpec {
+  /** Размер art-пикселя в единицах сцены. */
+  scale: number;
+  /** Фильтрация текстуры при масштабировании: nearest сохраняет сетку, linear её размывает. */
+  filter: 'nearest' | 'linear';
+  /** Сила свечения-гало в art-пикселях; 0 — гало нет. */
+  glow: number;
+  /** Складывать цвет с фоном аддитивно: светится, а не перекрывает. */
+  additive: boolean;
+}
+
+/**
+ * Три взгляда на один и тот же лист.
+ *
+ * Размер эффекта одинаковый во всех режимах, различается только фильтрация:
+ * `native` — эталон библиотеки, `soft` — пиксельная сетка растворяется
+ * линейной фильтрацией и мипами, `glow` — ещё и аддитивное гало. Режимы
+ * нужны, пока не выбран вид эффектов на нашей карте.
+ */
+export const SCENE_FX_MODES: Record<SceneFxMode, SceneFxModeSpec> = {
+  native: { scale: 1, filter: 'nearest', glow: 0, additive: false },
+  soft: { scale: 1, filter: 'linear', glow: 0, additive: false },
+  glow: { scale: 1, filter: 'linear', glow: 5, additive: true },
+};
+
+/** Режим по умолчанию: мягкое свечение без видимой пиксельной сетки. */
+export const SCENE_FX_DEFAULT_MODE: SceneFxMode = 'soft';
+
+/**
+ * Границы читаемого размера эффекта на экране.
+ *
+ * Лист задан в art-пикселях, а камера живёт в единицах поля. На большой карте
+ * при общем плане масштаб 1.5 даёт десятки экранных пикселей — эффект теряется.
+ * Поэтому снизу размер поднимается до читаемого, а сверху придерживается
+ * долей высоты холста, чтобы болт не съедал панель на крупном плане.
+ */
+export const SCENE_FX_SCREEN = {
+  /** Минимальная высота эффекта на экране, px. */
+  minHeightPx: 150,
+  /** Предел высоты эффекта в долях высоты холста. */
+  maxHeightRatio: 0.75,
+};
