@@ -16,5 +16,7 @@ export type SpellDuration =
       type: 'sustained';
       /** Мощь поддержания; в первый ход равна мощи сотворения, дальше можно менять. */
       power: SpellValue;
+      /** Цена каждого продолжения поддержания; нет поля — 0. */
+      action_cost?: DimensionalNumberValue | number;
       limit?: { value: DimensionalNumberValue | number; unit: 'turn' | 'minute' | 'hour' };
     };

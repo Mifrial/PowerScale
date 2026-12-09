@@ -4,6 +4,7 @@ import type { ActionEffect } from '@/modules/Roleplay/Rule/Dto/Ability/ActionEff
 import type { ActionEffectDraft } from '@/modules/Roleplay/Rule/Dto/Ability/ActionEffectDraft';
 import { actionEffectLabelService } from '@/modules/Roleplay/Rule/Service/Instance/actionEffectLabelService';
 import { cloneData } from '@/modules/Core/UI/Utils/cloneData';
+import ClampedNumberField from '@/modules/Core/UI/Component/Input/ClampedNumberField.vue';
 
 const props = defineProps<{
   modelValue: ActionEffect[];
@@ -68,6 +69,35 @@ function effectLabel(draft: ActionEffectDraft): string {
 function addEffect(): void {
   drafts.value.push(toDraft({ type: 'apply_state', state_code: '' }));
   commit();
+}
+
+function addCheckModifier(): void {
+  drafts.value.push(
+    toDraft({
+      type: 'current_action_check_modifier',
+      check_codes: ['check-hit'],
+      delta: -1,
+      min_occupy_hands: 1,
+    }),
+  );
+  commit();
+}
+
+function patchCheckModifier(
+  index: number,
+  patch: Partial<Extract<ActionEffect, { type: 'current_action_check_modifier' }>>,
+): void {
+  const draft = drafts.value[index];
+  if (!draft || draft.effect.type !== 'current_action_check_modifier') return;
+  draft.effect = { ...draft.effect, ...patch };
+  commit();
+}
+
+function splitCodes(value: unknown): string[] {
+  return String(value ?? '')
+    .split(',')
+    .map((code) => code.trim())
+    .filter(Boolean);
 }
 
 function removeEffect(index: number): void {
@@ -205,13 +235,58 @@ watch(
         </div>
         <v-btn variant="text" size="small" @click="addRow(index, 'choiceRows')">Добавить выбор</v-btn>
       </template>
+
+      <template v-else-if="draft.effect.type === 'current_action_check_modifier'">
+        <div class="d-flex ga-2 flex-wrap align-center">
+          <ClampedNumberField
+            :model-value="draft.effect.delta"
+            label="Сдвиг проверки"
+            density="compact"
+            hide-details
+            style="min-width: 140px"
+            @update:model-value="(v) => patchCheckModifier(index, { delta: v ?? 0 })"
+          />
+          <v-text-field
+            :model-value="draft.effect.check_codes.join(', ')"
+            label="Коды проверок"
+            hint="Через запятую, например check-hit"
+            density="compact"
+            hide-details
+            class="flex-grow-1"
+            @update:model-value="(v) => patchCheckModifier(index, { check_codes: splitCodes(v) })"
+          />
+          <v-text-field
+            :model-value="draft.effect.source_code ?? ''"
+            label="Источник"
+            density="compact"
+            hide-details
+            style="min-width: 160px"
+            @update:model-value="(v) => patchCheckModifier(index, { source_code: String(v ?? '') || undefined })"
+          />
+          <ClampedNumberField
+            :model-value="draft.effect.min_occupy_hands ?? 0"
+            label="Мин. рук"
+            :min="0"
+            density="compact"
+            hide-details
+            style="min-width: 110px"
+            @update:model-value="(v) => patchCheckModifier(index, { min_occupy_hands: v ?? 0 })"
+          />
+        </div>
+      </template>
+
       <div v-else class="text-caption text-medium-emphasis">
-        Редактируется только эффект apply_state; остальные эффекты пришли из спеки.
+        Этот эффект пришёл из спеки и пока редактируется только как есть.
       </div>
     </v-card>
 
-    <v-btn variant="text" color="primary" size="small" prepend-icon="mdi-plus" @click="addEffect">
-      Добавить apply_state
-    </v-btn>
+    <div class="d-flex ga-2 flex-wrap">
+      <v-btn variant="text" color="primary" size="small" prepend-icon="mdi-plus" @click="addEffect">
+        Добавить apply_state
+      </v-btn>
+      <v-btn variant="text" color="primary" size="small" prepend-icon="mdi-plus" @click="addCheckModifier">
+        Добавить модификатор проверки
+      </v-btn>
+    </div>
   </div>
 </template>

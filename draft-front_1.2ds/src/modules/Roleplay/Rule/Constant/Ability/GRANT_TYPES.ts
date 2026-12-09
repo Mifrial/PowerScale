@@ -9,6 +9,8 @@ export const GRANT_TYPES: { label: string; value: Grant['type'] }[] = [
   { label: 'Даёт способность', value: 'ability' },
   { label: 'Признак', value: 'keyword' },
   { label: 'Даёт предмет', value: 'item' },
+  { label: 'Модифицирует предмет', value: 'item_modification' },
+  { label: 'Записывает заклинание в предмет', value: 'item_recorded_spell' },
   { label: 'Даёт путь волшебства', value: 'magic_path' },
   { label: 'Открывает изучение волшебства', value: 'magic_study' },
   { label: 'Изучение навыка (знание/письменность)', value: 'skill_study' },

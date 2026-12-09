@@ -220,14 +220,21 @@ function updateAutoRating(rating: number) {
   emit('update:hitResolution', abilitySpecService.createHitResolution('auto', rating));
 }
 
-function setRefreshableCost(value: number) {
+function setDurationCost(value: number) {
   emitSpell(
     abilitySpecService.withSpellField(
       inner.value,
       'duration',
-      abilitySpecService.setRefreshableActionCost(inner.value.duration, value),
+      abilitySpecService.setDurationActionCost(inner.value.duration, value),
     ),
   );
+}
+
+function durationCost(duration: SpellDuration): number {
+  if (duration.type !== 'refreshable' && duration.type !== 'sustained') return 0;
+  const cost = duration.action_cost;
+
+  return typeof cost === 'number' ? cost : (cost?.base ?? 0);
 }
 
 function setHasDamage(enabled: boolean) {
@@ -282,7 +289,7 @@ function addDamageStep() {
 
 function removeDamageStep(index: number) {
   const current = inner.value.damage;
-  if (!current || current.power_modify_steps.length <= 1) return;
+  if (!current) return;
   patchDamage({ power_modify_steps: current.power_modify_steps.filter((_, stepIndex) => stepIndex !== index) });
 }
 
@@ -336,6 +343,7 @@ onMounted(() => {
       label="Мощь"
       :min="3"
       :max="5"
+      :size-min="-1"
       class="mt-2"
     />
     <v-select
@@ -373,6 +381,7 @@ onMounted(() => {
       label="Контроль"
       :min="3"
       :max="5"
+      :size-min="-1"
       class="mt-2"
     />
     <v-select
@@ -387,6 +396,9 @@ onMounted(() => {
       hide-details
       class="mt-2"
     />
+    <div class="text-caption text-medium-emphasis mt-1">
+      Контроль заклинания не может быть меньше 3↓. Отсутствие Контроля задаёт путь сотворения, а не карточка.
+    </div>
 
     <div class="text-subtitle-2 mt-4 mb-1">Цель</div>
     <v-select
@@ -457,12 +469,8 @@ onMounted(() => {
       <template v-if="inner.duration && inner.duration.type !== 'instant'">
         <ClampedNumberField
           v-if="inner.duration.type === 'refreshable'"
-          :model-value="
-            typeof inner.duration.action_cost === 'number'
-              ? inner.duration.action_cost
-              : (inner.duration.action_cost?.base ?? 0)
-          "
-          @update:model-value="setRefreshableCost($event ?? 0)"
+          :model-value="durationCost(inner.duration)"
+          @update:model-value="setDurationCost($event ?? 0)"
           label="ОД на обновление"
           :min="0"
           density="compact"
@@ -470,6 +478,15 @@ onMounted(() => {
           class="mt-2"
         />
         <template v-if="inner.duration.type === 'sustained'">
+          <ClampedNumberField
+            :model-value="durationCost(inner.duration)"
+            @update:model-value="setDurationCost($event ?? 0)"
+            label="ОД на поддержание"
+            :min="0"
+            density="compact"
+            hide-details
+            class="mt-2"
+          />
           <div class="text-body-2 text-medium-emphasis mt-2">
             Мощь поддержания. В первый ход равна мощи сотворения; дальше её можно менять в начале хода.
           </div>
@@ -569,10 +586,14 @@ onMounted(() => {
           :model-value="inner.damage.experience_keyword_code"
           @update:model-value="(v) => patchDamage({ experience_keyword_code: v ?? '' })"
           label="Keyword опыта"
+          hint="Нужен только для ступеней роста урона от опыта"
           density="compact"
           hide-details
           class="mt-2"
         />
+        <div v-if="inner.damage.power_modify_steps.length === 0" class="text-caption text-medium-emphasis mt-2">
+          Ступеней нет — урон не растёт от опыта.
+        </div>
         <div v-for="(step, index) in inner.damage.power_modify_steps" :key="index" class="d-flex gap-2 flex-wrap mt-2">
           <ClampedNumberField
             :model-value="step.min_experience"
@@ -591,13 +612,7 @@ onMounted(() => {
             hide-details
             style="min-width: 120px"
           />
-          <v-btn
-            v-if="inner.damage.power_modify_steps.length > 1"
-            icon="mdi-close"
-            variant="text"
-            size="small"
-            @click="removeDamageStep(index)"
-          />
+          <v-btn icon="mdi-close" variant="text" size="small" @click="removeDamageStep(index)" />
         </div>
         <v-btn class="mt-2" size="small" variant="text" @click="addDamageStep">Добавить ступень</v-btn>
         <v-checkbox

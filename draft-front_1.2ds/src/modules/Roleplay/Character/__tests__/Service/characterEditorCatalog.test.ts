@@ -109,25 +109,33 @@ describe('CharacterEditorService с каталогом правил (интег�
     }
   });
 
-  it('118: огненное дыхание — простое заклинание, записанное в Пасти', () => {
-    const rule = ruleCatalog.find((entry) => entry.code === 'fire-breath');
-    const spec = rule?.spec as AbilitySpec | undefined;
+  it('125: огненное дыхание — черта, записывающая «Пламенный выдох» в Пасть', () => {
+    const trait = ruleCatalog.find((entry) => entry.code === 'fire-breath');
+    const traitSpec = trait?.spec as AbilitySpec | undefined;
 
-    expect(spec?.type).toBe('spell');
-    if (spec?.type !== 'spell') return;
+    expect(traitSpec?.type).toBe('trait');
+    if (traitSpec?.type === 'trait') {
+      expect(traitSpec.requirements).toEqual([
+        { level: 1, requirements: [{ type: 'has_ability', ability_code: 'natural-maw', min_level: 1 }] },
+      ]);
+      const grants = traitSpec.grants.flatMap((row) => row.grants);
+      expect(grants).toContainEqual({ type: 'magic_path', path_code: 'simple-magic', permanent: true });
+      expect(grants).toContainEqual({
+        type: 'item_recorded_spell',
+        item_code: 'maw',
+        spell_code: 'flame-exhalation',
+        permanent: true,
+      });
+    }
 
-    expect(spec.spell.control).toEqual({ base: 0, size: 0 });
-    expect(spec.requirements).toEqual([
-      { level: 1, requirements: [{ type: 'has_ability', ability_code: 'natural-maw', min_level: 1 }] },
-    ]);
-    const grants = spec.grants.flatMap((row) => row.grants);
-    expect(grants).toContainEqual({ type: 'magic_path', path_code: 'simple-magic', permanent: true });
-    expect(grants).toContainEqual({
-      type: 'item_recorded_spell',
-      item_code: 'maw',
-      spell_code: 'fire-breath',
-      permanent: true,
-    });
+    const spell = ruleCatalog.find((entry) => entry.code === 'flame-exhalation');
+    const spellSpec = spell?.spec as AbilitySpec | undefined;
+    expect(spellSpec?.type).toBe('spell');
+    if (spellSpec?.type !== 'spell') return;
+
+    expect(spellSpec.spell.control).toEqual({ base: 3, size: -1 });
+    expect(spellSpec.spell.damage?.power_modify_steps).toEqual([]);
+    expect(spellSpec.grants).toEqual([]);
   });
 
   it('каталог содержит углублённое образование Арканиста', () => {

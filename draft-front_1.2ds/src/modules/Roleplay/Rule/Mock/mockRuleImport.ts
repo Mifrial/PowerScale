@@ -50,6 +50,7 @@ const GROUP_DOMAIN_KEYWORD: Record<string, number> = {
   hearing: HEARING_KEYWORD,
   vision: VISION_KEYWORD,
 };
+const SPELL_KEYWORD = 16;
 
 const dim = (base: number, size = 0) => ({ base, size });
 
@@ -1603,32 +1604,44 @@ const importedRules: Rule[] = [
     true,
     1219,
   ),
+  traitRule(
+    'fire-breath',
+    'Огненное дыхание',
+    'Выдох пламени: записывает в Пасть заклинание «Пламенный выдох» как простейшее волшебство. Требует Пасть.',
+    {
+      type: 'trait',
+      zones: osCost(1),
+      requirements: [{ type: 'has_ability', ability_code: 'natural-maw', min_level: 1 }],
+      grants: [
+        { type: 'magic_path', path_code: 'simple-magic', permanent: true },
+        {
+          type: 'item_recorded_spell',
+          item_code: 'maw',
+          spell_code: 'flame-exhalation',
+          permanent: true,
+        },
+      ],
+      contentNote:
+        'Черта записывает «Пламенный выдох» в Пасть; каст — Простейшее волшебство без Контроля (свойство пути).',
+      catalogSection: 'abilities-innate-individual',
+    },
+    false,
+    true,
+    1220,
+  ),
   {
-    id: 1220,
-    code: 'fire-breath',
+    id: 1225,
+    code: 'flame-exhalation',
     type: 'ability',
-    name: 'Огненное дыхание',
+    name: 'Пламенный выдох',
     description:
-      'Выдох пламени: 3 ОД, мгновенно. Требуемая мощь X, конус размером X ипари и X урона огнём по всем выбранным целям в конусе. Геометрия не проверяется — цели отмечаются вручную. Простейшее заклинание: записано в Пасти, кастуется через источник без Контроля. Требует Пасть.',
+      'Выдох пламени: 3 ОД, мгновенно. Требуемая мощь X, конус размером X ипари и X урона огнём по всем выбранным целям в конусе. Геометрия не проверяется — цели отмечаются вручную.',
     spaceId: 1,
     spec: {
       type: 'spell',
-      zones: osCost(1),
-      requirements: [
-        {
-          level: 1,
-          requirements: [{ type: 'has_ability', ability_code: 'natural-maw', min_level: 1 }],
-        },
-      ],
-      grants: [
-        {
-          level: 1,
-          grants: [
-            { type: 'magic_path', path_code: 'simple-magic', permanent: true },
-            { type: 'item_recorded_spell', item_code: 'maw', spell_code: 'fire-breath', permanent: true },
-          ],
-        },
-      ],
+      zones: {},
+      requirements: [],
+      grants: [],
       parent_ability_code: null,
       multiple: false,
       domain_ref: null,
@@ -1649,21 +1662,22 @@ const importedRules: Rule[] = [
       ],
       spell: {
         power: { type: 'parameter', parameter_code: 'x' },
-        control: dim(0, 0),
+        control: dim(3, -1),
         duration: { type: 'instant' },
         targeting: 'area',
         area: { shape: 'cone', size: { from: 'power' } },
         damage: {
           damage_type_code: 'fire',
-          experience_keyword_code: 'fire',
+          experience_keyword_code: '',
           power_modify_steps: [],
         },
       },
     },
-    keywordIds: [],
+    keywordIds: [SPELL_KEYWORD],
     mechanics: [],
     createdAt: 1786096800,
-    catalogSection: 'abilities-innate-individual',
+    contentNote: 'Урон fire без ступеней опыта; если появится пиромансия — переключить keyword опыта.',
+    catalogSection: 'abilities-acquired-magic-spells-other',
   },
 
   // --- Дракониды, кровные черты (G10): правки Дарграна Блюта ---

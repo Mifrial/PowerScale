@@ -483,7 +483,9 @@ export class AbilitySpecService {
   createEmptySpellDuration(type: SpellDuration['type']): SpellDuration {
     if (type === 'instant') return { type: 'instant' };
     if (type === 'refreshable') return { type: 'refreshable', action_cost: 1 };
-    if (type === 'sustained') return { type: 'sustained', power: { type: 'parameter', parameter_code: 'x' } };
+    if (type === 'sustained') {
+      return { type: 'sustained', power: { type: 'parameter', parameter_code: 'x' }, action_cost: 0 };
+    }
 
     return { type };
   }
@@ -533,8 +535,8 @@ export class AbilitySpecService {
     return { ...duration, limit: { ...duration.limit, [key]: value } };
   }
 
-  setRefreshableActionCost(duration: SpellDuration, actionCost: number): SpellDuration {
-    if (duration.type !== 'refreshable') return duration;
+  setDurationActionCost(duration: SpellDuration, actionCost: number): SpellDuration {
+    if (duration.type !== 'refreshable' && duration.type !== 'sustained') return duration;
 
     return { ...duration, action_cost: actionCost };
   }

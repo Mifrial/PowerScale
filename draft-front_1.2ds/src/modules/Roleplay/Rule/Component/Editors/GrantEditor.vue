@@ -29,6 +29,8 @@ const props = defineProps<{
   abilities: AbilityRef[];
   keywords: KeywordRef[];
   items: { code: string; name: string }[];
+  spells: { code: string; name: string }[];
+  itemModifiers: { code: string; name: string }[];
   magicPaths: { code: string; name: string }[];
   sources: SourceRef[];
   damageTypes: { code: string; name: string }[];
@@ -362,6 +364,56 @@ const MAIM_THRESHOLD_OPTIONS = MAIM_THRESHOLD_KEYS.map((value) => ({
           label="Количество"
           density="compact"
           hide-details
+        />
+      </template>
+
+      <template v-else-if="inner.type === 'item_modification'">
+        <v-autocomplete
+          :model-value="inner.item_code"
+          @update:model-value="patch('item_code', $event)"
+          :items="items"
+          item-title="name"
+          item-value="code"
+          label="Предмет"
+          density="compact"
+          hide-details
+          clearable
+        />
+        <v-autocomplete
+          :model-value="inner.modifier_code"
+          @update:model-value="patch('modifier_code', $event)"
+          :items="itemModifiers"
+          item-title="name"
+          item-value="code"
+          label="Модификатор предмета"
+          density="compact"
+          hide-details
+          clearable
+        />
+      </template>
+
+      <template v-else-if="inner.type === 'item_recorded_spell'">
+        <v-autocomplete
+          :model-value="inner.item_code"
+          @update:model-value="patch('item_code', $event)"
+          :items="items"
+          item-title="name"
+          item-value="code"
+          label="Предмет-носитель"
+          density="compact"
+          hide-details
+          clearable
+        />
+        <v-autocomplete
+          :model-value="inner.spell_code"
+          @update:model-value="patch('spell_code', $event)"
+          :items="spells"
+          item-title="name"
+          item-value="code"
+          label="Заклинание"
+          density="compact"
+          hide-details
+          clearable
         />
       </template>
 
