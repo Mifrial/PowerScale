@@ -38,6 +38,7 @@ use Mifrial\Roleplay\Game\Service\GameSpellAreaSize;
 use Mifrial\Roleplay\Game\Service\GameSpellCastDistance;
 use Mifrial\Roleplay\Game\Service\GameSpellFalloff;
 use Mifrial\Roleplay\Game\Service\GameSpellSceneArea;
+use Mifrial\Roleplay\Game\Service\GameSpellSceneBurst;
 use Mifrial\Roleplay\Game\Service\GameSpellSceneDistance;
 use Mifrial\Roleplay\Game\Service\GameStrikeLineOfSight;
 use Mifrial\Roleplay\Game\Service\GameStrikeSceneConditions;
@@ -655,11 +656,48 @@ final class GameBattleSceneMysqlTest extends TestCase
         $keys = $this->spellSceneArea()->getTargets(
             $context,
             ['type' => 'character', 'id' => $characterId],
-            new DimensionalNumber(25, -3),
+            new DimensionalNumber(1, 0),
             $this->battle($battleId)->getTurnOrder(),
         );
 
         self::assertSame(['npc:' . $npcIds[0]], $keys);
+    }
+
+    /**
+     * Радиус взрыва отклонения берёт всех, кто на сцене в пределах мощи.
+     *
+     * @return void
+     */
+    public function testSpellSceneBurstTakesTargetsInRadius(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcIds] = $this->sceneBattleWithNpcs(
+            ['Near', 'Far', 'Side'],
+        );
+        $boardId = $this->sceneBoard($sceneId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 300, 240);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcIds[0], $boardId, 400, 240);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcIds[1], $boardId, 520, 240);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcIds[2], $boardId, 300, 340);
+        $this->setScenePolicy($sceneId, 'assisted');
+        $context = $this->sceneConditions()->prepare($gameId, $battleId);
+        $service = new GameSpellSceneBurst(
+            $this->sceneConditions(),
+            new GameSpellCastDistance(),
+            new SceneUnits(),
+        );
+
+        $targets = $service->targets(
+            $context,
+            ['type' => 'character', 'id' => $characterId],
+            new DimensionalNumber(1, 0),
+            $this->battle($battleId)->getTurnOrder(),
+        );
+        $keys = array_map(static fn (array $target): string => $target['type'] . ':' . $target['id'], $targets);
+
+        self::assertSame(['type' => 'character', 'id' => $characterId, 'distanceIpari' => 0], $targets[0]);
+        self::assertContains('npc:' . $npcIds[0], $keys);
+        self::assertContains('npc:' . $npcIds[2], $keys);
+        self::assertNotContains('npc:' . $npcIds[1], $keys);
     }
 
     /**

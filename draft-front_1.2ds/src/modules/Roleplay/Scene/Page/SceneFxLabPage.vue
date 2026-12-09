@@ -109,6 +109,7 @@ const mode = ref<SceneFxMode>(SCENE_FX_DEFAULT_MODE);
 const scale = ref(1);
 const strikeCount = ref(0);
 const chainCount = ref(0);
+const waveCount = ref(0);
 const canvas = ref<InstanceType<typeof SceneCanvas> | null>(null);
 const root = ref<HTMLElement | null>(null);
 let observer: ResizeObserver | null = null;
@@ -138,6 +139,18 @@ async function chainArc(): Promise<void> {
     targetActorId: dummyB.id,
   });
   chainCount.value += 1;
+}
+
+/** Волна искажения от кастера: радиус задаёт ползунок масштаба. */
+async function wave(): Promise<void> {
+  await canvas.value?.playEffect({
+    id: 'magic-wave',
+    x: dummy.x,
+    y: dummy.y,
+    mode: mode.value,
+    scale: scale.value,
+  });
+  waveCount.value += 1;
 }
 
 onMounted(() => {
@@ -201,13 +214,16 @@ function onViewport(viewport: SceneViewport): void {
       </div>
       <v-btn color="primary" density="compact" @click="strike">Ударить молнией</v-btn>
       <v-btn color="primary" density="compact" variant="tonal" @click="chainArc">Дуга цепи</v-btn>
+      <v-btn color="primary" density="compact" variant="outlined" @click="wave">Волна искажения</v-btn>
       <div class="fx-lab__row">
         <v-btn size="small" variant="text" @click="canvas?.zoomBy(0.9)">−</v-btn>
         <v-btn size="small" variant="text" @click="canvas?.fit()">Вписать</v-btn>
         <v-btn size="small" variant="text" @click="zoomClose">Крупно</v-btn>
         <v-btn size="small" variant="text" @click="canvas?.zoomBy(1.1)">+</v-btn>
       </div>
-      <div class="fx-lab__note">Ударов: {{ strikeCount }} · дуг: {{ chainCount }} · зум {{ zoomLabel }}</div>
+      <div class="fx-lab__note">
+        Ударов: {{ strikeCount }} · дуг: {{ chainCount }} · волн: {{ waveCount }} · зум {{ zoomLabel }}
+      </div>
     </div>
   </div>
 </template>

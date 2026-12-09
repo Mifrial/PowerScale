@@ -532,6 +532,7 @@ final class GameSpellCastChat
      * @param GameBattleRecord $battle Бой.
      * @param array{id: string, parentId: string, kind: string}|null $thread Нить.
      * @param list<array<string, mixed>> $rows Строки целей.
+     * @param array<string, mixed>|null $sceneFx Заказ сцене на волну взрыва.
      *
      * @return void
      *
@@ -544,6 +545,7 @@ final class GameSpellCastChat
         GameBattleRecord $battle,
         ?array $thread,
         array $rows,
+        ?array $sceneFx = null,
     ): void {
         if ($rows === []) {
             return;
@@ -552,6 +554,7 @@ final class GameSpellCastChat
         $chatId = $this->chatId($game);
         $thread ??= GameCombatThread::buildTurn($battle->getId(), $battle->getRound(), $battle->getActiveIndex());
         $attachments = $this->attachments($thread, $prepared->casterKind, $prepared->casterId);
+        $first = true;
         foreach ($rows as $row) {
             $target = is_array($row['target'] ?? null) ? $row['target'] : null;
             if ($target === null || !is_string($target['type'] ?? null) || !is_int($target['id'] ?? null)) {
@@ -560,11 +563,17 @@ final class GameSpellCastChat
 
             $targetToken = $this->tokens->getEntityToken($target['type'], $target['id']);
             $damageName = is_string($row['damageName'] ?? null) ? $row['damageName'] : null;
+            // Волна взрыва — на первом попадании: её видят все участники, а не
+            // только вкладка, которая применила отклонение.
+            $rowAttachments = $first && $sceneFx !== null
+                ? [...$attachments, ['type' => 'scene-fx', 'payload' => $sceneFx]]
+                : $attachments;
+            $first = false;
             $this->send(
                 $chatId,
                 $actorUserId,
                 $targetToken . ' попадает под взрыв.',
-                [['type' => 'attack-calc', 'payload' => $this->burstCalc($row)], ...$attachments],
+                [['type' => 'attack-calc', 'payload' => $this->burstCalc($row)], ...$rowAttachments],
             );
             $consequence = is_array($row['consequence'] ?? null) ? $row['consequence'] : [];
             $this->postConsequence(

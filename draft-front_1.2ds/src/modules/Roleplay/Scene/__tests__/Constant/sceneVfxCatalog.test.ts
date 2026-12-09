@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SCENE_VFX_EFFECTS } from '@/modules/Roleplay/Rule/Constant/Ability/SCENE_VFX_EFFECTS';
-import { SCENE_FX_SHEETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX';
+import { SCENE_FX_SHEETS, SCENE_FX_WAVES } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX';
 
 /**
  * Справочник правил и реестр листов сцены не должны разъезжаться.
@@ -11,7 +11,7 @@ import { SCENE_FX_SHEETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_F
  */
 describe('справочник эффектов сцены', () => {
   it('каждый эффект справочника умеет играть сцена', () => {
-    const playable = new Set(Object.keys(SCENE_FX_SHEETS));
+    const playable = new Set<string>([...Object.keys(SCENE_FX_SHEETS), ...SCENE_FX_WAVES]);
     const missing = SCENE_VFX_EFFECTS.map((effect) => effect.id).filter((id) => !playable.has(id));
 
     expect(missing).toEqual([]);

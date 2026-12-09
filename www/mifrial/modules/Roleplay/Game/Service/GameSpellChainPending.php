@@ -194,7 +194,7 @@ final class GameSpellChainPending
                 !is_array($cue)
                 || !is_string($cue['effectId'] ?? null)
                 || $cue['effectId'] === ''
-                || !in_array($cue['on'] ?? null, ['cast', 'hit'], true)
+                || !in_array($cue['on'] ?? null, ['cast', 'hit', 'burst'], true)
                 || !in_array($cue['anchor'] ?? null, ['target', 'targets', 'caster', 'area'], true)
             ) {
                 throw new GameInvalidException(self::INVALID);

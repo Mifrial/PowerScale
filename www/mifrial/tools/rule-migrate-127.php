@@ -36,6 +36,7 @@ $commit = isset($options['commit']);
 const LIGHTNING_STRIKE_CODE_127 = 'lightning-strike';
 const LIGHTNING_STRIKE_EFFECT_127 = 'lightning-strike';
 const CHAIN_ARC_EFFECT_127 = 'chain-arc';
+const MAGIC_WAVE_EFFECT_127 = 'magic-wave';
 
 /**
  * Тело «Удара молнии» с эффектом дуги на попадании прыжка.
@@ -79,6 +80,68 @@ function lightningStrikeBody127(RuleVersionRecord $record): ?RuleVersionBody
         $spec,
         $record->getKeywordIds(),
         $record->getMechanics(),
+        $record->getContentStatus(),
+        $record->getContentNote(),
+    );
+}
+
+/**
+ * Тело «Магического отклонения» с волной взрыва.
+ *
+ * @param RuleVersionRecord $record Запись.
+ *
+ * @return RuleVersionBody|null Тело или null, если менять нечего.
+ */
+function deviationBody127(RuleVersionRecord $record): ?RuleVersionBody
+{
+    $mechanics = $record->getMechanics();
+    $changed = false;
+    foreach ($mechanics as $index => $mechanic) {
+        if (!is_array($mechanic)) {
+            continue;
+        }
+
+        $payload = is_array($mechanic['mechanic_payload'] ?? null) ? $mechanic['mechanic_payload'] : null;
+        if ($payload === null || ($payload['type'] ?? null) !== 'spell_deviation') {
+            continue;
+        }
+
+        $data = is_array($payload['data'] ?? null) ? $payload['data'] : null;
+        $burst = is_array($data['burst'] ?? null) ? $data['burst'] : null;
+        if ($data === null || $burst === null) {
+            continue;
+        }
+
+        $vfx = is_array($burst['vfx'] ?? null) ? $burst['vfx'] : [];
+        $hasWave = false;
+        foreach ($vfx as $cue) {
+            if (is_array($cue) && ($cue['effect_id'] ?? null) === MAGIC_WAVE_EFFECT_127 && ($cue['on'] ?? null) === 'burst') {
+                $hasWave = true;
+            }
+        }
+        if ($hasWave) {
+            continue;
+        }
+
+        $vfx[] = ['effect_id' => MAGIC_WAVE_EFFECT_127, 'on' => 'burst', 'anchor' => 'caster'];
+        $burst['vfx'] = array_values($vfx);
+        $data['burst'] = $burst;
+        $payload['data'] = $data;
+        $mechanic['mechanic_payload'] = $payload;
+        $mechanics[$index] = $mechanic;
+        $changed = true;
+    }
+    if (!$changed) {
+        return null;
+    }
+
+    return new RuleVersionBody(
+        $record->getType(),
+        $record->getName(),
+        $record->getDescription(),
+        $record->getSpecDocument(),
+        $record->getKeywordIds(),
+        $mechanics,
         $record->getContentStatus(),
         $record->getContentNote(),
     );
@@ -134,12 +197,11 @@ $stats = [
 ];
 
 foreach ($slice->getItems() as $record) {
-    if ($record->getCode() !== LIGHTNING_STRIKE_CODE_127) {
-        $entries[] = RuleCommitEntry::keep($record->getVersionId());
-        continue;
-    }
-
-    $body = lightningStrikeBody127($record);
+    $code = $record->getCode();
+    $body = match ($code) {
+        LIGHTNING_STRIKE_CODE_127 => lightningStrikeBody127($record),
+        default => deviationBody127($record),
+    };
     if ($body === null) {
         $entries[] = RuleCommitEntry::keep($record->getVersionId());
         continue;
@@ -147,15 +209,15 @@ foreach ($slice->getItems() as $record) {
 
     $read = RuleSpecs::read($record->getType(), $body->getSpec());
     if ($read->isBroken()) {
-        $stats['errors'][] = LIGHTNING_STRIKE_CODE_127 . ': ' . $read->getShapeKey();
+        $stats['errors'][] = $code . ': ' . $read->getShapeKey();
     }
 
-    if ($show === LIGHTNING_STRIKE_CODE_127) {
+    if ($show === $code) {
         fwrite(STDOUT, json_encode($body->getSpec(), JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . PHP_EOL);
     }
 
-    $stats['changed'][] = LIGHTNING_STRIKE_CODE_127;
-    $entries[] = RuleCommitEntry::put(LIGHTNING_STRIKE_CODE_127, $body);
+    $stats['changed'][] = $code;
+    $entries[] = RuleCommitEntry::put($code, $body);
 }
 
 $catalog = currentCatalog127($locator, $spaceId, $stats['errors']);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Tests;
 
 use Mifrial\Roleplay\Game\Service\GameSceneFx;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SceneVfxCue;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -31,6 +32,30 @@ final class GameSceneFxTest extends TestCase
             [['effectId' => 'chain-arc', 'on' => 'hit', 'anchor' => 'target', 'scale' => null, 'delay' => null]],
             $payload['cues'],
         );
+    }
+
+    /**
+     * Взрыв отклонения отдаёт волну с радиусом и своими ключами.
+     *
+     * @return void
+     */
+    public function testBuildsBurstPayload(): void
+    {
+        $cues = [
+            new SceneVfxCue('magic-wave', 'burst', 'caster', null, null),
+            new SceneVfxCue('lightning-strike', 'cast', 'target', null, null),
+        ];
+
+        $payload = GameSceneFx::burstPayload($cues, 'character:1', 'cast-1', 192, ['character:1', 'npc:2']);
+
+        self::assertNotNull($payload);
+        self::assertSame('burst', $payload['trigger']);
+        self::assertSame('character:1', $payload['casterKey']);
+        self::assertSame('cast-1:burst', $payload['castKey']);
+        self::assertSame(192, $payload['radius']);
+        self::assertSame(['character:1', 'npc:2'], $payload['targetKeys']);
+        self::assertCount(1, $payload['cues']);
+        self::assertSame('magic-wave', $payload['cues'][0]['effectId']);
     }
 
     /**

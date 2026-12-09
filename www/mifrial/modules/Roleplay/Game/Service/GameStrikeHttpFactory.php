@@ -161,6 +161,11 @@ final class GameStrikeHttpFactory
         );
         $sceneConditions = $this->sceneConditions($serviceLocator, $gateway);
         $sceneDistance = new GameSpellSceneDistance($sceneConditions, new GameSpellCastDistance());
+        $sceneBurst = new GameSpellSceneBurst(
+            $sceneConditions,
+            new GameSpellCastDistance(),
+            new SceneUnits(),
+        );
         $sceneArea = new GameSpellSceneArea(
             $sceneConditions,
             new GameSpellAreaGeometry(new GameMovementSectors()),
@@ -179,6 +184,7 @@ final class GameStrikeHttpFactory
             $write->perform($rules),
             $facts,
             $sceneDistance,
+            $sceneBurst,
             $sceneArea,
             new GameSpellTouchFacts($facts, $shared->sheets, $activeGuard),
             new GameSpellCastCheck(

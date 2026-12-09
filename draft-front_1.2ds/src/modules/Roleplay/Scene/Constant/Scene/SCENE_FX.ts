@@ -1,4 +1,5 @@
 import type { SceneEffectSheet } from '@/modules/Roleplay/Scene/Dto/SceneEffectSheet';
+import type { SceneEffectId } from '@/modules/Roleplay/Scene/Enum/SceneEffectId';
 import type { SceneEffectSheetId } from '@/modules/Roleplay/Scene/Enum/SceneEffectSheetId';
 import type { SceneFxMode } from '@/modules/Roleplay/Scene/Enum/SceneFxMode';
 
@@ -16,7 +17,8 @@ export type SceneEffectSheetLoader = () => Promise<SceneEffectSheetEntry>;
  *
  * Лист грузится лениво: PNG весит больше мегабайта, и держать его в стартовом
  * бандле незачем — эффект нужен только в бою. Список закрыт: добавить эффект
- * можно только вместе с листом в `Asset/Fx`, а не строкой из данных.
+ * можно только вместе с листом в `Asset/Fx` или шейдером в `SCENE_FX_WAVES`,
+ * а не строкой из данных.
  */
 export const SCENE_FX_SHEETS: Record<SceneEffectSheetId, SceneEffectSheetLoader> = {
   'lightning-strike': async () => {
@@ -43,7 +45,35 @@ export const SCENE_FX_SHEETS: Record<SceneEffectSheetId, SceneEffectSheetLoader>
  * У такого листа удар приходится в pivot, а рисунок уходит влево от него.
  * Только для этих листов сцена считает поворот и длину по двум точкам.
  */
-export const SCENE_FX_LINK_SHEETS: ReadonlySet<SceneEffectSheetId> = new Set(['chain-arc']);
+export const SCENE_FX_LINK_SHEETS: ReadonlySet<SceneEffectId> = new Set(['chain-arc']);
+
+/**
+ * Шейдерные эффекты: листа нет, сцену искажает фильтр.
+ *
+ * Это энергия, а не запечённые пиксели: волна растягивается на радиус взрыва
+ * и гнёт картинку под собой. Список закрыт так же, как у листов.
+ */
+export const SCENE_FX_WAVES: ReadonlySet<SceneEffectId> = new Set(['magic-wave']);
+
+/** Параметры волны искажения: рост, гребень и перелив. */
+export const SCENE_FX_WAVE = {
+  /** Сколько живёт волна, секунды. */
+  duration: 1.05,
+  /** Ширина гребня в долях радиуса. */
+  widthShare: 0.16,
+  /** Минимальная ширина гребня на экране, px. */
+  minWidthPx: 8,
+  /** Смещение картинки на гребне, px. */
+  strengthPx: 3,
+  /** Полупрозрачный перелив на гребне, доля. */
+  iridescence: 0.2,
+  /** Сжатие по Y: волна лежит на изометрическом полу. */
+  aspect: 0.62,
+  /** Скорость перелива по времени, оборотов в секунду. */
+  hueSpeed: 0.45,
+  /** Радиус без данных сервера, единицы поля. */
+  defaultRadiusUnits: 200,
+} as const;
 
 /** Параметры отрисовки листа по режиму. */
 export interface SceneFxModeSpec {

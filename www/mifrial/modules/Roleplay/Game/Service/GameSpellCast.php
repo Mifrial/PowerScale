@@ -40,6 +40,7 @@ final class GameSpellCast
      * @param GameActionPerform $perform Траты.
      * @param GameSpellCastFacts $facts Подготовка.
      * @param GameSpellSceneDistance $sceneDistance Дистанция по сцене.
+     * @param GameSpellSceneBurst $sceneBurst Взрыв отклонения по сцене.
      * @param GameSpellSceneArea $sceneArea Площадь по сцене.
      * @param GameSpellTouchFacts $touchFacts Подготовка касания.
      * @param GameSpellCastCheck $check Сложность и бросок.
@@ -79,6 +80,7 @@ final class GameSpellCast
         private readonly GameActionPerform $perform,
         private readonly GameSpellCastFacts $facts,
         private readonly GameSpellSceneDistance $sceneDistance,
+        private readonly GameSpellSceneBurst $sceneBurst,
         private readonly GameSpellSceneArea $sceneArea,
         private readonly GameSpellTouchFacts $touchFacts,
         private readonly GameSpellCastCheck $check,
@@ -562,8 +564,12 @@ final class GameSpellCast
         $plan = $this->saturation->plan($prepared->saturationSource, $check);
         $deviation = $this->deviation->afterCheck($prepared, $check);
         $castId = is_string($body['idempotencyKey'] ?? null) ? $body['idempotencyKey'] : '';
+        // В assisted-сцене цели взрыва считает сервер: пауза на выбор не нужна.
+        $autoBurst = $deviation !== null
+            && $this->deviation->needsPause($deviation)
+            && $this->sceneBurst->isVerified($game, $battle);
 
-        if ($allowPause && ($plan->hasChoice() || $this->deviation->needsPause($deviation))) {
+        if ($allowPause && ($plan->hasChoice() || ($this->deviation->needsPause($deviation) && !$autoBurst))) {
             return $this->openPending(
                 $actorUserId,
                 $body,
@@ -574,6 +580,7 @@ final class GameSpellCast
                 $battle,
                 $plan,
                 $deviation,
+                $autoBurst,
                 $prepaid,
             );
         }
@@ -590,6 +597,7 @@ final class GameSpellCast
             0,
             null,
             $deviation,
+            $autoBurst,
             $prepaid,
         );
     }
@@ -693,6 +701,8 @@ final class GameSpellCast
      * @param GameBattleRecord $battle Бой.
      * @param GameSpellCastSaturationPlan $plan Выбор.
      * @param array<string, mixed>|null $deviation Отклонение.
+     * @param bool $autoBurst Цели взрыва считает сцена.
+     * @param bool $prepaid Каст уже оплачен долгом.
      *
      * @return array<string, mixed> Итог.
      *
@@ -709,6 +719,7 @@ final class GameSpellCast
         GameBattleRecord $battle,
         GameSpellCastSaturationPlan $plan,
         ?array $deviation,
+        bool $autoBurst = false,
         bool $prepaid = false,
     ): array {
         $actionId = $this->repos->actions->add([
@@ -752,7 +763,7 @@ final class GameSpellCast
             $plan,
             null,
             [],
-            $this->deviationView($prepared, $deviation),
+            $this->deviationView($prepared, $deviation, $autoBurst),
         ) + [
             'kind' => 'spell',
             'battleId' => $battle->getId(),
@@ -774,6 +785,8 @@ final class GameSpellCast
      * @param int $steps Выбранные шаги.
      * @param array<string, mixed>|null $pendingCast Отложенный каст или null.
      * @param array<string, mixed>|null $deviation Отклонение или null.
+     * @param bool $autoBurst Цели взрыва считает сцена.
+     * @param bool $prepaid Каст уже оплачен долгом.
      *
      * @return array<string, mixed> Итог.
      *
@@ -792,6 +805,7 @@ final class GameSpellCast
         int $steps,
         ?array $pendingCast,
         ?array $deviation,
+        bool $autoBurst = false,
         bool $prepaid = false,
     ): array {
         $saturation = $this->saturation->apply($plan, $steps);
@@ -867,7 +881,7 @@ final class GameSpellCast
             );
         }
 
-        $burstRows = $this->applyBurst($game, $battle, $prepared, $deviation, $body);
+        $burst = $this->applyBurst($game, $battle, $prepared, $deviation, $body, $castId, $autoBurst);
 
         [$pending, $rows] = $this->queueNext($prepared, $battle, $saturation);
         $chain = $this->chainOf(
@@ -894,7 +908,9 @@ final class GameSpellCast
             $pendingCast,
             $saved,
             $deviation,
-            $burstRows,
+            $burst['rows'],
+            $autoBurst,
+            $burst['sceneFx'],
             $plan,
             $activeSpell,
             $activeEffect,
@@ -922,6 +938,8 @@ final class GameSpellCast
      * @param GameBattleRecord $saved Бой после записи.
      * @param array<string, mixed>|null $deviation Отклонение.
      * @param list<array<string, mixed>> $burst Цели взрыва.
+     * @param bool $autoBurst Цели взрыва считает сцена.
+     * @param array<string, mixed>|null $burstFx Заказ сцене на взрыв.
      * @param GameSpellCastSaturationPlan|null $plan Выбор насыщения.
      * @param GameActiveSpellRecord|null $activeSpell Созданное волшебство.
      * @param GameActiveEffectRecord|null $activeEffect Созданный длительный эффект.
@@ -945,6 +963,8 @@ final class GameSpellCast
         GameBattleRecord $saved,
         ?array $deviation = null,
         array $burst = [],
+        bool $autoBurst = false,
+        ?array $burstFx = null,
         ?GameSpellCastSaturationPlan $plan = null,
         ?GameActiveSpellRecord $activeSpell = null,
         ?GameActiveEffectRecord $activeEffect = null,
@@ -975,6 +995,7 @@ final class GameSpellCast
                 $battle,
                 $this->threadOf($battle, $castId, $pendingCast),
                 $burst,
+                $burstFx,
             );
         }
 
@@ -1002,7 +1023,7 @@ final class GameSpellCast
             $this->activeEffectChat->appliedAt($game, $actorUserId, $effectRow, $thread);
         }
 
-        return $this->view->build(
+        $result = $this->view->build(
             $prepared,
             $check,
             $damage,
@@ -1012,7 +1033,7 @@ final class GameSpellCast
             $plan,
             $saturation,
             $rows,
-            $this->deviationView($prepared, $deviation),
+            $this->deviationView($prepared, $deviation, $autoBurst),
             $versions['targetVersions'] ?? [],
             $activeEffects,
         ) + [
@@ -1027,6 +1048,13 @@ final class GameSpellCast
             'activeEffect' => $activeEffect === null ? null : (new GameActiveEffectView())->build($activeEffect),
             'chain' => $chain === null ? null : $this->chainPending->view($chain),
         ];
+        // Взрыв отклонения — отдельное событие: на провале каста сцена играет
+        // его вместо эффекта сотворения.
+        if ($burstFx !== null) {
+            $result['sceneEffect'] = $burstFx;
+        }
+
+        return $result;
     }
 
     /**
@@ -1113,21 +1141,23 @@ final class GameSpellCast
      *
      * @throws GameInvalidException Если карточка отклонения битая.
      */
-    private function deviationView(GameSpellCastPrepared $prepared, ?array $deviation): ?array
+    private function deviationView(GameSpellCastPrepared $prepared, ?array $deviation, bool $autoBurst = false): ?array
     {
-        return $this->deviation->view($prepared, $deviation);
+        return $this->deviation->view($prepared, $deviation, $autoBurst);
     }
 
     /**
-     * Взрыв по целям из запроса и записи листов.
+     * Взрыв по целям сцены или запроса и записи листов.
      *
      * @param GameRecord $game Игра.
      * @param GameBattleRecord $battle Бой.
      * @param GameSpellCastPrepared $prepared Подготовка.
      * @param array<string, mixed>|null $deviation Отклонение.
      * @param array<string, mixed> $body Тело.
+     * @param string $castId Ключ каста.
+     * @param bool $autoBurst Цели взрыва считает сцена.
      *
-     * @return list<array<string, mixed>> Строки целей.
+     * @return array{rows: list<array<string, mixed>>, sceneFx: array<string, mixed>|null} Строки и заказ сцене.
      *
      * @throws GameInvalidException Если цели или карточка битые.
      * @throws GameBattleConflictException Если лист цели уже другой.
@@ -1138,19 +1168,29 @@ final class GameSpellCast
         GameSpellCastPrepared $prepared,
         ?array $deviation,
         array $body,
+        string $castId,
+        bool $autoBurst,
     ): array {
         if ($deviation === null || ($deviation['isDoubles'] ?? false) !== true) {
-            return [];
+            return ['rows' => [], 'sceneFx' => null];
         }
 
         $spec = $this->deviation->spec($prepared->slice, $prepared->path->getCastCheckCode());
         $burst = $spec?->getBurst();
         if ($burst === null) {
-            return [];
+            return ['rows' => [], 'sceneFx' => null];
         }
 
-        $body = $this->sceneDistance->applyBurst($game, $battle, $prepared, $body);
-        $targets = $this->burstTargetsOf($body, $prepared, $battle);
+        $auto = $autoBurst ? $this->sceneBurst->resolve($game, $battle, $prepared) : null;
+        if ($auto !== null) {
+            $targets = $auto['targets'];
+            $radius = $auto['radius'];
+        } else {
+            $body = $this->sceneDistance->applyBurst($game, $battle, $prepared, $body);
+            $targets = $this->burstTargetsOf($body, $prepared, $battle);
+            $radius = $this->sceneBurst->radiusUnits($game, $battle, $prepared);
+        }
+
         $rows = $this->burst->plan($game, $prepared, $deviation, $burst, $targets);
         foreach ($rows as $index => $row) {
             if ($row['operations'] === []) {
@@ -1167,7 +1207,34 @@ final class GameSpellCast
             );
         }
 
-        return $rows;
+        $sceneFx = $rows === []
+            ? null
+            : GameSceneFx::burstPayload(
+                $burst->getVfx(),
+                $prepared->casterKind . ':' . $prepared->casterId,
+                $castId,
+                $radius,
+                $this->keysOfBurst($targets),
+            );
+
+        return ['rows' => $rows, 'sceneFx' => $sceneFx];
+    }
+
+    /**
+     * Ключи целей взрыва.
+     *
+     * @param list<array{type: string, id: int, distanceIpari: int}> $targets Цели.
+     *
+     * @return list<string> Ключи `type:id`.
+     */
+    private function keysOfBurst(array $targets): array
+    {
+        $keys = [];
+        foreach ($targets as $target) {
+            $keys[] = $target['type'] . ':' . $target['id'];
+        }
+
+        return array_values(array_unique($keys));
     }
 
     /**
@@ -1394,7 +1461,12 @@ final class GameSpellCast
             );
         }
 
-        $burstRows = $this->applyBurst($game, $battle, $prepared, $deviation, $body);
+        // Сцена сама считает цели взрыва, если она проверяемая; клиент в этом
+        // случае список не присылает.
+        $autoBurst = $deviation !== null
+            && $this->deviation->needsPause($deviation)
+            && $this->sceneBurst->isVerified($game, $battle);
+        $burst = $this->applyBurst($game, $battle, $prepared, $deviation, $body, $castId, $autoBurst);
         [$pending, $rows] = $this->queueNext($prepared, $battle, $saturation);
         $chain = $this->chainOf(
             $castId,
@@ -1422,7 +1494,9 @@ final class GameSpellCast
             $pendingCast,
             $saved,
             $deviation,
-            $burstRows,
+            $burst['rows'],
+            $autoBurst,
+            $burst['sceneFx'],
             $plan,
             $activeSpell,
             $activeEffect,

@@ -45,6 +45,32 @@ final class GameSceneFx
     }
 
     /**
+     * Заказ на взрыв магического отклонения.
+     *
+     * @param array<int, SceneVfxCue> $cues Эффекты взрыва из карточки отклонения.
+     * @param string $casterKey Кто сотворил.
+     * @param string $castKey Ключ каста.
+     * @param int|null $radius Радиус взрыва в единицах сцены или null.
+     * @param list<string> $targetKeys Кто попал в радиус.
+     *
+     * @return array<string, mixed>|null Заказ или null, если карточка молчит.
+     */
+    public static function burstPayload(
+        array $cues,
+        string $casterKey,
+        string $castKey,
+        ?int $radius,
+        array $targetKeys,
+    ): ?array {
+        $burstCues = array_values(array_filter(
+            $cues,
+            static fn (SceneVfxCue $cue): bool => $cue->getOn() === 'burst',
+        ));
+
+        return self::payload('burst', $burstCues, $casterKey, $castKey . ':burst', $targetKeys, null, $radius);
+    }
+
+    /**
      * Заказ на прыжок цепи: дуга от предыдущей цели к новой.
      *
      * @param array<string, mixed> $chain Состояние цепи.
@@ -74,6 +100,7 @@ final class GameSceneFx
      * @param string $castKey Ключ каста или прыжка.
      * @param list<string> $targetKeys Цели в порядке разрешения.
      * @param string|null $fromKey Предыдущая цель цепи.
+     * @param int|null $radius Радиус взрыва в единицах сцены.
      *
      * @return array<string, mixed>|null Заказ или null, если играть нечего.
      */
@@ -84,6 +111,7 @@ final class GameSceneFx
         string $castKey,
         array $targetKeys,
         ?string $fromKey = null,
+        ?int $radius = null,
     ): ?array {
         $rows = self::encode($cues);
         if ($rows === []) {
@@ -99,6 +127,9 @@ final class GameSceneFx
         ];
         if ($fromKey !== null && $fromKey !== '') {
             $payload['fromKey'] = $fromKey;
+        }
+        if ($radius !== null && $radius > 0) {
+            $payload['radius'] = $radius;
         }
 
         return $payload;
@@ -139,7 +170,7 @@ final class GameSceneFx
     {
         return is_string($cue['effectId'] ?? null)
             && $cue['effectId'] !== ''
-            && in_array($cue['on'] ?? null, ['cast', 'hit'], true)
+            && in_array($cue['on'] ?? null, ['cast', 'hit', 'burst'], true)
             && in_array($cue['anchor'] ?? null, ['target', 'targets', 'caster', 'area'], true);
     }
 }

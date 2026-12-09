@@ -75,6 +75,6 @@ final class SpellDeviationSpecs
             throw new RuleSpecShapeException('spell_deviation');
         }
 
-        return new SpellDeviationBurst($damageTypeCode, $successRating);
+        return new SpellDeviationBurst($damageTypeCode, $successRating, SceneVfx::list($burst));
     }
 }

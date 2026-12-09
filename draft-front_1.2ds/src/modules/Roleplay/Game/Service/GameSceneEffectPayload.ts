@@ -2,7 +2,7 @@ import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKe
 import type { GamePhpSceneVfxCue } from '@/modules/Roleplay/Game/Dto/GamePhpSceneVfxCue';
 import type { GameSceneEffectRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneEffectRequest';
 
-const TRIGGERS = new Set(['cast', 'hit']);
+const TRIGGERS = new Set(['cast', 'hit', 'burst']);
 
 const ANCHORS = new Set(['target', 'targets', 'caster', 'area']);
 
@@ -82,6 +82,8 @@ export function sceneEffectRequestOfPayload(payload: unknown): GameSceneEffectRe
 
   const castKey = typeof row.castKey === 'string' && row.castKey !== '' ? row.castKey : undefined;
   const fromKey = entityKeyOf(row.fromKey) ?? undefined;
+  const radius =
+    typeof row.radius === 'number' && Number.isFinite(row.radius) && row.radius > 0 ? row.radius : undefined;
 
   return {
     trigger: trigger as GameSceneEffectRequest['trigger'],
@@ -89,6 +91,7 @@ export function sceneEffectRequestOfPayload(payload: unknown): GameSceneEffectRe
     casterKey,
     targetKeys,
     ...(fromKey === undefined ? {} : { fromKey }),
+    ...(radius === undefined ? {} : { radius }),
     ...(castKey === undefined ? {} : { castKey }),
   };
 }

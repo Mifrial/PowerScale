@@ -1,10 +1,10 @@
-import type { SceneEffectSheetId } from '@/modules/Roleplay/Scene/Enum/SceneEffectSheetId';
+import type { SceneEffectId } from '@/modules/Roleplay/Scene/Enum/SceneEffectId';
 import type { SceneFxMode } from '@/modules/Roleplay/Scene/Enum/SceneFxMode';
 
 /** Заказ на одноразовый эффект: что играем и в какой точке сцены. */
 export interface SceneEffectCue {
-  /** Запечённый лист из `SCENE_FX_SHEETS`. */
-  id: SceneEffectSheetId;
+  /** Запечённый лист или шейдерная волна из реестра сцены. */
+  id: SceneEffectId;
   /** Мировые координаты точки удара: pivot листа садится именно сюда. */
   x: number;
   y: number;
@@ -35,4 +35,9 @@ export interface SceneEffectCue {
    */
   fromX?: number;
   fromY?: number;
+  /**
+   * Радиус волны в единицах поля; для шейдерной волны это предел расширения.
+   * Нет — размер по умолчанию, умноженный на `scale`.
+   */
+  radius?: number;
 }

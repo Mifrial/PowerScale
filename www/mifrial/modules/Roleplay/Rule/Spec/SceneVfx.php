@@ -35,7 +35,7 @@ final class SceneVfx
 
             $effects[] = new SceneVfxCue(
                 self::required($row, 'effect_id'),
-                self::choice($row, 'on', ['cast', 'hit']),
+                self::choice($row, 'on', ['cast', 'hit', 'burst']),
                 self::choice($row, 'anchor', ['target', 'targets', 'caster', 'area']),
                 self::optionalNumber($row, 'scale'),
                 self::optionalNumber($row, 'delay'),

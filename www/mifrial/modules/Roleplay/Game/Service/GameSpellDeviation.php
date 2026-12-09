@@ -128,12 +128,13 @@ final class GameSpellDeviation
      *
      * @param GameSpellCastPrepared $prepared Подготовка каста.
      * @param array<string, mixed>|null $deviation Исход или null.
+     * @param bool $omitBurst Не отдавать взрыв: его цели считает сцена.
      *
      * @return array<string, mixed>|null Блок или null.
      *
      * @throws GameInvalidException Если карточка отклонения битая.
      */
-    public function view(GameSpellCastPrepared $prepared, ?array $deviation): ?array
+    public function view(GameSpellCastPrepared $prepared, ?array $deviation, bool $omitBurst = false): ?array
     {
         if ($deviation === null) {
             return null;
@@ -153,7 +154,7 @@ final class GameSpellDeviation
             'hasEffect' => $deviation['hasEffect'] ?? false,
             'isDoubles' => $deviation['isDoubles'] ?? false,
             'dieDigit' => $deviation['dieDigit'] ?? 0,
-            'burst' => $burst === null
+            'burst' => $burst === null || $omitBurst
                 ? null
                 : [
                     'damageTypeCode' => $burst->getDamageTypeCode(),

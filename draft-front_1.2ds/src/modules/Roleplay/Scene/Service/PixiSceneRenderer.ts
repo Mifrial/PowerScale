@@ -37,6 +37,7 @@ import type { SceneVertexPart, SceneVertexTarget } from '@/modules/Roleplay/Scen
 import type { SceneViewport } from '@/modules/Roleplay/Scene/Dto/SceneViewport';
 import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
 import type { SceneLayerName } from '@/modules/Roleplay/Scene/Enum/SceneLayerName';
+import type { SceneEffectSheetId } from '@/modules/Roleplay/Scene/Enum/SceneEffectSheetId';
 import type { ISceneRenderer } from '@/modules/Roleplay/Scene/Interface/ISceneRenderer';
 import type { SceneDecorPaint } from '@/modules/Roleplay/Scene/Service/SceneDecorService';
 import type { SceneWaterNode } from '@/modules/Roleplay/Scene/Service/SceneWaterService';
@@ -58,8 +59,10 @@ import { SCENE_PERF } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_PERF';
 import { SCENE_RENDER_BUDGET } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_RENDER_BUDGET';
 import { SCENE_WEATHER_PRESETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WEATHER_PRESETS';
 import { SCENE_FX_HITS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX_HITS';
+import { SCENE_FX_WAVE, SCENE_FX_WAVES } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX';
 import { SceneEffectNode } from '@/modules/Roleplay/Scene/Service/SceneEffectNode';
 import { SceneEffectHitService } from '@/modules/Roleplay/Scene/Service/SceneEffectHitService';
+import { SceneShockwaveFilter } from '@/modules/Roleplay/Scene/Service/SceneShockwaveFilter';
 import { sceneEffectSheetService } from '@/modules/Roleplay/Scene/Service/Instance/sceneEffectSheetService';
 import { SceneGrassMeshService } from '@/modules/Roleplay/Scene/Service/SceneGrassMeshService';
 import { SceneRainService } from '@/modules/Roleplay/Scene/Service/SceneRainService';
@@ -399,6 +402,11 @@ export class PixiSceneRenderer implements ISceneRenderer {
   /** Реакции фигур на попадания: живут по таймингу эффекта, а не листа. */
   private readonly fxReactions: SceneFxReaction[] = [];
 
+  /** Волна искажения: фильтр на мире и её геометрия в координатах корня. */
+  private waveFilter: SceneShockwaveFilter | null = null;
+
+  private waveState: { x: number; y: number; radius: number; elapsed: number } | null = null;
+
   private readonly hits = new SceneEffectHitService();
 
   private fxTickerActive = false;
@@ -407,6 +415,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     // 100 мс — предел тикера Pixi (minFPS 10): на медленных кадрах эффект идёт
     // по реальному времени и пропускает кадры, а не растягивается в slow-motion.
     const delta = Math.min(ticker.deltaMS, 100) / 1000;
+    this.updateWave(delta);
     for (let index = this.fxNodes.length - 1; index >= 0; index -= 1) {
       const node = this.fxNodes[index];
       if (node !== undefined && !node.update(delta)) {
@@ -930,6 +939,12 @@ export class PixiSceneRenderer implements ISceneRenderer {
    * Эффект только рисуется — домен и поле он не меняет.
    */
   async playEffect(cue: SceneEffectCue): Promise<void> {
+    if (SCENE_FX_WAVES.has(cue.id)) {
+      this.playWave(cue);
+
+      return;
+    }
+
     const layer = this.layers.fx;
     if (this.app === null || layer === undefined) {
       return;
@@ -948,7 +963,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
-    const sheet = await sceneEffectSheetService.load(cue.id, cue.mode).catch((error: unknown) => {
+    // Волны обработаны выше: здесь всегда запечённый лист.
+    const sheet = await sceneEffectSheetService.load(cue.id as SceneEffectSheetId, cue.mode).catch((error: unknown) => {
       console.warn('[scene-fx] лист эффекта не загрузился', cue.id, error);
 
       return null;
@@ -1017,6 +1033,99 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
     this.syncFxTicker();
     this.render();
+  }
+
+  /**
+   * Запускает волну искажения от точки кастера.
+   *
+   * Листа нет: фильтр висит на мире, поэтому гнутся и пол, и фигуры. Радиус —
+   * из взрыва (единицы поля) или запасной, если сервер его не прислал.
+   *
+   * @param cue Точка, радиус и множитель размера.
+   */
+  private playWave(cue: SceneEffectCue): void {
+    const app = this.app;
+    const world = this.world;
+    if (app === null || world === null) {
+      if (import.meta.env.DEV) {
+        console.warn('[scene-fx] волне нужен мир сцены', cue.id);
+      }
+
+      return;
+    }
+
+    const floor =
+      cue.boardId !== undefined && this.model !== null
+        ? sceneFloorPlanService.transform(this.model, cue.boardId)
+        : null;
+    const point = floor !== null ? sceneFloorPlanService.toRoot(floor, [cue.x, cue.y]) : ([cue.x, cue.y] as const);
+    const multiplier = cue.scale !== undefined && cue.scale > 0 ? cue.scale : 1;
+    const radius =
+      cue.radius !== undefined && cue.radius > 0 ? cue.radius : SCENE_FX_WAVE.defaultRadiusUnits * multiplier;
+
+    this.waveFilter ??= new SceneShockwaveFilter();
+    const stage = app.stage;
+    const existing = stage.filters;
+    const list = existing === undefined ? [] : Array.isArray(existing) ? existing : [existing];
+    if (!list.includes(this.waveFilter)) {
+      stage.filters = [...list, this.waveFilter];
+    }
+
+    this.waveState = { x: point[0], y: point[1], radius, elapsed: 0 };
+    this.updateWave(0);
+    this.syncFxTicker();
+    this.render();
+  }
+
+  /**
+   * Двигает волну по реальному времени.
+   *
+   * @param delta Секунды с прошлого кадра.
+   */
+  private updateWave(delta: number): void {
+    const state = this.waveState;
+    const world = this.world;
+    const filter = this.waveFilter;
+    if (state === null || world === null || filter === null) {
+      return;
+    }
+
+    state.elapsed += Math.max(0, delta);
+    const progress = Math.min(1, state.elapsed / SCENE_FX_WAVE.duration);
+    if (progress >= 1) {
+      this.stopWave();
+
+      return;
+    }
+
+    const zoom = Math.max(0.001, this.viewport?.zoom ?? 1);
+    const radius = state.radius * zoom * (1 - Math.pow(1 - progress, 2.2));
+    const width = Math.max(SCENE_FX_WAVE.minWidthPx, radius * SCENE_FX_WAVE.widthShare);
+    const strength = SCENE_FX_WAVE.strengthPx * (1 - progress);
+    const screen = world.toGlobal({ x: state.x, y: state.y });
+    filter.update(screen.x, screen.y, radius, width, strength, state.elapsed);
+  }
+
+  /** Снимает волну со сцены; сам фильтр остаётся для следующего взрыва. */
+  private stopWave(): void {
+    this.waveState = null;
+    this.detachWaveFilter();
+    this.syncFxTicker();
+    this.render();
+  }
+
+  /** Убирает фильтр волны со сцены, если он там есть. */
+  private detachWaveFilter(): void {
+    const stage = this.app?.stage ?? null;
+    const filter = this.waveFilter;
+    if (stage === null || filter === null || stage.filters === undefined) {
+      return;
+    }
+
+    const existing = stage.filters;
+    const list = Array.isArray(existing) ? existing : [existing];
+    const next = list.filter((item) => item !== filter);
+    stage.filters = next.length > 0 ? next : undefined;
   }
 
   /**
@@ -1379,7 +1488,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
 
     const hidden = this.isSceneHidden();
-    const shouldRun = !hidden && (this.fxNodes.length > 0 || this.fxReactions.length > 0);
+    const shouldRun = !hidden && (this.fxNodes.length > 0 || this.fxReactions.length > 0 || this.waveState !== null);
     if (shouldRun && !this.fxTickerActive) {
       this.app.ticker.add(this.handleFxTick, this);
       this.fxTickerActive = true;
@@ -1459,6 +1568,10 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   destroy(): void {
     ++this.sceneToken;
+    this.waveState = null;
+    this.detachWaveFilter();
+    this.waveFilter?.destroy();
+    this.waveFilter = null;
     document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     this.visibilityObserver?.disconnect();
     this.visibilityObserver = null;
@@ -1497,6 +1610,12 @@ export class PixiSceneRenderer implements ISceneRenderer {
     if (this.app === null) {
       return;
     }
+
+    // Старый мир уходит вместе с волной; фильтр создаётся заново.
+    this.waveState = null;
+    this.detachWaveFilter();
+    this.waveFilter?.destroy();
+    this.waveFilter = null;
 
     this.world = new Container();
     this.world.label = 'scene-world';

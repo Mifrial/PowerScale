@@ -102,6 +102,28 @@ describe('GameSceneEffectResolver', () => {
     );
   });
 
+  it('взрыв отклонения играет волной от кастера с радиусом', () => {
+    const orders = resolver.resolve(
+      {
+        trigger: 'burst',
+        cues: [cue({ effectId: 'magic-wave', on: 'burst', anchor: 'caster' })],
+        casterKey: 'character:100',
+        targetKeys: ['character:200'],
+        radius: 320,
+      },
+      [caster, target],
+    );
+
+    expect(orders).toHaveLength(1);
+    expect(orders[0].cue).toMatchObject({
+      id: 'magic-wave',
+      x: 10,
+      y: 20,
+      radius: 320,
+      targetActorId: undefined,
+    });
+  });
+
   it('связка цепи берёт источник и не множит размер под фигуру', () => {
     const source = piece({ id: 14, rosterId: 300, x: 100, y: 100 });
     const hit = piece({ id: 15, rosterId: 400, x: 400, y: 500 });

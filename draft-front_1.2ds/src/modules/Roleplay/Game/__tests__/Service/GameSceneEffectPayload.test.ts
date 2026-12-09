@@ -55,6 +55,15 @@ describe('sceneEffectRequestOfPayload', () => {
     expect(sceneEffectRequestOfPayload({ ...valid, fromKey: 'кто-то' })?.fromKey).toBeUndefined();
   });
 
+  it('читает взрыв отклонения и его радиус', () => {
+    const burst = sceneEffectRequestOfPayload({ ...valid, trigger: 'burst', radius: 320 });
+
+    expect(burst?.trigger).toBe('burst');
+    expect(burst?.radius).toBe(320);
+    expect(sceneEffectRequestOfPayload({ ...valid, trigger: 'burst', radius: 0 })?.radius).toBeUndefined();
+    expect(sceneEffectRequestOfPayload({ ...valid, trigger: 'burst', radius: -5 })?.radius).toBeUndefined();
+  });
+
   it('чистит ключи целей и терпит пустой список', () => {
     expect(sceneEffectRequestOfPayload({ ...valid, targetKeys: ['npc:6', 'кто-то'] })?.targetKeys).toEqual(['npc:6']);
     expect(sceneEffectRequestOfPayload({ ...valid, targetKeys: undefined })?.targetKeys).toEqual([]);

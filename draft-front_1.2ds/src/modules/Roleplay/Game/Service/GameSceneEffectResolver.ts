@@ -5,8 +5,12 @@ import type { GameSceneEffectRequest } from '@/modules/Roleplay/Game/Dto/Scene/G
 import type { GamePhpSceneVfxCue } from '@/modules/Roleplay/Game/Dto/GamePhpSceneVfxCue';
 import { GAME_SCENE_EFFECT } from '@/modules/Roleplay/Game/Constant/Scene/GAME_SCENE_EFFECT';
 import { GameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/GameScenePlayRosterService';
-import type { SceneEffectSheetId } from '@/modules/Roleplay/Scene/Enum/SceneEffectSheetId';
-import { SCENE_FX_LINK_SHEETS, SCENE_FX_SHEETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX';
+import type { SceneEffectId } from '@/modules/Roleplay/Scene/Enum/SceneEffectId';
+import {
+  SCENE_FX_LINK_SHEETS,
+  SCENE_FX_SHEETS,
+  SCENE_FX_WAVES,
+} from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX';
 
 /**
  * Перевод эффектов правила в заказы сцены.
@@ -35,12 +39,13 @@ export class GameSceneEffectResolver {
         continue;
       }
 
-      const sheetId = this.sheetId(effect.effectId);
+      const sheetId = this.effectId(effect.effectId);
       if (sheetId === null) {
         continue;
       }
 
       const isLink = SCENE_FX_LINK_SHEETS.has(sheetId);
+      const isWave = SCENE_FX_WAVES.has(sheetId);
       for (const key of this.keysOf(effect, request)) {
         const piece = this.pieceOf(key, pieces);
         if (piece === null) {
@@ -55,11 +60,12 @@ export class GameSceneEffectResolver {
             y: piece.y,
             boardId: piece.boardId ?? undefined,
             mode: GAME_SCENE_EFFECT.mode,
-            // Связка сама подгоняет длину под расстояние; общий множитель под
-            // размер фигуры сделал бы её длиннее промежутка.
-            scale: isLink ? (effect.scale ?? 1) : GAME_SCENE_EFFECT.scale * (effect.scale ?? 1),
+            // Связка сама подгоняет длину под расстояние; волна — под радиус
+            // взрыва. Общий множитель под размер фигуры им не нужен.
+            scale: isLink || isWave ? (effect.scale ?? 1) : GAME_SCENE_EFFECT.scale * (effect.scale ?? 1),
             targetActorId: effect.anchor === 'caster' ? undefined : piece.id,
             ...(linkFrom === null ? {} : { fromX: linkFrom.x, fromY: linkFrom.y }),
+            ...(request.radius === undefined ? {} : { radius: request.radius }),
           },
           delaySeconds: Math.max(0, effect.delay ?? 0),
         });
@@ -136,8 +142,12 @@ export class GameSceneEffectResolver {
     );
   }
 
-  /** Идентификатор запечённого листа; null — такого эффекта сцена не знает. */
-  private sheetId(value: string): SceneEffectSheetId | null {
-    return value in SCENE_FX_SHEETS ? (value as SceneEffectSheetId) : null;
+  /** Идентификатор эффекта сцены; null — такого эффекта сцена не знает. */
+  private effectId(value: string): SceneEffectId | null {
+    if (value in SCENE_FX_SHEETS) {
+      return value as SceneEffectId;
+    }
+
+    return SCENE_FX_WAVES.has(value as SceneEffectId) ? (value as SceneEffectId) : null;
   }
 }

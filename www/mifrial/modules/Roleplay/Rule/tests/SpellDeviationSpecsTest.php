@@ -32,6 +32,27 @@ final class SpellDeviationSpecsTest extends TestCase
     }
 
     /**
+     * Эффект сцены взрыва читается вместе с карточкой.
+     *
+     * @return void
+     */
+    public function testBurstVfxIsParsed(): void
+    {
+        $payload = $this->payload();
+        $payload['data']['burst']['vfx'] = [
+            ['effect_id' => 'magic-wave', 'on' => 'burst', 'anchor' => 'caster'],
+        ];
+
+        $spec = SpellDeviationSpecs::read($payload);
+        $vfx = $spec->getBurst()?->getVfx() ?? [];
+
+        self::assertCount(1, $vfx);
+        self::assertSame('magic-wave', $vfx[0]->getEffectId());
+        self::assertSame('burst', $vfx[0]->getOn());
+        self::assertSame('caster', $vfx[0]->getAnchor());
+    }
+
+    /**
      * Без взрыва остаётся только состояние.
      *
      * @return void
