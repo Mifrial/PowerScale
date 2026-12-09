@@ -95,34 +95,32 @@ final class GameActionHands
     {
         $held = 0;
         foreach ($this->characters->getListByGame($game->getId(), null) as $membership) {
-            $sheet = $this->rules->data->characterSnapshot($membership->getCharacterId())['sheet'];
-            $held += $this->holdsOn($sheet, $actor);
+            $held += $this->holdsOn(
+                $this->rules->data->characterStates($membership->getCharacterId()),
+                $actor,
+            );
         }
 
         foreach ($this->npcs->getListByGame($game->getId()) as $npc) {
             $sheet = $npc->getVersion()['sheet'] ?? [];
-            $held += is_array($sheet) ? $this->holdsOn($sheet, $actor) : 0;
+            $states = is_array($sheet) ? ($sheet['states'] ?? []) : [];
+            $held += is_array($states) ? $this->holdsOn($states, $actor) : 0;
         }
 
         return $held;
     }
 
     /**
-     * Зажимы одного листа.
+     * Зажимы одного набора состояний.
      *
-     * @param array<string, mixed> $sheet Лист.
+     * @param array<int, mixed> $states Состояния листа.
      * @param array{kind: string, id: int} $actor Держатель.
      *
      * @return int Число.
      */
-    private function holdsOn(array $sheet, array $actor): int
+    private function holdsOn(array $states, array $actor): int
     {
         $held = 0;
-        $states = $sheet['states'] ?? [];
-        if (!is_array($states)) {
-            return 0;
-        }
-
         foreach ($states as $row) {
             $holder = is_array($row) ? ($row['heldBy'] ?? null) : null;
             $external = is_array($row) && ($row['internal'] ?? false) !== true;

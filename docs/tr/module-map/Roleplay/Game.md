@@ -350,6 +350,7 @@
 | [game-plan-47-npc-tags.md](../../game-plan-47-npc-tags.md) | план | `~СДЕЛАНО~` | — |
 | [game-plan-48-npc-tag-colors.md](../../game-plan-48-npc-tag-colors.md) | план | `~СДЕЛАНО~` | — |
 | [game-plan-50-npc-folders.md](../../game-plan-50-npc-folders.md) | план | `~СДЕЛАНО~` | 2026-11-27 |
+| [game-plan-52-run-action-performance.md](../../game-plan-52-run-action-performance.md) | план | `~СДЕЛАНО~` | 2026-12-09 |
 | [game-settings-plan-01.md](../../game-settings-plan-01.md) | план | `~СДЕЛАНО~` | 2026-11-26 |
 | [game-space-fork-plan-01.md](../../game-space-fork-plan-01.md) | план | `~СДЕЛАНО~` | 2026-11-20 |
 | [game-combat-readiness.md](../../game-combat-readiness.md) | канон | `~СНИМОК~` | 2026-11-02 |

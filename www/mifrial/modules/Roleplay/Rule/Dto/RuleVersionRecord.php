@@ -20,11 +20,15 @@ use Mifrial\Versioning\Space\Dto\VersionRecord;
  */
 final class RuleVersionRecord
 {
-    private readonly ?RuleSpec $spec;
+    private ?RuleSpec $spec = null;
 
-    private readonly bool $specBroken;
+    private ?bool $specBroken = null;
 
-    private readonly array $specDocument;
+    private array $specDocument = [];
+
+    private readonly array|JsonObject $specRaw;
+
+    private bool $specDocumentRead = false;
 
     private readonly array $specSource;
 
@@ -62,17 +66,10 @@ final class RuleVersionRecord
         private readonly string $contentNote,
         private readonly DateTime $createdAt,
     ) {
-        if ($specDocument instanceof JsonObject) {
-            $this->specDocument = $specDocument->toNestedArray();
-            $this->specSource = $specDocument->getMembers();
-        } else {
-            $this->specDocument = $specDocument;
-            $this->specSource = $specDocument;
-        }
-
-        $read = RuleSpecs::read($this->type, $this->specSource);
-        $this->spec = $read->getSpec();
-        $this->specBroken = $read->isBroken();
+        $this->specRaw = $specDocument;
+        $this->specSource = $specDocument instanceof JsonObject
+            ? $specDocument->getMembers()
+            : $specDocument;
     }
 
     /**
@@ -183,6 +180,8 @@ final class RuleVersionRecord
      */
     public function getSpec(): ?RuleSpec
     {
+        $this->readSpec();
+
         return $this->spec;
     }
 
@@ -193,6 +192,13 @@ final class RuleVersionRecord
      */
     public function getSpecDocument(): array
     {
+        if (!$this->specDocumentRead) {
+            $this->specDocument = $this->specRaw instanceof JsonObject
+                ? $this->specRaw->toNestedArray()
+                : $this->specRaw;
+            $this->specDocumentRead = true;
+        }
+
         return $this->specDocument;
     }
 
@@ -213,7 +219,29 @@ final class RuleVersionRecord
      */
     public function isSpecBroken(): bool
     {
-        return $this->specBroken;
+        $this->readSpec();
+
+        return $this->specBroken ?? false;
+    }
+
+    /**
+     * Разбирает spec при первом обращении.
+     *
+     * Спеки читаются лениво: загрузка среза ревизии строит сотни записей, а
+     * нужны спеки единицам из них. Разбор не бросает: битая форма остаётся
+     * флагом `specBroken`.
+     *
+     * @return void
+     */
+    private function readSpec(): void
+    {
+        if ($this->specBroken !== null) {
+            return;
+        }
+
+        $read = RuleSpecs::read($this->type, $this->specSource);
+        $this->spec = $read->getSpec();
+        $this->specBroken = $read->isBroken();
     }
 
     /**

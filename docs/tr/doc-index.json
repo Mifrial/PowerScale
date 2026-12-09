@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 451,
-        "plans": 318,
+        "documents": 452,
+        "plans": 319,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 10,
             "specs": 22,
-            "tr": 351,
+            "tr": 352,
             "tz": 2
         },
         "byZoneState": {
@@ -71,7 +71,7 @@
             },
             "tr": {
                 "нет": 27,
-                "СДЕЛАНО": 222,
+                "СДЕЛАНО": 223,
                 "В РАБОТЕ": 25,
                 "ЧАСТИЧНО": 46,
                 "ПЛАН": 13,
@@ -87,7 +87,7 @@
         "byState": {
             "СНИМОК": 70,
             "нет": 60,
-            "СДЕЛАНО": 224,
+            "СДЕЛАНО": 225,
             "ПЛАН": 17,
             "В РАБОТЕ": 26,
             "ОТЛОЖЕН": 7,
@@ -239,19 +239,19 @@
             }
         },
         "Roleplay/Game": {
-            "docs": 69,
+            "docs": 70,
             "state": {
                 "СНИМОК": 4,
                 "В РАБОТЕ": 6,
-                "СДЕЛАНО": 54,
+                "СДЕЛАНО": 55,
                 "ЧАСТИЧНО": 3,
                 "ОТМЕНЁН": 1,
                 "нет": 1
             },
             "layer": {
-                "PHP": 59,
-                "VUE": 28,
-                "МОК": 12
+                "PHP": 60,
+                "VUE": 29,
+                "МОК": 13
             }
         },
         "Roleplay/Keyword": {
@@ -5718,8 +5718,33 @@
             "linksCount": 5,
             "brokenLinks": [],
             "backlinks": [
+                "docs/tr/game-plan-52-run-action-performance.md",
                 "docs/tr/game-roadmap.md"
             ]
+        },
+        {
+            "path": "docs/tr/game-plan-52-run-action-performance.md",
+            "title": "План 52 — производительность `game.runAction` (касты)",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "СДЕЛАНО",
+            "stateSource": "token",
+            "statusRaw": "~СДЕЛАНО~, 2026-12-09 — сняты замеры, убраны дубли пересчёта листа,",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-09",
+            "bytes": 7662,
+            "lines": 117,
+            "modules": [
+                "Roleplay/Game"
+            ],
+            "linksCount": 2,
+            "brokenLinks": [],
+            "backlinks": []
         },
         {
             "path": "docs/tr/game-roadmap.md",
@@ -7829,6 +7854,7 @@
                 "docs/tr/game-plan-49-mass-npc-translate.md",
                 "docs/tr/game-plan-50-npc-folders.md",
                 "docs/tr/game-plan-51-battle-sheets-performance.md",
+                "docs/tr/game-plan-52-run-action-performance.md",
                 "docs/tr/game-roadmap.md",
                 "docs/tr/game-space-fork-plan-01.md",
                 "docs/tr/image-plan-01.md",

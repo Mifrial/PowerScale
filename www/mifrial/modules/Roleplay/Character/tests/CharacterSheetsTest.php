@@ -325,7 +325,7 @@ final class CharacterSheetsTest extends TestCase
     {
         $application = (new ApplicationFactory())->boot(dirname(__DIR__, 4));
         $sheets = $application->getLocator()->get(ICharacterContainer::class)->get(ICharacterSheets::class);
-        self::assertInstanceOf(CharacterSheets::class, $sheets);
+        self::assertInstanceOf(ICharacterSheets::class, $sheets);
     }
 
     /**

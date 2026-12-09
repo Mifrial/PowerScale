@@ -135,6 +135,10 @@ final class GameSpellCastFacts
         $recorded = $path->castsRecorded();
 
         $actor = $this->side($body, 'actor');
+        $caster = $actor['type'] === 'npc' ? $this->participant($game, $actor['type'], $actor['id']) : null;
+        $document = $caster === null
+            ? null
+            : ['choices' => $caster['choices'], 'sheet' => $caster['sheet'], 'owner' => $caster['owner']];
         $availability = $this->availability->assertAvailable(
             $game,
             $actor['type'],
@@ -142,12 +146,15 @@ final class GameSpellCastFacts
             $spellCode,
             $pathCode,
             $recorded,
+            false,
+            null,
+            $document,
         );
         if (!$availability instanceof AbilitySpellSpec) {
             throw new GameInvalidException('Game spell card is invalid');
         }
 
-        $caster = $this->participant($game, $actor['type'], $actor['id']);
+        $caster ??= $this->participant($game, $actor['type'], $actor['id']);
         $model = $this->model($caster['choices']);
         $instrument = $this->instruments->resolve(
             $slice,

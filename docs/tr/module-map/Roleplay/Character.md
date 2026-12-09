@@ -57,7 +57,7 @@
 
 ## Зависимости
 
-- **Зависит от:** [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md), [Roleplay/Keyword](Keyword.md), [Roleplay/Mechanic](Mechanic.md), [Roleplay/Rule](Rule.md), [Roleplay/RuleSpace](RuleSpace.md)
+- **Зависит от:** [Core/Cache](../Core/Cache.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md), [Roleplay/Keyword](Keyword.md), [Roleplay/Mechanic](Mechanic.md), [Roleplay/Rule](Rule.md), [Roleplay/RuleSpace](RuleSpace.md)
 - **От него зависят:** [Roleplay/Bestiary](Bestiary.md), [Roleplay/Game](Game.md)
 
 ## События

@@ -89,7 +89,8 @@ $cache->deleteKeys(['character:5:sheet']);
 - Импортирует: `Core/Kernel` (`CacheSettings`, `KernelException`,
   `IModuleContainer`, `IServiceLocator`, `IKernelContainer`).
 - Потребители: `Core/SmartTable`, `Versioning/Space` (`VersionedCatalog`,
-  `RevisionSliceStore`).
+  `RevisionSliceStore`), `Roleplay/Character` (`CharacterSheetCache` —
+  content-addressed результат полного пересчёта листа).
 - Состояние конфига: в `config/local.php.dist` и `config/test.php` —
   `cache.driver = file` с непустым `path`; локальный `config/local.php` может
   задать свой `path` (в том числе вне репозитория). Пустой `path` →

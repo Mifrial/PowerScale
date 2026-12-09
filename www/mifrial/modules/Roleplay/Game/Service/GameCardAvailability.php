@@ -52,6 +52,8 @@ final class GameCardAvailability
      * @param bool $recorded Карточка приходит из записей источника, а не из изученных.
      * @param bool $processStep Карточка исполняется шагом процесса, а не сама по себе.
      * @param array<string, array{direction: ?string, stepsPerActionPoint: int}>|null $speed Скорость актора или null.
+     * @param array{choices: array<string, mixed>, sheet: array<string, mixed>, owner: CharacterRuleSlice}|null $document
+     *     Уже посчитанный документ актора или null, если его нужно прочитать здесь.
      *
      * @return AbilityWithBase Спека карточки.
      *
@@ -66,6 +68,7 @@ final class GameCardAvailability
         bool $recorded = false,
         bool $processStep = false,
         ?array $speed = null,
+        ?array $document = null,
     ): AbilityWithBase {
         $cacheKey = $this->cacheKey($actorKind, $actorId, $actionRuleCode, $processStep, $recorded, $speed);
         if ($this->batch !== null && $this->batch->isActive()) {
@@ -84,7 +87,7 @@ final class GameCardAvailability
             return $spec;
         }
 
-        $document = $this->document($game, $actorKind, $actorId);
+        $document ??= $this->document($game, $actorKind, $actorId);
         $level = $this->levelOf($document['sheet'], $actionRuleCode);
         if ($recorded) {
             $this->remember($cacheKey, $spec);

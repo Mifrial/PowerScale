@@ -37,6 +37,11 @@ final class GameStrikeParticipants
     private array $contextCache = [];
 
     /**
+     * @var array<string, array<int, mixed>>
+     */
+    private array $statesCache = [];
+
+    /**
      * Принимает листы персонажей и срезы ревизии.
      *
      * @param ICharacters $characters Листы персонажей.
@@ -85,6 +90,38 @@ final class GameStrikeParticipants
             'choices' => $record->getChoices(),
             'sheet' => $this->liveSheet($record, $runtimeStates),
         ];
+    }
+
+    /**
+     * Сохранённые состояния листа персонажа без полного пересчёта sheet.
+     *
+     * Зажимы ран и «внутренность» состояния лежат в actual-документе и не
+     * меняются при вычислении производных полей, поэтому читать их можно
+     * напрямую: полный `compute` стоит заметно дороже самой проверки.
+     *
+     * @param int $characterId Персонаж.
+     *
+     * @return array<int, mixed> Состояния.
+     *
+     * @throws GameNotFoundException Если персонажа нет.
+     */
+    public function characterStates(int $characterId): array
+    {
+        try {
+            $record = $this->characters->get($characterId);
+        } catch (CharacterNotFoundException $exception) {
+            throw new GameNotFoundException('Game strike character was not found', $exception);
+        }
+
+        $key = $this->makeParticipantKey('character', $record->getId(), $record->getActualVersion());
+        if (isset($this->statesCache[$key])) {
+            return $this->statesCache[$key];
+        }
+
+        $sheet = $record->getSheet();
+        $states = $sheet['states'] ?? [];
+
+        return $this->statesCache[$key] = is_array($states) ? $states : [];
     }
 
     /**

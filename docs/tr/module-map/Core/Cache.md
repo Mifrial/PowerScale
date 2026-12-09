@@ -31,7 +31,7 @@
 ## Зависимости
 
 - **Зависит от:** [Core/Kernel](Kernel.md)
-- **От него зависят:** [Core/SmartTable](SmartTable.md), [Versioning/Space](../Versioning/Space.md)
+- **От него зависят:** [Core/SmartTable](SmartTable.md), [Roleplay/Character](../Roleplay/Character.md), [Versioning/Space](../Versioning/Space.md)
 
 ## События
 

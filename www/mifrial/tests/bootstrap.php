@@ -16,6 +16,23 @@ if (!is_file($configFile)) {
 }
 
 $config = require $configFile;
+
+// Тестовая БД пересоздаётся с нуля, но файловый кэш переживает прогоны.
+// Ключи кэша содержат id строк, которые после DROP начинаются заново,
+// поэтому старые записи могли бы вернуть чужой набор правил. Чистим только
+// каталог внутри var/cache, чтобы не задеть боевой кэш при кривом конфиге.
+$cache = $config['cache'] ?? null;
+$cachePath = is_array($cache) && is_string($cache['path'] ?? null) ? $cache['path'] : '';
+$testCacheRoot = realpath($root . '/var/cache');
+$realCachePath = $cachePath === '' ? false : realpath($cachePath);
+if (
+    $testCacheRoot !== false
+    && $realCachePath !== false
+    && str_starts_with($realCachePath, $testCacheRoot . DIRECTORY_SEPARATOR)
+) {
+    removeDirectory($realCachePath);
+}
+
 $db = $config['db'] ?? null;
 if (!is_array($db)) {
     return;
@@ -69,4 +86,31 @@ try {
     }
 } finally {
     $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+}
+
+/**
+ * Удаляет каталог кэша вместе с содержимым.
+ *
+ * @param string $path Каталог.
+ *
+ * @return void
+ */
+function removeDirectory(string $path): void
+{
+    if (!is_dir($path) || is_link($path)) {
+        return;
+    }
+
+    $iterator = new FilesystemIterator($path, FilesystemIterator::SKIP_DOTS);
+    foreach ($iterator as $entry) {
+        $entryPath = $entry->getPathname();
+        if ($entry->isDir() && !$entry->isLink()) {
+            removeDirectory($entryPath);
+            continue;
+        }
+
+        unlink($entryPath);
+    }
+
+    rmdir($path);
 }

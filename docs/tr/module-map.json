@@ -229,6 +229,7 @@
             ],
             "dependedOnBy": [
                 "Core/SmartTable",
+                "Roleplay/Character",
                 "Versioning/Space"
             ],
             "plans": []
@@ -1912,6 +1913,7 @@
             ],
             "readme": false,
             "dependsOn": [
+                "Core/Cache",
                 "Core/Kernel",
                 "Core/SmartTable",
                 "Core/User",
@@ -3358,6 +3360,14 @@
                     "kind": "plan",
                     "state": "СДЕЛАНО",
                     "date": "2026-11-27",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-plan-52-run-action-performance.md",
+                    "title": "План 52 — производительность `game.runAction` (касты)",
+                    "kind": "plan",
+                    "state": "СДЕЛАНО",
+                    "date": "2026-12-09",
                     "hasStatus": true
                 },
                 {

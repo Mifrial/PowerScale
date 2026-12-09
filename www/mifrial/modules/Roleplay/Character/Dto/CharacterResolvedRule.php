@@ -40,6 +40,16 @@ final class CharacterResolvedRule
     }
 
     /**
+     * Идентификатор версии правила.
+     *
+     * @return int Version id.
+     */
+    public function getVersionId(): int
+    {
+        return $this->ruleVersionRecord->getVersionId();
+    }
+
+    /**
      * Тип правила.
      *
      * @return string Код типа.

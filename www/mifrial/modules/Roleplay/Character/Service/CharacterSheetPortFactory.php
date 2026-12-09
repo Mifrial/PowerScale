@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Character\Service;
 
+use Mifrial\Core\Cache\Interface\Container\ICacheContainer;
+use Mifrial\Core\Cache\Interface\Service\ICacheStore;
 use Mifrial\Core\Kernel\Exception\KernelException;
 use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
 use Mifrial\Roleplay\Character\Interface\Container\ICharacterContainer;
@@ -29,10 +31,13 @@ final class CharacterSheetPortFactory
      */
     public function create(IServiceLocator $serviceLocator): ICharacterSheets
     {
-        return new CharacterSheets(
-            $this->osSteps($serviceLocator),
-            $this->mechanics($serviceLocator),
-            $this->ruleSlices($serviceLocator),
+        return new CharacterSheetCache(
+            new CharacterSheets(
+                $this->osSteps($serviceLocator),
+                $this->mechanics($serviceLocator),
+                $this->ruleSlices($serviceLocator),
+            ),
+            $this->cacheStore($serviceLocator),
         );
     }
 
@@ -91,5 +96,24 @@ final class CharacterSheetPortFactory
         }
 
         return $ruleSlices;
+    }
+
+    /**
+     * Хранилище кэша.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return ICacheStore Store.
+     *
+     * @throws KernelException Если тип чужой.
+     */
+    private function cacheStore(IServiceLocator $serviceLocator): ICacheStore
+    {
+        $cacheStore = $serviceLocator->get(ICacheContainer::class)->get(ICacheStore::class);
+        if (!$cacheStore instanceof ICacheStore) {
+            throw new KernelException('PORT_TYPE', 'Character requires ICacheStore');
+        }
+
+        return $cacheStore;
     }
 }

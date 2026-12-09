@@ -72,6 +72,18 @@ final class GameStrikeData
     }
 
     /**
+     * Состояния листа персонажа без полного пересчёта sheet.
+     *
+     * @param int $characterId Персонаж.
+     *
+     * @return array<int, mixed> Состояния.
+     */
+    public function characterStates(int $characterId): array
+    {
+        return $this->participants->characterStates($characterId);
+    }
+
+    /**
      * Имя персонажа для токена чата.
      *
      * @param int $characterId Персонаж.
