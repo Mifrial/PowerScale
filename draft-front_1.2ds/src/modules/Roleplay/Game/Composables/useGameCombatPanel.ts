@@ -1,4 +1,4 @@
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue';
 import { displayName, useCurrentUser, useUserCatalog } from '@/modules/Core/User/init';
 import { useGameStore } from '@/modules/Roleplay/Game/Store/games';
 import { useChatStore } from '@/modules/Messages/Chat/init';
@@ -45,6 +45,8 @@ import type { PendingActionEffect } from '@/modules/Roleplay/Game/Dto/PendingAct
 import { gameBattleSheetVersionService } from '@/modules/Roleplay/Game/Service/Instance/gameBattleSheetVersionService';
 import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameRealtimeEventQueue';
 import { GameRefreshCoalescer } from '@/modules/Roleplay/Game/Service/GameRefreshCoalescer';
+import { gameBattleSheetMergeService } from '@/modules/Roleplay/Game/Service/Instance/gameBattleSheetMergeService';
+import { gameBattleSheetsCache } from '@/modules/Roleplay/Game/Service/Instance/gameBattleSheetsCache';
 import { GameSceneStrikeDistanceService } from '@/modules/Roleplay/Game/Service/GameSceneStrikeDistanceService';
 import { GameSceneAreaTargetService } from '@/modules/Roleplay/Game/Service/GameSceneAreaTargetService';
 import { useGameScenesStore } from '@/modules/Roleplay/Game/Store/gameScenes';
@@ -80,6 +82,7 @@ import type { ReactionSubmit } from '@/modules/Roleplay/Game/Service/StrikeReact
 import { strikeReactionService } from '@/modules/Roleplay/Game/Service/Instance/strikeReactionService';
 
 import { useSpaceRevision } from '@/modules/Roleplay/RuleSpace/init';
+import { scenePerfTraceService } from '@/modules/Roleplay/Scene/init';
 import { reactive } from 'vue';
 import type { GameCombatPanelInput } from '@/modules/Roleplay/Game/Dto/CombatPanel/GameCombatPanelInput';
 import type { GameCombatPanelModel } from '@/modules/Roleplay/Game/Dto/CombatPanel/GameCombatPanelModel';
@@ -115,8 +118,8 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
   const statusError = ref<string | null>(null);
   const statusNotice = ref<string | null>(null);
 
-  const processSessionsByEntity = ref<Record<CombatEntityKey, ProcessSession>>({});
-  const concomitantByKey = ref<Record<string, ConcomitantRider[]>>({});
+  const processSessionsByEntity = shallowRef<Record<CombatEntityKey, ProcessSession>>({});
+  const concomitantByKey = shallowRef<Record<string, ConcomitantRider[]>>({});
   const processNotice = ref<ProcessNotice | null>(null);
   let processNoticeReady = false;
 
@@ -240,7 +243,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
 
   // Ревизия игры: правила и механики → контекст чата (чипы [[rule:...]], «Вставить ссылку»,
   // броски через RollEngine). Собирается общим buildChatRulesContext.
-  const revisionRules = ref<Rule[]>([]);
+  const revisionRules = shallowRef<Rule[]>([]);
   const pendingSpellCast = computed(() => gamePhpBattleContext.pendingSpellCast.value);
   const saturationDialogOpen = ref(false);
   const pendingSpellCastName = computed(() => {
@@ -257,9 +260,27 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
   });
 
   async function refreshAfterSpellCast(): Promise<void> {
+    const isPerf = scenePerfTraceService.isEnabled();
+    const fetchStarted = isPerf ? performance.now() : 0;
     const result = await gameCombatRefreshService.refreshAfterSpellCast(gameId.value, gamePhpBattleContext.battleId);
+    if (isPerf) scenePerfTraceService.record('combat.refresh.fetch', performance.now() - fetchStarted);
+
+    const applyStarted = isPerf ? performance.now() : 0;
     if (result.detail !== null) store.applyGameUpdate(result.detail);
     if (result.sheets !== null) applyBattleSheets(result.sheets);
+    // Раньше ожидание эффектов и оверлеи обновлял overlay-changed; успешный
+    // каст больше не дублирует перечитывание листов, поэтому делаем это здесь.
+    void refreshPendingEffects();
+    overlayRevision.value += 1;
+    if (isPerf) {
+      // Ждём рендер-флаш Vue: тяжёлые computed считаются там, а не в applyBattleSheets.
+      await nextTick();
+      scenePerfTraceService.record(
+        'combat.refresh.apply',
+        performance.now() - applyStarted,
+        `${result.sheets?.sheets.length ?? 0} листов`,
+      );
+    }
   }
 
   /**
@@ -276,9 +297,9 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     if (effects !== null) gameSceneEffectBus.play(effects);
   }
   const hitCheckCode = computed(() => checkResolutionService.firstCheckCode(revisionRules.value, 'hit_check'));
-  const mechanics = ref<Mechanic[]>([]);
+  const mechanics = shallowRef<Mechanic[]>([]);
 
-  const memberships = ref<GameCharacterMembership[]>([]);
+  const memberships = shallowRef<GameCharacterMembership[]>([]);
   const userCatalog = useUserCatalog();
   const warmedUserIds = new Set<number>();
   const canWriteStrike = computed(() => gameAccessService.canWriteStrike(currentUser.value, props.detail));
@@ -287,10 +308,10 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
       userCatalog.users.value.map((user) => [user.id, displayName(user.name, user.surname, user.login)]),
     ),
   );
-  const actualById = ref<Record<number, CharacterVersion>>({});
+  const actualById = shallowRef<Record<number, CharacterVersion>>({});
   const moderationByCharacterId = ref<Record<number, CharacterModerationProjection>>({});
-  const npcs = ref<GameNpc[]>([]);
-  const runtimeByKey = ref<Record<CombatEntityKey, GameRuntimeEntityProjection>>({});
+  const npcs = shallowRef<GameNpc[]>([]);
+  const runtimeByKey = shallowRef<Record<CombatEntityKey, GameRuntimeEntityProjection>>({});
   const gameStateSnapshot = ref<GameStateSnapshot | null>(null);
   const loading = ref(false);
   const loadError = ref<string | null>(null);
@@ -351,10 +372,14 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
   });
 
   // Макросы быстрых бросков per entityKey (CD-8): звёздочка в карточке и блок в сайдбаре.
-  const quickRolls = ref<Record<string, string[]>>({});
-  const liveSheetByKey = ref<Record<string, CharacterVersion>>({});
+  const quickRolls = shallowRef<Record<string, string[]>>({});
+  const liveSheetByKey = shallowRef<Record<string, CharacterVersion>>({});
   /** Скорость участников боя из getBattleSheets: планировщик движения читает её. */
-  const currentSpeedByKey = ref<Record<string, CurrentSpeed>>({});
+  const currentSpeedByKey = shallowRef<Record<string, CurrentSpeed>>({});
+  /** Отпечатки строк getBattleSheets: по ним сохраняются ссылки у неизменившихся листов. */
+  let battleSheetFingerprints = new Map<string, string>();
+  /** Контекст, в котором собраны текущие листы: смена ревизии/мира требует пересборки всех строк. */
+  let battleSheetContext: { rules: Rule[]; spaceId: number; spaceCode: string } | null = null;
   /** Сцена проверяемая и активна: карточки движения уходят на карту. */
   const movementFromMap = ref(false);
 
@@ -375,6 +400,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     const requestSequence = ++loadSequence;
     processNoticeReady = false;
     const requestGameId = gameId.value;
+    gameBattleSheetsCache.invalidate(requestGameId);
     const requestSpaceId = props.detail.game.spaceId;
     const requestRulesRevision = props.detail.game.rulesRevision;
     loading.value = true;
@@ -1184,6 +1210,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
       const battleId = Number(event.battleId ?? gamePhpBattleContext.battleId);
       if (Number.isInteger(battleId) && battleId > 0) {
         gamePhpBattleContext.rememberBattle(battleId, gamePhpBattleContext.battleVersion);
+        gameBattleSheetsCache.invalidate(event.gameId, battleId);
         applyBattleSheets(await getGameApi().getBattleSheets({ gameId: event.gameId, battleId }));
         store.applyGameUpdate(await getGameApi().getGame(event.gameId));
         battleRevision.value += 1;
@@ -1200,6 +1227,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
       // Старт и конец боя меняют саму карточку: она же обновляет контекст боя.
       await refreshGameCard();
       if (gamePhpBattleContext.battleId !== null) {
+        gameBattleSheetsCache.invalidate(event.gameId, gamePhpBattleContext.battleId);
         battleRefresh.request();
       }
       await refreshProcessSessions(event.gameId);
@@ -1228,7 +1256,10 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
       }
       if (knownBattleId !== null && knownBattleId > 0) {
         gamePhpBattleContext.rememberBattle(knownBattleId, gamePhpBattleContext.battleVersion);
+        gameBattleSheetsCache.invalidate(event.gameId, knownBattleId);
         battleRefresh.request();
+      } else {
+        gameBattleSheetsCache.invalidate(event.gameId);
       }
       chatRefresh.request();
       realtimeCursor = event.cursor;
@@ -1347,52 +1378,57 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
     }
   }
 
+  /** Сравнивает JSON-совместимые части ответа боя: маленькие карты не пересоздаём зря. */
+  function isSameJsonValue(left: unknown, right: unknown): boolean {
+    return JSON.stringify(left) === JSON.stringify(right);
+  }
+
   function applyBattleSheets(payload: GameBattleSheets): void {
-    const next: Record<string, CharacterVersion> = { ...liveSheetByKey.value };
-    const nextRuntime: Record<CombatEntityKey, GameRuntimeEntityProjection> = { ...runtimeByKey.value };
-    for (const row of payload.sheets) {
-      const key = `${row.type}:${row.id}` as CombatEntityKey;
-      let version: CharacterVersion;
-      try {
-        version = gameBattleSheetVersionService.toVersion(row, {
-          spaceId: row.spaceId ?? props.detail.game.spaceId,
-          spaceCode: props.detail.game.spaceCode,
-          rules: revisionRules.value,
-        });
-      } catch {
-        continue;
-      }
-      next[key] = version;
-      gamePhpBattleContext.rememberSheet(key, row.actualVersion);
-      nextRuntime[key] = {
-        entityKey: key,
-        kind: row.type,
-        id: row.id,
-        actualVersion: row.actualVersion,
-        actualSpaceCode: null,
-        actualRulesRevision: row.rulesRevision ?? null,
-        source: row.type === 'npc' ? 'npcActual' : 'characterActual',
-        summary: { name: row.name, shortDescription: null },
-        projectionLevel: 'full',
-        version,
-        visibleSections: [],
-      };
+    const rules = revisionRules.value;
+    const spaceId = props.detail.game.spaceId;
+    const spaceCode = props.detail.game.spaceCode;
+    const isReuseAllowed =
+      battleSheetContext !== null &&
+      battleSheetContext.rules === rules &&
+      battleSheetContext.spaceId === spaceId &&
+      battleSheetContext.spaceCode === spaceCode;
+
+    const merged = gameBattleSheetMergeService.merge(
+      { liveSheets: liveSheetByKey.value, runtimeByKey: runtimeByKey.value, fingerprints: battleSheetFingerprints },
+      payload,
+      { isReuseAllowed },
+      (row) =>
+        gameBattleSheetVersionService.toVersion(row, {
+          spaceId: row.spaceId ?? spaceId,
+          spaceCode,
+          rules,
+        }),
+    );
+    battleSheetFingerprints = merged.fingerprints;
+    battleSheetContext = { rules, spaceId, spaceCode };
+
+    if (merged.isChanged) {
+      liveSheetByKey.value = merged.liveSheets;
+      runtimeByKey.value = merged.runtimeByKey;
     }
-    liveSheetByKey.value = next;
-    runtimeByKey.value = nextRuntime;
-    npcs.value = mergeBattleNpcSheets(npcs.value, nextRuntime, payload);
+    for (const row of merged.appliedSheets) gamePhpBattleContext.rememberSheet(row.key, row.actualVersion);
+
+    const nextNpcs = mergeBattleNpcSheets(npcs.value, merged.runtimeByKey, payload);
+    if (nextNpcs !== npcs.value) npcs.value = nextNpcs;
     if (payload.openWideStrike !== undefined) openWideStrike.value = payload.openWideStrike;
     if (payload.processSessions !== undefined) {
       const nextSessions = processSessionSourceService.fromBattleSheets(gameId.value, payload.processSessions);
-      notifyCompletedProcessStep(processSessionsByEntity.value, nextSessions);
-      processSessionsByEntity.value = nextSessions;
+      if (!isSameJsonValue(processSessionsByEntity.value, nextSessions)) {
+        notifyCompletedProcessStep(processSessionsByEntity.value, nextSessions);
+        processSessionsByEntity.value = nextSessions;
+      }
     }
     if (payload.concomitant !== undefined) {
       const next: Record<string, ConcomitantRider[]> = {};
       for (const [key, value] of Object.entries(payload.concomitant)) {
         if (Array.isArray(value?.riders)) next[key] = value.riders;
       }
-      concomitantByKey.value = next;
+      if (!isSameJsonValue(concomitantByKey.value, next)) concomitantByKey.value = next;
     }
     if (payload.currentSpeed !== undefined) {
       const nextSpeed: Record<string, CurrentSpeed> = {};
@@ -1408,7 +1444,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
           },
         };
       }
-      currentSpeedByKey.value = nextSpeed;
+      if (!isSameJsonValue(currentSpeedByKey.value, nextSpeed)) currentSpeedByKey.value = nextSpeed;
     }
   }
 
@@ -1646,18 +1682,24 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
       ...(payload?.npcs ?? []),
       ...(payload?.sheets ?? []).filter((row) => row.type === 'npc').map((row) => ({ id: row.id, name: row.name })),
     ];
+    let isChanged = false;
     for (const row of npcRows) {
       if (!byId.has(row.id)) {
         byId.set(row.id, toLegacyNpc({ id: row.id, name: row.name, actualVersion: 0, tags: [], folderCode: '' }));
+        isChanged = true;
       }
     }
 
-    return [...byId.values()].map((npc) => {
+    const next = [...byId.values()].map((npc) => {
       const projection = runtime[`npc:${npc.id}` as CombatEntityKey];
       if (projection?.kind !== 'npc' || projection.projectionLevel !== 'full') return npc;
+      if (npc.version === projection.version && npc.actualVersion === projection.actualVersion) return npc;
+      isChanged = true;
 
       return { ...npc, version: projection.version, actualVersion: projection.actualVersion };
     });
+
+    return isChanged ? next : current;
   }
 
   watch(
@@ -1681,6 +1723,7 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
   watch(gameId, () => {
     realtimeCursor = 0;
     disconnectRealtime();
+    gameBattleSheetsCache.invalidate();
     runtimeByKey.value = {};
     actualById.value = {};
     moderationByCharacterId.value = {};
@@ -1717,6 +1760,13 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
 
   function onOverlayChanged(): void {
     overlayRevision.value += 1;
+    // Состояния/эффекты пишутся отдельными командами и могут не двигать
+    // battleVersion, поэтому кэш листов сбрасываем явно.
+    if (gamePhpBattleContext.battleId !== null) {
+      gameBattleSheetsCache.invalidate(gameId.value, gamePhpBattleContext.battleId);
+    } else {
+      gameBattleSheetsCache.invalidate(gameId.value);
+    }
     if (!gamePhpMode.isEnabled()) {
       invalidateRuntimeProjections();
       void refreshProcessSessions();

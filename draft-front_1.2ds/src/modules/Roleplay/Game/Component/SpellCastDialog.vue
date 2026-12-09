@@ -1955,7 +1955,7 @@ async function runPhpCast(): Promise<void> {
   if (result.target) rememberSheet(result.target);
   for (const targetRow of result.targets ?? []) rememberSheet(targetRow);
   if (result.debt === true) {
-    emit('overlay-changed');
+    // Успешный каст: settled сам обновляет карточку и листы.
     emit('settled');
     emit('update:open', false);
 
@@ -1980,7 +1980,6 @@ async function runPhpCast(): Promise<void> {
   lastSkip.value = !result.cast.needsCheck;
   lastMilk.value = false;
   lastAutoFail.value = result.autoFail;
-  emit('overlay-changed');
   // Эффект отдаём вместе с «каст завершён»: панель сначала обновит карточку и
   // листы, а сцена сыграет уже на свободном потоке, не замирая на середине.
   const effects = sceneEffectRequest(result, request.idempotencyKey);
@@ -2187,7 +2186,6 @@ async function resolvePhpCast(steps: number): Promise<void> {
     lastAutoFail.value = result.autoFail;
     phpPendingCast.value = null;
     phpBurstTargets.value = [];
-    emit('overlay-changed');
     // Насыщение — второй шаг того же каста: эффект играет по итогу, а не по
     // объявлению, иначе болт бьёт раньше, чем решён исход.
     const effects = sceneEffectRequest(result, pending.castId);
@@ -2870,7 +2868,6 @@ async function runPhpChain(
         },
       });
       currentVersion = result.version;
-      emit('overlay-changed');
       emit('settled');
       current = result.broke ? null : (result.chain ?? null);
       hopChain.value = current;

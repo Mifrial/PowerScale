@@ -101,6 +101,7 @@ import type { GameInitiativeRollRequest } from '@/modules/Roleplay/Game/Dto/Game
 import type { GameInitiativeRollResult } from '@/modules/Roleplay/Game/Dto/GameInitiativeRollResult';
 import type { GameInitiativeOrderEntry } from '@/modules/Roleplay/Game/Dto/GameInitiativeOrderEntry';
 import { GameApiError } from '@/modules/Roleplay/Game/Service/GameApiError';
+import { GameBattleSheetsCache } from '@/modules/Roleplay/Game/Service/GameBattleSheetsCache';
 import { gamePhpBattleContext } from '@/modules/Roleplay/Game/Service/Instance/gamePhpBattleContext';
 import { processSessionSourceService } from '@/modules/Roleplay/Game/Service/Instance/processSessionSourceService';
 import { gamePhpCardService } from '@/modules/Roleplay/Game/Service/Instance/gamePhpCardService';
@@ -121,7 +122,10 @@ export class GameApi implements IGameApi {
    */
   private readonly gameRequestSequence = new Map<number, number>();
 
-  constructor(private readonly engine: Engine) {}
+  constructor(
+    private readonly engine: Engine,
+    private readonly battleSheetsCache: GameBattleSheetsCache = new GameBattleSheetsCache(),
+  ) {}
 
   async getGames(signal?: AbortSignal): Promise<Game[]> {
     const rows = await this.requireData<unknown>('game.getList', undefined, signal);
@@ -1533,7 +1537,11 @@ export class GameApi implements IGameApi {
   }
 
   async getBattleSheets(query: { gameId: number; battleId: number }, signal?: AbortSignal): Promise<GameBattleSheets> {
-    const result = await this.requireData<GameBattleSheets>('game.getBattleSheets', query, signal);
+    const load = () => this.requireData<GameBattleSheets>('game.getBattleSheets', query, signal);
+    const result =
+      signal === undefined
+        ? await this.battleSheetsCache.read(query.gameId, query.battleId, gamePhpBattleContext.battleVersion, load)
+        : await load();
     const version =
       typeof result.battleVersion === 'number' && result.battleVersion > 0 ? result.battleVersion : undefined;
     if (version !== undefined) gamePhpBattleContext.rememberBattle(query.battleId, version);
@@ -1587,6 +1595,7 @@ export class GameApi implements IGameApi {
         }
       }
     }
+    this.battleSheetsCache.invalidate(body.gameId, body.battleId);
 
     return result;
   }
@@ -1633,6 +1642,7 @@ export class GameApi implements IGameApi {
     for (const target of result.targets ?? []) {
       gamePhpBattleContext.rememberSheet(`${target.type}:${target.id}`, target.sheetVersion);
     }
+    this.battleSheetsCache.invalidate(body.gameId, body.battleId);
 
     return result;
   }
@@ -1680,6 +1690,7 @@ export class GameApi implements IGameApi {
     for (const target of result.targets ?? []) {
       gamePhpBattleContext.rememberSheet(`${target.type}:${target.id}`, target.sheetVersion);
     }
+    this.battleSheetsCache.invalidate(body.gameId, body.battleId);
 
     return result;
   }
@@ -1775,6 +1786,7 @@ export class GameApi implements IGameApi {
       gamePhpBattleContext.rememberBattle(body.battleId, result.version);
     }
     gamePhpBattleContext.rememberPendingSpellCast(null);
+    this.battleSheetsCache.invalidate(body.gameId, body.battleId);
 
     return result;
   }
@@ -1800,12 +1812,16 @@ export class GameApi implements IGameApi {
         gamePhpBattleContext.rememberSheet(`${row.target.type}:${row.target.id}`, row.sheetVersion);
       }
     }
+    this.battleSheetsCache.invalidate(body.gameId, body.battleId);
 
     return result;
   }
 
   async manualSheet(body: GameManualSheetRequest, signal?: AbortSignal): Promise<GameManualSheetResult> {
-    return this.requireData<GameManualSheetResult>('game.manualSheet', body, signal);
+    const result = await this.requireData<GameManualSheetResult>('game.manualSheet', body, signal);
+    this.battleSheetsCache.invalidate(body.gameId);
+
+    return result;
   }
 
   async endTurn(
@@ -1880,6 +1896,7 @@ export class GameApi implements IGameApi {
     if (typeof result.version === 'number') {
       gamePhpBattleContext.rememberBattle(body.battleId, result.version);
     }
+    this.battleSheetsCache.invalidate(body.gameId, body.battleId);
 
     return result;
   }
@@ -1916,6 +1933,7 @@ export class GameApi implements IGameApi {
     if (result.pendingActionEffects) {
       gamePhpBattleContext.rememberPending(result.pendingActionEffects);
     }
+    this.battleSheetsCache.invalidate(body.gameId, body.battleId);
 
     return result;
   }
@@ -2345,6 +2363,7 @@ export class GameApi implements IGameApi {
     if (hop) {
       gamePhpBattleContext.rememberSheet(`${hop.target.type}:${hop.target.id}`, hop.sheetVersion);
     }
+    this.battleSheetsCache.invalidate(undefined, result.battleId);
   }
 
   private openStrikeOf(value: unknown): GamePhpOpenStrike | null {

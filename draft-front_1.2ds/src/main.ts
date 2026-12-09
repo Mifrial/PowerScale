@@ -28,6 +28,7 @@ import {
   registerGameSceneApi,
   registerGameMapApi,
 } from '@/modules/Roleplay/Game/init';
+import { gameBattleSheetsCache } from '@/modules/Roleplay/Game/Service/Instance/gameBattleSheetsCache';
 import { registerUserModule } from '@/modules/Core/User/init';
 import { registerMapApi, registerMapModule } from '@/modules/Roleplay/Map/init';
 import { registerSceneApi, registerSceneModule } from '@/modules/Roleplay/Scene/init';
@@ -152,7 +153,7 @@ async function registerApiLayer(): Promise<void> {
     registerRuleSpaceApi(new RuleSpaceApi(engine));
     registerRuleApi(new RuleApi(engine));
     registerMacroApi(new MacroApi(engine));
-    registerGameApi(new GameApi(engine));
+    registerGameApi(new GameApi(engine, gameBattleSheetsCache));
     registerGameRealtimePort(new GameRealtimeApi(engine));
     registerGameSceneApi(new GameSceneApi(engine));
     registerGameMapApi(new GameMapApi(engine));

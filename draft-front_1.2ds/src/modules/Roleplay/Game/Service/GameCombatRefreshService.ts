@@ -11,10 +11,15 @@ export class GameCombatRefreshService {
     battleId: number | null,
     api: IGameApi = getGameApi(),
   ): Promise<{ detail: GameDetail | null; sheets: GameBattleSheets | null }> {
-    const detail = await this.refreshGameCard(gameId, api);
-    if (battleId === null) return { detail, sheets: null };
+    if (battleId === null) {
+      return { detail: await this.refreshGameCard(gameId, api), sheets: null };
+    }
 
-    const sheets = await api.getBattleSheets({ gameId, battleId });
+    // Карточка и листы независимы: два запроса экономят один round-trip.
+    const [detail, sheets] = await Promise.all([
+      this.refreshGameCard(gameId, api),
+      api.getBattleSheets({ gameId, battleId }),
+    ]);
 
     return { detail, sheets };
   }

@@ -97,7 +97,45 @@ export class CharacterOverviewService {
     private readonly sourceDeltas = aggregateSourceDeltasService,
   ) {}
 
+  /**
+   * Кэш обзоров по идентичности версии листа.
+   *
+   * Версия — снимок: любое изменение приходит новым объектом, поэтому ссылка
+   * надёжно различает «тот же лист». Правила и ключевые слова входят в ключ,
+   * чтобы смена ревизии пересобирала обзор. Результат считается read-only.
+   */
+  private readonly buildCache = new WeakMap<
+    CharacterVersion,
+    { rules: Rule[]; keywordsKey: string; result: CharacterOverview }[]
+  >();
+
+  /** Кэш краткого листа для боёв: `combatActionPoints` зовёт его на каждого участника. */
+  private readonly summaryCache = new WeakMap<
+    CharacterVersion,
+    {
+      rules: Rule[];
+      result: {
+        characteristics: CharacteristicOverview[];
+        abilities: AbilityOverview[];
+        resources: ResourceOverview[];
+      };
+    }[]
+  >();
+
   build(version: CharacterVersion, rules: Rule[], keywords: readonly Keyword[] = []): CharacterOverview {
+    const keywordsKey = keywords.map((keyword) => keyword.code).join('|');
+    const entries = this.buildCache.get(version);
+    const cached = entries?.find((entry) => entry.rules === rules && entry.keywordsKey === keywordsKey);
+    if (cached !== undefined) return cached.result;
+
+    const result = this.buildOverview(version, rules, keywords);
+    const entry = { rules, keywordsKey, result };
+    this.buildCache.set(version, entries === undefined ? [entry] : [...entries, entry]);
+
+    return result;
+  }
+
+  private buildOverview(version: CharacterVersion, rules: Rule[], keywords: readonly Keyword[]): CharacterOverview {
     const { synced, reference, withStates, context } = this.prepared(version, rules);
     const resources = this.buildResources(synced, reference, rules, withStates);
     const abilities = this.buildAbilities(synced, reference);
@@ -118,6 +156,21 @@ export class CharacterOverviewService {
 
   /** Все характеристики с итогом база+модификаторы — для краткой карточки листа. */
   sheetSummary(
+    version: CharacterVersion,
+    rules: Rule[],
+  ): { characteristics: CharacteristicOverview[]; abilities: AbilityOverview[]; resources: ResourceOverview[] } {
+    const entries = this.summaryCache.get(version);
+    const cached = entries?.find((entry) => entry.rules === rules);
+    if (cached !== undefined) return cached.result;
+
+    const result = this.buildSheetSummary(version, rules);
+    const entry = { rules, result };
+    this.summaryCache.set(version, entries === undefined ? [entry] : [...entries, entry]);
+
+    return result;
+  }
+
+  private buildSheetSummary(
     version: CharacterVersion,
     rules: Rule[],
   ): { characteristics: CharacteristicOverview[]; abilities: AbilityOverview[]; resources: ResourceOverview[] } {

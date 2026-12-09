@@ -58,6 +58,24 @@ interface RecordedEntry {
 /** Материализует предметы из грантов способностей и держит их параметры в актуальном виде. */
 export class GrantedItemService {
   /**
+   * Кэш кодов модификаторов по идентичности набора способностей.
+   *
+   * Внутри одного обзора набор способностей — стабильный объект, поэтому обход
+   * правил делается один раз на лист, а не на каждый предмет. Смена выбранных
+   * способностей приходит новым массивом и сбрасывает кэш.
+   */
+  private readonly modifierCodesCache = new WeakMap<
+    readonly CharacterAbility[],
+    { rules: Rule[]; raceRuleCode: string | null; byItem: Map<string, string[]> }[]
+  >();
+
+  /** Автоматические расовые ссылки по одной и той же карте правил считаются один раз. */
+  private readonly automaticParametersCache = new WeakMap<
+    Map<string, Rule>,
+    Map<string | null, Map<string, Record<string, DimensionalNumberValue>>>
+  >();
+
+  /**
    * Строки, полученные грантом предмета с привязкой параметров, создаются и обновляются
    * из живого параметра донора. Строка без активного донора удаляется.
    */
@@ -209,31 +227,54 @@ export class GrantedItemService {
 
   /** Коды item_modification активных способностей (выбранных и автоматических расовых). */
   modifierCodes(build: ModifierBuild, itemCode: string, rules: Rule[]): string[] {
+    const raceRuleCode = build.raceRuleCode ?? null;
+    const entries = this.modifierCodesCache.get(build.abilities);
+    const cached = entries?.find((entry) => entry.rules === rules && entry.raceRuleCode === raceRuleCode);
+    if (cached !== undefined) return cached.byItem.get(itemCode) ?? [];
+
+    const byItem = this.collectModifierCodes(raceRuleCode, build.abilities, rules);
+    const entry = { rules, raceRuleCode, byItem };
+    this.modifierCodesCache.set(build.abilities, entries === undefined ? [entry] : [...entries, entry]);
+
+    return byItem.get(itemCode) ?? [];
+  }
+
+  /** Один проход по грантам: коды модификаторов сразу по всем предметам листа. */
+  private collectModifierCodes(
+    raceRuleCode: string | null,
+    abilities: CharacterAbility[],
+    rules: Rule[],
+  ): Map<string, string[]> {
     const byCode = new Map(rules.map((rule) => [rule.code, rule]));
-    const automatic = this.automaticParameters(build.raceRuleCode ?? null, byCode);
+    const automatic = this.automaticParameters(raceRuleCode, byCode);
     const donors = new Map<string, number>();
     for (const code of automatic.keys()) {
       donors.set(code, 1);
     }
-    for (const ability of build.abilities) {
+    for (const ability of abilities) {
       if (ability.level < 1) continue;
       donors.set(ability.ruleCode, Math.max(donors.get(ability.ruleCode) ?? 0, ability.level));
     }
 
-    const codes: string[] = [];
+    const byItem = new Map<string, string[]>();
     for (const [code, level] of donors) {
       const spec = byCode.get(code)?.spec as AbilitySpecBase | undefined;
       if (!spec) continue;
       for (const block of spec.grants ?? []) {
         if (block.level > level) continue;
         for (const grant of block.grants) {
-          if (grant.type !== 'item_modification' || grant.item_code !== itemCode) continue;
+          if (grant.type !== 'item_modification') continue;
+          const codes = byItem.get(grant.item_code) ?? [];
           codes.push(grant.modifier_code);
+          byItem.set(grant.item_code, codes);
         }
       }
     }
+    for (const [code, codes] of byItem) {
+      byItem.set(code, [...new Set(codes)]);
+    }
 
-    return [...new Set(codes)];
+    return byItem;
   }
 
   /** Привязки активных грантов: донор, предмет, количество и значения параметров. */
@@ -275,10 +316,16 @@ export class GrantedItemService {
     raceRuleCode: string | null,
     byCode: Map<string, Rule>,
   ): Map<string, Record<string, DimensionalNumberValue>> {
+    const cached = this.automaticParametersCache.get(byCode)?.get(raceRuleCode);
+    if (cached !== undefined) return cached;
+
     const result = new Map<string, Record<string, DimensionalNumberValue>>();
     for (const ref of raceSpecService.automaticAbilities(raceRuleCode, byCode)) {
       result.set(ref.ability_code, ref.parameters ?? {});
     }
+    const byRace = this.automaticParametersCache.get(byCode) ?? new Map();
+    byRace.set(raceRuleCode, result);
+    this.automaticParametersCache.set(byCode, byRace);
 
     return result;
   }

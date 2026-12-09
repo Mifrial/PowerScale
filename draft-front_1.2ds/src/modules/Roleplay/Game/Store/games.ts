@@ -6,6 +6,11 @@ import type { GameMember } from '@/modules/Roleplay/Game/Dto/GameMember';
 import type { GameNpc } from '@/modules/Roleplay/Game/Dto/GameNpc';
 import { getGameApi } from '@/modules/Roleplay/Game/init';
 
+/** Сравнивает JSON-совместимые значения по содержимому: карточка игры приходит целиком. */
+function isSameJsonValue(left: unknown, right: unknown): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
 export const useGameStore = defineStore('games', () => {
   const games = ref<Game[]>([]);
   const currentGame = ref<GameDetail | null>(null);
@@ -83,8 +88,40 @@ export const useGameStore = defineStore('games', () => {
 
   // Локальная мутация открытой карточки после updateGame из вкладки «Чат игры»
   // (снимок, как fetchGame — стор независим от мок-бэка, D25).
+  //
+  // Обновляем только изменившиеся поля: после каста карточка обычно приходит
+  // байт-в-байт, а замена объекта целиком инвалидирует `props.detail.game` и
+  // запускает пересборку всех боевых моделей участников.
   function applyGameUpdate(detail: GameDetail) {
-    currentGame.value = structuredClone(detail);
+    const current = currentGame.value;
+    const next = structuredClone(detail);
+    if (current === null) {
+      currentGame.value = next;
+
+      return;
+    }
+    if (isSameJsonValue(current, next)) return;
+
+    const isGameChanged = !isSameJsonValue(current.game, next.game);
+    const isSpaceChanged =
+      isGameChanged &&
+      (current.game.spaceId !== next.game.spaceId || current.game.rulesRevision !== next.game.rulesRevision);
+
+    if (isGameChanged) current.game = next.game;
+    if (current.description !== next.description) current.description = next.description;
+    if (current.osPointsLimit !== next.osPointsLimit) current.osPointsLimit = next.osPointsLimit;
+    if (current.olPointsLimit !== next.olPointsLimit) current.olPointsLimit = next.olPointsLimit;
+    if (current.orPointsLimit !== next.orPointsLimit) current.orPointsLimit = next.orPointsLimit;
+    if (current.moneyLimit !== next.moneyLimit) current.moneyLimit = next.moneyLimit;
+    if (!isSameJsonValue(current.forbiddenTags, next.forbiddenTags)) current.forbiddenTags = next.forbiddenTags;
+    if (!isSameJsonValue(current.members, next.members)) current.members = next.members;
+    if (current.discussionChatId !== next.discussionChatId) current.discussionChatId = next.discussionChatId;
+    if (current.gameChatId !== next.gameChatId) current.gameChatId = next.gameChatId;
+
+    // Смена мира/ревизии перезагружает зависимые данные по идентичности detail
+    // (например, имя пространства в GameDetailPage). Обычные правки карточки
+    // реактивны и без замены корневого объекта.
+    if (isSpaceChanged) currentGame.value = { ...current };
   }
 
   return {
