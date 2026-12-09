@@ -937,7 +937,12 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
     if (cue.boardId !== undefined && cue.boardId !== this.model?.activeBoardId) {
       if (import.meta.env.DEV) {
-        console.warn('[scene-fx] эффект на другом этаже пропущен', cue.id, cue.boardId, this.model?.activeBoardId ?? null);
+        console.warn(
+          '[scene-fx] эффект на другом этаже пропущен',
+          cue.id,
+          cue.boardId,
+          this.model?.activeBoardId ?? null,
+        );
       }
 
       return;
@@ -954,21 +959,41 @@ export class PixiSceneRenderer implements ISceneRenderer {
       return;
     }
 
-    // Размер считаем от экрана: на общем плане большой карты масштаб листа
-    // иначе даёт десятки пикселей и эффект теряется.
-    const zoom = Math.max(0.001, this.viewport?.zoom ?? 1);
-    const scale = sceneEffectSheetService.scaleFor(cue, sheet.frame.h, zoom, this.app.screen.height);
     // Поле может быть вложено в другое со смещением и масштабом: слой эффектов
     // живёт в координатах корня, как и фигуры.
-    const point =
+    const floor =
       cue.boardId !== undefined && this.model !== null
-        ? sceneFloorPlanService.toRoot(sceneFloorPlanService.transform(this.model, cue.boardId), [cue.x, cue.y])
-        : ([cue.x, cue.y] as const);
+        ? sceneFloorPlanService.transform(this.model, cue.boardId)
+        : null;
+    const point = floor !== null ? sceneFloorPlanService.toRoot(floor, [cue.x, cue.y]) : ([cue.x, cue.y] as const);
+    // Связка идёт от предыдущей цели к удару: обе точки переводим в мир корня,
+    // чтобы вложенный этаж со своим масштабом не растянул дугу мимо.
+    let from: readonly [number, number] | null = null;
+    if (cue.fromX !== undefined && cue.fromY !== undefined) {
+      from = floor === null ? [cue.fromX, cue.fromY] : sceneFloorPlanService.toRoot(floor, [cue.fromX, cue.fromY]);
+    }
+    const linkLength = from === null ? 0 : Math.hypot(point[0] - from[0], point[1] - from[1]);
+    const angle = from !== null && linkLength > 0 ? Math.atan2(point[1] - from[1], point[0] - from[0]) : 0;
+
+    // Размер считаем от экрана: на общем плане большой карты масштаб листа
+    // иначе даёт десятки пикселей и эффект теряется. У связки наоборот —
+    // длина дуги задана расстоянием между целями, а не экраном.
+    const zoom = Math.max(0.001, this.viewport?.zoom ?? 1);
+    const scale =
+      linkLength > 0
+        ? sceneEffectSheetService.linkScale(cue, sheet.pivot.x, linkLength)
+        : sceneEffectSheetService.scaleFor(cue, sheet.frame.h, zoom, this.app.screen.height);
     if (import.meta.env.DEV) {
-      console.warn('[scene-fx] удар', cue.id, { x: Math.round(point[0]), y: Math.round(point[1]), zoom, scale });
+      console.warn('[scene-fx] удар', cue.id, {
+        x: Math.round(point[0]),
+        y: Math.round(point[1]),
+        zoom,
+        scale,
+        ...(linkLength > 0 ? { reach: Math.round(linkLength) } : {}),
+      });
     }
 
-    const node = new SceneEffectNode({ ...cue, x: point[0], y: point[1], scale }, sheet);
+    const node = new SceneEffectNode({ ...cue, x: point[0], y: point[1], scale, angle }, sheet);
     node.update(0);
     target.addChild(node.container);
     this.fxNodes.push(node);

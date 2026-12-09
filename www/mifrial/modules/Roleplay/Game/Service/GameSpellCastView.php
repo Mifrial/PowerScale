@@ -8,7 +8,6 @@ use Mifrial\Roleplay\Game\Dto\GameActiveEffectRecord;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastPrepared;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastSaturationPlan;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastSaturationResult;
-use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SceneVfxCue;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
@@ -83,31 +82,15 @@ final class GameSpellCastView
                 ],
             'targets' => $this->targets($prepared, $targetVersions),
             'activeEffects' => $this->activeEffects($activeEffects),
-            'sceneEffects' => $this->sceneEffects($prepared),
+            'sceneEffect' => ($check['castOk'] ?? false) === true
+                ? GameSceneFx::castPayload($prepared, (string) $castId)
+                : null,
             'autoFail' => false,
             'spellSr' => $damage['spellSr'],
             'spellDamage' => $this->pair($damage['spellDamage']),
             'injury' => $this->pair($damage['injury']),
             'consequence' => $damage['consequence'],
         ];
-    }
-
-    /**
-     * Эффекты сцены из спеки заклинания.
-     *
-     * Отдаём форму, а не готовые координаты: клиент уже знает точки фигур из
-     * результата, поэтому сервер не дублирует геометрию сцены.
-     *
-     * @param GameSpellCastPrepared $prepared Подготовка.
-     *
-     * @return array<int, array<string, mixed>> Эффекты.
-     */
-    private function sceneEffects(GameSpellCastPrepared $prepared): array
-    {
-        return array_map(
-            static fn (SceneVfxCue $cue): array => $cue->toArray(),
-            $prepared->spell->getBase()->getVfx(),
-        );
     }
 
     /**

@@ -38,4 +38,29 @@ describe('GameSceneEffectBus', () => {
 
     expect(handler).not.toHaveBeenCalled();
   });
+
+  it('помнит каст и его прыжки: вкладка не сыграет их из чата второй раз', () => {
+    const bus = new GameSceneEffectBus();
+    bus.markOwned('cast-1');
+
+    expect(bus.isOwned('cast-1')).toBe(true);
+    expect(bus.isOwned('cast-1:hop:1')).toBe(true);
+    expect(bus.isOwned('cast-1:hop:7')).toBe(true);
+    expect(bus.isOwned('cast-10')).toBe(false);
+    expect(bus.isOwned('cast-2')).toBe(false);
+  });
+
+  it('играет событие один раз, кто бы его ни прислал', () => {
+    const bus = new GameSceneEffectBus();
+    const handler = vi.fn();
+    bus.register(handler);
+    const payload = { ...request(), castKey: 'cast-1' };
+
+    bus.play(payload);
+    bus.play(payload);
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(bus.wasPlayed('cast-1')).toBe(true);
+    expect(bus.wasPlayed('cast-1:hop:1')).toBe(false);
+  });
 });

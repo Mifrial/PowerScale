@@ -6,6 +6,7 @@ namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Game\Dto\GameSpellCastPrepared;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SceneVfxCue;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellChain;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellDamage;
 use Mifrial\Roleplay\Rule\Value\CharacteristicNumber;
@@ -81,6 +82,15 @@ final class GameSpellChainPending
             'hit' => [$target['type'] . ':' . $target['id']],
             'thread' => $thread,
             'createdAt' => time(),
+            // Эффект прыжка берём из карточки базового заклинания: цепь — это
+            // его попадания, а не отдельный каст. Форму храним на время цепи,
+            // чтобы карточка могла измениться между прыжками.
+            'vfx' => array_map(
+                static fn (SceneVfxCue $cue): array => $cue->toArray(),
+                $prepared->spell->getBase()->getVfx(),
+            ),
+            'casterKey' => $prepared->casterKind . ':' . $prepared->casterId,
+            'hops' => 0,
         ];
     }
 
@@ -142,7 +152,54 @@ final class GameSpellChainPending
             }
         }
 
+        $this->assertVfx($value['vfx'] ?? []);
+        $actor = $value['actor'];
+        $casterKey = $value['casterKey'] ?? null;
+        if ($casterKey === null) {
+            $casterKey = (string) ($actor['type'] ?? 'character') . ':' . (int) ($actor['id'] ?? 0);
+        }
+        if (!is_string($casterKey) || preg_match('/^(character|npc):\d+$/', $casterKey) !== 1) {
+            throw new GameInvalidException(self::INVALID);
+        }
+        if (array_key_exists('hops', $value) && !is_int($value['hops'])) {
+            throw new GameInvalidException(self::INVALID);
+        }
+
+        // Старая запись без полей эффекта остаётся рабочей: цепь продолжается,
+        // просто без дуги.
+        $value['vfx'] = is_array($value['vfx'] ?? null) ? $value['vfx'] : [];
+        $value['casterKey'] = $casterKey;
+        $value['hops'] = is_int($value['hops'] ?? null) ? $value['hops'] : 0;
+
         return $value;
+    }
+
+    /**
+     * Проверяет форму эффектов сцены, сохранённых в цепи.
+     *
+     * @param mixed $vfx Список строк из состояния.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если пришла не та форма.
+     */
+    private function assertVfx(mixed $vfx): void
+    {
+        if (!is_array($vfx) || !array_is_list($vfx)) {
+            throw new GameInvalidException(self::INVALID);
+        }
+
+        foreach ($vfx as $cue) {
+            if (
+                !is_array($cue)
+                || !is_string($cue['effectId'] ?? null)
+                || $cue['effectId'] === ''
+                || !in_array($cue['on'] ?? null, ['cast', 'hit'], true)
+                || !in_array($cue['anchor'] ?? null, ['target', 'targets', 'caster', 'area'], true)
+            ) {
+                throw new GameInvalidException(self::INVALID);
+            }
+        }
     }
 
     /**
@@ -215,6 +272,7 @@ final class GameSpellChainPending
         $chain['lastKey'] = $key;
         $chain['hit'] = array_values($hit);
         $chain['rating'] = $rating;
+        $chain['hops'] = (int) ($chain['hops'] ?? 0) + 1;
 
         return $chain;
     }

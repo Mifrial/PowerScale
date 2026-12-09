@@ -1536,6 +1536,10 @@ final class GameSpellCast
         }
 
         $target = $this->sceneDistance->applyChain($game, $battle, $chain, $target);
+        // Источник дуги и номер прыжка фиксируем до записи: advance сдвигает
+        // lastKey на новую цель.
+        $fromKey = (string) $chain['lastKey'];
+        $hopNumber = (int) ($chain['hops'] ?? 0) + 1;
         $hop = $this->chainDamage->hop($game, $chain, $target);
         $row = $hop['row'];
         $broken = $row === null || $this->chainBroke($row);
@@ -1543,6 +1547,12 @@ final class GameSpellCast
             $row = $this->writeHop($game, $target, $row);
             $chain = $this->chainPending->advance($chain, $row['damage'], $key, $hop['rating']);
         }
+
+        // Попадание есть — играем дугу; избежавшая сопротивлением цель листа не
+        // получает, поэтому и эффекта у неё нет.
+        $sceneFx = $row === null
+            ? null
+            : GameSceneFx::hopPayload($chain, $key, $fromKey, $castId . ':hop:' . $hopNumber);
 
         $next = $broken ? null : $this->chainNext($chain);
         $this->chat->postChain(
@@ -1556,6 +1566,7 @@ final class GameSpellCast
             $hop['spend'],
             $hop['rating'],
             ['type' => $target['type'], 'id' => $target['id']],
+            $sceneFx,
         );
         $saved = $next === null
             ? $this->repos->battles->finishSpellCast($battleId, $expected, $battle->getPendingActionEffects())
@@ -1579,6 +1590,7 @@ final class GameSpellCast
             'spentRating' => $hop['spend'],
             'hop' => $row === null ? null : $this->hopView($row),
             'chain' => $next === null ? null : $this->chainPending->view($next),
+            'sceneEffect' => $sceneFx,
         ];
     }
 

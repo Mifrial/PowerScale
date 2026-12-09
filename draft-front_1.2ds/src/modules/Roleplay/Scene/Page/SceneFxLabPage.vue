@@ -11,7 +11,7 @@ import type { SceneFxMode } from '@/modules/Roleplay/Scene/Enum/SceneFxMode';
 import { SCENE_FX_DEFAULT_MODE } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX';
 
 /**
- * Стенд эффектов: сцена без бэкенда, один манекен и запечённый удар.
+ * Стенд эффектов: сцена без бэкенда, два манекена и запечённые удары.
  *
  * Нужен, чтобы выбирать вид эффекта на нашей карте (фит-зум, крупный зум,
  * трава, камень, вода) без похода в бой. Страница живёт только в dev-сборке.
@@ -85,7 +85,19 @@ const dummy: SceneActor = {
   label: 'Манекен',
 };
 
-const actors = computed<SceneActor[]>(() => [dummy]);
+/** Вторая цель: на ней проверяем дугу от предыдущей цели к новой. */
+const dummyB: SceneActor = {
+  id: 2,
+  boardId: board.id,
+  x: 400,
+  y: 300,
+  facing: 270,
+  radius: 0,
+  tint: 0xffb48f,
+  label: 'Манекен 2',
+};
+
+const actors = computed<SceneActor[]>(() => [dummy, dummyB]);
 
 const MODE_OPTIONS: { value: SceneFxMode; title: string }[] = [
   { value: 'native', title: 'Нативный (nearest)' },
@@ -96,6 +108,7 @@ const MODE_OPTIONS: { value: SceneFxMode; title: string }[] = [
 const mode = ref<SceneFxMode>(SCENE_FX_DEFAULT_MODE);
 const scale = ref(1);
 const strikeCount = ref(0);
+const chainCount = ref(0);
 const canvas = ref<InstanceType<typeof SceneCanvas> | null>(null);
 const root = ref<HTMLElement | null>(null);
 let observer: ResizeObserver | null = null;
@@ -111,6 +124,20 @@ async function strike(): Promise<void> {
     targetActorId: dummy.id,
   });
   strikeCount.value += 1;
+}
+
+/** Дуга от первого манекена ко второму: так прыжок цепи выглядит в бою. */
+async function chainArc(): Promise<void> {
+  await canvas.value?.playEffect({
+    id: 'chain-arc',
+    x: dummyB.x,
+    y: dummyB.y,
+    fromX: dummy.x,
+    fromY: dummy.y,
+    mode: mode.value,
+    targetActorId: dummyB.id,
+  });
+  chainCount.value += 1;
 }
 
 onMounted(() => {
@@ -173,13 +200,14 @@ function onViewport(viewport: SceneViewport): void {
         <span class="fx-lab__scale-value">{{ scale.toFixed(1) }}×</span>
       </div>
       <v-btn color="primary" density="compact" @click="strike">Ударить молнией</v-btn>
+      <v-btn color="primary" density="compact" variant="tonal" @click="chainArc">Дуга цепи</v-btn>
       <div class="fx-lab__row">
         <v-btn size="small" variant="text" @click="canvas?.zoomBy(0.9)">−</v-btn>
         <v-btn size="small" variant="text" @click="canvas?.fit()">Вписать</v-btn>
         <v-btn size="small" variant="text" @click="zoomClose">Крупно</v-btn>
         <v-btn size="small" variant="text" @click="canvas?.zoomBy(1.1)">+</v-btn>
       </div>
-      <div class="fx-lab__note">Ударов: {{ strikeCount }} · зум {{ zoomLabel }}</div>
+      <div class="fx-lab__note">Ударов: {{ strikeCount }} · дуг: {{ chainCount }} · зум {{ zoomLabel }}</div>
     </div>
   </div>
 </template>

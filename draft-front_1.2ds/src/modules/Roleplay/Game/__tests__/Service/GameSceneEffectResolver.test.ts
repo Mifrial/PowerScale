@@ -101,4 +101,57 @@ describe('GameSceneEffectResolver', () => {
       [],
     );
   });
+
+  it('связка цепи берёт источник и не множит размер под фигуру', () => {
+    const source = piece({ id: 14, rosterId: 300, x: 100, y: 100 });
+    const hit = piece({ id: 15, rosterId: 400, x: 400, y: 500 });
+    const orders = resolver.resolve(
+      {
+        trigger: 'hit',
+        cues: [cue({ effectId: 'chain-arc', on: 'hit' })],
+        casterKey: 'character:100',
+        targetKeys: ['character:400'],
+        fromKey: 'character:300',
+      },
+      [source, hit],
+    );
+
+    expect(orders).toHaveLength(1);
+    expect(orders[0].cue).toMatchObject({
+      id: 'chain-arc',
+      x: 400,
+      y: 500,
+      fromX: 100,
+      fromY: 100,
+      scale: 1,
+    });
+  });
+
+  it('без предыдущей цели связка остаётся обычным ударом, чужая фигура не связывает', () => {
+    const hit = piece({ id: 15, rosterId: 400, x: 400, y: 500 });
+    const orders = resolver.resolve(
+      {
+        trigger: 'hit',
+        cues: [cue({ effectId: 'chain-arc', on: 'hit' })],
+        casterKey: 'character:100',
+        targetKeys: ['character:400'],
+      },
+      [hit],
+    );
+    expect(orders[0].cue.fromX).toBeUndefined();
+    expect(orders[0].cue.scale).toBe(1);
+
+    const source = piece({ id: 14, rosterId: 300, x: 100, y: 100, boardId: 2 });
+    const linked = resolver.resolve(
+      {
+        trigger: 'hit',
+        cues: [cue({ effectId: 'chain-arc', on: 'hit' })],
+        casterKey: 'character:100',
+        targetKeys: ['character:400'],
+        fromKey: 'character:300',
+      },
+      [source, hit],
+    );
+    expect(linked[0].cue.fromX).toBeUndefined();
+  });
 });

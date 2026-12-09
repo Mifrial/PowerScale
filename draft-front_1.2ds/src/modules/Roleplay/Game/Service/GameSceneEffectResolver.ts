@@ -6,7 +6,7 @@ import type { GamePhpSceneVfxCue } from '@/modules/Roleplay/Game/Dto/GamePhpScen
 import { GAME_SCENE_EFFECT } from '@/modules/Roleplay/Game/Constant/Scene/GAME_SCENE_EFFECT';
 import { GameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/GameScenePlayRosterService';
 import type { SceneEffectSheetId } from '@/modules/Roleplay/Scene/Enum/SceneEffectSheetId';
-import { SCENE_FX_SHEETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX';
+import { SCENE_FX_LINK_SHEETS, SCENE_FX_SHEETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX';
 
 /**
  * Перевод эффектов правила в заказы сцены.
@@ -29,6 +29,7 @@ export class GameSceneEffectResolver {
    */
   resolve(request: GameSceneEffectRequest, pieces: readonly GamePiece[]): GameSceneEffectOrder[] {
     const orders: GameSceneEffectOrder[] = [];
+    const from = request.fromKey === undefined ? null : this.pieceOf(request.fromKey, pieces);
     for (const effect of request.cues) {
       if (effect.on !== request.trigger) {
         continue;
@@ -39,12 +40,14 @@ export class GameSceneEffectResolver {
         continue;
       }
 
+      const isLink = SCENE_FX_LINK_SHEETS.has(sheetId);
       for (const key of this.keysOf(effect, request)) {
         const piece = this.pieceOf(key, pieces);
         if (piece === null) {
           continue;
         }
 
+        const linkFrom = this.linkFrom(effect, isLink, piece, from);
         orders.push({
           cue: {
             id: sheetId,
@@ -52,8 +55,11 @@ export class GameSceneEffectResolver {
             y: piece.y,
             boardId: piece.boardId ?? undefined,
             mode: GAME_SCENE_EFFECT.mode,
-            scale: GAME_SCENE_EFFECT.scale * (effect.scale ?? 1),
+            // Связка сама подгоняет длину под расстояние; общий множитель под
+            // размер фигуры сделал бы её длиннее промежутка.
+            scale: isLink ? (effect.scale ?? 1) : GAME_SCENE_EFFECT.scale * (effect.scale ?? 1),
             targetActorId: effect.anchor === 'caster' ? undefined : piece.id,
+            ...(linkFrom === null ? {} : { fromX: linkFrom.x, fromY: linkFrom.y }),
           },
           delaySeconds: Math.max(0, effect.delay ?? 0),
         });
@@ -77,6 +83,35 @@ export class GameSceneEffectResolver {
       default:
         return [];
     }
+  }
+
+  /**
+   * Откуда рисуется связка: предыдущая цель в том же поле.
+   *
+   * @param effect Эффект правила.
+   * @param isLink Лист умеет соединять две точки.
+   * @param piece Текущая цель.
+   * @param from Предыдущая цель или null.
+   *
+   * @returns Фигура-источник или null, если связку рисовать не от чего.
+   */
+  private linkFrom(
+    effect: GamePhpSceneVfxCue,
+    isLink: boolean,
+    piece: GamePiece,
+    from: GamePiece | null,
+  ): GamePiece | null {
+    if (!isLink || effect.anchor !== 'target' || from === null) {
+      return null;
+    }
+    if (piece.boardId === null || from.boardId === null || piece.boardId !== from.boardId) {
+      return null;
+    }
+    if (piece.x === from.x && piece.y === from.y) {
+      return null;
+    }
+
+    return from;
   }
 
   /** Фигура, которой принадлежит участник боя; null — на сцене её нет. */

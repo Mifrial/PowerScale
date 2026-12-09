@@ -1,0 +1,145 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Mifrial\Roleplay\Game\Service;
+
+use Mifrial\Roleplay\Game\Dto\GameSpellCastPrepared;
+use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SceneVfxCue;
+
+/**
+ * Заказ сцены на визуальный эффект: общий вид для ответа каста и вложения чата.
+ *
+ * Сервер не знает координат фигур: он передаёт только форму — какой эффект,
+ * к какой цели и по какому событию. Одна сборка на оба канала не даёт ответу и
+ * чату разойтись в форме.
+ */
+final class GameSceneFx
+{
+    /**
+     * Заказ на сотворение: эффекты каста по его целям.
+     *
+     * @param GameSpellCastPrepared $prepared Подготовка каста.
+     * @param string $castKey Ключ каста.
+     *
+     * @return array<string, mixed>|null Заказ или null, если карточка молчит.
+     */
+    public static function castPayload(GameSpellCastPrepared $prepared, string $castKey): ?array
+    {
+        $targets = $prepared->targets;
+        if ($targets === []) {
+            $single = $prepared->damageTarget ?? $prepared->target;
+            $targets = $single === null ? [] : [$single];
+        }
+
+        return self::payload(
+            'cast',
+            $prepared->spell->getBase()->getVfx(),
+            $prepared->casterKind . ':' . $prepared->casterId,
+            $castKey,
+            array_map(
+                static fn (array $target): string => $target['type'] . ':' . $target['id'],
+                $targets,
+            ),
+        );
+    }
+
+    /**
+     * Заказ на прыжок цепи: дуга от предыдущей цели к новой.
+     *
+     * @param array<string, mixed> $chain Состояние цепи.
+     * @param string $targetKey Новая цель.
+     * @param string $fromKey Предыдущая цель.
+     * @param string $castKey Ключ прыжка.
+     *
+     * @return array<string, mixed>|null Заказ или null, если карточка молчит.
+     */
+    public static function hopPayload(array $chain, string $targetKey, string $fromKey, string $castKey): ?array
+    {
+        $cues = is_array($chain['vfx'] ?? null) ? $chain['vfx'] : [];
+        $casterKey = is_string($chain['casterKey'] ?? null) ? $chain['casterKey'] : '';
+        if ($casterKey === '') {
+            return null;
+        }
+
+        return self::payload('hit', $cues, $casterKey, $castKey, [$targetKey], $fromKey);
+    }
+
+    /**
+     * Собирает заказ из эффектов правила.
+     *
+     * @param string $trigger Событие: cast или hit.
+     * @param array<int, SceneVfxCue|array<string, mixed>> $cues Эффекты правила.
+     * @param string $casterKey Кто сотворил.
+     * @param string $castKey Ключ каста или прыжка.
+     * @param list<string> $targetKeys Цели в порядке разрешения.
+     * @param string|null $fromKey Предыдущая цель цепи.
+     *
+     * @return array<string, mixed>|null Заказ или null, если играть нечего.
+     */
+    private static function payload(
+        string $trigger,
+        array $cues,
+        string $casterKey,
+        string $castKey,
+        array $targetKeys,
+        ?string $fromKey = null,
+    ): ?array {
+        $rows = self::encode($cues);
+        if ($rows === []) {
+            return null;
+        }
+
+        $payload = [
+            'trigger' => $trigger,
+            'cues' => $rows,
+            'casterKey' => $casterKey,
+            'castKey' => $castKey,
+            'targetKeys' => $targetKeys,
+        ];
+        if ($fromKey !== null && $fromKey !== '') {
+            $payload['fromKey'] = $fromKey;
+        }
+
+        return $payload;
+    }
+
+    /**
+     * Приводит эффекты к форме ответа.
+     *
+     * @param array<int, SceneVfxCue|array<string, mixed>> $cues Эффекты правила.
+     *
+     * @return list<array<string, mixed>> Строки эффектов.
+     */
+    private static function encode(array $cues): array
+    {
+        $rows = [];
+        foreach ($cues as $cue) {
+            if ($cue instanceof SceneVfxCue) {
+                $rows[] = $cue->toArray();
+
+                continue;
+            }
+            if (self::isCueRow($cue)) {
+                $rows[] = $cue;
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Строка эффекта из состояния цепи: чужая форма — пропуск.
+     *
+     * @param array<string, mixed> $cue Строка.
+     *
+     * @return bool true, если строка пригодна для сцены.
+     */
+    private static function isCueRow(array $cue): bool
+    {
+        return is_string($cue['effectId'] ?? null)
+            && $cue['effectId'] !== ''
+            && in_array($cue['on'] ?? null, ['cast', 'hit'], true)
+            && in_array($cue['anchor'] ?? null, ['target', 'targets', 'caster', 'area'], true);
+    }
+}

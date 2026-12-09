@@ -46,10 +46,17 @@ describe('sceneEffectRequestOfPayload', () => {
     expect(sceneEffectRequestOfPayload({ ...valid, castKey: '' })?.castKey).toBeUndefined();
   });
 
+  it('читает предыдущую цель для дуги цепи', () => {
+    expect(sceneEffectRequestOfPayload({ ...valid, fromKey: 'npc:5' })?.fromKey).toBe('npc:5');
+    expect(sceneEffectRequestOfPayload({ ...valid, fromKey: 'npc:5', castKey: 'c:hop:2' })).toMatchObject({
+      fromKey: 'npc:5',
+      castKey: 'c:hop:2',
+    });
+    expect(sceneEffectRequestOfPayload({ ...valid, fromKey: 'кто-то' })?.fromKey).toBeUndefined();
+  });
+
   it('чистит ключи целей и терпит пустой список', () => {
-    expect(sceneEffectRequestOfPayload({ ...valid, targetKeys: ['npc:6', 'кто-то'] })?.targetKeys).toEqual([
-      'npc:6',
-    ]);
+    expect(sceneEffectRequestOfPayload({ ...valid, targetKeys: ['npc:6', 'кто-то'] })?.targetKeys).toEqual(['npc:6']);
     expect(sceneEffectRequestOfPayload({ ...valid, targetKeys: undefined })?.targetKeys).toEqual([]);
   });
 });

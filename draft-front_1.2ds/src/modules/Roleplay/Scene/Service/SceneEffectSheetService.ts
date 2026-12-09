@@ -95,6 +95,26 @@ export class SceneEffectSheetService {
     };
   }
 
+  /**
+   * Масштаб направленной связки: лист ровно перекрывает расстояние между целями.
+   *
+   * У связки точка удара в pivot, а рисунок идёт влево на `pivotX` art-пикселей.
+   * Экранный минимум здесь не применяется: дуга должна соединять две фигуры, а
+   * не висеть над целью в читаемом размере.
+   *
+   * @param cue Множитель правила.
+   * @param pivotX Длина натуральной связки в art-пикселях.
+   * @param reach Расстояние между целями в единицах поля.
+   *
+   * @returns Масштаб спрайтов узла.
+   */
+  linkScale(cue: { scale?: number }, pivotX: number, reach: number): number {
+    const multiplier = cue.scale !== undefined && cue.scale > 0 ? cue.scale : 1;
+    const natural = Math.max(1, pivotX);
+
+    return (Math.max(0, reach) / natural) * multiplier;
+  }
+
   /** Читает картинку и нарезает её на кадры. */
   private async read(
     imageUrl: string,

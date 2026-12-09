@@ -15,7 +15,6 @@ use Mifrial\Roleplay\Game\Dto\GameSpellCastPrepared;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastSaturationResult;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Hit\AttackHit;
-use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SceneVfxCue;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\SpellCastEffect;
 use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
@@ -174,9 +173,11 @@ final class GameSpellCastChat
             // Эффект сцены — на итоговое объявление каста: его видят все
             // участники, и оно одно на каст. Фаза выбора насыщения объявление не
             // пишет, поэтому эффект не уйдёт раньше исхода.
-            $sceneFx = ($check['castOk'] ?? false) === true ? $this->sceneFxAttachment($prepared, $castKey) : null;
+            $sceneFx = ($check['castOk'] ?? false) === true
+                ? GameSceneFx::castPayload($prepared, $castKey)
+                : null;
             if ($sceneFx !== null) {
-                $announcement[] = $sceneFx;
+                $announcement[] = ['type' => 'scene-fx', 'payload' => $sceneFx];
             }
 
             $this->send(
@@ -591,6 +592,7 @@ final class GameSpellCastChat
      * @param int $spentRating Сколько успеха каста поглотило сопротивление.
      * @param int $ratingAfter Остаток успеха после прыжка.
      * @param array{type: string, id: int} $target Цель прыжка.
+     * @param array<string, mixed>|null $sceneFx Заказ сцене на дугу прыжка.
      *
      * @return void
      *
@@ -607,6 +609,7 @@ final class GameSpellCastChat
         int $spentRating,
         int $ratingAfter,
         array $target,
+        ?array $sceneFx = null,
     ): void {
         $chatId = $this->chatId($game);
         $thread = is_array($chain['thread'] ?? null)
@@ -623,11 +626,16 @@ final class GameSpellCastChat
         $targetToken = $this->tokens->getEntityToken((string) $hit['type'], (int) $hit['id']);
         if ($row !== null) {
             $damageName = is_string($row['damageName'] ?? null) ? $row['damageName'] : null;
+            // Дуга прыжка едет вместе с попаданием: её видят все участники, а не
+            // только вкладка, которая ведёт цепь.
+            $hitAttachments = $sceneFx === null
+                ? $attachments
+                : [...$attachments, ['type' => 'scene-fx', 'payload' => $sceneFx]];
             $this->send(
                 $chatId,
                 $actorUserId,
                 $targetToken . ' попадает под ' . $spell . '.',
-                [['type' => 'attack-calc', 'payload' => $this->calc($row, 'Цепь', 'РУ цепи')], ...$attachments],
+                [['type' => 'attack-calc', 'payload' => $this->calc($row, 'Цепь', 'РУ цепи')], ...$hitAttachments],
             );
             $consequence = is_array($row['consequence'] ?? null) ? $row['consequence'] : [];
             $this->postConsequence($chatId, $actorUserId, $targetToken, null, $consequence, $attachments, $damageName);
@@ -1136,48 +1144,6 @@ final class GameSpellCastChat
         return [
             ['type' => 'chat_system', 'payload' => ['thread' => $thread]],
             ['type' => 'chat_speaker', 'payload' => $this->tokens->getSpeakerOf($kind, $id)],
-        ];
-    }
-
-    /**
-     * Вложение с эффектами сцены из спеки заклинания.
-     *
-     * Форма без координат: где стоят фигуры, знает клиент. Вложение едет в чате,
-     * поэтому эффект видят все участники, а не только сотворивший.
-     *
-     * @param GameSpellCastPrepared $prepared Подготовка.
-     * @param string $castKey Ключ каста.
-     *
-     * @return array<string, mixed>|null Вложение или null, если эффектов нет.
-     */
-    private function sceneFxAttachment(GameSpellCastPrepared $prepared, string $castKey): ?array
-    {
-        $cues = $prepared->spell->getBase()->getVfx();
-        if ($cues === []) {
-            return null;
-        }
-
-        $targets = $prepared->targets;
-        if ($targets === []) {
-            $single = $prepared->damageTarget ?? $prepared->target;
-            $targets = $single === null ? [] : [$single];
-        }
-
-        return [
-            'type' => 'scene-fx',
-            'payload' => [
-                'trigger' => 'cast',
-                'cues' => array_map(
-                    static fn (SceneVfxCue $cue): array => $cue->toArray(),
-                    $cues,
-                ),
-                'casterKey' => $prepared->casterKind . ':' . $prepared->casterId,
-                'castKey' => $castKey,
-                'targetKeys' => array_map(
-                    static fn (array $target): string => $target['type'] . ':' . $target['id'],
-                    $targets,
-                ),
-            ],
         ];
     }
 

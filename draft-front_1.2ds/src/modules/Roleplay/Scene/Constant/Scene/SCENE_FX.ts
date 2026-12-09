@@ -27,7 +27,23 @@ export const SCENE_FX_SHEETS: Record<SceneEffectSheetId, SceneEffectSheetLoader>
 
     return { image: image.default, sheet: sheet.default };
   },
+  'chain-arc': async () => {
+    const [image, sheet] = await Promise.all([
+      import('@/modules/Roleplay/Scene/Asset/Fx/ChainArc/chain-arc.png'),
+      import('@/modules/Roleplay/Scene/Asset/Fx/ChainArc/chain-arc.json'),
+    ]);
+
+    return { image: image.default, sheet: sheet.default };
+  },
 };
+
+/**
+ * Эффекты-связки: дуга идёт от предыдущей цели к новой.
+ *
+ * У такого листа удар приходится в pivot, а рисунок уходит влево от него.
+ * Только для этих листов сцена считает поворот и длину по двум точкам.
+ */
+export const SCENE_FX_LINK_SHEETS: ReadonlySet<SceneEffectSheetId> = new Set(['chain-arc']);
 
 /** Параметры отрисовки листа по режиму. */
 export interface SceneFxModeSpec {

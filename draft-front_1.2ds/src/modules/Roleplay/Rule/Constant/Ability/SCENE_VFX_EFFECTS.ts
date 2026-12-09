@@ -1,2 +1,5 @@
 /** Справочник эффектов сцены, доступных правилам. */
-export const SCENE_VFX_EFFECTS = [{ id: 'lightning-strike', title: 'Удар молнии с неба' }] as const;
+export const SCENE_VFX_EFFECTS = [
+  { id: 'lightning-strike', title: 'Удар молнии с неба' },
+  { id: 'chain-arc', title: 'Дуга цепи' },
+] as const;

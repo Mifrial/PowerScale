@@ -16,8 +16,9 @@ function fxAttachmentOf(message: ChatMessage): ChatAttachment | null {
  * Играет эффекты сцены, пришедшие в чат.
  *
  * Эффект каста сервер кладёт в итоговое сообщение, поэтому его видят все
- * участники. Своё сообщение пропускаем: сотворивший уже сыграл эффект сам, по
- * ответу каста, и не должен увидеть его дважды.
+ * участники. Каст, который ведёт эта вкладка, пропускаем: она играет его по
+ * ответу сервера и не должна увидеть дважды. Повторная доставка того же
+ * события гасится очередью по ключу.
  *
  * @param chatId Чат игры.
  */
@@ -61,9 +62,13 @@ export function useGameSceneEffectsFromChat(chatId: MaybeRefOrGetter<number | nu
       if (request === null) {
         continue;
       }
-      // Своя вкладка уже сыграла этот каст по ответу сервера. Другая вкладка
-      // того же пользователя ключа не помнит и сыграет — как и любой наблюдатель.
-      if (request.castKey !== undefined && gameSceneEffectBus.wasPlayed(request.castKey)) {
+      // Своя вкладка ведёт этот каст: эффект она играет по ответу сервера.
+      // Другая вкладка того же пользователя каста не ведёт и сыграет — как
+      // любой наблюдатель.
+      if (
+        request.castKey !== undefined &&
+        (gameSceneEffectBus.isOwned(request.castKey) || gameSceneEffectBus.wasPlayed(request.castKey))
+      ) {
         continue;
       }
       // Старый сервер ключа не присылает: тогда хотя бы не дублируем своё.

@@ -36,6 +36,9 @@ export class SceneEffectNode {
     this.fps = sheet.fps;
     this.lastIndex = Math.max(0, sheet.frames.length - 1);
     this.node.position.set(cue.x, cue.y);
+    // Удар направленного листа приходится в pivot, дуга уходит влево: поворот
+    // вокруг pivot разворачивает её к предыдущей цели.
+    this.node.rotation = cue.angle ?? 0;
 
     const anchorX = sheet.frame.w > 0 ? sheet.pivot.x / sheet.frame.w : 0.5;
     const anchorY = sheet.frame.h > 0 ? sheet.pivot.y / sheet.frame.h : 1;

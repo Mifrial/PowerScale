@@ -81,12 +81,14 @@ export function sceneEffectRequestOfPayload(payload: unknown): GameSceneEffectRe
   }
 
   const castKey = typeof row.castKey === 'string' && row.castKey !== '' ? row.castKey : undefined;
+  const fromKey = entityKeyOf(row.fromKey) ?? undefined;
 
   return {
     trigger: trigger as GameSceneEffectRequest['trigger'],
     cues,
     casterKey,
     targetKeys,
+    ...(fromKey === undefined ? {} : { fromKey }),
     ...(castKey === undefined ? {} : { castKey }),
   };
 }

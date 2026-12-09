@@ -17,4 +17,12 @@ export const SCENE_FX_HITS: Record<SceneEffectSheetId, SceneFxHit | null> = {
     flashSeconds: 0.14,
     squash: 0.14,
   },
+  'chain-arc': {
+    at: 0.07,
+    duration: 0.2,
+    shakePixels: 3,
+    pushUnits: 0,
+    flashSeconds: 0.1,
+    squash: 0.1,
+  },
 };

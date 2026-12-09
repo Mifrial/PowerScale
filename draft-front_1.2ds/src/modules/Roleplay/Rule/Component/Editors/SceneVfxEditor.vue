@@ -99,6 +99,9 @@ watch(
     <div v-if="rows.length === 0" class="text-body-2 text-medium-emphasis mb-2">
       Эффектов сцены нет — способность ничего не рисует на карте.
     </div>
+    <div class="text-caption text-medium-emphasis mb-2">
+      «Сотворение» играет по цели каста, «Попадание» — по каждой новой цели прыжка цепи.
+    </div>
 
     <v-card v-for="(row, index) in rows" :key="index" variant="outlined" class="pa-2 mb-2">
       <div class="d-flex align-center ga-2 mb-2">

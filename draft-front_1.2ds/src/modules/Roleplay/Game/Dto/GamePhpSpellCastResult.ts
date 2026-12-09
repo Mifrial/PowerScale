@@ -3,7 +3,7 @@ import type { GamePhpParticipant } from '@/modules/Roleplay/Game/Dto/GamePhpPart
 import type { GamePhpSpellDeviation } from '@/modules/Roleplay/Game/Dto/GamePhpSpellDeviation';
 import type { GamePhpPendingSpellCast } from '@/modules/Roleplay/Game/Dto/GamePhpPendingSpellCast';
 import type { GamePhpSpellChain } from '@/modules/Roleplay/Game/Dto/GamePhpSpellChain';
-import type { GamePhpSceneVfxCue } from '@/modules/Roleplay/Game/Dto/GamePhpSceneVfxCue';
+import type { GameSceneEffectRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneEffectRequest';
 
 /** Применённое сервером улучшение каста. */
 export interface GamePhpSpellCastAppliedUpgrade {
@@ -77,7 +77,7 @@ export interface GamePhpSpellCastResult {
   /** Наложенные длительные эффекты по каждой цели. */
   activeEffects?: Record<string, unknown>[] | null;
   /** Визуальные эффекты из спеки заклинания; null — карточка ничего не рисует. */
-  sceneEffects?: GamePhpSceneVfxCue[] | null;
+  sceneEffect?: GameSceneEffectRequest | null;
   autoFail: boolean;
   spellSr: number | null;
   spellDamage: DimensionalNumberValue | null;

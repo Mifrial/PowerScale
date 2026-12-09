@@ -1,5 +1,8 @@
 import type { GameSceneEffectRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneEffectRequest';
 
+/** Сколько ключей помнить: история нужна только на время боя. */
+const REMEMBERED_KEYS = 64;
+
 /**
  * Очередь событий, которым нужна сцена.
  *
@@ -10,18 +13,34 @@ import type { GameSceneEffectRequest } from '@/modules/Roleplay/Game/Dto/Scene/G
 export class GameSceneEffectBus {
   private handler: ((request: GameSceneEffectRequest) => void) | null = null;
 
-  /** Касты, которые эта вкладка уже сыграла сама: чат не должен их повторять. */
+  /** События, которые эта вкладка уже сыграла: ответ сервера и чат не дублируют друг друга. */
   private readonly played = new Set<string>();
+
+  /** Касты, которые ведёт эта вкладка: их сообщения в чате не играем. */
+  private readonly owned = new Set<string>();
 
   /** Подписка сцены; null — отписка. */
   register(handler: ((request: GameSceneEffectRequest) => void) | null): void {
     this.handler = handler;
   }
 
-  /** Сообщает сцене о сработавшем правиле; без подписчика — ничего не делает. */
+  /**
+   * Сообщает сцене о сработавшем правиле; без подписчика — ничего не делает.
+   *
+   * Эффект с ключом играется один раз, кто бы его ни прислал первым — ответ
+   * каста или сообщение чата.
+   */
   play(request: GameSceneEffectRequest): void {
     if (request.cues.length === 0) {
       return;
+    }
+
+    const castKey = request.castKey;
+    if (castKey !== undefined && castKey !== '') {
+      if (this.played.has(castKey)) {
+        return;
+      }
+      this.remember(this.played, castKey);
     }
 
     if (this.handler === null) {
@@ -38,26 +57,46 @@ export class GameSceneEffectBus {
   }
 
   /**
-   * Запоминает каст, который вкладка сыграла сама.
+   * Запоминает каст, который ведёт эта вкладка.
    *
-   * @param castKey Ключ каста.
+   * Прыжки цепи приходят с ключом `castId:hop:N`; вкладка, которая ведёт цепь,
+   * играет их по ответам сервера, а не из чата.
+   *
+   * @param castKey Ключ каста или прыжка.
    */
-  markPlayed(castKey: string): void {
-    if (castKey === '') {
+  markOwned(castKey: string): void {
+    const castId = this.castIdOf(castKey);
+    if (castId === '') {
       return;
     }
-    this.played.add(castKey);
-    // История не нужна: сверяемся только с кастами текущей вкладки.
-    if (this.played.size > 64) {
-      const oldest = this.played.values().next().value;
-      if (oldest !== undefined) {
-        this.played.delete(oldest);
-      }
-    }
+    this.remember(this.owned, castId);
   }
 
-  /** Играла ли эта вкладка эффект каста сама. */
+  /** Играла ли эта вкладка эффект этого события. */
   wasPlayed(castKey: string): boolean {
     return castKey !== '' && this.played.has(castKey);
+  }
+
+  /** Ведёт ли эта вкладка каст (включая его прыжки цепи). */
+  isOwned(castKey: string): boolean {
+    return castKey !== '' && this.owned.has(this.castIdOf(castKey));
+  }
+
+  /** Ключ каста без номера прыжка. */
+  private castIdOf(castKey: string): string {
+    const hop = castKey.indexOf(':hop:');
+
+    return hop === -1 ? castKey : castKey.slice(0, hop);
+  }
+
+  /** Добавляет ключ, не давая набору расти бесконечно. */
+  private remember(keys: Set<string>, key: string): void {
+    keys.add(key);
+    if (keys.size > REMEMBERED_KEYS) {
+      const oldest = keys.values().next().value;
+      if (oldest !== undefined) {
+        keys.delete(oldest);
+      }
+    }
   }
 }

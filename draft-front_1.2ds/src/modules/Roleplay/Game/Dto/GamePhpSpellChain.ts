@@ -1,4 +1,5 @@
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
+import type { GameSceneEffectRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneEffectRequest';
 
 /** Состояние цепи после попадания: остаток урона, успеха и правила прыжка. */
 export interface GamePhpSpellChain {
@@ -49,4 +50,6 @@ export interface GamePhpSpellChainResult {
   rating?: number;
   hop?: GamePhpSpellChainHop | null;
   chain?: GamePhpSpellChain | null;
+  /** Эффект попадания прыжка: дуга от предыдущей цели к новой. */
+  sceneEffect?: GameSceneEffectRequest | null;
 }
