@@ -67,7 +67,7 @@ return [
             return (new CharacterSheetPortFactory())->create($serviceLocator);
         },
         ICharacterSheetEngines::class => static function (IServiceLocator $serviceLocator): ICharacterSheetEngines {
-            return (new CharacterPortFactory())->createSheetEngine($serviceLocator);
+            return (new CharacterSheetPortFactory())->createEngine($serviceLocator);
         },
         ICharacterActualMutations::class => static function (
             IServiceLocator $serviceLocator,

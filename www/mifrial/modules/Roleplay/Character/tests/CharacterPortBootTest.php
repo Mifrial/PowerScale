@@ -12,10 +12,12 @@ use Mifrial\Roleplay\Character\Interface\Service\ICharacterFormulaContexts;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterOsSteps;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacters;
+use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheetEngines;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
 use Mifrial\Roleplay\Character\Service\CharacterPortFactory;
 use Mifrial\Roleplay\Character\Service\CharacterRuleSliceCache;
 use Mifrial\Roleplay\Character\Service\CharacterSheetEngine;
+use Mifrial\Roleplay\Character\Service\CharacterSheetEngineCache;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 
@@ -83,6 +85,21 @@ final class CharacterPortBootTest extends TestCase
         $engine = (new CharacterPortFactory())->createSheetEngine($locator);
         self::assertInstanceOf(CharacterSheetEngine::class, $engine);
         self::assertSame($ruleSlices, $this->engineRuleSlices($engine));
+    }
+
+    /**
+     * Порт сборки листа кэширует полный отчёт.
+     *
+     * @return void
+     */
+    public function testSheetEnginePortIsCached(): void
+    {
+        $application = (new ApplicationFactory())->boot(dirname(__DIR__, 4));
+        $container = $application->getLocator()->get(ICharacterContainer::class);
+        $engine = $container->get(ICharacterSheetEngines::class);
+
+        self::assertInstanceOf(CharacterSheetEngineCache::class, $engine);
+        self::assertSame($engine, $container->get(ICharacterSheetEngines::class));
     }
 
     /**

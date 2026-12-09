@@ -13,8 +13,8 @@ use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Roleplay\Character\Interface\Container\ICharacterContainer;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacters;
+use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheetEngines;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
-use Mifrial\Roleplay\Character\Service\CharacterPortFactory;
 use Mifrial\Roleplay\Game\Interface\Container\IGameContainer;
 use Mifrial\Roleplay\Game\Interface\Service\IGameMemberships;
 use Mifrial\Roleplay\Game\Interface\Service\IGameProjections;
@@ -58,7 +58,7 @@ final class GameProjectionPortFactory
             new GameNpcRepository($gateway),
             new GameNpcVisibility(),
             $access,
-            new GameNpcSheetRefresh((new CharacterPortFactory())->createSheetEngine($serviceLocator)),
+            new GameNpcSheetRefresh($this->sheetEngines($serviceLocator)),
             $this->ruleSlices($serviceLocator),
             $this->characterSheets($serviceLocator),
             new GameActiveSpellRepository($gateway),
@@ -295,6 +295,25 @@ final class GameProjectionPortFactory
         }
 
         return $slices;
+    }
+
+    /**
+     * Сборка листа NPC из общего кэширующего порта.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return ICharacterSheetEngines Порт.
+     *
+     * @throws KernelException Если порта нет.
+     */
+    private function sheetEngines(IServiceLocator $serviceLocator): ICharacterSheetEngines
+    {
+        $sheetEngines = $serviceLocator->get(ICharacterContainer::class)->get(ICharacterSheetEngines::class);
+        if (!$sheetEngines instanceof ICharacterSheetEngines) {
+            throw new KernelException('PORT_TYPE', 'Game projection requires ICharacterSheetEngines');
+        }
+
+        return $sheetEngines;
     }
 
     /**

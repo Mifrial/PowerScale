@@ -11,6 +11,7 @@ use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
 use Mifrial\Roleplay\Character\Interface\Container\ICharacterContainer;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterOsSteps;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
+use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheetEngines;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
 use Mifrial\Roleplay\Mechanic\Interface\Container\IMechanicContainer;
 use Mifrial\Roleplay\Mechanic\Interface\Service\IMechanics;
@@ -37,6 +38,23 @@ final class CharacterSheetPortFactory
                 $this->mechanics($serviceLocator),
                 $this->ruleSlices($serviceLocator),
             ),
+            $this->cacheStore($serviceLocator),
+        );
+    }
+
+    /**
+     * Создаёт кэширующий движок сборки листа.
+     *
+     * @param IServiceLocator $serviceLocator Каталог контейнеров.
+     *
+     * @return ICharacterSheetEngines Порт.
+     *
+     * @throws KernelException Если нет хранилища кэша.
+     */
+    public function createEngine(IServiceLocator $serviceLocator): ICharacterSheetEngines
+    {
+        return new CharacterSheetEngineCache(
+            (new CharacterPortFactory())->createSheetEngine($serviceLocator),
             $this->cacheStore($serviceLocator),
         );
     }

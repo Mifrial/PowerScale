@@ -129,6 +129,7 @@ final class CharacterSheetCache implements ICharacterSheets
         }
 
         $hash = hash('xxh128', serialize([
+            CharacterComputeVersion::VERSION,
             $slice->getSpaceId(),
             $slice->getSpaceCode(),
             $slice->getRevision(),

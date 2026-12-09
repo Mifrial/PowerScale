@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Mifrial\Roleplay\Game\Service;
 
+use Mifrial\Core\Kernel\Exception\KernelException;
 use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
 use Mifrial\Core\SmartTable\Interface\Service\ISmartTableGateway;
-use Mifrial\Roleplay\Character\Service\CharacterPortFactory;
+use Mifrial\Roleplay\Character\Interface\Container\ICharacterContainer;
+use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheetEngines;
 use Mifrial\Roleplay\Character\Service\CharacterSheetFormulaContext;
 use Mifrial\Roleplay\Character\Service\Sheet\CharacterKeywordExperience;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDonorGrants;
@@ -471,7 +473,7 @@ final class GameStrikeHttpFactory
             $rules,
             $this->npcs($gateway),
             $sheets,
-            new GameNpcSheetRefresh((new CharacterPortFactory())->createSheetEngine($serviceLocator)),
+            new GameNpcSheetRefresh($this->sheetEngines($serviceLocator)),
         );
         $ports = new GameStrikePorts($serviceLocator);
         $shared = new GameStrikeShared(
@@ -720,6 +722,25 @@ final class GameStrikeHttpFactory
             $consequences,
             $rulesWiring->consequenceRules(),
         );
+    }
+
+    /**
+     * Сборка листа NPC из общего кэширующего порта.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return ICharacterSheetEngines Порт.
+     *
+     * @throws KernelException Если порта нет.
+     */
+    private function sheetEngines(IServiceLocator $serviceLocator): ICharacterSheetEngines
+    {
+        $sheetEngines = $serviceLocator->get(ICharacterContainer::class)->get(ICharacterSheetEngines::class);
+        if (!$sheetEngines instanceof ICharacterSheetEngines) {
+            throw new KernelException('PORT_TYPE', 'Game strike requires ICharacterSheetEngines');
+        }
+
+        return $sheetEngines;
     }
 
     /**
