@@ -72,14 +72,14 @@ SpellSpec {
 | { type: 'instant' }
 | { type: 'lingering'; limit?: { value; unit: 'turn' | 'minute' | 'hour' } }
 | { type: 'refreshable'; action_cost: DimensionalNumberValue | number; limit?: ... }
-| { type: 'sustained'; power: SpellValue; limit?: ... }
+| { type: 'sustained'; power: SpellValue; action_cost?: DimensionalNumberValue | number; limit?: ... }
 ```
 
 - UI: Мгновенное / Длительное / Обновляемое / Поддерживаемое. Код длительного — `lingering`.
 - Убрать `duration.difficulty`.
-- `action_cost` только у `refreshable`.
+- `action_cost` — у `refreshable` и `sustained`; у `sustained` это цена каждого продолжения поддержания, отсутствие поля или `0` — бесплатно. У `lingering` поля нет.
 - У `sustained` обязательна **своя** мощь поддержания (`power`), отдельно от `spell.power` сотворения. Правило «в первый ход равна мощи сотворения» — текст `spell-sustaining`, не runtime.
-- `createEmptySpellDuration` для lingering/sustained не заполняет difficulty/action_cost.
+- `createEmptySpellDuration` для lingering/sustained не заполняет difficulty; `sustained` может заполнять `action_cost: 0`.
 - 1 минута = 10 ходов — подпись, не автоконвертация.
 
 ### 3. Манифест: spell как действие + SpellSpec
@@ -146,8 +146,8 @@ Optional boolean, в `createEmpty` — `false`. Правило `arcane` — M4.
 
 Патч спеки — методы `AbilitySpecService` (`createEmptySpellSpec`, `createEmptySpellDuration`, `ensureHitResolution`), не логика в шаблоне.
 
-- SpellEditor: мощь/контроль; `hit_resolution` (none / attack / auto+rating); duration без сложности сотворения/обновления; ОД только у refreshable.
-- Новый spell: default `hit_resolution: { type: 'none' }`, power/control с разумным DN (например `{3|0}` / `{3|-1}` — уточнить при реализации по Арканисту, не блокирует DTO).
+- SpellEditor: мощь/контроль; `hit_resolution` (none / attack / auto+rating); duration без сложности сотворения/обновления; ОД у refreshable и sustained.
+- Новый spell: default `hit_resolution: { type: 'none' }`, power/control с разумным DN (например `{3|0}` / `{3|-1}` — уточнить при реализации по Арканисту, не блокирует DTO). Контроль не может быть меньше `{3|-1}`; отсутствие Контроля — свойство пути, а не карточки.
 - AbilityCard: мощь/контроль вместо сложности сотворения; duration знает `lingering`.
 - Overview + `AbilityTab`: не показывать «Сложность» из спеки.
 - Редактор apply_state — не M3 (в AbilityEditor его нет и для обычных action).
@@ -165,8 +165,8 @@ Optional boolean, в `createEmpty` — `false`. Правило `arcane` — M4.
 - Нет `SpellSpec.difficulty`.
 - Spell сохраняет `action_effects`; validation это позволяет.
 - Action не теряет `operations` после prune.
-- Четыре duration; OD на тик только у refreshable.
-- Power/control — DN или parameter, не полный Formula.
+- Четыре duration; OD на тик у refreshable и sustained, у lingering нет.
+- Power/control — DN или parameter, не полный Formula; контроль не меньше `{3|-1}`.
 - `hit_resolution` обязателен у spell.
 - `apply_state` типизирован и подписывается, Game не исполняет.
 - Редактор не редактирует сложность сотворения.

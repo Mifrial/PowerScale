@@ -418,7 +418,11 @@ repeat_weapon_uses     int (default 0)
 - `interruption`:
   - `normal` — `game.abortProcess` разрешён, применяются
     `completion_effects` процесса;
-  - `emergency` — только при непустых `effects` шага, применяются они;
+  - `emergency` с непустыми `effects` — `game.abortProcess` разрешён,
+    применяются эффекты шага;
+  - `emergency` без `effects` — `game.abortProcess` запрещён: шаг
+    покидается только переходом. Так устроен «Эльфийский транс», где с
+    `deep`/`full` нельзя выйти обычным завершением;
   - `game.abortProcess` отклоняется при открытом ударе или долге;
   - `game.abortAction` на неоплаченном действии или шаге — действие не
     исполняется; шаг процесса переходит в `cancelled`, эффектов нет;
