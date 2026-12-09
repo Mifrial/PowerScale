@@ -91,6 +91,12 @@
 вовсе. `RevisionSliceStore` из `Versioning/Space` к срезу правил отношения не
 имеет и здесь не срабатывает.
 
+**Поправка 2026-12-09:** локально `cache.path` задан вне репозитория, поэтому
+`Rules::getRevision` → `VersionedRepository::getRevision` берёт срез из
+`RevisionSliceStore` (JSON, TTL 30 суток). Замер CLI на `(13, 98)`: холодный
+вызов 317 ms, из кэша 131 ms. В запросе остаются `RuleClockMapper` и сборка
+`CharacterRuleSlice`.
+
 Остальное время запроса — сборка листов: 4 × 19–32 ms, то есть ~130 ms.
 
 Кэшировать здесь имеет смысл только готовый объектный граф: `serialize` собранного

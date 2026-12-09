@@ -90,9 +90,10 @@ $cache->deleteKeys(['character:5:sheet']);
   `IModuleContainer`, `IServiceLocator`, `IKernelContainer`).
 - Потребители: `Core/SmartTable`, `Versioning/Space` (`VersionedCatalog`,
   `RevisionSliceStore`).
-- Состояние конфига: в `config/local.php` `cache.driver = file`, но `path` не
-  задан → локально получается `UnusableCacheStore`; в `config/test.php` `path`
-  задан → файловый store.
+- Состояние конфига: в `config/local.php.dist` и `config/test.php` —
+  `cache.driver = file` с непустым `path`; локальный `config/local.php` может
+  задать свой `path` (в том числе вне репозитория). Пустой `path` →
+  `UnusableCacheStore`.
 
 ## Тесты
 
