@@ -1101,11 +1101,18 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
 
     const zoom = Math.max(0.001, this.viewport?.zoom ?? 1);
-    const radius = state.radius * zoom * (1 - Math.pow(1 - progress, 2.2));
+    const radius = state.radius * zoom * (1 - Math.pow(1 - progress, 1.8));
     const width = Math.max(SCENE_FX_WAVE.minWidthPx, radius * SCENE_FX_WAVE.widthShare);
-    const strength = SCENE_FX_WAVE.strengthPx * (1 - progress);
+    const peak = Math.min(
+      SCENE_FX_WAVE.strengthMaxPx,
+      Math.max(SCENE_FX_WAVE.strengthMinPx, radius * SCENE_FX_WAVE.strengthShare),
+    );
+    // Мягкий вход и плавное затухание: к концу волна гаснет в ноль, а не
+    // обрывается снятием фильтра.
+    const attack = Math.min(1, progress / 0.12);
+    const fade = attack * attack * (3 - 2 * attack) * Math.pow(1 - progress, 1.5);
     const screen = world.toGlobal({ x: state.x, y: state.y });
-    filter.update(screen.x, screen.y, radius, width, strength, state.elapsed);
+    filter.update(screen.x, screen.y, radius, width, peak * fade, state.elapsed, fade);
   }
 
   /** Снимает волну со сцены; сам фильтр остаётся для следующего взрыва. */
