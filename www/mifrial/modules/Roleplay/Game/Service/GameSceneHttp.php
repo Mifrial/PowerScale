@@ -60,6 +60,7 @@ final class GameSceneHttp
      * @param IGameBattles $battles Бои.
      * @param GameScenePolicy $policy Политика сцены.
      * @param GameSceneMasterMove $masterMove Перенос ведущего.
+     * @param GameSceneAppearances $appearances Внешность фигур.
      *
      * @return void
      */
@@ -78,6 +79,7 @@ final class GameSceneHttp
         private readonly IGameBattles $battles,
         private readonly GameScenePolicy $policy,
         private readonly GameSceneMasterMove $masterMove,
+        private readonly GameSceneAppearances $appearances,
     ) {
     }
 
@@ -351,7 +353,7 @@ final class GameSceneHttp
         );
 
         return [
-            'piece' => $this->views->assemblePiece($piece, true),
+            'piece' => $this->views->assemblePiece($piece, true, $this->appearances->forPiece($piece)),
             'stateVersion' => $this->scenes->getById($piece->getSceneId())->getStateVersion(),
         ];
     }
@@ -445,7 +447,7 @@ final class GameSceneHttp
      */
     private function assembleOwned(GamePieceRecord $piece): array
     {
-        return $this->views->assemblePiece($piece, true);
+        return $this->views->assemblePiece($piece, true, $this->appearances->forPiece($piece));
     }
 
     /**

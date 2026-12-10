@@ -1,3 +1,4 @@
+import type { CharacterAppearance } from '@/modules/Roleplay/Character/Dto/CharacterAppearance';
 import type { GamePieceKind } from '@/modules/Roleplay/Game/Enum/GamePieceKind';
 
 /** Кто управляет объектом сцены. */
@@ -22,6 +23,8 @@ export interface GamePiece {
   radius: number;
   height: number | null;
   tint: number | null;
+  /** Внешность листа: манекен с цветом или набор кадров; null — рисуется по `tint`. */
+  appearance?: CharacterAppearance | null;
   isPlaced: boolean;
   isHidden: boolean;
   controlMode: GamePieceControlMode | null;

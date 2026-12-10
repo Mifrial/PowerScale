@@ -40,6 +40,20 @@ interface ICharacters
     public function get(int $id): CharacterRecord;
 
     /**
+     * Возвращает несколько строк по id одной выборкой.
+     *
+     * Нужен проекциям сцены: внешность фигур берётся из живых листов, а не
+     * отдельным запросом на каждую фигуру.
+     *
+     * @param array<int, int> $ids Идентификаторы.
+     *
+     * @return array<int, CharacterRecord> Id → персонаж; ненайденные пропущены.
+     *
+     * @throws CharacterInvalidException Если выборка или строки битые.
+     */
+    public function getMany(array $ids): array;
+
+    /**
      * Пишет choices и sheet при совпадении expectedVersion.
      *
      * @param int $id Идентификатор.

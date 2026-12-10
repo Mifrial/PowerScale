@@ -7,6 +7,7 @@ import type { CharacterUpdateRequest } from '@/modules/Roleplay/Character/Dto/Ch
 import type { CharacterValidateRequest } from '@/modules/Roleplay/Character/Dto/CharacterValidateRequest';
 import type { CharacterValidationResult } from '@/modules/Roleplay/Character/Dto/CharacterValidationResult';
 import type { SheetVisibility } from '@/modules/Roleplay/Character/Dto/SheetVisibility';
+import type { CharacterAppearance } from '@/modules/Roleplay/Character/Dto/CharacterAppearance';
 import type { CharacterCustomRuleCreateRequest } from '@/modules/Roleplay/Character/Dto/CharacterCustomRuleCreateRequest';
 import type { CharacterCustomRuleUpdateRequest } from '@/modules/Roleplay/Character/Dto/CharacterCustomRuleUpdateRequest';
 import type { CharacterMigrateRequest } from '@/modules/Roleplay/Character/Dto/CharacterMigrateRequest';
@@ -85,6 +86,17 @@ export class CharacterApi implements ICharacterApi {
     const res = await this.engine.runAction<Character>('character.updateVisibility', { id, visibility }, signal);
 
     return this.requireData(res, 'Character visibility update failed');
+  }
+
+  async setAppearance(id: number, appearance: CharacterAppearance, signal?: AbortSignal): Promise<CharacterAppearance> {
+    const res = await this.engine.runAction<{ appearance: CharacterAppearance }>(
+      'character.setAppearance',
+      { id, appearance },
+      signal,
+    );
+    const payload = this.requireData(res, 'Character appearance update failed');
+
+    return payload.appearance;
   }
 
   async addCustomRule(

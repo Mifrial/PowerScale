@@ -97,6 +97,8 @@ export class CharacterPatchService {
         return { ...version, ageYears: operation.value };
       case 'height':
         return { ...version, height: operation.value };
+      case 'appearance':
+        return { ...version, appearance: operation.value };
       case 'ethnicityCode':
         return { ...version, ethnicityCode: operation.value };
       case 'ethnicityText':
@@ -155,6 +157,9 @@ export class CharacterPatchService {
     }
     if (JSON.stringify(before.height ?? null) !== JSON.stringify(after.height ?? null)) {
       operations.push({ kind: 'setField', field: 'height', value: after.height ?? null });
+    }
+    if (JSON.stringify(before.appearance ?? null) !== JSON.stringify(after.appearance ?? null)) {
+      operations.push({ kind: 'setField', field: 'appearance', value: after.appearance ?? null });
     }
     if (before.ethnicityCode !== after.ethnicityCode) {
       operations.push({ kind: 'setField', field: 'ethnicityCode', value: after.ethnicityCode ?? null });

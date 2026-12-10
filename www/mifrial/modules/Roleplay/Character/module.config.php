@@ -10,6 +10,7 @@ use Mifrial\Roleplay\Character\Action\ApplyCharacterActualPatchAction;
 use Mifrial\Roleplay\Character\Action\CreateCharacterAction;
 use Mifrial\Roleplay\Character\Action\GetCharacterAction;
 use Mifrial\Roleplay\Character\Action\GetCharacterListAction;
+use Mifrial\Roleplay\Character\Action\SetCharacterAppearanceAction;
 use Mifrial\Roleplay\Character\Action\UpdateCharacterAction;
 use Mifrial\Roleplay\Character\Action\UpdateCharacterVisibilityAction;
 use Mifrial\Roleplay\Character\Action\ValidateCharacterAction;
@@ -101,6 +102,11 @@ return [
         ): UpdateCharacterVisibilityAction {
             return new UpdateCharacterVisibilityAction((new CharacterPortFactory())->createRead($serviceLocator));
         },
+        SetCharacterAppearanceAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SetCharacterAppearanceAction {
+            return new SetCharacterAppearanceAction((new CharacterPortFactory())->createRead($serviceLocator));
+        },
     ],
     'routes' => [
         'character.create' => [
@@ -125,6 +131,10 @@ return [
         ],
         'character.updateVisibility' => [
             'handler' => UpdateCharacterVisibilityAction::class,
+            'csrf' => true,
+        ],
+        'character.setAppearance' => [
+            'handler' => SetCharacterAppearanceAction::class,
             'csrf' => true,
         ],
         'character.applyActualPatch' => [

@@ -1116,6 +1116,7 @@ export class CharacterBuildService {
         money: version.money,
         ageYears: version.ageYears ?? null,
         height: version.height ?? null,
+        appearance: version.appearance ?? null,
         olTotal: version.points.olTotal,
         ethnicityCode: version.ethnicityCode ?? null,
         ethnicityText: version.ethnicityText ?? null,

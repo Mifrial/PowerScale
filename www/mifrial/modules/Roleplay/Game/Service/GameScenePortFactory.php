@@ -349,6 +349,26 @@ final class GameScenePortFactory
             $this->pieceRepository($gateway),
             $this->createViewAssembler($serviceLocator),
             new GameCharacterRepository($gateway),
+            $this->createAppearances($serviceLocator),
+        );
+    }
+
+    /**
+     * Внешность фигур из живых листов.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameSceneAppearances Сервис.
+     */
+    private function createAppearances(IServiceLocator $serviceLocator): GameSceneAppearances
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+
+        return new GameSceneAppearances(
+            $this->sceneRepository($gateway),
+            new GameCharacterRepository($gateway),
+            new GameNpcRepository($gateway),
+            $this->port($serviceLocator, ICharacterContainer::class, ICharacters::class),
         );
     }
 
@@ -396,6 +416,7 @@ final class GameScenePortFactory
             $this->battles($serviceLocator),
             $this->createPolicy($serviceLocator),
             $this->createMasterMove($serviceLocator),
+            $this->createAppearances($serviceLocator),
         );
     }
 

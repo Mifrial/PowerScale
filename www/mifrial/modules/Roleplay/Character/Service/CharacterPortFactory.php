@@ -182,6 +182,7 @@ final class CharacterPortFactory
                 $this->ruleSlices($serviceLocator),
                 $this->sheets($serviceLocator),
             ),
+            new CharacterAppearanceWriter(new CharacterRepository($this->smartTableGateway($serviceLocator))),
         );
     }
 

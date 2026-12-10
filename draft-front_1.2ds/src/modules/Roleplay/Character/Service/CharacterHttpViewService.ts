@@ -18,6 +18,7 @@ import type { CharacterSenseValue } from '@/modules/Roleplay/Character/Dto/Chara
 import type { CharacterStateValue } from '@/modules/Roleplay/Character/Dto/CharacterStateValue';
 import type { SenseStatus } from '@/modules/Roleplay/Rule/Enum/SenseStatus';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
+import type { CharacterAppearanceService } from '@/modules/Roleplay/Character/Service/CharacterAppearanceService';
 import type { CharacterBuildService } from '@/modules/Roleplay/Character/Service/CharacterBuildService';
 import type { CharacterEditorService } from '@/modules/Roleplay/Character/Service/CharacterEditorService';
 import { CharacterApiError } from '@/modules/Roleplay/Character/Service/CharacterApiError';
@@ -29,6 +30,7 @@ export class CharacterHttpViewService {
   constructor(
     private readonly builds: CharacterBuildService,
     private readonly editor: CharacterEditorService,
+    private readonly appearances: CharacterAppearanceService,
   ) {}
 
   detailOf(payload: unknown): CharacterDetail {
@@ -125,6 +127,7 @@ export class CharacterHttpViewService {
       money: this.intOf(input.sheet.money),
       ageYears: typeof input.choices.ageYears === 'number' ? input.choices.ageYears : null,
       height: this.nullableDimOf(input.sheet.height) ?? this.nullableDimOf(input.choices.height),
+      appearance: this.appearances.parse(input.choices.appearance ?? input.sheet.appearance),
       inventory: this.inventoryOf(input.choices.inventory),
       states: this.statesFromSheet(input.sheet.states),
       stateFields: this.stateFieldsOf(input.sheet.stateFields),

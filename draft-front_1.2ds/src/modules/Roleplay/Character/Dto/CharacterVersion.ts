@@ -12,6 +12,7 @@ import type { SpellSourcePowerValue } from '@/modules/Roleplay/Character/Dto/Spe
 import type { ItemStorageValue } from '@/modules/Roleplay/Character/Dto/ItemStorageValue';
 import type { RuntimeDefenseValue } from '@/modules/Roleplay/Character/Dto/RuntimeDefenseValue';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
+import type { CharacterAppearance } from '@/modules/Roleplay/Character/Dto/CharacterAppearance';
 
 export interface CharacterVersion {
   name: string;
@@ -29,6 +30,11 @@ export interface CharacterVersion {
   ageYears: number | null;
   /** Рост персонажа в ипари; null — среднее расы (старые версии). */
   height?: DimensionalNumberValue | null;
+  /**
+   * Как персонаж выглядит на карте: манекен с цветом или набор кадров.
+   * Нет поля или null — старый лист, внешность считается по id.
+   */
+  appearance?: CharacterAppearance | null;
   inventory: InventoryItem[];
   states: CharacterStateValue[];
   /** Эффективная проекция состояний: считается PHP и сервером, в mock — локально. */

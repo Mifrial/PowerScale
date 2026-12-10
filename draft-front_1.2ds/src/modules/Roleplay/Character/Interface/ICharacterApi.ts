@@ -5,6 +5,7 @@ import type { CharacterUpdateRequest } from '@/modules/Roleplay/Character/Dto/Ch
 import type { CharacterValidateRequest } from '@/modules/Roleplay/Character/Dto/CharacterValidateRequest';
 import type { CharacterValidationResult } from '@/modules/Roleplay/Character/Dto/CharacterValidationResult';
 import type { SheetVisibility } from '@/modules/Roleplay/Character/Dto/SheetVisibility';
+import type { CharacterAppearance } from '@/modules/Roleplay/Character/Dto/CharacterAppearance';
 import type { CharacterCustomRuleCreateRequest } from '@/modules/Roleplay/Character/Dto/CharacterCustomRuleCreateRequest';
 import type { CharacterCustomRuleUpdateRequest } from '@/modules/Roleplay/Character/Dto/CharacterCustomRuleUpdateRequest';
 import type { CharacterMigrateRequest } from '@/modules/Roleplay/Character/Dto/CharacterMigrateRequest';
@@ -17,6 +18,8 @@ export interface ICharacterApi {
   updateCharacter(id: number, data: CharacterUpdateRequest, signal?: AbortSignal): Promise<CharacterDetail>;
   validateCharacter(data: CharacterValidateRequest, signal?: AbortSignal): Promise<CharacterValidationResult>;
   updateVisibility(id: number, visibility: SheetVisibility, signal?: AbortSignal): Promise<Character>;
+  /** Косметическая внешность без новой версии листа. */
+  setAppearance(id: number, appearance: CharacterAppearance, signal?: AbortSignal): Promise<CharacterAppearance>;
   addCustomRule(id: number, data: CharacterCustomRuleCreateRequest, signal?: AbortSignal): Promise<CharacterDetail>;
   updateCustomRule(
     id: number,

@@ -8,6 +8,7 @@ import type { InventoryItem } from '@/modules/Roleplay/Character/Dto/InventoryIt
 import type { ItemStorageValue } from '@/modules/Roleplay/Character/Dto/ItemStorageValue';
 import type { ResourceValue } from '@/modules/Roleplay/Character/Dto/ResourceValue';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
+import type { CharacterAppearance } from '@/modules/Roleplay/Character/Dto/CharacterAppearance';
 
 type CharacterScalarPatchOperation =
   | { kind: 'setField'; field: 'name'; value: string }
@@ -16,6 +17,7 @@ type CharacterScalarPatchOperation =
   | { kind: 'setField'; field: 'money'; value: number }
   | { kind: 'setField'; field: 'ageYears'; value: number | null }
   | { kind: 'setField'; field: 'height'; value: DimensionalNumberValue | null }
+  | { kind: 'setField'; field: 'appearance'; value: CharacterAppearance | null }
   | {
       kind: 'setField';
       field: 'ethnicityCode' | 'ethnicityText' | 'nativeLanguageCode' | 'nativeLanguageText';

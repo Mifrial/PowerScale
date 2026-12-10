@@ -74,6 +74,20 @@ final class Characters implements ICharacters
     }
 
     /**
+     * Возвращает несколько строк по id одной выборкой.
+     *
+     * @param array<int, int> $ids Идентификаторы.
+     *
+     * @return array<int, CharacterRecord> Id → персонаж.
+     *
+     * @throws CharacterInvalidException Если выборка или строки битые.
+     */
+    public function getMany(array $ids): array
+    {
+        return $this->characterRepository->getMany($ids);
+    }
+
+    /**
      * Пишет choices и sheet при совпадении expectedVersion.
      *
      * @param int $id Идентификатор.

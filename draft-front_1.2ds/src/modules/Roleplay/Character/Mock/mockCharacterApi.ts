@@ -10,6 +10,7 @@ import { characterDiffService } from '@/modules/Roleplay/Character/Service/Insta
 import { characterChangePort } from '@/modules/Roleplay/Character/Service/Instance/characterChangePort';
 import { getCurrentUserId } from '@/modules/Core/Auth/Mock/mockAuth';
 import { cloneData } from '@/modules/Core/UI/Utils/cloneData';
+import { createRandomId } from '@/modules/Core/Engine/Utils/createRandomId';
 
 const completedCharacterCommands = new Map<string, { fingerprint: string; detail: CharacterDetail }>();
 const completedCustomRuleCommands = new Map<string, { fingerprint: string; detail: CharacterDetail }>();
@@ -31,6 +32,12 @@ export const mockCharacterApi: ICharacterApi = {
   updateCustomRule: (id, entryId, data, signal) => updateCustomRule(id, entryId, data, signal),
   migrateCharacter: mock.migrateCharacter,
   applyMigration: (characterId, request, signal) => applyMigration(characterId, request, signal),
+  setAppearance: (id, appearance) =>
+    updateCharacter(id, {
+      commandId: createRandomId(),
+      expectedActualVersion: mock.getCharacterActualVersion(id),
+      operations: [{ kind: 'setField', field: 'appearance', value: appearance }],
+    }).then((detail) => detail.version.appearance ?? appearance),
 };
 
 async function updateCharacter(id: number, patch: CharacterPatch): Promise<CharacterDetail> {

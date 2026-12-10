@@ -8,6 +8,7 @@ use Mifrial\Roleplay\Character\Dto\Action\CreateCharacterInput;
 use Mifrial\Roleplay\Character\Dto\Action\UpdateCharacterInput;
 use Mifrial\Roleplay\Character\Dto\Action\ValidateCharacterInput;
 use Mifrial\Roleplay\Character\Dto\CharacterAbilityChoice;
+use Mifrial\Roleplay\Character\Dto\CharacterAppearance;
 use Mifrial\Roleplay\Character\Dto\CharacterCharacteristicPurchase;
 use Mifrial\Roleplay\Character\Dto\CharacterChoices;
 use Mifrial\Roleplay\Character\Dto\CharacterCustomRule;
@@ -34,6 +35,7 @@ final class CharacterChoiceAssembler
             'fullDescription' => $input->fullDescription,
             'ageYears' => $input->ageYears,
             'height' => $input->height,
+            'appearance' => CharacterAppearance::fromInput($input->appearance)?->toArray(),
             'limits' => $input->limits,
             'raceCode' => $input->raceCode,
             'characteristicPurchases' => $input->characteristicPurchases,

@@ -7,6 +7,7 @@ import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import EditorCharacteristicBar from '@/modules/Roleplay/Character/Component/Editor/EditorCharacteristicBar.vue';
 import EditorStageRail from '@/modules/Roleplay/Character/Component/Editor/EditorStageRail.vue';
 import { moneyBreakdownLabel } from '@/modules/Roleplay/Character/Utils/moneyBreakdown';
+import { CHARACTER_APPEARANCE_PACKS } from '@/modules/Roleplay/Character/Constant/Character/CHARACTER_APPEARANCE_PACKS';
 
 const props = defineProps<{
   model: CharacterEditorModel | null;
@@ -38,6 +39,16 @@ const purchaseOs = computed(() => {
     }, 0);
 
   return purchased + innate;
+});
+
+/** Подпись шага «Отображение»: название набора или манекен. */
+const appearanceSubtitle = computed(() => {
+  const appearance = props.build.appearance;
+  if (appearance?.variant === 'pack' && appearance.packCode !== null) {
+    return CHARACTER_APPEARANCE_PACKS.find((pack) => pack.code === appearance.packCode)?.title ?? 'набор';
+  }
+
+  return 'манекен';
 });
 
 const stages = computed(() => {
@@ -88,6 +99,11 @@ const stages = computed(() => {
       key: 'description',
       title: 'Описание',
       subtitle: props.build.name || 'Имя, внешность, история',
+    },
+    {
+      key: 'appearance',
+      title: 'Отображение',
+      subtitle: appearanceSubtitle.value,
     },
   ];
 

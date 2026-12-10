@@ -29,6 +29,7 @@ final class GameScenePieceReader
      * @param GamePieceRepository $pieces Фигуры.
      * @param GameSceneViewAssembler $views JSON-представление.
      * @param GameCharacterRepository $characters Строки персонажей игры.
+     * @param GameSceneAppearances $appearances Внешность фигур.
      *
      * @return void
      */
@@ -38,6 +39,7 @@ final class GameScenePieceReader
         private readonly GamePieceRepository $pieces,
         private readonly GameSceneViewAssembler $views,
         private readonly GameCharacterRepository $characters,
+        private readonly GameSceneAppearances $appearances,
     ) {
     }
 
@@ -62,6 +64,7 @@ final class GameScenePieceReader
             : $this->pieces->findBySceneAndIds($sceneId, $ids);
 
         $views = [];
+        $appearances = $this->appearances->map($scene->getGameId(), $records);
         foreach ($records as $piece) {
             if (!$this->pieceAccess->canSee($actor, $scene, $piece, $owned)) {
                 continue;
@@ -70,6 +73,7 @@ final class GameScenePieceReader
             $views[] = $this->views->assemblePiece(
                 $piece,
                 $this->pieceAccess->canControl($actor, $scene, $piece, $owned),
+                $appearances[$piece->getId()] ?? null,
             );
         }
 

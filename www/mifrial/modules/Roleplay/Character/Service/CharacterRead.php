@@ -7,6 +7,7 @@ namespace Mifrial\Roleplay\Character\Service;
 use Mifrial\Core\Kernel\Exception\ActionException;
 use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Roleplay\Character\Dto\Action\GetCharacterInput;
+use Mifrial\Roleplay\Character\Dto\Action\SetCharacterAppearanceInput;
 use Mifrial\Roleplay\Character\Dto\Action\UpdateCharacterVisibilityInput;
 use Mifrial\Roleplay\Character\Exception\CharacterInvalidException;
 use Mifrial\Roleplay\Character\Exception\CharacterNotFoundException;
@@ -23,6 +24,7 @@ final class CharacterRead
      * @param IUserAccess $userAccess Актор запроса.
      * @param CharacterSheetAccess $sheetAccess Право на лист.
      * @param CharacterViewAssembler $viewAssembler JSON.
+     * @param CharacterAppearanceWriter $appearanceWriter Косметический выбор.
      *
      * @return void
      */
@@ -30,6 +32,7 @@ final class CharacterRead
         private readonly IUserAccess $userAccess,
         private readonly CharacterSheetAccess $sheetAccess,
         private readonly CharacterViewAssembler $viewAssembler,
+        private readonly CharacterAppearanceWriter $appearanceWriter,
     ) {
     }
 
@@ -68,6 +71,25 @@ final class CharacterRead
         $actor = $this->userAccess->requireActor();
 
         return $this->viewAssembler->detail($this->sheetAccess->open($actor, $input->id));
+    }
+
+    /**
+     * Меняет внешность владельца.
+     *
+     * @param SetCharacterAppearanceInput $input Выбор внешности.
+     *
+     * @return array<string, mixed> Сохранённая внешность.
+     *
+     * @throws ActionException AUTH_REQUIRED.
+     * @throws CharacterNotFoundException Если чужой лист.
+     * @throws CharacterInvalidException Если строка листа битая.
+     */
+    public function setAppearance(SetCharacterAppearanceInput $input): array
+    {
+        $actor = $this->userAccess->requireActor();
+        $appearance = $this->appearanceWriter->write($actor, $input->id, $input->appearance);
+
+        return ['appearance' => $appearance->toArray()];
     }
 
     /**

@@ -7,6 +7,7 @@ namespace Mifrial\Roleplay\Character\Repository;
 use Closure;
 use Mifrial\Core\Kernel\Value\DateTime;
 use Mifrial\Core\SmartTable\Dto\ConditionalCas;
+use Mifrial\Core\SmartTable\Dto\ListQuery;
 use Mifrial\Core\SmartTable\Exception\Field\FieldInvalidException;
 use Mifrial\Core\SmartTable\Exception\Field\FieldRequiredException;
 use Mifrial\Core\SmartTable\Exception\Map\MapInvalidException;
@@ -249,6 +250,86 @@ final class CharacterRepository
                 ];
             },
         );
+    }
+
+    /**
+     * Пишет выборы без сверки версии: косметика не должна ломаться о CAS.
+     *
+     * Счётчик actual_version не меняется: внешность не влияет на лист, и
+     * модерация не должна переспрашивать лист из-за цвета.
+     *
+     * @param int $characterId Идентификатор.
+     * @param array<string, mixed> $choices Документ choices.
+     * @param DateTime $updatedAt Момент записи.
+     *
+     * @return CharacterRecord После записи.
+     *
+     * @throws CharacterNotFoundException Если строки нет.
+     * @throws CharacterInvalidException Если поле.
+     */
+    public function replaceChoices(int $characterId, array $choices, DateTime $updatedAt): CharacterRecord
+    {
+        try {
+            $this->characterRecords->update($characterId, [
+                'choices' => $choices,
+                'updated_at' => $updatedAt,
+            ]);
+        } catch (RowNotFoundException $exception) {
+            throw new CharacterNotFoundException('Character was not found', $exception);
+        } catch (
+            FieldRequiredException
+            | FieldInvalidException
+            | MapInvalidException
+            | UniqueConstraintException
+            | RowWriteFailedException $exception
+        ) {
+            throw new CharacterInvalidException('Character field is invalid', $exception);
+        }
+
+        return $this->getById($characterId);
+    }
+
+    /**
+     * Несколько строк по id — пачкой, без цикла запросов.
+     *
+     * @param array<int, int> $characterIds Идентификаторы.
+     *
+     * @return array<int, CharacterRecord> Id → персонаж.
+     *
+     * @throws CharacterInvalidException Если выборка или строки битые.
+     */
+    public function getMany(array $characterIds): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            $characterIds,
+            static fn (int $id): bool => $id > 0,
+        )));
+        if ($ids === []) {
+            return [];
+        }
+
+        try {
+            $rows = $this->characterRecords->getList(ListQuery::fromOptions([
+                'filter' => ['=id' => $ids],
+                'sort' => ['id' => 'asc'],
+                'limit' => 10000,
+                'offset' => 0,
+                'countTotal' => false,
+            ]));
+        } catch (
+            FieldInvalidException
+            | MapInvalidException $exception
+        ) {
+            throw new CharacterInvalidException('Character query is invalid', $exception);
+        }
+
+        $records = [];
+        foreach ($rows->rows() as $row) {
+            $record = CharacterRecord::fromNormalized($row);
+            $records[$record->getId()] = $record;
+        }
+
+        return $records;
     }
 
     /**

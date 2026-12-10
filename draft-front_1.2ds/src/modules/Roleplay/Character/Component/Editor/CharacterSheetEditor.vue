@@ -9,6 +9,7 @@ import { getMechanicApi } from '@/modules/Roleplay/Mechanic/init';
 import { useKeywords } from '@/modules/Roleplay/Keyword/init';
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
 import type { CharacterBuild } from '@/modules/Roleplay/Character/Dto/Editor/CharacterBuild';
+import type { CharacterAppearance } from '@/modules/Roleplay/Character/Dto/CharacterAppearance';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { Mechanic } from '@/modules/Roleplay/Mechanic/Dto/Mechanic';
 import EditorStageNav from '@/modules/Roleplay/Character/Component/Editor/EditorStageNav.vue';
@@ -20,6 +21,7 @@ import PersonalityTab from '@/modules/Roleplay/Character/Component/Editor/Person
 import AgeTab from '@/modules/Roleplay/Character/Component/Editor/AgeTab.vue';
 import DevelopmentTab from '@/modules/Roleplay/Character/Component/Editor/DevelopmentTab.vue';
 import EditorDescriptionTab from '@/modules/Roleplay/Character/Component/Editor/EditorDescriptionTab.vue';
+import AppearanceTab from '@/modules/Roleplay/Character/Component/Editor/AppearanceTab.vue';
 import InventoryTab from '@/modules/Roleplay/Character/Component/Editor/InventoryTab.vue';
 import { useRuleDetailSlider } from '@/modules/Roleplay/Character/Composables/useRuleDetailSlider';
 import { characterVersionIntegrityService } from '@/modules/Roleplay/Character/init';
@@ -44,6 +46,8 @@ const props = withDefaults(
     fillHeight?: boolean;
     save?: (version: CharacterVersion) => Promise<void> | void;
     saveChoices?: (build: CharacterBuild, preview: CharacterVersion) => Promise<void> | void;
+    /** Запись внешности без сохранения листа; нет — выбор остаётся в черновике. */
+    saveAppearance?: (appearance: CharacterAppearance) => Promise<void> | void;
   }>(),
   { requireRace: true, actionsTarget: '#editor-actions', fillHeight: false },
 );
@@ -412,6 +416,12 @@ onMounted(() => {
               :draft-key="draftKey"
               :model="model"
               :rules="rules"
+            />
+            <AppearanceTab
+              v-else-if="activeTab === 'appearance'"
+              :build="draft.build"
+              :draft-key="draftKey"
+              :save-appearance="saveAppearance"
             />
           </div>
         </template>

@@ -12,6 +12,7 @@ import { createRandomId } from '@/modules/Core/Engine/Utils/createRandomId';
 import { cloneData } from '@/modules/Core/UI/Utils/cloneData';
 import { characterAccessService } from '@/modules/Roleplay/Character/Service/Instance/characterAccessService';
 import type { CharacterVersion } from '@/modules/Roleplay/Character/Dto/CharacterVersion';
+import type { CharacterAppearance } from '@/modules/Roleplay/Character/Dto/CharacterAppearance';
 import type { CharacterBuild } from '@/modules/Roleplay/Character/Dto/Editor/CharacterBuild';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { CharacterSaveAttempt } from '@/modules/Roleplay/Character/Dto/Editor/CharacterSaveAttempt';
@@ -183,6 +184,14 @@ async function executeSave(attempt: CharacterSaveAttempt): Promise<void> {
 }
 
 /** Сохранение choices через typed Character contract; preview используется только для построения patch. */
+/** Внешность пишется отдельным действием: без версии листа и без модерации. */
+async function handleSaveAppearance(appearance: CharacterAppearance): Promise<void> {
+  if (isNew.value || characterId.value === null) {
+    return;
+  }
+  await getCharacterApi().setAppearance(characterId.value, appearance);
+}
+
 async function handleSaveChoices(build: CharacterBuild, preview: CharacterVersion): Promise<void> {
   const current = draft.value;
   if (!current || saving.value) return;
@@ -296,6 +305,7 @@ watch(() => [route.name, route.params.id, gameId.value], load, { immediate: true
       :require-race="true"
       fill-height
       :save-choices="handleSaveChoices"
+      :save-appearance="handleSaveAppearance"
       @cancel="handleIntegrityCancel"
     />
     <v-alert v-if="saveError" type="error" variant="tonal" class="ma-4">

@@ -4,6 +4,7 @@ import type { CharacterStateValue } from '@/modules/Roleplay/Character/Dto/Chara
 import type { InventoryItem } from '@/modules/Roleplay/Character/Dto/InventoryItem';
 import type { ResourceValue } from '@/modules/Roleplay/Character/Dto/ResourceValue';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
+import type { CharacterAppearance } from '@/modules/Roleplay/Character/Dto/CharacterAppearance';
 
 /**
  * Рабочие «выборы» редактора персонажа — источник истины, из них выводится CharacterVersion
@@ -28,6 +29,8 @@ export interface CharacterBuild {
   ageYears: number | null;
   /** Выбранный рост в ипари; null — среднее расы. */
   height?: DimensionalNumberValue | null;
+  /** Внешность на карте; null — считать по id листа (старые черновики). */
+  appearance?: CharacterAppearance | null;
   olTotal: number;
   ethnicityCode?: string | null;
   ethnicityText?: string | null;

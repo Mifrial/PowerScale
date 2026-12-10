@@ -89,10 +89,11 @@ final class GameSceneViewAssembler
      *
      * @param GamePieceRecord $piece Фигура.
      * @param bool $canMove Может ли актор её двигать.
+     * @param array<string, mixed>|null $appearance Внешность листа или null.
      *
      * @return array<string, mixed> JSON.
      */
-    public function assemblePiece(GamePieceRecord $piece, bool $canMove): array
+    public function assemblePiece(GamePieceRecord $piece, bool $canMove, ?array $appearance = null): array
     {
         return [
             'id' => $piece->getId(),
@@ -109,6 +110,7 @@ final class GameSceneViewAssembler
             'radius' => $piece->getRadius(),
             'height' => $piece->getHeight(),
             'tint' => $piece->getTint(),
+            'appearance' => $appearance,
             'isPlaced' => $piece->isPlaced(),
             'isHidden' => $piece->isHidden(),
             'controlMode' => $piece->getControlMode(),

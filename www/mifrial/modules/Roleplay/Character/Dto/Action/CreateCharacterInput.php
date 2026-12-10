@@ -32,6 +32,7 @@ final class CreateCharacterInput implements IActionInput
      * @param bool|null $active Флаг или null.
      * @param array|null $expectedSheet Сверка или null.
      * @param array{base: int, size: int}|null $height Рост или null.
+     * @param array{variant: string, color?: int|null, packCode?: string|null}|null $appearance Внешность или null.
      *
      * @return void
      */
@@ -51,6 +52,7 @@ final class CreateCharacterInput implements IActionInput
         public readonly ?bool $active = null,
         public readonly ?array $expectedSheet = null,
         public readonly ?array $height = null,
+        public readonly ?array $appearance = null,
     ) {
     }
 }
