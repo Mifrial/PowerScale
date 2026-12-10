@@ -75,15 +75,16 @@ final class GameSpellSceneBurst
         }
 
         $radius = $this->radius($prepared);
+        $caster = ['type' => $prepared->casterKind, 'id' => $prepared->casterId];
 
         return [
             'targets' => $this->targets(
                 $context,
-                ['type' => $prepared->casterKind, 'id' => $prepared->casterId],
+                $caster,
                 $radius,
                 $battle->getTurnOrder(),
             ),
-            'radius' => $this->units->fromIpari($radius, $scene->getResolution()),
+            'radius' => $this->visualRadius($context, $caster, $scene->getResolution(), $radius),
         ];
     }
 
@@ -103,10 +104,62 @@ final class GameSpellSceneBurst
     {
         $context = $this->conditions->prepare($game->getId(), $battle->getId());
         $scene = $context->getScene();
+        if ($scene === null) {
+            return null;
+        }
 
-        return $scene === null
-            ? null
-            : $this->units->fromIpari($this->radius($prepared), $scene->getResolution());
+        return $this->visualRadius(
+            $context,
+            ['type' => $prepared->casterKind, 'id' => $prepared->casterId],
+            $scene->getResolution(),
+            $this->radius($prepared),
+        );
+    }
+
+    /**
+     * Радиус волны в единицах сцены.
+     *
+     * Дистанция в правилах — целые ипари: цель с краевой дистанцией 3.9
+     * считается целью на 3 и попадает под взрыв. Поэтому волна рисуется на
+     * один ипари дальше мощи, иначе она обрывается, не дойдя до целей на
+     * дробной части. Плюс радиус фигуры кастера: расстояние считается от
+     * края токена, а волна расходится из его центра.
+     *
+     * @param GameStrikeSceneContext $context Контекст сцены.
+     * @param array{type: string, id: int} $caster Кастер.
+     * @param int $resolution Разрешение сцены.
+     * @param DimensionalNumber $radius Радиус в ипари.
+     *
+     * @return int Радиус в единицах сцены.
+     */
+    private function visualRadius(
+        GameStrikeSceneContext $context,
+        array $caster,
+        int $resolution,
+        DimensionalNumber $radius,
+    ): int {
+        return $this->units->fromIpari($radius, $resolution)
+            + $this->casterRadius($context, $caster)
+            + $this->units->fromIpari(new DimensionalNumber(1, 0), $resolution);
+    }
+
+    /**
+     * Радиус фигуры кастера в единицах сцены.
+     *
+     * @param GameStrikeSceneContext $context Контекст сцены.
+     * @param array{type: string, id: int} $caster Кастер.
+     *
+     * @return int Радиус или 0, если фигуры на сцене нет.
+     */
+    private function casterRadius(GameStrikeSceneContext $context, array $caster): int
+    {
+        foreach ($context->getPieces() as $piece) {
+            if ($piece->getActorKind() === $caster['type'] && $piece->getActorId() === $caster['id']) {
+                return max(0, $piece->getRadius());
+            }
+        }
+
+        return 0;
     }
 
     /**
