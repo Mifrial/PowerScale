@@ -1819,7 +1819,8 @@
                 "Mifrial\\Roleplay\\Character\\Action\\ValidateCharacterAction",
                 "Mifrial\\Roleplay\\Character\\Action\\GetCharacterListAction",
                 "Mifrial\\Roleplay\\Character\\Action\\GetCharacterAction",
-                "Mifrial\\Roleplay\\Character\\Action\\UpdateCharacterVisibilityAction"
+                "Mifrial\\Roleplay\\Character\\Action\\UpdateCharacterVisibilityAction",
+                "Mifrial\\Roleplay\\Character\\Action\\SetCharacterAppearanceAction"
             ],
             "routes": [
                 {
@@ -1850,6 +1851,11 @@
                 {
                     "action": "character.updateVisibility",
                     "handler": "Mifrial\\Roleplay\\Character\\Action\\UpdateCharacterVisibilityAction",
+                    "csrf": true
+                },
+                {
+                    "action": "character.setAppearance",
+                    "handler": "Mifrial\\Roleplay\\Character\\Action\\SetCharacterAppearanceAction",
                     "csrf": true
                 },
                 {

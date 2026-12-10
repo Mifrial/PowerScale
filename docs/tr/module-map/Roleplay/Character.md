@@ -29,6 +29,7 @@
 - `Mifrial\Roleplay\Character\Action\GetCharacterListAction`
 - `Mifrial\Roleplay\Character\Action\GetCharacterAction`
 - `Mifrial\Roleplay\Character\Action\UpdateCharacterVisibilityAction`
+- `Mifrial\Roleplay\Character\Action\SetCharacterAppearanceAction`
 
 ## Маршруты
 
@@ -40,6 +41,7 @@
 | `character.getList` | `GetCharacterListAction` | да |
 | `character.get` | `GetCharacterAction` | да |
 | `character.updateVisibility` | `UpdateCharacterVisibilityAction` | да |
+| `character.setAppearance` | `SetCharacterAppearanceAction` | да |
 | `character.applyActualPatch` | `ApplyCharacterActualPatchAction` | да |
 
 ## Контракты `Interface/`
