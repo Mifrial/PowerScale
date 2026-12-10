@@ -11,6 +11,7 @@ draft-front_1.2ds/dist/
 draft-front_1.2ds/package-lock.json
 .opencode/memory.jsonl
 var/review/
+var/standee-src/
 *.zip
 .cursor
 tools/review/__pycache__/
