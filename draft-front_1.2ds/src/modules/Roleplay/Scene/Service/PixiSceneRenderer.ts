@@ -1065,8 +1065,10 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
     this.waveFilter ??= new SceneShockwaveFilter();
     const stage = app.stage;
-    const existing = stage.filters;
-    const list = existing === undefined ? [] : Array.isArray(existing) ? existing : [existing];
+    // Сеттер `filters` после снятия последнего фильтра отдаёт null, а не
+    // undefined: null попал бы в список как элемент и сломал рендер.
+    const existing = stage.filters ?? [];
+    const list = Array.isArray(existing) ? existing : [existing];
     if (!list.includes(this.waveFilter)) {
       stage.filters = [...list, this.waveFilter];
     }

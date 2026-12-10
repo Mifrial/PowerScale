@@ -6,8 +6,10 @@ in vec2 vTextureCoord;
 out vec4 finalColor;
 
 uniform sampler2D uTexture;
-uniform vec4 uInputSize;
-uniform vec4 uOutputFrame;
+// highp обязателен: вершинный шейдер Pixi объявляет общие uniform'ы
+// highp, и при mediump в фрагменте программа не линкуется.
+uniform highp vec4 uInputSize;
+uniform highp vec4 uOutputFrame;
 uniform vec4 uWave;
 uniform vec4 uWaveStyle;
 
