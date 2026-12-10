@@ -60,7 +60,7 @@ final class GameSpellSceneBurst
      * @param GameSpellCastPrepared $prepared Подготовка каста.
      *
      * @return array{
-     *     targets: list<array{type: string, id: int, distanceIpari: int}>,
+     *     targets: list<array{type: string, id: int, distanceIpari: int, distance: DimensionalNumber}>,
      *     radius: int
      * }|null Цели и радиус или null, если сцена не проверяемая.
      *
@@ -117,7 +117,7 @@ final class GameSpellSceneBurst
      * @param DimensionalNumber $radius Радиус в ипари.
      * @param array<int, array<string, mixed>>|null $turnOrder Состав боя.
      *
-     * @return list<array{type: string, id: int, distanceIpari: int}> Цели.
+     * @return list<array{type: string, id: int, distanceIpari: int, distance: DimensionalNumber}> Цели.
      *
      * @throws GameInvalidException Если метрики цели нет.
      */
@@ -150,12 +150,18 @@ final class GameSpellSceneBurst
                 'type' => $side['type'],
                 'id' => $side['id'],
                 'distanceIpari' => $distance->toInteger(),
+                'distance' => $distance,
             ];
         }
 
         $casterKey = $caster['type'] . ':' . $caster['id'];
         if (!isset($seen[$casterKey])) {
-            $targets[] = ['type' => $caster['type'], 'id' => $caster['id'], 'distanceIpari' => 0];
+            $targets[] = [
+                'type' => $caster['type'],
+                'id' => $caster['id'],
+                'distanceIpari' => 0,
+                'distance' => new DimensionalNumber(0, 0),
+            ];
         }
 
         usort(

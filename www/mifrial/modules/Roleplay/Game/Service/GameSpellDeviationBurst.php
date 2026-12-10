@@ -43,13 +43,36 @@ final class GameSpellDeviationBurst
     }
 
     /**
+     * Урон взрыва до сопротивления: max(0, (мощь − дистанция) × цифра).
+     *
+     * Мощь и дистанция — размерные числа: вычитание и умножение идут без
+     * перевода в целые, иначе теряется дробная часть дистанции со сцены.
+     *
+     * @param DimensionalNumber $power Используемая мощь.
+     * @param DimensionalNumber $distance Краевая дистанция цели.
+     * @param int $digit Цифра на кубиках.
+     *
+     * @return DimensionalNumber Урон.
+     */
+    public static function amount(DimensionalNumber $power, DimensionalNumber $distance, int $digit): DimensionalNumber
+    {
+        $zero = new DimensionalNumber(0, 0);
+        $amount = $power->subtract($distance);
+        if ($amount->compare($zero) < 0) {
+            $amount = $zero;
+        }
+
+        return $amount->multiply(new DimensionalNumber($digit, 0));
+    }
+
+    /**
      * Урон и операции по каждой цели взрыва.
      *
      * @param GameRecord $game Игра.
      * @param GameSpellCastPrepared $prepared Подготовка.
      * @param array<string, mixed> $deviation Исход отклонения.
      * @param SpellDeviationBurst $burst Карточка взрыва.
-     * @param array<int, array{type: string, id: int, distanceIpari: int}> $targets Цели.
+     * @param array<int, array{type: string, id: int, distanceIpari: int, distance: DimensionalNumber}> $targets Цели.
      *
      * @return list<array<string, mixed>> Строки целей.
      *
@@ -63,7 +86,7 @@ final class GameSpellDeviationBurst
         array $targets,
     ): array {
         $damage = $this->damageSpec($prepared, $burst->getDamageTypeCode());
-        $power = (new DimensionalNumber($prepared->usedPower->getBase(), $prepared->usedPower->getSize()))->toInteger();
+        $power = new DimensionalNumber($prepared->usedPower->getBase(), $prepared->usedPower->getSize());
         $digit = is_int($deviation['dieDigit'] ?? null) ? max(1, $deviation['dieDigit']) : 1;
         $rows = [];
         foreach ($targets as $target) {
@@ -79,8 +102,8 @@ final class GameSpellDeviationBurst
      * @param GameRecord $game Игра.
      * @param DamageTypeSpec $damage Тип урона.
      * @param SpellDeviationBurst $burst Карточка взрыва.
-     * @param array{type: string, id: int, distanceIpari: int} $target Цель.
-     * @param int $power Мощь в целых.
+     * @param array{type: string, id: int, distanceIpari: int, distance: DimensionalNumber} $target Цель.
+     * @param DimensionalNumber $power Мощь.
      * @param int $digit Цифра на кубиках.
      *
      * @return array<string, mixed> Строка цели.
@@ -92,7 +115,7 @@ final class GameSpellDeviationBurst
         DamageTypeSpec $damage,
         SpellDeviationBurst $burst,
         array $target,
-        int $power,
+        DimensionalNumber $power,
         int $digit,
     ): array {
         $snapshot = $this->sheets->snapshot($game, $target['type'], $target['id']);
@@ -105,7 +128,8 @@ final class GameSpellDeviationBurst
 
         $owner = $this->sheets->ownerSlice($game, $snapshot);
         $sheet = $this->characterSheets->compute($owner, $choices, $sheet);
-        $amount = new DimensionalNumber(max(0, ($power - max(0, $target['distanceIpari'])) * $digit), 0);
+        $distance = $target['distance'];
+        $amount = self::amount($power, $distance, $digit);
         $resistance = $this->defense->resistanceByType($game, $burst->getDamageTypeCode(), $sheet, $choices);
         $injury = $this->amounts->injury($amount, $resistance, $burst->getSuccessRating(), null);
         $npcSheet = $target['type'] === 'npc' ? $sheet : null;

@@ -694,9 +694,46 @@ final class GameBattleSceneMysqlTest extends TestCase
         );
         $keys = array_map(static fn (array $target): string => $target['type'] . ':' . $target['id'], $targets);
 
-        self::assertSame(['type' => 'character', 'id' => $characterId, 'distanceIpari' => 0], $targets[0]);
+        self::assertSame('character', $targets[0]['type']);
+        self::assertSame($characterId, $targets[0]['id']);
+        self::assertSame(0, $targets[0]['distanceIpari']);
+        self::assertInstanceOf(DimensionalNumber::class, $targets[0]['distance']);
         self::assertContains('npc:' . $npcIds[0], $keys);
         self::assertContains('npc:' . $npcIds[2], $keys);
+        self::assertNotContains('npc:' . $npcIds[1], $keys);
+    }
+
+    /**
+     * Дробная краевая дистанция за радиусом не попадает во взрыв.
+     *
+     * @return void
+     */
+    public function testSpellSceneBurstUsesExactEdgeDistance(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcIds] = $this->sceneBattleWithNpcs(['Inside', 'Outside']);
+        $boardId = $this->sceneBoard($sceneId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 240);
+        // 224 единицы до центра минус радиусы 32+32 = 160 = 2.5 ипари при 64.
+        $this->moveScenePiece($sceneId, 'npc:' . $npcIds[0], $boardId, 324, 240);
+        // 313 единиц минус 64 = 249 = 3.89 ипари — за радиусом 3.
+        $this->moveScenePiece($sceneId, 'npc:' . $npcIds[1], $boardId, 413, 240);
+        $this->setScenePolicy($sceneId, 'assisted');
+        $context = $this->sceneConditions()->prepare($gameId, $battleId);
+        $service = new GameSpellSceneBurst(
+            $this->sceneConditions(),
+            new GameSpellCastDistance(),
+            new SceneUnits(),
+        );
+
+        $targets = $service->targets(
+            $context,
+            ['type' => 'character', 'id' => $characterId],
+            new DimensionalNumber(3, 0),
+            $this->battle($battleId)->getTurnOrder(),
+        );
+        $keys = array_map(static fn (array $target): string => $target['type'] . ':' . $target['id'], $targets);
+
+        self::assertContains('npc:' . $npcIds[0], $keys);
         self::assertNotContains('npc:' . $npcIds[1], $keys);
     }
 

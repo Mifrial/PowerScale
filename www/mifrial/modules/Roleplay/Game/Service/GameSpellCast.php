@@ -1223,7 +1223,7 @@ final class GameSpellCast
     /**
      * Ключи целей взрыва.
      *
-     * @param list<array{type: string, id: int, distanceIpari: int}> $targets Цели.
+     * @param list<array{type: string, id: int, distanceIpari: int, distance: DimensionalNumber}> $targets Цели.
      *
      * @return list<string> Ключи `type:id`.
      */
@@ -1244,17 +1244,17 @@ final class GameSpellCast
      * @param GameSpellCastPrepared $prepared Подготовка.
      * @param GameBattleRecord $battle Бой.
      *
-     * @return list<array{type: string, id: int, distanceIpari: int}> Цели.
+     * @return list<array{type: string, id: int, distanceIpari: int, distance: DimensionalNumber}> Цели.
      *
      * @throws GameInvalidException Если цель или дистанция битые.
      * @throws GameNotFoundException Если цели нет в бою.
      */
     private function burstTargetsOf(array $body, GameSpellCastPrepared $prepared, GameBattleRecord $battle): array
     {
-        $radius = (new DimensionalNumber(
+        $radius = new DimensionalNumber(
             $prepared->usedPower->getBase(),
             $prepared->usedPower->getSize(),
-        ))->toInteger();
+        );
         $raw = $body['burstTargets'] ?? null;
         if ($raw === null) {
             $raw = [];
@@ -1279,12 +1279,24 @@ final class GameSpellCast
                 || $id < 1
                 || !is_int($distance)
                 || $distance < 0
-                || $distance > $radius
             ) {
                 throw new GameInvalidException('Game spell burst targets are invalid');
             }
 
-            $targets[$type . ':' . $id] = ['type' => $type, 'id' => $id, 'distanceIpari' => $distance];
+            $exact = $row['distance'] ?? null;
+            $distanceValue = $exact instanceof DimensionalNumber
+                ? $exact
+                : new DimensionalNumber($distance, 0);
+            if ($distanceValue->compare($radius) > 0) {
+                throw new GameInvalidException('Game spell burst targets are invalid');
+            }
+
+            $targets[$type . ':' . $id] = [
+                'type' => $type,
+                'id' => $id,
+                'distanceIpari' => $distance,
+                'distance' => $distanceValue,
+            ];
         }
 
         $casterKey = $prepared->casterKind . ':' . $prepared->casterId;
@@ -1292,6 +1304,7 @@ final class GameSpellCast
             'type' => $prepared->casterKind,
             'id' => $prepared->casterId,
             'distanceIpari' => 0,
+            'distance' => new DimensionalNumber(0, 0),
         ];
 
         $others = [];

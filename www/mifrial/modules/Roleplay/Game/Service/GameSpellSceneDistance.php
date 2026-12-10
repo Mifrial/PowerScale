@@ -9,6 +9,7 @@ use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Dto\GameSpellCastPrepared;
 use Mifrial\Roleplay\Game\Dto\GameStrikeSceneContext;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
+use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
 
 /**
  * Дистанция заклинания по проверяемой сцене.
@@ -166,6 +167,7 @@ final class GameSpellSceneDistance
 
         if ($side === $caster) {
             $row['distanceIpari'] = 0;
+            $row['distance'] = new DimensionalNumber(0, 0);
 
             return $row;
         }
@@ -175,7 +177,9 @@ final class GameSpellSceneDistance
             throw new GameInvalidException('Game spell distance is unavailable: ' . $resolution['reason']);
         }
 
-        $row['distanceIpari'] = $this->distance->document($resolution['distance'])->toInteger();
+        $distance = $this->distance->document($resolution['distance']);
+        $row['distanceIpari'] = $distance->toInteger();
+        $row['distance'] = $distance;
 
         return $row;
     }
