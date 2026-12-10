@@ -45,6 +45,7 @@ import { SceneShapePainter } from '@/modules/Roleplay/Scene/Service/SceneShapePa
 import { SceneDecorService } from '@/modules/Roleplay/Scene/Service/SceneDecorService';
 import type { SceneActorPaint } from '@/modules/Roleplay/Scene/Service/SceneActorService';
 import { SceneActorService } from '@/modules/Roleplay/Scene/Service/SceneActorService';
+import { SceneStandeeService } from '@/modules/Roleplay/Scene/Service/SceneStandeeService';
 import { SceneBridgeService } from '@/modules/Roleplay/Scene/Service/SceneBridgeService';
 import { sceneRampBlockedShare } from '@/modules/Roleplay/Scene/Service/SceneDeck';
 import {
@@ -273,7 +274,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   private carpet: SceneGrassShaderHandle | null = null;
 
-  private readonly actorService = new SceneActorService();
+  private readonly standees = new SceneStandeeService();
+
+  private readonly actorService: SceneActorService = new SceneActorService(this.standees);
 
   private readonly bridge = new SceneBridgeService();
 
@@ -800,6 +803,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     const started = performance.now();
     this.actors = actors;
     this.paintActors();
+    void this.loadStandees();
 
     if (this.model !== null) {
       // След травы считается в координатах активного поля: чужие этажи в него
@@ -818,8 +822,23 @@ export class PixiSceneRenderer implements ISceneRenderer {
   }
 
   /**
-   * Плита активного этажа полупрозрачна: сквозь неё виден этаж ниже.
+   * Догружает кадры наборов, которые нужны акторам, и перерисовывает сцену.
    *
+   * Первый кадр рисуется манекеном: ждать картинку нельзя, сцена должна
+   * открыться сразу. Когда текстуры пришли — заменяем картинку в тех же узлах.
+   */
+  private async loadStandees(): Promise<void> {
+    const token = this.sceneToken;
+    const loaded = await this.standees.load(this.actors.map((actor) => actor.appearance?.packCode ?? null));
+    if (!loaded || token !== this.sceneToken || this.model === null) {
+      return;
+    }
+    this.paintActors();
+    this.requestFrame();
+  }
+
+  /**
+   * Плита активного этажа полупрозрачна: сквозь неё виден этаж ниже.
    * Тумблер обзора, а не свойство локации. Выключен — плита непрозрачна,
    * сквозь неё видны только настоящие проёмы-колодцы.
    */
@@ -1591,6 +1610,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.waterNodes = [];
     this.fireNodes = [];
     this.textures.destroy();
+    this.standees.destroy();
     this.patterns.destroy();
     this.materials.destroy();
     this.stairSurfaces.destroy();

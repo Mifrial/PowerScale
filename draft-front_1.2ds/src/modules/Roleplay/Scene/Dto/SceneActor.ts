@@ -1,10 +1,11 @@
 import type { SceneActorCaption } from '@/modules/Roleplay/Scene/Dto/SceneActorCaption';
+import type { SceneActorAppearance } from '@/modules/Roleplay/Scene/Dto/SceneActorAppearance';
 
 /**
  * Актор на поле: стендалка с якорем в ногах.
  *
  * Позиция и состояние принадлежат игре; рендерер только рисует. `facing` —
- * 0–359°, 0 смотрит вверх экрана, дальше по часовой.
+ * 0–359°, 0 смотрит вправо по экрану, дальше по часовой (как `atan2`).
  */
 export interface SceneActor {
   id: number;
@@ -24,6 +25,8 @@ export interface SceneActor {
   sightRadius?: number;
   /** Тинт стендалки. */
   tint: number;
+  /** Внешность: манекен с цветом или набор кадров; нет — рисуется процедурный манекен в `tint`. */
+  appearance?: SceneActorAppearance;
   label: string;
   /** Вторая строка под именем: ОД или состояние; нет — подписи нет. */
   caption?: SceneActorCaption;

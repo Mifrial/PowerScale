@@ -1,7 +1,10 @@
-import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import { ColorMatrixFilter, Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import type { ColorMatrix } from 'pixi.js';
 import type { SceneFxHitPose } from '@/modules/Roleplay/Scene/Dto/SceneFxHitPose';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
 import { SCENE_ACTOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_ACTOR';
+import { SCENE_STANDEE_GEOMETRY } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_STANDEE_GEOMETRY';
+import { SceneStandeeService } from '@/modules/Roleplay/Scene/Service/SceneStandeeService';
 
 /** Нарисованный актор: группа для Y-сортировки и части для обновления. */
 export interface SceneActorPaint {
@@ -15,9 +18,17 @@ export interface SceneActorPaint {
   caption: Text;
   captionValue: string;
   captionAlert: boolean;
-  /** Базовый масштаб стендалки до реакции на удар и отражения по facing. */
+  /** Базовый масштаб фигуры по модулю: отражение по взгляду накладывается поверх. */
   baseScaleX: number;
   baseScaleY: number;
+  /** Высота самой фигуры без полей кадра: по ней висят подписи. */
+  figureHeight: number;
+  /** Ключ текущей картинки, тона и отражения: меняется — переставляем кадр. */
+  figureKey: string;
+  /** Фигура отражается: кадр 3/4 нарисован влево, манекен — по прежнему правилу. */
+  mirrored: boolean;
+  /** Белый силуэт для вспышки попадания; создаётся при первом ударе. */
+  flash: Sprite | null;
   /** Радиус кольца в единицах сцены. */
   radius: number;
   /** Зум, под который нарисована толщина кольца. */
@@ -31,17 +42,30 @@ export interface SceneActorPaint {
   target: boolean;
 }
 
+/** Фильтр белого силуэта: RGB в единицу, альфа исходная. */
+const WHITE_SILHOUETTE_MATRIX: ColorMatrix = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0];
+
 /**
  * Актор: стендалка, тень и кольцо footprint со стрелкой facing.
  *
  * Всё рисуется в локальных координатах вокруг точки под ногами, поэтому
  * группа целиком вставляется в слой `decor` по `y` и сортируется вместе с
- * деревьями и травой. Стендалка процедурная: заглушка до ассетов персонажей.
+ * деревьями и травой. Фигура — painted-кадр набора по сектору взгляда или
+ * процедурный манекен, пока кадры не загрузились.
  */
 export class SceneActorService {
+  private readonly standees: SceneStandeeService;
+
   private shadowTexture: Texture | null = null;
 
   private standeeTexture: Texture | null = null;
+
+  private flashFilter: ColorMatrixFilter | null = null;
+
+  /** Создаёт сервис; кэш кадров наборов можно подменить в тестах. */
+  constructor(standees: SceneStandeeService = new SceneStandeeService()) {
+    this.standees = standees;
+  }
 
   /** Собирает группу актора. */
   paint(actor: SceneActor, resolution: number, zoom: number, textResolution = 1): SceneActorPaint {
@@ -58,12 +82,7 @@ export class SceneActorService {
     shadow.alpha = SCENE_ACTOR.shadowAlpha;
     node.addChild(shadow);
 
-    const standee = this.standee();
-    const sprite = new Sprite(standee);
-    sprite.anchor.set(0.5, 1);
-    sprite.width = height * (standee.width / Math.max(1, standee.height));
-    sprite.height = height;
-    sprite.tint = actor.tint;
+    const sprite = new Sprite(this.standee());
     node.addChild(sprite);
 
     // Кольцо и стрелка рисуются поверх стендалки: иначе их верхняя половина
@@ -119,8 +138,12 @@ export class SceneActorService {
       caption,
       captionValue: actor.caption?.text ?? '',
       captionAlert: actor.caption?.alert === true,
-      baseScaleX: Math.abs(sprite.scale.x),
-      baseScaleY: Math.abs(sprite.scale.y),
+      baseScaleX: 1,
+      baseScaleY: 1,
+      figureHeight: height,
+      figureKey: '',
+      mirrored: false,
+      flash: null,
       radius,
       zoom: 0,
       textResolution,
@@ -130,21 +153,20 @@ export class SceneActorService {
       ghost: false,
       target: false,
     };
+    this.applyFigure(painted, actor, height);
     this.update(painted, actor, zoom, textResolution);
 
     return painted;
   }
 
-  /** Обновляет позицию, поворот стрелки, кольцо под зум и отражение стендалки. */
+  /** Обновляет позицию, поворот стрелки, кольцо под зум и кадр фигуры. */
   update(painted: SceneActorPaint, actor: SceneActor, zoom: number, textResolution = 1): void {
     painted.node.position.set(actor.x, actor.y);
     // Скрытый перекрытием чужого этажа актор не рисуется, но остаётся в
     // списке: панель акторов и выбор ведущего его не теряют.
     painted.node.visible = actor.hidden !== true;
     painted.arrow.rotation = (actor.facing * Math.PI) / 180;
-    // Смотрит влево — отражаем стендалку; кольцо и стрелка показывают точный угол.
-    const looksLeft = actor.facing > 90 && actor.facing < 270;
-    painted.sprite.scale.x = Math.abs(painted.sprite.scale.x) * (looksLeft ? -1 : 1);
+    this.applyFigure(painted, actor, painted.figureHeight);
     const selected = actor.selected === true;
     const hovered = actor.hovered === true;
     const invalid = actor.invalid === true;
@@ -199,7 +221,7 @@ export class SceneActorService {
     painted.caption.visible = captionText !== '';
     // Размер подписей остаётся одинаковым на экране при любом зуме карты.
     const scale = 1 / Math.max(0.001, zoom);
-    const labelBottom = -painted.sprite.height - SCENE_ACTOR.labelOffset;
+    const labelBottom = -painted.figureHeight - SCENE_ACTOR.labelOffset;
     painted.caption.position.set(0, labelBottom);
     painted.caption.scale.set(scale);
     painted.caption.alpha = alpha;
@@ -217,22 +239,155 @@ export class SceneActorService {
    * плане фигура дрожит на те же пиксели, а не разъезжается.
    */
   applyHitPose(painted: SceneActorPaint, actor: SceneActor, pose: SceneFxHitPose, zoom: number): void {
-    const flip = actor.facing > 90 && actor.facing < 270 ? -1 : 1;
+    const flip = painted.mirrored ? -1 : 1;
     const scale = Math.max(0.001, zoom);
     painted.node.position.set(actor.x + pose.pushX + pose.shakeX / scale, actor.y + pose.pushY + pose.shakeY / scale);
     painted.sprite.scale.set(
       painted.baseScaleX * flip * (1 + pose.squash * 0.5),
       painted.baseScaleY * (1 - pose.squash),
     );
-    painted.sprite.tint = this.mixTint(actor.tint, 0xffffff, pose.flash);
+    painted.sprite.tint = this.mixTint(this.baseTint(actor), 0xffffff, pose.flash);
+    this.applyFlash(painted, pose.flash);
   }
 
   /** Возвращает фигуру в исходное состояние после реакции. */
   resetHitPose(painted: SceneActorPaint, actor: SceneActor): void {
-    const flip = actor.facing > 90 && actor.facing < 270 ? -1 : 1;
+    const flip = painted.mirrored ? -1 : 1;
     painted.node.position.set(actor.x, actor.y);
     painted.sprite.scale.set(painted.baseScaleX * flip, painted.baseScaleY);
-    painted.sprite.tint = actor.tint;
+    painted.sprite.tint = this.baseTint(actor);
+    this.applyFlash(painted, 0);
+  }
+
+  /**
+   * Ставит кадр, тон и отражение по внешности и взгляду.
+   *
+   * Пока кадры набора не загрузились, рисуется манекен: актор не исчезает и не
+   * мигает при подгрузке — просто меняется картинка в том же боксе.
+   */
+  private applyFigure(painted: SceneActorPaint, actor: SceneActor, height: number): void {
+    const appearance = actor.appearance;
+    const sector = this.standees.sectorOf(actor.facing);
+    const frame = this.standees.frameOf(appearance, actor.facing);
+    const tint = this.tintOf(actor, frame !== null);
+    const mirrored = frame !== null ? frame.mirrored : this.looksLeft(actor.facing);
+    const key = `${frame === null ? 'mannequin' : `pack:${appearance?.packCode ?? ''}:${sector}`}:${tint}:${mirrored ? 1 : 0}:${Math.round(height * 100)}`;
+    painted.figureHeight = height;
+    if (painted.figureKey === key) {
+      return;
+    }
+    painted.figureKey = key;
+    painted.mirrored = mirrored;
+
+    const texture = frame?.texture ?? this.standee();
+    painted.sprite.texture = texture;
+    if (frame !== null) {
+      const scale = height / SCENE_STANDEE_GEOMETRY.designHeight;
+      painted.sprite.anchor.set(
+        SCENE_STANDEE_GEOMETRY.anchorX / SCENE_STANDEE_GEOMETRY.canvasWidth,
+        SCENE_STANDEE_GEOMETRY.anchorY / SCENE_STANDEE_GEOMETRY.canvasHeight,
+      );
+      painted.sprite.scale.set(scale * (mirrored ? -1 : 1), scale);
+    } else {
+      const width = height * (texture.width / Math.max(1, texture.height));
+      painted.sprite.anchor.set(0.5, 1);
+      painted.sprite.scale.set(
+        (width / Math.max(1, texture.width)) * (mirrored ? -1 : 1),
+        height / Math.max(1, texture.height),
+      );
+    }
+    painted.sprite.tint = tint;
+    painted.baseScaleX = Math.abs(painted.sprite.scale.x);
+    painted.baseScaleY = Math.abs(painted.sprite.scale.y);
+    if (painted.flash !== null) {
+      this.syncFlash(painted);
+    }
+  }
+
+  /** Тон фигуры: у кадра он белый, у манекена — цвет выбора, иначе тип фигуры. */
+  private tintOf(actor: SceneActor, hasFrame: boolean): number {
+    if (hasFrame) {
+      return 0xffffff;
+    }
+    const appearance = actor.appearance;
+    if (appearance === undefined) {
+      return actor.tint;
+    }
+
+    // Набор ещё грузится: показываем нейтральный манекен, а не цвет типа фигуры.
+    return appearance.variant === 'mannequin' && appearance.color !== null ? appearance.color : 0xffffff;
+  }
+
+  /** Цвет, от которого считается вспышка: тот же, что у фигуры. */
+  private baseTint(actor: SceneActor): number {
+    return this.tintOf(actor, this.standees.frameOf(actor.appearance, actor.facing) !== null);
+  }
+
+  /** Манекен отражается, когда взгляд уходит в левую половину экрана. */
+  private looksLeft(facing: number): boolean {
+    const normalized = ((facing % 360) + 360) % 360;
+
+    return normalized > 90 && normalized < 270;
+  }
+
+  /**
+   * Вспышка попадания белым силуэтом.
+   *
+   * Тинт на многоцветном кадре не даёт вспышки (умножение на белый ничего не
+   * меняет), поэтому поверх фигуры лежит её же копия, окрашенная в белый
+   * фильтром и включённая только на время удара.
+   */
+  private applyFlash(painted: SceneActorPaint, strength: number): void {
+    const alpha = Math.min(1, Math.max(0, strength));
+    if (alpha <= 0.001) {
+      if (painted.flash !== null) {
+        painted.flash.visible = false;
+      }
+
+      return;
+    }
+    const flash = this.ensureFlash(painted);
+    this.syncFlash(painted);
+    flash.visible = true;
+    flash.alpha = alpha;
+  }
+
+  private ensureFlash(painted: SceneActorPaint): Sprite {
+    if (painted.flash !== null) {
+      return painted.flash;
+    }
+    const flash = new Sprite(painted.sprite.texture);
+    flash.tint = 0xffffff;
+    flash.filters = [this.whiteFilter()];
+    flash.visible = false;
+    const at = painted.node.getChildIndex(painted.sprite) + 1;
+    painted.node.addChildAt(flash, Math.min(at, painted.node.children.length));
+    painted.flash = flash;
+
+    return flash;
+  }
+
+  /** Копирует у вспышки кадр, якорь, масштаб и поворот основной фигуры. */
+  private syncFlash(painted: SceneActorPaint): void {
+    const flash = painted.flash;
+    if (flash === null) {
+      return;
+    }
+    flash.texture = painted.sprite.texture;
+    flash.anchor.copyFrom(painted.sprite.anchor);
+    flash.position.copyFrom(painted.sprite.position);
+    flash.scale.copyFrom(painted.sprite.scale);
+    flash.rotation = painted.sprite.rotation;
+  }
+
+  private whiteFilter(): ColorMatrixFilter {
+    if (this.flashFilter === null) {
+      const filter = new ColorMatrixFilter();
+      filter.matrix = WHITE_SILHOUETTE_MATRIX;
+      this.flashFilter = filter;
+    }
+
+    return this.flashFilter;
   }
 
   /** Смешивает цвет фигуры с белым: доля 0 — исходный тон, 1 — чистый белый. */
@@ -325,7 +480,7 @@ export class SceneActorService {
     return this.shadowTexture;
   }
 
-  /** Процедурная заглушка стендалки: плащ, голова и пояс. */
+  /** Процедурный манекен: силуэт стоящей фигуры без пола и предметов. */
   private standee(): Texture {
     if (this.standeeTexture !== null) {
       return this.standeeTexture;
@@ -336,35 +491,64 @@ export class SceneActorService {
     canvas.height = 256;
     const context = canvas.getContext('2d');
     if (context !== null) {
-      // Плащ.
+      // Фигура занимает весь холст: рост спрайта равен росту актора.
+      // Плащ: расширяется к полу, читается как фигура в рост.
       context.fillStyle = '#d7dde8';
       context.beginPath();
-      context.moveTo(38, 252);
-      context.quadraticCurveTo(20, 168, 44, 120);
-      context.quadraticCurveTo(64, 96, 84, 120);
-      context.quadraticCurveTo(108, 168, 90, 252);
+      context.moveTo(34, 256);
+      context.quadraticCurveTo(20, 200, 32, 96);
+      context.quadraticCurveTo(40, 72, 60, 66);
+      context.lineTo(68, 66);
+      context.quadraticCurveTo(88, 72, 96, 96);
+      context.quadraticCurveTo(108, 200, 94, 256);
       context.closePath();
       context.fill();
 
-      // Голова.
-      context.fillStyle = '#e8eef7';
+      // Плечи и опущенные руки: силуэт не «столбик», а фигура.
       context.beginPath();
-      context.arc(64, 80, 24, 0, Math.PI * 2);
+      context.moveTo(32, 96);
+      context.quadraticCurveTo(24, 112, 26, 164);
+      context.lineTo(34, 164);
+      context.quadraticCurveTo(32, 116, 38, 100);
+      context.closePath();
+      context.fill();
+      context.beginPath();
+      context.moveTo(96, 96);
+      context.quadraticCurveTo(104, 112, 102, 164);
+      context.lineTo(94, 164);
+      context.quadraticCurveTo(96, 116, 90, 100);
+      context.closePath();
       context.fill();
 
-      // Пояс и складки: объём без второго цвета.
+      // Голова и шея: верх фигуры у края холста.
+      context.fillStyle = '#e8eef7';
+      context.fillRect(57, 52, 14, 18);
+      context.beginPath();
+      context.arc(64, 32, 25, 0, Math.PI * 2);
+      context.fill();
+
+      // Пояс и центральная складка: объём без второго цвета.
       context.strokeStyle = 'rgba(92, 104, 120, 0.55)';
       context.lineWidth = 4;
       context.beginPath();
-      context.moveTo(38, 180);
-      context.lineTo(90, 180);
+      context.moveTo(38, 158);
+      context.lineTo(90, 158);
       context.stroke();
       context.strokeStyle = 'rgba(92, 104, 120, 0.3)';
       context.lineWidth = 3;
       context.beginPath();
-      context.moveTo(64, 126);
-      context.lineTo(64, 248);
+      context.moveTo(64, 96);
+      context.lineTo(64, 250);
       context.stroke();
+
+      // Ступни: якорь фигуры читается на кольце.
+      context.fillStyle = '#b9c2d0';
+      context.beginPath();
+      context.ellipse(52, 250, 12, 6, 0, 0, Math.PI * 2);
+      context.fill();
+      context.beginPath();
+      context.ellipse(76, 250, 12, 6, 0, 0, Math.PI * 2);
+      context.fill();
     }
 
     const texture = Texture.from(canvas);
