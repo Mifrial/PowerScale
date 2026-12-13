@@ -8,6 +8,7 @@ use Mifrial\Roleplay\Game\Dto\GameSceneBoardRecord;
 use Mifrial\Roleplay\Game\Dto\GameSceneElementRecord;
 use Mifrial\Roleplay\Game\Dto\GameSceneEnclosureRecord;
 use Mifrial\Roleplay\Scene\Service\SceneGeometry;
+use Mifrial\Roleplay\Scene\Service\SceneUnits;
 
 /**
  * Минимальная проверка линии удара.
@@ -22,11 +23,6 @@ use Mifrial\Roleplay\Scene\Service\SceneGeometry;
  */
 final class GameStrikeLineOfSight
 {
-    /**
-     * Рост тела по умолчанию в ипари: как у клиента.
-     */
-    private const BODY_HEIGHT_IPARI = 1.2;
-
     /**
      * Глаза — 90% роста.
      */
@@ -85,8 +81,9 @@ final class GameStrikeLineOfSight
         array $to,
         ?int $toHeight,
     ): bool {
-        $fromBody = max(1, $fromHeight ?? (int) round($resolution * self::BODY_HEIGHT_IPARI));
-        $toBody = max(1, $toHeight ?? (int) round($resolution * self::BODY_HEIGHT_IPARI));
+        $defaultBody = (new SceneUnits())->bodyHeight($resolution);
+        $fromBody = max(1, $fromHeight ?? $defaultBody);
+        $toBody = max(1, $toHeight ?? $defaultBody);
         $eye = $from['z'] + (int) round(($fromBody * self::EYE_PERCENT) / 100);
         $boards = $this->rootBoards($boards, $enclosures, $from['rootBoardId']);
         if ($boards === []) {

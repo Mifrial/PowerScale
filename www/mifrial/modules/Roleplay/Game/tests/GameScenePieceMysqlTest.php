@@ -136,6 +136,76 @@ final class GameScenePieceMysqlTest extends TestCase
     }
 
     /**
+     * Ростер пишет рост, базу и производный радиус персонажа и NPC.
+     *
+     * @return void
+     */
+    public function testRosterWritesBodyGeometry(): void
+    {
+        $world = $this->addWorldWithRevision('scene');
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, $this->ownerUserId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $locator = $this->gameApplication()->getLocator();
+        $this->factory()->createState($locator)->setPhase($this->actor(), $sceneId, 1, 'preparing');
+
+        $pieces = $this->factory()->createRoster($locator)->setRoster(
+            $this->actor(),
+            $sceneId,
+            2,
+            [
+                ['kind' => 'character', 'id' => $characterId],
+                ['kind' => 'npc', 'id' => $npcId],
+            ],
+        );
+
+        self::assertCount(2, $pieces);
+        foreach ($pieces as $piece) {
+            // У персонажа есть лист с ростом; у NPC без снимка — единый дефолт 1.2.
+            self::assertSame($piece->getPieceKind() === 'character' ? 72 : 77, $piece->getHeight());
+            self::assertSame(32, $piece->getRadius());
+            self::assertSame('ellipse', $piece->getBase()['shape'] ?? null);
+            self::assertSame(64, $piece->getBase()['width'] ?? null);
+            self::assertSame(64, $piece->getBase()['depth'] ?? null);
+        }
+    }
+
+    /**
+     * Повторный ростер обновляет устаревшую геометрию, не трогая позицию.
+     *
+     * @return void
+     */
+    public function testRosterRefreshesExistingGeometry(): void
+    {
+        $world = $this->addWorldWithRevision('scene');
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, $this->ownerUserId, 'Hero');
+        $locator = $this->gameApplication()->getLocator();
+        $this->factory()->createState($locator)->setPhase($this->actor(), $sceneId, 1, 'preparing');
+        $roster = $this->factory()->createRoster($locator);
+        $pieces = $roster->setRoster($this->actor(), $sceneId, 2, [
+            ['kind' => 'character', 'id' => $characterId],
+        ]);
+        $pieceId = $pieces[0]->getId();
+        $this->gateway()->open(GamePieceTable::class)->records()->update($pieceId, [
+            'height' => null,
+            'radius' => 32,
+            'base' => null,
+        ]);
+
+        $pieces = $roster->setRoster($this->actor(), $sceneId, 3, [
+            ['kind' => 'character', 'id' => $characterId],
+        ]);
+
+        self::assertSame(72, $pieces[0]->getHeight());
+        self::assertSame(32, $pieces[0]->getRadius());
+        self::assertSame(64, $pieces[0]->getBase()['width'] ?? null);
+        self::assertSame($pieceId, $pieces[0]->getId());
+    }
+
+    /**
      * Во время сцены ведущий добавляет и снимает участников.
      *
      * @return void

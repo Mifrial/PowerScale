@@ -72,6 +72,7 @@ interface TraitSpec {
   action_effects?: ActionEffect[];
   keywordIds?: number[];
   movement_step_size_delta?: number;
+  base_size_delta?: number;
   contentNote?: string;
   catalogSection?: string | null;
 }
@@ -96,6 +97,7 @@ const traitRule = (
     ...(spec.spell_upgrade ? { spell_upgrade: spec.spell_upgrade } : {}),
     ...(spec.action_effects ? { action_effects: spec.action_effects } : {}),
     ...(spec.movement_step_size_delta !== undefined ? { movement_step_size_delta: spec.movement_step_size_delta } : {}),
+    ...(spec.base_size_delta !== undefined ? { base_size_delta: spec.base_size_delta } : {}),
   };
   const typeKeyword = spec.type === 'trait' ? TRAIT_KEYWORD : FEATURE_KEYWORD;
   const keywordIds = [
@@ -720,6 +722,16 @@ const importedRules: Rule[] = [
     { type: 'trait', zones: osCost(1), movement_step_size_delta: -1, catalogSection: INNATE_INDIVIDUAL },
     false,
     true,
+  ),
+
+  traitRule(
+    'small-base',
+    'Малая база',
+    'Диаметр вашей базы на 1 размер меньше.',
+    { type: 'trait', zones: osCost(1), base_size_delta: -1, catalogSection: INNATE_INDIVIDUAL },
+    false,
+    true,
+    9999,
   ),
 
   traitRule(

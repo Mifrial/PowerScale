@@ -77,12 +77,34 @@ final class GameStrikeMovementTest extends TestCase
 
         $step = (new GameStrikeMovement())->stepOf(
             $slice,
-            ['racialAbilityCodes' => ['fast']],
+            ['abilityLevels' => ['fast' => 1]],
             'dwarf',
         );
 
         self::assertSame(1, $step->getBase());
         self::assertSame(1, $step->getSize());
+    }
+
+    /**
+     * Каталог предложений расы без покупки шаг не меняет.
+     *
+     * @return void
+     */
+    public function testOfferedRacialAbilityDoesNotChangeStep(): void
+    {
+        $slice = $this->slice([
+            $this->race('dwarf', 1),
+            $this->ability('fast', 1),
+        ]);
+
+        $step = (new GameStrikeMovement())->stepOf(
+            $slice,
+            ['racialAbilityCodes' => ['fast'], 'abilityLevels' => ['fast' => 0]],
+            'dwarf',
+        );
+
+        self::assertSame(1, $step->getBase());
+        self::assertSame(0, $step->getSize());
     }
 
     /**

@@ -18,7 +18,11 @@ import { checkResolutionService } from '@/modules/Roleplay/Rule/Service/Instance
 import { damageTypeSpecService } from '@/modules/Roleplay/Rule/Service/Instance/damageTypeSpecService';
 import type { RaceSpec } from '@/modules/Roleplay/Rule/Dto/Race/RaceSpec';
 import type { SpeciesSpec } from '@/modules/Roleplay/Rule/Dto/Race/SpeciesSpec';
-import type { BodyItemOverride, BodyPlanSpec } from '@/modules/Roleplay/Rule/Dto/Race/BodyPlanSpec';
+import type {
+  BodyBaseSpec,
+  BodyItemOverride,
+  BodyPlanSpec,
+} from '@/modules/Roleplay/Rule/Dto/Race/BodyPlanSpec';
 import type { CharacteristicSpec } from '@/modules/Roleplay/Rule/Dto/CharacteristicSpec';
 import type { ResourceSpec } from '@/modules/Roleplay/Rule/Dto/ResourceSpec';
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
@@ -1465,6 +1469,68 @@ export class RuleValidationService {
     return errors;
   }
 
+  /** Форма базы тела: оси, капсула, ориентация и угол. */
+  private validateBodyBase(rule: Rule, base: BodyBaseSpec | null): RaceStructureError[] {
+    if (!base) return [];
+
+    const errors: RaceStructureError[] = [];
+    const push = (message: string): void => {
+      errors.push({ ruleName: rule.name, ruleCode: rule.code, message });
+    };
+
+    if (base.shape !== 'ellipse' && base.shape !== 'capsule') {
+      push(`неизвестная форма базы «${String(base.shape)}»`);
+
+      return errors;
+    }
+    if (!this.positiveDimension(base.width) || !this.positiveDimension(base.depth)) {
+      push('ширина и глубина базы должны быть больше нуля');
+    }
+
+    if (base.shape === 'capsule') {
+      if (!this.positiveDimension(base.length ?? null)) {
+        push('у капсулы должна быть длина больше нуля');
+      }
+      if (!this.sameDimension(base.width, base.depth)) {
+        push('у капсулы глубина должна совпадать с шириной');
+      }
+      if (base.length && this.lessThan(base.length, base.depth)) {
+        push('длина капсулы не может быть меньше глубины');
+      }
+    } else if (base.length) {
+      push('у эллипса не может быть длины');
+    }
+
+    if (base.orientation !== 'fixed' && base.orientation !== 'facing') {
+      push(`неизвестная ориентация базы «${String(base.orientation)}»`);
+    } else if (base.orientation === 'facing') {
+      if (base.angle !== null && base.angle !== undefined) {
+        push('у базы по взгляду не задаётся угол');
+      }
+    } else if (!Number.isInteger(base.angle ?? 0) || (base.angle ?? 0) < 0 || (base.angle ?? 0) > 359) {
+      push('угол фиксированной базы должен быть целым от 0 до 359');
+    }
+
+    return errors;
+  }
+
+  private positiveDimension(value: { base: number; size: number } | null | undefined): boolean {
+    return !!value && Number.isInteger(value.base) && Number.isInteger(value.size) && value.base > 0;
+  }
+
+  private sameDimension(
+    left: { base: number; size: number },
+    right: { base: number; size: number },
+  ): boolean {
+    return left.base === right.base && left.size === right.size;
+  }
+
+  private lessThan(left: { base: number; size: number }, right: { base: number; size: number }): boolean {
+    const scale = Math.min(left.size, right.size);
+
+    return left.base * 2 ** (left.size - scale) < right.base * 2 ** (right.size - scale);
+  }
+
   /** Структурная валидация шаблонов тела и отклонений видов/рас. */
   validateBodyPlanStructure(rules: Rule[]): RaceStructureError[] {
     const errors: RaceStructureError[] = [];
@@ -1488,6 +1554,7 @@ export class RuleValidationService {
             });
           }
         }
+        errors.push(...this.validateBodyBase(rule, spec.base ?? null));
         continue;
       }
 

@@ -40,6 +40,8 @@ final class CharacterSectionMaskTest extends TestCase
                 'racialAbilityCodes' => ['sight'],
                 'equippedModifiers' => [],
                 'money' => 3,
+                'height' => ['base' => 9, 'size' => -3],
+                'body' => ['base' => ['shape' => 'ellipse']],
                 'active' => true,
             ],
             ['race', 'inventory'],

@@ -22,7 +22,7 @@ use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterAbilityGrantReader;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDamageScopes;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDonorGrants;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterGrantParameters;
-use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterHeight;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterBody;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterStateModifierGrants;
 use Mifrial\Roleplay\Rule\Dto\FormulaContext;
@@ -69,7 +69,7 @@ final class CharacterSheetLive
 
     private readonly CharacterDamageScopes $damageScopes;
 
-    private readonly CharacterHeight $height;
+    private readonly CharacterBody $body;
 
     /**
      * Собирает части расчёта.
@@ -121,7 +121,7 @@ final class CharacterSheetLive
             $parameters,
             $equipped,
         );
-        $this->height = new CharacterHeight();
+        $this->body = new CharacterBody();
     }
 
     /**
@@ -181,8 +181,9 @@ final class CharacterSheetLive
         $sheet['characteristicPurchases'] = $sheet['characteristicPurchases'] ?? [];
         $sheet['characteristicPurchaseOs'] = $sheet['characteristicPurchaseOs'] ?? 0;
         $sheet['active'] = $validation->isActive();
-        $height = $this->height->resolve($slice, $model->getRaceCode(), $choices['height'] ?? null);
-        $sheet['height'] = ['base' => $height->getBase(), 'size' => $height->getSize()];
+        $body = $this->body->resolve($slice, $model->getRaceCode(), $chosen, $choices['height'] ?? null);
+        $sheet['height'] = ['base' => $body['height']->getBase(), 'size' => $body['height']->getSize()];
+        $sheet['body'] = ['base' => CharacterBody::toSheet($body['base'])];
         if (isset($choices['money']) && is_int($choices['money'])) {
             $sheet['money'] = $choices['money'];
         }

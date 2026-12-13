@@ -153,7 +153,7 @@ final class GameSceneRoster
      *
      * @param int $sceneId Сцена.
      * @param int $expectedStateVersion Версия состояния у клиента.
-     * @param array<int, array{pieceKind: string, actorKind: string, actorId: int, label: string, height: int|null}> $entries Состав.
+     * @param array<int, array{pieceKind: string, actorKind: string, actorId: int, label: string, height: int, base: array<string, mixed>, radius: int}> $entries Состав.
      *
      * @return array<int, GamePieceRecord> Фигуры сцены.
      */
@@ -162,14 +162,21 @@ final class GameSceneRoster
         $this->scenes->advanceState($sceneId, $expectedStateVersion, []);
         $existing = $this->pieces->findByScene($sceneId);
         $wanted = [];
+        $byKey = [];
         foreach ($entries as $entry) {
-            $wanted[$entry['actorKind'] . ':' . $entry['actorId']] = true;
+            $key = $entry['actorKind'] . ':' . $entry['actorId'];
+            $wanted[$key] = true;
+            $byKey[$key] = $entry;
         }
 
         $existingKeys = [];
         foreach ($existing as $piece) {
             $this->removeStale($piece, $wanted);
-            $existingKeys[$piece->getActorKind() . ':' . $piece->getActorId()] = true;
+            $key = $piece->getActorKind() . ':' . $piece->getActorId();
+            $existingKeys[$key] = true;
+            if (isset($byKey[$key])) {
+                $this->refreshGeometry($piece, $byKey[$key]);
+            }
         }
 
         foreach ($entries as $entry) {
@@ -203,12 +210,38 @@ final class GameSceneRoster
     }
 
     /**
+     * Обновляет геометрию уже существующей фигуры, не трогая позицию.
+     *
+     * @param GamePieceRecord $piece Фигура.
+     * @param array{pieceKind: string, actorKind: string, actorId: int, label: string, height: int, base: array<string, mixed>, radius: int} $entry Запись.
+     *
+     * @return void
+     */
+    private function refreshGeometry(GamePieceRecord $piece, array $entry): void
+    {
+        $current = [
+            'height' => $piece->getHeight(),
+            'radius' => $piece->getRadius(),
+            'base' => $piece->getBase(),
+        ];
+        if (!$this->entries->geometryChanged($entry, $current)) {
+            return;
+        }
+
+        $this->pieces->updateGeometry($piece->getId(), [
+            'height' => $entry['height'],
+            'base' => $entry['base'],
+            'radius' => $entry['radius'],
+        ]);
+    }
+
+    /**
      * Проверяет и разворачивает состав.
      *
      * @param GameSceneRecord $scene Сцена.
      * @param array<int, mixed> $roster Состав.
      *
-     * @return array<int, array{pieceKind: string, actorKind: string, actorId: int, label: string, height: int|null}> Записи.
+     * @return array<int, array{pieceKind: string, actorKind: string, actorId: int, label: string, height: int, base: array<string, mixed>, radius: int}> Записи.
      *
      * @throws GameInvalidException Если состав недопустим.
      */

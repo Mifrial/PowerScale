@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Rule\Spec;
 
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\AgeRange;
+use Mifrial\Roleplay\Rule\Dto\Spec\Race\BodyBaseSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\BodyItemOverride;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\BodyPlanItem;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\BodyPlanSpec;
@@ -92,7 +93,80 @@ final class RaceSpecs
             );
         }
 
-        return new BodyPlanSpec($items);
+        return new BodyPlanSpec($items, self::bodyBase($document));
+    }
+
+    /**
+     * База шаблона тела.
+     *
+     * @param array<string|int, mixed> $document Документ.
+     *
+     * @return BodyBaseSpec|null База или null, если ключа нет.
+     *
+     * @throws RuleSpecShapeException Если форма чужая.
+     */
+    private static function bodyBase(array $document): ?BodyBaseSpec
+    {
+        $value = SpecShape::object($document, 'base');
+        if ($value === null) {
+            return null;
+        }
+
+        $shape = SpecShape::string($value, 'shape');
+        if (!in_array($shape, [BodyBaseSpec::SHAPE_ELLIPSE, BodyBaseSpec::SHAPE_CAPSULE], true)) {
+            throw new RuleSpecShapeException('base.shape');
+        }
+
+        $width = self::positiveDimension($value, 'base.width');
+        $depth = self::positiveDimension($value, 'base.depth');
+        $length = DimensionalNumbers::optional($value, 'length');
+        $orientation = SpecShape::optionalString($value, 'orientation') ?? BodyBaseSpec::ORIENTATION_FIXED;
+        if (!in_array($orientation, [BodyBaseSpec::ORIENTATION_FIXED, BodyBaseSpec::ORIENTATION_FACING], true)) {
+            throw new RuleSpecShapeException('base.orientation');
+        }
+
+        $angle = SpecShape::optionalInt($value, 'angle');
+        if ($angle !== null && ($angle < 0 || $angle > 359)) {
+            throw new RuleSpecShapeException('base.angle');
+        }
+
+        if ($orientation === BodyBaseSpec::ORIENTATION_FACING) {
+            if ($angle !== null) {
+                throw new RuleSpecShapeException('base.angle');
+            }
+        } else {
+            $angle ??= 0;
+        }
+
+        if ($shape === BodyBaseSpec::SHAPE_CAPSULE) {
+            if ($length === null || $depth->compare($width) !== 0 || $length->compare($depth) < 0) {
+                throw new RuleSpecShapeException('base.length');
+            }
+        } elseif ($length !== null) {
+            throw new RuleSpecShapeException('base.length');
+        }
+
+        return new BodyBaseSpec($shape, $width, $depth, $length, $orientation, $angle);
+    }
+
+    /**
+     * Положительное линейное число базы.
+     *
+     * @param array<string|int, mixed> $document База.
+     * @param string $key Ключ.
+     *
+     * @return DimensionalNumber Число.
+     *
+     * @throws RuleSpecShapeException Если число нулевое или отрицательное.
+     */
+    private static function positiveDimension(array $document, string $key): DimensionalNumber
+    {
+        $value = DimensionalNumbers::required($document, substr($key, strlen('base.')));
+        if ($value->compare(new DimensionalNumber(0, 0)) <= 0) {
+            throw new RuleSpecShapeException($key);
+        }
+
+        return $value;
     }
 
     /**

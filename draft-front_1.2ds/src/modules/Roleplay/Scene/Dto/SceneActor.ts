@@ -1,5 +1,6 @@
 import type { SceneActorCaption } from '@/modules/Roleplay/Scene/Dto/SceneActorCaption';
 import type { SceneActorAppearance } from '@/modules/Roleplay/Scene/Dto/SceneActorAppearance';
+import type { SceneBase } from '@/modules/Roleplay/Scene/Dto/SceneBase';
 
 /**
  * Актор на поле: стендалка с якорем в ногах.
@@ -17,8 +18,10 @@ export interface SceneActor {
   y: number;
   /** Куда смотрит, градусы. */
   facing: number;
-  /** Радиус footprint в единицах сцены. */
+  /** Радиус описывающего круга footprint в единицах сцены. */
   radius: number;
+  /** База фигуры: эллипс или капсула; без неё рисуется круг по `radius`. */
+  base?: SceneBase;
   /** Рост тела в единицах сцены; от него считаются глаза и цель обзора. */
   height?: number;
   /** Радиус обзора в единицах сцены; у предпросмотра задаётся отдельно. */

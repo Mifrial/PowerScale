@@ -491,6 +491,15 @@ final class CharacterActualMutationMysqlTest extends TestCase
         $sheet['senses'] = [];
         $sheet['weaponFamilyMastery'] = [];
         $sheet['height'] = ['base' => 9, 'size' => -3];
+        // MySQL JSON сортирует ключи по длине и алфавиту — держим тот же порядок.
+        $sheet['body'] = ['base' => [
+            'angle' => 0,
+            'depth' => ['base' => 1, 'size' => 0],
+            'shape' => 'ellipse',
+            'width' => ['base' => 1, 'size' => 0],
+            'length' => null,
+            'orientation' => 'fixed',
+        ]];
 
         return $sheet;
     }

@@ -421,6 +421,7 @@ onMounted(() => {
               v-else-if="activeTab === 'appearance'"
               :build="draft.build"
               :draft-key="draftKey"
+              :rules="rules"
               :save-appearance="saveAppearance"
             />
           </div>

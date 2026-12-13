@@ -1,5 +1,6 @@
 import type { CharacterAppearance } from '@/modules/Roleplay/Character/Dto/CharacterAppearance';
 import type { GamePieceKind } from '@/modules/Roleplay/Game/Enum/GamePieceKind';
+import type { SceneBase } from '@/modules/Roleplay/Scene/Dto/SceneBase';
 
 /** Кто управляет объектом сцены. */
 export type GamePieceControlMode = 'master' | 'users' | 'anyone';
@@ -22,6 +23,8 @@ export interface GamePiece {
   facing: number;
   radius: number;
   height: number | null;
+  /** База в единицах сцены; null — старый круг по `radius`. */
+  base?: SceneBase | null;
   tint: number | null;
   /** Внешность листа: манекен с цветом или набор кадров; null — рисуется по `tint`. */
   appearance?: CharacterAppearance | null;

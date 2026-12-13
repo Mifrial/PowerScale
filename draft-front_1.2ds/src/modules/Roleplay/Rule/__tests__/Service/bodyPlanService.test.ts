@@ -53,6 +53,40 @@ describe('BodyPlanService', () => {
       { itemCode: 'ruka', quantity: 2 },
       { itemCode: 'noga', quantity: 2 },
     ]);
+    expect(plan.base).toEqual({
+      shape: 'ellipse',
+      width: { base: 1, size: 0 },
+      depth: { base: 1, size: 0 },
+      length: null,
+      orientation: 'fixed',
+      angle: 0,
+    });
+  });
+
+  it('база шаблона попадает в разрешение', () => {
+    const wolfPlan = base('wolf-plan', 'body_plan', {
+      items: [],
+      base: {
+        shape: 'capsule',
+        width: dim(1),
+        depth: dim(1),
+        length: dim(3),
+        orientation: 'facing',
+      },
+    });
+    const race = base('wolf', 'race', {
+      parent_race_code: null,
+      cost_os: 0,
+      characteristics: [],
+      abilities: [],
+      body_plan_code: 'wolf-plan',
+    });
+
+    const plan = service.resolve('wolf', [...rules, wolfPlan, race]);
+
+    expect(plan.base.shape).toBe('capsule');
+    expect(plan.base.length).toEqual({ base: 3, size: 0 });
+    expect(plan.base.orientation).toBe('facing');
   });
 
   it('отклонения вида наследуются, ближайшая раса перекрывает', () => {
@@ -88,7 +122,7 @@ describe('BodyPlanService', () => {
       body_plan_code: null,
     });
 
-    expect(service.resolve('legless', [...rules, race])).toEqual({ planCode: null, donor: null, items: [] });
+    expect(service.resolve('legless', [...rules, race])).toMatchObject({ planCode: null, donor: null, items: [] });
   });
 
   it('отсутствующий шаблон не выдаёт частей', () => {

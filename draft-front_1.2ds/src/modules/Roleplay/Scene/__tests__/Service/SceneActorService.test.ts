@@ -149,6 +149,69 @@ describe('SceneActorService', () => {
     expect(strokes[0].alpha).toBe(SCENE_ACTOR.invalidGlowAlpha);
   });
 
+  it('масштабирует фигуру и подпись по росту актора', () => {
+    const painted = service.paint(actor({ height: 72 }), 64, 1);
+    expect(painted.figureHeight).toBe(72);
+    expect(painted.label.position.y).toBeCloseTo(-72 - SCENE_ACTOR.labelOffset);
+
+    service.update(painted, actor({ height: 96 }), 1);
+    expect(painted.figureHeight).toBe(96);
+    expect(painted.label.position.y).toBeCloseTo(-96 - SCENE_ACTOR.labelOffset);
+  });
+
+  it('без роста берёт единый дефолт 1.2 ипари, а не 1.9', () => {
+    const painted = service.paint(actor(), 64, 1);
+
+    expect(painted.figureHeight).toBe(77);
+  });
+
+  it('без базы оставляет кольцо на радиусе, с эллипсом двигает стрелку на его край', () => {
+    const round = service.paint(actor(), 64, 1);
+    expect(round.arrow.getBounds().x).toBeCloseTo(actor().x + actor().radius);
+
+    const ellipse = service.paint(
+      actor({
+        base: { shape: 'ellipse', width: 64, depth: 32, length: null, orientation: 'fixed', angle: 0 },
+      }),
+      64,
+      1,
+    );
+    expect(ellipse.arrow.getBounds().x).toBeGreaterThan(round.arrow.getBounds().x);
+    expect(ellipse.ring.rotation).toBe(0);
+  });
+
+  it('рисует капсулу по базе', () => {
+    const painted = service.paint(
+      actor({
+        base: {
+          shape: 'capsule',
+          width: 32,
+          depth: 32,
+          length: 96,
+          orientation: 'facing',
+          angle: null,
+        },
+      }),
+      64,
+      1,
+    );
+
+    expect(painted.ring.rotation).toBeCloseTo(-Math.PI / 2);
+  });
+
+  it('пересчитывает кольцо и стрелку при смене базы', () => {
+    const painted = service.paint(actor(), 64, 1);
+    const before = painted.arrow.getBounds();
+
+    service.update(
+      painted,
+      actor({ base: { shape: 'ellipse', width: 128, depth: 128, length: null, orientation: 'fixed', angle: 0 } }),
+      1,
+    );
+
+    expect(painted.arrow.getBounds().x).toBeGreaterThan(before.x);
+  });
+
   it('прячет актора за перекрытием чужого этажа', () => {
     const painted = service.paint(actor({ hidden: true }), 64, 1);
 

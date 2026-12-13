@@ -15,6 +15,21 @@ use Mifrial\Roleplay\Rule\Value\DimensionalNumber;
  */
 final class SceneUnits
 {
+    /** Высота тела по умолчанию, ипари: без роста листа и без геометрии набора. */
+    public const BODY_HEIGHT_IPARI = 1.2;
+
+    /**
+     * Высота тела в единицах сцены.
+     *
+     * @param int $resolution Разрешение локации.
+     *
+     * @return int Единицы сцены.
+     */
+    public function bodyHeight(int $resolution): int
+    {
+        return max(1, (int) round(max(1, $resolution) * self::BODY_HEIGHT_IPARI));
+    }
+
     /**
      * Единицы сцены → размерное число ипари.
      *

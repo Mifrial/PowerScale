@@ -8,6 +8,7 @@ import { routes as bestiaryRoutes } from '@/modules/Roleplay/Bestiary/routes';
 import { createRuleSpaceRoutes } from '@/modules/Roleplay/RuleSpace/routes';
 import { adminChildren as keywordAdminChildren } from '@/modules/Roleplay/Keyword/routes';
 import { adminChildren as mechanicAdminChildren } from '@/modules/Roleplay/Mechanic/routes';
+import { adminChildren as standeeAdminChildren } from '@/modules/Roleplay/Standee/routes';
 import { ruleCtxChildren } from '@/modules/Roleplay/Rule/routes';
 
 export const roleplayRoutes: RouteRecordRaw[] = [
@@ -20,4 +21,8 @@ export const roleplayRoutes: RouteRecordRaw[] = [
   ...createRuleSpaceRoutes(ruleCtxChildren),
 ];
 
-export const roleplayAdminChildren: RouteRecordRaw[] = [...keywordAdminChildren, ...mechanicAdminChildren];
+export const roleplayAdminChildren: RouteRecordRaw[] = [
+  ...keywordAdminChildren,
+  ...mechanicAdminChildren,
+  ...standeeAdminChildren,
+];

@@ -194,6 +194,7 @@ final class GameSceneParticipantSync
             ]);
             $key = $entry['actorKind'] . ':' . $entry['actorId'];
             if (isset($pieces[$key])) {
+                $this->refreshGeometry($pieces[$key], $entry);
                 continue;
             }
 
@@ -202,5 +203,31 @@ final class GameSceneParticipantSync
         }
 
         return $changed;
+    }
+
+    /**
+     * Обновляет геометрию уже существующей фигуры, не трогая позицию.
+     *
+     * @param GamePieceRecord $piece Фигура.
+     * @param array{pieceKind: string, actorKind: string, actorId: int, label: string, height: int, base: array<string, mixed>, radius: int} $entry Запись.
+     *
+     * @return void
+     */
+    private function refreshGeometry(GamePieceRecord $piece, array $entry): void
+    {
+        $current = [
+            'height' => $piece->getHeight(),
+            'radius' => $piece->getRadius(),
+            'base' => $piece->getBase(),
+        ];
+        if (!$this->entries->geometryChanged($entry, $current)) {
+            return;
+        }
+
+        $this->pieces->updateGeometry($piece->getId(), [
+            'height' => $entry['height'],
+            'base' => $entry['base'],
+            'radius' => $entry['radius'],
+        ]);
     }
 }

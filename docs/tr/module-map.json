@@ -360,7 +360,8 @@
                 "Library/Asset",
                 "Roleplay/Game",
                 "Roleplay/Map",
-                "Roleplay/Scene"
+                "Roleplay/Scene",
+                "Roleplay/Standee"
             ],
             "plans": [
                 {
@@ -548,6 +549,7 @@
                 "Roleplay/Rule",
                 "Roleplay/RuleSpace",
                 "Roleplay/Scene",
+                "Roleplay/Standee",
                 "Versioning/Space"
             ],
             "plans": [
@@ -802,6 +804,7 @@
                 "Roleplay/Rule",
                 "Roleplay/RuleSpace",
                 "Roleplay/Scene",
+                "Roleplay/Standee",
                 "Versioning/Space"
             ],
             "plans": [
@@ -1137,7 +1140,8 @@
                 "Roleplay/Map",
                 "Roleplay/Mechanic",
                 "Roleplay/RuleSpace",
-                "Roleplay/Scene"
+                "Roleplay/Scene",
+                "Roleplay/Standee"
             ],
             "plans": [
                 {
@@ -1297,7 +1301,8 @@
             ],
             "dependedOnBy": [
                 "Roleplay/Map",
-                "Roleplay/Scene"
+                "Roleplay/Scene",
+                "Roleplay/Standee"
             ],
             "plans": [
                 {
@@ -1946,6 +1951,14 @@
                     "title": "План Character 14 — одна точка сборки и пересчёта листа",
                     "kind": "plan",
                     "state": "ПЛАН",
+                    "date": null,
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/character-plan-15-modelki-baza-standee.md",
+                    "title": "План: модельки, базы и наборы кадров",
+                    "kind": "plan",
+                    "state": "В РАБОТЕ",
                     "date": null,
                     "hasStatus": true
                 },
@@ -4940,6 +4953,94 @@
                     "hasStatus": true
                 }
             ]
+        },
+        {
+            "key": "Roleplay/Standee",
+            "group": "Roleplay",
+            "name": "Standee",
+            "path": "modules/Roleplay/Standee",
+            "namespace": "Mifrial\\Roleplay\\Standee",
+            "container": "Mifrial\\Roleplay\\Standee\\Container\\StandeeContainer",
+            "locator": "Mifrial\\Roleplay\\Standee\\Interface\\Container\\IStandeeContainer",
+            "setup": "Closure(IServiceLocator)",
+            "requestBind": null,
+            "ports": [
+                "Mifrial\\Roleplay\\Standee\\Service\\StandeeHttpService",
+                "Mifrial\\Roleplay\\Standee\\Action\\ListStandeeAction",
+                "Mifrial\\Roleplay\\Standee\\Action\\FindStandeePageAction",
+                "Mifrial\\Roleplay\\Standee\\Action\\GetStandeeAction",
+                "Mifrial\\Roleplay\\Standee\\Action\\CreateStandeeAction",
+                "Mifrial\\Roleplay\\Standee\\Action\\UpdateStandeeAction",
+                "Mifrial\\Roleplay\\Standee\\Action\\SetStandeeFrameAction",
+                "Mifrial\\Roleplay\\Standee\\Action\\ReplaceStandeeFrameAction",
+                "Mifrial\\Roleplay\\Standee\\Action\\SetStandeeListedAction",
+                "Mifrial\\Roleplay\\Standee\\Action\\DisableStandeeAction"
+            ],
+            "routes": [
+                {
+                    "action": "standee.list",
+                    "handler": "Mifrial\\Roleplay\\Standee\\Action\\ListStandeeAction",
+                    "csrf": true
+                },
+                {
+                    "action": "standee.findPage",
+                    "handler": "Mifrial\\Roleplay\\Standee\\Action\\FindStandeePageAction",
+                    "csrf": true
+                },
+                {
+                    "action": "standee.get",
+                    "handler": "Mifrial\\Roleplay\\Standee\\Action\\GetStandeeAction",
+                    "csrf": true
+                },
+                {
+                    "action": "standee.create",
+                    "handler": "Mifrial\\Roleplay\\Standee\\Action\\CreateStandeeAction",
+                    "csrf": true
+                },
+                {
+                    "action": "standee.update",
+                    "handler": "Mifrial\\Roleplay\\Standee\\Action\\UpdateStandeeAction",
+                    "csrf": true
+                },
+                {
+                    "action": "standee.setFrame",
+                    "handler": "Mifrial\\Roleplay\\Standee\\Action\\SetStandeeFrameAction",
+                    "csrf": true
+                },
+                {
+                    "action": "standee.replaceFrame",
+                    "handler": "Mifrial\\Roleplay\\Standee\\Action\\ReplaceStandeeFrameAction",
+                    "csrf": true
+                },
+                {
+                    "action": "standee.setListed",
+                    "handler": "Mifrial\\Roleplay\\Standee\\Action\\SetStandeeListedAction",
+                    "csrf": true
+                },
+                {
+                    "action": "standee.disable",
+                    "handler": "Mifrial\\Roleplay\\Standee\\Action\\DisableStandeeAction",
+                    "csrf": true
+                }
+            ],
+            "events": [],
+            "contracts": [
+                {
+                    "name": "IStandeeContainer",
+                    "path": "Interface/Container/IStandeeContainer.php",
+                    "summary": "Публичный контейнер модуля Roleplay/Standee."
+                }
+            ],
+            "readme": false,
+            "dependsOn": [
+                "Core/File",
+                "Core/Kernel",
+                "Core/SmartTable",
+                "Core/User",
+                "Library/Asset"
+            ],
+            "dependedOnBy": [],
+            "plans": []
         },
         {
             "key": "Versioning/Space",

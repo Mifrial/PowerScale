@@ -15,11 +15,13 @@ final class BodyPlanSpec implements RuleSpec
      * Создаёт шаблон.
      *
      * @param array<int, BodyPlanItem> $items Части тела.
+     * @param BodyBaseSpec|null $base База тела или null — гуманоидная.
      *
      * @return void
      */
     public function __construct(
         private readonly array $items,
+        private readonly ?BodyBaseSpec $base = null,
     ) {
     }
 
@@ -41,5 +43,15 @@ final class BodyPlanSpec implements RuleSpec
     public function getItems(): array
     {
         return $this->items;
+    }
+
+    /**
+     * База тела.
+     *
+     * @return BodyBaseSpec База; null означает гуманоидную.
+     */
+    public function getBase(): BodyBaseSpec
+    {
+        return $this->base ?? BodyBaseSpec::humanoid();
     }
 }

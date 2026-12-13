@@ -228,6 +228,9 @@ final class GameSceneHttpMysqlTest extends TestCase
         self::assertSame('npc', $roster['data']['roster'][0]['pieceKind']);
         self::assertSame('Guard', $roster['data']['roster'][0]['label']);
         self::assertFalse($roster['data']['roster'][0]['isPlaced']);
+        self::assertSame('ellipse', $roster['data']['roster'][0]['base']['shape']);
+        self::assertSame(64, $roster['data']['roster'][0]['base']['width']);
+        self::assertSame(32, $roster['data']['roster'][0]['radius']);
 
         $added = $this->dispatch('game.sceneAddPiece', [
             'sceneId' => $sceneId,

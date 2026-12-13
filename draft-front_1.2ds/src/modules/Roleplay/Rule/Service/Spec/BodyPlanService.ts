@@ -1,7 +1,11 @@
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import type { RaceSpec } from '@/modules/Roleplay/Rule/Dto/Race/RaceSpec';
 import type { SpeciesSpec } from '@/modules/Roleplay/Rule/Dto/Race/SpeciesSpec';
-import type { BodyPlanSpec } from '@/modules/Roleplay/Rule/Dto/Race/BodyPlanSpec';
+import {
+  HUMANOID_BODY_BASE,
+  type BodyBaseSpec,
+  type BodyPlanSpec,
+} from '@/modules/Roleplay/Rule/Dto/Race/BodyPlanSpec';
 import type { ItemSpec } from '@/modules/Roleplay/Rule/Dto/Item/ItemSpec';
 
 export const DEFAULT_BODY_PLAN = 'humanoid';
@@ -18,6 +22,7 @@ export interface BodyPlanResolution {
   planCode: string | null;
   donor: string | null;
   items: BodyPlanPart[];
+  base: BodyBaseSpec;
 }
 
 /**
@@ -37,7 +42,7 @@ export class BodyPlanService {
     const plan = byCode.get(planCode);
     const planSpec = plan?.type === 'body_plan' ? (plan.spec as BodyPlanSpec | undefined) : undefined;
     const donor = this.donor(planCode);
-    if (!planSpec) return { planCode, donor, items: [] };
+    if (!planSpec) return { planCode, donor, items: [], base: HUMANOID_BODY_BASE };
 
     const quantities = new Map<string, number>();
     for (const item of planSpec.items ?? []) {
@@ -64,7 +69,7 @@ export class BodyPlanService {
       items.push({ itemCode, quantity });
     }
 
-    return { planCode, donor, items };
+    return { planCode, donor, items, base: planSpec.base ?? HUMANOID_BODY_BASE };
   }
 
   donor(planCode: string): string {
@@ -97,7 +102,7 @@ export class BodyPlanService {
   }
 
   private empty(): BodyPlanResolution {
-    return { planCode: null, donor: null, items: [] };
+    return { planCode: null, donor: null, items: [], base: HUMANOID_BODY_BASE };
   }
 
   private planCode(chain: readonly Rule[]): string | null {

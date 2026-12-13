@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterRaceAbilityCodes;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityActionSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityPlainSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityProcessSpec;
@@ -50,7 +51,7 @@ final class GameStrikeMovement
     public function stepOf(CharacterRuleSlice $slice, array $sheet, string $raceCode): DimensionalNumber
     {
         $step = $this->raceStep($slice, $raceCode);
-        $delta = $this->racialStepDelta($slice, $sheet);
+        $delta = $this->racialStepDelta($slice, $sheet, $raceCode);
 
         return $delta === 0 ? $step : $step->withSize($step->getSize() + $delta);
     }
@@ -76,13 +77,14 @@ final class GameStrikeMovement
      *
      * @param CharacterRuleSlice $slice Срез.
      * @param array<string, mixed> $sheet Лист.
+     * @param string $raceCode Раса.
      *
      * @return int Сдвиг размера.
      */
-    private function racialStepDelta(CharacterRuleSlice $slice, array $sheet): int
+    private function racialStepDelta(CharacterRuleSlice $slice, array $sheet, string $raceCode): int
     {
         $delta = 0;
-        foreach ($this->abilityCodes($sheet) as $code) {
+        foreach ($this->abilityCodes($slice, $sheet, $raceCode) as $code) {
             $delta += $this->abilityStepDelta($slice, $code);
         }
 
@@ -90,27 +92,28 @@ final class GameStrikeMovement
     }
 
     /**
-     * Коды расовых способностей из листа.
+     * Автоматические и купленные способности из листа.
      *
+     * @param CharacterRuleSlice $slice Срез.
      * @param array<string, mixed> $sheet Лист.
+     * @param string $raceCode Раса.
      *
      * @return list<string> Коды.
      */
-    private function abilityCodes(array $sheet): array
+    private function abilityCodes(CharacterRuleSlice $slice, array $sheet, string $raceCode): array
     {
-        $codes = $sheet['racialAbilityCodes'] ?? [];
-        if (!is_array($codes)) {
-            return [];
-        }
-
-        $result = [];
-        foreach ($codes as $code) {
-            if (is_string($code)) {
-                $result[] = $code;
+        $codes = (new CharacterRaceAbilityCodes())->getAutomaticCodes(
+            $slice,
+            $raceCode === '' ? null : $raceCode,
+        );
+        $levels = is_array($sheet['abilityLevels'] ?? null) ? $sheet['abilityLevels'] : [];
+        foreach ($levels as $code => $level) {
+            if (is_string($code) && is_int($level) && $level > 0) {
+                $codes[] = $code;
             }
         }
 
-        return $result;
+        return array_values(array_unique($codes));
     }
 
     /**

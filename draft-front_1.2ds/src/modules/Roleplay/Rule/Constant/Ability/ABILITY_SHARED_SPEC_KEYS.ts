@@ -52,6 +52,7 @@ export const ABILITY_SHARED_SPEC_KEYS: readonly (keyof AbilitySpecDraft)[] = [
   'aggregate',
   'derived_level',
   'movement_step_size_delta',
+  'base_size_delta',
   'operations',
   'vfx',
 ];

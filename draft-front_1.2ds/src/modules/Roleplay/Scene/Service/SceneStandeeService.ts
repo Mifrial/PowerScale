@@ -1,22 +1,20 @@
 import type { Texture } from 'pixi.js';
+import { getFileApi } from '@/modules/Core/File/init';
 import type { SceneActorAppearance } from '@/modules/Roleplay/Scene/Dto/SceneActorAppearance';
+import type { SceneStandeeFrame } from '@/modules/Roleplay/Scene/Dto/SceneStandeeFrame';
 import type { SceneStandeeSector } from '@/modules/Roleplay/Scene/Dto/SceneStandeeSector';
 import type { SceneStandeeView } from '@/modules/Roleplay/Scene/Enum/SceneStandeeView';
-import { SCENE_STANDEE_PACKS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_STANDEE_PACKS';
+import type { ISceneStandeeCatalog } from '@/modules/Roleplay/Scene/Interface/ISceneStandeeCatalog';
 import { SCENE_STANDEE_SECTORS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_STANDEE_SECTORS';
+import { sceneStandeeCatalog } from '@/modules/Roleplay/Scene/Service/Instance/sceneStandeeCatalog';
 import { SceneImageLoader } from '@/modules/Roleplay/Scene/Service/SceneImageLoader';
-
-/** Кадр набора, готовый к отрисовке. */
-export interface SceneStandeeFrame {
-  texture: Texture;
-  mirrored: boolean;
-}
 
 /**
  * Кэш кадров наборов стендалок и выбор кадра по `facing`.
  *
- * Текстуры грузятся пачкой на появление новых наборов в сцене; отсутствующий
- * кадр — `null`, и актор рисуется процедурным манекеном, а не пропадает.
+ * Каталог приходит из прикладного модуля через реестр; текстуры грузятся
+ * пачкой на появление новых наборов в сцене. Отсутствующий кадр — `null`, и
+ * актор рисуется процедурным манекеном, а не пропадает.
  */
 export class SceneStandeeService {
   private readonly loader = new SceneImageLoader();
@@ -26,20 +24,36 @@ export class SceneStandeeService {
   private readonly pending = new Map<string, Promise<void>>();
 
   /**
+   * Создаёт сервис.
+   *
+   * @param catalog Источник каталога; null — взять зарегистрированный реестром.
+   * @param urlOf Адрес файла кадра по публичному id; по умолчанию — файловое API.
+   */
+  constructor(
+    private readonly catalog: ISceneStandeeCatalog | null = null,
+    private readonly urlOf: (publicId: string) => string = (publicId) => getFileApi().getViewUrl(publicId),
+  ) {}
+
+  /**
    * Догружает кадры нужных наборов.
    *
    * @returns true, если появились новые текстуры и сцену надо перерисовать.
    */
   async load(packCodes: readonly (string | null | undefined)[]): Promise<boolean> {
+    const catalog = this.catalogOf();
+    await catalog.prepare();
+
     const keys: string[] = [];
-    const wanted = new Map<string, SceneStandeeView>();
+    const wanted = new Map<string, string>();
     for (const code of packCodes) {
-      const pack = code === null || code === undefined ? null : (SCENE_STANDEE_PACKS[code] ?? null);
+      const pack = code === null || code === undefined ? null : catalog.pack(code);
       if (pack === null) continue;
       for (const view of Object.keys(pack.views) as SceneStandeeView[]) {
-        const key = this.key(pack.code, view);
+        const source = pack.views[view];
+        if (source === undefined) continue;
+        const key = this.key(pack.code, view, source.publicId);
         if (wanted.has(key)) continue;
-        wanted.set(key, view);
+        wanted.set(key, this.urlOf(source.publicId));
         if (!this.textures.has(key) && !this.pending.has(key)) {
           keys.push(key);
         }
@@ -49,7 +63,7 @@ export class SceneStandeeService {
       return false;
     }
 
-    await Promise.all(keys.map((key) => this.loadOne(key, wanted.get(key) as SceneStandeeView)));
+    await Promise.all(keys.map((key) => this.loadOne(key, wanted.get(key) ?? null)));
 
     return true;
   }
@@ -59,14 +73,29 @@ export class SceneStandeeService {
     if (appearance === undefined || appearance.variant !== 'pack' || appearance.packCode === null) {
       return null;
     }
-    const pack = SCENE_STANDEE_PACKS[appearance.packCode] ?? null;
+    const pack = this.catalogOf().pack(appearance.packCode);
     if (pack === null) {
       return null;
     }
     const sector = SCENE_STANDEE_SECTORS[this.sectorOf(facing)];
-    const texture = this.textures.get(this.key(pack.code, sector.view)) ?? null;
+    const source = pack.views[sector.view];
+    if (source === undefined) {
+      return null;
+    }
+    const texture = this.textures.get(this.key(pack.code, sector.view, source.publicId)) ?? null;
 
-    return texture === null ? null : { texture, mirrored: sector.mirrored };
+    return texture === null
+      ? null
+      : {
+          texture,
+          mirrored: sector.mirrored,
+          geometry: pack.geometry,
+          offsetX: source.offsetX ?? pack.geometry.offsetX,
+          offsetY: source.offsetY ?? pack.geometry.offsetY,
+          scale: source.scale ?? pack.geometry.scale,
+          publicId: source.publicId,
+          revision: pack.revision,
+        };
   }
 
   /** Сектор взгляда 0–7; вход нормализуется, в том числе для отрицательных углов. */
@@ -91,18 +120,21 @@ export class SceneStandeeService {
     this.pending.clear();
   }
 
-  private key(code: string, view: string): string {
-    return `${code}:${view}`;
+  /** Источник каталога: явно переданный или зарегистрированный сборкой. */
+  private catalogOf(): ISceneStandeeCatalog {
+    return this.catalog ?? sceneStandeeCatalog.get();
   }
 
-  private async loadOne(key: string, view: SceneStandeeView): Promise<void> {
-    const code = key.slice(0, key.indexOf(':'));
-    const pack = SCENE_STANDEE_PACKS[code];
-    if (pack === undefined) {
+  private key(code: string, view: string, publicId: string): string {
+    return `${code}:${view}:${publicId}`;
+  }
+
+  private async loadOne(key: string, src: string | null): Promise<void> {
+    if (src === null) {
       return;
     }
     const job = this.loader
-      .load(pack.views[view])
+      .load(src)
       .then((texture) => {
         // Кадр 208 px сжимается до ~90 px: без мип-уровней при отдалении он рябит.
         texture.source.style.addressMode = 'clamp-to-edge';

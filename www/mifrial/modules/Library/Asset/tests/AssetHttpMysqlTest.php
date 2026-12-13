@@ -314,6 +314,12 @@ final class AssetHttpMysqlTest extends TestCase
         self::assertCount(1, $owner);
         self::assertSame($aliceFile, $owner[0]['filePublicId']);
         self::assertSame('Дуб', $owner[0]['name']);
+        self::assertSame(256, $owner[0]['width']);
+        self::assertSame(340, $owner[0]['height']);
+
+        $byId = $lookup->findByIds([(int) $personal['data']['id']]);
+        self::assertSame(256, $byId[(int) $personal['data']['id']]['width']);
+        self::assertSame(340, $byId[(int) $personal['data']['id']]['height']);
 
         $sharedOnly = $lookup->findByCodes(self::MODULE, self::COLLECTION, ['tree.broadleaf-01']);
         self::assertCount(1, $sharedOnly);

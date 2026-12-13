@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 452,
-        "plans": 319,
+        "documents": 453,
+        "plans": 320,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 10,
             "specs": 22,
-            "tr": 352,
+            "tr": 353,
             "tz": 2
         },
         "byZoneState": {
@@ -72,7 +72,7 @@
             "tr": {
                 "нет": 27,
                 "СДЕЛАНО": 223,
-                "В РАБОТЕ": 25,
+                "В РАБОТЕ": 26,
                 "ЧАСТИЧНО": 46,
                 "ПЛАН": 13,
                 "СНИМОК": 13,
@@ -89,7 +89,7 @@
             "нет": 60,
             "СДЕЛАНО": 225,
             "ПЛАН": 17,
-            "В РАБОТЕ": 26,
+            "В РАБОТЕ": 27,
             "ОТЛОЖЕН": 7,
             "ЧАСТИЧНО": 46,
             "ОТМЕНЁН": 1
@@ -225,17 +225,19 @@
             }
         },
         "Roleplay/Character": {
-            "docs": 19,
+            "docs": 20,
             "state": {
                 "ПЛАН": 2,
                 "нет": 2,
                 "СНИМОК": 1,
                 "СДЕЛАНО": 11,
-                "ЧАСТИЧНО": 3
+                "ЧАСТИЧНО": 3,
+                "В РАБОТЕ": 1
             },
             "layer": {
-                "PHP": 15,
-                "VUE": 3
+                "PHP": 16,
+                "VUE": 4,
+                "МОК": 1
             }
         },
         "Roleplay/Game": {
@@ -2223,10 +2225,10 @@
             "layers": [],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 22542,
-            "lines": 177,
+            "bytes": 22763,
+            "lines": 178,
             "modules": [],
-            "linksCount": 135,
+            "linksCount": 136,
             "brokenLinks": [],
             "backlinks": [
                 "docs/review/prompts/campaign.md",
@@ -2314,10 +2316,10 @@
             "layers": [],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 35323,
-            "lines": 302,
+            "bytes": 35917,
+            "lines": 303,
             "modules": [],
-            "linksCount": 41,
+            "linksCount": 42,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/TR.md",
@@ -3390,6 +3392,33 @@
                 "docs/tr/character-roadmap.md",
                 "docs/tr/game-plan-49-mass-npc-translate.md",
                 "docs/tr/game-plan-51-battle-sheets-performance.md"
+            ]
+        },
+        {
+            "path": "docs/tr/character-plan-15-modelki-baza-standee.md",
+            "title": "План: модельки, базы и наборы кадров",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": null,
+            "bytes": 67975,
+            "lines": 730,
+            "modules": [
+                "Roleplay/Character"
+            ],
+            "linksCount": 0,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/TR.md",
+                "docs/tr/architecture.md"
             ]
         },
         {

@@ -63,6 +63,68 @@ final class CharacterLiveComputeTest extends TestCase
     }
 
     /**
+     * База тела по умолчанию — гуманоидный круг; рост остаётся отдельно.
+     *
+     * @return void
+     */
+    public function testBodyBaseDefaultsToHumanoidCircle(): void
+    {
+        $slice = $this->slice([
+            $this->rule('human', 'race', [
+                'cost_os' => 0,
+                'characteristics' => [],
+                'abilities' => [],
+            ]),
+        ]);
+
+        $sheet = Character::fromDocument($slice, ['raceCode' => 'human'], [], $this->sheets())->getSheet();
+
+        self::assertSame('ellipse', $sheet['body']['base']['shape']);
+        self::assertSame(['base' => 1, 'size' => 0], $sheet['body']['base']['width']);
+        self::assertSame(['base' => 1, 'size' => 0], $sheet['body']['base']['depth']);
+        self::assertNull($sheet['body']['base']['length']);
+        self::assertSame('fixed', $sheet['body']['base']['orientation']);
+        self::assertSame(0, $sheet['body']['base']['angle']);
+        self::assertArrayNotHasKey('height', $sheet['body']);
+        self::assertArrayHasKey('height', $sheet);
+    }
+
+    /**
+     * `small-base` меняет базу только у automatic и купленной черты.
+     *
+     * @return void
+     */
+    public function testSmallBaseAppliesOnlyToAutomaticOrPurchasedTrait(): void
+    {
+        $slice = $this->slice([
+            $this->ability('small-base', ['type' => 'trait', 'base_size_delta' => -1]),
+            $this->rule('yappi', 'race', [
+                'cost_os' => 0,
+                'characteristics' => [],
+                'abilities' => [['ability_code' => 'small-base', 'automatic' => true]],
+            ]),
+            $this->rule('shvach', 'race', [
+                'cost_os' => 0,
+                'characteristics' => [],
+                'abilities' => [['ability_code' => 'small-base', 'automatic' => false]],
+            ]),
+        ]);
+
+        $yappi = Character::fromDocument($slice, ['raceCode' => 'yappi'], [], $this->sheets())->getSheet();
+        self::assertSame(['base' => 1, 'size' => -1], $yappi['body']['base']['width']);
+        self::assertSame(['base' => 1, 'size' => -1], $yappi['body']['base']['depth']);
+
+        $offered = Character::fromDocument($slice, ['raceCode' => 'shvach'], [], $this->sheets())->getSheet();
+        self::assertSame(['base' => 1, 'size' => 0], $offered['body']['base']['width']);
+
+        $bought = Character::fromDocument($slice, [
+            'raceCode' => 'shvach',
+            'abilities' => [['ruleCode' => 'small-base', 'level' => 1]],
+        ], [], $this->sheets())->getSheet();
+        self::assertSame(['base' => 1, 'size' => -1], $bought['body']['base']['width']);
+    }
+
+    /**
      * Грант надетого предмета меняет характеристику; рюкзак — нет.
      *
      * @return void

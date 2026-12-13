@@ -109,6 +109,7 @@ final class GameSceneViewAssembler
             'facing' => $piece->getFacing(),
             'radius' => $piece->getRadius(),
             'height' => $piece->getHeight(),
+            'base' => $piece->getBase(),
             'tint' => $piece->getTint(),
             'appearance' => $appearance,
             'isPlaced' => $piece->isPlaced(),

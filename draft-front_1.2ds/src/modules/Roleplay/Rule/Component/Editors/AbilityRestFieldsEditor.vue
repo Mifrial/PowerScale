@@ -280,6 +280,14 @@ function patchDodgePenalty(partial: Partial<NonNullable<AbilitySpecDraft['dodge_
         $event === null ? clearKey('movement_step_size_delta') : patch({ movement_step_size_delta: $event })
       "
     />
+    <ClampedNumberField
+      :model-value="modelValue.base_size_delta ?? null"
+      label="Дельта размера базы"
+      nullable
+      density="compact"
+      hide-details
+      @update:model-value="$event === null ? clearKey('base_size_delta') : patch({ base_size_delta: $event })"
+    />
     <template v-if="currentType === 'action' || currentType === 'spell' || currentType === 'skill'">
       <v-select
         v-if="currentType !== 'skill'"

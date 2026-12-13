@@ -69,6 +69,7 @@ final class AbilitySpecManifest
             'aggregate',
             'derived_level',
             'movement_step_size_delta',
+            'base_size_delta',
             'operations',
             'vfx',
         ];

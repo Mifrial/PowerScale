@@ -191,14 +191,15 @@ Auth зависит от User: после входа и выхода Auth выз
 - Mechanic → Engine, UI, User (плагин админки, как Keyword). PHP: SmartTable + `IUserAccess` ([`mechanic-plan-02.md`](mechanic-plan-02.md)). Не Rule/Keyword/RuleSpace/Character/Game. Не Versioning. PHP-хендлеры Engine — OPEN. Vue: папка `Roleplay/Mechanic` ([`mechanic-plan-03.md`](mechanic-plan-03.md)).
 - Rule → Engine, UI, User (плагин), Chat (плагин), Keyword, Mechanic (публично). Не RuleSpace/Character/Game. Не Notifications. Не Versioning. `spaceId` и ревизия — проп, роут или ключ inject; RuleSpace только `provide`
 - RuleSpace → Engine, UI, User, Rule, Keyword, Mechanic (публично). Не Character/Game. Не Notifications. PHP-оператор → `IRules` + sidecar; не SQL карт `rule*` кластера; PHP RuleSpace ↛ Keyword; PHP RuleSpace ↛ Mechanic; Vue ↛ Versioning
-- Character → Engine, UI, User, Rule, RuleSpace, Keyword, Mechanic, Chat (плагин), Notes (плагин), Notifications (публично, отправка). Не Game, не Bestiary. Не Versioning
+- Character → Engine, UI, User, Rule, RuleSpace, Keyword, Mechanic, Chat (плагин), Notes (плагин), Notifications (публично, отправка), Standee (публично, фасад каталога моделек). Не Game, не Bestiary. Не Versioning
 - Bestiary → Engine, UI, User, Character (публично), RuleSpace (публично, только выбор и проверка пространства/ревизии вариации пака). PHP: SmartTable, Kernel, User, Character, `IRuleSpaces` (только интерфейс, не таблицы и сервисы RuleSpace). Не Game. Унаследованные пересечения B2/B3/B5 — `IGameContainer` в `BestiaryPortFactory` ради собственного порта `IBestiaryGameScope` и `getGameApi()` в двух Vue-компонентах бестиария — технический долг, не расширять
 - Game → Engine, UI, User, Rule, RuleSpace, Character, Keyword, Mechanic, Chat (плагин), Notes (плагин), Notifications (публично, отправка), Bestiary (публично). Не Versioning
 - Lore → Engine, UI, User (публично), Keyword (публично), Rule и RuleSpace (публично, только выбор правил для ссылок), Messages/Inline (публично: чип статьи и источник ссылок). PHP: SmartTable + `IUserAccess`/`IUserAccounts`/`IKeywords`; Rule/RuleSpace не импортирует. Не Character/Game/Chat/Notes
 - Messages/Inline → Engine, UI. Доменных модулей не знает: рендереры и источники токенов регистрируют потребители. Chat реэкспортирует его публичный API
 - Messages/Notes → Engine, UI, User, Inline. Хосты регистрируют себя через `registerNoteHost`; модуль не знает доменных модулей и не проверяет доступ к сущности
 - Library/Asset → Engine, UI, User, Core/File (публично). PHP: SmartTable, User, File, Kernel. Не Roleplay: коллекции объявляют потребители. Vue: диалог, поле выбора и HTTP-транспорт ([`asset-library-plan-01.md`](asset-library-plan-01.md))
-- Roleplay/Scene → Library/Asset (публично, порт коллекций `IAssetCollections`; поле ассета — динамический `Component/*.vue`)
+- Roleplay/Scene → Library/Asset (публично, порт коллекций `IAssetCollections`; поле ассета — динамический `Component/*.vue`). Каталог моделек сцена не импортирует: только порт `ISceneStandeeCatalog`, адаптер регистрирует `main.ts`
+- Standee → Engine, Scene (публично: `Dto`/`Enum`/`Interface`). PHP-модуль — `Roleplay/Standee` ([`character-plan-15-modelki-baza-standee.md`](character-plan-15-modelki-baza-standee.md)). Vue-модуль отдаёт каталог через `init.ts`: `Character` видит только фасад, `Scene` — только порт
 
 ### Долг кода (CODE_GAP, не реализация)
 

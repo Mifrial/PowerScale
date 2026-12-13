@@ -100,6 +100,7 @@ final class GamePieceTable extends SmartTableDefinition
             new IntField('facing', FieldSettings::fromOptions(['required' => true, 'default' => 0]), 0, 359),
             new IntField('radius', FieldSettings::fromOptions(['required' => true, 'default' => 32]), 1, 100000),
             new IntField('height', FieldSettings::fromOptions([]), 0, 100000),
+            new JsonField('base', FieldSettings::fromOptions([])),
             new IntField('tint', FieldSettings::fromOptions([]), 0, 16777215),
             new BoolField('is_placed', FieldSettings::fromOptions(['required' => true, 'default' => false])),
             new BoolField('is_hidden', FieldSettings::fromOptions(['required' => true, 'default' => false])),

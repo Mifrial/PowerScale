@@ -36,6 +36,7 @@ final class GamePieceRecord
      * @param int $facing Поворот.
      * @param int $radius Радиус.
      * @param int|null $height Высота.
+     * @param array<string, mixed>|null $base База в единицах сцены.
      * @param int|null $tint Оттенок.
      * @param bool $isPlaced Размещена ли.
      * @param bool $isHidden Скрыта ли.
@@ -65,6 +66,7 @@ final class GamePieceRecord
         private readonly int $facing,
         private readonly int $radius,
         private readonly ?int $height,
+        private readonly ?array $base,
         private readonly ?int $tint,
         private readonly bool $isPlaced,
         private readonly bool $isHidden,
@@ -105,6 +107,7 @@ final class GamePieceRecord
             GameRowFields::int($fields, 'facing', self::INVALID),
             GameRowFields::int($fields, 'radius', self::INVALID),
             GameRowFields::nullableInt($fields, 'height', self::INVALID),
+            GameRowFields::optionalArray($fields, 'base', self::INVALID),
             GameRowFields::nullableInt($fields, 'tint', self::INVALID),
             GameRowFields::bool($fields, 'is_placed', self::INVALID),
             GameRowFields::bool($fields, 'is_hidden', self::INVALID),
@@ -275,6 +278,16 @@ final class GamePieceRecord
     public function getHeight(): ?int
     {
         return $this->height;
+    }
+
+    /**
+     * База фигуры в единицах сцены.
+     *
+     * @return array<string, mixed>|null База или null.
+     */
+    public function getBase(): ?array
+    {
+        return $this->base;
     }
 
     /**

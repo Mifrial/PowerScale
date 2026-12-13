@@ -2,6 +2,7 @@ import type { IFileApi } from '@/modules/Core/File/Interface/IFileApi';
 import type { FilePage } from '@/modules/Core/File/Dto/FilePage';
 import type { FileQuery } from '@/modules/Core/File/Dto/FileQuery';
 import type { FileRecord } from '@/modules/Core/File/Dto/FileRecord';
+import { mockFileViewUrls } from '@/modules/Core/File/Mock/mockFileViewUrls';
 import { abortableDelay } from '@/modules/Core/Engine/Mock/abortableDelay';
 
 const PLACEHOLDER_SVG =
@@ -151,6 +152,8 @@ export const mockFileApi: IFileApi = {
   },
 
   getViewUrl(publicId: string): string {
+    const override = mockFileViewUrls.get(publicId);
+    if (override !== null) return override;
     const existing = viewUrls.get(publicId);
     if (existing) return existing;
     const url = placeholderUrl();

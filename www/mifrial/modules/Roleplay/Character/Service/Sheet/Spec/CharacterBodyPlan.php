@@ -7,6 +7,7 @@ namespace Mifrial\Roleplay\Character\Service\Sheet\Spec;
 use Mifrial\Roleplay\Character\Dto\CharacterResolvedRule;
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Rule\Dto\Spec\Item\ItemSpec;
+use Mifrial\Roleplay\Rule\Dto\Spec\Race\BodyBaseSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\BodyPlanSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\RaceSpec;
 use Mifrial\Roleplay\Rule\Dto\Spec\Race\SpeciesSpec;
@@ -34,25 +35,31 @@ final class CharacterBodyPlan
      * @return array{
      *     code: string|null,
      *     donor: string|null,
-     *     items: array<int, array{itemCode: string, quantity: int}>
-     * } Код шаблона, донор строк и части тела.
+     *     items: array<int, array{itemCode: string, quantity: int}>,
+     *     base: BodyBaseSpec
+     * } Код шаблона, донор строк, части тела и база.
      */
     public function resolve(CharacterRuleSlice $slice, ?string $raceCode): array
     {
         $chain = $this->chain($slice, $raceCode);
         if ($chain === []) {
-            return ['code' => null, 'donor' => null, 'items' => []];
+            return ['code' => null, 'donor' => null, 'items' => [], 'base' => BodyBaseSpec::humanoid()];
         }
 
         $planCode = $this->planCode($chain);
         if ($planCode === null) {
-            return ['code' => null, 'donor' => null, 'items' => []];
+            return ['code' => null, 'donor' => null, 'items' => [], 'base' => BodyBaseSpec::humanoid()];
         }
 
         $plan = $slice->findLive($planCode);
         $spec = $plan?->getSpec();
         if ($plan === null || $plan->isSpecBroken() || !$spec instanceof BodyPlanSpec) {
-            return ['code' => $planCode, 'donor' => self::donor($planCode), 'items' => []];
+            return [
+                'code' => $planCode,
+                'donor' => self::donor($planCode),
+                'items' => [],
+                'base' => BodyBaseSpec::humanoid(),
+            ];
         }
 
         $items = [];
@@ -94,7 +101,12 @@ final class CharacterBodyPlan
             $rows[] = ['itemCode' => $code, 'quantity' => $quantity];
         }
 
-        return ['code' => $planCode, 'donor' => self::donor($planCode), 'items' => $rows];
+        return [
+            'code' => $planCode,
+            'donor' => self::donor($planCode),
+            'items' => $rows,
+            'base' => $spec->getBase(),
+        ];
     }
 
     /**

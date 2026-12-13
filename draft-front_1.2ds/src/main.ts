@@ -31,7 +31,8 @@ import {
 import { gameBattleSheetsCache } from '@/modules/Roleplay/Game/Service/Instance/gameBattleSheetsCache';
 import { registerUserModule } from '@/modules/Core/User/init';
 import { registerMapApi, registerMapModule } from '@/modules/Roleplay/Map/init';
-import { registerSceneApi, registerSceneModule } from '@/modules/Roleplay/Scene/init';
+import { registerSceneApi, registerSceneModule, sceneStandeeCatalog } from '@/modules/Roleplay/Scene/init';
+import { registerStandeeApi, registerStandeeModule, standeeSceneCatalog } from '@/modules/Roleplay/Standee/init';
 import { registerLoreApi, registerLoreModule } from '@/modules/Roleplay/Lore/init';
 import { registerRuleModule } from '@/modules/Roleplay/Rule/init';
 import { registerRuleSpaceModule } from '@/modules/Roleplay/RuleSpace/init';
@@ -71,6 +72,7 @@ async function registerApiLayer(): Promise<void> {
     const { mockCharacterApi } = await import('@/modules/Roleplay/Character/Mock/mockCharacterApi');
     const { mockMapApi } = await import('@/modules/Roleplay/Map/Mock/mockMapApi');
     const { mockSceneApi } = await import('@/modules/Roleplay/Scene/Mock/mockSceneApi');
+    const { mockStandeeApi } = await import('@/modules/Roleplay/Standee/Mock/mockStandeeApi');
     const { mockLoreApi } = await import('@/modules/Roleplay/Lore/Mock/mockLoreApi');
 
     registerAuthApi(mockAuthApi);
@@ -97,6 +99,7 @@ async function registerApiLayer(): Promise<void> {
     registerCharacterApi(mockCharacterApi);
     registerMapApi(mockMapApi);
     registerSceneApi(mockSceneApi);
+    registerStandeeApi(mockStandeeApi);
     registerLoreApi(mockLoreApi);
     registerCsrfApi(mockCsrfApi);
   } else {
@@ -125,6 +128,7 @@ async function registerApiLayer(): Promise<void> {
     const { CharacterApi } = await import('@/modules/Roleplay/Character/Service/CharacterApi');
     const { MapApi } = await import('@/modules/Roleplay/Map/Service/MapApi');
     const { SceneApi } = await import('@/modules/Roleplay/Scene/Service/SceneApi');
+    const { StandeeApi } = await import('@/modules/Roleplay/Standee/Service/StandeeApi');
     const { GameSceneApi } = await import('@/modules/Roleplay/Game/Service/GameSceneApi');
     const { GameMapApi } = await import('@/modules/Roleplay/Game/Service/GameMapApi');
     const { LoreApi } = await import('@/modules/Roleplay/Lore/Service/LoreApi');
@@ -160,6 +164,7 @@ async function registerApiLayer(): Promise<void> {
     registerCharacterApi(new CharacterApi(engine));
     registerMapApi(new MapApi(engine));
     registerSceneApi(new SceneApi(engine));
+    registerStandeeApi(new StandeeApi(engine));
     registerLoreApi(new LoreApi(engine));
   }
 }
@@ -186,6 +191,8 @@ async function bootstrap(): Promise<void> {
   registerGameModule();
   registerMapModule();
   registerSceneModule();
+  sceneStandeeCatalog.register(standeeSceneCatalog);
+  registerStandeeModule();
   registerLoreModule();
   registerBestiaryModule();
   registerCharacterModule();

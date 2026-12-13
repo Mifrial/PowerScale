@@ -7,7 +7,7 @@ import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import EditorCharacteristicBar from '@/modules/Roleplay/Character/Component/Editor/EditorCharacteristicBar.vue';
 import EditorStageRail from '@/modules/Roleplay/Character/Component/Editor/EditorStageRail.vue';
 import { moneyBreakdownLabel } from '@/modules/Roleplay/Character/Utils/moneyBreakdown';
-import { CHARACTER_APPEARANCE_PACKS } from '@/modules/Roleplay/Character/Constant/Character/CHARACTER_APPEARANCE_PACKS';
+import { useStandeeCatalog } from '@/modules/Roleplay/Standee/init';
 
 const props = defineProps<{
   model: CharacterEditorModel | null;
@@ -23,6 +23,11 @@ const emit = defineEmits<{
 
 const stageMainRef = ref<HTMLElement | null>(null);
 const stageRailCollapsed = ref(false);
+const catalog = useStandeeCatalog();
+
+onMounted(() => {
+  void catalog.ensureLoaded();
+});
 
 const budgets = computed(() => props.model?.budgets ?? null);
 
@@ -45,7 +50,7 @@ const purchaseOs = computed(() => {
 const appearanceSubtitle = computed(() => {
   const appearance = props.build.appearance;
   if (appearance?.variant === 'pack' && appearance.packCode !== null) {
-    return CHARACTER_APPEARANCE_PACKS.find((pack) => pack.code === appearance.packCode)?.title ?? 'набор';
+    return catalog.byCode.get(appearance.packCode)?.title ?? 'набор';
   }
 
   return 'манекен';

@@ -184,6 +184,8 @@ export interface AbilitySpecBase {
   spell_source_power?: SpellSourcePowerSpec;
   /** Изменение размерности собственного шага, задаваемое врождённой/расовой способностью. */
   movement_step_size_delta?: number;
+  /** Сдвиг размера всех линейных размеров базы тела: -1 уменьшает {1|0} до {1|-1}. */
+  base_size_delta?: number;
   /**
    * Визуальные эффекты способности.
    *

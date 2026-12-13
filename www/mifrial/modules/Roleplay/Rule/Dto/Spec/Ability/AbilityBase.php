@@ -49,6 +49,7 @@ final class AbilityBase
      * @param string|null $knowledgeTemplateField Шаблон знания.
      * @param string|null $parentKnowledgeField Фильтр знания.
      * @param int|null $movementStepSizeDelta Шаг.
+     * @param int|null $baseSizeDelta Сдвиг размера базы.
      * @param HitResolution|null $hitResolution Доставка попадания.
      * @param PushSpec|null $push Толчок.
      * @param SpellUpgrade|null $spellUpgrade Улучшение заклинания.
@@ -103,6 +104,7 @@ final class AbilityBase
         private readonly ?string $knowledgeTemplateField,
         private readonly ?string $parentKnowledgeField,
         private readonly ?int $movementStepSizeDelta,
+        private readonly ?int $baseSizeDelta,
         private readonly ?HitResolution $hitResolution,
         private readonly ?PushSpec $push,
         private readonly ?SpellUpgrade $spellUpgrade,
@@ -437,6 +439,16 @@ final class AbilityBase
     public function getMovementStepSizeDelta(): ?int
     {
         return $this->movementStepSizeDelta;
+    }
+
+    /**
+     * Сдвиг размера базы.
+     *
+     * @return int|null Число или null.
+     */
+    public function getBaseSizeDelta(): ?int
+    {
+        return $this->baseSizeDelta;
     }
 
     /**

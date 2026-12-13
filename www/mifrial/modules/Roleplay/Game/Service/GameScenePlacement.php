@@ -15,6 +15,7 @@ use Mifrial\Roleplay\Game\Repository\GameSceneBoardRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneElementRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneEnclosureRepository;
 use Mifrial\Roleplay\Scene\Service\SceneGeometry;
+use Mifrial\Roleplay\Scene\Service\SceneUnits;
 
 /**
  * Проверка точки фигуры: поле, препятствия, другие фигуры и зона развёртывания.
@@ -1093,7 +1094,7 @@ final class GameScenePlacement
             return 'no_surface';
         }
 
-        $bodyHeight = $piece->getHeight() ?? $scene->getResolution();
+        $bodyHeight = $piece->getHeight() ?? (new SceneUnits())->bodyHeight($scene->getResolution());
         $blocked = ($forMovement || !$scene->isAllowBlockedPlacement())
             && $this->overlapsObstacle(
                 $elements,

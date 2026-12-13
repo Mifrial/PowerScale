@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { SceneActorAppearance } from '@/modules/Roleplay/Scene/Dto/SceneActorAppearance';
+import type { SceneStandeeGeometry } from '@/modules/Roleplay/Scene/Dto/SceneStandeeGeometry';
+import type { SceneStandeePack } from '@/modules/Roleplay/Scene/Dto/SceneStandeePack';
+import type { ISceneStandeeCatalog } from '@/modules/Roleplay/Scene/Interface/ISceneStandeeCatalog';
 import { SceneActorService } from '@/modules/Roleplay/Scene/Service/SceneActorService';
 import { SceneStandeeService } from '@/modules/Roleplay/Scene/Service/SceneStandeeService';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
@@ -85,10 +88,36 @@ describe('SceneActorService: внешность', () => {
 
 describe('SceneActorService: набор кадров', () => {
   it('берёт загруженный кадр, его якорь и масштаб по сектору', () => {
-    const standees = new SceneStandeeService();
+    const geometry: SceneStandeeGeometry = {
+      canvasWidth: 208,
+      canvasHeight: 200,
+      anchorX: 104,
+      anchorY: 192,
+      designHeight: 180,
+      offsetX: 0,
+      offsetY: 0,
+      scale: 1,
+    };
+    const dragonborn: SceneStandeePack = {
+      code: 'dragonborn',
+      revision: 'rev-1',
+      geometry,
+      views: {
+        front: { publicId: 'front-id' },
+        front34: { publicId: 'front34-id' },
+        side: { publicId: 'side-id' },
+        back34: { publicId: 'back34-id' },
+        back: { publicId: 'back-id' },
+      },
+    };
+    const catalog: ISceneStandeeCatalog = {
+      pack: (code) => (code === dragonborn.code ? dragonborn : null),
+      prepare: async (): Promise<void> => undefined,
+    };
+    const standees = new SceneStandeeService(catalog);
     // Подменяем кэш загрузки: тесту не нужен реальный Image.
     const texture = { width: 208, height: 200 } as never;
-    (standees as unknown as { textures: Map<string, unknown> }).textures.set('dragonborn:front', texture);
+    (standees as unknown as { textures: Map<string, unknown> }).textures.set('dragonborn:front:front-id', texture);
     const service = new SceneActorService(standees);
     const painted = service.paint(actor({ appearance: pack('dragonborn'), facing: 90 }), 64, 1);
 
@@ -96,6 +125,6 @@ describe('SceneActorService: набор кадров', () => {
     expect(painted.sprite.tint).toBe(0xffffff);
     expect(painted.sprite.anchor.x).toBeCloseTo(0.5);
     expect(painted.sprite.anchor.y).toBeCloseTo(192 / 200);
-    expect(painted.figureKey).toBe('pack:dragonborn:2:16777215:0:12160');
+    expect(painted.figureKey).toBe('pack:dragonborn:2:front-id:rev-1:16777215:0:7700:1:0:0');
   });
 });

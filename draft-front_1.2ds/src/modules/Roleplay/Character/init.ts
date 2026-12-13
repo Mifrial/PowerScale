@@ -30,6 +30,7 @@ export { characterEditorService } from '@/modules/Roleplay/Character/Service/Ins
 export { characterDiffService } from '@/modules/Roleplay/Character/Service/Instance/characterDiffService';
 export { characterLineageGrantService } from '@/modules/Roleplay/Character/Service/Instance/characterLineageGrantService';
 export { characterBuildService } from '@/modules/Roleplay/Character/Service/Instance/characterBuildService';
+export { characterBodyService } from '@/modules/Roleplay/Character/Service/CharacterBodyService';
 export { characterPatchService } from '@/modules/Roleplay/Character/Service/Instance/characterPatchService';
 export { characterChangePort } from '@/modules/Roleplay/Character/Service/Instance/characterChangePort';
 export { CharacterApiError } from '@/modules/Roleplay/Character/Service/CharacterApiError';

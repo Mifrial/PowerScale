@@ -43,6 +43,8 @@ final class AssetLookupService implements IAssetLookup
      *     collectionCode: string,
      *     filePublicId: string|null,
      *     previewPublicId: string|null,
+     *     width: int|null,
+     *     height: int|null,
      *     meta: array<string, mixed>,
      *     isShared: bool,
      *     ownerId: int|null,
@@ -106,6 +108,8 @@ final class AssetLookupService implements IAssetLookup
      *     collectionCode: string,
      *     filePublicId: string|null,
      *     previewPublicId: string|null,
+     *     width: int|null,
+     *     height: int|null,
      *     meta: array<string, mixed>,
      *     isShared: bool,
      *     ownerId: int|null,
@@ -138,6 +142,7 @@ final class AssetLookupService implements IAssetLookup
             if (!$record->isShared() && ($ownerId === null || $record->getOwnerId() !== $ownerId)) {
                 continue;
             }
+
             $code = $record->getMeta()['code'] ?? null;
             if (!is_string($code) || !isset($wanted[$code])) {
                 continue;
@@ -147,8 +152,10 @@ final class AssetLookupService implements IAssetLookup
             if ($existing !== null && !($existing->isShared() && !$record->isShared())) {
                 continue;
             }
+
             $byCode[$code] = $record;
         }
+
         if ($byCode === []) {
             return [];
         }
@@ -160,6 +167,7 @@ final class AssetLookupService implements IAssetLookup
                 $fileIds[] = $record->getPreviewFileId();
             }
         }
+
         $fileRecords = $this->fileResolver->findPageFiles($fileIds);
 
         $views = [];
@@ -202,6 +210,8 @@ final class AssetLookupService implements IAssetLookup
             'collectionCode' => $code,
             'filePublicId' => $fileRecord?->getPublicId(),
             'previewPublicId' => $previewRecord?->getPublicId(),
+            'width' => $fileRecord?->getWidth(),
+            'height' => $fileRecord?->getHeight(),
             'meta' => $record->getMeta() ?? [],
             'isShared' => $record->isShared(),
             'ownerId' => $record->getOwnerId(),

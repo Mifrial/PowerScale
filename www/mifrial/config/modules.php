@@ -15,6 +15,7 @@ use Mifrial\Roleplay\Mechanic\Interface\Container\IMechanicContainer;
 use Mifrial\Roleplay\Rule\Interface\Container\IRuleContainer;
 use Mifrial\Roleplay\RuleSpace\Interface\Container\IRuleSpaceContainer;
 use Mifrial\Roleplay\Scene\Interface\Container\ISceneContainer;
+use Mifrial\Roleplay\Standee\Interface\Container\IStandeeContainer;
 use Mifrial\Versioning\Space\Interface\Container\ISpaceContainer;
 
 return [
@@ -74,6 +75,10 @@ return [
         IGameContainer::class => [
             'group' => 'Roleplay',
             'name' => 'Game',
+        ],
+        IStandeeContainer::class => [
+            'group' => 'Roleplay',
+            'name' => 'Standee',
         ],
     ],
 ];

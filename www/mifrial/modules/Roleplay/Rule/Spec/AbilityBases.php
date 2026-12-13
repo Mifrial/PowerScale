@@ -56,6 +56,7 @@ final class AbilityBases
             SpecShape::optionalString($document, 'knowledge_template_field'),
             SpecShape::optionalString($document, 'parent_knowledge_field'),
             SpecShape::optionalInt($document, 'movement_step_size_delta'),
+            SpecShape::optionalInt($document, 'base_size_delta'),
             AbilityCombat::hit($document),
             AbilityCombat::push($document),
             AbilityCombat::spellUpgrade($document),

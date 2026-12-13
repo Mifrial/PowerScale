@@ -38,6 +38,7 @@ final class GameScenePieces
      * @param GamePieceRepository $pieces Фигуры.
      * @param GameScenePlacement $placement Проверка точки.
      * @param GameNpcRepository $npcs NPC игры.
+     * @param GameSceneRosterEntry $entries Разбор пары состава.
      * @param ITransactionRunner $transactionRunner Единица работы.
      * @param GameSceneMutator $mutator Журнал изменений.
      * @param GameScenePieceOwners $owners Владельцы строк персонажей.
@@ -51,6 +52,7 @@ final class GameScenePieces
         private readonly GamePieceRepository $pieces,
         private readonly GameScenePlacement $placement,
         private readonly GameNpcRepository $npcs,
+        private readonly GameSceneRosterEntry $entries,
         private readonly ITransactionRunner $transactionRunner,
         private readonly GameSceneMutator $mutator,
         private readonly GameScenePieceOwners $owners,
@@ -331,11 +333,22 @@ final class GameScenePieces
             ? $this->npcs->getById($actor['actor_id'])->getName()
             : $actor['label'];
 
+        $geometry = [];
+        if ($pieceKind === 'npc' && $actor['actor_id'] !== null) {
+            $entry = $this->entries->resolve($scene, ['kind' => 'npc', 'id' => $actor['actor_id']]);
+            $geometry = [
+                'height' => $entry['height'],
+                'base' => $entry['base'],
+                'radius' => $entry['radius'],
+            ];
+        }
+
         return [
             'piece_kind' => $pieceKind,
             'actor_kind' => $actor['actor_kind'],
             'actor_id' => $actor['actor_id'],
             'label' => $actorName,
+        ] + $geometry + [
             'control_mode' => 'master',
             'control_user_ids' => [],
         ];

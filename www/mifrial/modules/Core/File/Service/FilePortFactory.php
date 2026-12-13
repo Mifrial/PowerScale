@@ -120,17 +120,31 @@ final class FilePortFactory
      */
     public function createUpload(IServiceLocator $serviceLocator): FileUploadService
     {
-        $fileSettings = $this->fileSettings($serviceLocator);
-
         return new FileUploadService(
             $this->userAccess($serviceLocator),
-            new FileIntake(
-                $this->fileRepository($serviceLocator),
-                (new FileStorageFactory())->create($fileSettings),
-                $fileSettings,
-                $this->imageFrame(),
-            ),
+            $this->createIntake($serviceLocator),
             new FileViewAssembler(),
+        );
+    }
+
+    /**
+     * Приём локального файла без HTTP-обёртки.
+     *
+     * Нужен CLI-импорту: он кладёт готовые кадры от имени указанного автора.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return FileIntake Приём файла.
+     */
+    public function createIntake(IServiceLocator $serviceLocator): FileIntake
+    {
+        $fileSettings = $this->fileSettings($serviceLocator);
+
+        return new FileIntake(
+            $this->fileRepository($serviceLocator),
+            (new FileStorageFactory())->create($fileSettings),
+            $fileSettings,
+            $this->imageFrame(),
         );
     }
 

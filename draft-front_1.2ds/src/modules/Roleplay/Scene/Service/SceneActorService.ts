@@ -2,8 +2,9 @@ import { ColorMatrixFilter, Container, Graphics, Sprite, Text, Texture } from 'p
 import type { ColorMatrix } from 'pixi.js';
 import type { SceneFxHitPose } from '@/modules/Roleplay/Scene/Dto/SceneFxHitPose';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
+import type { SceneBase } from '@/modules/Roleplay/Scene/Dto/SceneBase';
 import { SCENE_ACTOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_ACTOR';
-import { SCENE_STANDEE_GEOMETRY } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_STANDEE_GEOMETRY';
+import { sceneBodyHeight } from '@/modules/Roleplay/Scene/Service/SceneSight';
 import { SceneStandeeService } from '@/modules/Roleplay/Scene/Service/SceneStandeeService';
 
 /** Нарисованный актор: группа для Y-сортировки и части для обновления. */
@@ -11,6 +12,7 @@ export interface SceneActorPaint {
   node: Container;
   ring: Graphics;
   arrow: Graphics;
+  shadow: Sprite;
   sprite: Sprite;
   label: Text;
   labelValue: string;
@@ -23,14 +25,18 @@ export interface SceneActorPaint {
   baseScaleY: number;
   /** Высота самой фигуры без полей кадра: по ней висят подписи. */
   figureHeight: number;
+  /** Разрешение сцены, под которое нарисован актор. */
+  resolution: number;
   /** Ключ текущей картинки, тона и отражения: меняется — переставляем кадр. */
   figureKey: string;
   /** Фигура отражается: кадр 3/4 нарисован влево, манекен — по прежнему правилу. */
   mirrored: boolean;
   /** Белый силуэт для вспышки попадания; создаётся при первом ударе. */
   flash: Sprite | null;
-  /** Радиус кольца в единицах сцены. */
+  /** Радиус описывающего круга в единицах сцены. */
   radius: number;
+  /** База фигуры: эллипс или капсула; null — старый круг по `radius`. */
+  base: SceneBase | null;
   /** Зум, под который нарисована толщина кольца. */
   zoom: number;
   /** Плотность экрана, под которую растрирована подпись. */
@@ -70,7 +76,7 @@ export class SceneActorService {
   /** Собирает группу актора. */
   paint(actor: SceneActor, resolution: number, zoom: number, textResolution = 1): SceneActorPaint {
     const base = Math.max(1, resolution);
-    const height = base * SCENE_ACTOR.heightIpari;
+    const height = actor.height ?? sceneBodyHeight(base);
     const radius = actor.radius > 0 ? actor.radius : base * SCENE_ACTOR.radiusIpari;
     const node = new Container();
     node.position.set(actor.x, actor.y);
@@ -91,13 +97,6 @@ export class SceneActorService {
     node.addChild(ring);
 
     const arrow = new Graphics();
-    const length = base * SCENE_ACTOR.arrowIpari;
-    const half = (base * SCENE_ACTOR.arrowWidthIpari) / 2;
-    // Локальная ось стрелки — +X: в сцене facing отсчитывается от +X,
-    // поэтому при rotation = facing стрелка смотрит ровно по взгляду.
-    const tip = radius + length;
-    arrow.poly([radius, -half, radius, half, tip, 0]);
-    arrow.fill({ color: SCENE_ACTOR.arrowColor, alpha: SCENE_ACTOR.arrowAlpha });
     node.addChild(arrow);
 
     const label = new Text({
@@ -132,6 +131,7 @@ export class SceneActorService {
       node,
       ring,
       arrow,
+      shadow,
       sprite,
       label,
       labelValue: actor.label,
@@ -141,11 +141,13 @@ export class SceneActorService {
       baseScaleX: 1,
       baseScaleY: 1,
       figureHeight: height,
+      resolution: base,
       figureKey: '',
       mirrored: false,
       flash: null,
       radius,
-      zoom: 0,
+      base: actor.base ?? null,
+      zoom: -1,
       textResolution,
       selected: false,
       hovered: false,
@@ -154,6 +156,7 @@ export class SceneActorService {
       target: false,
     };
     this.applyFigure(painted, actor, height);
+    this.syncShadow(painted);
     this.update(painted, actor, zoom, textResolution);
 
     return painted;
@@ -166,7 +169,19 @@ export class SceneActorService {
     // списке: панель акторов и выбор ведущего его не теряют.
     painted.node.visible = actor.hidden !== true;
     painted.arrow.rotation = (actor.facing * Math.PI) / 180;
-    this.applyFigure(painted, actor, painted.figureHeight);
+    const bodyHeight = actor.height ?? sceneBodyHeight(painted.resolution);
+    const radius = actor.radius > 0 ? actor.radius : painted.radius;
+    const base = actor.base ?? null;
+    const geometryChanged = radius !== painted.radius || !this.sameBase(painted.base, base);
+    if (geometryChanged) {
+      painted.radius = radius;
+      painted.base = base;
+    }
+    // Высота могла измениться без базы: кадр и подписи пересчитываются всегда.
+    this.applyFigure(painted, actor, bodyHeight);
+    this.syncShadow(painted);
+    // Начало стрелки зависит от fixed-базы и взгляда, поэтому пересчитывается всегда.
+    this.drawArrow(painted, actor.facing);
     const selected = actor.selected === true;
     const hovered = actor.hovered === true;
     const invalid = actor.invalid === true;
@@ -175,6 +190,7 @@ export class SceneActorService {
     if (
       // Кольцо перерисовывается при заметной смене зума: на каждый тик колеса
       // геометрия окружности не нужна, на экране разница долей пикселя.
+      geometryChanged ||
       Math.abs(painted.zoom - zoom) > Math.max(0.0001, zoom * 0.02) ||
       painted.selected !== selected ||
       painted.hovered !== hovered ||
@@ -188,7 +204,7 @@ export class SceneActorService {
       painted.invalid = invalid;
       painted.ghost = ghost;
       painted.target = target;
-      this.drawRing(painted, zoom, { selected, hovered, invalid, target });
+      this.drawRing(painted, zoom, actor.facing, { selected, hovered, invalid, target });
     }
 
     const underDeck = actor.underDeck === true;
@@ -221,7 +237,7 @@ export class SceneActorService {
     painted.caption.visible = captionText !== '';
     // Размер подписей остаётся одинаковым на экране при любом зуме карты.
     const scale = 1 / Math.max(0.001, zoom);
-    const labelBottom = -painted.figureHeight - SCENE_ACTOR.labelOffset;
+    const labelBottom = painted.sprite.position.y - painted.figureHeight - SCENE_ACTOR.labelOffset;
     painted.caption.position.set(0, labelBottom);
     painted.caption.scale.set(scale);
     painted.caption.alpha = alpha;
@@ -271,8 +287,11 @@ export class SceneActorService {
     const frame = this.standees.frameOf(appearance, actor.facing);
     const tint = this.tintOf(actor, frame !== null);
     const mirrored = frame !== null ? frame.mirrored : this.looksLeft(actor.facing);
-    const key = `${frame === null ? 'mannequin' : `pack:${appearance?.packCode ?? ''}:${sector}`}:${tint}:${mirrored ? 1 : 0}:${Math.round(height * 100)}`;
-    painted.figureHeight = height;
+    const visualHeight = frame === null ? height : height * frame.scale;
+    const key = frame === null
+      ? `mannequin:${tint}:${mirrored ? 1 : 0}:${Math.round(height * 100)}`
+      : `pack:${appearance?.packCode ?? ''}:${sector}:${frame.publicId}:${frame.revision}:${tint}:${mirrored ? 1 : 0}:${Math.round(height * 100)}:${frame.scale}:${frame.offsetX}:${frame.offsetY}`;
+    painted.figureHeight = visualHeight;
     if (painted.figureKey === key) {
       return;
     }
@@ -282,12 +301,15 @@ export class SceneActorService {
     const texture = frame?.texture ?? this.standee();
     painted.sprite.texture = texture;
     if (frame !== null) {
-      const scale = height / SCENE_STANDEE_GEOMETRY.designHeight;
+      const geometry = frame.geometry;
+      const scale = (height / geometry.designHeight) * frame.scale;
+      const flip = mirrored ? -1 : 1;
       painted.sprite.anchor.set(
-        SCENE_STANDEE_GEOMETRY.anchorX / SCENE_STANDEE_GEOMETRY.canvasWidth,
-        SCENE_STANDEE_GEOMETRY.anchorY / SCENE_STANDEE_GEOMETRY.canvasHeight,
+        geometry.anchorX / geometry.canvasWidth,
+        geometry.anchorY / geometry.canvasHeight,
       );
-      painted.sprite.scale.set(scale * (mirrored ? -1 : 1), scale);
+      painted.sprite.scale.set(scale * flip, scale);
+      painted.sprite.position.set(frame.offsetX * scale * flip, frame.offsetY * scale);
     } else {
       const width = height * (texture.width / Math.max(1, texture.height));
       painted.sprite.anchor.set(0.5, 1);
@@ -295,6 +317,7 @@ export class SceneActorService {
         (width / Math.max(1, texture.width)) * (mirrored ? -1 : 1),
         height / Math.max(1, texture.height),
       );
+      painted.sprite.position.set(0, 0);
     }
     painted.sprite.tint = tint;
     painted.baseScaleX = Math.abs(painted.sprite.scale.x);
@@ -403,10 +426,106 @@ export class SceneActorService {
     return (mix(16) << 16) | (mix(8) << 8) | mix(0);
   }
 
-  /** Кольцо footprint: радиус в сцене, толщина — постоянная на экране. */
+  /** Обновляет размер тени под текущую высоту фигуры. */
+  private syncShadow(painted: SceneActorPaint): void {
+    painted.shadow.width = painted.figureHeight * SCENE_ACTOR.shadowWidth;
+    painted.shadow.height = painted.figureHeight * SCENE_ACTOR.shadowHeight;
+  }
+
+  /** Сравнивает базы без учёта ссылок и порядка полей. */
+  private sameBase(left: SceneBase | null, right: SceneBase | null): boolean {
+    if (left === null || right === null) {
+      return left === right;
+    }
+
+    return left.shape === right.shape
+      && left.width === right.width
+      && left.depth === right.depth
+      && left.length === right.length
+      && left.orientation === right.orientation
+      && left.angle === right.angle;
+  }
+
+  /**
+   * Стрелка начинается на границе базы и смотрит по взгляду.
+   *
+   * Локальная ось стрелки — +X: в сцене facing отсчитывается от +X,
+   * поэтому при rotation = facing стрелка смотрит ровно по взгляду.
+   */
+  private drawArrow(painted: SceneActorPaint, facing: number): void {
+    painted.arrow.clear();
+    const length = painted.resolution * SCENE_ACTOR.arrowIpari;
+    const half = (painted.resolution * SCENE_ACTOR.arrowWidthIpari) / 2;
+    const start = this.baseEdgeDistance(painted.base, painted.radius, facing);
+    painted.arrow.poly([start, -half, start, half, start + length, 0]);
+    painted.arrow.fill({ color: SCENE_ACTOR.arrowColor, alpha: SCENE_ACTOR.arrowAlpha });
+  }
+
+  /** Расстояние от центра до границы базы по направлению взгляда. */
+  private baseEdgeDistance(base: SceneBase | null, radius: number, facing: number): number {
+    if (base === null) {
+      return radius;
+    }
+
+    const width = Math.max(1, base.width);
+    const depth = Math.max(1, base.depth);
+    const rotation = this.baseRotation(base, facing);
+    const delta = ((facing * Math.PI) / 180) - rotation;
+    const dx = Math.cos(delta);
+    const dy = Math.sin(delta);
+    if (base.shape === 'capsule') {
+      return this.capsuleEdgeDistance(width, Math.max(width, base.length ?? depth), dx, dy);
+    }
+
+    const a = width / 2;
+    const b = depth / 2;
+    const denominator = Math.sqrt((dx / a) ** 2 + (dy / b) ** 2);
+    if (denominator < 1e-9) {
+      return Math.max(a, b);
+    }
+
+    return 1 / denominator;
+  }
+
+  /** Пересечение луча из центра капсулы с её границей. */
+  private capsuleEdgeDistance(width: number, length: number, dx: number, dy: number): number {
+    const radius = width / 2;
+    const half = Math.max(0, length / 2 - radius);
+    let distance = Number.POSITIVE_INFINITY;
+    if (Math.abs(dx) > 1e-9) {
+      const side = radius / Math.abs(dx);
+      if (Math.abs(side * dy) <= half) {
+        distance = Math.min(distance, side);
+      }
+    }
+
+    const centerY = dy >= 0 ? half : -half;
+    const projection = dy * centerY;
+    const discriminant = projection * projection - (centerY * centerY - radius * radius);
+    if (discriminant >= 0) {
+      const cap = projection + Math.sqrt(discriminant);
+      if (cap > 0) {
+        distance = Math.min(distance, cap);
+      }
+    }
+
+    return Number.isFinite(distance) ? distance : radius;
+  }
+
+  /** Поворот локальных осей базы: ширина по X, глубина по Y до поворота. */
+  private baseRotation(base: SceneBase, facing: number): number {
+    if (base.orientation === 'facing') {
+      return ((facing * Math.PI) / 180) - Math.PI / 2;
+    }
+
+    return ((base.angle ?? 0) * Math.PI) / 180;
+  }
+
+  /** Кольцо footprint: база в сцене, толщина — постоянная на экране. */
   private drawRing(
     painted: SceneActorPaint,
     zoom: number,
+    facing: number,
     state: { selected: boolean; hovered: boolean; invalid: boolean; target: boolean },
   ): void {
     painted.ring.clear();
@@ -432,7 +551,7 @@ export class SceneActorService {
             }
           : null;
     if (glow !== null) {
-      painted.ring.circle(0, 0, painted.radius);
+      this.traceBase(painted, facing);
       painted.ring.stroke({ color: glow.color, width: width + glow.pixels / scale, alpha: glow.alpha });
     }
     const color = state.invalid
@@ -453,8 +572,31 @@ export class SceneActorService {
           : state.selected
             ? SCENE_ACTOR.selectedRingAlpha
             : SCENE_ACTOR.ringAlpha;
-    painted.ring.circle(0, 0, painted.radius);
+    this.traceBase(painted, facing);
     painted.ring.stroke({ color, width, alpha });
+  }
+
+  /** Рисует контур базы в локальных координатах актора. */
+  private traceBase(painted: SceneActorPaint, facing: number): void {
+    const base = painted.base;
+    if (base === null) {
+      painted.ring.rotation = 0;
+      painted.ring.circle(0, 0, painted.radius);
+
+      return;
+    }
+
+    const width = Math.max(1, base.width);
+    const depth = Math.max(1, base.depth);
+    painted.ring.rotation = this.baseRotation(base, facing);
+    if (base.shape === 'capsule') {
+      const length = Math.max(width, base.length ?? depth);
+      painted.ring.roundRect(-width / 2, -length / 2, width, length, width / 2);
+
+      return;
+    }
+
+    painted.ring.ellipse(0, 0, width / 2, depth / 2);
   }
 
   /** Мягкая тень под ногами. */

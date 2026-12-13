@@ -39,6 +39,67 @@ final class BodyPlanSpecTest extends TestCase
     }
 
     /**
+     * База шаблона читается вместе с частями и без неё даёт гуманоидную.
+     *
+     * @return void
+     */
+    public function testBodyBaseIsParsed(): void
+    {
+        $read = RuleSpecs::read('body_plan', [
+            'items' => [],
+            'base' => [
+                'shape' => 'capsule',
+                'width' => ['base' => 1, 'size' => 0],
+                'depth' => ['base' => 1, 'size' => 0],
+                'length' => ['base' => 3, 'size' => 0],
+                'orientation' => 'facing',
+            ],
+        ]);
+
+        $spec = $read->getSpec();
+        self::assertFalse($read->isBroken());
+        self::assertInstanceOf(BodyPlanSpec::class, $spec);
+        self::assertSame('capsule', $spec->getBase()->getShape());
+        self::assertSame(3, $spec->getBase()->getLength()?->getBase());
+        self::assertSame('facing', $spec->getBase()->getOrientation());
+        self::assertNull($spec->getBase()->getAngle());
+
+        $default = RuleSpecs::read('body_plan', ['items' => []])->getSpec();
+        self::assertInstanceOf(BodyPlanSpec::class, $default);
+        self::assertSame('ellipse', $default->getBase()->getShape());
+        self::assertSame(1, $default->getBase()->getWidth()->getBase());
+    }
+
+    /**
+     * Капсула без длины и эллипс с длиной — битые формы.
+     *
+     * @return void
+     */
+    public function testWrongBodyBaseIsBroken(): void
+    {
+        $capsule = RuleSpecs::read('body_plan', [
+            'items' => [],
+            'base' => [
+                'shape' => 'capsule',
+                'width' => ['base' => 1, 'size' => 0],
+                'depth' => ['base' => 1, 'size' => 0],
+            ],
+        ]);
+        self::assertTrue($capsule->isBroken());
+
+        $ellipse = RuleSpecs::read('body_plan', [
+            'items' => [],
+            'base' => [
+                'shape' => 'ellipse',
+                'width' => ['base' => 1, 'size' => 0],
+                'depth' => ['base' => 1, 'size' => 0],
+                'length' => ['base' => 3, 'size' => 0],
+            ],
+        ]);
+        self::assertTrue($ellipse->isBroken());
+    }
+
+    /**
      * Вид без ключа наследует шаблон; ключ null отключает.
      *
      * @return void

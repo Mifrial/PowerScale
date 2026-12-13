@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CharacterAppearanceService } from '@/modules/Roleplay/Character/Service/CharacterAppearanceService';
 import { CHARACTER_APPEARANCE_PALETTE } from '@/modules/Roleplay/Character/Constant/Character/CHARACTER_APPEARANCE_PALETTE';
-import { CHARACTER_APPEARANCE_PACKS } from '@/modules/Roleplay/Character/Constant/Character/CHARACTER_APPEARANCE_PACKS';
 
 describe('CharacterAppearanceService', () => {
   const service = new CharacterAppearanceService();
@@ -19,14 +18,23 @@ describe('CharacterAppearanceService', () => {
     });
   });
 
-  it('отбрасывает мусор: чужой набор, цвет вне палитры, пустое значение', () => {
+  it('отбрасывает мусор: пустой код набора, цвет вне палитры, пустое значение', () => {
     expect(service.parse(null)).toBeNull();
     expect(service.parse('mannequin')).toBeNull();
-    expect(service.parse({ variant: 'pack', packCode: 'unknown' })).toBeNull();
+    expect(service.parse({ variant: 'pack', packCode: '' })).toBeNull();
+    expect(service.parse({ variant: 'pack' })).toBeNull();
     expect(service.parse({ variant: 'mannequin', color: -1 })).toBeNull();
     expect(service.parse({ variant: 'mannequin', color: 0x1000000 })).toBeNull();
     expect(service.parse({ variant: 'mannequin', color: 1.5 })).toBeNull();
     expect(service.parse({ variant: 'dragon' })).toBeNull();
+  });
+
+  it('не проверяет код набора по каталогу: наличие решает сцена', () => {
+    expect(service.parse({ variant: 'pack', color: null, packCode: 'unknown' })).toEqual({
+      variant: 'pack',
+      color: null,
+      packCode: 'unknown',
+    });
   });
 
   it('для листа без выбора даёт стабильный цвет из палитры по id', () => {
@@ -67,12 +75,5 @@ describe('CharacterAppearanceService', () => {
     expect(service.isSame(left, { variant: 'mannequin', color: 2, packCode: null })).toBe(false);
     expect(service.isSame(null, null)).toBe(true);
     expect(service.isSame(left, null)).toBe(false);
-  });
-
-  it('каталог наборов не пуст и без дублей кодов', () => {
-    const codes = CHARACTER_APPEARANCE_PACKS.map((pack) => pack.code);
-
-    expect(codes.length).toBeGreaterThan(0);
-    expect(new Set(codes).size).toBe(codes.length);
   });
 });

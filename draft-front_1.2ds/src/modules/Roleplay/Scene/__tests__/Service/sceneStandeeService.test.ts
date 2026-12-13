@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Texture } from 'pixi.js';
 import type { SceneActorAppearance } from '@/modules/Roleplay/Scene/Dto/SceneActorAppearance';
+import type { SceneStandeeGeometry } from '@/modules/Roleplay/Scene/Dto/SceneStandeeGeometry';
+import type { SceneStandeePack } from '@/modules/Roleplay/Scene/Dto/SceneStandeePack';
+import type { ISceneStandeeCatalog } from '@/modules/Roleplay/Scene/Interface/ISceneStandeeCatalog';
+import { SceneImageLoader } from '@/modules/Roleplay/Scene/Service/SceneImageLoader';
 import { SceneStandeeService } from '@/modules/Roleplay/Scene/Service/SceneStandeeService';
 
 const appearance = (packCode: string | null): SceneActorAppearance => ({
@@ -8,8 +13,51 @@ const appearance = (packCode: string | null): SceneActorAppearance => ({
   packCode,
 });
 
+const geometry: SceneStandeeGeometry = {
+  canvasWidth: 208,
+  canvasHeight: 200,
+  anchorX: 104,
+  anchorY: 192,
+  designHeight: 180,
+  offsetX: 0,
+  offsetY: 0,
+  scale: 1,
+};
+
+/** Набор с пятью видами и заданным публичным id переднего кадра. */
+const packOf = (frontPublicId = 'front-id'): SceneStandeePack => ({
+  code: 'dragonborn',
+  revision: 'rev-1',
+  geometry: { ...geometry },
+  views: {
+    front: { publicId: frontPublicId },
+    front34: { publicId: 'front34-id' },
+    side: { publicId: 'side-id' },
+    back34: { publicId: 'back34-id' },
+    back: { publicId: 'back-id' },
+  },
+});
+
+const catalogOf = (
+  pack: SceneStandeePack,
+  prepare = vi.fn(async (): Promise<void> => undefined),
+): ISceneStandeeCatalog => ({
+  pack: (code) => (code === pack.code ? pack : null),
+  prepare,
+});
+
+function textureStub(): Texture {
+  return {
+    source: { style: { update: (): void => undefined }, autoGenerateMipmaps: false },
+  } as unknown as Texture;
+}
+
 describe('SceneStandeeService', () => {
   const service = new SceneStandeeService();
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it.each([
     [0, 0],
@@ -52,13 +100,88 @@ describe('SceneStandeeService', () => {
     expect(views.filter((sector) => sector.mirrored)).toHaveLength(3);
   });
 
+  it('отдаёт геометрию и сдвиг кадра вместе с текстурой', () => {
+    const texture = textureStub();
+    const pack = packOf();
+    const loaded = new SceneStandeeService(catalogOf(pack), (publicId) => `/file/${publicId}`);
+    (loaded as unknown as { textures: Map<string, unknown> }).textures.set('dragonborn:front:front-id', texture);
+
+    const frame = loaded.frameOf(appearance('dragonborn'), 90);
+
+    expect(frame?.texture).toBe(texture);
+    expect(frame?.geometry.designHeight).toBe(180);
+    expect(frame?.geometry.anchorY).toBe(192);
+    expect(frame?.offsetX).toBe(0);
+    expect(frame?.offsetY).toBe(0);
+    expect(frame?.scale).toBe(1);
+    expect(frame?.publicId).toBe('front-id');
+    expect(frame?.revision).toBe('rev-1');
+  });
+
+  it('берёт поправку вида, иначе — сдвиг набора', () => {
+    const pack = packOf();
+    pack.geometry.offsetX = 2;
+    pack.geometry.offsetY = -1;
+    pack.geometry.scale = 1.1;
+    const loaded = new SceneStandeeService(catalogOf(pack), (publicId) => `/file/${publicId}`);
+    (loaded as unknown as { textures: Map<string, unknown> }).textures.set('dragonborn:front:front-id', textureStub());
+    const frame = loaded.frameOf(appearance('dragonborn'), 90);
+
+    expect(frame?.offsetX).toBe(2);
+    expect(frame?.offsetY).toBe(-1);
+    expect(frame?.scale).toBe(1.1);
+
+    pack.views.front = { publicId: 'front-id', offsetX: 5, offsetY: -3, scale: 1.2 };
+    const overridden = loaded.frameOf(appearance('dragonborn'), 90);
+
+    expect(overridden?.offsetX).toBe(5);
+    expect(overridden?.offsetY).toBe(-3);
+    expect(overridden?.scale).toBe(1.2);
+  });
+
   it('без загруженных кадров не отдаёт фигуру набора', () => {
-    expect(service.frameOf(appearance('dragonborn'), 0)).toBeNull();
+    const loaded = new SceneStandeeService(catalogOf(packOf()));
+
+    expect(loaded.frameOf(appearance('dragonborn'), 0)).toBeNull();
   });
 
   it('игнорирует неизвестный набор и манекен', () => {
-    expect(service.frameOf(appearance('unknown'), 0)).toBeNull();
-    expect(service.frameOf(appearance(null), 0)).toBeNull();
-    expect(service.frameOf(undefined, 0)).toBeNull();
+    const loaded = new SceneStandeeService(catalogOf(packOf()));
+
+    expect(loaded.frameOf(appearance('unknown'), 0)).toBeNull();
+    expect(loaded.frameOf(appearance(null), 0)).toBeNull();
+    expect(loaded.frameOf(undefined, 0)).toBeNull();
+  });
+
+  it('догружает каталог и грузит кадры по публичным id', async () => {
+    const prepare = vi.fn(async (): Promise<void> => undefined);
+    const pack = packOf();
+    const load = vi.spyOn(SceneImageLoader.prototype, 'load').mockResolvedValue(textureStub());
+    const loaded = new SceneStandeeService(catalogOf(pack, prepare), (publicId) => `/file/${publicId}`);
+
+    const changed = await loaded.load(['dragonborn']);
+
+    expect(changed).toBe(true);
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledWith('/file/front-id');
+    expect(load).toHaveBeenCalledTimes(5);
+    expect(loaded.frameOf(appearance('dragonborn'), 90)).not.toBeNull();
+  });
+
+  it('не перезагружает кадр с тем же публичным id и перезагружает после замены', async () => {
+    const pack = packOf();
+    const load = vi.spyOn(SceneImageLoader.prototype, 'load').mockResolvedValue(textureStub());
+    const loaded = new SceneStandeeService(catalogOf(pack), (publicId) => `/file/${publicId}`);
+
+    await loaded.load(['dragonborn']);
+    expect(load).toHaveBeenCalledTimes(5);
+
+    await loaded.load(['dragonborn']);
+    expect(load).toHaveBeenCalledTimes(5);
+
+    pack.views.front = { publicId: 'front-id-2' };
+    await loaded.load(['dragonborn']);
+    expect(load).toHaveBeenCalledTimes(6);
+    expect(load).toHaveBeenLastCalledWith('/file/front-id-2');
   });
 });

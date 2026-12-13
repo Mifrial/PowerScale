@@ -325,6 +325,7 @@ final class GameScenePortFactory
             $this->pieceRepository($gateway),
             $this->placement($gateway),
             new GameNpcRepository($gateway),
+            $this->createRosterEntry($serviceLocator),
             $this->transactionRunner($serviceLocator),
             $this->mutator($serviceLocator, $gateway),
             new GameScenePieceOwners(new GameCharacterRepository($gateway)),

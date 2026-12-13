@@ -10,6 +10,7 @@ use Mifrial\Core\SmartTable\Dto\ListQuery;
 use Mifrial\Core\SmartTable\Exception\Field\FieldInvalidException;
 use Mifrial\Core\SmartTable\Exception\Field\FieldRequiredException;
 use Mifrial\Core\SmartTable\Exception\Map\MapInvalidException;
+use Mifrial\Core\SmartTable\Exception\Row\RowNotFoundException;
 use Mifrial\Core\SmartTable\Exception\Row\RowWriteFailedException;
 use Mifrial\Core\SmartTable\Interface\Service\IConditionalOpenedRecords;
 use Mifrial\Core\SmartTable\Interface\Service\IOpenedRecords;
@@ -197,6 +198,33 @@ final class GamePieceRepository
             $current->getVersion(),
             'Game piece version conflict',
         );
+    }
+
+    /**
+     * Пишет геометрию фигуры без CAS: высоту, базу и производный радиус.
+     *
+     * @param int $pieceId Id.
+     * @param array<string, mixed> $fields Поля геометрии.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если поле недопустимо.
+     * @throws GameNotFoundException Если строки нет.
+     */
+    public function updateGeometry(int $pieceId, array $fields): void
+    {
+        try {
+            $this->pieceRecords->update($pieceId, $fields + ['updated_at' => DateTime::now()]);
+        } catch (
+            FieldRequiredException
+            | FieldInvalidException
+            | MapInvalidException
+            | RowWriteFailedException $exception
+        ) {
+            throw new GameInvalidException('Game piece geometry is invalid', $exception);
+        } catch (RowNotFoundException $exception) {
+            throw new GameNotFoundException('Game piece was not found', $exception);
+        }
     }
 
     /**

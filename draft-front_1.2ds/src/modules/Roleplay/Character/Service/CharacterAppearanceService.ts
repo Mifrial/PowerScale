@@ -1,5 +1,4 @@
 import type { CharacterAppearance } from '@/modules/Roleplay/Character/Dto/CharacterAppearance';
-import { CHARACTER_APPEARANCE_PACKS } from '@/modules/Roleplay/Character/Constant/Character/CHARACTER_APPEARANCE_PACKS';
 import { CHARACTER_APPEARANCE_PALETTE } from '@/modules/Roleplay/Character/Constant/Character/CHARACTER_APPEARANCE_PALETTE';
 
 /**
@@ -18,7 +17,7 @@ export class CharacterAppearanceService {
     const record = value as Record<string, unknown>;
     if (record.variant === 'pack') {
       const packCode = typeof record.packCode === 'string' ? record.packCode : '';
-      if (packCode === '' || !this.hasPack(packCode)) {
+      if (packCode === '') {
         return null;
       }
 
@@ -80,10 +79,5 @@ export class CharacterAppearanceService {
     }
 
     return left.variant === right.variant && left.color === right.color && left.packCode === right.packCode;
-  }
-
-  /** Есть ли такой набор в каталоге: неизвестный код не должен ломать карту. */
-  private hasPack(code: string): boolean {
-    return CHARACTER_APPEARANCE_PACKS.some((pack) => pack.code === code);
   }
 }

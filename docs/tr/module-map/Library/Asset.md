@@ -42,7 +42,7 @@
 ## Зависимости
 
 - **Зависит от:** [Core/File](../Core/File.md), [Core/Image](../Core/Image.md), [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md)
-- **От него зависят:** [Roleplay/Map](../Roleplay/Map.md), [Roleplay/Scene](../Roleplay/Scene.md)
+- **От него зависят:** [Roleplay/Map](../Roleplay/Map.md), [Roleplay/Scene](../Roleplay/Scene.md), [Roleplay/Standee](../Roleplay/Standee.md)
 
 ## События
 

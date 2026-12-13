@@ -391,6 +391,7 @@ export const mockRaceImport: Rule[] = [
     [
       { ability_code: 'magic-resistance', automatic: true, parameters: x(2) },
       { ability_code: 'magic-core-capacity', automatic: false, parameters: x(3, 1) },
+      { ability_code: 'small-base', automatic: true },
       { ability_code: 'natural-claws', automatic: true },
       { ability_code: 'natural-tail', automatic: true },
       { ability_code: 'dragon-visage', automatic: true },
