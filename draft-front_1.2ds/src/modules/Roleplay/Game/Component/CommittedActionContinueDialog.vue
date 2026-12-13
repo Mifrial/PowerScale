@@ -7,6 +7,7 @@ defineProps<{
   actionName: string;
   availableOd: number;
   busy?: boolean;
+  error?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -21,6 +22,7 @@ const emit = defineEmits<{
     <v-card v-if="session">
       <v-card-title>Продолжить действие?</v-card-title>
       <v-card-text>
+        <v-alert v-if="error" type="error" variant="tonal" density="compact" class="mb-2">{{ error }}</v-alert>
         <template v-if="availableOd > 0">
           Незавершённое «{{ actionName }}»: осталось {{ session.remainingOd }} ОД, сейчас {{ availableOd }}. Если
           бросишь, потраченные ОД не вернутся и эффекта не будет.

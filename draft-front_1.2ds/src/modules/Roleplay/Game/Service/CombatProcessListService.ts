@@ -88,7 +88,7 @@ export class CombatProcessListService {
       ],
       canAbort: true,
       abortLabel: 'Сорвать',
-      canContinue: false,
+      canContinue: session.remainingOd > 0,
       continueLabel: 'Продолжить',
       canChargeCast: false,
       chargeCastLabel: 'Сотворить',

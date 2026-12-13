@@ -37,9 +37,8 @@ import { stateRuntimeEffectsService } from '@/modules/Roleplay/Character/init';
 import { useCombatChatThread } from '@/modules/Roleplay/Game/Composables/useCombatChatThread';
 import { combatChatSendService } from '@/modules/Roleplay/Game/Service/Instance/combatChatSendService';
 import { committedActionFlowService } from '@/modules/Roleplay/Game/Service/Instance/committedActionFlowService';
-import { actionEffectService } from '@/modules/Roleplay/Game/Service/Instance/actionEffectService';
-import { asActionAbilitySpec, findRuleByRef, turnResourceCode } from '@/modules/Roleplay/Game/Utils/combatActions';
-import type { CombatActionOption } from '@/modules/Roleplay/Game/Utils/combatActions';
+import { findRuleByRef, turnResourceCode } from '@/modules/Roleplay/Game/Utils/combatActions';
+import { committedActionOption } from '@/modules/Roleplay/Game/Utils/committedActionOption';
 import SpellSustainDialog from '@/modules/Roleplay/Game/Component/SpellSustainDialog.vue';
 import CommittedActionContinueDialog from '@/modules/Roleplay/Game/Component/CommittedActionContinueDialog.vue';
 import { electrochargeService } from '@/modules/Roleplay/Game/Service/Instance/electrochargeService';
@@ -922,22 +921,6 @@ async function promptSustains(participantId: CombatEntityKey, round: number): Pr
   }
 }
 
-function actionOptionForCommitted(session: CommittedActionSession): CombatActionOption {
-  const rule = findRuleByRef(props.rules, session.actionRuleCode);
-  if (!rule) throw new Error('Правило действия не найдено в текущей ревизии');
-  const spec = asActionAbilitySpec(rule);
-
-  return {
-    ruleCode: rule.code,
-    code: rule.code,
-    name: rule.name,
-    odCost: session.totalOd,
-    effects: spec ? actionEffectService.effectsOf(rule) : [],
-    operations: spec?.operations,
-    isAttack: false,
-  };
-}
-
 /** Свежие версии листов боя после команды. */
 async function rememberBattleSheetVersions(): Promise<void> {
   const battleId = gamePhpBattleContext.battleId;
@@ -1040,7 +1023,7 @@ async function continueCommittedTurn(): Promise<void> {
       rules: props.rules,
       mechanics: props.mechanics,
       available,
-      action: actionOptionForCommitted(session),
+      action: committedActionOption(session, props.rules),
       chatId: props.chatId,
       speaker,
       attackerName: committedContinueActorName.value,

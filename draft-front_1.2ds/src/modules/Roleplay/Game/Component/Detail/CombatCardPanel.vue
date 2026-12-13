@@ -42,6 +42,7 @@ import type { StateFieldRow } from '@/modules/Roleplay/Character/Dto/State/State
 import CombatCardCharacteristicTile from '@/modules/Roleplay/Game/Component/Detail/CombatCardCharacteristicTile.vue';
 import CombatResourceTile from '@/modules/Roleplay/Game/Component/Detail/CombatResourceTile.vue';
 import CombatProcessTile from '@/modules/Roleplay/Game/Component/Detail/CombatProcessTile.vue';
+import CommittedActionContinueDialog from '@/modules/Roleplay/Game/Component/CommittedActionContinueDialog.vue';
 import CombatStateTile from '@/modules/Roleplay/Game/Component/Detail/CombatStateTile.vue';
 import type { ActiveSpell } from '@/modules/Roleplay/Game/Dto/Spell/ActiveSpell';
 import type { GameActiveEffect } from '@/modules/Roleplay/Game/Dto/GameActiveEffect';
@@ -58,6 +59,7 @@ import {
   formatDotTickShort,
 } from '@/modules/Roleplay/Game/Utils/dotTickLabel';
 import { committedActionFlowService } from '@/modules/Roleplay/Game/Service/Instance/committedActionFlowService';
+import { committedActionOption } from '@/modules/Roleplay/Game/Utils/committedActionOption';
 import { formatSustainDropMessage } from '@/modules/Roleplay/Game/Utils/attackDamageMessage';
 import type { CombatStateDetailRow } from '@/modules/Roleplay/Game/Dto/CombatStateDetailRow';
 import type { CombatStateEditKind } from '@/modules/Roleplay/Game/Enum/CombatStateEditKind';
@@ -144,6 +146,8 @@ const emit = defineEmits<{
   'overlay-changed': [];
   'launch-hit': [payload: { attackerKey: CombatEntityKey; attack: AttackOverview }];
   'continue-process': [entityKey: CombatEntityKey];
+  /** Долг ОД оплачен: сервер мог открыть удар, окно нужно перечитать. */
+  'strike-refresh': [];
   'process-aborted': [payload: { entityKey: CombatEntityKey; name: string }];
   'launch-injury': [];
   'launch-charge-cast': [payload: { casterKey: CombatEntityKey; sustainId: string }];
@@ -188,6 +192,11 @@ const activeSpells = ref<ActiveSpell[]>([]);
 const activeEffects = ref<GameActiveEffect[]>([]);
 const pendingEffects = ref<PendingActionEffect[]>([]);
 const committedSessions = ref<Record<CombatEntityKey, CommittedActionSession>>({});
+/** Долг ОД: окно «Продолжить действие?» из плитки процессов. */
+const committedContinueOpen = ref(false);
+const committedContinueSession = ref<CommittedActionSession | null>(null);
+const committedContinueBusy = ref(false);
+const committedContinueError = ref<string | null>(null);
 /** Счётчик, чтобы overview пересобрался даже если версия листа та же ссылка (мутация НПС). */
 const viewEpoch = ref(0);
 const error = ref<string | null>(null);
@@ -390,6 +399,20 @@ const processRows = computed(() => {
     states: effectiveVersion.value?.states ?? [],
     rules: props.rules,
   });
+});
+
+const committedContinueName = computed(() => {
+  const session = committedContinueSession.value;
+  if (!session) return '';
+
+  return findRuleByRef(props.rules, session.actionRuleCode)?.name ?? session.actionRuleCode;
+});
+
+const committedContinueAvailableOd = computed(() => {
+  const version = effectiveVersion.value;
+  if (!version) return 0;
+
+  return combatCardModelService.combatActionPoints(version, props.rules)?.current ?? 0;
 });
 
 type CombatStateTileModel = {
@@ -775,6 +798,75 @@ function continueProcess(): void {
   emit('continue-process', props.entityKey);
 }
 
+function continueRow(row: CombatProcessRow): void {
+  if (row.kind === 'committed-action') {
+    openCommittedContinue();
+
+    return;
+  }
+  continueProcess();
+}
+
+function openCommittedContinue(): void {
+  const key = props.entityKey;
+  if (!key) return;
+  const session = committedSessions.value[key];
+  if (!session) return;
+  committedContinueSession.value = session;
+  committedContinueError.value = null;
+  committedContinueOpen.value = true;
+}
+
+async function continueCommittedAction(): Promise<void> {
+  const key = props.entityKey;
+  const session = committedContinueSession.value;
+  if (!key || !session) return;
+  committedContinueBusy.value = true;
+  committedContinueError.value = null;
+  try {
+    if (gamePhpMode.isEnabled()) {
+      const result = await gamePhpCommandService.continueOrAbort(getGameApi(), props.gameId, key, false);
+      if (result.refused) {
+        committedContinueError.value = result.refused;
+
+        return;
+      }
+      if (typeof result.sheetVersion === 'number') gamePhpBattleContext.rememberSheet(key, result.sheetVersion);
+      committedContinueOpen.value = false;
+      committedContinueSession.value = null;
+      await loadOverlays();
+      emit('overlay-changed');
+      emit('strike-refresh');
+
+      return;
+    }
+    const version = effectiveVersion.value;
+    if (!version) throw new Error('Лист участника не найден');
+    await committedActionFlowService.continueTurn({
+      gameId: props.gameId,
+      session,
+      version,
+      rules: props.rules,
+      mechanics: props.mechanics,
+      available: committedContinueAvailableOd.value,
+      action: committedActionOption(session, props.rules),
+      chatId: props.chatId,
+      speaker: speaker.value,
+      attackerName: model.value?.name ?? '',
+      sendChat,
+      pendingEffects: pendingEffects.value,
+    });
+    committedContinueOpen.value = false;
+    committedContinueSession.value = null;
+    await loadOverlays();
+    emit('overlay-changed');
+  } catch (cause) {
+    committedContinueError.value = cause instanceof Error ? cause.message : 'Не удалось продолжить действие';
+  } finally {
+    committedContinueBusy.value = false;
+  }
+}
+
 async function abortCommittedAction(): Promise<void> {
   const key = props.entityKey;
   if (!key) return;
@@ -798,6 +890,21 @@ async function abortCommittedAction(): Promise<void> {
     return;
   }
   await committedActionFlowService.abort(props.gameId, session, props.rules, props.chatId, speaker.value, sendChat);
+}
+
+/** «Бросить» из окна долга: закрывает окно и показывает ошибку прямо в нём. */
+async function abortCommittedFromDialog(): Promise<void> {
+  committedContinueBusy.value = true;
+  committedContinueError.value = null;
+  try {
+    await abortCommittedAction();
+    committedContinueOpen.value = false;
+    committedContinueSession.value = null;
+  } catch (cause) {
+    committedContinueError.value = cause instanceof Error ? cause.message : 'Не удалось сорвать действие';
+  } finally {
+    committedContinueBusy.value = false;
+  }
 }
 
 async function abortSustainedSpell(id: string): Promise<void> {
@@ -1755,7 +1862,7 @@ function onSheetToggleEquipped(itemId: number): void {
                     :row="row"
                     :can-edit="model.canEdit"
                     @abort="abortProcessRow(row)"
-                    @continue="continueProcess"
+                    @continue="continueRow(row)"
                     @charge-cast="launchChargeCast(row.id)"
                   />
                 </div>
@@ -1879,6 +1986,18 @@ function onSheetToggleEquipped(itemId: number): void {
       </v-card-actions>
     </v-card>
   </v-dialog>
+
+  <CommittedActionContinueDialog
+    :open="committedContinueOpen"
+    :session="committedContinueSession"
+    :action-name="committedContinueName"
+    :available-od="committedContinueAvailableOd"
+    :busy="committedContinueBusy"
+    :error="committedContinueError"
+    @update:open="committedContinueOpen = $event"
+    @continue="continueCommittedAction"
+    @abort="abortCommittedFromDialog"
+  />
 </template>
 
 <style scoped>

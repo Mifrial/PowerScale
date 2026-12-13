@@ -196,6 +196,7 @@ describe('CombatProcessListService', () => {
 
     expect(rows[0]?.kind).toBe('committed-action');
     expect(rows[0]?.canAbort).toBe(true);
+    expect(rows[0]?.canContinue).toBe(true);
     expect(rows[0]?.valueLabel).toBe('ещё 5 ОД');
   });
 

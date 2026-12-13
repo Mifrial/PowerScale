@@ -284,6 +284,7 @@ function continueProcess(): void {
     @launch-charge-cast="props.actions.onLaunchChargeCast"
     @launch-action="props.actions.onLaunchStateAction"
     @continue-process="props.actions.onContinueProcess"
+    @strike-refresh="props.actions.onStrikeRefresh"
     @process-aborted="props.actions.onProcessAborted"
   />
 
