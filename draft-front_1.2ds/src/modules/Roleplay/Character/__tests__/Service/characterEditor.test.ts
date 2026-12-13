@@ -1144,6 +1144,17 @@ describe('CharacterEditorService: возраст и деньги (заход C)'
       ).toBe(true);
     });
 
+    it('внешность на карте не меняет модель листа', () => {
+      const build = makeBuild();
+
+      expect(
+        service.isSameMechanicsBuild(build, {
+          ...build,
+          appearance: { variant: 'mannequin', color: 0x123456, packCode: null },
+        }),
+      ).toBe(true);
+    });
+
     it('изменение выборов требует пересчёта модели', () => {
       const build = makeBuild();
 

@@ -6,6 +6,11 @@ import type { SceneBase } from '@/modules/Roleplay/Scene/Dto/SceneBase';
 import type { SceneEffectSheetTextures } from '@/modules/Roleplay/Scene/Dto/SceneEffectSheetTextures';
 import { SCENE_ACTOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_ACTOR';
 import { SCENE_FX_ACTOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX';
+import {
+  drawSceneMannequin,
+  SCENE_MANNEQUIN_HEIGHT,
+  SCENE_MANNEQUIN_WIDTH,
+} from '@/modules/Roleplay/Scene/Service/SceneMannequin';
 import { sceneBodyHeight } from '@/modules/Roleplay/Scene/Service/SceneSight';
 import { SceneStandeeService } from '@/modules/Roleplay/Scene/Service/SceneStandeeService';
 
@@ -425,9 +430,10 @@ export class SceneActorService {
     const tint = this.tintOf(actor, frame !== null);
     const mirrored = frame !== null ? frame.mirrored : this.looksLeft(actor.facing);
     const visualHeight = frame === null ? height : height * frame.scale;
-    const key = frame === null
-      ? `mannequin:${tint}:${mirrored ? 1 : 0}:${Math.round(height * 100)}`
-      : `pack:${appearance?.packCode ?? ''}:${sector}:${frame.publicId}:${frame.revision}:${tint}:${mirrored ? 1 : 0}:${Math.round(height * 100)}:${frame.scale}:${frame.offsetX}:${frame.offsetY}`;
+    const key =
+      frame === null
+        ? `mannequin:${tint}:${mirrored ? 1 : 0}:${Math.round(height * 100)}`
+        : `pack:${appearance?.packCode ?? ''}:${sector}:${frame.publicId}:${frame.revision}:${tint}:${mirrored ? 1 : 0}:${Math.round(height * 100)}:${frame.scale}:${frame.offsetX}:${frame.offsetY}`;
     painted.figureHeight = visualHeight;
     if (painted.figureKey === key) {
       return;
@@ -441,10 +447,7 @@ export class SceneActorService {
       const geometry = frame.geometry;
       const scale = (height / geometry.designHeight) * frame.scale;
       const flip = mirrored ? -1 : 1;
-      painted.sprite.anchor.set(
-        geometry.anchorX / geometry.canvasWidth,
-        geometry.anchorY / geometry.canvasHeight,
-      );
+      painted.sprite.anchor.set(geometry.anchorX / geometry.canvasWidth, geometry.anchorY / geometry.canvasHeight);
       painted.sprite.scale.set(scale * flip, scale);
       painted.sprite.position.set(frame.offsetX * scale * flip, frame.offsetY * scale);
     } else {
@@ -575,12 +578,14 @@ export class SceneActorService {
       return left === right;
     }
 
-    return left.shape === right.shape
-      && left.width === right.width
-      && left.depth === right.depth
-      && left.length === right.length
-      && left.orientation === right.orientation
-      && left.angle === right.angle;
+    return (
+      left.shape === right.shape &&
+      left.width === right.width &&
+      left.depth === right.depth &&
+      left.length === right.length &&
+      left.orientation === right.orientation &&
+      left.angle === right.angle
+    );
   }
 
   /**
@@ -607,7 +612,7 @@ export class SceneActorService {
     const width = Math.max(1, base.width);
     const depth = Math.max(1, base.depth);
     const rotation = this.baseRotation(base, facing);
-    const delta = ((facing * Math.PI) / 180) - rotation;
+    const delta = (facing * Math.PI) / 180 - rotation;
     const dx = Math.cos(delta);
     const dy = Math.sin(delta);
     if (base.shape === 'capsule') {
@@ -652,7 +657,7 @@ export class SceneActorService {
   /** Поворот локальных осей базы: ширина по X, глубина по Y до поворота. */
   private baseRotation(base: SceneBase, facing: number): number {
     if (base.orientation === 'facing') {
-      return ((facing * Math.PI) / 180) - Math.PI / 2;
+      return (facing * Math.PI) / 180 - Math.PI / 2;
     }
 
     return ((base.angle ?? 0) * Math.PI) / 180;
@@ -766,68 +771,12 @@ export class SceneActorService {
     }
 
     const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 256;
+    canvas.width = SCENE_MANNEQUIN_WIDTH;
+    canvas.height = SCENE_MANNEQUIN_HEIGHT;
     const context = canvas.getContext('2d');
     if (context !== null) {
       // Фигура занимает весь холст: рост спрайта равен росту актора.
-      // Плащ: расширяется к полу, читается как фигура в рост.
-      context.fillStyle = '#d7dde8';
-      context.beginPath();
-      context.moveTo(34, 256);
-      context.quadraticCurveTo(20, 200, 32, 96);
-      context.quadraticCurveTo(40, 72, 60, 66);
-      context.lineTo(68, 66);
-      context.quadraticCurveTo(88, 72, 96, 96);
-      context.quadraticCurveTo(108, 200, 94, 256);
-      context.closePath();
-      context.fill();
-
-      // Плечи и опущенные руки: силуэт не «столбик», а фигура.
-      context.beginPath();
-      context.moveTo(32, 96);
-      context.quadraticCurveTo(24, 112, 26, 164);
-      context.lineTo(34, 164);
-      context.quadraticCurveTo(32, 116, 38, 100);
-      context.closePath();
-      context.fill();
-      context.beginPath();
-      context.moveTo(96, 96);
-      context.quadraticCurveTo(104, 112, 102, 164);
-      context.lineTo(94, 164);
-      context.quadraticCurveTo(96, 116, 90, 100);
-      context.closePath();
-      context.fill();
-
-      // Голова и шея: верх фигуры у края холста.
-      context.fillStyle = '#e8eef7';
-      context.fillRect(57, 52, 14, 18);
-      context.beginPath();
-      context.arc(64, 32, 25, 0, Math.PI * 2);
-      context.fill();
-
-      // Пояс и центральная складка: объём без второго цвета.
-      context.strokeStyle = 'rgba(92, 104, 120, 0.55)';
-      context.lineWidth = 4;
-      context.beginPath();
-      context.moveTo(38, 158);
-      context.lineTo(90, 158);
-      context.stroke();
-      context.strokeStyle = 'rgba(92, 104, 120, 0.3)';
-      context.lineWidth = 3;
-      context.beginPath();
-      context.moveTo(64, 96);
-      context.lineTo(64, 250);
-      context.stroke();
-
-      // Ступни: якорь фигуры читается на кольце.
-      context.fillStyle = '#b9c2d0';
-      context.beginPath();
-      context.ellipse(52, 250, 12, 6, 0, 0, Math.PI * 2);
-      context.fill();
-      context.beginPath();
-      context.ellipse(76, 250, 12, 6, 0, 0, Math.PI * 2);
-      context.fill();
+      drawSceneMannequin(context);
     }
 
     const texture = Texture.from(canvas);

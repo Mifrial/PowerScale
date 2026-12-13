@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import type { Anchor } from 'vuetify';
 import colors from 'vuetify/util/colors';
 import { UI_COLOR_PALETTE } from '@/modules/Core/UI/Constant/Color/UI_COLOR_PALETTE';
 import { ColorPaletteService } from '@/modules/Core/UI/Service/ColorPaletteService';
@@ -21,13 +22,17 @@ function vuetifySwatchRows(): string[][] {
 
   return Object.values(colors).map((group) => {
     const entry = group as unknown as Record<string, string>;
-    const row = entry.base ? shades.map((shade) => entry[shade]) : [entry.black, entry.white, entry.transparent];
+    // Прозрачность полю недоступна: `#RRGGBB` её не хранит, свач был мёртвым.
+    const row = entry.base ? shades.map((shade) => entry[shade]) : [entry.black, entry.white];
 
     return row.filter((value): value is string => typeof value === 'string');
   });
 }
 
 const defaultSwatches = vuetifySwatchRows();
+
+/** Без альфы: цвет поля — `#RRGGBB`, прозрачность хранить негде. */
+const colorModes: ('hex' | 'rgb' | 'hsl')[] = ['hex', 'rgb', 'hsl'];
 
 const props = withDefaults(
   defineProps<{
@@ -37,6 +42,10 @@ const props = withDefaults(
     usedColors?: readonly string[];
     random?: boolean;
     disabled?: boolean;
+    /** Полный пикер: холст, ползунки и поля — любой цвет, а не только свачи. */
+    full?: boolean;
+    /** Куда раскрывать меню относительно кнопки. */
+    location?: Anchor;
   }>(),
   {
     label: undefined,
@@ -44,6 +53,8 @@ const props = withDefaults(
     usedColors: () => [],
     random: true,
     disabled: false,
+    full: false,
+    location: 'bottom end',
   },
 );
 
@@ -78,7 +89,7 @@ function randomize(): void {
 </script>
 
 <template>
-  <v-menu :close-on-content-click="false" location="bottom end" :disabled="disabled">
+  <v-menu :close-on-content-click="false" :location="location" :disabled="disabled">
     <template #activator="{ props: activatorProps }">
       <v-btn
         v-bind="activatorProps"
@@ -92,19 +103,21 @@ function randomize(): void {
         <span v-if="label" class="color-field__label">{{ label }}</span>
       </v-btn>
     </template>
-    <v-card width="280">
+    <v-card :width="full ? 324 : 280">
       <v-card-text class="d-flex flex-column ga-2">
         <v-color-picker
           :model-value="modelValue"
           mode="hex"
-          hide-canvas
-          hide-inputs
-          hide-sliders
+          :modes="colorModes"
+          :hide-canvas="!full"
+          :hide-inputs="!full"
+          :hide-sliders="!full"
           show-swatches
           :swatches="swatches"
           @update:model-value="setColor(String($event))"
         />
         <v-text-field
+          v-if="!full"
           :model-value="draft"
           label="#RRGGBB"
           density="compact"

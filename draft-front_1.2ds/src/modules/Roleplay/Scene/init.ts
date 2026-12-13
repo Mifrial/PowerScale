@@ -34,6 +34,7 @@ export type { SceneWorldPoint } from '@/modules/Roleplay/Scene/Dto/SceneWorldPoi
 export { SceneUnits } from '@/modules/Roleplay/Scene/Service/SceneUnits';
 export { sceneSurfaceSpecOf, sceneSurfaceTopAt } from '@/modules/Roleplay/Scene/Service/SceneSurfaceSpec';
 export { sceneSlopeElevation } from '@/modules/Roleplay/Scene/Service/SceneHeight';
+export { sceneMannequinImage } from '@/modules/Roleplay/Scene/Service/SceneMannequin';
 export type { SceneSurfaceSpec, SceneSurfaceEntry } from '@/modules/Roleplay/Scene/Service/SceneSurfaceSpec';
 export { sceneViewportService } from '@/modules/Roleplay/Scene/Service/Instance/sceneViewportService';
 export { sceneGeometryService } from '@/modules/Roleplay/Scene/Service/Instance/sceneGeometryService';

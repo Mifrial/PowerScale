@@ -166,7 +166,14 @@ export class CharacterEditorService {
 
   /** Проверяет, совпадают ли выборы по всем полям, влияющим на модель листа. */
   isSameMechanicsBuild(build: CharacterBuild, other: CharacterBuild): boolean {
-    const textKeys: ReadonlySet<keyof CharacterBuild> = new Set(['name', 'shortDescription', 'fullDescription']);
+    // Текст и внешность на модель листа не влияют: пересчёт после каждого клика
+    // по цвету манекена занимал секунды.
+    const textKeys: ReadonlySet<keyof CharacterBuild> = new Set([
+      'name',
+      'shortDescription',
+      'fullDescription',
+      'appearance',
+    ]);
     const keys = new Set([...Object.keys(build), ...Object.keys(other)] as (keyof CharacterBuild)[]);
     for (const key of keys) {
       if (textKeys.has(key)) continue;

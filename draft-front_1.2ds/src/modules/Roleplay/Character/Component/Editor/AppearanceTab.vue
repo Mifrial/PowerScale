@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useCharacterDraftStore } from '@/modules/Roleplay/Character/Store/characterDraft';
 import { characterAppearanceService } from '@/modules/Roleplay/Character/Service/Instance/characterAppearanceService';
 import { characterBodyService } from '@/modules/Roleplay/Character/Service/CharacterBodyService';
 import { CHARACTER_APPEARANCE_PALETTE } from '@/modules/Roleplay/Character/Constant/Character/CHARACTER_APPEARANCE_PALETTE';
+import ColorField from '@/modules/Core/UI/Component/Input/ColorField.vue';
 import { getFileApi } from '@/modules/Core/File/init';
+import { sceneMannequinImage } from '@/modules/Roleplay/Scene/init';
 import { useStandeeCatalog } from '@/modules/Roleplay/Standee/init';
 import type { CharacterAppearance } from '@/modules/Roleplay/Character/Dto/CharacterAppearance';
 import type { CharacterBuild } from '@/modules/Roleplay/Character/Dto/Editor/CharacterBuild';
@@ -105,7 +107,9 @@ const lastColor = ref<number>(
 const saving = ref(false);
 const saveError = ref<string | null>(null);
 
-const palette = CHARACTER_APPEARANCE_PALETTE.map((color) => ({ color, css: cssColor(color) }));
+const palette = CHARACTER_APPEARANCE_PALETTE.map((color) => colorHex(color));
+const currentColor = computed(() => colorHex(current.value.color));
+const mannequinUrl = computed(() => sceneMannequinImage(current.value.color ?? 0xffffff));
 const packs = computed(() =>
   catalog.listed.map((pack) => ({ code: pack.code, title: pack.title, preview: previewUrl(pack) })),
 );
@@ -134,7 +138,7 @@ function retryCatalog(): void {
 }
 
 /** Выбор применённый к черновику: оба варианта сбрасывают лишнее поле. */
-function apply(next: CharacterAppearance): void {
+function apply(next: CharacterAppearance, immediate = true): void {
   const normalized = characterAppearanceService.parse(next);
   if (normalized === null || characterAppearanceService.isSame(normalized, current.value)) {
     return;
@@ -143,24 +147,73 @@ function apply(next: CharacterAppearance): void {
     lastColor.value = normalized.color;
   }
   draftStore.patchBuild(props.draftKey, { appearance: normalized });
-  void save(normalized);
+  if (immediate) {
+    cancelScheduledSave();
+    void save(normalized);
+  } else {
+    scheduleSave(normalized);
+  }
 }
 
 function chooseMannequin(): void {
   apply({ variant: 'mannequin', color: lastColor.value, packCode: null });
 }
 
+/**
+ * Цвет из пикера: пикер шлёт значение на каждое движение по холсту, поэтому
+ * черновик меняется сразу, а запись уходит через короткую паузу.
+ */
 function chooseColor(color: number): void {
-  apply({ variant: 'mannequin', color, packCode: null });
+  apply({ variant: 'mannequin', color, packCode: null }, false);
 }
 
-function chooseRandom(): void {
-  chooseColor(characterAppearanceService.randomColor());
+/** Цвет из пикера Vuetify приходит строкой `#RRGGBB`. */
+function choosePickerColor(value: unknown): void {
+  const match = typeof value === 'string' ? /^#([0-9a-f]{6})$/i.exec(value) : null;
+  if (match === null) {
+    return;
+  }
+  chooseColor(Number.parseInt(match[1], 16));
 }
 
 function choosePack(code: string): void {
   apply({ variant: 'pack', color: null, packCode: code });
 }
+
+let persistTimer: ReturnType<typeof setTimeout> | undefined;
+let pendingSave: CharacterAppearance | null = null;
+
+function scheduleSave(appearance: CharacterAppearance): void {
+  pendingSave = appearance;
+  if (persistTimer !== undefined) {
+    clearTimeout(persistTimer);
+  }
+  persistTimer = setTimeout(() => {
+    persistTimer = undefined;
+    const value = pendingSave;
+    pendingSave = null;
+    if (value !== null) {
+      void save(value);
+    }
+  }, 300);
+}
+
+function cancelScheduledSave(): void {
+  if (persistTimer !== undefined) {
+    clearTimeout(persistTimer);
+    persistTimer = undefined;
+  }
+  pendingSave = null;
+}
+
+/** Уход с шага не теряет последний цвет, выбранный пикером. */
+onBeforeUnmount(() => {
+  const value = pendingSave;
+  cancelScheduledSave();
+  if (value !== null) {
+    void save(value);
+  }
+});
 
 async function save(appearance: CharacterAppearance): Promise<void> {
   if (props.saveAppearance === null) {
@@ -182,18 +235,13 @@ function retry(): void {
   void save(current.value);
 }
 
-function cssColor(color: number | null): string {
+function colorHex(color: number | null): string {
   return `#${(color ?? 0xffffff).toString(16).padStart(6, '0')}`;
 }
 </script>
 
 <template>
   <div class="appearance-tab">
-    <p class="text-body-2 text-medium-emphasis mb-4">
-      Так фигура выглядит на карте. Манекен красится в выбранный цвет; готовый набор — многоцветный, цвет к нему не
-      применяется.
-    </p>
-
     <v-alert v-if="saveError" type="error" variant="tonal" density="compact" class="mb-4">
       <div class="d-flex align-center justify-space-between ga-3">
         <span>{{ saveError }}</span>
@@ -230,21 +278,13 @@ function cssColor(color: number | null): string {
               transform: `translateX(calc(-50% + ${packOffsetX}px))`,
             }"
           />
-          <svg
+          <img
             v-else-if="!isPack"
-            viewBox="0 0 64 96"
+            :src="mannequinUrl"
+            alt="Манекен"
             class="preview-figure"
-            :style="{ height: `${heightUnits}px`, bottom: '24px', color: cssColor(current.color) }"
-          >
-            <circle cx="32" cy="13" r="11" fill="currentColor" />
-            <rect x="27" y="22" width="10" height="8" fill="currentColor" />
-            <path
-              d="M20 29h24c6 0 10 5 12 12l5 20c1 4-1 7-5 7h-4l3 26H17l3-26h-4c-4 0-6-3-5-7l5-20c2-7 6-12 12-12z"
-              fill="currentColor"
-            />
-            <ellipse cx="24" cy="93" rx="7" ry="3" fill="currentColor" />
-            <ellipse cx="40" cy="93" rx="7" ry="3" fill="currentColor" />
-          </svg>
+            :style="{ height: `${heightUnits}px`, bottom: '24px' }"
+          />
           <div v-else class="preview-missing">Набор недоступен</div>
           <div class="preview-floor" />
         </div>
@@ -261,19 +301,15 @@ function cssColor(color: number | null): string {
 
         <template v-if="!isPack">
           <div class="text-subtitle-2 mb-2">Цвет</div>
-          <div class="swatches">
-            <button
-              v-for="entry in palette"
-              :key="entry.color"
-              type="button"
-              class="swatch"
-              :class="{ active: current.color === entry.color }"
-              :style="{ background: entry.css }"
-              :title="entry.css"
-              @click="chooseColor(entry.color)"
-            />
-            <v-btn size="small" variant="text" class="ml-2" :disabled="saving" @click="chooseRandom()">Случайный</v-btn>
-          </div>
+          <ColorField
+            :model-value="currentColor"
+            :palette="palette"
+            label="Цвет"
+            full
+            location="bottom start"
+            :disabled="saving"
+            @update:model-value="choosePickerColor"
+          />
         </template>
 
         <template v-else>
@@ -292,6 +328,9 @@ function cssColor(color: number | null): string {
               :class="{ active: current.packCode === pack.code }"
               @click="choosePack(pack.code)"
             >
+              <span v-if="current.packCode === pack.code" class="pack-check" aria-hidden="true">
+                <v-icon icon="mdi-check" size="14" />
+              </span>
               <img :src="pack.preview" :alt="pack.title" class="pack-image" />
               <span class="pack-title">{{ pack.title }}</span>
             </button>
@@ -370,27 +409,6 @@ function cssColor(color: number | null): string {
   min-width: 280px;
 }
 
-.swatches {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.swatch {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  outline: 1px solid rgba(255, 255, 255, 0.25);
-  cursor: pointer;
-}
-
-.swatch.active {
-  border-color: #fff;
-  outline-color: #fff;
-}
-
 .pack-list {
   display: flex;
   flex-wrap: wrap;
@@ -398,6 +416,7 @@ function cssColor(color: number | null): string {
 }
 
 .pack {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -410,8 +429,23 @@ function cssColor(color: number | null): string {
 }
 
 .pack.active {
-  border-color: #fff;
-  background: rgba(255, 255, 255, 0.06);
+  border-color: rgb(var(--v-theme-primary));
+  background: rgba(var(--v-theme-primary), 0.08);
+}
+
+.pack-check {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgb(var(--v-theme-primary));
+  color: rgb(var(--v-theme-on-primary));
+  box-shadow: 0 0 0 2px rgb(var(--v-theme-background));
 }
 
 .pack-image {
