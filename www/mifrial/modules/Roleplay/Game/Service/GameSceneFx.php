@@ -45,6 +45,52 @@ final class GameSceneFx
     }
 
     /**
+     * Заказ на попадание заклинания: эффекты карточки с `on: hit`.
+     *
+     * Касание объявляется до броска атаки, поэтому эффект попадания нельзя
+     * вешать на объявление: при промахе молния ударила бы по цели зря.
+     *
+     * @param GameSpellCastPrepared $prepared Подготовка каста.
+     * @param string $castKey Ключ попадания.
+     * @param string $targetKey Кого поразили.
+     *
+     * @return array<string, mixed>|null Заказ или null, если карточка молчит.
+     */
+    public static function hitPayload(GameSpellCastPrepared $prepared, string $castKey, string $targetKey): ?array
+    {
+        return self::hitPayloadOf(
+            $prepared->spell->getBase()->getVfx(),
+            $prepared->casterKind . ':' . $prepared->casterId,
+            $castKey,
+            $targetKey,
+        );
+    }
+
+    /**
+     * Заказ на попадание из готового списка эффектов карточки.
+     *
+     * @param array<int, SceneVfxCue> $cues Эффекты карточки.
+     * @param string $casterKey Кто сотворил.
+     * @param string $castKey Ключ попадания.
+     * @param string $targetKey Кого поразили.
+     *
+     * @return array<string, mixed>|null Заказ или null, если эффектов `hit` нет.
+     */
+    public static function hitPayloadOf(
+        array $cues,
+        string $casterKey,
+        string $castKey,
+        string $targetKey,
+    ): ?array {
+        $hitCues = array_values(array_filter(
+            $cues,
+            static fn (SceneVfxCue $cue): bool => $cue->getOn() === 'hit',
+        ));
+
+        return self::payload('hit', $hitCues, $casterKey, $castKey, [$targetKey]);
+    }
+
+    /**
      * Заказ на взрыв магического отклонения.
      *
      * @param array<int, SceneVfxCue> $cues Эффекты взрыва из карточки отклонения.

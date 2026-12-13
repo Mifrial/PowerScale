@@ -1,5 +1,7 @@
+import { Texture } from 'pixi.js';
 import { describe, expect, it } from 'vitest';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
+import type { SceneEffectSheetTextures } from '@/modules/Roleplay/Scene/Dto/SceneEffectSheetTextures';
 import { SCENE_ACTOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_ACTOR';
 import { SceneActorService } from '@/modules/Roleplay/Scene/Service/SceneActorService';
 
@@ -26,15 +28,45 @@ const actor = (overrides: Partial<SceneActor> = {}): SceneActor => ({
   ...overrides,
 });
 
+const auraSheet = (orbitFront: boolean[] = [false, true]): SceneEffectSheetTextures => ({
+  frames: [Texture.WHITE, Texture.WHITE],
+  fps: 2,
+  frame: { x: 0, y: 0, w: 100, h: 100 },
+  pivot: { x: 50, y: 100 },
+  loop: true,
+  orbitFront,
+  orbitScale: 0.55,
+});
+
 describe('SceneActorService', () => {
   const service = new SceneActorService();
 
-  it('собирает группу: тень, стендалка, кольцо, стрелка и подписи', () => {
+  it('собирает группу: тень, слои ауры, стендалка, кольцо, стрелка и подписи', () => {
     const painted = service.paint(actor(), 64, 1);
 
-    expect(painted.node.children.length).toBe(6);
+    expect(painted.node.children.length).toBe(8);
     expect(painted.node.position.x).toBe(10);
     expect(painted.node.position.y).toBe(20);
+  });
+
+  it('вешает ауру и перекладывает её между слоями по кадрам', () => {
+    const painted = service.paint(actor({ aura: { id: 'electrocharge', strength: 1 } }), 64, 1);
+    const sheet = auraSheet();
+
+    service.setAura(painted, sheet);
+    expect(painted.aura?.sprite.parent).toBe(painted.auraBack);
+    expect(painted.aura?.sprite.scale.x).toBeCloseTo((painted.figureHeight / 38) * 0.55);
+
+    service.updateAura(painted, 0.6);
+    expect(painted.aura?.front).toBe(true);
+    expect(painted.aura?.sprite.parent).toBe(painted.auraFront);
+
+    service.updateAura(painted, 0.6);
+    expect(painted.aura?.front).toBe(false);
+    expect(painted.aura?.sprite.parent).toBe(painted.auraBack);
+
+    service.update(painted, actor(), 1);
+    expect(painted.aura).toBeNull();
   });
 
   it('рисует кольцо и стрелку поверх стендалки', () => {

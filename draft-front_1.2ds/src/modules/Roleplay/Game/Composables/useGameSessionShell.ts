@@ -12,7 +12,7 @@ import { useGameChatPanel } from '@/modules/Roleplay/Game/Composables/useGameCha
 import { useGameSessionCommands } from '@/modules/Roleplay/Game/Composables/useGameSessionCommands';
 import { useGameSessionPanels } from '@/modules/Roleplay/Game/Composables/useGameSessionPanels';
 import { combatCardModelService } from '@/modules/Roleplay/Game/Service/Instance/combatCardModelService';
-import { UNCONSCIOUS_STATE_CODE } from '@/modules/Roleplay/Rule/Constant/State/STATE_CODES';
+import { ELECTROCHARGE_STATE_CODE, UNCONSCIOUS_STATE_CODE } from '@/modules/Roleplay/Rule/Constant/State/STATE_CODES';
 import { gameSceneActorMenuService } from '@/modules/Roleplay/Game/Service/Instance/gameSceneActorMenuService';
 import type {
   GameSceneActorMenuCode,
@@ -288,8 +288,14 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
       const unconscious = version.states.some(
         (state) => state.stateRuleCode === UNCONSCIOUS_STATE_CODE && (state.value === undefined || state.value > 0),
       );
-      if (points === null && !unconscious) continue;
-      statuses[key] = { actionPoints: points?.current ?? null, unconscious };
+      // Заряды могут быть на листе без ходового ресурса: аура важнее подписи ОД.
+      let electrocharge = 0;
+      for (const state of version.states) {
+        if (state.stateRuleCode !== ELECTROCHARGE_STATE_CODE) continue;
+        electrocharge += Math.max(0, state.value ?? 1);
+      }
+      if (points === null && !unconscious && electrocharge === 0) continue;
+      statuses[key] = { actionPoints: points?.current ?? null, unconscious, electrocharge };
     }
 
     return statuses;

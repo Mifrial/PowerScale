@@ -35,6 +35,46 @@ final class GameSceneFxTest extends TestCase
     }
 
     /**
+     * Попадание берёт только эффекты `on: hit`.
+     *
+     * @return void
+     */
+    public function testBuildsHitPayloadOnlyFromHitCues(): void
+    {
+        $cues = [
+            new SceneVfxCue('lightning-strike', 'cast', 'target', null, null),
+            new SceneVfxCue('electrified', 'hit', 'target', null, null),
+        ];
+
+        $payload = GameSceneFx::hitPayloadOf($cues, 'character:1', 'spell-9:hit', 'npc:2');
+
+        self::assertNotNull($payload);
+        self::assertSame('hit', $payload['trigger']);
+        self::assertSame('character:1', $payload['casterKey']);
+        self::assertSame('spell-9:hit', $payload['castKey']);
+        self::assertSame(['npc:2'], $payload['targetKeys']);
+        self::assertSame(
+            [['effectId' => 'electrified', 'on' => 'hit', 'anchor' => 'target', 'scale' => null, 'delay' => null]],
+            $payload['cues'],
+        );
+    }
+
+    /**
+     * Без эффектов попадания заказа нет.
+     *
+     * @return void
+     */
+    public function testHitPayloadWithoutHitCuesIsSilent(): void
+    {
+        self::assertNull(GameSceneFx::hitPayloadOf(
+            [new SceneVfxCue('lightning-strike', 'cast', 'target', null, null)],
+            'character:1',
+            'spell-9:hit',
+            'npc:2',
+        ));
+    }
+
+    /**
      * Взрыв отклонения отдаёт волну с радиусом и своими ключами.
      *
      * @return void

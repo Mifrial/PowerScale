@@ -60,7 +60,14 @@ import { SCENE_PERF } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_PERF';
 import { SCENE_RENDER_BUDGET } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_RENDER_BUDGET';
 import { SCENE_WEATHER_PRESETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WEATHER_PRESETS';
 import { SCENE_FX_HITS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX_HITS';
-import { SCENE_FX_WAVE, SCENE_FX_WAVES } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX';
+import {
+  SCENE_FX_ACTOR,
+  SCENE_FX_ACTOR_SHEETS,
+  SCENE_FX_AURAS,
+  SCENE_FX_WAVE,
+  SCENE_FX_WAVES,
+} from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX';
+import type { SceneEffectSheetTextures } from '@/modules/Roleplay/Scene/Dto/SceneEffectSheetTextures';
 import { SceneEffectNode } from '@/modules/Roleplay/Scene/Service/SceneEffectNode';
 import { SceneEffectHitService } from '@/modules/Roleplay/Scene/Service/SceneEffectHitService';
 import { SceneShockwaveFilter } from '@/modules/Roleplay/Scene/Service/SceneShockwaveFilter';
@@ -78,6 +85,7 @@ import {
   sceneSurfaceElevation,
   sceneWaterDepth,
 } from '@/modules/Roleplay/Scene/Service/SceneHeight';
+import { sceneBodyHeight } from '@/modules/Roleplay/Scene/Service/SceneSight';
 import type { SceneRoofHatch } from '@/modules/Roleplay/Scene/Service/SceneRoofHatch';
 import { sceneRoofHatches } from '@/modules/Roleplay/Scene/Service/SceneRoofHatch';
 import { SceneTerrainBlendService } from '@/modules/Roleplay/Scene/Service/SceneTerrainBlendService';
@@ -402,6 +410,12 @@ export class PixiSceneRenderer implements ISceneRenderer {
   /** Проигрываемые эффекты: живут в слое `fx` активного этажа. */
   private readonly fxNodes: SceneEffectNode[] = [];
 
+  /** Зацикленная аура состояния: лист грузится один раз на всю сцену. */
+  private auraSheet: SceneEffectSheetTextures | null = null;
+
+  /** Лист ауры уже грузится: повторные кадры не плодят запросы. */
+  private auraLoading = false;
+
   /** Реакции фигур на попадания: живут по таймингу эффекта, а не листа. */
   private readonly fxReactions: SceneFxReaction[] = [];
 
@@ -414,11 +428,83 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   private fxTickerActive = false;
 
+  /** Есть ли на сцене фигура с загруженной зацикленной аурой. */
+  private hasAuras(): boolean {
+    return this.auraSheet !== null && this.actors.some((actor) => actor.aura !== undefined);
+  }
+
+  /** Двигает ауры всех заряженных фигур. */
+  private updateAuras(deltaSeconds: number): void {
+    for (const actor of this.actors) {
+      if (actor.aura === undefined) {
+        continue;
+      }
+      const painted = this.actorNodes.get(actor.id);
+      if (painted !== undefined) {
+        this.actorService.updateAura(painted, deltaSeconds);
+      }
+    }
+  }
+
+  /**
+   * Приводит ауру фигуры в соответствие с её состоянием.
+   *
+   * Лист грузится лениво: пока его нет, фигура просто рисуется без ауры, а
+   * после загрузки аура появляется на всех уже собранных фигурах.
+   */
+  private syncActorAura(painted: SceneActorPaint, actor: SceneActor): void {
+    if (actor.aura === undefined || !SCENE_FX_AURAS.has(actor.aura.id)) {
+      this.actorService.removeAura(painted);
+      this.syncFxTicker();
+
+      return;
+    }
+    if (this.auraSheet !== null) {
+      this.actorService.setAura(painted, this.auraSheet);
+      this.syncFxTicker();
+
+      return;
+    }
+
+    this.ensureAuraSheet();
+  }
+
+  /** Загружает лист ауры один раз на сцену. */
+  private ensureAuraSheet(): void {
+    if (this.auraSheet !== null || this.auraLoading) {
+      return;
+    }
+    this.auraLoading = true;
+    void sceneEffectSheetService
+      .load('electrocharge')
+      .then((sheet) => {
+        this.auraSheet = sheet;
+        for (const actor of this.actors) {
+          if (actor.aura === undefined) {
+            continue;
+          }
+          const painted = this.actorNodes.get(actor.id);
+          if (painted !== undefined) {
+            this.actorService.setAura(painted, sheet);
+          }
+        }
+        this.syncFxTicker();
+        this.render();
+      })
+      .catch((error: unknown) => {
+        console.warn('[scene-fx] лист ауры не загрузился', error);
+      })
+      .finally(() => {
+        this.auraLoading = false;
+      });
+  }
+
   private readonly handleFxTick = (ticker: { deltaMS: number }): void => {
     // 100 мс — предел тикера Pixi (minFPS 10): на медленных кадрах эффект идёт
     // по реальному времени и пропускает кадры, а не растягивается в slow-motion.
     const delta = Math.min(ticker.deltaMS, 100) / 1000;
     this.updateWave(delta);
+    this.updateAuras(delta);
     for (let index = this.fxNodes.length - 1; index >= 0; index -= 1) {
       const node = this.fxNodes[index];
       if (node !== undefined && !node.update(delta)) {
@@ -455,7 +541,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       this.actorService.applyHitPose(painted, actor, pose, zoom);
     }
 
-    if (this.fxNodes.length === 0 && this.fxReactions.length === 0) {
+    if (this.fxNodes.length === 0 && this.fxReactions.length === 0 && !this.hasAuras()) {
       this.syncFxTicker();
     }
   };
@@ -1017,7 +1103,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
     const scale =
       linkLength > 0
         ? sceneEffectSheetService.linkScale(cue, sheet.pivot.x, linkLength)
-        : sceneEffectSheetService.scaleFor(cue, sheet.frame.h, zoom, this.app.screen.height);
+        : SCENE_FX_ACTOR_SHEETS.has(cue.id)
+          ? this.actorSheetScale(cue)
+          : sceneEffectSheetService.scaleFor(cue, sheet.frame.h, zoom, this.app.screen.height);
     if (import.meta.env.DEV) {
       console.warn('[scene-fx] удар', cue.id, {
         x: Math.round(point[0]),
@@ -1052,6 +1140,26 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
     this.syncFxTicker();
     this.render();
+  }
+
+  /**
+   * Масштаб листа, который облекает фигуру.
+   *
+   * Тело эффекта нарисовано в 38 art-пикселях: делим рост цели на эту
+   * величину, чтобы силуэт совпал со стендалкой. Экранный минимум здесь не
+   * работает — иначе на общем плане молния стала бы больше самой фигуры.
+   *
+   * @param cue Заказ сцены с целью.
+   *
+   * @returns Масштаб спрайта в единицах поля.
+   */
+  private actorSheetScale(cue: SceneEffectCue): number {
+    const actor =
+      cue.targetActorId === undefined ? undefined : this.actors.find((item) => item.id === cue.targetActorId);
+    const height = actor?.height ?? sceneBodyHeight(this.model?.resolution ?? 64);
+    const multiplier = cue.scale !== undefined && cue.scale > 0 ? cue.scale : 1;
+
+    return (height / SCENE_FX_ACTOR.bodyHeight) * multiplier;
   }
 
   /**
@@ -1516,7 +1624,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
 
     const hidden = this.isSceneHidden();
-    const shouldRun = !hidden && (this.fxNodes.length > 0 || this.fxReactions.length > 0 || this.waveState !== null);
+    const shouldRun =
+      !hidden && (this.fxNodes.length > 0 || this.fxReactions.length > 0 || this.waveState !== null || this.hasAuras());
     if (shouldRun && !this.fxTickerActive) {
       this.app.ticker.add(this.handleFxTick, this);
       this.fxTickerActive = true;
@@ -2868,6 +2977,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       const painted = this.actorNodes.get(actor.id);
       if (painted === undefined) {
         const created = this.actorService.paint(actor, resolution, viewZoom * field.scale, this.dpr);
+        this.syncActorAura(created, actor);
         this.applyActorOcclusion(created, actor, boardId);
         layer.addChild(created.node);
         this.actorNodes.set(actor.id, created);
@@ -2880,6 +2990,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       }
 
       this.actorService.update(painted, actor, viewZoom * field.scale, this.dpr);
+      this.syncActorAura(painted, actor);
       this.applyActorOcclusion(painted, actor, boardId);
       this.placeActor(painted.node, this.actorSortY(actor), layer);
     }
@@ -3067,6 +3178,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   private clearAll(): void {
     this.carpet = null;
+    this.auraSheet = null;
+    this.auraLoading = false;
     this.propY.clear();
     this.actorNodes.clear();
     this.occlusionByActor.clear();

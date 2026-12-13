@@ -986,6 +986,7 @@ final class GameSpellCast
             $deviation,
             $areaDamages,
             $castId,
+            $this->hitSceneFxOf($prepared, $check, $damage, $pendingCast, $castId),
         );
         if ($burst !== []) {
             $this->chat->postBurst(
@@ -1055,6 +1056,50 @@ final class GameSpellCast
         }
 
         return $result;
+    }
+
+    /**
+     * Эффект сцены на попадание касания.
+     *
+     * Касание объявляется до броска атаки, поэтому `on: hit` собирается только
+     * после успешного попадания: при промахе сцена молчит.
+     *
+     * @param GameSpellCastPrepared $prepared Подготовка.
+     * @param array<string, mixed> $check Итог проверки.
+     * @param array<string, mixed> $damage Урон.
+     * @param array<string, mixed>|null $pendingCast Отложенный каст.
+     * @param string $castKey Ключ каста.
+     *
+     * @return array<string, mixed>|null Заказ или null.
+     */
+    private function hitSceneFxOf(
+        GameSpellCastPrepared $prepared,
+        array $check,
+        array $damage,
+        ?array $pendingCast,
+        string $castKey,
+    ): ?array {
+        if (($check['castOk'] ?? false) !== true || ($damage['milk'] ?? false) === true) {
+            return null;
+        }
+        if (($pendingCast['touch'] ?? false) !== true) {
+            return null;
+        }
+
+        $target = is_array($pendingCast['target'] ?? null) ? $pendingCast['target'] : null;
+        if (
+            $target === null
+            || !is_string($target['type'] ?? null)
+            || !is_int($target['id'] ?? null)
+        ) {
+            return null;
+        }
+
+        return GameSceneFx::hitPayload(
+            $prepared,
+            $castKey . ':hit',
+            $target['type'] . ':' . $target['id'],
+        );
     }
 
     /**

@@ -148,6 +148,7 @@ final class GameSpellCastChat
         ?array $deviation = null,
         array $areaDamages = [],
         string $castKey = '',
+        ?array $hitSceneFx = null,
     ): void {
         $chatId = $this->chatId($game);
         $touch = $prepared->spell->getBase()->getHitResolution() instanceof AttackHit;
@@ -284,6 +285,9 @@ final class GameSpellCastChat
                         [
                             ['type' => 'attack-calc', 'payload' => $this->calc($areaDamage, 'Урон заклинания', 'РУ каста')],
                             ...$attachments,
+                            ...($index === 0 && $hitSceneFx !== null
+                                ? [['type' => 'scene-fx', 'payload' => $hitSceneFx]]
+                                : []),
                         ],
                     );
                 }
@@ -312,6 +316,9 @@ final class GameSpellCastChat
                 [
                     ['type' => 'attack-calc', 'payload' => $this->calc($damage, 'Урон заклинания', 'РУ каста')],
                     ...$attachments,
+                    ...($hitSceneFx === null
+                        ? []
+                        : [['type' => 'scene-fx', 'payload' => $hitSceneFx]]),
                 ],
             );
         }

@@ -7,6 +7,8 @@ import { GAME_SCENE_EFFECT } from '@/modules/Roleplay/Game/Constant/Scene/GAME_S
 import { GameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/GameScenePlayRosterService';
 import type { SceneEffectId } from '@/modules/Roleplay/Scene/Enum/SceneEffectId';
 import {
+  SCENE_FX_ACTOR_SHEETS,
+  SCENE_FX_AURAS,
   SCENE_FX_LINK_SHEETS,
   SCENE_FX_SHEETS,
   SCENE_FX_WAVES,
@@ -53,6 +55,7 @@ export class GameSceneEffectResolver {
         }
 
         const linkFrom = this.linkFrom(effect, isLink, piece, from);
+        const isActor = SCENE_FX_ACTOR_SHEETS.has(sheetId);
         orders.push({
           cue: {
             id: sheetId,
@@ -61,8 +64,9 @@ export class GameSceneEffectResolver {
             boardId: piece.boardId ?? undefined,
             mode: GAME_SCENE_EFFECT.mode,
             // Связка сама подгоняет длину под расстояние; волна — под радиус
-            // взрыва. Общий множитель под размер фигуры им не нужен.
-            scale: isLink || isWave ? (effect.scale ?? 1) : GAME_SCENE_EFFECT.scale * (effect.scale ?? 1),
+            // взрыва; лист-фигура — под рост цели. Общий множитель под размер
+            // фигуры им не нужен.
+            scale: isLink || isWave || isActor ? (effect.scale ?? 1) : GAME_SCENE_EFFECT.scale * (effect.scale ?? 1),
             targetActorId: effect.anchor === 'caster' ? undefined : piece.id,
             ...(linkFrom === null ? {} : { fromX: linkFrom.x, fromY: linkFrom.y }),
             ...(request.radius === undefined ? {} : { radius: request.radius }),
@@ -144,7 +148,8 @@ export class GameSceneEffectResolver {
 
   /** Идентификатор эффекта сцены; null — такого эффекта сцена не знает. */
   private effectId(value: string): SceneEffectId | null {
-    if (value in SCENE_FX_SHEETS) {
+    // Ауры состояния не играются разовым заказом: их ведёт лист фигуры.
+    if (value in SCENE_FX_SHEETS && !SCENE_FX_AURAS.has(value as SceneEffectId)) {
       return value as SceneEffectId;
     }
 

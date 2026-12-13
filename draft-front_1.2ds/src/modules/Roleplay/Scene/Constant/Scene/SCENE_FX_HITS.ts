@@ -25,5 +25,15 @@ export const SCENE_FX_HITS: Record<SceneEffectId, SceneFxHit | null> = {
     flashSeconds: 0.1,
     squash: 0.1,
   },
+  electrified: {
+    at: 0.1,
+    duration: 0.3,
+    shakePixels: 4,
+    pushUnits: 0,
+    // Тело уже вспыхивает в самом листе: вторая белая вспышка только сушит кадр.
+    flashSeconds: 0,
+    squash: 0.12,
+  },
+  electrocharge: null,
   'magic-wave': null,
 };

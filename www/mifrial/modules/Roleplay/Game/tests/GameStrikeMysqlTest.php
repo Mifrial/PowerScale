@@ -1546,6 +1546,73 @@ final class GameStrikeMysqlTest extends TestCase
     }
 
     /**
+     * Попадание касания несёт эффект сцены `hit`, а объявление — нет.
+     *
+     * @return void
+     */
+    public function testTouchSpellHitCarriesElectrifiedSceneFx(): void
+    {
+        $scene = $this->spellScene(extraCards: ['discharge' => $this->dischargeCardWithHitFx()]);
+        $attack = [
+            'attacker' => ['type' => 'character', 'id' => $scene['hero']],
+            'defender' => ['type' => 'npc', 'id' => $scene['npcId']],
+            'actionRuleCode' => 'swing',
+            'itemInventoryId' => 1,
+            'itemRuleCode' => 'sword',
+            'profileType' => 'strike',
+            'profileIndex' => 0,
+            'spellCast' => [
+                'spellCode' => 'discharge',
+                'pathCode' => 'arcanist',
+                'parameters' => ['x' => ['base' => 4, 'size' => 0]],
+                'usedPower' => [
+                    'source' => ['kind' => 'characteristic', 'code' => 'magic-power'],
+                    'value' => ['base' => 5, 'size' => 1],
+                ],
+            ],
+        ];
+        $opened = $this->dispatch('game.runAction', [
+            'gameId' => $scene['gameId'],
+            'battleId' => $scene['battleId'],
+            'idempotencyKey' => 'touch-fx-1',
+            'expectedVersion' => 1,
+            'action' => $this->strikeEnvelope($attack),
+        ]);
+        self::assertTrue($opened['success'], json_encode($opened));
+
+        $closed = $this->dispatch('game.runAction', [
+            'gameId' => $scene['gameId'],
+            'battleId' => $scene['battleId'],
+            'idempotencyKey' => 'touch-fx-d',
+            'expectedVersion' => 2,
+            'action' => $this->strikeDefenseEnvelope(['reaction' => 'ignore'], $scene['targetVersion']),
+        ]);
+        self::assertTrue($closed['success'], json_encode($closed));
+        self::assertGreaterThan(0, $closed['data']['success']);
+
+        $messages = $this->chatMessages($scene['gameId']);
+        $contents = array_map(static fn (MessageRecord $message): string => $message->getContent(), $messages);
+        $damage = $messages[$this->messageIndexOf($contents, 'поражает')];
+        $fx = null;
+        foreach ($damage->getAttachments() as $attachment) {
+            if (($attachment['type'] ?? null) === 'scene-fx') {
+                $fx = $attachment['payload'];
+            }
+        }
+        self::assertNotNull($fx);
+        self::assertSame('hit', $fx['trigger']);
+        self::assertSame('character:' . $scene['hero'], $fx['casterKey']);
+        self::assertSame(['npc:' . $scene['npcId']], $fx['targetKeys']);
+        self::assertSame('electrified', $fx['cues'][0]['effectId'] ?? null);
+        self::assertSame('hit', $fx['cues'][0]['on'] ?? null);
+
+        $announce = $messages[$this->messageIndexOf($contents, 'сотворяет')];
+        foreach ($announce->getAttachments() as $attachment) {
+            self::assertNotSame('hit', $attachment['payload']['trigger'] ?? null);
+        }
+    }
+
+    /**
      * Касание в долг: объявление ждёт оплаты и только потом открывает удар.
      *
      * @return void
@@ -6264,6 +6331,52 @@ final class GameStrikeMysqlTest extends TestCase
      *     targetVersion: int
      * } Сцена.
      */
+    /**
+     * «Разряд» с эффектом сцены на попадании.
+     *
+     * @return array<string, mixed> Карточка.
+     */
+    private function dischargeCardWithHitFx(): array
+    {
+        return [
+            'type' => 'spell',
+            'effects' => [],
+            'zones' => ['or' => ['kind' => 'array', 'levels_cost' => [1]]],
+            'spec' => [
+                'vfx' => [['effect_id' => 'electrified', 'on' => 'hit', 'anchor' => 'target']],
+                'spell' => [
+                    'power' => ['type' => 'parameter', 'parameter_code' => 'x'],
+                    'control' => ['base' => 3, 'size' => -1],
+                    'targeting' => 'none',
+                    'duration' => ['type' => 'instant'],
+                    'damage' => [
+                        'damage_type_code' => 'electricity',
+                        'experience_keyword_code' => 'electromancy',
+                        'power_modify_steps' => [['modify' => 3, 'min_experience' => 0]],
+                    ],
+                ],
+                'parameters' => [[
+                    'code' => 'x',
+                    'label' => 'X',
+                    'kind' => 'dimensional',
+                    'resolution' => 'activation',
+                    'default' => ['base' => 3, 'size' => 0],
+                    'min' => ['base' => 3, 'size' => -1],
+                    'max' => ['base' => 5, 'size' => 1],
+                ]],
+                'hit_resolution' => ['type' => 'attack'],
+                'action_components' => [[
+                    'type' => 'resource',
+                    'resource_code' => 'action-points',
+                    'amount' => 4,
+                ], [
+                    'type' => 'somatic',
+                    'note' => 'touch',
+                ]],
+            ],
+        ];
+    }
+
     private function spellScene(
         int $ap = 10,
         ?array $occupyHands = null,

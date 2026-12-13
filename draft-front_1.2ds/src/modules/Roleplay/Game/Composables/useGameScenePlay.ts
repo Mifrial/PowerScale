@@ -15,6 +15,7 @@ import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
+import type { SceneActorAura } from '@/modules/Roleplay/Scene/Dto/SceneActorAura';
 import type { SceneActorCaption } from '@/modules/Roleplay/Scene/Dto/SceneActorCaption';
 import type { SceneFacingHandle } from '@/modules/Roleplay/Scene/Dto/SceneFacingHandle';
 import type { SceneMovementPlanResult } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanResult';
@@ -311,6 +312,28 @@ export function useGameScenePlay(
     return captions;
   });
 
+  /**
+   * Ауры состояний на видимых фигурах.
+   *
+   * Источник тот же, что у подписей: листы, которые сервер отдал игроку.
+   * Скрытый профиль ауру не получает, хотя бы у него и был заряд.
+   */
+  const actorAuras = computed<ReadonlyMap<number, SceneActorAura>>(() => {
+    const statuses = props.pieceStatuses;
+    const auras = new Map<number, SceneActorAura>();
+    if (statuses == null) return auras;
+
+    for (const piece of pieces.value) {
+      const key = combatKeyOf(piece);
+      if (key === null) continue;
+      const status = statuses[key];
+      if (status === undefined || status.electrocharge <= 0) continue;
+      auras.set(piece.id, { id: 'electrocharge', strength: status.electrocharge });
+    }
+
+    return auras;
+  });
+
   /** Подсказка к маркеру шага под курсором. */
   const waypointHint = computed<string | null>(() => waypointHover.value?.label ?? null);
 
@@ -338,6 +361,7 @@ export function useGameScenePlay(
       facingHandle.value?.facing ?? null,
       pieceFacingPreview.value,
       actorCaptions.value,
+      actorAuras.value,
     ),
   );
   // Фигура в колодце лестницы видна с верхнего этажа — её тоже можно выбрать.

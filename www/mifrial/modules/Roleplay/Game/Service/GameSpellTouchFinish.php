@@ -172,6 +172,13 @@ final class GameSpellTouchFinish
             $saturation->getRemainingRating(),
         );
         $thread = GameCombatThread::buildSpell($run->battle, $run->strikeId);
+        $hitSceneFx = $check['castOk'] === true && $damage['milk'] === false
+            ? GameSceneFx::hitPayload(
+                $prepared,
+                'spell-' . $run->strikeId . ':hit',
+                $run->target['type'] . ':' . $run->target['id'],
+            )
+            : null;
         $this->chat->post(
             $game,
             $run->scope->actorUserId,
@@ -184,6 +191,9 @@ final class GameSpellTouchFinish
             $saturation,
             $this->nextCast->rows($run->pending, $actorKey),
             $deviation,
+            [],
+            '',
+            $hitSceneFx,
         );
         $this->chat->chargeSpent($game, $run->scope->actorUserId, $prepared, $run->battle, $thread);
         if ($activeSpell instanceof GameActiveSpellRecord) {

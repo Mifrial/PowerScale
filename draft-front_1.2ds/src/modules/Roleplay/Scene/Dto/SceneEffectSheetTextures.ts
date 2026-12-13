@@ -11,4 +11,10 @@ export interface SceneEffectSheetTextures {
   frame: SceneEffectSheetRect;
   /** Точка привязки в art-пикселях внутри кадра. */
   pivot: { x: number; y: number };
+  /** Лист зациклен: аура играет его по кругу, одноразовый узел всё равно снимет. */
+  loop: boolean;
+  /** По кадру признак «рисовать перед фигурой»; null — всегда перед. */
+  orbitFront: readonly boolean[] | null;
+  /** Доля масштаба фигуры для ауры. */
+  orbitScale: number;
 }

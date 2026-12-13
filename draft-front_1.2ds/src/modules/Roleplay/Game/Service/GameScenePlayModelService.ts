@@ -2,6 +2,7 @@ import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
 import type { GameSceneGeometry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneGeometry';
 import type { GameSceneMoveTarget } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneMoveTarget';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
+import type { SceneActorAura } from '@/modules/Roleplay/Scene/Dto/SceneActorAura';
 import type { SceneActorCaption } from '@/modules/Roleplay/Scene/Dto/SceneActorCaption';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
@@ -60,6 +61,7 @@ export class GameScenePlayModelService {
     targetFacing: number | null = null,
     pieceFacingPreview: { pieceId: number; facing: number } | null = null,
     captions: ReadonlyMap<number, SceneActorCaption> = new Map(),
+    auras: ReadonlyMap<number, SceneActorAura> = new Map(),
   ): SceneActor[] {
     const list: SceneActor[] = this.mapper
       .toActors(pieces.map((piece) => this.roster.withDisplayName(piece, characterNames)))
@@ -71,6 +73,7 @@ export class GameScenePlayModelService {
           ...actor,
           facing,
           caption: captions.get(actor.id),
+          aura: auras.get(actor.id),
           ...(preview === undefined
             ? {}
             : {

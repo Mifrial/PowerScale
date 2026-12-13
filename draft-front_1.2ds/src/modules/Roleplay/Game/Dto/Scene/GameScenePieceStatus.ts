@@ -9,4 +9,6 @@ export interface GameScenePieceStatus {
   actionPoints: number | null;
   /** Без сознания: лимит ОД 0, действовать нельзя. */
   unconscious: boolean;
+  /** Электрозаряды на листе; 0 — ауры нет. */
+  electrocharge: number;
 }

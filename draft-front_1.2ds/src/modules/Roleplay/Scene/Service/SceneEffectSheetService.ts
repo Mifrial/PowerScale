@@ -4,6 +4,7 @@ import type { SceneEffectSheetTextures } from '@/modules/Roleplay/Scene/Dto/Scen
 import type { SceneEffectSheetId } from '@/modules/Roleplay/Scene/Enum/SceneEffectSheetId';
 import type { SceneFxMode } from '@/modules/Roleplay/Scene/Enum/SceneFxMode';
 import {
+  SCENE_FX_ACTOR,
   SCENE_FX_DEFAULT_MODE,
   SCENE_FX_MODES,
   SCENE_FX_SCREEN,
@@ -151,6 +152,9 @@ export class SceneEffectSheetService {
         h: first?.h ?? pixelfx.frameSize[1],
       },
       pivot: { x: pixelfx.pivot[0], y: pixelfx.pivot[1] },
+      loop: pixelfx.loop === true,
+      orbitFront: Array.isArray(pixelfx.orbitFront) ? pixelfx.orbitFront : null,
+      orbitScale: typeof pixelfx.orbitScale === 'number' ? pixelfx.orbitScale : SCENE_FX_ACTOR.auraScale,
     };
   }
 }

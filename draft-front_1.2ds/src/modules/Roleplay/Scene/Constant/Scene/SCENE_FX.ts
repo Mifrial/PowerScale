@@ -37,6 +37,22 @@ export const SCENE_FX_SHEETS: Record<SceneEffectSheetId, SceneEffectSheetLoader>
 
     return { image: image.default, sheet: sheet.default };
   },
+  electrified: async () => {
+    const [image, sheet] = await Promise.all([
+      import('@/modules/Roleplay/Scene/Asset/Fx/Electrified/electrified.png'),
+      import('@/modules/Roleplay/Scene/Asset/Fx/Electrified/electrified.json'),
+    ]);
+
+    return { image: image.default, sheet: sheet.default };
+  },
+  electrocharge: async () => {
+    const [image, sheet] = await Promise.all([
+      import('@/modules/Roleplay/Scene/Asset/Fx/Electrocharge/electrocharge.png'),
+      import('@/modules/Roleplay/Scene/Asset/Fx/Electrocharge/electrocharge.json'),
+    ]);
+
+    return { image: image.default, sheet: sheet.default };
+  },
 };
 
 /**
@@ -54,6 +70,22 @@ export const SCENE_FX_LINK_SHEETS: ReadonlySet<SceneEffectId> = new Set(['chain-
  * и гнёт картинку под собой. Список закрыт так же, как у листов.
  */
 export const SCENE_FX_WAVES: ReadonlySet<SceneEffectId> = new Set(['magic-wave']);
+
+/**
+ * Листы, которые облекают фигуру: их масштаб считается по росту цели.
+ *
+ * Экранный минимум для них не работает: силуэт эффекта должен совпасть с
+ * фигурой, а не занять половину холста на общем плане.
+ */
+export const SCENE_FX_ACTOR_SHEETS: ReadonlySet<SceneEffectId> = new Set(['electrified']);
+
+/**
+ * Зацикленные ауры состояния: лист живёт на фигуре, пока состояние не сняли.
+ *
+ * Это не одноразовый заказ сцене: аура следует за актором и перекладывается
+ * между слоями «за фигурой» и «перед фигурой» по кадрам листа.
+ */
+export const SCENE_FX_AURAS: ReadonlySet<SceneEffectId> = new Set(['electrocharge']);
 
 /** Параметры волны искажения: рост, полоса, смещение и перелив. */
 export const SCENE_FX_WAVE = {
@@ -124,3 +156,11 @@ export const SCENE_FX_SCREEN = {
   /** Предел высоты эффекта в долях высоты холста. */
   maxHeightRatio: 0.75,
 };
+
+/** Геометрия листов, которые рисуются по фигуре, а не по экрану. */
+export const SCENE_FX_ACTOR = {
+  /** Рост эталонной фигуры в art-пикселях листа PixelFX. */
+  bodyHeight: 38,
+  /** Доля масштаба фигуры для шара электрозаряда. */
+  auraScale: 0.55,
+} as const;

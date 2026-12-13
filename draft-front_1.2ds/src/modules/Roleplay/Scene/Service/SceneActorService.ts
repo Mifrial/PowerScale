@@ -3,13 +3,35 @@ import type { ColorMatrix } from 'pixi.js';
 import type { SceneFxHitPose } from '@/modules/Roleplay/Scene/Dto/SceneFxHitPose';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
 import type { SceneBase } from '@/modules/Roleplay/Scene/Dto/SceneBase';
+import type { SceneEffectSheetTextures } from '@/modules/Roleplay/Scene/Dto/SceneEffectSheetTextures';
 import { SCENE_ACTOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_ACTOR';
+import { SCENE_FX_ACTOR } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX';
 import { sceneBodyHeight } from '@/modules/Roleplay/Scene/Service/SceneSight';
 import { SceneStandeeService } from '@/modules/Roleplay/Scene/Service/SceneStandeeService';
+
+/** Зацикленная аура: спрайт на листе состояния и его фаза. */
+export interface SceneActorAuraPaint {
+  sprite: Sprite;
+  sheet: SceneEffectSheetTextures;
+  /** Время с начала цикла, секунды. */
+  elapsed: number;
+  /** Показанный кадр; -1 — ни одного. */
+  frame: number;
+  /** Спрайт в слое перед фигурой; null — ещё не выбран. */
+  front: boolean | null;
+  /** Масштаб, под который выставлен спрайт. */
+  scale: number;
+}
 
 /** Нарисованный актор: группа для Y-сортировки и части для обновления. */
 export interface SceneActorPaint {
   node: Container;
+  /** Слой ауры за фигурой. */
+  auraBack: Container;
+  /** Слой ауры перед фигурой. */
+  auraFront: Container;
+  /** Аура состояния; null — не нарисована. */
+  aura: SceneActorAuraPaint | null;
   ring: Graphics;
   arrow: Graphics;
   shadow: Sprite;
@@ -88,8 +110,16 @@ export class SceneActorService {
     shadow.alpha = SCENE_ACTOR.shadowAlpha;
     node.addChild(shadow);
 
+    // Аура состояния живёт по обе стороны фигуры: шар электрозаряда уходит
+    // за тело и возвращается перед ним, поэтому слоёв два.
+    const auraBack = new Container();
+    node.addChild(auraBack);
+
     const sprite = new Sprite(this.standee());
     node.addChild(sprite);
+
+    const auraFront = new Container();
+    node.addChild(auraFront);
 
     // Кольцо и стрелка рисуются поверх стендалки: иначе их верхняя половина
     // прячется за телом, и по фигуре не видно, куда она смотрит.
@@ -129,6 +159,9 @@ export class SceneActorService {
 
     const painted: SceneActorPaint = {
       node,
+      auraBack,
+      auraFront,
+      aura: null,
       ring,
       arrow,
       shadow,
@@ -211,6 +244,12 @@ export class SceneActorService {
     const alpha = ghost ? SCENE_ACTOR.ghostAlpha : underDeck ? SCENE_ACTOR.underDeckAlpha : 1;
     painted.sprite.alpha = alpha;
     painted.arrow.alpha = alpha;
+    // Состояние сняли — аура уходит; состояние есть — подгоняем под фигуру.
+    if (actor.aura === undefined) {
+      this.removeAura(painted);
+    } else {
+      this.syncAuraStyle(painted, alpha);
+    }
 
     const label = actor.label ?? '';
     const caption = actor.caption ?? null;
@@ -246,6 +285,104 @@ export class SceneActorService {
     painted.label.position.set(0, labelBottom - captionLift);
     painted.label.scale.set(scale);
     painted.label.alpha = alpha;
+  }
+
+  /**
+   * Вешает зацикленную ауру состояния на фигуру.
+   *
+   * Повторный вызов с тем же листом ничего не делает: `paintActors` зовёт его
+   * на каждую пересборку модели, а текстуры листа общие.
+   *
+   * @param painted Нарисованный актор.
+   * @param sheet Загруженный лист ауры.
+   */
+  setAura(painted: SceneActorPaint, sheet: SceneEffectSheetTextures): void {
+    if (painted.aura?.sheet === sheet) {
+      return;
+    }
+    this.removeAura(painted);
+
+    const sprite = new Sprite(sheet.frames[0]);
+    sprite.anchor.set(
+      sheet.frame.w > 0 ? sheet.pivot.x / sheet.frame.w : 0.5,
+      sheet.frame.h > 0 ? sheet.pivot.y / sheet.frame.h : 1,
+    );
+    painted.auraBack.addChild(sprite);
+    painted.aura = {
+      sprite,
+      sheet,
+      elapsed: 0,
+      frame: -1,
+      front: null,
+      scale: 0,
+    };
+    this.syncAuraStyle(painted, painted.sprite.alpha);
+    this.applyAuraFrame(painted, 0, sheet.orbitFront?.[0] ?? true);
+  }
+
+  /**
+   * Двигает ауру по времени и перекладывает её между слоями.
+   *
+   * Шар идёт по орбите: кадры, где он движется вправо, рисуются перед
+   * фигурой, остальные — за ней. Так вращение читается в плоской сцене.
+   *
+   * @param painted Нарисованный актор.
+   * @param deltaSeconds Секунды с прошлого кадра.
+   */
+  updateAura(painted: SceneActorPaint, deltaSeconds: number): void {
+    const aura = painted.aura;
+    if (aura === null || aura.sheet.frames.length === 0) {
+      return;
+    }
+    const fps = Math.max(1, aura.sheet.fps);
+    const duration = aura.sheet.frames.length / fps;
+    aura.elapsed = (aura.elapsed + Math.max(0, deltaSeconds)) % duration;
+    const index = Math.min(aura.sheet.frames.length - 1, Math.floor(aura.elapsed * fps));
+    const front = aura.sheet.orbitFront?.[index] ?? true;
+    if (index !== aura.frame || front !== aura.front) {
+      this.applyAuraFrame(painted, index, front);
+    }
+    this.syncAuraStyle(painted, painted.sprite.alpha);
+  }
+
+  /** Снимает ауру с фигуры: состояние закончилось или фигура ушла. */
+  removeAura(painted: SceneActorPaint): void {
+    const aura = painted.aura;
+    if (aura === null) {
+      return;
+    }
+    aura.sprite.removeFromParent();
+    aura.sprite.destroy({ texture: false, textureSource: false });
+    painted.aura = null;
+  }
+
+  /** Ставит кадр и выбирает слой — за фигурой или перед ней. */
+  private applyAuraFrame(painted: SceneActorPaint, index: number, front: boolean): void {
+    const aura = painted.aura;
+    if (aura === null) {
+      return;
+    }
+    aura.frame = index;
+    aura.front = front;
+    aura.sprite.texture = aura.sheet.frames[index] ?? aura.sheet.frames[0];
+    const parent = front ? painted.auraFront : painted.auraBack;
+    if (aura.sprite.parent !== parent) {
+      parent.addChild(aura.sprite);
+    }
+  }
+
+  /** Подгоняет ауру под рост фигуры и прозрачность актора. */
+  private syncAuraStyle(painted: SceneActorPaint, alpha: number): void {
+    const aura = painted.aura;
+    if (aura === null) {
+      return;
+    }
+    const scale = (painted.figureHeight / SCENE_FX_ACTOR.bodyHeight) * aura.sheet.orbitScale;
+    if (Math.abs(aura.scale - scale) > 0.0001) {
+      aura.scale = scale;
+      aura.sprite.scale.set(scale);
+    }
+    aura.sprite.alpha = alpha;
   }
 
   /**

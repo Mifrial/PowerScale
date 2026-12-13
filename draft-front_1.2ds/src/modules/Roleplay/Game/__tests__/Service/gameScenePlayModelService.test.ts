@@ -143,6 +143,23 @@ describe('GameScenePlayModelService.actors', () => {
     expect(actors[0].caption).toEqual({ text: '3 ОД' });
   });
 
+  it('вешает ауру электрозаряда на фигуру с зарядом', () => {
+    const actors = gameScenePlayModelService.actors(
+      [piece()],
+      new Map(),
+      {},
+      null,
+      null,
+      null,
+      null,
+      null,
+      new Map(),
+      new Map([[7, { id: 'electrocharge', strength: 2 }]]),
+    );
+
+    expect(actors[0].aura).toEqual({ id: 'electrocharge', strength: 2 });
+  });
+
   it('не подписывает цель маршрута: у призрака только номер шага', () => {
     const actors = gameScenePlayModelService.actors(
       [piece()],

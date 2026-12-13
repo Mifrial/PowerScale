@@ -1,3 +1,4 @@
+import type { SceneActorAura } from '@/modules/Roleplay/Scene/Dto/SceneActorAura';
 import type { SceneActorCaption } from '@/modules/Roleplay/Scene/Dto/SceneActorCaption';
 import type { SceneActorAppearance } from '@/modules/Roleplay/Scene/Dto/SceneActorAppearance';
 import type { SceneBase } from '@/modules/Roleplay/Scene/Dto/SceneBase';
@@ -33,6 +34,8 @@ export interface SceneActor {
   label: string;
   /** Вторая строка под именем: ОД или состояние; нет — подписи нет. */
   caption?: SceneActorCaption;
+  /** Зацикленная аура состояния; нет — аура не рисуется. */
+  aura?: SceneActorAura;
   /** Выбран в предпросмотре или в режиме расстановки. */
   selected?: boolean;
   /** Под курсором: подсветка кольца на холсте. */
