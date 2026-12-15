@@ -1301,10 +1301,10 @@ final class GameScenePlacement
     {
         $type = $shape['type'] ?? null;
         if ($type === 'rect') {
-            return $x >= $this->number($shape['x'] ?? null) - $radius
-                && $y >= $this->number($shape['y'] ?? null) - $radius
-                && $x <= $this->number($shape['x'] ?? null) + $this->number($shape['w'] ?? null) + $radius
-                && $y <= $this->number($shape['y'] ?? null) + $this->number($shape['h'] ?? null) + $radius;
+            return $x >= $this->number($shape['x'] ?? null) + $radius
+                && $y >= $this->number($shape['y'] ?? null) + $radius
+                && $x <= $this->number($shape['x'] ?? null) + $this->number($shape['w'] ?? null) - $radius
+                && $y <= $this->number($shape['y'] ?? null) + $this->number($shape['h'] ?? null) - $radius;
         }
 
         if ($type === 'wall') {
@@ -1315,12 +1315,10 @@ final class GameScenePlacement
             $dx = $x - $this->number($shape['cx'] ?? null);
             $dy = $y - $this->number($shape['cy'] ?? null);
 
-            return hypot($dx, $dy) <= $this->number($shape['r'] ?? null) + $radius;
+            return hypot($dx, $dy) <= $this->number($shape['r'] ?? null) - $radius;
         }
 
-        // Контур с кривыми и произвольный полигон: запас радиуса по краю
-        // не строим, но точка внутри проёма уже проходима.
-        return $type === 'polygon' && $this->geometry->containsCircle($shape, $x, $y, 0);
+        return $type === 'polygon' && $this->geometry->containsCircle($shape, $x, $y, $radius);
     }
 
     /**
@@ -1358,7 +1356,7 @@ final class GameScenePlacement
             }
 
             $along = (($x - $ax) * $dx + ($y - $ay) * $dy) / $length;
-            if ($along < -$radius || $along > $length + $radius) {
+            if ($length < $radius * 2 || $along < $radius || $along > $length - $radius) {
                 continue;
             }
 

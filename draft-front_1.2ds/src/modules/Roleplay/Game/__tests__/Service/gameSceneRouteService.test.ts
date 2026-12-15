@@ -700,6 +700,65 @@ describe('GameSceneRouteService', () => {
     expect(route!.points.some((point) => point[0] > 550)).toBe(true);
   });
 
+  it('не срезает стену у косяка открытой двери', () => {
+    const wall: SceneElement = {
+      id: 77,
+      boardId: 1,
+      kind: 'obstacle',
+      shape: {
+        type: 'wall',
+        width: 16,
+        points: [
+          [500, 0],
+          [500, 800],
+        ],
+      },
+      props: { blocksMovement: true },
+      sortOrder: 77,
+      targetBoardId: null,
+      asset: null,
+    };
+    const door: SceneElement = {
+      id: 78,
+      boardId: 1,
+      kind: 'opening',
+      shape: {
+        type: 'wall',
+        width: 16,
+        points: [
+          [500, 400],
+          [500, 500],
+        ],
+      },
+      props: { kind: 'door', state: 'open' },
+      sortOrder: 78,
+      targetBoardId: null,
+      asset: null,
+    };
+    const model = modelOf([grass(1, 1, 1000, 800), wall, door], [board(1, 1000, 800)]);
+
+    // В дверь шириной 100 проходит круг радиуса 16: коридор центра 416…484.
+    expect(
+      service.route({
+        model,
+        from: { boardId: 1, point: [300, 450], surfaceLevel: 0 },
+        to: { boardId: 1, point: [700, 450], surfaceLevel: 0 },
+        agentRadius: 16,
+      }),
+    ).not.toBeNull();
+    const nearJamb = service.route({
+      model,
+      from: { boardId: 1, point: [300, 405], surfaceLevel: 0 },
+      to: { boardId: 1, point: [700, 405], surfaceLevel: 0 },
+      agentRadius: 16,
+    });
+    expect(nearJamb).not.toBeNull();
+    // Обход идёт через середину двери, а не срезает косяк у y=405.
+    const crossing = nearJamb!.points.filter((point) => Math.abs(point[0] - 500) <= 40);
+    expect(crossing.length).toBeGreaterThan(0);
+    expect(crossing.every((point) => point[1] >= 416 && point[1] <= 484)).toBe(true);
+  });
+
   it('раскладывает маршрут на стол в шаги с подъёмом на верхушку', () => {
     const table: SceneElement = {
       id: 76,

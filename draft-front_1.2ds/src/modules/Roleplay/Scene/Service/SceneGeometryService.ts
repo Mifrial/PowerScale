@@ -1,5 +1,4 @@
 import type { SceneBounds } from '@/modules/Roleplay/Scene/Dto/SceneBounds';
-import type { SceneHandle } from '@/modules/Roleplay/Scene/Dto/SceneHandle';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRectHandle, SceneRectHandlePoint } from '@/modules/Roleplay/Scene/Dto/SceneRectHandle';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
@@ -29,6 +28,15 @@ export class SceneGeometryService {
   /** Развёрнутые контуры полигонов: проверка круга идёт по многу раз за клик. */
   private readonly contours = new WeakMap<object, ScenePoint[]>();
 
+  /** Габариты развёрнутого контура: далёкая точка отсекается без обхода рёбер. */
+  private readonly contourBounds = new WeakMap<object, SceneBounds>();
+
+  /** Тесселяция лент: дороги, реки и стены проверяются тысячи раз за план. */
+  private readonly ribbonsCache = new WeakMap<object, Map<string, ReturnType<SceneRibbonService['geometry']>>>();
+
+  /** Габариты тесселированной ленты для быстрого отсечения далёких точек. */
+  private readonly ribbonBounds = new WeakMap<object, SceneBounds>();
+
   constructor(curves: SceneCurveService = new SceneCurveService()) {
     this.curves = curves;
     this.ribbons = new SceneRibbonService(curves);
@@ -53,13 +61,10 @@ export class SceneGeometryService {
     }
 
     if (shape.type === 'path') {
-      const geometry = this.ribbons.geometry(shape.points, shape.handles ?? [], shape.widths);
-
-      return this.boundsOfPoints([...geometry.left, ...geometry.right]);
+      return this.ribbonBoundsOf(this.ribbonOf(shape, 1, 0));
     }
 
-    const points =
-      shape.type === 'polygon' ? this.curves.flattenContour(shape.points, shape.handles ?? []) : shape.points;
+    const points = shape.type === 'polygon' ? this.contourOf(shape) : shape.points;
     const bounds = this.boundsOfPoints(points);
     const extra = shape.type === 'wall' ? shape.width / 2 : 0;
 
@@ -170,7 +175,7 @@ export class SceneGeometryService {
     }
 
     if (shape.type === 'path') {
-      return this.ribbons.geometry(shape.points, shape.handles ?? [], shape.widths).center;
+      return this.ribbonOf(shape, 1, 0).center;
     }
 
     return shape.points;
@@ -203,12 +208,21 @@ export class SceneGeometryService {
     }
 
     if (shape.type === 'path') {
-      return this.ribbons.distance(point, shape.points, shape.handles ?? [], shape.widths) <= tolerance;
+      const ribbon = this.ribbonOf(shape, 1, 0);
+      const bounds = this.ribbonBoundsOf(ribbon);
+      if (
+        point[0] < bounds.x - tolerance ||
+        point[1] < bounds.y - tolerance ||
+        point[0] > bounds.x + bounds.width + tolerance ||
+        point[1] > bounds.y + bounds.height + tolerance
+      ) {
+        return false;
+      }
+
+      return this.distanceToRibbon(point, ribbon) <= tolerance;
     }
 
-    const outline = this.curves.flattenContour(shape.points, shape.handles ?? []);
-
-    return this.pointInPolygon(point, outline) || this.distanceToPolyline(point, outline, true) <= tolerance;
+    return this.polygonContains(shape, point, tolerance);
   }
 
   /**
@@ -233,9 +247,7 @@ export class SceneGeometryService {
     }
 
     if (shape.type === 'polygon') {
-      const outline = this.contourOf(shape);
-
-      return this.pointInPolygon(point, outline) || this.distanceToPolyline(point, outline, true) < radius;
+      return this.polygonTouches(shape, point, radius);
     }
 
     if (shape.type !== 'rect') {
@@ -266,21 +278,30 @@ export class SceneGeometryService {
     }
 
     if (shape.type === 'polygon') {
-      const outline = this.curves.flattenContour(shape.points, shape.handles ?? []);
-
       return {
-        bounds: this.boundsOfPoints(outline),
-        contains: (point, tolerance) =>
-          this.pointInPolygon(point, outline) || this.distanceToPolyline(point, outline, true) <= tolerance,
+        bounds: this.polygonBounds(shape),
+        contains: (point, tolerance) => this.polygonContains(shape, point, tolerance),
       };
     }
 
     if (shape.type === 'path') {
-      const ribbon = this.ribbons.geometry(shape.points, shape.handles ?? [], shape.widths);
+      const ribbon = this.ribbonOf(shape, 1, 0);
+      const bounds = this.ribbonBoundsOf(ribbon);
 
       return {
-        bounds: this.boundsOfPoints([...ribbon.left, ...ribbon.right]),
-        contains: (point, tolerance) => this.distanceToRibbon(point, ribbon) <= tolerance,
+        bounds,
+        contains: (point, tolerance) => {
+          if (
+            point[0] < bounds.x - tolerance ||
+            point[1] < bounds.y - tolerance ||
+            point[0] > bounds.x + bounds.width + tolerance ||
+            point[1] > bounds.y + bounds.height + tolerance
+          ) {
+            return false;
+          }
+
+          return this.distanceToRibbon(point, ribbon) <= tolerance;
+        },
       };
     }
 
@@ -298,6 +319,116 @@ export class SceneGeometryService {
     this.contours.set(shape, outline);
 
     return outline;
+  }
+
+  /** Габариты развёрнутого контура полигона. */
+  private polygonBounds(shape: Extract<SceneShape, { type: 'polygon' }>): SceneBounds {
+    const cached = this.contourBounds.get(shape);
+    if (cached !== undefined) return cached;
+    const bounds = this.boundsOfPoints(this.contourOf(shape));
+    this.contourBounds.set(shape, bounds);
+
+    return bounds;
+  }
+
+  /** Точка внутри полигона или в допуске от его контура. */
+  private polygonContains(
+    shape: Extract<SceneShape, { type: 'polygon' }>,
+    point: ScenePoint,
+    tolerance: number,
+  ): boolean {
+    const bounds = this.polygonBounds(shape);
+    if (
+      point[0] < bounds.x - tolerance ||
+      point[1] < bounds.y - tolerance ||
+      point[0] > bounds.x + bounds.width + tolerance ||
+      point[1] > bounds.y + bounds.height + tolerance
+    ) {
+      return false;
+    }
+    const outline = this.contourOf(shape);
+
+    return this.pointInPolygon(point, outline) || this.distanceToPolyline(point, outline, true) <= tolerance;
+  }
+
+  /** Круг пересекает полигон. */
+  private polygonTouches(shape: Extract<SceneShape, { type: 'polygon' }>, point: ScenePoint, radius: number): boolean {
+    const bounds = this.polygonBounds(shape);
+    if (
+      point[0] < bounds.x - radius ||
+      point[1] < bounds.y - radius ||
+      point[0] > bounds.x + bounds.width + radius ||
+      point[1] > bounds.y + bounds.height + radius
+    ) {
+      return false;
+    }
+    const outline = this.contourOf(shape);
+
+    return this.pointInPolygon(point, outline) || this.distanceToPolyline(point, outline, true) < radius;
+  }
+
+  /** Тесселированная лента с кэшем по фигуре и запасу. */
+  private ribbonOf(
+    shape: Extract<SceneShape, { type: 'path' | 'wall' }>,
+    tolerance: number,
+    pad: number,
+  ): ReturnType<SceneRibbonService['geometry']> {
+    let byKey = this.ribbonsCache.get(shape);
+    if (byKey === undefined) {
+      byKey = new Map();
+      this.ribbonsCache.set(shape, byKey);
+    }
+    const key = `${tolerance}:${pad}`;
+    const cached = byKey.get(key);
+    if (cached !== undefined) return cached;
+    const geometry =
+      shape.type === 'wall'
+        ? this.ribbons.geometry(
+            shape.points,
+            [],
+            shape.points.map(() => shape.width),
+            tolerance,
+            pad,
+          )
+        : this.ribbons.geometry(shape.points, shape.handles ?? [], shape.widths, tolerance, pad);
+    byKey.set(key, geometry);
+
+    return geometry;
+  }
+
+  /** Круг целиком помещается в фигуру: проём должен пропускать тело, а не только центр. */
+  circleInside(shape: SceneShape, point: ScenePoint, radius: number): boolean {
+    if (shape.type === 'circle') {
+      return this.distance(point, [shape.cx, shape.cy]) <= shape.r - radius;
+    }
+
+    if (shape.type === 'rect') {
+      return (
+        point[0] - radius >= shape.x &&
+        point[0] + radius <= shape.x + shape.w &&
+        point[1] - radius >= shape.y &&
+        point[1] + radius <= shape.y + shape.h
+      );
+    }
+
+    if (shape.type === 'polygon') {
+      if (!this.polygonContains(shape, point, 0)) return false;
+      const outline = this.contourOf(shape);
+
+      return this.pointInPolygon(point, outline) && this.distanceToPolyline(point, outline, true) >= radius;
+    }
+
+    return false;
+  }
+
+  /** Габариты тесселированной ленты. */
+  private ribbonBoundsOf(ribbon: object & { left: ScenePoint[]; right: ScenePoint[] }): SceneBounds {
+    const cached = this.ribbonBounds.get(ribbon);
+    if (cached !== undefined) return cached;
+    const bounds = this.boundsOfPoints([...ribbon.left, ...ribbon.right]);
+    this.ribbonBounds.set(ribbon, bounds);
+
+    return bounds;
   }
 
   /** Расстояние до уже тесселированной ленты. */
@@ -516,19 +647,13 @@ export class SceneGeometryService {
     }
 
     if (shape.type === 'polygon') {
-      const contour = this.curves.flattenContour(shape.points, shape.handles ?? []);
+      const contour = this.contourOf(shape);
       if (pad <= 0) return contour;
 
       return this.offsetPolygon(contour, pad) ?? contour;
     }
 
-    if (shape.type === 'wall') {
-      const widths = shape.points.map(() => shape.width);
-
-      return this.ribbonOutline(shape.points, [], widths, pad);
-    }
-
-    return this.ribbonOutline(shape.points, shape.handles ?? [], shape.widths, pad);
+    return this.ribbonOutline(shape, pad);
   }
 
   /**
@@ -538,8 +663,8 @@ export class SceneGeometryService {
    * у конца стены или ленты запас — полукруг радиуса `width / 2 + pad`, а не
    * плоский торец. Иначе навмеш пропускает путь сквозь конец стены.
    */
-  private ribbonOutline(points: ScenePoint[], handles: SceneHandle[], widths: number[], pad: number): ScenePoint[] {
-    const ribbon = this.ribbons.geometry(points, handles, widths, 1, pad);
+  private ribbonOutline(shape: Extract<SceneShape, { type: 'path' | 'wall' }>, pad: number): ScenePoint[] {
+    const ribbon = this.ribbonOf(shape, 1, pad);
     const count = ribbon.center.length;
     if (count < 2) return [...ribbon.left, ...[...ribbon.right].reverse()];
 

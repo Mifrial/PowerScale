@@ -674,8 +674,8 @@ export class SceneNavigationService {
         // Дверь, ворота, лестница и телепорт при открытии вырезают проход.
         const passable = element.props.kind !== 'window';
         if (element.props.state === 'open' && passable) {
-          carves.push(shape);
-          if (hasPassages) expandedCarves.push(expandedShape);
+          carves.push(...this.passageCarves(element, elements, resolution, agentRadius));
+          if (hasPassages) expandedCarves.push(...this.passageCarves(element, elements, resolution, blockerPad));
         } else {
           // Колодец — лестничный проём без пары полей. Он остаётся
           // препятствием, но под площадкой верхней ступени провала нет:
@@ -1631,7 +1631,8 @@ export class SceneNavigationService {
     }
 
     const cell = Math.max(1, resolution * SCENE_NAVIGATION.linkGridFactor);
-    const buckets = new Map<string, number[]>();
+    const cellKey = (x: number, y: number): number => (x + 32768) * 65536 + (y + 32768);
+    const buckets = new Map<number, number[]>();
     for (const edge of edges) {
       const left = Math.floor(edge.minX / cell);
       const right = Math.floor(edge.maxX / cell);
@@ -1639,7 +1640,7 @@ export class SceneNavigationService {
       const bottom = Math.floor(edge.maxY / cell);
       for (let x = left; x <= right; x += 1) {
         for (let y = top; y <= bottom; y += 1) {
-          const key = `${x}:${y}`;
+          const key = cellKey(x, y);
           const bucket = buckets.get(key);
           if (bucket === undefined) {
             buckets.set(key, [edge.id]);
@@ -1650,8 +1651,10 @@ export class SceneNavigationService {
       }
     }
 
-    const best = new Map<string, { from: number; to: number; portal: NavPortal }>();
-    const checked = new Set<string>();
+    const edgeCount = Math.max(1, edges.length);
+    const triangleCount = Math.max(1, triangles.length);
+    const best = new Map<number, { from: number; to: number; portal: NavPortal }>();
+    const checked = new Set<number>();
     for (const bucket of buckets.values()) {
       for (let left = 0; left < bucket.length; left += 1) {
         for (let right = left + 1; right < bucket.length; right += 1) {
@@ -1666,7 +1669,7 @@ export class SceneNavigationService {
             continue;
           }
 
-          const pair = first.id < second.id ? `${first.id}:${second.id}` : `${second.id}:${first.id}`;
+          const pair = first.id < second.id ? first.id * edgeCount + second.id : second.id * edgeCount + first.id;
           if (checked.has(pair)) {
             continue;
           }
@@ -1679,7 +1682,7 @@ export class SceneNavigationService {
 
           const from = Math.min(first.triangle, second.triangle);
           const to = Math.max(first.triangle, second.triangle);
-          const key = `${from}:${to}`;
+          const key = from * triangleCount + to;
           const current = best.get(key);
           if (current === undefined || portal.length > current.portal.length) {
             best.set(key, { from, to, portal });
@@ -2378,6 +2381,123 @@ export class SceneNavigationService {
     const ring = this.normalizeRing(outline.map((point): Pair => [point[0], point[1]]));
 
     return ring.length >= 3 ? [ring] : null;
+  }
+
+  /**
+   * Посадочная площадка проёма: место, куда проходит центр круга радиуса `pad`.
+   *
+   * Стена с дверью — это сплошное препятствие с дырой; тело проходит дверь,
+   * только если центр отстоит от косяков на свой радиус. Расширять проём на
+   * радиус нельзя: тогда маршрут срезает стену рядом с дверью. Для стены-ленты
+   * площадка — прямоугольник вдоль оси, укороченный на `pad` с торцов.
+   */
+  private passageCarves(
+    element: SceneElement,
+    elements: readonly SceneElement[],
+    resolution: number,
+    pad: number,
+  ): Polygon[] {
+    const shape = element.shape;
+    if (shape.type === 'wall') {
+      const result: Polygon[] = [];
+      const half = shape.width / 2 + pad;
+      for (let index = 1; index < shape.points.length; index += 1) {
+        const start = shape.points[index - 1];
+        const end = shape.points[index];
+        const dx = end[0] - start[0];
+        const dy = end[1] - start[1];
+        const length = Math.hypot(dx, dy);
+        if (length <= 1e-9 || length <= pad * 2) continue;
+        const ux = dx / length;
+        const uy = dy / length;
+        const ax = start[0] + ux * pad;
+        const ay = start[1] + uy * pad;
+        const bx = end[0] - ux * pad;
+        const by = end[1] - uy * pad;
+        const nx = -uy * half;
+        const ny = ux * half;
+        result.push([
+          [
+            [ax + nx, ay + ny],
+            [bx + nx, by + ny],
+            [bx - nx, by - ny],
+            [ax - nx, ay - ny],
+          ],
+        ]);
+      }
+
+      return result;
+    }
+
+    if (shape.type === 'rect') {
+      const axis = this.passageWallAxis(element, elements);
+      if (axis === 'x') {
+        const ring = this.rectPolygon(shape.x + pad, shape.y - pad, shape.w - pad * 2, shape.h + pad * 2);
+
+        return ring === null ? [] : [ring];
+      }
+      if (axis === 'y') {
+        const ring = this.rectPolygon(shape.x - pad, shape.y + pad, shape.w + pad * 2, shape.h - pad * 2);
+
+        return ring === null ? [] : [ring];
+      }
+      const width = shape.w - pad * 2;
+      const height = shape.h - pad * 2;
+      if (width <= 0 || height <= 0) return [];
+      const ring = this.rectPolygon(shape.x + pad, shape.y + pad, width, height);
+
+      return ring === null ? [] : [ring];
+    }
+
+    if (shape.type === 'circle') {
+      const ring = this.circlePolygon([shape.cx, shape.cy], shape.r - pad);
+
+      return ring === null ? [] : [ring];
+    }
+
+    if (shape.type === 'polygon') {
+      const outline = this.geometry.outline(shape, 0);
+      if (outline.length < 3) return [];
+      const inset = this.geometry.offsetPolygon(outline, -pad);
+      if (inset === null) return [];
+      const ring = this.normalizeRing(inset.map((point): Pair => [point[0], point[1]]));
+
+      return ring.length >= 3 ? [[ring]] : [];
+    }
+
+    return [];
+  }
+
+  /** Ось стены, в которую врезан прямоугольный проём; null — стены рядом нет. */
+  private passageWallAxis(element: SceneElement, elements: readonly SceneElement[]): 'x' | 'y' | null {
+    const shape = element.shape;
+    if (shape.type !== 'rect') return null;
+    const cx = shape.x + shape.w / 2;
+    const cy = shape.y + shape.h / 2;
+    for (const other of elements) {
+      if (
+        other.boardId !== element.boardId ||
+        other.kind !== 'obstacle' ||
+        other.shape.type !== 'wall' ||
+        other.props.blocksMovement === false
+      ) {
+        continue;
+      }
+      const half = other.shape.width / 2;
+      for (let index = 1; index < other.shape.points.length; index += 1) {
+        const a = other.shape.points[index - 1];
+        const b = other.shape.points[index];
+        const minX = Math.min(a[0], b[0]) - half;
+        const maxX = Math.max(a[0], b[0]) + half;
+        const minY = Math.min(a[1], b[1]) - half;
+        const maxY = Math.max(a[1], b[1]) + half;
+        if (cx < minX || cx > maxX || cy < minY || cy > maxY) continue;
+
+        return Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? 'x' : 'y';
+      }
+    }
+
+    return null;
   }
 
   /** Основание декора: явное поле или старый круг от ширины спрайта. */

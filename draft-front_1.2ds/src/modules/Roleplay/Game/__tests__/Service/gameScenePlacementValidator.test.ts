@@ -158,6 +158,9 @@ describe('GameScenePlacementValidator', () => {
     const point: [number, number] = [500, 500];
 
     expect(validator.isValid(context({ elements: [wall, door], point }))).toBe(true);
+    // Центр у самого косяка не проходит: круг тела задевает стену за дверью.
+    expect(validator.isValid(context({ elements: [wall, door], point: [505, 500] }))).toBe(false);
+    expect(validator.isValid(context({ elements: [wall, door], point: [504, 500] }))).toBe(true);
     expect(
       validator.isValid(
         context({ elements: [wall, element({ ...door, props: { kind: 'door', state: 'closed' } })], point }),

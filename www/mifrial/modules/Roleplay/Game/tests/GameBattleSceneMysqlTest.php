@@ -2510,6 +2510,21 @@ final class GameBattleSceneMysqlTest extends TestCase
     }
 
     /**
+     * Круг у косяка открытой двери не проходит сквозь стену.
+     *
+     * @return void
+     */
+    public function testAssistedMovementStopsAtOpenDoorJamb(): void
+    {
+        $result = $this->runDoorStep('open', 84)['result'];
+
+        if ($result['success']) {
+            self::assertNotSame('completed', $result['data']['movement']['status']);
+            self::assertLessThan(164, $result['data']['movement']['piece']['x']);
+        }
+    }
+
+    /**
      * Готовит бой и отправляет три шага одного процесса одной пачкой.
      *
      * @param bool $withWall Перекрыть путь после первого шага.
@@ -2749,7 +2764,7 @@ final class GameBattleSceneMysqlTest extends TestCase
      *
      * @return array{result: array<string, mixed>} Ответ сервера.
      */
-    private function runDoorStep(string $state): array
+    private function runDoorStep(string $state, int $y = 100): array
     {
         $world = $this->worldWithRace();
         $gameId = $this->createGame($world->getId());
@@ -2780,7 +2795,7 @@ final class GameBattleSceneMysqlTest extends TestCase
             $heroPiece->getVersion(),
             $boardId,
             100,
-            100,
+            $y,
             0,
             0,
         );
@@ -2830,7 +2845,7 @@ final class GameBattleSceneMysqlTest extends TestCase
             'result' => $this->dispatch('game.runAction', [
                 'gameId' => $gameId,
                 'battleId' => $battleId,
-                'idempotencyKey' => 'door-run-' . $state,
+                'idempotencyKey' => 'door-run-' . $state . '-' . $y,
                 'expectedVersion' => $this->battle($battleId)->getStateVersion(),
                 'action' => [
                     'phase' => 'declare',
@@ -2848,7 +2863,7 @@ final class GameBattleSceneMysqlTest extends TestCase
                             'to' => [
                                 'boardId' => $boardId,
                                 'x' => 164,
-                                'y' => 100,
+                                'y' => $y,
                                 'surfaceLevel' => 0,
                             ],
                         ],
