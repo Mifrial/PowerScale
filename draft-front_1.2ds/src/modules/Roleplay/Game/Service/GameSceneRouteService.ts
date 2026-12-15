@@ -14,6 +14,7 @@ import {
   type ScenePathBody,
 } from '@/modules/Roleplay/Game/Service/GameScenePathClearanceService';
 import { GameSceneSurfaceService } from '@/modules/Roleplay/Game/Service/GameSceneSurfaceService';
+import { GameScenePlacementValidator } from '@/modules/Roleplay/Game/Service/GameScenePlacementValidator';
 import { scenePerfTraceService } from '@/modules/Roleplay/Scene/init';
 
 /** Точка информационного маршрута: уровень хранится как `surface_level` фигуры. */
@@ -36,14 +37,18 @@ export interface GameSceneRouteInput {
   model: SceneRenderModel;
   from: GameSceneRouteEndpoint;
   to: GameSceneRouteEndpoint;
-  /** Радиус фигуры в единицах сцены. */
+  /** Габарит движения фигуры в единицах сцены: зазор со стенами и мебелью. */
   agentRadius: number;
+  /** Полная база фигуры: зазор с чужими фигурами остаётся по базам. */
+  baseRadius?: number;
   /** Личный предел шага фигуры в единицах сцены; без него — общие пороги навмеша. */
   maxStep?: number;
   /** Цена смены уровня в единицах пути; без неё — общие константы навмеша. */
   levelCost?: (delta: number) => number;
   /** Чужие фигуры: маршрут обходит их, а не проходит сквозь. */
   bodies?: readonly GameSceneRouteBody[];
+  /** Рост тела для проверки препятствий на концах; без него — разрешение. */
+  bodyHeight?: number;
 }
 
 /**
@@ -62,14 +67,17 @@ export class GameSceneRouteService {
 
   private readonly clearance = new GameScenePathClearanceService();
 
+  private readonly placement = new GameScenePlacementValidator();
+
   private readonly units = new SceneUnits();
 
   /** Маршрут между фигурой и точкой; null — пути нет, перенос это не блокирует. */
   route(input: GameSceneRouteInput): SceneNavRoute | null {
     const started = performance.now();
     const agentRadius = Math.max(1, input.agentRadius);
+    const baseRadius = Math.max(1, input.baseRadius ?? agentRadius);
     const bodies = input.bodies ?? [];
-    const navBodies = this.navBodies(bodies, input.model);
+    const navBodies = this.navBodies(bodies, input.model, baseRadius, agentRadius);
     const route = this.routes.route(
       input.model,
       this.endpoint(input.from, agentRadius, input.model, navBodies),
@@ -91,7 +99,7 @@ export class GameSceneRouteService {
               level: this.surfaceLevelOf(segment, input.model),
             })),
           };
-    const pinned = relabeled === null ? null : this.pinEnds(relabeled, input, agentRadius, bodies);
+    const pinned = relabeled === null ? null : this.pinEnds(relabeled, input, baseRadius, bodies);
     const result = pinned === null ? null : this.remeasure(pinned);
     scenePerfTraceService.record(
       'route',
@@ -113,7 +121,7 @@ export class GameSceneRouteService {
   private pinEnds(
     route: SceneNavRoute,
     input: GameSceneRouteInput,
-    agentRadius: number,
+    baseRadius: number,
     bodies: readonly GameSceneRouteBody[],
   ): SceneNavRoute | null {
     const segments = route.segments.map((segment) => ({ ...segment, points: [...segment.points] }));
@@ -124,7 +132,10 @@ export class GameSceneRouteService {
     const start = input.from.point;
     const firstPoint = first.points[0];
     if (first.boardId === input.from.boardId && firstPoint !== undefined && !this.samePoint(firstPoint, start)) {
-      if (!this.clearsToBodies(start, firstPoint, first.boardId, first.level, agentRadius, bodies)) {
+      if (
+        !this.clearsStaticGeometry(input, first.boardId, start, first.level, firstPoint, first.level) ||
+        !this.clearsToBodies(start, firstPoint, first.boardId, first.level, baseRadius, bodies)
+      ) {
         return null;
       }
       first.points.unshift(start);
@@ -133,13 +144,38 @@ export class GameSceneRouteService {
     const end = input.to.point;
     const lastPoint = last.points[last.points.length - 1];
     if (last.boardId === input.to.boardId && lastPoint !== undefined && !this.samePoint(lastPoint, end)) {
-      if (!this.clearsToBodies(lastPoint, end, last.boardId, last.level, agentRadius, bodies)) {
+      if (
+        !this.clearsStaticGeometry(input, last.boardId, lastPoint, last.level, end, last.level) ||
+        !this.clearsToBodies(lastPoint, end, last.boardId, last.level, baseRadius, bodies)
+      ) {
         return null;
       }
       last.points.push(end);
     }
 
     return { ...route, segments, points: segments.flatMap((segment) => segment.points) };
+  }
+
+  /** Свободен ли отрезок до конца маршрута для статичной геометрии. */
+  private clearsStaticGeometry(
+    input: GameSceneRouteInput,
+    boardId: number,
+    from: ScenePoint,
+    fromLevel: number,
+    to: ScenePoint,
+    toLevel: number,
+  ): boolean {
+    return this.placement.passesSegment({
+      board: input.model.boards.find((item) => item.id === boardId),
+      elements: input.model.elements,
+      from,
+      to,
+      fromLevel,
+      toLevel,
+      clearanceRadius: Math.max(1, input.agentRadius),
+      bodyHeight: input.bodyHeight ?? input.model.resolution,
+      resolution: input.model.resolution,
+    });
   }
 
   /** Свободен ли короткий отрезок до тела: та же геометрия, что у планировщика. */
@@ -183,12 +219,21 @@ export class GameSceneRouteService {
   }
 
   /** Тела навмеша: запас на округление сетки и отметка своего уровня. */
-  private navBodies(bodies: readonly GameSceneRouteBody[], model: SceneRenderModel): SceneNavBody[] {
+  private navBodies(
+    bodies: readonly GameSceneRouteBody[],
+    model: SceneRenderModel,
+    baseRadius: number,
+    agentRadius: number,
+  ): SceneNavBody[] {
     if (bodies.length === 0) return [];
     // Двух единиц сцены хватает на округление точек шага до целых координат
     // и хорду аппроксимации круга; больший запас закрывал бы проходимые щели
     // шириной чуть больше тела.
     const margin = 2;
+    // Навмеш расширяет препятствие на agentRadius. Для чужой фигуры зазор
+    // должен остаться суммой баз, поэтому её тело в навмеше получает разницу
+    // base - clearance: после эрозии на тело выходит baseSelf + baseOther.
+    const baseExtra = Math.max(0, baseRadius - agentRadius);
     const byBoard = new Map<number, SceneElement[]>();
 
     return bodies.map((body) => {
@@ -206,7 +251,7 @@ export class GameSceneRouteService {
         boardId: body.boardId,
         x: body.x,
         y: body.y,
-        radius: body.radius + margin,
+        radius: body.radius + baseExtra + margin,
         elevation,
       };
     });

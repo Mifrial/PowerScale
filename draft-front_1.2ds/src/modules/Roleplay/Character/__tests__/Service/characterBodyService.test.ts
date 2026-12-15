@@ -92,6 +92,14 @@ describe('CharacterBodyService', () => {
     expect(both.base.width).toEqual({ base: 1, size: -2 });
   });
 
+  it('сдвигает радиус габарита на размер с округлением вверх', () => {
+    expect(service.shiftRadius(32, -1)).toBe(16);
+    expect(service.shiftRadius(16, -1)).toBe(8);
+    expect(service.shiftRadius(17, -1)).toBe(9);
+    expect(service.shiftRadius(1, -1)).toBe(1);
+    expect(service.shiftRadius(8, 1)).toBe(16);
+  });
+
   it('не применяет предложенную, но не купленную черту', () => {
     const rules = [
       rule('small-base', 'ability', { type: 'trait', base_size_delta: -1 }),

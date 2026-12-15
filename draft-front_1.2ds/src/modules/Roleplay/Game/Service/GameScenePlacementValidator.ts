@@ -18,12 +18,33 @@ import { sceneGeometryService } from '@/modules/Roleplay/Scene/init';
 export class GameScenePlacementValidator {
   private readonly surfaces = new GameSceneSurfaceService();
 
+  /** Отфильтрованные препятствия и проёмы на неизменённый набор поля. */
+  private readonly preparedCache = new WeakMap<
+    readonly SceneElement[],
+    Map<
+      string,
+      {
+        obstacles: {
+          element: SceneElement;
+          bounds: { x: number; y: number; width: number; height: number };
+          walkableTop: number | null;
+          bottom: number;
+          height: number;
+        }[];
+        passages: SceneElement[];
+      }
+    >
+  >();
+
   isValid(context: {
     board: SceneBoard | undefined;
     elements: readonly SceneElement[];
     pieces: readonly GamePiece[];
     point: ScenePoint;
+    /** Полная база фигуры: границы с другими фигурами и зона постановки. */
     radius: number;
+    /** Габарит движения: стены и мебель; без него мир считается по базе. */
+    clearanceRadius?: number;
     bodyHeight: number;
     surfaceLevel: number;
     draggedPieceId: number;
@@ -34,12 +55,13 @@ export class GameScenePlacementValidator {
   }): boolean {
     const { board, point, radius } = context;
     if (board === undefined) return false;
+    const worldRadius = context.clearanceRadius ?? radius;
 
     if (
-      point[0] - radius < 0 ||
-      point[1] - radius < 0 ||
-      point[0] + radius > board.boundWidth ||
-      point[1] + radius > board.boundHeight
+      point[0] - worldRadius < 0 ||
+      point[1] - worldRadius < 0 ||
+      point[0] + worldRadius > board.boundWidth ||
+      point[1] + worldRadius > board.boundHeight
     ) {
       return false;
     }
@@ -47,7 +69,18 @@ export class GameScenePlacementValidator {
     const elevation = this.surfaces.elevationAt(context.elements, point, context.surfaceLevel, context.resolution);
     if (elevation === null) return false;
 
-    if (!context.allowBlockedPlacement && this.touchesObstacle(context, elevation)) return false;
+    if (
+      !context.allowBlockedPlacement &&
+      this.touchesObstacle(
+        this.prepare(context.elements, board.id, context.resolution),
+        point,
+        worldRadius,
+        context.bodyHeight,
+        elevation,
+      )
+    ) {
+      return false;
+    }
     if (this.touchesPiece(context, context.surfaceLevel)) return false;
 
     if (!context.canEdit && context.phase === 'preparing') {
@@ -62,23 +95,108 @@ export class GameScenePlacementValidator {
     return true;
   }
 
-  private touchesObstacle(
-    context: {
-      elements: readonly SceneElement[];
-      point: ScenePoint;
-      radius: number;
-      bodyHeight: number;
-      board: SceneBoard | undefined;
-      resolution?: number;
-    },
-    elevation: number,
-  ): boolean {
-    // Открытый проём вырезает стену так же, как навмеш и сервер: иначе
-    // маршрут через открытую дверь кончался бы отказом «пересекает стену».
-    if (this.insideOpenPassage(context.elements, context.point, context.radius)) return false;
+  /**
+   * Свободен ли прямой участок движения для габарита `clearanceRadius`.
+   *
+   * Статичная геометрия проверяется тем же шагом, что серверный свип:
+   * не реже радиуса тела. Чужие фигуры проверяет планировщик по базам,
+   * поэтому здесь их нет.
+   */
+  passesSegment(context: {
+    board: SceneBoard | undefined;
+    elements: readonly SceneElement[];
+    from: ScenePoint;
+    to: ScenePoint;
+    fromLevel: number;
+    toLevel: number;
+    clearanceRadius: number;
+    bodyHeight: number;
+    resolution?: number;
+  }): boolean {
+    const { board, from, to } = context;
+    if (board === undefined) return false;
+    const prepared = this.prepare(context.elements, board.id, context.resolution);
+    const radius = Math.max(1, Math.round(context.clearanceRadius));
+    const distance = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    // Подъём на предмет игнорирует его тело на всём шаге, как сервер: иначе
+    // центр фигуры ещё на полу задевает столб мебели до входа на верхушку.
+    let ignoreObstacleId: number | null = null;
+    if (context.toLevel > context.fromLevel) {
+      ignoreObstacleId = this.surfaces.elementAt(context.elements, to, context.toLevel, context.resolution)?.id ?? null;
+    } else if (context.toLevel < context.fromLevel) {
+      ignoreObstacleId =
+        this.surfaces.elementAt(context.elements, from, context.fromLevel, context.resolution)?.id ?? null;
+    }
+    const count = Math.max(1, Math.ceil(distance / radius));
+    let previousX = Number.NaN;
+    let previousY = Number.NaN;
+    for (let index = 0; index <= count; index += 1) {
+      const x = Math.round(from[0] + ((to[0] - from[0]) * index) / count);
+      const y = Math.round(from[1] + ((to[1] - from[1]) * index) / count);
+      if (x === previousX && y === previousY) continue;
+      previousX = x;
+      previousY = y;
+      let level = context.fromLevel;
+      if (index > 0 && context.toLevel > context.fromLevel) {
+        if (this.surfaces.elevationAt(context.elements, [x, y], context.toLevel, context.resolution) !== null) {
+          level = context.toLevel;
+        }
+      } else if (index > 0 && context.toLevel < context.fromLevel) {
+        if (this.surfaces.elevationAt(context.elements, [x, y], context.fromLevel, context.resolution) === null) {
+          level = context.toLevel;
+        }
+      }
+      if (x - radius < 0 || y - radius < 0 || x + radius > board.boundWidth || y + radius > board.boundHeight) {
+        return false;
+      }
+      const elevation = this.surfaces.elevationAt(context.elements, [x, y], level, context.resolution);
+      if (elevation === null) return false;
+      if (this.touchesObstacle(prepared, [x, y], radius, context.bodyHeight, elevation, ignoreObstacleId)) {
+        return false;
+      }
+    }
 
-    return context.elements.some((element) => {
-      if (element.boardId !== context.board?.id) return false;
+    return true;
+  }
+
+  /** Готовит препятствия и проёмы поля к многократной проверке точек. */
+  private prepare(
+    elements: readonly SceneElement[],
+    boardId: number,
+    resolution = 64,
+  ): {
+    obstacles: {
+      element: SceneElement;
+      bounds: { x: number; y: number; width: number; height: number };
+      walkableTop: number | null;
+      bottom: number;
+      height: number;
+    }[];
+    passages: SceneElement[];
+  } {
+    let byKey = this.preparedCache.get(elements);
+    if (byKey === undefined) {
+      byKey = new Map();
+      this.preparedCache.set(elements, byKey);
+    }
+    const key = `${boardId}:${resolution}`;
+    const cached = byKey.get(key);
+    if (cached !== undefined) return cached;
+
+    const obstacles: {
+      element: SceneElement;
+      bounds: { x: number; y: number; width: number; height: number };
+      walkableTop: number | null;
+      bottom: number;
+      height: number;
+    }[] = [];
+    const passages: SceneElement[] = [];
+    for (const element of elements) {
+      if (element.boardId !== boardId) continue;
+      if (element.kind === 'opening') {
+        const props = element.props;
+        if ((props.state ?? 'closed') === 'open' && (props.kind ?? 'door') !== 'window') passages.push(element);
+      }
       const props = element.props;
       const blocking =
         element.kind === 'obstacle'
@@ -86,29 +204,65 @@ export class GameScenePlacementValidator {
           : element.kind === 'opening' &&
             props.state === 'closed' &&
             GAME_SCENE_BLOCKING_OPENINGS.has(props.kind ?? '');
-      if (!blocking) return false;
-      if (!sceneGeometryService.circleTouches(element.shape, context.point, context.radius)) return false;
+      if (!blocking) continue;
 
-      // Стоя на собственной верхушке предмета, фигура не пересекает его тело.
-      const spec = this.surfaces.specOf(context.elements, element, context.resolution);
-      if (spec.walkable && spec.body !== null && elevation >= spec.body.top) return false;
+      const spec = this.surfaces.specOf(elements, element, resolution);
+      obstacles.push({
+        element,
+        bounds: sceneGeometryService.bounds(element.shape),
+        walkableTop: spec.walkable && spec.body !== null ? spec.body.top : null,
+        bottom: typeof props.elevation === 'number' ? props.elevation : 0,
+        height: typeof props.height === 'number' ? props.height : 0,
+      });
+    }
+    const prepared = { obstacles, passages };
+    byKey.set(key, prepared);
 
-      const bottom = typeof props.elevation === 'number' ? props.elevation : 0;
-      const top = bottom + Math.max(context.bodyHeight, typeof props.height === 'number' ? props.height : 0);
-
-      return top > elevation && bottom < elevation + context.bodyHeight;
-    });
+    return prepared;
   }
 
-  /** Круг стоит в открытом проёме и проходит сквозь стену. */
-  private insideOpenPassage(elements: readonly SceneElement[], point: ScenePoint, radius: number): boolean {
-    return elements.some((element) => {
-      if (element.kind !== 'opening') return false;
-      const props = element.props;
-      if ((props.state ?? 'closed') !== 'open' || (props.kind ?? 'door') === 'window') return false;
+  private touchesObstacle(
+    prepared: {
+      obstacles: {
+        element: SceneElement;
+        bounds: { x: number; y: number; width: number; height: number };
+        walkableTop: number | null;
+        bottom: number;
+        height: number;
+      }[];
+      passages: SceneElement[];
+    },
+    point: ScenePoint,
+    radius: number,
+    bodyHeight: number,
+    elevation: number,
+    ignoreObstacleId: number | null = null,
+  ): boolean {
+    // Открытый проём вырезает стену так же, как навмеш и сервер: иначе
+    // маршрут через открытую дверь кончался бы отказом «пересекает стену».
+    if (prepared.passages.some((element) => this.passageContains(element.shape, point, radius))) return false;
 
-      return this.passageContains(element.shape, point, radius);
-    });
+    for (const obstacle of prepared.obstacles) {
+      if (obstacle.element.id === ignoreObstacleId) continue;
+      const bounds = obstacle.bounds;
+      if (
+        point[0] + radius < bounds.x ||
+        point[0] - radius > bounds.x + bounds.width ||
+        point[1] + radius < bounds.y ||
+        point[1] - radius > bounds.y + bounds.height
+      ) {
+        continue;
+      }
+      if (!sceneGeometryService.circleTouches(obstacle.element.shape, point, radius)) continue;
+
+      // Стоя на собственной верхушке предмета, фигура не пересекает его тело.
+      if (obstacle.walkableTop !== null && elevation >= obstacle.walkableTop) continue;
+
+      const top = obstacle.bottom + Math.max(bodyHeight, obstacle.height);
+      if (top > elevation && obstacle.bottom < elevation + bodyHeight) return true;
+    }
+
+    return false;
   }
 
   /** Круг помещается в контур проёма с запасом на тело. */

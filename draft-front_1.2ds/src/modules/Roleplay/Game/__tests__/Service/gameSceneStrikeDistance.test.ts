@@ -55,6 +55,7 @@ function piece(overrides: Partial<GamePiece> = {}): GamePiece {
     surfaceLevel: 0,
     facing: 0,
     radius: 0,
+    clearanceRadius: 1,
     height: null,
     tint: null,
     isPlaced: true,

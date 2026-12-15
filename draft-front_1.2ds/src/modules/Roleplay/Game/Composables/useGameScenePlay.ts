@@ -55,6 +55,7 @@ import type { GameSceneEffectRequest } from '@/modules/Roleplay/Game/Dto/Scene/G
 import { SCENE_FX_SHEETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX';
 import type { SceneEffectSheetId } from '@/modules/Roleplay/Scene/Enum/SceneEffectSheetId';
 import { SceneUnits, sceneEffectSheetService, useSceneRenderPreferences } from '@/modules/Roleplay/Scene/init';
+import { characterBodyService } from '@/modules/Roleplay/Character/init';
 import { getGameApi, getGameRealtimePort } from '@/modules/Roleplay/Game/init';
 
 /** Состояние просмотра сцены: загрузка, CAS-действия, SSE, фазы, движение и проекции. */
@@ -387,7 +388,9 @@ export function useGameScenePlay(
 
     return modelService.draggablePieceIds(pieces.value);
   });
-  const model = computed(() => modelService.model(geometry.value, activeBoardId.value, showDeployZones.value));
+  // Модель уходит в навигацию и рендер: сырые элементы без Vue-прокси, иначе
+  // перебор препятствий на клик и сборка навмеша в dev-режиме дороже в разы.
+  const model = computed(() => modelService.model(toRaw(geometry.value), activeBoardId.value, showDeployZones.value));
   const sceneStyle = computed(() => modelService.sceneStyle(geometry.value));
   const phaseActions = computed(() => stateService.phaseActions(state.value));
   const phaseWarnings = computed(() =>
@@ -945,7 +948,7 @@ export function useGameScenePlay(
       surfaceLevel,
       draggedPieceId: piece.id,
       radius: piece.radius,
-      pieces: pieces.value,
+      pieces: Object.values(toRaw(store.pieces)),
       resolution: geometry.value?.resolution ?? 64,
       isValid: (candidate) => isPlacementValid(piece, boardId, candidate, surfaceLevel),
     });
@@ -967,35 +970,6 @@ export function useGameScenePlay(
       draggedPieceId: piece.id,
       allowBlockedPlacement: raw?.allowBlockedPlacement === true,
       canEdit: canEdit.value,
-      phase: state.value?.status ?? 'draft',
-      resolution: raw?.resolution ?? 64,
-    });
-  }
-
-  /**
-   * Может ли фигура закончить шаг в точке.
-   *
-   * Проверка та же, что у сервера для шага: препятствия считаются всегда,
-   * даже если сцена разрешает ставить фигуры в блокированные точки. Нужна,
-   * чтобы план не кончался на кромке мебели, которую сервер считает
-   * пересечением тела.
-   */
-  function movementPointValid(piece: GamePiece, boardId: number, point: ScenePoint, surfaceLevel: number): boolean {
-    // Геометрия и фигуры — глубоко реактивные: без `toRaw` каждая проверка в
-    // поиске плана идёт через прокси Vue и в dev-режиме стоит в разы дороже.
-    const raw = toRaw(geometry.value);
-
-    return placementValidator.isValid({
-      board: raw?.boards.find((item) => item.id === boardId),
-      elements: raw?.elements ?? [],
-      pieces: Object.values(toRaw(store.pieces)),
-      point,
-      radius: piece.radius,
-      bodyHeight: piece.height ?? raw?.resolution ?? 64,
-      surfaceLevel,
-      draggedPieceId: piece.id,
-      allowBlockedPlacement: false,
-      canEdit: true,
       phase: state.value?.status ?? 'draft',
       resolution: raw?.resolution ?? 64,
     });
@@ -1217,19 +1191,12 @@ export function useGameScenePlay(
         point: [target.x, target.y],
         surfaceLevel: target.surfaceLevel,
       },
-      agentRadius: piece.radius,
+      agentRadius: routeClearanceRadius(piece, capabilities),
+      baseRadius: piece.radius,
       maxStep: routeMaxStep(piece, capabilities),
       levelCost: routeLevelCost(capabilities),
-      // Чужие фигуры: маршрут обходит их, а не идёт сквозь.
-      bodies: pieces.value
-        .filter((other) => other.id !== piece.id && other.isPlaced && other.boardId !== null)
-        .map((other) => ({
-          boardId: other.boardId as number,
-          surfaceLevel: other.surfaceLevel,
-          x: other.x,
-          y: other.y,
-          radius: other.radius,
-        })),
+      bodyHeight: piece.height ?? geometry.value?.resolution ?? 64,
+      bodies: movementRouteBodies(piece),
     });
     refreshMovementPlan(piece, capabilities);
     // Навмеш не нашёл пути: маркер остаётся, но полоса должна сказать причину,
@@ -1265,6 +1232,38 @@ export function useGameScenePlay(
   /** Возможности выбранной фигуры: общий вход для маршрута и плана. */
   function selectedCapabilities(piece: GamePiece): SceneMovementCapability[] {
     return capabilitiesOf(piece);
+  }
+
+  /**
+   * Габарит маршрута: самый узкий разрешённый карточкой.
+   *
+   * Осторожное движение может пройти проём на размер уже, поэтому навмеш
+   * строится под него; конкретный шаг затем проверяет свой габарит.
+   */
+  function routeClearanceRadius(piece: GamePiece, capabilities: readonly SceneMovementCapability[]): number {
+    const resolution = geometry.value?.resolution ?? 64;
+    let shift = 0;
+    for (const capability of capabilities) {
+      if (capability.turnDegrees !== null || capability.disabled) continue;
+      if (capability.kind === 'process-step' && capability.processStart === false) continue;
+      if (units.fromIpari(capability.maxDistance, resolution) < 1) continue;
+      shift = Math.min(shift, capability.clearanceShift ?? 0);
+    }
+
+    return characterBodyService.shiftRadius(piece.clearanceRadius, shift);
+  }
+
+  /** Чужие фигуры для обхода маршрутом: их базы на поле и уровне. */
+  function movementRouteBodies(piece: GamePiece) {
+    return Object.values(toRaw(store.pieces))
+      .filter((other) => other.id !== piece.id && other.isPlaced && other.boardId !== null)
+      .map((other) => ({
+        boardId: other.boardId as number,
+        surfaceLevel: other.surfaceLevel,
+        x: other.x,
+        y: other.y,
+        radius: other.radius,
+      }));
   }
 
   /** Предел шага для навигации: самая смелая карточка участника. */
@@ -1418,6 +1417,39 @@ export function useGameScenePlay(
     const measure = scenePerfTraceService.isEnabled();
     let standableCalls = 0;
     let standableMs = 0;
+    // Снимок геометрии и фигур на один план: поиск зовёт проверки тысячи раз,
+    // а реактивные прокси и повторный разбор элементов на каждый вызов дороги.
+    const rawGeometry = toRaw(geometry.value);
+    const elements = rawGeometry?.elements ?? [];
+    const boards = new Map((rawGeometry?.boards ?? []).map((item) => [item.id, item]));
+    const scenePieces = Object.values(toRaw(store.pieces));
+    const resolution = rawGeometry?.resolution ?? 64;
+    const bodyHeight = piece.height ?? resolution;
+    const otherBodies = scenePieces
+      .filter((other) => other.id !== piece.id && other.isPlaced && other.boardId !== null)
+      .map((other) => ({
+        boardId: other.boardId as number,
+        surfaceLevel: other.surfaceLevel,
+        x: other.x,
+        y: other.y,
+        radius: other.radius,
+      }));
+    const isStandable = (boardId: number, point: ScenePoint, surfaceLevel: number, clearanceRadius?: number): boolean =>
+      placementValidator.isValid({
+        board: boards.get(boardId),
+        elements,
+        pieces: scenePieces,
+        point,
+        radius: piece.radius,
+        clearanceRadius: clearanceRadius ?? piece.clearanceRadius,
+        bodyHeight,
+        surfaceLevel,
+        draggedPieceId: piece.id,
+        allowBlockedPlacement: false,
+        canEdit: true,
+        phase: state.value?.status ?? 'draft',
+        resolution,
+      });
     movementPlan.value = gameSceneMovementPlannerService.plan({
       route,
       pose: {
@@ -1427,36 +1459,52 @@ export function useGameScenePlay(
         surfaceLevel: piece.surfaceLevel,
         facing: piece.facing,
       },
-      piece: { id: piece.id, radius: piece.radius, combatKey: bridge.actorKey },
+      piece: {
+        id: piece.id,
+        radius: piece.radius,
+        clearanceRadius: piece.clearanceRadius,
+        combatKey: bridge.actorKey,
+      },
       movementStep: bridge.movementStep,
       heightUnits: heightUnitsOf(piece),
-      resolution: geometry.value?.resolution ?? 64,
+      resolution,
       characteristics: bridge.characteristics,
       currentSpeed: bridge.currentSpeed,
       actionPoints: bridge.actionPoints,
       capabilities,
       desiredFacing: desiredFacing.value,
-      standable: (boardId, point, surfaceLevel) => {
+      standable: (boardId, point, surfaceLevel, clearanceRadius) => {
         if (!measure) {
-          return movementPointValid(piece, boardId, point, surfaceLevel);
+          return isStandable(boardId, point, surfaceLevel, clearanceRadius);
         }
 
         const from = performance.now();
-        const valid = movementPointValid(piece, boardId, point, surfaceLevel);
+        const valid = isStandable(boardId, point, surfaceLevel, clearanceRadius);
         standableCalls += 1;
         standableMs += performance.now() - from;
 
         return valid;
       },
       clear: (boardId, from, to, surfaceLevel) =>
-        pathClearance.clears({
+        pathClearance.clearsBodies({
           from,
           to,
           boardId,
           surfaceLevel,
           radius: piece.radius,
-          pieceId: piece.id,
-          pieces: pieces.value,
+          bodies: otherBodies,
+        }),
+      passes: (boardId, from, fromLevel, to, toLevel, radius) =>
+        placementValidator.passesSegment({
+          board: boards.get(boardId),
+          elements,
+          from,
+          to,
+          fromLevel,
+          toLevel,
+          clearanceRadius: radius,
+          bodyHeight,
+          resolution,
         }),
     });
     scenePerfTraceService.record(
@@ -1529,9 +1577,12 @@ export function useGameScenePlay(
         point: [saved.target.x, saved.target.y],
         surfaceLevel: saved.target.surfaceLevel,
       },
-      agentRadius: piece.radius,
+      agentRadius: routeClearanceRadius(piece, capabilities),
+      baseRadius: piece.radius,
       maxStep: routeMaxStep(piece, capabilities),
       levelCost: routeLevelCost(capabilities),
+      bodyHeight: piece.height ?? geometry.value?.resolution ?? 64,
+      bodies: movementRouteBodies(piece),
     });
     // План пересобираем, а не берём из сессии: он мог быть построен старой
     // версией планировщика или по прежней геометрии сцены, и тогда шаги в баре

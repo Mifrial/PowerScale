@@ -10,7 +10,7 @@ export interface SceneMovementPlanRequest {
   route: SceneNavRoute;
   pose: SceneMovementPose;
   /** Идентификатор фигуры на сцене. */
-  piece: { id: number; radius: number; combatKey: string };
+  piece: { id: number; radius: number; clearanceRadius?: number; combatKey: string };
   /** Шаг персонажа в ипари. */
   movementStep: DimensionalNumberValue;
   /** Рост персонажа в единицах сцены; без него — разрешение (1 ипари). */
@@ -32,7 +32,7 @@ export interface SceneMovementPlanRequest {
    * Без проверки план может закончить шаг на кромке мебели со стороны пола:
    * сервер такую точку отвергает, потому что круг тела ещё пересекает предмет.
    */
-  standable?: (boardId: number, point: ScenePoint, surfaceLevel: number) => boolean;
+  standable?: (boardId: number, point: ScenePoint, surfaceLevel: number, clearanceRadius?: number) => boolean;
   /**
    * Свободен ли отрезок от точки до точки от чужих фигур.
    *
@@ -40,4 +40,18 @@ export interface SceneMovementPlanRequest {
    * Сквозь фигуру ходить нельзя: такой маршрут не раскладывается на шаги.
    */
   clear?: (boardId: number, from: ScenePoint, to: ScenePoint, surfaceLevel: number) => boolean;
+  /**
+   * Свободен ли прямой подотрезок для указанного габарита движения.
+   *
+   * Маршрут строится под самый узкий габарит доступных карточек, поэтому
+   * обычная карточка обязана проверить свой, более широкий габарит.
+   */
+  passes?: (
+    boardId: number,
+    from: ScenePoint,
+    fromLevel: number,
+    to: ScenePoint,
+    toLevel: number,
+    radius: number,
+  ) => boolean;
 }

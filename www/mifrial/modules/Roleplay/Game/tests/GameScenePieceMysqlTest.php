@@ -165,6 +165,7 @@ final class GameScenePieceMysqlTest extends TestCase
             // У персонажа есть лист с ростом; у NPC без снимка — единый дефолт 1.2.
             self::assertSame($piece->getPieceKind() === 'character' ? 72 : 77, $piece->getHeight());
             self::assertSame(32, $piece->getRadius());
+            self::assertSame(16, $piece->getClearanceRadius());
             self::assertSame('ellipse', $piece->getBase()['shape'] ?? null);
             self::assertSame(64, $piece->getBase()['width'] ?? null);
             self::assertSame(64, $piece->getBase()['depth'] ?? null);

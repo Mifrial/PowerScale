@@ -1611,8 +1611,143 @@ final class GameBattleSceneMysqlTest extends TestCase
         ]);
         self::assertTrue($result['success'], json_encode($result));
         self::assertSame('interrupted', $result['data']['movement']['status']);
-        self::assertSame(132, $result['data']['movement']['piece']['x']);
+        self::assertSame(164, $result['data']['movement']['piece']['x']);
         self::assertSame(1, $result['data']['spent']);
+    }
+
+    /**
+     * Габарит движения уже базы: проход 40 единиц проходим, хотя база 64.
+     *
+     * @return void
+     */
+    public function testAssistedMovementFitsPassageNarrowerThanBase(): void
+    {
+        $setup = $this->movementSceneSetup();
+        $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+            'board_id' => $setup['boardId'],
+            'kind' => 'obstacle',
+            'shape' => ['type' => 'rect', 'x' => 120, 'y' => 60, 'w' => 24, 'h' => 20],
+            'props' => ['kind' => 'table', 'height' => 32, 'blocksMovement' => true],
+            'sort_order' => 0,
+            'target_board_id' => null,
+        ]);
+        $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+            'board_id' => $setup['boardId'],
+            'kind' => 'obstacle',
+            'shape' => ['type' => 'rect', 'x' => 120, 'y' => 120, 'w' => 24, 'h' => 20],
+            'props' => ['kind' => 'table', 'height' => 32, 'blocksMovement' => true],
+            'sort_order' => 0,
+            'target_board_id' => null,
+        ]);
+        $result = $this->dispatch('game.runAction', [
+            'gameId' => $setup['gameId'],
+            'battleId' => $setup['battleId'],
+            'idempotencyKey' => 'narrow-passage-body',
+            'expectedVersion' => $this->battle($setup['battleId'])->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'step',
+                'actor' => ['type' => 'character', 'id' => $setup['characterId']],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($setup['characterId'])->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'movement' => [
+                        'pieceId' => $setup['piece']->getId(),
+                        'expectedPieceVersion' => $setup['piece']->getVersion(),
+                        'to' => [
+                            'boardId' => $setup['boardId'],
+                            'x' => 164,
+                            'y' => 100,
+                            'surfaceLevel' => 0,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('completed', $result['data']['movement']['status']);
+        self::assertSame(164, $result['data']['movement']['piece']['x']);
+    }
+
+    /**
+     * Ещё более узкий проход открывает только сдвиг габарита операции.
+     *
+     * @return void
+     */
+    public function testAssistedMovementCautiousFitsNarrowerPassage(): void
+    {
+        $setup = $this->movementSceneSetup();
+        foreach ([80, 110] as $y) {
+            $this->gateway()->open(GameSceneElementTable::class)->records()->add([
+                'board_id' => $setup['boardId'],
+                'kind' => 'obstacle',
+                'shape' => ['type' => 'rect', 'x' => 120, 'y' => $y, 'w' => 24, 'h' => 10],
+                'props' => ['kind' => 'table', 'height' => 32, 'blocksMovement' => true],
+                'sort_order' => 0,
+                'target_board_id' => null,
+            ]);
+        }
+        $rejected = $this->dispatch('game.runAction', [
+            'gameId' => $setup['gameId'],
+            'battleId' => $setup['battleId'],
+            'idempotencyKey' => 'cautious-passage-normal',
+            'expectedVersion' => $this->battle($setup['battleId'])->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'step',
+                'actor' => ['type' => 'character', 'id' => $setup['characterId']],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($setup['characterId'])->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'movement' => [
+                        'pieceId' => $setup['piece']->getId(),
+                        'expectedPieceVersion' => $setup['piece']->getVersion(),
+                        'to' => [
+                            'boardId' => $setup['boardId'],
+                            'x' => 164,
+                            'y' => 100,
+                            'surfaceLevel' => 0,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        self::assertFalse($rejected['success'], json_encode($rejected));
+        self::assertSame('GAME_INVALID', $rejected['error']['code']);
+
+        $result = $this->dispatch('game.runAction', [
+            'gameId' => $setup['gameId'],
+            'battleId' => $setup['battleId'],
+            'idempotencyKey' => 'cautious-passage-careful',
+            'expectedVersion' => $this->battle($setup['battleId'])->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'careful',
+                'actor' => ['type' => 'character', 'id' => $setup['characterId']],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($setup['characterId'])->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'movement' => [
+                        'pieceId' => $setup['piece']->getId(),
+                        'expectedPieceVersion' => $setup['piece']->getVersion(),
+                        'to' => [
+                            'boardId' => $setup['boardId'],
+                            'x' => 132,
+                            'y' => 100,
+                            'surfaceLevel' => 0,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('completed', $result['data']['movement']['status']);
+        self::assertSame(132, $result['data']['movement']['piece']['x']);
     }
 
     /**
@@ -2302,11 +2437,11 @@ final class GameBattleSceneMysqlTest extends TestCase
         $result = $step['result'];
 
         self::assertTrue($result['success'], json_encode($result));
-        self::assertSame('blocked', $result['data']['movementBatch']['status']);
-        self::assertSame(1, $result['data']['movementBatch']['applied']);
+        self::assertSame('interrupted', $result['data']['movementBatch']['status']);
+        self::assertSame(2, $result['data']['movementBatch']['applied']);
         self::assertSame(2, $result['data']['movementBatch']['total']);
-        self::assertSame('GAME_INVALID', $result['data']['movementBatch']['error']['code']);
-        self::assertSame(164, $result['data']['movement']['piece']['x']);
+        self::assertNull($result['data']['movementBatch']['error']);
+        self::assertSame(196, $result['data']['movement']['piece']['x']);
         self::assertSame($step['sheetBefore'] + 1, $result['data']['sheetVersion']);
         self::assertSame($step['chatBefore'] + 1, $this->chatMessageCount($step['gameId']));
         self::assertTrue($result['data']['movementBatch']['closed']);
@@ -3198,6 +3333,7 @@ final class GameBattleSceneMysqlTest extends TestCase
                         'expression' => ['type' => 'height'],
                         'size_delta' => -1,
                     ],
+                    'clearanceShift' => -1,
                 ]],
             ], [], [], 'needs_work')),
             RuleCommitEntry::put('run', new RuleVersionBody('ability', 'Run', '', [

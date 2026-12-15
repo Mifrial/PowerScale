@@ -8,6 +8,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterFormulaContexts;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterBody;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterHeight;
 use Mifrial\Roleplay\Game\Dto\GameBattleRecord;
 use Mifrial\Roleplay\Game\Dto\GameMovementResolution;
@@ -307,6 +308,10 @@ final class GameSceneMovementAction
         [$step, $context, $height] = $this->formula($game, $actor);
         $stepHeight = $this->bounds->stepHeight($operation, $context)
             ?? $height->withSize($height->getSize() - 2);
+        $clearanceRadius = CharacterBody::shiftRadius(
+            $piece->getClearanceRadius(),
+            $operation->getClearanceShift(),
+        );
 
         $rawPath = $input['movement']['path'] ?? [];
         if (!is_array($rawPath) || !array_is_list($rawPath) || count($rawPath) > 256) {
@@ -496,6 +501,7 @@ final class GameSceneMovementAction
                     $segment['toLevel'],
                     $stepHeight,
                     (bool) $segment['last'],
+                    $clearanceRadius,
                 );
             }
 
@@ -509,6 +515,7 @@ final class GameSceneMovementAction
                 $segment['toX'],
                 $segment['toY'],
                 $isBoardChange ? null : $segment['toLevel'],
+                $clearanceRadius,
             );
             $reachableLength = hypot($reach['x'] - $curX, $reach['y'] - $curY);
             if ($reach['blocked']) {
@@ -527,7 +534,15 @@ final class GameSceneMovementAction
                 $curY = $targetY;
                 $curBoard = (int) $to['boardId'];
                 $curLevel = $targetLevel;
-                $this->placement->assertLevelTarget($scene, $piece, $curBoard, $curX, $curY, $curLevel);
+                $this->placement->assertLevelTarget(
+                    $scene,
+                    $piece,
+                    $curBoard,
+                    $curX,
+                    $curY,
+                    $curLevel,
+                    $clearanceRadius,
+                );
             } else {
                 $curX = $segment['toX'];
                 $curY = $segment['toY'];
@@ -605,6 +620,7 @@ final class GameSceneMovementAction
         int $toLevel,
         DimensionalNumber $stepHeight,
         bool $assertTarget,
+        ?int $clearanceRadius = null,
     ): void {
         if ($toLevel === $fromLevel) {
             return;
@@ -640,7 +656,15 @@ final class GameSceneMovementAction
         }
 
         if ($assertTarget) {
-            $this->placement->assertLevelTarget($scene, $piece, $boardId, $toX, $toY, $toLevel);
+            $this->placement->assertLevelTarget(
+                $scene,
+                $piece,
+                $boardId,
+                $toX,
+                $toY,
+                $toLevel,
+                $clearanceRadius,
+            );
         }
     }
 

@@ -16,6 +16,7 @@ const piece: GamePiece = {
   surfaceLevel: 0,
   facing: 90,
   radius: 18,
+  clearanceRadius: 9,
   height: null,
   tint: null,
   isPlaced: true,

@@ -5,6 +5,8 @@ import type { SceneEnclosure } from '@/modules/Roleplay/Scene/Dto/SceneEnclosure
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
 import { GameSceneRouteService } from '@/modules/Roleplay/Game/Service/GameSceneRouteService';
+import { GameScenePlacementValidator } from '@/modules/Roleplay/Game/Service/GameScenePlacementValidator';
+import { GameSceneMovementPlannerService } from '@/modules/Roleplay/Game/Service/GameSceneMovementPlannerService';
 
 const service = new GameSceneRouteService();
 
@@ -113,6 +115,16 @@ function minDistance(points: readonly ScenePoint[], x: number, y: number): numbe
     const length = dx * dx + dy * dy;
     const t = length <= 0 ? 0 : Math.max(0, Math.min(1, ((x - from[0]) * dx + (y - from[1]) * dy) / length));
     best = Math.min(best, Math.hypot(x - (from[0] + dx * t), y - (from[1] + dy * t)));
+  }
+
+  return best;
+}
+
+/** Минимальное расстояние от точек маршрута до ломаной стены. */
+function minDistanceToPolyline(points: readonly ScenePoint[], wallPoints: readonly ScenePoint[]): number {
+  let best = Number.POSITIVE_INFINITY;
+  for (const point of points) {
+    best = Math.min(best, minDistance(wallPoints, point[0], point[1]));
   }
 
   return best;
@@ -274,6 +286,35 @@ describe('GameSceneRouteService', () => {
     expect(route!.segments[route!.segments.length - 1]?.level).toBe(1);
   });
 
+  it('ведёт тело в проход уже базы, сохраняя базу для чужих фигур', () => {
+    const top = {
+      id: 50,
+      boardId: 1,
+      kind: 'obstacle',
+      shape: { type: 'rect', x: 200, y: 20, w: 100, h: 60 },
+      props: { kind: 'table', height: 32, blocksMovement: true },
+      sortOrder: 50,
+      targetBoardId: null,
+      asset: null,
+    } as unknown as SceneElement;
+    const bottom = {
+      ...top,
+      id: 51,
+      shape: { type: 'rect', x: 200, y: 120, w: 100, h: 60 },
+    } as unknown as SceneElement;
+    const model = modelOf([grass(1, 1, 1000, 800), top, bottom], [board(1, 1000, 800)]);
+    const bodyRoute = service.route({
+      model,
+      from: { boardId: 1, point: [64, 100], surfaceLevel: 0 },
+      to: { boardId: 1, point: [400, 100], surfaceLevel: 0 },
+      agentRadius: 16,
+      baseRadius: 32,
+    });
+
+    expect(bodyRoute).not.toBeNull();
+    expect(bodyRoute!.distance).toBeLessThan(400);
+  });
+
   it('обходит стол, когда подъём дороже обхода', () => {
     const table: SceneElement = {
       id: 50,
@@ -418,5 +459,351 @@ describe('GameSceneRouteService', () => {
     expect(route).not.toBeNull();
     expect(route!.points[0]).toEqual(start);
     expect(minDistance(route!.points, 500, 400)).toBeGreaterThanOrEqual(64);
+  });
+
+  it('обходит скруглённый торец стены габаритом движения', () => {
+    const wall: SceneElement = {
+      id: 60,
+      boardId: 1,
+      kind: 'obstacle',
+      shape: {
+        type: 'wall',
+        width: 20,
+        points: [
+          [500, 100],
+          [500, 300],
+        ],
+      },
+      props: { blocksMovement: true },
+      sortOrder: 60,
+      targetBoardId: null,
+      asset: null,
+    };
+    const model = modelOf([grass(1, 1, 1000, 800), wall], [board(1, 1000, 800)]);
+    const route = service.route({
+      model,
+      from: { boardId: 1, point: [400, 300], surfaceLevel: 0 },
+      to: { boardId: 1, point: [600, 300], surfaceLevel: 0 },
+      agentRadius: 16,
+    });
+
+    expect(route).not.toBeNull();
+    expect(
+      minDistanceToPolyline(route!.points, [
+        [500, 100],
+        [500, 300],
+      ]),
+    ).toBeGreaterThanOrEqual(10 + 16 - 1);
+    const validator = new GameScenePlacementValidator();
+    for (let index = 1; index < route!.points.length; index += 1) {
+      expect(
+        validator.passesSegment({
+          board: board(1, 1000, 800),
+          elements: model.elements,
+          from: route!.points[index - 1],
+          to: route!.points[index],
+          fromLevel: 0,
+          toLevel: 0,
+          clearanceRadius: 16,
+          bodyHeight: 64,
+          resolution: 64,
+        }),
+      ).toBe(true);
+    }
+  });
+
+  it('обходит полигон с запасом габарита, а не по его контуру', () => {
+    const polygon: SceneElement = {
+      id: 61,
+      boardId: 1,
+      kind: 'obstacle',
+      shape: {
+        type: 'polygon',
+        points: [
+          [400, 300],
+          [500, 300],
+          [500, 500],
+          [400, 500],
+        ],
+      },
+      props: { blocksMovement: true },
+      sortOrder: 61,
+      targetBoardId: null,
+      asset: null,
+    };
+    const model = modelOf([grass(1, 1, 1000, 800), polygon], [board(1, 1000, 800)]);
+    const route = service.route({
+      model,
+      from: { boardId: 1, point: [250, 400], surfaceLevel: 0 },
+      to: { boardId: 1, point: [650, 400], surfaceLevel: 0 },
+      agentRadius: 16,
+    });
+
+    expect(route).not.toBeNull();
+    expect(
+      minDistanceToPolyline(route!.points, [
+        [400, 300],
+        [500, 300],
+        [500, 500],
+        [400, 500],
+        [400, 300],
+      ]),
+    ).toBeGreaterThanOrEqual(16 - 1);
+  });
+
+  it('строит маршрут на стол и проводит все его сегменты проверку движения', () => {
+    const table: SceneElement = {
+      id: 70,
+      boardId: 1,
+      kind: 'obstacle',
+      shape: { type: 'rect', x: 400, y: 300, w: 200, h: 200 },
+      props: { kind: 'table', height: 32, material: 'wood', rotation: 0 },
+      sortOrder: 70,
+      targetBoardId: null,
+      asset: null,
+    };
+    const model = modelOf([grass(1, 1, 1200, 800), table], [board(1, 1200, 800)]);
+    const route = service.route({
+      model,
+      from: { boardId: 1, point: [250, 400], surfaceLevel: 0 },
+      to: { boardId: 1, point: [500, 400], surfaceLevel: 1 },
+      agentRadius: 16,
+      baseRadius: 32,
+      maxStep: 40,
+      levelCost: (delta: number) => (Math.abs(delta) >= 32 ? 128 : 0),
+    });
+
+    expect(route).not.toBeNull();
+    expect(route!.segments[route!.segments.length - 1]?.level).toBe(1);
+    const validator = new GameScenePlacementValidator();
+    expect(
+      validator.passesSegment({
+        board: board(1, 1200, 800),
+        elements: model.elements,
+        from: [360, 400],
+        to: [420, 400],
+        fromLevel: 0,
+        toLevel: 1,
+        clearanceRadius: 16,
+        bodyHeight: 64,
+        resolution: 64,
+      }),
+    ).toBe(true);
+  });
+
+  it('строит маршрут через открытую дверь в соседнюю комнату', () => {
+    const wallA: SceneElement = {
+      id: 71,
+      boardId: 1,
+      kind: 'obstacle',
+      shape: {
+        type: 'wall',
+        width: 20,
+        points: [
+          [500, 0],
+          [500, 400],
+        ],
+      },
+      props: { blocksMovement: true },
+      sortOrder: 71,
+      targetBoardId: null,
+      asset: null,
+    };
+    const wallB: SceneElement = {
+      ...wallA,
+      id: 72,
+      sortOrder: 72,
+      shape: {
+        type: 'wall',
+        width: 20,
+        points: [
+          [500, 500],
+          [500, 800],
+        ],
+      },
+    };
+    const door: SceneElement = {
+      id: 73,
+      boardId: 1,
+      kind: 'opening',
+      shape: {
+        type: 'wall',
+        width: 20,
+        points: [
+          [500, 400],
+          [500, 500],
+        ],
+      },
+      props: { kind: 'door', state: 'open' },
+      sortOrder: 73,
+      targetBoardId: null,
+      asset: null,
+    };
+    const model = modelOf([grass(1, 1, 1000, 800), wallA, wallB, door], [board(1, 1000, 800)]);
+    const route = service.route({
+      model,
+      from: { boardId: 1, point: [300, 450], surfaceLevel: 0 },
+      to: { boardId: 1, point: [700, 450], surfaceLevel: 0 },
+      agentRadius: 16,
+      baseRadius: 32,
+    });
+
+    expect(route).not.toBeNull();
+    expect(route!.points.some((point) => point[0] > 550)).toBe(true);
+  });
+
+  it('строит маршрут через сплошную стену с проёмом-дверью поверх неё', () => {
+    const wall: SceneElement = {
+      id: 74,
+      boardId: 1,
+      kind: 'obstacle',
+      shape: {
+        type: 'wall',
+        width: 20,
+        points: [
+          [500, 0],
+          [500, 800],
+        ],
+      },
+      props: { blocksMovement: true },
+      sortOrder: 74,
+      targetBoardId: null,
+      asset: null,
+    };
+    const door: SceneElement = {
+      id: 75,
+      boardId: 1,
+      kind: 'opening',
+      shape: {
+        type: 'wall',
+        width: 20,
+        points: [
+          [500, 400],
+          [500, 500],
+        ],
+      },
+      props: { kind: 'door', state: 'open' },
+      sortOrder: 75,
+      targetBoardId: null,
+      asset: null,
+    };
+    const model = modelOf([grass(1, 1, 1000, 800), wall, door], [board(1, 1000, 800)]);
+    const route = service.route({
+      model,
+      from: { boardId: 1, point: [300, 450], surfaceLevel: 0 },
+      to: { boardId: 1, point: [700, 450], surfaceLevel: 0 },
+      agentRadius: 16,
+      baseRadius: 32,
+    });
+
+    expect(route).not.toBeNull();
+    expect(route!.points.some((point) => point[0] > 550)).toBe(true);
+  });
+
+  it('раскладывает маршрут на стол в шаги с подъёмом на верхушку', () => {
+    const table: SceneElement = {
+      id: 76,
+      boardId: 1,
+      kind: 'obstacle',
+      shape: { type: 'rect', x: 400, y: 300, w: 200, h: 200 },
+      props: { kind: 'table', height: 32, material: 'wood', rotation: 0 },
+      sortOrder: 76,
+      targetBoardId: null,
+      asset: null,
+    };
+    const model = modelOf([grass(1, 1, 1200, 800), table], [board(1, 1200, 800)]);
+    const route = service.route({
+      model,
+      from: { boardId: 1, point: [250, 400], surfaceLevel: 0 },
+      to: { boardId: 1, point: [500, 400], surfaceLevel: 1 },
+      agentRadius: 16,
+      baseRadius: 32,
+      maxStep: 40,
+      levelCost: (delta: number) => (Math.abs(delta) >= 32 ? 128 : 0),
+    });
+    expect(route).not.toBeNull();
+    const validator = new GameScenePlacementValidator();
+    const planner = new GameSceneMovementPlannerService();
+    const boardOne = board(1, 1200, 800);
+    const result = planner.plan({
+      route: route!,
+      pose: { boardId: 1, x: 250, y: 400, surfaceLevel: 0, facing: 0 },
+      piece: { id: 7, radius: 32, clearanceRadius: 16, combatKey: 'character:1' },
+      movementStep: { base: 1, size: -1 },
+      heightUnits: 64,
+      resolution: 64,
+      characteristics: new Map(),
+      currentSpeed: {
+        horizontal: { stepsPerActionPoint: 0, direction: null },
+        vertical: { stepsPerActionPoint: 0, direction: null },
+      },
+      actionPoints: { current: 0, limit: 8, refill: true },
+      capabilities: [
+        {
+          key: 'walk',
+          ruleCode: 'walk',
+          name: 'Ходьба',
+          kind: 'action',
+          odCost: 1,
+          directions: ['front'],
+          minDistance: { base: 0, size: 0 },
+          maxDistance: { base: 1, size: 0 },
+          maxStep: { base: 1, size: -2 },
+          freeTurnDegrees: 90,
+          clearanceShift: 0,
+          turnDegrees: null,
+          requiresPreviousSpeed: false,
+          disabled: false,
+        },
+        {
+          key: 'careful',
+          ruleCode: 'careful',
+          name: 'Осторожно',
+          kind: 'action',
+          odCost: 2,
+          directions: ['front', 'flank', 'rear'],
+          minDistance: { base: 0, size: 0 },
+          maxDistance: { base: 1, size: 0 },
+          maxStep: { base: 1, size: -1 },
+          freeTurnDegrees: 90,
+          clearanceShift: -1,
+          turnDegrees: null,
+          requiresPreviousSpeed: false,
+          disabled: false,
+        },
+      ],
+      standable: (_boardId, point, surfaceLevel, clearanceRadius) =>
+        validator.isValid({
+          board: boardOne,
+          elements: model.elements,
+          pieces: [],
+          point,
+          radius: 32,
+          clearanceRadius: clearanceRadius ?? 16,
+          bodyHeight: 64,
+          surfaceLevel,
+          draggedPieceId: 7,
+          allowBlockedPlacement: false,
+          canEdit: true,
+          phase: 'active',
+          resolution: 64,
+        }),
+      clear: () => true,
+      passes: (boardId, from, fromLevel, to, toLevel, radius) =>
+        validator.passesSegment({
+          board: boardId === 1 ? boardOne : undefined,
+          elements: model.elements,
+          from,
+          to,
+          fromLevel,
+          toLevel,
+          clearanceRadius: radius,
+          bodyHeight: 64,
+          resolution: 64,
+        }),
+    });
+
+    expect(result.plan).not.toBeNull();
+    expect(result.plan!.steps.some((step) => step.to.surfaceLevel === 1)).toBe(true);
   });
 });

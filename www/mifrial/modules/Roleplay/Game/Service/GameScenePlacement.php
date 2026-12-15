@@ -250,6 +250,7 @@ final class GameScenePlacement
      * @param int $toX Цель.
      * @param int $toY Цель.
      * @param int|null $targetSurfaceLevel Уровень в конце или null — тот же.
+     * @param int|null $clearanceRadius Габарит движения; null — производный от базы.
      *
      * @return array{x: int, y: int, blocked: bool} Точка и признак остановки.
      *
@@ -265,8 +266,21 @@ final class GameScenePlacement
         int $toX,
         int $toY,
         ?int $targetSurfaceLevel = null,
+        ?int $clearanceRadius = null,
     ): array {
-        $start = $this->conflict($scene, $piece, $boardId, $fromX, $fromY, $surfaceLevel, true, true);
+        $bodyRadius = max(0, $clearanceRadius ?? $piece->getClearanceRadius());
+        $start = $this->conflict(
+            $scene,
+            $piece,
+            $boardId,
+            $fromX,
+            $fromY,
+            $surfaceLevel,
+            true,
+            true,
+            null,
+            $bodyRadius,
+        );
         if ($start !== null) {
             throw new GameInvalidException($this->conflictMessage($start));
         }
@@ -284,7 +298,7 @@ final class GameScenePlacement
         }
 
         $distance = hypot($toX - $fromX, $toY - $fromY);
-        $step = max(1, max(0, $piece->getRadius()));
+        $step = max(1, $bodyRadius);
         $count = max(1, (int) ceil($distance / $step));
         $lastX = $fromX;
         $lastY = $fromY;
@@ -318,6 +332,7 @@ final class GameScenePlacement
                 true,
                 true,
                 $ignoreObstacleId,
+                $bodyRadius,
             );
             if ($conflict !== null) {
                 return ['x' => $lastX, 'y' => $lastY, 'blocked' => true];
@@ -400,6 +415,7 @@ final class GameScenePlacement
      * @param int $x Координата.
      * @param int $y Координата.
      * @param int $surfaceLevel Уровень поверхности.
+     * @param int|null $clearanceRadius Габарит движения; null — производный от базы.
      *
      * @return void
      *
@@ -412,8 +428,20 @@ final class GameScenePlacement
         int $x,
         int $y,
         int $surfaceLevel,
+        ?int $clearanceRadius = null,
     ): void {
-        $conflict = $this->conflict($scene, $piece, $boardId, $x, $y, $surfaceLevel, true, true);
+        $conflict = $this->conflict(
+            $scene,
+            $piece,
+            $boardId,
+            $x,
+            $y,
+            $surfaceLevel,
+            true,
+            true,
+            null,
+            $clearanceRadius,
+        );
         if ($conflict !== null) {
             throw new GameInvalidException($this->conflictMessage($conflict));
         }
@@ -1063,6 +1091,7 @@ final class GameScenePlacement
      * @param bool $isMaster Двигает ли ведущий.
      * @param bool $forMovement Проверка для движения.
      * @param int|null $ignoreObstacleId Препятствие, которое не считается (верх, на который встают).
+     * @param int|null $clearanceRadius Габарит движения; null — производный от базы.
      *
      * @return string|null Код конфликта или null.
      */
@@ -1076,13 +1105,17 @@ final class GameScenePlacement
         bool $isMaster,
         bool $forMovement = false,
         ?int $ignoreObstacleId = null,
+        ?int $clearanceRadius = null,
     ): ?string {
         $board = $this->findBoard($scene, $boardId);
         if ($board === null) {
             return 'out_of_board';
         }
 
-        $radius = max(0, $piece->getRadius());
+        $baseRadius = max(0, $piece->getRadius());
+        $radius = $forMovement
+            ? max(0, $clearanceRadius ?? $piece->getClearanceRadius())
+            : $baseRadius;
         if ($this->outsideBoard($board, $x, $y, $radius)) {
             return 'out_of_board';
         }
@@ -1110,7 +1143,7 @@ final class GameScenePlacement
             return 'obstacle';
         }
 
-        $pieceOverlap = $this->overlapsPiece($scene, $piece, $boardId, $surfaceLevel, $x, $y, $radius);
+        $pieceOverlap = $this->overlapsPiece($scene, $piece, $boardId, $surfaceLevel, $x, $y, $baseRadius);
         if ($pieceOverlap) {
             return 'piece_overlap';
         }
@@ -1119,7 +1152,7 @@ final class GameScenePlacement
             !$forMovement
             && !$isMaster
             && $scene->getStatus() === 'preparing'
-            && !$this->insideDeployZone($elements, $x, $y, $radius)
+            && !$this->insideDeployZone($elements, $x, $y, $baseRadius)
         ) {
             return 'deploy_zone';
         }

@@ -84,6 +84,89 @@ final class CharacterBody
     }
 
     /**
+     * Габарит движения: каждая линейная ось базы на размер меньше.
+     *
+     * Это производная геометрия, а не отдельная зона правила: форма, оси и
+     * ориентация те же, что у базы. Логика принадлежит Character; сцена не
+     * выводит её из своих констант.
+     *
+     * @param BodyBaseSpec $base База в ипари.
+     *
+     * @return BodyBaseSpec Габарит движения.
+     */
+    public static function clearance(BodyBaseSpec $base): BodyBaseSpec
+    {
+        $length = $base->getLength();
+
+        return new BodyBaseSpec(
+            $base->getShape(),
+            self::smaller($base->getWidth()),
+            self::smaller($base->getDepth()),
+            $length === null ? null : self::smaller($length),
+            $base->getOrientation(),
+            $base->getAngle(),
+        );
+    }
+
+    /**
+     * Радиус габарита движения по радиусу базы в единицах сцены.
+     *
+     * Сдвиг на размер — деление диаметра пополам; радиус базы уже округлён
+     * вверх при переводе в единицы, поэтому половина радиуса с округлением
+     * вверх совпадает с габаритом, посчитанным до перевода.
+     *
+     * @param int $baseRadius Радиус базы в единицах сцены.
+     *
+     * @return int Радиус габарита движения.
+     */
+    public static function clearanceRadius(int $baseRadius): int
+    {
+        return self::shiftRadius($baseRadius, -1);
+    }
+
+    /**
+     * Сдвигает радиус на указанное число размеров.
+     *
+     * Отрицательный сдвиг уменьшает габарит в два раза за размер; сцена
+     * переводит результат в единицы и округляет вверх, как и базу.
+     *
+     * @param int $radius Радиус в единицах сцены.
+     * @param int $shift Сдвиг размеров.
+     *
+     * @return int Новый радиус, не меньше единицы.
+     */
+    public static function shiftRadius(int $radius, int $shift): int
+    {
+        $value = max(1, $radius);
+        $steps = abs($shift);
+        if ($steps > 30) {
+            $steps = 30;
+        }
+
+        if ($shift < 0) {
+            for ($index = 0; $index < $steps; $index += 1) {
+                $value = max(1, intdiv($value + 1, 2));
+            }
+
+            return $value;
+        }
+
+        return max(1, $value * (2 ** $steps));
+    }
+
+    /**
+     * Ось на один размер меньше.
+     *
+     * @param DimensionalNumber $value Размер.
+     *
+     * @return DimensionalNumber Уменьшенный размер.
+     */
+    private static function smaller(DimensionalNumber $value): DimensionalNumber
+    {
+        return new DimensionalNumber($value->getBase(), $value->getSize() - 1);
+    }
+
+    /**
      * База из сохранённого `sheet.body`.
      *
      * @param mixed $body Значение `sheet.body` или сама база.

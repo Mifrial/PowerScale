@@ -11,6 +11,18 @@ import { sceneGeometryService, sceneSurfaceSpecOf, sceneSurfaceTopAt } from '@/m
  * живёт в `Scene`; сервер считает так же.
  */
 export class GameSceneSurfaceService {
+  /** Spec элементов на неизменённый набор поля: поиск плана зовёт его тысячи раз. */
+  private readonly specs = new WeakMap<
+    readonly SceneElement[],
+    Map<
+      number,
+      { byElement: Map<SceneElement, SceneSurfaceSpec>; entries: { element: SceneElement; spec: SceneSurfaceSpec }[] }
+    >
+  >();
+
+  /** Готовые списки элементов уровня: terrain и ходимые поверхности без повторного разбора. */
+  private readonly terrainCache = new WeakMap<readonly SceneElement[], SceneElement[]>();
+
   /** Проходимая крыша поля: её видимость решает, доступен ли верхний уровень. */
   roofs(elements: readonly SceneElement[], boardId: number): SceneElement[] {
     return elements.filter(
@@ -24,7 +36,35 @@ export class GameSceneSurfaceService {
 
   /** Spec ходимой верхушки элемента; `walkable: false` — поверхности нет. */
   specOf(elements: readonly SceneElement[], element: SceneElement, resolution = 64): SceneSurfaceSpec {
-    return sceneSurfaceSpecOf(element, elements, resolution);
+    return (
+      this.specsOf(elements, resolution).byElement.get(element) ?? sceneSurfaceSpecOf(element, elements, resolution)
+    );
+  }
+
+  /** Spec всех элементов набора за один раз, с кэшем по ссылке массива. */
+  private specsOf(
+    elements: readonly SceneElement[],
+    resolution: number,
+  ): { byElement: Map<SceneElement, SceneSurfaceSpec>; entries: { element: SceneElement; spec: SceneSurfaceSpec }[] } {
+    let byResolution = this.specs.get(elements);
+    if (byResolution === undefined) {
+      byResolution = new Map();
+      this.specs.set(elements, byResolution);
+    }
+    const cached = byResolution.get(resolution);
+    if (cached !== undefined) return cached;
+
+    const byElement = new Map<SceneElement, SceneSurfaceSpec>();
+    const entries: { element: SceneElement; spec: SceneSurfaceSpec }[] = [];
+    for (const element of elements) {
+      const spec = sceneSurfaceSpecOf(element, elements, resolution);
+      byElement.set(element, spec);
+      entries.push({ element, spec });
+    }
+    const prepared = { byElement, entries };
+    byResolution.set(resolution, prepared);
+
+    return prepared;
   }
 
   /**
@@ -49,6 +89,21 @@ export class GameSceneSurfaceService {
     return spec === undefined ? null : Math.round(sceneSurfaceTopAt(spec, point));
   }
 
+  /** Элемент, дающий уровень поверхности в точке, или null. */
+  elementAt(
+    elements: readonly SceneElement[],
+    point: ScenePoint,
+    surfaceLevel: number,
+    resolution = 64,
+  ): SceneElement | null {
+    if (surfaceLevel <= 0) return null;
+    const ground = this.groundElevation(elements, point);
+    const index = surfaceLevel - 1;
+    const element = this.decks(elements, point, resolution, ground)[index]?.element;
+
+    return element ?? null;
+  }
+
   /** Отметки уровней: пол, затем поверхности выше пола. */
   levels(elements: readonly SceneElement[], point: ScenePoint, resolution = 64): number[] {
     const ground = this.groundElevation(elements, point);
@@ -64,8 +119,7 @@ export class GameSceneSurfaceService {
     ground: number,
   ): { element: SceneElement; spec: SceneSurfaceSpec }[] {
     const decks: { element: SceneElement; spec: SceneSurfaceSpec }[] = [];
-    for (const element of elements) {
-      const spec = this.specOf(elements, element, resolution);
+    for (const { element, spec } of this.specsOf(elements, resolution).entries) {
       if (!spec.walkable || !this.covers(element, point)) continue;
       if (spec.elevation <= ground || decks.some((deck) => deck.spec.elevation === spec.elevation)) continue;
       decks.push({ element, spec });
@@ -138,8 +192,8 @@ export class GameSceneSurfaceService {
 
   private groundElevation(elements: readonly SceneElement[], point: ScenePoint): number {
     let ground: number | null = null;
-    for (const element of elements) {
-      if (element.kind !== 'terrain' || !this.covers(element, point)) continue;
+    for (const element of this.terrainsOf(elements)) {
+      if (!this.covers(element, point)) continue;
       const elevation =
         element.props.kind === 'water'
           ? -Math.max(0, this.intProp(element.props.depth, 0))
@@ -148,6 +202,16 @@ export class GameSceneSurfaceService {
     }
 
     return ground ?? 0;
+  }
+
+  /** Terrain поля: отфильтрован один раз на неизменённый набор. */
+  private terrainsOf(elements: readonly SceneElement[]): SceneElement[] {
+    const cached = this.terrainCache.get(elements);
+    if (cached !== undefined) return cached;
+    const terrains = elements.filter((element) => element.kind === 'terrain');
+    this.terrainCache.set(elements, terrains);
+
+    return terrains;
   }
 
   private covers(element: SceneElement, point: ScenePoint): boolean {

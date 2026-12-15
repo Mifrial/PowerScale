@@ -231,6 +231,7 @@ final class GameSceneHttpMysqlTest extends TestCase
         self::assertSame('ellipse', $roster['data']['roster'][0]['base']['shape']);
         self::assertSame(64, $roster['data']['roster'][0]['base']['width']);
         self::assertSame(32, $roster['data']['roster'][0]['radius']);
+        self::assertSame(16, $roster['data']['roster'][0]['clearanceRadius']);
 
         $added = $this->dispatch('game.sceneAddPiece', [
             'sceneId' => $sceneId,

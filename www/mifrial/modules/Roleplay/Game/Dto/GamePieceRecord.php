@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Dto;
 
 use Mifrial\Core\Kernel\Value\DateTime;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterBody;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 
 /**
@@ -268,6 +269,16 @@ final class GamePieceRecord
     public function getRadius(): int
     {
         return $this->radius;
+    }
+
+    /**
+     * Габарит движения: база на один размер меньше.
+     *
+     * @return int Радиус в единицах сцены.
+     */
+    public function getClearanceRadius(): int
+    {
+        return CharacterBody::clearanceRadius($this->radius);
     }
 
     /**

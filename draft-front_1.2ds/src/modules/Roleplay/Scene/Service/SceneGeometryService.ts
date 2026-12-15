@@ -1,4 +1,5 @@
 import type { SceneBounds } from '@/modules/Roleplay/Scene/Dto/SceneBounds';
+import type { SceneHandle } from '@/modules/Roleplay/Scene/Dto/SceneHandle';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRectHandle, SceneRectHandlePoint } from '@/modules/Roleplay/Scene/Dto/SceneRectHandle';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
@@ -24,6 +25,9 @@ export class SceneGeometryService {
   private readonly curves: SceneCurveService;
 
   private readonly ribbons: SceneRibbonService;
+
+  /** Развёрнутые контуры полигонов: проверка круга идёт по многу раз за клик. */
+  private readonly contours = new WeakMap<object, ScenePoint[]>();
 
   constructor(curves: SceneCurveService = new SceneCurveService()) {
     this.curves = curves;
@@ -162,7 +166,7 @@ export class SceneGeometryService {
     }
 
     if (shape.type === 'polygon') {
-      return this.curves.flattenContour(shape.points, shape.handles ?? []);
+      return this.contourOf(shape);
     }
 
     if (shape.type === 'path') {
@@ -229,7 +233,7 @@ export class SceneGeometryService {
     }
 
     if (shape.type === 'polygon') {
-      const outline = this.curves.flattenContour(shape.points, shape.handles ?? []);
+      const outline = this.contourOf(shape);
 
       return this.pointInPolygon(point, outline) || this.distanceToPolyline(point, outline, true) < radius;
     }
@@ -284,6 +288,16 @@ export class SceneGeometryService {
       bounds: this.bounds(shape),
       contains: (point, tolerance) => this.contains(shape, point, tolerance),
     };
+  }
+
+  /** Развёрнутый контур полигона с кэшем по объекту фигуры. */
+  private contourOf(shape: Extract<SceneShape, { type: 'polygon' }>): ScenePoint[] {
+    const cached = this.contours.get(shape);
+    if (cached !== undefined) return cached;
+    const outline = this.curves.flattenContour(shape.points, shape.handles ?? []);
+    this.contours.set(shape, outline);
+
+    return outline;
   }
 
   /** Расстояние до уже тесселированной ленты. */
@@ -502,16 +516,79 @@ export class SceneGeometryService {
     }
 
     if (shape.type === 'polygon') {
-      return this.curves.flattenContour(shape.points, shape.handles ?? []);
+      const contour = this.curves.flattenContour(shape.points, shape.handles ?? []);
+      if (pad <= 0) return contour;
+
+      return this.offsetPolygon(contour, pad) ?? contour;
     }
 
     if (shape.type === 'wall') {
       const widths = shape.points.map(() => shape.width);
 
-      return this.ribbons.outline(shape.points, [], widths, 1, pad);
+      return this.ribbonOutline(shape.points, [], widths, pad);
     }
 
-    return this.ribbons.outline(shape.points, shape.handles ?? [], shape.widths, 1, pad);
+    return this.ribbonOutline(shape.points, shape.handles ?? [], shape.widths, pad);
+  }
+
+  /**
+   * Замкнутый контур ленты с запасом и скруглёнными торцами.
+   *
+   * Проверка тела считает расстояние до осевой линии с полушириной, поэтому
+   * у конца стены или ленты запас — полукруг радиуса `width / 2 + pad`, а не
+   * плоский торец. Иначе навмеш пропускает путь сквозь конец стены.
+   */
+  private ribbonOutline(points: ScenePoint[], handles: SceneHandle[], widths: number[], pad: number): ScenePoint[] {
+    const ribbon = this.ribbons.geometry(points, handles, widths, 1, pad);
+    const count = ribbon.center.length;
+    if (count < 2) return [...ribbon.left, ...[...ribbon.right].reverse()];
+
+    const result: ScenePoint[] = [];
+    for (const point of ribbon.left) result.push(point);
+
+    const endIndex = count - 1;
+    const endTangent = this.segmentDirection(ribbon.center[endIndex - 1], ribbon.center[endIndex]);
+    const endRadius = ribbon.widths[endIndex] / 2 + pad;
+    const endAngle = Math.atan2(endTangent[1], endTangent[0]) + Math.PI / 2;
+    this.appendCap(result, ribbon.center[endIndex], endRadius, endAngle, -Math.PI);
+
+    for (let index = endIndex - 1; index >= 0; index -= 1) {
+      result.push(ribbon.right[index]);
+    }
+
+    const startTangent = this.segmentDirection(ribbon.center[0], ribbon.center[1]);
+    const startRadius = ribbon.widths[0] / 2 + pad;
+    const startAngle = Math.atan2(startTangent[1], startTangent[0]) - Math.PI / 2;
+    this.appendCap(result, ribbon.center[0], startRadius, startAngle, -Math.PI);
+
+    const ring: ScenePoint[] = [];
+    for (const point of result) {
+      const last = ring[ring.length - 1];
+      if (last !== undefined && this.distance(last, point) <= 1e-6) continue;
+      ring.push(point);
+    }
+    if (ring.length > 1 && this.distance(ring[0], ring[ring.length - 1]) <= 1e-6) ring.pop();
+
+    return ring;
+  }
+
+  /** Добавляет дугу торца без совпадающих с уже добавленными крайних точек. */
+  private appendCap(outline: ScenePoint[], center: ScenePoint, radius: number, start: number, sweep: number): void {
+    if (radius <= 0) return;
+    const segments = Math.max(6, Math.min(32, Math.ceil((Math.PI * radius) / 4)));
+    for (let step = 1; step < segments; step += 1) {
+      const angle = start + (sweep * step) / segments;
+      outline.push([center[0] + Math.cos(angle) * radius, center[1] + Math.sin(angle) * radius]);
+    }
+  }
+
+  /** Единичное направление отрезка. */
+  private segmentDirection(from: ScenePoint, to: ScenePoint): ScenePoint {
+    const dx = to[0] - from[0];
+    const dy = to[1] - from[1];
+    const length = Math.hypot(dx, dy);
+
+    return length < 1e-9 ? [1, 0] : [dx / length, dy / length];
   }
 
   /** Восемь ручек прямоугольника в мировых координатах. */

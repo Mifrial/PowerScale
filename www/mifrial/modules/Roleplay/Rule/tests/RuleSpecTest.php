@@ -701,6 +701,7 @@ final class RuleSpecTest extends TestCase
                     ],
                 ],
                 'freeTurn' => ['maxDegrees' => 90, 'free' => true],
+                'clearanceShift' => -1,
             ]],
         ]);
         $spec = $record->getSpec();
@@ -709,6 +710,7 @@ final class RuleSpecTest extends TestCase
         self::assertInstanceOf(AbilityActionSpec::class, $spec);
         $operation = $spec->getOperations()[0] ?? null;
         self::assertInstanceOf(MovementOperation::class, $operation);
+        self::assertSame(-1, $operation->getClearanceShift());
         self::assertSame(['front'], $operation->getHorizontal());
         $axis = $operation->findHorizontalDistance();
         self::assertNotNull($axis);

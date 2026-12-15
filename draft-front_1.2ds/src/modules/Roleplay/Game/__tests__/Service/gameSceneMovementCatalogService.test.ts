@@ -128,6 +128,14 @@ describe('GameSceneMovementCatalogService', () => {
     expect(capability.turnDegrees).toBeNull();
   });
 
+  it('переносит сдвиг габарита движения из операции', () => {
+    const operation = movement(['front', 'flank', 'rear'], 0, 1) as Record<string, unknown>;
+    operation.clearanceShift = -1;
+    const result = catalog([actionRule('careful', [operation], { cost: 2 })]);
+
+    expect(result.capabilities[0].clearanceShift).toBe(-1);
+  });
+
   it('берёт предел шага из stepHeight и H/4 без поля', () => {
     const result = catalog(
       [

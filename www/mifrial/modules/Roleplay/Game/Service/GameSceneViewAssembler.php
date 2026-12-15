@@ -108,6 +108,7 @@ final class GameSceneViewAssembler
             'surfaceLevel' => $piece->getSurfaceLevel(),
             'facing' => $piece->getFacing(),
             'radius' => $piece->getRadius(),
+            'clearanceRadius' => $piece->getClearanceRadius(),
             'height' => $piece->getHeight(),
             'base' => $piece->getBase(),
             'tint' => $piece->getTint(),

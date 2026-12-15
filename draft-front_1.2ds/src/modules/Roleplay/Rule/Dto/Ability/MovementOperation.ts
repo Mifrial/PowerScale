@@ -23,6 +23,8 @@ export interface MovementOperation {
   };
   /** Предельный перепад высоты шага; без поля — `H/4`. */
   stepHeight?: MovementDistanceExpression;
+  /** Сдвиг габарита движения в размерах; `-1` — осторожное движение. */
+  clearanceShift?: number;
   freeTurn?: {
     maxDegrees: number;
     free: boolean;

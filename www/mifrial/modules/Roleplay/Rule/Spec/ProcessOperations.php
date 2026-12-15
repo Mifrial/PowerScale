@@ -111,6 +111,7 @@ final class ProcessOperations
             SpecShape::optionalInt($turn, 'maxDegrees'),
             SpecShape::bool($turn, 'free'),
             Formulas::optionalDimensional($operation, 'stepHeight'),
+            SpecShape::optionalInt($operation, 'clearanceShift') ?? 0,
         );
     }
 

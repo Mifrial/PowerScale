@@ -31,6 +31,8 @@ export interface SceneMovementCapability {
   maxStep: DimensionalNumberValue;
   /** Бесплатный поворот перед движением; 0 — карточка его не даёт. */
   freeTurnDegrees: number;
+  /** Сдвиг габарита движения в размерах; `-1` — осторожное движение. */
+  clearanceShift: number;
   /** Максимальный угол отдельного действия «Поворот»; null — это не поворот. */
   turnDegrees: number | null;
   /** Карточка требует предыдущей скорости (спринт). */

@@ -41,6 +41,7 @@ const piece = (overrides: Partial<GamePiece> = {}): GamePiece => ({
   surfaceLevel: 0,
   facing: 0,
   radius: 16,
+  clearanceRadius: 8,
   height: null,
   tint: null,
   isPlaced: true,
@@ -92,6 +93,40 @@ describe('GameScenePlacementValidator', () => {
     const obstacle = element();
     expect(validator.isValid(context({ elements: [obstacle], point: [512, 512] }))).toBe(true);
     expect(validator.isValid(context({ elements: [obstacle], point: [510, 510] }))).toBe(false);
+  });
+
+  it('проверяет отрезок по габариту движения, а не по базе', () => {
+    const top = element({ id: 20, shape: { type: 'rect', x: 120, y: 60, w: 40, h: 20 } });
+    const bottom = element({ id: 21, shape: { type: 'rect', x: 120, y: 120, w: 40, h: 20 } });
+    const segment = {
+      board: board(),
+      elements: [top, bottom],
+      from: [100, 100] as [number, number],
+      to: [164, 100] as [number, number],
+      fromLevel: 0,
+      toLevel: 0,
+      clearanceRadius: 16,
+      bodyHeight: 64,
+    };
+
+    expect(validator.passesSegment(segment)).toBe(true);
+    expect(validator.passesSegment({ ...segment, clearanceRadius: 21 })).toBe(false);
+
+    const narrowTop = element({ id: 22, shape: { type: 'rect', x: 120, y: 80, w: 40, h: 10 } });
+    const narrowBottom = element({ id: 23, shape: { type: 'rect', x: 120, y: 110, w: 40, h: 10 } });
+    expect(validator.passesSegment({ ...segment, elements: [narrowTop, narrowBottom], clearanceRadius: 8 })).toBe(true);
+    expect(validator.passesSegment({ ...segment, elements: [narrowTop, narrowBottom], clearanceRadius: 11 })).toBe(
+      false,
+    );
+  });
+
+  it('пропускает точку в проходе уже базы по габариту движения', () => {
+    const top = element({ id: 20, shape: { type: 'rect', x: 100, y: 60, w: 80, h: 20 } });
+    const bottom = element({ id: 21, shape: { type: 'rect', x: 100, y: 120, w: 80, h: 20 } });
+    const narrow = { elements: [top, bottom], point: [140, 100] as [number, number], radius: 32 };
+
+    expect(validator.isValid(context({ ...narrow, clearanceRadius: 16 }))).toBe(true);
+    expect(validator.isValid(context(narrow))).toBe(false);
   });
 
   it('пропускает открытую дверь в стене', () => {

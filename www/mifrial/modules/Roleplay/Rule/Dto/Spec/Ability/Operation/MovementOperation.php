@@ -21,6 +21,7 @@ final class MovementOperation implements ProcessOperation
      * @param int|null $maxDegrees Свободный поворот.
      * @param bool $free Поворот свободен.
      * @param DimensionalFormula|null $stepHeight Предельная высота шага или null.
+     * @param int $clearanceShift Сдвиг габарита движения в размерах.
      *
      * @return void
      */
@@ -32,6 +33,7 @@ final class MovementOperation implements ProcessOperation
         private readonly ?int $maxDegrees,
         private readonly bool $free,
         private readonly ?DimensionalFormula $stepHeight = null,
+        private readonly int $clearanceShift = 0,
     ) {
     }
 
@@ -113,5 +115,17 @@ final class MovementOperation implements ProcessOperation
     public function findStepHeight(): ?DimensionalFormula
     {
         return $this->stepHeight;
+    }
+
+    /**
+     * Сдвиг габарита движения в размерах.
+     *
+     * Осторожное движение объявляет `-1`: тело проходит на размер уже.
+     *
+     * @return int Сдвиг.
+     */
+    public function getClearanceShift(): int
+    {
+        return $this->clearanceShift;
     }
 }

@@ -5,6 +5,7 @@ import type { SceneElementKind } from '@/modules/Roleplay/Scene/Enum/SceneElemen
 import type { SceneElementProps } from '@/modules/Roleplay/Scene/Dto/SceneElementProps';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneShape } from '@/modules/Roleplay/Scene/Dto/SceneShape';
+import { SCENE_NAVIGATION } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_NAVIGATION';
 import { SceneNavigationService } from '@/modules/Roleplay/Scene/Service/SceneNavigationService';
 
 const board: SceneBoard = {
@@ -910,7 +911,7 @@ describe('SceneNavigationService', () => {
 
     expect(route).not.toBeNull();
     const end = route!.points[route!.points.length - 1];
-    expect(end[0]).toBeCloseTo(400 - options.agentRadius, 0);
+    expect(end[0]).toBeCloseTo(400 - options.agentRadius - SCENE_NAVIGATION.obstacleMargin, 0);
     expect(end[1]).toBeCloseTo(400, 0);
   });
 

@@ -287,6 +287,7 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
               },
             },
             freeTurn: { maxDegrees: 90, free: true },
+            clearanceShift: -1,
           },
         ],
         parent_ability_code: null,

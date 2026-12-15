@@ -3,10 +3,7 @@ import type { CharacterBuild } from '@/modules/Roleplay/Character/Dto/Editor/Cha
 import { characterHeightService } from '@/modules/Roleplay/Character/Service/CharacterHeightService';
 import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
-import {
-  HUMANOID_BODY_BASE,
-  type BodyBaseSpec,
-} from '@/modules/Roleplay/Rule/Dto/Race/BodyPlanSpec';
+import { HUMANOID_BODY_BASE, type BodyBaseSpec } from '@/modules/Roleplay/Rule/Dto/Race/BodyPlanSpec';
 import { bodyPlanService, raceSpecService } from '@/modules/Roleplay/Rule/init';
 
 /**
@@ -31,9 +28,31 @@ export class CharacterBodyService {
     return value.base * 2 ** value.size;
   }
 
+  /**
+   * Сдвигает радиус в единицах сцены на размеры.
+   *
+   * Повторяет серверный `CharacterBody::shiftRadius`: осторожное движение
+   * уменьшает габарит на размер, то есть вдвое с округлением вверх.
+   */
+  shiftRadius(radius: number, shift: number): number {
+    let value = Math.max(1, Math.round(radius));
+    const steps = Math.min(30, Math.abs(Math.trunc(shift)));
+    if (shift < 0) {
+      for (let index = 0; index < steps; index += 1) {
+        value = Math.max(1, Math.ceil(value / 2));
+      }
+
+      return value;
+    }
+
+    return Math.max(1, value * 2 ** steps);
+  }
+
   private delta(build: CharacterBuild, rules: Rule[]): number {
     const byCode = new Map(rules.map((rule) => [rule.code, rule]));
-    const codes = new Set(raceSpecService.automaticAbilities(build.raceRuleCode, byCode).map((ref) => ref.ability_code));
+    const codes = new Set(
+      raceSpecService.automaticAbilities(build.raceRuleCode, byCode).map((ref) => ref.ability_code),
+    );
     for (const ability of build.abilities) {
       if (ability.level > 0) codes.add(ability.ruleCode);
     }

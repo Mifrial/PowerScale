@@ -220,6 +220,9 @@ export class SceneNavigationService {
     { x: number; y: number; width: number; height: number }
   >();
 
+  /** Габариты вырезов: точка далеко от дыры не должна обходить её контур. */
+  private readonly holeBounds = new WeakMap<ScenePoint[], { x: number; y: number; width: number; height: number }>();
+
   constructor(private readonly geometry: SceneGeometryService = new SceneGeometryService()) {}
 
   /** Строит навигацию по активному полю; результат кэшируется. */
@@ -558,9 +561,17 @@ export class SceneNavigationService {
 
     const base = Math.max(1, resolution);
     const step = base * SCENE_NAVIGATION.stepIpari;
+    const blockerPad = agentRadius + SCENE_NAVIGATION.obstacleMargin;
     const bodyHeight = base * SCENE_NAVIGATION.bodyHeightIpari;
     const blockers: Polygon[] = [];
     const carves: Polygon[] = [];
+    /** Открытые проёмы режут и расширенный слой стен, иначе остаётся щель в 1 единицу. */
+    const expandedCarves: Polygon[] = [];
+    const hasPassages = elements.some(
+      (element) =>
+        element.kind === 'opening' && element.props.state === 'open' && (element.props.kind ?? 'door') !== 'window',
+    );
+    const exactBlockers: Polygon[] = [];
     /** Площадки перехода: твёрдый пол верхней ступени, а не проём в стене. */
     const landingPads: Polygon[] = [];
     /** Колодцы лестниц: их запас тела не действует под площадкой верхней ступени. */
@@ -607,9 +618,13 @@ export class SceneNavigationService {
         }
 
         if (element.props.blocksMovement !== false) {
-          const blocker = this.polygonOf(element, resolution, agentRadius);
+          const blocker = this.polygonOf(element, resolution, blockerPad);
           if (blocker !== null) {
             blockers.push(blocker);
+            if (hasPassages) {
+              const exact = this.polygonOf(element, resolution, agentRadius);
+              if (exact !== null) exactBlockers.push(exact);
+            }
             levelBlockers.push({ elevation: sceneSurfaceElevation(element), polygon: blocker });
             // Верх препятствия нужен настилам: стена дома не должна давать
             // сойти с лестницы или перил наружу. У стены верх задаёт потолок
@@ -627,14 +642,21 @@ export class SceneNavigationService {
         if (spec.walkable && spec.slope === null && spec.elevation > 0) {
           furnitureTops.push({ element, top: spec.elevation, speed: spec.speed });
         }
-        const blocker = this.decorBlocker(element, resolution, agentRadius);
-        if (blocker !== null) blockers.push(blocker);
+        const blocker = this.decorBlocker(element, resolution, blockerPad);
+        if (blocker !== null) {
+          blockers.push(blocker);
+          if (hasPassages) {
+            const exact = this.decorBlocker(element, resolution, agentRadius);
+            if (exact !== null) exactBlockers.push(exact);
+          }
+        }
         continue;
       }
 
       if (element.kind === 'opening') {
         const shape = this.polygonOf(element, resolution, agentRadius);
         if (shape === null) continue;
+        const expandedShape = this.polygonOf(element, resolution, blockerPad) ?? shape;
         // Площадка перехода — не дверь в стене: это верхняя ступень марша,
         // помеченная ромбом. Стены и мебель она не режет: вырез площадки с
         // запасом радиуса тела прорезал бы соседнюю стену и пол под ней.
@@ -653,6 +675,7 @@ export class SceneNavigationService {
         const passable = element.props.kind !== 'window';
         if (element.props.state === 'open' && passable) {
           carves.push(shape);
+          if (hasPassages) expandedCarves.push(expandedShape);
         } else {
           // Колодец — лестничный проём без пары полей. Он остаётся
           // препятствием, но под площадкой верхней ступени провала нет:
@@ -661,9 +684,10 @@ export class SceneNavigationService {
           if (element.props.kind === 'stairs' && element.targetBoardId === null && element.shape.type === 'rect') {
             wellBlockers.push(shape);
           } else {
-            blockers.push(shape);
+            blockers.push(expandedShape);
+            if (hasPassages) exactBlockers.push(shape);
           }
-          levelBlockers.push({ elevation: sceneSurfaceElevation(element), polygon: shape });
+          levelBlockers.push({ elevation: sceneSurfaceElevation(element), polygon: expandedShape });
         }
         continue;
       }
@@ -751,8 +775,14 @@ export class SceneNavigationService {
         }
 
         if (speed <= 0) {
-          const blocker = this.polygonOf(element, resolution, agentRadius);
-          if (blocker !== null) blockers.push(blocker);
+          const blocker = this.polygonOf(element, resolution, blockerPad);
+          if (blocker !== null) {
+            blockers.push(blocker);
+            if (hasPassages) {
+              const exact = this.polygonOf(element, resolution, agentRadius);
+              if (exact !== null) exactBlockers.push(exact);
+            }
+          }
         } else {
           // Настил на уровне пола: его перила закрывают свои полосы, а сам
           // настил остаётся обычной проходимой поверхностью.
@@ -808,7 +838,24 @@ export class SceneNavigationService {
           : this.unionMany(wellBlockers);
       blocked = this.unionMany([...this.polygonsOf(blocked), ...wells]);
     }
-    if (carves.length > 0) {
+    if (hasPassages) {
+      if (expandedCarves.length > 0) {
+        blocked = this.subtract(blocked, this.unionMany(expandedCarves));
+      }
+      // Точный слой стен возвращает проёму серверную ширину: расширенный
+      // слой нужен только на округление и не должен пускать центр в стену у
+      // косяка. Без него вырез расширенного слоя оставлял бы 1-единичную
+      // перемычку поперёк проёма.
+      if (exactBlockers.length > 0) {
+        let exactBlocked = this.unionMany(exactBlockers);
+        if (carves.length > 0) {
+          exactBlocked = this.subtract(exactBlocked, this.unionMany(carves));
+        }
+        if (exactBlocked.length > 0) {
+          blocked = this.unionMany([...this.polygonsOf(blocked), ...this.polygonsOf(exactBlocked)]);
+        }
+      }
+    } else if (carves.length > 0) {
       blocked = this.subtract(blocked, this.unionMany(carves));
     }
 
@@ -2124,6 +2171,19 @@ export class SceneNavigationService {
       return false;
     }
     for (const hole of region.holes) {
+      let holeBox = this.holeBounds.get(hole);
+      if (holeBox === undefined) {
+        holeBox = this.boundsOfRing(hole);
+        this.holeBounds.set(hole, holeBox);
+      }
+      if (
+        point[0] < holeBox.x - epsilon ||
+        point[1] < holeBox.y - epsilon ||
+        point[0] > holeBox.x + holeBox.width + epsilon ||
+        point[1] > holeBox.y + holeBox.height + epsilon
+      ) {
+        continue;
+      }
       // Точка на самой кромке выреза — ещё проходима: путь по границе обрезки
       // не должен стоить как сквозь препятствие.
       if (

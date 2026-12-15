@@ -2643,8 +2643,8 @@
             ],
             "basis": "PHP",
             "date": "2026-12-06",
-            "bytes": 24004,
-            "lines": 236,
+            "bytes": 24963,
+            "lines": 238,
             "modules": [],
             "linksCount": 12,
             "brokenLinks": [],
@@ -3478,8 +3478,8 @@
             ],
             "basis": "PHP",
             "date": null,
-            "bytes": 67975,
-            "lines": 730,
+            "bytes": 68587,
+            "lines": 731,
             "modules": [
                 "Roleplay/Character"
             ],
@@ -3487,7 +3487,8 @@
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/TR.md",
-                "docs/tr/architecture.md"
+                "docs/tr/architecture.md",
+                "docs/tr/decisions.md"
             ]
         },
         {
@@ -4067,10 +4068,10 @@
             "layers": [],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 65864,
-            "lines": 174,
+            "bytes": 67478,
+            "lines": 177,
             "modules": [],
-            "linksCount": 23,
+            "linksCount": 24,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/TR.md",
@@ -4178,8 +4179,8 @@
             ],
             "basis": "PHP",
             "date": null,
-            "bytes": 13678,
-            "lines": 126,
+            "bytes": 17697,
+            "lines": 157,
             "modules": [
                 "Roleplay/Game"
             ],
@@ -9129,8 +9130,8 @@
             ],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 36023,
-            "lines": 269,
+            "bytes": 36609,
+            "lines": 271,
             "modules": [
                 "Roleplay/Rule"
             ],
@@ -9729,8 +9730,8 @@
             ],
             "basis": "МОК",
             "date": "2026-11-17",
-            "bytes": 84538,
-            "lines": 863,
+            "bytes": 85139,
+            "lines": 867,
             "modules": [
                 "Roleplay/Scene"
             ],

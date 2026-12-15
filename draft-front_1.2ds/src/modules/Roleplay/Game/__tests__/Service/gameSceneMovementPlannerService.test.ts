@@ -30,6 +30,7 @@ function walk(overrides: Partial<SceneMovementCapability> = {}): SceneMovementCa
     maxDistance: { base: 1, size: 0 },
     maxStep: { base: 1, size: -2 },
     freeTurnDegrees: 90,
+    clearanceShift: 0,
     turnDegrees: null,
     requiresPreviousSpeed: false,
     disabled: false,
@@ -84,7 +85,7 @@ function sprint(overrides: Partial<SceneMovementCapability> = {}): SceneMovement
 }
 
 /** Осторожное движение: шаг в любую сторону за два ОД, перешаг до H/2. */
-function careful(): SceneMovementCapability {
+function careful(overrides: Partial<SceneMovementCapability> = {}): SceneMovementCapability {
   return walk({
     key: 'careful',
     ruleCode: 'careful',
@@ -93,6 +94,7 @@ function careful(): SceneMovementCapability {
     directions: ['front', 'flank', 'rear'],
     minDistance: { base: 0, size: 0 },
     maxStep: { base: 1, size: -1 },
+    ...overrides,
   });
 }
 
@@ -106,6 +108,7 @@ function turn(): SceneMovementCapability {
     minDistance: { base: 0, size: 0 },
     maxDistance: { base: 0, size: 0 },
     freeTurnDegrees: 0,
+    clearanceShift: 0,
     turnDegrees: 180,
   });
 }
@@ -1111,6 +1114,63 @@ describe('GameSceneMovementPlannerService', () => {
     expect(result.plan).not.toBeNull();
   });
 
+  it('не раздувает свипы на частом зигзаге и кэширует элементарные отрезки', () => {
+    const points: ScenePoint[] = [[100, 100]];
+    let x = 100;
+    let y = 100;
+    for (let leg = 0; leg < 120; leg += 1) {
+      const angle = leg % 2 === 0 ? 0.35 : -0.35;
+      x += 16 * Math.cos(angle);
+      y += 16 * Math.sin(angle);
+      points.push([Math.round(x), Math.round(y)]);
+    }
+    let passesCalls = 0;
+    const started = performance.now();
+    const result = planner.plan(
+      request({
+        route: route(points),
+        pose: { boardId: 1, x: points[0][0], y: points[0][1], surfaceLevel: 0, facing: 0 },
+        movementStep: { base: 1, size: -1 },
+        actionPoints: { current: 3, limit: 8, refill: true },
+        capabilities: [walk(), run(), careful()],
+        passes: () => {
+          passesCalls += 1;
+
+          return true;
+        },
+      }),
+    );
+    const elapsed = performance.now() - started;
+
+    expect(result.plan).not.toBeNull();
+    expect(elapsed).toBeLessThan(1500);
+    expect(passesCalls).toBeLessThan(12000);
+  });
+
+  it('не ищет план, если конечная точка не стоит ни под одну карточку', () => {
+    const points: ScenePoint[] = [[0, 0]];
+    for (let leg = 1; leg <= 200; leg += 1) points.push([leg * 24, Math.round(Math.sin(leg * 0.4) * 40)]);
+    const last = points[points.length - 1];
+    let calls = 0;
+    const result = planner.plan(
+      request({
+        route: route(points),
+        pose: { boardId: 1, x: 0, y: 0, surfaceLevel: 0, facing: 0 },
+        actionPoints: { current: 3, limit: 8, refill: true },
+        capabilities: [walk(), run(), careful()],
+        standable: (_boardId, point) => {
+          calls += 1;
+
+          return point[0] !== last[0] || point[1] !== last[1];
+        },
+      }),
+    );
+
+    expect(result.plan).toBeNull();
+    expect(result.reason).toBe('not_enough_od');
+    expect(calls).toBeLessThanOrEqual(5);
+  });
+
   it('на прямых маршрутах не теряет минимальную цену', () => {
     let seed = 123456789;
     const random = (): number => {
@@ -1394,6 +1454,54 @@ describe('GameSceneMovementPlannerService', () => {
     expect(result.plan?.steps[0].ruleCode).toBe('walk');
     expect(result.plan?.steps[0].path?.every((point) => point.facing === 0)).toBe(true);
     expect(result.plan?.steps[0].facingAfter).toBe(18);
+  });
+
+  it('пускает в узкий проход только карточку с осторожным габаритом', () => {
+    const passes = [0, 0] as number[];
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [64, 0],
+        ]),
+        piece: { id: 1, radius: 32, clearanceRadius: 16, combatKey: 'character:1' },
+        capabilities: [walk({ maxDistance: { base: 1, size: 0 } }), careful({ clearanceShift: -1 })],
+        passes: (_boardId, _from, _fromLevel, _to, _toLevel, radius) => {
+          passes[0] = radius;
+
+          return radius <= 8;
+        },
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    expect(result.plan?.steps).toHaveLength(1);
+    expect(result.plan?.steps[0].ruleCode).toBe('careful');
+    expect(passes).toContain(8);
+  });
+
+  it('проверяет точку остановки по габариту выбранной карточки', () => {
+    const radii: (number | undefined)[] = [];
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [64, 0],
+        ]),
+        piece: { id: 1, radius: 32, clearanceRadius: 16, combatKey: 'character:1' },
+        capabilities: [walk({ maxDistance: { base: 1, size: 0 } }), careful({ clearanceShift: -1 })],
+        standable: (_boardId, _point, _level, radius) => {
+          radii.push(radius);
+
+          return radius === 8;
+        },
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    expect(result.plan?.steps[0].ruleCode).toBe('careful');
+    expect(radii).toContain(8);
+    expect(radii).toContain(16);
   });
 
   it('строит длинную дугу с разными направлениями без взрыва состояний', () => {

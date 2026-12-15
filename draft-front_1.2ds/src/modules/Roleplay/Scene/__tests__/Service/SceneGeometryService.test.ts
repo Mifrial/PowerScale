@@ -73,6 +73,39 @@ describe('SceneGeometryService', () => {
     expect(service.contains(shape, [75, 50], 6)).toBe(true);
   });
 
+  it('округляет торец стены с запасом тела, как проверка столкновений', () => {
+    const shape: SceneShape = {
+      type: 'wall',
+      points: [
+        [0, 0],
+        [0, 100],
+      ],
+      width: 20,
+    };
+    const outline = service.outline(shape, 16);
+
+    // Нижний торец стены уходит полукругом на 10 + 16 вниз от последней точки,
+    // а не обрывается плоской кромкой на y = 100.
+    expect(Math.max(...outline.map((point) => point[1]))).toBeGreaterThan(100 + 10 + 16 - 1);
+    expect(Math.min(...outline.map((point) => point[0]))).toBeCloseTo(-26, 0);
+  });
+
+  it('отодвигает контур полигона на запас тела', () => {
+    const shape: SceneShape = {
+      type: 'polygon',
+      points: [
+        [100, 100],
+        [200, 100],
+        [200, 200],
+        [100, 200],
+      ],
+    };
+    const outline = service.outline(shape, 16);
+
+    expect(Math.max(...outline.map((point) => point[0]))).toBeGreaterThan(200 + 16 - 1);
+    expect(Math.min(...outline.map((point) => point[1]))).toBeLessThan(100 - 16 + 1);
+  });
+
   it('hits a wall by its half width plus tolerance', () => {
     const shape: SceneShape = {
       type: 'wall',

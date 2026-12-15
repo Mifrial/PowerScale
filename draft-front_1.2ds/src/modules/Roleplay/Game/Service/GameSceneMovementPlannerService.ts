@@ -10,6 +10,7 @@ import type { SceneMovementPlanResult } from '@/modules/Roleplay/Game/Dto/Scene/
 import type { SceneMovementPlanStep } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanStep';
 import type { SceneMovementPose } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPose';
 import { SceneUnits, sceneSlopeElevation } from '@/modules/Roleplay/Scene/init';
+import { characterBodyService } from '@/modules/Roleplay/Character/init';
 
 /** Прямой участок маршрута: соседние точки одной линии склеены. */
 interface SceneMovementRun {
@@ -36,6 +37,8 @@ interface SceneMovementOption {
   maxUnits: number;
   /** Предельный перепад высоты для этой карточки, единицы сцены. */
   maxStepUnits: number;
+  /** Габарит движения с учётом сдвига карточки, единицы сцены. */
+  clearanceRadius: number;
   directions: HorizontalMovementDirection[];
   freeTurnDegrees: number;
   turnDegrees: number | null;
@@ -58,6 +61,8 @@ interface SceneMovementHeapEntry {
   state: number;
   od: number;
   actions: number;
+  /** Оценка полной стоимости: потраченные ОД плюс нижняя граница остатка. */
+  priority: number;
 }
 
 /** Достигнутое состояние поиска. */
@@ -161,16 +166,28 @@ export class GameSceneMovementPlannerService {
   /** Геометрия срезов маршрута на один план: пары «позиция × длина» повторяются. */
   private pathCache: Map<string, SceneMovementPathGeometry | null> | null = null;
 
+  /** Проверка габарита подотрезка на один план: позиция, длина и радиус. */
+  private clearanceCache: Map<string, boolean> | null = null;
+
+  /** Ответы свипа элементарного отрезка между двумя соседними вершинами среза. */
+  private passesCache: Map<string, boolean> | null = null;
+
   plan(request: SceneMovementPlanRequest): SceneMovementPlanResult {
     const previous = this.standableCache;
     const previousPaths = this.pathCache;
+    const previousClearance = this.clearanceCache;
+    const previousPasses = this.passesCache;
     this.standableCache = new Map();
     this.pathCache = new Map();
+    this.clearanceCache = new Map();
+    this.passesCache = new Map();
     try {
       return this.planRoute(request);
     } finally {
       this.standableCache = previous;
       this.pathCache = previousPaths;
+      this.clearanceCache = previousClearance;
+      this.passesCache = previousPasses;
     }
   }
 
@@ -224,6 +241,16 @@ export class GameSceneMovementPlannerService {
     const runAt = this.runPositions(runs, total);
     const route = this.routeContext(runs, total, runAt, levelAt, elevationAt, lowEdges, geometry.breakpoints);
     const landings = this.landings(request, geometry.breakpoints, runs, runAt, levelAt, total);
+    // Если цель не держит ни один габарит движения, поиск не найдёт финиш и
+    // будет перебирать все состояния маршрута до конца. Отсекаем сразу.
+    if (
+      request.standable !== undefined &&
+      !movementOptions.some((option) =>
+        this.canStand(request, runs, runAt, total, levelAt, total, option.clearanceRadius),
+      )
+    ) {
+      return this.fail(this.failureReason(runs, movementOptions, turnOptions, request));
+    }
 
     const initialTurnOd = Math.max(0, Math.min(limit, limit - request.actionPoints.current));
     const initialCanSprint = this.canSprint(request.currentSpeed);
@@ -271,6 +298,49 @@ export class GameSceneMovementPlannerService {
     // перебор до взрыва. Соседние действия рассматривают только локальные
     // направления у текущей позиции.
     const angleCount = 360;
+    // Нижняя граница оставшихся ОД: даже самая быстрая карточка не пройдёт
+    // больше своего максимума за ОД. Без неё A* по одним потраченным ОД
+    // перебирает все разбиения длинного маршрута до оптимальной цены, и на
+    // восьмидесяти ипари это превращается в десятки тысяч состояний.
+    let maxUnitsPerOd = 0;
+    for (const option of options) {
+      if (option.kind !== 'movement' || option.maxUnits <= 0) continue;
+      if (option.odCost <= 0) {
+        maxUnitsPerOd = Number.POSITIVE_INFINITY;
+        break;
+      }
+      maxUnitsPerOd = Math.max(maxUnitsPerOd, (option.maxUnits + 0.5) / option.odCost);
+    }
+    const singleBoard = route.runs.every((run) => run.boardId === route.runs[route.runs.length - 1].boardId);
+    // Длина оставшейся полилинии по округлённым вершинам изломов. Любое
+    // разбиение на действия проходит через те же вершины и по неравенству
+    // треугольника не короче; поэтому это честная нижняя граница пути, а не
+    // только прямая до цели (на зигзаге вокруг мебели прямая заметно слабее).
+    const remaining = new Float64Array(total + 1);
+    if (singleBoard && route.runs.length > 0) {
+      const ends = route.runs.map((run): ScenePoint => [Math.round(run.end[0]), Math.round(run.end[1])]);
+      const tail = new Float64Array(route.runs.length);
+      for (let index = route.runs.length - 2; index >= 0; index -= 1) {
+        tail[index] =
+          tail[index + 1] + Math.hypot(ends[index][0] - ends[index + 1][0], ends[index][1] - ends[index + 1][1]);
+      }
+      let runIndex = 0;
+      for (let position = 0; position < total; position += 1) {
+        while (
+          runIndex < route.runs.length - 1 &&
+          position >= route.runs[runIndex].startUnit + route.runs[runIndex].units
+        ) {
+          runIndex += 1;
+        }
+        const point = this.pointAt(route.runs, route.runAt, total, position);
+        remaining[position] = Math.hypot(ends[runIndex][0] - point[0], ends[runIndex][1] - point[1]) + tail[runIndex];
+      }
+    }
+    const estimate = (position: number): number => {
+      if (!Number.isFinite(maxUnitsPerOd) || maxUnitsPerOd <= 0) return 0;
+
+      return remaining[Math.min(position, total)] / maxUnitsPerOd;
+    };
     // Достижимых состояний после отсечения длин немного: разреженное хранилище
     // дешевле массивов на весь маршрут и не разрастается на длинных путях.
     const nodes = new Map<number, SceneMovementStateNode>();
@@ -291,7 +361,9 @@ export class GameSceneMovementPlannerService {
       isGoal: boolean,
       fromState: number,
       nextFirst: number,
+      position: number,
     ): boolean => {
+      if (bestOd < INF && nextOd + estimate(position) > bestOd + 1e-9) return false;
       const known = nodes.get(state);
       const knownOd = known?.od ?? INF;
       const knownActions = known?.actions ?? INF;
@@ -326,7 +398,9 @@ export class GameSceneMovementPlannerService {
       node.distance = distance;
       node.facing = facing;
       nodes.set(state, node);
-      if (betterCost && !isGoal) heap.push({ state, od: nextOd, actions: nextActions });
+      if (betterCost && !isGoal) {
+        heap.push({ state, od: nextOd, actions: nextActions, priority: nextOd + estimate(position) });
+      }
 
       return true;
     };
@@ -342,7 +416,7 @@ export class GameSceneMovementPlannerService {
       distance: 0,
       facing: startFacing,
     });
-    heap.push({ state: startState, od: 0, actions: 0 });
+    heap.push({ state: startState, od: 0, actions: 0, priority: estimate(0) });
 
     let bestOd = INF;
     let bestActions = INF;
@@ -378,6 +452,7 @@ export class GameSceneMovementPlannerService {
     while (heap.size > 0) {
       const entry = heap.pop();
       if (entry === null) break;
+      if (bestOd < INF && entry.priority > bestOd + 1e-9) break;
       if (done.has(entry.state)) continue;
       const entryNode = nodes.get(entry.state);
       if (entryNode === undefined || entry.od !== entryNode.od || entry.actions !== entryNode.actions) continue;
@@ -417,7 +492,9 @@ export class GameSceneMovementPlannerService {
             if (after === facing) continue;
             const state = index(position, after, false, nextTurnOd);
             const isGoal = atGoal && (desiredFacing < 0 || after === desiredFacing);
-            if (relax(state, nextOd, nextActions, optionIndex, 0, 0, after, isGoal, entry.state, prefixFirst)) {
+            if (
+              relax(state, nextOd, nextActions, optionIndex, 0, 0, after, isGoal, entry.state, prefixFirst, position)
+            ) {
               if (isGoal) takeGoal(state, nextOd, nextActions, after);
             }
           }
@@ -451,13 +528,25 @@ export class GameSceneMovementPlannerService {
           if (advance > 1 && advance - 1 >= option.minUnits) advances.add(advance - 1);
         }
         const maxGeometry = this.pathGeometryAt(route, position, maxAdvance);
+        // Сначала дешёвые проверки: направление и перепад отсекают почти все
+        // длинные срезы на изломах, и только потом считаются тяжёлые свипы
+        // геометрии и проверка точки стояния.
         const maxUsable =
           maxGeometry !== null &&
           maxGeometry.distance >= option.minUnits &&
           maxGeometry.distance <= option.maxUnits &&
           this.geometryLevelAllowed(route, maxGeometry, option.maxStepUnits) &&
-          this.canStand(request, route.runs, route.runAt, total, route.levelAt, position + maxAdvance) &&
-          this.pathFacingsBase(maxGeometry, startAngle, option) !== null;
+          this.pathFacingsBase(maxGeometry, startAngle, option) !== null &&
+          this.geometryClearanceAllowed(request, route, maxGeometry, position, maxAdvance, option.clearanceRadius) &&
+          this.canStand(
+            request,
+            route.runs,
+            route.runAt,
+            total,
+            route.levelAt,
+            position + maxAdvance,
+            option.clearanceRadius,
+          );
         if (!maxUsable) {
           for (let cutIndex = this.lowerBound(route.cuts, position + 1); cutIndex < route.cuts.length; cutIndex += 1) {
             const cut = route.cuts[cutIndex];
@@ -497,14 +586,19 @@ export class GameSceneMovementPlannerService {
           const distance = geometry.distance;
           if (distance < option.minUnits || distance > option.maxUnits) continue;
           if (!this.geometryLevelAllowed(route, geometry, option.maxStepUnits)) continue;
+          const facingsBase = this.pathFacingsBase(geometry, startAngle, option);
+          if (facingsBase === null) continue;
+          if (!this.geometryClearanceAllowed(request, route, geometry, position, advance, option.clearanceRadius)) {
+            continue;
+          }
           const nextPosition = position + advance;
-          if (!this.canStand(request, route.runs, route.runAt, total, route.levelAt, nextPosition)) continue;
+          if (
+            !this.canStand(request, route.runs, route.runAt, total, route.levelAt, nextPosition, option.clearanceRadius)
+          )
+            continue;
           const netSector = this.sector(this.angleDelta(startAngle, geometry.netHeading));
           const nextCanSprint = netSector === 'front' && this.speedAfter(distance, stepUnits, option.odCost) >= 2;
           const nextFirst = entry.state === startState ? distance : prefixFirst;
-
-          const facingsBase = this.pathFacingsBase(geometry, startAngle, option);
-          if (facingsBase === null) continue;
           const remainingTurn = option.freeTurnDegrees - facingsBase.during;
           if (remainingTurn < -1e-9) continue;
           for (const after of this.facingCandidates(
@@ -529,6 +623,7 @@ export class GameSceneMovementPlannerService {
                 reachedGoal,
                 entry.state,
                 nextFirst,
+                nextPosition,
               )
             ) {
               if (reachedGoal) takeGoal(state, nextOd, nextActions, after);
@@ -870,6 +965,58 @@ export class GameSceneMovementPlannerService {
     return true;
   }
 
+  /**
+   * Все подотрезки среза свободны для габарита карточки.
+   *
+   * Проверяется только статичная геометрия на стартовом поле: чужие фигуры
+   * уже проверены по базам, а смена поля заканчивает шаг на стыке.
+   */
+  private geometryClearanceAllowed(
+    request: SceneMovementPlanRequest,
+    route: SceneMovementRoute,
+    geometry: SceneMovementPathGeometry,
+    position: number,
+    advance: number,
+    radius: number,
+  ): boolean {
+    if (request.passes === undefined) return true;
+    const key = `${position}:${advance}:${radius}`;
+    const cache = this.clearanceCache;
+    if (cache !== null) {
+      const known = cache.get(key);
+      if (known !== undefined) return known;
+    }
+    const boardId = route.runs[route.runAt[Math.min(position, route.total - 1)]]?.boardId;
+    if (boardId === undefined) return true;
+    const points: { point: ScenePoint; level: number }[] = [
+      { point: geometry.start, level: route.levelAt[Math.min(position, route.total)] },
+    ];
+    for (const vertex of geometry.vertices) {
+      points.push({ point: vertex.point, level: vertex.surfaceLevel });
+    }
+    points.push({
+      point: geometry.boardChanged ? geometry.end : geometry.to,
+      level: geometry.boardChanged ? geometry.endLevel : geometry.toLevel,
+    });
+    let allowed = true;
+    for (let index = 1; index < points.length; index += 1) {
+      const from = points[index - 1];
+      const to = points[index];
+      if (from.point[0] === to.point[0] && from.point[1] === to.point[1] && from.level === to.level) continue;
+      const passKey = `${boardId}:${from.point[0]}:${from.point[1]}:${from.level}:${to.point[0]}:${to.point[1]}:${to.level}:${radius}`;
+      const knownPass = this.passesCache?.get(passKey);
+      const passed = knownPass ?? request.passes(boardId, from.point, from.level, to.point, to.level, radius);
+      if (knownPass === undefined) this.passesCache?.set(passKey, passed);
+      if (!passed) {
+        allowed = false;
+        break;
+      }
+    }
+    if (cache !== null) cache.set(key, allowed);
+
+    return allowed;
+  }
+
   /** Направление движения разрешено карточкой относительно взгляда тела. */
   private allowsHeading(heading: number, facing: number, directions: readonly HorizontalMovementDirection[]): boolean {
     return directions.includes(this.sector(this.angleDelta(facing, heading)));
@@ -1016,6 +1163,7 @@ export class GameSceneMovementPlannerService {
           minUnits: 0,
           maxUnits: 0,
           maxStepUnits: 0,
+          clearanceRadius: 0,
           directions: [],
           freeTurnDegrees: 0,
           turnDegrees: capability.turnDegrees,
@@ -1029,6 +1177,7 @@ export class GameSceneMovementPlannerService {
       if (maxUnits < 1) continue;
       if (capability.kind === 'process-step' && capability.processStart === false) continue;
       if (capability.disabled && !capability.requiresPreviousSpeed) continue;
+      const baseClearance = request.piece.clearanceRadius ?? characterBodyService.shiftRadius(request.piece.radius, -1);
       result.push({
         kind: 'movement',
         capability,
@@ -1036,6 +1185,7 @@ export class GameSceneMovementPlannerService {
         minUnits,
         maxUnits,
         maxStepUnits: Math.max(1, this.units.fromIpari(capability.maxStep, resolution)),
+        clearanceRadius: characterBodyService.shiftRadius(baseClearance, capability.clearanceShift ?? 0),
         directions: capability.directions,
         freeTurnDegrees: capability.freeTurnDegrees,
         turnDegrees: null,
@@ -1348,10 +1498,17 @@ export class GameSceneMovementPlannerService {
     total: number,
     levelAt: Int32Array,
     position: number,
+    clearanceRadius?: number,
   ): boolean {
     const boardId = this.boardAt(runs, runAt, total, position);
 
-    return this.standableAt(request, boardId, this.pointAt(runs, runAt, total, position), levelAt[position]);
+    return this.standableAt(
+      request,
+      boardId,
+      this.pointAt(runs, runAt, total, position),
+      levelAt[position],
+      clearanceRadius,
+    );
   }
 
   /**
@@ -1368,16 +1525,17 @@ export class GameSceneMovementPlannerService {
     boardId: number,
     point: ScenePoint,
     surfaceLevel: number,
+    clearanceRadius?: number,
   ): boolean {
     const check = request.standable;
     if (check === undefined) return true;
     const cache = this.standableCache;
-    if (cache === null) return check(boardId, point, surfaceLevel);
+    if (cache === null) return check(boardId, point, surfaceLevel, clearanceRadius);
 
-    const key = `${boardId}:${surfaceLevel}:${point[0]}:${point[1]}`;
+    const key = `${boardId}:${surfaceLevel}:${point[0]}:${point[1]}:${clearanceRadius ?? 'base'}`;
     const known = cache.get(key);
     if (known !== undefined) return known;
-    const value = check(boardId, point, surfaceLevel);
+    const value = check(boardId, point, surfaceLevel, clearanceRadius);
     cache.set(key, value);
 
     return value;
@@ -1657,7 +1815,10 @@ class SceneMovementStateHeap {
   }
 
   private less(left: SceneMovementHeapEntry, right: SceneMovementHeapEntry): boolean {
-    if (left.od !== right.od) return left.od < right.od;
+    if (left.priority !== right.priority) return left.priority < right.priority;
+    // При равной оценке вперёд идёт более близкое к цели состояние: так
+    // оптимальная цена находится раньше, а не после обхода всего слоя.
+    if (left.od !== right.od) return left.od > right.od;
 
     return left.actions < right.actions;
   }

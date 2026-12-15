@@ -22,6 +22,8 @@ export interface GamePiece {
   surfaceLevel: number;
   facing: number;
   radius: number;
+  /** Габарит движения: база на размер меньше, единицы сцены. */
+  clearanceRadius: number;
   height: number | null;
   /** База в единицах сцены; null — старый круг по `radius`. */
   base?: SceneBase | null;

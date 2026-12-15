@@ -67,6 +67,57 @@ final class CharacterBodyTest extends TestCase
     }
 
     /**
+     * Габарит движения: каждая ось базы на размер меньше.
+     *
+     * @return void
+     */
+    public function testClearanceShrinksBaseOneSize(): void
+    {
+        $base = BodyBaseSpec::humanoid();
+        $clearance = CharacterBody::clearance($base);
+
+        self::assertSame(BodyBaseSpec::SHAPE_ELLIPSE, $clearance->getShape());
+        self::assertSame([1, -1], [$clearance->getWidth()->getBase(), $clearance->getWidth()->getSize()]);
+        self::assertSame([1, -1], [$clearance->getDepth()->getBase(), $clearance->getDepth()->getSize()]);
+        self::assertNull($clearance->getLength());
+    }
+
+    /**
+     * Капсула сохраняет длину и форму, уменьшая обе оси и длину.
+     *
+     * @return void
+     */
+    public function testClearanceKeepsCapsuleShape(): void
+    {
+        $base = new BodyBaseSpec(
+            BodyBaseSpec::SHAPE_CAPSULE,
+            new \Mifrial\Roleplay\Rule\Value\DimensionalNumber(1, -1),
+            new \Mifrial\Roleplay\Rule\Value\DimensionalNumber(1, -1),
+            new \Mifrial\Roleplay\Rule\Value\DimensionalNumber(3, 0),
+            BodyBaseSpec::ORIENTATION_FACING,
+        );
+        $clearance = CharacterBody::clearance($base);
+
+        self::assertSame(BodyBaseSpec::SHAPE_CAPSULE, $clearance->getShape());
+        self::assertSame(BodyBaseSpec::ORIENTATION_FACING, $clearance->getOrientation());
+        self::assertSame([1, -2], [$clearance->getWidth()->getBase(), $clearance->getWidth()->getSize()]);
+        self::assertSame([3, -1], [$clearance->getLength()?->getBase(), $clearance->getLength()?->getSize()]);
+    }
+
+    /**
+     * Радиус габарита и сдвиг осторожного движения округляются вверх.
+     *
+     * @return void
+     */
+    public function testClearanceRadiusShift(): void
+    {
+        self::assertSame(16, CharacterBody::clearanceRadius(32));
+        self::assertSame(8, CharacterBody::shiftRadius(16, -1));
+        self::assertSame(1, CharacterBody::shiftRadius(1, -1));
+        self::assertSame(32, CharacterBody::shiftRadius(16, 1));
+    }
+
+    /**
      * Автоматические и купленные `base_size_delta` складываются.
      *
      * @return void

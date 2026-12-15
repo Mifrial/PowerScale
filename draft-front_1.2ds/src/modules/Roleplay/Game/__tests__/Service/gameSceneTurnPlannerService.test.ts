@@ -15,6 +15,7 @@ function turn(cost = 1, degrees = 180): SceneMovementCapability {
     maxDistance: { base: 0, size: 0 },
     maxStep: { base: 1, size: -2 },
     freeTurnDegrees: 0,
+    clearanceShift: 0,
     turnDegrees: degrees,
     requiresPreviousSpeed: false,
     disabled: false,
