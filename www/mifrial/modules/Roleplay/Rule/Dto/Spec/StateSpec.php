@@ -46,6 +46,8 @@ final class StateSpec implements RuleSpec
      *        Каталог эффектов по кодам выбора.
      * @param array<string, array<int, \Mifrial\Roleplay\Rule\Dto\Spec\State\StateTickEffect>> $ticksByCode
      *        Каталог тиков по кодам выбора.
+     * @param bool $death Маркер «мёртв».
+     * @param ?string $deathCheckCode Проверка смерти строки увечья; null — проверок нет.
      *
      * @return void
      */
@@ -78,6 +80,8 @@ final class StateSpec implements RuleSpec
         private readonly ?MaimThresholds $maimThresholds = null,
         private readonly array $effectsByCode = [],
         private readonly array $ticksByCode = [],
+        private readonly bool $death = false,
+        private readonly ?string $deathCheckCode = null,
     ) {
     }
 
@@ -372,5 +376,27 @@ final class StateSpec implements RuleSpec
     public function getMaimThresholds(): MaimThresholds
     {
         return $this->maimThresholds ?? MaimThresholds::defaults();
+    }
+
+    /**
+     * Маркер «мёртв».
+     *
+     * @return bool Значение.
+     */
+    public function isDeath(): bool
+    {
+        return $this->death;
+    }
+
+    /**
+     * Проверка смерти строки увечья.
+     *
+     * `null` — проверок нет (ревизии до 131).
+     *
+     * @return ?string Код проверки или null.
+     */
+    public function getDeathCheckCode(): ?string
+    {
+        return $this->deathCheckCode;
     }
 }

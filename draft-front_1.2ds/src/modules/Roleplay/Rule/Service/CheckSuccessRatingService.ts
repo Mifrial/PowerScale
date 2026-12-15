@@ -35,9 +35,27 @@ export class CheckSuccessRatingService {
   }
 
   /**
+   * Успехи к меньшему размеру с особым нулём.
+   *
+   * Ноль в старшем размере — не «ноль», а минимальное представимое значение
+   * следующего размера: {0|0} против {C|-1} даёт 1, а не 0.
+   */
+  private alignSuccesses(value: DimensionalNumberValue, targetSize: number): number {
+    let base = value.base;
+    let size = value.size;
+    if (base === 0 && size > targetSize) {
+      base = 1;
+      size -= 1;
+    }
+
+    return base * Math.pow(2, size - targetSize);
+  }
+
+  /**
    * РУ в меньшем размере двух чисел: обе базы ×2 вниз, затем разность.
    * Так 1↓ против 5 = 1↓ против 10↓ → −9, а не −4.5.
    * Успехи с отрицательной базой сначала сворачиваются (−x размера n → 0 размера n−x).
+   * Ноль успехов в старшем размере приводится к 1 младшего размера.
    * Для попаданий minSize = −1: {5|-1} против {8|-2} → {5|-1} vs {4|-1} → РУ 1.
    */
   checkSuccessRating(
@@ -48,8 +66,8 @@ export class CheckSuccessRatingService {
     const left = this.prepareCheckSide(successes, options?.minSize);
     const right = this.prepareCheckSide(difficulty, options?.minSize);
     const targetSize = Math.min(left.value.size, right.value.size);
-    const rating = this.alignBaseToSize(left.value, targetSize) - this.alignBaseToSize(right.value, targetSize);
-    const passed = left.compare(right) >= 0;
+    const rating = this.alignSuccesses(left.value, targetSize) - this.alignBaseToSize(right.value, targetSize);
+    const passed = rating >= 0;
 
     return { passed, rating };
   }

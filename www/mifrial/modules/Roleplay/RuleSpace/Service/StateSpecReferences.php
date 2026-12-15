@@ -214,6 +214,40 @@ final class StateSpecReferences
             $messages[] = 'state.value_min: нижняя граница больше верхней';
         }
 
+        $deathCheckCode = $spec->getDeathCheckCode();
+        if ($deathCheckCode !== null) {
+            if (!$spec->isMaim()) {
+                $messages[] = 'state.death_check_code: допустим только у состояния с maim: true';
+            }
+
+            if (($types[$deathCheckCode] ?? null) !== 'check') {
+                $messages[] = 'state.death_check_code: проверка «' . $deathCheckCode . '» не найдена';
+            }
+
+            $deaths = array_filter($states, static fn (StateSpec $state): bool => $state->isDeath());
+            if (count($deaths) !== 1) {
+                $messages[] = 'state.death_check_code: в составе должно быть ровно одно состояние с death: true';
+            }
+        }
+
+        $lethalFailure = $spec->getMaimThresholds()->getLethalFailure();
+        if ($lethalFailure !== null && $lethalFailure < 1) {
+            $messages[] = 'state.maim_thresholds.lethal_failure: значение должно быть >= 1';
+        }
+
+        if ($spec->isDeath()) {
+            if (in_array($code, $spec->getSuppressedStateCodes(), true)) {
+                $messages[] = 'state.suppressed_state_codes: состояние смерти не может подавлять себя';
+            }
+
+            foreach ($states as $otherCode => $other) {
+                if ($otherCode !== $code && in_array($code, $other->getSuppressedStateCodes(), true)) {
+                    $messages[] = 'state.suppressed_state_codes: состояние смерти не может подавляться';
+                    break;
+                }
+            }
+        }
+
         foreach ($this->parameterMessages($spec, $types) as $message) {
             $messages[] = $message;
         }
@@ -1425,6 +1459,10 @@ final class StateSpecReferences
 
             if ($state->getCheckCode() !== null) {
                 $checks[] = $state->getCheckCode();
+            }
+
+            if ($state->getDeathCheckCode() !== null) {
+                $checks[] = $state->getDeathCheckCode();
             }
 
             foreach ($state->getTicks() as $tick) {

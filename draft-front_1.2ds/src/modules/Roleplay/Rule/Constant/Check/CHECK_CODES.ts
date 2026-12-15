@@ -7,6 +7,7 @@ export const CHECK_MAGIC_ANALYSIS_CODE = 'check-magic-analysis';
 export const CHECK_WILLPOWER_CODE = 'check-willpower';
 export const CHECK_INITIATIVE_CODE = 'check-initiative';
 export const CHECK_INJURY_CODE = 'check-injury';
+export const CHECK_DEATH_CODE = 'check-death';
 export const CHECK_COMMUNICATION_CODE = 'check-communication';
 export const CHECK_INTIMIDATION_CODE = 'intimidation';
 export const CHECK_STEALTH_CODE = 'stealth';
@@ -20,6 +21,9 @@ export const CHECK_SIMPLE_ATTACHED_RULE_CODES = ['rule-6-and-1', 'advantages'];
 
 /** Проверка на увечье: те же правила броска, что у простой (6 и 1, преимущества). */
 export const CHECK_INJURY_ATTACHED_RULE_CODES = [...CHECK_SIMPLE_ATTACHED_RULE_CODES];
+
+/** Проверка на смерть: те же правила броска, что у простой (6 и 1, преимущества). */
+export const CHECK_DEATH_ATTACHED_RULE_CODES = [...CHECK_SIMPLE_ATTACHED_RULE_CODES];
 
 /** domain_ref навыка «Манера общения» — дети CHECK_COMMUNICATION_CODE. */
 export const COMMUNICATION_CHECK_DOMAIN_REF = 'communication-check';

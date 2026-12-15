@@ -216,6 +216,93 @@ final class StateLineageReferencesTest extends TestCase
     }
 
     /**
+     * Проверка смерти должна существовать в составе.
+     *
+     * @return void
+     */
+    public function testDeathCheckCodeMustExist(): void
+    {
+        $messages = $this->messages([
+            $this->state('maim', [
+                'value_type' => 'number',
+                'maim' => true,
+                'death_check_code' => 'check-death',
+            ]),
+            $this->state('dead', ['death' => true]),
+        ]);
+
+        self::assertContains(
+            'state.death_check_code: проверка «check-death» не найдена',
+            $messages,
+        );
+    }
+
+    /**
+     * Поле допустимо только у увечья.
+     *
+     * @return void
+     */
+    public function testDeathCheckCodeIsOnlyForMaim(): void
+    {
+        $messages = $this->messages([
+            $this->check('check-death'),
+            $this->state('bleeding', ['death_check_code' => 'check-death']),
+            $this->state('dead', ['death' => true]),
+        ]);
+
+        self::assertContains(
+            'state.death_check_code: допустим только у состояния с maim: true',
+            $messages,
+        );
+    }
+
+    /**
+     * С проверкой смерти в составе должно быть ровно одно состояние смерти.
+     *
+     * @return void
+     */
+    public function testDeathCheckCodeRequiresSingleDeathState(): void
+    {
+        $messages = $this->messages([
+            $this->check('check-death'),
+            $this->state('maim', [
+                'value_type' => 'number',
+                'maim' => true,
+                'death_check_code' => 'check-death',
+            ]),
+        ]);
+
+        self::assertContains(
+            'state.death_check_code: в составе должно быть ровно одно состояние с death: true',
+            $messages,
+        );
+    }
+
+    /**
+     * Смерть нельзя подавить другим состоянием.
+     *
+     * @return void
+     */
+    public function testDeathStateCannotBeSuppressed(): void
+    {
+        $messages = $this->messages([
+            $this->check('check-death'),
+            $this->state('maim', [
+                'value_type' => 'number',
+                'maim' => true,
+                'death_check_code' => 'check-death',
+            ]),
+            $this->state('dead', ['death' => true]),
+            $this->state('revive', ['suppressed_state_codes' => ['dead']]),
+        ]);
+
+        self::assertContains(
+            'state.suppressed_state_codes: состояние смерти не может подавляться',
+            $messages,
+        );
+    }
+
+    /**
      * Сообщения по всем карточкам плоским списком.
      *
      * @param array<int, array<string, mixed>> $rules Карточки.
@@ -232,6 +319,23 @@ final class StateLineageReferencesTest extends TestCase
         }
 
         return $messages;
+    }
+
+    /**
+     * Карточка проверки.
+     *
+     * @param string $code Код.
+     *
+     * @return array<string, mixed> Карточка.
+     */
+    private function check(string $code): array
+    {
+        return [
+            'code' => $code,
+            'type' => 'check',
+            'name' => $code,
+            'spec' => ['roll_pool' => ['dice' => '4d6']],
+        ];
     }
 
     /**

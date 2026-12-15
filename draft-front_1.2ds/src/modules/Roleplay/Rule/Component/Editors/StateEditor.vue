@@ -82,6 +82,8 @@ function stateFromSpec(value: RuleSpec | null): StateSpec {
     damage_exhaustion: existing.damage_exhaustion === true,
     maim: existing.maim === true,
     maim_thresholds: existing.maim_thresholds ?? (existing.maim === true ? { ...MAIM_THRESHOLD_DEFAULTS } : null),
+    death: existing.death === true,
+    death_check_code: existing.death_check_code ?? null,
     lying: existing.lying === true,
     unstable: existing.unstable === true,
     suppressed_state_codes: existing.suppressed_state_codes ?? [],
@@ -163,6 +165,10 @@ const specToEmit = computed<StateSpec>(() => ({
   ...(innerSpec.value.maim && innerSpec.value.maim_thresholds
     ? { maim_thresholds: innerSpec.value.maim_thresholds }
     : {}),
+  ...(innerSpec.value.maim && innerSpec.value.death_check_code
+    ? { death_check_code: innerSpec.value.death_check_code }
+    : {}),
+  ...(innerSpec.value.death ? { death: true } : {}),
   ...(innerSpec.value.lying ? { lying: true } : {}),
   ...(innerSpec.value.unstable ? { unstable: true } : {}),
   ...(innerSpec.value.suppressed_state_codes?.length
@@ -194,6 +200,18 @@ function setThreshold(key: MaimThresholdKey, value: unknown): void {
     ...(innerSpec.value.maim_thresholds ?? MAIM_THRESHOLD_DEFAULTS),
     [key]: next,
   };
+}
+
+function setLethalFailure(value: unknown): void {
+  const thresholds = { ...(innerSpec.value.maim_thresholds ?? MAIM_THRESHOLD_DEFAULTS) };
+  const parsed = Number(value);
+  if (value === null || value === '' || !Number.isFinite(parsed)) {
+    delete thresholds.lethal_failure;
+  } else {
+    thresholds.lethal_failure = Math.trunc(parsed);
+  }
+
+  innerSpec.value.maim_thresholds = thresholds;
 }
 </script>
 
@@ -273,7 +291,18 @@ function setThreshold(key: MaimThresholdKey, value: unknown): void {
               style="max-width: 190px"
               @update:model-value="setThreshold(key, $event)"
             />
+            <v-text-field
+              :model-value="innerSpec.maim_thresholds?.lethal_failure ?? null"
+              label="провалов до смертельного"
+              type="number"
+              density="compact"
+              hide-details
+              clearable
+              style="max-width: 190px"
+              @update:model-value="setLethalFailure"
+            />
           </div>
+          <v-switch v-model="innerSpec.death" label="Мёртв" color="primary" hide-details class="mt-2" />
           <v-switch v-model="innerSpec.lying" label="Лежачее положение" color="primary" hide-details class="mt-2" />
           <v-switch v-model="innerSpec.unstable" label="Неустойчивость" color="primary" hide-details class="mt-2" />
           <div v-if="innerSpec.value_type === 'number'" class="d-flex ga-2 align-center mt-2">
@@ -316,6 +345,18 @@ function setThreshold(key: MaimThresholdKey, value: unknown): void {
             :items="checkOptions"
             label="Проверка прироста"
             hint="Бросается при получении и увеличении; сложность — значение состояния после прироста"
+            persistent-hint
+            density="compact"
+            clearable
+          />
+
+          <v-autocomplete
+            v-if="innerSpec.maim"
+            v-model="innerSpec.death_check_code"
+            class="mt-3"
+            :items="checkOptions"
+            label="Проверка смерти"
+            hint="Бросается при смертельном увечье и в конце хода; нет поля — смерти нет"
             persistent-hint
             density="compact"
             clearable

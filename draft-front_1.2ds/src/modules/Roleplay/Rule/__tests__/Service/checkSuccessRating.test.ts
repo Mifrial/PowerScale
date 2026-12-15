@@ -49,6 +49,12 @@ describe('checkSuccessRating', () => {
     ).toEqual({ passed: true, rating: 1 });
   });
 
+  it('ноль успехов в размере 0 против {C|-1} — это 1 − C', () => {
+    expect(
+      checkSuccessRatingService.checkSuccessRating({ base: 0, size: 0 }, { base: 8, size: -1 }),
+    ).toEqual({ passed: false, rating: -7 });
+  });
+
   it('подпись с приведением: 0↓ (от +1↓²)', () => {
     expect(
       checkSuccessRatingService.formatPreparedMagnitude(

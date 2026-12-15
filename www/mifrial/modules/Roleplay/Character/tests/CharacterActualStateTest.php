@@ -80,6 +80,26 @@ final class CharacterActualStateTest extends TestCase
     }
 
     /**
+     * sum с value_max упирается в потолок при прибавлении.
+     *
+     * @return void
+     */
+    public function testPutSumClampsToValueMax(): void
+    {
+        $mutations = $this->mutations($this->slice([
+            $this->state('blood', 'number', ['aggregation' => 'sum', 'value_max' => 100]),
+        ]));
+        $first = $mutations->applyToDocument(1, 1, [], [], [
+            ['kind' => 'putState', 'stateRuleCode' => 'blood', 'value' => 40],
+        ]);
+        $clamped = $mutations->applyToDocument(1, 1, [], $first['sheet'], [
+            ['kind' => 'putState', 'stateRuleCode' => 'blood', 'value' => 79],
+        ]);
+
+        self::assertSame(100, $clamped['sheet']['states'][0]['value']);
+    }
+
+    /**
      * Ноль для set снимает состояние, соседние строки остаются.
      *
      * @return void

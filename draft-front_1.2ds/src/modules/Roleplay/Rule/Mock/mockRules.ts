@@ -15,6 +15,7 @@ import { mockDevelopmentImport } from '@/modules/Roleplay/Rule/Mock/mockDevelopm
 import { mockItemImport } from '@/modules/Roleplay/Rule/Mock/mockItemImport';
 import { mockModsImport } from '@/modules/Roleplay/Rule/Mock/mockModsImport';
 import { mockModifierTypes } from '@/modules/Roleplay/Rule/Mock/mockModifierTypes';
+import { CHECK_DEATH_CODE } from '@/modules/Roleplay/Rule/Constant/Check/CHECK_CODES';
 import { mockChecks } from '@/modules/Roleplay/Rule/Mock/mockChecks';
 import { mockDamageTypeHooks } from '@/modules/Roleplay/Rule/Mock/mockDamageTypeHooks';
 import { BLOOD_CLOTTING_RULE_CODE } from '@/modules/Roleplay/Rule/Constant/Ability/BLOOD_CLOTTING_RULE_CODE';
@@ -1446,6 +1447,24 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
       createdAt: 1786010400,
     },
     {
+      id: 622,
+      code: 'dead',
+      type: 'state',
+      name: 'Мёртв',
+      description: 'Маркер смерти. Действия блокируются гейтами, ОД не восстанавливаются.',
+      spaceId: 1,
+      spec: {
+        icon_code: 'mdi-skull',
+        value_type: 'flag',
+        aggregation: 'max',
+        death: true,
+        effects: [{ type: 'resource_limit_set', resource_code: 'action-points', value: 0 }],
+      },
+      keywordIds: [],
+      mechanics: [],
+      createdAt: 1786010400,
+    },
+    {
       id: 60,
       code: 'wound',
       type: 'state',
@@ -1495,7 +1514,16 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
         aggregation: 'independent',
         maim: true,
         check_code: 'check-injury',
+        death_check_code: CHECK_DEATH_CODE,
         check_difficulty_size: -1,
+        maim_thresholds: {
+          lethal_sixes: 3,
+          permanent_sixes: 2,
+          permanent_fives: 1,
+          disfiguring_sixes: 2,
+          disfiguring_fours: 1,
+          lethal_failure: 8,
+        },
         effects: [
           { type: 'resource_limit_modify', resource_code: 'action-points', amount: -1, per_unit: true },
           {
@@ -1517,12 +1545,13 @@ const rules: Rule[] = new MockRuleCatalogMigrationService().migrateRules(
       type: 'state',
       name: 'Кровопотеря',
       description:
-        'Накопленная кровь. Резерв истощения = ⌊значение/10⌋; прирост резерва добавляет столько единиц истощения (минимум = резерв). При резерве ≥ 4 — одно увечье сложности 2^(резерв−4).',
+        'Накопленная кровь. Резерв истощения = ⌊значение/10⌋; прирост резерва добавляет столько единиц истощения (минимум = резерв). При резерве ≥ 4 — одно увечье сложности 2^(резерв−4). Максимум — 100.',
       spaceId: 1,
       spec: {
         icon_code: 'mdi-water',
         value_type: 'number',
         aggregation: 'sum',
+        value_max: 100,
         effects: [],
         ticks: [
           { type: 'state_raise', target_state_code: 'exhaustion', every: 10, offset: 0 },

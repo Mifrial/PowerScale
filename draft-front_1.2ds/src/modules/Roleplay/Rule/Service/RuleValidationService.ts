@@ -624,6 +624,36 @@ export class RuleValidationService {
         fail('минимум значения больше максимума');
       }
 
+      if (spec.death_check_code) {
+        if (spec.maim !== true) {
+          fail('death_check_code допустим только у состояния с maim');
+        }
+        const deathStates = rules.filter(
+          (candidate) => candidate.type === 'state' && (candidate.spec as StateSpec | undefined)?.death === true,
+        );
+        if (deathStates.length !== 1) {
+          fail('с death_check_code в составе должно быть ровно одно состояние смерти');
+        }
+      }
+      const lethalFailure = spec.maim_thresholds?.lethal_failure;
+      if (lethalFailure !== undefined && (!Number.isInteger(lethalFailure) || lethalFailure < 1)) {
+        fail('maim_thresholds.lethal_failure должен быть целым ≥ 1');
+      }
+      if (spec.death === true) {
+        if (spec.suppressed_state_codes?.includes(rule.code)) {
+          fail('состояние смерти не может подавлять себя');
+        }
+        const suppressedByOther = rules.some(
+          (candidate) =>
+            candidate.code !== rule.code &&
+            candidate.type === 'state' &&
+            (candidate.spec as StateSpec | undefined)?.suppressed_state_codes?.includes(rule.code) === true,
+        );
+        if (suppressedByOther) {
+          fail('состояние смерти не может подавляться');
+        }
+      }
+
       const parameterCodes = new Set<string>();
       let codeParameterCount = 0;
       for (const parameter of spec.parameters ?? []) {
@@ -797,6 +827,7 @@ export class RuleValidationService {
 
       if (spec.increase_check_code) serverChecks.add(spec.increase_check_code);
       if (spec.maim === true && spec.check_code) serverChecks.add(spec.check_code);
+      if (spec.maim === true && spec.death_check_code) serverChecks.add(spec.death_check_code);
       for (const tick of spec.ticks ?? []) {
         if (tick.type === 'parameter_check' || tick.type === 'state_check') serverChecks.add(tick.check_code);
       }
@@ -1944,6 +1975,9 @@ export class RuleValidationService {
         }
         if (state.increase_check_code) {
           collect({ code: state.increase_check_code, type: 'check' });
+        }
+        if (state.death_check_code) {
+          collect({ code: state.death_check_code, type: 'check' });
         }
         for (const effect of this.stateEffects(state)) {
           if (effect.type === 'characteristic_modify' && effect.characteristic_code) {

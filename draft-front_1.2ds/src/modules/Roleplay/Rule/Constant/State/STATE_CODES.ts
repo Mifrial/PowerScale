@@ -9,6 +9,8 @@ export const ELECTROCHARGE_STATE_CODE = 'electrocharge';
 export const WEAKNESS_STATE_CODE = 'weakness';
 export const DISABLED_STATE_CODE = 'disabled';
 export const UNCONSCIOUS_STATE_CODE = 'unconscious';
+/** Состояние-маркер смерти. */
+export const DEAD_STATE_CODE = 'dead';
 export const ATTRACTIVENESS_STATE_CODE = 'attractiveness';
 export const ATTRACTIVENESS_MIN = -3;
 export const ATTRACTIVENESS_MAX = 3;

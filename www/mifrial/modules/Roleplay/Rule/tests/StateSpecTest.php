@@ -438,4 +438,65 @@ final class StateSpecTest extends TestCase
             ]],
         ]);
     }
+
+    /**
+     * Смерть и проверка смерти читаются из карточки состояния.
+     *
+     * @return void
+     */
+    public function testDeathFieldsAreParsed(): void
+    {
+        $dead = RootSpecs::state([
+            'value_type' => 'flag',
+            'aggregation' => 'max',
+            'death' => true,
+        ]);
+
+        self::assertTrue($dead->isDeath());
+        self::assertNull($dead->getDeathCheckCode());
+
+        $maim = RootSpecs::state([
+            'value_type' => 'number',
+            'aggregation' => 'max',
+            'maim' => true,
+            'death_check_code' => 'check-death',
+        ]);
+
+        self::assertFalse($maim->isDeath());
+        self::assertSame('check-death', $maim->getDeathCheckCode());
+
+        $plain = RootSpecs::state([
+            'value_type' => 'number',
+            'aggregation' => 'sum',
+        ]);
+
+        self::assertFalse($plain->isDeath());
+        self::assertNull($plain->getDeathCheckCode());
+    }
+
+    /**
+     * Порог смертельного провала читается из `maim_thresholds`.
+     *
+     * @return void
+     */
+    public function testLethalFailureIsParsed(): void
+    {
+        $spec = RootSpecs::state([
+            'value_type' => 'number',
+            'aggregation' => 'max',
+            'maim' => true,
+            'maim_thresholds' => ['lethal_failure' => 8],
+        ]);
+
+        self::assertSame(8, $spec->getMaimThresholds()->getLethalFailure());
+
+        $without = RootSpecs::state([
+            'value_type' => 'number',
+            'aggregation' => 'max',
+            'maim' => true,
+            'maim_thresholds' => ['permanent_sixes' => 3],
+        ]);
+
+        self::assertNull($without->getMaimThresholds()->getLethalFailure());
+    }
 }

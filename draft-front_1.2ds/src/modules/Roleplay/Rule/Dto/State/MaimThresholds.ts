@@ -5,9 +5,12 @@ export interface MaimThresholds {
   permanent_fives: number;
   disfiguring_sixes: number;
   disfiguring_fours: number;
+  /** Провал проверки, начиная с которого увечье смертельно; нет поля — по шестёркам. */
+  lethal_failure?: number;
 }
 
-export type MaimThresholdKey = keyof MaimThresholds;
+export type MaimThresholdKey =
+  'lethal_sixes' | 'permanent_sixes' | 'permanent_fives' | 'disfiguring_sixes' | 'disfiguring_fours';
 
 /** Поведение ревизий без поля `maim_thresholds`. */
 export const MAIM_THRESHOLD_DEFAULTS: MaimThresholds = {

@@ -179,6 +179,8 @@ final class RootSpecs
             MaimThresholdsSpec::fromDocument($document),
             StateEffects::byCode($document),
             StateTicks::byCode($document),
+            SpecShape::bool($document, 'death'),
+            SpecShape::optionalString($document, 'death_check_code'),
         );
     }
 

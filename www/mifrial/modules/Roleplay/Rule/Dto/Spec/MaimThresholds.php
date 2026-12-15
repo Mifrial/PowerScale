@@ -25,6 +25,8 @@ final class MaimThresholds
 
     public const DISFIGURING_FOURS = 'disfiguring_fours';
 
+    public const LETHAL_FAILURE = 'lethal_failure';
+
     /**
      * Создаёт пороги.
      *
@@ -33,6 +35,7 @@ final class MaimThresholds
      * @param int $permanentFives Пятёрки для постоянного увечья.
      * @param int $disfiguringSixes Шестёрки для обезображивающего увечья.
      * @param int $disfiguringFours Четвёрки для обезображивающего увечья.
+     * @param ?int $lethalFailure Провал проверки, начиная с которого увечье смертельно.
      *
      * @return void
      */
@@ -42,6 +45,7 @@ final class MaimThresholds
         private readonly int $permanentFives,
         private readonly int $disfiguringSixes,
         private readonly int $disfiguringFours,
+        private readonly ?int $lethalFailure = null,
     ) {
     }
 
@@ -74,6 +78,7 @@ final class MaimThresholds
             $this->permanentFives + ($deltas[self::PERMANENT_FIVES] ?? 0),
             $this->disfiguringSixes + ($deltas[self::DISFIGURING_SIXES] ?? 0),
             $this->disfiguringFours + ($deltas[self::DISFIGURING_FOURS] ?? 0),
+            $this->lethalFailure,
         );
     }
 
@@ -84,13 +89,18 @@ final class MaimThresholds
      */
     public function toArray(): array
     {
-        return [
+        $document = [
             self::LETHAL_SIXES => $this->lethalSixes,
             self::PERMANENT_SIXES => $this->permanentSixes,
             self::PERMANENT_FIVES => $this->permanentFives,
             self::DISFIGURING_SIXES => $this->disfiguringSixes,
             self::DISFIGURING_FOURS => $this->disfiguringFours,
         ];
+        if ($this->lethalFailure !== null) {
+            $document[self::LETHAL_FAILURE] = $this->lethalFailure;
+        }
+
+        return $document;
     }
 
     /**
@@ -157,5 +167,15 @@ final class MaimThresholds
     public function getDisfiguringFours(): int
     {
         return $this->disfiguringFours;
+    }
+
+    /**
+     * Провал проверки, начиная с которого увечье смертельно.
+     *
+     * @return ?int Значение или null — старое правило по шестёркам.
+     */
+    public function getLethalFailure(): ?int
+    {
+        return $this->lethalFailure;
     }
 }

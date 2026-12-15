@@ -7,6 +7,7 @@ import {
   CHECK_MAGIC_ANALYSIS_CODE,
   CHECK_INITIATIVE_CODE,
   CHECK_INJURY_CODE,
+  CHECK_DEATH_CODE,
   CHECK_COMMUNICATION_CODE,
   CHECK_STEALTH_CODE,
   CHECK_ACROBATICS_CODE,
@@ -16,6 +17,7 @@ import {
   CHECK_KNOWLEDGE_CODE,
   CHECK_SIMPLE_ATTACHED_RULE_CODES,
   CHECK_INJURY_ATTACHED_RULE_CODES,
+  CHECK_DEATH_ATTACHED_RULE_CODES,
   CHECK_VOICE_MUSIC_CODE,
 } from '@/modules/Roleplay/Rule/Constant/Check/CHECK_CODES';
 
@@ -94,6 +96,19 @@ export const mockChecks: Rule[] = [
       difficulty_input: { kind: 'ask' },
       allowed_modes: 'solo',
       attached_rule_codes: CHECK_INJURY_ATTACHED_RULE_CODES,
+      roll_pool: { dice_count: 4, size: 0 },
+    },
+  ),
+  checkRule(
+    9053,
+    CHECK_DEATH_CODE,
+    'Проверка на смерть',
+    'Проверка смертельного увечья: 4к6 против силы раны. Провал означает смерть.',
+    {
+      type: 'check',
+      difficulty_input: { kind: 'none' },
+      allowed_modes: 'solo',
+      attached_rule_codes: CHECK_DEATH_ATTACHED_RULE_CODES,
       roll_pool: { dice_count: 4, size: 0 },
     },
   ),

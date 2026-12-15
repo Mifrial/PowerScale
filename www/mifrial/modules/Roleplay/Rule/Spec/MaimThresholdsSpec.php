@@ -33,6 +33,7 @@ final class MaimThresholdsSpec
             SpecShape::intOr($row, MaimThresholds::PERMANENT_FIVES, $defaults->getPermanentFives()),
             SpecShape::intOr($row, MaimThresholds::DISFIGURING_SIXES, $defaults->getDisfiguringSixes()),
             SpecShape::intOr($row, MaimThresholds::DISFIGURING_FOURS, $defaults->getDisfiguringFours()),
+            SpecShape::optionalInt($row, MaimThresholds::LETHAL_FAILURE),
         );
     }
 }
