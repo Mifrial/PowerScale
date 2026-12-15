@@ -88,6 +88,12 @@ const difficultyRows = computed(() =>
           <span class="text-medium-emphasis">Смертельное</span>
           <span class="font-weight-medium">{{ details.injury?.lethal ? 'да' : 'нет' }}</span>
         </div>
+        <template v-if="details.death">
+          <div class="d-flex align-center justify-space-between py-1 text-body-2">
+            <span class="text-medium-emphasis">Проверка на смерть</span>
+            <span class="font-weight-medium">{{ details.death.died ? 'смерть' : 'выживает' }}</span>
+          </div>
+        </template>
       </v-card-text>
     </v-card>
   </v-menu>

@@ -13,6 +13,7 @@ import type { GameNpcTag } from '@/modules/Roleplay/Game/Dto/GameNpcTag';
 import NpcFolderExplorer from '@/modules/Roleplay/Game/Component/Detail/NpcFolderExplorer.vue';
 import { npcFolderTreeService } from '@/modules/Roleplay/Game/Service/Instance/npcFolderTreeService';
 import { ALL_NPC_FOLDERS } from '@/modules/Roleplay/Game/Constant/NpcFolder/ALL_NPC_FOLDERS';
+import { NPC_LIFE_STATUS_OPTIONS } from '@/modules/Roleplay/Game/Constant/NpcLifeStatus/NPC_LIFE_STATUS_OPTIONS';
 import { GameNpcTagFilterService } from '@/modules/Roleplay/Game/Service/GameNpcTagFilterService';
 import type { SheetVisibility } from '@/modules/Roleplay/Character/Dto/SheetVisibility';
 import type { GameMember } from '@/modules/Roleplay/Game/Dto/GameMember';
@@ -114,6 +115,12 @@ const filterFields = computed<FilterField[]>(() => [
       })),
     ],
   },
+  {
+    key: 'lifeStatus',
+    label: 'Жизнь',
+    type: 'select',
+    options: NPC_LIFE_STATUS_OPTIONS,
+  },
 ]);
 const colorsDialogOpen = ref(false);
 const nextCursor = ref<string | null>(null);
@@ -174,7 +181,9 @@ function toggleTag(code: string): void {
 function applyFilters(model: Record<string, FilterValue>): void {
   const folderChanged = model.folder !== filters.value.folder;
   const countsChanged =
-    model.q !== filters.value.q || tagFilter.tagsKey(model.tags) !== tagFilter.tagsKey(filters.value.tags);
+    model.q !== filters.value.q ||
+    model.lifeStatus !== filters.value.lifeStatus ||
+    tagFilter.tagsKey(model.tags) !== tagFilter.tagsKey(filters.value.tags);
   filters.value = model;
   if (folderChanged) activeFolderCode.value = null;
   if (!props.active) return;
@@ -215,13 +224,14 @@ function dropHiddenActiveFolder(folders: GameNpcFolder[], counts: Record<string,
   if (props.active) void load();
 }
 
-/** Фильтр счётчиков папок: те же поиск и теги, что у списка НПС. */
-function countFilter(): { query?: string; tags?: string[] } {
+/** Фильтр счётчиков папок: те же поиск, теги и жизнь, что у списка НПС. */
+function countFilter(): { query?: string; tags?: string[]; lifeStatus?: 'alive' | 'dead' } {
   const query = filters.value.q;
 
   return {
     query: typeof query === 'string' ? query : undefined,
     tags: Array.isArray(filters.value.tags) ? [...filters.value.tags] : undefined,
+    lifeStatus: tagFilter.lifeStatusOf(filters.value),
   };
 }
 

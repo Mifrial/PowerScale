@@ -594,6 +594,7 @@ onUnmounted(() => {
             <v-chip :color="membershipStatusColor(membership.membershipStatus)" variant="tonal" size="x-small">
               {{ membershipStatusLabel(membership.membershipStatus) }}
             </v-chip>
+            <v-chip v-if="membership.dead" color="error" variant="tonal" size="x-small" class="ml-1">Мёртв</v-chip>
             <v-chip
               v-if="needsMigration(membership)"
               color="warning"

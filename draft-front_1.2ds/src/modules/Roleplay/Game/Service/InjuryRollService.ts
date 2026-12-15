@@ -13,7 +13,7 @@ import type { Mechanic } from '@/modules/Roleplay/Mechanic/Dto/Mechanic';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
 import { CHECK_INJURY_CODE } from '@/modules/Roleplay/Rule/Constant/Check/CHECK_CODES';
 import { ADVANTAGE_SOURCE_LABELS, ADVANTAGE_SOURCE_MANUAL } from '@/modules/Roleplay/Rule/Constant/ADVANTAGE_SOURCE';
-import { checkResolutionService } from '@/modules/Roleplay/Rule/init';
+import { checkResolutionService, checkSuccessRatingService } from '@/modules/Roleplay/Rule/init';
 import { damageTypeHooksService } from '@/modules/Roleplay/Game/Service/Instance/damageTypeHooksService';
 
 import { resolveInjuryProcedure } from '@/modules/Roleplay/Game/Utils/resolveInjuryProcedure';
@@ -117,16 +117,28 @@ export class InjuryRollService {
   private flagsOf(
     faces: number[],
     thresholds: MaimThresholds = MAIM_THRESHOLD_DEFAULTS,
+    failure = 0,
   ): Pick<InjuryOutcome, 'permanent' | 'lethal' | 'disfiguring'> {
     const fours = faces.filter((face) => face === 4).length;
     const fives = faces.filter((face) => face === 5).length;
     const sixes = faces.filter((face) => face === 6).length;
 
     return {
-      lethal: sixes >= thresholds.lethal_sixes,
+      lethal:
+        typeof thresholds.lethal_failure === 'number'
+          ? failure >= thresholds.lethal_failure
+          : sixes >= thresholds.lethal_sixes,
       permanent: sixes >= thresholds.permanent_sixes && fives >= thresholds.permanent_fives,
       disfiguring: sixes >= thresholds.disfiguring_sixes && fours >= thresholds.disfiguring_fours,
     };
+  }
+
+  /** РУ увечья: успехи в размере 0 против сложности в размере −1. */
+  private injuryRating(successes: number, difficulty: number): { passed: boolean; rating: number } {
+    return checkSuccessRatingService.checkSuccessRating(
+      { base: successes, size: 0 },
+      { base: Math.max(0, Math.trunc(difficulty)), size: -1 },
+    );
   }
 
   private extraDifficultyFromHooks(hooks: DamageTypeHook[], attackSr: number): number {
@@ -188,6 +200,8 @@ export class InjuryRollService {
     };
 
     if (difficulty <= 0) {
+      const empty = this.injuryRating(0, difficulty);
+
       return {
         spec: specBase,
         rolls: [],
@@ -197,22 +211,24 @@ export class InjuryRollService {
         totalSuccesses: 0,
         check: {
           check_code: CHECK_INJURY_CODE,
-          difficulty: { base: 0, size: 0 },
-          passed: true,
-          rating: 0,
+          difficulty: { base: 0, size: -1 },
+          passed: empty.passed,
+          rating: empty.rating,
         },
-        injury: this.emptyInjury(0, 0, breakdown),
+        injury: this.emptyInjury(0, empty.rating, breakdown),
       };
     }
 
     const attached = checkResolutionService.resolveCheckAttachedRuleCodes(CHECK_INJURY_CODE, rules);
     const rolled = rollEngine.roll(specBase, rng, rules, mechanics, attached, []);
-    const rating = rolled.totalSuccesses - difficulty;
-    const passed = rating >= 0;
-    const strength = passed ? 0 : -rating;
+    const outcome = this.injuryRating(rolled.totalSuccesses, difficulty);
+    const rating = outcome.rating;
+    const passed = outcome.passed;
+    const failure = passed ? 0 : -rating;
+    const strength = passed ? 0 : Math.min(failure, difficulty);
     const flags = passed
       ? { permanent: false, lethal: false, disfiguring: false }
-      : this.flagsOf(rolled.adjustedRolls, thresholds);
+      : this.flagsOf(rolled.adjustedRolls, thresholds, failure);
     let heal: InjuryHealRoll | undefined;
     if (!flags.permanent && strength > 0) {
       const spec = this.healSpec(strength);
@@ -241,7 +257,7 @@ export class InjuryRollService {
       ...rolled,
       check: {
         check_code: CHECK_INJURY_CODE,
-        difficulty: { base: difficulty, size: 0 },
+        difficulty: { base: difficulty, size: -1 },
         passed,
         rating,
       },
@@ -249,20 +265,34 @@ export class InjuryRollService {
     };
   }
 
-  /** Побочная запись увечья: срок лечения по силе; бросок кубов. */
+  /** Побочная запись увечья: флаги, срок лечения по силе и бросок кубов. */
   maimSidecar(
     strength: number,
+    flags: Pick<InjuryOutcome, 'permanent' | 'lethal' | 'disfiguring'> = {
+      permanent: false,
+      lethal: false,
+      disfiguring: false,
+    },
     rng: DiceRng = Math.random,
   ): {
     permanent: boolean;
-    healTotal: number;
-    healUnit: InjuryHealUnit;
+    lethal: boolean;
+    disfiguring: boolean;
+    healTotal?: number;
+    healUnit?: InjuryHealUnit;
   } {
+    const base = {
+      permanent: flags.permanent,
+      lethal: flags.lethal,
+      disfiguring: flags.disfiguring,
+    };
+    if (flags.permanent || strength <= 0) return base;
+
     const spec = this.healSpec(strength);
     let total = 0;
     for (let index = 0; index < spec.diceCount; index += 1) total += this.rollDie(rng, spec.dieFaces);
 
-    return { permanent: false, healTotal: total, healUnit: spec.unit };
+    return { ...base, healTotal: total, healUnit: spec.unit };
   }
 
   manualInjuryAdvantages(delta: number): AdvantageModifier[] {

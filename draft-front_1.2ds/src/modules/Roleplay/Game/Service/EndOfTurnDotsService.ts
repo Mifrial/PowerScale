@@ -69,7 +69,7 @@ export class EndOfTurnDotsService {
         return { rating: rolled.check?.rating ?? 0, success: rolled.check?.passed === true, label, difficulty };
       },
       applyDamage: (damage, working) => this.applyDotDamage(args, working, damage, rolls),
-      maimSidecar: (strength) => injuryRollService.maimSidecar(strength, rng),
+      maimSidecar: (strength, flags) => injuryRollService.maimSidecar(strength, flags, rng),
     });
 
     let overlay = args.overlay ?? null;

@@ -7,6 +7,8 @@ export interface GameNpcListQuery {
   folderCodes?: string[];
   /** Старые вызовы со status остаются совместимыми; серверу ключ не передаётся. */
   status?: 'active' | 'proposed';
+  /** all, alive или dead; нет поля — все. */
+  lifeStatus?: 'all' | 'alive' | 'dead';
   limit?: number;
   cursor?: string;
   /** Запросить подсказки тегов; по умолчанию false. */

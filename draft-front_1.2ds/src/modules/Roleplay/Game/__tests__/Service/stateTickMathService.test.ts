@@ -228,6 +228,6 @@ describe('StateTickMathService', () => {
       resolveCheck: () => ({ rating: -3, success: false, label: 'Увечье', difficulty: 0 }),
       maimSidecar: (strength) => ({ permanent: false, healTotal: strength, healUnit: 'days' }),
     });
-    expect(failed.version.states.find((state) => state.stateRuleCode === 'maim')?.value).toBe(3);
+    expect(failed.version.states.find((state) => state.stateRuleCode === 'maim')?.value).toBe(2);
   });
 });

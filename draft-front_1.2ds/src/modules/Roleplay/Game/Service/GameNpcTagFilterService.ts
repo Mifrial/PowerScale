@@ -27,12 +27,24 @@ export class GameNpcTagFilterService {
     return Array.isArray(value) ? [...value].map(String).sort().join('\u0000') : '';
   }
 
-  /** Активен ли текстовый поиск или теги: счётчики папок тогда считаются по фильтру. */
+  /** Активен ли текстовый поиск, теги или фильтр жизни: счётчики папок тогда считаются по фильтру. */
   hasTextOrTags(model: Record<string, FilterValue>): boolean {
     const tags = model.tags;
     const query = model.q;
+    const lifeStatus = this.lifeStatusOf(model);
 
-    return (Array.isArray(tags) && tags.length > 0) || (typeof query === 'string' && query.trim() !== '');
+    return (
+      (Array.isArray(tags) && tags.length > 0) ||
+      (typeof query === 'string' && query.trim() !== '') ||
+      lifeStatus !== undefined
+    );
+  }
+
+  /** Фильтр жизни: all не передаётся серверу. */
+  lifeStatusOf(model: Record<string, FilterValue>): 'alive' | 'dead' | undefined {
+    const value = model.lifeStatus;
+
+    return value === 'alive' || value === 'dead' ? value : undefined;
   }
 
   /** Выбранную папку поиск раскрывает до потомков; '' — только НПС без папки. */
@@ -53,12 +65,14 @@ export class GameNpcTagFilterService {
     const text = model.q;
     const codes = model.tags;
     const folderCodes = this.folderCodesOf(model.folder, folders);
+    const lifeStatus = this.lifeStatusOf(model);
 
     return {
       gameId,
       query: typeof text === 'string' && text.trim() ? text.trim() : undefined,
       tags: Array.isArray(codes) ? [...codes] : undefined,
       ...(folderCodes === undefined ? {} : { folderCodes }),
+      ...(lifeStatus === undefined ? {} : { lifeStatus }),
       cursor,
       limit: 50,
       withFacets: true,

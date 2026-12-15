@@ -313,7 +313,9 @@ export function useGameScenePlay(
       if (key === null) continue;
       const status = statuses[key];
       if (status === undefined) continue;
-      if (status.unconscious) {
+      if (status.dead) {
+        captions.set(piece.id, { text: 'Мёртв', alert: true });
+      } else if (status.unconscious) {
         captions.set(piece.id, { text: 'Без сознания', alert: true });
       } else if (status.actionPoints !== null) {
         captions.set(piece.id, { text: `${status.actionPoints} ОД` });

@@ -27,6 +27,8 @@ export interface GameCharacterMembership {
   reviewState: GameMembershipReviewState;
   /** Технический CAS-счётчик membership/review metadata; не является версией Character. */
   membershipRevision: number;
+  /** Мёртв ли персонаж по текущему листу. */
+  dead?: boolean;
   returnedAt: string | null;
   returnReason: string | null;
   returnMessageId: number | null;

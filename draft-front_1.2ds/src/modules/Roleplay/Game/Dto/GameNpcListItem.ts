@@ -17,4 +17,6 @@ export interface GameNpcListItem {
   folderCode: string;
   /** Порядок в папке; старые ответы без колонки читаются как 0. */
   sortOrder?: number;
+  /** Мёртв ли NPC по сохранённому листу. */
+  dead?: boolean;
 }

@@ -79,7 +79,7 @@ describe('injuryInputFromAttack', () => {
       actorKey: 'character:1',
     });
     const result = injuryRollService.rollInjury(input, rngFromFaces([1, 1, 1, 1]), ruleCatalog, mechanics);
-    expect(result.check?.difficulty).toEqual({ base: 2, size: 0 });
+    expect(result.check?.difficulty).toEqual({ base: 2, size: -1 });
     expect(result.rolls.length).toBe(4);
   });
 

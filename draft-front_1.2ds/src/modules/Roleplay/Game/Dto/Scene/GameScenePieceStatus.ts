@@ -7,6 +7,8 @@
 export interface GameScenePieceStatus {
   /** Текущие ОД; null — ходового ресурса нет или он скрыт. */
   actionPoints: number | null;
+  /** Мёртв: маркер смерти на листе. */
+  dead: boolean;
   /** Без сознания: лимит ОД 0, действовать нельзя. */
   unconscious: boolean;
   /** Электрозаряды на листе; 0 — ауры нет. */

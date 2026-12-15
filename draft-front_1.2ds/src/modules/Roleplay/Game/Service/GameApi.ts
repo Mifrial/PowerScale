@@ -536,6 +536,7 @@ export class GameApi implements IGameApi {
     if (query.limit !== undefined) payload.limit = query.limit;
     if (query.cursor !== undefined) payload.cursor = query.cursor;
     if (query.withFacets) payload.withFacets = true;
+    if (query.lifeStatus && query.lifeStatus !== 'all') payload.lifeStatus = query.lifeStatus;
     const data = await this.requireData<Record<string, unknown>>('game.getNpcList', payload, signal);
     const rows = Array.isArray(data.items) ? data.items : [];
     const rawFacets =
@@ -564,6 +565,7 @@ export class GameApi implements IGameApi {
         withCounts,
         ...(filter?.query === undefined ? {} : { query: filter.query }),
         ...(filter?.tags === undefined || filter.tags.length === 0 ? {} : { tags: filter.tags }),
+        ...(filter?.lifeStatus === undefined || filter.lifeStatus === 'all' ? {} : { lifeStatus: filter.lifeStatus }),
       },
       signal,
     );
@@ -2060,6 +2062,7 @@ export class GameApi implements IGameApi {
       creatureId: typeof record.creatureId === 'number' ? record.creatureId : null,
       folderCode: typeof record.folderCode === 'string' ? record.folderCode : '',
       sortOrder: typeof record.sortOrder === 'number' ? record.sortOrder : 0,
+      dead: record.dead === true,
     };
   }
 
@@ -2244,6 +2247,7 @@ export class GameApi implements IGameApi {
       approvedCharacterVersion: characterHttpViewService.versionFromStored(row.approvedCharacterVersion),
       reviewState: review,
       membershipRevision: Number(row.membershipRevision ?? 0),
+      dead: row.dead === true,
       returnedAt: row.returnedAt == null ? null : String(row.returnedAt),
       returnReason: typeof row.returnReason === 'string' ? row.returnReason : null,
       returnMessageId: typeof row.returnMessageId === 'number' ? row.returnMessageId : null,

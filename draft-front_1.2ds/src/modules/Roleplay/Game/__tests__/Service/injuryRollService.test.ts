@@ -151,7 +151,7 @@ describe('типы урона и увечье', () => {
     );
     expect(result.check?.passed).toBe(false);
     expect(result.injury?.strength).toBeGreaterThan(0);
-    expect(result.injury?.strength).toBe(-(result.injury?.rating ?? 0));
+    expect(result.injury?.strength).toBe(Math.min(-(result.injury?.rating ?? 0), 8));
     expect(result.injury?.lethal).toBe(true);
   });
 

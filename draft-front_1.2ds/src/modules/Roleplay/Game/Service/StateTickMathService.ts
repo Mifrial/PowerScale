@@ -22,6 +22,8 @@ import type { StateRaiseTick } from '@/modules/Roleplay/Rule/Dto/State/StateRais
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
 import type { StateValueStepTick } from '@/modules/Roleplay/Rule/Dto/State/StateValueStepTick';
 import type { Rule } from '@/modules/Roleplay/Rule/Dto/Rule';
+import type { MaimThresholds } from '@/modules/Roleplay/Rule/Dto/State/MaimThresholds';
+import type { InjuryOutcome } from '@/modules/Roleplay/Game/Dto/InjuryOutcome';
 import type { IStateTickGraph } from '@/modules/Roleplay/Game/Interface/IStateTickGraph';
 import type { StateDecay } from '@/modules/Roleplay/Rule/Dto/State/StateDecay';
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
@@ -247,16 +249,36 @@ export class StateTickMathService {
     if (target.value_type === 'flag' && tick.write !== 'success') {
       throw new Error('state_check: flag-цель пишется только по успеху');
     }
-    const maim = target.maim === true ? (input.maimSidecar?.(value) ?? undefined) : undefined;
+    const strength = target.maim === true ? Math.min(value, Math.max(0, Math.trunc(difficulty))) : value;
+    if (target.maim === true && strength === 0) return;
+    const flags =
+      target.maim === true
+        ? this.maimFlags(target.maim_thresholds ?? null, value)
+        : { permanent: false, lethal: false, disfiguring: false };
+    const maim = target.maim === true ? (input.maimSidecar?.(strength, flags) ?? undefined) : undefined;
     this.putState(
       input,
       working,
       tick.target_state_code,
-      target.value_type === 'flag' ? null : value,
+      target.value_type === 'flag' ? null : strength,
       null,
       maim,
       operations,
     );
+  }
+
+  /** Флаги увечья тика: смертельность по провалу, если у карточки есть порог. */
+  private maimFlags(
+    thresholds: MaimThresholds | null,
+    failure: number,
+  ): Pick<InjuryOutcome, 'permanent' | 'lethal' | 'disfiguring'> {
+    const limit = thresholds?.lethal_failure;
+
+    return {
+      permanent: false,
+      lethal: typeof limit === 'number' && failure >= limit,
+      disfiguring: false,
+    };
   }
 
   private checkValue(tick: StateCheckTick, rolled: StateTickRoll): number {
