@@ -464,4 +464,15 @@ describe('GameSceneMovementExecutor', () => {
     expect(result.process).toBeNull();
     expect(calls).toEqual(['run', 'abort']);
   });
+
+  it('передаёт промежуточные точки среза маршрута', async () => {
+    const { api, runAction } = fakeApi();
+    const executor = new GameSceneMovementExecutor(api);
+    const path = [{ x: 10, y: 20, surfaceLevel: 0, facing: 45 }];
+
+    await executor.execute(input({ plan: plan([step({ index: 0, path, facingAfter: 90 })]) }));
+
+    const body = runAction.mock.calls[0]?.[0];
+    expect(body?.action.context.movement).toMatchObject({ path, facingAfter: 90 });
+  });
 });

@@ -5,6 +5,7 @@ import type { SceneStrikeDistanceInput } from '@/modules/Roleplay/Game/Dto/Strik
 import type { SceneStrikeDistanceResolution } from '@/modules/Roleplay/Game/Dto/Strike/SceneStrikeDistanceResolution';
 import { GameSceneSurfaceService } from '@/modules/Roleplay/Game/Service/GameSceneSurfaceService';
 import { gameScenePlayRosterService } from '@/modules/Roleplay/Game/Service/Instance/gameScenePlayRosterService';
+import { GameSceneStrikeMetricService } from '@/modules/Roleplay/Game/Service/GameSceneStrikeMetricService';
 import type { SceneStrikeDistanceReason } from '@/modules/Roleplay/Game/Enum/SceneStrikeDistanceReason';
 import type { ScenePortalLink } from '@/modules/Roleplay/Scene/Dto/ScenePortalLink';
 import type { SceneWorldPoint } from '@/modules/Roleplay/Scene/Dto/SceneWorldPoint';
@@ -26,15 +27,19 @@ interface ScenePiecePoint {
  * Дистанция удара по загруженной сцене.
  *
  * Метрика — край-край: центры фигур в 3D (высота поверхности под ногами),
- * минус оба радиуса, округление до целых единиц сцены. Поля с общим корнем
- * дают прямой отрезок в мире корня; поля разных корней — сумму «до входа +
- * от выхода» через парный проём. Линию проверяет то же дерево препятствий,
- * что и обзор сцены: стена, плита и закрытая дверь удар не пропускают.
- * Профиль оружия, `reach`, falloff и «Выпад» считает диалог, не этот сервис.
+ * минус оба радиуса, округление до целых единиц сцены. Край ближе контактной
+ * зоны (четверть ипари) считается нулём: фигуры не могут пересечься, поэтому
+ * ровно на окружность контакта целыми координатами не встать.
+ * Поля с общим корнем дают прямой отрезок в мире корня; поля разных корней —
+ * сумму «до входа + от выхода» через парный проём. Линию проверяет то же
+ * дерево препятствий, что и обзор сцены: стена, плита и закрытая дверь удар
+ * не пропускают. Профиль оружия, `reach`, falloff и «Выпад» считает диалог,
+ * не этот сервис.
  */
 export class GameSceneStrikeDistanceService {
   private readonly surfaces = new GameSceneSurfaceService();
   private readonly units = new SceneUnits();
+  private readonly metric = new GameSceneStrikeMetricService();
   private readonly world = new SceneWorldGeometryService();
   private readonly sight = new SceneFloorSightService();
   private readonly sightCache = new Map<string, SceneFloorSightScene>();
@@ -307,7 +312,7 @@ export class GameSceneStrikeDistanceService {
     portalKind: SceneStrikeDistance['portalKind'],
   ): SceneStrikeDistanceResolution {
     const edge = Math.max(0, center - initiator.radius - target.radius);
-    const units = Math.round(edge);
+    const units = this.metric.getUnits(edge, input.resolution);
 
     return {
       distance: { units, ipari: this.units.toIpari(units, input.resolution), path, portalKind },

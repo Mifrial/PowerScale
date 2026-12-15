@@ -234,6 +234,16 @@ export class GameSceneMovementExecutor {
                     y: step.to.y,
                     surfaceLevel: step.to.surfaceLevel,
                   },
+                  ...(step.path === undefined || step.path.length === 0
+                    ? {}
+                    : {
+                        path: step.path.map((point) => ({
+                          x: Math.round(point.x),
+                          y: Math.round(point.y),
+                          surfaceLevel: point.surfaceLevel,
+                          facing: Math.round(point.facing),
+                        })),
+                      }),
                   facingAfter: Math.round(step.facingAfter),
                 },
               }
@@ -320,6 +330,16 @@ export class GameSceneMovementExecutor {
           y: step.to.y,
           surfaceLevel: step.to.surfaceLevel,
         },
+        ...(step.path === undefined || step.path.length === 0
+          ? {}
+          : {
+              path: step.path.map((point) => ({
+                x: Math.round(point.x),
+                y: Math.round(point.y),
+                surfaceLevel: point.surfaceLevel,
+                facing: Math.round(point.facing),
+              })),
+            }),
         facingAfter: Math.round(step.facingAfter),
       };
     } else {

@@ -54,6 +54,22 @@ final class GameStrikeSceneDistanceTest extends TestCase
     }
 
     /**
+     * Контактная зона поглощает край ближе четверти ипари.
+     *
+     * @return void
+     */
+    public function testStrikeUnitsClampsContactBand(): void
+    {
+        $geometry = new GameStrikeSceneGeometry();
+
+        self::assertSame(0, $geometry->strikeUnits(15.4, 64));
+        self::assertSame(0, $geometry->strikeUnits(7.4, 32));
+        self::assertSame(16, $geometry->strikeUnits(16.0, 64));
+        self::assertSame(8, $geometry->strikeUnits(8.0, 32));
+        self::assertSame(100, $geometry->strikeUnits(100.0, 64));
+    }
+
+    /**
      * Дистанция уходит в условиях парой ipari/literal.
      *
      * @return void

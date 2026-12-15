@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
+import type { SceneDistanceHint } from '@/modules/Roleplay/Scene/Dto/SceneDistanceHint';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneToolDefinition } from '@/modules/Roleplay/Scene/Dto/SceneToolDefinition';
 import SceneBoardSettings from '@/modules/Roleplay/Scene/Component/Scene/SceneBoardSettings.vue';
@@ -23,6 +24,8 @@ const props = defineProps<{
   actors?: SceneActor[];
   /** Фигуры, которые можно тянуть мышью. */
   draggablePieceIds?: readonly number[];
+  /** Подписи дистанции у призрака перетаскиваемой фигуры. */
+  distanceHints?: readonly SceneDistanceHint[];
   /**
    * Холст отдаёт клики наружу вместо рисования.
    *
@@ -34,6 +37,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   point: [point: ScenePoint, boardId: number];
+  /** Точка под курсором для призрака постановки; `placeable` — клик её поставит. */
+  pointHover: [point: ScenePoint | null, boardId: number, placeable: boolean];
   pieceDragStart: [actorId: number, point: ScenePoint];
   pieceDrag: [actorId: number, point: ScenePoint, boardId: number];
   pieceDragEnd: [actorId: number, point: ScenePoint, boardId: number];
@@ -205,6 +210,7 @@ function onCanvasPoint(point: ScenePoint, under: boolean, at: ScenePoint, boardI
           :overlay="editor.overlay"
           :actors="canvasActors"
           :draggable-piece-ids="canvasDraggablePieceIds"
+          :distance-hints="props.distanceHints ?? []"
           :slab-cutaway="editor.preview ? editor.previewCutaway : true"
           :selected-actor-id="editor.previewSelectedId"
           :observer-on-roof="editor.previewSelectedOnRoof"
@@ -212,6 +218,7 @@ function onCanvasPoint(point: ScenePoint, under: boolean, at: ScenePoint, boardI
           :level-menu="editor.previewLevelMenu"
           :shape-override="editor.outlineTarget !== null ? 'polygon' : null"
           @point="onCanvasPoint"
+          @point-hover="(point, boardId, placeable) => emit('pointHover', point, boardId, placeable)"
           @level="editor.previewChooseLevel"
           @draw="editor.onDraw"
           @shape="editor.onShape"

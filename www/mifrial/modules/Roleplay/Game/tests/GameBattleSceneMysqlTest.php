@@ -351,7 +351,7 @@ final class GameBattleSceneMysqlTest extends TestCase
         $upperBoardId = $this->addSceneBoard($sceneId, 'Upper', 1);
         $this->addSceneEnclosure($sceneId, $boardId, $upperBoardId);
         $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 100, 100);
-        $this->moveScenePiece($sceneId, 'npc:' . $npcId, $upperBoardId, 100, 100);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcId, $upperBoardId, 500, 100);
         $service = $this->sceneConditions();
 
         $resolution = $service->resolve(
@@ -362,7 +362,7 @@ final class GameBattleSceneMysqlTest extends TestCase
 
         self::assertNull($resolution['reason']);
         self::assertSame(
-            ['type' => 'ipari', 'value' => ['type' => 'literal', 'value' => ['base' => 7, 'size' => -6]]],
+            ['type' => 'ipari', 'value' => ['type' => 'literal', 'value' => ['base' => 47, 'size' => -5]]],
             $resolution['distance'],
         );
     }
@@ -876,6 +876,322 @@ final class GameBattleSceneMysqlTest extends TestCase
         self::assertSame('completed', $turned['data']['movement']['status']);
         self::assertSame(90, $turned['data']['movement']['piece']['facing']);
         self::assertSame(0, $turned['data']['movement']['currentSpeed']['stepsPerActionPoint']);
+    }
+
+    /**
+     * Шаг по срезу маршрута: тело идёт по ломаной и доворачивает в конце.
+     *
+     * @return void
+     */
+    public function testAssistedMovementAcceptsPathSlice(): void
+    {
+        $setup = $this->movementSceneSetup();
+        $result = $this->dispatch('game.runAction', [
+            'gameId' => $setup['gameId'],
+            'battleId' => $setup['battleId'],
+            'idempotencyKey' => 'movement-path-slice',
+            'expectedVersion' => $this->battle($setup['battleId'])->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'careful',
+                'actor' => ['type' => 'character', 'id' => $setup['characterId']],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($setup['characterId'])->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'movement' => [
+                        'pieceId' => $setup['piece']->getId(),
+                        'expectedPieceVersion' => $setup['piece']->getVersion(),
+                        'to' => [
+                            'boardId' => $setup['boardId'],
+                            'x' => 132,
+                            'y' => 132,
+                            'surfaceLevel' => 0,
+                        ],
+                        'path' => [[
+                            'x' => 100,
+                            'y' => 132,
+                            'surfaceLevel' => 0,
+                            'facing' => 0,
+                        ]],
+                        'facingAfter' => 90,
+                    ],
+                ],
+            ],
+        ]);
+
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('completed', $result['data']['movement']['status']);
+        self::assertSame(132, $result['data']['movement']['piece']['x']);
+        self::assertSame(132, $result['data']['movement']['piece']['y']);
+        self::assertSame(90, $result['data']['movement']['piece']['facing']);
+        self::assertSame(2, $result['data']['spent']);
+    }
+
+    /**
+     * Поворот в движении больше половины freeTurn отклоняется.
+     *
+     * @return void
+     */
+    public function testAssistedMovementRejectsTooMuchPathTurn(): void
+    {
+        $setup = $this->movementSceneSetup();
+        $result = $this->dispatch('game.runAction', [
+            'gameId' => $setup['gameId'],
+            'battleId' => $setup['battleId'],
+            'idempotencyKey' => 'movement-path-turn',
+            'expectedVersion' => $this->battle($setup['battleId'])->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'careful',
+                'actor' => ['type' => 'character', 'id' => $setup['characterId']],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($setup['characterId'])->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'movement' => [
+                        'pieceId' => $setup['piece']->getId(),
+                        'expectedPieceVersion' => $setup['piece']->getVersion(),
+                        'to' => [
+                            'boardId' => $setup['boardId'],
+                            'x' => 132,
+                            'y' => 132,
+                            'surfaceLevel' => 0,
+                        ],
+                        'path' => [[
+                            'x' => 100,
+                            'y' => 132,
+                            'surfaceLevel' => 0,
+                            'facing' => 50,
+                        ]],
+                        'facingAfter' => 50,
+                    ],
+                ],
+            ],
+        ]);
+
+        self::assertFalse($result['success'], json_encode($result));
+        self::assertSame('GAME_INVALID', $result['error']['code']);
+        self::assertSame('Game movement free turn is too large', $result['error']['message']);
+    }
+
+    /**
+     * Подотрезок пути вне сектора карточки отклоняется.
+     *
+     * @return void
+     */
+    public function testAssistedMovementRejectsPathSegmentOutsideSector(): void
+    {
+        $setup = $this->movementSceneSetup();
+        $result = $this->dispatch('game.runAction', [
+            'gameId' => $setup['gameId'],
+            'battleId' => $setup['battleId'],
+            'idempotencyKey' => 'movement-path-sector',
+            'expectedVersion' => $this->battle($setup['battleId'])->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'step',
+                'actor' => ['type' => 'character', 'id' => $setup['characterId']],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($setup['characterId'])->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'movement' => [
+                        'pieceId' => $setup['piece']->getId(),
+                        'expectedPieceVersion' => $setup['piece']->getVersion(),
+                        'to' => [
+                            'boardId' => $setup['boardId'],
+                            'x' => 140,
+                            'y' => 140,
+                            'surfaceLevel' => 0,
+                        ],
+                        'path' => [[
+                            'x' => 140,
+                            'y' => 100,
+                            'surfaceLevel' => 0,
+                            'facing' => 0,
+                        ]],
+                        'facingAfter' => 0,
+                    ],
+                ],
+            ],
+        ]);
+
+        self::assertFalse($result['success'], json_encode($result));
+        self::assertSame('GAME_INVALID', $result['error']['code']);
+        self::assertSame('Game movement direction is not allowed', $result['error']['message']);
+    }
+
+    /**
+     * Мир с бойцом и соседом для шагов движения.
+     *
+     * @return array{gameId: int, sceneId: int, characterId: int, battleId: int, boardId: int, piece: GamePieceRecord}
+     */
+    private function movementSceneSetup(): array
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'movement-path-battle-' . $characterId,
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        $battleId = (int) $started['data']['battleId'];
+        $boardId = $this->sceneBoard($sceneId);
+        $pieceMap = $this->pieceMap($sceneId);
+        $actorId = $this->characterRepository()->getByPair($gameId, $characterId)->getId();
+        $heroPiece = $this->scenePieces()->movePiece(
+            $this->actor(),
+            $pieceMap['character:' . $actorId]->getId(),
+            $pieceMap['character:' . $actorId]->getVersion(),
+            $boardId,
+            100,
+            100,
+            0,
+            0,
+        );
+        $this->scenePieces()->movePiece(
+            $this->actor(),
+            $pieceMap['npc:' . $npcId]->getId(),
+            $pieceMap['npc:' . $npcId]->getVersion(),
+            $boardId,
+            300,
+            300,
+            0,
+            0,
+        );
+        $this->factory()->createPolicy($this->gameApplication()->getLocator())->set(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            'assisted',
+        );
+        $this->battleRepository()->replaceTurnOrder($battleId, [
+            ['type' => 'character', 'id' => $characterId, 'initiative' => 10],
+            ['type' => 'npc', 'id' => $npcId, 'initiative' => 5],
+        ], 0, 1);
+
+        return [
+            'gameId' => $gameId,
+            'sceneId' => $sceneId,
+            'characterId' => $characterId,
+            'battleId' => $battleId,
+            'boardId' => $boardId,
+            'piece' => $heroPiece,
+        ];
+    }
+
+    /**
+     * Шаг сквозь соседнюю фигуру отклоняется, даже если финиш свободен.
+     *
+     * Контактная зона ставит фигуры вплотную, и прямая к дальней точке может
+     * задеть соседа. Проходить сквозь фигуру нельзя: клиент не должен строить
+     * такой маршрут, а сервер обязан отказать, а не пропустить насквозь.
+     *
+     * @return void
+     */
+    public function testAssistedMovementRejectsStepThroughAdjacentPiece(): void
+    {
+        $world = $this->worldWithRace();
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $characterId = $this->admit($world->getId(), $gameId, 'Hero');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $this->startSession($gameId);
+        $this->setPhase($sceneId, 'preparing');
+        $started = $this->dispatch('game.startBattle', [
+            'gameId' => $gameId,
+            'idempotencyKey' => 'contact-movement-battle',
+            'participants' => [
+                ['type' => 'character', 'id' => $characterId],
+                ['type' => 'npc', 'id' => $npcId],
+            ],
+            'sceneId' => $sceneId,
+        ]);
+        self::assertTrue($started['success'], json_encode($started));
+        $battleId = $started['data']['battleId'];
+        $boardId = $this->sceneBoard($sceneId);
+        $pieceMap = $this->pieceMap($sceneId);
+        $actorId = $this->characterRepository()->getByPair($gameId, $characterId)->getId();
+        $heroPiece = $pieceMap['character:' . $actorId];
+        $npcPiece = $pieceMap['npc:' . $npcId];
+        // Герой стоит вплотную к НПС: центры в 64 единицах, радиусы по 32.
+        $heroPiece = $this->scenePieces()->movePiece(
+            $this->actor(),
+            $heroPiece->getId(),
+            $heroPiece->getVersion(),
+            $boardId,
+            164,
+            100,
+            0,
+            0,
+        );
+        $this->scenePieces()->movePiece(
+            $this->actor(),
+            $npcPiece->getId(),
+            $npcPiece->getVersion(),
+            $boardId,
+            228,
+            100,
+            0,
+            0,
+        );
+        $this->factory()->createPolicy($this->gameApplication()->getLocator())->set(
+            $this->actor(),
+            $sceneId,
+            $this->stateVersion($sceneId),
+            'assisted',
+        );
+        $this->battleRepository()->replaceTurnOrder($battleId, [
+            ['type' => 'character', 'id' => $characterId, 'initiative' => 10],
+            ['type' => 'npc', 'id' => $npcId, 'initiative' => 5],
+        ], 0, 1);
+
+        // Конец шага — контакт снизу от НПС; прямая задевает его круг.
+        $result = $this->dispatch('game.runAction', [
+            'gameId' => $gameId,
+            'battleId' => $battleId,
+            'idempotencyKey' => 'contact-movement-run',
+            'expectedVersion' => $this->battle($battleId)->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'run',
+                'actor' => ['type' => 'character', 'id' => $characterId],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($characterId)->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'processRuleCode' => 'run',
+                    'processStepCode' => 'run-start',
+                    'movement' => [
+                        'pieceId' => $heroPiece->getId(),
+                        'expectedPieceVersion' => $heroPiece->getVersion(),
+                        'to' => [
+                            'boardId' => $boardId,
+                            'x' => 228,
+                            'y' => 164,
+                            'surfaceLevel' => 0,
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        self::assertFalse($result['success'], json_encode($result));
+        self::assertSame('GAME_INVALID', $result['error']['code']);
+        self::assertSame('Game movement path is blocked', $result['error']['message']);
+        $piece = $this->pieceMap($sceneId)['character:' . $actorId];
+        self::assertSame(164, $piece->getX());
+        self::assertSame(100, $piece->getY());
     }
 
     /**

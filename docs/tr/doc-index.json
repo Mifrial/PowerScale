@@ -2638,8 +2638,8 @@
             ],
             "basis": "PHP",
             "date": "2026-12-06",
-            "bytes": 20766,
-            "lines": 229,
+            "bytes": 23325,
+            "lines": 235,
             "modules": [],
             "linksCount": 12,
             "brokenLinks": [],
@@ -2667,7 +2667,7 @@
             ],
             "basis": null,
             "date": "2026-12-02",
-            "bytes": 43180,
+            "bytes": 43552,
             "lines": 453,
             "modules": [],
             "linksCount": 12,
@@ -3993,10 +3993,10 @@
             "layers": [],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 62694,
-            "lines": 171,
+            "bytes": 65432,
+            "lines": 174,
             "modules": [],
-            "linksCount": 21,
+            "linksCount": 23,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/TR.md",
@@ -4078,8 +4078,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-30",
-            "bytes": 73320,
-            "lines": 987,
+            "bytes": 73844,
+            "lines": 991,
             "modules": [
                 "Roleplay/Game"
             ],
@@ -4104,8 +4104,8 @@
             ],
             "basis": "PHP",
             "date": null,
-            "bytes": 9618,
-            "lines": 94,
+            "bytes": 12545,
+            "lines": 117,
             "modules": [
                 "Roleplay/Game"
             ],
@@ -4114,6 +4114,7 @@
             "backlinks": [
                 "docs/tr/battleground-roadmap.md",
                 "docs/tr/battleground-system.md",
+                "docs/tr/decisions.md",
                 "docs/tr/game-battleground-plan-01-freeform.md",
                 "docs/tr/game-battleground-plan-03-height-and-platforms.md",
                 "docs/tr/game-plan-43-processes.md"
@@ -4186,8 +4187,8 @@
             ],
             "basis": "PHP",
             "date": "2026-12-06",
-            "bytes": 36356,
-            "lines": 619,
+            "bytes": 40472,
+            "lines": 677,
             "modules": [
                 "Roleplay/Game"
             ],
@@ -4196,6 +4197,7 @@
             "backlinks": [
                 "docs/tr/battleground-roadmap.md",
                 "docs/tr/battleground-system.md",
+                "docs/tr/decisions.md",
                 "docs/tr/game-battleground-plan-06-strike-distance-across-boards.md",
                 "docs/tr/spell-real-plan-25-scene-distance.md",
                 "docs/tr/spell-real-plan-26-scene-falloff-ui.md"

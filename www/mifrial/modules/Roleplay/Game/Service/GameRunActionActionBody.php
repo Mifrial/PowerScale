@@ -120,6 +120,7 @@ final class GameRunActionActionBody
         ) {
             throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
         }
+        $path = $this->movementPath($value['path'] ?? null);
 
         return [
             'pieceId' => $pieceId,
@@ -130,8 +131,51 @@ final class GameRunActionActionBody
                 'y' => $to['y'],
                 'surfaceLevel' => $to['surfaceLevel'],
             ],
+            'path' => $path,
             'facingAfter' => $facing,
         ];
+    }
+
+    /**
+     * Промежуточные точки шага движения.
+     *
+     * @param mixed $value Значение из JSON.
+     *
+     * @return list<array{x: int, y: int, surfaceLevel: int, facing: int}>
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function movementPath(mixed $value): array
+    {
+        if ($value === null) {
+            return [];
+        }
+
+        if (!is_array($value) || !array_is_list($value) || count($value) > 256) {
+            throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+        }
+
+        $points = [];
+        foreach ($value as $point) {
+            if (
+                !is_array($point)
+                || !is_int($point['x'] ?? null)
+                || !is_int($point['y'] ?? null)
+                || !is_int($point['surfaceLevel'] ?? null)
+                || !is_int($point['facing'] ?? null)
+            ) {
+                throw new ActionException('INVALID_PARAMS', 'Invalid parameter: action context');
+            }
+
+            $points[] = [
+                'x' => $point['x'],
+                'y' => $point['y'],
+                'surfaceLevel' => $point['surfaceLevel'],
+                'facing' => $point['facing'],
+            ];
+        }
+
+        return $points;
     }
 
     /**

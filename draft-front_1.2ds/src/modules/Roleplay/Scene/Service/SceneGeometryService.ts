@@ -443,7 +443,9 @@ export class SceneGeometryService {
    *
    * Кривые разворачиваются с тем же допуском, что и в рендере. Круг
    * аппроксимируется многоугольником: навигации не нужен аналитический круг,
-   * а булевы операции работают с полигонами. Точка контура не имеет.
+   * а булевы операции работают с полигонами. Прямоугольник с запасом
+   * скругляет углы дугой запаса, как проверка столкновений тела. Точка контура
+   * не имеет.
    */
   outline(shape: SceneShape, pad = 0, circleSegments = 48, rotation = 0): ScenePoint[] {
     if (shape.type === 'point') {
@@ -451,15 +453,35 @@ export class SceneGeometryService {
     }
 
     if (shape.type === 'rect') {
-      const x = shape.x - pad;
-      const y = shape.y - pad;
-      const w = shape.w + pad * 2;
-      const h = shape.h + pad * 2;
+      if (pad > 0) {
+        // Запас вокруг прямоугольника — это окружность радиуса тела у углов,
+        // как в `circleTouches` и на сервере. Осевой квадрат срезал бы угол
+        // настолько, что закрывал бы проходы, которые на деле проходимы.
+        const perCorner = Math.max(2, Math.min(16, Math.ceil(pad / 8)));
+        const arcs: { center: ScenePoint; start: number }[] = [
+          { center: [shape.x, shape.y], start: Math.PI },
+          { center: [shape.x + shape.w, shape.y], start: (Math.PI * 3) / 2 },
+          { center: [shape.x + shape.w, shape.y + shape.h], start: 0 },
+          { center: [shape.x, shape.y + shape.h], start: Math.PI / 2 },
+        ];
+        const corners: ScenePoint[] = [];
+        for (const arc of arcs) {
+          for (let step = 0; step <= perCorner; step += 1) {
+            const angle = arc.start + ((Math.PI / 2) * step) / perCorner;
+            corners.push([arc.center[0] + Math.cos(angle) * pad, arc.center[1] + Math.sin(angle) * pad]);
+          }
+        }
+
+        return this.normalizeRotation(rotation) === 0
+          ? corners
+          : corners.map((point) => this.rotatePoint(point, this.rectCenter(shape), rotation));
+      }
+
       const corners: ScenePoint[] = [
-        [x, y],
-        [x + w, y],
-        [x + w, y + h],
-        [x, y + h],
+        [shape.x, shape.y],
+        [shape.x + shape.w, shape.y],
+        [shape.x + shape.w, shape.y + shape.h],
+        [shape.x, shape.y + shape.h],
       ];
 
       return this.normalizeRotation(rotation) === 0

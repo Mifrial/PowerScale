@@ -20,7 +20,7 @@ export function registerSceneModule(): void {
 
 export { useSceneEditor } from '@/modules/Roleplay/Scene/Composables/useSceneEditor';
 export { useSceneRenderPreferences } from '@/modules/Roleplay/Scene/Composables/useSceneRenderPreferences';
-export { SceneNavigationService } from '@/modules/Roleplay/Scene/Service/SceneNavigationService';
+export { SceneNavigationService, type SceneNavBody } from '@/modules/Roleplay/Scene/Service/SceneNavigationService';
 export { SceneRouteService, type SceneRoutePoint } from '@/modules/Roleplay/Scene/Service/SceneRouteService';
 export { SceneWorldGeometryService } from '@/modules/Roleplay/Scene/Service/SceneWorldGeometryService';
 export { SceneFloorSightService } from '@/modules/Roleplay/Scene/Service/SceneFloorSightService';

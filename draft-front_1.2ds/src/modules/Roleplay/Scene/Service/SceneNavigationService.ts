@@ -50,10 +50,29 @@ import { sceneSurfaceSpecOf } from '@/modules/Roleplay/Scene/Service/SceneSurfac
 
 const { difference, intersection } = polygonClipping;
 
+/**
+ * Круглое тело на уровне: чужая фигура, которую навмеш обходит.
+ *
+ * Радиус — физическое тело; запас агента навмеш добавляет сам. Отметка
+ * решает, какой уровень режется: тело на полу не закрывает настил над ним.
+ */
+export interface SceneNavBody {
+  /** Поле, к которому относится тело. */
+  boardId: number;
+  x: number;
+  y: number;
+  /** Радиус тела в единицах сцены. */
+  radius: number;
+  /** Отметка уровня над нулём поля. */
+  elevation: number;
+}
+
 /** Настройки построения навигации. */
 export interface SceneNavigationOptions {
   /** Радиус агента в единицах сцены; по умолчанию — радиус манекена. */
   agentRadius?: number;
+  /** Чужие фигуры: режут проход на своём уровне. */
+  bodies?: readonly SceneNavBody[];
   /** Уровень старта: 0 — земля, больше — настил. По умолчанию земля. */
   fromLevel?: number;
   /** Уровень цели: 0 — земля, больше — настил. Без него берётся верхний. */
@@ -195,16 +214,6 @@ export class SceneNavigationService {
    */
   private readonly caches = new Map<number, { key: string; mesh: SceneNavMesh | null }>();
 
-  /**
-   * Скорость по ячейкам выборки.
-   *
-   * Спрямление маршрута перебирает отрезки-кандидаты и сэмплирует одни и те
-   * же места по много раз. Проверка точки в регионе — дорогая операция с
-   * полигонами, поэтому на сетку накладывается кэш: ячейка считается один раз
-   * за сессию. Точность та же, что у сэмплирования с шагом `sampleStep`.
-   */
-  private readonly sampledSpeeds = new WeakMap<SceneNavMesh, { step: number; values: Map<number, number> }>();
-
   /** Габариты контура региона: отсекают проверку полигона для далёких точек. */
   private readonly regionBounds = new WeakMap<
     SceneNavRegion,
@@ -221,14 +230,15 @@ export class SceneNavigationService {
     options: SceneNavigationOptions = {},
   ): SceneNavMesh | null {
     const agentRadius = Math.max(1, options.agentRadius ?? resolution * SCENE_NAVIGATION.agentRadiusIpari);
-    const key = this.cacheKeyOf(board, elements, resolution, agentRadius);
+    const bodies = options.bodies ?? [];
+    const key = this.cacheKeyOf(board, elements, resolution, agentRadius, bodies);
     const cached = this.caches.get(board.id);
     if (cached !== undefined && cached.key === key) {
       return cached.mesh;
     }
 
     const started = performance.now();
-    const mesh = this.buildNow(board, elements, resolution, agentRadius);
+    const mesh = this.buildNow(board, elements, resolution, agentRadius, bodies);
     scenePerfTraceService.record(
       'navmesh',
       performance.now() - started,
@@ -447,9 +457,10 @@ export class SceneNavigationService {
     elements: readonly SceneElement[],
     resolution: number,
     agentRadius: number,
+    bodies: readonly SceneNavBody[] = [],
   ): SceneNavMesh | null {
     const own = elements.filter((element) => element.boardId === board.id);
-    const built = this.buildRegions(board, own, resolution, agentRadius);
+    const built = this.buildRegions(board, own, resolution, agentRadius, bodies);
     const regions = built.regions;
     if (regions.length === 0) {
       return null;
@@ -533,6 +544,7 @@ export class SceneNavigationService {
     elements: readonly SceneElement[],
     resolution: number,
     agentRadius: number,
+    bodies: readonly SceneNavBody[] = [],
   ): { regions: SceneNavRegion[]; barriers: { top: number; polygon: Polygon }[] } {
     const frame = this.rectPolygon(
       agentRadius,
@@ -769,6 +781,23 @@ export class SceneNavigationService {
           positives.push({ element, speed });
         }
       }
+    }
+
+    // Чужие фигуры: тело на полу режет базовый слой, тело на настиле — только
+    // свой настил. Иначе фигура на крыше закрыла бы пол под ней.
+    for (const body of bodies) {
+      if (body.boardId !== board.id) {
+        continue;
+      }
+
+      const polygon = this.circlePolygon([body.x, body.y], body.radius + agentRadius);
+      if (polygon === null) {
+        continue;
+      }
+      if (Math.abs(body.elevation) <= step) {
+        blockers.push(polygon);
+      }
+      levelBlockers.push({ elevation: body.elevation, polygon });
     }
 
     let blocked = this.unionMany(blockers);
@@ -1969,7 +1998,7 @@ export class SceneNavigationService {
     for (let index = 0; index < steps; index += 1) {
       const t = (index + 0.5) / steps;
       const point: ScenePoint = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
-      const speed = this.speedAtSample(mesh, point, level);
+      const speed = this.speedAt(mesh, point, level);
       if (speed <= 0) {
         return Number.POSITIVE_INFINITY;
       }
@@ -2017,11 +2046,11 @@ export class SceneNavigationService {
         spatialDistance += Math.hypot(length, rise);
         const steps = Math.max(1, Math.ceil(length / step));
         const piece = length / steps;
-        const fallback = this.speedAtSample(mesh, from, segment.level) || this.speedAtSample(mesh, to, segment.level);
+        const fallback = this.speedAt(mesh, from, segment.level) || this.speedAt(mesh, to, segment.level);
         for (let sample = 0; sample < steps; sample += 1) {
           const t = (sample + 0.5) / steps;
           const point: ScenePoint = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
-          const speed = this.speedAtSample(mesh, point, segment.level) || fallback;
+          const speed = this.speedAt(mesh, point, segment.level) || fallback;
           cost += piece * (100 / Math.max(1, speed));
         }
       }
@@ -2071,29 +2100,6 @@ export class SceneNavigationService {
     }
 
     return 0;
-  }
-
-  /** Скорость в ячейке выборки: спрямление перепроверяет одни и те же места. */
-  private speedAtSample(mesh: SceneNavMesh, point: ScenePoint, level: number): number {
-    const step = Math.max(1, this.sampleStep(mesh));
-    let cache = this.sampledSpeeds.get(mesh);
-    if (cache === undefined || cache.step !== step) {
-      cache = { step, values: new Map() };
-      this.sampledSpeeds.set(mesh, cache);
-    }
-
-    const cellX = Math.floor(point[0] / step);
-    const cellY = Math.floor(point[1] / step);
-    const key = (level + 1024) * 4194304 + (cellX + 2048) * 2048 + (cellY + 2048);
-    const known = cache.values.get(key);
-    if (known !== undefined) {
-      return known;
-    }
-
-    const value = this.speedAt(mesh, point, level);
-    cache.values.set(key, value);
-
-    return value;
   }
 
   /** Точка внутри региона; небольшая граница считается проходимой. */
@@ -2204,12 +2210,15 @@ export class SceneNavigationService {
    * Сетка сужает поверхность на радиус агента, поэтому фигура, поставленная
    * у самой кромки лестницы, может оказаться вне triangles. Маршрут всё равно
    * должен строиться: старт берётся с ближайшей точки той же поверхности.
+   * С отметкой `elevation` чужая поверхность (стол над полом) не подменяет
+   * нужную.
    */
-  nearestLevel(mesh: SceneNavMesh, point: ScenePoint): number | undefined {
+  nearestLevel(mesh: SceneNavMesh, point: ScenePoint, elevation?: number): number | undefined {
     let best: number | undefined;
     let bestDistance = Number.POSITIVE_INFINITY;
     for (const triangle of mesh.triangles) {
       if (triangle.rail) continue;
+      if (elevation !== undefined && Math.abs(triangle.elevation - elevation) > 0.5) continue;
       const distance = this.distanceToTriangle(point, triangle.points);
       if (distance < bestDistance) {
         bestDistance = distance;
@@ -2217,7 +2226,12 @@ export class SceneNavigationService {
       }
     }
 
-    return bestDistance <= mesh.agentRadius * 2 ? best : undefined;
+    if (best !== undefined && bestDistance <= mesh.agentRadius * 2) return best;
+    if (elevation === undefined) return undefined;
+
+    // Нужной отметки рядом нет — не подменяем её чужой поверхностью (столом
+    // над полом). Пусть вызывающий оставит уровень точки как есть.
+    return undefined;
   }
 
   /** Ближайший треугольник уровня в пределах радиуса агента. */
@@ -2515,6 +2529,7 @@ export class SceneNavigationService {
     elements: readonly SceneElement[],
     resolution: number,
     agentRadius: number,
+    bodies: readonly SceneNavBody[] = [],
   ): string {
     const shapes = elements
       .filter((element) => element.boardId === board.id)
@@ -2550,7 +2565,19 @@ export class SceneNavigationService {
         ].join(':'),
       );
 
-    return [board.id, board.boundWidth, board.boundHeight, resolution, agentRadius.toFixed(3), ...shapes].join('|');
+    const circles = bodies
+      .filter((body) => body.boardId === board.id)
+      .map((body) => [body.x, body.y, body.radius, body.elevation].join(':'));
+
+    return [
+      board.id,
+      board.boundWidth,
+      board.boundHeight,
+      resolution,
+      agentRadius.toFixed(3),
+      ...shapes,
+      ...circles,
+    ].join('|');
   }
 
   /** Расстояние между точками. */

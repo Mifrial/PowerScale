@@ -177,4 +177,43 @@ describe('GameScenePlayModelService.actors', () => {
     expect(ghost?.label).toBe('');
     expect(ghost?.caption).toBeUndefined();
   });
+
+  it('рисует призрак точки под курсором отдельным маркером', () => {
+    const actors = gameScenePlayModelService.actors(
+      [piece()],
+      new Map(),
+      {},
+      7,
+      piece(),
+      target(),
+      null,
+      null,
+      new Map(),
+      new Map(),
+      target({ x: 32, y: 32 }),
+    );
+    const ghosts = actors.filter((actor) => actor.target === true);
+
+    expect(ghosts.map((actor) => actor.id)).toEqual([-1, -2]);
+    expect(ghosts[1]?.x).toBe(32);
+  });
+
+  it('не дублирует призрак на уже поставленной точке', () => {
+    const move = target();
+    const actors = gameScenePlayModelService.actors(
+      [piece()],
+      new Map(),
+      {},
+      7,
+      piece(),
+      move,
+      null,
+      null,
+      new Map(),
+      new Map(),
+      move,
+    );
+
+    expect(actors.filter((actor) => actor.target === true)).toHaveLength(1);
+  });
 });

@@ -298,71 +298,229 @@ final class GameSceneMovementAction
         if ($fromX === null || $fromY === null) {
             throw new GameInvalidException('Game movement piece is not placed');
         }
+        $fromX = (int) $fromX;
+        $fromY = (int) $fromY;
+        $fromLevel = $piece->getSurfaceLevel();
+        $boardId = $piece->getBoardId();
 
         [$step, $context, $height] = $this->formula($game, $actor);
         $stepHeight = $this->bounds->stepHeight($operation, $context)
             ?? $height->withSize($height->getSize() - 2);
 
-        $boardChanged = $to['boardId'] !== $piece->getBoardId();
-        $leaveX = (int) $to['x'];
-        $leaveY = (int) $to['y'];
+        $rawPath = $input['movement']['path'] ?? [];
+        if (!is_array($rawPath) || !array_is_list($rawPath) || count($rawPath) > 256) {
+            throw new GameInvalidException('Game movement path is invalid');
+        }
+        $path = [];
+        foreach ($rawPath as $rawPoint) {
+            if (
+                !is_array($rawPoint)
+                || !is_int($rawPoint['x'] ?? null)
+                || !is_int($rawPoint['y'] ?? null)
+                || !is_int($rawPoint['surfaceLevel'] ?? null)
+                || !is_int($rawPoint['facing'] ?? null)
+            ) {
+                throw new GameInvalidException('Game movement path is invalid');
+            }
+            $path[] = [
+                'x' => $rawPoint['x'],
+                'y' => $rawPoint['y'],
+                'surfaceLevel' => $rawPoint['surfaceLevel'],
+                'facing' => $this->normalizeFacing($rawPoint['facing']),
+            ];
+        }
+
+        $targetX = (int) $to['x'];
+        $targetY = (int) $to['y'];
+        $targetLevel = (int) $to['surfaceLevel'];
+        $boardChanged = (int) $to['boardId'] !== $boardId;
+        $exitX = $targetX;
+        $exitY = $targetY;
         if ($boardChanged) {
             // Смена поля — только через парную площадку: шаг заканчивается на
             // её точке стыка, а не едет по осям нового поля.
             $exit = $this->placement->portalExit(
                 $scene,
-                $piece->getBoardId(),
+                $boardId,
                 (int) $to['boardId'],
-                $leaveX,
-                $leaveY,
+                $targetX,
+                $targetY,
             );
             if ($exit === null) {
                 throw new GameInvalidException('Game movement portal is not paired');
             }
-
-            $leaveX = $exit['x'];
-            $leaveY = $exit['y'];
-        } else {
-            $this->assertFreeLevelChange($scene, $piece, $to, $fromX, $fromY, $stepHeight);
+            $exitX = $exit['x'];
+            $exitY = $exit['y'];
         }
 
-        $dx = $leaveX - $fromX;
-        $dy = $leaveY - $fromY;
-        $units = (int) round(hypot($dx, $dy));
+        $turnBudget = max(0, $operation->getMaxDegrees() ?? 0);
+        $duringLimit = intdiv($turnBudget, 2);
+        $during = 0;
+        $segmentFacing = $piece->getFacing();
+
+        $segments = [];
+        $cursorX = $fromX;
+        $cursorY = $fromY;
+        $cursorLevel = $fromLevel;
+        foreach ($path as $point) {
+            $segments[] = [
+                'fromX' => $cursorX,
+                'fromY' => $cursorY,
+                'fromLevel' => $cursorLevel,
+                'toX' => $point['x'],
+                'toY' => $point['y'],
+                'toLevel' => $point['surfaceLevel'],
+                'facing' => $segmentFacing,
+                'boardChange' => false,
+            ];
+            $during += $this->angleDelta($segmentFacing, $point['facing']);
+            if ($during > $duringLimit) {
+                throw new GameInvalidException('Game movement free turn is too large');
+            }
+            $segmentFacing = $point['facing'];
+            $cursorX = $point['x'];
+            $cursorY = $point['y'];
+            $cursorLevel = $point['surfaceLevel'];
+        }
+        $segments[] = [
+            'fromX' => $cursorX,
+            'fromY' => $cursorY,
+            'fromLevel' => $cursorLevel,
+            'toX' => $boardChanged ? $exitX : $targetX,
+            'toY' => $boardChanged ? $exitY : $targetY,
+            'toLevel' => $boardChanged ? $cursorLevel : $targetLevel,
+            'facing' => $segmentFacing,
+            'boardChange' => $boardChanged,
+        ];
+
+        $facingAfter = $input['movement']['facingAfter'] ?? null;
+        $finalFacing = $facingAfter === null ? $segmentFacing : (int) $facingAfter;
+        if ($during + $this->angleDelta($segmentFacing, $finalFacing) > $turnBudget) {
+            throw new GameInvalidException('Game movement free turn is too large');
+        }
+        $finalFacing = $this->normalizeFacing($finalFacing);
+
+        $totalLength = 0.0;
+        $firstAngle = null;
+        $lastIndex = count($segments) - 1;
+        foreach ($segments as $index => &$segment) {
+            $dx = $segment['toX'] - $segment['fromX'];
+            $dy = $segment['toY'] - $segment['fromY'];
+            $length = hypot($dx, $dy);
+            if ($length < 1e-6) {
+                throw new GameInvalidException('Game movement distance is zero');
+            }
+            $angle = $this->angle($dx, $dy);
+            if (!$this->sectors->allows($angle, $segment['facing'], $operation->getHorizontal())) {
+                throw new GameInvalidException('Game movement direction is not allowed');
+            }
+            if ($firstAngle === null) {
+                $firstAngle = $angle;
+            }
+            $segment['angle'] = $angle;
+            $segment['length'] = $length;
+            $segment['last'] = $index === $lastIndex;
+            $totalLength += $length;
+        }
+        unset($segment);
+
+        $effectiveEndX = $boardChanged ? $exitX : $targetX;
+        $effectiveEndY = $boardChanged ? $exitY : $targetY;
+        $netDx = $effectiveEndX - $fromX;
+        $netDy = $effectiveEndY - $fromY;
+        if (hypot($netDx, $netDy) >= 1e-6) {
+            $netAngle = $this->angle($netDx, $netDy);
+            if (!$this->sectors->allows($netAngle, $piece->getFacing(), $operation->getHorizontal())) {
+                throw new GameInvalidException('Game movement direction is not allowed');
+            }
+        } else {
+            $netAngle = $firstAngle;
+        }
+
+        $units = (int) round($totalLength);
         if ($units < 1) {
             throw new GameInvalidException('Game movement distance is zero');
         }
 
         $resolution = $scene->getResolution();
-        $angle = $this->angle($dx, $dy);
-        if (!$this->sectors->allows($angle, $piece->getFacing(), $operation->getHorizontal())) {
-            throw new GameInvalidException('Game movement direction is not allowed');
-        }
-
         $distanceIpari = (new SceneUnits())->toIpari($units, $resolution);
         if (!$this->bounds->allows($distance, $distanceIpari, $context)) {
             throw new GameInvalidException('Game movement distance is out of range');
         }
 
-        $facing = $this->facing($piece, $operation, $input['movement']['facingAfter'] ?? null);
-        $reach = $this->placement->lastReachable(
-            $scene,
-            $piece,
-            $piece->getBoardId(),
-            $fromX,
-            $fromY,
-            $piece->getSurfaceLevel(),
-            $leaveX,
-            $leaveY,
-            $boardChanged ? null : (int) $to['surfaceLevel'],
-        );
-        $traversed = (int) round(hypot($reach['x'] - $fromX, $reach['y'] - $fromY));
+        $curX = $fromX;
+        $curY = $fromY;
+        $curLevel = $fromLevel;
+        $curBoard = $boardId;
+        $traversedLength = 0.0;
+        $blocked = false;
+        $finalX = $curX;
+        $finalY = $curY;
+        $finalLevel = $curLevel;
+        $finalBoard = $curBoard;
+        foreach ($segments as $segment) {
+            $isBoardChange = (bool) $segment['boardChange'];
+            if (!$isBoardChange) {
+                $this->assertSegmentLevelChange(
+                    $scene,
+                    $piece,
+                    $curBoard,
+                    $curX,
+                    $curY,
+                    $curLevel,
+                    $segment['toX'],
+                    $segment['toY'],
+                    $segment['toLevel'],
+                    $stepHeight,
+                    (bool) $segment['last'],
+                );
+            }
+            $reach = $this->placement->lastReachable(
+                $scene,
+                $piece,
+                $curBoard,
+                $curX,
+                $curY,
+                $curLevel,
+                $segment['toX'],
+                $segment['toY'],
+                $isBoardChange ? null : $segment['toLevel'],
+            );
+            $reachableLength = hypot($reach['x'] - $curX, $reach['y'] - $curY);
+            if ($reach['blocked']) {
+                $traversedLength += $reachableLength;
+                $finalX = $reach['x'];
+                $finalY = $reach['y'];
+                $finalLevel = $curLevel;
+                $finalBoard = $curBoard;
+                $blocked = true;
+                break;
+            }
+            $traversedLength += $segment['length'];
+            if ($isBoardChange) {
+                $curX = $targetX;
+                $curY = $targetY;
+                $curBoard = (int) $to['boardId'];
+                $curLevel = $targetLevel;
+                $this->placement->assertLevelTarget($scene, $piece, $curBoard, $curX, $curY, $curLevel);
+            } else {
+                $curX = $segment['toX'];
+                $curY = $segment['toY'];
+                $curLevel = $segment['toLevel'];
+            }
+            $finalX = $curX;
+            $finalY = $curY;
+            $finalLevel = $curLevel;
+            $finalBoard = $curBoard;
+        }
+
+        $traversed = (int) round($traversedLength);
         if ($traversed < 1) {
             throw new GameInvalidException('Game movement path is blocked');
         }
 
-        $status = $reach['blocked'] ? 'interrupted' : 'completed';
-        $direction = $this->sectors->classify($angle, $piece->getFacing());
+        $status = $blocked ? 'interrupted' : 'completed';
+        $direction = $this->sectors->classify($netAngle, $piece->getFacing());
 
         $plan = $this->planOf(
             $scene,
@@ -371,34 +529,16 @@ final class GameSceneMovementAction
             'movement',
             $traversed,
             $direction,
-            $facing,
+            $finalFacing,
             $units,
             $status,
-            $reach['x'],
-            $reach['y'],
+            $finalX,
+            $finalY,
         );
-        if (!$boardChanged || !$reach['blocked']) {
-            if ($boardChanged) {
-                $this->placement->assertLevelTarget(
-                    $scene,
-                    $piece,
-                    (int) $to['boardId'],
-                    (int) $to['x'],
-                    (int) $to['y'],
-                    (int) $to['surfaceLevel'],
-                );
-            }
-            // Уровень и поле могли смениться в конце шага: фигура встаёт на
-            // поверхность, которую объявил клиент и проверил сервер.
-            $plan['boardId'] = (int) $to['boardId'];
-            $plan['surfaceLevel'] = (int) $to['surfaceLevel'];
-            if ($boardChanged) {
-                // Переход закончился на точке стыка нового поля: её оси и
-                // есть конечная точка шага.
-                $plan['x'] = (int) $to['x'];
-                $plan['y'] = (int) $to['y'];
-            }
-        }
+        $plan['boardId'] = $finalBoard;
+        $plan['surfaceLevel'] = $finalLevel;
+        $plan['x'] = $finalX;
+        $plan['y'] = $finalY;
 
         return $plan + ['step' => $step, 'resolution' => $resolution];
     }
@@ -413,54 +553,57 @@ final class GameSceneMovementAction
      *
      * @param GameSceneRecord $scene Сцена.
      * @param GamePieceRecord $piece Фигура.
-     * @param array<string, mixed> $to Цель шага.
+     * @param int $boardId Поле.
      * @param int $fromX Начало.
      * @param int $fromY Начало.
+     * @param int $fromLevel Уровень начала.
+     * @param int $toX Конец.
+     * @param int $toY Конец.
+     * @param int $toLevel Уровень конца.
      * @param DimensionalNumber $stepHeight Предел перепада карточки шага в ипари.
+     * @param bool $assertTarget Проверять ли занятость конечной точки.
      *
      * @return void
      *
      * @throws GameInvalidException Если уровень недоступен или слишком высок.
      */
-    private function assertFreeLevelChange(
+    private function assertSegmentLevelChange(
         GameSceneRecord $scene,
         GamePieceRecord $piece,
-        array $to,
+        int $boardId,
         int $fromX,
         int $fromY,
+        int $fromLevel,
+        int $toX,
+        int $toY,
+        int $toLevel,
         DimensionalNumber $stepHeight,
+        bool $assertTarget,
     ): void {
-        $toLevel = (int) $to['surfaceLevel'];
-        if ($toLevel === $piece->getSurfaceLevel()) {
+        if ($toLevel === $fromLevel) {
             return;
         }
 
         // Спуск с марша ровно у нижней кромки — продолжение ходьбы: шаг с
         // нижней ступени на пол не считается перепадом высоты.
         if (
-            $toLevel < $piece->getSurfaceLevel()
+            $toLevel < $fromLevel
             && $this->placement->nearRampLow(
                 $scene,
-                $piece->getBoardId(),
+                $boardId,
                 $fromX,
                 $fromY,
-                $piece->getSurfaceLevel(),
-                (int) $to['x'],
-                (int) $to['y'],
+                $fromLevel,
+                $toX,
+                $toY,
                 $toLevel,
             )
         ) {
             return;
         }
 
-        $fromElevation = $this->placement->elevationAtLevel(
-            $scene,
-            $piece->getBoardId(),
-            $fromX,
-            $fromY,
-            $piece->getSurfaceLevel(),
-        );
-        $toElevation = $this->placement->elevationAtLevel($scene, $to['boardId'], $to['x'], $to['y'], $toLevel);
+        $fromElevation = $this->placement->elevationAtLevel($scene, $boardId, $fromX, $fromY, $fromLevel);
+        $toElevation = $this->placement->elevationAtLevel($scene, $boardId, $toX, $toY, $toLevel);
         if ($fromElevation === null || $toElevation === null) {
             throw new GameInvalidException('Game movement level is not supported');
         }
@@ -470,7 +613,9 @@ final class GameSceneMovementAction
             throw new GameInvalidException('Game movement level change is too high');
         }
 
-        $this->placement->assertLevelTarget($scene, $piece, $to['boardId'], $to['x'], $to['y'], $toLevel);
+        if ($assertTarget) {
+            $this->placement->assertLevelTarget($scene, $piece, $boardId, $toX, $toY, $toLevel);
+        }
     }
 
     /**
@@ -524,29 +669,7 @@ final class GameSceneMovementAction
         ];
     }
 
-    /**
-     * Новый взгляд фигуры с проверкой свободного поворота.
-     *
-     * @param GamePieceRecord $piece Фигура.
-     * @param MovementOperation $operation Операция.
-     * @param int|null $facingAfter Запрошенный взгляд.
-     *
-     * @return int Взгляд.
-     *
-     * @throws GameInvalidException Если поворот больше свободного.
-     */
-    private function facing(GamePieceRecord $piece, MovementOperation $operation, ?int $facingAfter): int
-    {
-        if ($facingAfter === null) {
-            return $piece->getFacing();
-        }
 
-        if ($this->angleDelta($piece->getFacing(), $facingAfter) > ($operation->getMaxDegrees() ?? 0)) {
-            throw new GameInvalidException('Game movement free turn is too large');
-        }
-
-        return $facingAfter;
-    }
 
     /**
      * Операция движения или поворота из карточки либо шага процесса.

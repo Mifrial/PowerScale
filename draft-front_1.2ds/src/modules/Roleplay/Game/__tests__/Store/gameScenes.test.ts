@@ -40,6 +40,31 @@ describe('gameScenes store', () => {
     expect(moved.version).toBe(piece.version + 1);
   });
 
+  it('не привязывает к сетке точку, которую уже поправил магнит', async () => {
+    const store = useGameScenesStore();
+    const geometry = await store.copy({ gameId: 1002, locationId: 1, name: 'Контакт' });
+    const piece = await store.addPiece({
+      sceneId: geometry.id,
+      expectedStateVersion: store.state!.stateVersion,
+      pieceKind: 'object',
+      label: 'Манекен',
+    });
+
+    await store.movePiece(
+      {
+        pieceId: piece.id,
+        expectedPieceVersion: piece.version,
+        boardId: geometry.boards[0].id,
+        x: 101,
+        y: 117,
+      },
+      { snapToGrid: false },
+    );
+
+    expect(store.pieces[piece.id]?.x).toBe(101);
+    expect(store.pieces[piece.id]?.y).toBe(117);
+  });
+
   it('снимает участника вместе с фигурой, а не оставляет призрак', async () => {
     const store = useGameScenesStore();
     const geometry = await store.copy({ gameId: 1004, locationId: 1 });

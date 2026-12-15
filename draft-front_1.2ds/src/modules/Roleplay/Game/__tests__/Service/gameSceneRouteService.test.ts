@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SceneBoard } from '@/modules/Roleplay/Scene/Dto/SceneBoard';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { SceneEnclosure } from '@/modules/Roleplay/Scene/Dto/SceneEnclosure';
+import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
 import { GameSceneRouteService } from '@/modules/Roleplay/Game/Service/GameSceneRouteService';
 
@@ -99,6 +100,22 @@ function modelOf(
     selection: [],
     mode: 'play',
   };
+}
+
+/** Расстояние от точки до ближайшего отрезка полилинии. */
+function minDistance(points: readonly ScenePoint[], x: number, y: number): number {
+  let best = Number.POSITIVE_INFINITY;
+  for (let index = 1; index < points.length; index += 1) {
+    const from = points[index - 1];
+    const to = points[index];
+    const dx = to[0] - from[0];
+    const dy = to[1] - from[1];
+    const length = dx * dx + dy * dy;
+    const t = length <= 0 ? 0 : Math.max(0, Math.min(1, ((x - from[0]) * dx + (y - from[1]) * dy) / length));
+    best = Math.min(best, Math.hypot(x - (from[0] + dx * t), y - (from[1] + dy * t)));
+  }
+
+  return best;
 }
 
 describe('GameSceneRouteService', () => {
@@ -311,5 +328,95 @@ describe('GameSceneRouteService', () => {
   it('считает прямую между точками в тех же единицах, что и маршрут', () => {
     expect(service.straightDistance([0, 0], [64, 0], 64)).toBe('1 ипари');
     expect(service.straightDistance([0, 0], [32, 0], 64)).toBe('0.5 ипари');
+  });
+
+  it('обходит чужую фигуру, а не проходит сквозь неё', () => {
+    const model = modelOf([grass(1, 1, 1200, 800)], [board(1, 1200, 800)]);
+    const route = service.route({
+      model,
+      from: { boardId: 1, point: [200, 400], surfaceLevel: 0 },
+      to: { boardId: 1, point: [800, 400], surfaceLevel: 0 },
+      agentRadius: 32,
+      bodies: [{ boardId: 1, surfaceLevel: 0, x: 500, y: 400, radius: 32 }],
+    });
+
+    expect(route).not.toBeNull();
+    expect(minDistance(route!.points, 500, 400)).toBeGreaterThanOrEqual(64);
+  });
+
+  it('доводит маршрут до точки контакта у фигуры', () => {
+    const model = modelOf([grass(1, 1, 1200, 800)], [board(1, 1200, 800)]);
+    const goal: [number, number] = [436, 400];
+    const route = service.route({
+      model,
+      from: { boardId: 1, point: [200, 400], surfaceLevel: 0 },
+      to: { boardId: 1, point: goal, surfaceLevel: 0 },
+      agentRadius: 32,
+      bodies: [{ boardId: 1, surfaceLevel: 0, x: 500, y: 400, radius: 32 }],
+    });
+
+    expect(route).not.toBeNull();
+    expect(route!.points[route!.points.length - 1]).toEqual(goal);
+  });
+
+  it('обходит скруглённый угол мебели и приходит в карман на полу, а не на стол', () => {
+    const furniture = (
+      id: number,
+      kind: 'table' | 'chair',
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+    ): SceneElement => ({
+      id,
+      boardId: 1,
+      kind: 'obstacle',
+      shape: { type: 'rect', x, y, w, h },
+      props: { kind, height: kind === 'table' ? 32 : 20, material: 'wood', blocksMovement: true },
+      sortOrder: id,
+      targetBoardId: null,
+      asset: null,
+    });
+    const model = modelOf(
+      [grass(1, 1, 1000, 800), furniture(50, 'table', 100, 130, 80, 50), furniture(51, 'chair', 155, 85, 28, 28)],
+      [board(1, 1000, 800)],
+    );
+    const route = service.route({
+      model,
+      from: { boardId: 1, point: [298, 272], surfaceLevel: 0 },
+      to: { boardId: 1, point: [216, 156], surfaceLevel: 0 },
+      agentRadius: 32,
+      maxStep: 40,
+      levelCost: (delta: number) => (Math.abs(delta) >= 32 ? 128 : 0),
+      bodies: [
+        { boardId: 1, surfaceLevel: 0, x: 280, y: 148, radius: 32 },
+        { boardId: 1, surfaceLevel: 0, x: 267, y: 216, radius: 32 },
+        { boardId: 1, surfaceLevel: 0, x: 209, y: 293, radius: 32 },
+      ],
+    });
+
+    expect(route).not.toBeNull();
+    expect(route!.points[route!.points.length - 1]).toEqual([216, 156]);
+    // Маршрут проходит по полу через скруглённый угол, не залезая на стол.
+    expect(route!.segments.every((segment) => segment.level === 0 && segment.elevation === 0)).toBe(true);
+    expect(minDistance(route!.points, 280, 148)).toBeGreaterThanOrEqual(64);
+    expect(minDistance(route!.points, 267, 216)).toBeGreaterThanOrEqual(64);
+    expect(minDistance(route!.points, 209, 293)).toBeGreaterThanOrEqual(64);
+  });
+
+  it('начинает маршрут в точке контакта, а не за кромкой навмеша', () => {
+    const model = modelOf([grass(1, 1, 1200, 800)], [board(1, 1200, 800)]);
+    const start: [number, number] = [436, 400];
+    const route = service.route({
+      model,
+      from: { boardId: 1, point: start, surfaceLevel: 0 },
+      to: { boardId: 1, point: [900, 400], surfaceLevel: 0 },
+      agentRadius: 32,
+      bodies: [{ boardId: 1, surfaceLevel: 0, x: 500, y: 400, radius: 32 }],
+    });
+
+    expect(route).not.toBeNull();
+    expect(route!.points[0]).toEqual(start);
+    expect(minDistance(route!.points, 500, 400)).toBeGreaterThanOrEqual(64);
   });
 });

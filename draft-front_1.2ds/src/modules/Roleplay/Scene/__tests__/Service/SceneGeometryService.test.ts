@@ -50,6 +50,21 @@ describe('SceneGeometryService', () => {
     expect(service.outline(shape, 0, 48, 90)).toHaveLength(4);
   });
 
+  it('скругляет углы прямоугольника с запасом радиуса тела', () => {
+    const shape: SceneShape = { type: 'rect', x: 0, y: 0, w: 100, h: 100 };
+    const outline = service.outline(shape, 32);
+
+    expect(outline.length).toBeGreaterThan(16);
+    // Квадратный угол (-32, -32) не входит в контур: у угла запас — дуга
+    // радиуса 32, как в circleTouches и на сервере.
+    expect(outline.some((point) => Math.hypot(point[0] + 32, point[1] + 32) < 1)).toBe(false);
+    for (const point of outline) {
+      const nearestX = Math.min(Math.max(point[0], 0), 100);
+      const nearestY = Math.min(Math.max(point[1], 0), 100);
+      expect(Math.hypot(point[0] - nearestX, point[1] - nearestY)).toBeCloseTo(32, 5);
+    }
+  });
+
   it('hits a circle only within the radius plus tolerance', () => {
     const shape: SceneShape = { type: 'circle', cx: 50, cy: 50, r: 20 };
 

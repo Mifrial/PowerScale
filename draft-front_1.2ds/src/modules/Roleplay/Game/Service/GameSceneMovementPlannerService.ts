@@ -73,6 +73,70 @@ interface SceneMovementStateNode {
   facing: number;
 }
 
+interface SceneMovementPathVertex {
+  point: ScenePoint;
+  position: number;
+  surfaceLevel: number;
+  elevation: number;
+}
+
+/** Геометрия среза маршрута одного действия. */
+interface SceneMovementPathGeometry {
+  start: ScenePoint;
+  end: ScenePoint;
+  /** Куда шаг объявляет прибытие: при смене поля это точка нового поля. */
+  to: ScenePoint;
+  endBoard: number;
+  /** Уровень поверхности в точке прибытия (нового поля при стыке). */
+  toLevel: number;
+  /** Уровень конца движения на старом поле (для проверки перепада). */
+  endLevel: number;
+  boardChanged: boolean;
+  vertices: SceneMovementPathVertex[];
+  /** Направления подотрезков: вершины + конечная точка. */
+  headings: number[];
+  /** Позиции концов подотрезков: [старт, ...вершины, конец]. */
+  positions: number[];
+  elevations: number[];
+  length: number;
+  distance: number;
+  netHeading: number;
+}
+
+/** Взгляд тела по подотрезкам среза и потраченный в движении поворот. */
+interface SceneMovementPathFacingsBase {
+  /** Взгляд для каждого подотрезка. */
+  segments: number[];
+  /** Взгляд на промежуточных вершинах (для следующего подотрезка). */
+  vertices: number[];
+  /** Взгляд после последнего подотрезка (до финального доворота). */
+  last: number;
+  during: number;
+}
+
+interface SceneMovementPathFacings extends SceneMovementPathFacingsBase {
+  /** Взгляд после последнего подотрезка (до финального доворота). */
+  last: number;
+}
+
+/** Предрасчёт маршрута на один план. */
+interface SceneMovementRoute {
+  runs: SceneMovementRun[];
+  total: number;
+  runAt: Int32Array;
+  levelAt: Int32Array;
+  elevationAt: Float64Array;
+  lowEdges: ReadonlySet<number>;
+  /** Позиции изломов направления и стыков полей. */
+  cuts: number[];
+  /** Позиции смен уровня или высоты. */
+  levelCuts: number[];
+  /** Накопленная длина вдоль маршрута по целым позициям. */
+  exactPrefix: Float64Array;
+  /** Конец текущего блока одного поля для каждой позиции. */
+  boardEnd: Int32Array;
+}
+
 const INF = 1_000_000_000;
 
 /**
@@ -94,13 +158,19 @@ export class GameSceneMovementPlannerService {
   /** Ответы `standable` на один план: поиск многократно проверяет одни и те же точки. */
   private standableCache: Map<string, boolean> | null = null;
 
+  /** Геометрия срезов маршрута на один план: пары «позиция × длина» повторяются. */
+  private pathCache: Map<string, SceneMovementPathGeometry | null> | null = null;
+
   plan(request: SceneMovementPlanRequest): SceneMovementPlanResult {
     const previous = this.standableCache;
+    const previousPaths = this.pathCache;
     this.standableCache = new Map();
+    this.pathCache = new Map();
     try {
       return this.planRoute(request);
     } finally {
       this.standableCache = previous;
+      this.pathCache = previousPaths;
     }
   }
 
@@ -128,6 +198,13 @@ export class GameSceneMovementPlannerService {
     }
     const total = cursor;
     if (total <= 0) return this.fail('no_route');
+    const levelAt = this.levelPositions(geometry.breakpoints, total);
+    // Маршрут строится без фигур: прямые могут пройти сквозь соседа.
+    // Сквозь фигуру ходить нельзя, а обойти её по этому маршруту уже не
+    // выйдет — проверяем весь путь до поиска действий.
+    if (request.clear !== undefined && !this.runsClear(request, runs, levelAt)) {
+      return this.fail('path_blocked');
+    }
     const limit = Math.max(0, request.actionPoints.limit);
     // За один ход можно пройти не больше расстояния всех действий хода. Если
     // даже эта оценка снизу не укладывается в лимит ОД, полный перебор
@@ -142,10 +219,10 @@ export class GameSceneMovementPlannerService {
         return this.fail('not_enough_od');
       }
     }
-    const levelAt = this.levelPositions(geometry.breakpoints, total);
     const elevationAt = this.elevationPositions(geometry.breakpoints, total);
     const lowEdges = geometry.lowEdges;
     const runAt = this.runPositions(runs, total);
+    const route = this.routeContext(runs, total, runAt, levelAt, elevationAt, lowEdges, geometry.breakpoints);
     const landings = this.landings(request, geometry.breakpoints, runs, runAt, levelAt, total);
 
     const initialTurnOd = Math.max(0, Math.min(limit, limit - request.actionPoints.current));
@@ -159,8 +236,7 @@ export class GameSceneMovementPlannerService {
 
     const plan = this.search(
       request,
-      runs,
-      total,
+      route,
       options,
       facingAngles,
       startFacing,
@@ -169,10 +245,6 @@ export class GameSceneMovementPlannerService {
       limit,
       initialTurnOd,
       initialCanSprint,
-      levelAt,
-      elevationAt,
-      lowEdges,
-      runAt,
       landings,
     );
     if (plan !== null) return { plan, reason: null };
@@ -186,8 +258,7 @@ export class GameSceneMovementPlannerService {
   /** Минимальный план по состояниям маршрута. */
   private search(
     request: SceneMovementPlanRequest,
-    runs: readonly SceneMovementRun[],
-    total: number,
+    route: SceneMovementRoute,
     options: readonly SceneMovementOption[],
     facingAngles: readonly number[],
     startFacing: number,
@@ -196,18 +267,13 @@ export class GameSceneMovementPlannerService {
     limit: number,
     initialTurnOd: number,
     initialCanSprint: boolean,
-    levelAt: Int32Array,
-    elevationAt: Float64Array,
-    lowEdges: ReadonlySet<number>,
-    runAt: Int32Array,
     landings: { descents: ReadonlyMap<number, number>; ascents: ReadonlyMap<number, number> },
   ): SceneMovementPlan | null {
+    const total = route.total;
     const facingCount = facingAngles.length;
     const turnSlots = limit + 1;
-    // Длина прямого участка на единицу маршрута: позволяет оценить максимальный
-    // ход без перебора всех длин. У обычных участков коэффициент близок к 1.
-    const factors = runs.map((run) => (run.units > 0 ? Math.hypot(run.dx, run.dy) / run.units : 1));
-    // Бесплатные взгляды после карточки не зависят от позиции — считаем один раз.
+    // Бесплатные взгляды после поворота на месте; у движения взгляд зависит
+    // от изгиба среза и считается в pathFacings.
     const freeFacings = options.map((option) =>
       facingAngles.map((_, facing) =>
         this.facingsWithin(
@@ -296,7 +362,7 @@ export class GameSceneMovementPlannerService {
     let bestDistance = INF;
     let bestDelta = INF;
     let bestState = -1;
-    const finalHeading = runs[runs.length - 1].heading;
+    const finalHeading = route.runs[route.runs.length - 1].heading;
 
     const takeGoal = (state: number, nextOd: number, nextActions: number, after: number): void => {
       const node = nodes.get(state);
@@ -338,25 +404,8 @@ export class GameSceneMovementPlannerService {
       const atGoal = position >= total;
       if (atGoal && desiredFacing < 0) continue;
 
-      const runAtPosition = atGoal ? -1 : runAt[position];
-      const run = atGoal ? null : runs[runAtPosition];
-      if (!atGoal && run === undefined) continue;
-      const remaining = run === null || run === undefined ? 0 : run.startUnit + run.units - position;
-      const sector =
-        run === null || run === undefined ? 'front' : this.sector(this.angleDelta(facingAngles[facing], run.heading));
       const prefixFirst = entryNode.first >= 0 ? entryNode.first : 0;
-      const fromPoint = run === null || run === undefined ? null : this.pointAt(runs, runAt, total, position);
-      const distanceAt = (advance: number): number => {
-        if (run === null || run === undefined || fromPoint === null) return advance;
-        const nextPosition = position + advance;
-        // Шаг заканчивается стыком полей: координаты новой точки лежат в
-        // других осях, поэтому длину берём из пройденных единиц старого поля.
-        if (this.boardAt(runs, runAt, total, nextPosition) !== run.boardId) return advance;
-
-        const point = this.pointAt(runs, runAt, total, nextPosition);
-
-        return Math.round(Math.hypot(point[0] - fromPoint[0], point[1] - fromPoint[1]));
-      };
+      const startAngle = facingAngles[facing];
 
       for (let optionIndex = 0; optionIndex < options.length; optionIndex += 1) {
         const option = options[optionIndex];
@@ -387,89 +436,90 @@ export class GameSceneMovementPlannerService {
           continue;
         }
 
-        if (atGoal || run === null || run === undefined) continue;
-        if (!option.directions.includes(sector)) continue;
+        if (atGoal) continue;
+
+        const remainingBoard = route.boardEnd[position] - position;
+        const remaining = Math.min(total - position, remainingBoard);
         if (remaining < option.minUnits) continue;
 
-        // Дальше по тому же участку с тем же взглядом всегда не хуже: цена
-        // действия та же, а маршрута остаётся меньше. Поэтому перебираем не все
-        // длины, а максимальный ход и поправки на конец маршрута.
-        const factor = Math.max(0.5, factors[runAtPosition]);
-        const estimate = Math.floor((option.maxUnits + 2) / factor);
-        let maxAdvance = Math.min(remaining, Math.max(option.minUnits, estimate));
-        while (maxAdvance >= option.minUnits && distanceAt(maxAdvance) > option.maxUnits) {
+        let maxAdvance = this.maxAdvanceByDistance(route, position, remaining, option.maxUnits);
+        while (maxAdvance >= option.minUnits) {
+          const geometry = this.pathGeometryAt(route, position, maxAdvance);
+          if (geometry !== null && geometry.distance <= option.maxUnits) break;
           maxAdvance -= 1;
         }
         if (maxAdvance < option.minUnits) continue;
 
         const advances = new Set<number>([maxAdvance]);
-        // Шаг, который меняет уровень, не должен перепрыгнуть предел высоты
-        // самой карточки между началом и концом. Если максимальный ход упирается
-        // в марш слишком высоко, пробуем ближайший ход, который ещё проходит:
-        // это либо точка чуть ниже кромки, либо место, где подъём достиг предела.
-        // Предел шага — это перепад высот, а не смена номера уровня. Уровень
-        // на кромке мебели может остаться прежним, но высота меняется; раньше
-        // такой шаг проходил любой карточкой, в том числе бегом.
-        const levelJumpTooHigh = (advance: number): boolean => {
-          const nextPosition = position + advance;
-          const nextBoard = this.boardAt(runs, runAt, total, nextPosition);
-          if (nextBoard !== run.boardId) return false;
-          const delta = Math.abs(elevationAt[nextPosition] - elevationAt[position]);
-          if (delta === 0) return false;
-          // Спуск с марша ровно у его нижней кромки — это продолжение ходьбы,
-          // а не перепад высоты: шаг вниз с кромки не должен стоить отдельного
-          // действия. Отход в сторону с высокого марша сюда не попадает.
-          const lowExit = elevationAt[nextPosition] < elevationAt[position] && lowEdges.has(nextPosition);
-
-          return delta > option.maxStepUnits && !lowExit;
-        };
-        if (levelJumpTooHigh(maxAdvance)) {
-          let allowed = maxAdvance - 1;
-          while (allowed >= option.minUnits && levelJumpTooHigh(allowed)) allowed -= 1;
-          if (allowed >= option.minUnits) advances.add(allowed);
+        for (const cut of route.levelCuts) {
+          if (cut <= position) continue;
+          if (cut >= position + maxAdvance) break;
+          const advance = cut - position;
+          if (advance >= option.minUnits) advances.add(advance);
+          if (advance > 1 && advance - 1 >= option.minUnits) advances.add(advance - 1);
+        }
+        const maxGeometry = this.pathGeometryAt(route, position, maxAdvance);
+        const maxUsable =
+          maxGeometry !== null &&
+          maxGeometry.distance >= option.minUnits &&
+          maxGeometry.distance <= option.maxUnits &&
+          this.geometryLevelAllowed(route, maxGeometry, option.maxStepUnits) &&
+          this.canStand(request, route.runs, route.runAt, total, route.levelAt, position + maxAdvance) &&
+          this.pathFacingsBase(maxGeometry, startAngle, option) !== null;
+        if (!maxUsable) {
+          for (const cut of route.cuts) {
+            if (cut <= position) continue;
+            if (cut >= position + maxAdvance) break;
+            const advance = cut - position;
+            if (advance >= option.minUnits) advances.add(advance);
+            if (advance > 1 && advance - 1 >= option.minUnits) advances.add(advance - 1);
+          }
         }
         const rest = total - position;
-        if (rest <= remaining) advances.add(rest);
-        // Остаток разбивается на несколько действий: оставляем минимум на все,
-        // кроме текущего. Это спасает случаи, когда максимум оставляет огрызок
-        // короче минимума (спринт 300 = 172 + 128).
+        if (rest >= option.minUnits && rest <= maxAdvance) advances.add(rest);
         const needed = Math.max(1, Math.ceil(rest / option.maxUnits));
         const adjustment = rest - (needed - 1) * option.minUnits;
-        if (adjustment >= option.minUnits) advances.add(adjustment);
-        // Узкая вилка (максимум меньше двух минимумов) даёт разрывы в суммах:
-        // здесь перебор длин дешевле, чем риск потерять допустимый план.
+        if (adjustment >= option.minUnits && adjustment <= maxAdvance) advances.add(adjustment);
         if (option.maxUnits < 2 * option.minUnits) {
           for (let advance = option.minUnits; advance <= maxAdvance; advance += 1) advances.add(advance);
         }
-        // Спуск с мебели: конец шага на её кромке сервер считает пересечением
-        // с предметом. Пробуем разделить путь по кромке и дойти до первой
-        // безопасной точки уже на нижнем уровне. Перед подъёмом шаг, наоборот,
-        // должен кончиться там, где круг тела ещё не задевает предмет.
         for (const [transition, landing] of landings.descents) {
           if (transition <= position || transition > total) continue;
           const split = transition - position;
-          if (split >= option.minUnits && split <= option.maxUnits) advances.add(split);
+          if (split >= option.minUnits && split <= maxAdvance) advances.add(split);
           const toLanding = landing - position;
-          if (toLanding >= option.minUnits && toLanding <= option.maxUnits) advances.add(toLanding);
+          if (toLanding >= option.minUnits && toLanding <= maxAdvance) advances.add(toLanding);
         }
         for (const [transition, before] of landings.ascents) {
           if (transition <= position || transition > total) continue;
           const split = transition - position;
-          if (split >= option.minUnits && split <= option.maxUnits) advances.add(split);
+          if (split >= option.minUnits && split <= maxAdvance) advances.add(split);
           const toBefore = before - position;
-          if (toBefore >= option.minUnits && toBefore <= option.maxUnits) advances.add(toBefore);
+          if (toBefore >= option.minUnits && toBefore <= maxAdvance) advances.add(toBefore);
         }
 
         for (const advance of advances) {
-          if (advance < option.minUnits || advance > remaining) continue;
-          const distance = distanceAt(advance);
+          if (advance < option.minUnits || advance > maxAdvance || advance > remaining) continue;
+          const geometry = this.pathGeometryAt(route, position, advance);
+          if (geometry === null) continue;
+          const distance = geometry.distance;
           if (distance < option.minUnits || distance > option.maxUnits) continue;
+          if (!this.geometryLevelAllowed(route, geometry, option.maxStepUnits)) continue;
           const nextPosition = position + advance;
-          if (levelJumpTooHigh(advance)) continue;
-          if (!this.canStand(request, runs, runAt, total, levelAt, nextPosition)) continue;
-          const nextCanSprint = sector === 'front' && this.speedAfter(distance, stepUnits, option.odCost) >= 2;
+          if (!this.canStand(request, route.runs, route.runAt, total, route.levelAt, nextPosition)) continue;
+          const netSector = this.sector(this.angleDelta(startAngle, geometry.netHeading));
+          const nextCanSprint = netSector === 'front' && this.speedAfter(distance, stepUnits, option.odCost) >= 2;
           const nextFirst = entry.state === startState ? distance : prefixFirst;
-          for (const after of freeFacings[optionIndex][facing]) {
+
+          const facingsBase = this.pathFacingsBase(geometry, startAngle, option);
+          if (facingsBase === null) continue;
+          for (let after = 0; after < facingAngles.length; after += 1) {
+            if (
+              facingsBase.during + this.angleDelta(facingsBase.last, facingAngles[after]) >
+              option.freeTurnDegrees + 1e-9
+            ) {
+              continue;
+            }
             const reachedGoal = nextPosition === total && (desiredFacing < 0 || after === desiredFacing);
             const state = index(nextPosition, after, nextCanSprint, nextTurnOd);
             if (
@@ -513,18 +563,16 @@ export class GameSceneMovementPlannerService {
     path.reverse();
     if (path.length === 0 || state !== startState) return null;
 
-    return this.buildPlan(request, runs, runAt, levelAt, total, path, facingAngles, limit, initialTurnOd);
+    return this.buildPlan(request, route, path, facingAngles, total, limit, initialTurnOd);
   }
 
   /** Собирает шаги плана из найденного пути. */
   private buildPlan(
     request: SceneMovementPlanRequest,
-    runs: readonly SceneMovementRun[],
-    runAt: Int32Array,
-    levelAt: Int32Array,
-    total: number,
+    route: SceneMovementRoute,
     path: readonly SceneMovementAction[],
     facingAngles: readonly number[],
+    total: number,
     limit: number,
     initialTurnOd: number,
   ): SceneMovementPlan | null {
@@ -547,16 +595,28 @@ export class GameSceneMovementPlannerService {
       const from = { ...pose };
       let to: SceneMovementPose;
       let distanceUnits = 0;
+      let stepPath: SceneMovementPlanStep['path'];
       if (action.option.kind === 'movement') {
+        const geometry = this.pathGeometryAt(route, position, action.advance);
+        if (geometry === null) return null;
+        const facings = this.pathFacings(geometry, from.facing, action.option, facingAngles[action.facing]);
+        if (facings === null) return null;
         position += action.advance;
-        const point = this.pointAt(runs, runAt, total, position);
-        distanceUnits = action.distance;
+        distanceUnits = geometry.distance;
         if (distanceUnits < action.option.minUnits || distanceUnits > action.option.maxUnits) return null;
+        if (geometry.vertices.length > 0) {
+          stepPath = geometry.vertices.map((vertex, index) => ({
+            x: vertex.point[0],
+            y: vertex.point[1],
+            surfaceLevel: vertex.surfaceLevel,
+            facing: facings.vertices[index] ?? this.roundAngle(from.facing),
+          }));
+        }
         to = {
-          boardId: this.boardAt(runs, runAt, total, position),
-          x: point[0],
-          y: point[1],
-          surfaceLevel: levelAt[Math.min(position, total)],
+          boardId: geometry.endBoard,
+          x: geometry.to[0],
+          y: geometry.to[1],
+          surfaceLevel: geometry.toLevel,
           facing: facingAngles[action.facing],
         };
       } else {
@@ -574,6 +634,7 @@ export class GameSceneMovementPlannerService {
         processRepeatable: action.option.capability.processRepeatable,
         odCost: action.option.odCost,
         distanceUnits,
+        ...(stepPath === undefined ? {} : { path: stepPath }),
         from,
         to,
         facingAfter: to.facing,
@@ -596,6 +657,297 @@ export class GameSceneMovementPlannerService {
       currentOd: request.actionPoints.current,
       odLimit: limit,
     };
+  }
+
+  /** Предрасчёт маршрута: изломы, длина вдоль позиций, границы полей. */
+  private routeContext(
+    runs: SceneMovementRun[],
+    total: number,
+    runAt: Int32Array,
+    levelAt: Int32Array,
+    elevationAt: Float64Array,
+    lowEdges: ReadonlySet<number>,
+    breakpoints: readonly { position: number; level: number; elevation: number; slope: boolean }[],
+  ): SceneMovementRoute {
+    const cutSet = new Set<number>();
+    for (const run of runs) {
+      cutSet.add(run.startUnit);
+      cutSet.add(run.startUnit + run.units);
+    }
+    const cuts = [...cutSet].sort((left, right) => left - right);
+
+    const levelCutSet = new Set<number>();
+    let previousBreakpoint: { level: number; elevation: number; slope: boolean } | null = null;
+    for (const breakpoint of breakpoints) {
+      const position = Math.min(Math.max(0, breakpoint.position), total);
+      if (previousBreakpoint !== null) {
+        if (
+          breakpoint.level !== previousBreakpoint.level ||
+          breakpoint.elevation !== previousBreakpoint.elevation ||
+          breakpoint.slope !== previousBreakpoint.slope
+        ) {
+          levelCutSet.add(position);
+        }
+      }
+      previousBreakpoint = { level: breakpoint.level, elevation: breakpoint.elevation, slope: breakpoint.slope };
+    }
+    const levelCuts = [...levelCutSet].sort((left, right) => left - right);
+
+    const exactPrefix = new Float64Array(total + 1);
+    for (let position = 1; position <= total; position += 1) {
+      const sameBoard = this.boardAt(runs, runAt, total, position) === this.boardAt(runs, runAt, total, position - 1);
+      const previous = this.pointAt(runs, runAt, total, position - 1);
+      const point = this.pointAt(runs, runAt, total, position);
+      exactPrefix[position] =
+        exactPrefix[position - 1] + (sameBoard ? Math.hypot(point[0] - previous[0], point[1] - previous[1]) : 0);
+    }
+
+    const boardEnd = new Int32Array(total + 1);
+    boardEnd[total] = total;
+    for (let position = total - 1; position >= 0; position -= 1) {
+      const board = this.boardAt(runs, runAt, total, position);
+      const nextBoard = this.boardAt(runs, runAt, total, position + 1);
+      boardEnd[position] = board === nextBoard ? boardEnd[position + 1] : position + 1;
+    }
+
+    return { runs, total, runAt, levelAt, elevationAt, lowEdges, cuts, levelCuts, exactPrefix, boardEnd };
+  }
+
+  /** Наибольший сдвиг позиции, чья приблизительная длина не больше лимита. */
+  private maxAdvanceByDistance(
+    route: SceneMovementRoute,
+    position: number,
+    maxAdvance: number,
+    maxUnits: number,
+  ): number {
+    let low = 1;
+    let high = maxAdvance;
+    let best = 0;
+    while (low <= high) {
+      const middle = Math.floor((low + high) / 2);
+      const length = route.exactPrefix[position + middle] - route.exactPrefix[position];
+      if (length <= maxUnits + 1) {
+        best = middle;
+        low = middle + 1;
+      } else {
+        high = middle - 1;
+      }
+    }
+
+    return best;
+  }
+
+  /** Геометрия среза маршрута с кэшем на план. */
+  private pathGeometryAt(
+    route: SceneMovementRoute,
+    position: number,
+    advance: number,
+  ): SceneMovementPathGeometry | null {
+    const cache = this.pathCache;
+    const key = `${position}:${advance}`;
+    if (cache !== null) {
+      const known = cache.get(key);
+      if (known !== undefined) return known;
+    }
+    const geometry = this.pathGeometry(route, position, advance);
+    if (cache !== null) cache.set(key, geometry);
+
+    return geometry;
+  }
+
+  /** Срез маршрута одного действия: вершины, направления, длины и уровни. */
+  private pathGeometry(route: SceneMovementRoute, position: number, advance: number): SceneMovementPathGeometry | null {
+    if (advance < 1 || position < 0 || position + advance > route.total) return null;
+    const endPosition = position + advance;
+    const start = this.pointAt(route.runs, route.runAt, route.total, position);
+    const startBoard = this.boardAt(route.runs, route.runAt, route.total, position);
+    const endBoard = this.boardAt(route.runs, route.runAt, route.total, endPosition);
+    const boardChanged = endBoard !== startBoard;
+    const to = this.pointAt(route.runs, route.runAt, route.total, endPosition);
+    const toLevel = route.levelAt[Math.min(endPosition, route.total)];
+
+    let end: ScenePoint;
+    let endLevel: number;
+    let endElevation: number;
+    if (boardChanged) {
+      const lastPosition = Math.max(position, endPosition - 1);
+      const lastRun = route.runs[route.runAt[Math.min(lastPosition, route.total - 1)]];
+      if (lastRun === undefined || lastRun.boardId !== startBoard) return null;
+      end = lastRun.end;
+      endLevel = route.levelAt[Math.min(lastPosition, route.total)];
+      endElevation = route.elevationAt[Math.min(lastPosition, route.total)];
+    } else {
+      end = to;
+      endLevel = toLevel;
+      endElevation = route.elevationAt[Math.min(endPosition, route.total)];
+    }
+
+    const intermediatePositions = new Set<number>();
+    for (const cut of route.cuts) {
+      if (cut <= position) continue;
+      if (cut >= endPosition) break;
+      intermediatePositions.add(cut);
+    }
+
+    const vertices: SceneMovementPathVertex[] = [];
+    let previousPoint = start;
+    for (const vertexPosition of [...intermediatePositions].sort((left, right) => left - right)) {
+      const point = this.pointAt(route.runs, route.runAt, route.total, vertexPosition);
+      if (point[0] === previousPoint[0] && point[1] === previousPoint[1]) continue;
+      vertices.push({
+        point,
+        position: vertexPosition,
+        surfaceLevel: route.levelAt[vertexPosition],
+        elevation: route.elevationAt[vertexPosition],
+      });
+      previousPoint = point;
+    }
+
+    if (end[0] === previousPoint[0] && end[1] === previousPoint[1] && vertices.length === 0) return null;
+
+    const points: ScenePoint[] = [start, ...vertices.map((vertex) => vertex.point), end];
+    const positions: number[] = [position, ...vertices.map((vertex) => vertex.position), endPosition];
+    const elevations: number[] = [
+      route.elevationAt[Math.min(position, route.total)],
+      ...vertices.map((vertex) => vertex.elevation),
+      endElevation,
+    ];
+    const headings: number[] = [];
+    let length = 0;
+    for (let index = 1; index < points.length; index += 1) {
+      const from = points[index - 1];
+      const toPoint = points[index];
+      const dx = toPoint[0] - from[0];
+      const dy = toPoint[1] - from[1];
+      const segmentLength = Math.hypot(dx, dy);
+      if (segmentLength < 1e-6) continue;
+      headings.push(this.angle(dx, dy));
+      length += segmentLength;
+    }
+    const distance = Math.round(length);
+    if (headings.length === 0 || distance < 1) return null;
+
+    return {
+      start,
+      end,
+      to,
+      endBoard,
+      toLevel,
+      endLevel,
+      boardChanged,
+      vertices,
+      headings,
+      positions,
+      elevations,
+      length,
+      distance,
+      netHeading: this.angle(end[0] - start[0], end[1] - start[1]),
+    };
+  }
+
+  /** Все уровневые переходы среза укладываются в предел перепада карточки. */
+  private geometryLevelAllowed(
+    route: SceneMovementRoute,
+    geometry: SceneMovementPathGeometry,
+    maxStepUnits: number,
+  ): boolean {
+    for (let index = 0; index + 1 < geometry.positions.length; index += 1) {
+      const from = geometry.elevations[index];
+      const to = geometry.elevations[index + 1];
+      const delta = Math.abs(to - from);
+      if (delta <= maxStepUnits) continue;
+      const lowExit = to < from && route.lowEdges.has(geometry.positions[index + 1]);
+      if (!lowExit) return false;
+    }
+
+    return true;
+  }
+
+  /** Направление движения разрешено карточкой относительно взгляда тела. */
+  private allowsHeading(heading: number, facing: number, directions: readonly HorizontalMovementDirection[]): boolean {
+    return directions.includes(this.sector(this.angleDelta(facing, heading)));
+  }
+
+  /** Ближайший взгляд, при котором направление разрешено, не дальше бюджета. */
+  private nearestAllowedFacing(
+    heading: number,
+    current: number,
+    directions: readonly HorizontalMovementDirection[],
+    maxDelta: number,
+  ): number | null {
+    const limit = Math.floor(maxDelta + 1e-9);
+    for (let offset = 0; offset <= limit; offset += 1) {
+      if (offset === 0) {
+        if (this.allowsHeading(heading, current, directions)) return current;
+        continue;
+      }
+      for (const sign of [1, -1]) {
+        const candidate = this.roundAngle(current + sign * offset);
+        if (!this.allowsHeading(heading, candidate, directions)) continue;
+        if (this.angleDelta(current, candidate) <= maxDelta + 1e-9) return candidate;
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Взгляд тела по подотрезкам среза.
+   *
+   * Первый подотрезок проверяется от стартового взгляда без предповорота.
+   * На изломах тело доворачивается не больше чем на половину freeTurn
+   * суммарно; остаток freeTurn остаётся на финальный взгляд.
+   */
+  private pathFacingsBase(
+    geometry: SceneMovementPathGeometry,
+    startFacing: number,
+    option: SceneMovementOption,
+  ): SceneMovementPathFacingsBase | null {
+    const duringLimit = Math.max(0, Math.floor(option.freeTurnDegrees / 2));
+    // Итоговое смещение тоже должно оставаться в секторе карточки: иначе
+    // «Ходьба» могла бы толкнуться вперёд и сразу уйти вбок.
+    if (!this.allowsHeading(geometry.netHeading, startFacing, option.directions)) return null;
+    const segments: number[] = [startFacing];
+    const vertices: number[] = [];
+    let during = 0;
+    for (let index = 0; index < geometry.headings.length; index += 1) {
+      const heading = geometry.headings[index];
+      if (index === 0) {
+        if (!this.allowsHeading(heading, startFacing, option.directions)) return null;
+        continue;
+      }
+      const current = segments[index - 1];
+      if (this.allowsHeading(heading, current, option.directions)) {
+        segments.push(current);
+        vertices.push(current);
+        continue;
+      }
+      const remaining = duringLimit - during;
+      if (remaining <= 0) return null;
+      const nextFacing = this.nearestAllowedFacing(heading, current, option.directions, remaining);
+      if (nextFacing === null) return null;
+      during += this.angleDelta(current, nextFacing);
+      if (during > duringLimit + 1e-9) return null;
+      segments.push(nextFacing);
+      vertices.push(nextFacing);
+    }
+    const last = segments[segments.length - 1];
+
+    return { segments, vertices, last, during };
+  }
+
+  /** То же с проверкой финального взгляда в остатке freeTurn. */
+  private pathFacings(
+    geometry: SceneMovementPathGeometry,
+    startFacing: number,
+    option: SceneMovementOption,
+    finalFacing: number,
+  ): SceneMovementPathFacings | null {
+    const base = this.pathFacingsBase(geometry, startFacing, option);
+    if (base === null) return null;
+    if (base.during + this.angleDelta(base.last, finalFacing) > option.freeTurnDegrees + 1e-9) return null;
+
+    return { ...base, last: base.last };
   }
 
   /** Возможности движения и поворота из каталога. */
@@ -917,6 +1269,27 @@ export class GameSceneMovementPlannerService {
     }
 
     return { descents, ascents };
+  }
+
+  /**
+   * Свободны ли все прямые участки маршрута от чужих фигур.
+   *
+   * Шаг идёт вдоль участка, поэтому достаточно проверить каждый участок
+   * целиком: если он задевает фигуру, обойти её по маршруту нельзя.
+   */
+  private runsClear(
+    request: SceneMovementPlanRequest,
+    runs: readonly SceneMovementRun[],
+    levelAt: Int32Array,
+  ): boolean {
+    const clear = request.clear;
+    if (clear === undefined) return true;
+    for (const run of runs) {
+      const level = levelAt[Math.min(run.startUnit, levelAt.length - 1)] ?? 0;
+      if (!clear(run.boardId, run.start, run.end, level)) return false;
+    }
+
+    return true;
   }
 
   /** Может ли фигура закончить шаг в этой позиции. */

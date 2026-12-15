@@ -2,6 +2,7 @@
 
 **Статус:** ~СДЕЛАНО~, 2026-12-06 — клиент и сервер считают дистанцию по сцене;
 unit-тесты и MySQL-тесты зелёные, ручная проверка окна удара — за пользователем.
+2026-12-13 — добавлены контактная зона, магнит и подписи дистанции.
 **Реализация:** ~VUE~, ~PHP~
 **Опираться на:** ~PHP~, ~VUE~
 
@@ -48,6 +49,12 @@ unit-тесты и MySQL-тесты зелёные, ручная проверк�
 - 3D: `hypot(dx, dy, dz)`, где `dz` — разница отметок поверхностей под
   фигурами.
 - Округление до целых единиц сцены, затем `SceneUnits.toIpari`.
+- Контактная зона: округлённая дистанция меньше ¼ ипари считается нулём. Ноль —
+  нижняя граница (фигуры не пересекаются), а целые координаты и сетка не дают
+  встать ровно на окружность контакта.
+- Притягивание точки перетаскивания: если край в пределах ¼ ипари от контакта,
+  точка уходит на ближайшую целую валидную точку с нулевой дистанцией.
+- Подписи дистанции у маркера движения показывают до трёх ближайших фигур.
 - Высота тела в первом срезе не учитывается: берём отметку поверхности под
   ногами.
 - Любой бой со `scene_id` — и `freeform`, и `assisted`.
@@ -69,7 +76,9 @@ unit-тесты и MySQL-тесты зелёные, ручная проверк�
 A = (x_a, y_a, z_a), B = (x_b, y_b, z_b)
 center = hypot(x_b - x_a, y_b - y_a, z_b - z_a)
 edge = max(0, center - radius_a - radius_b)
+contact = SceneUnits.fromIpari({1|-2}, resolution)
 units = round(edge)
+units = units < contact ? 0 : units
 ipari = SceneUnits.toIpari(units, resolution)
 ```
 
@@ -583,6 +592,55 @@ prop уже существует, менять его тип не нужно.
 10. Бой на разных полях до B3: отказ «дистанция между полями пока не
     считается», не ручной ввод.
 
+## Уточнение: контакт и магнит (2026-12-13)
+
+Контактная зона и притягивание добавлены после ручной проверки: оружие с
+дистанцией `0` не доставало, даже когда фигуры визуально стояли вплотную.
+Причина — `edge` в одну единицу сцены (`1/64` ипари) и целые координаты с
+сеткой: ровно на окружность контакта не встать.
+
+- Контактная зона (`¼` ипари) живёт в `GameSceneStrikeMetricService` на клиенте
+  и в `GameStrikeSceneGeometry::strikeUnits` на сервере. Это одна и та же
+  метрика для удара и заклинаний.
+- `GameSceneContactSnapService` притягивает точку перетаскивания к контакту,
+  если край в пределах зоны. Точка остаётся целой и проверяется той же сценой,
+  что и постановка; сетку магнит перекрывает, иначе диагональный контакт
+  недостижим.
+- Магнит подключён к перетаскиванию в редакторе и игре, к постановке кликом и
+  к точке движения в `assisted`.
+- `GameSceneDistanceHintService` + слой `distanceHints` в `SceneCanvas` дают
+  подписи «0 / 0.5 / 1» у до трёх ближайших фигур.
+- Чип дистанции в окне удара подписывается «по сцене · вплотную», когда
+  сработала контактная зона.
+
+Проверка:
+
+- `npx vitest run` для метрики, магнита и подписей;
+- `php vendor/bin/phpunit --filter GameStrikeSceneDistanceTest`;
+- ручная проверка: две фигуры рядом по диагонали, точка движения
+  притягивается, окно удара показывает `0`; удар с `distance.max = 0` проходит.
+
+Файлы уточнения:
+
+- клиент: `Game/Constant/Strike/GAME_STRIKE_CONTACT_BAND.ts`,
+  `Game/Service/GameSceneStrikeMetricService.ts`,
+  `Game/Service/GameSceneContactSnapService.ts`,
+  `Game/Service/GameSceneDistanceHintService.ts`,
+  `Game/Service/GameSceneStrikeDistanceService.ts`,
+  `Game/Composables/useGameScenePlay.ts`,
+  `Game/Page/GameSceneEditorPage.vue`, `Game/Store/gameScenes.ts`,
+  `Game/Component/HitLaunchDialog.vue`,
+  `Scene/Dto/SceneDistanceHint.ts`,
+  `Scene/Constant/Scene/SCENE_DISTANCE_HINT.ts`,
+  `Scene/Service/PixiSceneRenderer.ts`,
+  `Scene/Component/Scene/SceneCanvas.vue`,
+  `Scene/Component/Scene/SceneEditorSurface.vue`;
+- сервер: `GameStrikeSceneGeometry.php` (`strikeUnits`),
+  `GameStrikeSceneConditions.php`;
+- тесты: `gameSceneStrikeMetric.test.ts`, `gameSceneContactSnapService.test.ts`,
+  `gameSceneDistanceHintService.test.ts`, `gameSceneStrikeDistance.test.ts`,
+  `GameStrikeSceneDistanceTest.php`.
+
 ## Не входит в B2
 
 - LOS, стены, закрытые двери/окна, укрытие, фланг.
@@ -591,7 +649,7 @@ prop уже существует, менять его тип не нужно.
 - Учёт `height` тела как вертикального размера.
 - Траектории стрельбы и препятствия на линии.
 - Дистанция заклинаний.
-- Автоматический выбор «Выпада» или подсказка «подойди ближе».
+- Автоматический выбор «Выпада» или кнопка «Подойти» в окне удара.
 
 B2 сам по себе не считать player-ready: на одном поле прямой отрезок тоже
 может пройти сквозь стену или плиту этажа. Минимальная проверка линии —

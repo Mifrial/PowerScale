@@ -69,11 +69,11 @@ describe('SceneActorService', () => {
     expect(painted.aura).toBeNull();
   });
 
-  it('рисует кольцо и стрелку поверх стендалки', () => {
+  it('кладёт кольцо под стендалку, а стрелку оставляет поверх', () => {
     const painted = service.paint(actor(), 64, 1);
     const children = painted.node.children;
 
-    expect(children.indexOf(painted.ring)).toBeGreaterThan(children.indexOf(painted.sprite));
+    expect(children.indexOf(painted.ring)).toBeLessThan(children.indexOf(painted.sprite));
     expect(children.indexOf(painted.arrow)).toBeGreaterThan(children.indexOf(painted.sprite));
   });
 

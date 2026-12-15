@@ -1,5 +1,6 @@
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { SceneNavMesh, SceneNavRoute, SceneNavSegment } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
+import type { SceneNavBody } from '@/modules/Roleplay/Scene/Service/SceneNavigationService';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
 import { SceneFloorPlanService } from '@/modules/Roleplay/Scene/Service/SceneFloorPlanService';
@@ -18,6 +19,8 @@ export interface SceneRoutePoint {
 export interface SceneRouteOptions {
   /** Радиус агента в единицах сцены. */
   agentRadius: number;
+  /** Чужие фигуры: маршрут обходит их на своём уровне. */
+  bodies?: readonly SceneNavBody[];
   /** Личный предел шага актора в единицах сцены; без него — общие пороги навмеша. */
   maxStep?: number;
   /**
@@ -264,6 +267,7 @@ export class SceneRouteService {
 
     const mesh = this.navigation.build(board, model.elements, model.resolution, {
       agentRadius: options.agentRadius,
+      bodies: options.bodies,
     });
     if (mesh === null) {
       return undefined;
@@ -390,6 +394,7 @@ export class SceneRouteService {
 
     const mesh = this.navigation.build(board, model.elements, model.resolution, {
       agentRadius: options.agentRadius,
+      bodies: options.bodies,
     });
     if (mesh === null) {
       return null;

@@ -937,22 +937,26 @@ const sceneDistance = computed(() => sceneStrikeDistance(opponentKey.value));
 const sceneDistanceChipLabel = computed<string>(() => {
   if (distanceOverride.value) return 'вручную';
   const distance = sceneDistance.value?.distance;
-  if (distance?.path === 'portal' && distance.portalKind !== null) {
-    return SCENE_PORTAL_KIND_LABELS[distance.portalKind];
-  }
+  if (distance === null || distance === undefined) return 'по сцене';
+  const source =
+    distance.path === 'portal' && distance.portalKind !== null
+      ? SCENE_PORTAL_KIND_LABELS[distance.portalKind]
+      : 'по сцене';
 
-  return 'по сцене';
+  return distance.units === 0 ? `${source} · вплотную` : source;
 });
 
 /** То же для цели широкого удара. */
 function wideDistanceChipLabel(key: CombatEntityKey): string {
   if (wideDistanceOverride.value[key] === true) return 'вручную';
   const distance = wideSceneDistances.value[key]?.distance;
-  if (distance?.path === 'portal' && distance.portalKind !== null) {
-    return SCENE_PORTAL_KIND_LABELS[distance.portalKind];
-  }
+  if (distance === null || distance === undefined) return 'по сцене';
+  const source =
+    distance.path === 'portal' && distance.portalKind !== null
+      ? SCENE_PORTAL_KIND_LABELS[distance.portalKind]
+      : 'по сцене';
 
-  return 'по сцене';
+  return distance.units === 0 ? `${source} · вплотную` : source;
 }
 
 /** Причина, по которой дистанцию со сцены взять нельзя. */

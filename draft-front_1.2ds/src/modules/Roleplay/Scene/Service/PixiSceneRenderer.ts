@@ -16,6 +16,7 @@ import type { ImageContentBox } from '@/modules/Core/File/Dto/ImageContentBox';
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
 import type { SceneBoard } from '@/modules/Roleplay/Scene/Dto/SceneBoard';
 import type { SceneBounds } from '@/modules/Roleplay/Scene/Dto/SceneBounds';
+import type { SceneDistanceHint } from '@/modules/Roleplay/Scene/Dto/SceneDistanceHint';
 import type { SceneEffectCue } from '@/modules/Roleplay/Scene/Dto/SceneEffectCue';
 import type { SceneFxReaction } from '@/modules/Roleplay/Scene/Dto/SceneFxReaction';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
@@ -93,6 +94,7 @@ import { SceneTerrainPainter } from '@/modules/Roleplay/Scene/Service/SceneTerra
 import { SceneFurnitureService } from '@/modules/Roleplay/Scene/Service/SceneFurnitureService';
 import { SceneFireFlame } from '@/modules/Roleplay/Scene/Service/SceneFireAnimation';
 import { SCENE_WAYPOINT } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WAYPOINT';
+import { SCENE_DISTANCE_HINT } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_DISTANCE_HINT';
 import { SCENE_FACING } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FACING';
 import { SCENE_DRAW_ZOOM } from '@/modules/Roleplay/Scene/Service/SceneZoom';
 import { SceneTerrainPatternService } from '@/modules/Roleplay/Scene/Service/SceneTerrainPatternService';
@@ -201,11 +203,16 @@ export class PixiSceneRenderer implements ISceneRenderer {
   /** Маркеры шагов поверх фигур: номер шага не должен прятаться за манекеном. */
   private waypointLayer: Container | null = null;
 
+  /** Подписи дистанции над фигурами: отдельный слой, чтобы не мешать шагам. */
+  private hintLayer: Container | null = null;
+
   private readonly zoneFieldLayers = new Map<number, Container>();
 
   private readonly tokenFieldLayers = new Map<number, Container>();
 
   private readonly waypointFieldLayers = new Map<number, Container>();
+
+  private readonly hintFieldLayers = new Map<number, Container>();
 
   /** Ручка взгляда: сектор свободного доворота у цели. */
   private facingHandle: SceneFacingHandle | null = null;
@@ -316,6 +323,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   /** Маркеры шагов маршрута: номера поверх линии. */
   private waypoints: readonly SceneWaypoint[] = [];
+
+  private distanceHints: readonly SceneDistanceHint[] = [];
 
   /** Идёт жест редактирования: траву не перестраиваем, иначе река тормозит. */
   private editing = false;
@@ -752,6 +761,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     // Текст и маркеры растрируются под плотность экрана: после её смены
     // старые текстуры останутся мыльными, поэтому перестраиваем их.
     this.drawWaypoints();
+    this.drawDistanceHints();
     this.drawFacingCone();
     this.paintActors();
     // Капли живут в координатах экрана: после смены размера их надо
@@ -799,6 +809,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       // смене масштаба перестраиваем, иначе цифра и стрелка растягиваются.
       if (Math.abs(previous.zoom - viewport.zoom) > Math.max(0.0001, viewport.zoom * 0.02)) {
         this.drawWaypoints();
+        this.drawDistanceHints();
         this.drawFacingCone();
       }
     }
@@ -963,6 +974,13 @@ export class PixiSceneRenderer implements ISceneRenderer {
   setWaypoints(waypoints: readonly SceneWaypoint[]): void {
     this.waypoints = waypoints;
     this.drawWaypoints();
+    this.requestFrame();
+  }
+
+  /** Подписи дистанции у соседних фигур; пусто — слой скрыт. */
+  setDistanceHints(hints: readonly SceneDistanceHint[]): void {
+    this.distanceHints = hints;
+    this.drawDistanceHints();
     this.requestFrame();
   }
 
@@ -1766,6 +1784,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.tokenLayer.label = 'scene-tokens';
     this.waypointLayer = new Container();
     this.waypointLayer.label = 'scene-waypoints-top';
+    this.hintLayer = new Container();
+    this.hintLayer.label = 'scene-distance-hints';
     this.layers = {};
     this.fields = [];
     this.activeField = null;
@@ -1886,12 +1906,13 @@ export class PixiSceneRenderer implements ISceneRenderer {
       this.zoneLayer === null ||
       this.gridTopLayer === null ||
       this.tokenLayer === null ||
-      this.waypointLayer === null
+      this.waypointLayer === null ||
+      this.hintLayer === null
     ) {
       return;
     }
 
-    for (const layer of [this.zoneLayer, this.gridTopLayer, this.tokenLayer, this.waypointLayer]) {
+    for (const layer of [this.zoneLayer, this.gridTopLayer, this.tokenLayer, this.waypointLayer, this.hintLayer]) {
       for (const child of layer.removeChildren()) {
         child.destroy({ children: true, texture: false, textureSource: false });
       }
@@ -1901,6 +1922,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.zoneFieldLayers.clear();
     this.tokenFieldLayers.clear();
     this.waypointFieldLayers.clear();
+    this.hintFieldLayers.clear();
     for (const field of this.fields) {
       const zoneGroup = new Container();
       zoneGroup.position.set(field.group.position.x, field.group.position.y);
@@ -1919,9 +1941,16 @@ export class PixiSceneRenderer implements ISceneRenderer {
       waypointGroup.scale.set(field.group.scale.x, field.group.scale.y);
       this.waypointLayer.addChild(waypointGroup);
       this.waypointFieldLayers.set(field.boardId, waypointGroup);
+
+      const hintGroup = new Container();
+      hintGroup.position.set(field.group.position.x, field.group.position.y);
+      hintGroup.scale.set(field.group.scale.x, field.group.scale.y);
+      this.hintLayer.addChild(hintGroup);
+      this.hintFieldLayers.set(field.boardId, hintGroup);
     }
 
     this.drawWaypoints();
+    this.drawDistanceHints();
     this.drawFacingCone();
   }
 
@@ -1970,6 +1999,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.drawOverlay();
     this.drawRoute();
     this.drawWaypoints();
+    this.drawDistanceHints();
     this.paintActors();
     this.drawPortalHover();
     this.drawSelection();
@@ -2813,6 +2843,60 @@ export class PixiSceneRenderer implements ISceneRenderer {
   }
 
   /**
+   * Подписи дистанции до соседних фигур.
+   *
+   * Слой отдельный от маркеров шагов: подпись висит у подножия фигуры и не
+   * перекрывает имя. Размер держится постоянным на экране, поэтому
+   * контейнер масштабируется обратно зуму.
+   */
+  private drawDistanceHints(): void {
+    for (const layer of this.hintFieldLayers.values()) {
+      for (const child of layer.removeChildren()) {
+        child.destroy({ children: true, texture: false, textureSource: false });
+      }
+    }
+
+    if (this.distanceHints.length === 0) {
+      return;
+    }
+
+    for (const hint of this.distanceHints) {
+      const layer = this.hintFieldLayers.get(hint.boardId);
+      const field = this.fieldOf(hint.boardId);
+      if (field === null || layer === undefined) {
+        continue;
+      }
+
+      const zoom = Math.max(0.001, (this.viewport?.zoom ?? 1) * field.scale);
+      const text = new Text({
+        text: hint.text,
+        style: {
+          fontFamily: 'Arial, sans-serif',
+          fontSize: SCENE_DISTANCE_HINT.fontSize,
+          fontWeight: '600',
+          fill: SCENE_DISTANCE_HINT.textColor,
+        },
+        resolution: this.dpr,
+      });
+      text.anchor.set(0.5);
+      const width = text.width + SCENE_DISTANCE_HINT.paddingX * 2;
+      const height = text.height + SCENE_DISTANCE_HINT.paddingY * 2;
+      const background = new Graphics();
+      background
+        .roundRect(-width / 2, -height / 2, width, height, SCENE_DISTANCE_HINT.radiusPx)
+        .fill({ color: hint.contact ? SCENE_DISTANCE_HINT.contactFill : SCENE_DISTANCE_HINT.fill, alpha: 0.94 })
+        .stroke({ color: SCENE_DISTANCE_HINT.stroke, width: SCENE_DISTANCE_HINT.strokeWidth, alpha: 0.85 });
+
+      const node = new Container();
+      node.position.set(hint.x, hint.y + hint.radius + SCENE_DISTANCE_HINT.gapPx / zoom);
+      node.scale.set(1 / zoom);
+      node.addChild(background);
+      node.addChild(text);
+      layer.addChild(node);
+    }
+  }
+
+  /**
    * Сектор свободного доворота у цели.
    *
    * Лежит в слое поля под фигурами: сам призрак цели и его стрелка остаются
@@ -3192,7 +3276,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       field.group.removeFromParent();
       field.group.destroy({ children: true, texture: false, textureSource: false });
     }
-    for (const layer of [this.zoneLayer, this.gridTopLayer, this.tokenLayer, this.waypointLayer]) {
+    for (const layer of [this.zoneLayer, this.gridTopLayer, this.tokenLayer, this.waypointLayer, this.hintLayer]) {
       if (layer === null) continue;
       for (const child of layer.removeChildren()) {
         child.destroy({ children: true, texture: false, textureSource: false });
@@ -3201,6 +3285,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.zoneFieldLayers.clear();
     this.tokenFieldLayers.clear();
     this.waypointFieldLayers.clear();
+    this.hintFieldLayers.clear();
 
     this.fields = [];
     this.activeField = null;

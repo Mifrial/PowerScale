@@ -17,6 +17,7 @@ import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
 import type { SceneActorAura } from '@/modules/Roleplay/Scene/Dto/SceneActorAura';
 import type { SceneActorCaption } from '@/modules/Roleplay/Scene/Dto/SceneActorCaption';
+import type { SceneDistanceHint } from '@/modules/Roleplay/Scene/Dto/SceneDistanceHint';
 import type { SceneFacingHandle } from '@/modules/Roleplay/Scene/Dto/SceneFacingHandle';
 import type { SceneMovementPlanResult } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanResult';
 import type { SceneMovementPlan } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlan';
@@ -31,6 +32,9 @@ import { gameSceneErrorMessage } from '@/modules/Roleplay/Game/Service/GameScene
 import { GameApiError } from '@/modules/Roleplay/Game/Service/GameApiError';
 import { GameSceneGridSnapService } from '@/modules/Roleplay/Game/Service/GameSceneGridSnapService';
 import { GameScenePlacementValidator } from '@/modules/Roleplay/Game/Service/GameScenePlacementValidator';
+import { GameSceneContactSnapService } from '@/modules/Roleplay/Game/Service/GameSceneContactSnapService';
+import { GameScenePathClearanceService } from '@/modules/Roleplay/Game/Service/GameScenePathClearanceService';
+import { GameSceneDistanceHintService } from '@/modules/Roleplay/Game/Service/GameSceneDistanceHintService';
 import { GameSceneRouteService } from '@/modules/Roleplay/Game/Service/GameSceneRouteService';
 import { GameSceneSurfaceService } from '@/modules/Roleplay/Game/Service/GameSceneSurfaceService';
 import { GameRealtimeEventQueue } from '@/modules/Roleplay/Game/Service/GameRealtimeEventQueue';
@@ -72,6 +76,9 @@ export function useGameScenePlay(
   const parser = new GameSceneChangeParser();
   const gridSnap = new GameSceneGridSnapService();
   const placementValidator = new GameScenePlacementValidator();
+  const contactSnap = new GameSceneContactSnapService();
+  const distanceHintsService = new GameSceneDistanceHintService();
+  const pathClearance = new GameScenePathClearanceService();
   const routeService = new GameSceneRouteService();
   const units = new SceneUnits();
   const surfaces = new GameSceneSurfaceService();
@@ -118,6 +125,10 @@ export function useGameScenePlay(
   const selectedPieceId = ref<number | null>(null);
   const actionMode = ref<'select' | 'move'>('select');
   const moveTarget = ref<GameSceneMoveTarget | null>(null);
+  /** Призрак точки под курсором: куда клик поставит фигуру или маркер хода. */
+  const hoverTarget = ref<GameSceneMoveTarget | null>(null);
+  /** Фигура призрака: её радиус задаёт размер кольца и основания. */
+  const hoverPiece = ref<GamePiece | null>(null);
   /** Крыша скрыта по умолчанию: её видимость решает, доступен ли верхний уровень. */
   const roofVisible = ref(false);
   /** Личные настройки вида: анимации и разрешение карты, общие с редактором. */
@@ -362,6 +373,8 @@ export function useGameScenePlay(
       pieceFacingPreview.value,
       actorCaptions.value,
       actorAuras.value,
+      hoverTarget.value,
+      hoverPiece.value,
     ),
   );
   // Фигура в колодце лестницы видна с верхнего этажа — её тоже можно выбрать.
@@ -394,6 +407,48 @@ export function useGameScenePlay(
   const waypoints = computed(() =>
     modelService.waypoints(movementPlan.value?.plan ?? null, geometry.value?.resolution ?? 64),
   );
+  /** Фигура, которую сейчас тянут: для неё считаются подписи дистанции. */
+  const dragHintSource = computed<{ piece: GamePiece; boardId: number; point: ScenePoint } | null>(() => {
+    const entry = Object.entries(dragPreview.value)[0];
+    if (entry === undefined) return null;
+    const piece = store.pieces[Number(entry[0])];
+    const preview = entry[1];
+    if (piece === undefined || preview.boardId === undefined) return null;
+
+    return { piece, boardId: preview.boardId, point: [preview.x, preview.y] };
+  });
+  /** Дистанции до ближайших фигур у маркера движения или призрака перетаскивания. */
+  const distanceHints = computed<SceneDistanceHint[]>(() => {
+    const target = moveTarget.value;
+    const piece = selectedPiece.value;
+    const resolution = geometry.value?.resolution ?? 64;
+    if (target !== null && piece !== null) {
+      if (piece.actorKind === null) return [];
+
+      return distanceHintsService.getHints({
+        point: [target.x, target.y],
+        boardId: target.boardId,
+        surfaceLevel: target.surfaceLevel,
+        draggedPieceId: piece.id,
+        radius: piece.radius,
+        pieces: pieces.value,
+        resolution,
+      });
+    }
+
+    const drag = dragHintSource.value;
+    if (drag === null || drag.piece.actorKind === null) return [];
+
+    return distanceHintsService.getHints({
+      point: drag.point,
+      boardId: drag.boardId,
+      surfaceLevel: surfaceLevelAt(drag.boardId, drag.point),
+      draggedPieceId: drag.piece.id,
+      radius: drag.piece.radius,
+      pieces: pieces.value,
+      resolution,
+    });
+  });
   const movementPlanSummary = computed<string | null>(() => {
     const plan = movementPlan.value?.plan;
     if (plan == null) return null;
@@ -552,12 +607,16 @@ export function useGameScenePlay(
   function startPlacement(piece: GamePiece): void {
     if (!placementAllowed(piece)) return;
     placingPieceId.value = piece.id;
+    hoverTarget.value = null;
+    hoverPiece.value = null;
     clearMoveTarget();
     actionError.value = null;
   }
 
   function cancelPlacement(): void {
     placingPieceId.value = null;
+    hoverTarget.value = null;
+    hoverPiece.value = null;
   }
 
   /** Сброс точки вместе с её маршрутом и линией на карте. */
@@ -577,6 +636,8 @@ export function useGameScenePlay(
     _at: [number, number],
     boardId: number,
   ): Promise<void> {
+    hoverTarget.value = null;
+    hoverPiece.value = null;
     if (placingPieceId.value === null && actionMode.value === 'move') {
       onMovePoint(point, boardId);
 
@@ -602,31 +663,94 @@ export function useGameScenePlay(
 
         return;
       }
-      const snapped = snapDragPoint(boardId, point);
+      const base = snapDragPoint(boardId, point);
+      const surfaceLevel = surfaceLevelAt(boardId, base);
+      const snapped = snapToContact(piece, boardId, base, surfaceLevel);
       masterMove.value = {
         pieceId: piece.id,
         label: piece.label,
         boardId,
         x: snapped[0],
         y: snapped[1],
-        surfaceLevel: surfaceLevelAt(boardId, snapped),
+        surfaceLevel,
       };
       placingPieceId.value = null;
 
       return;
     }
 
+    const base = snapDragPoint(boardId, point);
+    const surfaceLevel = surfaceLevelAt(boardId, base);
+    const snapped = snapToContact(piece, boardId, base, surfaceLevel);
     const placed = await runAction(async () => {
-      await store.movePiece({
-        pieceId: piece.id,
-        expectedPieceVersion: piece.version,
-        boardId,
-        x: point[0],
-        y: point[1],
-        surfaceLevel: surfaceLevelAt(boardId, point),
-      });
+      await store.movePiece(
+        {
+          pieceId: piece.id,
+          expectedPieceVersion: piece.version,
+          boardId,
+          x: snapped[0],
+          y: snapped[1],
+          surfaceLevel,
+        },
+        { snapToGrid: false },
+      );
     });
     if (placed) placingPieceId.value = null;
+  }
+
+  /**
+   * Призрак точки под курсором: где клик оставит силуэт.
+   *
+   * Считаем ту же точку, что и клик (сетка, магнит контакта, уровень), но без
+   * маршрута: он нужен только после настоящей постановки. Над фигурой призрака
+   * нет — клик там откроет меню или начнёт перетаскивание.
+   */
+  function onCanvasHover(point: ScenePoint | null, boardId: number, placeable: boolean): void {
+    const piece = hoverPlacementPiece();
+    if (piece === null || point === null || !placeable) {
+      hoverTarget.value = null;
+      hoverPiece.value = null;
+
+      return;
+    }
+
+    // Ход округляет точку клика, постановка сначала привязывает её к сетке.
+    const base: ScenePoint =
+      placingPieceId.value === null ? [Math.round(point[0]), Math.round(point[1])] : snapDragPoint(boardId, point);
+    const surfaceLevel = surfaceLevelAt(boardId, base);
+    const snapped = snapToContact(piece, boardId, base, surfaceLevel);
+    const invalid = !isPlacementValid(piece, boardId, snapped, surfaceLevel);
+    const previous = hoverTarget.value;
+    if (
+      previous !== null &&
+      previous.boardId === boardId &&
+      previous.x === snapped[0] &&
+      previous.y === snapped[1] &&
+      previous.surfaceLevel === surfaceLevel &&
+      previous.invalid === invalid &&
+      hoverPiece.value?.id === piece.id
+    ) {
+      return;
+    }
+
+    hoverTarget.value = { boardId, x: snapped[0], y: snapped[1], surfaceLevel, invalid };
+    hoverPiece.value = piece;
+  }
+
+  /** Фигура, которую поставит клик: ожидающая постановки или выбранная для хода. */
+  function hoverPlacementPiece(): GamePiece | null {
+    const placing = placingPieceId.value;
+    if (placing !== null) {
+      const piece = store.pieces[placing] ?? null;
+      if (piece === null || (isAssistedActive.value && !canEdit.value)) return null;
+
+      return piece;
+    }
+    if (actionMode.value !== 'move') return null;
+    const piece = selectedPiece.value;
+    if (piece === null || !piece.isPlaced || movementBlockReason(piece) !== null) return null;
+
+    return piece;
   }
 
   async function setPhase(phase: GameScenePhase): Promise<boolean> {
@@ -804,6 +928,29 @@ export function useGameScenePlay(
     return gridSnap.snap(board, geometry.value?.snapToGrid === true, point);
   }
 
+  /**
+   * Притягивает уже привязанную к сетке точку к контакту с ближайшей фигурой.
+   *
+   * Магнит важнее сетки: иначе по диагонали контакт недостижим целыми
+   * координатами. Валидность проверяется той же сценой, что и постановка.
+   */
+  function snapToContact(piece: GamePiece, boardId: number, point: ScenePoint, surfaceLevel: number): ScenePoint {
+    if (piece.actorKind === null) return point;
+
+    const snapped = contactSnap.snap({
+      point,
+      boardId,
+      surfaceLevel,
+      draggedPieceId: piece.id,
+      radius: piece.radius,
+      pieces: pieces.value,
+      resolution: geometry.value?.resolution ?? 64,
+      isValid: (candidate) => isPlacementValid(piece, boardId, candidate, surfaceLevel),
+    });
+
+    return snapped ?? point;
+  }
+
   function isPlacementValid(piece: GamePiece, boardId: number, point: ScenePoint, surfaceLevel: number): boolean {
     const raw = toRaw(geometry.value);
 
@@ -863,6 +1010,8 @@ export function useGameScenePlay(
     if (value !== 'select' && value !== 'move') return;
     if (value === 'move' && selectedPiece.value === null) return;
     actionMode.value = value;
+    hoverTarget.value = null;
+    hoverPiece.value = null;
     clearMoveTarget();
     actionError.value = null;
   }
@@ -1003,11 +1152,14 @@ export function useGameScenePlay(
     }
 
     const targetStarted = performance.now();
+    const base: ScenePoint = [Math.round(point[0]), Math.round(point[1])];
+    const surfaceLevel = surfaceLevelAt(boardId, base);
+    const snapped = snapToContact(piece, boardId, base, surfaceLevel);
     const target: GameSceneMoveTarget = {
       boardId,
-      x: Math.round(point[0]),
-      y: Math.round(point[1]),
-      surfaceLevel: surfaceLevelAt(boardId, point),
+      x: snapped[0],
+      y: snapped[1],
+      surfaceLevel,
       invalid: false,
     };
     scenePerfTraceService.record('target', performance.now() - targetStarted, `поле ${boardId}`);
@@ -1066,8 +1218,23 @@ export function useGameScenePlay(
       agentRadius: piece.radius,
       maxStep: routeMaxStep(piece, capabilities),
       levelCost: routeLevelCost(capabilities),
+      // Чужие фигуры: маршрут обходит их, а не идёт сквозь.
+      bodies: pieces.value
+        .filter((other) => other.id !== piece.id && other.isPlaced && other.boardId !== null)
+        .map((other) => ({
+          boardId: other.boardId as number,
+          surfaceLevel: other.surfaceLevel,
+          x: other.x,
+          y: other.y,
+          radius: other.radius,
+        })),
     });
     refreshMovementPlan(piece, capabilities);
+    // Навмеш не нашёл пути: маркер остаётся, но полоса должна сказать причину,
+    // а не исчезнуть молча.
+    if (moveRoute.value === null && isAssistedActive.value && movementPlan.value === null) {
+      movementPlan.value = { plan: null, reason: 'no_route' };
+    }
   }
 
   /**
@@ -1279,6 +1446,16 @@ export function useGameScenePlay(
 
         return valid;
       },
+      clear: (boardId, from, to, surfaceLevel) =>
+        pathClearance.clears({
+          from,
+          to,
+          boardId,
+          surfaceLevel,
+          radius: piece.radius,
+          pieceId: piece.id,
+          pieces: pieces.value,
+        }),
     });
     scenePerfTraceService.record(
       'plan',
@@ -1566,14 +1743,17 @@ export function useGameScenePlay(
     }
 
     const moved = await runAction(async () => {
-      await store.movePiece({
-        pieceId: piece.id,
-        expectedPieceVersion: piece.version,
-        boardId: target.boardId,
-        x: target.x,
-        y: target.y,
-        surfaceLevel: target.surfaceLevel,
-      });
+      await store.movePiece(
+        {
+          pieceId: piece.id,
+          expectedPieceVersion: piece.version,
+          boardId: target.boardId,
+          x: target.x,
+          y: target.y,
+          surfaceLevel: target.surfaceLevel,
+        },
+        { snapToGrid: false },
+      );
     });
     if (moved) {
       clearMoveTarget();
@@ -1589,8 +1769,9 @@ export function useGameScenePlay(
       selectedPieceId.value = actorId;
       clearMoveTarget();
     }
-    const snapped = snapDragPoint(boardId, point);
-    const surfaceLevel = surfaceLevelAt(boardId, snapped);
+    const base = snapDragPoint(boardId, point);
+    const surfaceLevel = surfaceLevelAt(boardId, base);
+    const snapped = snapToContact(piece, boardId, base, surfaceLevel);
     const invalid = !isPlacementValid(piece, boardId, snapped, surfaceLevel);
     dragPreview.value = { ...dragPreview.value, [actorId]: { boardId, x: snapped[0], y: snapped[1], invalid } };
   }
@@ -1603,7 +1784,9 @@ export function useGameScenePlay(
       return;
     }
 
-    const snapped = snapDragPoint(boardId, point);
+    const base = snapDragPoint(boardId, point);
+    const surfaceLevel = surfaceLevelAt(boardId, base);
+    const snapped = snapToContact(piece, boardId, base, surfaceLevel);
     dragPreview.value = { ...dragPreview.value, [actorId]: { boardId, x: snapped[0], y: snapped[1] } };
     if (isAssistedActive.value) {
       masterMove.value = {
@@ -1612,21 +1795,24 @@ export function useGameScenePlay(
         boardId,
         x: snapped[0],
         y: snapped[1],
-        surfaceLevel: surfaceLevelAt(boardId, snapped),
+        surfaceLevel,
       };
       clearDragPreview(actorId);
 
       return;
     }
     await runAction(async () => {
-      await store.movePiece({
-        pieceId: actorId,
-        expectedPieceVersion: piece.version,
-        boardId,
-        x: point[0],
-        y: point[1],
-        surfaceLevel: surfaceLevelAt(boardId, snapped),
-      });
+      await store.movePiece(
+        {
+          pieceId: actorId,
+          expectedPieceVersion: piece.version,
+          boardId,
+          x: snapped[0],
+          y: snapped[1],
+          surfaceLevel,
+        },
+        { snapToGrid: false },
+      );
     });
     clearDragPreview(actorId);
   }
@@ -1641,16 +1827,19 @@ export function useGameScenePlay(
       return;
     }
     const moved = await runAction(async () => {
-      await store.movePiece({
-        pieceId: piece.id,
-        expectedPieceVersion: piece.version,
-        boardId: target.boardId,
-        x: target.x,
-        y: target.y,
-        surfaceLevel: target.surfaceLevel,
-        override: true,
-        comment: comment.trim() === '' ? undefined : comment.trim(),
-      });
+      await store.movePiece(
+        {
+          pieceId: piece.id,
+          expectedPieceVersion: piece.version,
+          boardId: target.boardId,
+          x: target.x,
+          y: target.y,
+          surfaceLevel: target.surfaceLevel,
+          override: true,
+          comment: comment.trim() === '' ? undefined : comment.trim(),
+        },
+        { snapToGrid: false },
+      );
     });
     if (moved) {
       masterMove.value = null;
@@ -1894,6 +2083,7 @@ export function useGameScenePlay(
     confirmMasterMove,
     cancelMasterMove,
     waypoints,
+    distanceHints,
     waypointHover,
     waypointHint,
     onWaypointHover,
@@ -1915,6 +2105,8 @@ export function useGameScenePlay(
     cancelPlacement,
     clearMoveTarget,
     onCanvasPoint,
+    onCanvasHover,
+    hoverTarget,
     setPhase,
     updateGridOptions,
     requestPhase,

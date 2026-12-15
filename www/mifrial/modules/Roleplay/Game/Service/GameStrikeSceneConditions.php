@@ -398,7 +398,10 @@ final class GameStrikeSceneConditions
             $center = $path['length'];
         }
 
-        $units = $this->geometry->units($this->geometry->edge($center, $first->getRadius(), $second->getRadius()));
+        $units = $this->geometry->strikeUnits(
+            $this->geometry->edge($center, $first->getRadius(), $second->getRadius()),
+            $scene->getResolution(),
+        );
 
         return [
             'distance' => $this->geometry->distanceValue($units, $scene->getResolution()),

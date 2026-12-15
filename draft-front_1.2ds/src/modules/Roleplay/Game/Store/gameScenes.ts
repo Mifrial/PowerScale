@@ -178,9 +178,12 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
     return result.piece;
   }
 
-  async function movePiece(data: MoveGameScenePieceData): Promise<GamePiece> {
+  async function movePiece(data: MoveGameScenePieceData, options: { snapToGrid?: boolean } = {}): Promise<GamePiece> {
     const board = geometry.value?.boards.find((item) => item.id === data.boardId);
-    const [x, y] = gridSnap.snap(board, geometry.value?.snapToGrid === true, [data.x, data.y]);
+    const [x, y] = gridSnap.snap(board, options.snapToGrid !== false && geometry.value?.snapToGrid === true, [
+      data.x,
+      data.y,
+    ]);
     const result = await getGameSceneApi().movePiece({ ...data, x, y });
     applyPiecePatch(result.piece);
 

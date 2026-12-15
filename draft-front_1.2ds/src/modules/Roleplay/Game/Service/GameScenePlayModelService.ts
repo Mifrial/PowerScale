@@ -62,6 +62,8 @@ export class GameScenePlayModelService {
     pieceFacingPreview: { pieceId: number; facing: number } | null = null,
     captions: ReadonlyMap<number, SceneActorCaption> = new Map(),
     auras: ReadonlyMap<number, SceneActorAura> = new Map(),
+    hoverTarget: GameSceneMoveTarget | null = null,
+    hoverPiece: GamePiece | null = null,
   ): SceneActor[] {
     const list: SceneActor[] = this.mapper
       .toActors(pieces.map((piece) => this.roster.withDisplayName(piece, characterNames)))
@@ -86,23 +88,43 @@ export class GameScenePlayModelService {
         };
       });
     if (moveTarget !== null) {
-      list.push({
-        id: -1,
-        boardId: moveTarget.boardId,
-        x: moveTarget.x,
-        y: moveTarget.y,
-        facing: targetFacing ?? 0,
-        radius: selectedPiece?.radius ?? 16,
-        tint: 0xfacc15,
-        label: '',
-        ghost: true,
-        target: true,
-        invalid: moveTarget.invalid,
-        level: moveTarget.surfaceLevel,
-      });
+      list.push(this.marker(-1, moveTarget, targetFacing, selectedPiece));
+    }
+    // Призрак под курсором не дублирует уже поставленный маркер той же точки.
+    if (hoverTarget !== null && !this.sameMarker(moveTarget, hoverTarget)) {
+      list.push(this.marker(-2, hoverTarget, targetFacing, hoverPiece ?? selectedPiece));
     }
 
     return list;
+  }
+
+  /** Маркер точки хода: призрак силуэта с кольцом цели. */
+  private marker(id: number, target: GameSceneMoveTarget, facing: number | null, piece: GamePiece | null): SceneActor {
+    return {
+      id,
+      boardId: target.boardId,
+      x: target.x,
+      y: target.y,
+      facing: facing ?? 0,
+      radius: piece?.radius ?? 16,
+      tint: 0xfacc15,
+      label: '',
+      ghost: true,
+      target: true,
+      invalid: target.invalid,
+      level: target.surfaceLevel,
+    };
+  }
+
+  /** Совпадают ли маркеры по полю, точке и уровню. */
+  private sameMarker(first: GameSceneMoveTarget | null, second: GameSceneMoveTarget): boolean {
+    return (
+      first !== null &&
+      first.boardId === second.boardId &&
+      first.x === second.x &&
+      first.y === second.y &&
+      first.surfaceLevel === second.surfaceLevel
+    );
   }
 
   /** Фигуры, которые можно тянуть: только размещённые и подвижные. */

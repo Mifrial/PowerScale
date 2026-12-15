@@ -1,4 +1,5 @@
 import type { SceneMovementPlanBoundary } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanBoundary';
+import type { SceneMovementPlanPoint } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPlanPoint';
 import type { SceneMovementPose } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementPose';
 
 /** Одно действие плана: шаг движения или отдельный поворот. */
@@ -17,6 +18,8 @@ export interface SceneMovementPlanStep {
   odCost: number;
   /** Пройденная дистанция в целых единицах сцены; у поворота 0. */
   distanceUnits: number;
+  /** Промежуточные точки маршрута, если шаг идёт по дуге или ломаной. */
+  path?: SceneMovementPlanPoint[];
   from: SceneMovementPose;
   to: SceneMovementPose;
   facingAfter: number;

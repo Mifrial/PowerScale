@@ -5,7 +5,9 @@ import type { AddGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/Ad
 import type { GameCharacterMembership } from '@/modules/Roleplay/Game/Dto/GameCharacterMembership';
 import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
 import type { GameSceneRosterEntry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRosterEntry';
+import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
 import type { SceneElementProps } from '@/modules/Roleplay/Scene/Dto/SceneElementProps';
+import type { SceneDistanceHint } from '@/modules/Roleplay/Scene/Dto/SceneDistanceHint';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import GameSceneParticipantsPanel from '@/modules/Roleplay/Game/Component/Scene/GameSceneParticipantsPanel.vue';
 import GameScenePieceForm from '@/modules/Roleplay/Game/Component/Scene/GameScenePieceForm.vue';
@@ -15,6 +17,8 @@ import { GAME_SCENE_SETUP_TOOLS } from '@/modules/Roleplay/Game/Constant/Game/GA
 import { GameSceneEditorDocument } from '@/modules/Roleplay/Game/Service/GameSceneEditorDocument';
 import { GameSceneGridSnapService } from '@/modules/Roleplay/Game/Service/GameSceneGridSnapService';
 import { GameScenePlacementValidator } from '@/modules/Roleplay/Game/Service/GameScenePlacementValidator';
+import { GameSceneContactSnapService } from '@/modules/Roleplay/Game/Service/GameSceneContactSnapService';
+import { GameSceneDistanceHintService } from '@/modules/Roleplay/Game/Service/GameSceneDistanceHintService';
 import { gameSceneErrorMessage } from '@/modules/Roleplay/Game/Service/GameSceneErrorMessages';
 import { GameSceneMapper } from '@/modules/Roleplay/Game/Service/GameSceneMapper';
 import { canStartPiecePlacement } from '@/modules/Roleplay/Game/Service/GameScenePlacementPolicy';
@@ -37,6 +41,8 @@ const document = new GameSceneEditorDocument(sceneId, router);
 const editor = reactive(useSceneEditor(document));
 const store = useGameScenesStore();
 const mapper = new GameSceneMapper();
+const contactSnap = new GameSceneContactSnapService();
+const distanceHintsService = new GameSceneDistanceHintService();
 
 const mode = ref<EditorMode>('setup');
 const characters = ref<GameCharacterMembership[]>([]);
@@ -44,6 +50,8 @@ const piecesLoading = ref(false);
 const saving = ref(false);
 const pieceError = ref<string | null>(null);
 const dragPreview = ref<Record<number, { x: number; y: number; boardId?: number; invalid?: boolean }>>({});
+/** Призрак точки под курсором: куда клик поставит ожидающую фигуру. */
+const hoverPreview = ref<{ pieceId: number; boardId: number; x: number; y: number; invalid: boolean } | null>(null);
 const placingPieceId = ref<number | null>(null);
 const selectedPieceId = ref<number | null>(null);
 
@@ -71,8 +79,8 @@ const characterNames = computed(
 const tools = computed(() => (mode.value === 'map' ? editor.tools : GAME_SCENE_SETUP_TOOLS));
 /** В расстановке холст не трогает геометрию: клики и выбор токенов остаются хосту. */
 const pointMode = computed(() => mode.value === 'setup' || placingPieceId.value !== null);
-const actors = computed(() =>
-  mapper.toActors(pieces.value.map(withDisplayName)).map((actor) => {
+const actors = computed(() => {
+  const list: SceneActor[] = mapper.toActors(pieces.value.map(withDisplayName)).map((actor) => {
     const preview = dragPreview.value[actor.id];
 
     return {
@@ -87,13 +95,51 @@ const actors = computed(() =>
           }),
       selected: actor.id === selectedPieceId.value,
     };
-  }),
-);
+  });
+  const hover = hoverPreview.value;
+  if (hover !== null) {
+    const piece = store.pieces[hover.pieceId];
+    list.push({
+      id: -1,
+      boardId: hover.boardId,
+      x: hover.x,
+      y: hover.y,
+      facing: piece?.facing ?? 0,
+      radius: piece?.radius ?? 16,
+      tint: 0xfacc15,
+      label: '',
+      ghost: true,
+      target: true,
+      invalid: hover.invalid,
+      level: piece?.surfaceLevel ?? 0,
+    });
+  }
+
+  return list;
+});
 const draggablePieceIds = computed(() =>
   pieces.value
     .filter((piece) => piece.canMove && piece.isPlaced && piece.boardId === editor.draft.activeBoardId)
     .map((piece) => piece.id),
 );
+/** Подписи дистанции у призрака перетаскиваемой фигуры. */
+const distanceHints = computed<SceneDistanceHint[]>(() => {
+  const entry = Object.entries(dragPreview.value)[0];
+  if (entry === undefined) return [];
+  const piece = store.pieces[Number(entry[0])];
+  const preview = entry[1];
+  if (piece === undefined || piece.actorKind === null || preview.boardId === undefined) return [];
+
+  return distanceHintsService.getHints({
+    point: [preview.x, preview.y],
+    boardId: preview.boardId,
+    surfaceLevel: piece.surfaceLevel,
+    draggedPieceId: piece.id,
+    radius: piece.radius,
+    pieces: pieces.value,
+    resolution: store.geometry?.resolution ?? 64,
+  });
+});
 
 onMounted(() => {
   setMode('setup');
@@ -174,15 +220,18 @@ function startPlacement(piece: GamePiece): void {
   if (!placementAllowed(piece)) return;
   if (mode.value === 'map') setMode('setup');
   placingPieceId.value = piece.id;
+  hoverPreview.value = null;
   pieceError.value = null;
 }
 
 function cancelPlacement(): void {
   placingPieceId.value = null;
+  hoverPreview.value = null;
 }
 
 /** Клик по карте завершает постановку выбранной фигуры. */
 async function onMapPoint(point: ScenePoint, boardId: number): Promise<void> {
+  hoverPreview.value = null;
   const pieceId = placingPieceId.value;
   if (pieceId === null) {
     selectedPieceId.value = null;
@@ -198,14 +247,19 @@ async function onMapPoint(point: ScenePoint, boardId: number): Promise<void> {
 
   saving.value = true;
   try {
-    await store.movePiece({
-      pieceId: piece.id,
-      expectedPieceVersion: piece.version,
-      boardId,
-      x: point[0],
-      y: point[1],
-      surfaceLevel: piece.surfaceLevel,
-    });
+    const base = snapDragPoint(boardId, point);
+    const snapped = snapToContact(piece, boardId, base);
+    await store.movePiece(
+      {
+        pieceId: piece.id,
+        expectedPieceVersion: piece.version,
+        boardId,
+        x: snapped[0],
+        y: snapped[1],
+        surfaceLevel: piece.surfaceLevel,
+      },
+      { snapToGrid: false },
+    );
     placingPieceId.value = null;
     selectedPieceId.value = piece.id;
     pieceError.value = null;
@@ -219,6 +273,7 @@ async function onMapPoint(point: ScenePoint, boardId: number): Promise<void> {
 
 /** Нажатие выбирает фигуру; preview запускается только настоящим движением. */
 function onPieceDragStart(actorId: number): void {
+  hoverPreview.value = null;
   selectedPieceId.value = actorId;
 }
 
@@ -244,13 +299,66 @@ function isPlacementValid(piece: GamePiece, boardId: number, point: ScenePoint):
     allowBlockedPlacement: store.geometry?.allowBlockedPlacement === true,
     canEdit: canEdit.value,
     phase: state.value?.status ?? 'draft',
+    resolution: store.geometry?.resolution ?? 64,
   });
+}
+
+/** Притягивает точку к контакту с ближайшей фигурой, если она рядом. */
+function snapToContact(piece: GamePiece, boardId: number, point: ScenePoint): ScenePoint {
+  if (piece.actorKind === null) return point;
+
+  const snapped = contactSnap.snap({
+    point,
+    boardId,
+    surfaceLevel: piece.surfaceLevel,
+    draggedPieceId: piece.id,
+    radius: piece.radius,
+    pieces: pieces.value,
+    resolution: store.geometry?.resolution ?? 64,
+    isValid: (candidate) => isPlacementValid(piece, boardId, candidate),
+  });
+
+  return snapped ?? point;
+}
+
+/**
+ * Призрак точки под курсором: где клик поставит ожидающую фигуру.
+ *
+ * Точка считается так же, как при постановке (сетка и магнит контакта);
+ * над фигурой и вне поля призрака нет — клик там займётся не постановкой.
+ */
+function onPointHover(point: ScenePoint | null, boardId: number, placeable: boolean): void {
+  const pieceId = placingPieceId.value;
+  const piece = pieceId === null ? null : store.pieces[pieceId];
+  if (piece === undefined || piece === null || point === null || !placeable) {
+    hoverPreview.value = null;
+
+    return;
+  }
+
+  const base = snapDragPoint(boardId, point);
+  const snapped = snapToContact(piece, boardId, base);
+  const invalid = !isPlacementValid(piece, boardId, snapped);
+  const previous = hoverPreview.value;
+  if (
+    previous !== null &&
+    previous.pieceId === piece.id &&
+    previous.boardId === boardId &&
+    previous.x === snapped[0] &&
+    previous.y === snapped[1] &&
+    previous.invalid === invalid
+  ) {
+    return;
+  }
+
+  hoverPreview.value = { pieceId: piece.id, boardId, x: snapped[0], y: snapped[1], invalid };
 }
 
 function onPieceDrag(actorId: number, point: ScenePoint, boardId: number): void {
   const piece = store.pieces[actorId];
   if (piece === undefined) return;
-  const snapped = snapDragPoint(boardId, point);
+  const base = snapDragPoint(boardId, point);
+  const snapped = snapToContact(piece, boardId, base);
   const invalid = !isPlacementValid(piece, boardId, snapped);
   dragPreview.value = { ...dragPreview.value, [actorId]: { boardId, x: snapped[0], y: snapped[1], invalid } };
 }
@@ -263,18 +371,22 @@ async function onPieceDragEnd(actorId: number, point: ScenePoint, boardId: numbe
     return;
   }
 
-  const snapped = snapDragPoint(boardId, point);
+  const base = snapDragPoint(boardId, point);
+  const snapped = snapToContact(piece, boardId, base);
   dragPreview.value = { ...dragPreview.value, [actorId]: { boardId, x: snapped[0], y: snapped[1] } };
   saving.value = true;
   try {
-    await store.movePiece({
-      pieceId: actorId,
-      expectedPieceVersion: piece.version,
-      boardId,
-      x: point[0],
-      y: point[1],
-      surfaceLevel: piece.surfaceLevel,
-    });
+    await store.movePiece(
+      {
+        pieceId: actorId,
+        expectedPieceVersion: piece.version,
+        boardId,
+        x: snapped[0],
+        y: snapped[1],
+        surfaceLevel: piece.surfaceLevel,
+      },
+      { snapToGrid: false },
+    );
     pieceError.value = null;
   } catch (exception) {
     pieceError.value = gameSceneErrorMessage(exception, 'Не удалось переставить фигуру');
@@ -328,6 +440,7 @@ function setMode(next: unknown): void {
   if (next !== 'map' && next !== 'setup') return;
   mode.value = next;
   placingPieceId.value = null;
+  hoverPreview.value = null;
   selectedPieceId.value = null;
   // В расстановке объекты карты не выбираются: снимаем выделение, чтобы
   // панель свойств не продолжала показывать элемент карты.
@@ -395,7 +508,9 @@ function toScene(): void {
     :point-mode="pointMode"
     :actors="actors"
     :draggable-piece-ids="draggablePieceIds"
+    :distance-hints="distanceHints"
     @point="onMapPoint"
+    @point-hover="onPointHover"
     @piece-drag-start="onPieceDragStart"
     @piece-drag="onPieceDrag"
     @piece-drag-end="onPieceDragEnd"

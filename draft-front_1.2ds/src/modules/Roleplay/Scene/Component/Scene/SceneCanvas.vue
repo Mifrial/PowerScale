@@ -5,6 +5,7 @@ import type { SceneBoard } from '@/modules/Roleplay/Scene/Dto/SceneBoard';
 import type { SceneEffectCue } from '@/modules/Roleplay/Scene/Dto/SceneEffectCue';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { SceneFacingHandle } from '@/modules/Roleplay/Scene/Dto/SceneFacingHandle';
+import type { SceneDistanceHint } from '@/modules/Roleplay/Scene/Dto/SceneDistanceHint';
 import type { SceneHandleTarget } from '@/modules/Roleplay/Scene/Dto/SceneHandleTarget';
 import type { SceneLevelMenu } from '@/modules/Roleplay/Scene/Dto/SceneLevelMenu';
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
@@ -91,6 +92,8 @@ const props = withDefaults(
     route?: SceneNavRoute | null;
     /** Номера шагов плана поверх маршрута. */
     waypoints?: readonly SceneWaypoint[];
+    /** Подписи дистанции до ближайших фигур у маркера движения. */
+    distanceHints?: readonly SceneDistanceHint[];
     /** Ручка взгляда у цели или выбранной фигуры; null — скрыта. */
     facingHandle?: SceneFacingHandle | null;
     /** Тактические оверлеи предпросмотра; null — выключены. */
@@ -121,6 +124,7 @@ const props = withDefaults(
     observerOnRoof: false,
     route: null,
     waypoints: () => [],
+    distanceHints: () => [],
     facingHandle: null,
     overlay: null,
     levelMenu: null,
@@ -163,6 +167,14 @@ const emit = defineEmits<{
   contextAction: [point: ScenePoint, boardId: number, actorId: number | null];
   /** Курсор над маркером шага; null — не над маркером. */
   waypointHover: [waypoint: SceneWaypoint | null];
+  /**
+   * Точка под курсором, куда встанет фигура по клику.
+   *
+   * `placeable` ложно, если клик займётся не постановкой: откроет меню
+   * фигуры, потянет кольцо взгляда или начнёт перетаскивание. Хост тогда
+   * прячет призрак, чтобы он не обещал точку, которой не будет.
+   */
+  pointHover: [point: ScenePoint | null, boardId: number, placeable: boolean];
   /** Предпросмотр взгляда во время перетаскивания кольца. */
   facingPreview: [angle: number];
   /** Взгляд выбран: кольцо отпущено. */
@@ -428,6 +440,7 @@ onMounted(async () => {
   sceneRenderer.setSlabCutaway(props.slabCutaway);
   sceneRenderer.setRoute(props.route ?? null);
   sceneRenderer.setWaypoints(props.waypoints);
+  sceneRenderer.setDistanceHints(props.distanceHints);
   sceneRenderer.setFacingHandle(props.facingHandle ?? null);
   refreshOverlay();
   if (perfEnabled) {
@@ -486,6 +499,7 @@ watch(
     renderer.setActors(renderActors.value);
     renderer.setRoute(props.route ?? null);
     renderer.setWaypoints(props.waypoints);
+    renderer.setDistanceHints(props.distanceHints);
     renderer.setFacingHandle(props.facingHandle ?? null);
     refreshOverlayNow();
   },
@@ -517,6 +531,11 @@ watch(
 watch(
   () => props.waypoints,
   (waypoints) => renderer?.setWaypoints(waypoints),
+);
+
+watch(
+  () => props.distanceHints,
+  (hints) => renderer?.setDistanceHints(hints),
 );
 
 watch(
@@ -1205,6 +1224,9 @@ function onPointerDown(event: PointerEvent): void {
   if (viewport === null || host.value === null) return;
   lastX = event.clientX;
   lastY = event.clientY;
+  // Нажатие забирает точку себе (перенос, меню, рисование): призрак гаснет,
+  // дальше её показывает настоящий предпросмотр перетаскивания.
+  emit('pointHover', null, 0, false);
 
   if (event.button === 1) {
     gesture = 'pan';
@@ -1458,12 +1480,21 @@ function onPointerMove(event: PointerEvent): void {
 
   if (gesture === 'none' && !props.preview && viewport !== null) {
     const target = previewTarget(event);
-    hoveredActorId.value = target === null ? null : (actorAt(target.point, target.boardId)?.id ?? null);
-    facingHover.value = target !== null && facingHandleAt(target.point, target.boardId) !== null;
+    const actor = target === null ? null : actorAt(target.point, target.boardId);
+    hoveredActorId.value = actor?.id ?? null;
+    const facing = target !== null && facingHandleAt(target.point, target.boardId) !== null;
+    facingHover.value = facing;
     const waypoint = target === null ? null : waypointAt(target.point, target.boardId);
     if ((waypoint?.id ?? null) !== hoveredWaypointId.value) {
       hoveredWaypointId.value = waypoint?.id ?? null;
       emit('waypointHover', waypoint);
+    }
+    // Не ставим призрак там, где клик откроет меню фигуры, начнёт
+    // перетаскивание или потянет кольцо взгляда.
+    if (target === null) {
+      emit('pointHover', null, 0, false);
+    } else {
+      emit('pointHover', target.point, target.boardId, actor === null && !facing);
     }
   }
 
@@ -1701,6 +1732,7 @@ function cancelPointer(): void {
   renderer?.setDraft(null);
   renderer?.setHoverPoint(null);
   hoveredActorId.value = null;
+  emit('pointHover', null, 0, false);
   if (hoveredWaypointId.value !== null) {
     hoveredWaypointId.value = null;
     emit('waypointHover', null);

@@ -208,26 +208,35 @@ describe('GameSceneStrikeDistanceService', () => {
   });
 
   it('округляет до целых единиц сцены', () => {
-    const resolution = service.resolve(input(piece(), defender({ x: 3, y: 4 })));
+    const resolution = service.resolve(input(piece(), defender({ x: 30, y: 40 })));
 
-    expect(resolution.distance?.units).toBe(5);
+    expect(resolution.distance?.units).toBe(50);
+  });
+
+  it('поглощает край ближе контактной зоны', () => {
+    const resolution = service.resolve(input(piece(), defender({ x: 15 })));
+    const edge = service.resolve(input(piece(), defender({ x: 16 })));
+
+    expect(resolution.distance?.units).toBe(0);
+    expect(resolution.distance?.ipari).toEqual({ base: 0, size: 0 });
+    expect(edge.distance?.units).toBe(16);
   });
 
   it('переводит единицы в ипари на разрешениях 32/64/128', () => {
     const attacker = piece();
-    const target = defender({ x: 30 });
+    const target = defender({ x: 40 });
 
     expect(service.resolve(input(attacker, target, { resolution: 32 })).distance?.ipari).toEqual({
-      base: 15,
-      size: -4,
+      base: 5,
+      size: -2,
     });
     expect(service.resolve(input(attacker, target, { resolution: 64 })).distance?.ipari).toEqual({
-      base: 15,
-      size: -5,
+      base: 5,
+      size: -3,
     });
     expect(service.resolve(input(attacker, target, { resolution: 128 })).distance?.ipari).toEqual({
-      base: 15,
-      size: -6,
+      base: 5,
+      size: -4,
     });
   });
 

@@ -33,4 +33,11 @@ export interface SceneMovementPlanRequest {
    * сервер такую точку отвергает, потому что круг тела ещё пересекает предмет.
    */
   standable?: (boardId: number, point: ScenePoint, surfaceLevel: number) => boolean;
+  /**
+   * Свободен ли отрезок от точки до точки от чужих фигур.
+   *
+   * Маршрут строится без фигур, поэтому прямая может пройти сквозь соседа.
+   * Сквозь фигуру ходить нельзя: такой маршрут не раскладывается на шаги.
+   */
+  clear?: (boardId: number, from: ScenePoint, to: ScenePoint, surfaceLevel: number) => boolean;
 }

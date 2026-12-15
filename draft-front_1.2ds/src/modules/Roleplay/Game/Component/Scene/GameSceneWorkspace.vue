@@ -196,6 +196,7 @@ function setCanvas(value: unknown): void {
             :draggable-piece-ids="play.draggablePieceIds"
             :route="play.routeLine"
             :waypoints="play.waypoints"
+            :distance-hints="play.distanceHints"
             :facing-handle="play.facingHandle"
             :scene-style="play.sceneStyle"
             :scene-animation="play.sceneAnimation"
@@ -214,6 +215,7 @@ function setCanvas(value: unknown): void {
             @facing="play.commitFacing"
             @facing-cancel="play.cancelFacingPreview"
             @point="play.onCanvasPoint"
+            @point-hover="play.onCanvasHover"
           />
           <GameSceneMovementPlanBar
             v-if="play.isAssistedActive"

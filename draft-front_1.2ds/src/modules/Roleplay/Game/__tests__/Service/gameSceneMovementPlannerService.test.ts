@@ -1255,4 +1255,118 @@ describe('GameSceneMovementPlannerService', () => {
     expect(result.reason).toBeNull();
     expect(duplicates).toBe(0);
   });
+
+  it('не раскладывает маршрут, который проходит сквозь фигуру', () => {
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [128, 0],
+        ]),
+        clear: () => false,
+      }),
+    );
+
+    expect(result.plan).toBeNull();
+    expect(result.reason).toBe('path_blocked');
+  });
+
+  it('пропускает маршрут, свободный от фигур', () => {
+    const seen: string[] = [];
+    const result = planner.plan(
+      request({
+        clear: (boardId, from, to, surfaceLevel) => {
+          seen.push(`${boardId}:${from[0]}:${to[0]}:${surfaceLevel}`);
+
+          return true;
+        },
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    expect(seen).toEqual(['1:0:128:0']);
+  });
+
+  it('проходит дугу одним срезом маршрута и не платит отдельный поворот', () => {
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [0, 24],
+          [24, 48],
+          [88, 48],
+        ]),
+        capabilities: [careful(), walk(), turn()],
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    expect(result.plan?.steps.map((step) => step.ruleCode)).toEqual(['careful', 'walk']);
+    expect(result.plan?.totalOd).toBe(3);
+    expect(result.plan?.steps[0].path?.length ?? 0).toBeGreaterThan(0);
+    expect(result.plan?.steps[0].distanceUnits).toBeGreaterThan(24);
+    expect(result.plan?.steps[0].distanceUnits).toBeLessThanOrEqual(64);
+  });
+
+  it('не даёт ходьбе толкнуться вперёд и уйти вбок одним действием', () => {
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [32, 0],
+          [32, 96],
+        ]),
+        capabilities: [walk({ maxDistance: { base: 2, size: 0 } })],
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    // Одним действием нельзя: итоговое смещение вбок. План честно делится на
+    // шаг до угла и доворот в конце, затем второй шаг.
+    expect(result.plan?.steps).toHaveLength(2);
+    expect(result.plan?.steps.map((step) => step.distanceUnits)).toEqual([32, 96]);
+    expect(result.plan?.steps[0].facingAfter).toBe(90);
+  });
+
+  it('поворачивает тело в движении не больше чем на половину freeTurn', () => {
+    // Маршрут сначала на восток, потом на юг; ходьба разворачивает тело
+    // по дуге, но не больше 45° в движении.
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [64, 0],
+          [64, 64],
+        ]),
+        capabilities: [walk({ maxDistance: { base: 2, size: 0 } })],
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    expect(result.plan?.steps).toHaveLength(1);
+    expect(result.plan?.steps[0].ruleCode).toBe('walk');
+    expect(result.plan?.steps[0].path?.some((point) => point.facing === 45)).toBe(true);
+    expect(result.plan?.steps[0].facingAfter).toBe(90);
+  });
+
+  it('сжимает дугу из многих изломов навмеша в несколько действий', () => {
+    const points: ScenePoint[] = [];
+    for (let step = 0; step <= 12; step += 1) {
+      const angle = Math.PI - (Math.PI * step) / 12;
+      points.push([Math.round(200 + 72 * Math.cos(angle)), Math.round(200 + 72 * Math.sin(angle))]);
+    }
+    const result = planner.plan(
+      request({
+        route: route(points),
+        pose: { boardId: 1, x: points[0]![0], y: points[0]![1], surfaceLevel: 0, facing: 0 },
+        capabilities: [careful(), walk()],
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    // Полукруг ~226 единиц при шаге 64 — четыре-пять действий, а не
+    // двенадцать отрезков навмеша.
+    expect(result.plan?.steps.length).toBeLessThanOrEqual(5);
+    expect(result.plan?.totalOd).toBeLessThanOrEqual(7);
+  });
 });

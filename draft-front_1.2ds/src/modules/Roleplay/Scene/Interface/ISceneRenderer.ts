@@ -1,4 +1,5 @@
 import type { SceneActor } from '@/modules/Roleplay/Scene/Dto/SceneActor';
+import type { SceneDistanceHint } from '@/modules/Roleplay/Scene/Dto/SceneDistanceHint';
 import type { SceneEffectCue } from '@/modules/Roleplay/Scene/Dto/SceneEffectCue';
 import type { SceneFacingHandle } from '@/modules/Roleplay/Scene/Dto/SceneFacingHandle';
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
@@ -32,6 +33,8 @@ export interface ISceneRenderer {
   setRoute(route: SceneNavRoute | null): void;
   /** Маркеры шагов маршрута; пусто — слой скрыт. */
   setWaypoints(waypoints: readonly SceneWaypoint[]): void;
+  /** Подписи дистанции у соседних фигур; пусто — слой скрыт. */
+  setDistanceHints(hints: readonly SceneDistanceHint[]): void;
   /** Ручка взгляда у цели: свободный сектор доворота; null — убрать. */
   setFacingHandle(handle: SceneFacingHandle | null): void;
   /** Вершина, у которой видны ручки Безье; null — ручки скрыты. */

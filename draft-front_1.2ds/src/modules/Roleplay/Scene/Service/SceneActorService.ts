@@ -120,16 +120,17 @@ export class SceneActorService {
     const auraBack = new Container();
     node.addChild(auraBack);
 
+    // Кольцо лежит под фигурой: это база миниатюры, и тело закрывает её
+    // переднюю половину. Стрелка взгляда, наоборот, остаётся сверху, иначе
+    // её верхняя половина пряталась бы за телом и направление не читалось.
+    const ring = new Graphics();
+    node.addChild(ring);
+
     const sprite = new Sprite(this.standee());
     node.addChild(sprite);
 
     const auraFront = new Container();
     node.addChild(auraFront);
-
-    // Кольцо и стрелка рисуются поверх стендалки: иначе их верхняя половина
-    // прячется за телом, и по фигуре не видно, куда она смотрит.
-    const ring = new Graphics();
-    node.addChild(ring);
 
     const arrow = new Graphics();
     node.addChild(arrow);
