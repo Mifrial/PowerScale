@@ -181,6 +181,11 @@ final class CharacterSheetLive
         $sheet['characteristicPurchases'] = $sheet['characteristicPurchases'] ?? [];
         $sheet['characteristicPurchaseOs'] = $sheet['characteristicPurchaseOs'] ?? 0;
         $sheet['active'] = $validation->isActive();
+        if ($this->hasDeath($slice, $sheet)) {
+            $sheet['dead'] = true;
+        } else {
+            unset($sheet['dead']);
+        }
         $body = $this->body->resolve($slice, $model->getRaceCode(), $chosen, $choices['height'] ?? null);
         $sheet['height'] = ['base' => $body['height']->getBase(), 'size' => $body['height']->getSize()];
         $sheet['body'] = ['base' => CharacterBody::toSheet($body['base'])];
@@ -189,6 +194,32 @@ final class CharacterSheetLive
         }
 
         return $sheet;
+    }
+
+    /**
+     * Есть ли в effective-строках состояние-маркер смерти.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param array<string, mixed> $sheet Лист.
+     *
+     * @return bool Признак смерти.
+     */
+    private function hasDeath(CharacterRuleSlice $slice, array $sheet): bool
+    {
+        $fields = $sheet['stateFields'] ?? null;
+        if (!is_array($fields)) {
+            return false;
+        }
+
+        foreach (array_keys($fields) as $code) {
+            $rule = $slice->findLive((string) $code);
+            $spec = $rule === null || $rule->isSpecBroken() ? null : $rule->getSpec();
+            if ($spec instanceof StateSpec && $spec->isDeath()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
