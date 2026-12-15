@@ -187,6 +187,7 @@ Auth зависит от User: после входа и выхода Auth выз
 - Chat → Engine, UI, User (публично). Не Roleplay, не Notifications, не Auth
 - Notifications → Engine, UI, User (публично). Не Chat, не Roleplay, не Auth
 - Home → Engine, UI, User, Notifications (публично). Не Auth
+- Общий id секции меню принадлежит модулю-владельцу секции и импортируется из его `Constant/Navigation`. `Roleplay/Home` — владелец id и объекта секции меню `roleplay`; `RuleSpace`, `Lore`, `Character`, `Game`, `Bestiary`, `Map`, `Scene` → `Roleplay/Home` (публично только `Constant/Navigation/ROLEPLAY_MENU_SECTION_ID`, не `init`/`Service`/`Component`), `Home` эти модули не импортирует
 - Keyword → Engine, UI, User (плагин админки). PHP: SmartTable + `IUserAccess` ([`keyword-plan-02.md`](keyword-plan-02.md)). Vue: папка `Roleplay/Keyword` ([`keyword-plan-03.md`](keyword-plan-03.md)). Не Rule/RuleSpace/Character/Game. Не Versioning
 - Mechanic → Engine, UI, User (плагин админки, как Keyword). PHP: SmartTable + `IUserAccess` ([`mechanic-plan-02.md`](mechanic-plan-02.md)). Не Rule/Keyword/RuleSpace/Character/Game. Не Versioning. PHP-хендлеры Engine — OPEN. Vue: папка `Roleplay/Mechanic` ([`mechanic-plan-03.md`](mechanic-plan-03.md)).
 - Rule → Engine, UI, User (плагин), Chat (плагин), Keyword, Mechanic (публично). Не RuleSpace/Character/Game. Не Notifications. Не Versioning. `spaceId` и ревизия — проп, роут или ключ inject; RuleSpace только `provide`

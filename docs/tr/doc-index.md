@@ -13,7 +13,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 
 `doc-index.json` — машинный источник для `show.php`; целиком его не читать.
 Карточки `module-map/` — факты из кода; здесь — заявленные статусы документов.
-Документов: 456, планов: 322.
+Документов: 458, планов: 323.
 
 ## Схема статусов
 
@@ -41,7 +41,7 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | `review` | 63 | 1 | 0 | 0 | 2 | 0 | 0 | 49 | 11 |
 | `rule` | 10 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 8 |
 | `specs` | 22 | 3 | 0 | 0 | 0 | 3 | 0 | 5 | 11 |
-| `tr` | 356 | 15 | 27 | 46 | 223 | 4 | 1 | 13 | 27 |
+| `tr` | 358 | 16 | 28 | 46 | 223 | 4 | 1 | 13 | 27 |
 | `tz` | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 
 ## Модуль × состояние × слой
@@ -69,11 +69,11 @@ php www/mifrial/tools/doc-index/show.php --broken --limit=0
 | [Roleplay/RuleSpace](module-map/Roleplay/RuleSpace.md) | 8 | 0 | 0 | 8 | 0 | 0 | 6 | 3 | 0 |
 | [Roleplay/Scene](module-map/Roleplay/Scene.md) | 13 | 0 | 3 | 0 | 10 | 0 | 10 | 12 | 4 |
 | [Versioning/Space](module-map/Versioning/Space.md) | 2 | 0 | 0 | 0 | 2 | 0 | 2 | 0 | 0 |
-| — | 186 | 9 | 8 | 10 | 44 | 49 | 50 | 56 | 41 |
+| — | 188 | 10 | 9 | 10 | 44 | 49 | 50 | 57 | 41 |
 
 ## Реализация: где есть PHP и где только мок
 
-- **Не опираться на реализацию** (`~НЕ ОСНОВА~`): [notes-plan-01-inline-extract.md](notes-plan-01-inline-extract.md).
+- **Не опираться на реализацию** (`~НЕ ОСНОВА~`): [cards-plan-00-navigation.md](cards-plan-00-navigation.md), [notes-plan-01-inline-extract.md](notes-plan-01-inline-extract.md).
 - **Только мок, PHP нет**: [bestiary-plan-10.md](bestiary-plan-10.md), [game-battleground-plan-04-turn-focus.md](game-battleground-plan-04-turn-focus.md), [game-settings-plan-01.md](game-settings-plan-01.md), [lore-plan-02-inline-links.md](lore-plan-02-inline-links.md), [notes-plan-03-vue.md](notes-plan-03-vue.md), [rule-content-plan-02-concentration.md](rule-content-plan-02-concentration.md).
 - **Есть PHP** — колонка `PHP` в таблице модулей ниже.
 

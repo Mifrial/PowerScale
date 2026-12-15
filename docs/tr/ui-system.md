@@ -12,7 +12,8 @@
 - spaces и их revision context;
 - characters;
 - games;
-- chats и notifications.
+- chats и notifications;
+- Roleplay-разделы spaces, lore, bestiary, characters, maps, scenes и games сгруппированы в секции «Ролевые игры»; админ-пункты Roleplay (признаки, механики, модельки) остаются в «Администрировании».
 
 Общий layout содержит topbar, sidebar и контекст пространства/времени. Отдельный исторический footer и независимое верхнее меню не являются текущим контрактом. Фильтры, horizontal editor panel и expansion panels — UI-паттерны, а не доменные модели.
 
@@ -68,7 +69,7 @@ Guest видит публичные games/spaces и публичные chats, н
 
 ## Current visual contracts
 
-- Shell: `v-app-bar` с menu toggle, breadcrumbs и notifications; sidebar — user block и дерево из реестра Core/UI (`menuSection` / `menuItem`);
+- Shell: `v-app-bar` с menu toggle, breadcrumbs и notifications; sidebar — user block и дерево из реестра Core/UI (`menuSection` / `menuItem`), корневые пункты — «Главная», мессенджер, заметки, уведомления, пользователи и «Администрирование», а секция «Ролевые игры» (`roleplay`, `mdi-dice-multiple`) объединяет пространства, кодекс, бестиарий, персонажей, карты, локации и игры;
 - filter bar: chips, text search, filter popup, apply/reset и chip-level removal;
 - длинные rows/grids/chats — virtualized;
 - editor stages — horizontal navigation with active stage, budget summary и characteristic chips;

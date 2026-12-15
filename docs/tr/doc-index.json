@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 456,
-        "plans": 322,
+        "documents": 458,
+        "plans": 323,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 10,
             "specs": 22,
-            "tr": 356,
+            "tr": 358,
             "tz": 2
         },
         "byZoneState": {
@@ -72,8 +72,8 @@
             "tr": {
                 "нет": 27,
                 "СДЕЛАНО": 223,
-                "В РАБОТЕ": 27,
-                "ПЛАН": 15,
+                "В РАБОТЕ": 28,
+                "ПЛАН": 16,
                 "ЧАСТИЧНО": 46,
                 "СНИМОК": 13,
                 "ОТМЕНЁН": 1,
@@ -88,8 +88,8 @@
             "СНИМОК": 70,
             "нет": 60,
             "СДЕЛАНО": 225,
-            "ПЛАН": 19,
-            "В РАБОТЕ": 28,
+            "ПЛАН": 20,
+            "В РАБОТЕ": 29,
             "ОТЛОЖЕН": 7,
             "ЧАСТИЧНО": 46,
             "ОТМЕНЁН": 1
@@ -340,20 +340,20 @@
             }
         },
         "—": {
-            "docs": 186,
+            "docs": 188,
             "state": {
                 "СНИМОК": 62,
                 "нет": 49,
                 "СДЕЛАНО": 44,
-                "ПЛАН": 9,
-                "В РАБОТЕ": 8,
+                "ПЛАН": 10,
+                "В РАБОТЕ": 9,
                 "ОТЛОЖЕН": 4,
                 "ЧАСТИЧНО": 10
             },
             "layer": {
                 "PHP": 50,
                 "НИГДЕ": 8,
-                "VUE": 56,
+                "VUE": 57,
                 "МОК": 41
             }
         }
@@ -2241,6 +2241,7 @@
                 "docs/tr/bestiary-concept.md",
                 "docs/tr/cache-plan-01.md",
                 "docs/tr/cards-roadmap.md",
+                "docs/tr/cards-worklog.md",
                 "docs/tr/chat-plan-01.md",
                 "docs/tr/chat-plan-02.md",
                 "docs/tr/chat-plan-03.md",
@@ -2318,8 +2319,8 @@
             "layers": [],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 35917,
-            "lines": 303,
+            "bytes": 36439,
+            "lines": 304,
             "modules": [],
             "linksCount": 42,
             "brokenLinks": [],
@@ -2338,6 +2339,7 @@
                 "docs/tr/bestiary-plan-07.md",
                 "docs/tr/cache-plan-01.md",
                 "docs/tr/cards-roadmap.md",
+                "docs/tr/cards-worklog.md",
                 "docs/tr/character-plan-01.md",
                 "docs/tr/character-plan-03.md",
                 "docs/tr/character-plan-09.md",
@@ -3020,6 +3022,26 @@
             ]
         },
         {
+            "path": "docs/tr/cards-plan-00-navigation.md",
+            "title": "План шага 0 — секция меню «Ролевые игры»",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~ — план, 2026-12-15.",
+            "layers": [
+                "VUE"
+            ],
+            "basis": "НЕ ОСНОВА",
+            "date": "2026-12-15",
+            "bytes": 26247,
+            "lines": 180,
+            "modules": [],
+            "linksCount": 3,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
             "path": "docs/tr/cards-roadmap.md",
             "title": "Нарезка карточных столов",
             "zone": "tr",
@@ -3040,8 +3062,28 @@
             "linksCount": 11,
             "brokenLinks": [],
             "backlinks": [
-                "docs/tr/TR.md"
+                "docs/tr/TR.md",
+                "docs/tr/cards-plan-00-navigation.md",
+                "docs/tr/cards-worklog.md"
             ]
+        },
+        {
+            "path": "docs/tr/cards-worklog.md",
+            "title": "Карточные столы — рабочий журнал",
+            "zone": "tr",
+            "kind": "canon",
+            "state": "В РАБОТЕ",
+            "stateSource": "token",
+            "statusRaw": "~В РАБОТЕ~",
+            "layers": [],
+            "basis": null,
+            "date": null,
+            "bytes": 3170,
+            "lines": 40,
+            "modules": [],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": []
         },
         {
             "path": "docs/tr/character-plan-01.md",
@@ -3950,6 +3992,7 @@
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/TR.md",
+                "docs/tr/cards-plan-00-navigation.md",
                 "docs/tr/cards-roadmap.md"
             ]
         },
@@ -11895,8 +11938,8 @@
             ],
             "basis": null,
             "date": null,
-            "bytes": 8595,
-            "lines": 80,
+            "bytes": 9304,
+            "lines": 81,
             "modules": [
                 "Core/UI"
             ],
@@ -11905,7 +11948,9 @@
             "backlinks": [
                 "docs/tr/TR.md",
                 "docs/tr/architecture.md",
+                "docs/tr/cards-plan-00-navigation.md",
                 "docs/tr/cards-roadmap.md",
+                "docs/tr/cards-worklog.md",
                 "docs/tr/core-ui-navigation-plan-01.md",
                 "docs/tr/cross-domain.md"
             ]
