@@ -116,6 +116,7 @@
 - [План Character 3: срез ревизии](character-plan-03.md) — `ICharacterRuleSlices` через `IRuleSpaces`; keyword codes; `BACKEND_OPEN`.
 - [План 15: модельки, база и наборы](character-plan-15-modelki-baza-standee.md) — `Roleplay/Standee`; высота из листа, база тела, админка и импорт кадров.
 - [Система игр](game-system.md) — игра, бой, абстрактное движение, overlay, инвентарь и экономика.
+- [Нарезка карточных столов](cards-roadmap.md) — группа `Cards`, общий стол на несколько систем правил; DKI — первая, без механики.
 - [План состояний 1: универсальная модель](state-model-plan-01-universal-states.md) — тиковый конвейер, параметры экземпляра, `state_modify`, формульный контекст; без фоллбэков.
 - [План Game 34](game-plan-34.md) — ручная правка листа в сессии (`game.manualSheet`).
 - [План Game 35](game-plan-35.md) — один журнал `game_command`.
