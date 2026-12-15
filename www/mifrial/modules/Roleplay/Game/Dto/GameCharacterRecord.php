@@ -40,6 +40,7 @@ final class GameCharacterRecord
      * @param bool|null $needsModeration Нет snapshot или diff.
      * @param bool|null $canStartSession Допуск следующей сессии.
      * @param bool|null $isActiveSessionParticipant Уже в текущей сессии.
+     * @param bool|null $dead Признак смерти по текущему листу.
      *
      * @return void
      */
@@ -63,6 +64,7 @@ final class GameCharacterRecord
         private readonly ?bool $needsModeration,
         private readonly ?bool $canStartSession,
         private readonly ?bool $isActiveSessionParticipant,
+        private readonly ?bool $dead,
     ) {
     }
 
@@ -93,6 +95,7 @@ final class GameCharacterRecord
             GameRowFields::int($fields, 'or_bonus', self::INVALID),
             GameRowFields::int($fields, 'ol_bonus', self::INVALID),
             self::requireStringList($fields['section_visibility'] ?? null),
+            null,
             null,
             null,
             null,
@@ -129,6 +132,7 @@ final class GameCharacterRecord
             null,
             null,
             null,
+            $this->dead,
         );
     }
 
@@ -166,6 +170,40 @@ final class GameCharacterRecord
             $needsModeration,
             $canStartSession,
             $isActiveSessionParticipant,
+            $this->dead,
+        );
+    }
+
+    /**
+     * Та же строка с признаком смерти.
+     *
+     * @param bool $dead Мёртв ли персонаж.
+     *
+     * @return self Копия.
+     */
+    public function withDead(bool $dead): self
+    {
+        return new self(
+            $this->id,
+            $this->gameId,
+            $this->characterId,
+            $this->characterOwnerId,
+            $this->status,
+            $this->approvedCharacterVersion,
+            $this->membershipRevision,
+            $this->returnedAt,
+            $this->returnReason,
+            $this->discussionChatId,
+            $this->returnMessageId,
+            $this->osBonus,
+            $this->orBonus,
+            $this->olBonus,
+            $this->sectionVisibility,
+            $this->reviewState,
+            $this->needsModeration,
+            $this->canStartSession,
+            $this->isActiveSessionParticipant,
+            $dead,
         );
     }
 
@@ -357,6 +395,16 @@ final class GameCharacterRecord
     public function isActiveSessionParticipant(): ?bool
     {
         return $this->isActiveSessionParticipant;
+    }
+
+    /**
+     * Мёртв ли персонаж по текущему листу.
+     *
+     * @return bool Признак смерти.
+     */
+    public function isDead(): bool
+    {
+        return $this->dead === true;
     }
 
     /**

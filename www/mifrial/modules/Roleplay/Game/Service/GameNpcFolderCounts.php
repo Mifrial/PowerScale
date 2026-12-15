@@ -39,13 +39,20 @@ final class GameNpcFolderCounts
      * @param int $actorUserId Актор.
      * @param string $query Подстрока по имени и тегам.
      * @param array<mixed> $tags Точные теги (AND).
+     * @param string $lifeStatus Фильтр all, alive или dead.
      *
      * @return array<string, int> Код папки => число NPC.
      *
      * @throws GameInvalidException Если строка битая.
      */
-    public function countForGame(GameRecord $game, int $actorUserId, string $query = '', array $tags = []): array
-    {
+    public function countForGame(
+        GameRecord $game,
+        int $actorUserId,
+        string $query = '',
+        array $tags = [],
+        string $lifeStatus = 'all',
+    ): array {
+        $lifeStatus = GameNpcLifeStatus::normalize($lifeStatus);
         $candidateIds = $this->candidateSearch->findIds($game->getId(), $tags, $query);
         if ($candidateIds === []) {
             return [];
@@ -61,7 +68,7 @@ final class GameNpcFolderCounts
 
             foreach ($rows as $row) {
                 $cursor = $row->getId();
-                $this->add($counts, $game, $row, $actorUserId);
+                $this->add($counts, $game, $row, $actorUserId, $lifeStatus);
             }
         }
 
@@ -75,12 +82,17 @@ final class GameNpcFolderCounts
      * @param GameRecord $game Игра.
      * @param GameNpcRecord $row Строка NPC.
      * @param int $actorUserId Актор.
+     * @param string $lifeStatus Фильтр all, alive или dead.
      *
      * @return void
      */
-    private function add(array &$counts, GameRecord $game, GameNpcRecord $row, int $actorUserId): void
+    private function add(array &$counts, GameRecord $game, GameNpcRecord $row, int $actorUserId, string $lifeStatus): void
     {
         if (!$this->projectionAccess->npcAdmitted($game, $row, $actorUserId)) {
+            return;
+        }
+
+        if (!GameNpcLifeStatus::matches($row->isDead(), $lifeStatus)) {
             return;
         }
 

@@ -82,7 +82,7 @@ final class GameCharacterReview
             $this->needsModeration($row->getApprovedCharacterVersion(), $actual),
             $this->canStartSession($game, $row, $actual),
             $this->isActiveSessionParticipant($row->getGameId(), $row->getCharacterId()),
-        );
+        )->withDead(($actual->getSheet()['dead'] ?? false) === true);
     }
 
     /**

@@ -24,6 +24,7 @@ final class GetGameNpcListInput implements IActionInput
      * @param int $limit Размер страницы 1..200.
      * @param bool $withFacets Запросить подсказки тегов.
      * @param array<mixed> $folderCodes Коды папок (OR внутри набора).
+     * @param string $lifeStatus Фильтр all, alive или dead.
      *
      * @return void
      */
@@ -35,6 +36,7 @@ final class GetGameNpcListInput implements IActionInput
         public readonly int $limit = 50,
         public readonly bool $withFacets = false,
         public readonly array $folderCodes = [],
+        public readonly string $lifeStatus = 'all',
     ) {
     }
 }

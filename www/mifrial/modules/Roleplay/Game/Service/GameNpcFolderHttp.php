@@ -60,8 +60,9 @@ final class GameNpcFolderHttp
             $actor->getUserId(),
             $actor->hasKey(GamePermissionKeys::VIEW_ALL),
         );
+        $lifeStatus = GameNpcLifeStatus::normalize($input->lifeStatus);
         $counts = $input->withCounts
-            ? $this->counts->countForGame($game, $actor->getUserId(), $input->query, $input->tags)
+            ? $this->counts->countForGame($game, $actor->getUserId(), $input->query, $input->tags, $lifeStatus)
             : null;
 
         return ['folders' => $this->foldersJson($this->folders->getList($input->gameId), $counts)];

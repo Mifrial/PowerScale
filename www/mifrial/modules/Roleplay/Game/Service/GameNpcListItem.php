@@ -25,6 +25,7 @@ final class GameNpcListItem
      * @param int|null $creatureId Существо-источник или null.
      * @param string $folderCode Папка или '' для корня.
      * @param int $sortOrder Порядок в папке.
+     * @param bool $dead Мёртв ли NPC.
      *
      * @return void
      */
@@ -39,6 +40,7 @@ final class GameNpcListItem
         private readonly ?int $creatureId = null,
         private readonly string $folderCode = '',
         private readonly int $sortOrder = 0,
+        private readonly bool $dead = false,
     ) {
     }
 
@@ -60,6 +62,7 @@ final class GameNpcListItem
             'creatureId' => $this->creatureId,
             'folderCode' => $this->folderCode,
             'sortOrder' => $this->sortOrder,
+            'dead' => $this->dead,
         ];
     }
 }

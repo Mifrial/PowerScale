@@ -182,4 +182,16 @@ final class GameNpcRecord
     {
         return $this->sortOrder;
     }
+
+    /**
+     * Мёртв ли NPC по сохранённому листу.
+     *
+     * @return bool Признак смерти.
+     */
+    public function isDead(): bool
+    {
+        $sheet = $this->version['sheet'] ?? null;
+
+        return is_array($sheet) && ($sheet['dead'] ?? false) === true;
+    }
 }

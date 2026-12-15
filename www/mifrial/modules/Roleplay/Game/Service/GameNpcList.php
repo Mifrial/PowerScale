@@ -60,11 +60,12 @@ final class GameNpcList
             $actor->hasKey(GamePermissionKeys::VIEW_ALL),
         );
         $limit = $this->assertLimit($input->limit);
+        $lifeStatus = GameNpcLifeStatus::normalize($input->lifeStatus);
         $cursor = $this->parseCursor($input->cursor);
         $candidateIds = $this->candidateSearch->findIds($game->getId(), $input->tags, $input->query);
         $folderCodes = $this->folderCodes($input->folderCodes);
 
-        $page = $this->collectPage($game, $actorUserId, $candidateIds, $folderCodes, $cursor, $limit);
+        $page = $this->collectPage($game, $actorUserId, $candidateIds, $folderCodes, $cursor, $limit, $lifeStatus);
         $colors = $this->colorRepository->getColorsOfGame($game->getId());
         $result = [
             'items' => $this->itemsOf($page['items'], $colors),
@@ -86,6 +87,7 @@ final class GameNpcList
      * @param array<int, string> $folderCodes Коды папок или [] без фильтра.
      * @param int $cursor Начальный курсор.
      * @param int $limit Размер страницы.
+     * @param string $lifeStatus Фильтр all, alive или dead.
      *
      * @return array{items: list<GameNpcRecord>, nextCursor: string|null} Страница.
      */
@@ -96,6 +98,7 @@ final class GameNpcList
         array $folderCodes,
         int $cursor,
         int $limit,
+        string $lifeStatus,
     ): array {
         if ($candidateIds === []) {
             return ['items' => [], 'nextCursor' => null];
@@ -110,7 +113,15 @@ final class GameNpcList
                 return ['items' => $items, 'nextCursor' => null];
             }
 
-            [$items, $scanned] = $this->takeAdmitted($game, $actorUserId, $items, $rows, $scanned, $limit);
+            [$items, $scanned] = $this->takeAdmitted(
+                $game,
+                $actorUserId,
+                $items,
+                $rows,
+                $scanned,
+                $limit,
+                $lifeStatus,
+            );
         }
 
         $nextCursor = $this->nextCursor($game->getId(), $scanned, $candidateIds, $folderCodes);
@@ -179,6 +190,7 @@ final class GameNpcList
      * @param list<GameNpcRecord> $rows Сырые строки шага.
      * @param int $scanned id последней просмотренной строки.
      * @param int $limit Размер страницы.
+     * @param string $lifeStatus Фильтр all, alive или dead.
      *
      * @return array{list<GameNpcRecord>, int} Страница и курсор.
      */
@@ -189,10 +201,14 @@ final class GameNpcList
         array $rows,
         int $scanned,
         int $limit,
+        string $lifeStatus,
     ): array {
         foreach ($rows as $row) {
             $scanned = $row->getId();
-            if ($this->projectionAccess->npcAdmitted($game, $row, $actorUserId)) {
+            if (
+                $this->projectionAccess->npcAdmitted($game, $row, $actorUserId)
+                && GameNpcLifeStatus::matches($row->isDead(), $lifeStatus)
+            ) {
                 $items[] = $row;
             }
 
@@ -236,6 +252,7 @@ final class GameNpcList
                     $record->getCreatureId(),
                     $record->getFolderCode(),
                     $record->getSortOrder(),
+                    $record->isDead(),
                 ))->toJson();
             },
             $records,

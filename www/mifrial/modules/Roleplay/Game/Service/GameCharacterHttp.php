@@ -344,6 +344,6 @@ final class GameCharacterHttp
             $this->review->needsModeration($record->getApprovedCharacterVersion(), $actual),
             $this->review->canStartSession($this->games->get($record->getGameId()), $record, $actual),
             $this->review->isActiveSessionParticipant($record->getGameId(), $record->getCharacterId()),
-        );
+        )->withDead(($actual->getSheet()['dead'] ?? false) === true);
     }
 }

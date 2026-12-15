@@ -69,6 +69,7 @@ final class GameNpcView
             'tags' => $tags,
             'folderCode' => $record->getFolderCode(),
             'sortOrder' => $record->getSortOrder(),
+            'dead' => $record->isDead(),
         ];
     }
 

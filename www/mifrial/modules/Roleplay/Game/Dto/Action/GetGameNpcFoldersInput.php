@@ -18,6 +18,7 @@ final class GetGameNpcFoldersInput implements IActionInput
      * @param bool $withCounts Запросить счётчики НПС по папкам.
      * @param string $query Подстрока по имени и тегам для счётчиков.
      * @param array<mixed> $tags Точные теги (AND) для счётчиков.
+     * @param string $lifeStatus Фильтр all, alive или dead.
      *
      * @return void
      */
@@ -26,6 +27,7 @@ final class GetGameNpcFoldersInput implements IActionInput
         public readonly bool $withCounts = false,
         public readonly string $query = '',
         public readonly array $tags = [],
+        public readonly string $lifeStatus = 'all',
     ) {
     }
 }

@@ -47,6 +47,7 @@ final class GameCharacterViewAssembler
             'olBonus' => $record->getOlBonus(),
             'sectionVisibility' => $record->getSectionVisibility(),
             'approvedCharacterVersion' => $record->getApprovedCharacterVersion(),
+            'dead' => $record->isDead(),
         ];
     }
 
