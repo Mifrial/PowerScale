@@ -166,6 +166,27 @@ final class GameStrikeConsequenceStates
     }
 
     /**
+     * Код единственного состояния с заданным флагом или null.
+     *
+     * @param CharacterRuleSlice $slice Срез правил.
+     * @param string $flag Флаг.
+     *
+     * @return ?string Код состояния или null, если карточки нет.
+     */
+    public function optionalSingle(CharacterRuleSlice $slice, string $flag): ?string
+    {
+        $matched = [];
+        foreach ($slice->getLiveRules() as $rule) {
+            $spec = $rule->isSpecBroken() ? null : $rule->getSpec();
+            if ($spec instanceof StateSpec && $this->matches($spec, $flag)) {
+                $matched[] = $rule->getCode();
+            }
+        }
+
+        return count($matched) === 1 ? $matched[0] : null;
+    }
+
+    /**
      * Сохранённое значение истощения по коду состояния.
      *
      * @param array<string, mixed> $sheet Лист.
@@ -259,6 +280,10 @@ final class GameStrikeConsequenceStates
     {
         if ($flag === 'exhaustion') {
             return $spec->isDamageExhaustion();
+        }
+
+        if ($flag === 'death') {
+            return $spec->isDeath();
         }
 
         return $spec->isMaim();

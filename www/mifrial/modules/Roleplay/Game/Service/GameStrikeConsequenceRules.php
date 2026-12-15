@@ -8,6 +8,7 @@ use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
 use Mifrial\Roleplay\Character\Exception\CharacterInvalidException;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterFormulaContexts;
 use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterDamageScopes;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterMaimThresholds;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Mechanic\Interface\IBluntUnconscious;
 use Mifrial\Roleplay\Mechanic\Interface\IDamageAsWounds;
@@ -28,12 +29,14 @@ final class GameStrikeConsequenceRules
      *
      * @param ICharacterFormulaContexts $contexts Лист.
      * @param GameStrikeConsequenceStates $states Состояния.
+     * @param CharacterMaimThresholds $thresholds Пороги увечья с грантами листа.
      *
      * @return void
      */
     public function __construct(
         private readonly ICharacterFormulaContexts $contexts,
         private readonly GameStrikeConsequenceStates $states,
+        private readonly CharacterMaimThresholds $thresholds,
     ) {
     }
 
@@ -181,16 +184,83 @@ final class GameStrikeConsequenceRules
     }
 
     /**
-     * Флаги исхода увечья по граням броска.
+     * Сила увечья: провал проверки, ограниченный её сложностью.
+     *
+     * `Y = min(F, C)`. Сложность и провал должны быть в одном масштабе:
+     * боевое увечье считается с `check_difficulty_size: -1`, тик крови — в
+     * размере `0`.
+     *
+     * @param int $failure Провал проверки, `F >= 0`.
+     * @param int $difficulty Сложность проверки `C`.
+     *
+     * @return int Сила увечья.
+     */
+    public function maimStrength(int $failure, int $difficulty): int
+    {
+        return min(max(0, $failure), max(0, $difficulty));
+    }
+
+    /**
+     * Исход увечья: сила, флаги и sidecar срока.
+     *
+     * Размеры `rating` и `difficulty` вызывающий держит в одном масштабе.
+     * Для тика крови `C = 64`, поэтому `Y` будет 56–64, а не «≈56» из
+     * концепта: `maimStrength()` не пересчитывает размерности.
+     *
+     * @param CharacterRuleSlice $slice Срез правил.
+     * @param array<string, mixed> $sheet Лист.
+     * @param string $maimCode Код состояния увечья.
+     * @param array<string, mixed> $roll Бросок проверки увечья.
+     * @param int $difficulty Сложность проверки `C`.
+     *
+     * @return array{
+     *     strength: int,
+     *     flags: array{permanent: bool, lethal: bool, disfiguring: bool},
+     *     sidecar: array<string, mixed>
+     * }
+     *
+     * @throws GameInvalidException Если спека увечья битая.
+     */
+    public function maimOutcome(
+        CharacterRuleSlice $slice,
+        array $sheet,
+        string $maimCode,
+        array $roll,
+        int $difficulty,
+    ): array {
+        $rating = is_int($roll['rating'] ?? null) ? $roll['rating'] : 0;
+        $failure = $rating < 0 ? -$rating : 0;
+        $strength = $this->maimStrength($failure, $difficulty);
+        $thresholds = $this->thresholds->resolve(
+            $slice,
+            $sheet,
+            $this->states->spec($slice, $maimCode)->getMaimThresholds(),
+        );
+        $flags = $strength > 0
+            ? $this->maimFlags($roll, $thresholds, $failure)
+            : ['permanent' => false, 'lethal' => false, 'disfiguring' => false];
+
+        return [
+            'strength' => $strength,
+            'flags' => $flags,
+            'sidecar' => $this->maimSidecar($strength, $flags),
+        ];
+    }
+
+    /**
+     * Флаги исхода увечья по граням броска и величине провала.
      *
      * Грани берутся после сброса преимуществ; при их отсутствии — сырые.
+     * Если у карточки задан `lethal_failure`, смертельность считается по
+     * провалу `F`; иначе работает старое правило по шестёркам.
      *
      * @param array<string, mixed> $roll Бросок проверки.
      * @param MaimThresholds $thresholds Эффективные пороги.
+     * @param int $failure Величина провала `F`.
      *
      * @return array{permanent: bool, lethal: bool, disfiguring: bool} Флаги.
      */
-    public function maimFlags(array $roll, MaimThresholds $thresholds): array
+    public function maimFlags(array $roll, MaimThresholds $thresholds, int $failure = 0): array
     {
         $faces = is_array($roll['adjustedRolls'] ?? null) ? $roll['adjustedRolls'] : [];
         if ($faces === []) {
@@ -213,7 +283,9 @@ final class GameStrikeConsequenceRules
         return [
             'permanent' => $sixes >= $thresholds->getPermanentSixes()
                 && $fives >= $thresholds->getPermanentFives(),
-            'lethal' => $sixes >= $thresholds->getLethalSixes(),
+            'lethal' => $thresholds->getLethalFailure() !== null
+                ? $failure >= $thresholds->getLethalFailure()
+                : $sixes >= $thresholds->getLethalSixes(),
             'disfiguring' => $sixes >= $thresholds->getDisfiguringSixes()
                 && $fours >= $thresholds->getDisfiguringFours(),
         ];

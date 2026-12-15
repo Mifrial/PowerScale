@@ -488,6 +488,79 @@ final class GameEndOfTurnMysqlTest extends TestCase
     }
 
     /**
+     * Кровь упирается в потолок, а на переходе через него бросает последнее увечье.
+     *
+     * @return void
+     */
+    public function testBloodCapGivesFinalInjuryAtCapDifficulty(): void
+    {
+        $scene = $this->battlePair();
+        $version = $this->mutate($scene['hero'], [[
+            'kind' => 'putState',
+            'stateRuleCode' => 'blood',
+            'value' => 99,
+        ], [
+            'kind' => 'putState',
+            'stateRuleCode' => 'nick',
+            'value' => 2,
+            'parameters' => [
+                'bandage' => 0,
+                'clotting' => 0,
+                'internal' => false,
+                'aided' => false,
+                'heldBy' => null,
+            ],
+        ]]);
+        $ended = $this->endTurn($scene['gameId'], $scene['battleId'], 'bleed-cap', 2, $version);
+        self::assertTrue($ended['success'], json_encode($ended));
+
+        $rows = $this->rowsByCode($scene['hero']);
+        self::assertSame(100, $rows['blood']['value']);
+        self::assertArrayHasKey('maim', $rows);
+
+        $rolls = $this->attachmentsOfType(
+            $this->chatMessagesOfKind($scene['gameId'], 'turn'),
+            'roll',
+        );
+        $maimRoll = null;
+        foreach ($rolls as $payload) {
+            if (is_array($payload) && ($payload['label'] ?? null) === 'Maim') {
+                $maimRoll = $payload;
+            }
+        }
+
+        self::assertIsArray($maimRoll);
+        self::assertSame(['base' => 64, 'size' => 0], $maimRoll['difficulty'] ?? null);
+
+        // Кровь уже на потолке: следующий ход героя не увеличивает её и не бросает новое увечье.
+        $allyTurn = $this->endTurn(
+            $scene['gameId'],
+            $scene['battleId'],
+            'bleed-cap-ally',
+            $ended['data']['version'],
+            $this->characterFacade()->get($scene['ally'])->getActualVersion(),
+        );
+        self::assertTrue($allyTurn['success'], json_encode($allyTurn));
+        $heroTurn = $this->endTurn(
+            $scene['gameId'],
+            $scene['battleId'],
+            'bleed-cap-hero',
+            $allyTurn['data']['version'],
+            $this->characterFacade()->get($scene['hero'])->getActualVersion(),
+        );
+        self::assertTrue($heroTurn['success'], json_encode($heroTurn));
+        self::assertSame(100, $this->rowsByCode($scene['hero'])['blood']['value']);
+
+        $maimRolls = 0;
+        foreach ($this->attachmentsOfType($this->chatMessagesOfKind($scene['gameId'], 'turn'), 'roll') as $payload) {
+            if (is_array($payload) && ($payload['label'] ?? null) === 'Maim') {
+                $maimRolls++;
+            }
+        }
+        self::assertSame(1, $maimRolls);
+    }
+
+    /**
      * DOT стреляет, сила ≤ 0 снимает строку, sidecar раны не стреляет.
      *
      * @return void
@@ -1892,6 +1965,7 @@ final class GameEndOfTurnMysqlTest extends TestCase
             RuleCommitEntry::put('blood', new RuleVersionBody('state', 'Blood', '', [
                 'value_type' => 'number',
                 'aggregation' => 'sum',
+                'value_max' => 100,
                 'ticks' => [
                     ['type' => 'state_raise', 'target_state_code' => 'tired', 'every' => 10, 'offset' => 0],
                     [

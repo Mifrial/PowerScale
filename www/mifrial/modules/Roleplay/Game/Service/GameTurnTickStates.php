@@ -742,18 +742,29 @@ final class GameTurnTickStates
         }
 
         $operation = ['kind' => 'putState', 'stateRuleCode' => $tick->getTargetStateCode()];
-        if ($target->getValueType() !== 'flag') {
-            $operation['value'] = $value;
-        } elseif ($tick->getWrite() !== 'success') {
-            throw new GameInvalidException('Game turn state check write is invalid');
-        }
-
         if ($target->isMaim()) {
             if ($tick->getWrite() !== 'failure') {
                 throw new GameInvalidException('Game turn state check maim write is invalid');
             }
 
-            $operation['maim'] = $this->rules->maimSidecar($value);
+            $outcome = $this->rules->maimOutcome(
+                $slice,
+                $working->sheet(),
+                $tick->getTargetStateCode(),
+                $rolled,
+                $difficulty,
+            );
+            $value = $outcome['strength'];
+            if ($value === 0) {
+                return;
+            }
+
+            $operation['value'] = $value;
+            $operation['maim'] = $outcome['sidecar'];
+        } elseif ($target->getValueType() !== 'flag') {
+            $operation['value'] = $value;
+        } elseif ($tick->getWrite() !== 'success') {
+            throw new GameInvalidException('Game turn state check write is invalid');
         }
 
         $this->write($working, $operation, $operations);
@@ -901,6 +912,7 @@ final class GameTurnTickStates
             null,
             false,
             $slice,
+            false,
         );
         $stateCode = is_string($row['stateRuleCode'] ?? null) ? $row['stateRuleCode'] : '';
         $stateRule = $slice->findLive($stateCode);

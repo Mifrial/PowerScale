@@ -69,6 +69,10 @@ final class GameStrikeSingleRound
         }
 
         $document = $this->sheets->targetDocument($game, $run->target);
+        if ($this->rules->hitCheck->isDead($document['slice'], $document['sheet'])) {
+            throw new GameInvalidException('Game strike defender is dead');
+        }
+
         if ($this->rules->hitCheck->isUnconscious($document['slice'], $document['sheet'])) {
             throw new GameInvalidException('Game strike defender is unconscious');
         }

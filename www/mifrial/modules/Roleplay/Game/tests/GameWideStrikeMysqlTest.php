@@ -648,7 +648,10 @@ final class GameWideStrikeMysqlTest extends TestCase
             self::assertArrayHasKey('injury', $detail);
             self::assertArrayHasKey('damageTypeName', $detail);
             self::assertIsInt($detail['injury']['rating']);
-            self::assertSame(max(0, -$detail['injury']['rating']), $detail['injury']['strength']);
+            self::assertSame(
+                min(max(0, -$detail['injury']['rating']), $detail['injury']['difficulty']),
+                $detail['injury']['strength'],
+            );
         }
 
         $delivery = $this->deliveryRows();

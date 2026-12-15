@@ -50,6 +50,7 @@ final class GameStrikeConsequences
      * @param DimensionalNumber|null $endurance Стойкость.
      * @param bool $internal Внутренняя ли рана.
      * @param CharacterRuleSlice|null $owner Срез листа цели или null — ревизия игры.
+     * @param bool $immediateDeath Бросать смерть сразу после летального увечья.
      *
      * @return array{operations: list<array<string, mixed>>, consequence: array<string, mixed>}
      *
@@ -66,6 +67,7 @@ final class GameStrikeConsequences
         ?DimensionalNumber $endurance = null,
         bool $internal = false,
         ?CharacterRuleSlice $owner = null,
+        bool $immediateDeath = true,
     ): array {
         return $this->effect->build(
             $game,
@@ -78,6 +80,7 @@ final class GameStrikeConsequences
             $endurance,
             $internal,
             $owner,
+            $immediateDeath,
         );
     }
 

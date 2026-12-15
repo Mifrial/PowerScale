@@ -25,9 +25,11 @@ final class GameStrikeMaimPayloadTest extends TestCase
         $method = new ReflectionMethod(GameStrikeChat::class, 'maimText');
         $method->setAccessible(true);
 
-        self::assertSame('Цель получает временное увечье с силой 2.', $method->invoke($subject, 'Цель', -2));
+        self::assertSame('Цель получает временное увечье с силой 2.', $method->invoke($subject, 'Цель', 2));
+        self::assertSame('Цель получает постоянное увечье с силой 2.', $method->invoke($subject, 'Цель', 2, true));
+        self::assertSame('Цель получает смертельное увечье с силой 2.', $method->invoke($subject, 'Цель', 2, false, true));
         self::assertSame('Цель не получает увечье.', $method->invoke($subject, 'Цель', 0));
-        self::assertSame('Цель не получает увечье.', $method->invoke($subject, 'Цель', 3));
+        self::assertSame('Цель не получает увечье.', $method->invoke($subject, 'Цель', -3));
     }
 
     /**
@@ -82,10 +84,30 @@ final class GameStrikeMaimPayloadTest extends TestCase
 
         $payload = $this->payload($roll);
 
-        self::assertSame('Цель получает постоянное увечье с силой 2.', $payload['text']);
+        self::assertSame('Цель получает смертельное увечье с силой 2.', $payload['text']);
         self::assertTrue($payload['details']['injury']['permanent']);
         self::assertFalse($payload['details']['injury']['temporary']);
         self::assertTrue($payload['details']['injury']['lethal']);
+    }
+
+    /**
+     * Проверка смерти доезжает до вложения.
+     *
+     * @return void
+     */
+    public function testMaimPayloadCarriesDeath(): void
+    {
+        $roll = [
+            'rating' => -8,
+            'difficulty' => ['base' => 8, 'size' => -1],
+            'injury' => ['strength' => 8, 'lethal' => true, 'permanent' => false],
+            'death' => ['roll' => ['base' => 1, 'size' => -1, 'success' => false], 'died' => true],
+        ];
+
+        $payload = $this->payload($roll);
+
+        self::assertTrue($payload['details']['death']['died']);
+        self::assertFalse($payload['details']['death']['roll']['success']);
     }
 
     /**

@@ -12,6 +12,7 @@ use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\AbilityWithBase;
 use Mifrial\Roleplay\Rule\Dto\Spec\Ability\Zone\AutomaticZone;
+use Mifrial\Roleplay\Rule\Dto\Spec\StateSpec;
 use Mifrial\Roleplay\Rule\Service\AbilityRequirementCheck;
 
 /**
@@ -80,6 +81,11 @@ final class GameCardAvailability
         }
 
         $slice = $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
+        $document ??= $this->document($game, $actorKind, $actorId);
+        if ($this->isDead($slice, $document['sheet'])) {
+            throw new GameInvalidException('Game action actor is dead');
+        }
+
         $spec = $this->specOf($slice, $actionRuleCode);
         if ($processStep) {
             $this->remember($cacheKey, $spec);
@@ -87,7 +93,6 @@ final class GameCardAvailability
             return $spec;
         }
 
-        $document ??= $this->document($game, $actorKind, $actorId);
         $level = $this->levelOf($document['sheet'], $actionRuleCode);
         if ($recorded) {
             $this->remember($cacheKey, $spec);
@@ -108,6 +113,47 @@ final class GameCardAvailability
         $this->remember($cacheKey, $spec);
 
         return $spec;
+    }
+
+    /**
+     * Мёртв ли актор: по флагу листа или по строке состояния-маркера.
+     *
+     * @param CharacterRuleSlice $slice Срез.
+     * @param array<string, mixed> $sheet Лист.
+     *
+     * @return bool Признак смерти.
+     */
+    private function isDead(CharacterRuleSlice $slice, array $sheet): bool
+    {
+        if (($sheet['dead'] ?? false) === true) {
+            return true;
+        }
+
+        $codes = [];
+        foreach ($slice->getLiveRules() as $rule) {
+            $spec = $rule->isSpecBroken() ? null : $rule->getSpec();
+            if ($spec instanceof StateSpec && $spec->isDeath()) {
+                $codes[$rule->getCode()] = true;
+            }
+        }
+
+        if ($codes === []) {
+            return false;
+        }
+
+        $states = $sheet['states'] ?? null;
+        if (!is_array($states)) {
+            return false;
+        }
+
+        foreach ($states as $row) {
+            $code = is_array($row) ? ($row['stateRuleCode'] ?? null) : null;
+            if (is_string($code) && isset($codes[$code])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

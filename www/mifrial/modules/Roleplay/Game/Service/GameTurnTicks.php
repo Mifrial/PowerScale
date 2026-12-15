@@ -22,6 +22,7 @@ final class GameTurnTicks
      * @param GameTurnTickStates $tickStates Новый конвейер тиков.
      * @param GameStateIncreaseChecks $increase Проверки прироста.
      * @param GameStrikeConsequenceWill $will Проверка Воли при снижении истощения.
+     * @param GameLethalWounds $lethalWounds Проверки смерти.
      *
      * @return void
      */
@@ -30,11 +31,12 @@ final class GameTurnTicks
         private readonly GameTurnTickStates $tickStates,
         private readonly GameStateIncreaseChecks $increase,
         private readonly GameStrikeConsequenceWill $will,
+        private readonly GameLethalWounds $lethalWounds,
     ) {
     }
 
     /**
-     * Тики состояний, проверки прироста, DOT и refill пула хода.
+     * Тики состояний, проверки прироста, DOT, смерть и refill пула хода.
      *
      * @param GameRecord $game Игра.
      * @param CharacterRuleSlice $slice Срез листа.
@@ -44,7 +46,9 @@ final class GameTurnTicks
      * @return array{
      *     operations: list<array<string, mixed>>,
      *     rolls: list<array<string, mixed>>,
-     *     damage: list<array<string, mixed>>
+     *     damage: list<array<string, mixed>>,
+     *     dead: bool,
+     *     died: bool
      * } Итог.
      *
      * @throws GameInvalidException Если карточка или пул битые.
@@ -55,6 +59,10 @@ final class GameTurnTicks
         array $sheet,
         array $choices = [],
     ): array {
+        if ($this->lethalWounds->isDead($slice, $sheet)) {
+            return ['operations' => [], 'rolls' => [], 'damage' => [], 'dead' => true, 'died' => false];
+        }
+
         $state = $this->tickStates->buildState($slice, $sheet, $choices);
         $operations = $state['operations'];
         $rolls = $state['rolls'];
@@ -128,11 +136,33 @@ final class GameTurnTicks
             $operations[] = $operation;
         }
 
-        foreach ($this->refillPhase($slice, $working->sheet()) as $operation) {
+        $lethal = $this->lethalWounds->endOfTurn($slice, $working->sheet());
+        if ($lethal['roll'] !== null) {
+            $rolls[] = [
+                'roll' => $lethal['roll'],
+                'text' => 'Проверка на смерть',
+                'verdict' => $lethal['died'] ? 'смерть' : 'выживает',
+            ];
+        }
+
+        foreach ($lethal['operations'] as $operation) {
+            $working->append([$operation]);
             $operations[] = $operation;
         }
 
-        return ['operations' => $operations, 'rolls' => $rolls, 'damage' => $dots['damage']];
+        if (!$lethal['dead']) {
+            foreach ($this->refillPhase($slice, $working->sheet()) as $operation) {
+                $operations[] = $operation;
+            }
+        }
+
+        return [
+            'operations' => $operations,
+            'rolls' => $rolls,
+            'damage' => $dots['damage'],
+            'dead' => $lethal['dead'],
+            'died' => $lethal['died'],
+        ];
     }
 
     /**

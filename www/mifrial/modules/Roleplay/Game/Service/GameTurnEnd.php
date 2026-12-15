@@ -115,6 +115,10 @@ final class GameTurnEnd
 
         $this->announce->rolls($game, $ticked['rolls'], $thread);
         $this->announce->damage($game, $actorUserId, $current, $ticked['damage'], $thread);
+        if ($ticked['died'] === true) {
+            $this->announce->death($game, $current, $thread);
+        }
+
         $this->announce->passed($game, $actorUserId, $battle, $result);
 
         return $result;

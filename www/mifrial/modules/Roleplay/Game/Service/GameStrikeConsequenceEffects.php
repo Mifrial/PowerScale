@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Roleplay\Character\Dto\CharacterRuleSlice;
-use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterMaimThresholds;
 use Mifrial\Roleplay\Game\Dto\GameRecord;
 use Mifrial\Roleplay\Game\Exception\GameInvalidException;
 use Mifrial\Roleplay\Mechanic\Interface\IMechanicHandler;
@@ -25,6 +24,7 @@ final class GameStrikeConsequenceEffects
      * @param GameStrikeConsequenceRules $calc Расчёты урона.
      * @param GameStrikeConsequenceWill $will Проверки Воли и увечья.
      * @param GameStateDecline $decline Шкала decline.
+     * @param GameLethalWounds $lethalWounds Проверки смерти.
      *
      * @return void
      */
@@ -34,6 +34,7 @@ final class GameStrikeConsequenceEffects
         private readonly GameStrikeConsequenceRules $calc,
         private readonly GameStrikeConsequenceWill $will,
         private readonly GameStateDecline $decline,
+        private readonly GameLethalWounds $lethalWounds,
     ) {
     }
 
@@ -50,6 +51,7 @@ final class GameStrikeConsequenceEffects
      * @param DimensionalNumber|null $endurance Стойкость.
      * @param bool $internal Внутренняя ли рана.
      * @param CharacterRuleSlice|null $owner Срез листа цели или null — ревизия игры.
+     * @param bool $immediateDeath Бросать смерть сразу после летального увечья.
      *
      * @return array{operations: list<array<string, mixed>>, consequence: array<string, mixed>}
      *
@@ -66,6 +68,7 @@ final class GameStrikeConsequenceEffects
         ?DimensionalNumber $endurance = null,
         bool $internal = false,
         ?CharacterRuleSlice $owner = null,
+        bool $immediateDeath = true,
     ): array {
         $slice = $owner ?? $this->rules->data->ruleSlice($game->getSpaceId(), $game->getRulesRevision());
         $hooks = $damageTypeCode === null ? [] : $this->states->hooks($slice, $damageTypeCode);
@@ -85,7 +88,15 @@ final class GameStrikeConsequenceEffects
             $knockout,
             $will['outcome'],
         );
-        $maim = $this->maimEffect($slice, $sheet, $success, $hooks, $cutting ? 0 : $quotient, $wound);
+        $maim = $this->maimEffect(
+            $slice,
+            $sheet,
+            $success,
+            $hooks,
+            $cutting ? 0 : $quotient,
+            $wound,
+            $immediateDeath,
+        );
         $consequence = $this->consequence(
             $cutting,
             $quotient,
@@ -320,7 +331,8 @@ final class GameStrikeConsequenceEffects
         int $quotient,
         ?string $cutting,
     ): array {
-        $wasUnconscious = $this->states->has($slice, $sheet, 'unconscious');
+        $wasUnconscious = $this->states->has($slice, $sheet, 'unconscious')
+            || $this->states->has($slice, $sheet, 'death');
         if ($cutting !== null || $quotient === 0 || $wasUnconscious) {
             return ['operations' => [], 'consequence' => [], 'outcome' => null];
         }
@@ -447,6 +459,7 @@ final class GameStrikeConsequenceEffects
      * @param list<array{handler: IMechanicHandler, payload: array<string, mixed>}> $hooks Хуки.
      * @param int $delta Изменение истощения.
      * @param int $wound Сила раны.
+     * @param bool $immediateDeath Бросать смерть сразу после летального увечья.
      *
      * @return array{operations: list<array<string, mixed>>, maim: array<string, mixed>|null}
      *
@@ -459,23 +472,22 @@ final class GameStrikeConsequenceEffects
         array $hooks,
         int $delta,
         int $wound,
+        bool $immediateDeath,
     ): array {
+        if ($this->lethalWounds->isDead($slice, $sheet)) {
+            return ['operations' => [], 'maim' => null];
+        }
+
         if ($delta === 0 && $wound <= 0) {
             return ['operations' => [], 'maim' => null];
         }
 
         $difficulty = max($delta, intdiv($wound, 2)) + $this->calc->getInjuryExtra($hooks, $success);
         $maim = $this->will->maim($slice, $sheet, $difficulty, $hooks);
-        $strength = is_int($maim['rating'] ?? null) && $maim['rating'] < 0 ? -$maim['rating'] : 0;
         $code = $this->states->single($slice, 'maim');
-        $thresholds = (new CharacterMaimThresholds())->resolve(
-            $slice,
-            $sheet,
-            $this->states->spec($slice, $code)->getMaimThresholds(),
-        );
-        $flags = $strength > 0
-            ? $this->calc->maimFlags($maim, $thresholds)
-            : ['permanent' => false, 'lethal' => false, 'disfiguring' => false];
+        $outcome = $this->calc->maimOutcome($slice, $sheet, $code, $maim, $difficulty);
+        $strength = $outcome['strength'];
+        $flags = $outcome['flags'];
         $maim['injury'] = [
             'strength' => $strength,
             'permanent' => $flags['permanent'],
@@ -493,8 +505,22 @@ final class GameStrikeConsequenceEffects
                 'kind' => 'putState',
                 'stateRuleCode' => $code,
                 'value' => $strength,
-                'maim' => $this->calc->maimSidecar($strength, $flags),
+                'maim' => $outcome['sidecar'],
             ];
+            if ($flags['lethal'] && $immediateDeath) {
+                $death = $this->lethalWounds->immediate(
+                    $slice,
+                    $sheet,
+                    $this->states->spec($slice, $code),
+                    $strength,
+                );
+                if ($death['roll'] !== null) {
+                    $maim['death'] = ['roll' => $death['roll'], 'died' => $death['died']];
+                    foreach ($death['operations'] as $operation) {
+                        $operations[] = $operation;
+                    }
+                }
+            }
         }
 
         return ['operations' => $operations, 'maim' => $maim];

@@ -78,6 +78,30 @@ final class GameStrikeHitCheck
     }
 
     /**
+     * Мёртв ли персонаж.
+     *
+     * @param CharacterRuleSlice $slice Срез листа участника.
+     * @param array<string, mixed> $sheet Лист.
+     *
+     * @return bool true, если мёртв.
+     */
+    public function isDead(CharacterRuleSlice $slice, array $sheet): bool
+    {
+        if (($sheet['dead'] ?? false) === true) {
+            return true;
+        }
+
+        foreach ($this->scale->effectiveCodes($sheet) as $code) {
+            $spec = $this->scale->optionalState($slice, $code);
+            if ($spec !== null && $spec->isDeath()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Проверяет, потерял ли персонаж сознание.
      *
      * @param CharacterRuleSlice $slice Срез листа участника.

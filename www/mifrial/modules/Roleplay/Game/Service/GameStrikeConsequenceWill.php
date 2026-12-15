@@ -95,9 +95,9 @@ final class GameStrikeConsequenceWill
      * @param int $quotient Частное урона.
      *
      * @return array{
-     *     roll: array<string, mixed>,
+     *     roll: array<string, mixed>|null,
      *     operation: array<string, mixed>|null,
-     *     outcome: string,
+     *     outcome: string|null,
      *     declineCodes: list<string>
      * }
      *
@@ -105,6 +105,10 @@ final class GameStrikeConsequenceWill
      */
     public function will(CharacterRuleSlice $slice, array $sheet, int $quotient): array
     {
+        if ($this->states->has($slice, $sheet, 'death')) {
+            return ['roll' => null, 'operation' => null, 'outcome' => null, 'declineCodes' => []];
+        }
+
         $this->requireWillpower($slice);
         $exhaustion = $this->states->single($slice, 'exhaustion');
         $checkCode = $this->willCheckCode($slice, $exhaustion);

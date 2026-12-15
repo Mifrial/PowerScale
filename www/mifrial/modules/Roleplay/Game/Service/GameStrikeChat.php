@@ -128,25 +128,34 @@ final class GameStrikeChat
         $rating = is_int($roll['rating'] ?? null) ? $roll['rating'] : 0;
         $injury = is_array($roll['injury'] ?? null) ? $roll['injury'] : [];
         $permanent = ($injury['permanent'] ?? false) === true;
+        $lethal = ($injury['lethal'] ?? false) === true;
         $strength = is_int($injury['strength'] ?? null) ? $injury['strength'] : ($rating < 0 ? -$rating : 0);
+        $death = is_array($roll['death'] ?? null) ? $roll['death'] : null;
+        $details = [
+            'injury' => [
+                'strength' => $strength,
+                'permanent' => $permanent,
+                'temporary' => ($injury['temporary'] ?? ($strength > 0 && !$permanent)) === true,
+                'lethal' => $lethal,
+                'disfiguring' => ($injury['disfiguring'] ?? false) === true,
+                'rating' => $rating,
+                'difficulty' => is_array($roll['difficulty'] ?? null)
+                    ? ($roll['difficulty']['base'] ?? null)
+                    : null,
+            ],
+            'damageTypeName' => $damageTypeName,
+        ];
+        if ($death !== null && is_array($death['roll'] ?? null)) {
+            $details['death'] = [
+                'roll' => $death['roll'],
+                'died' => ($death['died'] ?? false) === true,
+            ];
+        }
 
         return [
             'roll' => $roll,
-            'text' => $this->maimText($target, $rating, $permanent),
-            'details' => [
-                'injury' => [
-                    'strength' => $strength,
-                    'permanent' => $permanent,
-                    'temporary' => ($injury['temporary'] ?? ($strength > 0 && !$permanent)) === true,
-                    'lethal' => ($injury['lethal'] ?? false) === true,
-                    'disfiguring' => ($injury['disfiguring'] ?? false) === true,
-                    'rating' => $rating,
-                    'difficulty' => is_array($roll['difficulty'] ?? null)
-                        ? ($roll['difficulty']['base'] ?? null)
-                        : null,
-                ],
-                'damageTypeName' => $damageTypeName,
-            ],
+            'text' => $this->maimText($target, $strength, $permanent, $lethal),
+            'details' => $details,
         ];
     }
 
@@ -274,19 +283,24 @@ final class GameStrikeChat
      * Текст проверки на увечье.
      *
      * @param string $target Цель.
-     * @param int $rating Рейтинг.
+     * @param int $strength Сила увечья `Y`.
+     * @param bool $permanent Постоянное увечье.
+     * @param bool $lethal Смертельное увечье.
      *
      * @return string Текст.
      */
-    private function maimText(string $target, int $rating, bool $permanent = false): string
+    private function maimText(string $target, int $strength, bool $permanent = false, bool $lethal = false): string
     {
-        if ($rating >= 0) {
+        if ($strength <= 0) {
             return $target . ' не получает увечье.';
         }
 
         $kind = $permanent ? 'постоянное' : 'временное';
+        if ($lethal) {
+            return $target . ' получает смертельное увечье с силой ' . $strength . '.';
+        }
 
-        return $target . ' получает ' . $kind . ' увечье с силой ' . (-$rating) . '.';
+        return $target . ' получает ' . $kind . ' увечье с силой ' . $strength . '.';
     }
 
     /**

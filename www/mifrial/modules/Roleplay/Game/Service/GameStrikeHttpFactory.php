@@ -690,6 +690,7 @@ final class GameStrikeHttpFactory
             $this->tickStates($serviceLocator, $rulesWiring, $consequences),
             $rulesWiring->checks(),
             $rulesWiring->willChecker(),
+            $rulesWiring->lethalWounds(),
         );
     }
 

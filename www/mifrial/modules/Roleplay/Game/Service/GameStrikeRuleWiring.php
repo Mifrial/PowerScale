@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Mifrial\Roleplay\Game\Service;
 
 use Mifrial\Core\Kernel\Interface\Service\IServiceLocator;
+use Mifrial\Roleplay\Character\Service\Sheet\Spec\CharacterMaimThresholds;
 use Mifrial\Roleplay\Game\Repository\GameActiveEffectRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 
@@ -158,6 +159,16 @@ final class GameStrikeRuleWiring
     }
 
     /**
+     * Проверки смерти для удара и конца хода.
+     *
+     * @return GameLethalWounds Проверки.
+     */
+    public function lethalWounds(): GameLethalWounds
+    {
+        return new GameLethalWounds($this->states(), $this->checkRoll());
+    }
+
+    /**
      * Проверка Воли для тиков конца хода.
      *
      * @return GameStrikeConsequenceWill Воля.
@@ -194,7 +205,11 @@ final class GameStrikeRuleWiring
      */
     public function consequenceRules(): GameStrikeConsequenceRules
     {
-        return new GameStrikeConsequenceRules($this->characters->formulaContexts(), $this->states());
+        return new GameStrikeConsequenceRules(
+            $this->characters->formulaContexts(),
+            $this->states(),
+            new CharacterMaimThresholds(),
+        );
     }
 
     /**
@@ -216,9 +231,10 @@ final class GameStrikeRuleWiring
         return new GameStrikeConsequenceEffects(
             $rules,
             $states,
-            new GameStrikeConsequenceRules($this->characters->formulaContexts(), $states),
+            new GameStrikeConsequenceRules($this->characters->formulaContexts(), $states, new CharacterMaimThresholds()),
             $will,
             $decline,
+            $this->lethalWounds(),
         );
     }
 }

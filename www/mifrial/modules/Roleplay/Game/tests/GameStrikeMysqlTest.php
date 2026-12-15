@@ -9861,7 +9861,10 @@ final class GameStrikeMysqlTest extends TestCase
         self::assertArrayHasKey('injury', $details[0]);
         self::assertArrayHasKey('damageTypeName', $details[0]);
         self::assertLessThan(0, $details[0]['injury']['rating']);
-        self::assertSame(-$details[0]['injury']['rating'], $details[0]['injury']['strength']);
+        self::assertSame(
+            min(-$details[0]['injury']['rating'], $details[0]['injury']['difficulty']),
+            $details[0]['injury']['strength'],
+        );
 
         $delivery = $this->deliveryRows();
         self::assertCount(2, $delivery);

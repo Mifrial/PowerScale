@@ -98,6 +98,38 @@ final class GameStrikeMaimThresholdsTest extends TestCase
     }
 
     /**
+     * Сила увечья — минимум провала и сложности.
+     *
+     * @return void
+     */
+    public function testMaimStrengthIsCappedByDifficulty(): void
+    {
+        $rules = $this->rules();
+
+        self::assertSame(8, $rules->maimStrength(12, 8));
+        self::assertSame(3, $rules->maimStrength(3, 8));
+        self::assertSame(0, $rules->maimStrength(0, 8));
+        self::assertSame(0, $rules->maimStrength(-2, 8));
+        self::assertSame(0, $rules->maimStrength(5, 0));
+    }
+
+    /**
+     * Порог `lethal_failure` считает смертельность по провалу, а не по шестёркам.
+     *
+     * @return void
+     */
+    public function testLethalFailureOverridesSixes(): void
+    {
+        $thresholds = new MaimThresholds(3, 2, 1, 2, 1, 8);
+
+        $flags = $this->rules()->maimFlags(['adjustedRolls' => [1, 2, 3, 4]], $thresholds, 8);
+        self::assertTrue($flags['lethal']);
+
+        $flags = $this->rules()->maimFlags(['adjustedRolls' => [6, 6, 6, 6]], $thresholds, 7);
+        self::assertFalse($flags['lethal']);
+    }
+
+    /**
      * Считает без конструктора: методы не читают зависимости.
      *
      * @return GameStrikeConsequenceRules Расчёты.

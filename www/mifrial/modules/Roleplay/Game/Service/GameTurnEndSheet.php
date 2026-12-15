@@ -39,7 +39,9 @@ final class GameTurnEndSheet
      *     sheetVersion: int,
      *     rolls: list<array<string, mixed>>,
      *     damage: list<array<string, mixed>>,
-     *     cycle: array<string, mixed>
+     *     cycle: array<string, mixed>,
+     *     dead: bool,
+     *     died: bool
      * } Итог.
      */
     public function apply(
@@ -59,7 +61,7 @@ final class GameTurnEndSheet
         );
         $ended = $this->concentration($slice, $snapshot['sheet'], $cycle, $current);
         $cycle = $ended['cycle'];
-        if ($ended['refill']) {
+        if ($ended['refill'] && !$built['dead']) {
             $built['operations'][] = ['kind' => 'refillCheckTokenResources'];
         }
 
@@ -78,6 +80,8 @@ final class GameTurnEndSheet
             'rolls' => $built['rolls'],
             'damage' => $built['damage'],
             'cycle' => $cycle,
+            'dead' => $built['dead'],
+            'died' => $built['died'],
         ];
     }
 

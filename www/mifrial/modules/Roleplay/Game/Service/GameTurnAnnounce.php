@@ -103,6 +103,38 @@ final class GameTurnAnnounce
     }
 
     /**
+     * Пишет в чат смерть от смертельного увечья в этом ходу.
+     *
+     * @param GameRecord $game Игра.
+     * @param array{type: string, id: int} $current Погибший.
+     * @param array{id: string, parentId: string} $thread Нить хода.
+     *
+     * @return void
+     *
+     * @throws GameInvalidException Если чат или участник недоступны.
+     */
+    public function death(GameRecord $game, array $current, array $thread): void
+    {
+        $chatId = $game->getGameChatId();
+        if ($chatId === null) {
+            throw new GameInvalidException('Game chat is invalid');
+        }
+
+        $name = $this->tokens->getEntityName($current['type'], $current['id']);
+        try {
+            $this->chats->send(
+                $chatId,
+                $game->getOwnerId(),
+                $name . ' погибает от смертельного увечья.',
+                [['type' => 'chat_system', 'payload' => ['thread' => $thread]]],
+                null,
+            );
+        } catch (ChatNotFoundException | ChatInvalidException $exception) {
+            throw new GameInvalidException('Game chat member is invalid', $exception);
+        }
+    }
+
+    /**
      * Пишет в чат урон периодических состояний: повреждение, истощение, Воля и увечье.
      *
      * @param GameRecord $game Игра.
