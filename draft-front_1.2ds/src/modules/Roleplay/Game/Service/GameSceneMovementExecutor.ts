@@ -230,8 +230,8 @@ export class GameSceneMovementExecutor {
                   ...expected,
                   to: {
                     boardId: step.to.boardId,
-                    x: step.to.x,
-                    y: step.to.y,
+                    x: Math.round(step.to.x),
+                    y: Math.round(step.to.y),
                     surfaceLevel: step.to.surfaceLevel,
                   },
                   ...(step.path === undefined || step.path.length === 0
@@ -326,8 +326,8 @@ export class GameSceneMovementExecutor {
         expectedPieceVersion: pieceVersion,
         to: {
           boardId: step.to.boardId,
-          x: step.to.x,
-          y: step.to.y,
+          x: Math.round(step.to.x),
+          y: Math.round(step.to.y),
           surfaceLevel: step.to.surfaceLevel,
         },
         ...(step.path === undefined || step.path.length === 0

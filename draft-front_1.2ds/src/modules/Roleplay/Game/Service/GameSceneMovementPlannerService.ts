@@ -228,17 +228,13 @@ export class GameSceneMovementPlannerService {
     const initialTurnOd = Math.max(0, Math.min(limit, limit - request.actionPoints.current));
     const initialCanSprint = this.canSprint(request.currentSpeed);
     const desiredAngle = request.desiredFacing == null ? null : this.roundAngle(request.desiredFacing);
-    const facingAngles = this.facingAngles(request.pose.facing, runs, desiredAngle);
-    const startFacing = facingAngles.indexOf(this.roundAngle(request.pose.facing));
-    if (startFacing < 0) return this.fail('no_route');
-    const desiredFacing = desiredAngle === null ? -1 : facingAngles.indexOf(desiredAngle);
-    if (desiredAngle !== null && desiredFacing < 0) return this.fail('no_route');
+    const startFacing = this.roundAngle(request.pose.facing);
+    const desiredFacing = desiredAngle === null ? -1 : desiredAngle;
 
     const plan = this.search(
       request,
       route,
       options,
-      facingAngles,
       startFacing,
       desiredFacing,
       stepUnits,
@@ -260,7 +256,6 @@ export class GameSceneMovementPlannerService {
     request: SceneMovementPlanRequest,
     route: SceneMovementRoute,
     options: readonly SceneMovementOption[],
-    facingAngles: readonly number[],
     startFacing: number,
     desiredFacing: number,
     stepUnits: number,
@@ -270,19 +265,12 @@ export class GameSceneMovementPlannerService {
     landings: { descents: ReadonlyMap<number, number>; ascents: ReadonlyMap<number, number> },
   ): SceneMovementPlan | null {
     const total = route.total;
-    const facingCount = facingAngles.length;
     const turnSlots = limit + 1;
-    // Бесплатные взгляды после поворота на месте; у движения взгляд зависит
-    // от изгиба среза и считается в pathFacings.
-    const freeFacings = options.map((option) =>
-      facingAngles.map((_, facing) =>
-        this.facingsWithin(
-          facing,
-          facingAngles,
-          option.kind === 'turn' ? (option.turnDegrees ?? 0) : option.freeTurnDegrees,
-        ),
-      ),
-    );
+    // Взгляд — целый угол 0..359, а не индекс угла маршрута: уникальных
+    // изломов на дуге может быть много, и общий список направлений раздувал
+    // перебор до взрыва. Соседние действия рассматривают только локальные
+    // направления у текущей позиции.
+    const angleCount = 360;
     // Достижимых состояний после отсечения длин немного: разреженное хранилище
     // дешевле массивов на весь маршрут и не разрастается на длинных путях.
     const nodes = new Map<number, SceneMovementStateNode>();
@@ -290,7 +278,7 @@ export class GameSceneMovementPlannerService {
     const heap = new SceneMovementStateHeap();
 
     const index = (position: number, facing: number, canSprint: boolean, turnOd: number): number =>
-      ((position * facingCount + facing) * 2 + (canSprint ? 1 : 0)) * turnSlots + turnOd;
+      ((position * angleCount + facing) * 2 + (canSprint ? 1 : 0)) * turnSlots + turnOd;
 
     const relax = (
       state: number,
@@ -369,7 +357,7 @@ export class GameSceneMovementPlannerService {
       if (node === undefined) return;
       const first = node.first;
       const distance = node.distance;
-      const delta = this.angleDelta(facingAngles[after], finalHeading);
+      const delta = this.angleDelta(after, finalHeading);
       const better =
         nextOd < bestOd ||
         (nextOd === bestOd && nextActions < bestActions) ||
@@ -399,13 +387,13 @@ export class GameSceneMovementPlannerService {
       const withoutTurn = (entry.state - turnOd) / turnSlots;
       const canSprint = withoutTurn % 2 === 1;
       const withoutSpeed = (withoutTurn - (canSprint ? 1 : 0)) / 2;
-      const facing = withoutSpeed % facingCount;
-      const position = (withoutSpeed - facing) / facingCount;
+      const facing = withoutSpeed % angleCount;
+      const position = (withoutSpeed - facing) / angleCount;
       const atGoal = position >= total;
       if (atGoal && desiredFacing < 0) continue;
 
       const prefixFirst = entryNode.first >= 0 ? entryNode.first : 0;
-      const startAngle = facingAngles[facing];
+      const startAngle = facing;
 
       for (let optionIndex = 0; optionIndex < options.length; optionIndex += 1) {
         const option = options[optionIndex];
@@ -425,7 +413,7 @@ export class GameSceneMovementPlannerService {
 
         if (option.kind === 'turn') {
           if (option.turnDegrees === null) continue;
-          for (const after of freeFacings[optionIndex][facing]) {
+          for (const after of this.facingCandidates(route, position, facing, option.turnDegrees, desiredFacing, true)) {
             if (after === facing) continue;
             const state = index(position, after, false, nextTurnOd);
             const isGoal = atGoal && (desiredFacing < 0 || after === desiredFacing);
@@ -451,8 +439,12 @@ export class GameSceneMovementPlannerService {
         if (maxAdvance < option.minUnits) continue;
 
         const advances = new Set<number>([maxAdvance]);
-        for (const cut of route.levelCuts) {
-          if (cut <= position) continue;
+        for (
+          let cutIndex = this.lowerBound(route.levelCuts, position + 1);
+          cutIndex < route.levelCuts.length;
+          cutIndex += 1
+        ) {
+          const cut = route.levelCuts[cutIndex];
           if (cut >= position + maxAdvance) break;
           const advance = cut - position;
           if (advance >= option.minUnits) advances.add(advance);
@@ -467,8 +459,8 @@ export class GameSceneMovementPlannerService {
           this.canStand(request, route.runs, route.runAt, total, route.levelAt, position + maxAdvance) &&
           this.pathFacingsBase(maxGeometry, startAngle, option) !== null;
         if (!maxUsable) {
-          for (const cut of route.cuts) {
-            if (cut <= position) continue;
+          for (let cutIndex = this.lowerBound(route.cuts, position + 1); cutIndex < route.cuts.length; cutIndex += 1) {
+            const cut = route.cuts[cutIndex];
             if (cut >= position + maxAdvance) break;
             const advance = cut - position;
             if (advance >= option.minUnits) advances.add(advance);
@@ -513,13 +505,16 @@ export class GameSceneMovementPlannerService {
 
           const facingsBase = this.pathFacingsBase(geometry, startAngle, option);
           if (facingsBase === null) continue;
-          for (let after = 0; after < facingAngles.length; after += 1) {
-            if (
-              facingsBase.during + this.angleDelta(facingsBase.last, facingAngles[after]) >
-              option.freeTurnDegrees + 1e-9
-            ) {
-              continue;
-            }
+          const remainingTurn = option.freeTurnDegrees - facingsBase.during;
+          if (remainingTurn < -1e-9) continue;
+          for (const after of this.facingCandidates(
+            route,
+            nextPosition,
+            facingsBase.last,
+            remainingTurn,
+            desiredFacing,
+            nextPosition >= total,
+          )) {
             const reachedGoal = nextPosition === total && (desiredFacing < 0 || after === desiredFacing);
             const state = index(nextPosition, after, nextCanSprint, nextTurnOd);
             if (
@@ -563,7 +558,7 @@ export class GameSceneMovementPlannerService {
     path.reverse();
     if (path.length === 0 || state !== startState) return null;
 
-    return this.buildPlan(request, route, path, facingAngles, total, limit, initialTurnOd);
+    return this.buildPlan(request, route, path, total, limit, initialTurnOd);
   }
 
   /** Собирает шаги плана из найденного пути. */
@@ -571,7 +566,6 @@ export class GameSceneMovementPlannerService {
     request: SceneMovementPlanRequest,
     route: SceneMovementRoute,
     path: readonly SceneMovementAction[],
-    facingAngles: readonly number[],
     total: number,
     limit: number,
     initialTurnOd: number,
@@ -599,7 +593,7 @@ export class GameSceneMovementPlannerService {
       if (action.option.kind === 'movement') {
         const geometry = this.pathGeometryAt(route, position, action.advance);
         if (geometry === null) return null;
-        const facings = this.pathFacings(geometry, from.facing, action.option, facingAngles[action.facing]);
+        const facings = this.pathFacings(geometry, from.facing, action.option, action.facing);
         if (facings === null) return null;
         position += action.advance;
         distanceUnits = geometry.distance;
@@ -617,10 +611,10 @@ export class GameSceneMovementPlannerService {
           x: geometry.to[0],
           y: geometry.to[1],
           surfaceLevel: geometry.toLevel,
-          facing: facingAngles[action.facing],
+          facing: action.facing,
         };
       } else {
-        to = { ...pose, facing: facingAngles[action.facing] };
+        to = { ...pose, facing: action.facing };
       }
 
       steps.push({
@@ -737,6 +731,19 @@ export class GameSceneMovementPlannerService {
     return best;
   }
 
+  /** Индекс первого элемента отсортированного массива не меньше значения. */
+  private lowerBound(values: readonly number[], target: number): number {
+    let low = 0;
+    let high = values.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (values[middle] < target) low = middle + 1;
+      else high = middle;
+    }
+
+    return low;
+  }
+
   /** Геометрия среза маршрута с кэшем на план. */
   private pathGeometryAt(
     route: SceneMovementRoute,
@@ -773,7 +780,7 @@ export class GameSceneMovementPlannerService {
       const lastPosition = Math.max(position, endPosition - 1);
       const lastRun = route.runs[route.runAt[Math.min(lastPosition, route.total - 1)]];
       if (lastRun === undefined || lastRun.boardId !== startBoard) return null;
-      end = lastRun.end;
+      end = [Math.round(lastRun.end[0]), Math.round(lastRun.end[1])];
       endLevel = route.levelAt[Math.min(lastPosition, route.total)];
       endElevation = route.elevationAt[Math.min(lastPosition, route.total)];
     } else {
@@ -783,8 +790,8 @@ export class GameSceneMovementPlannerService {
     }
 
     const intermediatePositions = new Set<number>();
-    for (const cut of route.cuts) {
-      if (cut <= position) continue;
+    for (let cutIndex = this.lowerBound(route.cuts, position + 1); cutIndex < route.cuts.length; cutIndex += 1) {
+      const cut = route.cuts[cutIndex];
       if (cut >= endPosition) break;
       intermediatePositions.add(cut);
     }
@@ -907,6 +914,9 @@ export class GameSceneMovementPlannerService {
     // Итоговое смещение тоже должно оставаться в секторе карточки: иначе
     // «Ходьба» могла бы толкнуться вперёд и сразу уйти вбок.
     if (!this.allowsHeading(geometry.netHeading, startFacing, option.directions)) return null;
+    if (this.isForwardOnly(option.directions)) {
+      return this.forwardPathFacings(geometry, startFacing, duringLimit, option.directions);
+    }
     const segments: number[] = [startFacing];
     const vertices: number[] = [];
     let during = 0;
@@ -934,6 +944,44 @@ export class GameSceneMovementPlannerService {
     const last = segments[segments.length - 1];
 
     return { segments, vertices, last, during };
+  }
+
+  /** Движение только вперёд: тело не доворачивается, чтобы расширить сектор. */
+  private isForwardOnly(directions: readonly HorizontalMovementDirection[]): boolean {
+    return directions.length === 1 && directions[0] === 'front';
+  }
+
+  /**
+   * Взгляд среза для движения только вперёд.
+   *
+   * Все подотрезки остаются в переднем секторе стартового взгляда, а сумма
+   * изгибов среза не больше половины freeTurn. Раньше тело на изломе
+   * доворачивалось, и два подотрезка на краях сектора давали излом до 135°
+   * при формально потраченных 45°.
+   */
+  private forwardPathFacings(
+    geometry: SceneMovementPathGeometry,
+    startFacing: number,
+    duringLimit: number,
+    directions: HorizontalMovementDirection[],
+  ): SceneMovementPathFacingsBase | null {
+    let bend = 0;
+    let previous: number | null = null;
+    for (const heading of geometry.headings) {
+      if (!this.allowsHeading(heading, startFacing, directions)) return null;
+      if (previous !== null) {
+        bend += this.angleDelta(previous, heading);
+        if (bend > duringLimit + 1e-9) return null;
+      }
+      previous = heading;
+    }
+
+    return {
+      segments: geometry.headings.map(() => startFacing),
+      vertices: geometry.headings.slice(1).map(() => startFacing),
+      last: startFacing,
+      during: 0,
+    };
   }
 
   /** То же с проверкой финального взгляда в остатке freeTurn. */
@@ -1421,11 +1469,12 @@ export class GameSceneMovementPlannerService {
 
   /** Точка маршрута по целой позиции. */
   private pointAt(runs: readonly SceneMovementRun[], runAt: Int32Array, total: number, position: number): ScenePoint {
-    if (position >= total) return runs[runs.length - 1].end;
+    const rounded = (point: ScenePoint): ScenePoint => [Math.round(point[0]), Math.round(point[1])];
+    if (position >= total) return rounded(runs[runs.length - 1].end);
     const run = runs[runAt[position]];
     const offset = position - run.startUnit;
-    if (offset <= 0) return run.start;
-    if (offset >= run.units) return run.end;
+    if (offset <= 0) return rounded(run.start);
+    if (offset >= run.units) return rounded(run.end);
 
     return [
       Math.round(run.start[0] + (run.dx / run.units) * offset),
@@ -1445,24 +1494,46 @@ export class GameSceneMovementPlannerService {
     return runs[runAt[position]].boardId;
   }
 
-  /** Углы взгляда, между которыми выбирает поиск. */
-  private facingAngles(initial: number, runs: readonly SceneMovementRun[], desired: number | null = null): number[] {
-    const angles = new Set<number>([this.roundAngle(initial)]);
-    if (desired !== null) angles.add(this.roundAngle(desired));
-    for (const run of runs) angles.add(this.roundAngle(run.heading));
+  /**
+   * Направления взгляда после действия, которые стоит рассмотреть.
+   *
+   * Следующему шагу нужен взгляд на локальное направление маршрута и его
+   * сектора, а не на любой излом оставшегося пути. Глобальный список
+   * направлений рос вместе с длиной дуги и взрывал перебор состояний.
+   */
+  private facingCandidates(
+    route: SceneMovementRoute,
+    position: number,
+    last: number,
+    maxTurn: number,
+    desired: number,
+    keepLast: boolean,
+  ): number[] {
+    const result = new Set<number>();
+    const add = (angle: number): void => {
+      const normalized = this.roundAngle(angle);
+      if (this.angleDelta(last, normalized) <= maxTurn + 1e-9) result.add(normalized);
+    };
+    const addClamped = (angle: number): void => {
+      const target = this.roundAngle(angle);
+      let delta = (target - last) % 360;
+      if (delta > 180) delta -= 360;
+      if (delta < -180) delta += 360;
+      if (Math.abs(delta) > maxTurn + 1e-9) add(last + Math.sign(delta) * maxTurn);
+      else add(target);
+    };
+    if (keepLast) add(last);
+    if (desired >= 0) addClamped(desired);
 
-    return [...angles].sort((left, right) => left - right);
-  }
-
-  /** Индексы взгляда в пределах бесплатного поворота. */
-  private facingsWithin(facing: number, angles: readonly number[], maxDegrees: number): number[] {
-    const current = angles[facing];
-    const result: number[] = [];
-    for (let index = 0; index < angles.length; index += 1) {
-      if (this.angleDelta(current, angles[index]) <= maxDegrees + 1e-9) result.push(index);
+    if (position < route.total) {
+      const run = route.runs[route.runAt[Math.min(position, route.total - 1)]];
+      if (run !== undefined) addClamped(run.heading);
+    } else {
+      const finalRun = route.runs[route.runs.length - 1];
+      if (finalRun !== undefined) add(finalRun.heading);
     }
 
-    return result.length > 0 ? result : [facing];
+    return [...result];
   }
 
   /** Скорость после движения в шагах за ОД. */

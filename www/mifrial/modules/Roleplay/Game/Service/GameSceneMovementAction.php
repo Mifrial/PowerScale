@@ -298,6 +298,7 @@ final class GameSceneMovementAction
         if ($fromX === null || $fromY === null) {
             throw new GameInvalidException('Game movement piece is not placed');
         }
+
         $fromX = (int) $fromX;
         $fromY = (int) $fromY;
         $fromLevel = $piece->getSurfaceLevel();
@@ -311,6 +312,7 @@ final class GameSceneMovementAction
         if (!is_array($rawPath) || !array_is_list($rawPath) || count($rawPath) > 256) {
             throw new GameInvalidException('Game movement path is invalid');
         }
+
         $path = [];
         foreach ($rawPath as $rawPoint) {
             if (
@@ -322,6 +324,7 @@ final class GameSceneMovementAction
             ) {
                 throw new GameInvalidException('Game movement path is invalid');
             }
+
             $path[] = [
                 'x' => $rawPoint['x'],
                 'y' => $rawPoint['y'],
@@ -349,6 +352,7 @@ final class GameSceneMovementAction
             if ($exit === null) {
                 throw new GameInvalidException('Game movement portal is not paired');
             }
+
             $exitX = $exit['x'];
             $exitY = $exit['y'];
         }
@@ -377,11 +381,13 @@ final class GameSceneMovementAction
             if ($during > $duringLimit) {
                 throw new GameInvalidException('Game movement free turn is too large');
             }
+
             $segmentFacing = $point['facing'];
             $cursorX = $point['x'];
             $cursorY = $point['y'];
             $cursorLevel = $point['surfaceLevel'];
         }
+
         $segments[] = [
             'fromX' => $cursorX,
             'fromY' => $cursorY,
@@ -398,10 +404,14 @@ final class GameSceneMovementAction
         if ($during + $this->angleDelta($segmentFacing, $finalFacing) > $turnBudget) {
             throw new GameInvalidException('Game movement free turn is too large');
         }
+
         $finalFacing = $this->normalizeFacing($finalFacing);
 
+        $forwardOnly = $this->allowsOnlyForward($operation->getHorizontal());
         $totalLength = 0.0;
         $firstAngle = null;
+        $previousAngle = null;
+        $bend = 0.0;
         $lastIndex = count($segments) - 1;
         foreach ($segments as $index => &$segment) {
             $dx = $segment['toX'] - $segment['fromX'];
@@ -410,18 +420,31 @@ final class GameSceneMovementAction
             if ($length < 1e-6) {
                 throw new GameInvalidException('Game movement distance is zero');
             }
+
             $angle = $this->angle($dx, $dy);
-            if (!$this->sectors->allows($angle, $segment['facing'], $operation->getHorizontal())) {
+            $referenceFacing = $forwardOnly ? (float) $piece->getFacing() : (float) $segment['facing'];
+            if (!$this->sectors->allows($angle, $referenceFacing, $operation->getHorizontal())) {
                 throw new GameInvalidException('Game movement direction is not allowed');
             }
+
+            if ($forwardOnly && $previousAngle !== null) {
+                $bend += $this->angleDelta($previousAngle, $angle);
+                if ($bend > $duringLimit + 1e-9) {
+                    throw new GameInvalidException('Game movement free turn is too large');
+                }
+            }
+
+            $previousAngle = $angle;
             if ($firstAngle === null) {
                 $firstAngle = $angle;
             }
+
             $segment['angle'] = $angle;
             $segment['length'] = $length;
             $segment['last'] = $index === $lastIndex;
             $totalLength += $length;
         }
+
         unset($segment);
 
         $effectiveEndX = $boardChanged ? $exitX : $targetX;
@@ -475,6 +498,7 @@ final class GameSceneMovementAction
                     (bool) $segment['last'],
                 );
             }
+
             $reach = $this->placement->lastReachable(
                 $scene,
                 $piece,
@@ -496,6 +520,7 @@ final class GameSceneMovementAction
                 $blocked = true;
                 break;
             }
+
             $traversedLength += $segment['length'];
             if ($isBoardChange) {
                 $curX = $targetX;
@@ -508,6 +533,7 @@ final class GameSceneMovementAction
                 $curY = $segment['toY'];
                 $curLevel = $segment['toLevel'];
             }
+
             $finalX = $curX;
             $finalY = $curY;
             $finalLevel = $curLevel;
@@ -668,8 +694,6 @@ final class GameSceneMovementAction
             'resolution' => $scene->getResolution(),
         ];
     }
-
-
 
     /**
      * Операция движения или поворота из карточки либо шага процесса.
@@ -913,6 +937,21 @@ final class GameSceneMovementAction
     }
 
     /**
+     * Движение разрешено только вперёд: других горизонтальных секторов нет.
+     *
+     * Выбираем поведение по объявленным направлениям операции, а не по коду
+     * карточки: вперёд-только срез не расширяет сектор доворотом тела.
+     *
+     * @param array<int, string> $horizontal Разрешённые сектора.
+     *
+     * @return bool true, если разрешён только передний сектор.
+     */
+    private function allowsOnlyForward(array $horizontal): bool
+    {
+        return count($horizontal) === 1 && $horizontal[0] === GameMovementSectors::FRONT;
+    }
+
+    /**
      * Абсолютное направление отрезка в градусах.
      *
      * @param int $dx Смещение.
@@ -930,12 +969,12 @@ final class GameSceneMovementAction
     /**
      * Кратчайшая разница углов.
      *
-     * @param int $from Исходный взгляд.
-     * @param int $to Новый взгляд.
+     * @param float $from Исходный угол.
+     * @param float $to Новый угол.
      *
      * @return float Разница 0..180.
      */
-    private function angleDelta(int $from, int $to): float
+    private function angleDelta(float $from, float $to): float
     {
         $delta = fmod((float) ($to - $from), 360.0);
         if ($delta > 180.0) {

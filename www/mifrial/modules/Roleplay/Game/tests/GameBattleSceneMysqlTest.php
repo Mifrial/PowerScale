@@ -1023,6 +1023,105 @@ final class GameBattleSceneMysqlTest extends TestCase
     }
 
     /**
+     * Движение только вперёд не расширяет сектор доворотом тела на изломе.
+     *
+     * Оба подотрезка лежат в переднем секторе стартового взгляда, но их
+     * суммарный изгиб 90° больше половины freeTurn: раньше такой шаг проходил
+     * за счёт смены взгляда на вершине.
+     *
+     * @return void
+     */
+    public function testAssistedMovementRejectsForwardPathSharpBend(): void
+    {
+        $setup = $this->movementSceneSetup();
+        $result = $this->dispatch('game.runAction', [
+            'gameId' => $setup['gameId'],
+            'battleId' => $setup['battleId'],
+            'idempotencyKey' => 'movement-forward-bend',
+            'expectedVersion' => $this->battle($setup['battleId'])->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'step',
+                'actor' => ['type' => 'character', 'id' => $setup['characterId']],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($setup['characterId'])->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'movement' => [
+                        'pieceId' => $setup['piece']->getId(),
+                        'expectedPieceVersion' => $setup['piece']->getVersion(),
+                        'to' => [
+                            'boardId' => $setup['boardId'],
+                            'x' => 193,
+                            'y' => 116,
+                            'surfaceLevel' => 0,
+                        ],
+                        'path' => [[
+                            'x' => 135,
+                            'y' => 135,
+                            'surfaceLevel' => 0,
+                            'facing' => 0,
+                        ]],
+                        'facingAfter' => 0,
+                    ],
+                ],
+            ],
+        ]);
+
+        self::assertFalse($result['success'], json_encode($result));
+        self::assertSame('GAME_INVALID', $result['error']['code']);
+        self::assertSame('Game movement free turn is too large', $result['error']['message']);
+    }
+
+    /**
+     * Плавный срез только вперёд в пределах половины freeTurn разрешён.
+     *
+     * @return void
+     */
+    public function testAssistedMovementAcceptsForwardPathGentleBend(): void
+    {
+        $setup = $this->movementSceneSetup();
+        $result = $this->dispatch('game.runAction', [
+            'gameId' => $setup['gameId'],
+            'battleId' => $setup['battleId'],
+            'idempotencyKey' => 'movement-forward-gentle',
+            'expectedVersion' => $this->battle($setup['battleId'])->getStateVersion(),
+            'action' => [
+                'phase' => 'declare',
+                'kind' => 'action',
+                'code' => 'step',
+                'actor' => ['type' => 'character', 'id' => $setup['characterId']],
+                'context' => [
+                    'expectedSheetVersion' => $this->characterFacade()->get($setup['characterId'])->getActualVersion(),
+                    'followUpTargetKey' => null,
+                    'movement' => [
+                        'pieceId' => $setup['piece']->getId(),
+                        'expectedPieceVersion' => $setup['piece']->getVersion(),
+                        'to' => [
+                            'boardId' => $setup['boardId'],
+                            'x' => 170,
+                            'y' => 134,
+                            'surfaceLevel' => 0,
+                        ],
+                        'path' => [[
+                            'x' => 135,
+                            'y' => 112,
+                            'surfaceLevel' => 0,
+                            'facing' => 0,
+                        ]],
+                        'facingAfter' => 0,
+                    ],
+                ],
+            ],
+        ]);
+
+        self::assertTrue($result['success'], json_encode($result));
+        self::assertSame('completed', $result['data']['movement']['status']);
+        self::assertSame(170, $result['data']['movement']['piece']['x']);
+        self::assertSame(134, $result['data']['movement']['piece']['y']);
+    }
+
+    /**
      * Мир с бойцом и соседом для шагов движения.
      *
      * @return array{gameId: int, sceneId: int, characterId: int, battleId: int, boardId: int, piece: GamePieceRecord}

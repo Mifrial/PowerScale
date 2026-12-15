@@ -993,6 +993,30 @@ describe('GameSceneMovementPlannerService', () => {
     }
   });
 
+  it('отдаёт целые координаты прибытия на дробных точках маршрута', () => {
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [64.4, 0.2],
+          [128.4, 32.4],
+        ]),
+        capabilities: [walk({ maxDistance: { base: 4, size: 0 } })],
+      }),
+    );
+
+    expect(result.reason).toBeNull();
+    for (const step of result.plan?.steps ?? []) {
+      expect(Number.isInteger(step.to.x)).toBe(true);
+      expect(Number.isInteger(step.to.y)).toBe(true);
+      for (const point of step.path ?? []) {
+        expect(Number.isInteger(point.x)).toBe(true);
+        expect(Number.isInteger(point.y)).toBe(true);
+      }
+    }
+    expect(result.plan?.steps[result.plan.steps.length - 1]?.to).toMatchObject({ x: 128, y: 32 });
+  });
+
   it('не оставляет финальный остаток короче минимума карточки', () => {
     const result = planner.plan(
       request({
@@ -1328,9 +1352,10 @@ describe('GameSceneMovementPlannerService', () => {
     expect(result.plan?.steps[0].facingAfter).toBe(90);
   });
 
-  it('поворачивает тело в движении не больше чем на половину freeTurn', () => {
-    // Маршрут сначала на восток, потом на юг; ходьба разворачивает тело
-    // по дуге, но не больше 45° в движении.
+  it('не даёт ходьбе срезать излом сильнее половины freeTurn', () => {
+    // Маршрут сначала на восток, потом на юг. Срез с изгибом 90° не влезает
+    // в половину freeTurn, поэтому ходьба делит его на два действия и
+    // доворачивает взгляд на границе, а не внутри движения.
     const result = planner.plan(
       request({
         route: route([
@@ -1343,10 +1368,57 @@ describe('GameSceneMovementPlannerService', () => {
     );
 
     expect(result.reason).toBeNull();
+    expect(result.plan?.steps).toHaveLength(2);
+    expect(result.plan?.steps.map((step) => step.ruleCode)).toEqual(['walk', 'walk']);
+    expect(
+      result.plan?.steps.every((step) => (step.path ?? []).every((point) => point.facing === 0 || point.facing === 90)),
+    ).toBe(true);
+    expect(result.plan?.steps[0].facingAfter).toBe(90);
+    expect(result.plan?.steps[1].facingAfter).toBe(90);
+  });
+
+  it('пропускает плавную дугу только вперёд в пределах 45° одним действием', () => {
+    const result = planner.plan(
+      request({
+        route: route([
+          [0, 0],
+          [60, 0],
+          [120, 20],
+        ]),
+        capabilities: [walk({ maxDistance: { base: 2, size: 0 } })],
+      }),
+    );
+
+    expect(result.reason).toBeNull();
     expect(result.plan?.steps).toHaveLength(1);
     expect(result.plan?.steps[0].ruleCode).toBe('walk');
-    expect(result.plan?.steps[0].path?.some((point) => point.facing === 45)).toBe(true);
-    expect(result.plan?.steps[0].facingAfter).toBe(90);
+    expect(result.plan?.steps[0].path?.every((point) => point.facing === 0)).toBe(true);
+    expect(result.plan?.steps[0].facingAfter).toBe(18);
+  });
+
+  it('строит длинную дугу с разными направлениями без взрыва состояний', () => {
+    const points: ScenePoint[] = [[100, 100]];
+    let x = 100;
+    let y = 100;
+    for (let index = 0; index < 85; index += 1) {
+      const angle = (index * 7 * Math.PI) / 180;
+      x += 24 * Math.cos(angle);
+      y += 24 * Math.sin(angle);
+      points.push([Math.round(x), Math.round(y)]);
+    }
+    const started = performance.now();
+    const result = planner.plan(
+      request({
+        route: route(points),
+        pose: { boardId: 1, x: points[0]![0], y: points[0]![1], surfaceLevel: 0, facing: 0 },
+        actionPoints: { current: 4, limit: 4, refill: true },
+        capabilities: [careful(), walk(), run(), turn()],
+      }),
+    );
+    const elapsed = performance.now() - started;
+
+    expect(result.reason).toBeNull();
+    expect(elapsed).toBeLessThan(1500);
   });
 
   it('сжимает дугу из многих изломов навмеша в несколько действий', () => {

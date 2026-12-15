@@ -288,6 +288,38 @@ describe('GameSceneMovementExecutor', () => {
     expect(body?.action.context.turn).toMatchObject({ facingAfter: 90 });
   });
 
+  it('отправляет координаты прибытия в пачке целыми числами', async () => {
+    const runAction = vi.fn(async (_body: Parameters<SceneMovementApi['runAction']>[0]) => ({
+      kind: 'action',
+      phase: 'declare',
+      battleId: 2,
+      version: 13,
+      sheetVersion: 23,
+      movement: movement(33),
+      movementBatch: { applied: 2, total: 2, status: 'completed', error: null, closed: true },
+    }));
+    const abortProcess = vi.fn();
+    const executor = new GameSceneMovementExecutor({
+      runAction: runAction as unknown as SceneMovementApi['runAction'],
+      abortProcess,
+    });
+    const steps = [
+      step({ index: 0, to: { boardId: 1, x: 64.4, y: 0.6, surfaceLevel: 0, facing: 0 } }),
+      step({
+        index: 1,
+        cumulativeOd: 2,
+        to: { boardId: 1, x: 128.2, y: 32.4, surfaceLevel: 0, facing: 0 },
+      }),
+    ];
+
+    await executor.execute(input({ plan: plan(steps) }));
+
+    const body = runAction.mock.calls[0]?.[0];
+    const batch = (body?.action.context.movementBatch ?? []) as Record<string, unknown>[];
+    expect((batch[0]?.movement as { to: unknown }).to).toMatchObject({ x: 64, y: 1 });
+    expect((batch[1]?.movement as { to: unknown }).to).toMatchObject({ x: 128, y: 32 });
+  });
+
   it('упаковывает поворот и смену процесса в одну пачку', async () => {
     const calls: string[] = [];
     const runAction = vi.fn(async (_body: Parameters<SceneMovementApi['runAction']>[0]) => {
