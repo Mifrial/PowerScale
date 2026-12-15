@@ -288,8 +288,10 @@
 
 | Документ | Тип | Состояние | Дата |
 |---|---|---|---|
+| [game-death-concept.md](../../game-death-concept.md) | канон | `~ПЛАН~` | 2026-12-13 |
 | [game-battleground-plan-01-freeform.md](../../game-battleground-plan-01-freeform.md) | план | `~В РАБОТЕ~` | 2026-11-30 |
 | [game-battleground-plan-03-height-and-platforms.md](../../game-battleground-plan-03-height-and-platforms.md) | план | `~В РАБОТЕ~` | 2026-12-04 |
+| [game-death-plan-01.md](../../game-death-plan-01.md) | план | `~В РАБОТЕ~` | 2026-12-13 |
 | [game-map-plan-01.md](../../game-map-plan-01.md) | план | `~В РАБОТЕ~` | 2026-12-07 |
 | [game-plan-49-mass-npc-translate.md](../../game-plan-49-mass-npc-translate.md) | план | `~В РАБОТЕ~` | 2026-11-20 |
 | [game-plan-51-battle-sheets-performance.md](../../game-plan-51-battle-sheets-performance.md) | план | `~В РАБОТЕ~` | 2026-12-01 |

@@ -2886,6 +2886,14 @@
             ],
             "plans": [
                 {
+                    "path": "docs/tr/game-death-concept.md",
+                    "title": "Смерть и смертельные увечья — концепт",
+                    "kind": "canon",
+                    "state": "ПЛАН",
+                    "date": "2026-12-13",
+                    "hasStatus": true
+                },
+                {
                     "path": "docs/tr/game-battleground-plan-01-freeform.md",
                     "title": "План: `freeform`-срез battleground",
                     "kind": "plan",
@@ -2899,6 +2907,14 @@
                     "kind": "plan",
                     "state": "В РАБОТЕ",
                     "date": "2026-12-04",
+                    "hasStatus": true
+                },
+                {
+                    "path": "docs/tr/game-death-plan-01.md",
+                    "title": "Смерть и смертельные увечья — план реализации",
+                    "kind": "plan",
+                    "state": "В РАБОТЕ",
+                    "date": "2026-12-13",
                     "hasStatus": true
                 },
                 {
