@@ -8,6 +8,7 @@ import { getCardRulesetsAdminApi } from '@/modules/Cards/Card/init';
 import { manifestTemplateService } from '@/modules/Cards/Card/Service/Instance/manifestTemplateService';
 import { manifestValidationService } from '@/modules/Cards/Card/Service/Instance/manifestValidationService';
 import ManifestEditor from '@/modules/Cards/Card/Component/ManifestEditor.vue';
+import { cloneData } from '@/modules/Core/UI/Utils/cloneData';
 
 const route = useRoute();
 const router = useRouter();
@@ -37,7 +38,7 @@ async function load(): Promise<void> {
   try {
     const loaded = await getCardRulesetsAdminApi().get(recordId.value);
     record.value = loaded;
-    draft.value = structuredClone(loaded.manifest);
+    draft.value = cloneData(loaded.manifest);
   } catch (caught) {
     error.value = caught instanceof ActionFailure ? caught.message : 'Не удалось загрузить систему правил';
   } finally {
@@ -73,7 +74,7 @@ async function save(): Promise<void> {
   try {
     const saved = await getCardRulesetsAdminApi().update(record.value.id, draft.value);
     record.value = saved;
-    draft.value = structuredClone(saved.manifest);
+    draft.value = cloneData(saved.manifest);
   } catch (caught) {
     errors.value = [descriptionFor(caught)];
   } finally {
@@ -83,7 +84,7 @@ async function save(): Promise<void> {
 
 function reset(): void {
   if (!record.value) return;
-  draft.value = structuredClone(record.value.manifest);
+  draft.value = cloneData(record.value.manifest);
   errors.value = [];
 }
 

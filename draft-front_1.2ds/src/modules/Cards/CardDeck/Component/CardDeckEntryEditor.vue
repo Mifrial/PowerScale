@@ -12,6 +12,7 @@ import { CardPreview } from '@/modules/Cards/CardSet/init';
 import { cardDeckCompositionService } from '@/modules/Cards/CardDeck/Service/Instance/cardDeckCompositionService';
 import CardDeckCardPicker from '@/modules/Cards/CardDeck/Component/CardDeckCardPicker.vue';
 import CardDeckEntryPreviewDialog from '@/modules/Cards/CardDeck/Component/CardDeckEntryPreviewDialog.vue';
+import { cloneData } from '@/modules/Core/UI/Utils/cloneData';
 
 const props = defineProps<{
   deck: CardDeck;
@@ -62,7 +63,7 @@ const rows = computed(() =>
         definitionId: entry.definitionId,
         count: entry.count,
         definition: added.definition,
-        previewDefinition: structuredClone(added.definition),
+        previewDefinition: cloneData(added.definition),
         setName: added.setName,
         setActive: true,
         stale: false,

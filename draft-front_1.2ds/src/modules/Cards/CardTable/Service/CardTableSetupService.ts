@@ -6,6 +6,7 @@ import type { CardTableSeat } from '@/modules/Cards/CardTable/Dto/CardTableSeat'
 import type { TableSetupZoneChoice } from '@/modules/Cards/CardTable/Dto/TableSetupZoneChoice';
 import type { CardTableSeatCreate } from '@/modules/Cards/CardTable/Dto/CardTableSeatCreate';
 import type { CardDefinition } from '@/modules/Cards/CardSet/Dto/CardDefinition';
+import { cloneData } from '@/modules/Core/UI/Utils/cloneData';
 
 interface SetupReadiness {
   ready: boolean;
@@ -109,11 +110,11 @@ export class CardTableSetupService {
   buildSeatChoices(detail: CardTableDetail, seatId: number): TableSetupZoneChoice[] {
     const seat = detail.setup?.seats.find((entry) => entry.seatId === seatId);
 
-    return seat ? structuredClone(seat.zones) : [];
+    return seat ? cloneData(seat.zones) : [];
   }
 
   buildTableChoices(detail: CardTableDetail): TableSetupZoneChoice[] {
-    return detail.setup ? structuredClone(detail.setup.tableZones) : [];
+    return detail.setup ? cloneData(detail.setup.tableZones) : [];
   }
 
   needsDeck(manifest: RuleSetManifest, modeCode: string): boolean {

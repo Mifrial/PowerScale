@@ -15,6 +15,7 @@ import { cardDefinitionFormService } from '@/modules/Cards/CardSet/Service/Insta
 import CardFieldEditor from '@/modules/Cards/CardSet/Component/CardFieldEditor.vue';
 import CardImageUploadField from '@/modules/Cards/CardSet/Component/CardImageUploadField.vue';
 import CardPreview from '@/modules/Cards/CardSet/Component/CardPreview.vue';
+import { cloneData } from '@/modules/Core/UI/Utils/cloneData';
 
 const props = defineProps<{
   setId: number;
@@ -127,7 +128,7 @@ function resetFromProps(): void {
     name.value = definition.name;
     form.value = definition.form;
     types.value = [...definition.types];
-    fields.value = structuredClone(definition.fields);
+    fields.value = cloneData(definition.fields);
     coverImage.value = { imageId: definition.imageId, summary: definition.image ?? null };
     const images: Record<string, CardImageValue> = {};
     for (const [code, summary] of Object.entries(definition.files ?? {})) {

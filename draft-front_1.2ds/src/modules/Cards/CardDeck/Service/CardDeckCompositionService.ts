@@ -2,6 +2,7 @@ import type { CardDefinition } from '@/modules/Cards/CardSet/Dto/CardDefinition'
 import type { CardDeckEntryInput } from '@/modules/Cards/CardDeck/Dto/CardDeckEntryInput';
 import type { CardDeckEntryView } from '@/modules/Cards/CardDeck/Dto/CardDeckEntryView';
 import type { CardDeckEntriesUpdateRequest } from '@/modules/Cards/CardDeck/Dto/CardDeckEntriesUpdateRequest';
+import { cloneData } from '@/modules/Core/UI/Utils/cloneData';
 
 const COUNT_MAX = 2147483647;
 
@@ -137,7 +138,7 @@ export class CardDeckCompositionService {
    * @param entry Запись состава.
    */
   getPreviewDefinition(entry: CardDeckEntryView): CardDefinition {
-    const view = structuredClone(entry.definition);
+    const view = cloneData(entry.definition);
     if (!this.isStale(entry)) return view;
     delete view.image;
     delete view.files;

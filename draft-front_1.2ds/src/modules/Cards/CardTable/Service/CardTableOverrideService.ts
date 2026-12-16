@@ -12,6 +12,7 @@ import type { Override } from '@/modules/Cards/CardTable/Dto/Override';
 import { CARD_TABLE_LIMITS } from '@/modules/Cards/CardTable/Constant/CardTableLimits';
 import { CardDefinitionLimits } from '@/modules/Cards/CardSet/Constant/CardDefinitionLimits';
 import { getTypeSchemaService } from '@/modules/Cards/Card/init';
+import { cloneData } from '@/modules/Core/UI/Utils/cloneData';
 
 /**
  * Эффективное определение карты с оверрайдами и проверкой типов полей.
@@ -30,7 +31,7 @@ export class CardTableOverrideService {
     manifest?: RuleSetManifest,
   ): CardDefinition | null {
     if (definition === null) return null;
-    const clone = structuredClone(definition);
+    const clone = cloneData(definition);
     if (clone.form !== 'typed') return clone;
     const fields = this.getSchemaFields(clone, manifest);
     overrides.forEach((override) => {
@@ -336,9 +337,9 @@ export class CardTableOverrideService {
 
     if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return value;
     if (field === CARD_TABLE_LIMITS.destroyMarkerField) return null;
-    if (Array.isArray(value)) return structuredClone(value);
+    if (Array.isArray(value)) return cloneData(value);
     if (typeof value === 'object' && value !== null) {
-      return structuredClone(value) as JsonValue;
+      return cloneData(value) as JsonValue;
     }
 
     void definition;

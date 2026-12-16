@@ -7,6 +7,7 @@ import type { ManifestTokenType } from '@/modules/Cards/Card/Dto/ManifestTokenTy
 import type { ManifestType } from '@/modules/Cards/Card/Dto/ManifestType';
 import type { ManifestZone } from '@/modules/Cards/Card/Dto/ManifestZone';
 import type { RuleSetManifest } from '@/modules/Cards/Card/Dto/RuleSetManifest';
+import { cloneData } from '@/modules/Core/UI/Utils/cloneData';
 
 /**
  * Чистые апдейтеры черновика манифеста без inline-мутаций в компонентах.
@@ -19,7 +20,7 @@ export class ManifestMutationService {
    * @param title Новое название.
    */
   updateTitle(manifest: RuleSetManifest, title: string): RuleSetManifest {
-    const draft = structuredClone(manifest);
+    const draft = cloneData(manifest);
     draft.title = title;
 
     return draft;
@@ -32,7 +33,7 @@ export class ManifestMutationService {
    * @param mode Новый режим.
    */
   addMode(manifest: RuleSetManifest, mode: ManifestMode): RuleSetManifest {
-    const draft = structuredClone(manifest);
+    const draft = cloneData(manifest);
     draft.modes.push(mode);
 
     return draft;
@@ -75,7 +76,7 @@ export class ManifestMutationService {
    */
   removeMode(manifest: RuleSetManifest, modeCode: string, savedCodes: string[]): RuleSetManifest {
     if (savedCodes.includes(modeCode)) throw new Error('Сохранённый режим нельзя удалить, только выключить');
-    const draft = structuredClone(manifest);
+    const draft = cloneData(manifest);
     draft.modes = draft.modes.filter((mode) => mode.code !== modeCode);
 
     return draft;
@@ -166,7 +167,7 @@ export class ManifestMutationService {
    * @param type Новый тип.
    */
   addType(manifest: RuleSetManifest, type: ManifestType): RuleSetManifest {
-    const draft = structuredClone(manifest);
+    const draft = cloneData(manifest);
     draft.types.push(type);
 
     return draft;
@@ -209,7 +210,7 @@ export class ManifestMutationService {
    */
   removeType(manifest: RuleSetManifest, typeCode: string, savedCodes: string[]): RuleSetManifest {
     if (savedCodes.includes(typeCode)) throw new Error('Сохранённый тип нельзя удалить, только выключить');
-    const draft = structuredClone(manifest);
+    const draft = cloneData(manifest);
     draft.types = draft.types.filter((type) => type.code !== typeCode);
 
     return draft;
@@ -341,7 +342,7 @@ export class ManifestMutationService {
    * @param tokenType Тип жетона.
    */
   addTokenType(manifest: RuleSetManifest, tokenType: ManifestTokenType): RuleSetManifest {
-    const draft = structuredClone(manifest);
+    const draft = cloneData(manifest);
     draft.tokenTypes.push(tokenType);
 
     return draft;
@@ -355,7 +356,7 @@ export class ManifestMutationService {
    * @param tokenType Новые поля.
    */
   updateTokenType(manifest: RuleSetManifest, code: string, tokenType: ManifestTokenType): RuleSetManifest {
-    const draft = structuredClone(manifest);
+    const draft = cloneData(manifest);
     const target = draft.tokenTypes.find((entry) => entry.code === code);
     if (target) Object.assign(target, tokenType);
 
@@ -370,7 +371,7 @@ export class ManifestMutationService {
    * @param active Флаг.
    */
   setTokenTypeActive(manifest: RuleSetManifest, code: string, active: boolean): RuleSetManifest {
-    const draft = structuredClone(manifest);
+    const draft = cloneData(manifest);
     const target = draft.tokenTypes.find((entry) => entry.code === code);
     if (target) target.active = active;
 
@@ -386,7 +387,7 @@ export class ManifestMutationService {
    */
   removeTokenType(manifest: RuleSetManifest, code: string, savedCodes: string[]): RuleSetManifest {
     if (savedCodes.includes(code)) throw new Error('Сохранённый жетон нельзя удалить, только выключить');
-    const draft = structuredClone(manifest);
+    const draft = cloneData(manifest);
     draft.tokenTypes = draft.tokenTypes.filter((entry) => entry.code !== code);
 
     return draft;
@@ -449,7 +450,7 @@ export class ManifestMutationService {
     modeCode: string,
     updater: (mode: ManifestMode) => void,
   ): RuleSetManifest {
-    const draft = structuredClone(manifest);
+    const draft = cloneData(manifest);
     const mode = draft.modes.find((entry) => entry.code === modeCode);
     if (mode) updater(mode);
 
@@ -473,7 +474,7 @@ export class ManifestMutationService {
     typeCode: string,
     updater: (type: ManifestType) => void,
   ): RuleSetManifest {
-    const draft = structuredClone(manifest);
+    const draft = cloneData(manifest);
     const type = draft.types.find((entry) => entry.code === typeCode);
     if (type) updater(type);
 
