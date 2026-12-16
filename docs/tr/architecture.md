@@ -155,6 +155,12 @@ Roleplay
 ├── Character
 ├── Bestiary
 └── Game
+Cards
+├── Card
+├── CardSet
+├── CardDeck
+├── CardTable
+└── CardRules
 ```
 
 PHP (не фронтовое дерево), лениво: **`Library/Asset`** — библиотека ассетов редакторов, отдельная группа `Library`, не Core. Владеет коллекциями и общей/личной частью поверх `Core/File`; превью строит через `Core/Image` при создании и data-шаге. Назначения объявляют потребители (`Roleplay/Scene` — `decor` и `terrain`). Vue-папка — `Library/Asset` (диалог, поле выбора, API). Планы — [`asset-library-plan-01.md`](asset-library-plan-01.md), [`asset-library-plan-02-previews.md`](asset-library-plan-02-previews.md). **`Roleplay/Bestiary`** — хранилище существ (шаблонов бойцов) с личной, общей и игровой частями; строит лист через Character, Game читает существо через публичный порт ([`bestiary-concept.md`](bestiary-concept.md)). Паки существ группируют шаблоны по разделам и имеют вариации под пространство/ревизию ([`bestiary-plan-06.md`](bestiary-plan-06.md)); игра подключает вариации ([`bestiary-plan-07.md`](bestiary-plan-07.md)). **`Versioning/Space`** — репозиторий одной сущности с пространствами и ревизиями. Нарезка — [`versioning-roadmap.md`](versioning-roadmap.md). Vue-модуля Versioning нет, пока нет второго UI-потребителя. **`Roleplay/Keyword`**, **`Roleplay/Mechanic`**, **`Roleplay/Rule`**, **`Roleplay/RuleSpace`**, **`Roleplay/Lore`** — отдельные lazy-слоты; нарезка — [`rule-roadmap.md`](rule-roadmap.md). PHP RuleSpace → `IRules` + sidecar ST, не SQL кластера и не `openCluster`. Продуктовый UI — `Roleplay/RuleSpace`. Vue Keyword — папка `Roleplay/Keyword` ([`keyword-plan-03.md`](keyword-plan-03.md)). Vue Mechanic — папка `Roleplay/Mechanic` ([`mechanic-plan-03.md`](mechanic-plan-03.md)).
@@ -201,6 +207,12 @@ Auth зависит от User: после входа и выхода Auth выз
 - Library/Asset → Engine, UI, User, Core/File (публично). PHP: SmartTable, User, File, Kernel. Не Roleplay: коллекции объявляют потребители. Vue: диалог, поле выбора и HTTP-транспорт ([`asset-library-plan-01.md`](asset-library-plan-01.md))
 - Roleplay/Scene → Library/Asset (публично, порт коллекций `IAssetCollections`; поле ассета — динамический `Component/*.vue`). Каталог моделек сцена не импортирует: только порт `ISceneStandeeCatalog`, адаптер регистрирует `main.ts`
 - Standee → Engine, Scene (публично: `Dto`/`Enum`/`Interface`). PHP-модуль — `Roleplay/Standee` ([`character-plan-15-modelki-baza-standee.md`](character-plan-15-modelki-baza-standee.md)). Vue-модуль отдаёт каталог через `init.ts`: `Character` видит только фасад, `Scene` — только порт
+- Card → Engine, UI, User (публично), Core/File (публичные порты), Messages/Inline (публичный `init`). Владелец `CARDS_MENU_SECTION_ID`, секции `cards`, админ-вкладки `cardRulesets` и публичного порта `ICardHtmlSanitizer` (через `ICardContainer`); других модулей Cards не импортирует
+- CardSet → Card (публично: Dto/Enum/Constant/Interface/init, в т.ч. `ICardHtmlSanitizer`), Engine, UI, User (публично), Core/File (публичные порты), Messages/Inline (публичный `init`)
+- CardDeck → Card, CardSet, Engine, UI, User
+- CardTable → Card, CardSet, CardDeck, Engine, UI, User, Core/File, Messages/Chat (плагин: `init`/`registerChatType`/`registerAttachmentProcessor`/`ChatThread`)
+- CardRules → Card (публично: `IRuleSetManifests`, `ICardHtmlSanitizer`), Engine, UI, User, Messages/Inline; публичный пункт `cardRules` в `cards`, админ-вклад `cardRulesAdmin`/маршрут `/admin/card-guide` (право `cardRules.manage`), страница `/cards/rules` (гость)
+- Карточные модули импортируют id секции `cards` только из `Cards/Card/Constant/Navigation/CARDS_MENU_SECTION_ID` (секцию создаёт `Cards/Card`); импорт внутренностей `Roleplay/*` запрещён; `CardSet`/`CardRules` не импортируют `Card/Service/*` — только публичные порты из `Card/Interface/Service` через `ICardContainer`
 
 ### Долг кода (CODE_GAP, не реализация)
 
@@ -283,6 +295,28 @@ Versioning + Keyword + Mechanic; RuleSpace → SmartTable + Rule + User. Kernel
 [`versioning-roadmap.md`](versioning-roadmap.md). План кэша —
 [`cache-plan-01.md`](cache-plan-01.md). План сброса через очередь —
 [`auth-plan-03-mail-reset.md`](auth-plan-03-mail-reset.md).
+
+**`Cards/Card`**, **`Cards/CardSet`**, **`Cards/CardDeck`**,
+**`Cards/CardTable`**, **`Cards/CardRules`** (ленивые, `Mifrial\Cards\*`) —
+карточные столы и правила игр. Владение таблицами: `Card` — `card_ruleset`;
+`CardSet` — `card_set`, `card_definition`; `CardDeck` — `card_deck`,
+`card_deck_entry`; `CardTable` — `card_table`, `card_table_seat`,
+`card_table_setup`, `card_zone`, `card_instance`, `card_counter`,
+`card_override`, `card_link`, `card_table_delivery`; `CardRules` —
+`card_guide_section`. PHP-зависимости: `Card` → SmartTable, Kernel (плюс User
+при появлении админ-экрана); `CardSet` → Card, SmartTable, Kernel, User, File;
+`CardDeck` → Card, CardSet, SmartTable, Kernel, User; `CardTable` → Card,
+CardSet, CardDeck, SmartTable, Kernel, User, File, Chat (шаг 7); `CardRules` →
+Card, SmartTable, Kernel, User. `Cards/CardRules` отдаёт публичные порты
+`ICardGuides`/`ICardGuideAdmin` и HTTP-действия `cardGuide.*` (публичный
+`cardGuide.list` без актора; админские `cardGuide.adminList/get/create/update/setActive/reorder`
+через `IUserAccess::requireKey('cardRules.manage')`, без hard-delete); HTML
+полей карт и правил санитизируется общим `ICardHtmlSanitizer` при записи и
+очищается при чтении старых строк. Кросс-модульные и self-FK в Cards объявляются
+через `ReferenceField::forTable(...)` по физическому имени таблицы (прецедент
+Game), чтобы не импортировать `Table/` соседа; внутри Cards логические рёбра
+идут только вверх по этой цепочке. Импорт `Roleplay/*` запрещён. Нарезка —
+[`cards-roadmap.md`](cards-roadmap.md). Публичные порты `Core/File` для карточек: `IFileAttachments` (привязка активного файла актора) и `IFilePublicBytes` (байты по id без актора); существующий `IFiles` не расширяется. Карточный публичный entrypoint — `API/cards-image.php` (rewrite `/api/cards/image/{fileId}`, гость получает только файлы активных публичных карт); маршруты наборов/карт — `Cards/CardSet`, правила манифеста — `Cards/Card`. `Cards/CardSet` отдаёт `Cards/CardDeck` узкий батчевый публичный порт `ICardDefinitionViews` (проекции определений с картинками, включая выключенные); новых рёбер зависимостей нет.
 
 Battleground живёт в `Roleplay/Game` (библиотека шаблонов — UI того же модуля). Новых DAG-рёбер в Chat нет. SSE сцены — отдельный entrypoint, не кадры `/api/chat/sync`. Нарезка чата — [`chat-roadmap.md`](chat-roadmap.md).
 

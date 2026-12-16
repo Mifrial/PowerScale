@@ -7,6 +7,7 @@ import { inlineTokenSourceRegistry } from '@/modules/Messages/Inline/Service/Ins
 export { INLINE_CONTENT_TOKEN_RE } from '@/modules/Messages/Inline/Constant/INLINE_CONTENT_TOKEN_RE';
 export { inlineContentService } from '@/modules/Messages/Inline/Service/Instance/inlineContentService';
 export { inlineHtmlContentService } from '@/modules/Messages/Inline/Service/Instance/inlineHtmlContentService';
+export { richTextCompatibilityService } from '@/modules/Messages/Inline/Service/Instance/richTextCompatibilityService';
 
 export const InlineTokenPicker = defineAsyncComponent(
   () => import('@/modules/Messages/Inline/Component/InlineTokenPicker.vue'),

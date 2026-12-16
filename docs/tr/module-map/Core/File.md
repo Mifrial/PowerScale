@@ -17,6 +17,8 @@
 
 - `Mifrial\Core\File\Interface\Service\IFiles`
 - `Mifrial\Core\File\Interface\Service\IFileDerivedStore`
+- `Mifrial\Core\File\Interface\Service\IFileAttachments`
+- `Mifrial\Core\File\Interface\Service\IFilePublicBytes`
 - `Mifrial\Core\File\Service\FileHttpService`
 - `Mifrial\Core\File\Action\FindFilePageAction`
 - `Mifrial\Core\File\Action\FindOwnImagesAction`
@@ -33,14 +35,16 @@
 ## Контракты `Interface/`
 
 - `Interface/Container/IFileContainer.php` — Публичный контейнер модуля File.
+- `Interface/Service/IFileAttachments.php` — Узкий порт привязки активного файла актора к сущности.
 - `Interface/Service/IFileDerivedStore.php` — Привилегированный вход File для setup/data-шагов: без текущего актора.
+- `Interface/Service/IFilePublicBytes.php` — Узкий порт байтов файла по внутреннему id без актора.
 - `Interface/Service/IFileStorage.php` — Хранение байтов: диск за интерфейсом, чтобы сервисы тестировались без ФС.
 - `Interface/Service/IFiles.php` — Публичный порт метаданных файла для соседей.
 
 ## Зависимости
 
 - **Зависит от:** [Core/Image](Image.md), [Core/Kernel](Kernel.md), [Core/SmartTable](SmartTable.md), [Core/User](User.md)
-- **От него зависят:** [Core/User](User.md), [Library/Asset](../Library/Asset.md), [Roleplay/Game](../Roleplay/Game.md), [Roleplay/Map](../Roleplay/Map.md), [Roleplay/Scene](../Roleplay/Scene.md), [Roleplay/Standee](../Roleplay/Standee.md)
+- **От него зависят:** [Cards/CardSet](../Cards/CardSet.md), [Cards/CardTable](../Cards/CardTable.md), [Core/User](User.md), [Library/Asset](../Library/Asset.md), [Roleplay/Game](../Roleplay/Game.md), [Roleplay/Map](../Roleplay/Map.md), [Roleplay/Scene](../Roleplay/Scene.md), [Roleplay/Standee](../Roleplay/Standee.md)
 
 ## События
 

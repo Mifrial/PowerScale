@@ -17,7 +17,12 @@ final class HttpRequestFilesTest extends TestCase
     private mixed $previousContentLength = null;
 
     /**
-     * Запоминает $_FILES и CONTENT_LENGTH.
+     * @var array<string, mixed>
+     */
+    private array $previousQuery = [];
+
+    /**
+     * Запоминает $_FILES, $_GET и CONTENT_LENGTH.
      *
      * @return void
      */
@@ -25,6 +30,7 @@ final class HttpRequestFilesTest extends TestCase
     {
         $this->previousFiles = $_FILES;
         $this->previousContentLength = $_SERVER['CONTENT_LENGTH'] ?? null;
+        $this->previousQuery = $_GET;
     }
 
     /**
@@ -35,6 +41,7 @@ final class HttpRequestFilesTest extends TestCase
     protected function tearDown(): void
     {
         $_FILES = $this->previousFiles;
+        $_GET = $this->previousQuery;
         if ($this->previousContentLength === null) {
             unset($_SERVER['CONTENT_LENGTH']);
 
@@ -79,5 +86,19 @@ final class HttpRequestFilesTest extends TestCase
         $_FILES = [];
 
         self::assertSame([], HttpRequest::fromGlobals()->getFileMap());
+    }
+
+    /**
+     * Карта query доступна для строгой проверки ключей.
+     *
+     * @return void
+     */
+    public function testExposesQueryMap(): void
+    {
+        $_GET = ['tableId' => '5', 'lastCursor' => '0'];
+
+        $httpRequest = HttpRequest::fromGlobals();
+        self::assertSame($_GET, $httpRequest->getQueryMap());
+        self::assertSame('5', $httpRequest->getQueryValue('tableId'));
     }
 }

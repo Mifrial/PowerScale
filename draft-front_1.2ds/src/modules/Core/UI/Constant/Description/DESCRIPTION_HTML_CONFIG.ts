@@ -1,4 +1,6 @@
 import type { Config } from 'dompurify';
+import { DESCRIPTION_NON_URI_ATTRIBUTES } from '@/modules/Core/UI/Constant/Description/DESCRIPTION_NON_URI_ATTRIBUTES';
+import { DESCRIPTION_SAFE_HREF_REGEXP } from '@/modules/Core/UI/Constant/Description/DESCRIPTION_SAFE_HREF_REGEXP';
 
 export const DESCRIPTION_HTML_CONFIG: Config = {
   ALLOWED_TAGS: [
@@ -34,15 +36,7 @@ export const DESCRIPTION_HTML_CONFIG: Config = {
     'tr',
     'ul',
   ],
-  ALLOWED_ATTR: [
-    'class',
-    'colspan',
-    'data-inline-label',
-    'data-inline-type',
-    'data-inline-value',
-    'data-lore-code',
-    'data-rule-code',
-    'rowspan',
-  ],
+  ALLOWED_ATTR: [...DESCRIPTION_NON_URI_ATTRIBUTES, 'href'],
+  ALLOWED_URI_REGEXP: new RegExp(DESCRIPTION_SAFE_HREF_REGEXP, 'i'),
   ALLOW_DATA_ATTR: false,
 };

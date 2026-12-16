@@ -86,6 +86,9 @@
         <testsuite name="standee">
             <directory>modules/Roleplay/Standee/tests</directory>
         </testsuite>
+        <testsuite name="cards">
+            <directory>modules/Cards</directory>
+        </testsuite>
     </testsuites>
     <php>
         <env name="MIFRIAL_CONFIG" value="test" force="true"/>

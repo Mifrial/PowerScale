@@ -67,4 +67,50 @@ describe('DescriptionHtmlSanitizerService', () => {
     expect(clean).toContain('data-inline-type="character"');
     expect(clean).not.toContain('data-evil');
   });
+
+  it('сохраняет безопасные href только на теге a', () => {
+    const clean = sanitizer.sanitize(
+      '<p><a href="/cards/rules?ruleset=dki#section-5">1</a> <a href="#section-5">2</a> ' +
+        '<a href="https://example.test">3</a> <a href="mailto:a@example.test">4</a> ' +
+        '<a href="tel:+100">5</a> <span href="https://example.test">6</span></p>',
+    );
+
+    expect(clean).toContain('href="/cards/rules?ruleset=dki#section-5"');
+    expect(clean).toContain('href="#section-5"');
+    expect(clean).toContain('href="https://example.test"');
+    expect(clean).toContain('href="mailto:a@example.test"');
+    expect(clean).toContain('href="tel:+100"');
+    expect(clean).toContain('>6</span>');
+    expect(clean).not.toContain('<span href');
+  });
+
+  it('режет javascript:data:vbscript:, обфускации и //evil, снимает target/rel/style/id/name, on* и iframe', () => {
+    const clean = sanitizer.sanitize(
+      '<a href="javascript:alert(1)">1</a><a href="JaVaScRiPt:alert(1)">2</a>' +
+        '<a href="java&#x09;script:alert(1)">3</a><a href="&#106;avascript:alert(1)">4</a>' +
+        '<a href="data:text/html,<script>alert(1)</script>">5</a><a href="vbscript:msgbox(1)">6</a>' +
+        '<a href="//evil.test">7</a><a href="file:///etc/passwd">8</a>' +
+        '<a href="https://ok.test" target="_blank" rel="noopener" style="color:red" id="x" name="y">9</a>' +
+        '<p onclick="evil()" onerror="evil()">Текст</p><iframe src="https://evil.test">Кадр</iframe>' +
+        '<span href="javascript:alert(1)">10</span>',
+    );
+
+    expect(clean).not.toContain('javascript');
+    expect(clean).not.toContain('vbscript');
+    expect(clean).not.toContain('data:text');
+    expect(clean).not.toContain('evil.test');
+    expect(clean).not.toContain('file:');
+    expect(clean).not.toContain('<iframe');
+    expect(clean).not.toContain('Кадр');
+    expect(clean).not.toContain('onclick');
+    expect(clean).not.toContain('onerror');
+    expect(clean).not.toContain('target=');
+    expect(clean).not.toContain('rel=');
+    expect(clean).not.toContain('style=');
+    expect(clean).not.toContain('id="x"');
+    expect(clean).not.toContain('name="y"');
+    expect(clean).toContain('href="https://ok.test"');
+    expect(clean).toContain('Текст');
+    expect(clean).toContain('>10</span>');
+  });
 });

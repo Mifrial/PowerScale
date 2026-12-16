@@ -48,7 +48,7 @@
 ## Зависимости
 
 - **Зависит от:** [Core/Kernel](../Core/Kernel.md), [Core/SmartTable](../Core/SmartTable.md), [Core/User](../Core/User.md)
-- **От него зависят:** [Roleplay/Game](../Roleplay/Game.md)
+- **От него зависят:** [Cards/CardTable](../Cards/CardTable.md), [Roleplay/Game](../Roleplay/Game.md)
 
 ## События
 

@@ -10,11 +10,16 @@
 
 | Группа | Модуль | Локатор | Портов | Маршрутов | Зависит от | Документов |
 |---|---|---|---|---|---|---|
+| Cards | [Card](Cards/Card.md) | `ICardContainer` | 12 | 7 | Core/Kernel, Core/SmartTable, Core/User | 0 |
+| Cards | [CardDeck](Cards/CardDeck.md) | `ICardDeckContainer` | 8 | 6 | Cards/Card, Cards/CardSet, Core/Kernel, Core/SmartTable, Core/User | 0 |
+| Cards | [CardRules](Cards/CardRules.md) | `ICardRulesContainer` | 11 | 7 | Cards/Card, Core/Kernel, Core/SmartTable, Core/User | 0 |
+| Cards | [CardSet](Cards/CardSet.md) | `ICardSetContainer` | 16 | 10 | Cards/Card, Core/File, Core/Image, Core/Kernel, Core/SmartTable, Core/User | 0 |
+| Cards | [CardTable](Cards/CardTable.md) | `ICardTableContainer` | 54 | 40 | Cards/Card, Cards/CardDeck, Cards/CardSet, Core/File, Core/Kernel, Core/SmartTable, Core/User, Messages/Chat | 0 |
 | Core | [Agent](Core/Agent.md) | `IAgentContainer` | 1 | 0 | Core/Kernel, Core/SmartTable | 1 |
 | Core | [Auth](Core/Auth.md) | `IAuthContainer` | 15 | 10 | Core/Kernel, Core/Mail, Core/SmartTable, Core/User | 5 |
 | Core | [Cache](Core/Cache.md) | `ICacheContainer` | 1 | 0 | Core/Kernel | 0 |
 | Core | [Event](Core/Event.md) | `IEventContainer` | 1 | 0 | Core/Kernel | 0 |
-| Core | [File](Core/File.md) | `IFileContainer` | 6 | 3 | Core/Image, Core/Kernel, Core/SmartTable, Core/User | 1 |
+| Core | [File](Core/File.md) | `IFileContainer` | 8 | 3 | Core/Image, Core/Kernel, Core/SmartTable, Core/User | 1 |
 | Core | [Image](Core/Image.md) | `IImageContainer` | 2 | 0 | Core/Kernel | 0 |
 | Core | [Kernel](Core/Kernel.md) | `IKernelContainer` | 1 | 1 | Core/SmartTable | 2 |
 | Core | [Logger](Core/Logger.md) | `ILoggerContainer` | 4 | 2 | Core/Kernel, Core/SmartTable, Core/User | 5 |

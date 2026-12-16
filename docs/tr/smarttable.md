@@ -49,6 +49,8 @@ SmartTable — единственная точка доступа модулей
 
 **Datetime:** в БД int unix **UTC**, наружу DateTime. Hydrate из БД всегда в объект. `default` на datetime: нет ключа / объект ядра / sentinel «сейчас» (на add без ключа → `DateTime::now()`). Не SQL `DEFAULT`. Явный `null` при required — ошибка, не «сейчас». Update без ключа дату не ставит. Подробно — [`smarttable-plan-13-datetime-now.md`](smarttable-plan-13-datetime-now.md).
 
+**Bool default:** PHP-слой `default` по-прежнему подставляет значение при `add()` без ключа. Дополнительно для `BoolField` с `required` и явным bool `default` `ColumnSchema` переносит его в SQL `DEFAULT 1` / `DEFAULT 0` (createTable и updateTable): существующие строки при добавлении колонки получают это значение, а raw-вставки без колонки — SQL-дефолт. Для остальных типов и полей без явного bool-default SQL `DEFAULT` не задаётся.
+
 ## Обязательность
 
 `required` в настройках поля ⇒ проверка на add/update. Для обычной колонки ещё `NOT NULL` в SQL. У `multiple` колонки на основной таблице нет: пустой list (`[]`) при `required` — `FIELD_REQUIRED`, без SQL NOT NULL.

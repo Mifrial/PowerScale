@@ -3,6 +3,743 @@
     "plansSource": "docs/tr/doc-index.json",
     "modules": [
         {
+            "key": "Cards/Card",
+            "group": "Cards",
+            "name": "Card",
+            "path": "modules/Cards/Card",
+            "namespace": "Mifrial\\Cards\\Card",
+            "container": "Mifrial\\Cards\\Card\\Container\\CardContainer",
+            "locator": "Mifrial\\Cards\\Card\\Interface\\Container\\ICardContainer",
+            "setup": "Closure(IServiceLocator)",
+            "requestBind": null,
+            "ports": [
+                "Mifrial\\Cards\\Card\\Interface\\Service\\IRuleSetManifests",
+                "Mifrial\\Cards\\Card\\Interface\\Service\\ICardRulesetAdmin",
+                "Mifrial\\Cards\\Card\\Interface\\Service\\ICardHtmlSanitizer",
+                "Mifrial\\Cards\\Card\\Service\\CardHttpService",
+                "Mifrial\\Cards\\Card\\Service\\CardRulesetAdminHttpService",
+                "Mifrial\\Cards\\Card\\Action\\GetRulesetsAction",
+                "Mifrial\\Cards\\Card\\Action\\GetRulesetByCodeAction",
+                "Mifrial\\Cards\\Card\\Action\\GetCardRulesetListAction",
+                "Mifrial\\Cards\\Card\\Action\\GetCardRulesetAction",
+                "Mifrial\\Cards\\Card\\Action\\CreateCardRulesetAction",
+                "Mifrial\\Cards\\Card\\Action\\UpdateCardRulesetAction",
+                "Mifrial\\Cards\\Card\\Action\\SetCardRulesetActiveAction"
+            ],
+            "routes": [
+                {
+                    "action": "card.getRulesets",
+                    "handler": "Mifrial\\Cards\\Card\\Action\\GetRulesetsAction",
+                    "csrf": true
+                },
+                {
+                    "action": "card.getRulesetByCode",
+                    "handler": "Mifrial\\Cards\\Card\\Action\\GetRulesetByCodeAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardRuleset.getList",
+                    "handler": "Mifrial\\Cards\\Card\\Action\\GetCardRulesetListAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardRuleset.get",
+                    "handler": "Mifrial\\Cards\\Card\\Action\\GetCardRulesetAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardRuleset.create",
+                    "handler": "Mifrial\\Cards\\Card\\Action\\CreateCardRulesetAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardRuleset.update",
+                    "handler": "Mifrial\\Cards\\Card\\Action\\UpdateCardRulesetAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardRuleset.setActive",
+                    "handler": "Mifrial\\Cards\\Card\\Action\\SetCardRulesetActiveAction",
+                    "csrf": true
+                }
+            ],
+            "events": [],
+            "contracts": [
+                {
+                    "name": "ICardContainer",
+                    "path": "Interface/Container/ICardContainer.php",
+                    "summary": "Публичный контейнер модуля Cards/Card."
+                },
+                {
+                    "name": "ICardHtmlSanitizer",
+                    "path": "Interface/Service/ICardHtmlSanitizer.php",
+                    "summary": "Публичный порт безопасной очистки HTML карточек и правил."
+                },
+                {
+                    "name": "ICardRulesetAdmin",
+                    "path": "Interface/Service/ICardRulesetAdmin.php",
+                    "summary": "Админский порт записи систем правил."
+                },
+                {
+                    "name": "IRuleSetManifests",
+                    "path": "Interface/Service/IRuleSetManifests.php",
+                    "summary": "Публичный порт систем правил и их манифестов."
+                }
+            ],
+            "readme": false,
+            "dependsOn": [
+                "Core/Kernel",
+                "Core/SmartTable",
+                "Core/User"
+            ],
+            "dependedOnBy": [
+                "Cards/CardDeck",
+                "Cards/CardRules",
+                "Cards/CardSet",
+                "Cards/CardTable"
+            ],
+            "plans": []
+        },
+        {
+            "key": "Cards/CardDeck",
+            "group": "Cards",
+            "name": "CardDeck",
+            "path": "modules/Cards/CardDeck",
+            "namespace": "Mifrial\\Cards\\CardDeck",
+            "container": "Mifrial\\Cards\\CardDeck\\Container\\CardDeckContainer",
+            "locator": "Mifrial\\Cards\\CardDeck\\Interface\\Container\\ICardDeckContainer",
+            "setup": "Mifrial\\Cards\\CardDeck\\Setup\\CardDeckModuleSetup",
+            "requestBind": null,
+            "ports": [
+                "Mifrial\\Cards\\CardDeck\\Interface\\Service\\ICardDecks",
+                "Mifrial\\Cards\\CardDeck\\Service\\CardDeckHttpService",
+                "Mifrial\\Cards\\CardDeck\\Action\\FindCardDeckPageAction",
+                "Mifrial\\Cards\\CardDeck\\Action\\GetCardDeckAction",
+                "Mifrial\\Cards\\CardDeck\\Action\\CreateCardDeckAction",
+                "Mifrial\\Cards\\CardDeck\\Action\\UpdateCardDeckAction",
+                "Mifrial\\Cards\\CardDeck\\Action\\DeactivateCardDeckAction",
+                "Mifrial\\Cards\\CardDeck\\Action\\UpdateCardDeckEntriesAction"
+            ],
+            "routes": [
+                {
+                    "action": "cardDeck.findPage",
+                    "handler": "Mifrial\\Cards\\CardDeck\\Action\\FindCardDeckPageAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardDeck.get",
+                    "handler": "Mifrial\\Cards\\CardDeck\\Action\\GetCardDeckAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardDeck.create",
+                    "handler": "Mifrial\\Cards\\CardDeck\\Action\\CreateCardDeckAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardDeck.update",
+                    "handler": "Mifrial\\Cards\\CardDeck\\Action\\UpdateCardDeckAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardDeck.deactivate",
+                    "handler": "Mifrial\\Cards\\CardDeck\\Action\\DeactivateCardDeckAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardDeck.updateEntries",
+                    "handler": "Mifrial\\Cards\\CardDeck\\Action\\UpdateCardDeckEntriesAction",
+                    "csrf": true
+                }
+            ],
+            "events": [],
+            "contracts": [
+                {
+                    "name": "ICardDeckContainer",
+                    "path": "Interface/Container/ICardDeckContainer.php",
+                    "summary": "Публичный контейнер модуля Cards/CardDeck."
+                },
+                {
+                    "name": "ICardDecks",
+                    "path": "Interface/Service/ICardDecks.php",
+                    "summary": "Публичный порт колод карт."
+                }
+            ],
+            "readme": false,
+            "dependsOn": [
+                "Cards/Card",
+                "Cards/CardSet",
+                "Core/Kernel",
+                "Core/SmartTable",
+                "Core/User"
+            ],
+            "dependedOnBy": [
+                "Cards/CardTable"
+            ],
+            "plans": []
+        },
+        {
+            "key": "Cards/CardRules",
+            "group": "Cards",
+            "name": "CardRules",
+            "path": "modules/Cards/CardRules",
+            "namespace": "Mifrial\\Cards\\CardRules",
+            "container": "Mifrial\\Cards\\CardRules\\Container\\CardRulesContainer",
+            "locator": "Mifrial\\Cards\\CardRules\\Interface\\Container\\ICardRulesContainer",
+            "setup": "Closure(IServiceLocator)",
+            "requestBind": null,
+            "ports": [
+                "Mifrial\\Cards\\CardRules\\Interface\\Service\\ICardGuides",
+                "Mifrial\\Cards\\CardRules\\Interface\\Service\\ICardGuideAdmin",
+                "Mifrial\\Cards\\CardRules\\Service\\CardGuideHttpService",
+                "Mifrial\\Cards\\CardRules\\Service\\CardGuideAdminHttpService",
+                "Mifrial\\Cards\\CardRules\\Action\\ListCardGuideSectionsAction",
+                "Mifrial\\Cards\\CardRules\\Action\\AdminListCardGuideSectionsAction",
+                "Mifrial\\Cards\\CardRules\\Action\\GetCardGuideSectionAction",
+                "Mifrial\\Cards\\CardRules\\Action\\CreateCardGuideSectionAction",
+                "Mifrial\\Cards\\CardRules\\Action\\UpdateCardGuideSectionAction",
+                "Mifrial\\Cards\\CardRules\\Action\\SetCardGuideSectionActiveAction",
+                "Mifrial\\Cards\\CardRules\\Action\\ReorderCardGuideSectionsAction"
+            ],
+            "routes": [
+                {
+                    "action": "cardGuide.list",
+                    "handler": "Mifrial\\Cards\\CardRules\\Action\\ListCardGuideSectionsAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardGuide.adminList",
+                    "handler": "Mifrial\\Cards\\CardRules\\Action\\AdminListCardGuideSectionsAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardGuide.get",
+                    "handler": "Mifrial\\Cards\\CardRules\\Action\\GetCardGuideSectionAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardGuide.create",
+                    "handler": "Mifrial\\Cards\\CardRules\\Action\\CreateCardGuideSectionAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardGuide.update",
+                    "handler": "Mifrial\\Cards\\CardRules\\Action\\UpdateCardGuideSectionAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardGuide.setActive",
+                    "handler": "Mifrial\\Cards\\CardRules\\Action\\SetCardGuideSectionActiveAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardGuide.reorder",
+                    "handler": "Mifrial\\Cards\\CardRules\\Action\\ReorderCardGuideSectionsAction",
+                    "csrf": true
+                }
+            ],
+            "events": [],
+            "contracts": [
+                {
+                    "name": "ICardRulesContainer",
+                    "path": "Interface/Container/ICardRulesContainer.php",
+                    "summary": "Публичный контейнер модуля Cards/CardRules."
+                },
+                {
+                    "name": "ICardGuideAdmin",
+                    "path": "Interface/Service/ICardGuideAdmin.php",
+                    "summary": "Админский порт разделов справочника правил игр."
+                },
+                {
+                    "name": "ICardGuides",
+                    "path": "Interface/Service/ICardGuides.php",
+                    "summary": "Публичный порт чтения справочника правил игр."
+                }
+            ],
+            "readme": false,
+            "dependsOn": [
+                "Cards/Card",
+                "Core/Kernel",
+                "Core/SmartTable",
+                "Core/User"
+            ],
+            "dependedOnBy": [],
+            "plans": []
+        },
+        {
+            "key": "Cards/CardSet",
+            "group": "Cards",
+            "name": "CardSet",
+            "path": "modules/Cards/CardSet",
+            "namespace": "Mifrial\\Cards\\CardSet",
+            "container": "Mifrial\\Cards\\CardSet\\Container\\CardSetContainer",
+            "locator": "Mifrial\\Cards\\CardSet\\Interface\\Container\\ICardSetContainer",
+            "setup": "Mifrial\\Cards\\CardSet\\Setup\\CardSetModuleSetup",
+            "requestBind": null,
+            "ports": [
+                "Mifrial\\Cards\\CardSet\\Interface\\Service\\ICardSets",
+                "Mifrial\\Cards\\CardSet\\Interface\\Service\\ICardDefinitions",
+                "Mifrial\\Cards\\CardSet\\Interface\\Service\\ICardDefinitionViews",
+                "Mifrial\\Cards\\CardSet\\Interface\\Service\\ICardPublicImages",
+                "Mifrial\\Cards\\CardSet\\Service\\CardSetHttpService",
+                "Mifrial\\Cards\\CardSet\\Service\\CardDefinitionHttpService",
+                "Mifrial\\Cards\\CardSet\\Action\\FindCardSetPageAction",
+                "Mifrial\\Cards\\CardSet\\Action\\GetCardSetAction",
+                "Mifrial\\Cards\\CardSet\\Action\\CreateCardSetAction",
+                "Mifrial\\Cards\\CardSet\\Action\\UpdateCardSetAction",
+                "Mifrial\\Cards\\CardSet\\Action\\DeactivateCardSetAction",
+                "Mifrial\\Cards\\CardSet\\Action\\FindCardPageAction",
+                "Mifrial\\Cards\\CardSet\\Action\\GetCardAction",
+                "Mifrial\\Cards\\CardSet\\Action\\CreateCardAction",
+                "Mifrial\\Cards\\CardSet\\Action\\UpdateCardAction",
+                "Mifrial\\Cards\\CardSet\\Action\\DeactivateCardAction"
+            ],
+            "routes": [
+                {
+                    "action": "cardSet.findPage",
+                    "handler": "Mifrial\\Cards\\CardSet\\Action\\FindCardSetPageAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardSet.get",
+                    "handler": "Mifrial\\Cards\\CardSet\\Action\\GetCardSetAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardSet.create",
+                    "handler": "Mifrial\\Cards\\CardSet\\Action\\CreateCardSetAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardSet.update",
+                    "handler": "Mifrial\\Cards\\CardSet\\Action\\UpdateCardSetAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardSet.deactivate",
+                    "handler": "Mifrial\\Cards\\CardSet\\Action\\DeactivateCardSetAction",
+                    "csrf": true
+                },
+                {
+                    "action": "card.findPage",
+                    "handler": "Mifrial\\Cards\\CardSet\\Action\\FindCardPageAction",
+                    "csrf": true
+                },
+                {
+                    "action": "card.get",
+                    "handler": "Mifrial\\Cards\\CardSet\\Action\\GetCardAction",
+                    "csrf": true
+                },
+                {
+                    "action": "card.create",
+                    "handler": "Mifrial\\Cards\\CardSet\\Action\\CreateCardAction",
+                    "csrf": true
+                },
+                {
+                    "action": "card.update",
+                    "handler": "Mifrial\\Cards\\CardSet\\Action\\UpdateCardAction",
+                    "csrf": true
+                },
+                {
+                    "action": "card.deactivate",
+                    "handler": "Mifrial\\Cards\\CardSet\\Action\\DeactivateCardAction",
+                    "csrf": true
+                }
+            ],
+            "events": [],
+            "contracts": [
+                {
+                    "name": "ICardSetContainer",
+                    "path": "Interface/Container/ICardSetContainer.php",
+                    "summary": "Публичный контейнер модуля Cards/CardSet."
+                },
+                {
+                    "name": "ICardDefinitionViews",
+                    "path": "Interface/Service/ICardDefinitionViews.php",
+                    "summary": "Публичный порт батчевых JSON-видов определений карт."
+                },
+                {
+                    "name": "ICardDefinitions",
+                    "path": "Interface/Service/ICardDefinitions.php",
+                    "summary": "Порт определений карт."
+                },
+                {
+                    "name": "ICardPublicImages",
+                    "path": "Interface/Service/ICardPublicImages.php",
+                    "summary": "Публичная отдача байтов картинок, привязанных к активным картам."
+                },
+                {
+                    "name": "ICardSets",
+                    "path": "Interface/Service/ICardSets.php",
+                    "summary": "Порт наборов карт и их публичного чтения."
+                }
+            ],
+            "readme": false,
+            "dependsOn": [
+                "Cards/Card",
+                "Core/File",
+                "Core/Image",
+                "Core/Kernel",
+                "Core/SmartTable",
+                "Core/User"
+            ],
+            "dependedOnBy": [
+                "Cards/CardDeck",
+                "Cards/CardTable"
+            ],
+            "plans": []
+        },
+        {
+            "key": "Cards/CardTable",
+            "group": "Cards",
+            "name": "CardTable",
+            "path": "modules/Cards/CardTable",
+            "namespace": "Mifrial\\Cards\\CardTable",
+            "container": "Mifrial\\Cards\\CardTable\\Container\\CardTableContainer",
+            "locator": "Mifrial\\Cards\\CardTable\\Interface\\Container\\ICardTableContainer",
+            "setup": "Mifrial\\Cards\\CardTable\\Setup\\CardTableModuleSetup",
+            "requestBind": null,
+            "ports": [
+                "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTables",
+                "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableSeats",
+                "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableCommands",
+                "Mifrial\\Cards\\CardTable\\Service\\CardTableHttpService",
+                "Mifrial\\Cards\\CardTable\\Action\\FindCardTablePageAction",
+                "Mifrial\\Cards\\CardTable\\Action\\GetCardTableAction",
+                "Mifrial\\Cards\\CardTable\\Action\\CreateCardTableAction",
+                "Mifrial\\Cards\\CardTable\\Action\\UpdateCardTableAction",
+                "Mifrial\\Cards\\CardTable\\Action\\DeleteCardTableAction",
+                "Mifrial\\Cards\\CardTable\\Action\\JoinCardTableAction",
+                "Mifrial\\Cards\\CardTable\\Action\\LeaveCardTableAction",
+                "Mifrial\\Cards\\CardTable\\Action\\AddCardTableSeatAction",
+                "Mifrial\\Cards\\CardTable\\Action\\RemoveCardTableSeatAction",
+                "Mifrial\\Cards\\CardTable\\Action\\SetCardTableReservationAction",
+                "Mifrial\\Cards\\CardTable\\Action\\SetCardTableSeatDeckAction",
+                "Mifrial\\Cards\\CardTable\\Action\\SetCardTableSeatSetupAction",
+                "Mifrial\\Cards\\CardTable\\Action\\SetCardTableTableSetupAction",
+                "Mifrial\\Cards\\CardTable\\Action\\StartCardTableAction",
+                "Mifrial\\Cards\\CardTable\\Action\\FinishCardTableAction",
+                "Mifrial\\Cards\\CardTable\\Action\\ShuffleCardTableDeckAction",
+                "Mifrial\\Cards\\CardTable\\Action\\MoveCardTableCardAction",
+                "Mifrial\\Cards\\CardTable\\Action\\DrawCardTableTopAction",
+                "Mifrial\\Cards\\CardTable\\Action\\RotateCardTableCardAction",
+                "Mifrial\\Cards\\CardTable\\Action\\FlipCardTableCardAction",
+                "Mifrial\\Cards\\CardTable\\Action\\TransferCardTableCardAction",
+                "Mifrial\\Cards\\CardTable\\Action\\DealCardTableSharedAction",
+                "Mifrial\\Cards\\CardTable\\Action\\SetCardTableTurnAction",
+                "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableCounters",
+                "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableOverrides",
+                "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableLinks",
+                "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableTokens",
+                "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableStack",
+                "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableBulk",
+                "Mifrial\\Cards\\CardTable\\Interface\\Service\\ICardTableProgress",
+                "Mifrial\\Cards\\CardTable\\Service\\CardTableToolsHttpService",
+                "Mifrial\\Cards\\CardTable\\Service\\CardTableTokensHttpService",
+                "Mifrial\\Cards\\CardTable\\Service\\CardTableFlowHttpService",
+                "Mifrial\\Cards\\CardTable\\Action\\SetCardTableCounterAction",
+                "Mifrial\\Cards\\CardTable\\Action\\AdjustCardTableCounterAction",
+                "Mifrial\\Cards\\CardTable\\Action\\RemoveCardTableCounterAction",
+                "Mifrial\\Cards\\CardTable\\Action\\SetCardTableOverrideAction",
+                "Mifrial\\Cards\\CardTable\\Action\\RemoveCardTableOverrideAction",
+                "Mifrial\\Cards\\CardTable\\Action\\LinkCardTableCardsAction",
+                "Mifrial\\Cards\\CardTable\\Action\\UnlinkCardTableCardsAction",
+                "Mifrial\\Cards\\CardTable\\Action\\CreateCardTableTokenAction",
+                "Mifrial\\Cards\\CardTable\\Action\\DeleteCardTableTokenAction",
+                "Mifrial\\Cards\\CardTable\\Action\\ConvertCardTableTokenAction",
+                "Mifrial\\Cards\\CardTable\\Action\\PushCardTableStackAction",
+                "Mifrial\\Cards\\CardTable\\Action\\PopCardTableStackAction",
+                "Mifrial\\Cards\\CardTable\\Action\\StackToGraveyardAction",
+                "Mifrial\\Cards\\CardTable\\Action\\UntapCardTableMineAction",
+                "Mifrial\\Cards\\CardTable\\Action\\ResetCardTableHandAction",
+                "Mifrial\\Cards\\CardTable\\Action\\SetCardTableRoundAction",
+                "Mifrial\\Cards\\CardTable\\Action\\SetCardTablePhaseAction"
+            ],
+            "routes": [
+                {
+                    "action": "cardTable.findPage",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\FindCardTablePageAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.get",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\GetCardTableAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.create",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\CreateCardTableAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.update",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\UpdateCardTableAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.delete",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\DeleteCardTableAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.join",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\JoinCardTableAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.leave",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\LeaveCardTableAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.addSeat",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\AddCardTableSeatAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.removeSeat",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\RemoveCardTableSeatAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.setReservation",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\SetCardTableReservationAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.setSeatDeck",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\SetCardTableSeatDeckAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.setSeatSetup",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\SetCardTableSeatSetupAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.setTableSetup",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\SetCardTableTableSetupAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.start",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\StartCardTableAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.finish",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\FinishCardTableAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.shuffleDeck",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\ShuffleCardTableDeckAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.moveCard",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\MoveCardTableCardAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.drawTop",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\DrawCardTableTopAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.rotateCard",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\RotateCardTableCardAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.flipCard",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\FlipCardTableCardAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.transferCard",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\TransferCardTableCardAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.dealFromSharedDeck",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\DealCardTableSharedAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.setTurn",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\SetCardTableTurnAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.setCounter",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\SetCardTableCounterAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.adjustCounter",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\AdjustCardTableCounterAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.removeCounter",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\RemoveCardTableCounterAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.setOverride",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\SetCardTableOverrideAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.removeOverride",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\RemoveCardTableOverrideAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.linkCard",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\LinkCardTableCardsAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.unlinkCard",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\UnlinkCardTableCardsAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.createToken",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\CreateCardTableTokenAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.deleteToken",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\DeleteCardTableTokenAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.convertToken",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\ConvertCardTableTokenAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.pushToStack",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\PushCardTableStackAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.popFromStack",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\PopCardTableStackAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.stackToGraveyard",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\StackToGraveyardAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.untapMine",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\UntapCardTableMineAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.resetHand",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\ResetCardTableHandAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.setRound",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\SetCardTableRoundAction",
+                    "csrf": true
+                },
+                {
+                    "action": "cardTable.setPhase",
+                    "handler": "Mifrial\\Cards\\CardTable\\Action\\SetCardTablePhaseAction",
+                    "csrf": true
+                }
+            ],
+            "events": [],
+            "contracts": [
+                {
+                    "name": "ICardTableContainer",
+                    "path": "Interface/Container/ICardTableContainer.php",
+                    "summary": "Публичный контейнер модуля Cards/CardTable."
+                },
+                {
+                    "name": "ICardTableBulk",
+                    "path": "Interface/Service/ICardTableBulk.php",
+                    "summary": "Порт массовых атомарных команд стола."
+                },
+                {
+                    "name": "ICardTableCommands",
+                    "path": "Interface/Service/ICardTableCommands.php",
+                    "summary": "Публичный порт базовых игровых команд стола."
+                },
+                {
+                    "name": "ICardTableCounters",
+                    "path": "Interface/Service/ICardTableCounters.php",
+                    "summary": "Порт счётчиков на карту, стул, зону или стол."
+                },
+                {
+                    "name": "ICardTableDelivery",
+                    "path": "Interface/Service/ICardTableDelivery.php",
+                    "summary": "Публичный контракт доставки изменений стола: вход, хвост и проверка доступа."
+                },
+                {
+                    "name": "ICardTableLinks",
+                    "path": "Interface/Service/ICardTableLinks.php",
+                    "summary": "Порт связей карт attach/embed."
+                },
+                {
+                    "name": "ICardTableOverrides",
+                    "path": "Interface/Service/ICardTableOverrides.php",
+                    "summary": "Порт оверрайдов полей экземпляра карты."
+                },
+                {
+                    "name": "ICardTableProgress",
+                    "path": "Interface/Service/ICardTableProgress.php",
+                    "summary": "Порт раунда и подписи фазы стола."
+                },
+                {
+                    "name": "ICardTableSeats",
+                    "path": "Interface/Service/ICardTableSeats.php",
+                    "summary": "Публичный порт стульев, резервов, дек и сетапа стола."
+                },
+                {
+                    "name": "ICardTableStack",
+                    "path": "Interface/Service/ICardTableStack.php",
+                    "summary": "Порт LIFO-стека без авторазрешения."
+                },
+                {
+                    "name": "ICardTableSyncClock",
+                    "path": "Interface/Service/ICardTableSyncClock.php",
+                    "summary": "Время, пауза и обрыв для цикла SSE-потока стола."
+                },
+                {
+                    "name": "ICardTableTokens",
+                    "path": "Interface/Service/ICardTableTokens.php",
+                    "summary": "Порт фишек и копий экземпляров."
+                },
+                {
+                    "name": "ICardTables",
+                    "path": "Interface/Service/ICardTables.php",
+                    "summary": "Публичный порт жизненного цикла карточных столов."
+                }
+            ],
+            "readme": false,
+            "dependsOn": [
+                "Cards/Card",
+                "Cards/CardDeck",
+                "Cards/CardSet",
+                "Core/File",
+                "Core/Kernel",
+                "Core/SmartTable",
+                "Core/User",
+                "Messages/Chat"
+            ],
+            "dependedOnBy": [],
+            "plans": []
+        },
+        {
             "key": "Core/Agent",
             "group": "Core",
             "name": "Agent",
@@ -303,6 +1040,8 @@
             "ports": [
                 "Mifrial\\Core\\File\\Interface\\Service\\IFiles",
                 "Mifrial\\Core\\File\\Interface\\Service\\IFileDerivedStore",
+                "Mifrial\\Core\\File\\Interface\\Service\\IFileAttachments",
+                "Mifrial\\Core\\File\\Interface\\Service\\IFilePublicBytes",
                 "Mifrial\\Core\\File\\Service\\FileHttpService",
                 "Mifrial\\Core\\File\\Action\\FindFilePageAction",
                 "Mifrial\\Core\\File\\Action\\FindOwnImagesAction",
@@ -333,9 +1072,19 @@
                     "summary": "Публичный контейнер модуля File."
                 },
                 {
+                    "name": "IFileAttachments",
+                    "path": "Interface/Service/IFileAttachments.php",
+                    "summary": "Узкий порт привязки активного файла актора к сущности."
+                },
+                {
                     "name": "IFileDerivedStore",
                     "path": "Interface/Service/IFileDerivedStore.php",
                     "summary": "Привилегированный вход File для setup/data-шагов: без текущего актора."
+                },
+                {
+                    "name": "IFilePublicBytes",
+                    "path": "Interface/Service/IFilePublicBytes.php",
+                    "summary": "Узкий порт байтов файла по внутреннему id без актора."
                 },
                 {
                     "name": "IFileStorage",
@@ -356,6 +1105,8 @@
                 "Core/User"
             ],
             "dependedOnBy": [
+                "Cards/CardSet",
+                "Cards/CardTable",
                 "Core/User",
                 "Library/Asset",
                 "Roleplay/Game",
@@ -412,6 +1163,7 @@
                 "Core/Kernel"
             ],
             "dependedOnBy": [
+                "Cards/CardSet",
                 "Core/File",
                 "Core/User",
                 "Library/Asset"
@@ -526,6 +1278,11 @@
                 "Core/SmartTable"
             ],
             "dependedOnBy": [
+                "Cards/Card",
+                "Cards/CardDeck",
+                "Cards/CardRules",
+                "Cards/CardSet",
+                "Cards/CardTable",
                 "Core/Agent",
                 "Core/Auth",
                 "Core/Cache",
@@ -784,6 +1541,11 @@
                 "Core/Kernel"
             ],
             "dependedOnBy": [
+                "Cards/Card",
+                "Cards/CardDeck",
+                "Cards/CardRules",
+                "Cards/CardSet",
+                "Cards/CardTable",
                 "Core/Agent",
                 "Core/Auth",
                 "Core/File",
@@ -1126,6 +1888,11 @@
                 "Core/SmartTable"
             ],
             "dependedOnBy": [
+                "Cards/Card",
+                "Cards/CardDeck",
+                "Cards/CardRules",
+                "Cards/CardSet",
+                "Cards/CardTable",
                 "Core/Auth",
                 "Core/File",
                 "Core/Logger",
@@ -1413,6 +2180,7 @@
                 "Core/User"
             ],
             "dependedOnBy": [
+                "Cards/CardTable",
                 "Roleplay/Game"
             ],
             "plans": [

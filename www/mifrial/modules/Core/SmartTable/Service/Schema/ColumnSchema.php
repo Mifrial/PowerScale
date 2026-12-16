@@ -11,6 +11,7 @@ use Mifrial\Core\SmartTable\Exception\Map\MapInvalidException;
 use Mifrial\Core\SmartTable\Exception\Schema\DdlFailedException;
 use Mifrial\Core\SmartTable\Exception\SmartTableException;
 use Mifrial\Core\SmartTable\Field\BaseField;
+use Mifrial\Core\SmartTable\Field\BoolField;
 use Mifrial\Core\SmartTable\Field\IdField;
 use Mifrial\Core\SmartTable\Service\Connection\IlluminateDatabaseConnection;
 use Mifrial\Core\SmartTable\Table\SmartTableDefinition;
@@ -151,6 +152,7 @@ final class ColumnSchema
         }
 
         $column = $this->blueprintColumn($blueprint, $field->name(), $field->column());
+        $this->applyBoolDefault($column, $field);
         if ($field->settings()->required()) {
             $column->nullable(false);
 
@@ -158,6 +160,28 @@ final class ColumnSchema
         }
 
         $column->nullable();
+    }
+
+    /**
+     * Переносит явный bool default обязательного BoolField в SQL DEFAULT.
+     *
+     * @param ColumnDefinition $column Колонка Blueprint.
+     * @param BaseField $field Поле карты.
+     *
+     * @return void
+     */
+    private function applyBoolDefault(ColumnDefinition $column, BaseField $field): void
+    {
+        if (!$field instanceof BoolField) {
+            return;
+        }
+
+        $settings = $field->settings();
+        if (!$settings->required() || !$settings->hasDefault() || !is_bool($settings->defaultValue())) {
+            return;
+        }
+
+        $column->default($settings->defaultValue() ? 1 : 0);
     }
 
     /**

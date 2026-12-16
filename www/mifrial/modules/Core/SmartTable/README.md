@@ -177,6 +177,11 @@ $result = $records->aggregate(new AggregateQuery(
 - `datetime` хранится как unix UTC (`INT`). `default => DateTimeNow::instance()`
   подставляет `DateTime::now()` только на `add` без ключа; `update` без ключа
   дату не трогает. Явный `null` при `required` — ошибка, не «сейчас».
+- `bool` с `required` и явным bool `default`: PHP-слой подставляет `default`
+  при `add` без ключа, а `ColumnSchema` дополнительно переносит его в SQL
+  `DEFAULT 1`/`DEFAULT 0` для `createTable()` и `updateTable()` — старые
+  строки при добавлении колонки и raw-вставки без ключа получают значение
+  дефолта. Без явного bool-default SQL `DEFAULT` не задаётся.
 - `updateTable()` добавляет недостающее, но не удаляет leftover; снять лишнее —
   `forceUpdateTable()` (снимает колонки, индексы, FK и mfv). `createTable()` при
   существующей таблице → `TABLE_EXISTS`, а не ветка установки.

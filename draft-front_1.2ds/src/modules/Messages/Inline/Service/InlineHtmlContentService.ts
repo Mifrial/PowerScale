@@ -15,6 +15,15 @@ export class InlineHtmlContentService {
     return descriptionHtmlSanitizerService.sanitize(this.normalize(value));
   }
 
+  /** Проверяет отсутствие значимого текста после очистки. */
+  isEmpty(value: string): boolean {
+    const clean = this.sanitize(value);
+    const body = new DOMParser().parseFromString(clean, 'text/html').body;
+    const text = (body.textContent ?? '').replace(/[\s\u00a0\u200b\ufeff]+/g, '');
+
+    return text === '';
+  }
+
   private escapeHtml(value: string): string {
     return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }

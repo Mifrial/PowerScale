@@ -17,7 +17,7 @@ function publicBase(): string {
 
 export default defineConfig({
   base: publicBase(),
-  plugins: [vue({ template: { transformAssetUrls } }), vuetify({ autoImport: true }), ...(isTest ? [] : [VueMcp()])],
+  plugins: [vue({ template: { transformAssetUrls } }), vuetify({ autoImport: !isTest }), ...(isTest ? [] : [VueMcp()])],
   server: {
     host: 'powerscale.test.ru',
     port: 3000,

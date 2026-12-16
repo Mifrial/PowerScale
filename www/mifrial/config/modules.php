@@ -2,6 +2,11 @@
 
 declare(strict_types=1);
 
+use Mifrial\Cards\Card\Interface\Container\ICardContainer;
+use Mifrial\Cards\CardDeck\Interface\Container\ICardDeckContainer;
+use Mifrial\Cards\CardRules\Interface\Container\ICardRulesContainer;
+use Mifrial\Cards\CardSet\Interface\Container\ICardSetContainer;
+use Mifrial\Cards\CardTable\Interface\Container\ICardTableContainer;
 use Mifrial\Library\Asset\Interface\Container\IAssetContainer;
 use Mifrial\Messages\Chat\Interface\Container\IChatContainer;
 use Mifrial\Messages\Notes\Interface\Container\INotesContainer;
@@ -27,6 +32,26 @@ return [
         IChatContainer::class => [
             'group' => 'Messages',
             'name' => 'Chat',
+        ],
+        ICardContainer::class => [
+            'group' => 'Cards',
+            'name' => 'Card',
+        ],
+        ICardSetContainer::class => [
+            'group' => 'Cards',
+            'name' => 'CardSet',
+        ],
+        ICardDeckContainer::class => [
+            'group' => 'Cards',
+            'name' => 'CardDeck',
+        ],
+        ICardTableContainer::class => [
+            'group' => 'Cards',
+            'name' => 'CardTable',
+        ],
+        ICardRulesContainer::class => [
+            'group' => 'Cards',
+            'name' => 'CardRules',
         ],
         INotesContainer::class => [
             'group' => 'Messages',

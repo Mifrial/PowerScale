@@ -1,0 +1,32 @@
+export const CARD_TABLE_LIMITS = {
+  minSeats: 2,
+  maxSeats: 6,
+  nameMax: 255,
+  defaultPageSize: 50,
+  maxPageSize: 100,
+  maxCounterCount: 1_000_000,
+  maxCounterDelta: 1_000_000,
+  counterTypeMax: 64,
+  overrideFieldMax: 64,
+  overrideUntilMax: 255,
+  overrideValueMaxDepth: 8,
+  overrideValueMaxBytes: 65_536,
+  maxRound: 1_000_000,
+  phaseMax: 64,
+  destroyMarkerField: 'destroy_at_turn_end',
+  linkKindLabels: {
+    attach: 'Прикреплено',
+    embed: 'Вложено',
+  },
+  statusLabels: {
+    preparing: 'Подготовка',
+    running: 'Идёт',
+    finished: 'Завершён',
+  },
+  relationLabels: {
+    host: 'Хост',
+    seat: 'Мой стул',
+    reserved: 'Резерв',
+    open: 'Свободный вход',
+  },
+} as const;

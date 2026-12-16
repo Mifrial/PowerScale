@@ -11,6 +11,7 @@ import { routes as userRoutes, adminChildren as userAdminChildren } from '@/modu
 import { adminChildren as loggerAdminChildren } from '@/modules/Core/Logger/routes';
 import { adminChildren as fileAdminChildren } from '@/modules/Core/File/routes';
 import { roleplayRoutes, roleplayAdminChildren } from '@/modules/Roleplay/routes';
+import { cardsRoutes, cardsAdminChildren } from '@/modules/Cards/routes';
 
 const adminRoutes: RouteRecordRaw = {
   path: 'admin',
@@ -20,6 +21,7 @@ const adminRoutes: RouteRecordRaw = {
     ...loggerAdminChildren,
     ...fileAdminChildren,
     ...roleplayAdminChildren,
+    ...cardsAdminChildren,
     ...notificationAdminChildren,
   ],
 };
@@ -31,6 +33,7 @@ export const moduleChildren: RouteRecordRaw[] = [
   ...notificationRoutes,
   ...userRoutes,
   ...roleplayRoutes,
+  ...cardsRoutes,
   adminRoutes,
   ...notFoundRoutes,
 ];

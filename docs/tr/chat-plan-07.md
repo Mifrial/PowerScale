@@ -55,7 +55,7 @@
 |---|---|
 | `ChatRepository::addGroup` пишет `'type' => 'group'` | Рядом вставка с переданной строкой `type` и `name`, без `pair_key` и без новой колонки. `ChatTable.type` уже `StringField` required, не enum. |
 | `IChats`, `Chats`, `ChatPortFactory::create` | Новый `addTyped`. Фабрика передаёт в `Chats` реестр из порта контейнера. |
-| `Chats::assertGroupChat` | Сейчас отсекает только `type === 'private'`, значит чужой тип проходит в `addMember` / `removeMember` как группа. Предикат — ровно `group`. Иначе созданный донорский чат меняет состав чужим API. |
+| `Chats::assertGroupChat` | `Chats::assertGroupChat` пропускает host-тип `group` и зарегистрированные строки донора (`IChatTypeRegistry::isRegistered`), отклоняет `private` и незарегистрированные типы; это позволяет донорскому чату менять состав через `addMember`/`removeMember`; код уже такой, не ломать. |
 
 `ChatHostTypes` не использовать как allowlist. `assembleInbox` и набор id в `ChatSseService` берут все членства. `getChatIdsOfUser` не сужать. `assembleChatsByIds` по-прежнему не фильтрует type.
 
@@ -93,7 +93,7 @@
 ## Todo
 
 - [x] **registry** — порт в `module.config.php`; один экземпляр в контейнере; `register`; отказ host-литералов и пустой строки.
-- [x] **facade** — `IChats::addTyped`; вставка `type`+`name` без `pair_key`; `assertGroupChat` только `group`; комментарий существующего disable на `Chats`.
+- [x] **facade** — `IChats::addTyped`; вставка `type`+`name` без `pair_key`; `assertGroupChat` пропускает `group` и зарегистрированный тип донора; комментарий существующего disable на `Chats`.
 - [x] **gate** — mysql: фикстурный тип через `register` + `addTyped` не в `chat.getChats` и не в кадре sync (сообщение этого чата тоже); phpunit `chat`; cs/quality Chat. Модуль Chat не импортирует Roleplay.
 - [x] **canon** — этот файл. `chat-plan-01` … `chat-plan-06` не переписывать.
 

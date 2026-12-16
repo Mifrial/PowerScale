@@ -41,6 +41,18 @@ describe('реестр категорий прав', () => {
     expect(getPermissionKeys()).toEqual(['user.view', 'user.edit']);
   });
 
+  it('permissionKey действия заменяет склейку category.action', () => {
+    registerPermissionCategory({
+      key: 'cards',
+      label: 'Карточные столы',
+      actions: [
+        { key: 'cardSetCreate', permissionKey: 'cardSet.create', label: 'Создание наборов карт' },
+        { key: 'view', label: 'Просмотр' },
+      ],
+    });
+    expect(getPermissionKeys()).toEqual(['cardSet.create', 'cards.view']);
+  });
+
   it('повторная регистрация категории не дублирует', () => {
     registerPermissionCategory({ key: 'rule', label: 'Правила', actions: [{ key: 'view', label: 'Просмотр' }] });
     registerPermissionCategory({ key: 'rule', label: 'Правила', actions: [{ key: 'view', label: 'Просмотр' }] });

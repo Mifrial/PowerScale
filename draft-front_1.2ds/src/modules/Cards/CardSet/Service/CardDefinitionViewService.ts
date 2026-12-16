@@ -1,0 +1,111 @@
+import type { CardFieldType } from '@/modules/Cards/Card/Enum/CardFieldType';
+import type { ManifestField } from '@/modules/Cards/Card/Dto/ManifestField';
+import type { RuleSetManifest } from '@/modules/Cards/Card/Dto/RuleSetManifest';
+import { getTypeSchemaService } from '@/modules/Cards/Card/init';
+import type { TypeSchema } from '@/modules/Cards/Card/Dto/TypeSchema';
+import type { CardDefinition } from '@/modules/Cards/CardSet/Dto/CardDefinition';
+import type { CardFileSummary } from '@/modules/Cards/CardSet/Dto/CardFileSummary';
+import type { CardPreviewField } from '@/modules/Cards/CardSet/Dto/CardPreviewField';
+import type { CardPreviewModel } from '@/modules/Cards/CardSet/Dto/CardPreviewModel';
+
+/**
+ * Собирает view-модель предпросмотра карты по активной схеме типов.
+ */
+export class CardDefinitionViewService {
+  /**
+   * Строит модель предпросмотра.
+   *
+   * @param definition Определение карты.
+   * @param manifest Манифест системы правил.
+   */
+  build(definition: CardDefinition, manifest: RuleSetManifest): CardPreviewModel {
+    const model: CardPreviewModel = {
+      name: definition.name,
+      form: definition.form,
+      types: definition.types,
+      image: definition.image ?? null,
+      imageId: definition.imageId,
+      blocks: [],
+    };
+    if (definition.form === 'image') return model;
+
+    let schema: TypeSchema;
+    try {
+      schema = getTypeSchemaService().resolve(manifest, definition.types, definition.types);
+    } catch {
+      return model;
+    }
+
+    const files = definition.files ?? {};
+    for (const block of schema.blocks) {
+      const fields = block.fields
+        .map((fieldCode) => schema.fields.find((field) => field.code === fieldCode))
+        .filter((field): field is ManifestField => field !== undefined)
+        .map((field) => this.toPreviewField(field, definition.fields[field.code], files[field.code] ?? null))
+        .filter((field): field is CardPreviewField => field !== null);
+      if (fields.length > 0) model.blocks.push({ block: block.block, fields });
+    }
+
+    return model;
+  }
+
+  private toPreviewField(
+    field: ManifestField,
+    value: unknown,
+    summary: CardFileSummary | null,
+  ): CardPreviewField | null {
+    const base: CardPreviewField = {
+      code: field.code,
+      title: field.title,
+      type: field.type,
+      text: '',
+      tags: [],
+      booleanValue: null,
+      html: '',
+      isImage: false,
+      fileId: null,
+      summary: null,
+    };
+    if (!this.isVisibleValue(field.type, value)) return null;
+
+    if (field.type === 'tags' && Array.isArray(value)) {
+      base.tags = value.filter((item): item is string => typeof item === 'string');
+
+      return base.tags.length > 0 ? base : null;
+    }
+
+    if (field.type === 'bool' && typeof value === 'boolean') {
+      base.booleanValue = value;
+
+      return base;
+    }
+
+    if (field.type === 'image') {
+      base.isImage = true;
+      base.fileId = typeof value === 'number' ? value : null;
+      base.summary = summary;
+
+      return base;
+    }
+
+    if (field.type === 'html' && typeof value === 'string') {
+      base.html = value;
+
+      return base;
+    }
+
+    base.text = String(value);
+
+    return base;
+  }
+
+  private isVisibleValue(type: CardFieldType, value: unknown): boolean {
+    if (value === null || value === undefined) return false;
+    if (type === 'text' || type === 'html') return typeof value === 'string' && value.trim() !== '';
+    if (type === 'number') return typeof value === 'number' && Number.isFinite(value);
+    if (type === 'tags') return Array.isArray(value) && value.length > 0;
+    if (type === 'bool') return typeof value === 'boolean';
+
+    return typeof value === 'number' && value > 0;
+  }
+}

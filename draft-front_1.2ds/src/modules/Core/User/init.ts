@@ -17,6 +17,7 @@ import { GROUPS_MENU_ITEM } from '@/modules/Core/User/Constant/Navigation/GROUPS
 import { registerMenuContribution, registerMenuItem, registerMenuSection } from '@/modules/Core/UI/init';
 import { fieldTypeRegistry } from '@/modules/Core/UI/Service/Instance/fieldTypeRegistry';
 import { UserFieldTypeInterpreter } from '@/modules/Core/User/Service/Field/UserFieldTypeInterpreter';
+import { PermissionKeyService } from '@/modules/Core/User/Service/PermissionKeyService';
 
 const UserSelectFilter = defineAsyncComponent(
   () => import('@/modules/Core/User/Component/Filter/UserSelectFilter.vue'),
@@ -90,7 +91,11 @@ export function getPermissionCategories(): PermissionCategory[] {
 }
 
 export function getPermissionKeys(): string[] {
-  return permissionCategories.flatMap((c) => c.actions.map((a) => `${c.key}.${a.key}`));
+  const permissionKeyService = new PermissionKeyService();
+
+  return permissionCategories.flatMap((category) =>
+    category.actions.map((action) => permissionKeyService.getPermissionKey(category, action)),
+  );
 }
 
 export function registerAdminSection(section: AdminSection): void {

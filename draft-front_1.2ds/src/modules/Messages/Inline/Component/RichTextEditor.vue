@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { onBeforeUnmount, watch } from 'vue';
+import { onBeforeUnmount, ref, watch } from 'vue';
 import { EditorContent, useEditor } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
 import { ruleLinkExtension } from '@/modules/Core/UI/Service/Description/RuleLinkExtension';
+import { descriptionHrefPolicyService } from '@/modules/Core/UI/Service/Instance/descriptionHrefPolicyService';
 import type { ITokenSource } from '@/modules/Messages/Inline/Interface/ITokenSource';
 import { inlineEntityExtension } from '@/modules/Messages/Inline/Service/Description/InlineEntityExtension';
+import { safeLinkExtension } from '@/modules/Messages/Inline/Service/Description/SafeLinkExtension';
 import { inlineHtmlContentService } from '@/modules/Messages/Inline/Service/Instance/inlineHtmlContentService';
 import InlineNodePicker from '@/modules/Messages/Inline/Component/InlineNodePicker.vue';
 
@@ -16,11 +18,13 @@ const props = withDefaults(
     tokenSources?: ITokenSource[];
     inlineContext?: Record<string, unknown>;
     disabled?: boolean;
+    allowLinks?: boolean;
   }>(),
   {
     tokenSources: () => [],
     inlineContext: () => ({}),
     disabled: false,
+    allowLinks: false,
   },
 );
 
@@ -29,15 +33,27 @@ const emit = defineEmits<{
   save: [];
 }>();
 
+const linkDialogOpen = ref(false);
+const linkUrl = ref('');
+const linkError = ref('');
+
 const editor = useEditor({
   content: inlineHtmlContentService.normalize(props.modelValue),
   editable: !props.disabled,
-  extensions: [
-    StarterKit,
-    ruleLinkExtension.configure({ openOnClick: false }),
-    TableKit.configure({ table: { resizable: true } }),
-    inlineEntityExtension,
-  ],
+  extensions: props.allowLinks
+    ? [
+        StarterKit.configure({ link: false }),
+        ruleLinkExtension.configure({ openOnClick: false }),
+        safeLinkExtension,
+        TableKit.configure({ table: { resizable: true } }),
+        inlineEntityExtension,
+      ]
+    : [
+        StarterKit,
+        ruleLinkExtension.configure({ openOnClick: false }),
+        TableKit.configure({ table: { resizable: true } }),
+        inlineEntityExtension,
+      ],
   editorProps: {
     handleKeyDown: (_view, event) => {
       if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
@@ -67,6 +83,30 @@ function insertEntity(entity: { type: string; value: string; label: string }): v
 
 function insertTable(): void {
   editor.value?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+}
+
+function openLinkDialog(): void {
+  const current = editor.value?.getAttributes('safeLink') as { href?: string | null } | undefined;
+  linkUrl.value = typeof current?.href === 'string' ? current.href : '';
+  linkError.value = '';
+  linkDialogOpen.value = true;
+}
+
+function applyLink(): void {
+  const value = linkUrl.value.trim();
+  if (!descriptionHrefPolicyService.isSafeHref(value)) {
+    linkError.value = 'Недопустимая ссылка';
+
+    return;
+  }
+
+  editor.value?.chain().focus().extendMarkRange('safeLink').setLink({ href: value }).run();
+  linkDialogOpen.value = false;
+}
+
+function removeLink(): void {
+  editor.value?.chain().focus().extendMarkRange('safeLink').unsetLink().run();
+  linkDialogOpen.value = false;
 }
 
 watch(
@@ -153,6 +193,14 @@ onBeforeUnmount(() => editor.value?.destroy());
         @click="editor?.chain().focus().toggleBlockquote().run()"
       />
       <v-btn size="small" prepend-icon="mdi-table" variant="text" @click="insertTable">Таблица</v-btn>
+      <v-btn
+        v-if="props.allowLinks"
+        size="small"
+        icon="mdi-link-variant"
+        variant="text"
+        title="Ссылка"
+        @click="openLinkDialog"
+      />
       <InlineNodePicker :sources="tokenSources" :disabled="disabled" @insert="insertEntity" />
       <v-spacer />
       <v-btn
@@ -171,6 +219,26 @@ onBeforeUnmount(() => editor.value?.destroy());
       />
     </div>
     <EditorContent :editor="editor" class="rich-text-editor__content" />
+    <v-dialog v-model="linkDialogOpen" max-width="480">
+      <v-card>
+        <v-card-title>Ссылка</v-card-title>
+        <v-card-text>
+          <v-text-field
+            v-model="linkUrl"
+            label="Адрес ссылки"
+            density="comfortable"
+            :error-messages="linkError"
+            @keyup.enter="applyLink"
+          />
+        </v-card-text>
+        <v-card-actions>
+          <v-btn variant="text" color="error" @click="removeLink">Убрать</v-btn>
+          <v-spacer />
+          <v-btn variant="text" @click="linkDialogOpen = false">Отмена</v-btn>
+          <v-btn color="primary" @click="applyLink">Применить</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </div>
 </template>
 

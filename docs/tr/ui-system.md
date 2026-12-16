@@ -13,6 +13,7 @@
 - characters;
 - games;
 - chats и notifications;
+- cards: публичные `/cards/decks`, `/cards/decks/:deckId`, `/cards/sets`, `/cards/sets/:setId`, `/cards/sets/:setId/cards/new`, `/cards/sets/:setId/cards/:definitionId` и `/cards/rules` (гость: выбор системы правил, оглавление и якоря `#section-{id}`); столы — `/cards/tables` (список, требует актора) и полноэкранный shell `/cards/tables/:tableId` вне `AppShell` (требует актора); пункты «Столы» (`cardTables`, order 10), «Колоды» (`cardDecks`, order 20), «Наборы карт» (`cardSets`, order 30) и «Правила игр» (`cardRules`, order 40) в секции `cards`; админ-редакторы систем правил карт `/admin/card-rulesets*` (`cardRulesets`, только при `cardRuleset.manage`/bypass) и разделов правил `/admin/card-guide` (`cardRulesAdmin`, только при `cardRules.manage`/bypass) во вкладке «Администрирование».
 - Roleplay-разделы spaces, lore, bestiary, characters, maps, scenes и games сгруппированы в секции «Ролевые игры»; админ-пункты Roleplay (признаки, механики, модельки) остаются в «Администрировании».
 
 Общий layout содержит topbar, sidebar и контекст пространства/времени. Отдельный исторический footer и независимое верхнее меню не являются текущим контрактом. Фильтры, horizontal editor panel и expansion panels — UI-паттерны, а не доменные модели.
@@ -69,7 +70,7 @@ Guest видит публичные games/spaces и публичные chats, н
 
 ## Current visual contracts
 
-- Shell: `v-app-bar` с menu toggle, breadcrumbs и notifications; sidebar — user block и дерево из реестра Core/UI (`menuSection` / `menuItem`), корневые пункты — «Главная», мессенджер, заметки, уведомления, пользователи и «Администрирование», а секция «Ролевые игры» (`roleplay`, `mdi-dice-multiple`) объединяет пространства, кодекс, бестиарий, персонажей, карты, локации и игры;
+- Shell: `v-app-bar` с menu toggle, breadcrumbs и notifications; sidebar — user block и дерево из реестра Core/UI (`menuSection` / `menuItem`), корневые пункты — «Главная», мессенджер, заметки, уведомления, пользователи и «Администрирование», секция «Ролевые игры» (`roleplay`, `mdi-dice-multiple`) объединяет пространства, кодекс, бестиарий, персонажей, карты, локации и игры; секция «Карточные столы» (`cards`) показывает «Столы» (`cardTables`), «Колоды» (`cardDecks`), «Наборы карт» (`cardSets`) и «Правила игр» (`cardRules`); в «Администрировании» вкладка «Системы правил карт» (`cardRulesets`) появляется по праву `cardRuleset.manage`, а вкладка «Редактор правил игр» (`cardRulesAdmin`, `/admin/card-guide`) — по праву `cardRules.manage`;
 - filter bar: chips, text search, filter popup, apply/reset и chip-level removal;
 - длинные rows/grids/chats — virtualized;
 - editor stages — horizontal navigation with active stage, budget summary и characteristic chips;

@@ -110,4 +110,25 @@ describe('HttpClient.openSse', () => {
     await Promise.resolve();
     expect(onError).not.toHaveBeenCalled();
   });
+
+  it('onOpen вызывается при 200 до кадров и не вызывается при ошибке', async () => {
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValueOnce(new Response(streamBody([]), { status: 200 }));
+    const onOpen = vi.fn();
+    new HttpClient({ baseUrl: '/api' }).openSse('/chat/sync', {}, { onOpen, onEvent: vi.fn(), onError: vi.fn() });
+    await vi.waitFor(() => expect(onOpen).toHaveBeenCalledTimes(1));
+
+    fetchMock.mockResolvedValueOnce(
+      new Response('{"success":false,"data":null,"error":{"code":"CHAT_INVALID","message":"bad"}}', { status: 400 }),
+    );
+    const onOpenError = vi.fn();
+    new HttpClient({ baseUrl: '/api' }).openSse(
+      '/chat/sync',
+      {},
+      { onOpen: onOpenError, onEvent: vi.fn(), onError: vi.fn() },
+    );
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await Promise.resolve();
+    expect(onOpenError).not.toHaveBeenCalled();
+  });
 });

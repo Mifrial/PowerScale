@@ -65,14 +65,16 @@ final class SseEmitter
      *
      * @param string $eventName Имя SSE-события.
      * @param array<string, mixed> $payload Тело.
+     * @param string|null $eventId Необязательный id события SSE.
      *
      * @return void
      *
      * @throws KernelException Если JSON не сериализуется.
      */
-    public function writeEvent(string $eventName, array $payload): void
+    public function writeEvent(string $eventName, array $payload, ?string $eventId = null): void
     {
-        $this->output('event: ' . $eventName . "\ndata: " . $this->encodeJson($payload) . "\n\n");
+        $prefix = $eventId === null ? '' : 'id: ' . $eventId . "\n";
+        $this->output($prefix . 'event: ' . $eventName . "\ndata: " . $this->encodeJson($payload) . "\n\n");
         $this->flush();
     }
 

@@ -7,7 +7,9 @@ use Mifrial\Core\File\Action\FindOwnImagesAction;
 use Mifrial\Core\File\Action\GetFileAction;
 use Mifrial\Core\File\Container\FileContainer;
 use Mifrial\Core\File\Interface\Container\IFileContainer;
+use Mifrial\Core\File\Interface\Service\IFileAttachments;
 use Mifrial\Core\File\Interface\Service\IFileDerivedStore;
+use Mifrial\Core\File\Interface\Service\IFilePublicBytes;
 use Mifrial\Core\File\Interface\Service\IFiles;
 use Mifrial\Core\File\Service\FileHttpService;
 use Mifrial\Core\File\Service\FilePortFactory;
@@ -26,6 +28,12 @@ return [
         },
         IFileDerivedStore::class => static function (IServiceLocator $serviceLocator): IFileDerivedStore {
             return (new FilePortFactory())->createDerivedStore($serviceLocator);
+        },
+        IFileAttachments::class => static function (IServiceLocator $serviceLocator): IFileAttachments {
+            return (new FilePortFactory())->createAttachments($serviceLocator);
+        },
+        IFilePublicBytes::class => static function (IServiceLocator $serviceLocator): IFilePublicBytes {
+            return (new FilePortFactory())->createPublicBytes($serviceLocator);
         },
         FileHttpService::class => static function (IServiceLocator $serviceLocator): FileHttpService {
             return (new FilePortFactory())->createHttp($serviceLocator);

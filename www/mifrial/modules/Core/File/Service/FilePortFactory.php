@@ -6,7 +6,9 @@ namespace Mifrial\Core\File\Service;
 
 use Mifrial\Core\File\Dto\FileSettings;
 use Mifrial\Core\File\Interface\Container\IFileContainer;
+use Mifrial\Core\File\Interface\Service\IFileAttachments;
 use Mifrial\Core\File\Interface\Service\IFileDerivedStore;
+use Mifrial\Core\File\Interface\Service\IFilePublicBytes;
 use Mifrial\Core\File\Interface\Service\IFiles;
 use Mifrial\Core\File\Repository\FileRepository;
 use Mifrial\Core\File\Setup\FileModuleSetup;
@@ -47,6 +49,33 @@ final class FilePortFactory
             $fileStorage,
             new FileIntake($fileRepository, $fileStorage, $fileSettings, $this->imageFrame()),
             $userAccess,
+        );
+    }
+
+    /**
+     * Узкий порт привязки активного файла актора.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return IFileAttachments Порт.
+     */
+    public function createAttachments(IServiceLocator $serviceLocator): IFileAttachments
+    {
+        return new FileAttachments($this->userAccess($serviceLocator), $this->fileRepository($serviceLocator));
+    }
+
+    /**
+     * Узкий порт байтов без актора.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return IFilePublicBytes Порт.
+     */
+    public function createPublicBytes(IServiceLocator $serviceLocator): IFilePublicBytes
+    {
+        return new FilePublicBytes(
+            $this->fileRepository($serviceLocator),
+            (new FileStorageFactory())->create($this->fileSettings($serviceLocator)),
         );
     }
 

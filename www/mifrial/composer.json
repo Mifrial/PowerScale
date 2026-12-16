@@ -70,7 +70,12 @@
       "Mifrial\\Roleplay\\Bestiary\\": "modules/Roleplay/Bestiary/",
       "Mifrial\\Roleplay\\Game\\": "modules/Roleplay/Game/",
       "Mifrial\\Roleplay\\Standee\\": "modules/Roleplay/Standee/",
-      "Mifrial\\Roleplay\\Lore\\": "modules/Roleplay/Lore/"
+      "Mifrial\\Roleplay\\Lore\\": "modules/Roleplay/Lore/",
+      "Mifrial\\Cards\\Card\\": "modules/Cards/Card/",
+      "Mifrial\\Cards\\CardSet\\": "modules/Cards/CardSet/",
+      "Mifrial\\Cards\\CardDeck\\": "modules/Cards/CardDeck/",
+      "Mifrial\\Cards\\CardTable\\": "modules/Cards/CardTable/",
+      "Mifrial\\Cards\\CardRules\\": "modules/Cards/CardRules/"
     },
     "exclude-from-classmap": [
       "/modules/Core/Kernel/tests/",
@@ -97,7 +102,12 @@
       "/modules/Roleplay/RuleSpace/tests/",
       "/modules/Roleplay/Character/tests/",
       "/modules/Roleplay/Game/tests/",
-      "/modules/Roleplay/Standee/tests/"
+      "/modules/Roleplay/Standee/tests/",
+      "/modules/Cards/Card/tests/",
+      "/modules/Cards/CardSet/tests/",
+      "/modules/Cards/CardDeck/tests/",
+      "/modules/Cards/CardTable/tests/",
+      "/modules/Cards/CardRules/tests/"
     ]
   },
   "autoload-dev": {
@@ -128,7 +138,12 @@
       "Mifrial\\Roleplay\\Character\\Tests\\": "modules/Roleplay/Character/tests/",
       "Mifrial\\Roleplay\\Bestiary\\Tests\\": "modules/Roleplay/Bestiary/tests/",
       "Mifrial\\Roleplay\\Game\\Tests\\": "modules/Roleplay/Game/tests/",
-      "Mifrial\\Roleplay\\Standee\\Tests\\": "modules/Roleplay/Standee/tests/"
+      "Mifrial\\Roleplay\\Standee\\Tests\\": "modules/Roleplay/Standee/tests/",
+      "Mifrial\\Cards\\Card\\Tests\\": "modules/Cards/Card/tests/",
+      "Mifrial\\Cards\\CardSet\\Tests\\": "modules/Cards/CardSet/tests/",
+      "Mifrial\\Cards\\CardDeck\\Tests\\": "modules/Cards/CardDeck/tests/",
+      "Mifrial\\Cards\\CardTable\\Tests\\": "modules/Cards/CardTable/tests/",
+      "Mifrial\\Cards\\CardRules\\Tests\\": "modules/Cards/CardRules/tests/"
     }
   },
   "config": {

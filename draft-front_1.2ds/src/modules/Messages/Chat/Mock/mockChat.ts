@@ -1039,6 +1039,72 @@ export function mockCreateGameChat(name: string): number {
   return id;
 }
 
+/**
+ * Создаёт произвольный типизированный чат для донорского мока (Cards/тесты).
+ *
+ * @param type Строка типа чата.
+ * @param name Имя чата.
+ * @param memberIds Начальные участники; по умолчанию текущий пользователь.
+ */
+export function mockCreateTypedChat(type: string, name: string, memberIds?: number[]): number {
+  const id = nextChatId++;
+  const ids = [...new Set(memberIds ?? [getCurrentUserId()])];
+  chatMetas.push({
+    id,
+    type,
+    name,
+    lastReadMessageId: null,
+    members: ids.map((userId) => member(userId, 'member')),
+  });
+  rawMessages[id] = [];
+
+  return id;
+}
+
+/**
+ * Удаляет чат из мок-хранилища вместе с сообщениями.
+ *
+ * @param chatId Id чата.
+ */
+export function mockDeleteChat(chatId: number): void {
+  const index = chatMetas.findIndex((meta) => meta.id === chatId);
+  if (index !== -1) chatMetas.splice(index, 1);
+  delete rawMessages[chatId];
+}
+
+/**
+ * Добавляет сообщение без задержки для серверных мок-журналов.
+ *
+ * @param chatId Чат.
+ * @param userId Автор.
+ * @param content Текст.
+ * @param attachments Вложения.
+ */
+export function mockPushMessage(
+  chatId: number,
+  userId: number,
+  content: string,
+  attachments: ChatAttachment[] = [],
+): ChatMessage | null {
+  if (!rawMessages[chatId]) return null;
+  msgIdSeq++;
+  const now = nowUnix();
+  const user = realUsers.find((candidate) => candidate.id === userId);
+  const created: ChatMessage = {
+    id: msgIdSeq,
+    chatId,
+    userId,
+    username: user ? userName(user) : 'Неизвестно',
+    content,
+    attachments,
+    createdAt: now,
+    updatedAt: now,
+  };
+  rawMessages[chatId].push(created);
+
+  return created;
+}
+
 export async function mockFindMessagePage(chatId: number, limit = 20, offset = 0): Promise<ChatMessagePage> {
   await delay();
   const meta = chatMetas.find((candidate) => candidate.id === chatId);

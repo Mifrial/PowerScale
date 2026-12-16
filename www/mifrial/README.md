@@ -6,9 +6,10 @@
 [`docs/tr/php-coding-standards.md`](../../docs/tr/php-coding-standards.md).
 
 `init.php` — только bootstrap приложения. HTTP-action — [`API/action.php`](API/action.php);
-живой sync чата — [`API/chat-sync.php`](API/chat-sync.php) (`GET /api/chat/sync`, cookie, без CSRF).
-На `/api/chat/sync` выключен gzip. `Timeout` vhost не оставлять дефолтные 60 с — иначе
-поток оборвётся, несмотря на `: ping`.
+живой sync чата — [`API/chat-sync.php`](API/chat-sync.php) (`GET /api/chat/sync`, cookie, без CSRF);
+живой sync карточного стола — [`API/cards-sync.php`](API/cards-sync.php) (`GET /api/cards/sync`, cookie, без CSRF).
+На `/api/chat/sync`, `/api/game/sync` и `/api/cards/sync` выключен gzip. `Timeout` vhost не оставлять
+дефолтные 60 с — иначе поток оборвётся, несмотря на `: ping`.
 
 `VITE_API_MODE=real` включает боевой `auth.login` (нужны `php bin/setup.php` и ключ `auth` в `local.php`).
 

@@ -33,8 +33,8 @@
         "header": "**Статус:**, **Реализация:**, **Опираться на:**"
     },
     "counts": {
-        "documents": 458,
-        "plans": 323,
+        "documents": 467,
+        "plans": 332,
         "brokenLinks": 3,
         "byZone": {
             "old": 1,
@@ -42,7 +42,7 @@
             "review": 63,
             "rule": 10,
             "specs": 22,
-            "tr": 358,
+            "tr": 367,
             "tz": 2
         },
         "byZoneState": {
@@ -73,7 +73,7 @@
                 "нет": 27,
                 "СДЕЛАНО": 223,
                 "В РАБОТЕ": 28,
-                "ПЛАН": 16,
+                "ПЛАН": 25,
                 "ЧАСТИЧНО": 46,
                 "СНИМОК": 13,
                 "ОТМЕНЁН": 1,
@@ -88,7 +88,7 @@
             "СНИМОК": 70,
             "нет": 60,
             "СДЕЛАНО": 225,
-            "ПЛАН": 20,
+            "ПЛАН": 29,
             "В РАБОТЕ": 29,
             "ОТЛОЖЕН": 7,
             "ЧАСТИЧНО": 46,
@@ -340,21 +340,21 @@
             }
         },
         "—": {
-            "docs": 188,
+            "docs": 197,
             "state": {
                 "СНИМОК": 62,
                 "нет": 49,
                 "СДЕЛАНО": 44,
-                "ПЛАН": 10,
+                "ПЛАН": 19,
                 "В РАБОТЕ": 9,
                 "ОТЛОЖЕН": 4,
                 "ЧАСТИЧНО": 10
             },
             "layer": {
-                "PHP": 50,
+                "PHP": 59,
                 "НИГДЕ": 8,
-                "VUE": 57,
-                "МОК": 41
+                "VUE": 66,
+                "МОК": 48
             }
         }
     },
@@ -2319,10 +2319,10 @@
             "layers": [],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 36439,
-            "lines": 304,
+            "bytes": 40976,
+            "lines": 338,
             "modules": [],
-            "linksCount": 42,
+            "linksCount": 43,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/TR.md",
@@ -2338,6 +2338,15 @@
                 "docs/tr/bestiary-plan-06.md",
                 "docs/tr/bestiary-plan-07.md",
                 "docs/tr/cache-plan-01.md",
+                "docs/tr/cards-plan-01-contracts.md",
+                "docs/tr/cards-plan-02-sets.md",
+                "docs/tr/cards-plan-03-decks.md",
+                "docs/tr/cards-plan-04-table.md",
+                "docs/tr/cards-plan-05-tools.md",
+                "docs/tr/cards-plan-06-sse.md",
+                "docs/tr/cards-plan-07-chat-log.md",
+                "docs/tr/cards-plan-08-rules.md",
+                "docs/tr/cards-plan-09-second-ruleset.md",
                 "docs/tr/cards-roadmap.md",
                 "docs/tr/cards-worklog.md",
                 "docs/tr/character-plan-01.md",
@@ -3042,6 +3051,206 @@
             "backlinks": []
         },
         {
+            "path": "docs/tr/cards-plan-01-contracts.md",
+            "title": "План шага 1 — каркас `Cards`, модель, схема и права",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~ — план, 2026-12-15.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "МОК",
+            "date": "2026-12-15",
+            "bytes": 102624,
+            "lines": 562,
+            "modules": [],
+            "linksCount": 6,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/cards-plan-09-second-ruleset.md"
+            ]
+        },
+        {
+            "path": "docs/tr/cards-plan-02-sets.md",
+            "title": "План шага 2 — наборы карт, карта-шаблон, HTML/картинки и редактор манифеста",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~ — план, 2026-12-15.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-15",
+            "bytes": 117832,
+            "lines": 327,
+            "modules": [],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/cards-plan-03-decks.md",
+            "title": "План шага 3 — деки: сборка из наборов, количество копий и тип колоды",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~ — план, 2026-12-15.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-15",
+            "bytes": 83410,
+            "lines": 233,
+            "modules": [],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/cards-plan-04-table.md",
+            "title": "План шага 4 — стол: стулья, статусы, TableSetup, зоны, базовые команды, властность и CAS",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~ — план, 2026-12-16.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-16",
+            "bytes": 126280,
+            "lines": 314,
+            "modules": [],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/cards-plan-05-tools.md",
+            "title": "План шага 5 — нейтральные инструменты: счётчики, оверрайды, связи, фишки, стек, ход и массовые команды",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~ — план, 2026-12-16.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-16",
+            "bytes": 147961,
+            "lines": 294,
+            "modules": [],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/cards-plan-06-sse.md",
+            "title": "План шага 6 — SSE: HTTP-снапшот, `/api/cards/sync` с outbox-курсором, кадры под актора, reconnect и конфликт версий",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~ — план, 2026-12-16.",
+            "layers": [
+                "PHP",
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-16",
+            "bytes": 82594,
+            "lines": 244,
+            "modules": [],
+            "linksCount": 4,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/cards-plan-07-chat-log.md",
+            "title": "План шага 7 — журнал стола через Chat, тип `card_table`, членство и панель в shell",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~ — план, 2026-12-16.",
+            "layers": [
+                "PHP",
+                "VUE"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-16",
+            "bytes": 94126,
+            "lines": 258,
+            "modules": [],
+            "linksCount": 6,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
+            "path": "docs/tr/cards-plan-08-rules.md",
+            "title": "План шага 8 — правила игр: `CardGuide`, админ-редактор разделов, страница и безопасный HTML",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~ — план, 2026-12-16.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-16",
+            "bytes": 75369,
+            "lines": 189,
+            "modules": [],
+            "linksCount": 5,
+            "brokenLinks": [],
+            "backlinks": [
+                "docs/tr/cards-plan-09-second-ruleset.md"
+            ]
+        },
+        {
+            "path": "docs/tr/cards-plan-09-second-ruleset.md",
+            "title": "План шага 9 — вторая TCG-подобная система правил контентом, без кода и DDL",
+            "zone": "tr",
+            "kind": "plan",
+            "state": "ПЛАН",
+            "stateSource": "token",
+            "statusRaw": "~ПЛАН~ — план, 2026-12-16.",
+            "layers": [
+                "PHP",
+                "VUE",
+                "МОК"
+            ],
+            "basis": "PHP",
+            "date": "2026-12-16",
+            "bytes": 73077,
+            "lines": 203,
+            "modules": [],
+            "linksCount": 7,
+            "brokenLinks": [],
+            "backlinks": []
+        },
+        {
             "path": "docs/tr/cards-roadmap.md",
             "title": "Нарезка карточных столов",
             "zone": "tr",
@@ -3056,14 +3265,24 @@
             ],
             "basis": "МОК",
             "date": null,
-            "bytes": 55584,
+            "bytes": 57540,
             "lines": 152,
             "modules": [],
             "linksCount": 11,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/TR.md",
+                "docs/tr/architecture.md",
                 "docs/tr/cards-plan-00-navigation.md",
+                "docs/tr/cards-plan-01-contracts.md",
+                "docs/tr/cards-plan-02-sets.md",
+                "docs/tr/cards-plan-03-decks.md",
+                "docs/tr/cards-plan-04-table.md",
+                "docs/tr/cards-plan-05-tools.md",
+                "docs/tr/cards-plan-06-sse.md",
+                "docs/tr/cards-plan-07-chat-log.md",
+                "docs/tr/cards-plan-08-rules.md",
+                "docs/tr/cards-plan-09-second-ruleset.md",
                 "docs/tr/cards-worklog.md"
             ]
         },
@@ -3078,8 +3297,8 @@
             "layers": [],
             "basis": null,
             "date": null,
-            "bytes": 3170,
-            "lines": 40,
+            "bytes": 17308,
+            "lines": 104,
             "modules": [],
             "linksCount": 4,
             "brokenLinks": [],
@@ -3764,7 +3983,7 @@
             ],
             "basis": null,
             "date": "2026-10-04",
-            "bytes": 11084,
+            "bytes": 11265,
             "lines": 116,
             "modules": [
                 "Messages/Chat"
@@ -3772,6 +3991,7 @@
             "linksCount": 5,
             "brokenLinks": [],
             "backlinks": [
+                "docs/tr/cards-plan-07-chat-log.md",
                 "docs/tr/cards-roadmap.md",
                 "docs/tr/chat-roadmap.md",
                 "docs/tr/game-plan-16.md"
@@ -3839,6 +4059,7 @@
             "backlinks": [
                 "docs/tr/TR.md",
                 "docs/tr/architecture.md",
+                "docs/tr/cards-plan-07-chat-log.md",
                 "docs/tr/chat-plan-01.md",
                 "docs/tr/chat-plan-02.md",
                 "docs/tr/chat-plan-03.md",
@@ -6566,6 +6787,7 @@
                 "docs/tr/agent-plan-01-tick.md",
                 "docs/tr/architecture.md",
                 "docs/tr/auth-plan-01-session.md",
+                "docs/tr/cards-plan-01-contracts.md",
                 "docs/tr/character-plan-02.md",
                 "docs/tr/chat-plan-01.md",
                 "docs/tr/chat-roadmap.md",
@@ -7957,6 +8179,15 @@
                 "docs/tr/bestiary-concept.md",
                 "docs/tr/bestiary-plan-06.md",
                 "docs/tr/cache-plan-01.md",
+                "docs/tr/cards-plan-01-contracts.md",
+                "docs/tr/cards-plan-02-sets.md",
+                "docs/tr/cards-plan-03-decks.md",
+                "docs/tr/cards-plan-04-table.md",
+                "docs/tr/cards-plan-05-tools.md",
+                "docs/tr/cards-plan-06-sse.md",
+                "docs/tr/cards-plan-07-chat-log.md",
+                "docs/tr/cards-plan-08-rules.md",
+                "docs/tr/cards-plan-09-second-ruleset.md",
                 "docs/tr/cards-roadmap.md",
                 "docs/tr/character-plan-02.md",
                 "docs/tr/character-plan-03.md",
@@ -10401,8 +10632,8 @@
             "layers": [],
             "basis": null,
             "date": "2026-09-02",
-            "bytes": 19573,
-            "lines": 142,
+            "bytes": 20214,
+            "lines": 144,
             "modules": [
                 "Core/SmartTable"
             ],
@@ -10413,6 +10644,7 @@
                 "docs/tr/architecture.md",
                 "docs/tr/auth-plan-01-session.md",
                 "docs/tr/cache-plan-01.md",
+                "docs/tr/cards-plan-01-contracts.md",
                 "docs/tr/chat-plan-03.md",
                 "docs/tr/contract-status.md",
                 "docs/tr/decisions.md",
@@ -11939,8 +12171,8 @@
             ],
             "basis": null,
             "date": null,
-            "bytes": 9304,
-            "lines": 81,
+            "bytes": 10882,
+            "lines": 82,
             "modules": [
                 "Core/UI"
             ],
@@ -11950,6 +12182,8 @@
                 "docs/tr/TR.md",
                 "docs/tr/architecture.md",
                 "docs/tr/cards-plan-00-navigation.md",
+                "docs/tr/cards-plan-08-rules.md",
+                "docs/tr/cards-plan-09-second-ruleset.md",
                 "docs/tr/cards-roadmap.md",
                 "docs/tr/cards-worklog.md",
                 "docs/tr/core-ui-navigation-plan-01.md",

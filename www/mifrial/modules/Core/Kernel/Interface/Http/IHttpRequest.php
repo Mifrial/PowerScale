@@ -35,6 +35,13 @@ interface IHttpRequest
     public function getQueryValue(string $name): mixed;
 
     /**
+     * Возвращает карту входящих query-параметров.
+     *
+     * @return array<string, mixed> Имя => значение.
+     */
+    public function getQueryMap(): array;
+
+    /**
      * Возвращает значение POST-параметра.
      *
      * @param string $name Имя параметра.

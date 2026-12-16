@@ -5,6 +5,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { TableKit } from '@tiptap/extension-table';
 import { ruleLinkExtension } from '@/modules/Core/UI/Service/Description/RuleLinkExtension';
 import { inlineEntityExtension } from '@/modules/Messages/Inline/Service/Description/InlineEntityExtension';
+import { safeLinkExtension } from '@/modules/Messages/Inline/Service/Description/SafeLinkExtension';
 import { inlineHtmlContentService } from '@/modules/Messages/Inline/Service/Instance/inlineHtmlContentService';
 
 /** Только чтение rich-text: тот же HTML и те же inline-рендереры, что в редакторе. */
@@ -22,8 +23,9 @@ const editor = useEditor({
   content: inlineHtmlContentService.sanitize(props.html),
   editable: false,
   extensions: [
-    StarterKit,
+    StarterKit.configure({ link: false }),
     ruleLinkExtension.configure({ openOnClick: false }),
+    safeLinkExtension,
     TableKit.configure({ table: { resizable: false } }),
     inlineEntityExtension,
   ],

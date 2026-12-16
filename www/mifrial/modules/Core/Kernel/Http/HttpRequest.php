@@ -95,6 +95,16 @@ final readonly class HttpRequest implements IHttpRequest
     }
 
     /**
+     * Возвращает карту входящих query-параметров.
+     *
+     * @return array<string, mixed> Имя => значение.
+     */
+    public function getQueryMap(): array
+    {
+        return $this->inputBags['query'];
+    }
+
+    /**
      * Возвращает значение POST-параметра.
      *
      * @param string $name Имя параметра.

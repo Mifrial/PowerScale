@@ -46,9 +46,12 @@ const props = withDefaults(
     messageThread?: ChatThreadRef | null;
     buildFolds?: (messages: ChatMessage[]) => ChatFoldChild[];
     liveFoldIds?: string[];
+    /** Архив/журнал только для чтения: отправка заблокирована. */
+    readOnly?: boolean;
   }>(),
   {
     emptyLabel: 'Чат доступен в мессенджере',
+    readOnly: false,
   },
 );
 
@@ -63,6 +66,7 @@ const emit = defineEmits<{
 const chat = computed(() => store.chats.find((c) => c.id === props.chatId) ?? null);
 const threadReady = ref(false);
 const canWrite = computed(() => permissions.canWriteEmbedded(chat.value, threadReady.value));
+const inputDisabled = computed(() => props.readOnly || !canWrite.value);
 const loading = ref(false);
 
 // Опции видимости сообщений выводятся из данных чата (роли типа + участники).
@@ -117,7 +121,7 @@ async function handleSend(
   speaker?: ChatSpeaker,
   visibility?: ChatMessageVisibility,
 ): Promise<boolean> {
-  if (props.chatId === null) return false;
+  if (props.chatId === null || props.readOnly) return false;
 
   return store.sendMessage(text, attachments, props.chatId, speaker, visibility, props.messageThread ?? undefined);
 }
@@ -162,7 +166,7 @@ function retryAttach(): void {
       />
       <ChatInput
         :sending="store.sending"
-        :disabled="!canWrite"
+        :disabled="inputDisabled"
         :action-error="store.actionError"
         :speakers="speakers"
         :default-speaker="defaultSpeaker"
@@ -177,7 +181,7 @@ function retryAttach(): void {
         @update:active-speaker-key="emit('update:active-speaker-key', $event)"
       />
       <div
-        v-if="!canWrite && chat?.visibility === 'public'"
+        v-if="inputDisabled && (props.readOnly || chat?.visibility === 'public')"
         class="text-caption text-medium-emphasis text-center pa-1 border-t"
       >
         Чат доступен только для чтения

@@ -39,6 +39,19 @@ import { registerRuleSpaceModule } from '@/modules/Roleplay/RuleSpace/init';
 import { registerCharacterModule, registerCharacterApi } from '@/modules/Roleplay/Character/init';
 import { registerNotificationModule } from '@/modules/Messages/Notifications/init';
 import { registerHomeModule } from '@/modules/Roleplay/Home/init';
+import { registerCardModule, registerCardRulesetsApi, registerCardRulesetsAdminApi } from '@/modules/Cards/Card/init';
+import { registerCardSetModule, registerCardSetsApi } from '@/modules/Cards/CardSet/init';
+import { registerCardDeckModule, registerCardDecksApi } from '@/modules/Cards/CardDeck/init';
+import {
+  registerCardTableModule,
+  registerCardTableApi,
+  registerCardTableRealtimePort,
+} from '@/modules/Cards/CardTable/init';
+import {
+  registerCardGuidesApi,
+  registerCardGuidesAdminApi,
+  registerCardRulesModule,
+} from '@/modules/Cards/CardRules/init';
 import { assertMenuTree } from '@/modules/Core/UI/init';
 
 import { initBaseFieldTypes } from '@/modules/Core/UI/Service/Field/initBaseFieldTypes';
@@ -74,6 +87,14 @@ async function registerApiLayer(): Promise<void> {
     const { mockSceneApi } = await import('@/modules/Roleplay/Scene/Mock/mockSceneApi');
     const { mockStandeeApi } = await import('@/modules/Roleplay/Standee/Mock/mockStandeeApi');
     const { mockLoreApi } = await import('@/modules/Roleplay/Lore/Mock/mockLoreApi');
+    const { mockCardRulesetsApi } = await import('@/modules/Cards/Card/Mock/mockCardRulesetsApi');
+    const { mockCardRulesetsAdminApi } = await import('@/modules/Cards/Card/Mock/mockCardRulesetsAdminApi');
+    const { mockCardGuidesApi } = await import('@/modules/Cards/CardRules/Mock/mockCardGuidesApi');
+    const { mockCardGuidesAdminApi } = await import('@/modules/Cards/CardRules/Mock/mockCardGuidesAdminApi');
+    const { mockCardSetApi } = await import('@/modules/Cards/CardSet/Mock/mockCardSetApi');
+    const { mockCardDeckApi } = await import('@/modules/Cards/CardDeck/Mock/mockCardDeckApi');
+    const { mockCardTableApi } = await import('@/modules/Cards/CardTable/Mock/mockCardTableApi');
+    const { mockCardTableRealtime } = await import('@/modules/Cards/CardTable/Mock/mockCardTableRealtime');
 
     registerAuthApi(mockAuthApi);
     registerChatApi(mockChatApi);
@@ -101,6 +122,14 @@ async function registerApiLayer(): Promise<void> {
     registerSceneApi(mockSceneApi);
     registerStandeeApi(mockStandeeApi);
     registerLoreApi(mockLoreApi);
+    registerCardRulesetsApi(mockCardRulesetsApi);
+    registerCardRulesetsAdminApi(mockCardRulesetsAdminApi);
+    registerCardGuidesApi(mockCardGuidesApi);
+    registerCardGuidesAdminApi(mockCardGuidesAdminApi);
+    registerCardSetsApi(mockCardSetApi);
+    registerCardDecksApi(mockCardDeckApi);
+    registerCardTableApi(mockCardTableApi);
+    registerCardTableRealtimePort(mockCardTableRealtime);
     registerCsrfApi(mockCsrfApi);
   } else {
     const { HttpClient, Engine, registerEngine } = await import('@/modules/Core/Engine/init');
@@ -132,6 +161,14 @@ async function registerApiLayer(): Promise<void> {
     const { GameSceneApi } = await import('@/modules/Roleplay/Game/Service/GameSceneApi');
     const { GameMapApi } = await import('@/modules/Roleplay/Game/Service/GameMapApi');
     const { LoreApi } = await import('@/modules/Roleplay/Lore/Service/LoreApi');
+    const { CardRulesetsApi } = await import('@/modules/Cards/Card/Service/CardRulesetsApi');
+    const { CardRulesetsAdminApi } = await import('@/modules/Cards/Card/Service/CardRulesetsAdminApi');
+    const { CardGuidesApi } = await import('@/modules/Cards/CardRules/Service/CardGuidesApi');
+    const { CardGuidesAdminApi } = await import('@/modules/Cards/CardRules/Service/CardGuidesAdminApi');
+    const { CardSetApi } = await import('@/modules/Cards/CardSet/Service/CardSetApi');
+    const { CardDeckApi } = await import('@/modules/Cards/CardDeck/Service/CardDeckApi');
+    const { CardTableApi } = await import('@/modules/Cards/CardTable/Service/CardTableApi');
+    const { CardTableRealtimeApi } = await import('@/modules/Cards/CardTable/Service/CardTableRealtimeApi');
 
     const csrfApi = new CsrfApi();
     registerCsrfApi(csrfApi);
@@ -166,6 +203,14 @@ async function registerApiLayer(): Promise<void> {
     registerSceneApi(new SceneApi(engine));
     registerStandeeApi(new StandeeApi(engine));
     registerLoreApi(new LoreApi(engine));
+    registerCardRulesetsApi(new CardRulesetsApi(engine));
+    registerCardRulesetsAdminApi(new CardRulesetsAdminApi(engine));
+    registerCardGuidesApi(new CardGuidesApi(engine));
+    registerCardGuidesAdminApi(new CardGuidesAdminApi(engine));
+    registerCardSetsApi(new CardSetApi(engine));
+    registerCardDecksApi(new CardDeckApi(engine));
+    registerCardTableApi(new CardTableApi(engine));
+    registerCardTableRealtimePort(new CardTableRealtimeApi(engine));
   }
 }
 
@@ -197,6 +242,11 @@ async function bootstrap(): Promise<void> {
   registerBestiaryModule();
   registerCharacterModule();
   registerNotificationModule();
+  registerCardModule();
+  registerCardSetModule();
+  registerCardDeckModule();
+  registerCardTableModule();
+  registerCardRulesModule();
   assertMenuTree();
 
   initBaseFieldTypes();

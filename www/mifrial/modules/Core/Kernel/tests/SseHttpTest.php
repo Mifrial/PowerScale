@@ -59,6 +59,25 @@ final class SseHttpTest extends TestCase
     }
 
     /**
+     * Необязательный eventId пишется строкой id перед event.
+     *
+     * @return void
+     */
+    public function testSseEmitterWritesEventId(): void
+    {
+        $chunks = '';
+        $emitter = new SseEmitter(
+            static function (string $chunk) use (&$chunks): void {
+                $chunks .= $chunk;
+            },
+            false,
+        );
+        $emitter->start();
+        $emitter->writeEvent('sync', ['cursor' => 1], '7.1');
+        self::assertSame("id: 7.1\nevent: sync\ndata: {\"cursor\":1}\n\n", $chunks);
+    }
+
+    /**
      * Сбой после start() — лог, не JSON-конверт поверх потока.
      *
      * @return void

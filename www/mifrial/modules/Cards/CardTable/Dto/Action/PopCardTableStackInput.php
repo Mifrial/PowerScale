@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Mifrial\Cards\CardTable\Dto\Action;
+
+use Mifrial\Core\Kernel\Interface\Action\IActionInput;
+
+/**
+ * Вход действия cardTable.
+ */
+final class PopCardTableStackInput implements IActionInput
+{
+    /**
+     * Собирает вход.
+     *
+     * @param int $id Стол.
+     * @param int $stackZoneId Зона стека.
+     * @param int $targetZoneId Целевая зона.
+     * @param int $expectedVersion Ожидаемая версия.
+     *
+     * @return void
+     */
+    public function __construct(
+        public readonly int $id,
+        public readonly int $stackZoneId,
+        public readonly int $targetZoneId,
+        public readonly int $expectedVersion,
+    ) {
+    }
+}

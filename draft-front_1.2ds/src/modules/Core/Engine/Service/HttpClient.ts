@@ -238,6 +238,7 @@ export class HttpClient {
         return;
       }
 
+      handlers.onOpen?.();
       await this.readSseBody(res, handlers, signal);
     } catch (caught) {
       if (signal.aborted || this.isAbortError(caught)) return;
