@@ -35,5 +35,6 @@ export const SCENE_FX_HITS: Record<SceneEffectId, SceneFxHit | null> = {
     squash: 0.12,
   },
   electrocharge: null,
+  'fire-breath': null,
   'magic-wave': null,
 };

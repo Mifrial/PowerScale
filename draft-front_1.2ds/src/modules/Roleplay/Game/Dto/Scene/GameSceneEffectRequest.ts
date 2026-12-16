@@ -1,5 +1,14 @@
+import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GamePhpSceneVfxCue } from '@/modules/Roleplay/Game/Dto/GamePhpSceneVfxCue';
+
+/** Геометрия площади: размер в ипари и ось, если игрок её задал. */
+export interface GameSceneEffectArea {
+  /** Длина конуса или радиус площади в ипари. */
+  size: DimensionalNumberValue;
+  /** Направление оси конуса, градусы 0..359; нет — взгляд кастера. */
+  direction?: number;
+}
 
 /** Событие правила, которое просит сцену сыграть эффекты. */
 export interface GameSceneEffectRequest {
@@ -21,6 +30,11 @@ export interface GameSceneEffectRequest {
    * Нет — сцена берёт размер по умолчанию.
    */
   radius?: number;
+  /**
+   * Геометрия площадного каста: размер конуса в ипари и ось, если её задал
+   * игрок. Нужна конусным эффектам, чтобы покрыть область целиком.
+   */
+  area?: GameSceneEffectArea;
   /**
    * Ключ каста. По нему вкладка, которая сотворила, не играет эффект второй раз,
    * когда то же событие приходит вложением в чат.

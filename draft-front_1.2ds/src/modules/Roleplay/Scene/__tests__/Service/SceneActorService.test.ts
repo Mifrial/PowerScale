@@ -36,6 +36,7 @@ const auraSheet = (orbitFront: boolean[] = [false, true]): SceneEffectSheetTextu
   loop: true,
   orbitFront,
   orbitScale: 0.55,
+  reach: 50,
 });
 
 describe('SceneActorService', () => {

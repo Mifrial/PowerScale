@@ -1,6 +1,10 @@
+import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { GamePhpSceneVfxCue } from '@/modules/Roleplay/Game/Dto/GamePhpSceneVfxCue';
-import type { GameSceneEffectRequest } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneEffectRequest';
+import type {
+  GameSceneEffectArea,
+  GameSceneEffectRequest,
+} from '@/modules/Roleplay/Game/Dto/Scene/GameSceneEffectRequest';
 
 const TRIGGERS = new Set(['cast', 'hit', 'burst']);
 
@@ -36,6 +40,40 @@ function cueOf(value: unknown): GamePhpSceneVfxCue | null {
     scale: typeof row.scale === 'number' && Number.isFinite(row.scale) ? row.scale : null,
     delay: typeof row.delay === 'number' && Number.isFinite(row.delay) ? row.delay : null,
   };
+}
+
+/** Размерное число из вложения: оба поля целые, иначе null. */
+function dimensionalOf(value: unknown): DimensionalNumberValue | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const row = value as Record<string, unknown>;
+  if (typeof row.base !== 'number' || typeof row.size !== 'number') {
+    return null;
+  }
+  if (!Number.isInteger(row.base) || !Number.isInteger(row.size)) {
+    return null;
+  }
+
+  return { base: row.base, size: row.size };
+}
+
+/** Геометрия площади: размер обязателен, ось необязательна и целая 0..359. */
+function areaOf(value: unknown): GameSceneEffectArea | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const row = value as Record<string, unknown>;
+  const size = dimensionalOf(row.size);
+  if (size === null) {
+    return null;
+  }
+  const direction =
+    typeof row.direction === 'number' && Number.isInteger(row.direction) && row.direction >= 0 && row.direction <= 359
+      ? row.direction
+      : undefined;
+
+  return { size, ...(direction === undefined ? {} : { direction }) };
 }
 
 /**
@@ -84,6 +122,7 @@ export function sceneEffectRequestOfPayload(payload: unknown): GameSceneEffectRe
   const fromKey = entityKeyOf(row.fromKey) ?? undefined;
   const radius =
     typeof row.radius === 'number' && Number.isFinite(row.radius) && row.radius > 0 ? row.radius : undefined;
+  const area = areaOf(row.area) ?? undefined;
 
   return {
     trigger: trigger as GameSceneEffectRequest['trigger'],
@@ -92,6 +131,7 @@ export function sceneEffectRequestOfPayload(payload: unknown): GameSceneEffectRe
     targetKeys,
     ...(fromKey === undefined ? {} : { fromKey }),
     ...(radius === undefined ? {} : { radius }),
+    ...(area === undefined ? {} : { area }),
     ...(castKey === undefined ? {} : { castKey }),
   };
 }

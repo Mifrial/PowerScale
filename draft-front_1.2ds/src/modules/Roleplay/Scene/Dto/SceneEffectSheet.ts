@@ -41,6 +41,13 @@ export interface SceneEffectSheet {
       orbitFront?: boolean[];
       /** Доля масштаба фигуры для ауры; нет — `SCENE_FX_ACTOR.auraScale`. */
       orbitScale?: number;
+      /**
+       * Дальность конусного листа в art-пикселях от pivot до дуги.
+       *
+       * Нужна, чтобы масштабировать лист под длину конуса: край пламени
+       * совпадает с дугой области. Нет — считается по ширине кадра.
+       */
+      reach?: number;
     };
   };
 }

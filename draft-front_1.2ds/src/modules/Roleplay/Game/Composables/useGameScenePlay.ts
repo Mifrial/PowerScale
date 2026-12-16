@@ -2070,7 +2070,8 @@ export function useGameScenePlay(
 
   /** Играет эффекты правила на открытой сцене: где стоят фигуры, знает только она. */
   function playSceneEffects(request: GameSceneEffectRequest): void {
-    for (const order of effectResolver.resolve(request, pieces.value)) {
+    const resolution = geometry.value?.resolution ?? 64;
+    for (const order of effectResolver.resolve(request, pieces.value, resolution)) {
       if (order.delaySeconds <= 0) {
         void playOrder(order);
         continue;

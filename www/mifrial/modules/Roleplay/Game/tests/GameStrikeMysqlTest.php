@@ -647,6 +647,7 @@ final class GameStrikeMysqlTest extends TestCase
                 'source' => ['kind' => 'characteristic', 'code' => 'magic-power'],
                 'value' => ['base' => 5, 'size' => 1],
             ],
+            'areaDirection' => 30,
             'targets' => [
                 ['type' => 'npc', 'id' => $scene['npcIds'][0], 'expectedVersion' => $versions[$scene['npcIds'][0]]],
                 ['type' => 'npc', 'id' => $scene['npcIds'][1], 'expectedVersion' => $versions[$scene['npcIds'][1]]],
@@ -658,7 +659,20 @@ final class GameStrikeMysqlTest extends TestCase
         self::assertTrue($cast['success'], json_encode($cast));
         self::assertCount(2, $cast['data']['targets'] ?? []);
         self::assertNull($cast['data']['target']);
+        self::assertSame('fire-breath', $cast['data']['sceneEffect']['cues'][0]['effectId'] ?? null);
+        self::assertSame('cast', $cast['data']['sceneEffect']['cues'][0]['on'] ?? null);
+        self::assertSame('area', $cast['data']['sceneEffect']['cues'][0]['anchor'] ?? null);
+        self::assertSame(
+            ['size' => ['base' => 4, 'size' => 0], 'direction' => 30],
+            $cast['data']['sceneEffect']['area'] ?? null,
+        );
         $calcs = $this->attachmentsOfType($this->chatMessages($scene['gameId']), 'attack-calc');
+        $sceneFx = $this->attachmentsOfType($this->chatMessages($scene['gameId']), 'scene-fx');
+        self::assertNotEmpty($sceneFx);
+        self::assertSame(
+            ['size' => ['base' => 4, 'size' => 0], 'direction' => 30],
+            $sceneFx[0]['area'] ?? null,
+        );
         self::assertCount(2, $calcs);
         foreach ($calcs as $calc) {
             self::assertSame('Урон заклинания', $calc['heading'] ?? null);
@@ -770,6 +784,7 @@ final class GameStrikeMysqlTest extends TestCase
             'effects' => [],
             'zones' => ['or' => ['kind' => 'array', 'levels_cost' => [1]]],
             'spec' => [
+                'vfx' => [['effect_id' => 'fire-breath', 'on' => 'cast', 'anchor' => 'area']],
                 'spell' => [
                     'power' => ['type' => 'parameter', 'parameter_code' => 'x'],
                     'control' => ['base' => 3, 'size' => 0],

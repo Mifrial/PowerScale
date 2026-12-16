@@ -150,6 +150,59 @@ describe('GameSceneEffectResolver', () => {
     });
   });
 
+  it('конусный эффект площади играет один раз от кастера по оси и длине конуса', () => {
+    const orders = resolver.resolve(
+      {
+        trigger: 'cast',
+        cues: [cue({ effectId: 'fire-breath', anchor: 'area' })],
+        casterKey: 'character:100',
+        targetKeys: ['character:200', 'npc:7'],
+        area: { direction: 30, size: { base: 3, size: 0 } },
+      },
+      [caster, target, npc],
+      64,
+    );
+
+    expect(orders).toHaveLength(1);
+    expect(orders[0].cue).toMatchObject({
+      id: 'fire-breath',
+      x: 10,
+      y: 20,
+      boardId: 1,
+      direction: 30,
+      length: 192,
+      scale: 1,
+    });
+    expect(orders[0].cue.targetActorId).toBeUndefined();
+  });
+
+  it('без оси конуса берёт взгляд кастера, без длины конус пропускается', () => {
+    const orders = resolver.resolve(
+      {
+        trigger: 'cast',
+        cues: [cue({ effectId: 'fire-breath', anchor: 'area' })],
+        casterKey: 'character:100',
+        targetKeys: ['character:200'],
+        area: { size: { base: 2, size: 0 } },
+      },
+      [{ ...caster, facing: 90 }, target],
+      16,
+    );
+    expect(orders).toHaveLength(1);
+    expect(orders[0].cue).toMatchObject({ direction: 90, length: 32 });
+
+    const missing = resolver.resolve(
+      {
+        trigger: 'cast',
+        cues: [cue({ effectId: 'fire-breath', anchor: 'area' })],
+        casterKey: 'character:100',
+        targetKeys: ['character:200'],
+      },
+      [caster, target],
+    );
+    expect(missing).toEqual([]);
+  });
+
   it('без предыдущей цели связка остаётся обычным ударом, чужая фигура не связывает', () => {
     const hit = piece({ id: 15, rosterId: 400, x: 400, y: 500 });
     const orders = resolver.resolve(

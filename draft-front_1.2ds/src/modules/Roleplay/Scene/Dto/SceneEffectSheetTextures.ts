@@ -17,4 +17,6 @@ export interface SceneEffectSheetTextures {
   orbitFront: readonly boolean[] | null;
   /** Доля масштаба фигуры для ауры. */
   orbitScale: number;
+  /** Дальность конусного листа от pivot до дуги, art-пиксели. */
+  reach: number;
 }

@@ -66,6 +66,7 @@ import {
   SCENE_FX_ACTOR,
   SCENE_FX_ACTOR_SHEETS,
   SCENE_FX_AURAS,
+  SCENE_FX_CONE_SHEETS,
   SCENE_FX_WAVE,
   SCENE_FX_WAVES,
 } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX';
@@ -1131,14 +1132,35 @@ export class PixiSceneRenderer implements ISceneRenderer {
       from = floor === null ? [cue.fromX, cue.fromY] : sceneFloorPlanService.toRoot(floor, [cue.fromX, cue.fromY]);
     }
     const linkLength = from === null ? 0 : Math.hypot(point[0] - from[0], point[1] - from[1]);
-    const angle = from !== null && linkLength > 0 ? Math.atan2(point[1] - from[1], point[0] - from[0]) : 0;
+    const isCone = SCENE_FX_CONE_SHEETS.has(cue.id);
+    let coneLength = 0;
+    let coneAngle = 0;
+    if (isCone) {
+      // Конус задан в координатах поля: конец оси переводим в мир корня, чтобы
+      // этаж со своим масштабом не сплющил направление и длину.
+      const radians = ((cue.direction ?? 0) * Math.PI) / 180;
+      const length = cue.length ?? 0;
+      const endLocal: [number, number] = [
+        cue.x + Math.cos(radians) * length,
+        cue.y + Math.sin(radians) * length,
+      ];
+      const end = floor === null ? endLocal : sceneFloorPlanService.toRoot(floor, endLocal);
+      coneLength = Math.hypot(end[0] - point[0], end[1] - point[1]);
+      coneAngle = coneLength > 0 ? Math.atan2(end[1] - point[1], end[0] - point[0]) : radians;
+    }
+    const angle = isCone
+      ? coneAngle
+      : from !== null && linkLength > 0
+        ? Math.atan2(point[1] - from[1], point[0] - from[0])
+        : 0;
 
     // Размер считаем от экрана: на общем плане большой карты масштаб листа
-    // иначе даёт десятки пикселей и эффект теряется. У связки наоборот —
-    // длина дуги задана расстоянием между целями, а не экраном.
+    // иначе даёт десятки пикселей и эффект теряется. У связки и конуса
+    // наоборот — их размер задан расстоянием между целями или длиной конуса.
     const zoom = Math.max(0.001, this.viewport?.zoom ?? 1);
-    const scale =
-      linkLength > 0
+    const scale = isCone
+      ? sceneEffectSheetService.coneScale(cue, sheet.reach, coneLength)
+      : linkLength > 0
         ? sceneEffectSheetService.linkScale(cue, sheet.pivot.x, linkLength)
         : SCENE_FX_ACTOR_SHEETS.has(cue.id)
           ? this.actorSheetScale(cue)
@@ -1150,6 +1172,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
         zoom,
         scale,
         ...(linkLength > 0 ? { reach: Math.round(linkLength) } : {}),
+        ...(isCone ? { cone: Math.round(coneLength) } : {}),
       });
     }
 

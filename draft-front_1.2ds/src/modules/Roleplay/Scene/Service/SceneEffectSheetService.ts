@@ -116,6 +116,26 @@ export class SceneEffectSheetService {
     return (Math.max(0, reach) / natural) * multiplier;
   }
 
+  /**
+   * Масштаб конусного листа: его дальность совпадает с длиной конуса.
+   *
+   * В отличие от связки конус растягивается на длину области с вершиной в
+   * кастере; экранный минимум здесь тоже не работает, иначе пламя вылезет
+   * за границу конуса.
+   *
+   * @param cue Множитель правила.
+   * @param reach Дальность листа от pivot до дуги, art-пиксели.
+   * @param length Длина конуса в единицах мира.
+   *
+   * @returns Масштаб спрайтов узла.
+   */
+  coneScale(cue: { scale?: number }, reach: number, length: number): number {
+    const multiplier = cue.scale !== undefined && cue.scale > 0 ? cue.scale : 1;
+    const natural = Math.max(1, reach);
+
+    return (Math.max(0, length) / natural) * multiplier;
+  }
+
   /** Читает картинку и нарезает её на кадры. */
   private async read(
     imageUrl: string,
@@ -155,6 +175,10 @@ export class SceneEffectSheetService {
       loop: pixelfx.loop === true,
       orbitFront: Array.isArray(pixelfx.orbitFront) ? pixelfx.orbitFront : null,
       orbitScale: typeof pixelfx.orbitScale === 'number' ? pixelfx.orbitScale : SCENE_FX_ACTOR.auraScale,
+      reach:
+        typeof pixelfx.reach === 'number' && pixelfx.reach > 0
+          ? pixelfx.reach
+          : Math.max(1, (first?.w ?? pixelfx.frameSize[0]) - pixelfx.pivot[0]),
     };
   }
 }

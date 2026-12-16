@@ -36,6 +36,7 @@ node tools/render.mjs lightning/lightning-strike --sheet
 | `ChainArc/chain-arc.png`               | 28     | 30  | 0.93 с       | `[76, 56]`   | `lightning/zap-hit`          |
 | `Electrified/electrified.png`          | 60     | 30  | 2 с          | `[54, 76]`   | `lightning/electrified`      |
 | `Electrocharge/electrocharge.png`      | 120    | 30  | 4 с          | `[68, 92]`   | `lightning/ball-lightning`   |
+| `FireBreath/fire-breath.png`           | 45     | 30  | 1.5 с        | `[132, 192]` | `fire/fire-breath`           |
 
 `ChainArc/chain-arc.png` — направленный лист: удар приходится в `pivot`, а дуга уходит
 влево по кадру. Сцена поворачивает лист к предыдущей цели и растягивает по расстоянию,
@@ -48,3 +49,15 @@ node tools/render.mjs lightning/lightning-strike --sheet
 `Electrocharge/electrocharge.png` — зацикленный шар электрозаряда. В метаданных
 `meta.pixelfx.orbitFront` лежит по кадру признак «шар движется вправо»: такой кадр
 рисуется перед фигурой, остальные — за ней. `orbitScale` — доля масштаба фигуры.
+
+`FireBreath/fire-breath.png` — конус «Пламенного выдоха»: веер из девяти узких
+проходов `fire/fire-breath` с разными seed, повёрнутых от −44° до +44° с шагом
+11° и наложенных с прозрачностью 0,45. Кадр расширен полями вокруг origin, край
+пламени мягко обрезан маской по сектору ±45° и радиусу `reach = 124` art-px;
+этот радиус в `meta.pixelfx.reach` совпадает с длиной конуса на поле. Файл
+собран из библиотечного эффекта без изменения рецепта: исходные кадры взяты с
+`margin: 70`, затем повёрнуты вокруг pivot и сложены.
+
+Пересобрать этот лист можно из `pixelfx`: `fire/fire-breath` с `seed` 1–9 и
+`--seed` (spread 0.24 по умолчанию), затем повернуть каждый проход вокруг pivot
+на угол из веера, сложить с α 0.45 и применить маску конуса.

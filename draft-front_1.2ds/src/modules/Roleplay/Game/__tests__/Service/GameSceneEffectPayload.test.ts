@@ -68,4 +68,29 @@ describe('sceneEffectRequestOfPayload', () => {
     expect(sceneEffectRequestOfPayload({ ...valid, targetKeys: ['npc:6', 'кто-то'] })?.targetKeys).toEqual(['npc:6']);
     expect(sceneEffectRequestOfPayload({ ...valid, targetKeys: undefined })?.targetKeys).toEqual([]);
   });
+
+  it('читает геометрию площади: размер и ось конуса', () => {
+    const withArea = sceneEffectRequestOfPayload({
+      ...valid,
+      area: { size: { base: 4, size: 0 }, direction: 45 },
+    });
+    expect(withArea?.area).toEqual({ size: { base: 4, size: 0 }, direction: 45 });
+
+    const withoutDirection = sceneEffectRequestOfPayload({
+      ...valid,
+      area: { size: { base: 3, size: -1 } },
+    });
+    expect(withoutDirection?.area).toEqual({ size: { base: 3, size: -1 } });
+  });
+
+  it('отбрасывает битую геометрию площади', () => {
+    expect(sceneEffectRequestOfPayload({ ...valid, area: null })?.area).toBeUndefined();
+    expect(sceneEffectRequestOfPayload({ ...valid, area: { size: { base: '4', size: 0 } } })?.area).toBeUndefined();
+    expect(sceneEffectRequestOfPayload({ ...valid, area: { size: { base: 4.5, size: 0 } } })?.area).toBeUndefined();
+    expect(
+      sceneEffectRequestOfPayload({ ...valid, area: { size: { base: 4, size: 0 }, direction: 400 } })?.area,
+    ).toEqual({
+      size: { base: 4, size: 0 },
+    });
+  });
 });

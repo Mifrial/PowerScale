@@ -41,6 +41,9 @@ final class GameSceneFx
                 static fn (array $target): string => $target['type'] . ':' . $target['id'],
                 $targets,
             ),
+            null,
+            null,
+            self::areaOf($prepared),
         );
     }
 
@@ -147,6 +150,7 @@ final class GameSceneFx
      * @param list<string> $targetKeys Цели в порядке разрешения.
      * @param string|null $fromKey Предыдущая цель цепи.
      * @param int|null $radius Радиус взрыва в единицах сцены.
+     * @param array{size: array{base: int, size: int}, direction?: int}|null $area Геометрия площади.
      *
      * @return array<string, mixed>|null Заказ или null, если играть нечего.
      */
@@ -158,6 +162,7 @@ final class GameSceneFx
         array $targetKeys,
         ?string $fromKey = null,
         ?int $radius = null,
+        ?array $area = null,
     ): ?array {
         $rows = self::encode($cues);
         if ($rows === []) {
@@ -174,11 +179,50 @@ final class GameSceneFx
         if ($fromKey !== null && $fromKey !== '') {
             $payload['fromKey'] = $fromKey;
         }
+
         if ($radius !== null && $radius > 0) {
             $payload['radius'] = $radius;
         }
 
+        if ($area !== null) {
+            $payload['area'] = $area;
+        }
+
         return $payload;
+    }
+
+    /**
+     * Геометрия площади каста: размер в ипари и ось, если игрок её задал.
+     *
+     * Сцена растянет конусный эффект на эту длину и повернёт по оси; без оси
+     * клиент возьмёт взгляд кастера. Взрыву и одиночной цели поля не нужны.
+     *
+     * @param GameSpellCastPrepared $prepared Подготовка каста.
+     *
+     * @return array{size: array{base: int, size: int}, direction?: int}|null Поля или null.
+     */
+    private static function areaOf(GameSpellCastPrepared $prepared): ?array
+    {
+        if ($prepared->spell->getSpell()->getTargeting() !== 'area') {
+            return null;
+        }
+
+        $size = (new GameSpellAreaSize())->resolve($prepared);
+        if ($size === null) {
+            return null;
+        }
+
+        $area = [
+            'size' => [
+                'base' => $size->getBase(),
+                'size' => $size->getSize(),
+            ],
+        ];
+        if ($prepared->areaDirection !== null) {
+            $area['direction'] = $prepared->areaDirection;
+        }
+
+        return $area;
     }
 
     /**
@@ -197,6 +241,7 @@ final class GameSceneFx
 
                 continue;
             }
+
             if (self::isCueRow($cue)) {
                 $rows[] = $cue;
             }

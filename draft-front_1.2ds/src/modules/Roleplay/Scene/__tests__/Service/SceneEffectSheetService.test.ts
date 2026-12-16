@@ -44,6 +44,18 @@ describe('SceneEffectSheetService', () => {
     });
   });
 
+  describe('coneScale', () => {
+    it('растягивает конусный лист под длину области', () => {
+      expect(service.coneScale({ scale: 1 }, 124, 192)).toBeCloseTo(192 / 124);
+      expect(service.coneScale({ scale: 0.5 }, 124, 192)).toBeCloseTo(96 / 124);
+    });
+
+    it('вырожденные размеры не делят на ноль', () => {
+      expect(service.coneScale({}, 0, 100)).toBe(100);
+      expect(service.coneScale({}, 124, -5)).toBe(0);
+    });
+  });
+
   describe('anchor', () => {
     it('ставит pivot листа в точку привязки спрайта', () => {
       const anchor = service.anchor(120, 228, 240, 264);

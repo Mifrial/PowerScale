@@ -53,6 +53,14 @@ export const SCENE_FX_SHEETS: Record<SceneEffectSheetId, SceneEffectSheetLoader>
 
     return { image: image.default, sheet: sheet.default };
   },
+  'fire-breath': async () => {
+    const [image, sheet] = await Promise.all([
+      import('@/modules/Roleplay/Scene/Asset/Fx/FireBreath/fire-breath.png'),
+      import('@/modules/Roleplay/Scene/Asset/Fx/FireBreath/fire-breath.json'),
+    ]);
+
+    return { image: image.default, sheet: sheet.default };
+  },
 };
 
 /**
@@ -86,6 +94,15 @@ export const SCENE_FX_ACTOR_SHEETS: ReadonlySet<SceneEffectId> = new Set(['elect
  * между слоями «за фигурой» и «перед фигурой» по кадрам листа.
  */
 export const SCENE_FX_AURAS: ReadonlySet<SceneEffectId> = new Set(['electrocharge']);
+
+/**
+ * Конусные листы: эффект растёт из вершины по оси и обрезан маской сектора.
+ *
+ * Его размер задаёт длина области, а не экран: лист поворачивается по оси
+ * конуса и растягивается так, чтобы `reach` art-пикселей листа совпали с
+ * длиной конуса в координатах мира.
+ */
+export const SCENE_FX_CONE_SHEETS: ReadonlySet<SceneEffectId> = new Set(['fire-breath']);
 
 /** Параметры волны искажения: рост, полоса, смещение и перелив. */
 export const SCENE_FX_WAVE = {
