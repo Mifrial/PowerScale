@@ -221,6 +221,7 @@ function setCanvas(value: unknown): void {
             :distance-hints="play.distanceHints"
             :facing-handle="play.facingHandle"
             :area-preview="play.spellAimPreview"
+            :fog="play.fogOverlay"
             :scene-style="play.sceneStyle"
             :scene-animation="play.sceneAnimation"
             :water-animation="play.waterAnimation"
@@ -449,9 +450,12 @@ function setCanvas(value: unknown): void {
       :scene-animation="play.sceneAnimation"
       :water-animation="play.waterAnimation"
       :render-scale="play.renderScale"
+      :can-toggle-master-fog="play.canToggleMasterFog"
+      :master-fog-see-all="play.fogMasterSeeAll"
       @update:scene-animation="play.setSceneAnimation"
       @update:water-animation="play.setWaterAnimation"
       @update:render-scale="play.setRenderScale"
+      @update:master-fog-see-all="play.setFogMasterSeeAll"
     />
   </div>
 </template>

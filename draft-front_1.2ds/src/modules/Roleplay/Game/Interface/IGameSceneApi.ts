@@ -6,6 +6,8 @@ import type { GameSceneGeometry } from '@/modules/Roleplay/Game/Dto/Scene/GameSc
 import type { GameScenePieces } from '@/modules/Roleplay/Game/Dto/Scene/GameScenePieces';
 import type { GameSceneRoster } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRoster';
 import type { GameSceneState } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneState';
+import type { GameSceneFogState } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFogState';
+import type { SetGameSceneFogOptionsData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneFogOptionsData';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
 import type { MoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameScenePieceData';
 import type { MoveGameSceneToFolderData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameSceneToFolderData';
@@ -31,6 +33,15 @@ export interface IGameSceneApi {
   ): Promise<{ sceneId: number; folderCode: string }>;
   getGeometry(sceneId: number, signal?: AbortSignal): Promise<GameSceneGeometry>;
   getState(sceneId: number, signal?: AbortSignal): Promise<GameSceneState>;
+  getFog(sceneId: number, observerPieceId?: number | null, signal?: AbortSignal): Promise<GameSceneFogState>;
+  setFogOptions(
+    data: SetGameSceneFogOptionsData,
+    signal?: AbortSignal,
+  ): Promise<{ stateVersion: number; fogEnabled: boolean; fogUnknownZone: boolean }>;
+  resetFog(
+    sceneId: number,
+    signal?: AbortSignal,
+  ): Promise<{ sceneId: number; fogEnabled: boolean; fogUnknownZone: boolean }>;
   getPieces(sceneId: number, ids?: number[], signal?: AbortSignal): Promise<GameScenePieces>;
   getRoster(sceneId: number, signal?: AbortSignal): Promise<GameSceneRoster>;
   copy(data: CopyGameSceneData, signal?: AbortSignal): Promise<GameSceneGeometry>;

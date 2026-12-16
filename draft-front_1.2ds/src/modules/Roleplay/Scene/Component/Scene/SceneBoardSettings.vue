@@ -104,7 +104,9 @@ const maxBound = computed(() => props.resolution * 200);
 const maxCell = computed(() => Math.max(props.board.boundWidth, props.board.boundHeight));
 const defaultCell = computed(() => Math.max(1, Math.floor(props.resolution / 4)));
 const cellHint = computed(
-  () => `Свет и укрытия. По умолчанию ${sceneUnits.formatUnits(defaultCell.value, props.resolution)} ипари.`,
+  () =>
+    `Свет, укрытия и туман боя; крупнее — дешевле. ` +
+    `По умолчанию ${sceneUnits.formatUnits(defaultCell.value, props.resolution)} ипари.`,
 );
 
 const backdropFile = computed<FileRecord | null>(() =>

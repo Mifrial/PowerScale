@@ -830,6 +830,63 @@ final class GameScenePieceMysqlTest extends TestCase
     }
 
     /**
+     * Туман скрывает чужие фигуры без чувств, но владелец видит свою.
+     *
+     * @return void
+     */
+    public function testFogHidesUnseenPiecesAndKeepsOwn(): void
+    {
+        $world = $this->addWorldWithRevision('scene');
+        $gameId = $this->createGame($world->getId());
+        $sceneId = $this->createScene($gameId);
+        $playerId = $this->player('fog');
+        $ownCharacterId = $this->admit($world->getId(), $gameId, $playerId, 'Scout');
+        $npcId = $this->addNpc($gameId, 'Guard');
+        $locator = $this->gameApplication()->getLocator();
+        $boardId = $this->sceneBoard($sceneId);
+        $state = $this->factory()->createState($locator);
+        $state->setPhase($this->actor(), $sceneId, 1, 'preparing');
+        $this->factory()->createPolicy($locator)->set($this->actor(), $sceneId, 2, 'assisted');
+        $pieces = $this->factory()->createRoster($locator)->setRoster($this->actor(), $sceneId, 3, [
+            ['kind' => 'character', 'id' => $ownCharacterId],
+            ['kind' => 'npc', 'id' => $npcId],
+        ]);
+        $mover = $this->factory()->createPieces($locator);
+        $mover->movePiece($this->actor(), $pieces[0]->getId(), 1, $boardId, 100, 100);
+        $mover->movePiece($this->actor(), $pieces[1]->getId(), 1, $boardId, 300, 100);
+        $scene = $this->factory()->createDetail($locator)->load($this->actor(), $sceneId)->getScene();
+        $updated = $this->factory()->createFogSettings($locator)->setOptions(
+            $this->actor(),
+            $sceneId,
+            $scene->getStateVersion(),
+            true,
+            true,
+        );
+        self::assertTrue($updated->isFogEnabled());
+
+        $player = new RequestActor($playerId, [], false);
+        $viewer = $this->factory()->createFogViewer($locator);
+        $fog = $viewer->state($player, $updated);
+        self::assertTrue($fog['enabled']);
+        self::assertFalse($fog['isMaster']);
+        self::assertCount(1, $fog['boards']);
+        self::assertSame(16, $fog['boards'][0]['cell']);
+        self::assertSame(40, $fog['boards'][0]['width']);
+        self::assertSame(30, $fog['boards'][0]['height']);
+
+        $visible = $viewer->visiblePieceIds($player, $updated);
+        self::assertIsArray($visible);
+        self::assertArrayHasKey($pieces[0]->getId(), $visible);
+        self::assertArrayNotHasKey($pieces[1]->getId(), $visible);
+
+        $masterFog = $viewer->state($this->actor, $updated);
+        self::assertTrue($masterFog['isMaster']);
+        self::assertNotEmpty($masterFog['boards']);
+        self::assertContains($pieces[1]->getId(), $masterFog['visiblePieceIds']);
+        self::assertNotContains($pieces[0]->getId(), $masterFog['visiblePieceIds']);
+    }
+
+    /**
      * Персонаж без approve остаётся неактивным.
      *
      * @param int $spaceId Мир.

@@ -111,10 +111,14 @@ final class GameScenePolicy
             }
         }
 
-        $sceneAfter = $this->scenes->advanceState($sceneId, $expectedStateVersion, [
-            'battleground_policy' => $policy,
-        ]);
-        $this->announce($sceneAfter, $policy);
+        $fields = ['battleground_policy' => $policy];
+        $fogDisabled = $policy === self::FREEFORM && $scene->isFogEnabled();
+        if ($fogDisabled) {
+            $fields['fog_enabled'] = false;
+        }
+
+        $sceneAfter = $this->scenes->advanceState($sceneId, $expectedStateVersion, $fields);
+        $this->announce($sceneAfter, $policy, $fogDisabled);
 
         return $sceneAfter;
     }
@@ -217,10 +221,11 @@ final class GameScenePolicy
      *
      * @param GameSceneRecord $scene Сцена после записи.
      * @param string $policy Новая политика.
+     * @param bool $fogDisabled Туман выключен вместе с политикой.
      *
      * @return void
      */
-    private function announce(GameSceneRecord $scene, string $policy): void
+    private function announce(GameSceneRecord $scene, string $policy, bool $fogDisabled = false): void
     {
         $this->mutator->announce(
             $scene->getGameId(),
@@ -230,7 +235,7 @@ final class GameScenePolicy
                 'sceneId' => $scene->getId(),
                 'policy' => $policy,
             ],
-            GameSceneChange::create($scene, policy: true),
+            GameSceneChange::create($scene, policy: true, fog: $fogDisabled),
         );
     }
 }

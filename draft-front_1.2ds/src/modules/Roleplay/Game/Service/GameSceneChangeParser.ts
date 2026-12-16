@@ -42,6 +42,7 @@ export class GameSceneChangeParser {
         roster: sections.roster === true,
         current: sections.current === true,
         policy: sections.policy === true,
+        fog: sections.fog === true,
       },
     };
   }

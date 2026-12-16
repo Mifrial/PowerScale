@@ -4,6 +4,7 @@ import type { SceneEffectCue } from '@/modules/Roleplay/Scene/Dto/SceneEffectCue
 import type { SceneFacingHandle } from '@/modules/Roleplay/Scene/Dto/SceneFacingHandle';
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { SceneOverlayPaint } from '@/modules/Roleplay/Scene/Dto/SceneOverlayPaint';
+import type { SceneFogOverlay } from '@/modules/Roleplay/Scene/Dto/SceneFogOverlay';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
 import type { SceneRendererDiagnostics } from '@/modules/Roleplay/Scene/Dto/SceneRendererDiagnostics';
@@ -40,6 +41,8 @@ export interface ISceneRenderer {
   setFacingHandle(handle: SceneFacingHandle | null): void;
   /** Предпросмотр области действия; null — силуэт скрыт. */
   setAreaPreview(preview: SceneAreaPreview | null): void;
+  /** Туман войны боя; null — слой скрыт. */
+  setFogOverlay(overlay: SceneFogOverlay | null): void;
   /** Вершина, у которой видны ручки Безье; null — ручки скрыты. */
   setVertexFocus(target: SceneVertexTarget | null): void;
   /** Предварительная фигура во время протяжки; null — убрать превью. */

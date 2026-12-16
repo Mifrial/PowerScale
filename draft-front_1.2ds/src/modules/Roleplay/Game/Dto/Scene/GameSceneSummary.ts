@@ -25,6 +25,8 @@ export interface GameSceneSummary {
   showGrid: boolean;
   /** Привязывать фигуры к сетке при постановке и перемещении. */
   snapToGrid: boolean;
+  fogEnabled?: boolean;
+  fogUnknownZone?: boolean;
   geometryVersion: number;
   stateVersion: number;
   createdAt: number;

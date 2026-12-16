@@ -55,6 +55,8 @@ const {
   setScenePhase,
   updateSceneGrid,
   setScenePolicy,
+  updateSceneFog,
+  resetSceneFog,
   policyConflicts,
   policyDialogOpen,
   saveSceneFolders,
@@ -224,6 +226,8 @@ function openTurnCard(): void {
       @set-phase="setScenePhase"
       @update-grid="updateSceneGrid"
       @set-policy="setScenePolicy"
+      @update-fog="updateSceneFog"
+      @reset-fog="resetSceneFog"
       @save-folders="saveSceneFolders"
       @move-scene="moveSceneToFolder"
       @refresh="reloadScenes"

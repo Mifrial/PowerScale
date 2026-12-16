@@ -16,6 +16,7 @@ import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
 import type { SceneAreaPreview } from '@/modules/Roleplay/Scene/Dto/SceneAreaPreview';
+import type { SceneFogOverlay } from '@/modules/Roleplay/Scene/Dto/SceneFogOverlay';
 import type { SceneActorAura } from '@/modules/Roleplay/Scene/Dto/SceneActorAura';
 import type { SceneActorCaption } from '@/modules/Roleplay/Scene/Dto/SceneActorCaption';
 import type { SceneDistanceHint } from '@/modules/Roleplay/Scene/Dto/SceneDistanceHint';
@@ -27,6 +28,7 @@ import type { SceneMovementPending } from '@/modules/Roleplay/Game/Dto/Scene/Mov
 import type { SceneMovementExecutionResult } from '@/modules/Roleplay/Game/Dto/Scene/Movement/SceneMovementExecutionResult';
 import { GAME_SCENE_MOVEMENT_PLAN_FAILURES } from '@/modules/Roleplay/Game/Constant/Scene/GAME_SCENE_MOVEMENT_PLAN_FAILURES';
 import { useGameScenesStore } from '@/modules/Roleplay/Game/Store/gameScenes';
+import { useGameSceneFogPreferences } from '@/modules/Roleplay/Game/Composables/useGameSceneFogPreferences';
 import { canStartPiecePlacement } from '@/modules/Roleplay/Game/Service/GameScenePlacementPolicy';
 import { GameSceneChangeParser } from '@/modules/Roleplay/Game/Service/GameSceneChangeParser';
 import { gameSceneErrorMessage } from '@/modules/Roleplay/Game/Service/GameSceneErrorMessages';
@@ -90,9 +92,24 @@ export function useGameScenePlay(
   const rosterService = gameScenePlayRosterService;
   const modelService = gameScenePlayModelService;
 
+  const fogPreferences = useGameSceneFogPreferences();
   const geometry = computed(() => store.geometry);
   const state = computed(() => store.state);
-  const pieces = computed(() => Object.values(store.pieces));
+  /** Видимые при тумане фигуры; null — фильтр не нужен. */
+  const fogPieceIds = computed<ReadonlySet<number> | null>(() => {
+    const fog = store.fog;
+    if (fog === null || !fog.enabled) return null;
+    if (fog.isMaster && fogPreferences.masterSeeAll.value) return null;
+    if (!Array.isArray(fog.visiblePieceIds)) return null;
+
+    return new Set(fog.visiblePieceIds);
+  });
+  const pieces = computed(() => {
+    const all = Object.values(store.pieces);
+    const visible = fogPieceIds.value;
+
+    return visible === null ? all : all.filter((piece) => visible.has(piece.id));
+  });
   /** Состав отдельно от фигур: только у него есть Character id для пары боя. */
   const rosterPieces = computed(() => new Map(store.roster.map((piece) => [piece.id, piece])));
   const loading = computed(() => store.loading);
@@ -171,9 +188,13 @@ export function useGameScenePlay(
   const characterNames = computed(
     () => new Map(characters.value.map((character) => [character.characterId, character.characterName])),
   );
-  const selectedPiece = computed(() =>
-    selectedPieceId.value === null ? null : (store.pieces[selectedPieceId.value] ?? null),
-  );
+  const selectedPiece = computed(() => {
+    const piece = selectedPieceId.value === null ? null : (store.pieces[selectedPieceId.value] ?? null);
+    if (piece === null) return null;
+    const visible = fogPieceIds.value;
+
+    return visible !== null && !visible.has(piece.id) ? null : piece;
+  });
   const spellAimActive = computed(() => gameSceneSpellAim.state.active);
   /** Возможности выбранной фигуры: кэш на время выбора, чтобы превью взгляда не собирало каталог. */
   const activeCapabilities = computed<SceneMovementCapability[]>(() => {
@@ -195,6 +216,16 @@ export function useGameScenePlay(
   const isAssisted = computed(() => geometry.value?.battlegroundPolicy === 'assisted');
   /** Проверяемая сцена в игре: ручной перенос запрещён, ход считает сервер. */
   const isAssistedActive = computed(() => isAssisted.value && state.value?.status === 'active');
+  const fogEnabled = computed(() => store.fog?.enabled ?? geometry.value?.fogEnabled ?? false);
+  const isFogMaster = computed(() => store.fog?.isMaster === true);
+  const canToggleMasterFog = computed(() => isFogMaster.value && fogEnabled.value);
+  const fogOverlay = computed<SceneFogOverlay | null>(() => {
+    const fog = store.fog;
+    if (fog === null || !fog.enabled) return null;
+    if (fog.isMaster && fogPreferences.masterSeeAll.value) return null;
+
+    return { boards: fog.boards, memories: fog.memories };
+  });
   /**
    * Ключ боя фигуры по составу сцены.
    *
@@ -510,7 +541,10 @@ export function useGameScenePlay(
       return;
     }
 
-    await store.load(props.sceneId);
+    // Перечитывание сцены (сброс разведанного, настройки, фаза) не должно
+    // терять выбранного наблюдателя ведущего: иначе туман молча считает
+    // глазами НПС по умолчанию, пока выбранной остаётся другая фигура.
+    await store.load(props.sceneId, selectedPieceId.value);
     activeBoardId.value = store.geometry?.boards[0]?.id ?? null;
     placingPieceId.value = null;
     if (store.error !== null) actionError.value = store.error;
@@ -1030,6 +1064,14 @@ export function useGameScenePlay(
     viewSettingsOpen.value = true;
   }
 
+  /** Личное «Видеть всё» ведущего; при выключении перечитываем туман под выбранного НПС. */
+  function setFogMasterSeeAll(value: boolean | null): void {
+    fogPreferences.setMasterSeeAll(value);
+    const scene = state.value;
+    if (value === true || !isFogMaster.value || !fogEnabled.value || scene === null) return;
+    void store.fetchFog(scene.sceneId, selectedPieceId.value);
+  }
+
   /**
    * Показать участника хода: этаж, крышу и камеру.
    *
@@ -1076,9 +1118,15 @@ export function useGameScenePlay(
    * Права не пересчитываем: `canMove` приходит с сервера. Клик по чужой фигуре
    * в неактивной сцене не должен включать режим движения — иначе серверный отказ.
    */
+  function pieceInFogView(pieceId: number): boolean {
+    const visible = fogPieceIds.value;
+
+    return visible === null || visible.has(pieceId);
+  }
+
   function selectPieceForControl(pieceId: number): void {
     const piece = store.pieces[pieceId];
-    if (piece === undefined || !piece.isPlaced || !piece.canMove) return;
+    if (piece === undefined || !piece.isPlaced || !piece.canMove || !pieceInFogView(pieceId)) return;
     selectedPieceId.value = piece.id;
     if (piece.boardId !== null) activeBoardId.value = piece.boardId;
     actionMode.value = 'move';
@@ -1089,7 +1137,7 @@ export function useGameScenePlay(
   /** Что известно о фигуре под кликом: имя, адрес боя и доступность выбора. */
   function describeActor(actorId: number, screen: { clientX: number; clientY: number }): GameSceneActorSummary | null {
     const piece = store.pieces[actorId];
-    if (piece === undefined || !piece.isPlaced) return null;
+    if (piece === undefined || !piece.isPlaced || !pieceInFogView(actorId)) return null;
 
     return {
       pieceId: piece.id,
@@ -1999,6 +2047,12 @@ export function useGameScenePlay(
       void boot();
     },
   );
+  watch(selectedPieceId, (pieceId) => {
+    if (!isFogMaster.value || !fogEnabled.value || fogPreferences.masterSeeAll.value) return;
+    const scene = state.value;
+    if (scene === null) return;
+    void store.fetchFog(scene.sceneId, pieceId);
+  });
   watch(selectedPiece, (piece) => {
     if (piece !== null) return;
     actionMode.value = 'select';
@@ -2174,6 +2228,11 @@ export function useGameScenePlay(
     setWaterAnimation: viewPreferences.setWaterAnimation,
     setRenderScale: viewPreferences.setRenderScale,
     openViewSettings,
+    fogOverlay,
+    fogEnabled,
+    canToggleMasterFog,
+    fogMasterSeeAll: fogPreferences.masterSeeAll,
+    setFogMasterSeeAll,
     pendingPhase,
     pendingMakeCurrent,
     pieces,

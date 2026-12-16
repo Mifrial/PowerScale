@@ -14,5 +14,6 @@ export interface GameSceneChange {
     roster: boolean;
     current: boolean;
     policy: boolean;
+    fog: boolean;
   };
 }

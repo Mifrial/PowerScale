@@ -5,6 +5,7 @@ import type { SceneBoard } from '@/modules/Roleplay/Scene/Dto/SceneBoard';
 import type { SceneEffectCue } from '@/modules/Roleplay/Scene/Dto/SceneEffectCue';
 import type { SceneElement } from '@/modules/Roleplay/Scene/Dto/SceneElement';
 import type { SceneFacingHandle } from '@/modules/Roleplay/Scene/Dto/SceneFacingHandle';
+import type { SceneFogOverlay } from '@/modules/Roleplay/Scene/Dto/SceneFogOverlay';
 import type { SceneDistanceHint } from '@/modules/Roleplay/Scene/Dto/SceneDistanceHint';
 import type { SceneHandleTarget } from '@/modules/Roleplay/Scene/Dto/SceneHandleTarget';
 import type { SceneLevelMenu } from '@/modules/Roleplay/Scene/Dto/SceneLevelMenu';
@@ -99,6 +100,8 @@ const props = withDefaults(
     facingHandle?: SceneFacingHandle | null;
     /** Предпросмотр области действия; null — скрыт. */
     areaPreview?: SceneAreaPreview | null;
+    /** Туман войны боя; null — слой скрыт. */
+    fog?: SceneFogOverlay | null;
     /** Тактические оверлеи предпросмотра; null — выключены. */
     overlay?: SceneOverlay | null;
     /** Меню выбора уровня под точкой клика; null — скрыто. */
@@ -130,6 +133,7 @@ const props = withDefaults(
     distanceHints: () => [],
     facingHandle: null,
     areaPreview: null,
+    fog: null,
     overlay: null,
     levelMenu: null,
     legend: true,
@@ -449,6 +453,7 @@ onMounted(async () => {
   sceneRenderer.setDistanceHints(props.distanceHints);
   sceneRenderer.setFacingHandle(props.facingHandle ?? null);
   sceneRenderer.setAreaPreview(props.areaPreview ?? null);
+  sceneRenderer.setFogOverlay(props.fog ?? null);
   refreshOverlay();
   if (perfEnabled) {
     scenePerfTraceService.setEnabled(true);
@@ -509,6 +514,7 @@ watch(
     renderer.setDistanceHints(props.distanceHints);
     renderer.setFacingHandle(props.facingHandle ?? null);
     renderer.setAreaPreview(props.areaPreview ?? null);
+    renderer.setFogOverlay(props.fog ?? null);
     refreshOverlayNow();
   },
 );
@@ -557,6 +563,11 @@ watch(
 watch(
   () => props.areaPreview,
   (preview) => renderer?.setAreaPreview(preview ?? null),
+);
+
+watch(
+  () => props.fog,
+  (fog) => renderer?.setFogOverlay(fog ?? null),
 );
 
 watch(

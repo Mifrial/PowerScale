@@ -8,12 +8,16 @@ const props = defineProps<{
   sceneAnimation: boolean;
   waterAnimation: boolean;
   renderScale: SceneRenderScale;
+  /** Ведущий на сцене с включённым туманом: можно смотреть глазами его НПС. */
+  canToggleMasterFog?: boolean;
+  masterFogSeeAll?: boolean;
 }>();
 
 const emit = defineEmits<{
   'update:sceneAnimation': [value: boolean];
   'update:waterAnimation': [value: boolean];
   'update:renderScale': [value: SceneRenderScale];
+  'update:masterFogSeeAll': [value: boolean];
 }>();
 
 function onRenderScaleChange(value: SceneRenderScale | null): void {
@@ -58,6 +62,22 @@ function onRenderScaleChange(value: SceneRenderScale | null): void {
         <p class="text-caption text-medium-emphasis mb-0">
           Сниженное разрешение заметно облегчает игровую карту с водой и травой.
         </p>
+        <template v-if="props.canToggleMasterFog">
+          <v-divider class="my-2" />
+          <div class="text-subtitle-2">Туман войны</div>
+          <v-switch
+            :model-value="props.masterFogSeeAll !== false"
+            label="Видеть всё"
+            density="compact"
+            hide-details
+            color="primary"
+            @update:model-value="emit('update:masterFogSeeAll', $event === true)"
+          />
+          <p class="text-caption text-medium-emphasis mb-0">
+            Выключено — сцена видна глазами выбранного НПС (по умолчанию первого НПС ведущего); выберите другую
+            фигуру, чтобы сменить наблюдателя.
+          </p>
+        </template>
       </v-card-text>
       <v-card-actions>
         <v-spacer />

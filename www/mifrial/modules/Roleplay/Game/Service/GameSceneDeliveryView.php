@@ -35,9 +35,22 @@ final class GameSceneDeliveryView
             $visibility = [];
         }
 
-        unset($descriptor['visibility']);
+        $fogEnabled = ($descriptor['fogEnabled'] ?? false) === true;
+        unset($descriptor['visibility'], $descriptor['fogEnabled']);
         $pieces = $this->pieceIds($changed['pieces'] ?? [], $visibility, $actorUserId, $master);
         $removed = $this->pieceIds($changed['removed'] ?? [], $visibility, $actorUserId, $master);
+        if ($fogEnabled) {
+            // При тумане и игрок, и ведущий с выключенным «Видеть всё»
+            // перечитывают маску после любого изменения сцены.
+            $changed['fog'] = true;
+            if (!$master) {
+                // При тумане игрок не узнаёт даже id изменившихся фигур: клиент
+                // перечитает видимые фигуры и маску после сигнала `fog`.
+                $pieces = [];
+                $removed = [];
+            }
+        }
+
         $flags = $this->flags($changed);
         if ($pieces === [] && $removed === [] && !in_array(true, $flags, true)) {
             return null;
@@ -147,6 +160,8 @@ final class GameSceneDeliveryView
             'phase' => ($changed['phase'] ?? false) === true,
             'roster' => ($changed['roster'] ?? false) === true,
             'current' => ($changed['current'] ?? false) === true,
+            'policy' => ($changed['policy'] ?? false) === true,
+            'fog' => ($changed['fog'] ?? false) === true,
         ];
     }
 }

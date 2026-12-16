@@ -110,12 +110,34 @@ describe('gameScenes store', () => {
         roster: false,
         current: false,
         policy: false,
+        fog: false,
       },
     });
 
     expect(store.pieces[piece.id]).toBeUndefined();
     expect(store.state?.stateVersion).toBe(9);
     expect(store.state?.status).toBe('preparing');
+  });
+
+  it('сохраняет наблюдателя тумана при загрузке и сбросе разведанного', async () => {
+    const calls: (number | null | undefined)[] = [];
+    registerGameSceneApi({
+      ...mockGameSceneApi,
+      getFog: async (sceneId, observerPieceId) => {
+        calls.push(observerPieceId);
+
+        return mockGameSceneApi.getFog(sceneId, observerPieceId);
+      },
+    });
+    const store = useGameScenesStore();
+    const geometry = await store.copy({ gameId: 1005, locationId: 1 });
+
+    await store.load(geometry.id, 6);
+    await store.resetFog(geometry.id);
+    expect(calls).toEqual([6, 6]);
+
+    await store.load(geometry.id);
+    expect(calls.at(-1)).toBeNull();
   });
 
   it('игнорирует кадр чужой сцены и старую версию фигуры', async () => {
@@ -145,6 +167,7 @@ describe('gameScenes store', () => {
         roster: true,
         current: true,
         policy: false,
+        fog: false,
       },
     });
     expect(store.state?.stateVersion).not.toBe(50);

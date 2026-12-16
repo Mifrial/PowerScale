@@ -30,6 +30,8 @@ final class GameSceneChange
      * @param bool $roster Состав изменился.
      * @param bool $current Текущая сцена изменилась.
      * @param bool $policy Политика сцены изменилась.
+     * @param bool $fog Туман изменился.
+     * @param bool $fogEnabled Туман включён на сцене.
      *
      * @return void
      */
@@ -46,6 +48,8 @@ final class GameSceneChange
         private readonly bool $roster,
         private readonly bool $current,
         private readonly bool $policy,
+        private readonly bool $fog,
+        private readonly bool $fogEnabled,
     ) {
     }
 
@@ -61,6 +65,7 @@ final class GameSceneChange
      * @param bool $roster Состав изменился.
      * @param bool $current Текущая сцена изменилась.
      * @param bool $policy Политика сцены изменилась.
+     * @param bool $fog Туман изменился.
      *
      * @return self Изменение.
      */
@@ -74,6 +79,7 @@ final class GameSceneChange
         bool $roster = false,
         bool $current = false,
         bool $policy = false,
+        bool $fog = false,
     ): self {
         [$ids, $removedIds, $visibility] = self::collect($pieces, $removed, $ownerUserIds);
 
@@ -90,6 +96,8 @@ final class GameSceneChange
             $roster,
             $current,
             $policy,
+            $fog,
+            $scene->isFogEnabled(),
         );
     }
 
@@ -113,6 +121,7 @@ final class GameSceneChange
                 'roster' => $this->roster,
                 'current' => $this->current,
                 'policy' => $this->policy,
+                'fog' => $this->fog,
             ],
         ];
     }
@@ -124,7 +133,7 @@ final class GameSceneChange
      */
     public function delivery(): array
     {
-        return $this->descriptor() + ['visibility' => $this->visibility];
+        return $this->descriptor() + ['visibility' => $this->visibility, 'fogEnabled' => $this->fogEnabled];
     }
 
     /**

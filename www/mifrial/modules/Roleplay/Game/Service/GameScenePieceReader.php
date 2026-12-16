@@ -30,6 +30,7 @@ final class GameScenePieceReader
      * @param GameSceneViewAssembler $views JSON-представление.
      * @param GameCharacterRepository $characters Строки персонажей игры.
      * @param GameSceneAppearances $appearances Внешность фигур.
+     * @param GameSceneFogViewer $fog Видимость тумана.
      *
      * @return void
      */
@@ -40,6 +41,7 @@ final class GameScenePieceReader
         private readonly GameSceneViewAssembler $views,
         private readonly GameCharacterRepository $characters,
         private readonly GameSceneAppearances $appearances,
+        private readonly GameSceneFogViewer $fog,
     ) {
     }
 
@@ -65,8 +67,13 @@ final class GameScenePieceReader
 
         $views = [];
         $appearances = $this->appearances->map($scene->getGameId(), $records);
+        $visibleInFog = $this->fog->visiblePieceIds($actor, $scene);
         foreach ($records as $piece) {
             if (!$this->pieceAccess->canSee($actor, $scene, $piece, $owned)) {
+                continue;
+            }
+
+            if ($visibleInFog !== null && !isset($visibleInFog[$piece->getId()])) {
                 continue;
             }
 

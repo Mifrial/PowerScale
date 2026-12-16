@@ -8,6 +8,8 @@ import type { GameSceneGeometry } from '@/modules/Roleplay/Game/Dto/Scene/GameSc
 import type { GameScenePieces } from '@/modules/Roleplay/Game/Dto/Scene/GameScenePieces';
 import type { GameSceneRoster } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRoster';
 import type { GameSceneState } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneState';
+import type { GameSceneFogState } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFogState';
+import type { SetGameSceneFogOptionsData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneFogOptionsData';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
 import type { MoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameScenePieceData';
 import type { MoveGameSceneToFolderData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameSceneToFolderData';
@@ -56,6 +58,46 @@ export class GameSceneApi implements IGameSceneApi {
 
   async getState(sceneId: number, signal?: AbortSignal): Promise<GameSceneState> {
     return this.requireData<GameSceneState>('game.sceneGetState', { sceneId }, signal);
+  }
+
+  async getFog(
+    sceneId: number,
+    observerPieceId?: number | null,
+    signal?: AbortSignal,
+  ): Promise<GameSceneFogState> {
+    const payload: Record<string, unknown> = { sceneId };
+    if (observerPieceId !== undefined && observerPieceId !== null) {
+      payload.observerPieceId = observerPieceId;
+    }
+
+    return this.requireData<GameSceneFogState>('game.sceneGetFog', payload, signal);
+  }
+
+  async setFogOptions(
+    data: SetGameSceneFogOptionsData,
+    signal?: AbortSignal,
+  ): Promise<{ stateVersion: number; fogEnabled: boolean; fogUnknownZone: boolean }> {
+    return this.requireData<{ stateVersion: number; fogEnabled: boolean; fogUnknownZone: boolean }>(
+      'game.sceneSetFogOptions',
+      {
+        sceneId: data.sceneId,
+        expectedStateVersion: data.expectedStateVersion,
+        fogEnabled: data.fogEnabled,
+        fogUnknownZone: data.fogUnknownZone,
+      },
+      signal,
+    );
+  }
+
+  async resetFog(
+    sceneId: number,
+    signal?: AbortSignal,
+  ): Promise<{ sceneId: number; fogEnabled: boolean; fogUnknownZone: boolean }> {
+    return this.requireData<{ sceneId: number; fogEnabled: boolean; fogUnknownZone: boolean }>(
+      'game.sceneResetFog',
+      { sceneId },
+      signal,
+    );
   }
 
   async getPieces(sceneId: number, ids?: number[], signal?: AbortSignal): Promise<GameScenePieces> {

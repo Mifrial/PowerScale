@@ -39,6 +39,8 @@ final class GameSceneRecord
      * @param bool $isEnabled Включена.
      * @param bool $showGrid Показывать сетку.
      * @param bool $snapToGrid Привязка фигур к сетке.
+     * @param bool $fogEnabled Включён ли туман войны.
+     * @param bool $fogUnknownZone Есть ли неизвестная зона карты.
      * @param int $geometryVersion Версия геометрии.
      * @param int $stateVersion Версия состояния.
      * @param DateTime $createdAt Создана.
@@ -65,6 +67,8 @@ final class GameSceneRecord
         private readonly bool $isEnabled,
         private readonly bool $showGrid,
         private readonly bool $snapToGrid,
+        private readonly bool $fogEnabled,
+        private readonly bool $fogUnknownZone,
         private readonly int $geometryVersion,
         private readonly int $stateVersion,
         private readonly DateTime $createdAt,
@@ -102,6 +106,8 @@ final class GameSceneRecord
             GameRowFields::bool($fields, 'is_enabled', self::INVALID),
             GameRowFields::bool($fields, 'show_grid', self::INVALID),
             GameRowFields::bool($fields, 'snap_to_grid', self::INVALID),
+            GameRowFields::bool($fields, 'fog_enabled', self::INVALID),
+            GameRowFields::bool($fields, 'fog_unknown_zone', self::INVALID),
             GameRowFields::int($fields, 'geometry_version', self::INVALID),
             GameRowFields::int($fields, 'state_version', self::INVALID),
             GameRowFields::dateTime($fields, 'created_at', self::INVALID),
@@ -287,6 +293,26 @@ final class GameSceneRecord
     public function isSnapToGrid(): bool
     {
         return $this->snapToGrid;
+    }
+
+    /**
+     * Включён ли туман войны.
+     *
+     * @return bool Флаг.
+     */
+    public function isFogEnabled(): bool
+    {
+        return $this->fogEnabled;
+    }
+
+    /**
+     * Есть ли на карте неизвестная зона.
+     *
+     * @return bool Флаг.
+     */
+    public function isFogUnknownZone(): bool
+    {
+        return $this->fogUnknownZone;
     }
 
     /**

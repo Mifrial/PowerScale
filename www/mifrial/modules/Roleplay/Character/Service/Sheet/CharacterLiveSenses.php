@@ -429,6 +429,11 @@ final class CharacterLiveSenses
             'modifiers' => [],
             'status' => $spec->getStatus(),
             'radius' => ['base' => $radius->getBase(), 'size' => $radius->getSize()],
+            'reveals' => $spec->getReveals(),
+            'coverage' => [
+                'shape' => $spec->getCoverageShape(),
+                'angle' => $spec->getCoverageAngle(),
+            ],
         ];
     }
 }

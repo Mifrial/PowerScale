@@ -19,10 +19,13 @@ use Mifrial\Core\User\Interface\Container\IUserContainer;
 use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Roleplay\Character\Interface\Container\ICharacterContainer;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacterRuleSlices;
+use Mifrial\Roleplay\Character\Interface\Service\ICharacterSheets;
 use Mifrial\Roleplay\Character\Interface\Service\ICharacters;
 use Mifrial\Roleplay\Game\Interface\Container\IGameContainer;
 use Mifrial\Roleplay\Game\Interface\Service\IGameBattles;
 use Mifrial\Roleplay\Game\Interface\Service\IGames;
+use Mifrial\Roleplay\Game\Repository\GameActiveEffectRepository;
+use Mifrial\Roleplay\Game\Repository\GameActiveSpellRepository;
 use Mifrial\Roleplay\Game\Repository\GameCharacterRepository;
 use Mifrial\Roleplay\Game\Repository\GameBattleRepository;
 use Mifrial\Roleplay\Game\Repository\GameCommandRepository;
@@ -35,6 +38,7 @@ use Mifrial\Roleplay\Game\Repository\GameRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneBoardRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneElementRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneEnclosureRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneFogRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Game\Repository\GameSessionRepository;
 use Mifrial\Roleplay\Game\Service\ElementKind\DeployZoneElementProps;
@@ -100,6 +104,7 @@ final class GameScenePortFactory
             $this->enclosureRepository($gateway),
             new SceneSaveRows(),
             $this->mutator($serviceLocator, $gateway),
+            new GameSceneFogRepository($gateway),
         );
     }
 
@@ -351,6 +356,83 @@ final class GameScenePortFactory
             $this->createViewAssembler($serviceLocator),
             new GameCharacterRepository($gateway),
             $this->createAppearances($serviceLocator),
+            $this->createFogViewer($serviceLocator),
+        );
+    }
+
+    /**
+     * Чтение тумана войны.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameSceneFogViewer Сервис.
+     */
+    public function createFogViewer(IServiceLocator $serviceLocator): GameSceneFogViewer
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+        $access = $this->access($serviceLocator, $gateway);
+
+        return new GameSceneFogViewer(
+            new GameSceneFogRepository($gateway),
+            $this->boardRepository($gateway),
+            new GameSceneElementRepository($gateway),
+            $this->pieceRepository($gateway),
+            $this->createSenseResolver($serviceLocator),
+            new GameScenePieceAccess($access, new GameCharacterRepository($gateway)),
+            new GameSceneFogGeometry(new GameSceneFogOcclusion(
+                new SceneGeometry(new SceneContour()),
+                new SceneContour(),
+            )),
+        );
+    }
+
+    /**
+     * Настройки тумана войны.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameSceneFogSettings Сервис.
+     */
+    public function createFogSettings(IServiceLocator $serviceLocator): GameSceneFogSettings
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+
+        return new GameSceneFogSettings(
+            $this->access($serviceLocator, $gateway),
+            $this->sceneRepository($gateway),
+            new GameSceneFogRepository($gateway),
+            $this->mutator($serviceLocator, $gateway),
+        );
+    }
+
+    /**
+     * Живые точные чувства фигур.
+     *
+     * @param IServiceLocator $serviceLocator Каталог.
+     *
+     * @return GameSceneSenseResolver Сервис.
+     */
+    private function createSenseResolver(IServiceLocator $serviceLocator): GameSceneSenseResolver
+    {
+        $gateway = $this->smartTableGateway($serviceLocator);
+        $characters = $this->port($serviceLocator, ICharacterContainer::class, ICharacters::class);
+        $ruleSlices = $this->port($serviceLocator, ICharacterContainer::class, ICharacterRuleSlices::class);
+        $sheets = $this->port($serviceLocator, ICharacterContainer::class, ICharacterSheets::class);
+
+        return new GameSceneSenseResolver(
+            $characters,
+            $ruleSlices,
+            $sheets,
+            new GameCharacterRepository($gateway),
+            new GameNpcRepository($gateway),
+            new GameActiveSpellRepository($gateway),
+            new GameSpellEffect(),
+            new GameActiveEffectStates(
+                new GameSessionRepository($gateway),
+                new GameActiveEffectRepository($gateway),
+                new GameStrikeSlices($ruleSlices),
+                $sheets,
+            ),
         );
     }
 
@@ -418,6 +500,8 @@ final class GameScenePortFactory
             $this->createPolicy($serviceLocator),
             $this->createMasterMove($serviceLocator),
             $this->createAppearances($serviceLocator),
+            $this->createFogViewer($serviceLocator),
+            $this->createFogSettings($serviceLocator),
         );
     }
 

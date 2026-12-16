@@ -103,6 +103,8 @@ final class GameSceneTable extends SmartTableDefinition
             new BoolField('is_enabled', FieldSettings::fromOptions(['required' => true, 'default' => true])),
             new BoolField('show_grid', FieldSettings::fromOptions(['required' => true, 'default' => false])),
             new BoolField('snap_to_grid', FieldSettings::fromOptions(['required' => true, 'default' => false])),
+            new BoolField('fog_enabled', FieldSettings::fromOptions(['required' => true, 'default' => false])),
+            new BoolField('fog_unknown_zone', FieldSettings::fromOptions(['required' => true, 'default' => true])),
         ];
     }
 

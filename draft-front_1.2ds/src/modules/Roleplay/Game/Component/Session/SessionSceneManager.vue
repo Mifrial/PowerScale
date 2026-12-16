@@ -32,6 +32,8 @@ const emit = defineEmits<{
   setPhase: [scene: GameSceneSummary, phase: GameScenePhase];
   updateGrid: [scene: GameSceneSummary, patch: { showGrid: boolean; snapToGrid: boolean }];
   setPolicy: [scene: GameSceneSummary, policy: GameBattlegroundPolicy];
+  updateFog: [scene: GameSceneSummary, patch: { fogEnabled?: boolean; fogUnknownZone?: boolean }];
+  resetFog: [scene: GameSceneSummary];
   saveFolders: [folders: GameSceneFolder[]];
   moveScene: [scene: GameSceneSummary, folderCode: string];
   refresh: [];
@@ -217,6 +219,11 @@ const settingsPolicy = computed<GameBattlegroundPolicy>(() =>
 const settingsPolicyEditable = computed(
   () => props.canEdit && !props.busy && (settingsSceneLive.value?.status ?? 'finished') !== 'finished',
 );
+/** Туман доступен только в проверяемой сцене и меняется сразу, не по «Сохранить». */
+const settingsFogVisible = computed(() => settingsPolicy.value === 'assisted');
+const settingsFogEditable = computed(() => settingsPolicyEditable.value && settingsFogVisible.value);
+const settingsFogEnabled = computed(() => settingsSceneLive.value?.fogEnabled === true);
+const settingsFogUnknownZone = computed(() => settingsSceneLive.value?.fogUnknownZone !== false);
 
 function openSettings(scene: GameSceneSummary): void {
   settingsScene.value = scene;
@@ -230,6 +237,25 @@ function onPolicyChange(value: unknown): void {
   const scene = settingsSceneLive.value;
   if (scene === null) return;
   emit('setPolicy', scene, value === true ? 'assisted' : 'freeform');
+}
+
+/** Туман — серверная настройка сцены: применяется сразу и поднимает версию. */
+function onFogEnabledChange(value: unknown): void {
+  const scene = settingsSceneLive.value;
+  if (scene === null || !settingsFogEditable.value) return;
+  emit('updateFog', scene, { fogEnabled: value === true });
+}
+
+function onFogUnknownZoneChange(value: unknown): void {
+  const scene = settingsSceneLive.value;
+  if (scene === null || !settingsFogEditable.value) return;
+  emit('updateFog', scene, { fogUnknownZone: value === true });
+}
+
+function onResetFog(): void {
+  const scene = settingsSceneLive.value;
+  if (scene === null || !settingsFogEditable.value) return;
+  emit('resetFog', scene);
 }
 
 function saveSettings(): void {
@@ -462,6 +488,42 @@ function confirmStart(): void {
           <div v-if="settingsSceneLive?.status === 'finished'" class="text-caption text-medium-emphasis">
             В завершённой сцене политику менять нельзя.
           </div>
+          <template v-if="settingsFogVisible">
+            <v-divider class="my-1" />
+            <div class="text-subtitle-2">Туман войны</div>
+            <v-switch
+              :model-value="settingsFogEnabled"
+              label="Туман войны"
+              density="compact"
+              color="primary"
+              hide-details
+              :disabled="!settingsFogEditable"
+              @update:model-value="onFogEnabledChange"
+            />
+            <v-switch
+              :model-value="settingsFogUnknownZone"
+              label="Скрывать неизвестную зону"
+              density="compact"
+              color="primary"
+              hide-details
+              :disabled="!settingsFogEditable || !settingsFogEnabled"
+              @update:model-value="onFogUnknownZoneChange"
+            />
+            <v-btn
+              variant="tonal"
+              size="small"
+              prepend-icon="mdi-refresh"
+              :disabled="!settingsFogEditable || !settingsFogEnabled"
+              :loading="props.busy"
+              @click="onResetFog"
+            >
+              Сбросить разведанное
+            </v-btn>
+            <div class="text-caption text-medium-emphasis">
+              Применяется сразу. Ведущий видит всю сцену, пока не выключит личную настройку «Видеть всё» в настройках
+              сцены.
+            </div>
+          </template>
           <v-divider class="my-1" />
           <div class="text-subtitle-2">Сетка</div>
           <v-switch v-model="gridShow" label="Показывать сетку" density="compact" color="primary" hide-details />

@@ -40,6 +40,7 @@ use Mifrial\Roleplay\Game\Table\GamePieceTable;
 use Mifrial\Roleplay\Game\Table\GameProcessTable;
 use Mifrial\Roleplay\Game\Table\GameSceneBoardTable;
 use Mifrial\Roleplay\Game\Table\GameSceneElementTable;
+use Mifrial\Roleplay\Game\Table\GameSceneFogTable;
 use Mifrial\Roleplay\Game\Table\GameSceneEnclosureTable;
 use Mifrial\Roleplay\Game\Table\GameSceneFolderTable;
 use Mifrial\Roleplay\Game\Table\GameSceneTable;
@@ -90,6 +91,7 @@ final class GameMysqlTables
             GameBattleParticipantTable::class,
             GameBattleTable::class,
             GameSceneEnclosureTable::class,
+            GameSceneFogTable::class,
             GameSceneElementTable::class,
             GameSceneBoardTable::class,
             GameSceneTable::class,

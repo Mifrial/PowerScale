@@ -2508,12 +2508,20 @@ describe('ethnicity parent cycle', () => {
 describe('validateSenseStructure', () => {
   it('требует статус и точную неотрицательную дальность', () => {
     const errors = ruleValidationService.validateSenseStructure([
-      baseRule(null, 'vision', 'sense', { type: 'sense', status: 'precise', radius: { base: 30, size: 0 } }),
+      baseRule(null, 'vision', 'sense', {
+        type: 'sense',
+        status: 'precise',
+        radius: { base: 30, size: 0 },
+        reveals: ['terrain', 'creatures', 'objects'],
+        coverage: { shape: 'sector', angle: 180 },
+      }),
       baseRule(null, 'missing-sense', 'sense'),
       baseRule(null, 'negative-sense', 'sense', {
         type: 'sense',
         status: 'absent',
         radius: { base: -1, size: 0 },
+        reveals: ['objects'],
+        coverage: { shape: 'circle', angle: 360 },
       }),
     ]);
 

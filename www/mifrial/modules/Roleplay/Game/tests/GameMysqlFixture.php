@@ -83,6 +83,7 @@ use Mifrial\Roleplay\Game\Table\GamePieceTable;
 use Mifrial\Roleplay\Game\Table\GameProcessTable;
 use Mifrial\Roleplay\Game\Table\GameSceneBoardTable;
 use Mifrial\Roleplay\Game\Table\GameSceneElementTable;
+use Mifrial\Roleplay\Game\Table\GameSceneFogTable;
 use Mifrial\Roleplay\Game\Table\GameSceneEnclosureTable;
 use Mifrial\Roleplay\Game\Table\GameSceneFolderTable;
 use Mifrial\Roleplay\Game\Table\GameSceneTable;
@@ -558,6 +559,7 @@ trait GameMysqlFixture
             $gateway->open(GameSceneElementTable::class)->schema(),
             $gateway->open(GameSceneEnclosureTable::class)->schema(),
             $gateway->open(GamePieceTable::class)->schema(),
+            $gateway->open(GameSceneFogTable::class)->schema(),
         ))->install();
         (new GameBattleSchema(
             $gateway->open(GameBattleTable::class)->schema(),

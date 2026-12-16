@@ -54,6 +54,7 @@
 | [spell-real-plan-25-scene-distance.md](../../spell-real-plan-25-scene-distance.md) | план | `~В РАБОТЕ~` | 2026-12-07 |
 | [spell-real-plan-26-scene-falloff-ui.md](../../spell-real-plan-26-scene-falloff-ui.md) | план | `~В РАБОТЕ~` | 2026-12-08 |
 | [rule-content-plan-02-concentration.md](../../rule-content-plan-02-concentration.md) | план | `~ЧАСТИЧНО~` | 2026-09-13 |
+| [rule-content-plan-03-senses.md](../../rule-content-plan-03-senses.md) | план | `~ЧАСТИЧНО~` | 2026-12-16 |
 | [rule-content-plan-07-languages.md](../../rule-content-plan-07-languages.md) | план | `~ЧАСТИЧНО~` | 2026-11-16 |
 | [rule-content-plan-16-melee-tactics.md](../../rule-content-plan-16-melee-tactics.md) | план | `~ЧАСТИЧНО~` | 2026-11-16 |
 | [rule-content-plan-17-melee-maneuvers.md](../../rule-content-plan-17-melee-maneuvers.md) | план | `~ЧАСТИЧНО~` | 2026-11-16 |
@@ -68,7 +69,6 @@
 | [spell-real-plan-22-nolomancy-skills.md](../../spell-real-plan-22-nolomancy-skills.md) | план | `~ЧАСТИЧНО~` | 2026-11-17 |
 | [spell-real-plan-23-nolomancy-states.md](../../spell-real-plan-23-nolomancy-states.md) | план | `~ЧАСТИЧНО~` | 2026-11-18 |
 | [spell-roadmap.md](../../spell-roadmap.md) | план | `~ЧАСТИЧНО~` | 2026-09-07 |
-| [rule-content-plan-03-senses.md](../../rule-content-plan-03-senses.md) | план | `~ОТЛОЖЕН~` | — |
 | [rule-content-plan-14-future-ability-ideas.md](../../rule-content-plan-14-future-ability-ideas.md) | план | `~ОТЛОЖЕН~` | — |
 | [rule-plan-07.md](../../rule-plan-07.md) | план | `~ОТЛОЖЕН~` | 2026-10-06 |
 | [rule-content-plan-01-editorial.md](../../rule-content-plan-01-editorial.md) | план | `~СДЕЛАНО~` | — |

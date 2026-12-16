@@ -18,6 +18,7 @@ use Mifrial\Roleplay\Game\Exception\GameSceneConflictException;
 use Mifrial\Roleplay\Game\Repository\GameSceneBoardRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneElementRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneEnclosureRepository;
+use Mifrial\Roleplay\Game\Repository\GameSceneFogRepository;
 use Mifrial\Roleplay\Game\Repository\GameSceneRepository;
 use Mifrial\Roleplay\Scene\Exception\SceneInvalidException;
 use Mifrial\Roleplay\Scene\Service\SceneSaveRows;
@@ -40,6 +41,7 @@ final class GameSceneWriter
      * @param GameSceneEnclosureRepository $enclosures Вложения.
      * @param SceneSaveRows $rows Общие операции над строками снимка.
      * @param GameSceneMutator $mutator Журнал изменений.
+     * @param GameSceneFogRepository $fog Хранилище тумана.
      *
      * @return void
      */
@@ -51,6 +53,7 @@ final class GameSceneWriter
         private readonly GameSceneEnclosureRepository $enclosures,
         private readonly SceneSaveRows $rows,
         private readonly GameSceneMutator $mutator,
+        private readonly GameSceneFogRepository $fog,
     ) {
     }
 
@@ -82,6 +85,7 @@ final class GameSceneWriter
 
         $this->assertVersion($scene, $expectedGeometryVersion);
         $this->writeRows($sceneId, $data);
+        $this->fog->deleteByScene($sceneId);
         $version = $scene->getGeometryVersion() + 1;
         $this->scenes->update($sceneId, $this->sceneFields($data, $version));
         $updated = $this->scenes->getById($sceneId);
@@ -90,7 +94,7 @@ final class GameSceneWriter
             null,
             $idempotencyKey,
             ['sceneId' => $sceneId, 'geometryVersion' => $version],
-            GameSceneChange::create($updated, [], [], [], geometry: true),
+            GameSceneChange::create($updated, [], [], [], geometry: true, fog: true),
         );
 
         return $version;

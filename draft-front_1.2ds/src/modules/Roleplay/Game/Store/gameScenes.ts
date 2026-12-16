@@ -6,6 +6,8 @@ import type { GamePiece } from '@/modules/Roleplay/Game/Dto/Scene/GamePiece';
 import type { GameMovementResolution } from '@/modules/Roleplay/Game/Dto/GameMovementResolution';
 import type { GameSceneChange } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneChange';
 import type { GameSceneGeometry } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneGeometry';
+import type { GameSceneFogState } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFogState';
+import type { SetGameSceneFogOptionsData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneFogOptionsData';
 import type { GameSceneState } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneState';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
 import type { MoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameScenePieceData';
@@ -29,13 +31,23 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
   const state = ref<GameSceneState | null>(null);
   const pieces = ref<Record<number, GamePiece>>({});
   const roster = ref<GamePiece[]>([]);
+  const fog = ref<GameSceneFogState | null>(null);
+  const fogObserverPieceId = ref<number | null>(null);
   const scenes = ref<GameSceneSummary[]>([]);
   const loading = ref(false);
   const error = ref<string | null>(null);
 
-  async function load(id: number, signal?: AbortSignal): Promise<void> {
+  /**
+   * Загружает сцену и туман под выбранным наблюдателем ведущего.
+   *
+   * @param id Id сцены.
+   * @param observerPieceId Фигура-наблюдатель ведущего или null — НПС по умолчанию.
+   * @param signal Отмена запроса.
+   */
+  async function load(id: number, observerPieceId: number | null = null, signal?: AbortSignal): Promise<void> {
     loading.value = true;
     error.value = null;
+    fogObserverPieceId.value = observerPieceId;
     try {
       const [loadedState, loadedGeometry] = await Promise.all([
         getGameSceneApi().getState(id, signal),
@@ -44,12 +56,14 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
       sceneId.value = id;
       state.value = loadedState;
       geometry.value = loadedGeometry;
-      const [loadedPieces, loadedRoster] = await Promise.all([
+      const [loadedPieces, loadedRoster, loadedFog] = await Promise.all([
         getGameSceneApi().getPieces(id, undefined, signal),
         getGameSceneApi().getRoster(id, signal),
+        getGameSceneApi().getFog(id, fogObserverPieceId.value, signal),
       ]);
       pieces.value = Object.fromEntries(loadedPieces.pieces.map((piece) => [piece.id, piece]));
       roster.value = loadedRoster.roster;
+      fog.value = loadedFog;
     } catch (exception) {
       if (exception instanceof DOMException && exception.name === 'AbortError') return;
       error.value = 'Не удалось загрузить сцену';
@@ -89,6 +103,37 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
     roster.value = (await getGameSceneApi().getRoster(id, signal)).roster;
   }
 
+  async function fetchFog(
+    id: number,
+    observerPieceId?: number | null,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    if (observerPieceId !== undefined) {
+      fogObserverPieceId.value = observerPieceId;
+    }
+    fog.value = await getGameSceneApi().getFog(id, fogObserverPieceId.value, signal);
+  }
+
+  async function setFogOptions(data: SetGameSceneFogOptionsData): Promise<void> {
+    const result = await getGameSceneApi().setFogOptions(data);
+    if (state.value?.sceneId === data.sceneId) {
+      state.value.stateVersion = result.stateVersion;
+      state.value.fogEnabled = result.fogEnabled;
+      state.value.fogUnknownZone = result.fogUnknownZone;
+    }
+    if (geometry.value?.id === data.sceneId) {
+      geometry.value.stateVersion = result.stateVersion;
+      geometry.value.fogEnabled = result.fogEnabled;
+      geometry.value.fogUnknownZone = result.fogUnknownZone;
+    }
+    await fetchFog(data.sceneId);
+  }
+
+  async function resetFog(id: number): Promise<void> {
+    await getGameSceneApi().resetFog(id);
+    await fetchFog(id);
+  }
+
   async function copy(data: CopyGameSceneData): Promise<GameSceneGeometry> {
     const created = await getGameSceneApi().copy(data);
     sceneId.value = created.id;
@@ -105,6 +150,7 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
     };
     pieces.value = {};
     roster.value = [];
+    fog.value = null;
 
     return created;
   }
@@ -255,6 +301,12 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
     if (change.changed.policy) await fetchGeometry(change.sceneId, signal);
     if (change.changed.phase || change.changed.current) await fetchState(change.sceneId, signal);
     if (change.changed.roster) await fetchRoster(change.sceneId, signal);
+    if (change.changed.fog) {
+      await fetchFog(change.sceneId, undefined, signal);
+      if (fog.value?.isMaster !== true && !change.changed.pieces.length) {
+        await fetchPieces(change.sceneId, undefined, signal);
+      }
+    }
   }
 
   function clear(): void {
@@ -263,6 +315,8 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
     state.value = null;
     pieces.value = {};
     roster.value = [];
+    fog.value = null;
+    fogObserverPieceId.value = null;
     scenes.value = [];
     error.value = null;
   }
@@ -277,6 +331,7 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
     state,
     pieces,
     roster,
+    fog,
     scenes,
     loading,
     error,
@@ -286,6 +341,9 @@ export const useGameScenesStore = defineStore('gameScenes', () => {
     fetchState,
     fetchPieces,
     fetchRoster,
+    fetchFog,
+    setFogOptions,
+    resetFog,
     copy,
     saveGeometry,
     setPhase,

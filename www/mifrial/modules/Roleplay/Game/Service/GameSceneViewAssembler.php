@@ -58,6 +58,8 @@ final class GameSceneViewAssembler
             'isEnabled' => $sceneRecord->isEnabled(),
             'showGrid' => $sceneRecord->isShowGrid(),
             'snapToGrid' => $sceneRecord->isSnapToGrid(),
+            'fogEnabled' => $sceneRecord->isFogEnabled(),
+            'fogUnknownZone' => $sceneRecord->isFogUnknownZone(),
             'geometryVersion' => $sceneRecord->getGeometryVersion(),
             'stateVersion' => $sceneRecord->getStateVersion(),
             'createdAt' => $sceneRecord->getCreatedAt()->toUnix(),

@@ -11,6 +11,7 @@ use Mifrial\Core\Kernel\Dto\RequestActor;
 use Mifrial\Core\User\Interface\Service\IUserAccess;
 use Mifrial\Roleplay\Game\Dto\Action\AddGameScenePieceInput;
 use Mifrial\Roleplay\Game\Dto\Action\CopyGameSceneInput;
+use Mifrial\Roleplay\Game\Dto\Action\GetGameSceneFogInput;
 use Mifrial\Roleplay\Game\Dto\Action\GetGameSceneGeometryInput;
 use Mifrial\Roleplay\Game\Dto\Action\GetGameScenePiecesInput;
 use Mifrial\Roleplay\Game\Dto\Action\GetGameSceneRosterInput;
@@ -18,8 +19,10 @@ use Mifrial\Roleplay\Game\Dto\Action\GetGameScenesInput;
 use Mifrial\Roleplay\Game\Dto\Action\GetGameSceneStateInput;
 use Mifrial\Roleplay\Game\Dto\Action\MoveGameScenePieceInput;
 use Mifrial\Roleplay\Game\Dto\Action\RemoveGameScenePieceInput;
+use Mifrial\Roleplay\Game\Dto\Action\ResetGameSceneFogInput;
 use Mifrial\Roleplay\Game\Dto\Action\SaveGameSceneInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetCurrentGameSceneInput;
+use Mifrial\Roleplay\Game\Dto\Action\SetGameSceneFogOptionsInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetGameSceneGridOptionsInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetGameScenePhaseInput;
 use Mifrial\Roleplay\Game\Dto\Action\SetGameScenePolicyInput;
@@ -61,6 +64,8 @@ final class GameSceneHttp
      * @param GameScenePolicy $policy Политика сцены.
      * @param GameSceneMasterMove $masterMove Перенос ведущего.
      * @param GameSceneAppearances $appearances Внешность фигур.
+     * @param GameSceneFogViewer $fogViewer Чтение тумана.
+     * @param GameSceneFogSettings $fogSettings Настройки тумана.
      *
      * @return void
      */
@@ -80,6 +85,8 @@ final class GameSceneHttp
         private readonly GameScenePolicy $policy,
         private readonly GameSceneMasterMove $masterMove,
         private readonly GameSceneAppearances $appearances,
+        private readonly GameSceneFogViewer $fogViewer,
+        private readonly GameSceneFogSettings $fogSettings,
     ) {
     }
 
@@ -139,7 +146,73 @@ final class GameSceneHttp
             'geometryVersion' => $scene->getGeometryVersion(),
             'isCurrent' => $scene->isCurrent(),
             'isEnabled' => $scene->isEnabled(),
+            'fogEnabled' => $scene->isFogEnabled(),
+            'fogUnknownZone' => $scene->isFogUnknownZone(),
             'canEdit' => $this->access->canEdit($actor, $scene),
+        ];
+    }
+
+    /**
+     * Туман войны для актора: маски, воспоминания и признак ведущего.
+     *
+     * @param GetGameSceneFogInput $input JSON.
+     *
+     * @return array<string, mixed> Состояние тумана.
+     *
+     * @throws GameNotFoundException Если сцена скрыта.
+     */
+    public function getFog(GetGameSceneFogInput $input): array
+    {
+        $actor = $this->actor();
+        $scene = $this->access->requireSceneForView($actor, $input->sceneId);
+
+        return $this->fogViewer->state($actor, $scene, $input->observerPieceId);
+    }
+
+    /**
+     * Меняет настройки тумана сцены.
+     *
+     * @param SetGameSceneFogOptionsInput $input JSON.
+     *
+     * @return array<string, mixed> Версия и настройки.
+     *
+     * @throws GameInvalidException Если сцена не assisted или завершена.
+     * @throws GameSceneConflictException Если версия состояния устарела.
+     */
+    public function setFogOptions(SetGameSceneFogOptionsInput $input): array
+    {
+        $scene = $this->fogSettings->setOptions(
+            $this->actor(),
+            $input->sceneId,
+            $input->expectedStateVersion,
+            $input->fogEnabled,
+            $input->fogUnknownZone,
+        );
+
+        return [
+            'stateVersion' => $scene->getStateVersion(),
+            'fogEnabled' => $scene->isFogEnabled(),
+            'fogUnknownZone' => $scene->isFogUnknownZone(),
+        ];
+    }
+
+    /**
+     * Сбрасывает разведанное и воспоминания сцены.
+     *
+     * @param ResetGameSceneFogInput $input JSON.
+     *
+     * @return array<string, mixed> Итог.
+     *
+     * @throws GameInvalidException Если сцена завершена.
+     */
+    public function resetFog(ResetGameSceneFogInput $input): array
+    {
+        $scene = $this->fogSettings->reset($this->actor(), $input->sceneId);
+
+        return [
+            'sceneId' => $scene->getId(),
+            'fogEnabled' => $scene->isFogEnabled(),
+            'fogUnknownZone' => $scene->isFogUnknownZone(),
         ];
     }
 

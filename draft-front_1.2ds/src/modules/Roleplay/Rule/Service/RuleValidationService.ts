@@ -18,11 +18,7 @@ import { checkResolutionService } from '@/modules/Roleplay/Rule/Service/Instance
 import { damageTypeSpecService } from '@/modules/Roleplay/Rule/Service/Instance/damageTypeSpecService';
 import type { RaceSpec } from '@/modules/Roleplay/Rule/Dto/Race/RaceSpec';
 import type { SpeciesSpec } from '@/modules/Roleplay/Rule/Dto/Race/SpeciesSpec';
-import type {
-  BodyBaseSpec,
-  BodyItemOverride,
-  BodyPlanSpec,
-} from '@/modules/Roleplay/Rule/Dto/Race/BodyPlanSpec';
+import type { BodyBaseSpec, BodyItemOverride, BodyPlanSpec } from '@/modules/Roleplay/Rule/Dto/Race/BodyPlanSpec';
 import type { CharacteristicSpec } from '@/modules/Roleplay/Rule/Dto/CharacteristicSpec';
 import type { ResourceSpec } from '@/modules/Roleplay/Rule/Dto/ResourceSpec';
 import type { StateSpec } from '@/modules/Roleplay/Rule/Dto/State/StateSpec';
@@ -1197,6 +1193,36 @@ export class RuleValidationService {
           ruleName: rule.name,
           message: 'чувство должно содержать неотрицательную размерную дальность',
         });
+      } else if (spec.status !== 'absent' && spec.radius.base * 2 ** spec.radius.size <= 0) {
+        errors.push({
+          ruleCode: rule.code,
+          ruleName: rule.name,
+          message: 'активное чувство должно иметь положительную дальность',
+        });
+      }
+      const reveals = Array.isArray(spec.reveals) ? spec.reveals : [];
+      if (reveals.length === 0 || reveals.some((item) => !['terrain', 'creatures', 'objects'].includes(item))) {
+        errors.push({
+          ruleCode: rule.code,
+          ruleName: rule.name,
+          message: 'чувство должно перечислять, что оно раскрывает',
+        });
+      }
+      const coverage = spec.coverage;
+      const coverageInvalid =
+        coverage !== undefined &&
+        (coverage.shape === 'sector'
+          ? !Number.isInteger(coverage.angle) || coverage.angle < 1 || coverage.angle > 359
+          : coverage.shape !== 'circle' ||
+            !Number.isInteger(coverage.angle) ||
+            coverage.angle < 1 ||
+            coverage.angle > 360);
+      if (coverageInvalid) {
+        errors.push({
+          ruleCode: rule.code,
+          ruleName: rule.name,
+          message: 'чувство должно содержать корректную форму области',
+        });
       }
     }
 
@@ -1549,10 +1575,7 @@ export class RuleValidationService {
     return !!value && Number.isInteger(value.base) && Number.isInteger(value.size) && value.base > 0;
   }
 
-  private sameDimension(
-    left: { base: number; size: number },
-    right: { base: number; size: number },
-  ): boolean {
+  private sameDimension(left: { base: number; size: number }, right: { base: number; size: number }): boolean {
     return left.base === right.base && left.size === right.size;
   }
 

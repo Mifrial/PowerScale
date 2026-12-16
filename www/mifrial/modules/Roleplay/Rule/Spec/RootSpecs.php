@@ -61,10 +61,20 @@ final class RootSpecs
      */
     public static function sense(array $document): SenseSpec
     {
+        $coverage = SpecShape::object($document, 'coverage') ?? [];
+        $shape = SpecShape::optionalString($coverage, 'shape') ?? 'circle';
+        $coverageShape = $shape === 'sector' ? 'sector' : 'circle';
+        $angle = $coverageShape === 'sector'
+            ? max(1, min(359, SpecShape::optionalInt($coverage, 'angle') ?? 180))
+            : 360;
+
         return new SenseSpec(
             SpecShape::string($document, 'status'),
             DimensionalNumbers::required($document, 'radius'),
             SpecShape::bool($document, 'auto_add'),
+            SpecShape::stringList($document, 'reveals'),
+            $coverageShape,
+            $angle,
         );
     }
 

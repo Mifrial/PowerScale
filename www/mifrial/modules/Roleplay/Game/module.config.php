@@ -64,6 +64,7 @@ use Mifrial\Roleplay\Game\Action\AddGameWorldMapAction;
 use Mifrial\Roleplay\Game\Action\RemoveGameWorldMapAction;
 use Mifrial\Roleplay\Game\Action\UpdateGameWorldMapAction;
 use Mifrial\Roleplay\Game\Action\GetGameSceneFoldersAction;
+use Mifrial\Roleplay\Game\Action\GetGameSceneFogAction;
 use Mifrial\Roleplay\Game\Action\GetGameSceneGeometryAction;
 use Mifrial\Roleplay\Game\Action\GetGameScenePiecesAction;
 use Mifrial\Roleplay\Game\Action\GetGameSceneRosterAction;
@@ -84,6 +85,7 @@ use Mifrial\Roleplay\Game\Action\ProposeGameCheckAction;
 use Mifrial\Roleplay\Game\Action\RejectGameCharacterAction;
 use Mifrial\Roleplay\Game\Action\RemoveGameMemberAction;
 use Mifrial\Roleplay\Game\Action\RemoveGameScenePieceAction;
+use Mifrial\Roleplay\Game\Action\ResetGameSceneFogAction;
 use Mifrial\Roleplay\Game\Action\ReorderGameNpcAction;
 use Mifrial\Roleplay\Game\Action\ReplaceGameShopAction;
 use Mifrial\Roleplay\Game\Action\RequestGameJoinAction;
@@ -102,6 +104,7 @@ use Mifrial\Roleplay\Game\Action\SetGameBattleRosterAction;
 use Mifrial\Roleplay\Game\Action\SetGameCharacterBonusAction;
 use Mifrial\Roleplay\Game\Action\SetGameCharacterSectionVisibilityAction;
 use Mifrial\Roleplay\Game\Action\SetGameNpcTagColorsAction;
+use Mifrial\Roleplay\Game\Action\SetGameSceneFogOptionsAction;
 use Mifrial\Roleplay\Game\Action\SetGameSceneGridOptionsAction;
 use Mifrial\Roleplay\Game\Action\SetGameScenePhaseAction;
 use Mifrial\Roleplay\Game\Action\SetGameScenePolicyAction;
@@ -328,6 +331,27 @@ return [
             IServiceLocator $serviceLocator,
         ): GetGameSceneStateAction {
             return new GetGameSceneStateAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        GetGameSceneFogAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): GetGameSceneFogAction {
+            return new GetGameSceneFogAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        SetGameSceneFogOptionsAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): SetGameSceneFogOptionsAction {
+            return new SetGameSceneFogOptionsAction(
+                (new GameScenePortFactory())->createHttp($serviceLocator),
+            );
+        },
+        ResetGameSceneFogAction::class => static function (
+            IServiceLocator $serviceLocator,
+        ): ResetGameSceneFogAction {
+            return new ResetGameSceneFogAction(
                 (new GameScenePortFactory())->createHttp($serviceLocator),
             );
         },
@@ -995,6 +1019,18 @@ return [
         ],
         'game.sceneGetState' => [
             'handler' => GetGameSceneStateAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneGetFog' => [
+            'handler' => GetGameSceneFogAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneSetFogOptions' => [
+            'handler' => SetGameSceneFogOptionsAction::class,
+            'csrf' => true,
+        ],
+        'game.sceneResetFog' => [
+            'handler' => ResetGameSceneFogAction::class,
             'csrf' => true,
         ],
         'game.sceneGetPieces' => [

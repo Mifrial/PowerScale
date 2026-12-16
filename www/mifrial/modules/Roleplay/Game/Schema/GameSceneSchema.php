@@ -10,6 +10,7 @@ use Mifrial\Roleplay\Game\Table\GamePieceTable;
 use Mifrial\Roleplay\Game\Table\GameSceneBoardTable;
 use Mifrial\Roleplay\Game\Table\GameSceneElementTable;
 use Mifrial\Roleplay\Game\Table\GameSceneEnclosureTable;
+use Mifrial\Roleplay\Game\Table\GameSceneFogTable;
 use Mifrial\Roleplay\Game\Table\GameSceneTable;
 
 /**
@@ -25,6 +26,7 @@ final class GameSceneSchema
      * @param IOpenedSchema $elementSchema DDL элементов.
      * @param IOpenedSchema $enclosureSchema DDL вложений.
      * @param IOpenedSchema $pieceSchema DDL фигур.
+     * @param IOpenedSchema $fogSchema DDL тумана.
      *
      * @return void
      */
@@ -34,6 +36,7 @@ final class GameSceneSchema
         private readonly IOpenedSchema $elementSchema,
         private readonly IOpenedSchema $enclosureSchema,
         private readonly IOpenedSchema $pieceSchema,
+        private readonly IOpenedSchema $fogSchema,
     ) {
     }
 
@@ -50,6 +53,7 @@ final class GameSceneSchema
             GameSceneElementTable::class,
             GameSceneEnclosureTable::class,
             GamePieceTable::class,
+            GameSceneFogTable::class,
         ];
     }
 
@@ -65,6 +69,7 @@ final class GameSceneSchema
         $this->installOne($this->elementSchema);
         $this->installOne($this->enclosureSchema);
         $this->installOne($this->pieceSchema);
+        $this->installOne($this->fogSchema);
     }
 
     /**

@@ -29,6 +29,7 @@ import type {
   SceneOverlayPaint,
 } from '@/modules/Roleplay/Scene/Dto/SceneOverlayPaint';
 import type { SceneNavRoute, SceneNavSegment } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
+import type { SceneFogOverlay } from '@/modules/Roleplay/Scene/Dto/SceneFogOverlay';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneRenderModel } from '@/modules/Roleplay/Scene/Dto/SceneRenderModel';
 import type { SceneRendererDiagnostics } from '@/modules/Roleplay/Scene/Dto/SceneRendererDiagnostics';
@@ -48,6 +49,7 @@ import { SceneDecorService } from '@/modules/Roleplay/Scene/Service/SceneDecorSe
 import type { SceneActorPaint } from '@/modules/Roleplay/Scene/Service/SceneActorService';
 import { SceneActorService } from '@/modules/Roleplay/Scene/Service/SceneActorService';
 import { SceneStandeeService } from '@/modules/Roleplay/Scene/Service/SceneStandeeService';
+import { sceneGameFogMaskService } from '@/modules/Roleplay/Scene/Service/SceneGameFogMaskService';
 import { SceneBridgeService } from '@/modules/Roleplay/Scene/Service/SceneBridgeService';
 import { sceneRampBlockedShare } from '@/modules/Roleplay/Scene/Service/SceneDeck';
 import {
@@ -62,6 +64,7 @@ import { SCENE_PERF } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_PERF';
 import { SCENE_RENDER_BUDGET } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_RENDER_BUDGET';
 import { SCENE_WEATHER_PRESETS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WEATHER_PRESETS';
 import { SCENE_FX_HITS } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FX_HITS';
+import { SCENE_FOG_OVERLAY } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FOG_OVERLAY';
 import {
   SCENE_FX_ACTOR,
   SCENE_FX_ACTOR_SHEETS,
@@ -168,6 +171,9 @@ interface FogSpriteHandle {
   image: ImageData | null;
   columns: number;
   rows: number;
+  /** Промежуточная канва с запасом под размытие у маски боя. */
+  sourceCanvas?: HTMLCanvasElement;
+  sourceContext?: CanvasRenderingContext2D | null;
 }
 
 /**
@@ -227,6 +233,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   /** Предпросмотр области действия: силуэт конуса и дуга наведения. */
   private areaPreview: SceneAreaPreview | null = null;
+
+  /** Туман войны боя: маски полей и воспоминания. */
+  private fogOverlay: SceneFogOverlay | null = null;
 
   /** Масштаб текущего этажа в мире корня: от него зависят толщины линий. */
   private fieldScale = 1;
@@ -325,6 +334,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
    * текстура в его координатах; общая одна не годится.
    */
   private readonly fogSprites = new Map<number, FogSpriteHandle>();
+
+  /** Текстуры тумана войны боя по полям: маска боя своя, не витринная. */
+  private readonly gameFogSprites = new Map<number, FogSpriteHandle>();
 
   /** Полосы стоимости, уже нарисованные на слое поля. */
   private readonly costPaints = new Map<number, readonly SceneOverlayBand[]>();
@@ -1011,6 +1023,13 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.requestFrame();
   }
 
+  /** Туман войны боя; null — слой скрыт. */
+  setFogOverlay(overlay: SceneFogOverlay | null): void {
+    this.fogOverlay = overlay;
+    this.drawGameFog();
+    this.requestFrame();
+  }
+
   setSelection(ids: number[]): void {
     if (this.model === null) {
       return;
@@ -1140,10 +1159,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       // этаж со своим масштабом не сплющил направление и длину.
       const radians = ((cue.direction ?? 0) * Math.PI) / 180;
       const length = cue.length ?? 0;
-      const endLocal: [number, number] = [
-        cue.x + Math.cos(radians) * length,
-        cue.y + Math.sin(radians) * length,
-      ];
+      const endLocal: [number, number] = [cue.x + Math.cos(radians) * length, cue.y + Math.sin(radians) * length];
       const end = floor === null ? endLocal : sceneFloorPlanService.toRoot(floor, endLocal);
       coneLength = Math.hypot(end[0] - point[0], end[1] - point[1]);
       coneAngle = coneLength > 0 ? Math.atan2(end[1] - point[1], end[0] - point[0]) : radians;
@@ -1774,6 +1790,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.visibilityObserver = null;
     this.stopTickers();
     this.releaseFogSprites();
+    this.releaseGameFogSprites();
     this.costPaints.clear();
     this.grassTrail.reset();
     this.waterNodes = [];
@@ -1869,6 +1886,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       'roofs',
       'overlay',
       'fog',
+      'gameFog',
       'fx',
       'route',
       'waypoints',
@@ -2058,6 +2076,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
 
     this.drawOverlay();
+    this.drawGameFog();
     this.drawRoute();
     this.drawWaypoints();
     this.drawDistanceHints();
@@ -2565,6 +2584,280 @@ export class PixiSceneRenderer implements ISceneRenderer {
     );
     for (const prop of props) {
       prop.draw();
+    }
+  }
+
+  /**
+   * Туман войны боя: маски полей и призрачные метки воспоминаний.
+   *
+   * Слой лежит выше мира и ниже фигур: живые фигуры приходят с сервера
+   * только видимыми, а воспоминания рисуются приглушёнными маркерами.
+   * Маска боя приходит в occupancy-клетках (обычно ¼ ипари) и рисуется
+   * текстурой на поле, а не сотнями прямоугольников Graphics.
+   */
+  private drawGameFog(): void {
+    for (const field of this.fields) {
+      this.removeGameFogMarks(field);
+    }
+
+    const overlay = this.fogOverlay;
+    if (overlay === null || this.isEdit()) {
+      for (const handle of this.gameFogSprites.values()) {
+        handle.sprite.visible = false;
+      }
+      for (const boardId of [...this.gameFogSprites.keys()]) {
+        this.releaseGameFogSprite(boardId);
+      }
+
+      return;
+    }
+
+    const seen = new Set<number>();
+    for (const board of overlay.boards) {
+      const field = this.fieldOf(board.boardId);
+      const layer = field?.layers.gameFog;
+      if (field === null || layer === undefined) {
+        continue;
+      }
+
+      seen.add(board.boardId);
+      const visible = this.maskBytes(board.visible);
+      const explored = this.maskBytes(board.explored);
+      const resolution = this.model?.resolution ?? 64;
+      const sceneWidth = board.width * board.cell;
+      const sceneHeight = board.height * board.cell;
+      const ipariWidth = sceneWidth / Math.max(1, resolution);
+      const ipariHeight = sceneHeight / Math.max(1, resolution);
+      const pixelsPerIpari = Math.min(
+        SCENE_FOG_OVERLAY.texturePixelsPerIpari,
+        SCENE_FOG_OVERLAY.textureMaxSide / Math.max(1, ipariWidth, ipariHeight),
+      );
+      const canvasWidth = Math.max(1, Math.round(ipariWidth * pixelsPerIpari));
+      const canvasHeight = Math.max(1, Math.round(ipariHeight * pixelsPerIpari));
+      const blurPx = SCENE_FOG_OVERLAY.edgeBlurIpari * pixelsPerIpari;
+      const marginPx = Math.ceil(blurPx * 4) + 2;
+      let handle = this.gameFogSprites.get(board.boardId);
+      if (handle === undefined || handle.columns !== canvasWidth || handle.rows !== canvasHeight) {
+        if (handle !== undefined) {
+          this.releaseGameFogSprite(board.boardId);
+        }
+        handle = this.createGameFogSprite(canvasWidth, canvasHeight, marginPx);
+        this.gameFogSprites.set(board.boardId, handle);
+      }
+      this.writeGameFogTexture(
+        handle,
+        visible,
+        explored,
+        board.width,
+        board.height,
+        board.cell,
+        resolution,
+        blurPx,
+        marginPx,
+      );
+      handle.sprite.visible = true;
+      handle.sprite.position.set(0, 0);
+      handle.sprite.width = sceneWidth;
+      handle.sprite.height = sceneHeight;
+      if (handle.sprite.parent !== layer) {
+        layer.addChild(handle.sprite);
+      }
+    }
+
+    for (const boardId of [...this.gameFogSprites.keys()]) {
+      if (!seen.has(boardId)) {
+        this.releaseGameFogSprite(boardId);
+      }
+    }
+
+    for (const memory of overlay.memories) {
+      const field = this.fieldOf(memory.boardId);
+      const layer = field?.layers.gameFog;
+      if (field === null || layer === undefined) {
+        continue;
+      }
+
+      const zoom = Math.max(0.001, (this.viewport?.zoom ?? 1) * field.scale);
+      const marker = new Graphics();
+      marker
+        .circle(memory.x, memory.y, memory.radius)
+        .fill({ color: SCENE_FOG_OVERLAY.memoryFill, alpha: SCENE_FOG_OVERLAY.memoryFillAlpha })
+        .stroke({
+          color: SCENE_FOG_OVERLAY.memoryStroke,
+          width: SCENE_FOG_OVERLAY.memoryStrokePixels / zoom,
+          alpha: SCENE_FOG_OVERLAY.memoryStrokeAlpha,
+        });
+      layer.addChild(marker);
+
+      if (memory.label !== '') {
+        const text = new Text({
+          text: memory.label,
+          style: {
+            fontFamily: 'Arial, sans-serif',
+            fontSize: SCENE_FOG_OVERLAY.fontSize,
+            fontWeight: '600',
+            fill: SCENE_FOG_OVERLAY.textColor,
+          },
+          resolution: this.dpr,
+        });
+        text.anchor.set(0.5, 1);
+        text.position.set(memory.x, memory.y - memory.radius * SCENE_FOG_OVERLAY.labelOffsetRatio);
+        text.scale.set(1 / zoom);
+        layer.addChild(text);
+      }
+    }
+  }
+
+  /**
+   * Убирает метки воспоминаний, оставляя живые спрайты маски.
+   *
+   * @param field Поле.
+   */
+  private removeGameFogMarks(field: SceneFieldRender): void {
+    const layer = field.layers.gameFog;
+    if (layer === undefined) {
+      return;
+    }
+    const sprites = new Set<Sprite>();
+    for (const handle of this.gameFogSprites.values()) {
+      sprites.add(handle.sprite);
+    }
+    for (const child of layer.removeChildren()) {
+      if (!sprites.has(child as Sprite)) {
+        child.destroy({ children: true, texture: false, textureSource: false });
+      }
+    }
+  }
+
+  /** Спрайт маски тумана боя; канвы и текстура переиспользуются между тиками. */
+  private createGameFogSprite(columns: number, rows: number, marginPx: number): FogSpriteHandle {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, columns);
+    canvas.height = Math.max(1, rows);
+    const context = canvas.getContext('2d');
+    const sourceCanvas = document.createElement('canvas');
+    sourceCanvas.width = Math.max(1, columns + marginPx * 2);
+    sourceCanvas.height = Math.max(1, rows + marginPx * 2);
+    const sourceContext = sourceCanvas.getContext('2d');
+    if (context === null || sourceContext === null) {
+      const texture = Texture.EMPTY;
+
+      return {
+        sprite: new Sprite(texture),
+        texture,
+        canvas,
+        context: null,
+        image: null,
+        columns,
+        rows,
+        sourceCanvas,
+        sourceContext: null,
+      };
+    }
+
+    const texture = Texture.from(canvas);
+    texture.source.scaleMode = 'linear';
+
+    return {
+      sprite: new Sprite(texture),
+      texture,
+      canvas,
+      context,
+      image: null,
+      columns,
+      rows,
+      sourceCanvas,
+      sourceContext,
+    };
+  }
+
+  /** Рисует в канву сглаженную векторную маску боя и размывает её край. */
+  private writeGameFogTexture(
+    handle: FogSpriteHandle,
+    visible: Uint8Array,
+    explored: Uint8Array,
+    gridWidth: number,
+    gridHeight: number,
+    cell: number,
+    resolution: number,
+    blurPx: number,
+    marginPx: number,
+  ): void {
+    if (
+      handle.context === null ||
+      handle.sourceCanvas === undefined ||
+      handle.sourceContext === null ||
+      handle.sourceContext === undefined
+    ) {
+      return;
+    }
+
+    if (
+      handle.sourceCanvas.width !== handle.columns + marginPx * 2 ||
+      handle.sourceCanvas.height !== handle.rows + marginPx * 2
+    ) {
+      handle.sourceCanvas.width = handle.columns + marginPx * 2;
+      handle.sourceCanvas.height = handle.rows + marginPx * 2;
+    }
+    sceneGameFogMaskService.draw(
+      handle.sourceContext,
+      handle.columns,
+      handle.rows,
+      gridWidth,
+      gridHeight,
+      cell,
+      resolution,
+      visible,
+      explored,
+      marginPx,
+    );
+    handle.context.setTransform(1, 0, 0, 1, 0, 0);
+    handle.context.clearRect(0, 0, handle.columns, handle.rows);
+    handle.context.filter = `blur(${blurPx}px)`;
+    handle.context.drawImage(handle.sourceCanvas, -marginPx, -marginPx);
+    handle.context.filter = 'none';
+    handle.texture.source.update();
+  }
+
+  /** Освобождает спрайты маски тумана боя. */
+  private releaseGameFogSprites(): void {
+    for (const boardId of [...this.gameFogSprites.keys()]) {
+      this.releaseGameFogSprite(boardId);
+    }
+  }
+
+  /** Освобождает спрайт и текстуру маски тумана боя одного поля. */
+  private releaseGameFogSprite(boardId: number): void {
+    const handle = this.gameFogSprites.get(boardId);
+    if (handle === undefined) {
+      return;
+    }
+
+    this.gameFogSprites.delete(boardId);
+    handle.sprite.removeFromParent();
+    handle.sprite.destroy();
+    if (handle.texture !== Texture.EMPTY) {
+      handle.texture.destroy(true);
+    }
+  }
+
+  /**
+   * Декодирует base64 маски в байты.
+   *
+   * @param encoded Строка маски.
+   * @returns Байты.
+   */
+  private maskBytes(encoded: string): Uint8Array {
+    try {
+      const raw = atob(encoded);
+      const bytes = new Uint8Array(raw.length);
+      for (let index = 0; index < raw.length; index += 1) {
+        bytes[index] = raw.charCodeAt(index);
+      }
+
+      return bytes;
+    } catch {
+      return new Uint8Array();
     }
   }
 
@@ -3413,6 +3706,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.draftGraphics = null;
     this.hoverGraphics = null;
     this.releaseFogSprites();
+    this.releaseGameFogSprites();
     this.costPaints.clear();
     for (const field of this.fields) {
       field.group.removeFromParent();

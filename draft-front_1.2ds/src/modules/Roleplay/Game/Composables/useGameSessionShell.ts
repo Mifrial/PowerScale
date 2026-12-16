@@ -457,6 +457,42 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     }
   }
 
+  /** Настройки тумана из управления сценами: серверное состояние, применяется сразу. */
+  async function updateSceneFog(
+    scene: GameSceneSummary,
+    patch: { fogEnabled?: boolean; fogUnknownZone?: boolean },
+  ): Promise<void> {
+    scenesBusy.value = true;
+    scenesError.value = null;
+    try {
+      await getGameSceneApi().setFogOptions({
+        sceneId: scene.id,
+        expectedStateVersion: scene.stateVersion,
+        fogEnabled: patch.fogEnabled ?? scene.fogEnabled ?? false,
+        fogUnknownZone: patch.fogUnknownZone ?? scene.fogUnknownZone ?? true,
+      });
+      await afterSceneChange(scene.id);
+    } catch (exception) {
+      scenesError.value = gameSceneErrorMessage(exception, 'Не удалось сохранить настройки тумана');
+    } finally {
+      scenesBusy.value = false;
+    }
+  }
+
+  /** Сброс разведанного и воспоминаний всех игроков сцены. */
+  async function resetSceneFog(scene: GameSceneSummary): Promise<void> {
+    scenesBusy.value = true;
+    scenesError.value = null;
+    try {
+      await getGameSceneApi().resetFog(scene.id);
+      await afterSceneChange(scene.id);
+    } catch (exception) {
+      scenesError.value = gameSceneErrorMessage(exception, 'Не удалось сбросить разведанное');
+    } finally {
+      scenesBusy.value = false;
+    }
+  }
+
   /** Запуск из управления: показываем сцену и открываем диалог состава. */
   function startScene(scene: GameSceneSummary): void {
     managerOpen.value = false;
@@ -756,6 +792,8 @@ export function useGameSessionShell(gameId: Ref<number>, detail: Ref<GameDetail>
     setScenePhase,
     updateSceneGrid,
     setScenePolicy,
+    updateSceneFog,
+    resetSceneFog,
     saveSceneFolders,
     moveSceneToFolder,
     startScene,

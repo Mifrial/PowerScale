@@ -7,6 +7,8 @@ import type { GameSceneGeometry } from '@/modules/Roleplay/Game/Dto/Scene/GameSc
 import type { GameScenePieces } from '@/modules/Roleplay/Game/Dto/Scene/GameScenePieces';
 import type { GameSceneRoster } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneRoster';
 import type { GameSceneState } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneState';
+import type { GameSceneFogState } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneFogState';
+import type { SetGameSceneFogOptionsData } from '@/modules/Roleplay/Game/Dto/Scene/SetGameSceneFogOptionsData';
 import type { GameSceneSummary } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneSummary';
 import type { MoveGameScenePieceData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameScenePieceData';
 import type { MoveGameSceneToFolderData } from '@/modules/Roleplay/Game/Dto/Scene/MoveGameSceneToFolderData';
@@ -101,6 +103,8 @@ export const mockGameSceneApi: IGameSceneApi = {
         isEnabled: scene.isEnabled,
         showGrid: scene.showGrid,
         snapToGrid: scene.snapToGrid,
+        fogEnabled: scene.fogEnabled,
+        fogUnknownZone: scene.fogUnknownZone,
         geometryVersion: scene.geometryVersion,
         stateVersion: scene.stateVersion,
         createdAt: scene.createdAt,
@@ -157,7 +161,52 @@ export const mockGameSceneApi: IGameSceneApi = {
       geometryVersion: scene.geometryVersion,
       isCurrent: scene.isCurrent,
       isEnabled: scene.isEnabled,
+      fogEnabled: scene.fogEnabled,
+      fogUnknownZone: scene.fogUnknownZone,
       canEdit: scene.canEdit,
+    };
+  },
+
+  async getFog(sceneId: number, observerPieceId?: number | null): Promise<GameSceneFogState> {
+    const scene = sceneOf(sceneId);
+
+    return {
+      sceneId,
+      enabled: scene.fogEnabled === true,
+      unknownZone: scene.fogUnknownZone !== false,
+      geometryVersion: scene.geometryVersion,
+      isMaster: scene.canEdit,
+      boards: [],
+      memories: [],
+      visiblePieceIds: piecesOf(sceneId)
+        .filter((piece) => observerPieceId === undefined || observerPieceId === null || piece.id === observerPieceId || scene.canEdit !== true)
+        .map((piece) => piece.id),
+    };
+  },
+
+  async setFogOptions(
+    data: SetGameSceneFogOptionsData,
+  ): Promise<{ stateVersion: number; fogEnabled: boolean; fogUnknownZone: boolean }> {
+    const scene = sceneOf(data.sceneId);
+    if (scene.stateVersion !== data.expectedStateVersion) conflict(scene);
+    scene.fogEnabled = data.fogEnabled;
+    scene.fogUnknownZone = data.fogUnknownZone;
+    scene.stateVersion += 1;
+
+    return {
+      stateVersion: scene.stateVersion,
+      fogEnabled: data.fogEnabled,
+      fogUnknownZone: data.fogUnknownZone,
+    };
+  },
+
+  async resetFog(sceneId: number): Promise<{ sceneId: number; fogEnabled: boolean; fogUnknownZone: boolean }> {
+    const scene = sceneOf(sceneId);
+
+    return {
+      sceneId,
+      fogEnabled: scene.fogEnabled === true,
+      fogUnknownZone: scene.fogUnknownZone !== false,
     };
   },
 

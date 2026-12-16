@@ -9,5 +9,7 @@ export interface GameSceneState {
   geometryVersion: number;
   isCurrent: boolean;
   isEnabled: boolean;
+  fogEnabled?: boolean;
+  fogUnknownZone?: boolean;
   canEdit: boolean;
 }

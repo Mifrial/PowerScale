@@ -55,6 +55,9 @@
 - `Mifrial\Roleplay\Game\Action\MoveGameSceneToFolderAction`
 - `Mifrial\Roleplay\Game\Action\GetGameSceneGeometryAction`
 - `Mifrial\Roleplay\Game\Action\GetGameSceneStateAction`
+- `Mifrial\Roleplay\Game\Action\GetGameSceneFogAction`
+- `Mifrial\Roleplay\Game\Action\SetGameSceneFogOptionsAction`
+- `Mifrial\Roleplay\Game\Action\ResetGameSceneFogAction`
 - `Mifrial\Roleplay\Game\Action\GetGameScenePiecesAction`
 - `Mifrial\Roleplay\Game\Action\GetGameSceneRosterAction`
 - `Mifrial\Roleplay\Game\Action\CopyGameSceneAction`
@@ -209,6 +212,9 @@
 | `game.moveSceneToFolder` | `MoveGameSceneToFolderAction` | да |
 | `game.sceneGetGeometry` | `GetGameSceneGeometryAction` | да |
 | `game.sceneGetState` | `GetGameSceneStateAction` | да |
+| `game.sceneGetFog` | `GetGameSceneFogAction` | да |
+| `game.sceneSetFogOptions` | `SetGameSceneFogOptionsAction` | да |
+| `game.sceneResetFog` | `ResetGameSceneFogAction` | да |
 | `game.sceneGetPieces` | `GetGameScenePiecesAction` | да |
 | `game.sceneGetRoster` | `GetGameSceneRosterAction` | да |
 | `game.sceneCopy` | `CopyGameSceneAction` | да |
@@ -291,6 +297,7 @@
 | [game-death-concept.md](../../game-death-concept.md) | канон | `~ПЛАН~` | 2026-12-13 |
 | [game-battleground-plan-01-freeform.md](../../game-battleground-plan-01-freeform.md) | план | `~В РАБОТЕ~` | 2026-11-30 |
 | [game-battleground-plan-03-height-and-platforms.md](../../game-battleground-plan-03-height-and-platforms.md) | план | `~В РАБОТЕ~` | 2026-12-04 |
+| [game-battleground-plan-10-fog-of-war.md](../../game-battleground-plan-10-fog-of-war.md) | план | `~В РАБОТЕ~` | 2026-12-16 |
 | [game-death-plan-01.md](../../game-death-plan-01.md) | план | `~В РАБОТЕ~` | 2026-12-13 |
 | [game-map-plan-01.md](../../game-map-plan-01.md) | план | `~В РАБОТЕ~` | 2026-12-07 |
 | [game-plan-49-mass-npc-translate.md](../../game-plan-49-mass-npc-translate.md) | план | `~В РАБОТЕ~` | 2026-11-20 |
