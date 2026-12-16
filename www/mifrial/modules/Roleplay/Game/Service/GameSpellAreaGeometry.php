@@ -7,9 +7,10 @@ namespace Mifrial\Roleplay\Game\Service;
 /**
  * Геометрия конуса заклинания на поле сцены.
  *
- * Конус плоский и локальный для поля: центр кастера, направление взгляда и
- * длина в единицах сцены. Угол тот же, что у переднего сектора движения, —
- * ±45° от взгляда.
+ * Конус плоский и локальный для поля: центр кастера, ось конуса и длина в
+ * единицах сцены. Раствор конуса — ±45° от оси. Ось можно смещать только в
+ * пределах переднего сектора взгляда (±45°), поэтому весь конус остаётся в
+ * передней половине вокруг кастера.
  */
 final class GameSpellAreaGeometry
 {
@@ -29,7 +30,7 @@ final class GameSpellAreaGeometry
      *
      * @param int $casterX Координата кастера по X.
      * @param int $casterY Координата кастера по Y.
-     * @param int $facing Взгляд кастера, градусы.
+     * @param int $direction Направление оси конуса, градусы.
      * @param int $targetX Координата цели по X.
      * @param int $targetY Координата цели по Y.
      * @param int $lengthUnits Длина конуса в единицах сцены.
@@ -39,7 +40,7 @@ final class GameSpellAreaGeometry
     public function isInside(
         int $casterX,
         int $casterY,
-        int $facing,
+        int $direction,
         int $targetX,
         int $targetY,
         int $lengthUnits,
@@ -50,7 +51,20 @@ final class GameSpellAreaGeometry
             return false;
         }
 
-        return $this->sectors->classify($this->direction($dx, $dy), $facing) === GameMovementSectors::FRONT;
+        return $this->sectors->classify($this->direction($dx, $dy), $direction) === GameMovementSectors::FRONT;
+    }
+
+    /**
+     * Направление оси входит в передний сектор взгляда.
+     *
+     * @param int $facing Взгляд кастера, градусы.
+     * @param int $direction Направление оси конуса, градусы.
+     *
+     * @return bool true, если доворот не больше 45°.
+     */
+    public function isDirectionAllowed(int $facing, int $direction): bool
+    {
+        return $this->sectors->classify((float) $direction, (float) $facing) === GameMovementSectors::FRONT;
     }
 
     /**

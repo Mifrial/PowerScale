@@ -17,8 +17,9 @@ use Mifrial\Roleplay\Scene\Service\SceneUnits;
 /**
  * Проверка набора целей площадного заклинания по конусу сцены.
  *
- * Клиент присылает цели, сервер пересчитывает конус по фигурам. Игрок должен
- * прислать весь набор, ведущий может снять цель, но не добавить.
+ * Клиент присылает цели и направление оси конуса, сервер пересчитывает конус по
+ * фигурам. Игрок должен прислать весь набор, ведущий может снять цель, но не
+ * добавить.
  */
 final class GameSpellSceneArea
 {
@@ -75,7 +76,13 @@ final class GameSpellSceneArea
         }
 
         $caster = ['type' => $prepared->casterKind, 'id' => $prepared->casterId];
-        $expected = $this->getTargets($context, $caster, $size, $battle->getTurnOrder());
+        $expected = $this->getTargets(
+            $context,
+            $caster,
+            $size,
+            $battle->getTurnOrder(),
+            $prepared->areaDirection,
+        );
         $this->assertSet($this->keysOf($prepared->targets), $expected, $canOverride);
     }
 
@@ -86,14 +93,18 @@ final class GameSpellSceneArea
      * @param array{type: string, id: int} $caster Кастер.
      * @param DimensionalNumber $size Размер конуса в ипари.
      * @param array<int, array<string, mixed>>|null $turnOrder Состав боя.
+     * @param int|null $areaDirection Направление оси конуса; null — взгляд кастера.
      *
      * @return list<string> Ключи `type:id`.
+     *
+     * @throws GameInvalidException Если ось конуса вышла за фронтальную арку.
      */
     public function getTargets(
         GameStrikeSceneContext $context,
         array $caster,
         DimensionalNumber $size,
         ?array $turnOrder,
+        ?int $areaDirection = null,
     ): array {
         $scene = $context->getScene();
         if ($scene === null) {
@@ -105,6 +116,7 @@ final class GameSpellSceneArea
             return [];
         }
 
+        $axis = $this->directionOf($casterPiece, $areaDirection);
         $length = $this->units->fromIpari($size, $scene->getResolution());
         $keys = [];
         foreach ($turnOrder ?? [] as $entry) {
@@ -113,7 +125,7 @@ final class GameSpellSceneArea
                 continue;
             }
 
-            if ($this->isTarget($context, $scene, $casterPiece, $caster, $side, $length)) {
+            if ($this->isTarget($context, $scene, $casterPiece, $caster, $side, $length, $axis)) {
                 $keys[] = $side['type'] . ':' . $side['id'];
             }
         }
@@ -139,6 +151,29 @@ final class GameSpellSceneArea
         }
 
         return $canOverride || $actual === $expected;
+    }
+
+    /**
+     * Направление оси конуса с проверкой фронтальной арки.
+     *
+     * @param GamePieceRecord $casterPiece Фигура кастера.
+     * @param int|null $areaDirection Направление оси; null — взгляд кастера.
+     *
+     * @return int Направление оси, градусы.
+     *
+     * @throws GameInvalidException Если ось вышла за передний сектор взгляда.
+     */
+    private function directionOf(GamePieceRecord $casterPiece, ?int $areaDirection): int
+    {
+        if ($areaDirection === null) {
+            return $casterPiece->getFacing();
+        }
+
+        if (!$this->geometry->isDirectionAllowed($casterPiece->getFacing(), $areaDirection)) {
+            throw new GameInvalidException('Game spell area direction is outside the front arc');
+        }
+
+        return $areaDirection;
     }
 
     /**
@@ -178,6 +213,7 @@ final class GameSpellSceneArea
      * @param array{type: string, id: int} $caster Кастер.
      * @param array{type: string, id: int} $side Цель.
      * @param int $length Длина конуса в единицах.
+     * @param int $axis Направление оси конуса, градусы.
      *
      * @return bool true, если цель попадает.
      */
@@ -188,6 +224,7 @@ final class GameSpellSceneArea
         array $caster,
         array $side,
         int $length,
+        int $axis,
     ): bool {
         $piece = $this->pieceOf($context, $scene, $side);
         if ($piece === null || !$piece->isPlaced() || $piece->getBoardId() === null || $piece->isHidden()) {
@@ -206,7 +243,7 @@ final class GameSpellSceneArea
             return false;
         }
 
-        if (!$this->geometry->isInside($casterX, $casterY, $casterPiece->getFacing(), $targetX, $targetY, $length)) {
+        if (!$this->geometry->isInside($casterX, $casterY, $axis, $targetX, $targetY, $length)) {
             return false;
         }
 

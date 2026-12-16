@@ -133,6 +133,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onViewerKeydown));
  * В `active` клик сам по себе не выбирает: выбор — отдельный пункт меню.
  */
 function onActorClick(actorId: number, screen: { clientX: number; clientY: number }): void {
+  if (play.spellAimActive) {
+    play.aimSpellAtActor(actorId);
+
+    return;
+  }
   if (props.embedded && play.state?.status === 'active') {
     const summary = play.describeActor(actorId, screen);
     if (summary !== null) emit('actorClick', summary);
@@ -140,6 +145,23 @@ function onActorClick(actorId: number, screen: { clientX: number; clientY: numbe
     return;
   }
   play.selectPieceForControl(actorId);
+}
+
+/** Двойной клик в режиме прицеливания творит заклинание по точке или фигуре. */
+function onSceneDoubleClick(point: [number, number], boardId: number, actorId: number | null): void {
+  if (play.spellAimActive) {
+    play.castSpellAimAt(point, boardId, actorId);
+  }
+}
+
+/** ПКМ в режиме прицеливания отменяет конус, а не открывает меню. */
+function onSceneContext(point: [number, number], boardId: number, actorId: number | null): void {
+  if (play.spellAimActive) {
+    play.cancelSpellAim();
+
+    return;
+  }
+  play.onCanvasContext(point, boardId, actorId);
 }
 
 function setCanvas(value: unknown): void {
@@ -198,6 +220,7 @@ function setCanvas(value: unknown): void {
             :waypoints="play.waypoints"
             :distance-hints="play.distanceHints"
             :facing-handle="play.facingHandle"
+            :area-preview="play.spellAimPreview"
             :scene-style="play.sceneStyle"
             :scene-animation="play.sceneAnimation"
             :water-animation="play.waterAnimation"
@@ -205,8 +228,9 @@ function setCanvas(value: unknown): void {
             :interactive="false"
             :roofs-hidden="!play.roofVisible"
             :legend="!props.embedded"
-            @context-action="play.onCanvasContext"
+            @context-action="onSceneContext"
             @actor-click="onActorClick"
+            @double-click="onSceneDoubleClick"
             @piece-drag="play.onPieceDrag"
             @piece-drag-end="play.onPieceDragEnd"
             @piece-drag-cancel="play.clearDragPreview"
@@ -218,7 +242,7 @@ function setCanvas(value: unknown): void {
             @point-hover="play.onCanvasHover"
           />
           <GameSceneMovementPlanBar
-            v-if="play.isAssistedActive"
+            v-if="play.isAssistedActive && !play.spellAimActive"
             :summary="play.movementPlanSummary"
             :failure="play.movementPlanFailure"
             :hint="play.movementPlanHint"

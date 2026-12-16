@@ -25,6 +25,8 @@ export interface GamePhpSpellCastRequest {
   target?: GamePhpParticipant;
   /** Цели площадного заклинания; взаимоисключающе с target. */
   targets?: (GamePhpParticipant & { expectedVersion: number })[];
+  /** Направление оси конуса, целые градусы 0..359; без него — взгляд кастера. */
+  areaDirection?: number;
   /** Размерная дистанция до цели; у каста с улучшением дальности. */
   distance?: DistanceValue;
   upgrades?: GamePhpSpellCastUpgrade[];

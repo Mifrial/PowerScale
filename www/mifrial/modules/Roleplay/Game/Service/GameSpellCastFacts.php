@@ -203,6 +203,7 @@ final class GameSpellCastFacts
         $distanceIpari = $distance->toInteger();
 
         $targeting = $spell->getSpell()->getTargeting();
+        $areaDirection = $this->areaDirection($body, $targeting);
         $targets = [];
         if ($targeting === 'area') {
             if ($upgrades->isRange() || ($body['target'] ?? null) !== null) {
@@ -334,6 +335,7 @@ final class GameSpellCastFacts
             $mana,
             $borrowSpends,
             $targets,
+            $areaDirection,
         );
     }
 
@@ -684,6 +686,30 @@ final class GameSpellCastFacts
             'version' => $participant['version'],
             'owner' => $participant['owner'],
         ];
+    }
+
+    /**
+     * Направление оси конуса площадного заклинания.
+     *
+     * @param array<string, mixed> $body Тело.
+     * @param string $targeting Тип нацеливания заклинания.
+     *
+     * @return int|null Абсолютное направление 0..359 или null — взгляд кастера.
+     *
+     * @throws GameInvalidException Если поле задано не у площадного каста или вне диапазона.
+     */
+    private function areaDirection(array $body, string $targeting): ?int
+    {
+        $raw = $body['areaDirection'] ?? null;
+        if ($raw === null) {
+            return null;
+        }
+
+        if ($targeting !== 'area' || !is_int($raw) || $raw < 0 || $raw > 359) {
+            throw new GameInvalidException('Game spell area direction is invalid');
+        }
+
+        return $raw;
     }
 
     /**

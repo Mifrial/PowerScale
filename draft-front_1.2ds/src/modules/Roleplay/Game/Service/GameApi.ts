@@ -1623,6 +1623,7 @@ export class GameApi implements IGameApi {
             usedPower: body.usedPower,
             ...(body.target ? { target: body.target, expectedTargetVersion: body.expectedTargetVersion } : {}),
             ...(body.targets ? { targets: body.targets } : {}),
+            ...(body.areaDirection !== undefined ? { areaDirection: body.areaDirection } : {}),
             ...(body.distance ? { distance: body.distance } : {}),
             ...(body.upgrades ? { upgrades: body.upgrades } : {}),
             ...(body.chargeSpellId ? { chargeSpellId: body.chargeSpellId } : {}),

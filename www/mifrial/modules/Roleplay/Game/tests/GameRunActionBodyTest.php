@@ -104,6 +104,62 @@ final class GameRunActionBodyTest extends TestCase
     }
 
     /**
+     * Направление оси конуса в контексте площади нормализуется.
+     *
+     * @return void
+     */
+    public function testSpellAreaDirectionIsNormalized(): void
+    {
+        $parsed = (new GameRunActionBody())->parse([
+            'phase' => 'check',
+            'kind' => 'spell',
+            'code' => 'flame-exhalation',
+            'actor' => ['type' => 'character', 'id' => 1],
+            'context' => [
+                'expectedSheetVersion' => 4,
+                'pathCode' => 'simple-magic',
+                'parameters' => ['x' => ['base' => 4, 'size' => 0]],
+                'usedPower' => [
+                    'source' => ['kind' => 'characteristic', 'code' => 'magic-power'],
+                    'value' => ['base' => 5, 'size' => 1],
+                ],
+                'targets' => [['type' => 'npc', 'id' => 2, 'expectedVersion' => 3]],
+                'areaDirection' => 45,
+            ],
+        ]);
+
+        self::assertSame(45, $parsed['context']['areaDirection']);
+    }
+
+    /**
+     * Направление оси конуса вне 0..359 отклоняется.
+     *
+     * @return void
+     */
+    public function testSpellAreaDirectionOutOfRangeIsRejected(): void
+    {
+        $this->expectException(ActionException::class);
+
+        (new GameRunActionBody())->parse([
+            'phase' => 'check',
+            'kind' => 'spell',
+            'code' => 'flame-exhalation',
+            'actor' => ['type' => 'character', 'id' => 1],
+            'context' => [
+                'expectedSheetVersion' => 4,
+                'pathCode' => 'simple-magic',
+                'parameters' => ['x' => ['base' => 4, 'size' => 0]],
+                'usedPower' => [
+                    'source' => ['kind' => 'characteristic', 'code' => 'magic-power'],
+                    'value' => ['base' => 5, 'size' => 1],
+                ],
+                'targets' => [['type' => 'npc', 'id' => 2, 'expectedVersion' => 3]],
+                'areaDirection' => 400,
+            ],
+        ]);
+    }
+
+    /**
      * Цель заклинания без версии листа отклоняется.
      *
      * @return void

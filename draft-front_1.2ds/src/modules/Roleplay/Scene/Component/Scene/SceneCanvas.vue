@@ -23,6 +23,7 @@ import type { SceneToolDefinition } from '@/modules/Roleplay/Scene/Dto/SceneTool
 import type { SceneVertexPart, SceneVertexTarget } from '@/modules/Roleplay/Scene/Dto/SceneVertexTarget';
 import type { SceneViewport } from '@/modules/Roleplay/Scene/Dto/SceneViewport';
 import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
+import type { SceneAreaPreview } from '@/modules/Roleplay/Scene/Dto/SceneAreaPreview';
 import type { SceneHandleSide } from '@/modules/Roleplay/Scene/Enum/SceneHandleSide';
 import type { SceneTool } from '@/modules/Roleplay/Scene/Enum/SceneTool';
 import type { ISceneRenderer } from '@/modules/Roleplay/Scene/Interface/ISceneRenderer';
@@ -96,6 +97,8 @@ const props = withDefaults(
     distanceHints?: readonly SceneDistanceHint[];
     /** Ручка взгляда у цели или выбранной фигуры; null — скрыта. */
     facingHandle?: SceneFacingHandle | null;
+    /** Предпросмотр области действия; null — скрыт. */
+    areaPreview?: SceneAreaPreview | null;
     /** Тактические оверлеи предпросмотра; null — выключены. */
     overlay?: SceneOverlay | null;
     /** Меню выбора уровня под точкой клика; null — скрыто. */
@@ -126,6 +129,7 @@ const props = withDefaults(
     waypoints: () => [],
     distanceHints: () => [],
     facingHandle: null,
+    areaPreview: null,
     overlay: null,
     levelMenu: null,
     legend: true,
@@ -163,6 +167,8 @@ const emit = defineEmits<{
   pieceDragCancel: [actorId: number];
   /** Клик по фигуре без перетаскивания: id и экранная точка клика для меню. */
   actorClick: [actorId: number, screen: { clientX: number; clientY: number }];
+  /** Двойной клик в игровом режиме: точка поля и фигура под ней. */
+  doubleClick: [point: ScenePoint, boardId: number, actorId: number | null];
   /** ПКМ по холсту: точка и фигура под курсором, если она есть. */
   contextAction: [point: ScenePoint, boardId: number, actorId: number | null];
   /** Курсор над маркером шага; null — не над маркером. */
@@ -442,6 +448,7 @@ onMounted(async () => {
   sceneRenderer.setWaypoints(props.waypoints);
   sceneRenderer.setDistanceHints(props.distanceHints);
   sceneRenderer.setFacingHandle(props.facingHandle ?? null);
+  sceneRenderer.setAreaPreview(props.areaPreview ?? null);
   refreshOverlay();
   if (perfEnabled) {
     scenePerfTraceService.setEnabled(true);
@@ -501,6 +508,7 @@ watch(
     renderer.setWaypoints(props.waypoints);
     renderer.setDistanceHints(props.distanceHints);
     renderer.setFacingHandle(props.facingHandle ?? null);
+    renderer.setAreaPreview(props.areaPreview ?? null);
     refreshOverlayNow();
   },
 );
@@ -544,6 +552,11 @@ watch(
     renderer?.setFacingHandle(handle ?? null);
     if (handle === null) facingHover.value = false;
   },
+);
+
+watch(
+  () => props.areaPreview,
+  (preview) => renderer?.setAreaPreview(preview ?? null),
 );
 
 watch(
@@ -806,6 +819,16 @@ function onDoubleClick(event: MouseEvent): void {
 
   const scenePoint = scenePointOf(event);
   if (scenePoint === null || viewport === null) {
+    return;
+  }
+
+  if (props.model.mode === 'play') {
+    const target = previewTarget(event);
+    if (target !== null) {
+      const actor = actorAt(target.point, target.boardId);
+      emit('doubleClick', target.point, target.boardId, actor?.id ?? null);
+    }
+
     return;
   }
 

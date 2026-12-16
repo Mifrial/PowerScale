@@ -101,6 +101,11 @@ final class GameRunActionSpellBody
             throw $this->invalid();
         }
 
+        $areaDirection = $context['areaDirection'] ?? null;
+        if ($areaDirection !== null && (!is_int($areaDirection) || $areaDirection < 0 || $areaDirection > 359)) {
+            throw $this->invalid();
+        }
+
         return [
             'expectedSheetVersion' => $expectedSheetVersion,
             'pathCode' => $pathCode,
@@ -115,6 +120,7 @@ final class GameRunActionSpellBody
             'chargeSpellId' => $chargeSpellId,
             'recordSourceKey' => $recordSourceKey,
             'instrumentInventoryId' => $instrumentInventoryId,
+            'areaDirection' => $areaDirection,
         ];
     }
 
@@ -227,6 +233,7 @@ final class GameRunActionSpellBody
                 'chargeSpellId',
                 'recordSourceKey',
                 'instrumentInventoryId',
+                'areaDirection',
             ] as $key
         ) {
             if (array_key_exists($key, $context)) {

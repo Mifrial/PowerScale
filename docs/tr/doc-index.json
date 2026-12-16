@@ -4289,10 +4289,10 @@
             "layers": [],
             "basis": null,
             "date": "2026-08-30",
-            "bytes": 68544,
-            "lines": 178,
+            "bytes": 70077,
+            "lines": 179,
             "modules": [],
-            "linksCount": 24,
+            "linksCount": 25,
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/TR.md",
@@ -5944,8 +5944,8 @@
             ],
             "basis": "PHP",
             "date": "2026-11-09",
-            "bytes": 75331,
-            "lines": 898,
+            "bytes": 76015,
+            "lines": 904,
             "modules": [
                 "Roleplay/Game"
             ],
@@ -6494,8 +6494,8 @@
             ],
             "basis": "PHP",
             "date": "2026-12-03",
-            "bytes": 21302,
-            "lines": 159,
+            "bytes": 21975,
+            "lines": 160,
             "modules": [],
             "linksCount": 2,
             "brokenLinks": [],
@@ -9961,8 +9961,8 @@
             ],
             "basis": "МОК",
             "date": "2026-11-17",
-            "bytes": 85139,
-            "lines": 867,
+            "bytes": 86287,
+            "lines": 876,
             "modules": [
                 "Roleplay/Scene"
             ],
@@ -11556,8 +11556,8 @@
             ],
             "basis": "PHP",
             "date": "2026-12-07",
-            "bytes": 14066,
-            "lines": 194,
+            "bytes": 23105,
+            "lines": 267,
             "modules": [
                 "Roleplay/Rule"
             ],
@@ -11565,6 +11565,7 @@
             "brokenLinks": [],
             "backlinks": [
                 "docs/tr/battleground-roadmap.md",
+                "docs/tr/decisions.md",
                 "docs/tr/game-plan-46-spell-cast.md",
                 "docs/tr/groghaar-plan-07-horns-breath.md",
                 "docs/tr/spell-real-plan-22-nolomancy-skills.md",

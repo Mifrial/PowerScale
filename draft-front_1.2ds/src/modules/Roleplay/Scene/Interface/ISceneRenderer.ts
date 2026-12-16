@@ -12,6 +12,7 @@ import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { SceneVertexTarget } from '@/modules/Roleplay/Scene/Dto/SceneVertexTarget';
 import type { SceneViewport } from '@/modules/Roleplay/Scene/Dto/SceneViewport';
 import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
+import type { SceneAreaPreview } from '@/modules/Roleplay/Scene/Dto/SceneAreaPreview';
 
 /** Граница renderer'а: состояние снаружи, Pixi внутри. */
 export interface ISceneRenderer {
@@ -37,6 +38,8 @@ export interface ISceneRenderer {
   setDistanceHints(hints: readonly SceneDistanceHint[]): void;
   /** Ручка взгляда у цели: свободный сектор доворота; null — убрать. */
   setFacingHandle(handle: SceneFacingHandle | null): void;
+  /** Предпросмотр области действия; null — силуэт скрыт. */
+  setAreaPreview(preview: SceneAreaPreview | null): void;
   /** Вершина, у которой видны ручки Безье; null — ручки скрыты. */
   setVertexFocus(target: SceneVertexTarget | null): void;
   /** Предварительная фигура во время протяжки; null — убрать превью. */

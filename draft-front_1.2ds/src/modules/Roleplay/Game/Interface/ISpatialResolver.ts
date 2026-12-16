@@ -2,6 +2,7 @@ import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/Dimension
 import type { ActionOperationRequest } from '@/modules/Roleplay/Game/Dto/ActionOperationRequest';
 import type { CombatEntityKey } from '@/modules/Roleplay/Game/Dto/CombatEntityKey';
 import type { SceneStrikeDistanceResolution } from '@/modules/Roleplay/Game/Dto/Strike/SceneStrikeDistanceResolution';
+import type { SceneSpellAreaPreview } from '@/modules/Roleplay/Game/Dto/Spell/SceneSpellAreaPreview';
 import type { SceneSpellAreaResolution } from '@/modules/Roleplay/Game/Dto/Spell/SceneSpellAreaResolution';
 
 export interface ISpatialResolver {
@@ -25,5 +26,12 @@ export interface ISpatialResolver {
   resolveSpellAreaTargets?: (
     initiator: CombatEntityKey,
     size: DimensionalNumberValue,
+    direction?: number | null,
   ) => SceneSpellAreaResolution | null;
+  /** Предпросмотр конуса по сцене; null — сцена площадью не владеет. */
+  resolveSpellAreaPreview?: (
+    initiator: CombatEntityKey,
+    size: DimensionalNumberValue,
+    direction?: number | null,
+  ) => SceneSpellAreaPreview | null;
 }

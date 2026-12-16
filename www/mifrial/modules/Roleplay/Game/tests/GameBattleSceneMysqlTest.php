@@ -656,11 +656,40 @@ final class GameBattleSceneMysqlTest extends TestCase
         $keys = $this->spellSceneArea()->getTargets(
             $context,
             ['type' => 'character', 'id' => $characterId],
-            new DimensionalNumber(1, 0),
+            new DimensionalNumber(2, 0),
             $this->battle($battleId)->getTurnOrder(),
         );
 
         self::assertSame(['npc:' . $npcIds[0]], $keys);
+    }
+
+    /**
+     * Направление оси поворачивает конус, но не выпускает его за фронтальную арку.
+     *
+     * @return void
+     */
+    public function testSpellSceneAreaAimsConeWithinFrontArc(): void
+    {
+        [$gameId, $battleId, $sceneId, $characterId, $npcIds] = $this->sceneBattleWithNpcs(
+            ['Front', 'Side', 'Behind'],
+        );
+        $boardId = $this->sceneBoard($sceneId);
+        $this->moveScenePiece($sceneId, $this->characterKey($gameId, $characterId), $boardId, 300, 240);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcIds[0], $boardId, 398, 257);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcIds[1], $boardId, 317, 338);
+        $this->moveScenePiece($sceneId, 'npc:' . $npcIds[2], $boardId, 200, 240);
+        $this->setScenePolicy($sceneId, 'assisted');
+        $context = $this->sceneConditions()->prepare($gameId, $battleId);
+        $service = $this->spellSceneArea();
+        $caster = ['type' => 'character', 'id' => $characterId];
+        $turnOrder = $this->battle($battleId)->getTurnOrder();
+
+        $keys = $service->getTargets($context, $caster, new DimensionalNumber(2, 0), $turnOrder, 45);
+        self::assertSame(['npc:' . $npcIds[0], 'npc:' . $npcIds[1]], $keys);
+
+        $this->expectException(GameInvalidException::class);
+        $this->expectExceptionMessage('Game spell area direction is outside the front arc');
+        $service->getTargets($context, $caster, new DimensionalNumber(2, 0), $turnOrder, 46);
     }
 
     /**

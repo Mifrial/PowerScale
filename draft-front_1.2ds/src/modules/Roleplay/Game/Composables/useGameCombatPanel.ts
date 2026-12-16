@@ -84,6 +84,8 @@ import { strikeReactionService } from '@/modules/Roleplay/Game/Service/Instance/
 import { useSpaceRevision } from '@/modules/Roleplay/RuleSpace/init';
 import { scenePerfTraceService } from '@/modules/Roleplay/Scene/init';
 import { reactive } from 'vue';
+import type { DimensionalNumberValue } from '@/modules/Core/Engine/Dto/DimensionalNumberValue';
+import type { SceneSpellAreaPreview } from '@/modules/Roleplay/Game/Dto/Spell/SceneSpellAreaPreview';
 import type { GameCombatPanelInput } from '@/modules/Roleplay/Game/Dto/CombatPanel/GameCombatPanelInput';
 import type { GameCombatPanelModel } from '@/modules/Roleplay/Game/Dto/CombatPanel/GameCombatPanelModel';
 import type { GameCombatPanelActions } from '@/modules/Roleplay/Game/Dto/CombatPanel/GameCombatPanelActions';
@@ -2464,6 +2466,32 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
   const strikeDistance = new GameSceneStrikeDistanceService();
   const areaTargets = new GameSceneAreaTargetService();
 
+  /** Предпросмотр конуса по сцене: читает стор лениво, как и дистанция удара. */
+  const resolveAreaPreview = (
+    initiator: CombatEntityKey,
+    size: DimensionalNumberValue,
+    direction: number | null = null,
+  ): SceneSpellAreaPreview | null => {
+    const sceneId = gamePhpBattleContext.sceneId;
+    if (sceneId === null) return null;
+    if (sceneStore.state === null || sceneStore.geometry === null || sceneStore.state.sceneId !== sceneId) {
+      return areaTargets.empty('scene_mismatch');
+    }
+    if (sceneStore.geometry.battlegroundPolicy !== 'assisted') return null;
+
+    return areaTargets.resolvePreview({
+      pieces: Object.values(sceneStore.pieces),
+      boards: sceneStore.geometry.boards,
+      elements: sceneStore.geometry.elements,
+      enclosures: sceneStore.geometry.enclosures,
+      resolution: sceneStore.geometry.resolution,
+      geometryVersion: sceneStore.geometry.geometryVersion,
+      casterKey: initiator,
+      size,
+      direction,
+    });
+  };
+
   /**
    * Дистанция удара по сцене для окна удара.
    *
@@ -2517,25 +2545,13 @@ export function useGameCombatPanel(props: GameCombatPanelInput) {
 
       return sceneStore.geometry.battlegroundPolicy === 'assisted';
     },
-    resolveSpellAreaTargets: (initiator, size) => {
-      const sceneId = gamePhpBattleContext.sceneId;
-      if (sceneId === null) return null;
-      if (sceneStore.state === null || sceneStore.geometry === null || sceneStore.state.sceneId !== sceneId) {
-        return { keys: [], reason: 'scene_mismatch' };
-      }
-      if (sceneStore.geometry.battlegroundPolicy !== 'assisted') return null;
+    resolveSpellAreaTargets: (initiator, size, direction = null) => {
+      const preview = resolveAreaPreview(initiator, size, direction);
+      if (preview === null) return null;
 
-      return areaTargets.resolve({
-        pieces: Object.values(sceneStore.pieces),
-        boards: sceneStore.geometry.boards,
-        elements: sceneStore.geometry.elements,
-        enclosures: sceneStore.geometry.enclosures,
-        resolution: sceneStore.geometry.resolution,
-        geometryVersion: sceneStore.geometry.geometryVersion,
-        casterKey: initiator,
-        size,
-      });
+      return { keys: preview.keys, reason: preview.reason };
     },
+    resolveSpellAreaPreview: resolveAreaPreview,
   };
 
   const model = reactive({

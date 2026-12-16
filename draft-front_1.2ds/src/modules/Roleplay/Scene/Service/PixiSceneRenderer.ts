@@ -37,6 +37,7 @@ import type { SceneStyle } from '@/modules/Roleplay/Scene/Dto/SceneStyle';
 import type { SceneVertexPart, SceneVertexTarget } from '@/modules/Roleplay/Scene/Dto/SceneVertexTarget';
 import type { SceneViewport } from '@/modules/Roleplay/Scene/Dto/SceneViewport';
 import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
+import type { SceneAreaPreview } from '@/modules/Roleplay/Scene/Dto/SceneAreaPreview';
 import type { SceneLayerName } from '@/modules/Roleplay/Scene/Enum/SceneLayerName';
 import type { SceneEffectSheetId } from '@/modules/Roleplay/Scene/Enum/SceneEffectSheetId';
 import type { ISceneRenderer } from '@/modules/Roleplay/Scene/Interface/ISceneRenderer';
@@ -96,6 +97,7 @@ import { SceneFireFlame } from '@/modules/Roleplay/Scene/Service/SceneFireAnimat
 import { SCENE_WAYPOINT } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_WAYPOINT';
 import { SCENE_DISTANCE_HINT } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_DISTANCE_HINT';
 import { SCENE_FACING } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_FACING';
+import { SCENE_AREA_PREVIEW } from '@/modules/Roleplay/Scene/Constant/Scene/SCENE_AREA_PREVIEW';
 import { SCENE_DRAW_ZOOM } from '@/modules/Roleplay/Scene/Service/SceneZoom';
 import { SceneTerrainPatternService } from '@/modules/Roleplay/Scene/Service/SceneTerrainPatternService';
 import { SceneTerrainTextureService } from '@/modules/Roleplay/Scene/Service/SceneTerrainTextureService';
@@ -200,6 +202,9 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   private tokenLayer: Container | null = null;
 
+  /** Круги целей области действия: поверх фигур, чтобы подсветка не пряталась под силуэтом. */
+  private areaTargetLayer: Container | null = null;
+
   /** Маркеры шагов поверх фигур: номер шага не должен прятаться за манекеном. */
   private waypointLayer: Container | null = null;
 
@@ -210,12 +215,17 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
   private readonly tokenFieldLayers = new Map<number, Container>();
 
+  private readonly areaTargetFieldLayers = new Map<number, Container>();
+
   private readonly waypointFieldLayers = new Map<number, Container>();
 
   private readonly hintFieldLayers = new Map<number, Container>();
 
   /** Ручка взгляда: сектор свободного доворота у цели. */
   private facingHandle: SceneFacingHandle | null = null;
+
+  /** Предпросмотр области действия: силуэт конуса и дуга наведения. */
+  private areaPreview: SceneAreaPreview | null = null;
 
   /** Масштаб текущего этажа в мире корня: от него зависят толщины линий. */
   private fieldScale = 1;
@@ -763,6 +773,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.drawWaypoints();
     this.drawDistanceHints();
     this.drawFacingCone();
+    this.drawAreaPreview();
     this.paintActors();
     // Капли живут в координатах экрана: после смены размера их надо
     // перерисовать, даже если анимация выключена.
@@ -811,6 +822,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
         this.drawWaypoints();
         this.drawDistanceHints();
         this.drawFacingCone();
+        this.drawAreaPreview();
       }
     }
 
@@ -988,6 +1000,13 @@ export class PixiSceneRenderer implements ISceneRenderer {
   setFacingHandle(handle: SceneFacingHandle | null): void {
     this.facingHandle = handle;
     this.drawFacingCone();
+    this.requestFrame();
+  }
+
+  /** Предпросмотр области действия; null — силуэт скрыт. */
+  setAreaPreview(preview: SceneAreaPreview | null): void {
+    this.areaPreview = preview;
+    this.drawAreaPreview();
     this.requestFrame();
   }
 
@@ -1782,6 +1801,8 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.gridTopLayer.label = 'scene-grid-top';
     this.tokenLayer = new Container();
     this.tokenLayer.label = 'scene-tokens';
+    this.areaTargetLayer = new Container();
+    this.areaTargetLayer.label = 'scene-area-targets';
     this.waypointLayer = new Container();
     this.waypointLayer.label = 'scene-waypoints-top';
     this.hintLayer = new Container();
@@ -1829,6 +1850,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
       'route',
       'waypoints',
       'facing',
+      'area',
       'selection',
       'gizmos',
     ];
@@ -1906,13 +1928,21 @@ export class PixiSceneRenderer implements ISceneRenderer {
       this.zoneLayer === null ||
       this.gridTopLayer === null ||
       this.tokenLayer === null ||
+      this.areaTargetLayer === null ||
       this.waypointLayer === null ||
       this.hintLayer === null
     ) {
       return;
     }
 
-    for (const layer of [this.zoneLayer, this.gridTopLayer, this.tokenLayer, this.waypointLayer, this.hintLayer]) {
+    for (const layer of [
+      this.zoneLayer,
+      this.gridTopLayer,
+      this.tokenLayer,
+      this.areaTargetLayer,
+      this.waypointLayer,
+      this.hintLayer,
+    ]) {
       for (const child of layer.removeChildren()) {
         child.destroy({ children: true, texture: false, textureSource: false });
       }
@@ -1921,6 +1951,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
 
     this.zoneFieldLayers.clear();
     this.tokenFieldLayers.clear();
+    this.areaTargetFieldLayers.clear();
     this.waypointFieldLayers.clear();
     this.hintFieldLayers.clear();
     for (const field of this.fields) {
@@ -1935,6 +1966,12 @@ export class PixiSceneRenderer implements ISceneRenderer {
       tokenGroup.scale.set(field.group.scale.x, field.group.scale.y);
       this.tokenLayer.addChild(tokenGroup);
       this.tokenFieldLayers.set(field.boardId, tokenGroup);
+
+      const areaTargetGroup = new Container();
+      areaTargetGroup.position.set(field.group.position.x, field.group.position.y);
+      areaTargetGroup.scale.set(field.group.scale.x, field.group.scale.y);
+      this.areaTargetLayer.addChild(areaTargetGroup);
+      this.areaTargetFieldLayers.set(field.boardId, areaTargetGroup);
 
       const waypointGroup = new Container();
       waypointGroup.position.set(field.group.position.x, field.group.position.y);
@@ -1952,6 +1989,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     this.drawWaypoints();
     this.drawDistanceHints();
     this.drawFacingCone();
+    this.drawAreaPreview();
   }
 
   private rebuild(): void {
@@ -2936,6 +2974,87 @@ export class PixiSceneRenderer implements ISceneRenderer {
   }
 
   /**
+   * Предпросмотр области действия: силуэт конуса и дуга допустимых осей.
+   *
+   * Лежит над туманом и маршрутом, но под фигурами: заливка не прячет
+   * токены, а подсветка целей остаётся видна отдельным кольцом фигуры.
+   */
+  private drawAreaPreview(): void {
+    for (const field of this.fields) {
+      this.clearFieldLayer(field, 'area');
+    }
+    for (const group of this.areaTargetFieldLayers.values()) {
+      for (const child of group.removeChildren()) {
+        child.destroy({ children: true, texture: false, textureSource: false });
+      }
+    }
+
+    const preview = this.areaPreview;
+    if (preview === null || this.isEdit() || preview.points.length < 3) {
+      return;
+    }
+
+    const field = this.fieldOf(preview.boardId);
+    const layer = field?.layers.area;
+    if (field === null || layer === undefined) {
+      return;
+    }
+
+    const zoom = Math.max(0.001, (this.viewport?.zoom ?? 1) * field.scale);
+    const shape = new Graphics();
+    shape.moveTo(preview.points[0][0], preview.points[0][1]);
+    for (const point of preview.points.slice(1)) {
+      shape.lineTo(point[0], point[1]);
+    }
+    shape.closePath();
+    shape.fill({ color: SCENE_AREA_PREVIEW.fillColor, alpha: SCENE_AREA_PREVIEW.fillAlpha });
+    shape.stroke({
+      color: SCENE_AREA_PREVIEW.strokeColor,
+      width: SCENE_AREA_PREVIEW.strokePixels / zoom,
+      alpha: SCENE_AREA_PREVIEW.strokeAlpha,
+    });
+    layer.addChild(shape);
+
+    if (preview.guide.length >= 2) {
+      const guide = new Graphics();
+      guide.moveTo(preview.guide[0][0], preview.guide[0][1]);
+      for (const point of preview.guide.slice(1)) {
+        guide.lineTo(point[0], point[1]);
+      }
+      guide.stroke({
+        color: SCENE_AREA_PREVIEW.guideColor,
+        width: SCENE_AREA_PREVIEW.guidePixels / zoom,
+        alpha: SCENE_AREA_PREVIEW.guideAlpha,
+      });
+      layer.addChild(guide);
+    }
+
+    const targetLayer = this.areaTargetFieldLayers.get(preview.boardId);
+    if (targetLayer === undefined) {
+      return;
+    }
+    for (const target of preview.targets) {
+      const radius = target.radius + SCENE_AREA_PREVIEW.targetOffsetPixels / zoom;
+      const glow = new Graphics();
+      glow.circle(target.x, target.y, radius);
+      glow.stroke({
+        color: SCENE_AREA_PREVIEW.targetGlowColor,
+        width: (SCENE_AREA_PREVIEW.targetPixels + SCENE_AREA_PREVIEW.targetGlowPixels) / zoom,
+        alpha: SCENE_AREA_PREVIEW.targetGlowAlpha,
+      });
+      targetLayer.addChild(glow);
+      const ring = new Graphics();
+      ring.circle(target.x, target.y, radius);
+      ring.stroke({
+        color: SCENE_AREA_PREVIEW.targetColor,
+        width: SCENE_AREA_PREVIEW.targetPixels / zoom,
+        alpha: SCENE_AREA_PREVIEW.targetAlpha,
+      });
+      targetLayer.addChild(ring);
+    }
+  }
+
+  /**
    * Меш одной полосы ковра.
    *
    * Шейдер общий: юниформы следа одинаковы для всех полос, а геометрия у
@@ -3276,7 +3395,14 @@ export class PixiSceneRenderer implements ISceneRenderer {
       field.group.removeFromParent();
       field.group.destroy({ children: true, texture: false, textureSource: false });
     }
-    for (const layer of [this.zoneLayer, this.gridTopLayer, this.tokenLayer, this.waypointLayer, this.hintLayer]) {
+    for (const layer of [
+      this.zoneLayer,
+      this.gridTopLayer,
+      this.tokenLayer,
+      this.areaTargetLayer,
+      this.waypointLayer,
+      this.hintLayer,
+    ]) {
       if (layer === null) continue;
       for (const child of layer.removeChildren()) {
         child.destroy({ children: true, texture: false, textureSource: false });
@@ -3284,6 +3410,7 @@ export class PixiSceneRenderer implements ISceneRenderer {
     }
     this.zoneFieldLayers.clear();
     this.tokenFieldLayers.clear();
+    this.areaTargetFieldLayers.clear();
     this.waypointFieldLayers.clear();
     this.hintFieldLayers.clear();
 

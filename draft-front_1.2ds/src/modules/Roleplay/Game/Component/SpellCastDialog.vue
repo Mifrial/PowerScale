@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, nextTick, ref, watch } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { DimensionalNumber } from '@/modules/Core/Engine/Value/DimensionalNumber';
 import { CharacteristicNumber } from '@/modules/Roleplay/Rule/Value/CharacteristicNumber';
 import DimensionalNumberInput from '@/modules/Core/UI/Component/Input/DimensionalNumberInput.vue';
@@ -57,6 +57,8 @@ import {
 } from '@/modules/Roleplay/Character/init';
 import type { AttackOverview } from '@/modules/Roleplay/Character/Dto/Overview/AttackOverview';
 import type { ISpatialResolver } from '@/modules/Roleplay/Game/Interface/ISpatialResolver';
+import type { SceneSpellAreaPreview } from '@/modules/Roleplay/Game/Dto/Spell/SceneSpellAreaPreview';
+import { gameSceneSpellAim } from '@/modules/Roleplay/Game/Service/Instance/gameSceneSpellAim';
 import { GAME_SPELL_ERROR_MESSAGES } from '@/modules/Roleplay/Game/Constant/Spell/GAME_SPELL_ERROR_MESSAGES';
 import { INNATE_HAND_ITEM_CODE } from '@/modules/Roleplay/Character/Constant/Inventory/INNATE_HAND_ITEM_CODE';
 import {
@@ -1036,22 +1038,39 @@ const areaSizeLabel = computed(() =>
 
 /** Снятые ведущим цели конуса: при пересчёте набора они не возвращаются. */
 const areaRemovedKeys = ref<CombatEntityKey[]>([]);
-/** Набор конуса по сцене: null — сцена площадью не владеет. */
-const sceneArea = computed(() => {
+/** Последнее выбранное направление конуса: сохраняется при возврате к настройкам. */
+const aimedDirection = ref<number | null>(null);
+/** Прицеливание конуса сейчас ведётся для этого кастера. */
+const areaAiming = computed(
+  () =>
+    gameSceneSpellAim.state.active &&
+    resolvedCasterKey.value !== null &&
+    gameSceneSpellAim.state.casterKey === resolvedCasterKey.value,
+);
+/** Предпросмотр конуса по сцене: null — сцена площадью не владеет. */
+const sceneAreaPreview = computed<SceneSpellAreaPreview | null>(() => {
   if (!isAreaSpell.value || !areaSizeIpari.value) return null;
+  if (areaAiming.value) return gameSceneSpellAim.state.preview;
   const caster = resolvedCasterKey.value;
   if (!caster) return null;
 
-  return props.spatialResolver?.resolveSpellAreaTargets?.(caster, areaSizeIpari.value) ?? null;
+  return props.spatialResolver?.resolveSpellAreaPreview?.(caster, areaSizeIpari.value, aimedDirection.value) ?? null;
 });
+
+watch(
+  () => gameSceneSpellAim.state.preview?.direction,
+  (direction) => {
+    if (areaAiming.value && direction !== undefined) aimedDirection.value = direction;
+  },
+);
 const sceneAreaMessage = computed(() => {
-  const reason = sceneArea.value?.reason;
+  const reason = sceneAreaPreview.value?.reason;
 
   return reason ? GAME_SPELL_ERROR_MESSAGES[reason] : null;
 });
-const sceneAreaLocked = computed(() => sceneArea.value !== null);
+const sceneAreaLocked = computed(() => sceneAreaPreview.value !== null);
 const sceneAreaKeys = computed<CombatEntityKey[] | null>(() => {
-  const area = sceneArea.value;
+  const area = sceneAreaPreview.value;
   if (area === null) return null;
   if (area.reason !== null) return [];
 
@@ -1059,13 +1078,15 @@ const sceneAreaKeys = computed<CombatEntityKey[] | null>(() => {
 
   return area.keys.filter((key) => visible.has(key));
 });
-/** Варианты автокомплита: в проверяемом режиме только цели из конуса. */
-const areaOptions = computed(() => {
-  const keys = sceneAreaKeys.value;
-  if (keys === null) return spellTargetOptions.value;
-
-  return spellTargetOptions.value.filter((item) => keys.includes(item.value));
-});
+const canAimCone = computed(
+  () =>
+    sceneAreaLocked.value &&
+    sceneAreaPreview.value?.reason === null &&
+    (sceneAreaPreview.value?.points.length ?? 0) >= 3 &&
+    Boolean(props.spatialResolver?.resolveSpellAreaPreview),
+);
+/** Направление конуса зафиксировано одиночным кликом на карте. */
+const coneAimLocked = computed(() => gameSceneSpellAim.state.locked);
 
 watch(
   sceneAreaKeys,
@@ -1084,18 +1105,46 @@ watch(spellCode, () => {
   areaRemovedKeys.value = [];
 });
 
+watch(resolvedCasterKey, () => {
+  aimedDirection.value = null;
+});
+
 /** Ведущий снимает цель конуса; игрок набор не меняет. */
-function onAreaTargetsChange(value: CombatEntityKey[]): void {
-  if (!sceneAreaLocked.value) {
-    areaTargetKeys.value = value;
-
-    return;
-  }
+function removeAreaTarget(key: CombatEntityKey): void {
   if (!props.canEdit) return;
-
-  areaRemovedKeys.value = (sceneAreaKeys.value ?? []).filter((key) => !value.includes(key));
-  areaTargetKeys.value = value;
+  if (!areaRemovedKeys.value.includes(key)) {
+    areaRemovedKeys.value = [...areaRemovedKeys.value, key];
+  }
+  areaTargetKeys.value = areaTargetKeys.value.filter((item) => item !== key);
 }
+
+/** Включает наведение конуса на карте; диалог сворачивается в компактную панель. */
+function startConeAim(): void {
+  const caster = resolvedCasterKey.value;
+  const size = areaSizeIpari.value;
+  const resolver = props.spatialResolver;
+  const resolvePreview = resolver?.resolveSpellAreaPreview;
+  const preview = sceneAreaPreview.value;
+  if (!caster || !size || !resolver || !resolvePreview || !preview || preview.reason !== null) return;
+  if (preview.points.length < 3) return;
+  error.value = null;
+  gameSceneSpellAim.open(caster, preview, (direction) => resolvePreview(caster, size, direction));
+}
+
+/** Возвращает обычный диалог из режима наведения. */
+function stopConeAim(): void {
+  gameSceneSpellAim.close();
+}
+
+watch(
+  () => gameSceneSpellAim.state.castToken,
+  async () => {
+    if (!areaAiming.value) return;
+    await nextTick();
+    if (!areaAiming.value) return;
+    await runCast();
+  },
+);
 
 /** Подпись цели конуса. */
 function areaTitle(key: CombatEntityKey): string {
@@ -1375,6 +1424,10 @@ async function loadCastContext(open: boolean): Promise<void> {
 watch(
   () => props.open,
   (open) => {
+    aimedDirection.value = null;
+    if (!open) {
+      if (gameSceneSpellAim.state.active) gameSceneSpellAim.close();
+    }
     void loadCastContext(open);
   },
 );
@@ -1413,8 +1466,10 @@ watch(spellCode, () => {
     targetKey.value = rememberedTarget();
   }
   areaTargetKeys.value = areaTargetKeys.value.filter((key) => targetOptionKeys.value.includes(key));
+  aimedDirection.value = null;
   if (!isAreaSpell.value) {
     areaTargetKeys.value = [];
+    if (areaAiming.value) gameSceneSpellAim.close();
   }
 });
 
@@ -1819,6 +1874,10 @@ function castErrorMessage(cause: unknown): string {
   }
   if (message === 'Game spell area targets are outside the cone') return 'Цель вне конуса заклинания';
   if (message === 'Game spell area targets are required') return 'В конусе нет целей';
+  if (message === 'Game spell area direction is invalid') return 'Направление конуса задано неверно';
+  if (message === 'Game spell area direction is outside the front arc') {
+    return 'Конус вышел за фронтальную арку — наведите его заново';
+  }
   if (message.startsWith('Game spell distance is unavailable: ')) {
     return spellSceneReason(message.slice('Game spell distance is unavailable: '.length));
   }
@@ -1918,6 +1977,7 @@ async function runPhpCast(): Promise<void> {
         expectedVersion: gamePhpBattleContext.sheetVersionByKey[key] ?? 1,
       }))
     : undefined;
+  const areaDirection = isAreaSpell.value && sceneAreaLocked.value ? sceneAreaPreview.value?.direction : undefined;
   const request: GamePhpSpellCastRequest = {
     gameId: props.gameId,
     battleId,
@@ -1933,7 +1993,7 @@ async function runPhpCast(): Promise<void> {
       value: usedPower.value,
     },
     ...(targets
-      ? { targets }
+      ? { targets, ...(areaDirection === undefined ? {} : { areaDirection }) }
       : target && targetKey.value
         ? { target, expectedTargetVersion: gamePhpBattleContext.sheetVersionByKey[targetKey.value] ?? 1 }
         : {}),
@@ -1950,6 +2010,7 @@ async function runPhpCast(): Promise<void> {
     ...(selectedInstrumentId.value !== null ? { instrumentInventoryId: selectedInstrumentId.value } : {}),
   };
   const result = await getGameApi().castSpell(request);
+  if (areaAiming.value) gameSceneSpellAim.close();
   rememberSheet(result.caster);
   if (result.target) rememberSheet(result.target);
   for (const targetRow of result.targets ?? []) rememberSheet(targetRow);
@@ -2100,6 +2161,7 @@ async function settleCast(
   lastAutoFail.value = outcome.autoFail;
   await resolveTargetedCast(outcome, effectKey, steps);
   await persistGeneratorIfNeeded(outcome);
+  if (areaAiming.value) gameSceneSpellAim.close();
   emit('settled');
   emit('update:open', false);
 }
@@ -2886,10 +2948,14 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
     // Цепь уже прервана локально: сервер снимет запись следующей командой.
   }
 }
+onBeforeUnmount(() => {
+  if (areaAiming.value) gameSceneSpellAim.close();
+});
 </script>
 
 <template>
   <v-dialog
+    v-if="!areaAiming"
     :model-value="open"
     :persistent="Boolean(phpPendingCast)"
     max-width="600"
@@ -3121,28 +3187,26 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
                   </span>
                 </div>
                 <div v-if="sceneAreaMessage" class="text-caption text-error mb-1">{{ sceneAreaMessage }}</div>
-                <v-autocomplete
-                  v-else-if="canEdit"
-                  :model-value="areaTargetKeys"
-                  :items="areaOptions"
-                  item-title="title"
-                  item-value="value"
-                  label="Цели в конусе"
-                  multiple
-                  chips
-                  closable-chips
-                  density="compact"
-                  hide-details
-                  @update:model-value="onAreaTargetsChange($event as CombatEntityKey[])"
-                />
-                <div v-else class="d-flex align-center ga-1 flex-wrap">
-                  <v-chip v-for="key in areaTargetKeys" :key="key" size="small" variant="tonal">
-                    {{ areaTitle(key) }}
-                  </v-chip>
-                  <span v-if="areaTargetKeys.length === 0" class="text-caption text-medium-emphasis">
-                    В конусе нет целей
-                  </span>
-                </div>
+                <template v-else>
+                  <div class="d-flex align-center ga-1 flex-wrap mb-2">
+                    <v-chip
+                      v-for="key in areaTargetKeys"
+                      :key="key"
+                      size="small"
+                      variant="tonal"
+                      :closable="canEdit"
+                      @click:close="removeAreaTarget(key)"
+                    >
+                      {{ areaTitle(key) }}
+                    </v-chip>
+                    <span v-if="areaTargetKeys.length === 0" class="text-caption text-medium-emphasis">
+                      В конусе нет целей
+                    </span>
+                  </div>
+                  <div v-if="sceneAreaPreview" class="text-caption text-medium-emphasis">
+                    Направление: {{ sceneAreaPreview.direction }}°
+                  </div>
+                </template>
               </template>
               <template v-else>
                 <div class="text-caption text-medium-emphasis mb-1">
@@ -3328,6 +3392,25 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
         <template v-else>
           <v-btn variant="text" @click="close">Закрыть</v-btn>
           <v-btn
+            v-if="canAimCone"
+            color="primary"
+            :disabled="
+              loadPhase !== 'ready' ||
+              !canEdit ||
+              !spellCode ||
+              !preview ||
+              !spellAvailable ||
+              !handsAvailable ||
+              manaShortage ||
+              turnApMax < 1
+            "
+            @click="startConeAim"
+          >
+            <v-icon size="18" start>mdi-crosshairs-gps</v-icon>
+            Направить
+          </v-btn>
+          <v-btn
+            v-else
             color="primary"
             :loading="busy"
             :disabled="
@@ -3348,6 +3431,64 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
       </v-card-actions>
     </v-card>
   </v-dialog>
+  <Teleport v-if="areaAiming" to="body">
+    <v-card class="spell-cone-aim-panel" elevation="12">
+      <v-card-title class="text-body-1 d-flex align-center justify-space-between ga-2">
+        <span>{{ selectedSpellOption?.name ?? 'Конус' }} · наведение</span>
+        <v-chip size="small" variant="tonal" color="primary">{{ sceneAreaPreview?.direction ?? 0 }}°</v-chip>
+      </v-card-title>
+      <v-card-text class="pb-2">
+        <div class="text-caption text-medium-emphasis mb-2">
+          <template v-if="coneAimLocked">
+            Направление зафиксировано. Клик по карте — выбрать новое, двойной клик — сотворить. ПКМ или Esc — вернуться
+            к настройкам.
+          </template>
+          <template v-else>
+            Ведите курсором — конус следует за ним. Клик — зафиксировать направление, двойной клик — сотворить. ПКМ или
+            Esc — вернуться к настройкам.
+          </template>
+        </div>
+        <div v-if="sceneAreaMessage" class="text-caption text-error">{{ sceneAreaMessage }}</div>
+        <div v-else class="d-flex align-center ga-1 flex-wrap">
+          <v-chip
+            v-for="key in areaTargetKeys"
+            :key="key"
+            size="small"
+            variant="tonal"
+            color="success"
+            :closable="canEdit"
+            @click:close="removeAreaTarget(key)"
+          >
+            {{ areaTitle(key) }}
+          </v-chip>
+          <span v-if="areaTargetKeys.length === 0" class="text-caption text-medium-emphasis">В конусе нет целей</span>
+        </div>
+        <div v-if="error" class="text-caption text-error mt-2">{{ error }}</div>
+      </v-card-text>
+      <v-card-actions>
+        <v-btn variant="text" @click="stopConeAim">Назад</v-btn>
+        <v-spacer />
+        <v-btn
+          color="primary"
+          :loading="busy"
+          :disabled="
+            loadPhase !== 'ready' ||
+            !canEdit ||
+            !spellCode ||
+            !preview ||
+            !spellAvailable ||
+            !handsAvailable ||
+            manaShortage ||
+            turnApMax < 1 ||
+            areaTargetKeys.length === 0
+          "
+          @click="runCast"
+        >
+          Сотворить
+        </v-btn>
+      </v-card-actions>
+    </v-card>
+  </Teleport>
   <v-dialog v-model="debtConfirmOpen" max-width="460">
     <v-card>
       <v-card-title>Сотворение займёт несколько ходов</v-card-title>
@@ -3391,5 +3532,14 @@ async function stopPhpChain(castId: string, version: number): Promise<void> {
 <style scoped>
 .touch-profile-choice {
   cursor: pointer;
+}
+
+.spell-cone-aim-panel {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 2500;
+  width: min(560px, calc(100vw - 32px));
+  transform: translateX(-50%);
 }
 </style>

@@ -183,6 +183,7 @@ game.runAction
       target?: {type: character|npc, id: int}  // обязателен при targeting: entity
       expectedTargetVersion?: int     // CAS листа цели; только при наличии target
       targets?: {type: character|npc, id: int, expectedVersion: int}[] // площадь; взаимоисключимо с target
+      areaDirection?: int             // ось конуса 0..359; без поля — взгляд кастера
       distanceIpari?: int             // 0; поле зарезервировано под battleground
       upgrades?: {code: string, value?: int, sourceKey?: string}[]
       recordSourceKey?: string        // предмет-носитель записи для пути записей
@@ -218,6 +219,11 @@ game.runAction
 - `targets` — непустой список для `targeting: area`; каждый элемент несёт
   `expectedVersion` листа. `target`/`expectedTargetVersion` и `targets`
   вместе запрещены; кастер в списке запрещён;
+- `areaDirection` — необязательное абсолютное направление оси конуса,
+  целые градусы `0..359`; допустимо только у площадного заклинания. В
+  `assisted`-сцене ось проверяется относительно текущего взгляда кастера:
+  отклонение не больше 45° (весь конус шириной 90° остаётся в передней
+  половине); без поля берётся взгляд кастера;
 - `distanceIpari` не может быть отрицательным; в этом срезе значение по
   умолчанию `0`, falloff не режет урон;
 - неизвестные ключи отклоняются, как в `game.runAction`.

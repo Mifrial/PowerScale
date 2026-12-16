@@ -17,4 +17,6 @@ export interface SceneSpellAreaInput {
   casterKey: CombatEntityKey;
   /** Размер конуса в ипари. */
   size: DimensionalNumberValue;
+  /** Желаемое направление оси конуса, градусы; null — взгляд кастера. */
+  direction?: number | null;
 }

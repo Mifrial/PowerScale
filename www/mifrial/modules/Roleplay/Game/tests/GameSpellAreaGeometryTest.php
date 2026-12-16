@@ -53,6 +53,38 @@ final class GameSpellAreaGeometryTest extends TestCase
     }
 
     /**
+     * Ось конуса можно смещать в пределах фронтального сектора взгляда.
+     *
+     * @return void
+     */
+    public function testDirectionCanShiftWithinFrontSector(): void
+    {
+        $geometry = $this->geometry();
+
+        self::assertTrue($geometry->isDirectionAllowed(0, 45));
+        self::assertTrue($geometry->isDirectionAllowed(0, 315));
+        self::assertFalse($geometry->isDirectionAllowed(0, 46));
+        self::assertFalse($geometry->isDirectionAllowed(0, 314));
+        self::assertTrue($geometry->isDirectionAllowed(350, 35));
+        self::assertFalse($geometry->isDirectionAllowed(350, 36));
+    }
+
+    /**
+     * Повёрнутый конус берёт цели в своей новой оси.
+     *
+     * @return void
+     */
+    public function testShiftedConeCoversNewDirection(): void
+    {
+        $geometry = $this->geometry();
+
+        self::assertFalse($geometry->isInside(0, 0, 0, 0, 100, 200));
+        self::assertTrue($geometry->isInside(0, 0, 45, 0, 100, 200));
+        self::assertTrue($geometry->isInside(0, 0, 45, 100, 0, 200));
+        self::assertFalse($geometry->isInside(0, 0, 45, -100, 100, 200));
+    }
+
+    /**
      * Длина конуса ограничивает дальность.
      *
      * @return void

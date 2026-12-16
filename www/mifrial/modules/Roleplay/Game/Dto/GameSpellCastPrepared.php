@@ -58,6 +58,7 @@ final class GameSpellCastPrepared
      * @param list<array{sourceKey: string, cost: int, before: int, after: int, steps: int}> $borrowSpends Планы заёма.
      * @param list<array{type:string,id:int,choices:array<string,mixed>,sheet:array<string,mixed>,version:int,owner:CharacterRuleSlice,expectedVersion:int}> $targets
      *     Цели площадного заклинания; пусто у одиночных.
+     * @param int|null $areaDirection Направление оси конуса, градусы 0..359; null — взгляд кастера.
      *
      * @return void
      */
@@ -97,6 +98,7 @@ final class GameSpellCastPrepared
         public readonly ?array $manaSpend = null,
         public readonly array $borrowSpends = [],
         public readonly array $targets = [],
+        public readonly ?int $areaDirection = null,
     ) {
     }
 }

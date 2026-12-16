@@ -15,6 +15,7 @@ import type { GameScenePhase } from '@/modules/Roleplay/Game/Enum/GameScenePhase
 import type { SceneNavRoute } from '@/modules/Roleplay/Scene/Dto/SceneNavMesh';
 import type { ScenePoint } from '@/modules/Roleplay/Scene/Dto/ScenePoint';
 import type { SceneWaypoint } from '@/modules/Roleplay/Scene/Dto/SceneWaypoint';
+import type { SceneAreaPreview } from '@/modules/Roleplay/Scene/Dto/SceneAreaPreview';
 import type { SceneActorAura } from '@/modules/Roleplay/Scene/Dto/SceneActorAura';
 import type { SceneActorCaption } from '@/modules/Roleplay/Scene/Dto/SceneActorCaption';
 import type { SceneDistanceHint } from '@/modules/Roleplay/Scene/Dto/SceneDistanceHint';
@@ -48,6 +49,7 @@ import { gameSceneTurnPlannerService } from '@/modules/Roleplay/Game/Service/Ins
 import { gameSceneMovementExecutor } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementExecutor';
 import { gameSceneMovementPendingStore } from '@/modules/Roleplay/Game/Service/Instance/gameSceneMovementPendingStore';
 import { gameSceneEffectBus } from '@/modules/Roleplay/Game/Service/Instance/gameSceneEffectBus';
+import { gameSceneSpellAim } from '@/modules/Roleplay/Game/Service/Instance/gameSceneSpellAim';
 import { GameSceneEffectResolver } from '@/modules/Roleplay/Game/Service/GameSceneEffectResolver';
 import { GAME_SCENE_EFFECT } from '@/modules/Roleplay/Game/Constant/Scene/GAME_SCENE_EFFECT';
 import type { GameSceneEffectOrder } from '@/modules/Roleplay/Game/Dto/Scene/GameSceneEffectOrder';
@@ -172,6 +174,7 @@ export function useGameScenePlay(
   const selectedPiece = computed(() =>
     selectedPieceId.value === null ? null : (store.pieces[selectedPieceId.value] ?? null),
   );
+  const spellAimActive = computed(() => gameSceneSpellAim.state.active);
   /** Возможности выбранной фигуры: кэш на время выбора, чтобы превью взгляда не собирало каталог. */
   const activeCapabilities = computed<SceneMovementCapability[]>(() => {
     const piece = selectedPiece.value;
@@ -246,7 +249,7 @@ export function useGameScenePlay(
    * Без маршрута — на выбранной фигуре для платного поворота на месте.
    */
   const facingHandle = computed<SceneFacingHandle | null>(() => {
-    if (!isAssistedActive.value) return null;
+    if (!isAssistedActive.value || spellAimActive.value) return null;
     const piece = selectedPiece.value;
     if (piece === null || piece.boardId === null) return null;
     const capabilities = activeCapabilities.value;
@@ -364,6 +367,19 @@ export function useGameScenePlay(
   /** Кнопка запуска: у поворота на месте действие называется иначе. */
   const movementStartLabel = computed(() => (isTurnPlan.value ? 'Повернуть' : 'В путь'));
 
+  const spellAimPreview = computed<SceneAreaPreview | null>(() => {
+    const preview = gameSceneSpellAim.state.preview;
+    if (!spellAimActive.value || preview === null || preview.reason !== null || preview.boardId === null) {
+      return null;
+    }
+    if (preview.points.length < 3) return null;
+    const targets = preview.targetPieceIds
+      .map((id) => pieces.value.find((piece) => piece.id === id))
+      .filter((piece): piece is GamePiece => piece !== undefined)
+      .map((piece) => ({ x: piece.x, y: piece.y, radius: piece.radius }));
+
+    return { boardId: preview.boardId, points: preview.points, guide: preview.guide, targets };
+  });
   const actors = computed(() =>
     modelService.actors(
       pieces.value,
@@ -371,7 +387,7 @@ export function useGameScenePlay(
       dragPreview.value,
       selectedPieceId.value,
       selectedPiece.value,
-      moveTarget.value,
+      spellAimActive.value ? null : moveTarget.value,
       facingHandle.value?.facing ?? null,
       pieceFacingPreview.value,
       actorCaptions.value,
@@ -382,6 +398,7 @@ export function useGameScenePlay(
   );
   // Фигура в колодце лестницы видна с верхнего этажа — её тоже можно выбрать.
   const draggablePieceIds = computed(() => {
+    if (spellAimActive.value) return [];
     if (isAssistedActive.value) {
       return canEdit.value ? pieces.value.filter((piece) => piece.isPlaced).map((piece) => piece.id) : [];
     }
@@ -405,12 +422,15 @@ export function useGameScenePlay(
    * дойти. В freeform маршрут информационный и остаётся даже без плана.
    */
   const routeLine = computed<SceneNavRoute | null>(() => {
+    if (spellAimActive.value) return null;
     if (isAssistedActive.value && movementPlan.value?.plan == null) return null;
 
     return moveRoute.value;
   });
   const waypoints = computed(() =>
-    modelService.waypoints(movementPlan.value?.plan ?? null, geometry.value?.resolution ?? 64),
+    spellAimActive.value
+      ? []
+      : modelService.waypoints(movementPlan.value?.plan ?? null, geometry.value?.resolution ?? 64),
   );
   /** Фигура, которую сейчас тянут: для неё считаются подписи дистанции. */
   const dragHintSource = computed<{ piece: GamePiece; boardId: number; point: ScenePoint } | null>(() => {
@@ -424,6 +444,7 @@ export function useGameScenePlay(
   });
   /** Дистанции до ближайших фигур у маркера движения или призрака перетаскивания. */
   const distanceHints = computed<SceneDistanceHint[]>(() => {
+    if (spellAimActive.value) return [];
     const target = moveTarget.value;
     const piece = selectedPiece.value;
     const resolution = geometry.value?.resolution ?? 64;
@@ -641,6 +662,11 @@ export function useGameScenePlay(
     _at: [number, number],
     boardId: number,
   ): Promise<void> {
+    if (spellAimActive.value) {
+      gameSceneSpellAim.lockAt(point, boardId);
+
+      return;
+    }
     hoverTarget.value = null;
     hoverPiece.value = null;
     if (placingPieceId.value === null && actionMode.value === 'move') {
@@ -711,6 +737,13 @@ export function useGameScenePlay(
    * нет — клик там откроет меню или начнёт перетаскивание.
    */
   function onCanvasHover(point: ScenePoint | null, boardId: number, placeable: boolean): void {
+    if (spellAimActive.value) {
+      hoverTarget.value = null;
+      hoverPiece.value = null;
+      if (point !== null) gameSceneSpellAim.hoverAt(point, boardId);
+
+      return;
+    }
     const piece = hoverPlacementPiece();
     if (piece === null || point === null || !placeable) {
       hoverTarget.value = null;
@@ -1073,7 +1106,33 @@ export function useGameScenePlay(
    * маркера; по карте при выделенной фигуре — поставить/подтвердить точку так же,
    * как левый клик в режиме движения.
    */
+  /** Клик по фигуре во время наведения: наводит и фиксирует конус на ней. */
+  function aimSpellAtActor(actorId: number): void {
+    if (!spellAimActive.value) return;
+    const piece = pieces.value.find((item) => item.id === actorId);
+    if (piece !== undefined && piece.boardId !== null) {
+      gameSceneSpellAim.lockAt([piece.x, piece.y], piece.boardId);
+    }
+  }
+
+  /** Двойной клик во время наведения: наводит конус на точку или фигуру и просит сотворить. */
+  function castSpellAimAt(point: [number, number], boardId: number, actorId: number | null): void {
+    if (!spellAimActive.value) return;
+    const piece = actorId === null ? undefined : pieces.value.find((item) => item.id === actorId);
+    if (piece !== undefined && piece.boardId !== null) {
+      gameSceneSpellAim.lockAt([piece.x, piece.y], piece.boardId);
+    } else {
+      gameSceneSpellAim.lockAt(point, boardId);
+    }
+    gameSceneSpellAim.requestCast();
+  }
+
   function onCanvasContext(point: ScenePoint, boardId: number, actorId: number | null): void {
+    if (spellAimActive.value) {
+      gameSceneSpellAim.close();
+
+      return;
+    }
     if (actorId !== null && actorId !== selectedPieceId.value) {
       selectedPieceId.value = actorId;
       actionMode.value = 'move';
@@ -1969,8 +2028,24 @@ export function useGameScenePlay(
     if (elements.length === 0) roofVisible.value = false;
   });
 
+  watch(
+    () => [store.pieces, geometry.value, state.value, activeBoardId.value] as const,
+    () => {
+      if (gameSceneSpellAim.state.active) gameSceneSpellAim.refresh();
+    },
+    { deep: true },
+  );
+
   /** Q/E вращают взгляд выбранной фигуры или цели на 15°, с Shift — на 45°. */
   function onFacingKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && spellAimActive.value) {
+      if (document.querySelector('.v-overlay--active') !== null) return;
+      event.preventDefault();
+      gameSceneSpellAim.close();
+
+      return;
+    }
+    if (spellAimActive.value) return;
     const key = event.key.toLowerCase();
     if (key !== 'q' && key !== 'e') return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -2052,6 +2127,7 @@ export function useGameScenePlay(
 
   onBeforeUnmount(() => {
     window.removeEventListener('keydown', onFacingKeydown);
+    if (gameSceneSpellAim.state.active) gameSceneSpellAim.close();
     gameSceneEffectBus.register(null);
     window.clearTimeout(warmTimer);
     for (const timer of effectTimers) {
@@ -2157,6 +2233,11 @@ export function useGameScenePlay(
     startPlacement,
     cancelPlacement,
     clearMoveTarget,
+    spellAimActive,
+    spellAimPreview,
+    cancelSpellAim: () => gameSceneSpellAim.close(),
+    aimSpellAtActor,
+    castSpellAimAt,
     onCanvasPoint,
     onCanvasHover,
     hoverTarget,

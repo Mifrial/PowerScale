@@ -77,7 +77,7 @@ function piece(id: number, rosterId: number, overrides: Partial<GamePiece> = {})
   };
 }
 
-function input(pieces: GamePiece[], size = { base: 25, size: -3 }) {
+function input(pieces: GamePiece[], size = { base: 25, size: -3 }, direction: number | null = null) {
   return {
     pieces,
     boards: [board(BOARD_ID, 'Ground'), board(OTHER_BOARD_ID, 'Attic')],
@@ -86,6 +86,7 @@ function input(pieces: GamePiece[], size = { base: 25, size: -3 }) {
     resolution: RESOLUTION,
     casterKey: 'character:100' as CombatEntityKey,
     size,
+    direction,
   };
 }
 
@@ -122,5 +123,32 @@ describe('GameSceneAreaTargetService', () => {
     const result = service.resolve(input([piece(1, 100, { isPlaced: false })]));
 
     expect(result.reason).toBe('piece_not_placed');
+  });
+
+  it('поворачивает конус по направлению оси в пределах фронтальной арки', () => {
+    const scene = input(
+      [piece(1, 100, { x: 0, y: 0 }), piece(2, 200, { x: 100, y: 0 }), piece(3, 300, { x: 0, y: 100 })],
+      { base: 25, size: -3 },
+      45,
+    );
+    const result = service.resolve(scene);
+
+    expect(result.reason).toBeNull();
+    expect(result.keys).toEqual(['character:200', 'character:300']);
+  });
+
+  it('прижимает желаемую ось к фронтальной арке в предпросмотре', () => {
+    const preview = service.resolvePreview(
+      input([piece(1, 100, { x: 0, y: 0, facing: 0 }), piece(2, 200, { x: 0, y: 100 })], { base: 25, size: -3 }, 80),
+    );
+
+    expect(preview.reason).toBeNull();
+    expect(preview.direction).toBe(45);
+    expect(preview.facing).toBe(0);
+    expect(preview.maxDeflection).toBe(45);
+    expect(preview.points.length).toBeGreaterThan(3);
+    expect(preview.guide.length).toBeGreaterThan(4);
+    expect(preview.targetPieceIds).toEqual([2]);
+    expect(preview.keys).toEqual(['character:200']);
   });
 });

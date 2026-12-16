@@ -78,6 +78,7 @@ final class GameSpellCastBody
             'chargeSpellId' => $chargeSpellId,
             'recordSourceKey' => $this->recordSourceKey($input->recordSourceKey),
             'instrumentInventoryId' => $this->inventoryId($input->instrumentInventoryId),
+            'areaDirection' => $this->areaDirection($input->areaDirection),
         ];
     }
 
@@ -97,6 +98,28 @@ final class GameSpellCastBody
         }
 
         if ($value < 1) {
+            throw $this->invalid();
+        }
+
+        return $value;
+    }
+
+    /**
+     * Направление оси конуса.
+     *
+     * @param int|null $value Значение.
+     *
+     * @return int|null Направление 0..359 или null.
+     *
+     * @throws ActionException INVALID_PARAMS.
+     */
+    private function areaDirection(?int $value): ?int
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if ($value < 0 || $value > 359) {
             throw $this->invalid();
         }
 

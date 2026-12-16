@@ -194,6 +194,29 @@ final class GameSpellCastBodyTest extends TestCase
     }
 
     /**
+     * Направление оси конуса нормализуется целым числом.
+     *
+     * @return void
+     */
+    public function testNormalizesAreaDirection(): void
+    {
+        $body = (new GameSpellCastBody())->parse($this->input(areaDirection: 315));
+
+        self::assertSame(315, $body['areaDirection']);
+    }
+
+    /**
+     * Направление оси конуса вне 0..359 отклоняется.
+     *
+     * @return void
+     */
+    public function testRejectsAreaDirectionOutOfRange(): void
+    {
+        $this->expectException(ActionException::class);
+        (new GameSpellCastBody())->parse($this->input(areaDirection: 360));
+    }
+
+    /**
      * Площадные цели нормализуются списком.
      *
      * @return void
@@ -260,6 +283,7 @@ final class GameSpellCastBodyTest extends TestCase
      * @param array<mixed>|null $targets Цели площади.
      * @param bool $noTarget Не подставлять цель по умолчанию.
      * @param int|null $instrumentInventoryId Строка инструмента.
+     * @param int|null $areaDirection Направление оси конуса.
      *
      * @return CastGameSpellInput Вход.
      */
@@ -275,6 +299,7 @@ final class GameSpellCastBodyTest extends TestCase
         ?array $targets = null,
         bool $noTarget = false,
         ?int $instrumentInventoryId = null,
+        ?int $areaDirection = null,
     ): CastGameSpellInput {
         return new CastGameSpellInput(
             1,
@@ -299,6 +324,7 @@ final class GameSpellCastBodyTest extends TestCase
             $recordSourceKey,
             $targets,
             $instrumentInventoryId,
+            $areaDirection,
         );
     }
 }
